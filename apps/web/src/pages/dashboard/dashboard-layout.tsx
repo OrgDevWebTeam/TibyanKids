@@ -11,6 +11,7 @@ import {
 import { LoadFailed } from "@/components/load-failed";
 import { type ChildDetails, listChildDetails } from "@/features/children/children-api";
 import { childAge, sortByAge } from "@/features/children/child-profile";
+import { DashboardPlanets } from "@/features/dashboard/dashboard-planets";
 import { EmptyDashboard } from "@/features/dashboard/empty-dashboard";
 import { ParentSidebar, ParentTopBar, SidebarDrawer } from "@/features/dashboard/parent-frame";
 import { plural } from "@/i18n/format";
@@ -75,13 +76,17 @@ export function Component() {
   // A family with no children sees the empty dashboard (J-01), unless it is adding one.
   const addingChild = pathname.replace(/\/$/, "").endsWith("/dashboard/add-child");
   const empty = kids.length === 0 && !addingChild;
+  // The home's two background planets (section 1). The other pages have their own planets in the
+  // design, which come once they are exported.
+  const home = /\/dashboard\/?$/.test(pathname);
 
   return (
     // Every dashboard screen has a light and a dark version in the design.
     <div
       data-theme={theme === "dark" ? "dark" : undefined}
-      className="flex min-h-dvh flex-col bg-background text-ink"
+      className="relative flex min-h-dvh flex-col overflow-clip bg-background text-ink"
     >
+      {home && <DashboardPlanets />}
       <ParentTopBar
         parentName={parentName}
         theme={theme}
