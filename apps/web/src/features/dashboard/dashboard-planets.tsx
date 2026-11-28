@@ -1,41 +1,100 @@
+import blueUrl from "@/assets/dashboard/planet-blue.webp";
+import coralUrl from "@/assets/dashboard/planet-coral.webp";
+import greenUrl from "@/assets/dashboard/planet-green.webp";
 import lilacUrl from "@/assets/dashboard/planet-lilac.webp";
 import saturnUrl from "@/assets/dashboard/planet-saturn.webp";
 import violetUrl from "@/assets/dashboard/planet-violet.webp";
 
-// The decor/planet layers of Figma "Parent Dashboard", section 1, at 14%: on desktop lilac
-// (bottom, by the sidebar) and saturn (top, past the far edge), on phones violet (by the child
-// selector, past the far edge). The phone frame's coral planet lies outside the frame, so it is
-// not drawn. Each one turns slowly on itself, as the designer asked (27/11): it spins in place, it
-// does not travel. Decorative only: hidden from assistive tech, never in the way of the pointer,
-// and still with reduced motion. The frame clips what falls past its edges.
-const PLANET =
+// The decor/planet layers of Figma "Parent Dashboard": each page has its own two planets at 14%,
+// placed as in its frames (and mirrored in Arabic, as the Arabic frames are). Each one turns
+// slowly on itself, as the designer asked (27/11): it spins in place and never travels, slow enough
+// not to pull the eye (two minutes or so a turn). Decorative only: hidden from assistive tech,
+// never in the way of the pointer, and still with reduced motion. The frame clips what falls past
+// its edges. In every frame but the Dashboard's desktop one, one of the two planets lies outside
+// the frame (below it), so only the other is drawn. The planets of Child Profile (section 7) come
+// once the designer has finished that section.
+
+type Planet = {
+  src: string;
+  /** Size in px, as in the design. */
+  size: number;
+  /** Place, size and the screens it shows on, as static classes. */
+  className: string;
+  /** Seconds a turn, and the way it turns. */
+  turn: `[--spin:${number}s]` | `[--spin:${number}s] [--turn:reverse]`;
+};
+
+export type PlanetPage = "home" | "tasks" | "addChild";
+
+// Where the top planet sits in every frame: on desktop about 200px down and 108px past the far edge,
+// on phones 42px down (89px in the frame, which has the phone's 47px status bar above the page) and
+// 50px past the far edge.
+const DESKTOP_TOP = "-end-27 top-51 hidden size-65 lg:block";
+const PHONE_TOP = "-end-12.5 top-10.5 size-37.5 lg:hidden";
+
+const PLANETS: Record<PlanetPage, Planet[]> = {
+  // Section 1, Dashboard. Desktop: saturn at the top, past the far edge, and lilac at the bottom by
+  // the sidebar. Phone: violet by the child's header, past the far edge (the frame's coral planet
+  // lies outside the frame, so it does not show).
+  home: [
+    {
+      src: saturnUrl,
+      size: 260,
+      className: DESKTOP_TOP,
+      turn: "[--spin:130s] [--turn:reverse]",
+    },
+    {
+      src: lilacUrl,
+      size: 360,
+      className: "start-38 -bottom-21 hidden size-90 lg:block",
+      turn: "[--spin:110s]",
+    },
+    {
+      src: violetUrl,
+      size: 150,
+      className: PHONE_TOP,
+      turn: "[--spin:100s]",
+    },
+  ],
+  // Section 2, Family Tasks: saturn on desktop (green lies outside), blue on phones (pink lies
+  // outside).
+  tasks: [
+    { src: saturnUrl, size: 260, className: DESKTOP_TOP, turn: "[--spin:130s] [--turn:reverse]" },
+    { src: blueUrl, size: 150, className: PHONE_TOP, turn: "[--spin:110s]" },
+  ],
+  // Section 6, Add Child: coral on desktop (blue lies outside), green on phones (lilac lies outside).
+  addChild: [
+    { src: coralUrl, size: 260, className: DESKTOP_TOP, turn: "[--spin:120s]" },
+    { src: greenUrl, size: 150, className: PHONE_TOP, turn: "[--spin:100s] [--turn:reverse]" },
+  ],
+};
+
+/** The page whose planets an address shows, if that page's planets are in the repository. */
+export function planetPageFor(pathname: string): PlanetPage | undefined {
+  const path = pathname.replace(/\/$/, "");
+  if (path.endsWith("/dashboard")) return "home";
+  if (path.endsWith("/dashboard/tasks")) return "tasks";
+  if (path.endsWith("/dashboard/add-child")) return "addChild";
+  return undefined;
+}
+
+const SPIN =
   "absolute opacity-14 motion-safe:animate-[spin_var(--spin)_linear_infinite_var(--turn,normal)]";
 
-export function DashboardPlanets() {
+export function DashboardPlanets({ page }: { page: PlanetPage }) {
   return (
     // Over the page but under the sticky top bar (z-30).
     <div aria-hidden="true" className="pointer-events-none absolute inset-0 z-20">
-      <img
-        src={saturnUrl}
-        alt=""
-        width={260}
-        height={260}
-        className={`${PLANET} -end-27 top-51 hidden size-65 [--spin:90s] [--turn:reverse] lg:block`}
-      />
-      <img
-        src={lilacUrl}
-        alt=""
-        width={360}
-        height={360}
-        className={`${PLANET} start-38 -bottom-21 hidden size-90 [--spin:70s] lg:block`}
-      />
-      <img
-        src={violetUrl}
-        alt=""
-        width={150}
-        height={150}
-        className={`${PLANET} -end-12.5 top-10.5 size-37.5 [--spin:60s] lg:hidden`}
-      />
+      {PLANETS[page].map((planet) => (
+        <img
+          key={planet.src}
+          src={planet.src}
+          alt=""
+          width={planet.size}
+          height={planet.size}
+          className={`${SPIN} ${planet.className} ${planet.turn}`}
+        />
+      ))}
     </div>
   );
 }
