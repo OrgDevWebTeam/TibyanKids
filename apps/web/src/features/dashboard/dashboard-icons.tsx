@@ -38,6 +38,13 @@ export const UsersIcon = ({ className }: IconProps) => (
   </Icon>
 );
 
+export const UserIcon = ({ className }: IconProps) => (
+  <Icon className={className}>
+    <path d="M19 21v-2a4 4 0 0 0-4-4H9a4 4 0 0 0-4 4v2" />
+    <circle cx="12" cy="7" r="4" />
+  </Icon>
+);
+
 export const ChevronDownIcon = ({ className }: IconProps) => (
   <Icon className={className}>
     <path d="m6 9 6 6 6-6" />

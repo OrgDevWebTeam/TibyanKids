@@ -52,12 +52,13 @@ export function initials(name: string, count: 1 | 2): string {
 }
 
 // Sidebar: 36px with a 15px letter. Child header: 56px, 24px. Child Profile: 64px. Top bar: 32px,
-// Caption.
+// Caption. Child Profile's "Profile picture" line: 28px, Caption.
 const AVATAR_SIZES = {
   sidebar: "size-9 text-[15px]",
   header: "size-14 text-2xl",
   profile: "size-16 text-2xl",
   top: "size-8 text-caption",
+  line: "size-7 text-caption",
 };
 
 export function Avatar({

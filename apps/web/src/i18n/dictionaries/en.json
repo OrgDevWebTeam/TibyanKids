@@ -211,53 +211,30 @@
   "addChild": {
     "intro": "About a minute. You can edit everything later.",
     "details": "Child details",
+    "photo": {
+      "heading": "Profile picture",
+      "intro": "Optional. Only the parent account can add or change your child’s photo.",
+      "title": "Child’s photo",
+      "empty": "JPG or PNG, up to 5 MB. Only you can add or change it.",
+      "added": "Photo added. Only you can change or remove it.",
+      "upload": "Upload photo",
+      "change": "Change photo",
+      "wrongFile": "Choose a JPG or PNG photo up to 5 MB."
+    },
     "nameLabel": "Name",
-    "nameHint": "Shown on the star map.",
+    "nicknameLabel": "Nickname (optional)",
+    "nicknameHint": "What we’ll call them in stories",
     "dateOfBirthLabel": "Date of birth",
-    "dateOfBirthHint": "Shown on the star map.",
-    "ageLabel": "Age",
-    "ageValue": {
-      "one": "{count} year · calculated",
-      "few": "{count} years · calculated",
-      "other": "{count} years · calculated"
-    },
-    "ageHint": "Updates automatically on birthdays",
-    "homeLanguageLabel": "Home language",
-    "homeLanguageHint": "Used for stories, voice and instructions",
-    "languages": {
-      "ar": "Arabic",
-      "en": "English"
-    },
-    "interests": {
-      "heading": "Interests",
-      "intro": "Pick a few or add your own — we’ll shape stories around them.",
-      "picked": "Picked",
-      "suggestions": "Suggestions",
-      "suggested": [
-        "Space",
-        "Animals",
-        "Stories",
-        "Horse riding",
-        "Drawing",
-        "Football",
-        "Science",
-        "Nature",
-        "Building"
-      ],
-      "ownLabel": "Add your own interest",
-      "ownPlaceholder": "e.g. Cooking",
-      "ownHint": "Shown on the star map.",
-      "ownButton": "Add interest",
-      "add": "Add {name}",
-      "remove": "Remove {name}"
+    "genderLabel": "Gender",
+    "genders": {
+      "female": "Female",
+      "male": "Male"
     },
     "submit": "Add child",
     "errors": {
       "required": "Please fill in this field.",
       "tooLong": "Use 50 characters or fewer.",
-      "ageRange": "Tibyan Kids is for children aged 6 to 14.",
-      "interestTooLong": "Keep each interest to 50 characters or fewer.",
-      "tooManyInterests": "Add up to 20 interests."
+      "ageRange": "Tibyan Kids is for children aged 6 to 14."
     },
     "saveFailed": "We could not save. What you typed is still here; please try again."
   },
@@ -426,18 +403,14 @@
     "profile": {
       "info": "Profile information",
       "edit": "Edit profile information",
+      "editing": "Editing",
       "saved": "Changes saved",
+      "picture": "Profile picture",
+      "noPhoto": "Initial shown · no photo yet",
       "name": "Name",
+      "nickname": "Nickname",
       "dateOfBirth": "Date of birth",
-      "age": "Age (calculated)",
-      "years": {
-        "one": "{count} year",
-        "few": "{count} years",
-        "other": "{count} years"
-      },
-      "homeLanguage": "Home language",
-      "interests": "Interests",
-      "noInterests": "None added yet",
+      "gender": "Gender",
       "save": "Save changes",
       "saving": "Saving…",
       "cancel": "Cancel"
