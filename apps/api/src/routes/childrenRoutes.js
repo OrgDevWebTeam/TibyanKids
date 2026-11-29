@@ -25,6 +25,12 @@ import {
 import { observeTaskSchema, reflectTaskSchema } from "../validations/taskValidation.js";
 import { completeChildStory } from "../controllers/storyController.js";
 import { completeStorySchema } from "../validations/storyValidation.js";
+import photoUpload from "../middlewares/photoUpload.js";
+import {
+  saveChildPhoto,
+  getChildPhoto,
+  deleteChildPhoto,
+} from "../controllers/childPhotoController.js";
 
 const router = Router();
 router.use(apiLimiter);
@@ -52,5 +58,9 @@ router.post(
   validate(recitationAttemptSchema),
   createRecitationAttempt,
 );
+// The child's profile picture
+router.get("/:id/photo", getChildPhoto);
+router.put("/:id/photo", uploadLimiter, photoUpload, saveChildPhoto);
+router.delete("/:id/photo", deleteChildPhoto);
 
 export default router;

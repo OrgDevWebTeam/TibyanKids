@@ -12,3 +12,5 @@
 datasets
 services/ai/models
 **/.venv
+
+apps/api/uploads

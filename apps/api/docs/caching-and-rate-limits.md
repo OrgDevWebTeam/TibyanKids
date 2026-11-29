@@ -6,12 +6,12 @@ How the API limits requests (SEC-008) and what it keeps in memory.
 
 All limits are counted over 15 minutes. A request over the limit gets `429` with a JSON message.
 
-| Limiter         | Routes                                                         | Default | Counted per | What is counted      | Setting             |
-| --------------- | -------------------------------------------------------------- | ------- | ----------- | -------------------- | ------------------- |
-| `authLimiter`   | `POST /auth/register`, `/verify-email`, `/resend-verification` | 20      | IP          | Every request        | `AUTH_RATE_LIMIT`   |
-| `loginLimiter`  | `POST /auth/login`                                             | 20      | IP          | Only failed attempts | `AUTH_RATE_LIMIT`   |
-| `apiLimiter`    | All other route groups, which share one count                  | 300     | IP          | Every request        | `API_RATE_LIMIT`    |
-| `uploadLimiter` | The recitation upload, on top of `apiLimiter`                  | 60      | Account     | Every request        | `UPLOAD_RATE_LIMIT` |
+| Limiter         | Routes                                                                   | Default | Counted per | What is counted      | Setting             |
+| --------------- | ------------------------------------------------------------------------ | ------- | ----------- | -------------------- | ------------------- |
+| `authLimiter`   | `POST /auth/register`, `/verify-email`, `/resend-verification`           | 20      | IP          | Every request        | `AUTH_RATE_LIMIT`   |
+| `loginLimiter`  | `POST /auth/login`                                                       | 20      | IP          | Only failed attempts | `AUTH_RATE_LIMIT`   |
+| `apiLimiter`    | All other route groups, which share one count                            | 300     | IP          | Every request        | `API_RATE_LIMIT`    |
+| `uploadLimiter` | Recitation and picture uploads, one shared count, on top of `apiLimiter` | 60      | Account     | Every request        | `UPLOAD_RATE_LIMIT` |
 
 `GET /api/v1/health` has no limit. The limiters are in `src/middlewares/rateLimiter.js`.
 

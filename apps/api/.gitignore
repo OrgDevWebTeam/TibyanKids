@@ -1,2 +1,4 @@
 node_modules
 .env
+# Children's pictures: never commit them
+uploads/

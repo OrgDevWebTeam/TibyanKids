@@ -45,6 +45,9 @@ export async function api(path, { method = "GET", token, body } = {}) {
   return { status: res.status, json: await res.json().catch(() => ({})) };
 }
 
+/** The address of the test server, for requests api() cannot make, such as a file upload. */
+export const apiUrl = (path) => `${base}/api/v1${path}`;
+
 /** Like api(), but returns the raw text and the headers, for answers that are not JSON (a CSV). */
 export async function apiRaw(path, { method = "GET", token } = {}) {
   const res = await fetch(`${base}/api/v1${path}`, {

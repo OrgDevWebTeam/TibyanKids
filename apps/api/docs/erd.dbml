@@ -28,6 +28,7 @@ Table "Child" {
   "homeLanguage" String
   "arabicLevel" Number
   "quranLevel" Number
+  "photoKey" String [note: 'file name of the profile picture, hidden by default']
   "status" String [note: 'pending_consent, active, archived']
 }
 

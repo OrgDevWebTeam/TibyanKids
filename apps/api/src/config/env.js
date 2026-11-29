@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { databaseUrlProblem } from "./envRules.js";
+import path from "node:path";
 
 const schema = z
   .object({
@@ -26,6 +27,8 @@ const schema = z
     UPLOAD_RATE_LIMIT: z.coerce.number().int().positive().default(60),
     // How long curriculum and published content are kept in memory. 0 turns the cache off.
     CACHE_TTL_SECONDS: z.coerce.number().int().min(0).max(3600).default(60),
+    // The folder for children's profile pictures. Never serve it directly.
+    UPLOAD_DIR: z.string().min(1).default("uploads"),
     // How many proxies sit in front of the API (0 = none). Needed behind a load balancer, so that
     // each client has its own rate limit instead of all sharing the proxy's address.
     TRUST_PROXY: z.coerce.number().int().min(0).max(5).default(0),
@@ -62,6 +65,7 @@ const config = Object.freeze({
   uploadRateLimit: env.UPLOAD_RATE_LIMIT,
   cacheTtlSeconds: env.CACHE_TTL_SECONDS,
   trustProxy: env.TRUST_PROXY,
+  uploadDir: path.resolve(env.UPLOAD_DIR),
 });
 
 export default config;

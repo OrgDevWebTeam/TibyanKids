@@ -40,6 +40,10 @@ const childSchema = new mongoose.Schema(
 
     preferredSchedule: { type: String, trim: true },
 
+    // The file name of the profile picture in the upload folder, not the picture itself.
+    // select: false leaves it out of queries unless they ask for it.
+    photoKey: { type: String, trim: true, maxlength: 100, select: false },
+
     status: {
       type: String,
       enum: ["pending_consent", "active", "archived"],

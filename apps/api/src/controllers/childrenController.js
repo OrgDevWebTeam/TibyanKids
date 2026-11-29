@@ -1,5 +1,6 @@
 import Child from "../Models/Child.js";
 import { findMyChild } from "../utils/findMyChild.js";
+import { discardChildPhoto } from "../utils/childPhotos.js";
 
 export async function createChild(req, res) {
   const child = await Child.create({
@@ -51,6 +52,7 @@ export async function archiveChild(req, res) {
 
   child.status = "archived";
   await child.save();
+  await discardChildPhoto(child._id);
 
   res.status(200).json({ status: "success", child });
 }

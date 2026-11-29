@@ -4,6 +4,7 @@ import ConsentRecord from "../Models/ConsentRecord.js";
 import AppError from "../utils/AppError.js";
 import { recordAudit } from "../utils/audit.js";
 import { auditIfOtherFamily } from "../utils/auditCrossFamily.js";
+import { discardChildPhoto } from "../utils/childPhotos.js";
 
 export async function createConsent(req, res) {
   const { childId, status, policyVersion } = req.body;
@@ -66,6 +67,9 @@ export async function createConsent(req, res) {
   } finally {
     await session.endSession();
   }
+
+  // After the transaction: a deleted file cannot be brought back if the transaction is cancelled
+  if (status === "withdrawn") await discardChildPhoto(child._id);
 
   res.status(201).json({
     status: "success",
