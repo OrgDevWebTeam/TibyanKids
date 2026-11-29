@@ -2,7 +2,8 @@
 
 - **Project:** Tibyan Kids
 - **Owner:** Ismail (AI 2: data, tajweed and evaluation)
-- **Version:** v1.4, 2026-11-23 (§4.2: the teacher's review labels, from the practice-flow doc)
+- **Version:** v1.5, 2026-11-29 (§3: pointer to the Arabic words stage messages; §5.9 to §5.11).
+  v1.4 was 2026-11-23 (§4.2: the teacher's review labels, from the practice-flow doc)
 - **Scope:** the five prototype surahs (Al-Fatiha, Al-Ikhlas, Al-Falaq, An-Nas, Al-Kawthar)
 - **Based on:** CRS v3.0 (§5.3 and §5.4, FR-QUR-003..008, VAL-006, VAL-013, VAL-014) and
   Architecture v3.0 (§8.3 and §8.4)
@@ -174,6 +175,11 @@ Writing rules:
 
 Every message will later need an audio file id, in Arabic and in English, in the script library.
 
+These are the recitation messages, and the rules above stay as they are for them. The Arabic words
+stage has its own wording, confirmed by Ismail, most of it in a male and a female form, in
+`docs/ai/arabic-word-stage-feedback.md`; it is not in `safe_messages_v1_1.json` yet (that document,
+§8).
+
 ---
 
 ## 4. Teacher escalation rules
@@ -222,13 +228,16 @@ An `uncertain` ayah, or a tajweed case the teacher should see, goes to the teach
 
 ## 5. Open items waiting for a decision
 
-| #   | Item                                                                                                                                          | Who decides                                 |
-| :-- | :-------------------------------------------------------------------------------------------------------------------------------------------- | :------------------------------------------ |
-| 5.1 | The attempt-limit change request (§4.1)                                                                                                       | Mohammad + Ahmad                            |
-| 5.2 | Approving `ERR_PRON_MADD_ASLI_SHORT` and the example مَٰلِكِ → مَلِكِ                                                                         | Qualified religious reviewer (O-04 / OD-07) |
-| 5.3 | The expected madd lengths (muaalem settings), suited to children's tolerance                                                                  | Ismail + Qussai + religious reviewer        |
-| 5.4 | The targeted rules per lesson (§2.1)                                                                                                          | Ismail + religious reviewer                 |
-| 5.5 | The policy for extra words, repeats and restarts                                                                                              | Mohammad                                    |
-| 5.6 | The final confidence threshold, by category and level                                                                                         | Week 4, then week 7 (O-02)                  |
-| 5.7 | quran-muaalem licence: settled, QML 1.0. Version pinned (`quran-muaalem==0.3.0` in `services/ai/requirements-gpu.txt`)                        | Qussai                                      |
-| 5.8 | Maximum length: 30 s of reading itself, recordings up to 60 s, result `quality: too_long` (changed 2026-11-15, waiting for Ismail's approval) | Qussai                                      |
+| #    | Item                                                                                                                                                                                                                                                       | Who decides                                 |
+| :--- | :--------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | :------------------------------------------ |
+| 5.1  | The attempt-limit change request (§4.1)                                                                                                                                                                                                                    | Mohammad + Ahmad                            |
+| 5.2  | Approving `ERR_PRON_MADD_ASLI_SHORT` and the example مَٰلِكِ → مَلِكِ                                                                                                                                                                                      | Qualified religious reviewer (O-04 / OD-07) |
+| 5.3  | The expected madd lengths (muaalem settings), suited to children's tolerance                                                                                                                                                                               | Ismail + Qussai + religious reviewer        |
+| 5.4  | The targeted rules per lesson (§2.1)                                                                                                                                                                                                                       | Ismail + religious reviewer                 |
+| 5.5  | The policy for extra words, repeats and restarts                                                                                                                                                                                                           | Mohammad                                    |
+| 5.6  | The final confidence threshold, by category and level                                                                                                                                                                                                      | Week 4, then week 7 (O-02)                  |
+| 5.7  | quran-muaalem licence: settled, QML 1.0. Version pinned (`quran-muaalem==0.3.0` in `services/ai/requirements-gpu.txt`)                                                                                                                                     | Qussai                                      |
+| 5.8  | Maximum length: 30 s of reading itself, recordings up to 60 s, result `quality: too_long` (changed 2026-11-15, waiting for Ismail's approval)                                                                                                              | Qussai                                      |
+| 5.9  | Spoken gender in `FEEDBACK_TEACHER_REVIEW` and `FEEDBACK_RETRY_LIMIT_MOVE_ON` (معلمك, تلاوتك): neutral when written, male or female when recorded                                                                                                          | Ismail                                      |
+| 5.10 | Writing rules 1, 2 and 6 and the Arabic words stage: rule 1 has a narrow exception for that stage only; rules 2 and 6 are unchanged (`docs/ai/arabic-word-stage-feedback.md` §6)                                                                           | Ismail (decided)                            |
+| 5.11 | Ismail's decisions that also concern the Qur'an path: strict matching, one retry then the teacher, a 30 s recording, the delayed message (`docs/ai/arabic-word-stage-feedback.md` §1.1 and §1.3). §1.2, §2, §4 and §4.1 above are unchanged until approved | Mohammad, after Qussai's technical review   |
