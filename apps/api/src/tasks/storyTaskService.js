@@ -1,14 +1,14 @@
-// Story mission packages (FR-STORY-001, API-006): a Content Admin links a story to its family mission,
-// publishes the package once it is complete, and a child gets the mission of a story they may see.
+// Story task packages (FR-STORY-001, API-006): a Content Admin links a story to its family task,
+// publishes the package once it is complete, and a child gets the task of a story they may see.
 // The rules for "complete" are in contentLinking.js. This file is the only place that touches the
 // database for them.
 import AppError from "../utils/AppError.js";
 import { recordAudit } from "../utils/audit.js";
 import { inTransaction } from "../utils/inTransaction.js";
 import Content from "../Models/Content.js";
-import StoryMission from "../Models/StoryMission.js";
+import StoryTask from "../Models/StoryTask.js";
 import { eligibleForChild, packageProblems } from "./contentLinking.js";
-import MissionAssignment from "../Models/MissionAssignment.js";
+import TaskAssignment from "../Models/TaskAssignment.js";
 import Progress from "../Models/Progress.js";
 import ConsentRecord from "../Models/ConsentRecord.js";
 
@@ -16,8 +16,8 @@ import ConsentRecord from "../Models/ConsentRecord.js";
 const byId = (id) => ({ _id: { $eq: String(id) } });
 const byStory = (storyId) => ({ storyId: { $eq: String(storyId) } });
 
-// The audit log records a package as a "StoryMission", next to the other content events
-const auditTarget = (pkg) => ({ type: "StoryMission", id: pkg._id });
+// The audit log records a package as a "StoryTask", next to the other content events
+const auditTarget = (pkg) => ({ type: "StoryTask", id: pkg._id });
 
 /** The story, or a 404. A story that is still a draft is fine: the package is prepared meanwhile. */
 async function findStory(storyId) {
@@ -28,21 +28,21 @@ async function findStory(storyId) {
 
 /**
  * Creates the package of a story as a draft, or replaces the content of its draft. `data` is the
- * validated body: { missionId, outcomes, vocabulary, challenge }. Returns { package, created }.
+ * validated body: { taskId, outcomes, vocabulary, challenge }. Returns { package, created }.
  */
 export async function saveDraftPackage({ storyId, user, data }) {
   await findStory(storyId);
 
   try {
     return await inTransaction(async (session) => {
-      const existing = await StoryMission.findOne(byStory(storyId)).session(session);
+      const existing = await StoryTask.findOne(byStory(storyId)).session(session);
 
       if (existing) {
         if (existing.status !== "draft") {
           throw new AppError(409, "Only a draft package can be edited");
         }
         existing.set({
-          missionId: data.missionId,
+          taskId: data.taskId,
           outcomes: data.outcomes,
           vocabulary: data.vocabulary,
         });
@@ -58,7 +58,7 @@ export async function saveDraftPackage({ storyId, user, data }) {
         return { package: existing, created: false };
       }
 
-      const [created] = await StoryMission.create([{ ...data, storyId, createdBy: user._id }], {
+      const [created] = await StoryTask.create([{ ...data, storyId, createdBy: user._id }], {
         session,
       });
       await recordAudit({
@@ -84,18 +84,18 @@ export async function saveDraftPackage({ storyId, user, data }) {
  */
 export async function publishPackage({ storyId, user }) {
   return inTransaction(async (session) => {
-    const pkg = await StoryMission.findOne(byStory(storyId)).session(session);
+    const pkg = await StoryTask.findOne(byStory(storyId)).session(session);
     if (!pkg) throw new AppError(404, "This story has no package");
     if (pkg.status === "published") throw new AppError(409, "This package is already published");
     if (pkg.status === "archived")
       throw new AppError(409, "An archived package cannot be published");
 
-    const [story, mission] = await Promise.all([
+    const [story, task] = await Promise.all([
       Content.findOne(byId(pkg.storyId)).session(session).lean(),
-      Content.findOne(byId(pkg.missionId)).session(session).lean(),
+      Content.findOne(byId(pkg.taskId)).session(session).lean(),
     ]);
 
-    const problems = packageProblems({ story, mission, outcomes: pkg.outcomes });
+    const problems = packageProblems({ story, task, outcomes: pkg.outcomes });
     if (problems.length > 0) return { published: false, problems };
 
     pkg.status = "published";
@@ -113,35 +113,35 @@ export async function publishPackage({ storyId, user }) {
 
 /** The package of a story in any status, for the content team. */
 export async function getPackage(storyId) {
-  const pkg = await StoryMission.findOne(byStory(storyId)).lean();
+  const pkg = await StoryTask.findOne(byStory(storyId)).lean();
   if (!pkg) throw new AppError(404, "This story has no package");
   return pkg;
 }
 
 /**
- * What a child may see of a story's mission (API-006). Returns null (so the caller answers 404)
- * unless the package is published and both the story and the mission are published and suitable
+ * What a child may see of a story's task (API-006). Returns null (so the caller answers 404)
+ * unless the package is published and both the story and the task are published and suitable
  * for the child's age band. `child` is a child the caller has already shown to be in their family.
  */
-export async function missionForStory({ storyId, child }) {
-  const pkg = await StoryMission.findOne({ ...byStory(storyId), status: "published" }).lean();
+export async function taskForStory({ storyId, child }) {
+  const pkg = await StoryTask.findOne({ ...byStory(storyId), status: "published" }).lean();
   if (!pkg) return null;
 
-  const [story, mission] = await Promise.all([
+  const [story, task] = await Promise.all([
     Content.findOne(byId(pkg.storyId)).lean(),
-    Content.findOne(byId(pkg.missionId)).lean(),
+    Content.findOne(byId(pkg.taskId)).lean(),
   ]);
-  if (!eligibleForChild(story, child) || !eligibleForChild(mission, child)) return null;
+  if (!eligibleForChild(story, child) || !eligibleForChild(task, child)) return null;
 
   return {
     story: { id: story._id, title: story.title },
-    mission: {
-      id: mission._id,
-      title: mission.title,
-      description: mission.description,
-      estimatedMinutes: mission.estimatedMinutes,
-      domain: mission.domain,
-      level: mission.level,
+    task: {
+      id: task._id,
+      title: task.title,
+      description: task.description,
+      estimatedMinutes: task.estimatedMinutes,
+      domain: task.domain,
+      level: task.level,
     },
     outcomes: pkg.outcomes,
     vocabulary: pkg.vocabulary,
@@ -153,14 +153,14 @@ export async function missionForStory({ storyId, child }) {
 }
 
 /**
- * A child finishes a story (FR-STORY-002: read the story and receive a real-life mission in one
+ * A child finishes a story (FR-STORY-002: read the story and receive a real-life task in one
  * journey). The completed story is saved as the child's progress, with no score: only taking part is
  * proven, so a client can never inflate the Growth Map. The existing hook on Progress then records
- * the evidence and gives the child a mission (the story's own, if its package is published).
+ * the evidence and gives the child a task (the story's own, if its package is published).
  *
  * `child` is a child the caller has already shown to be in their family. Completing the same story
- * again changes nothing and returns the first result. Returns { progress, created, mission }, where
- * mission is the mission that came with it, or null.
+ * again changes nothing and returns the first result. Returns { progress, created, task }, where
+ * task is the task that came with it, or null.
  */
 export async function completeStory({ child, storyId }) {
   const story = await Content.findOne({ ...byId(storyId), type: "story" }).lean();
@@ -196,33 +196,33 @@ export async function completeStory({ child, storyId }) {
     created = true;
   }
 
-  return { progress, created, mission: await missionOfProgress(child, progress) };
+  return { progress, created, task: await taskOfProgress(child, progress) };
 }
 
-// The mission that completing this progress gave the child, or null
-async function missionOfProgress(child, progress) {
-  const assignment = await MissionAssignment.findOne({
+// The task that completing this progress gave the child, or null
+async function taskOfProgress(child, progress) {
+  const assignment = await TaskAssignment.findOne({
     childId: child._id,
     sourceProgressId: progress._id,
   }).lean();
   if (!assignment) return null;
 
-  const mission = await Content.findById(assignment.missionId)
+  const task = await Content.findById(assignment.taskId)
     .select("title description estimatedMinutes domain level")
     .lean();
-  if (!mission) return null;
+  if (!task) return null;
 
   return {
     assignmentId: assignment._id,
     expiresAt: assignment.expiresAt,
     reasonRule: assignment.reasonRule ?? null,
-    mission: {
-      id: mission._id,
-      title: mission.title,
-      description: mission.description,
-      estimatedMinutes: mission.estimatedMinutes,
-      domain: mission.domain,
-      level: mission.level,
+    task: {
+      id: task._id,
+      title: task.title,
+      description: task.description,
+      estimatedMinutes: task.estimatedMinutes,
+      domain: task.domain,
+      level: task.level,
     },
   };
 }

@@ -41,7 +41,7 @@ The API keeps some database reads in its own memory for a short time.
 
 ### Rules
 
-Never cache child, family, mission, growth, consent, admin or login data. A new write path for competencies or published content must call `clear()`.
+Never cache child, family, task, growth, consent, admin or login data. A new write path for competencies or published content must call `clear()`.
 
 ## Limitations
 

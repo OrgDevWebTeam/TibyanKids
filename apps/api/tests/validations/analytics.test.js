@@ -18,13 +18,13 @@ const samples = {
   guardian_verified: {},
   child_created: {},
   baseline_completed: {},
-  first_mission_started: { missionType: "story" },
+  first_task_started: { taskType: "story" },
   session_started: {},
-  mission_started: { missionType: "family" },
-  mission_completed: { missionType: "story", durationSeconds: 300 },
+  task_started: { taskType: "family" },
+  task_completed: { taskType: "story", durationSeconds: 300 },
   story_viewed: { storyId: "story-1" },
-  story_mission_started: { storyId: "story-1" },
-  family_mission_assigned: { missionId: "mission-1" },
+  story_task_started: { storyId: "story-1" },
+  family_task_assigned: { taskId: "task-1" },
   parent_observation_recorded: { status: "independent" },
   growth_evidence_recorded: { domain: "quran", sourceType: "activity" },
   next_goal_completed: { domain: "arabic" },
@@ -126,7 +126,7 @@ describe("analytics event schema (CRS Section 12)", () => {
     const bad = [
       ["quran_attempt_submitted", { surah: 115, ayah: 1, isRepeat: false }],
       ["quran_attempt_submitted", { surah: 1, ayah: 0, isRepeat: false }],
-      ["mission_completed", { missionType: "story", durationSeconds: -1 }],
+      ["task_completed", { taskType: "story", durationSeconds: -1 }],
       ["quran_review_completed", { turnaroundHours: 721 }],
     ];
     for (const [name, properties] of bad) {

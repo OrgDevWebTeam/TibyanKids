@@ -28,8 +28,8 @@ The four diagrams below show the same tables in more detail. A lighter table is 
 
 - **Versions.** Every version of a piece of content has the same `rootId` (the first version). `previousVersion` points at the one it was made from. `(rootId, version)` is unique.
 - **Competencies.** A piece of content lists the competencies it trains. This is a many-to-many link stored as an array of ids.
-- **Review.** Missions and Quran tasks always need a `reviewedBy` and an `approvedAt` before they can be published, and the reviewer cannot be the creator.
-- **Story packages.** A `StoryMission` links one story to its family mission and holds the learning outcomes, the vocabulary and a decision challenge. `storyId` is unique: one package per story. One mission can serve several stories. The challenge stores no correct answer. See `story-missions.md`.
+- **Review.** Family tasks (type `task`) and Quran tasks always need a `reviewedBy` and an `approvedAt` before they can be published, and the reviewer cannot be the creator.
+- **Story packages.** A `StoryTask` links one story to its family task and holds the learning outcomes, the vocabulary and a decision challenge. `storyId` is unique: one package per story. One task can serve several stories. The challenge stores no correct answer. See `story-tasks.md`.
 
 ## 3. Learning and growth
 
@@ -44,31 +44,31 @@ The four diagrams below show the same tables in more detail. A lighter table is 
 
 ![The family loop](erd/erd-loop.svg)
 
-- **One mission per lesson.** `(childId, sourceProgressId)` is unique, so one completed lesson triggers one mission.
-- **One observation and one reflection per mission.** `assignmentId` is unique in both. A repeated request with the same `clientObservationId` is recognised and not saved twice.
+- **One task per lesson.** `(childId, sourceProgressId)` is unique, so one completed lesson triggers one task.
+- **One observation and one reflection per task.** `assignmentId` is unique in both. A repeated request with the same `clientObservationId` is recognised and not saved twice.
 - **From observation to evidence.** An observation of `independent` or `reminder` becomes an `EvidenceEvent` with the lightest weight. `not_observed` creates no evidence.
-- **No stored status.** A mission's status (pending, completed or expired) is worked out from `completedAt` and `expiresAt`.
+- **No stored status.** A task's status (pending, completed or expired) is worked out from `completedAt` and `expiresAt`.
 
 ## Rules the database enforces
 
 These are unique indexes, so even a bug in the code cannot create a duplicate.
 
-| Collection          | Unique on                                              | Why                                           |
-| ------------------- | ------------------------------------------------------ | --------------------------------------------- |
-| `User`              | `email`                                                | One account per email                         |
-| `Family`            | `parentId`                                             | One family per parent                         |
-| `Competency`        | `code`                                                 | A stable code for each competency             |
-| `Content`           | `rootId` + `version`                                   | One record per version                        |
-| `StoryMission`      | `storyId`                                              | One package per story                         |
-| `Progress`          | `childId` + `contentId`                                | One progress record per child and content     |
-| `Assessment`        | `childId` + `domain` + `kind`                          | One assessment of each kind per domain        |
-| `QuranAttempt`      | `childId` + `clientAttemptId`                          | A repeated upload is the same attempt         |
-| `EvidenceEvent`     | `sourceType` + `sourceId` + `competencyId`             | The same source never counts twice            |
-| `GrowthState`       | `childId` + `competencyId`                             | One state per child and competency            |
-| `MissionAssignment` | `childId` + `sourceProgressId`                         | One mission per completed lesson              |
-| `ParentObservation` | `assignmentId`, and `familyId` + `clientObservationId` | One observation per mission, and safe retries |
-| `ChildReflection`   | `assignmentId`                                         | One reflection per mission                    |
-| `TeacherAssignment` | `teacherId` + `childId`                                | One assignment per teacher and child          |
+| Collection          | Unique on                                              | Why                                        |
+| ------------------- | ------------------------------------------------------ | ------------------------------------------ |
+| `User`              | `email`                                                | One account per email                      |
+| `Family`            | `parentId`                                             | One family per parent                      |
+| `Competency`        | `code`                                                 | A stable code for each competency          |
+| `Content`           | `rootId` + `version`                                   | One record per version                     |
+| `StoryTask`         | `storyId`                                              | One package per story                      |
+| `Progress`          | `childId` + `contentId`                                | One progress record per child and content  |
+| `Assessment`        | `childId` + `domain` + `kind`                          | One assessment of each kind per domain     |
+| `QuranAttempt`      | `childId` + `clientAttemptId`                          | A repeated upload is the same attempt      |
+| `EvidenceEvent`     | `sourceType` + `sourceId` + `competencyId`             | The same source never counts twice         |
+| `GrowthState`       | `childId` + `competencyId`                             | One state per child and competency         |
+| `TaskAssignment`    | `childId` + `sourceProgressId`                         | One task per completed lesson              |
+| `ParentObservation` | `assignmentId`, and `familyId` + `clientObservationId` | One observation per task, and safe retries |
+| `ChildReflection`   | `assignmentId`                                         | One reflection per task                    |
+| `TeacherAssignment` | `teacherId` + `childId`                                | One assignment per teacher and child       |
 
 ## Files and how to change the diagram
 

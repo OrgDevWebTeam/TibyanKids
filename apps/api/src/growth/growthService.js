@@ -15,8 +15,8 @@ import {
   resultForActivityScore,
   resultForAssessmentLevel,
 } from "./growthRules.js";
-import MissionAssignment from "../Models/MissionAssignment.js";
-import { OBSERVATION_RESULT } from "../missions/familyLoopRules.js";
+import TaskAssignment from "../Models/TaskAssignment.js";
+import { OBSERVATION_RESULT } from "../tasks/familyLoopRules.js";
 
 const inSession = (query, session) => (session ? query.session(session) : query);
 
@@ -134,7 +134,7 @@ export async function recordAssessmentEvidence(assessment, { session } = {}) {
 }
 
 /**
- * A parent's observation of a home mission is evidence for every active competency of that mission
+ * A parent's observation of a home task is evidence for every active competency of that task
  * (FR-FAM-002, FR-FAM-004, FR-GRW-001). "Not observed" is no evidence at all. Returns the evidence that was
  * recorded, as a list of { evidence, state }.
  */
@@ -142,19 +142,16 @@ export async function recordObservationEvidence(observation, { session } = {}) {
   if (!Object.hasOwn(OBSERVATION_RESULT, observation.status)) return [];
 
   const assignment = await inSession(
-    MissionAssignment.findById(observation.assignmentId).select("missionId"),
+    TaskAssignment.findById(observation.assignmentId).select("taskId"),
     session,
   );
   if (!assignment) return [];
 
-  const mission = await inSession(
-    Content.findById(assignment.missionId).select("competencies"),
-    session,
-  );
-  if (!mission || mission.competencies.length === 0) return [];
+  const task = await inSession(Content.findById(assignment.taskId).select("competencies"), session);
+  if (!task || task.competencies.length === 0) return [];
 
   const competencies = await inSession(
-    Competency.find({ _id: { $in: mission.competencies }, active: true })
+    Competency.find({ _id: { $in: task.competencies }, active: true })
       .select("_id")
       .lean(),
     session,

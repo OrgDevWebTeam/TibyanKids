@@ -1,15 +1,15 @@
-// A story turned into a learning mission package (FR-STORY-001, CRS section 8: StoryMission).
-// It links one story (a Content of type "story") to one family mission (a Content of type "mission")
+// A story turned into a learning task package (FR-STORY-001, CRS section 8: StoryTask).
+// It links one story (a Content of type "story") to one family task (a Content of type "task")
 // and holds what the package adds to them: the learning outcomes, the vocabulary and the decision
-// challenge. The rules for when a package may be published are in missions/contentLinking.js.
+// challenge. The rules for when a package may be published are in tasks/contentLinking.js.
 import mongoose from "mongoose";
 import Content from "./Content.js";
-import { LINK_RULES } from "../missions/contentLinking.js";
+import { LINK_RULES } from "../tasks/contentLinking.js";
 
-export const STORY_MISSION_STATUSES = ["draft", "published", "archived"];
+export const STORY_TASK_STATUSES = ["draft", "published", "archived"];
 
 // How big each part may be. These are field sizes, not product rules.
-export const STORY_MISSION_LIMITS = Object.freeze({
+export const STORY_TASK_LIMITS = Object.freeze({
   outcomes: 10,
   outcomeLength: 200,
   vocabulary: 30,
@@ -27,12 +27,12 @@ const maxItems = (max, label) => ({
 
 const vocabularySchema = new mongoose.Schema(
   {
-    word: { type: String, required: true, trim: true, maxlength: STORY_MISSION_LIMITS.wordLength },
+    word: { type: String, required: true, trim: true, maxlength: STORY_TASK_LIMITS.wordLength },
     meaning: {
       type: String,
       required: true,
       trim: true,
-      maxlength: STORY_MISSION_LIMITS.meaningLength,
+      maxlength: STORY_TASK_LIMITS.meaningLength,
     },
   },
   { _id: false },
@@ -44,13 +44,13 @@ const optionSchema = new mongoose.Schema(
       type: String,
       required: true,
       trim: true,
-      maxlength: STORY_MISSION_LIMITS.optionLength,
+      maxlength: STORY_TASK_LIMITS.optionLength,
     },
   },
   { _id: false },
 );
 
-const storyMissionSchema = new mongoose.Schema(
+const storyTaskSchema = new mongoose.Schema(
   {
     // The story. It cannot be changed: a package belongs to one story.
     storyId: {
@@ -60,31 +60,31 @@ const storyMissionSchema = new mongoose.Schema(
       immutable: true,
     },
 
-    // The family mission the child gets after the story. It can change while the package is a draft.
-    missionId: { type: mongoose.Schema.Types.ObjectId, ref: "Content", required: true },
+    // The family task the child gets after the story. It can change while the package is a draft.
+    taskId: { type: mongoose.Schema.Types.ObjectId, ref: "Content", required: true },
 
     // What the child should understand after the story, one short sentence each
     outcomes: {
-      type: [{ type: String, trim: true, maxlength: STORY_MISSION_LIMITS.outcomeLength }],
-      validate: maxItems(STORY_MISSION_LIMITS.outcomes, "learning outcomes"),
+      type: [{ type: String, trim: true, maxlength: STORY_TASK_LIMITS.outcomeLength }],
+      validate: maxItems(STORY_TASK_LIMITS.outcomes, "learning outcomes"),
     },
 
     // Words the story teaches
     vocabulary: {
       type: [vocabularySchema],
-      validate: maxItems(STORY_MISSION_LIMITS.vocabulary, "vocabulary words"),
+      validate: maxItems(STORY_TASK_LIMITS.vocabulary, "vocabulary words"),
     },
 
     // The decision challenge: a question and a few choices
     challenge: {
-      prompt: { type: String, trim: true, maxlength: STORY_MISSION_LIMITS.promptLength },
+      prompt: { type: String, trim: true, maxlength: STORY_TASK_LIMITS.promptLength },
       options: {
         type: [optionSchema],
-        validate: maxItems(STORY_MISSION_LIMITS.options, "challenge options"),
+        validate: maxItems(STORY_TASK_LIMITS.options, "challenge options"),
       },
     },
 
-    status: { type: String, enum: STORY_MISSION_STATUSES, default: "draft" },
+    status: { type: String, enum: STORY_TASK_STATUSES, default: "draft" },
 
     createdBy: {
       type: mongoose.Schema.Types.ObjectId,
@@ -100,7 +100,7 @@ const storyMissionSchema = new mongoose.Schema(
   { timestamps: true },
 );
 
-// The story and the mission must exist and be the right kind of content. Whether they may be linked
+// The story and the task must exist and be the right kind of content. Whether they may be linked
 // (published, same age band, shared competency) is decided when the package is published.
 async function assertKind(doc, path, type) {
   const found = await Content.findOne({ _id: { $eq: doc[path] } }).select("type");
@@ -111,14 +111,14 @@ async function assertKind(doc, path, type) {
   }
 }
 
-storyMissionSchema.pre("validate", async function () {
+storyTaskSchema.pre("validate", async function () {
   if (this.isNew && this.storyId) await assertKind(this, "storyId", "story");
-  if ((this.isNew || this.isModified("missionId")) && this.missionId) {
-    await assertKind(this, "missionId", "mission");
+  if ((this.isNew || this.isModified("taskId")) && this.taskId) {
+    await assertKind(this, "taskId", "task");
   }
 });
 
-storyMissionSchema.pre("validate", function () {
+storyTaskSchema.pre("validate", function () {
   // A safety net: a published package always has its learning outcomes
   if (this.status === "published") {
     const written = this.outcomes.filter((outcome) => outcome && outcome.trim());
@@ -139,9 +139,9 @@ storyMissionSchema.pre("validate", function () {
 });
 
 // One package per story
-storyMissionSchema.index({ storyId: 1 }, { unique: true });
-// Finding the packages that use a mission
-storyMissionSchema.index({ missionId: 1 });
+storyTaskSchema.index({ storyId: 1 }, { unique: true });
+// Finding the packages that use a task
+storyTaskSchema.index({ taskId: 1 });
 
-const StoryMission = mongoose.model("StoryMission", storyMissionSchema);
-export default StoryMission;
+const StoryTask = mongoose.model("StoryTask", storyTaskSchema);
+export default StoryTask;

@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import mongoose from "mongoose";
 import Family from "../../src/Models/Family.js";
 import Child from "../../src/Models/Child.js";
-import MissionAssignment from "../../src/Models/MissionAssignment.js";
+import TaskAssignment from "../../src/Models/TaskAssignment.js";
 import ParentObservation from "../../src/Models/ParentObservation.js";
 import ChildReflection from "../../src/Models/ChildReflection.js";
 import { connectTestDb, clearTestDb, disconnectTestDb } from "../helpers/db.js";
@@ -22,7 +22,7 @@ const makeChild = (family, status = "active") =>
 const assignmentFor = (child, overrides = {}) => ({
   familyId: child.familyId,
   childId: child._id,
-  missionId: newId(),
+  taskId: newId(),
   ...overrides,
 });
 
@@ -36,14 +36,14 @@ const rejectsWith = (promise, field) =>
 describe("family loop models (FR-FAM-001 to FR-FAM-003)", () => {
   before(async () => {
     await connectTestDb();
-    await Promise.all([MissionAssignment.init(), ParentObservation.init(), ChildReflection.init()]);
+    await Promise.all([TaskAssignment.init(), ParentObservation.init(), ChildReflection.init()]);
   });
   after(disconnectTestDb);
   beforeEach(clearTestDb);
 
   it("an assignment gets its expiry date from the rules, 7 days after it is assigned", async () => {
     const child = await makeChild(await makeFamily());
-    const a = await MissionAssignment.create(assignmentFor(child));
+    const a = await TaskAssignment.create(assignmentFor(child));
     const days = (a.expiresAt - a.assignedAt) / (24 * 60 * 60 * 1000);
     assert.equal(days, 7);
   });
@@ -52,29 +52,29 @@ describe("family loop models (FR-FAM-001 to FR-FAM-003)", () => {
     const child = await makeChild(await makeFamily());
     const other = await makeFamily();
     await rejectsWith(
-      MissionAssignment.create(assignmentFor(child, { familyId: other._id })),
+      TaskAssignment.create(assignmentFor(child, { familyId: other._id })),
       "familyId",
     );
   });
 
   it("refuses an assignment for a child that is not active", async () => {
     const child = await makeChild(await makeFamily(), "pending_consent");
-    await rejectsWith(MissionAssignment.create(assignmentFor(child)), "childId");
+    await rejectsWith(TaskAssignment.create(assignmentFor(child)), "childId");
   });
 
-  it("one completed lesson triggers only one mission for a child", async () => {
+  it("one completed lesson triggers only one task for a child", async () => {
     const child = await makeChild(await makeFamily());
     const sourceProgressId = newId();
-    await MissionAssignment.create(assignmentFor(child, { sourceProgressId }));
+    await TaskAssignment.create(assignmentFor(child, { sourceProgressId }));
     await assert.rejects(
-      MissionAssignment.create(assignmentFor(child, { sourceProgressId })),
+      TaskAssignment.create(assignmentFor(child, { sourceProgressId })),
       (err) => err.code === 11000,
     );
   });
 
-  it("saves an observation and refuses a second one for the same mission", async () => {
+  it("saves an observation and refuses a second one for the same task", async () => {
     const child = await makeChild(await makeFamily());
-    const a = await MissionAssignment.create(assignmentFor(child));
+    const a = await TaskAssignment.create(assignmentFor(child));
     const observation = {
       familyId: child.familyId,
       childId: child._id,
@@ -88,7 +88,7 @@ describe("family loop models (FR-FAM-001 to FR-FAM-003)", () => {
 
   it("refuses an unknown observation status and a note that is too long", async () => {
     const child = await makeChild(await makeFamily());
-    const a = await MissionAssignment.create(assignmentFor(child));
+    const a = await TaskAssignment.create(assignmentFor(child));
     const base = {
       familyId: child.familyId,
       childId: child._id,
@@ -104,7 +104,7 @@ describe("family loop models (FR-FAM-001 to FR-FAM-003)", () => {
 
   it("an observation cannot be edited afterwards", async () => {
     const child = await makeChild(await makeFamily());
-    const a = await MissionAssignment.create(assignmentFor(child));
+    const a = await TaskAssignment.create(assignmentFor(child));
     const o = await ParentObservation.create({
       familyId: child.familyId,
       childId: child._id,
@@ -120,7 +120,7 @@ describe("family loop models (FR-FAM-001 to FR-FAM-003)", () => {
 
   it("a reflection must be one of the fixed choices", async () => {
     const child = await makeChild(await makeFamily());
-    const a = await MissionAssignment.create(assignmentFor(child));
+    const a = await TaskAssignment.create(assignmentFor(child));
     const base = { familyId: child.familyId, childId: child._id, assignmentId: a._id };
     await rejectsWith(ChildReflection.create({ ...base, choice: "I hate it" }), "choice");
     await ChildReflection.create({ ...base, choice: "proud" });

@@ -1,6 +1,6 @@
-// The family loop (FR-FAM-001 to FR-FAM-003): a mission is assigned to a child, a parent observes it,
-// the child reflects on it. The rules are in familyLoopRules.js, the choice of mission is in
-// selectMission.js (ADR-0008). This file is the only place that touches the database for it.
+// The family loop (FR-FAM-001 to FR-FAM-003): a task is assigned to a child, a parent observes it,
+// the child reflects on it. The rules are in familyLoopRules.js, the choice of task is in
+// selectTask.js (ADR-0008). This file is the only place that touches the database for it.
 import AppError from "../utils/AppError.js";
 import Child from "../Models/Child.js";
 import { inTransaction } from "../utils/inTransaction.js";
@@ -8,9 +8,9 @@ import ChildReflection from "../Models/ChildReflection.js";
 import Competency from "../Models/Competency.js";
 import Content from "../Models/Content.js";
 import GrowthState from "../Models/GrowthState.js";
-import MissionAssignment from "../Models/MissionAssignment.js";
+import TaskAssignment from "../Models/TaskAssignment.js";
 import ParentObservation from "../Models/ParentObservation.js";
-import StoryMission from "../Models/StoryMission.js";
+import StoryTask from "../Models/StoryTask.js";
 import { recordObservationEvidence } from "../growth/growthService.js";
 import {
   FAMILY_LOOP_RULES,
@@ -18,30 +18,30 @@ import {
   competencyStatusFromGrowth,
 } from "./familyLoopRules.js";
 import { eligibleForChild } from "./contentLinking.js";
-import { selectMission, toMissionInput } from "./selectMission.js";
+import { selectTask, toTaskInput } from "./selectTask.js";
 
-const RECENT_MISSIONS_LOOKED_AT = 20;
-// The reason written on a mission that a story's package linked, instead of a rule's choice
+const RECENT_TASKS_LOOKED_AT = 20;
+// The reason written on a task that a story's package linked, instead of a rule's choice
 export const STORY_LINK_REASON = "RULE_STORY_LINK";
 
 const inSession = (query, session) => (session ? query.session(session) : query);
 
 // The assignment, but only if it belongs to this child in this family
 async function findAssignment(child, assignmentId) {
-  const assignment = await MissionAssignment.findOne({
+  const assignment = await TaskAssignment.findOne({
     // A request value is turned into text, and compared as a value only (never as an operator)
     _id: { $eq: String(assignmentId) },
     childId: child._id,
     familyId: child.familyId,
   });
-  if (!assignment) throw new AppError(404, "Mission not found");
+  if (!assignment) throw new AppError(404, "Task not found");
   return assignment;
 }
 
-// A child never has more open missions than the rules allow
-async function hasRoomForAnotherMission(child, session) {
+// A child never has more open tasks than the rules allow
+async function hasRoomForAnotherTask(child, session) {
   const open = await inSession(
-    MissionAssignment.countDocuments({
+    TaskAssignment.countDocuments({
       childId: child._id,
       completedAt: null,
       expiresAt: { $gt: new Date() },
@@ -52,23 +52,23 @@ async function hasRoomForAnotherMission(child, session) {
 }
 
 /**
- * Gives the child a new mission, chosen by selectMission. Returns the assignment, or null when
- * there is nothing to give: too many open missions, no suitable published mission, or this
+ * Gives the child a new task, chosen by selectTask. Returns the assignment, or null when
+ * there is nothing to give: too many open tasks, no suitable published task, or this
  * source (a completed lesson) already led to one.
  */
-export async function assignMission(child, { sourceProgressId, session } = {}) {
+export async function assignTask(child, { sourceProgressId, session } = {}) {
   if (!child.ageBand) return null;
 
-  if (!(await hasRoomForAnotherMission(child, session))) return null;
+  if (!(await hasRoomForAnotherTask(child, session))) return null;
 
-  const missions = await inSession(
-    Content.find({ type: "mission", status: "published", ageBand: child.ageBand }).lean(),
+  const tasks = await inSession(
+    Content.find({ type: "task", status: "published", ageBand: child.ageBand }).lean(),
     session,
   );
-  if (missions.length === 0) return null;
+  if (tasks.length === 0) return null;
 
   // Competency ids to codes, and the child's status for each code
-  const competencyIds = [...new Set(missions.flatMap((m) => m.competencies.map(String)))];
+  const competencyIds = [...new Set(tasks.flatMap((m) => m.competencies.map(String)))];
   const competencies = await inSession(
     Competency.find({ _id: { $in: competencyIds } })
       .select("code")
@@ -88,30 +88,30 @@ export async function assignMission(child, { sourceProgressId, session } = {}) {
   }
 
   const recent = await inSession(
-    MissionAssignment.find({ childId: child._id })
+    TaskAssignment.find({ childId: child._id })
       .sort({ assignedAt: -1 })
-      .limit(RECENT_MISSIONS_LOOKED_AT)
-      .select("missionId")
+      .limit(RECENT_TASKS_LOOKED_AT)
+      .select("taskId")
       .lean(),
     session,
   );
 
-  const choice = selectMission({
+  const choice = selectTask({
     ageBand: child.ageBand,
     levels: { quran: child.quranLevel, arabic: child.arabicLevel },
     competencyStatus,
-    missions: missions.map((m) => toMissionInput(m, codeById)),
-    recentMissionIds: recent.map((r) => String(r.missionId)),
+    tasks: tasks.map((m) => toTaskInput(m, codeById)),
+    recentTaskIds: recent.map((r) => String(r.taskId)),
   });
   if (!choice.contentId) return null;
 
   try {
-    const [assignment] = await MissionAssignment.create(
+    const [assignment] = await TaskAssignment.create(
       [
         {
           familyId: child.familyId,
           childId: child._id,
-          missionId: choice.contentId,
+          taskId: choice.contentId,
           sourceProgressId,
           reasonRule: choice.reasonRule,
         },
@@ -120,34 +120,34 @@ export async function assignMission(child, { sourceProgressId, session } = {}) {
     );
     return assignment;
   } catch (error) {
-    if (error.code === 11000) return null; // this source already led to a mission
+    if (error.code === 11000) return null; // this source already led to a task
     throw error;
   }
 }
 
 /**
- * The mission that a published package links to a story (FR-FAM-001, FR-STORY-001). Returns the
- * assignment, or null when there is no usable link: no published package, a mission that does not
- * suit the child, a mission the child already has open, or no room for another mission. The caller
- * then lets the rules choose a mission instead.
+ * The task that a published package links to a story (FR-FAM-001, FR-STORY-001). Returns the
+ * assignment, or null when there is no usable link: no published package, a task that does not
+ * suit the child, a task the child already has open, or no room for another task. The caller
+ * then lets the rules choose a task instead.
  */
-async function assignLinkedMission(child, story, { sourceProgressId, session }) {
+async function assignLinkedTask(child, story, { sourceProgressId, session }) {
   const link = await inSession(
-    StoryMission.findOne({ storyId: story._id, status: "published" }).lean(),
+    StoryTask.findOne({ storyId: story._id, status: "published" }).lean(),
     session,
   );
   if (!link) return null;
 
-  const mission = await inSession(Content.findById(link.missionId).lean(), session);
-  if (mission?.type !== "mission") return null;
-  if (!eligibleForChild(mission, child) || !eligibleForChild(story, child)) return null;
-  if (!(await hasRoomForAnotherMission(child, session))) return null;
+  const task = await inSession(Content.findById(link.taskId).lean(), session);
+  if (task?.type !== "task") return null;
+  if (!eligibleForChild(task, child) || !eligibleForChild(story, child)) return null;
+  if (!(await hasRoomForAnotherTask(child, session))) return null;
 
-  // The same mission is not given twice while the child still has it open
+  // The same task is not given twice while the child still has it open
   const alreadyOpen = await inSession(
-    MissionAssignment.exists({
+    TaskAssignment.exists({
       childId: child._id,
-      missionId: mission._id,
+      taskId: task._id,
       completedAt: null,
       expiresAt: { $gt: new Date() },
     }),
@@ -156,12 +156,12 @@ async function assignLinkedMission(child, story, { sourceProgressId, session }) 
   if (alreadyOpen) return null;
 
   try {
-    const [assignment] = await MissionAssignment.create(
+    const [assignment] = await TaskAssignment.create(
       [
         {
           familyId: child.familyId,
           childId: child._id,
-          missionId: mission._id,
+          taskId: task._id,
           sourceProgressId,
           reasonRule: STORY_LINK_REASON,
         },
@@ -170,19 +170,19 @@ async function assignLinkedMission(child, story, { sourceProgressId, session }) 
     );
     return assignment;
   } catch (error) {
-    if (error.code === 11000) return null; // this source already led to a mission
+    if (error.code === 11000) return null; // this source already led to a task
     throw error;
   }
 }
 
 /**
- * A completed lesson or story can lead to a home mission (FR-FAM-001). A story whose package is
- * published gives the mission that package links to; anything else gets the mission the rules
+ * A completed lesson or story can lead to a home task (FR-FAM-001). A story whose package is
+ * published gives the task that package links to; anything else gets the task the rules
  * choose. Returns the assignment, or null when this progress should not lead to one. It checks
  * first, instead of relying on the unique index, so that a repeat never causes an error inside a
  * caller's transaction.
  */
-export async function assignMissionForProgress(progress, { session } = {}) {
+export async function assignTaskForProgress(progress, { session } = {}) {
   const content = await inSession(
     Content.findById(progress.contentId).select("type status ageBand"),
     session,
@@ -190,7 +190,7 @@ export async function assignMissionForProgress(progress, { session } = {}) {
   if (!content || !FAMILY_LOOP_RULES.SOURCE_CONTENT_TYPES.includes(content.type)) return null;
 
   const already = await inSession(
-    MissionAssignment.exists({ childId: progress.childId, sourceProgressId: progress._id }),
+    TaskAssignment.exists({ childId: progress.childId, sourceProgressId: progress._id }),
     session,
   );
   if (already) return null;
@@ -199,27 +199,27 @@ export async function assignMissionForProgress(progress, { session } = {}) {
   if (!child || child.status !== "active") return null;
 
   if (content.type === "story") {
-    const linked = await assignLinkedMission(child, content, {
+    const linked = await assignLinkedTask(child, content, {
       sourceProgressId: progress._id,
       session,
     });
     if (linked) return linked;
   }
 
-  return assignMission(child, { sourceProgressId: progress._id, session });
+  return assignTask(child, { sourceProgressId: progress._id, session });
 }
 
-/** The child's missions, newest first, each with its status and what was said about it. */
-export async function listMissions(child) {
-  const assignments = await MissionAssignment.find({ childId: child._id, familyId: child.familyId })
+/** The child's tasks, newest first, each with its status and what was said about it. */
+export async function listTasks(child) {
+  const assignments = await TaskAssignment.find({ childId: child._id, familyId: child.familyId })
     .sort({ assignedAt: -1 })
     .limit(50)
     .lean();
   if (assignments.length === 0) return [];
 
   const ids = assignments.map((a) => a._id);
-  const [missions, observations, reflections] = await Promise.all([
-    Content.find({ _id: { $in: assignments.map((a) => a.missionId) } })
+  const [tasks, observations, reflections] = await Promise.all([
+    Content.find({ _id: { $in: assignments.map((a) => a.taskId) } })
       .select("title description estimatedMinutes domain level")
       .lean(),
     ParentObservation.find({ assignmentId: { $in: ids } })
@@ -230,12 +230,12 @@ export async function listMissions(child) {
       .lean(),
   ]);
 
-  const missionById = new Map(missions.map((m) => [String(m._id), m]));
+  const taskById = new Map(tasks.map((m) => [String(m._id), m]));
   const observationById = new Map(observations.map((o) => [String(o.assignmentId), o]));
   const reflectionById = new Map(reflections.map((r) => [String(r.assignmentId), r]));
 
   return assignments.map((a) => {
-    const mission = missionById.get(String(a.missionId));
+    const task = taskById.get(String(a.taskId));
     const observation = observationById.get(String(a._id));
     const reflection = reflectionById.get(String(a._id));
     return {
@@ -245,14 +245,14 @@ export async function listMissions(child) {
       expiresAt: a.expiresAt,
       completedAt: a.completedAt ?? null,
       reasonRule: a.reasonRule ?? null,
-      mission: mission
+      task: task
         ? {
-            id: mission._id,
-            title: mission.title,
-            description: mission.description,
-            estimatedMinutes: mission.estimatedMinutes,
-            domain: mission.domain,
-            level: mission.level,
+            id: task._id,
+            title: task.title,
+            description: task.description,
+            estimatedMinutes: task.estimatedMinutes,
+            domain: task.domain,
+            level: task.level,
           }
         : null,
       observation: observation ? { status: observation.status, note: observation.note } : null,
@@ -262,12 +262,12 @@ export async function listMissions(child) {
 }
 
 /**
- * A parent says what they saw. In one transaction: the observation is saved, the mission is
+ * A parent says what they saw. In one transaction: the observation is saved, the task is
  * marked completed and the evidence is recorded (FR-FAM-002). Sending the same
  * clientObservationId again returns the first result instead of saving twice.
  * Returns { observation, evidence, duplicate }.
  */
-export async function observeMission({
+export async function observeTask({
   child,
   assignmentId,
   userId,
@@ -285,7 +285,7 @@ export async function observeMission({
     });
     if (!found) return null;
     if (!found.assignmentId.equals(assignment._id)) {
-      throw new AppError(409, "This clientObservationId was used for another mission");
+      throw new AppError(409, "This clientObservationId was used for another task");
     }
     return { observation: found, evidence: [], duplicate: true };
   };
@@ -294,8 +294,8 @@ export async function observeMission({
   if (repeated) return repeated;
 
   const current = assignmentStatus(assignment);
-  if (current === "completed") throw new AppError(409, "This mission was already observed");
-  if (current === "expired") throw new AppError(409, "This mission has expired");
+  if (current === "completed") throw new AppError(409, "This task was already observed");
+  if (current === "expired") throw new AppError(409, "This task has expired");
 
   try {
     return await inTransaction(async (session) => {
@@ -325,23 +325,23 @@ export async function observeMission({
     // Two requests arrived together: the other one won
     const raced = await existing();
     if (raced) return raced;
-    throw new AppError(409, "This mission was already observed");
+    throw new AppError(409, "This task was already observed");
   }
 }
 
 /**
- * The child says how the mission felt. One reflection per mission, never evidence. Sending the same
+ * The child says how the task felt. One reflection per task, never evidence. Sending the same
  * choice again returns the first reflection (a safe retry); a different choice is refused.
  * Returns { reflection, duplicate }.
  */
-export async function reflectOnMission({ child, assignmentId, choice }) {
+export async function reflectOnTask({ child, assignmentId, choice }) {
   const assignment = await findAssignment(child, assignmentId);
 
   const existing = async () => {
     const found = await ChildReflection.findOne({ assignmentId: assignment._id });
     if (!found) return null;
     if (found.choice !== choice) {
-      throw new AppError(409, "This mission already has a different reflection");
+      throw new AppError(409, "This task already has a different reflection");
     }
     return { reflection: found, duplicate: true };
   };
@@ -350,7 +350,7 @@ export async function reflectOnMission({ child, assignmentId, choice }) {
   if (repeated) return repeated;
 
   if (assignmentStatus(assignment) === "expired") {
-    throw new AppError(409, "This mission has expired");
+    throw new AppError(409, "This task has expired");
   }
 
   try {

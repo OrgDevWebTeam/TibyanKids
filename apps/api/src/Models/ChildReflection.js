@@ -1,7 +1,7 @@
-// How the child felt about a mission (FR-FAM-003). Fixed choices. Never evidence.
+// How the child felt about a task (FR-FAM-003). Fixed choices. Never evidence.
 import mongoose from "mongoose";
 import { assertChildInFamily } from "../utils/assertChildInFamily.js";
-import { REFLECTION_CHOICES } from "../missions/familyLoopRules.js";
+import { REFLECTION_CHOICES } from "../tasks/familyLoopRules.js";
 
 const childReflectionSchema = new mongoose.Schema(
   {
@@ -21,7 +21,7 @@ const childReflectionSchema = new mongoose.Schema(
 
     assignmentId: {
       type: mongoose.Schema.Types.ObjectId,
-      ref: "MissionAssignment",
+      ref: "TaskAssignment",
       required: true,
       immutable: true,
     },
@@ -35,7 +35,7 @@ childReflectionSchema.pre("validate", async function () {
   await assertChildInFamily(this, { requireActive: true });
 });
 
-// One reflection per mission
+// One reflection per task
 childReflectionSchema.index({ assignmentId: 1 }, { unique: true });
 
 const ChildReflection = mongoose.model("ChildReflection", childReflectionSchema);

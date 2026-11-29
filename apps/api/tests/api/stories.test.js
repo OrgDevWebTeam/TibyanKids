@@ -15,7 +15,7 @@ import {
 
 const newId = () => new mongoose.Types.ObjectId();
 
-describe("story mission endpoints (FR-STORY-001, FR-FAM-001, API-006)", () => {
+describe("story task endpoints (FR-STORY-001, FR-FAM-001, API-006)", () => {
   let parent;
   let stranger;
   let child; // nine years old: the 9-11 age band
@@ -26,9 +26,9 @@ describe("story mission endpoints (FR-STORY-001, FR-FAM-001, API-006)", () => {
   let teacher;
   let competency;
   let story;
-  let mission;
+  let task;
 
-  const url = (storyId = story._id) => `/stories/${storyId}/mission`;
+  const url = (storyId = story._id) => `/stories/${storyId}/task`;
   const read = (token, storyId, childId) =>
     api(`${url(storyId)}${childId ? `?childId=${childId}` : ""}`, { token });
   const save = (token, body, storyId) => api(url(storyId), { method: "PUT", token, body });
@@ -48,12 +48,12 @@ describe("story mission endpoints (FR-STORY-001, FR-FAM-001, API-006)", () => {
       competencies: [competency._id],
       createdBy: newId(),
       status: "published",
-      ...(type === "mission" ? { reviewedBy: newId(), approvedAt: new Date() } : {}),
+      ...(type === "task" ? { reviewedBy: newId(), approvedAt: new Date() } : {}),
       ...overrides,
     });
 
   const body = (overrides = {}) => ({
-    missionId: String(mission._id),
+    taskId: String(task._id),
     outcomes: ["The child can explain why telling the truth matters"],
     vocabulary: [{ word: "truthful", meaning: "someone who says what is real" }],
     challenge: {
@@ -81,7 +81,7 @@ describe("story mission endpoints (FR-STORY-001, FR-FAM-001, API-006)", () => {
       name: { ar: "الصدق", en: "Honesty" },
     });
     story = await makeContent("story");
-    mission = await makeContent("mission");
+    task = await makeContent("task");
   });
   after(stopTestApp);
 
@@ -90,7 +90,7 @@ describe("story mission endpoints (FR-STORY-001, FR-FAM-001, API-006)", () => {
     assert.equal((await save(undefined, body())).status, 401);
     assert.equal((await publish(undefined)).status, 401);
 
-    // A parent can read the mission of a story, but not build or publish a package
+    // A parent can read the task of a story, but not build or publish a package
     assert.equal((await save(parent.token, body())).status, 403);
     assert.equal((await publish(parent.token)).status, 403);
     // A reviewer reads packages, but does not build or publish them
@@ -103,7 +103,7 @@ describe("story mission endpoints (FR-STORY-001, FR-FAM-001, API-006)", () => {
   it("refuses a bad package with a 400", async () => {
     const cases = [
       {},
-      body({ missionId: "not-an-id" }),
+      body({ taskId: "not-an-id" }),
       body({ status: "published" }),
       body({ createdBy: String(newId()) }),
       body({ outcomes: [""] }),
@@ -124,9 +124,9 @@ describe("story mission endpoints (FR-STORY-001, FR-FAM-001, API-006)", () => {
     assert.equal((await save(admin.token, body(), lesson._id)).status, 404);
   });
 
-  it("refuses a mission that is not a mission with a 400", async () => {
+  it("refuses a task that is not a task with a 400", async () => {
     const activity = await makeContent("activity");
-    const res = await save(admin.token, body({ missionId: String(activity._id) }));
+    const res = await save(admin.token, body({ taskId: String(activity._id) }));
     assert.equal(res.status, 400);
   });
 
@@ -139,12 +139,12 @@ describe("story mission endpoints (FR-STORY-001, FR-FAM-001, API-006)", () => {
     assert.equal(res.json.package.outcomes.length, 1);
     assert.equal(res.json.package.challenge.options.length, 2);
     assert.equal(
-      await AuditEvent.countDocuments({ action: "content.created", targetType: "StoryMission" }),
+      await AuditEvent.countDocuments({ action: "content.created", targetType: "StoryTask" }),
       1,
     );
   });
 
-  it("a parent does not see the mission while the package is a draft", async () => {
+  it("a parent does not see the task while the package is a draft", async () => {
     assert.equal((await read(parent.token, story._id, child._id)).status, 404);
   });
 
@@ -193,7 +193,7 @@ describe("story mission endpoints (FR-STORY-001, FR-FAM-001, API-006)", () => {
     assert.equal(res.json.package.status, "published");
     assert.ok(res.json.package.publishedAt);
     assert.equal(
-      await AuditEvent.countDocuments({ action: "content.published", targetType: "StoryMission" }),
+      await AuditEvent.countDocuments({ action: "content.published", targetType: "StoryTask" }),
       1,
     );
   });
@@ -209,13 +209,13 @@ describe("story mission endpoints (FR-STORY-001, FR-FAM-001, API-006)", () => {
     assert.equal((await read(admin.token, other._id)).status, 404);
   });
 
-  it("a parent gets the mission of a published story for a child of the right age", async () => {
+  it("a parent gets the task of a published story for a child of the right age", async () => {
     const res = await read(parent.token, story._id, child._id);
 
     assert.equal(res.status, 200);
     assert.equal(res.json.story.id, String(story._id));
-    assert.equal(res.json.mission.id, String(mission._id));
-    assert.equal(res.json.mission.estimatedMinutes, 8);
+    assert.equal(res.json.task.id, String(task._id));
+    assert.equal(res.json.task.estimatedMinutes, 8);
     assert.equal(res.json.outcomes.length, 1);
     assert.equal(res.json.vocabulary[0].word, "truthful");
     assert.equal(res.json.challenge.options.length, 2);
@@ -255,16 +255,16 @@ describe("story mission endpoints (FR-STORY-001, FR-FAM-001, API-006)", () => {
       targetId: strangersChild._id,
     });
     assert.equal(after, before + 1);
-    // The other family cannot read the mission for the first family's child either
+    // The other family cannot read the task for the first family's child either
     assert.equal((await read(stranger.token, story._id, child._id)).status, 404);
     // ...but can for their own
     assert.equal((await read(stranger.token, story._id, strangersChild._id)).status, 200);
   });
 
-  it("a mission that is no longer published disappears for families, at once", async () => {
-    await Content.updateOne({ _id: mission._id }, { $set: { status: "archived" } });
+  it("a task that is no longer published disappears for families, at once", async () => {
+    await Content.updateOne({ _id: task._id }, { $set: { status: "archived" } });
     assert.equal((await read(parent.token, story._id, child._id)).status, 404);
-    await Content.updateOne({ _id: mission._id }, { $set: { status: "published" } });
+    await Content.updateOne({ _id: task._id }, { $set: { status: "published" } });
     assert.equal((await read(parent.token, story._id, child._id)).status, 200);
   });
 });

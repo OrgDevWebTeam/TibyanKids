@@ -1,7 +1,7 @@
 // What a parent saw their child do at home (FR-FAM-002). A fact: it is never edited.
 import mongoose from "mongoose";
 import { assertChildInFamily } from "../utils/assertChildInFamily.js";
-import { FAMILY_LOOP_RULES, OBSERVATION_STATUSES } from "../missions/familyLoopRules.js";
+import { FAMILY_LOOP_RULES, OBSERVATION_STATUSES } from "../tasks/familyLoopRules.js";
 
 const parentObservationSchema = new mongoose.Schema(
   {
@@ -21,7 +21,7 @@ const parentObservationSchema = new mongoose.Schema(
 
     assignmentId: {
       type: mongoose.Schema.Types.ObjectId,
-      ref: "MissionAssignment",
+      ref: "TaskAssignment",
       required: true,
       immutable: true,
     },
@@ -53,7 +53,7 @@ parentObservationSchema.pre("validate", async function () {
   await assertChildInFamily(this, { requireActive: true });
 });
 
-// A mission is observed once
+// A task is observed once
 parentObservationSchema.index({ assignmentId: 1 }, { unique: true });
 // A retry with the same client id is recognised
 parentObservationSchema.index(

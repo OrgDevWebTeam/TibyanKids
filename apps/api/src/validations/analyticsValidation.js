@@ -5,7 +5,7 @@ import { AGE_BANDS, DOMAINS, LANGUAGES } from "../constants/index.js";
 // Every object is strict, so a field that is not listed here is rejected.
 
 const identifier = z.string().regex(/^[a-z0-9][a-z0-9_.-]{0,63}$/);
-const missionType = z.enum(["story", "family"]);
+const taskType = z.enum(["story", "family"]);
 const domain = z.enum(DOMAINS);
 
 const baseShape = {
@@ -25,19 +25,19 @@ const DEFINITIONS = {
   guardian_verified: {},
   child_created: {},
   baseline_completed: {},
-  first_mission_started: { missionType },
+  first_task_started: { taskType },
 
   // Child engagement
   session_started: {},
-  mission_started: { missionType },
-  mission_completed: { missionType, durationSeconds: z.number().int().min(0).max(7200) },
+  task_started: { taskType },
+  task_completed: { taskType, durationSeconds: z.number().int().min(0).max(7200) },
 
   // Story conversion
   story_viewed: { storyId: identifier },
-  story_mission_started: { storyId: identifier },
+  story_task_started: { storyId: identifier },
 
   // Family Loop
-  family_mission_assigned: { missionId: identifier },
+  family_task_assigned: { taskId: identifier },
   parent_observation_recorded: {
     status: z.enum(["independent", "reminder", "not_observed"]),
   },

@@ -1,9 +1,9 @@
-// A home mission given to a child (FR-FAM-001). Created by the system, never by a client.
+// A home task given to a child (FR-FAM-001). Created by the system, never by a client.
 import mongoose from "mongoose";
 import { assertChildInFamily } from "../utils/assertChildInFamily.js";
-import { expiryFor } from "../missions/familyLoopRules.js";
+import { expiryFor } from "../tasks/familyLoopRules.js";
 
-const missionAssignmentSchema = new mongoose.Schema(
+const taskAssignmentSchema = new mongoose.Schema(
   {
     familyId: {
       type: mongoose.Schema.Types.ObjectId,
@@ -19,8 +19,8 @@ const missionAssignmentSchema = new mongoose.Schema(
       immutable: true,
     },
 
-    // The mission (a Content record of type "mission") that was chosen
-    missionId: {
+    // The task (a Content record of type "task") that was chosen
+    taskId: {
       type: mongoose.Schema.Types.ObjectId,
       ref: "Content",
       required: true,
@@ -30,7 +30,7 @@ const missionAssignmentSchema = new mongoose.Schema(
     // The completed lesson or story that triggered it, when there is one
     sourceProgressId: { type: mongoose.Schema.Types.ObjectId, ref: "Progress", immutable: true },
 
-    // Why selectMission chose it (ADR-0008), kept so a parent or reviewer can see the reason
+    // Why selectTask chose it (ADR-0008), kept so a parent or reviewer can see the reason
     reasonRule: { type: String, immutable: true },
 
     assignedAt: { type: Date, default: Date.now, immutable: true },
@@ -44,20 +44,20 @@ const missionAssignmentSchema = new mongoose.Schema(
   { timestamps: true },
 );
 
-missionAssignmentSchema.pre("validate", async function () {
+taskAssignmentSchema.pre("validate", async function () {
   await assertChildInFamily(this, { requireActive: true });
 });
 
-missionAssignmentSchema.pre("validate", function () {
+taskAssignmentSchema.pre("validate", function () {
   if (this.isNew && !this.expiresAt) this.expiresAt = expiryFor(this.assignedAt);
 });
 
-missionAssignmentSchema.index({ familyId: 1, childId: 1, completedAt: 1, expiresAt: 1 });
-// One lesson or story triggers a mission only once for a child
-missionAssignmentSchema.index(
+taskAssignmentSchema.index({ familyId: 1, childId: 1, completedAt: 1, expiresAt: 1 });
+// One lesson or story triggers a task only once for a child
+taskAssignmentSchema.index(
   { childId: 1, sourceProgressId: 1 },
   { unique: true, partialFilterExpression: { sourceProgressId: { $exists: true } } },
 );
 
-const MissionAssignment = mongoose.model("MissionAssignment", missionAssignmentSchema);
-export default MissionAssignment;
+const TaskAssignment = mongoose.model("TaskAssignment", taskAssignmentSchema);
+export default TaskAssignment;

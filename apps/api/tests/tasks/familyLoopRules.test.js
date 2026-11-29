@@ -8,9 +8,9 @@ import {
   assignmentStatus,
   competencyStatusFromGrowth,
   expiryFor,
-} from "../../src/missions/familyLoopRules.js";
+} from "../../src/tasks/familyLoopRules.js";
 import { GROWTH_RULES } from "../../src/growth/growthRules.js";
-import { STATUSES } from "../../src/missions/selectMission.js";
+import { STATUSES } from "../../src/tasks/selectTask.js";
 
 describe("family loop rules: observations", () => {
   it("independent is met and a reminder is partly met", () => {
@@ -65,7 +65,7 @@ describe("family loop rules: assignment status", () => {
   });
 });
 
-describe("family loop rules: growth state to mission selection status", () => {
+describe("family loop rules: growth state to task selection status", () => {
   const assessed = (level) => ({ status: "assessed", level });
 
   it("no state, or not assessed, is not assessed", () => {
@@ -91,7 +91,7 @@ describe("family loop rules: growth state to mission selection status", () => {
     assert.equal(competencyStatusFromGrowth(assessed(0)), "needs_practice");
   });
 
-  it("only returns statuses that the mission selection understands", () => {
+  it("only returns statuses that the task selection understands", () => {
     for (const level of [0, 1, 2, 3, 4, 5]) {
       assert.ok(STATUSES.includes(competencyStatusFromGrowth(assessed(level))));
     }

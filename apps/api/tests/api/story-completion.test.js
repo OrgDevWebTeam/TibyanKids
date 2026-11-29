@@ -5,10 +5,10 @@ import AuditEvent from "../../src/Models/AuditEvent.js";
 import Competency from "../../src/Models/Competency.js";
 import Content from "../../src/Models/Content.js";
 import EvidenceEvent from "../../src/Models/EvidenceEvent.js";
-import MissionAssignment from "../../src/Models/MissionAssignment.js";
+import TaskAssignment from "../../src/Models/TaskAssignment.js";
 import Progress from "../../src/Models/Progress.js";
-import StoryMission from "../../src/Models/StoryMission.js";
-import { STORY_LINK_REASON } from "../../src/missions/missionService.js";
+import StoryTask from "../../src/Models/StoryTask.js";
+import { STORY_LINK_REASON } from "../../src/tasks/taskService.js";
 import {
   startTestApp,
   stopTestApp,
@@ -56,7 +56,7 @@ describe("completing a story (FR-STORY-002, FR-FAM-001)", () => {
       competencies: [competency._id],
       createdBy: newId(),
       status: "published",
-      ...(type === "mission" ? { reviewedBy: newId(), approvedAt: new Date() } : {}),
+      ...(type === "task" ? { reviewedBy: newId(), approvedAt: new Date() } : {}),
       ...overrides,
     });
 
@@ -77,10 +77,10 @@ describe("completing a story (FR-STORY-002, FR-FAM-001)", () => {
       name: { ar: "الصدق", en: "Honesty" },
     });
     story = await makeContent("story");
-    linked = await makeContent("mission", { level: 3, estimatedMinutes: 12 });
-    await StoryMission.create({
+    linked = await makeContent("task", { level: 3, estimatedMinutes: 12 });
+    await StoryTask.create({
       storyId: story._id,
-      missionId: linked._id,
+      taskId: linked._id,
       outcomes: ["The child can explain why telling the truth matters"],
       createdBy: newId(),
       status: "published",
@@ -93,7 +93,7 @@ describe("completing a story (FR-STORY-002, FR-FAM-001)", () => {
     assert.equal((await complete(admin.token, child._id, story._id)).status, 403);
   });
 
-  it("finishing a story saves the progress and gives the story's own mission", async () => {
+  it("finishing a story saves the progress and gives the story's own task", async () => {
     const res = await complete(parent.token, child._id, story._id);
 
     assert.equal(res.status, 201);
@@ -101,17 +101,17 @@ describe("completing a story (FR-STORY-002, FR-FAM-001)", () => {
     assert.equal(res.json.progress.status, "completed");
     assert.equal(res.json.progress.storyId, String(story._id));
     assert.ok(res.json.progress.completedAt);
-    assert.equal(res.json.mission.mission.id, String(linked._id));
-    assert.equal(res.json.mission.mission.title, linked.title);
-    assert.equal(res.json.mission.reasonRule, STORY_LINK_REASON);
-    assert.ok(res.json.mission.expiresAt);
+    assert.equal(res.json.task.task.id, String(linked._id));
+    assert.equal(res.json.task.task.title, linked.title);
+    assert.equal(res.json.task.reasonRule, STORY_LINK_REASON);
+    assert.ok(res.json.task.expiresAt);
   });
 
-  it("the mission is in the child's list, and the story is evidence in the Growth Map", async () => {
-    const missions = await api(`/children/${child._id}/missions`, { token: parent.token });
-    assert.equal(missions.json.count, 1);
-    assert.equal(missions.json.missions[0].status, "pending");
-    assert.equal(missions.json.missions[0].mission.id, String(linked._id));
+  it("the task is in the child's list, and the story is evidence in the Growth Map", async () => {
+    const tasks = await api(`/children/${child._id}/tasks`, { token: parent.token });
+    assert.equal(tasks.json.count, 1);
+    assert.equal(tasks.json.tasks[0].status, "pending");
+    assert.equal(tasks.json.tasks[0].task.id, String(linked._id));
 
     const growth = await api(`/children/${child._id}/growth`, { token: parent.token });
     const evidence = growth.json.recentEvidence[0];
@@ -128,9 +128,9 @@ describe("completing a story (FR-STORY-002, FR-FAM-001)", () => {
     assert.equal(res.status, 200);
     assert.equal(res.json.created, false);
     assert.equal(res.json.progress.id, String(first._id));
-    assert.equal(res.json.mission.mission.id, String(linked._id));
+    assert.equal(res.json.task.task.id, String(linked._id));
     assert.equal(await Progress.countDocuments({ childId: child._id }), 1);
-    assert.equal(await MissionAssignment.countDocuments({ childId: child._id }), 1);
+    assert.equal(await TaskAssignment.countDocuments({ childId: child._id }), 1);
     assert.equal(await EvidenceEvent.countDocuments({ childId: child._id }), 1);
   });
 
@@ -149,15 +149,15 @@ describe("completing a story (FR-STORY-002, FR-FAM-001)", () => {
     );
   });
 
-  it("a story without a package gives the mission the rules choose", async () => {
+  it("a story without a package gives the task the rules choose", async () => {
     const plain = await makeContent("story");
-    const missionForRules = await makeContent("mission", { level: 1, estimatedMinutes: 5 });
+    const taskForRules = await makeContent("task", { level: 1, estimatedMinutes: 5 });
 
     const res = await complete(parent.token, child._id, plain._id);
 
     assert.equal(res.status, 201);
-    assert.equal(res.json.mission.mission.id, String(missionForRules._id));
-    assert.notEqual(res.json.mission.reasonRule, STORY_LINK_REASON);
+    assert.equal(res.json.task.task.id, String(taskForRules._id));
+    assert.notEqual(res.json.task.reasonRule, STORY_LINK_REASON);
   });
 
   it("a client cannot send a score or anything else", async () => {

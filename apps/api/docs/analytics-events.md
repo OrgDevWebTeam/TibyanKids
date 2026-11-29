@@ -33,13 +33,13 @@ Schema: `src/validations/analyticsValidation.js`. Tests: `tests/validations/anal
 | Activation       | `guardian_verified`             | none                                                                                 |
 | Activation       | `child_created`                 | none                                                                                 |
 | Activation       | `baseline_completed`            | none                                                                                 |
-| Activation       | `first_mission_started`         | `missionType` (`story`, `family`)                                                    |
+| Activation       | `first_task_started`            | `taskType` (`story`, `family`)                                                       |
 | Child engagement | `session_started`               | none                                                                                 |
-| Child engagement | `mission_started`               | `missionType`                                                                        |
-| Child engagement | `mission_completed`             | `missionType`, `durationSeconds` (0 to 7200)                                         |
+| Child engagement | `task_started`                  | `taskType`                                                                           |
+| Child engagement | `task_completed`                | `taskType`, `durationSeconds` (0 to 7200)                                            |
 | Story conversion | `story_viewed`                  | `storyId`                                                                            |
-| Story conversion | `story_mission_started`         | `storyId`                                                                            |
-| Family Loop      | `family_mission_assigned`       | `missionId`                                                                          |
+| Story conversion | `story_task_started`            | `storyId`                                                                            |
+| Family Loop      | `family_task_assigned`          | `taskId`                                                                             |
 | Family Loop      | `parent_observation_recorded`   | `status` (`independent`, `reminder`, `not_observed`)                                 |
 | Growth           | `growth_evidence_recorded`      | `domain`, `sourceType` (`assessment`, `activity`, `observation`)                     |
 | Growth           | `next_goal_completed`           | `domain`                                                                             |

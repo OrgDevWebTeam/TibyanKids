@@ -7,7 +7,7 @@ const contentSchema = new mongoose.Schema(
 
     type: {
       type: String,
-      enum: ["lesson", "story", "activity", "quran_task", "mission"],
+      enum: ["lesson", "story", "activity", "quran_task", "task"],
       required: true,
     },
 
@@ -75,9 +75,9 @@ contentSchema.pre("validate", function () {
   if (this.isNew && !this.rootId) {
     this.rootId = this._id;
   }
-  // Quran tasks and Family Loop missions always need a reviewer's approval before publishing
-  // (safety doc 2.3: missions come from a reviewed table; ADR-0008).
-  if (this.type === "quran_task" || this.type === "mission") {
+  // Quran tasks and Family Loop tasks always need a reviewer's approval before publishing
+  // (safety doc 2.3: tasks come from a reviewed table; ADR-0008).
+  if (this.type === "quran_task" || this.type === "task") {
     this.reviewRequired = true;
   }
   if (this.status === "published") {
