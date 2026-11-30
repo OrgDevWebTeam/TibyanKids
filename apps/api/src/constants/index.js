@@ -18,3 +18,9 @@ export const USER_NAME_MAX_LENGTH = 80;
 // The longest name a child can have. The validation and the Child model both use it. It matches the
 // limit of the child form in the web app.
 export const CHILD_NAME_MAX_LENGTH = 50;
+
+// The largest profile picture we store, after it has been resized
+export const CHILD_PHOTO_MAX_BYTES = 500 * 1024;
+
+// The largest file a parent can upload, before it is resized
+export const CHILD_PHOTO_MAX_UPLOAD_BYTES = 8 * 1024 * 1024;

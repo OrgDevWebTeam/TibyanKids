@@ -4,14 +4,10 @@ import authorize from "../middlewares/authorize.js";
 import loadFamily from "../middlewares/loadFamily.js";
 import validate from "../middlewares/validate.js";
 import { apiLimiter } from "../middlewares/rateLimiter.js";
-import {
-  getStoryMission,
-  publishStoryMission,
-  saveStoryMission,
-} from "../controllers/storyController.js";
+import { getStoryTask, publishStoryTask, saveStoryTask } from "../controllers/storyController.js";
 import { savePackageSchema } from "../validations/storyValidation.js";
 
-// Story mission packages (FR-STORY-001, API-006): /stories/:id/mission
+// Story task packages (FR-STORY-001, API-006): /stories/:id/task
 const router = Router();
 router.use(apiLimiter);
 router.use(authenticate);
@@ -23,8 +19,8 @@ const readers = authorize("parent", "content_admin", "reviewer", "platform_admin
 const familyForParents = (req, res, next) =>
   req.user.role === "parent" ? loadFamily(req, res, next) : next();
 
-router.get("/:id/mission", readers, familyForParents, getStoryMission);
-router.put("/:id/mission", contentAdmins, validate(savePackageSchema), saveStoryMission);
-router.patch("/:id/mission/publish", contentAdmins, publishStoryMission);
+router.get("/:id/task", readers, familyForParents, getStoryTask);
+router.put("/:id/task", contentAdmins, validate(savePackageSchema), saveStoryTask);
+router.patch("/:id/task/publish", contentAdmins, publishStoryTask);
 
 export default router;

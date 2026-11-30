@@ -6,7 +6,7 @@ import Child from "../../src/Models/Child.js";
 import Competency from "../../src/Models/Competency.js";
 import Content from "../../src/Models/Content.js";
 import EvidenceEvent from "../../src/Models/EvidenceEvent.js";
-import { assignMission } from "../../src/missions/missionService.js";
+import { assignTask } from "../../src/tasks/taskService.js";
 import {
   startTestApp,
   stopTestApp,
@@ -18,19 +18,19 @@ import {
 
 const newId = () => new mongoose.Types.ObjectId();
 
-// The family mission paths as the CRS lists them (API-005): /missions, /missions/{id}/observe, /reflect
-describe("family missions on the CRS paths (API-005)", () => {
+// The family task paths as the CRS lists them (API-005): /tasks, /tasks/{id}/observe, /reflect
+describe("family tasks on the CRS paths (API-005)", () => {
   let owner;
   let other;
   let child;
   let first;
   let second;
 
-  const list = (token, childId = child._id) => api(`/missions?childId=${childId}`, { token });
+  const list = (token, childId = child._id) => api(`/tasks?childId=${childId}`, { token });
   const observe = (token, assignmentId, body) =>
-    api(`/missions/${assignmentId}/observe`, { method: "POST", token, body });
+    api(`/tasks/${assignmentId}/observe`, { method: "POST", token, body });
   const reflect = (token, assignmentId, body) =>
-    api(`/missions/${assignmentId}/reflect`, { method: "POST", token, body });
+    api(`/tasks/${assignmentId}/reflect`, { method: "POST", token, body });
 
   before(async () => {
     await startTestApp();
@@ -53,7 +53,7 @@ describe("family missions on the CRS paths (API-005)", () => {
     for (const title of ["Read together", "Say it at dinner"]) {
       await Content.create({
         title,
-        type: "mission",
+        type: "task",
         ageBand: "9-11", // createChild makes a nine-year-old
         language: "ar",
         domain: "quran",
@@ -67,8 +67,8 @@ describe("family missions on the CRS paths (API-005)", () => {
       });
     }
     const childDoc = await Child.findById(child._id);
-    first = await assignMission(childDoc);
-    second = await assignMission(childDoc);
+    first = await assignTask(childDoc);
+    second = await assignTask(childDoc);
     assert.ok(first && second);
   });
   after(stopTestApp);
@@ -80,23 +80,23 @@ describe("family missions on the CRS paths (API-005)", () => {
     assert.equal((await list(staff.token)).status, 403);
   });
 
-  it("GET /missions lists the child's missions", async () => {
+  it("GET /tasks lists the child's tasks", async () => {
     const res = await list(owner.token);
     assert.equal(res.status, 200);
     assert.equal(res.json.count, 2);
-    assert.equal(res.json.missions[0].status, "pending");
+    assert.equal(res.json.tasks[0].status, "pending");
   });
 
-  it("GET /missions needs a valid childId and nothing else", async () => {
-    assert.equal((await api("/missions", { token: owner.token })).status, 400);
-    assert.equal((await api("/missions?childId=nope", { token: owner.token })).status, 400);
-    const extra = await api(`/missions?childId=${child._id}&familyId=${newId()}`, {
+  it("GET /tasks needs a valid childId and nothing else", async () => {
+    assert.equal((await api("/tasks", { token: owner.token })).status, 400);
+    assert.equal((await api("/tasks?childId=nope", { token: owner.token })).status, 400);
+    const extra = await api(`/tasks?childId=${child._id}&familyId=${newId()}`, {
       token: owner.token,
     });
     assert.equal(extra.status, 400);
   });
 
-  it("observes a mission by its own id, and records evidence", async () => {
+  it("observes a task by its own id, and records evidence", async () => {
     const res = await observe(owner.token, first._id, {
       status: "reminder",
       clientObservationId: "crs-1",
@@ -115,7 +115,7 @@ describe("family missions on the CRS paths (API-005)", () => {
     assert.equal((await observe(owner.token, first._id, { status: "independent" })).status, 409);
   });
 
-  it("reflects on a mission by its own id, and a repeat is safe", async () => {
+  it("reflects on a task by its own id, and a repeat is safe", async () => {
     const res = await reflect(owner.token, first._id, { choice: "proud" });
     assert.equal(res.status, 201);
 
@@ -152,7 +152,7 @@ describe("family missions on the CRS paths (API-005)", () => {
     assert.equal(denied, 3);
   });
 
-  it("an unknown mission id is a 404", async () => {
+  it("an unknown task id is a 404", async () => {
     assert.equal((await observe(owner.token, newId(), { status: "independent" })).status, 404);
   });
 });

@@ -7,7 +7,7 @@ import Content from "../../src/Models/Content.js";
 import EvidenceEvent from "../../src/Models/EvidenceEvent.js";
 import Family from "../../src/Models/Family.js";
 import GrowthState from "../../src/Models/GrowthState.js";
-import MissionAssignment from "../../src/Models/MissionAssignment.js";
+import TaskAssignment from "../../src/Models/TaskAssignment.js";
 import ParentObservation from "../../src/Models/ParentObservation.js";
 import { recordObservationEvidence } from "../../src/growth/growthService.js";
 import { connectTestDb, clearTestDb, disconnectTestDb } from "../helpers/db.js";
@@ -35,10 +35,10 @@ const makeCompetency = (overrides = {}) => {
   });
 };
 
-const makeMission = (competencies) =>
+const makeTask = (competencies) =>
   Content.create({
-    title: "Home mission",
-    type: "mission",
+    title: "Home task",
+    type: "task",
     ageBand: "6-8",
     language: "ar",
     domain: "quran",
@@ -48,14 +48,14 @@ const makeMission = (competencies) =>
     createdBy: newId(),
   });
 
-// A child, a mission for these competencies, its assignment, and an observation of it
+// A child, a task for these competencies, its assignment, and an observation of it
 const observe = async (competencies, status = "independent") => {
   const child = await makeChild();
-  const mission = await makeMission(competencies);
-  const assignment = await MissionAssignment.create({
+  const task = await makeTask(competencies);
+  const assignment = await TaskAssignment.create({
     familyId: child.familyId,
     childId: child._id,
-    missionId: mission._id,
+    taskId: task._id,
   });
   const observation = await ParentObservation.create({
     familyId: child.familyId,
@@ -70,7 +70,7 @@ const observe = async (competencies, status = "independent") => {
 describe("evidence from parent observations (FR-FAM-002, FR-GRW-001)", () => {
   before(async () => {
     await connectTestDb();
-    await Promise.all([EvidenceEvent.init(), GrowthState.init(), MissionAssignment.init()]);
+    await Promise.all([EvidenceEvent.init(), GrowthState.init(), TaskAssignment.init()]);
   });
   after(disconnectTestDb);
   beforeEach(clearTestDb);
@@ -108,13 +108,13 @@ describe("evidence from parent observations (FR-FAM-002, FR-GRW-001)", () => {
     assert.equal(await GrowthState.countDocuments(), 0);
   });
 
-  it("a mission without competencies gives no evidence", async () => {
+  it("a task without competencies gives no evidence", async () => {
     const { observation } = await observe([]);
     assert.deepEqual(await recordObservationEvidence(observation), []);
     assert.equal(await EvidenceEvent.countDocuments(), 0);
   });
 
-  it("gives evidence for each active competency of the mission, and skips inactive ones", async () => {
+  it("gives evidence for each active competency of the task, and skips inactive ones", async () => {
     const [one, two] = [await makeCompetency(), await makeCompetency()];
     const inactive = await makeCompetency({ active: false });
     const { observation } = await observe([one, inactive, two]);

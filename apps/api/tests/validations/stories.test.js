@@ -1,27 +1,27 @@
 import { describe, it } from "node:test";
 import assert from "node:assert/strict";
-import { STORY_MISSION_LIMITS } from "../../src/Models/StoryMission.js";
-import { savePackageSchema, storyMissionQuery } from "../../src/validations/storyValidation.js";
+import { STORY_TASK_LIMITS } from "../../src/Models/StoryTask.js";
+import { savePackageSchema, storyTaskQuery } from "../../src/validations/storyValidation.js";
 
 const ID = "507f1f77bcf86cd799439011";
 const fieldsOf = (result) => result.error.issues.map((issue) => issue.path.join("."));
 
 const valid = (overrides = {}) => ({
-  missionId: ID,
+  taskId: ID,
   outcomes: ["The child can explain why telling the truth matters"],
   ...overrides,
 });
 
-describe("validation: saving a story mission package (FR-STORY-001)", () => {
-  it("accepts a mission and outcomes alone, and fills in the rest as empty", () => {
+describe("validation: saving a story task package (FR-STORY-001)", () => {
+  it("accepts a task and outcomes alone, and fills in the rest as empty", () => {
     const result = savePackageSchema.safeParse(valid());
     assert.equal(result.success, true);
     assert.deepEqual(result.data.vocabulary, []);
     assert.equal(result.data.challenge, undefined);
   });
 
-  it("accepts a draft with nothing but a mission, because publishing checks the rest", () => {
-    const result = savePackageSchema.safeParse({ missionId: ID });
+  it("accepts a draft with nothing but a task, because publishing checks the rest", () => {
+    const result = savePackageSchema.safeParse({ taskId: ID });
     assert.equal(result.success, true);
     assert.deepEqual(result.data.outcomes, []);
   });
@@ -53,19 +53,19 @@ describe("validation: saving a story mission package (FR-STORY-001)", () => {
     assert.deepEqual(data.challenge.options, [{ text: "A" }, { text: "B" }]);
   });
 
-  describe("the mission", () => {
+  describe("the task", () => {
     it("is required and must be an id", () => {
-      for (const body of [{}, { missionId: "not-an-id" }, { missionId: 7 }, { missionId: null }]) {
+      for (const body of [{}, { taskId: "not-an-id" }, { taskId: 7 }, { taskId: null }]) {
         const result = savePackageSchema.safeParse(body);
         assert.equal(result.success, false);
-        assert.ok(fieldsOf(result).includes("missionId"));
+        assert.ok(fieldsOf(result).includes("taskId"));
       }
     });
 
     it("cannot be an operator object", () => {
-      const result = savePackageSchema.safeParse(valid({ missionId: { $ne: "" } }));
+      const result = savePackageSchema.safeParse(valid({ taskId: { $ne: "" } }));
       assert.equal(result.success, false);
-      assert.deepEqual(fieldsOf(result), ["missionId"]);
+      assert.deepEqual(fieldsOf(result), ["taskId"]);
     });
   });
 
@@ -76,14 +76,14 @@ describe("validation: saving a story mission package (FR-STORY-001)", () => {
         assert.equal(result.success, false, JSON.stringify(outcomes));
         assert.equal(fieldsOf(result)[0], "outcomes.0");
       }
-      const tooLong = "x".repeat(STORY_MISSION_LIMITS.outcomeLength + 1);
+      const tooLong = "x".repeat(STORY_TASK_LIMITS.outcomeLength + 1);
       assert.equal(savePackageSchema.safeParse(valid({ outcomes: [tooLong] })).success, false);
-      const exactly = "x".repeat(STORY_MISSION_LIMITS.outcomeLength);
+      const exactly = "x".repeat(STORY_TASK_LIMITS.outcomeLength);
       assert.equal(savePackageSchema.safeParse(valid({ outcomes: [exactly] })).success, true);
     });
 
     it("refuses a list that is too long, or not a list", () => {
-      const many = Array.from({ length: STORY_MISSION_LIMITS.outcomes + 1 }, (_, i) => `O${i}`);
+      const many = Array.from({ length: STORY_TASK_LIMITS.outcomes + 1 }, (_, i) => `O${i}`);
       assert.equal(savePackageSchema.safeParse(valid({ outcomes: many })).success, false);
       assert.equal(savePackageSchema.safeParse(valid({ outcomes: "Be honest" })).success, false);
     });
@@ -116,7 +116,7 @@ describe("validation: saving a story mission package (FR-STORY-001)", () => {
     });
 
     it("refuses too much vocabulary", () => {
-      const words = Array.from({ length: STORY_MISSION_LIMITS.vocabulary + 1 }, (_, i) => ({
+      const words = Array.from({ length: STORY_TASK_LIMITS.vocabulary + 1 }, (_, i) => ({
         word: `w${i}`,
         meaning: "m",
       }));
@@ -180,10 +180,10 @@ describe("validation: saving a story mission package (FR-STORY-001)", () => {
   });
 });
 
-describe("validation: asking for a story's mission (API-006)", () => {
+describe("validation: asking for a story's task (API-006)", () => {
   it("accepts no query, or a child id", () => {
-    assert.equal(storyMissionQuery.safeParse({}).success, true);
-    assert.equal(storyMissionQuery.safeParse({ childId: ID }).success, true);
+    assert.equal(storyTaskQuery.safeParse({}).success, true);
+    assert.equal(storyTaskQuery.safeParse({ childId: ID }).success, true);
   });
 
   it("refuses a bad child id, an operator, and any other parameter", () => {
@@ -193,7 +193,7 @@ describe("validation: asking for a story's mission (API-006)", () => {
       { childId: ID, familyId: ID },
       { status: "published" },
     ]) {
-      assert.equal(storyMissionQuery.safeParse(query).success, false, JSON.stringify(query));
+      assert.equal(storyTaskQuery.safeParse(query).success, false, JSON.stringify(query));
     }
   });
 });

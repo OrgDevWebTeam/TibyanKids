@@ -1,8 +1,8 @@
 import { z } from "zod";
-import { STORY_MISSION_LIMITS as LIMITS } from "../Models/StoryMission.js";
+import { STORY_TASK_LIMITS as LIMITS } from "../Models/StoryTask.js";
 import { objectId, text } from "./helpers.js";
 
-// A Content Admin builds a story mission package (FR-STORY-001). Only these fields are accepted: the
+// A Content Admin builds a story task package (FR-STORY-001). Only these fields are accepted: the
 // story comes from the URL, and a client can never set the status, the author or the dates.
 
 const outcome = text("Outcome")
@@ -48,10 +48,10 @@ const challenge = z
 
 // Creates the package as a draft, or replaces the content of the existing draft.
 // Anything left out is emptied: the body is the whole package. Whether it may be published is
-// decided later, when the admin publishes it (missions/contentLinking.js).
+// decided later, when the admin publishes it (tasks/contentLinking.js).
 export const savePackageSchema = z
   .object({
-    missionId: objectId("Mission id"),
+    taskId: objectId("Task id"),
     outcomes: z
       .array(outcome, { error: "Outcomes must be a list" })
       .max(LIMITS.outcomes, `At most ${LIMITS.outcomes} outcomes`)
@@ -70,9 +70,9 @@ export const savePackageSchema = z
   })
   .strict();
 
-// GET /stories/:id/mission. A parent says which child the mission is for (the child decides the
+// GET /stories/:id/task. A parent says which child the task is for (the child decides the
 // age band). Staff do not need it. The controller asks for it when the caller is a parent.
-export const storyMissionQuery = z.object({ childId: objectId("childId").optional() }).strict();
+export const storyTaskQuery = z.object({ childId: objectId("childId").optional() }).strict();
 
 // Completing a story takes no body. A client cannot send a score, a status or a date: anything in
 // the body is refused. (No body at all is fine.)

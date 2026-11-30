@@ -28,6 +28,7 @@ Table "Child" {
   "homeLanguage" String
   "arabicLevel" Number
   "quranLevel" Number
+  "photoKey" String [note: 'file name of the profile picture, hidden by default']
   "status" String [note: 'pending_consent, active, archived']
 }
 
@@ -63,7 +64,7 @@ Table "AuditEvent" {
 Table "Content" {
   "_id" ObjectId [pk]
   "title" String
-  "type" String [note: 'lesson, story, activity, quran_task, mission']
+  "type" String [note: 'lesson, story, activity, quran_task, task']
   "ageBand" String
   "language" String
   "domain" String
@@ -141,11 +142,11 @@ Table "GrowthState" {
   "evidenceCount" Number
 }
 
-Table "MissionAssignment" {
+Table "TaskAssignment" {
   "_id" ObjectId [pk]
   "familyId" ObjectId
   "childId" ObjectId
-  "missionId" ObjectId [note: 'a Content of type mission']
+  "taskId" ObjectId [note: 'a Content of type task']
   "sourceProgressId" ObjectId
   "reasonRule" String
   "assignedAt" Date
@@ -164,10 +165,10 @@ Table "ParentObservation" {
   "clientObservationId" String
 }
 
-Table "StoryMission" {
+Table "StoryTask" {
   "_id" ObjectId [pk]
   "storyId" ObjectId [unique, note: 'one package per story']
-  "missionId" ObjectId [note: 'a Content of type mission']
+  "taskId" ObjectId [note: 'a Content of type task']
   "outcomes" Array
   "vocabulary" Array
   "challenge" Object [note: 'a question and its choices, never a correct answer']
@@ -206,13 +207,13 @@ Ref: "EvidenceEvent"."competencyId" > "Competency"."_id"
 Ref: "GrowthState"."childId" > "Child"."_id"
 Ref: "GrowthState"."competencyId" > "Competency"."_id"
 Ref: "GrowthState"."nextGoal" > "Competency"."_id"
-Ref: "MissionAssignment"."childId" > "Child"."_id"
-Ref: "MissionAssignment"."missionId" > "Content"."_id"
-Ref: "MissionAssignment"."sourceProgressId" - "Progress"."_id"
-Ref: "ParentObservation"."assignmentId" - "MissionAssignment"."_id"
+Ref: "TaskAssignment"."childId" > "Child"."_id"
+Ref: "TaskAssignment"."taskId" > "Content"."_id"
+Ref: "TaskAssignment"."sourceProgressId" - "Progress"."_id"
+Ref: "ParentObservation"."assignmentId" - "TaskAssignment"."_id"
 Ref: "ParentObservation"."observedBy" > "User"."_id"
-Ref: "ChildReflection"."assignmentId" - "MissionAssignment"."_id"
-Ref: "StoryMission"."storyId" - "Content"."_id"
-Ref: "StoryMission"."missionId" > "Content"."_id"
-Ref: "StoryMission"."createdBy" > "User"."_id"
-Ref: "StoryMission"."publishedBy" > "User"."_id"
+Ref: "ChildReflection"."assignmentId" - "TaskAssignment"."_id"
+Ref: "StoryTask"."storyId" - "Content"."_id"
+Ref: "StoryTask"."taskId" > "Content"."_id"
+Ref: "StoryTask"."createdBy" > "User"."_id"
+Ref: "StoryTask"."publishedBy" > "User"."_id"

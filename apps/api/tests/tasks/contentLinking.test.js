@@ -5,7 +5,7 @@ import {
   eligibleForChild,
   packageProblems,
   sharedCompetencies,
-} from "../../src/missions/contentLinking.js";
+} from "../../src/tasks/contentLinking.js";
 
 // An id that behaves like a MongoDB ObjectId: it compares as text
 const objectId = (hex) => ({ toString: () => hex });
@@ -19,8 +19,8 @@ const story = (overrides = {}) => ({
   ...overrides,
 });
 
-const mission = (overrides = {}) => ({
-  type: "mission",
+const task = (overrides = {}) => ({
+  type: "task",
   status: "published",
   ageBand: "9-11",
   language: "ar",
@@ -31,42 +31,40 @@ const mission = (overrides = {}) => ({
 const outcomes = ["The child can say why telling the truth matters"];
 
 describe("content linking: what blocks a package (FR-STORY-001)", () => {
-  it("a published story and mission that match give no problems", () => {
-    assert.deepEqual(packageProblems({ story: story(), mission: mission(), outcomes }), []);
+  it("a published story and task that match give no problems", () => {
+    assert.deepEqual(packageProblems({ story: story(), task: task(), outcomes }), []);
   });
 
-  it("refuses a story or a mission that does not exist", () => {
-    const problems = packageProblems({ story: null, mission: null, outcomes });
-    assert.deepEqual(problems, ["The story was not found", "The mission was not found"]);
+  it("refuses a story or a task that does not exist", () => {
+    const problems = packageProblems({ story: null, task: null, outcomes });
+    assert.deepEqual(problems, ["The story was not found", "The task was not found"]);
   });
 
   it("refuses content of the wrong type", () => {
     const problems = packageProblems({
       story: story({ type: "lesson" }),
-      mission: mission({ type: "activity" }),
+      task: task({ type: "activity" }),
       outcomes,
     });
     assert.ok(problems.includes("The story must be content of type story"));
-    assert.ok(problems.includes("The mission must be content of type mission"));
+    assert.ok(problems.includes("The task must be content of type task"));
   });
 
-  it("refuses a story or a mission that is not published", () => {
+  it("refuses a story or a task that is not published", () => {
     for (const status of ["draft", "in_review", "archived"]) {
-      assert.deepEqual(
-        packageProblems({ story: story({ status }), mission: mission(), outcomes }),
-        ["The story must be published"],
-      );
-      assert.deepEqual(
-        packageProblems({ story: story(), mission: mission({ status }), outcomes }),
-        ["The mission must be published and approved"],
-      );
+      assert.deepEqual(packageProblems({ story: story({ status }), task: task(), outcomes }), [
+        "The story must be published",
+      ]);
+      assert.deepEqual(packageProblems({ story: story(), task: task({ status }), outcomes }), [
+        "The task must be published and approved",
+      ]);
     }
   });
 
   it("refuses a different age band", () => {
     const problems = packageProblems({
       story: story(),
-      mission: mission({ ageBand: "6-8" }),
+      task: task({ ageBand: "6-8" }),
       outcomes,
     });
     assert.deepEqual(problems, ["They must be for the same age band"]);
@@ -75,7 +73,7 @@ describe("content linking: what blocks a package (FR-STORY-001)", () => {
   it("refuses a different language", () => {
     const problems = packageProblems({
       story: story(),
-      mission: mission({ language: "en" }),
+      task: task({ language: "en" }),
       outcomes,
     });
     assert.deepEqual(problems, ["They must be in the same language"]);
@@ -84,7 +82,7 @@ describe("content linking: what blocks a package (FR-STORY-001)", () => {
   it("refuses a pair that shares no competency", () => {
     const problems = packageProblems({
       story: story({ competencies: ["c-honesty"] }),
-      mission: mission({ competencies: ["c-patience"] }),
+      task: task({ competencies: ["c-patience"] }),
       outcomes,
     });
     assert.deepEqual(problems, ["They must share at least one competency"]);
@@ -93,7 +91,7 @@ describe("content linking: what blocks a package (FR-STORY-001)", () => {
   it("refuses content with no competencies at all", () => {
     const problems = packageProblems({
       story: story({ competencies: undefined }),
-      mission: mission({ competencies: [] }),
+      task: task({ competencies: [] }),
       outcomes,
     });
     assert.deepEqual(problems, ["They must share at least one competency"]);
@@ -101,7 +99,7 @@ describe("content linking: what blocks a package (FR-STORY-001)", () => {
 
   it("needs at least one real learning outcome", () => {
     for (const bad of [undefined, [], ["", "   "], [42, null]]) {
-      assert.deepEqual(packageProblems({ story: story(), mission: mission(), outcomes: bad }), [
+      assert.deepEqual(packageProblems({ story: story(), task: task(), outcomes: bad }), [
         "Add at least one learning outcome",
       ]);
     }
@@ -110,7 +108,7 @@ describe("content linking: what blocks a package (FR-STORY-001)", () => {
   it("reports every problem at once, so the admin fixes them in one go", () => {
     const problems = packageProblems({
       story: story({ status: "draft" }),
-      mission: mission({ ageBand: "12-14", language: "en", competencies: ["c-patience"] }),
+      task: task({ ageBand: "12-14", language: "en", competencies: ["c-patience"] }),
       outcomes: [],
     });
     assert.deepEqual(problems, [
@@ -128,7 +126,7 @@ describe("content linking: shared competencies", () => {
     assert.deepEqual(
       sharedCompetencies(
         story({ competencies: ["a", "b", "c"] }),
-        mission({ competencies: ["c", "a", "z"] }),
+        task({ competencies: ["c", "a", "z"] }),
       ),
       ["a", "c"],
     );
@@ -137,13 +135,13 @@ describe("content linking: shared competencies", () => {
   it("compares ids as text, so ObjectIds and strings match", () => {
     const shared = sharedCompetencies(
       story({ competencies: [objectId("507f1f77bcf86cd799439011")] }),
-      mission({ competencies: ["507f1f77bcf86cd799439011"] }),
+      task({ competencies: ["507f1f77bcf86cd799439011"] }),
     );
     assert.equal(shared.length, 1);
   });
 
   it("gives an empty list when something is missing", () => {
-    assert.deepEqual(sharedCompetencies(null, mission()), []);
+    assert.deepEqual(sharedCompetencies(null, task()), []);
     assert.deepEqual(sharedCompetencies(story(), null), []);
   });
 });
@@ -152,28 +150,28 @@ describe("content linking: is it suitable for this child (API-006)", () => {
   const child = { ageBand: "9-11" };
 
   it("only published content of the child's age band is suitable", () => {
-    assert.equal(eligibleForChild(mission(), child), true);
+    assert.equal(eligibleForChild(task(), child), true);
   });
 
   it("an unpublished item is not", () => {
     for (const status of ["draft", "in_review", "archived"]) {
-      assert.equal(eligibleForChild(mission({ status }), child), false);
+      assert.equal(eligibleForChild(task({ status }), child), false);
     }
   });
 
   it("another age band is not", () => {
-    assert.equal(eligibleForChild(mission({ ageBand: "12-14" }), child), false);
-    assert.equal(eligibleForChild(mission({ ageBand: "6-8" }), child), false);
+    assert.equal(eligibleForChild(task({ ageBand: "12-14" }), child), false);
+    assert.equal(eligibleForChild(task({ ageBand: "6-8" }), child), false);
   });
 
   it("the language does not matter", () => {
-    assert.equal(eligibleForChild(mission({ language: "en" }), child), true);
+    assert.equal(eligibleForChild(task({ language: "en" }), child), true);
   });
 
   it("nothing is suitable without a content item or a child", () => {
     assert.equal(eligibleForChild(null, child), false);
-    assert.equal(eligibleForChild(mission(), null), false);
-    assert.equal(eligibleForChild(mission(), {}), false);
+    assert.equal(eligibleForChild(task(), null), false);
+    assert.equal(eligibleForChild(task(), {}), false);
   });
 });
 

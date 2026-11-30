@@ -6,7 +6,7 @@ import Competency from "../../src/Models/Competency.js";
 import Content from "../../src/Models/Content.js";
 import Family from "../../src/Models/Family.js";
 import GrowthState from "../../src/Models/GrowthState.js";
-import MissionAssignment from "../../src/Models/MissionAssignment.js";
+import TaskAssignment from "../../src/Models/TaskAssignment.js";
 import Progress from "../../src/Models/Progress.js";
 import { connectTestDb, clearTestDb, disconnectTestDb } from "../helpers/db.js";
 
@@ -44,7 +44,7 @@ const makeContent = (type, competencies, overrides = {}) => {
     estimatedMinutes: 5,
     competencies: competencies.map((c) => c._id),
     createdBy: newId(),
-    ...(type === "mission"
+    ...(type === "task"
       ? { reviewedBy: newId(), approvedAt: new Date(), status: "published" }
       : {}),
     ...overrides,
@@ -61,12 +61,12 @@ const complete = (child, content, overrides = {}) =>
     ...overrides,
   });
 
-describe("a completed lesson leads to a home mission (FR-FAM-001)", () => {
+describe("a completed lesson leads to a home task (FR-FAM-001)", () => {
   let competency;
 
   before(async () => {
     await connectTestDb();
-    await MissionAssignment.init();
+    await TaskAssignment.init();
   });
   after(disconnectTestDb);
   beforeEach(async () => {
@@ -74,91 +74,91 @@ describe("a completed lesson leads to a home mission (FR-FAM-001)", () => {
     competency = await makeCompetency();
   });
 
-  it("a completed lesson gives the child a mission, linked to that progress", async () => {
+  it("a completed lesson gives the child a task, linked to that progress", async () => {
     const child = await makeChild();
-    const mission = await makeContent("mission", [competency]);
+    const task = await makeContent("task", [competency]);
     const lesson = await makeContent("lesson", [competency]);
 
     const progress = await complete(child, lesson);
 
-    const assignments = await MissionAssignment.find();
+    const assignments = await TaskAssignment.find();
     assert.equal(assignments.length, 1);
-    assert.equal(String(assignments[0].missionId), String(mission._id));
+    assert.equal(String(assignments[0].taskId), String(task._id));
     assert.equal(String(assignments[0].sourceProgressId), String(progress._id));
     assert.equal(String(assignments[0].childId), String(child._id));
   });
 
-  it("a story also leads to a mission", async () => {
+  it("a story also leads to a task", async () => {
     const child = await makeChild();
-    await makeContent("mission", [competency]);
+    await makeContent("task", [competency]);
     await complete(child, await makeContent("story", [competency]));
-    assert.equal(await MissionAssignment.countDocuments(), 1);
+    assert.equal(await TaskAssignment.countDocuments(), 1);
   });
 
   it("other kinds of content do not", async () => {
     const child = await makeChild();
-    await makeContent("mission", [competency]);
+    await makeContent("task", [competency]);
     await complete(child, await makeContent("activity", [competency]));
-    assert.equal(await MissionAssignment.countDocuments(), 0);
+    assert.equal(await TaskAssignment.countDocuments(), 0);
   });
 
   it("a lesson that is not finished does not", async () => {
     const child = await makeChild();
-    await makeContent("mission", [competency]);
+    await makeContent("task", [competency]);
     const lesson = await makeContent("lesson", [competency]);
     await complete(child, lesson, { status: "in_progress", score: null });
-    assert.equal(await MissionAssignment.countDocuments(), 0);
+    assert.equal(await TaskAssignment.countDocuments(), 0);
   });
 
-  it("saving the same completed progress again does not give a second mission", async () => {
+  it("saving the same completed progress again does not give a second task", async () => {
     const child = await makeChild();
-    await makeContent("mission", [competency]);
-    await makeContent("mission", [competency]);
+    await makeContent("task", [competency]);
+    await makeContent("task", [competency]);
     const progress = await complete(child, await makeContent("lesson", [competency]));
 
     progress.score = 95;
     await progress.save();
 
-    assert.equal(await MissionAssignment.countDocuments(), 1);
+    assert.equal(await TaskAssignment.countDocuments(), 1);
   });
 
-  it("the mission is chosen after the evidence, so it can use the new growth state", async () => {
+  it("the task is chosen after the evidence, so it can use the new growth state", async () => {
     const child = await makeChild();
-    await makeContent("mission", [competency]);
+    await makeContent("task", [competency]);
     await complete(child, await makeContent("lesson", [competency]));
 
     assert.equal(await GrowthState.countDocuments({ childId: child._id }), 1);
-    const [assignment] = await MissionAssignment.find();
+    const [assignment] = await TaskAssignment.find();
     assert.ok(assignment.reasonRule);
   });
 
-  it("no published mission means no mission, and the progress is still saved", async () => {
+  it("no published task means no task, and the progress is still saved", async () => {
     const child = await makeChild();
     const progress = await complete(child, await makeContent("lesson", [competency]));
 
-    assert.equal(await MissionAssignment.countDocuments(), 0);
+    assert.equal(await TaskAssignment.countDocuments(), 0);
     assert.ok(await Progress.findById(progress._id));
   });
 
-  it("a mission that fails to assign never fails the progress", async () => {
+  it("a task that fails to assign never fails the progress", async () => {
     const child = await makeChild();
-    await makeContent("mission", [competency]);
+    await makeContent("task", [competency]);
     const lesson = await makeContent("lesson", [competency]);
-    const original = MissionAssignment.create;
+    const original = TaskAssignment.create;
     const errors = [];
     const log = console.error;
     console.error = (message) => errors.push(message);
-    MissionAssignment.create = async () => {
+    TaskAssignment.create = async () => {
       throw new Error("database is down");
     };
     try {
       const progress = await complete(child, lesson);
       assert.ok(await Progress.findById(progress._id));
     } finally {
-      MissionAssignment.create = original;
+      TaskAssignment.create = original;
       console.error = log;
     }
-    assert.equal(await MissionAssignment.countDocuments(), 0);
-    assert.ok(errors.some((e) => e.includes("Mission assignment failed")));
+    assert.equal(await TaskAssignment.countDocuments(), 0);
+    assert.ok(errors.some((e) => e.includes("Task assignment failed")));
   });
 });

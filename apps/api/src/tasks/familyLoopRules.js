@@ -1,21 +1,21 @@
-// The family loop: a home mission, a parent's observation, a child's reflection (FR-FAM-001 to FR-FAM-004).
+// The family loop: a home task, a parent's observation, a child's reflection (FR-FAM-001 to FR-FAM-004).
 // Pure values and functions with no database: easy to read and to test. Every number is in
 // FAMILY_LOOP_RULES. The CRS gives no numbers, so these are the project's chosen starting rules.
 
 export const FAMILY_LOOP_RULES = Object.freeze({
-  // A mission expires this many days after it was assigned
+  // A task expires this many days after it was assigned
   ASSIGNMENT_LIFETIME_DAYS: 7,
 
-  // A child never has more open missions than this, so a family is not buried
+  // A child never has more open tasks than this, so a family is not buried
   MAX_PENDING_ASSIGNMENTS: 3,
 
   // The longest note a parent can add to an observation
   NOTE_MAX_LENGTH: 500,
 
-  // Completing one of these kinds of content can trigger a mission
+  // Completing one of these kinds of content can trigger a task
   SOURCE_CONTENT_TYPES: Object.freeze(["lesson", "story"]),
 
-  // Growth level (0 to 5) at which a competency counts as "achieved" or "practising" for mission
+  // Growth level (0 to 5) at which a competency counts as "achieved" or "practising" for task
   // selection. Below the practising level it "needs practice".
   ACHIEVED_LEVEL: 4,
   PRACTISING_LEVEL: 3,
@@ -31,7 +31,7 @@ export const OBSERVATION_RESULT = Object.freeze({
   reminder: "partly_met",
 });
 
-// How the child felt about the mission. Fixed choices, never free text. Never evidence.
+// How the child felt about the task. Fixed choices, never free text. Never evidence.
 export const REFLECTION_CHOICES = Object.freeze([
   "enjoyed_it",
   "proud",
@@ -48,13 +48,13 @@ export function assignmentStatus({ completedAt, expiresAt }, now = new Date()) {
   return "pending";
 }
 
-// The expiry date of a mission assigned at `assignedAt`
+// The expiry date of a task assigned at `assignedAt`
 export function expiryFor(assignedAt) {
   const lifetimeMs = FAMILY_LOOP_RULES.ASSIGNMENT_LIFETIME_DAYS * 24 * 60 * 60 * 1000;
   return new Date(assignedAt.getTime() + lifetimeMs);
 }
 
-// Translates a growth state ({ status, level } or nothing) into the four statuses that the mission
+// Translates a growth state ({ status, level } or nothing) into the four statuses that the task
 // selection (ADR-0008) understands: not_assessed, needs_practice, practising, achieved.
 export function competencyStatusFromGrowth(state) {
   if (!state || state.status !== "assessed" || typeof state.level !== "number") {

@@ -10,14 +10,9 @@ import Content from "../../src/Models/Content.js";
 import EvidenceEvent from "../../src/Models/EvidenceEvent.js";
 import Family from "../../src/Models/Family.js";
 import GrowthState from "../../src/Models/GrowthState.js";
-import MissionAssignment from "../../src/Models/MissionAssignment.js";
+import TaskAssignment from "../../src/Models/TaskAssignment.js";
 import ParentObservation from "../../src/Models/ParentObservation.js";
-import {
-  assignMission,
-  listMissions,
-  observeMission,
-  reflectOnMission,
-} from "../../src/missions/missionService.js";
+import { assignTask, listTasks, observeTask, reflectOnTask } from "../../src/tasks/taskService.js";
 
 process.env.JWT_SECRET ??= randomBytes(32).toString("hex");
 
@@ -46,12 +41,12 @@ const makeCompetency = () => {
   });
 };
 
-// A published mission. Missions need a reviewer who is not the author.
-const makeMission = (competencies, overrides = {}) => {
+// A published task. Tasks need a reviewer who is not the author.
+const makeTask = (competencies, overrides = {}) => {
   counter += 1;
   return Content.create({
-    title: `Mission ${counter}`,
-    type: "mission",
+    title: `Task ${counter}`,
+    type: "task",
     ageBand: "6-8",
     language: "ar",
     domain: "quran",
@@ -82,7 +77,7 @@ describe("family loop service (FR-FAM-001 to FR-FAM-003)", () => {
     replset = await MongoMemoryReplSet.create({ replSet: { count: 1 } });
     await mongoose.connect(replset.getUri());
     await Promise.all(
-      [EvidenceEvent, GrowthState, MissionAssignment, ParentObservation, ChildReflection].map((m) =>
+      [EvidenceEvent, GrowthState, TaskAssignment, ParentObservation, ChildReflection].map((m) =>
         m.init(),
       ),
     );
@@ -97,68 +92,68 @@ describe("family loop service (FR-FAM-001 to FR-FAM-003)", () => {
     }
   });
 
-  describe("assigning a mission", () => {
-    it("gives a published mission for the child's age band, and says why", async () => {
+  describe("assigning a task", () => {
+    it("gives a published task for the child's age band, and says why", async () => {
       const child = await makeChild();
-      const mission = await makeMission([await makeCompetency()]);
+      const task = await makeTask([await makeCompetency()]);
 
-      const assignment = await assignMission(child);
+      const assignment = await assignTask(child);
 
-      assert.equal(String(assignment.missionId), String(mission._id));
+      assert.equal(String(assignment.taskId), String(task._id));
       assert.ok(assignment.reasonRule);
       assert.equal(String(assignment.familyId), String(child.familyId));
     });
 
-    it("gives nothing when there is no suitable published mission", async () => {
+    it("gives nothing when there is no suitable published task", async () => {
       const child = await makeChild();
       const competency = await makeCompetency();
-      await makeMission([competency], { ageBand: "9-11" }); // wrong age band
-      await makeMission([competency], { status: "draft" }); // not published
+      await makeTask([competency], { ageBand: "9-11" }); // wrong age band
+      await makeTask([competency], { status: "draft" }); // not published
 
-      assert.equal(await assignMission(child), null);
+      assert.equal(await assignTask(child), null);
     });
 
-    it("never gives a child more open missions than the rules allow", async () => {
+    it("never gives a child more open tasks than the rules allow", async () => {
       const child = await makeChild();
       const competency = await makeCompetency();
-      for (let i = 0; i < 4; i += 1) await makeMission([competency]);
+      for (let i = 0; i < 4; i += 1) await makeTask([competency]);
 
-      for (let i = 0; i < 3; i += 1) assert.ok(await assignMission(child));
-      assert.equal(await assignMission(child), null);
-      assert.equal(await MissionAssignment.countDocuments(), 3);
+      for (let i = 0; i < 3; i += 1) assert.ok(await assignTask(child));
+      assert.equal(await assignTask(child), null);
+      assert.equal(await TaskAssignment.countDocuments(), 3);
     });
 
-    it("one completed lesson leads to one mission", async () => {
+    it("one completed lesson leads to one task", async () => {
       const child = await makeChild();
       const competency = await makeCompetency();
-      await makeMission([competency]);
-      await makeMission([competency]);
+      await makeTask([competency]);
+      await makeTask([competency]);
       const sourceProgressId = newId();
 
-      assert.ok(await assignMission(child, { sourceProgressId }));
-      assert.equal(await assignMission(child, { sourceProgressId }), null);
-      assert.equal(await MissionAssignment.countDocuments(), 1);
+      assert.ok(await assignTask(child, { sourceProgressId }));
+      assert.equal(await assignTask(child, { sourceProgressId }), null);
+      assert.equal(await TaskAssignment.countDocuments(), 1);
     });
   });
 
-  describe("observing a mission", () => {
+  describe("observing a task", () => {
     const setup = async () => {
       const child = await makeChild();
       const competency = await makeCompetency();
-      await makeMission([competency]);
-      const assignment = await assignMission(child);
+      await makeTask([competency]);
+      const assignment = await assignTask(child);
       return { child, competency, assignment };
     };
 
-    it("saves the observation, completes the mission and records evidence together", async () => {
+    it("saves the observation, completes the task and records evidence together", async () => {
       const { child, competency, assignment } = await setup();
 
-      const result = await observeMission(observation(child, assignment));
+      const result = await observeTask(observation(child, assignment));
 
       assert.equal(result.duplicate, false);
       assert.equal(result.evidence.length, 1);
       assert.equal(await ParentObservation.countDocuments(), 1);
-      const saved = await MissionAssignment.findById(assignment._id);
+      const saved = await TaskAssignment.findById(assignment._id);
       assert.ok(saved.completedAt);
       const state = await GrowthState.findOne({
         childId: child._id,
@@ -167,23 +162,21 @@ describe("family loop service (FR-FAM-001 to FR-FAM-003)", () => {
       assert.equal(state.status, "assessed");
     });
 
-    it("not observed completes the mission but records no evidence", async () => {
+    it("not observed completes the task but records no evidence", async () => {
       const { child, assignment } = await setup();
 
-      const result = await observeMission(
-        observation(child, assignment, { status: "not_observed" }),
-      );
+      const result = await observeTask(observation(child, assignment, { status: "not_observed" }));
 
       assert.deepEqual(result.evidence, []);
       assert.equal(await EvidenceEvent.countDocuments(), 0);
-      assert.ok((await MissionAssignment.findById(assignment._id)).completedAt);
+      assert.ok((await TaskAssignment.findById(assignment._id)).completedAt);
     });
 
-    it("refuses a second observation of the same mission", async () => {
+    it("refuses a second observation of the same task", async () => {
       const { child, assignment } = await setup();
-      await observeMission(observation(child, assignment));
+      await observeTask(observation(child, assignment));
 
-      await rejectsWithStatus(observeMission(observation(child, assignment)), 409);
+      await rejectsWithStatus(observeTask(observation(child, assignment)), 409);
       assert.equal(await ParentObservation.countDocuments(), 1);
     });
 
@@ -191,8 +184,8 @@ describe("family loop service (FR-FAM-001 to FR-FAM-003)", () => {
       const { child, assignment } = await setup();
       const input = observation(child, assignment, { clientObservationId: "phone-retry-1" });
 
-      const first = await observeMission(input);
-      const second = await observeMission(input);
+      const first = await observeTask(input);
+      const second = await observeTask(input);
 
       assert.equal(first.duplicate, false);
       assert.equal(second.duplicate, true);
@@ -205,54 +198,51 @@ describe("family loop service (FR-FAM-001 to FR-FAM-003)", () => {
       const { child, assignment } = await setup();
       const input = observation(child, assignment, { clientObservationId: "race-1" });
 
-      const results = await Promise.allSettled([observeMission(input), observeMission(input)]);
+      const results = await Promise.allSettled([observeTask(input), observeTask(input)]);
 
       assert.equal(results.filter((r) => r.status === "fulfilled").length >= 1, true);
       assert.equal(await ParentObservation.countDocuments(), 1);
       assert.equal(await EvidenceEvent.countDocuments(), 1);
     });
 
-    it("refuses an expired mission", async () => {
+    it("refuses an expired task", async () => {
       const { child, assignment } = await setup();
-      await MissionAssignment.collection.updateOne(
+      await TaskAssignment.collection.updateOne(
         { _id: assignment._id },
         { $set: { expiresAt: new Date(Date.now() - 1000) } },
       );
 
-      await rejectsWithStatus(observeMission(observation(child, assignment)), 409);
+      await rejectsWithStatus(observeTask(observation(child, assignment)), 409);
       assert.equal(await ParentObservation.countDocuments(), 0);
     });
 
-    it("cannot observe a mission of another family: it is not found", async () => {
+    it("cannot observe a task of another family: it is not found", async () => {
       const { assignment } = await setup();
       const stranger = await makeChild();
 
-      await rejectsWithStatus(observeMission(observation(stranger, assignment)), 404);
+      await rejectsWithStatus(observeTask(observation(stranger, assignment)), 404);
       assert.equal(await ParentObservation.countDocuments(), 0);
     });
 
     it("an evidence failure undoes the whole observation", async () => {
       const { child, assignment } = await setup();
-      // A broken mission id makes the evidence step fail after the observation was saved
-      await MissionAssignment.collection.updateOne(
+      // A broken task id makes the evidence step fail after the observation was saved
+      await TaskAssignment.collection.updateOne(
         { _id: assignment._id },
-        { $set: { missionId: "not-an-object-id" } },
+        { $set: { taskId: "not-an-object-id" } },
       );
 
-      await assert.rejects(observeMission(observation(child, assignment)));
+      await assert.rejects(observeTask(observation(child, assignment)));
       assert.equal(await ParentObservation.countDocuments(), 0);
-      assert.equal(
-        (await MissionAssignment.findById(assignment._id).lean()).completedAt,
-        undefined,
-      );
+      assert.equal((await TaskAssignment.findById(assignment._id).lean()).completedAt, undefined);
     });
   });
 
-  describe("reflecting on a mission", () => {
+  describe("reflecting on a task", () => {
     const assigned = async () => {
       const child = await makeChild();
-      await makeMission([await makeCompetency()]);
-      return { child, assignment: await assignMission(child) };
+      await makeTask([await makeCompetency()]);
+      return { child, assignment: await assignTask(child) };
     };
     const reflection = (child, assignment, choice) => ({
       child,
@@ -263,7 +253,7 @@ describe("family loop service (FR-FAM-001 to FR-FAM-003)", () => {
     it("saves the child's choice, and it is never evidence", async () => {
       const { child, assignment } = await assigned();
 
-      const result = await reflectOnMission(reflection(child, assignment, "proud"));
+      const result = await reflectOnTask(reflection(child, assignment, "proud"));
 
       assert.equal(result.duplicate, false);
       assert.equal(result.reflection.choice, "proud");
@@ -274,19 +264,19 @@ describe("family loop service (FR-FAM-001 to FR-FAM-003)", () => {
     it("the same choice again returns the first reflection and saves nothing more", async () => {
       const { child, assignment } = await assigned();
 
-      const first = await reflectOnMission(reflection(child, assignment, "proud"));
-      const again = await reflectOnMission(reflection(child, assignment, "proud"));
+      const first = await reflectOnTask(reflection(child, assignment, "proud"));
+      const again = await reflectOnTask(reflection(child, assignment, "proud"));
 
       assert.equal(again.duplicate, true);
       assert.equal(String(again.reflection._id), String(first.reflection._id));
       assert.equal(await ChildReflection.countDocuments(), 1);
     });
 
-    it("a different choice for the same mission is refused", async () => {
+    it("a different choice for the same task is refused", async () => {
       const { child, assignment } = await assigned();
-      await reflectOnMission(reflection(child, assignment, "proud"));
+      await reflectOnTask(reflection(child, assignment, "proud"));
 
-      await rejectsWithStatus(reflectOnMission(reflection(child, assignment, "was_hard")), 409);
+      await rejectsWithStatus(reflectOnTask(reflection(child, assignment, "was_hard")), 409);
       assert.equal(await ChildReflection.countDocuments(), 1);
     });
 
@@ -294,8 +284,8 @@ describe("family loop service (FR-FAM-001 to FR-FAM-003)", () => {
       const { child, assignment } = await assigned();
 
       const results = await Promise.allSettled([
-        reflectOnMission(reflection(child, assignment, "proud")),
-        reflectOnMission(reflection(child, assignment, "proud")),
+        reflectOnTask(reflection(child, assignment, "proud")),
+        reflectOnTask(reflection(child, assignment, "proud")),
       ]);
 
       assert.equal(
@@ -305,13 +295,13 @@ describe("family loop service (FR-FAM-001 to FR-FAM-003)", () => {
       assert.equal(await ChildReflection.countDocuments(), 1);
     });
 
-    it("refuses a new reflection on an expired mission, but still answers a repeat", async () => {
+    it("refuses a new reflection on an expired task, but still answers a repeat", async () => {
       const { child, assignment } = await assigned();
-      await MissionAssignment.collection.updateOne(
+      await TaskAssignment.collection.updateOne(
         { _id: assignment._id },
         { $set: { expiresAt: new Date(Date.now() - 1000) } },
       );
-      await rejectsWithStatus(reflectOnMission(reflection(child, assignment, "proud")), 409);
+      await rejectsWithStatus(reflectOnTask(reflection(child, assignment, "proud")), 409);
 
       await ChildReflection.create({
         familyId: child.familyId,
@@ -319,40 +309,38 @@ describe("family loop service (FR-FAM-001 to FR-FAM-003)", () => {
         assignmentId: assignment._id,
         choice: "proud",
       });
-      const again = await reflectOnMission(reflection(child, assignment, "proud"));
+      const again = await reflectOnTask(reflection(child, assignment, "proud"));
       assert.equal(again.duplicate, true);
     });
   });
 
-  describe("listing missions", () => {
-    it("shows each mission with its status, observation and reflection", async () => {
+  describe("listing tasks", () => {
+    it("shows each task with its status, observation and reflection", async () => {
       const child = await makeChild();
-      await makeMission([await makeCompetency()]);
-      const assignment = await assignMission(child);
+      await makeTask([await makeCompetency()]);
+      const assignment = await assignTask(child);
 
-      let [item] = await listMissions(child);
+      let [item] = await listTasks(child);
       assert.equal(item.status, "pending");
       assert.equal(item.observation, null);
 
-      await observeMission(
-        observation(child, assignment, { status: "reminder", note: "Good try" }),
-      );
-      await reflectOnMission({ child, assignmentId: assignment._id, choice: "was_hard" });
+      await observeTask(observation(child, assignment, { status: "reminder", note: "Good try" }));
+      await reflectOnTask({ child, assignmentId: assignment._id, choice: "was_hard" });
 
-      [item] = await listMissions(child);
+      [item] = await listTasks(child);
       assert.equal(item.status, "completed");
       assert.deepEqual(item.observation, { status: "reminder", note: "Good try" });
       assert.deepEqual(item.reflection, { choice: "was_hard" });
-      assert.ok(item.mission.title);
+      assert.ok(item.task.title);
     });
 
-    it("does not show another family's missions", async () => {
+    it("does not show another family's tasks", async () => {
       const child = await makeChild();
-      await makeMission([await makeCompetency()]);
-      await assignMission(child);
+      await makeTask([await makeCompetency()]);
+      await assignTask(child);
       const stranger = await makeChild();
 
-      assert.deepEqual(await listMissions(stranger), []);
+      assert.deepEqual(await listTasks(stranger), []);
     });
   });
 });

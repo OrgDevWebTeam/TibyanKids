@@ -1,7 +1,7 @@
 import mongoose from "mongoose";
 import Competency from "../Models/Competency.js";
 import Content from "../Models/Content.js";
-import { eligibleForChild } from "../missions/contentLinking.js";
+import { eligibleForChild } from "../tasks/contentLinking.js";
 import AppError from "../utils/AppError.js";
 import { recordAudit } from "../utils/audit.js";
 import { findChildInFamily } from "../utils/findChildInFamily.js";
