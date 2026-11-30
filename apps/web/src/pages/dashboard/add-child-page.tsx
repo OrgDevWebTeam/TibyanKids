@@ -1,31 +1,28 @@
-import { AlertBanner, Button, SelectField, TextField } from "@tibyan/ui";
+import { AlertBanner, Button, TextField } from "@tibyan/ui";
 import { type FormEvent, useRef, useState } from "react";
 import { flushSync } from "react-dom";
 import { Link, useNavigate, useRevalidator } from "react-router";
 import { PageTitle } from "@/components/page-title";
-import { fill } from "@/features/auth/auth-rules";
 import { dateOfBirthRange } from "@/features/children/child-form";
 import {
-  addInterest,
-  childAge,
   type ChildFormErrors,
   type ChildFormValues,
   EMPTY_CHILD_FORM,
   toNewChild,
   validateChildForm,
 } from "@/features/children/child-profile";
-import { createChild, type HomeLanguage } from "@/features/children/children-api";
+import { createChild } from "@/features/children/children-api";
+import { ChildPhotoField } from "@/features/dashboard/child-photo-field";
 import { ArrowBackIcon } from "@/features/dashboard/dashboard-icons";
-import { InterestPicker } from "@/features/dashboard/interest-picker";
-import { plural } from "@/i18n/format";
+import { GenderField } from "@/features/children/gender-field";
 import { useI18n } from "@/i18n/locale-data";
 import { getSession } from "@/lib/session/session-store";
 import { useDashboard } from "./dashboard-context";
 
-// Add Child (Figma "Parent Dashboard", section 6; O01): name, date of birth with the age worked
-// out, home language and interests, sent to POST /api/v1/children. Children need no email or phone
-// number (privacy rules). The design has no PIN field; its nickname and profile picture permission
-// come with their APIs.
+// Add Child (Figma "Parent Dashboard", section 6; O01): the profile picture, which only the parent
+// adds; the name and nickname; the date of birth and gender. Children need no email or phone
+// number (privacy rules). Only the name and date of birth are sent (POST /api/v1/children): the
+// API cannot take the photo, nickname or gender yet.
 
 const FOCUS_RING =
   "focus-visible:outline-3 focus-visible:outline-offset-2 focus-visible:outline-focus";
@@ -40,9 +37,7 @@ export function Component() {
   const [errors, setErrors] = useState<ChildFormErrors>({});
   const [state, setState] = useState<"idle" | "saving" | "failed">("idle");
   const form = useRef<HTMLFormElement>(null);
-  const today = new Date();
-  const range = dateOfBirthRange(today);
-  const age = childAge(values.dateOfBirth, today);
+  const range = dateOfBirthRange(new Date());
 
   const errorText = (field: keyof ChildFormValues) => {
     const error = errors[field];
@@ -53,20 +48,6 @@ export function Component() {
   function change<K extends keyof ChildFormValues>(field: K, value: ChildFormValues[K]) {
     setValues((current) => ({ ...current, [field]: value }));
     setErrors((current) => ({ ...current, [field]: undefined }));
-  }
-
-  function addTyped(typed: string): string | undefined {
-    const result = addInterest(values.interests, typed);
-    if ("error" in result) return t.errors[result.error];
-    change("interests", result.interests);
-    return undefined;
-  }
-
-  function remove(interest: string) {
-    change(
-      "interests",
-      values.interests.filter((item) => item !== interest),
-    );
   }
 
   async function submit(event: FormEvent) {
@@ -121,16 +102,36 @@ export function Component() {
         </h2>
         {state === "failed" && <AlertBanner tone="danger">{t.saveFailed}</AlertBanner>}
 
+        <section aria-labelledby="child-photo" className="flex flex-col gap-4">
+          <div className="flex flex-col gap-1">
+            <h3 id="child-photo" className="leading-6 font-bold text-ink">
+              {t.photo.heading}
+            </h3>
+            <p className="text-caption text-ink-muted">{t.photo.intro}</p>
+          </div>
+          <ChildPhotoField text={t.photo} />
+        </section>
+
+        <hr className="border-line" />
+
         <div className="grid gap-4 sm:grid-cols-2">
           <TextField
             id="child-name"
             label={t.nameLabel}
-            hint={t.nameHint}
             error={errorText("name")}
             required
             autoComplete="off"
             value={values.name}
             onChange={(event) => change("name", event.target.value)}
+          />
+          <TextField
+            id="child-nickname"
+            label={t.nicknameLabel}
+            hint={t.nicknameHint}
+            error={errorText("nickname")}
+            autoComplete="off"
+            value={values.nickname}
+            onChange={(event) => change("nickname", event.target.value)}
           />
         </div>
 
@@ -140,7 +141,6 @@ export function Component() {
             type="date"
             dir="ltr"
             label={t.dateOfBirthLabel}
-            hint={t.dateOfBirthHint}
             error={errorText("dateOfBirth")}
             required
             min={range.min}
@@ -148,40 +148,13 @@ export function Component() {
             value={values.dateOfBirth}
             onChange={(event) => change("dateOfBirth", event.target.value)}
           />
-          {/* Worked out from the date of birth; the parent does not type it. */}
-          <TextField
-            id="child-age"
-            label={t.ageLabel}
-            hint={t.ageHint}
-            readOnly
-            value={age === undefined ? "" : plural(locale, age, t.ageValue)}
-            className="bg-surface-muted text-ink-muted"
+          <GenderField
+            label={t.genderLabel}
+            names={t.genders}
+            value={values.gender}
+            onChange={(gender) => change("gender", gender)}
           />
         </div>
-
-        <div className="grid gap-4 sm:grid-cols-2">
-          <SelectField
-            id="child-language"
-            label={t.homeLanguageLabel}
-            hint={t.homeLanguageHint}
-            value={values.homeLanguage}
-            options={(["ar", "en"] as const).map((value) => ({ value, label: t.languages[value] }))}
-            onChange={(event) => change("homeLanguage", event.target.value as HomeLanguage)}
-          />
-        </div>
-
-        <InterestPicker
-          value={values.interests}
-          suggestions={t.interests.suggested}
-          error={errorText("interests")}
-          onAdd={addTyped}
-          onRemove={remove}
-          text={{
-            ...t.interests,
-            add: (name) => fill(t.interests.add, { name }),
-            remove: (name) => fill(t.interests.remove, { name }),
-          }}
-        />
 
         <hr className="border-line" />
         <div className="flex justify-end">
