@@ -208,4 +208,4 @@ later evaluations.
 | 3   | What the teacher's `poor_audio` recordings have in common, since the gate does not see it    | Ismail (teacher) | Week 5           |
 | 4   | Pronunciation errors whisper-quran misses (0.20-0.30): use muaalem's findings for them again | Qussai           | Week 6           |
 | 5   | Madd and ghunna: a set with many labelled words before either code can stop a child          | Ismail + Qussai  | Week 7           |
-| 6   | A muaalem crash still fails the request although muaalem no longer decides                   | Qussai           | Week 5           |
+| 6   | A muaalem crash still fails the request although muaalem no longer decides. Done in week 5   | Qussai           | Done             |

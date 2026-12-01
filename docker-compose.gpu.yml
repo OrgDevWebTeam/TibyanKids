@@ -19,5 +19,5 @@ services:
       - ./services/ai/models:/models:ro
     gpus: all
     healthcheck:
-      # Loading both models takes about 10 s before the service answers
+      # Loading the three models takes about 20 s before the service answers
       start_period: 60s
