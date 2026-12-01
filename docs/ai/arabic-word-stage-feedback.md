@@ -2,8 +2,9 @@
 
 - **Owner:** Ismail (AI 2: feedback messages, evaluation). Version v0.4, 2026-11-29: handoff for
   Qussai's technical review (§1). v0.3, v0.2 and v0.1 were 2026-11-29.
-- **Status:** the decisions in §1.1 are Ismail's. Nothing here is technically confirmed, approved by
-  Mohammad, or in the code. 🔶 marks what still waits for a review or an approval.
+- **Status:** the decisions in §1.1 are Ismail's. Qussai's technical answers to §1.2 are in §1.5
+  (2026-12-01). Nothing here is approved by Mohammad. 🔶 marks what still waits for a review or an
+  approval.
 - **Scope:** the Arabic words stage. Some of Ismail's decisions also concern the Qur'an path (§1.1,
   items 6 to 9); they are recorded here and are **not** applied to the recitation rules, the CRS,
   the Architecture, the ADRs, the contracts or the code until reviewed and approved (§1.2, §1.3).
@@ -85,10 +86,28 @@ are not applied anywhere until Mohammad approves them.
 | Piece                                                                  | State                                  | Who                                    |
 | ---------------------------------------------------------------------- | -------------------------------------- | -------------------------------------- |
 | Child gender field, required when the parent creates the child profile | Not built; to be added later (§5)      | Musa (backend)                         |
-| `POST /v1/arabic/word`, the model, matching                            | Not built                              | Qussai                                 |
+| `POST /v1/arabic/word`, the model, matching                            | Built in week 5 (§1.5)                 | Qussai                                 |
 | Result contract, endpoint integration, teacher-review workflow         | Not built                              | Qussai coordinates (Roadmap §3 owners) |
 | Showing the messages in the app, choosing a variation                  | Not built (no feedback screen exists)  | App side                               |
 | Children's word evaluation (§10)                                       | Design only. No recordings, no results | Ismail, Qussai                         |
+
+### 1.5 Qussai's technical answers (2026-12-01)
+
+Built in week 5: `POST /v1/arabic/word` (`services/ai/app/word_check.py`), the result rules in
+`docs/contracts/ai-result.md`, and the messages in
+`packages/contracts/schemas/arabic_word_messages_v1.json`.
+
+| #   | Answer                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                     |
+| --- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| Q1  | **Letters: yes, exactly.** No "close" match, no repeated letter written once, and an ال that is read or dropped must match. **Vowel marks, shadda and sukun: no.** Whisper large-v3 writes almost none, so they are removed before comparing and the words stage does not claim to check them. Decision 6 therefore holds for letters only. Over HTTP on the 97 adult reference words: 29 accepted, and none accepted when checked against a wrong word. On the Qur'an path whisper-quran also compares letters only; a haraka finding could come only from quran-muaalem, which feeds the log only since OD-02, so M4 cannot be built yet |
+| Q2  | `uncertain` with `quality: ok`: never called correct and never guessed. The child reads again (`FEEDBACK_ARABIC_WORD_TRY_AGAIN_SOFT`)                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                      |
+| Q3  | They cannot be told apart yet: the check has the transcript only, with no confidence per word. So anything that is not exactly the word is `uncertain`, and **`error` is not returned for a word** until the children's word evaluation (§10) measures how often a correct reading is heard as something else. `FEEDBACK_ARABIC_WORD_MISMATCH` waits for that. ADR-0010 §4 is updated                                                                                                                                                                                                                                                      |
+| Q4  | The same quality gate as recitation, in the AI service: a reading over 30 s (without the silence around it), or a recording over 60 s, is `quality: too_long`, not an attempt. A 30 s limit on the whole recording is M2, for Mohammad. The words-stage text for `too_long` is still open (11.4)                                                                                                                                                                                                                                                                                                                                           |
+| Q5  | **There is no later check in self-practice:** the AI service keeps nothing, and nothing goes to the teacher. On the Qur'an path the API's fallback puts the attempt in the teacher's notes, so the promise holds there. In self-practice the delayed message must not promise a review: a text without the promise is a new open item for Ismail (11.8)                                                                                                                                                                                                                                                                                    |
+| Q6  | The AI service returns a decision only; it does not count attempts or refer to the teacher. That is the API's session engine (Ahmad, Roadmap §3), not built yet. Which message the child hears there stays open with M1                                                                                                                                                                                                                                                                                                                                                                                                                    |
+| Q7  | A words-stage key: `FEEDBACK_ARABIC_WORD_AUDIO_UNCLEAR`, with the text of §3.4. `FEEDBACK_AUDIO_UNCLEAR` and its recitation text do not change                                                                                                                                                                                                                                                                                                                                                                                                                                                                                             |
+| Q8  | A separate file, `packages/contracts/schemas/arabic_word_messages_v1.json`: each key has `ar` and `en`, each with `male` and `female`, and `used_for`; the correct-word key also has `variations` and the fixed `ending`. `safe_messages_v1_1.json` and its readers do not change. Tests: `services/ai/tests/test_contract.py`                                                                                                                                                                                                                                                                                                             |
+| Q9  | The same result format as recitation (NFR-AI-002). `accepted`; `uncertain` with `quality: ok` from a model that ran = not recognised; `quality` not `ok` = rejected, not an attempt; `model: none` = failure or switched off; `error` not returned yet. The table is in `docs/contracts/ai-result.md`                                                                                                                                                                                                                                                                                                                                      |
 
 ## 2. The situations
 
@@ -99,7 +118,7 @@ are not applied anywhere until Mohammad approves them.
 | 3   | Not recognised (first retry)         | `FEEDBACK_ARABIC_WORD_TRY_AGAIN_SOFT` | The recording passed the quality check, but the model could not decide, first time for this word 🔶 (Q2)   | `uncertain` | Yes                   |
 | 4   | Second attempt, Qur'an path          | `FEEDBACK_ARABIC_WORD_TEACHER_REVIEW` | The second reading of the word is again not correct; it is referred to the teacher 🔶 (M1, Q6)             | 🔶 (Q9)     | Yes                   |
 | 5   | Second attempt, Arabic self-practice | 🔶 No message decided yet             | The second reading of the word is again not correct; the child moves on to the next word, no referral (M3) | 🔶 (Q9)     | Yes                   |
-| 6   | Silent or noisy audio                | `FEEDBACK_AUDIO_UNCLEAR` 🔶 (Q7)      | The quality check rejects the recording (`quality` is not `ok`)                                            | `uncertain` | No (VAL-014)          |
+| 6   | Silent or noisy audio                | `FEEDBACK_ARABIC_WORD_AUDIO_UNCLEAR`  | The quality check rejects the recording (`quality` is not `ok`)                                            | `uncertain` | No (VAL-014)          |
 | 7   | AI delay or interruption             | `FEEDBACK_ARABIC_WORD_DELAYED`        | The AI service is down, slow (20 s, NFR-PERF), gives an invalid result, or the model is switched off       | `uncertain` | Yes, saved            |
 
 `FEEDBACK_AUDIO_UNCLEAR` already exists for recitation; whether the words stage reuses it or gets a
@@ -171,8 +190,8 @@ One text for every child: it names neither the teacher's gender nor the child's 
 | Female | حاولي مجددًا يا بطلة، لنسمعك بوضوح! | Try again, champ. Let's hear you clearly! |
 
 - The English text is the same in both forms; the Arabic follows the child's gender.
-- 🔶 **The key is open** (Q7). `FEEDBACK_AUDIO_UNCLEAR` already exists for recitation, with its own
-  text in `safe_messages_v1_1.json` (لم يصلنا صوت واضح…). That recitation text does not change.
+- The key is `FEEDBACK_ARABIC_WORD_AUDIO_UNCLEAR` (Q7, §1.5). `FEEDBACK_AUDIO_UNCLEAR` keeps its
+  recitation text in `safe_messages_v1_1.json` (لم يصلنا صوت واضح…).
 
 ### 3.5 `FEEDBACK_ARABIC_WORD_DELAYED` (AI delay or interruption)
 
@@ -424,12 +443,15 @@ Design only: no child has been recorded and there are no results.
 
 ## 11. Open items
 
-| #    | Item                                                                                          | Who                        |
-| ---- | --------------------------------------------------------------------------------------------- | -------------------------- |
-| 11.1 | Questions Q1 to Q9 (§1.2)                                                                     | Qussai                     |
-| 11.2 | Approvals M1 to M4 (§1.3)                                                                     | Mohammad                   |
-| 11.3 | The message when a self-practice child moves on after the second attempt (§3.7)               | Ismail                     |
-| 11.4 | The words-stage message for a recording longer than 30 s (§3.7), after Q4                     | Ismail                     |
-| 11.5 | The child gender field, required when the parent or guardian creates the child profile (§5.2) | Musa (backend), later      |
-| 11.6 | Consent and recordings for the children's word set (§10)                                      | Mohammad, then Ismail      |
-| 11.7 | Review of every message inside the app (Roadmap week 5, Ismail), once the app shows them      | Ismail, after the app side |
+| #     | Item                                                                                          | Who                        |
+| ----- | --------------------------------------------------------------------------------------------- | -------------------------- |
+| 11.1  | Questions Q1 to Q9 (§1.2)                                                                     | Qussai                     |
+| 11.2  | Approvals M1 to M4 (§1.3)                                                                     | Mohammad                   |
+| 11.3  | The message when a self-practice child moves on after the second attempt (§3.7)               | Ismail                     |
+| 11.4  | The words-stage message for a recording longer than 30 s (§3.7), after Q4                     | Ismail                     |
+| 11.5  | The child gender field, required when the parent or guardian creates the child profile (§5.2) | Musa (backend), later      |
+| 11.6  | Consent and recordings for the children's word set (§10)                                      | Mohammad, then Ismail      |
+| 11.7  | Review of every message inside the app (Roadmap week 5, Ismail), once the app shows them      | Ismail, after the app side |
+| 11.8  | A delayed-message text for Arabic self-practice that does not promise a later check (Q5)      | Ismail                     |
+| 11.9  | §3.1 says "Well done, star!" for a girl, but §4.1 gives one English list for both forms       | Ismail                     |
+| 11.10 | §4.1: "بارك الله فيك!" has no English line; the English list has four variations              | Ismail                     |

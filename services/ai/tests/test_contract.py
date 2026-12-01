@@ -103,3 +103,34 @@ def test_every_message_has_arabic_english_and_its_use(key):
     message = MESSAGES[key]
     for field in ("ar", "en", "used_for"):
         assert isinstance(message.get(field), str) and message[field].strip(), f"{key}.{field}"
+
+
+WORD_MESSAGES = json.loads((SCHEMAS / "arabic_word_messages_v1.json").read_text(encoding="utf-8"))
+WORD_KEYS = [key for key in WORD_MESSAGES if key != "_meta"]
+
+
+@pytest.mark.parametrize("key", WORD_KEYS)
+def test_every_word_message_has_both_forms_in_both_languages(key):
+    """Each words-stage message has a male and a female text in Arabic and English, and its use."""
+    message = WORD_MESSAGES[key]
+    assert re.fullmatch(r"FEEDBACK_ARABIC_WORD_[A-Z_]+", key)
+    assert isinstance(message["used_for"], str) and message["used_for"]
+    for language in ["ar", "en"]:
+        for form in ["male", "female"]:
+            text = message[language][form]
+            assert isinstance(text, str) and text.strip(), (key, language, form)
+
+
+def test_word_message_keys_never_reuse_a_recitation_key():
+    """The words stage has its own keys, so a recitation text never changes for it."""
+    assert sorted(set(WORD_KEYS) & set(MESSAGES)) == []
+
+
+def test_the_correct_word_message_has_variations_and_ends_with_the_fixed_ending():
+    """Every variation list has text, and the base text ends with the ending that is always said."""
+    correct = WORD_MESSAGES["FEEDBACK_ARABIC_WORD_CORRECT"]
+    for language in ["ar", "en"]:
+        for form in ["male", "female"]:
+            variations = correct["variations"][language][form]
+            assert variations and all(text.strip() for text in variations)
+            assert correct[language][form].endswith(correct["ending"][language])

@@ -76,6 +76,9 @@ How the app tells the cases apart (Ismail's Q9, `docs/ai/arabic-word-stage-feedb
 | `model: "none"` (`modelVersion` `off` or `none`)           | Switched off, or the API's fallback (AI down, slow, invalid)               |
 | HTTP 400 `EMPTY_AUDIO`, `DECODE_FAILED`, `DECODE_TIMEOUT`  | Unreadable audio: not an attempt, record again                             |
 
+The child-safe texts for these cases, in a male and a female form, are in
+`packages/contracts/schemas/arabic_word_messages_v1.json` (Ismail's wording).
+
 `error` is never returned for a word yet: Whisper's text has almost no vowel marks and the model's
 doubt must not be called the child's mistake (ADR-0010 §4). The rule is "exact letters, otherwise
 uncertain" until the children's word evaluation (ADR-0010 §6).

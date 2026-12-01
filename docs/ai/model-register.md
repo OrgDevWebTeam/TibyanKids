@@ -1,7 +1,8 @@
 # AI model and data licence register (OPS-009)
 
 - Owners: Ismail (AI 2) + Qussai (AI 1). Approves licences: Mohammad.
-- Version: v1.1, 2026-11-23 (the Arabic words stage, ADR-0010).
+- Version: v1.2, 2026-12-01 (the words-stage endpoint uses the pinned revision). v1.1 was
+  2026-11-23 (the Arabic words stage, ADR-0010).
 - Requirement: OPS-009 "Register of every open-source model and its licence". Also AP-06 (no
   runtime call to an outside service: everything below runs on our machines).
 - Related: `docs/ai/genai_and_safety_boundaries.md` §3 (QML 1.0 conditions and the AI notice).
@@ -20,10 +21,11 @@ this file in the same pull request.**
 | Silero VAD (bundled in the `silero-vad` package)                                              | package 6.2.3                                 | MIT              | —                                                                                  | Speech vs silence in the quality gate          |
 | [`Systran/faster-whisper-large-v3`](https://huggingface.co/Systran/faster-whisper-large-v3)   | `edaa852ec7e145841d8ffdb056a99866b5f0a478` 🔶 | MIT (model card) | `openai/whisper-large-v3` (Apache-2.0 on its model card), converted to CTranslate2 | Arabic words stage (FR-ARB-002, ADR-0010)      |
 
-The revisions are pinned in the adapters (`MUAALEM_REVISION`, `WHISPER_QURAN_REVISION`) and sent
-in `modelVersion` with every result (OPS-008). 🔶 The faster-whisper revision is the one measured
-for ADR-0010; it is pinned in code with the words-stage adapter (week 5, ADR-0010 §6 question 4). Changing one needs an evaluation run on the
-untouched test set (AI release rules).
+The revisions are pinned in the adapters (`MUAALEM_REVISION`, `WHISPER_QURAN_REVISION`,
+`ARABIC_WORDS_REVISION`) and sent in `modelVersion` with every result (OPS-008). The faster-whisper
+revision is the one measured for ADR-0010, used by `POST /v1/arabic/word` since week 5; its 🔶 is
+the licence question in ADR-0010 §5. Changing a revision needs an evaluation run on the untouched
+test set (AI release rules).
 
 On the GPU machine the model files live in `services/ai/models/` (not in git), filled at these
 revisions by `services/ai/scripts/download_models.py`; each folder records its revision and a
