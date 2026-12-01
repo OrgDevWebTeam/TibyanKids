@@ -10,6 +10,8 @@ from app.audio import AudioError
 from app.policy import make_finding
 
 ATTEMPT = "attempt-1"
+MUAALEM = "quran-muaalem"
+WHISPER = "whisper-quran"
 
 
 class Runaway(Exception):
@@ -37,11 +39,12 @@ def fake_audio(monkeypatch):
     monkeypatch.delenv("CONFIDENCE_THRESHOLD", raising=False)
 
 
-def use_models(monkeypatch, muaalem_model=None, whisper_model=None):
-    """Fake models in the pipeline."""
+def use_models(monkeypatch, muaalem_model=None, whisper_model=None, loaded=(MUAALEM, WHISPER)):
+    """Fake models in the pipeline, with these switched on and loaded."""
     monkeypatch.setattr(pipeline, "muaalem", muaalem_model or fake_model("quran-muaalem"))
     monkeypatch.setattr(pipeline, "whisper_quran", whisper_model or fake_model("whisper-quran"))
-    monkeypatch.setattr(pipeline, "models_loaded", True)
+    monkeypatch.setattr(pipeline, "loaded_models", set(loaded))
+    monkeypatch.setattr(pipeline, "started", True)
 
 
 def test_no_findings_is_accepted_with_both_model_versions(monkeypatch):
@@ -145,17 +148,27 @@ def test_a_whisper_runaway_is_uncertain_with_no_findings(monkeypatch):
     assert (result.decision, result.quality, result.findings) == ("uncertain", "ok", [])
 
 
-@pytest.mark.parametrize("failing", ["quran-muaalem", "whisper-quran"])
-def test_a_model_crash_raises_model_failed(monkeypatch, failing):
-    """A model crash raises model failed."""
-    crash = RuntimeError("CUDA error")
-    muaalem = fake_model("quran-muaalem", error=crash if failing == "quran-muaalem" else None)
-    whisper = fake_model("whisper-quran", error=crash if failing == "whisper-quran" else None)
-    use_models(monkeypatch, muaalem, whisper)
+def test_a_whisper_crash_raises_model_failed(monkeypatch):
+    """A whisper-quran crash raises model failed: it is the model that decides."""
+    use_models(monkeypatch, whisper_model=fake_model("whisper-quran", error=RuntimeError("CUDA error")))
 
     with pytest.raises(pipeline.ModelFailed) as raised:
         pipeline.analyze_recording(b"audio", 1, 1, "beginner", ATTEMPT)
-    assert raised.value.model_name == failing
+    assert raised.value.model_name == "whisper-quran"
+
+
+def test_a_muaalem_crash_is_logged_and_whisper_still_decides(monkeypatch, caplog):
+    """A muaalem crash never fails the request (week 4 item 6): whisper-quran's decision is returned."""
+    whisper = fake_model("whisper-quran", [make_finding(2, "ERR_MEM_SUBSTITUTION", 0.99, 0, 0)])
+    use_models(monkeypatch, fake_model("quran-muaalem", error=RuntimeError("CUDA error")), whisper)
+
+    with caplog.at_level(logging.INFO, logger="tibyan.ai"):
+        result = pipeline.analyze_recording(b"audio", 1, 1, "beginner", ATTEMPT)
+
+    assert (result.decision, result.model) == ("error", "whisper-quran")
+    entry = json.loads(caplog.records[-1].getMessage())
+    assert entry["models"] == {"quran-muaalem": "error", "whisper-quran": "ok"}
+    assert entry["muaalemFindings"] == []
 
 
 def test_one_json_log_line_with_numbers_and_codes_only(monkeypatch, caplog):
@@ -181,18 +194,90 @@ def test_one_json_log_line_with_numbers_and_codes_only(monkeypatch, caplog):
 
 def test_a_failed_request_is_logged_too(monkeypatch, caplog):
     """A failed request is logged too."""
-    use_models(monkeypatch, fake_model("quran-muaalem", error=RuntimeError("CUDA error")))
+    use_models(monkeypatch, whisper_model=fake_model("whisper-quran", error=RuntimeError("CUDA error")))
 
     with caplog.at_level(logging.INFO, logger="tibyan.ai"), pytest.raises(pipeline.ModelFailed):
         pipeline.analyze_recording(b"audio", 1, 1, "beginner", ATTEMPT)
 
     entry = json.loads(caplog.records[0].getMessage())
     assert entry["error"] == "MODEL_FAILED"
-    assert entry["models"] == {"quran-muaalem": "error"}
+    assert entry["models"] == {"quran-muaalem": "ok", "whisper-quran": "error"}
 
 
 def test_no_models_listed_before_they_are_loaded(monkeypatch):
     """No models listed before they are loaded."""
-    monkeypatch.setattr(pipeline, "models_loaded", False)
+    monkeypatch.setattr(pipeline, "started", False)
 
     assert pipeline.model_versions() == []
+
+
+def test_whisper_switched_off_is_uncertain_with_model_none_and_version_off(monkeypatch, caplog):
+    """WHISPER_QURAN_ENABLED=false: the gate still runs, then every ayah goes to the teacher."""
+    broken = fake_model("whisper-quran", error=AssertionError("a switched-off model must not run"))
+    use_models(monkeypatch, whisper_model=broken, loaded=("quran-muaalem",))
+
+    with caplog.at_level(logging.INFO, logger="tibyan.ai"):
+        result = pipeline.analyze_recording(b"audio", 1, 1, "beginner", ATTEMPT)
+
+    assert (result.decision, result.quality, result.findings) == ("uncertain", "ok", [])
+    assert (result.model, result.modelVersion) == ("none", "off")
+    assert json.loads(caplog.records[0].getMessage())["models"]["whisper-quran"] == "off"
+
+
+def test_whisper_switched_off_still_rejects_a_silent_recording(monkeypatch):
+    """A switched-off model never skips the gate: a silent recording is still recorded again."""
+    monkeypatch.setattr(pipeline, "check_quality", lambda samples: ("silent", {"speechSeconds": 0.0}, None))
+    use_models(monkeypatch, loaded=())
+
+    result = pipeline.analyze_recording(b"audio", 1, 1, "beginner", ATTEMPT)
+
+    assert (result.decision, result.quality) == ("uncertain", "silent")
+
+
+def test_muaalem_switched_off_leaves_whisper_deciding_alone(monkeypatch, caplog):
+    """MUAALEM_ENABLED=false: whisper-quran decides as before, and its version alone is in the result."""
+    broken = fake_model("quran-muaalem", error=AssertionError("a switched-off model must not run"))
+    use_models(monkeypatch, broken, loaded=("whisper-quran",))
+
+    with caplog.at_level(logging.INFO, logger="tibyan.ai"):
+        result = pipeline.analyze_recording(b"audio", 1, 1, "beginner", ATTEMPT)
+
+    assert (result.decision, result.model) == ("accepted", "whisper-quran")
+    assert result.modelVersion == "whisper-quran v1"
+    assert json.loads(caplog.records[0].getMessage())["models"]["quran-muaalem"] == "off"
+
+
+class LoadCounter:
+    """A fake adapter that counts how often it is loaded."""
+
+    def __init__(self, name):
+        """A model with this name, not loaded yet."""
+        self.NAME = name
+        self.loads = 0
+
+    def load_model(self):
+        """Counts one load."""
+        self.loads += 1
+
+    def model_version(self):
+        """A fixed version."""
+        return "v1"
+
+
+def test_a_switched_off_model_is_never_loaded_and_health_says_off(monkeypatch):
+    """Only switched-on models are loaded at startup; /health lists the others as "off"."""
+    muaalem, whisper = LoadCounter("quran-muaalem"), LoadCounter("whisper-quran")
+    monkeypatch.setattr(pipeline, "muaalem", muaalem)
+    monkeypatch.setattr(pipeline, "whisper_quran", whisper)
+    monkeypatch.setattr(pipeline, "loaded_models", set())
+    monkeypatch.setattr(pipeline, "started", False)
+    monkeypatch.setenv("MUAALEM_ENABLED", "false")
+    monkeypatch.delenv("WHISPER_QURAN_ENABLED", raising=False)
+
+    pipeline.load_models()
+
+    assert (muaalem.loads, whisper.loads) == (0, 1)
+    assert pipeline.model_versions() == [
+        {"name": "quran-muaalem", "version": "off"},
+        {"name": "whisper-quran", "version": "v1"},
+    ]

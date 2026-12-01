@@ -1,6 +1,7 @@
 # The real check of one recorded ayah: decode, gate, both models, word segments, Whisper's decision (OD-02).
 import json
 import logging
+import os
 import threading
 import time
 
@@ -13,8 +14,11 @@ from app.schemas import AnalysisResult
 log = logging.getLogger("tibyan.ai")
 
 MODELS_LOCK = threading.Lock()
+SWITCHES = {muaalem.NAME: "MUAALEM_ENABLED", whisper_quran.NAME: "WHISPER_QURAN_ENABLED"}
+OFF = "off"
 
-models_loaded = False
+loaded_models = set()
+started = False
 
 
 class ModelFailed(Exception):
@@ -26,22 +30,31 @@ class ModelFailed(Exception):
         self.model_name = model_name
 
 
+def is_switched_on(name):
+    """The model's kill switch (MUAALEM_ENABLED, WHISPER_QURAN_ENABLED), on unless set to "false"."""
+    return os.environ.get(SWITCHES[name], "true").lower() != "false"
+
+
 def load_models():
-    """Loads both models once, when the service starts with MOCK_MODE=false."""
-    global models_loaded
-    muaalem.load_model()
-    whisper_quran.load_model()
-    models_loaded = True
+    """Loads each switched-on model once, when the service starts with MOCK_MODE=false."""
+    global started
+    loaded_models.clear()
+    for adapter in (muaalem, whisper_quran):
+        if is_switched_on(adapter.NAME):
+            adapter.load_model()
+            loaded_models.add(adapter.NAME)
+    started = True
 
 
 def model_versions():
-    """[{"name", "version"}] of the loaded models for /health; empty before load_models()."""
-    if not models_loaded:
+    """[{"name", "version"}] for /health: "off" for a switched-off model; empty before load_models()."""
+    if not started:
         return []
-    return [
-        {"name": muaalem.NAME, "version": muaalem.model_version()},
-        {"name": whisper_quran.NAME, "version": whisper_quran.model_version()},
-    ]
+    versions = []
+    for adapter in (muaalem, whisper_quran):
+        version = adapter.model_version() if adapter.NAME in loaded_models else OFF
+        versions.append({"name": adapter.NAME, "version": version})
+    return versions
 
 
 def analyze_recording(audio_bytes, surah, ayah, level, attempt_id):
@@ -61,10 +74,15 @@ def analyze_recording(audio_bytes, surah, ayah, level, attempt_id):
         log_entry["ms"]["total"] = int((time.perf_counter() - started) * 1000)
         log.info(json.dumps(log_entry))
 
+    model, version = "none", OFF
+    if whisper_quran.NAME in loaded_models:
+        model = whisper_quran.NAME
+        on = [adapter for adapter in (muaalem, whisper_quran) if adapter.NAME in loaded_models]
+        version = " + ".join(f"{adapter.NAME} {adapter.model_version()}" for adapter in on)
     return AnalysisResult(
         attemptId=attempt_id,
-        model=whisper_quran.NAME,
-        modelVersion=" + ".join(f"{model['name']} {model['version']}" for model in model_versions()),
+        model=model,
+        modelVersion=version,
         decision=decision,
         quality=quality,
         findings=findings,
@@ -98,14 +116,12 @@ def check_recording(audio_bytes, surah, ayah, level, log_entry):
             log_entry["decision"] = "uncertain"
             return quality, "uncertain", []
 
-        stage_started = time.perf_counter()
-        try:
-            muaalem_findings = muaalem.find_errors(clip, reference_ayah["text_uthmani"])
-        except Exception as error:
-            log_entry["models"][muaalem.NAME] = "error"
-            raise ModelFailed(muaalem.NAME) from error
-        log_entry["ms"][muaalem.NAME] = int((time.perf_counter() - stage_started) * 1000)
-        log_entry["models"][muaalem.NAME] = "ok"
+        muaalem_findings = run_muaalem(clip, reference_ayah["text_uthmani"], log_entry)
+
+        if whisper_quran.NAME not in loaded_models:
+            log_entry["models"][whisper_quran.NAME] = OFF
+            log_entry["decision"] = "uncertain"
+            return "ok", "uncertain", []
 
         stage_started = time.perf_counter()
         words = [word["text_imlaei"] for word in reference_ayah["words"]]
@@ -128,3 +144,20 @@ def check_recording(audio_bytes, surah, ayah, level, log_entry):
     log_entry["findings"] = logged_findings(findings)
     log_entry["muaalemFindings"] = logged_findings(muaalem_findings)
     return quality, decision, findings
+
+
+def run_muaalem(clip, text_uthmani, log_entry):
+    """muaalem's findings for the log (OD-02); none when it is off or crashes, which never fails a request."""
+    if muaalem.NAME not in loaded_models:
+        log_entry["models"][muaalem.NAME] = OFF
+        return []
+    stage_started = time.perf_counter()
+    try:
+        findings = muaalem.find_errors(clip, text_uthmani)
+    except Exception:
+        log.exception("quran-muaalem failed; whisper-quran still decides")
+        log_entry["models"][muaalem.NAME] = "error"
+        return []
+    log_entry["ms"][muaalem.NAME] = int((time.perf_counter() - stage_started) * 1000)
+    log_entry["models"][muaalem.NAME] = "ok"
+    return findings

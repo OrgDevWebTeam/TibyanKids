@@ -179,6 +179,9 @@ here.
 | `main.py` `MAX_AUDIO_BYTES`                                          | The same 5 MB limit as the API (VAL-016)                                                                                                         |
 | `policy.py` `DEFAULT_THRESHOLD = 0.95`                               | Week 4 dev sweep (OD-02): closest to the B.8 targets for Whisper; 0.95-0.97 give the same numbers                                                |
 | `pipeline.py` Whisper alone decides                                  | OD-02: combined was 64% uncertain on dev; muaalem's findings are logged for later evaluations                                                    |
+| `pipeline.py` `run_muaalem()` never fails a request                  | muaalem does not decide (OD-02), so its crash is logged and whisper-quran's answer is still returned (week 4 item 6)                             |
+| `pipeline.py` kill switches read at startup                          | A switched-off model is never loaded, so its GPU memory is free; turning it back on needs a restart                                              |
+| `pipeline.py` switched off: gate still runs                          | A silent recording is still "record again" (VAL-014); only a passing recording goes to the teacher (Architecture §4)                             |
 | `policy.py` `STOPS["advanced"]`                                      | Advanced also stops on the tajweed rules targeted in the lesson (`targeted_tajweed_codes`)                                                       |
 | `policy.py` `NOT_YET_APPROVED` has `ERR_TAJ_MADD_SHORT`              | Week 4 dev: quran-muaalem flagged 7 madd words, all wrong, against 1 the teacher marked; a reminder only                                         |
 | `combine.py` `CODES_MUAALEM_SHOULD_HEAR`                             | A skipped or different word changes the sounds, so muaalem should hear it too; if it did not, the models disagree                                |
@@ -283,15 +286,17 @@ from inside the repository.
 
 ## Settings
 
-| Variable                 | Default              | Meaning                                                                                                                                    |
-| ------------------------ | -------------------- | ------------------------------------------------------------------------------------------------------------------------------------------ |
-| `MOCK_MODE`              | `true`               | Fake results from the endpoint. `false` loads the real models at startup (`false` in `Dockerfile.gpu`)                                     |
-| `CONFIDENCE_THRESHOLD`   | `0.95`               | Below this a finding makes the ayah `uncertain`. Chosen in week 4 (OD-02)                                                                  |
-| `REFERENCE_DATA_DIR`     | repo                 | Folder with `reference_quran_text.json`. The repo's `packages/contracts/data` when unset; `/data/reference` in Docker (mounted by Compose) |
-| `MODELS_DIR`             | `services/ai/models` | Local model files (not in git), filled by `scripts/download_models.py`. Without them the Hugging Face cache is used                        |
-| `MUAALEM_REVISION`       | `01a1ef9f…`          | Exact Hugging Face commit of `obadx/muaalem-model-v3_2` (full 40 characters). Change only with an evaluation run                           |
-| `WHISPER_QURAN_REVISION` | `5c3c53fd…`          | Exact Hugging Face commit of `tarteel-ai/whisper-base-ar-quran` (full 40 characters). Change only with an evaluation run                   |
-| `ARABIC_WORDS_REVISION`  | `edaa852e…`          | Exact Hugging Face commit of `Systran/faster-whisper-large-v3` (full 40 characters). Change only with a new measurement (ADR-0010)         |
+| Variable                 | Default              | Meaning                                                                                                                                       |
+| ------------------------ | -------------------- | --------------------------------------------------------------------------------------------------------------------------------------------- |
+| `MOCK_MODE`              | `true`               | Fake results from the endpoint. `false` loads the real models at startup (`false` in `Dockerfile.gpu`)                                        |
+| `CONFIDENCE_THRESHOLD`   | `0.95`               | Below this a finding makes the ayah `uncertain`. Chosen in week 4 (OD-02)                                                                     |
+| `REFERENCE_DATA_DIR`     | repo                 | Folder with `reference_quran_text.json`. The repo's `packages/contracts/data` when unset; `/data/reference` in Docker (mounted by Compose)    |
+| `MODELS_DIR`             | `services/ai/models` | Local model files (not in git), filled by `scripts/download_models.py`. Without them the Hugging Face cache is used                           |
+| `MUAALEM_REVISION`       | `01a1ef9f…`          | Exact Hugging Face commit of `obadx/muaalem-model-v3_2` (full 40 characters). Change only with an evaluation run                              |
+| `WHISPER_QURAN_REVISION` | `5c3c53fd…`          | Exact Hugging Face commit of `tarteel-ai/whisper-base-ar-quran` (full 40 characters). Change only with an evaluation run                      |
+| `ARABIC_WORDS_REVISION`  | `edaa852e…`          | Exact Hugging Face commit of `Systran/faster-whisper-large-v3` (full 40 characters). Change only with a new measurement (ADR-0010)            |
+| `MUAALEM_ENABLED`        | `true`               | Kill switch: `false` never loads quran-muaalem. It only feeds the log since OD-02, so results do not change                                   |
+| `WHISPER_QURAN_ENABLED`  | `true`               | Kill switch: `false` never loads whisper-quran. The gate still runs; a recording that passes is `uncertain` with `model: none`, version `off` |
 
 ## What the mock returns
 

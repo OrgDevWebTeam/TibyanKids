@@ -38,6 +38,9 @@ the ayah (Architecture §8.5).
 { "status": "ok", "mockMode": true, "models": [{ "name": "mock", "version": "0.3" }] }
 ```
 
+A model switched off by its kill switch (`MUAALEM_ENABLED`, `WHISPER_QURAN_ENABLED`) is listed with
+`"version": "off"`.
+
 ### `POST /v1/recitation/analyze`
 
 Checks one recorded ayah.
@@ -142,6 +145,10 @@ before the extra word.
 - `uncertain` always means the ayah goes to the teacher's notes and the child moves on
   (FR-QUR-006). There is no separate "needs teacher" flag.
 - Every result stores `model` and `modelVersion` (OPS-008).
+- **Kill switch** (Architecture §4, AP-12): with whisper-quran switched off, the quality gate still
+  runs, and a recording that passes gets `model: "none"`, `modelVersion: "off"`,
+  `decision: "uncertain"` and no findings: the ayah goes to the teacher and the child moves on. The
+  API's own fallback is `"none"` / `"none"`, so the two can be told apart.
 
 ## Examples
 
