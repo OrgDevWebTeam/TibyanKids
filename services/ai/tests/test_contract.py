@@ -51,6 +51,18 @@ def test_mock_results_pass_the_json_schema(ayah, size):
     assert errors == []
 
 
+@pytest.mark.parametrize("word, size", [("كَتَبَ", 2000), ("مَدْرَسَةٌ", 2000), ("كَتَبَ", 10)])
+def test_mock_word_results_pass_the_json_schema(word, size):
+    """The Arabic word endpoint returns the same contract (NFR-AI-002)."""
+    response = client.post(
+        "/v1/arabic/word",
+        files={"audio": ("rec.webm", b"\x00" * size, "audio/webm")},
+        data={"attemptId": "attempt-1", "expectedWord": word},
+    )
+    errors = [e.message for e in VALIDATOR.iter_errors(response.json())]
+    assert errors == []
+
+
 def test_examples_in_the_contract_doc_pass_the_json_schema():
     """Examples in the contract doc pass the json schema."""
     blocks = re.findall(r"```json\n(.*?)```", CONTRACT_DOC.read_text(encoding="utf-8"), re.S)

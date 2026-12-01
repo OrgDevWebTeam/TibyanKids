@@ -5,7 +5,7 @@ import os
 import threading
 import time
 
-from app.adapters import muaalem, whisper_quran
+from app.adapters import arabic_words, muaalem, whisper_quran
 from app.audio import AudioError, check_quality, decode_audio
 from app.policy import decide
 from app.reference import add_word_segments, get_ayah, get_word_timings
@@ -14,7 +14,12 @@ from app.schemas import AnalysisResult
 log = logging.getLogger("tibyan.ai")
 
 MODELS_LOCK = threading.Lock()
-SWITCHES = {muaalem.NAME: "MUAALEM_ENABLED", whisper_quran.NAME: "WHISPER_QURAN_ENABLED"}
+SWITCHES = {
+    muaalem.NAME: "MUAALEM_ENABLED",
+    whisper_quran.NAME: "WHISPER_QURAN_ENABLED",
+    arabic_words.NAME: "ARABIC_WORDS_ENABLED",
+}
+ADAPTERS = (muaalem, whisper_quran, arabic_words)
 OFF = "off"
 
 loaded_models = set()
@@ -31,7 +36,7 @@ class ModelFailed(Exception):
 
 
 def is_switched_on(name):
-    """The model's kill switch (MUAALEM_ENABLED, WHISPER_QURAN_ENABLED), on unless set to "false"."""
+    """The model's kill switch (its *_ENABLED setting), on unless set to "false"."""
     return os.environ.get(SWITCHES[name], "true").lower() != "false"
 
 
@@ -39,7 +44,7 @@ def load_models():
     """Loads each switched-on model once, when the service starts with MOCK_MODE=false."""
     global started
     loaded_models.clear()
-    for adapter in (muaalem, whisper_quran):
+    for adapter in ADAPTERS:
         if is_switched_on(adapter.NAME):
             adapter.load_model()
             loaded_models.add(adapter.NAME)
@@ -51,7 +56,7 @@ def model_versions():
     if not started:
         return []
     versions = []
-    for adapter in (muaalem, whisper_quran):
+    for adapter in ADAPTERS:
         version = adapter.model_version() if adapter.NAME in loaded_models else OFF
         versions.append({"name": adapter.NAME, "version": version})
     return versions

@@ -1,0 +1,79 @@
+# The real Arabic word check (FR-ARB-002): decode, gate, Whisper large-v3, exact letters or uncertain.
+import json
+import logging
+import time
+
+from app import pipeline
+from app.adapters import arabic_words
+from app.audio import AudioError, check_quality, decode_audio
+from app.schemas import AnalysisResult
+
+log = logging.getLogger("tibyan.ai")
+
+
+def check_word(audio_bytes, expected_word, attempt_id):
+    """One AnalysisResult for one read word; raises AudioError or ModelFailed; logs one JSON line."""
+    started = time.perf_counter()
+    log_entry = {"attemptId": attempt_id, "stage": "arabic-word", "ms": {}, "models": {}}
+    try:
+        quality, decision = judge_word(audio_bytes, expected_word, log_entry)
+    except AudioError as error:
+        log_entry["error"] = error.code
+        raise
+    except pipeline.ModelFailed:
+        log_entry["error"] = "MODEL_FAILED"
+        raise
+    finally:
+        log_entry["ms"]["total"] = int((time.perf_counter() - started) * 1000)
+        log.info(json.dumps(log_entry))
+
+    model, version = "none", pipeline.OFF
+    if arabic_words.NAME in pipeline.loaded_models:
+        model, version = arabic_words.NAME, arabic_words.model_version()
+    return AnalysisResult(
+        attemptId=attempt_id,
+        model=model,
+        modelVersion=version,
+        decision=decision,
+        quality=quality,
+        findings=[],
+        processingMs=int((time.perf_counter() - started) * 1000),
+    )
+
+
+def judge_word(audio_bytes, expected_word, log_entry):
+    """(quality, decision): accepted only for exactly the expected letters, else uncertain, never error."""
+    stage_started = time.perf_counter()
+    samples = decode_audio(audio_bytes)
+    log_entry["ms"]["decode"] = int((time.perf_counter() - stage_started) * 1000)
+
+    with pipeline.MODELS_LOCK:
+        stage_started = time.perf_counter()
+        quality, report, clip = check_quality(samples)
+        log_entry["ms"]["gate"] = int((time.perf_counter() - stage_started) * 1000)
+        log_entry["quality"] = quality
+        log_entry["gate"] = report
+        if quality == "ok" and arabic_words.NAME not in pipeline.loaded_models:
+            log_entry["models"][arabic_words.NAME] = pipeline.OFF
+        if quality != "ok" or arabic_words.NAME not in pipeline.loaded_models:
+            log_entry["decision"] = "uncertain"
+            return quality, "uncertain"
+        heard = hear(clip, log_entry)
+
+    matched = arabic_words.is_the_word(heard, expected_word)
+    log_entry["wordsHeard"] = len(arabic_words.letters_of(heard))
+    log_entry["decision"] = "accepted" if matched else "uncertain"
+    return "ok", log_entry["decision"]
+
+
+def hear(clip, log_entry):
+    """Whisper large-v3's text for the clip; the text itself is never logged or returned (AP-11)."""
+    stage_started = time.perf_counter()
+    try:
+        heard = arabic_words.transcribe(clip)
+    except Exception as error:
+        log_entry["models"][arabic_words.NAME] = "error"
+        raise pipeline.ModelFailed(arabic_words.NAME) from error
+    log_entry["ms"][arabic_words.NAME] = int((time.perf_counter() - stage_started) * 1000)
+    log_entry["models"][arabic_words.NAME] = "ok"
+    return heard

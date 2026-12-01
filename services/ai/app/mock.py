@@ -1,4 +1,5 @@
-# Fake but rule-following results for MOCK_MODE: ayah % 5 uncertain, ayah % 3 error, else accepted.
+# Fake but rule-following results for MOCK_MODE. Ayat: % 5 uncertain, % 3 error. Words: letters % 3 uncertain.
+from app.adapters.arabic_words import letters_of
 from app.policy import decide, make_finding
 from app.reference import add_word_segments, get_word_timings
 from app.schemas import AnalysisResult
@@ -36,3 +37,12 @@ def mock_recitation(attempt_id, audio_size, surah, ayah, level="beginner", proce
     findings = add_word_segments(findings, get_word_timings(surah, ayah))
     decision, findings = decide(findings, level)
     return _result(attempt_id, decision, findings=findings, processing_ms=processing_ms)
+
+
+def mock_word(attempt_id, audio_size, expected_word, processing_ms=0):
+    """The same result for the same input: uncertain when the letter count divides by 3, else accepted."""
+    if audio_size < MIN_AUDIO_BYTES:
+        return _result(attempt_id, "uncertain", quality="too_short", processing_ms=processing_ms)
+    letters = "".join(letters_of(expected_word))
+    decision = "uncertain" if len(letters) % 3 == 0 else "accepted"
+    return _result(attempt_id, decision, processing_ms=processing_ms)

@@ -266,18 +266,19 @@ class LoadCounter:
 
 def test_a_switched_off_model_is_never_loaded_and_health_says_off(monkeypatch):
     """Only switched-on models are loaded at startup; /health lists the others as "off"."""
-    muaalem, whisper = LoadCounter("quran-muaalem"), LoadCounter("whisper-quran")
-    monkeypatch.setattr(pipeline, "muaalem", muaalem)
-    monkeypatch.setattr(pipeline, "whisper_quran", whisper)
+    muaalem, whisper, words = LoadCounter(MUAALEM), LoadCounter(WHISPER), LoadCounter("faster-whisper")
+    monkeypatch.setattr(pipeline, "ADAPTERS", (muaalem, whisper, words))
     monkeypatch.setattr(pipeline, "loaded_models", set())
     monkeypatch.setattr(pipeline, "started", False)
     monkeypatch.setenv("MUAALEM_ENABLED", "false")
     monkeypatch.delenv("WHISPER_QURAN_ENABLED", raising=False)
+    monkeypatch.setenv("ARABIC_WORDS_ENABLED", "False")
 
     pipeline.load_models()
 
-    assert (muaalem.loads, whisper.loads) == (0, 1)
+    assert (muaalem.loads, whisper.loads, words.loads) == (0, 1, 0)
     assert pipeline.model_versions() == [
         {"name": "quran-muaalem", "version": "off"},
         {"name": "whisper-quran", "version": "v1"},
+        {"name": "faster-whisper", "version": "off"},
     ]

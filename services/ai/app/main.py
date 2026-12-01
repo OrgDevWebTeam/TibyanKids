@@ -8,13 +8,15 @@ from fastapi import FastAPI, File, Form, UploadFile
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
 
-from app import pipeline
+from app import pipeline, word_check
 from app.audio import AudioError
-from app.mock import MOCK_MODEL, MOCK_VERSION, mock_recitation
+from app.mock import MOCK_MODEL, MOCK_VERSION, mock_recitation, mock_word
 from app.reference import get_ayah
 from app.schemas import AnalysisResult, Level
 
 MAX_AUDIO_BYTES = 5 * 1024 * 1024
+MAX_WORD_LENGTH = 30
+ARABIC_WORD = "^[\u064b-\u065f\u0670]*[\u0621-\u064a\u0671][\u0621-\u065f\u0670\u0671]*$"
 
 logging.basicConfig(level=logging.INFO, format="%(message)s")
 
@@ -88,6 +90,31 @@ def analyze_recitation(
 
     try:
         return pipeline.analyze_recording(audio_bytes, surah, ayah, level, attemptId)
+    except AudioError as error:
+        return error_response(400, error.code, str(error))
+    except pipeline.ModelFailed as error:
+        return error_response(500, "MODEL_FAILED", str(error))
+
+
+@app.post("/v1/arabic/word", response_model=AnalysisResult)
+def check_arabic_word(
+    audio: UploadFile = File(...),
+    attemptId: str = Form(...),
+    expectedWord: str = Form(..., max_length=MAX_WORD_LENGTH, pattern=ARABIC_WORD),
+):
+    """Checks one read word of the Arabic words stage: accepted, or uncertain (FR-ARB-002, ADR-0010)."""
+    started = time.perf_counter()
+
+    audio_bytes = audio.file.read(MAX_AUDIO_BYTES + 1)
+    if len(audio_bytes) > MAX_AUDIO_BYTES:
+        return error_response(400, "FILE_TOO_LARGE", "The file is too large")
+
+    if is_mock_mode():
+        processing_ms = int((time.perf_counter() - started) * 1000)
+        return mock_word(attemptId, len(audio_bytes), expectedWord, processing_ms)
+
+    try:
+        return word_check.check_word(audio_bytes, expectedWord, attemptId)
     except AudioError as error:
         return error_response(400, error.code, str(error))
     except pipeline.ModelFailed as error:
