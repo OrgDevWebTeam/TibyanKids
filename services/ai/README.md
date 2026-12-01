@@ -7,26 +7,24 @@ over HTTP; browsers never do. It is Python, so it is not part of the pnpm worksp
 - Audio input and evaluation data: [`docs/ai/audio-io-and-eval-dataset.md`](../../docs/ai/audio-io-and-eval-dataset.md)
 - Safety rules: [`docs/ai/genai_and_safety_boundaries.md`](../../docs/ai/genai_and_safety_boundaries.md)
 
-## Where we are (week 4)
+## Where we are (week 5)
 
-- With `MOCK_MODE=true` (the default) the endpoint returns **mock** results, so nobody needs a GPU
+- With `MOCK_MODE=true` (the default) both endpoints return **mock** results, so nobody needs a GPU
   to build features.
-- With `MOCK_MODE=false` (the GPU machine) it runs the real pipeline (`app/pipeline.py`): quality
-  gate, both models, Whisper's findings with word segments, one decision (OD-02). It runs the same way in
-  Docker (`Dockerfile.gpu`).
+- With `MOCK_MODE=false` (the GPU machine) `/v1/recitation/analyze` runs the real pipeline
+  (`app/pipeline.py`): quality gate, both models, Whisper's findings with word segments, one
+  decision (OD-02). `/v1/arabic/word` runs the Arabic word check (`app/word_check.py`): the same
+  gate, then Whisper large-v3, then exact letters or `uncertain` (ADR-0010). It runs the same way
+  in Docker (`Dockerfile.gpu`).
+- Each model has a kill switch (`*_ENABLED`, see Settings): switched off, it is never loaded and
+  every recording that passes the gate goes to the teacher.
 - The API sends each recorded ayah here and saves the result (`apps/api`,
-  `POST /api/v1/children/:id/recitation-attempts`).
-- Week 4 evaluation, on the 17 children's recordings in `datasets/tibyan-eval` (ignored by git and
-  Docker):
-  1. `scripts/prepare_dataset.py`: `layout`, `split`, `import-labels` (again as the teacher labels
-     more), then `freeze`.
-  2. `scripts/run_models.py`: the gate and both models once on every recording; what they found is
-     saved (`app/saved_outputs.py`).
-  3. `scripts/evaluate.py` and `scripts/sweep_threshold.py`: the numbers and the threshold sweep on
-     the dev split, from the saved outputs, without loading a model. Then the main model and the
-     first threshold (OD-02).
-- The Arabic words stage (FR-ARB-002) will use Whisper large-v3 (ADR-0010, OD-03). Its adapter
-  (`app/adapters/arabic_words.py`) pins and loads the model; the word check endpoint is week 5.
+  `POST /api/v1/children/:id/recitation-attempts`). It does not call the word check yet.
+- Week 4 evaluation of the recitation check on 17 children's recordings:
+  `docs/ai/week-4-evaluation.md` (`scripts/prepare_dataset.py`, `run_models.py`, `evaluate.py`,
+  `sweep_threshold.py`).
+- Week 5: the word check, the kill switches and the load test (`scripts/load_test.py`, A-007):
+  `docs/ai/week-5-report.md`.
 
 ## How it works
 
