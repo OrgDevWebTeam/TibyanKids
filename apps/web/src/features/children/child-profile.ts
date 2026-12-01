@@ -5,13 +5,7 @@ import {
   MIN_CHILD_AGE,
   parseDate,
 } from "./child-form";
-import {
-  type AgeBand,
-  type ChildChanges,
-  type ChildDetails,
-  type HomeLanguage,
-  type NewChild,
-} from "./children-api";
+import { type AgeBand, type ChildChanges, type ChildDetails, type NewChild } from "./children-api";
 
 // Rules for a child's details on the parent dashboard (Figma "Parent Dashboard": Add Child and
 // Child Profile). Pure functions, so they are easy to test; the API checks every field again.
@@ -36,56 +30,37 @@ export const BAND_KEYS = {
   "12-14": "captain",
 } as const satisfies Record<AgeBand, string>;
 
-/** The API's limits on interests. */
-export const INTEREST_MAX_LENGTH = 50;
-export const INTERESTS_MAX_COUNT = 20;
+/** The design's two gender options, in its order. */
+export const GENDERS = ["female", "male"] as const;
+export type ChildGender = (typeof GENDERS)[number];
 
-/** The child form (Add Child, and editing on Child Profile) as the inputs hold it. */
+/**
+ * The child form (Add Child, and editing on Child Profile) as the inputs hold it. The nickname and
+ * the gender are in the design, but the API does not store them yet, so they are not sent.
+ */
 export type ChildFormValues = {
   name: string;
+  nickname: string;
   /** As the date input gives it: YYYY-MM-DD, or empty. */
   dateOfBirth: string;
-  homeLanguage: HomeLanguage;
-  interests: string[];
+  gender: ChildGender | "";
 };
 
-export type ChildFormError =
-  "required" | "tooLong" | "ageRange" | "interestTooLong" | "tooManyInterests";
+export type ChildFormError = "required" | "tooLong" | "ageRange";
 
 export type ChildFormErrors = Partial<Record<keyof ChildFormValues, ChildFormError>>;
 
-/** An empty Add Child form. Arabic is the API's default home language, and the design's. */
+/** An empty Add Child form. */
 export const EMPTY_CHILD_FORM: ChildFormValues = {
   name: "",
+  nickname: "",
   dateOfBirth: "",
-  homeLanguage: "ar",
-  interests: [],
+  gender: "",
 };
 
 /** The form filled with the child's saved details. */
 export function toChildForm(child: ChildDetails): ChildFormValues {
-  return {
-    name: child.name,
-    dateOfBirth: child.dateOfBirth,
-    homeLanguage: child.homeLanguage,
-    interests: child.interests,
-  };
-}
-
-/**
- * Adds an interest the parent typed: trimmed, and not added twice (case does not matter). Returns
- * the new list, or the reason it cannot be added.
- */
-export function addInterest(
-  interests: string[],
-  typed: string,
-): { interests: string[] } | { error: "interestTooLong" | "tooManyInterests" } {
-  const interest = typed.trim();
-  const known = interests.some((item) => item.toLowerCase() === interest.toLowerCase());
-  if (interest === "" || known) return { interests };
-  if (interest.length > INTEREST_MAX_LENGTH) return { error: "interestTooLong" };
-  if (interests.length >= INTERESTS_MAX_COUNT) return { error: "tooManyInterests" };
-  return { interests: [...interests, interest] };
+  return { ...EMPTY_CHILD_FORM, name: child.name, dateOfBirth: child.dateOfBirth };
 }
 
 /** Checks the form before it is sent, for the parent's convenience. */
@@ -96,26 +71,18 @@ export function validateChildForm(values: ChildFormValues, today: Date): ChildFo
   if (name === "") errors.name = "required";
   else if (name.length > DISPLAY_NAME_MAX_LENGTH) errors.name = "tooLong";
 
+  if (values.nickname.trim().length > DISPLAY_NAME_MAX_LENGTH) errors.nickname = "tooLong";
+
   const age = childAge(values.dateOfBirth, today);
   if (age === undefined) errors.dateOfBirth = "required";
   else if (age < MIN_CHILD_AGE || age > MAX_CHILD_AGE) errors.dateOfBirth = "ageRange";
 
-  if (values.interests.length > INTERESTS_MAX_COUNT) errors.interests = "tooManyInterests";
-  else if (values.interests.some((item) => item.length > INTEREST_MAX_LENGTH)) {
-    errors.interests = "interestTooLong";
-  }
-
   return errors;
 }
 
-/** What Add Child sends (POST /api/v1/children). */
+/** What Add Child sends (POST /api/v1/children); the API sets the home language itself. */
 export function toNewChild(values: ChildFormValues): NewChild {
-  return {
-    name: values.name.trim(),
-    dateOfBirth: values.dateOfBirth,
-    homeLanguage: values.homeLanguage,
-    interests: values.interests,
-  };
+  return { name: values.name.trim(), dateOfBirth: values.dateOfBirth };
 }
 
 /** Only the fields the parent changed, so the API gets the smallest update. */
@@ -125,10 +92,6 @@ export function childChanges(child: ChildDetails, values: ChildFormValues): Chil
 
   if (name !== child.name) changes.name = name;
   if (values.dateOfBirth !== child.dateOfBirth) changes.dateOfBirth = values.dateOfBirth;
-  if (values.homeLanguage !== child.homeLanguage) changes.homeLanguage = values.homeLanguage;
-  if (values.interests.join("\n") !== child.interests.join("\n")) {
-    changes.interests = values.interests;
-  }
 
   return changes;
 }

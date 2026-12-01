@@ -333,6 +333,22 @@ function useScrollState(root: RefObject<HTMLElement | null>) {
 }
 
 /**
+ * The section links (menu, rail, skip link and buttons) still move to their section and its focus
+ * the browser's way; then the address drops the "#section" part, so it stays the page's own.
+ */
+function useCleanAddress() {
+  useEffect(() => {
+    const onHashChange = () => {
+      if (!window.location.hash) return;
+      const { pathname, search } = window.location;
+      window.history.replaceState(window.history.state, "", pathname + search);
+    };
+    window.addEventListener("hashchange", onHashChange);
+    return () => window.removeEventListener("hashchange", onHashChange);
+  }, []);
+}
+
+/**
  * The journey rail (from 1240px wide): a glass line with a dot per section and a rocket that
  * travels down the page with the visitor. Each dot sits where its section reaches the top.
  */
@@ -349,6 +365,7 @@ function Rail({
 }) {
   const rail = useRef<HTMLElement>(null);
   const [positions, setPositions] = useState<number[]>([]);
+  const [passed, setPassed] = useState(0);
   const labels: Record<SectionId, string> = {
     "lp-hero": t.rail.hero,
     "lp-worlds": t.nav.worlds,
@@ -385,11 +402,33 @@ function Rail({
     return () => observer.disconnect();
   }, []);
 
+  // The dots the rocket has reached count as seen. Re-renders only when that count changes.
+  useEffect(() => {
+    let frame = 0;
+    const onFrame = () => {
+      frame = 0;
+      const max = Math.max(1, document.documentElement.scrollHeight - window.innerHeight);
+      const progress = Math.min(1, Math.max(0, window.scrollY / max));
+      setPassed(positions.filter((position) => progress + 0.002 >= position).length);
+    };
+    const onScroll = () => {
+      if (!frame) frame = requestAnimationFrame(onFrame);
+    };
+    onFrame();
+    window.addEventListener("scroll", onScroll, { passive: true });
+    return () => {
+      cancelAnimationFrame(frame);
+      window.removeEventListener("scroll", onScroll);
+    };
+  }, [positions]);
+
   const classes = ["lp-rail", goingUp ? "lp-up" : "", scrolling ? "lp-is-scrolling" : ""];
 
   return (
     <nav ref={rail} className={classes.join(" ")} aria-label={t.rail.label}>
-      <div className="lp-rail-line" aria-hidden="true" />
+      <div className="lp-rail-line" aria-hidden="true">
+        <span />
+      </div>
       <div className="lp-rail-track" aria-hidden="true">
         <span className="lp-rail-trail" />
         <span className="lp-rail-vehicle">
@@ -398,7 +437,11 @@ function Rail({
       </div>
       <ol>
         {SECTIONS.map((id, index) => (
-          <li key={id} style={{ "--pos": positions[index] ?? 0 } as CSSProperties}>
+          <li
+            key={id}
+            className={index < passed ? "lp-is-passed" : undefined}
+            style={{ "--pos": positions[index] ?? 0 } as CSSProperties}
+          >
             <a href={`#${id}`} aria-current={current === id ? "true" : "false"}>
               <span className="lp-rail-tip">{labels[id]}</span>
             </a>
@@ -475,11 +518,12 @@ function Hero({ t }: { t: Text }) {
 
 /**
  * The five learning worlds: a swipeable row with buttons, dots, arrow keys and mouse drag. As in
- * the design, once the row is on screen it moves on by itself every 2 seconds and lifts the world
- * it reaches; hovering, focus, a drag, a hidden tab or reduced motion pause it, and "Next" stops it
- * until the page is opened again. Screen readers hear the world only when the visitor moves it.
+ * the design, once the row is on screen it moves on by itself and lifts the world it reaches,
+ * every 8 seconds so there is time to read each card; hovering, focus, a drag, a hidden tab or
+ * reduced motion pause it, and "Next" stops it until the page is opened again. Screen readers hear
+ * the world only when the visitor moves it.
  */
-const AUTO_MS = 2000;
+const AUTO_MS = 8000;
 const SCROLL_MS = 600;
 const WRAP_SCROLL_MS = 750;
 const PULSE_MS = 500;
@@ -1360,6 +1404,7 @@ export function Component() {
   const [theme, setTheme] = useTheme();
   const { current, goingUp, scrolling } = useScrollState(rootRef);
   useReveal(rootRef);
+  useCleanAddress();
   const range = ageRange(locale, t, AGES.min, AGES.max);
 
   return (

@@ -83,9 +83,9 @@
 }
 
 /*
- * Dark scene, for the sign-in and sign-up pages only (their design is a night sky). Set
- * data-theme="dark" on a page's outer element and everything inside uses these values: the
- * design system's Dark theme semantic tokens.
+ * Dark scene: the sign-in and sign-up pages always (their design is a night sky), and the pages
+ * with a light and dark mode when dark is chosen. Set data-theme="dark" on a page's outer element
+ * and everything inside uses these values: the design system's Dark theme semantic tokens.
  */
 [data-theme="dark"] {
   color-scheme: dark;
@@ -120,6 +120,9 @@
   --tibyan-danger: #ffb49f;
   --tibyan-success: #3ddc97;
   --tibyan-success-edge: #0f7a52;
+  /* feedback/info text and tint (the Family Tasks tip card in the Parent Dashboard's dark frames). */
+  --tibyan-info: #6cb6ff;
+  --tibyan-info-tint: #2e3367;
   /* focus/ring: Violet 400 (Changelog v1.1). */
   --tibyan-focus: #7c5cff;
   /* bg/sunken: the deepest shade, for shadows. */
@@ -129,6 +132,9 @@
   --tibyan-on-bubble: #1a1238;
   /* action/fun and badge/rare: star colours and the remove-account hover. */
   --tibyan-fun: #ff7a59;
+  /* action/fun's darker edge (Coral 600) and text/onFun, for the Child World buttons. */
+  --tibyan-fun-edge: #d46247;
+  --tibyan-on-fun: #1a1238;
   --tibyan-rare: #ff8ad8;
   /* action/disabled and action/disabledText. */
   --tibyan-action-disabled: #2a1f5c;
@@ -154,6 +160,8 @@
   --color-secondary-hover: var(--tibyan-secondary-hover);
   --color-secondary-edge: var(--tibyan-secondary-edge);
   --color-on-secondary: var(--tibyan-on-secondary);
+  --color-fun: var(--tibyan-fun);
+  --color-on-fun: var(--tibyan-on-fun);
   --color-danger: var(--tibyan-danger);
   --color-success: var(--tibyan-success);
   --color-warning: var(--tibyan-warning);

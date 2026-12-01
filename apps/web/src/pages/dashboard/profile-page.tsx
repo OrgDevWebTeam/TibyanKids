@@ -1,19 +1,11 @@
-import { AlertBanner, Button, SelectField, TextField } from "@tibyan/ui";
+import { AlertBanner, Button, TextField } from "@tibyan/ui";
 import { type FormEvent, type ReactNode, useRef, useState } from "react";
 import { flushSync } from "react-dom";
 import { Link, useRevalidator } from "react-router";
 import { PageTitle } from "@/components/page-title";
-import { fill } from "@/features/auth/auth-rules";
 import { dateOfBirthRange, parseDate } from "@/features/children/child-form";
+import { type ChildDetails, updateChild } from "@/features/children/children-api";
 import {
-  type ChildDetails,
-  type HomeLanguage,
-  updateChild,
-} from "@/features/children/children-api";
-import { ArrowBackIcon, PencilIcon, SparklesIcon } from "@/features/dashboard/dashboard-icons";
-import { InterestPicker } from "@/features/dashboard/interest-picker";
-import {
-  addInterest,
   BAND_KEYS,
   childAge,
   childChanges,
@@ -22,6 +14,9 @@ import {
   toChildForm,
   validateChildForm,
 } from "@/features/children/child-profile";
+import { ChildPhotoField } from "@/features/dashboard/child-photo-field";
+import { ArrowBackIcon, PencilIcon, SparklesIcon } from "@/features/dashboard/dashboard-icons";
+import { GenderField } from "@/features/children/gender-field";
 import { Avatar } from "@/features/dashboard/parent-frame";
 import { formatDate, plural } from "@/i18n/format";
 import { useI18n } from "@/i18n/locale-data";
@@ -29,8 +24,10 @@ import { getSession } from "@/lib/session/session-store";
 import { useSelectedChild } from "./dashboard-context";
 
 // Child Profile (Figma "Parent Dashboard", section 7): the child's details, which the parent can
-// change (PATCH /api/v1/children/:id). The sign-in QR code, child PIN, profile picture, nickname
-// and "Delete profile" come with their APIs.
+// change (PATCH /api/v1/children/:id). While editing, the parent can pick a photo, a nickname and
+// a gender as in the design, but the API cannot store them yet, so they are not sent and the saved
+// details show the child's initial. The sign-in QR code, child PIN and "Delete profile" come with
+// their APIs.
 
 const CARD = "rounded-button border border-line bg-surface p-6";
 const FOCUS_RING =
@@ -97,7 +94,7 @@ function Profile({ child }: { child: ChildDetails }) {
       </header>
 
       <section aria-labelledby="profile-info" className={`flex flex-col gap-5 ${CARD} max-w-3xl`}>
-        <div className="flex items-center justify-between gap-3">
+        <div className="flex min-h-11 items-center justify-between gap-3">
           <h2
             id="profile-info"
             ref={heading}
@@ -106,7 +103,13 @@ function Profile({ child }: { child: ChildDetails }) {
           >
             {p.info}
           </h2>
-          {!editing && (
+          {editing ? (
+            // The design's "Editing" chip, in place of the edit button.
+            <span className="inline-flex items-center gap-1.5 rounded-full bg-secondary px-3 py-1 text-caption font-bold text-on-secondary">
+              <PencilIcon className="size-4" />
+              {p.editing}
+            </span>
+          ) : (
             <button
               ref={editButton}
               type="button"
@@ -128,30 +131,17 @@ function Profile({ child }: { child: ChildDetails }) {
           <ProfileForm child={child} onDone={stopEditing} />
         ) : (
           <dl className="flex flex-col gap-4">
+            <Detail label={p.picture}>
+              <span className="flex items-center gap-2">
+                <Avatar name={child.name} size="line" />
+                {p.noPhoto}
+              </span>
+            </Detail>
             <Detail label={p.name}>
               <bdi>{child.name}</bdi>
             </Detail>
             <Detail label={p.dateOfBirth}>
               {born ? formatDate(locale, born, { dateStyle: "long", timeZone: "UTC" }) : ""}
-            </Detail>
-            <Detail label={p.age}>{age === undefined ? "" : plural(locale, age, p.years)}</Detail>
-            <Detail label={p.homeLanguage}>{dict.addChild.languages[child.homeLanguage]}</Detail>
-            <Detail label={p.interests}>
-              {child.interests.length === 0 ? (
-                <span className="font-normal text-ink-muted">{p.noInterests}</span>
-              ) : (
-                <ul className="flex flex-wrap gap-2">
-                  {child.interests.map((interest, index) => (
-                    <li
-                      key={`${index}-${interest}`}
-                      dir="auto"
-                      className="rounded-full bg-secondary px-3 py-1 text-caption font-bold text-on-secondary"
-                    >
-                      {interest}
-                    </li>
-                  ))}
-                </ul>
-              )}
             </Detail>
           </dl>
         )}
@@ -171,7 +161,7 @@ function Detail({ label, children }: { label: string; children: ReactNode }) {
 
 type FormProps = { child: ChildDetails; onDone: (didSave: boolean) => void };
 
-/** The same fields as Add Child, filled with the saved details; only changed fields are sent. */
+/** The design's editing state, filled with the saved details; only changed fields are sent. */
 function ProfileForm({ child, onDone }: FormProps) {
   const { dict } = useI18n();
   const t = dict.addChild;
@@ -191,13 +181,6 @@ function ProfileForm({ child, onDone }: FormProps) {
   function change<K extends keyof ChildFormValues>(field: K, value: ChildFormValues[K]) {
     setValues((current) => ({ ...current, [field]: value }));
     setErrors((current) => ({ ...current, [field]: undefined }));
-  }
-
-  function addTyped(typed: string): string | undefined {
-    const result = addInterest(values.interests, typed);
-    if ("error" in result) return t.errors[result.error];
-    change("interests", result.interests);
-    return undefined;
   }
 
   async function submit(event: FormEvent) {
@@ -229,10 +212,11 @@ function ProfileForm({ child, onDone }: FormProps) {
       className="flex flex-col gap-5"
     >
       {state === "failed" && <AlertBanner tone="danger">{t.saveFailed}</AlertBanner>}
+      <ChildPhotoField text={t.photo} />
+      <hr className="border-line" />
       <TextField
         id="profile-name"
-        label={t.nameLabel}
-        hint={t.nameHint}
+        label={p.name}
         required
         autoComplete="off"
         value={values.name}
@@ -240,9 +224,16 @@ function ProfileForm({ child, onDone }: FormProps) {
         onChange={(event) => change("name", event.target.value)}
       />
       <TextField
+        id="profile-nickname"
+        label={p.nickname}
+        autoComplete="off"
+        value={values.nickname}
+        error={errorText("nickname")}
+        onChange={(event) => change("nickname", event.target.value)}
+      />
+      <TextField
         id="profile-birth"
-        label={t.dateOfBirthLabel}
-        hint={t.dateOfBirthHint}
+        label={p.dateOfBirth}
         type="date"
         dir="ltr"
         required
@@ -252,30 +243,11 @@ function ProfileForm({ child, onDone }: FormProps) {
         error={errorText("dateOfBirth")}
         onChange={(event) => change("dateOfBirth", event.target.value)}
       />
-      <SelectField
-        id="profile-language"
-        label={t.homeLanguageLabel}
-        hint={t.homeLanguageHint}
-        value={values.homeLanguage}
-        options={(["ar", "en"] as const).map((value) => ({ value, label: t.languages[value] }))}
-        onChange={(event) => change("homeLanguage", event.target.value as HomeLanguage)}
-      />
-      <InterestPicker
-        value={values.interests}
-        suggestions={t.interests.suggested}
-        error={errorText("interests")}
-        onAdd={addTyped}
-        onRemove={(interest) =>
-          change(
-            "interests",
-            values.interests.filter((item) => item !== interest),
-          )
-        }
-        text={{
-          ...t.interests,
-          add: (name) => fill(t.interests.add, { name }),
-          remove: (name) => fill(t.interests.remove, { name }),
-        }}
+      <GenderField
+        label={p.gender}
+        names={t.genders}
+        value={values.gender}
+        onChange={(gender) => change("gender", gender)}
       />
       <div className="flex flex-wrap gap-3">
         <Button type="submit" loading={state === "saving"}>
