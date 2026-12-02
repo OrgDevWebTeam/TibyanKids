@@ -12,12 +12,15 @@ import {
   apiUrl,
   registerParent,
   createChild,
+  makeStaff,
 } from "../helpers/api.js";
 import AudioRecording from "../../src/Models/AudioRecording.js";
 import AuditEvent from "../../src/Models/AuditEvent.js";
 import Child from "../../src/Models/Child.js";
 import Family from "../../src/Models/Family.js";
 import QuranAttempt from "../../src/Models/QuranAttempt.js";
+import TeacherAssignment from "../../src/Models/TeacherAssignment.js";
+import TeacherNote from "../../src/Models/TeacherNote.js";
 import User from "../../src/Models/User.js";
 import { audioExpiryFor } from "../../src/utils/audioExpiry.js";
 
@@ -97,6 +100,37 @@ describe("listening to a recording (SEC-003)", () => {
       { _id: recording._id },
       { $set: { expiresAt: new Date(Date.now() - 1000) } },
     );
+
+  it("refuses the assigned teacher while teacher listening is off (FR-QUR-006)", async () => {
+    const teacher = await makeStaff("teacher");
+    const admin = await makeStaff("platform_admin");
+    await TeacherAssignment.create({
+      teacherId: teacher.id,
+      childId: child.id,
+      familyId: parent.familyId,
+      assignedBy: admin.id,
+    });
+    const note = await TeacherNote.create({
+      familyId: parent.familyId,
+      childId: child.id,
+      sessionId: attempt._id,
+      source: "uncertain_ayah",
+      surah: 112,
+      ayah: 1,
+      attemptId: attempt._id,
+      aiDecision: "uncertain",
+    });
+
+    // The teacher sees the note, but gets no link to the recording
+    const res = await api(`/teacher/notes/${note._id}/recording-link`, {
+      method: "POST",
+      token: teacher.token,
+    });
+    assert.equal(res.status, 404);
+    // and a valid token for the recording plays nothing
+    const token = audioTokens.create({ recordingId: recording._id, userId: teacher.id });
+    assert.equal((await play(token)).status, 404);
+  });
 
   it("gives the parent a link that plays the recording", async () => {
     const link = await askLink();

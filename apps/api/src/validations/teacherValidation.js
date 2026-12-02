@@ -1,5 +1,11 @@
 import { z } from "zod";
 import { MAX_WINDOWS } from "../Models/TeacherAvailability.js";
+import {
+  MAX_TEACHER_ERRORS,
+  NOTE_DECISIONS,
+  NOTE_SOURCES,
+  TEACHER_ERROR_CODES,
+} from "../notes/noteRules.js";
 import { objectId, oneOf, text, whole } from "./helpers.js";
 
 // "HH:MM" on the hour or the quarter hour. "24:00" is allowed as the end of a day.
@@ -40,9 +46,25 @@ export const createBookingSchema = z
 
 // ?status=open|closed (default open), text only (BE-10)
 export const listNotesQuery = z
-  .object({ status: oneOf("Status", ["open", "closed"]).default("open") })
+  .object({
+    status: oneOf("Status", ["open", "closed"]).default("open"),
+    source: oneOf("Source", NOTE_SOURCES).optional(),
+    childId: objectId("Child id").optional(),
+  })
   .strict();
 
 export const noteDecisionSchema = z
-  .object({ decision: oneOf("Decision", ["correct", "needs_practice", "noted"]) })
+  .object({
+    decision: oneOf("Decision", NOTE_DECISIONS),
+    // With needs_practice only: which word, and which mistake (teacher_annotation_guide.md §2)
+    errors: z
+      .array(
+        z
+          .object({ wordIndex: whole("Word", 1, 100), code: oneOf("Code", TEACHER_ERROR_CODES) })
+          .strict(),
+        { error: "Errors must be a list" },
+      )
+      .max(MAX_TEACHER_ERRORS, `At most ${MAX_TEACHER_ERRORS} errors`)
+      .optional(),
+  })
   .strict();

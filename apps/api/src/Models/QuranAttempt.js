@@ -67,13 +67,39 @@ const quranAttemptSchema = new mongoose.Schema(
 
     result: { type: resultSchema, required: true },
 
+    // What was uploaded, always kept even when the audio is not: its type and size, never the sound
+    audio: {
+      type: new mongoose.Schema(
+        {
+          contentType: { type: String, required: true, maxlength: 100 },
+          bytes: { type: Number, min: 1, required: true },
+        },
+        { _id: false },
+      ),
+      default: null,
+      immutable: true,
+    },
+
     // Set only when the AI service failed and the fallback result was saved
     aiFailure: { type: String, enum: AI_FAILURES, default: null },
 
     // A teacher's decision on this attempt (BE-10). It always wins over the model's (Architecture
     // §7.2): the learner profile reads it first.
-    teacherDecision: { type: String, enum: ["accepted", "error"], default: null },
+    // "poor_audio": the recording could not be judged, so the attempt does not count at all.
+    teacherDecision: { type: String, enum: ["accepted", "error", "poor_audio"], default: null },
     teacherDecidedAt: { type: Date, default: null },
+
+    // The mistakes the teacher named with "needs_practice". They replace the model's findings.
+    teacherFindings: [
+      new mongoose.Schema(
+        {
+          wordIndex: { type: Number, required: true, min: 1 },
+          category: { type: String, enum: AI_CATEGORIES, required: true },
+          code: { type: String, enum: AI_ERROR_CODES, required: true },
+        },
+        { _id: false },
+      ),
+    ],
   },
   { timestamps: true },
 );

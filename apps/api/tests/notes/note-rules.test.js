@@ -4,7 +4,9 @@ import assert from "node:assert/strict";
 import { randomBytes } from "node:crypto";
 import {
   attemptDecisionFor,
+  categoryOf,
   decisionsFor,
+  TEACHER_ERROR_CODES,
   inReviewSample,
   notesFor,
 } from "../../src/notes/noteRules.js";
@@ -62,11 +64,16 @@ describe("teacher note rules (BE-10)", () => {
   });
 
   it("the decisions a teacher can give, and what they mean for the attempt", () => {
-    assert.deepEqual(decisionsFor("uncertain_ayah"), ["correct", "needs_practice"]);
-    assert.deepEqual(decisionsFor("review_sample"), ["correct", "needs_practice"]);
+    assert.deepEqual(decisionsFor("uncertain_ayah"), ["correct", "needs_practice", "poor_audio"]);
+    assert.deepEqual(decisionsFor("review_sample"), ["correct", "needs_practice", "poor_audio"]);
     assert.deepEqual(decisionsFor("incomplete_session"), ["noted"]);
     assert.equal(attemptDecisionFor("correct"), "accepted");
     assert.equal(attemptDecisionFor("needs_practice"), "error");
+    assert.equal(attemptDecisionFor("poor_audio"), "poor_audio");
     assert.equal(attemptDecisionFor("noted"), null);
+    assert.equal(categoryOf("ERR_MEM_OMISSION"), "memorization");
+    assert.equal(categoryOf("ERR_PRON_HARAKA"), "pronunciation");
+    assert.equal(categoryOf("ERR_TAJ_GHONNA_OMIT"), "tajweed");
+    assert.ok(!TEACHER_ERROR_CODES.some((code) => code.startsWith("ERR_TECH_")));
   });
 });

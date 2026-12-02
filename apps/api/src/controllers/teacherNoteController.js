@@ -2,6 +2,9 @@
 // Only notes of children the teacher is assigned to now (security gate 2).
 import mongoose from "mongoose";
 import AppError from "../utils/AppError.js";
+import AudioRecording from "../Models/AudioRecording.js";
+import config from "../config/env.js";
+import { audioTokens } from "../utils/childRecordings.js";
 import QuranAttempt from "../Models/QuranAttempt.js";
 import TeacherAssignment from "../Models/TeacherAssignment.js";
 import TeacherNote from "../Models/TeacherNote.js";
@@ -9,7 +12,7 @@ import { invalidInput } from "../middlewares/validate.js";
 import { recordAudit } from "../utils/audit.js";
 import { findAssignedChild, reachableChildren, teacherView } from "../teaching/assignedChild.js";
 import { refreshLearnerProfile } from "../learner/learnerProfile.js";
-import { attemptDecisionFor, decisionsFor } from "../notes/noteRules.js";
+import { attemptDecisionFor, categoryOf, decisionsFor } from "../notes/noteRules.js";
 import { listNotesQuery } from "../validations/teacherValidation.js";
 
 const PAGE_SIZE = 50;
@@ -25,6 +28,7 @@ const show = (note) => ({
   aiDecision: note.aiDecision,
   status: note.status,
   decision: note.decision,
+  errors: (note.errors ?? []).map(({ wordIndex, code }) => ({ wordIndex, code })),
   // What the teacher may answer for this note
   decisions: decisionsFor(note.source),
   decidedAt: note.decidedAt,
@@ -50,16 +54,24 @@ export async function listMyNotes(req, res) {
   const children = new Map(
     (await reachableChildren(assignments)).map((child) => [String(child._id), child]),
   );
-  const notes = await TeacherNote.find({
-    childId: { $in: [...children.values()].map((child) => child._id) },
-    status: { $eq: query.data.status },
-  })
-    .sort({ createdAt: 1, _id: 1 })
-    .limit(PAGE_SIZE)
-    .lean();
+  // Only the teacher's children, also when the query names another child
+  let ids = [...children.values()].map((child) => child._id);
+  if (query.data.childId) ids = ids.filter((id) => String(id) === query.data.childId);
+  const filter = { childId: { $in: ids }, status: { $eq: String(query.data.status) } };
+  if (query.data.source) filter.source = { $eq: String(query.data.source) };
+
+  const [notes, open] = await Promise.all([
+    TeacherNote.find(filter).sort({ createdAt: 1, _id: 1 }).limit(PAGE_SIZE).lean(),
+    TeacherNote.aggregate([
+      { $match: { childId: { $in: ids }, status: "open" } },
+      { $group: { _id: "$source", count: { $sum: 1 } } },
+    ]),
+  ]);
 
   res.status(200).json({
     status: "success",
+    // The open notes of each kind, for the queue's tabs
+    open: Object.fromEntries(open.map(({ _id, count }) => [_id, count])),
     notes: notes.map((note) => ({
       ...show(note),
       child: teacherView(children.get(String(note.childId))),
@@ -100,11 +112,28 @@ export async function decideNote(req, res) {
       { path: ["decision"], message: `Must be one of: ${decisionsFor(note.source).join(", ")}` },
     ]);
   }
+  // Mistakes are named only for "needs_practice"; one per word and code
+  const errors = (req.body.errors ?? []).map(({ wordIndex, code }) => ({
+    wordIndex: Number(wordIndex),
+    code: String(code),
+  }));
+  if (errors.length > 0 && decision !== "needs_practice") {
+    return invalidInput(res, [{ path: ["errors"], message: "Only with needs_practice" }]);
+  }
+  const unique = [...new Map(errors.map((e) => [`${e.wordIndex}:${e.code}`, e])).values()];
 
   const now = new Date();
   const closed = await TeacherNote.findOneAndUpdate(
     { _id: note._id, status: "open" },
-    { $set: { status: "closed", decision, decidedBy: req.user._id, decidedAt: now } },
+    {
+      $set: {
+        status: "closed",
+        decision,
+        errors: unique,
+        decidedBy: req.user._id,
+        decidedAt: now,
+      },
+    },
     { returnDocument: "after" },
   );
   if (!closed) throw new AppError(409, "This note is already closed");
@@ -113,7 +142,13 @@ export async function decideNote(req, res) {
   if (note.attemptId && attemptDecision) {
     await QuranAttempt.updateOne(
       { _id: note.attemptId },
-      { $set: { teacherDecision: attemptDecision, teacherDecidedAt: now } },
+      {
+        $set: {
+          teacherDecision: attemptDecision,
+          teacherDecidedAt: now,
+          teacherFindings: unique.map((e) => ({ ...e, category: categoryOf(e.code) })),
+        },
+      },
     );
     await refreshLearnerProfile(child._id);
   }
@@ -125,4 +160,25 @@ export async function decideNote(req, res) {
   });
 
   res.status(200).json({ status: "success", note: show(closed) });
+}
+
+/**
+ * A short-lived link to listen to the recording of a note's attempt (FR-QUR-006). Only when
+ * TEACHER_RECORDING_ACCESS is on and recordings are kept. Playing it is audited.
+ */
+export async function noteRecordingLink(req, res) {
+  const notFound = () => new AppError(404, "Recording not found");
+  if (!config.teacherRecordingAccess || !audioTokens) throw notFound();
+
+  const { note } = await findMyNote(req);
+  if (!note.attemptId) throw notFound();
+  const recording = await AudioRecording.findOne({
+    attemptId: note.attemptId,
+    childId: note.childId,
+    expiresAt: { $gt: new Date() },
+  });
+  if (!recording) throw notFound();
+
+  const token = audioTokens.create({ recordingId: recording._id, userId: req.user._id });
+  res.status(201).json({ status: "success", token, expiresInSeconds: config.audioLinkSeconds });
 }

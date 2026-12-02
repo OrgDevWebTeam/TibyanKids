@@ -17,7 +17,7 @@ The AI result stays in `QuranAttempt`. Deleting a recording never touches the re
 ## How it works
 
 1. **Upload** (`POST /children/:id/recitation-attempts`). After the attempt is saved, `keepRecording` encrypts the audio, stores the file, saves an `AudioRecording` with `expiresAt` = now + `AUDIO_RETENTION_DAYS`, and checks that the child is still active. If anything fails, what was saved is removed and the child still gets the result. "Record again" uploads and repeated uploads keep nothing.
-2. **Link** (`POST /children/:id/recitation-attempts/:attemptId/recording-link`). A signed-in parent of an active child gets a token that works for `AUDIO_LINK_SECONDS` (default 300). It holds only the recording id and the user id.
+2. **Link** (`POST /children/:id/recitation-attempts/:attemptId/recording-link`, or `POST /teacher/notes/:noteId/recording-link` for an assigned teacher when teacher listening is on). A signed-in parent of an active child gets a token that works for `AUDIO_LINK_SECONDS` (default 300). It holds only the recording id and the user id.
 3. **Listen** (`GET /recordings?token=`). No login, because an audio player cannot send one. The user, the family, the recording, its delete date and the child are all checked again. The listening is written to the audit log (`child.data_accessed`) **before** the audio is sent: if that fails, nothing is sent.
 4. **Delete.** At once when consent is withdrawn or the child is archived. An hourly cleanup (started in `src/server.js`) removes expired recordings, retries failed deletions, removes recordings of children who are not active, and removes files without a record once they are older than the retention time.
 
@@ -107,7 +107,8 @@ The script only reads, and prints counts, never names (`tests/data/check-recordi
 
 - **Not tried against a real R2 bucket** or in a real browser. `tests/utils/s3ObjectStore.test.js` has a part that runs against a test bucket when `TEST_S3_BUCKET` is set. iPhones and iPads may need the audio in parts (range requests), which `GET /recordings` does not support: the web app should download it first and then play it.
 - **The key cannot be rotated** (S-19). A new key makes every older recording unreadable. Until rotation is built, change the key only by turning storing off and waiting until the old recordings expire.
-- **Only the parent can listen.** Teachers (FR-QUR-006) wait for a decision and for teacher accounts.
+- **Teacher listening is off by default.** With `TEACHER_RECORDING_ACCESS=on`, a teacher assigned to the child now can get a link from one of their session notes (`POST /teacher/notes/:noteId/recording-link`) to decide it (FR-QUR-006). It stays off until the PM decides who may listen (`audio-retention.md`, open question 2).
+- **Size and checksum.** Each recording keeps its size (`bytes`) and the SHA-256 of the audio (`sha256`). On listening the audio is checked against it: a recording that does not match is not sent (404) and an error is logged.
 - **The web app** does not use these routes yet.
 
 ## Open questions for the product manager

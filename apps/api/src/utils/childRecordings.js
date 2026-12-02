@@ -1,4 +1,5 @@
 import AudioRecording from "../Models/AudioRecording.js";
+import { createHash } from "node:crypto";
 import Child from "../Models/Child.js";
 import config from "../config/env.js";
 import { createAudioCipher } from "./audioCipher.js";
@@ -35,6 +36,9 @@ export const audioTokens = keepsRecordings
     })
   : null;
 
+/** The SHA-256 of a recording, as hex. */
+export const sha256Of = (buffer) => createHash("sha256").update(buffer).digest("hex");
+
 // Keeps the recording of a saved attempt. A failure is logged, not thrown: the child still gets
 // the result.
 export async function keepRecording(attempt, file) {
@@ -49,6 +53,8 @@ export async function keepRecording(attempt, file) {
       attemptId: attempt._id,
       storageKey,
       contentType: file.mimetype,
+      bytes: file.buffer.length,
+      sha256: sha256Of(file.buffer),
       expiresAt: audioExpiryFor(attempt.createdAt, config.audioRetentionDays),
     });
 

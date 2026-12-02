@@ -1,5 +1,5 @@
 import mongoose from "mongoose";
-import { NOTE_DECISIONS, NOTE_SOURCES } from "../notes/noteRules.js";
+import { NOTE_DECISIONS, NOTE_SOURCES, TEACHER_ERROR_CODES } from "../notes/noteRules.js";
 
 // Something a teacher checks after a Quran session (BE-10, FR-QUR-006; the CRS "TeacherReview"):
 // an ayah the model was not sure about, a session that ran out of time, or an accepted ayah from
@@ -47,6 +47,16 @@ const teacherNoteSchema = new mongoose.Schema(
     status: { type: String, enum: ["open", "closed"], default: "open" },
 
     decision: { type: String, enum: [...NOTE_DECISIONS, null], default: null },
+    // The mistakes the teacher named with "needs_practice": word and code only
+    errors: [
+      new mongoose.Schema(
+        {
+          wordIndex: { type: Number, required: true, min: 1 },
+          code: { type: String, enum: TEACHER_ERROR_CODES, required: true },
+        },
+        { _id: false },
+      ),
+    ],
     decidedBy: { type: mongoose.Schema.Types.ObjectId, ref: "User", default: null },
     decidedAt: { type: Date, default: null },
   },

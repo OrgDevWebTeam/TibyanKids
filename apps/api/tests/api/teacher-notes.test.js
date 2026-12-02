@@ -164,7 +164,7 @@ describe("teacher notes (BE-10)", () => {
     assert.equal(list.json.notes.length, 1);
     const [note] = list.json.notes;
     assert.equal(note.source, "uncertain_ayah");
-    assert.deepEqual(note.decisions, ["correct", "needs_practice"]);
+    assert.deepEqual(note.decisions, ["correct", "needs_practice", "poor_audio"]);
     assert.equal(note.child.dateOfBirth, undefined);
 
     const one = await api(`/teacher/notes/${note.id}`, { token: teacher.token });

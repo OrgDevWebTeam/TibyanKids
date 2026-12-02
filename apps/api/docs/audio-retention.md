@@ -51,7 +51,7 @@ The file is deleted before its record, so a failure never leaves a file that not
 
 1. With the days at `0`, the API keeps no recording: uploads stay in memory and `QuranAttempt` gets no audio field.
 2. A stored recording is always encrypted before it is written, under a name the API made, and its key is kept apart from the files and the database.
-3. Only the child's parent can listen, through a short-lived link, and every listening is audited. Adding teachers needs this document updated first.
+3. The child's parent can listen, through a short-lived link, and every listening is audited. An assigned teacher can listen too only when `TEACHER_RECORDING_ACCESS=on` (off by default), from one of their session notes, audited with the reason `recitation recording, teacher review`. Turning it on needs open question 2 answered first.
 4. The AI service removes its temporary file when decoding ends, including when decoding fails or times out.
 5. No log, error report or analytics event contains audio, a file name, or a child or family id next to an attempt.
 6. The AI service is reachable only from the API (finding S-13 in `security-review.md`).
