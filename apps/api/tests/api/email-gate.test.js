@@ -50,7 +50,7 @@ describe("verified email gate (FR-AUTH-001)", () => {
   });
 
   it("after verifying, the parent can create a child, who starts pending consent", async () => {
-    await verifyEmailFor(p.email);
+    await verifyEmailFor(p.email, p.token);
     const res = await api("/children", { method: "POST", token: p.token, body: childBody() });
     assert.equal(res.status, 201);
     assert.equal(res.json.child.status, "pending_consent");

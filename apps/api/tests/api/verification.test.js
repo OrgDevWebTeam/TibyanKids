@@ -1,14 +1,16 @@
 import { describe, it, before, after } from "node:test";
 import assert from "node:assert/strict";
 import User from "../../src/Models/User.js";
-import { startTestApp, stopTestApp, api } from "../helpers/api.js";
+import { startTestApp, stopTestApp, api, createChild } from "../helpers/api.js";
 
 // Loaded after the test helper, because the mailer reads the settings the helper sets.
 const { outbox } = await import("../../src/utils/mailer.js");
 
 let counter = 0;
 
-/** Registers a parent and returns the login token and the emailed verification token. */
+const lastCode = (email) => outbox.findLast((m) => m.to === email).code;
+
+/** Registers a parent and returns the login token and the emailed code. */
 async function newParent() {
   counter += 1;
   const email = `verify${counter}@test.com`;
@@ -16,81 +18,179 @@ async function newParent() {
     method: "POST",
     body: { name: "Parent", email, password: "Password123!", policyVersion: "v1" },
   });
-  const mail = outbox.findLast((m) => m.to === email);
-  return { email, jwt: res.json.token, emailToken: mail.token };
+  return { email, jwt: res.json.token, code: lastCode(email) };
 }
 
-const verify = (token) => api("/auth/verify-email", { method: "POST", body: { token } });
+const verify = (jwt, code) =>
+  api("/auth/verify-email-code", { method: "POST", token: jwt, body: { code } });
 const resend = (jwt) => api("/auth/resend-verification", { method: "POST", token: jwt });
 
-describe("email verification (FR-AUTH-001)", () => {
+// A code that is not the right one
+const wrong = (code) => String((Number(code) + 1) % 10000).padStart(4, "0");
+
+const stored = (email) =>
+  User.findOne({ email }).select(
+    "+verificationCodeHash +verificationCodeExpiresAt +verificationAttempts",
+  );
+
+// Sends new codes until one differs from `old`. The same 4 digits come back 1 time in 10,000.
+async function newCode(p) {
+  for (;;) {
+    assert.equal((await resend(p.jwt)).status, 200);
+    const code = lastCode(p.email);
+    if (code !== p.code) return code;
+  }
+}
+
+describe("email verification by code (FR-AUTH-001)", () => {
   before(startTestApp);
   after(stopTestApp);
 
-  it("verifies the parent with the emailed token and removes the token", async () => {
+  it("verifies the parent with the right code and removes the code", async () => {
     const p = await newParent();
-    const res = await verify(p.emailToken);
+    const res = await verify(p.jwt, p.code);
     assert.equal(res.status, 200);
 
-    const user = await User.findOne({ email: p.email }).select(
-      "+verificationTokenHash +verificationExpiresAt",
-    );
+    const user = await stored(p.email);
     assert.ok(user.emailVerifiedAt instanceof Date);
-    assert.equal(user.verificationTokenHash, undefined);
-    assert.equal(user.verificationExpiresAt, undefined);
+    assert.equal(user.verificationCodeHash, undefined);
+    assert.equal(user.verificationCodeExpiresAt, undefined);
+    assert.equal(user.verificationAttempts, undefined);
+
+    // Verified parents can add a child
+    assert.ok((await createChild(p.jwt)).id);
   });
 
-  it("a token can only be used once", async () => {
+  it("refuses a wrong code, says how many tries are left, and the right one still works", async () => {
     const p = await newParent();
-    assert.equal((await verify(p.emailToken)).status, 200);
-    assert.equal((await verify(p.emailToken)).status, 400);
+    const res = await verify(p.jwt, wrong(p.code));
+    assert.equal(res.status, 400);
+    assert.equal(res.json.message, "Wrong code");
+    assert.equal(res.json.attemptsLeft, 4);
+    assert.equal((await stored(p.email)).emailVerifiedAt, null);
+
+    assert.equal((await verify(p.jwt, p.code)).status, 200);
   });
 
-  it("refuses a token that was never issued", async () => {
-    assert.equal((await verify("a".repeat(64))).status, 400);
-  });
-
-  it("refuses a malformed token or extra fields", async () => {
-    for (const token of ["short", "z".repeat(64), "", 123]) {
-      assert.equal((await verify(token)).status, 400, `accepted ${token}`);
-    }
-    const extra = await api("/auth/verify-email", {
-      method: "POST",
-      body: { token: "a".repeat(64), email: "x@test.com" },
-    });
-    assert.equal(extra.status, 400);
-  });
-
-  it("refuses an expired token, and the parent stays unverified", async () => {
+  it("refuses an expired code, and the parent stays unverified", async () => {
     const p = await newParent();
     await User.updateOne(
       { email: p.email },
-      { verificationExpiresAt: new Date(Date.now() - 1000) },
+      { verificationCodeExpiresAt: new Date(Date.now() - 1000) },
     );
-    assert.equal((await verify(p.emailToken)).status, 400);
 
-    const user = await User.findOne({ email: p.email });
-    assert.equal(user.emailVerifiedAt, null);
+    const res = await verify(p.jwt, p.code);
+    assert.equal(res.status, 400);
+    assert.match(res.json.message, /expired/);
+    assert.equal((await stored(p.email)).emailVerifiedAt, null);
   });
 
-  it("resend needs a signed-in parent", async () => {
-    const res = await api("/auth/resend-verification", { method: "POST" });
+  it("allows 5 attempts, then refuses even the right code", async () => {
+    const p = await newParent();
+    for (let left = 4; left >= 0; left -= 1) {
+      const res = await verify(p.jwt, wrong(p.code));
+      assert.equal(res.status, 400);
+      assert.equal(res.json.attemptsLeft, left);
+    }
+
+    const res = await verify(p.jwt, p.code);
+    assert.equal(res.status, 400);
+    assert.match(res.json.message, /Too many/);
+    assert.equal((await stored(p.email)).emailVerifiedAt, null);
+  });
+
+  it("counts guesses sent at the same moment, so no more than 5 are checked", async () => {
+    const p = await newParent();
+    const answers = await Promise.all(
+      Array.from({ length: 12 }, () => verify(p.jwt, wrong(p.code))),
+    );
+
+    assert.ok(answers.every((res) => res.status === 400));
+    assert.equal(answers.filter((res) => res.json.message === "Wrong code").length, 4);
+    assert.equal((await stored(p.email)).verificationAttempts, 5);
+  });
+
+  it("a code works only once", async () => {
+    const p = await newParent();
+    assert.equal((await verify(p.jwt, p.code)).status, 200);
+    assert.equal((await verify(p.jwt, p.code)).status, 409);
+  });
+
+  it("a code works only for the account it was sent to", async () => {
+    const a = await newParent();
+    const b = await newParent();
+    if (a.code === b.code) b.code = await newCode(b);
+
+    assert.equal((await verify(b.jwt, a.code)).status, 400);
+    assert.equal((await stored(b.email)).emailVerifiedAt, null);
+  });
+
+  it("needs a signed-in account", async () => {
+    const p = await newParent();
+    const res = await api("/auth/verify-email-code", { method: "POST", body: { code: p.code } });
     assert.equal(res.status, 401);
   });
 
-  it("resend sends a new token and the old one stops working", async () => {
+  it("refuses a malformed code or extra fields, without using up an attempt", async () => {
     const p = await newParent();
-    assert.equal((await resend(p.jwt)).status, 200);
+    for (const code of ["123", "12345", "abcd", " 1234", "", 1234, null]) {
+      assert.equal((await verify(p.jwt, code)).status, 400, `accepted ${JSON.stringify(code)}`);
+    }
+    const extra = await api("/auth/verify-email-code", {
+      method: "POST",
+      token: p.jwt,
+      body: { code: p.code, email: "x@test.com" },
+    });
+    assert.equal(extra.status, 400);
 
-    const fresh = outbox.findLast((m) => m.to === p.email).token;
-    assert.notEqual(fresh, p.emailToken);
-    assert.equal((await verify(p.emailToken)).status, 400);
-    assert.equal((await verify(fresh)).status, 200);
+    assert.equal((await stored(p.email)).verificationAttempts, 0);
+    assert.equal((await verify(p.jwt, p.code)).status, 200);
   });
 
-  it("resend is refused for an already verified parent", async () => {
+  it("never stores or returns the code itself", async () => {
     const p = await newParent();
-    assert.equal((await verify(p.emailToken)).status, 200);
-    assert.equal((await resend(p.jwt)).status, 409);
+    const user = await stored(p.email);
+
+    assert.match(user.verificationCodeHash, /^[a-f0-9]{64}$/);
+    assert.equal(JSON.stringify(user.toObject()).includes(`"${p.code}"`), false);
+    assert.equal(JSON.stringify(user.toJSON()).includes("verificationCode"), false);
+  });
+
+  describe("resend", () => {
+    it("needs a signed-in parent", async () => {
+      const res = await api("/auth/resend-verification", { method: "POST" });
+      assert.equal(res.status, 401);
+    });
+
+    it("sends a new code and the old one stops working", async () => {
+      const p = await newParent();
+      const fresh = await newCode(p);
+
+      assert.equal((await verify(p.jwt, p.code)).status, 400);
+      assert.equal((await verify(p.jwt, fresh)).status, 200);
+    });
+
+    it("gives 5 new attempts and 10 new minutes", async () => {
+      const p = await newParent();
+      for (let i = 0; i < 5; i += 1) await verify(p.jwt, wrong(p.code));
+      await User.updateOne(
+        { email: p.email },
+        { verificationCodeExpiresAt: new Date(Date.now() - 1000) },
+      );
+
+      const fresh = await newCode(p);
+      const user = await stored(p.email);
+      assert.equal(user.verificationAttempts, 0);
+      const minutes = (user.verificationCodeExpiresAt - Date.now()) / 60000;
+      assert.ok(minutes > 9 && minutes <= 10);
+
+      assert.equal((await verify(p.jwt, fresh)).status, 200);
+    });
+
+    it("is refused for an already verified parent", async () => {
+      const p = await newParent();
+      assert.equal((await verify(p.jwt, p.code)).status, 200);
+      assert.equal((await resend(p.jwt)).status, 409);
+    });
   });
 });

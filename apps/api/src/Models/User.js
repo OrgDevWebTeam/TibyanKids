@@ -28,17 +28,22 @@ const userSchema = new mongoose.Schema(
 
     emailVerifiedAt: { type: Date, default: null },
 
-    verificationTokenHash: { type: String, select: false },
+    // The email verification code (src/utils/verificationCode.js). Only its keyed hash is kept.
+    verificationCodeHash: { type: String, select: false },
 
-    verificationExpiresAt: { type: Date, select: false },
+    verificationCodeExpiresAt: { type: Date, select: false },
+
+    // Codes tried since the last one was sent. At 5 the code stops working.
+    verificationAttempts: { type: Number, min: 0, select: false },
   },
   {
     timestamps: true,
     toJSON: {
       transform: (_doc, ret) => {
         delete ret.passwordHash;
-        delete ret.verificationTokenHash;
-        delete ret.verificationExpiresAt;
+        delete ret.verificationCodeHash;
+        delete ret.verificationCodeExpiresAt;
+        delete ret.verificationAttempts;
         delete ret.__v;
         return ret;
       },

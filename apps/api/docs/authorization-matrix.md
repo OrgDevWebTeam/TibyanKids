@@ -69,7 +69,7 @@ Rows marked (derived) are not in the CRS CRUD matrix. They are inferred from the
 9. Which email provider sends the verification email (CRS 9.1, OPS-009)? Until one is chosen, nobody can verify in staging or production, so nobody can create a child there.
 10. FR-AUTH-001 lists "email/phone". Is phone or SSO verification needed in the prototype, or is email enough?
 11. The CRS says an unverified parent cannot create an _active_ child. We block creating a child and giving consent. Is that the intended reading, or should unverified parents be allowed to create a pending child?
-12. How long should a verification link last? It is 24 hours now.
+12. The verification code lasts 10 minutes and allows 5 attempts (the suggested limits). Are these final?
 13. Parents who registered before this rule have no verification and count as unverified. How should they be handled?
 14. Story packages: is the approval of the story and of the task enough to publish a package, or should a reviewer approve the package itself too? Today a package is published by a Content Admin when both are published.
 15. A completed story carries no score, so it counts as partly met. Should finishing a story count for more?

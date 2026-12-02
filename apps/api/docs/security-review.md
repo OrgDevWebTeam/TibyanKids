@@ -59,7 +59,7 @@ The "Gate" column is the matching number in `docs/SECURITY-GATES.md`. "none" mea
 **At rest**
 
 - Passwords are stored only as bcrypt hashes (`src/controllers/authController.js`, cost 10) and are never returned (`select: false` on `passwordHash`).
-- Email verification tokens are stored only as hashes, with an expiry.
+- Email verification codes are stored only as keyed hashes, with an expiry and a limit of 5 attempts.
 - Tokens are HS256 JWTs signed with a secret of at least 32 characters (`src/utils/token.js`, `src/config/env.js`).
 - Recordings, when storing is turned on, are encrypted with AES-256-GCM before they are written, under random names, with the key kept apart from the files and the database (`src/utils/audioCipher.js`, `audio-storage.md`). Added after the review.
 - Database storage encryption is an Atlas cluster setting. It cannot be checked from the code and must be confirmed for the chosen tier. **Outside the code.**
@@ -72,7 +72,7 @@ The "Gate" column is the matching number in `docs/SECURITY-GATES.md`. "none" mea
 - CI has a **Secret scan** job (gitleaks over the history) and a **Dependency audit** job (`pnpm audit --prod --audit-level=high`) in `.github/workflows/ci.yml`.
 - The container runs as the non-root user `node`, and `.dockerignore` excludes `.env` files (`apps/api/Dockerfile`, `.dockerignore`). The AI service's containers do not (S-10).
 - A scan of the full git history for secret patterns found nothing real (see Tool results below).
-- The development mailer prints the verification link, which contains a token, to the console. It is development only: staging and production refuse the placeholder mailer.
+- The development mailer prints the verification code to the console. It is development only: staging and production refuse the placeholder mailer.
 - There is no managed secret store, because no host is chosen. Production secrets will go into the GitHub Environments and the host's secret facility (`docs/DEPLOYMENT.md`). **Outside the code.**
 
 ### SEC-005: data minimization

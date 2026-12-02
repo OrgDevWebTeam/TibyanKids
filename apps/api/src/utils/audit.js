@@ -5,6 +5,7 @@ export const AUDIT_ACTIONS = Object.freeze([
   "consent.withdrawn",
   "role.changed",
   "user.suspended",
+  "account.email_changed",
   "content.created",
   "content.updated",
   "content.version_created",

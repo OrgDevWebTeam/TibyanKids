@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import User from "../../src/Models/User.js";
 import { USER_NAME_MAX_LENGTH } from "../../src/constants/index.js";
 import { startTestApp, stopTestApp, api } from "../helpers/api.js";
-import { createHash } from "node:crypto";
+import { hashCode } from "../../src/utils/verificationCode.js";
 // Loaded after the test helper, because the mailer reads the settings the helper sets.
 const { mailer, outbox } = await import("../../src/utils/mailer.js");
 
@@ -92,7 +92,7 @@ describe("registration (FR-AUTH-001)", () => {
     assert.equal(res.status, 400);
   });
 
-  it("creates a one-time token, stores only its hash, and emails it", async () => {
+  it("creates a 4-digit code, stores only its keyed hash, and emails it", async () => {
     outbox.length = 0;
     const res = await register(valid(10));
     assert.equal(res.status, 201);
@@ -101,18 +101,22 @@ describe("registration (FR-AUTH-001)", () => {
     const mail = outbox[0];
     assert.equal(mail.to, "reg10@test.com");
 
+    assert.match(mail.code, /^\d{4}$/);
+
     const user = await User.findOne({ email: "reg10@test.com" }).select(
-      "+verificationTokenHash +verificationExpiresAt",
+      "+verificationCodeHash +verificationCodeExpiresAt +verificationAttempts",
     );
     assert.equal(user.emailVerifiedAt, null);
-    assert.equal(user.verificationTokenHash, createHash("sha256").update(mail.token).digest("hex"));
-    assert.notEqual(user.verificationTokenHash, mail.token);
+    assert.equal(user.verificationCodeHash, hashCode(user._id, mail.code));
+    assert.equal(user.verificationAttempts, 0);
 
-    const hours = (user.verificationExpiresAt - Date.now()) / 3600000;
-    assert.ok(hours > 23 && hours <= 24, `expiry should be about 24 hours, got ${hours}`);
+    const minutes = (user.verificationCodeExpiresAt - Date.now()) / 60000;
+    assert.ok(minutes > 9 && minutes <= 10, `expiry should be about 10 minutes, got ${minutes}`);
 
-    // The raw token must not leak through the API response.
-    assert.ok(!JSON.stringify(res.json).includes(mail.token));
+    // Neither the code nor its hash leaks through the API response
+    const answer = JSON.stringify(res.json);
+    assert.ok(!answer.includes(user.verificationCodeHash));
+    assert.equal(/"code"/.test(answer), false);
   });
 
   it("still registers the parent when the verification email cannot be sent", async (t) => {

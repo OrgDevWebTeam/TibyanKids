@@ -54,7 +54,7 @@ Future secrets (for example the key of an email service) must be added to `.env.
 ### At rest
 
 - **Passwords** are stored only as bcrypt hashes and are never returned by a query (`select: false`).
-- **Email verification tokens** are stored only as SHA-256 hashes, with an expiry.
+- **Email verification codes** are stored only as keyed hashes (HMAC-SHA256, with a key derived from `JWT_SECRET` and the user id mixed in), because a plain hash of 4 digits can be reversed by trying all 10,000. They expire after 10 minutes.
 - **Audio** is not stored by default. With `AUDIO_RETENTION_DAYS` above 0 it is encrypted with AES-256-GCM (`AUDIO_ENCRYPTION_KEY`) before it is written to the bucket or folder (`audio-storage.md`).
 - **Database storage.** Encryption at rest is a property of the MongoDB Atlas cluster (ADR-0003). It cannot be checked from the code, so it must be confirmed for the chosen Atlas tier and recorded here.
 
@@ -73,7 +73,7 @@ If a secret is shared by mistake (chat, screenshot, commit, log):
 3. Tell the team.
 4. If it was committed to git, treat it as exposed even after the file is deleted, because it stays in the git history.
 
-Rotating `JWT_SECRET` logs everyone out, because old tokens stop being valid.
+Rotating `JWT_SECRET` logs everyone out, because old tokens stop being valid. It also makes every unused verification code stop working; parents ask for a new one.
 
 Rotating `AUDIO_TOKEN_SECRET` only stops the listening links of the last few minutes. Rotating `AUDIO_ENCRYPTION_KEY` makes every stored recording unreadable, because old keys are not kept yet (S-19 in `security-review.md`): turn storing off and let the old recordings expire first.
 
@@ -84,7 +84,7 @@ Secrets should also be rotated when a team member who knew them leaves the proje
 ## Logs
 
 - Never log secrets, tokens, passwords or full request bodies.
-- One development-only exception: with no email provider yet, the placeholder mailer (`src/utils/mailer.js`) prints the email verification link to the console when `NODE_ENV` is `development`. Tests turn it off with `MAIL_LOG=off`. In staging and production the mailer refuses to run and never logs the token. The token is also single-use and expires after 24 hours.
+- One development-only exception: with no email provider yet, the placeholder mailer (`src/utils/mailer.js`) prints the email verification code to the console when `NODE_ENV` is `development`. Tests turn it off with `MAIL_LOG=off`. In staging and production the mailer refuses to run and never logs the code. The code is also single-use, allows 5 attempts and expires after 10 minutes.
 - Audit entries only accept `meta` keys from `ALLOWED_META_KEYS`, and only short text values, for this reason (see `authorization-review.md`).
 
 ## Checks before every commit

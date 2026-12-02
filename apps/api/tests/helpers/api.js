@@ -57,11 +57,15 @@ export async function apiRaw(path, { method = "GET", token } = {}) {
   return { status: res.status, text: await res.text(), headers: res.headers };
 }
 
-/** Verifies a parent's email using the token the placeholder mailer recorded. */
-export async function verifyEmailFor(email) {
+/** Verifies a parent's email with the code the placeholder mailer recorded. */
+export async function verifyEmailFor(email, token) {
   const { outbox } = await import("../../src/utils/mailer.js");
   const mail = outbox.findLast((m) => m.to === email);
-  const res = await api("/auth/verify-email", { method: "POST", body: { token: mail.token } });
+  const res = await api("/auth/verify-email-code", {
+    method: "POST",
+    token,
+    body: { code: mail.code },
+  });
   if (res.status !== 200) throw new Error(`could not verify ${email}: ${res.status}`);
 }
 
@@ -78,7 +82,7 @@ export async function registerParent({ verified = true } = {}) {
       policyVersion: "v1",
     },
   });
-  if (verified) await verifyEmailFor(email);
+  if (verified) await verifyEmailFor(email, res.json.token);
   return {
     token: res.json.token,
     userId: res.json.user.id,
