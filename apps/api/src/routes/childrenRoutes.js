@@ -20,7 +20,16 @@ import { apiLimiter, uploadLimiter } from "../middlewares/rateLimiter.js";
 import audioUpload from "../middlewares/audioUpload.js";
 import { createRecitationAttempt } from "../controllers/recitationController.js";
 import { getGrowth } from "../controllers/growthController.js";
-import { recitationAttemptSchema } from "../validations/recitationValidation.js";
+import {
+  recitationAttemptSchema,
+  startSessionSchema,
+  countAttemptSchema,
+} from "../validations/recitationValidation.js";
+import {
+  startSession,
+  getCurrentSession,
+  countAttempt,
+} from "../controllers/quranSessionController.js";
 import {
   listChildTasks,
   observeChildTask,
@@ -83,6 +92,10 @@ router.post(
   validate(recitationAttemptSchema),
   createRecitationAttempt,
 );
+// A Quran session: a surah ayah by ayah, 10 minutes at most, with saved attempts (BE-02)
+router.post("/:id/quran-sessions", validate(startSessionSchema), startSession);
+router.get("/:id/quran-sessions/current", getCurrentSession);
+router.post("/:id/quran-sessions/:sessionId/attempts", validate(countAttemptSchema), countAttempt);
 // A short-lived token to listen to the recording of one attempt (SEC-003)
 router.post("/:id/recitation-attempts/:attemptId/recording-link", createRecordingLink);
 // The child's profile picture

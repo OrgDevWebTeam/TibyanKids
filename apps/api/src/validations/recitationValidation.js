@@ -33,3 +33,24 @@ export const recitationAttemptSchema = z
     message: "Not one of the prototype ayat",
     path: ["ayah"],
   });
+
+// POST /children/:id/quran-sessions (BE-02): a surah of the prototype
+export const startSessionSchema = z
+  .object({
+    surah: z
+      .number({ error: "Surah must be a number" })
+      .int("Surah must be a whole number")
+      .refine((surah) => surah in PROTOTYPE_AYAT, {
+        message: `Surah must be one of: ${Object.keys(PROTOTYPE_AYAT).join(", ")}`,
+      }),
+  })
+  .strict();
+
+// POST /children/:id/quran-sessions/:sessionId/attempts: a saved attempt of the child
+export const countAttemptSchema = z
+  .object({
+    attemptId: z
+      .string({ error: "Attempt id must be text" })
+      .regex(/^[0-9a-fA-F]{24}$/, "Attempt id is not valid"),
+  })
+  .strict();

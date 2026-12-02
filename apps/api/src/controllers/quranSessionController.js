@@ -1,0 +1,175 @@
+// The Quran session of a child (BE-02): start or resume, read, and count saved attempts in it.
+// The rules are in src/quran/sessionRules.js; this file reads and saves.
+import mongoose from "mongoose";
+import AppError from "../utils/AppError.js";
+import ConsentRecord from "../Models/ConsentRecord.js";
+import QuranAttempt from "../Models/QuranAttempt.js";
+import QuranSession from "../Models/QuranSession.js";
+import { findMyChild } from "../utils/findMyChild.js";
+import { endTimedOutSession } from "../quran/quranSessions.js";
+import {
+  afterAttempt,
+  attemptProblem,
+  ayatInSurah,
+  deadlineFrom,
+  isTimeUp,
+  startingAyah,
+} from "../quran/sessionRules.js";
+
+const PROBLEMS = {
+  session_ended: [409, "This session has ended"],
+  time_up: [409, "The 10 minutes of this session are over"],
+  not_found: [404, "Attempt not found"],
+  already_counted: [409, "This attempt is already counted in the session"],
+  wrong_ayah: [409, "This attempt is not for the ayah the session is on"],
+  before_session: [409, "This attempt was made before the session started"],
+};
+
+export function showSession(session, now = new Date()) {
+  return {
+    id: session._id,
+    surah: session.surah,
+    ayatInSurah: ayatInSurah(session.surah),
+    status: session.status,
+    currentAyah: session.currentAyah,
+    startedAt: session.startedAt,
+    deadlineAt: session.deadlineAt,
+    secondsLeft:
+      session.status === "active"
+        ? Math.max(0, Math.ceil((session.deadlineAt.getTime() - now.getTime()) / 1000))
+        : 0,
+    endedAt: session.endedAt,
+    resumedFrom: session.resumedFrom,
+    tries: session.tries.map(({ attemptId, ayah, decision, at }) => ({
+      attemptId,
+      ayah,
+      decision,
+      at,
+    })),
+    // The ayat the teacher checks (FR-QUR-006)
+    forTeacher: [
+      ...new Set(session.tries.filter((t) => t.decision === "uncertain").map((t) => t.ayah)),
+    ],
+  };
+}
+
+async function myActiveChild(req) {
+  const child = await findMyChild(req);
+  if (!child) throw new AppError(404, "Child not found");
+  if (child.status !== "active" || !(await ConsentRecord.hasActiveConsent(child._id))) {
+    throw new AppError(403, "Active consent is required");
+  }
+  return child;
+}
+
+/** The child's active session, after ending it if its time is over. */
+async function activeSession(childId) {
+  const session = await QuranSession.findOne({ childId, status: "active" });
+  if (session && isTimeUp(session, new Date())) {
+    await endTimedOutSession(session);
+    return null;
+  }
+  return session;
+}
+
+export async function startSession(req, res) {
+  const child = await myActiveChild(req);
+  const { surah } = req.body;
+
+  const running = await activeSession(child._id);
+  if (running) {
+    // Asking again for the same surah gives the same session
+    if (running.surah === surah) {
+      return res.status(200).json({ status: "success", session: showSession(running) });
+    }
+    throw new AppError(409, "Another session is still running");
+  }
+
+  const previous = await QuranSession.findOne({ childId: child._id, surah })
+    .sort({ createdAt: -1, _id: -1 })
+    .lean();
+  const startedAt = new Date();
+  try {
+    const session = await QuranSession.create({
+      familyId: child.familyId,
+      childId: child._id,
+      surah,
+      currentAyah: startingAyah(previous),
+      startedAt,
+      deadlineAt: deadlineFrom(startedAt),
+      resumedFrom: previous?.status === "incomplete" ? previous._id : null,
+    });
+    res.status(201).json({ status: "success", session: showSession(session) });
+  } catch (error) {
+    // Started at the same moment by another request: that one is the session
+    if (error.code === 11000) {
+      const first = await QuranSession.findOne({ childId: child._id, status: "active" });
+      if (first?.surah === surah) {
+        return res.status(200).json({ status: "success", session: showSession(first) });
+      }
+      throw new AppError(409, "Another session is still running");
+    }
+    throw error;
+  }
+}
+
+export async function getCurrentSession(req, res) {
+  const child = await myActiveChild(req);
+  const session = await activeSession(child._id);
+  res.status(200).json({ status: "success", session: session ? showSession(session) : null });
+}
+
+/** Counts one saved attempt (with its saved AI result) in the session. */
+export async function countAttempt(req, res) {
+  const child = await myActiveChild(req);
+  const { sessionId } = req.params;
+  if (!mongoose.isValidObjectId(sessionId)) throw new AppError(404, "Session not found");
+
+  let session = await QuranSession.findOne({ _id: { $eq: String(sessionId) }, childId: child._id });
+  if (!session) throw new AppError(404, "Session not found");
+  if (session.status === "active" && isTimeUp(session, new Date())) {
+    session = (await endTimedOutSession(session)).session;
+  }
+
+  const attempt = await QuranAttempt.findOne({
+    _id: { $eq: String(req.body.attemptId) },
+    childId: child._id,
+  })
+    .select("childId surah ayah result.decision createdAt")
+    .lean();
+  if (!attempt) throw new AppError(404, "Attempt not found");
+
+  const problem = attemptProblem(session, attempt, new Date());
+  if (problem) {
+    const [code, message] = PROBLEMS[problem];
+    return res.status(code).json({ status: "fail", error: problem, message });
+  }
+
+  const decision = attempt.result.decision;
+  const next = afterAttempt(session, decision);
+  const now = new Date();
+  // Only from the state the rules were applied to: two attempts at the same moment cannot both
+  // move the session, and nothing counts once the time is over
+  const updated = await QuranSession.findOneAndUpdate(
+    {
+      _id: session._id,
+      status: "active",
+      currentAyah: session.currentAyah,
+      deadlineAt: { $gt: now },
+      "tries.attemptId": { $ne: attempt._id },
+    },
+    {
+      $push: { tries: { attemptId: attempt._id, ayah: attempt.ayah, decision, at: now } },
+      $set: {
+        status: next.status,
+        currentAyah: next.currentAyah,
+        ...(next.status === "completed" ? { endedAt: now } : {}),
+      },
+    },
+    { returnDocument: "after", runValidators: true },
+  );
+  if (!updated) {
+    throw new AppError(409, "The session changed meanwhile. Read it again and retry.");
+  }
+  res.status(200).json({ status: "success", decision, session: showSession(updated) });
+}
