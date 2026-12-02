@@ -15,7 +15,7 @@ SEC-007: "Audit logs shall cover consent, role changes, sensitive data access, c
 | Sensitive data access  | `child.data_accessed`                                                                                    | No             | The event name exists, but nothing writes it. Needs a decision (see Open questions)                                              | `todo` in the coverage test                                            |
 | Administrative actions | `user.suspended`, `audit.exported`                                                                       | Partly         | `audit.exported` is written by `adminController` when the audit log is exported. No route suspends users yet                     | `tests/api/admin-audit.test.js` (export). `todo` for suspending a user |
 
-Also written: `account.email_changed` when a parent changes their email before verifying it (`authController`, without the addresses), and `access.denied` (result `denied`) when a role check refuses a request (`authorize` middleware) and when a creator tries to approve their own content.
+Also written: `child.pin_locked` (result `denied`) when 5 wrong PINs lock a child's profile (`childPinController`), `account.email_changed` when a parent changes their email before verifying it (`authController`, without the addresses), and `access.denied` (result `denied`) when a role check refuses a request (`authorize` middleware) and when a creator tries to approve their own content.
 
 ## How the log protects itself
 

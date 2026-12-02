@@ -88,7 +88,7 @@ There is no mock: a screen that needs data is added once its API exists.
 | Screen                     | API                                                     | Still to come                                                                                                             |
 | -------------------------- | ------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------- |
 | G06, G03 log in, sign up   | `POST /api/v1/auth/login`, `POST /api/v1/auth/register` | Password recovery (G07): its API does not exist yet. The verification code (G04) is `POST /api/v1/auth/verify-email-code` |
-| G08 profile picker and PIN | `GET /api/v1/children`                                  | The PIN check: the API has no PIN endpoints yet (CRS open decision O-03). The parent card, with KAN-60                    |
+| G08 profile picker and PIN | `GET /api/v1/children`                                  | Setting the PIN: the API has `PUT /api/v1/children/:id/pin` (BE-06). The parent card, with KAN-60                         |
 | O01 add a child            | `POST /api/v1/children`                                 | The nickname and the profile picture permission. The API refuses a parent whose email is not verified yet                 |
 | P01 dashboard home         | `GET /api/v1/children`, `GET .../missions`              | The weekly summary, insight, teacher messages, Quran progress and growth map                                              |
 | P03 family tasks           | `GET .../missions`, `POST .../missions/:id/observe`     | The time of day and the parent tip of each task                                                                           |
@@ -96,8 +96,9 @@ There is no mock: a screen that needs data is added once its API exists.
 | C01 Today (skeleton)       | None yet                                                | Today's activities: KAN-31, with the mission APIs of KAN-30 and KAN-40                                                    |
 
 The other onboarding steps, O02–O04 (questions, placement check, journey preview), wait for their
-APIs. No ticket covers the answers or the placement check yet, and the journey's missions come with
-KAN-40.
+APIs. The placement check now has `GET`/`POST /api/v1/children/:id/placement` and
+`POST .../placement/:assessmentId/answers` (BE-05, sample questions only); the answers and the
+journey's missions (KAN-40) do not have APIs yet.
 
 ## How languages work
 
