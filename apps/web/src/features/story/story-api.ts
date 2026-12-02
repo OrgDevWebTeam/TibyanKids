@@ -36,12 +36,13 @@ type ApiStoryMission = {
 
 type ApiPackage = {
   story: { id: string; title: string };
-  mission: ApiStoryMission;
+  /** The API calls the mission a task since #119. */
+  task: ApiStoryMission;
   challenge: { prompt: string; options: { text: string }[] } | null;
 };
 
 type ApiCompleted = {
-  mission: { assignmentId: string; mission: ApiStoryMission } | null;
+  task: { assignmentId: string; task: ApiStoryMission } | null;
 };
 
 const toMission = (mission: ApiStoryMission): StoryMission => ({
@@ -51,7 +52,7 @@ const toMission = (mission: ApiStoryMission): StoryMission => ({
   domain: mission.domain,
 });
 
-/** GET /stories/:id/mission?childId= — 404 when there is none for this child. */
+/** GET /stories/:id/task?childId= — 404 when there is none for this child. */
 export async function getStoryJourney(
   token: string,
   storyId: string,
@@ -59,17 +60,17 @@ export async function getStoryJourney(
 ): Promise<ApiResult<StoryJourney>> {
   const query = new URLSearchParams({ childId });
   const result = await apiRequest<ApiPackage>(
-    `/api/v1/stories/${encodeURIComponent(storyId)}/mission?${query}`,
+    `/api/v1/stories/${encodeURIComponent(storyId)}/task?${query}`,
     { token },
   );
   if (!result.ok) return result;
-  const { story, mission, challenge } = result.data;
+  const { story, task, challenge } = result.data;
   return {
     ok: true,
     data: {
       storyId: story.id,
       title: story.title,
-      mission: toMission(mission),
+      mission: toMission(task),
       challenge: challenge
         ? { prompt: challenge.prompt, options: challenge.options.map((option) => option.text) }
         : undefined,
@@ -91,11 +92,9 @@ export async function completeStory(
     { method: "POST", token },
   );
   if (!result.ok) return result;
-  const given = result.data.mission;
+  const given = result.data.task;
   return {
     ok: true,
-    data: given
-      ? { assignmentId: given.assignmentId, mission: toMission(given.mission) }
-      : undefined,
+    data: given ? { assignmentId: given.assignmentId, mission: toMission(given.task) } : undefined,
   };
 }

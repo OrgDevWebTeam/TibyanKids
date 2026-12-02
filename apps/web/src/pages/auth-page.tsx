@@ -1,8 +1,10 @@
 import "@/features/auth/auth.css";
 import { Button } from "@tibyan/ui";
 import {
+  type CSSProperties,
   type FocusEvent,
   type FormEvent,
+  type KeyboardEvent,
   type ReactNode,
   useEffect,
   useLayoutEffect,
@@ -17,6 +19,7 @@ import { PageTitle } from "@/components/page-title";
 import { AuthCheckbox, AuthField, AuthSelect } from "@/features/auth/auth-controls";
 import {
   type AuthFieldError,
+  codeDigits,
   confirmError,
   emailError,
   fill,
@@ -31,11 +34,15 @@ import { countryOptions } from "@/features/auth/countries";
 import { type GreetingKind, playGreeting, stopGreeting } from "@/features/auth/greeting";
 import { type GuideLine, type GuidePose, GuideScene } from "@/features/auth/guide-scene";
 import {
+  ArrowBackIcon,
+  ArrowNextIcon,
   CheckIcon,
+  ClockIcon,
+  MailCheckIcon,
+  RotateIcon,
   CloseIcon,
   AlertIcon,
   GlobeIcon,
-  MapPinIcon,
   PartyIcon,
   UserPlusIcon,
   VolumeIcon,
@@ -57,17 +64,36 @@ import { LOCALES, LOCALE_NAMES } from "@/i18n/config";
 import { type Dictionary, useI18n } from "@/i18n/locale-data";
 import { localizedPath } from "@/i18n/paths";
 import { rememberLocale } from "@/i18n/preferred-locale";
-import { logIn, register, type SignedInAccount } from "@/lib/session/account";
+import {
+  changeEmail,
+  EMAIL_CODE_LENGTH,
+  resendEmailCode,
+  verifyEmailCode,
+  logIn,
+  register,
+  type SignedInAccount,
+} from "@/lib/session/account";
 import { signIn } from "@/lib/session/session-store";
 
 // G06 and G03: log in and sign up for parents (FR-AUTH-001), from the designer's file. One page
-// for both, so switching slides the two halves of the card instead of loading a new page. Not
-// built yet, because their APIs do not exist: the email verification code, and the forgotten
-// password screens.
+// for both, so switching slides the two halves of the card instead of loading a new page. Sign up
+// has two steps and then the four-digit code emailed to the parent (G04, Figma "tibyan v2"). Not
+// built yet: the forgotten password screens.
 
 type AuthText = Dictionary["auth"];
 type Group = "login" | "signup";
-type View = "accounts" | "password" | "form" | "signup" | "success";
+type View =
+  "accounts" | "password" | "form" | "signup" | "signup-account" | "signup-code" | "success";
+/** The screens in the design's order: moving down it is forward, moving up it is back. */
+const VIEW_ORDER: readonly View[] = [
+  "accounts",
+  "password",
+  "form",
+  "signup",
+  "signup-account",
+  "signup-code",
+  "success",
+];
 type ButtonState = "idle" | "loading" | "success";
 type Success = { kind: GreetingKind; name: string };
 
@@ -118,20 +144,39 @@ function useFieldDisplay<Field extends string>() {
   };
 }
 
-type SubmitButtonProps = { state: ButtonState; idle: string; loading: string; done: string };
+type SubmitButtonProps = {
+  state: ButtonState;
+  idle: string;
+  loading: string;
+  done: string;
+  /** While working, only the spinner shows (the newer sign-up design); the words stay for screen readers. */
+  quietLoading?: boolean;
+  disabled?: boolean;
+};
 
 /** The primary action with the design's three states: ready, working, and done. */
-function SubmitButton({ state, idle, loading, done }: SubmitButtonProps) {
+function SubmitButton({ state, idle, loading, done, quietLoading, disabled }: SubmitButtonProps) {
   return (
     <Button
       type="submit"
       fullWidth
       loading={state === "loading"}
+      disabled={disabled}
       data-state={state === "success" ? "success" : undefined}
       className="auth-submit"
     >
       {state === "success" && <CheckIcon />}
-      {state === "loading" ? loading : state === "success" ? done : idle}
+      {state === "loading" ? (
+        quietLoading ? (
+          <span className="sr-only">{loading}</span>
+        ) : (
+          loading
+        )
+      ) : state === "success" ? (
+        done
+      ) : (
+        idle
+      )}
     </Button>
   );
 }
@@ -311,24 +356,129 @@ function LoginForm({
   );
 }
 
-type SignupFormProps = PasswordHandlers & {
-  t: AuthText;
-  onSignedIn: (signedIn: SignedInAccount, email: string, button: HTMLElement | null) => void;
+/** What the parent typed in the two sign-up steps, kept while moving between them. */
+type SignupDraft = {
+  name: string;
+  country: string;
+  email: string;
+  password: string;
+  confirm: string;
+  policy: boolean;
 };
 
-type SignupField = "name" | "email" | "password" | "confirm" | "policy";
+const EMPTY_DRAFT: SignupDraft = {
+  name: "",
+  country: "",
+  email: "",
+  password: "",
+  confirm: "",
+  policy: false,
+};
 
-/** Sign up: name, email, password twice, an optional country, and the parent's agreement. */
-function SignupForm({ t, onSignedIn, onPasswordFocus, onPasswordBlur }: SignupFormProps) {
+type DraftProps = {
+  t: AuthText;
+  draft: SignupDraft;
+  onDraft: (change: Partial<SignupDraft>) => void;
+};
+
+/** Sign up, step 1 (Figma "tibyan v2"): the parent's name and an optional country. */
+function SignupDetailsForm({
+  t,
+  draft,
+  onDraft,
+  onContinue,
+}: DraftProps & { onContinue: () => void }) {
   const { locale } = useI18n();
   const countries = useMemo(() => countryOptions(locale), [locale]);
   const formRef = useRef<HTMLFormElement>(null);
-  const [name, setName] = useState("");
-  const [email, setEmail] = useState("");
-  const [password, setPassword] = useState("");
-  const [confirm, setConfirm] = useState("");
-  const [country, setCountry] = useState("");
-  const [policy, setPolicy] = useState(false);
+  const display = useFieldDisplay<"name">();
+  const [fixAlert, setFixAlert] = useState("");
+  const error = nameError(draft.name);
+
+  function handleSubmit(event: FormEvent) {
+    event.preventDefault();
+    display.setSubmitted(true);
+    setFixAlert("");
+    if (error) {
+      shake(formRef.current);
+      requestAnimationFrame(() => focusFirstInvalid(formRef.current));
+      requestAnimationFrame(() => setFixAlert(t.fixErrors));
+      return;
+    }
+    onContinue();
+  }
+
+  return (
+    <form ref={formRef} className="auth-form" noValidate onSubmit={handleSubmit}>
+      <AuthField
+        id="signup-name"
+        label={t.name}
+        type="text"
+        value={draft.name}
+        onChange={(name) => {
+          onDraft({ name });
+          display.touch("name");
+        }}
+        onBlur={() => display.blur("name")}
+        placeholder={t.namePlaceholder}
+        autoComplete="name"
+        error={display.shows("name") && error ? t.errors[error] : undefined}
+      />
+      <AuthSelect
+        id="signup-country"
+        label={t.country}
+        labelNote={t.optional}
+        value={draft.country}
+        onChange={(country) => onDraft({ country })}
+        placeholder={t.countryPlaceholder}
+        options={countries}
+        autoComplete="country"
+      />
+      <p className="sr-only" role="alert">
+        {fixAlert}
+      </p>
+      <Button type="submit" fullWidth className="auth-submit">
+        {t.continue}
+        <ArrowNextIcon className="auth-icon auth-flip" />
+      </Button>
+    </form>
+  );
+}
+
+/** The account made by step 2, waiting for its emailed code. */
+type PendingAccount = { token: string; email: string; name: string };
+
+type SignupFormProps = DraftProps &
+  PasswordHandlers & {
+    /** Set once the account exists: then only its email can change ("Change email"). */
+    account?: PendingAccount;
+    onRegistered: (signedIn: SignedInAccount, email: string) => void;
+    /** The account's email changed; `sent` is false when its new code could not be sent. */
+    onEmailChanged: (email: string, sent: boolean) => void;
+    onBack: () => void;
+  };
+
+type SignupField = "email" | "password" | "confirm" | "policy";
+
+/**
+ * Sign up, step 2: email, the password twice and the parent's agreement. "Verify" creates the
+ * account with the name and country from step 1, then the emailed code is asked for. Back from the
+ * code ("Change email"), the account exists: only its email can change (PATCH /auth/email), so the
+ * other fields are kept as they were and cannot be edited.
+ */
+function SignupAccountForm({
+  t,
+  draft,
+  onDraft,
+  account,
+  onRegistered,
+  onEmailChanged,
+  onBack,
+  onPasswordFocus,
+  onPasswordBlur,
+}: SignupFormProps) {
+  const formRef = useRef<HTMLFormElement>(null);
+  const { email, password, confirm, policy } = draft;
   const [state, setState] = useState<ButtonState>("idle");
   const [problem, setProblem] = useState<string>();
   // "Please check the fields…" is for screen readers only; the fields show their own errors.
@@ -336,7 +486,6 @@ function SignupForm({ t, onSignedIn, onPasswordFocus, onPasswordBlur }: SignupFo
   const display = useFieldDisplay<SignupField>();
 
   const errors: Record<SignupField, AuthFieldError | undefined> = {
-    name: nameError(name),
     email: emailError(email),
     password: newPasswordError(password),
     confirm: confirmError(confirm, password),
@@ -363,22 +512,34 @@ function SignupForm({ t, onSignedIn, onPasswordFocus, onPasswordBlur }: SignupFo
       requestAnimationFrame(() => setFixAlert(t.fixErrors));
       return;
     }
-    setState("loading");
     const address = email.trim();
+    if (account) {
+      // The same address: back to its code, nothing to send.
+      if (address.toLowerCase() === account.email.toLowerCase())
+        return onEmailChanged(address, true);
+      setState("loading");
+      const changed = await changeEmail(account.token, address);
+      if (changed === "changed" || changed === "changed-unsent") {
+        return onEmailChanged(address, changed === "changed");
+      }
+      setState("idle");
+      setProblem(changed === "taken" ? t.emailTaken : t.serverError);
+      return;
+    }
+    setState("loading");
     const result = await register({
-      name: name.trim(),
+      name: draft.name.trim(),
       email: address,
       password,
       policyVersion: POLICY_VERSION,
-      country: country || undefined,
+      country: draft.country || undefined,
     });
     if (!result.ok) {
       setState("idle");
       setProblem(result.error.kind === "conflict" ? t.emailTaken : t.serverError);
       return;
     }
-    setState("success");
-    onSignedIn(result.data, address, formRef.current?.querySelector(".auth-submit") ?? null);
+    onRegistered(result.data, address);
   }
 
   return (
@@ -389,26 +550,12 @@ function SignupForm({ t, onSignedIn, onPasswordFocus, onPasswordBlur }: SignupFo
       onSubmit={(event) => void handleSubmit(event)}
     >
       <AuthField
-        id="signup-name"
-        label={t.name}
-        type="text"
-        value={name}
-        onChange={(value) => {
-          setName(value);
-          display.touch("name");
-        }}
-        onBlur={() => display.blur("name")}
-        placeholder={t.namePlaceholder}
-        autoComplete="name"
-        error={errorText("name")}
-      />
-      <AuthField
         id="signup-email"
         label={t.email}
         type="email"
         value={email}
         onChange={(value) => {
-          setEmail(value);
+          onDraft({ email: value });
           display.touch("email");
         }}
         onBlur={() => display.blur("email")}
@@ -423,7 +570,7 @@ function SignupForm({ t, onSignedIn, onPasswordFocus, onPasswordBlur }: SignupFo
         type="password"
         value={password}
         onChange={(value) => {
-          setPassword(value);
+          onDraft({ password: value });
           display.touch("password");
           onPasswordFocus();
         }}
@@ -438,6 +585,7 @@ function SignupForm({ t, onSignedIn, onPasswordFocus, onPasswordBlur }: SignupFo
         showLabel={t.showPassword}
         hideLabel={t.hidePassword}
         extraDescriptionId="signup-strength"
+        disabled={Boolean(account)}
       >
         <div id="signup-strength" className="auth-strength" data-level={strength}>
           {strength > 0 && (
@@ -461,7 +609,7 @@ function SignupForm({ t, onSignedIn, onPasswordFocus, onPasswordBlur }: SignupFo
         type="password"
         value={confirm}
         onChange={(value) => {
-          setConfirm(value);
+          onDraft({ confirm: value });
           display.touch("confirm");
           onPasswordFocus();
         }}
@@ -476,25 +624,17 @@ function SignupForm({ t, onSignedIn, onPasswordFocus, onPasswordBlur }: SignupFo
         ok={display.isTouched("confirm") && !errors.confirm ? t.confirmOk : undefined}
         showLabel={t.showPassword}
         hideLabel={t.hidePassword}
-      />
-      <AuthSelect
-        id="signup-country"
-        label={t.country}
-        value={country}
-        onChange={setCountry}
-        icon={<MapPinIcon className="auth-icon auth-lead" />}
-        placeholder={t.countryPlaceholder}
-        options={countries}
-        autoComplete="country"
+        disabled={Boolean(account)}
       />
       <AuthCheckbox
         id="signup-policy"
         checked={policy}
         onChange={(checked) => {
-          setPolicy(checked);
+          onDraft({ policy: checked });
           display.touch("policy");
         }}
         error={errorText("policy", true) ?? ""}
+        disabled={Boolean(account)}
       >
         {t.policy}
       </AuthCheckbox>
@@ -507,8 +647,269 @@ function SignupForm({ t, onSignedIn, onPasswordFocus, onPasswordBlur }: SignupFo
           <span>{problem}</span>
         </p>
       )}
-      <SubmitButton state={state} idle={t.signupButton} loading={t.signingUp} done={t.done} />
+      <SubmitButton
+        state={state}
+        idle={t.verifyButton}
+        loading={t.signingUp}
+        done={t.done}
+        quietLoading
+      />
+      {/* Back to step 1, or back to the code once the account exists (Ola asked for it). */}
+      <button type="button" className="auth-link auth-center" onClick={onBack}>
+        <ArrowBackIcon className="auth-icon auth-flip" />
+        {t.back}
+      </button>
     </form>
+  );
+}
+
+/** How long before a new code may be asked for, as in the design (30 s). */
+const RESEND_MS = 30_000;
+
+type EmailCodeProps = {
+  t: AuthText;
+  /** The address the code went to, and the new account's token to check it with. */
+  email: string;
+  token: string;
+  /** The code could not be emailed: a new one can be asked for at once. */
+  resendNow?: boolean;
+  onVerified: (button: HTMLElement | null) => void;
+  onChangeEmail: () => void;
+  onAnnounce: (text: string) => void;
+};
+
+/**
+ * G04 (Figma "tibyan v2", "signup-verify"): the four-digit code emailed at sign-up. The boxes are
+ * always left to right; typing moves on, Backspace moves back, a pasted or autofilled code fills
+ * them all, and Arabic-Indic digits count. A new code can be asked for after 30 seconds, or at once
+ * when the API refuses the code (5 wrong tries, or older than 10 minutes).
+ */
+function EmailCodeForm({
+  t,
+  email,
+  token,
+  resendNow,
+  onVerified,
+  onChangeEmail,
+  onAnnounce,
+}: EmailCodeProps) {
+  const formRef = useRef<HTMLFormElement>(null);
+  const boxes = useRef<(HTMLInputElement | null)[]>([]);
+  const [digits, setDigits] = useState<string[]>(() => Array<string>(EMAIL_CODE_LENGTH).fill(""));
+  const [state, setState] = useState<ButtonState>("idle");
+  // The code's problem, under the boxes in place of the hint.
+  const [codeError, setCodeError] = useState<"wrong" | "locked" | "expired">();
+  const wrong = codeError !== undefined;
+  // A refused code cannot be tried again; a new one is needed.
+  const refused = codeError === "locked" || codeError === "expired";
+  const [problem, setProblem] = useState<string>();
+  const [deadline, setDeadline] = useState(() => Date.now() + (resendNow ? 0 : RESEND_MS));
+  const [now, setNow] = useState(() => Date.now());
+  const [resending, setResending] = useState(false);
+  const left = Math.max(0, Math.ceil((deadline - now) / 1000));
+  const waiting = left > 0;
+  const complete = digits.every(Boolean);
+
+  useEffect(() => {
+    if (!waiting) return;
+    const timer = window.setInterval(() => setNow(Date.now()), 250);
+    return () => window.clearInterval(timer);
+  }, [deadline, waiting]);
+
+  // When the wait is over, screen readers hear that a new code can be asked for.
+  const waited = useRef(waiting);
+  const announce = useRef(onAnnounce);
+  announce.current = onAnnounce;
+  useEffect(() => {
+    if (waited.current && !waiting) announce.current(t.codeAvailable);
+    waited.current = waiting;
+  }, [waiting, t.codeAvailable]);
+
+  function fillCode(start: number, text: string) {
+    const typed = codeDigits(text).slice(0, EMAIL_CODE_LENGTH - start);
+    if (!typed) return;
+    setDigits((current) => {
+      const next = [...current];
+      [...typed].forEach((digit, offset) => {
+        next[start + offset] = digit;
+      });
+      return next;
+    });
+    setCodeError((current) => (current === "wrong" ? undefined : current));
+    setProblem(undefined);
+    boxes.current[Math.min(start + typed.length, EMAIL_CODE_LENGTH - 1)]?.focus();
+  }
+
+  function clearBox(index: number) {
+    setDigits((current) => current.map((digit, at) => (at === index ? "" : digit)));
+    setCodeError((current) => (current === "wrong" ? undefined : current));
+  }
+
+  function type(index: number, value: string) {
+    const typed = codeDigits(value);
+    if (!typed) return clearBox(index);
+    // A digit typed next to the one already there replaces it.
+    const old = digits[index];
+    fillCode(
+      index,
+      typed.length === 2 && old && typed.includes(old) ? typed.replace(old, "") : typed,
+    );
+  }
+
+  function move(index: number, event: KeyboardEvent<HTMLInputElement>) {
+    if (event.key === "Backspace" && !digits[index] && index > 0) {
+      event.preventDefault();
+      clearBox(index - 1);
+      boxes.current[index - 1]?.focus();
+    } else if (event.key === "ArrowLeft" && index > 0) {
+      event.preventDefault();
+      boxes.current[index - 1]?.focus();
+    } else if (event.key === "ArrowRight" && index < EMAIL_CODE_LENGTH - 1) {
+      event.preventDefault();
+      boxes.current[index + 1]?.focus();
+    }
+  }
+
+  async function handleSubmit(event: FormEvent) {
+    event.preventDefault();
+    if (state !== "idle" || !complete || refused) return;
+    setProblem(undefined);
+    setState("loading");
+    const result = await verifyEmailCode(token, digits.join(""));
+    if (result === "verified") {
+      setState("success");
+      onVerified(formRef.current?.querySelector(".auth-submit") ?? null);
+      return;
+    }
+    setState("idle");
+    if (result === "failed") return setProblem(t.serverError);
+    setCodeError(result);
+    shake(formRef.current);
+    if (result === "wrong") {
+      requestAnimationFrame(() => boxes.current[0]?.focus());
+    } else {
+      // Nothing to wait for: a new code is the only way on.
+      setDeadline(Date.now());
+      setNow(Date.now());
+    }
+  }
+
+  async function resend() {
+    if (waiting || resending) return;
+    setResending(true);
+    setProblem(undefined);
+    const result = await resendEmailCode(token);
+    setResending(false);
+    if (result === "verified") return onVerified(null);
+    if (result === "failed") return setProblem(t.serverError);
+    setDigits(Array<string>(EMAIL_CODE_LENGTH).fill(""));
+    setCodeError(undefined);
+    setDeadline(Date.now() + RESEND_MS);
+    setNow(Date.now());
+    onAnnounce(t.codeResent);
+    boxes.current[0]?.focus();
+  }
+
+  return (
+    <ViewFrame
+      title={t.verifyTitle}
+      sub={t.codeSub}
+      badge={
+        <span className="auth-badge" data-tone="brand" aria-hidden="true">
+          <MailCheckIcon />
+        </span>
+      }
+    >
+      <p className="auth-view-sub auth-address" dir="ltr">
+        {email}
+      </p>
+      <form
+        ref={formRef}
+        className="auth-form"
+        noValidate
+        onSubmit={(event) => void handleSubmit(event)}
+      >
+        <div className="auth-code">
+          <div
+            className="auth-code-boxes"
+            role="group"
+            aria-label={t.codeAria}
+            aria-describedby="code-msg"
+            dir="ltr"
+          >
+            {digits.map((digit, index) => (
+              <input
+                // The boxes never change places, so their place is their key.
+                key={index}
+                ref={(element) => {
+                  boxes.current[index] = element;
+                }}
+                className="auth-code-digit"
+                type="text"
+                inputMode="numeric"
+                autoComplete={index === 0 ? "one-time-code" : "off"}
+                value={digit}
+                aria-label={t.codeDigits[index]}
+                aria-invalid={wrong || undefined}
+                aria-describedby="code-msg"
+                onFocus={(event) => event.target.select()}
+                onChange={(event) => type(index, event.target.value)}
+                onKeyDown={(event) => move(index, event)}
+                onPaste={(event) => {
+                  event.preventDefault();
+                  fillCode(index, event.clipboardData.getData("text"));
+                }}
+              />
+            ))}
+          </div>
+          <p
+            id="code-msg"
+            className="auth-msg auth-code-msg"
+            data-tone={wrong ? "error" : undefined}
+            aria-live="polite"
+          >
+            {wrong && <AlertIcon />}
+            <span>
+              {codeError === "locked"
+                ? t.codeLocked
+                : codeError === "expired"
+                  ? t.codeExpired
+                  : wrong
+                    ? t.codeIncorrect
+                    : t.codeHint}
+            </span>
+          </p>
+        </div>
+        {problem && (
+          <p className="auth-msg auth-form-problem" data-tone="error" role="alert">
+            <AlertIcon />
+            <span>{problem}</span>
+          </p>
+        )}
+        <SubmitButton
+          state={state}
+          idle={t.verifyEmailButton}
+          loading={t.verifying}
+          done={t.done}
+          disabled={!complete || refused}
+        />
+      </form>
+      <div className="auth-resend">
+        <button
+          type="button"
+          className="auth-resend-button"
+          data-ready={waiting ? undefined : "true"}
+          disabled={waiting || resending}
+          onClick={() => void resend()}
+        >
+          {waiting ? <ClockIcon /> : <RotateIcon />}
+          <span>{waiting ? fill(t.resendCodeIn, { s: String(left) }) : t.resendCode}</span>
+        </button>
+      </div>
+      <button type="button" className="auth-link auth-center" onClick={onChangeEmail}>
+        {t.changeEmail}
+      </button>
+    </ViewFrame>
   );
 }
 
@@ -585,6 +986,9 @@ function ViewFrame({
   );
 }
 
+/** What she says, kept by its words' name, so a language switch turns the bubble's words too. */
+type Saying = { id: number; words: "salam" | "peek" | "hooray" | "letsGo"; wave?: boolean };
+
 /** The sign-in page: G06 at /sign-in and G03 at /sign-up. */
 export function Component() {
   const { locale, dict } = useI18n();
@@ -597,13 +1001,31 @@ export function Component() {
   const [view, setView] = useState<View>(() =>
     group === "signup" ? "signup" : savedAccounts().length > 0 ? "accounts" : "form",
   );
+  // As in the design, a new screen comes in from the reading side going forward and from the other
+  // side going back (to the saved accounts, or from sign up to log in).
+  const [shown, setShown] = useState({ view, way: 1 });
+  if (shown.view !== view) {
+    const forward = VIEW_ORDER.indexOf(view) >= VIEW_ORDER.indexOf(shown.view);
+    setShown({ view, way: forward ? 1 : -1 });
+  }
   const [selected, setSelected] = useState<SavedAccount>();
+  const [draft, setDraft] = useState<SignupDraft>(EMPTY_DRAFT);
+  const changeDraft = (change: Partial<SignupDraft>) =>
+    setDraft((current) => ({ ...current, ...change }));
+  // The new account waiting for its emailed code.
+  const [pending, setPending] = useState<PendingAccount>();
+  // The pending account's code could not be emailed: the code screen offers a new one at once.
+  const [codeUnsent, setCodeUnsent] = useState(false);
   const [success, setSuccess] = useState<Success>();
   const [opening, setOpening] = useState(false);
   const [remember, setRemember] = useState(rememberChoice);
   const [muted, setMuted] = useState(mutedChoice);
   const [pose, setPose] = useState<GuidePose>("standing");
-  const [line, setLine] = useState<GuideLine>();
+  const [saying, setSaying] = useState<Saying>();
+  const line = useMemo<GuideLine | undefined>(
+    () => saying && { id: saying.id, text: t[saying.words], wave: saying.wave },
+    [saying, t],
+  );
   const [announcement, setAnnouncement] = useState("");
 
   // After the language switch, screen readers hear that the language changed (as in the design).
@@ -614,6 +1036,26 @@ export function Component() {
     setAnnouncement(t.langChanged);
   }, [locale, t.langChanged]);
 
+  // A language switch turns the card at once, as in the design: without this, sign-up's halves
+  // (moved across by a transform that follows the direction) slid over the whole card. Runs before
+  // the page takes the new direction, and lets the slide back in two frames later.
+  const cardRef = useRef<HTMLElement>(null);
+  const cardLocale = useRef(locale);
+  useLayoutEffect(() => {
+    const card = cardRef.current;
+    if (!card || cardLocale.current === locale) return;
+    cardLocale.current = locale;
+    stopGreeting();
+    card.dataset.instant = "";
+    let frame = requestAnimationFrame(() => {
+      frame = requestAnimationFrame(() => delete card.dataset.instant);
+    });
+    return () => {
+      cancelAnimationFrame(frame);
+      delete card.dataset.instant;
+    };
+  }, [locale]);
+
   const fxRef = useRef<HTMLDivElement>(null);
   const formPanelRef = useRef<HTMLDivElement>(null);
   const welcomeRef = useRef<HTMLDivElement>(null);
@@ -623,22 +1065,21 @@ export function Component() {
   const firstView = useRef(true);
   const previousGroup = useRef(group);
 
-  function say(text: string, ms?: number) {
+  function say(words: Saying["words"], ms?: number) {
     window.clearTimeout(lineTimer.current);
-    setLine({ id: Date.now(), text });
-    if (ms) lineTimer.current = window.setTimeout(() => setLine(undefined), ms);
+    setSaying({ id: Date.now(), words });
+    if (ms) lineTimer.current = window.setTimeout(() => setSaying(undefined), ms);
   }
 
   // She greets the visitor shortly after the page opens.
   useEffect(() => {
-    const timer = window.setTimeout(() => say(t.salam, 2600), prefersReducedMotion() ? 200 : 700);
+    const timer = window.setTimeout(() => say("salam", 2600), prefersReducedMotion() ? 200 : 700);
     return () => {
       window.clearTimeout(timer);
       window.clearTimeout(lineTimer.current);
       stopGreeting();
     };
     // Once, on arrival.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
   // Switching between log in and sign up: the card's halves slide, and she does a little hop.
@@ -663,6 +1104,9 @@ export function Component() {
 
   // A new screen: move the keyboard to it and tell screen readers, except on arrival.
   useLayoutEffect(() => {
+    // A form sent with Enter from a password field leaves before the field loses focus, so she
+    // stops covering her eyes here too.
+    setPose((current) => (current === "covering" ? "standing" : current));
     if (firstView.current) {
       firstView.current = false;
       return;
@@ -678,6 +1122,8 @@ export function Component() {
       form: t.announceLogin,
       password: fill(t.announcePassword, { name: selected?.name ?? "" }),
       signup: t.announceSignup,
+      "signup-account": t.announceSignupStep2,
+      "signup-code": t.announceCode,
     };
     setAnnouncement(message[view] ?? "");
     // Announced when the screen changes, not when the language does.
@@ -687,7 +1133,7 @@ export function Component() {
   function coverEyes() {
     if (poseRef.current !== "standing") return;
     setPose("covering");
-    say(t.peek, 1600);
+    say("peek", 1600);
   }
 
   function uncoverEyes(event: FocusEvent<HTMLInputElement>) {
@@ -708,28 +1154,57 @@ export function Component() {
     setRememberChoice(next);
   }
 
-  function handleSignedIn(kind: GreetingKind, remembered: boolean) {
-    return (signedIn: SignedInAccount, email: string, button: HTMLElement | null) => {
-      // The name the parent gave at sign-up, as the API returns it; older accounts may have none.
-      const given = signedIn.name?.trim() || undefined;
-      signIn(signedIn.token, signedIn.account, given);
-      let name = given ?? nameFromEmail(email);
-      if (remembered) name = saveAccount(email, given).name;
-      else forgetAccount(email);
+  /** Signs the account in on this device and remembers it, or forgets it, as the parent chose. */
+  function keepSignedIn(signedIn: SignedInAccount, email: string, remembered: boolean): string {
+    // The name the parent gave at sign-up, as the API returns it; older accounts may have none.
+    const given = signedIn.name?.trim() || undefined;
+    signIn(signedIn.token, signedIn.account, given);
+    let name = given ?? nameFromEmail(email);
+    if (remembered) name = saveAccount(email, given).name;
+    else forgetAccount(email);
+    setAccounts(savedAccounts());
+    return name;
+  }
+
+  /** Stars from the button, her wave and greeting, then the welcome screen. */
+  function celebrate(kind: GreetingKind, name: string, button: HTMLElement | null) {
+    burstAround(fxRef.current, button, 12);
+    window.clearTimeout(lineTimer.current);
+    setPose(kind === "login" ? "wave-right" : "wave-left");
+    setSaying({ id: Date.now(), words: "salam" });
+    if (!muted) playGreeting(locale, kind);
+    // Then the welcome screen, as in the design: she keeps waving and says "Hooray!".
+    window.setTimeout(() => {
+      setSaying({ id: Date.now(), words: "hooray", wave: true });
+      setSuccess({ kind, name });
+      setView("success");
+      setAnnouncement(fill(kind === "login" ? t.successLogin : t.successSignup, { name }));
+    }, WAVE_MS);
+  }
+
+  function handleLoggedIn(signedIn: SignedInAccount, email: string, button: HTMLElement | null) {
+    celebrate("login", keepSignedIn(signedIn, email, remember), button);
+  }
+
+  // Sign up: the account exists once step 2 is sent; the welcome waits for the emailed code.
+  function handleRegistered(signedIn: SignedInAccount, email: string) {
+    const name = keepSignedIn(signedIn, email, true);
+    setPending({ token: signedIn.token, email, name });
+    setCodeUnsent(false);
+    setView("signup-code");
+  }
+
+  // "Change email", sent: the account keeps its token, the device remembers the new address.
+  function handleEmailChanged(email: string, sent: boolean) {
+    if (!pending) return;
+    if (email !== pending.email) {
+      forgetAccount(pending.email);
+      saveAccount(email, pending.name);
       setAccounts(savedAccounts());
-      burstAround(fxRef.current, button, 12);
-      window.clearTimeout(lineTimer.current);
-      setPose(kind === "login" ? "wave-right" : "wave-left");
-      setLine({ id: Date.now(), text: t.salam });
-      if (!muted) playGreeting(locale, kind);
-      // Then the welcome screen, as in the design: she keeps waving and says "Hooray!".
-      window.setTimeout(() => {
-        setLine({ id: Date.now(), text: t.hooray, wave: true });
-        setSuccess({ kind, name });
-        setView("success");
-        setAnnouncement(fill(kind === "login" ? t.successLogin : t.successSignup, { name }));
-      }, WAVE_MS);
-    };
+      setPending({ ...pending, email });
+    }
+    setCodeUnsent(!sent);
+    setView("signup-code");
   }
 
   function forget(account: SavedAccount, next?: SavedAccount) {
@@ -754,7 +1229,7 @@ export function Component() {
     if (opening) return;
     setOpening(true);
     stopGreeting();
-    setLine({ id: Date.now(), text: t.letsGo, wave: true });
+    setSaying({ id: Date.now(), words: "letsGo", wave: true });
     // As in the design: the parent dashboard (P01), which opens "Add a child" when the family has
     // none. The profile picker (G08) stays the way into child mode.
     window.setTimeout(() => void navigate(`/${locale}/dashboard`), 550);
@@ -788,9 +1263,41 @@ export function Component() {
     );
   } else if (view === "signup") {
     panel = (
-      <ViewFrame title={t.signupTitle} sub={t.signupSub}>
-        <SignupForm t={t} onSignedIn={handleSignedIn("signup", true)} {...passwordHandlers} />
+      <ViewFrame title={t.signupTitle} sub={t.signupStep1}>
+        <SignupDetailsForm
+          t={t}
+          draft={draft}
+          onDraft={changeDraft}
+          onContinue={() => setView("signup-account")}
+        />
       </ViewFrame>
+    );
+  } else if (view === "signup-account") {
+    panel = (
+      <ViewFrame title={t.signupTitle} sub={t.signupStep2}>
+        <SignupAccountForm
+          t={t}
+          draft={draft}
+          onDraft={changeDraft}
+          account={pending}
+          onRegistered={handleRegistered}
+          onEmailChanged={handleEmailChanged}
+          onBack={() => setView(pending ? "signup-code" : "signup")}
+          {...passwordHandlers}
+        />
+      </ViewFrame>
+    );
+  } else if (view === "signup-code" && pending) {
+    panel = (
+      <EmailCodeForm
+        t={t}
+        email={pending.email}
+        token={pending.token}
+        resendNow={codeUnsent}
+        onVerified={(button) => celebrate("signup", pending.name, button)}
+        onChangeEmail={() => setView("signup-account")}
+        onAnnounce={setAnnouncement}
+      />
     );
   } else if (view === "accounts" && accounts.length > 0) {
     panel = (
@@ -822,7 +1329,7 @@ export function Component() {
           remember={remember}
           onRememberChange={changeRemember}
           onChangeAccount={() => setView("accounts")}
-          onSignedIn={handleSignedIn("login", remember)}
+          onSignedIn={handleLoggedIn}
           {...passwordHandlers}
         />
       </ViewFrame>
@@ -871,7 +1378,7 @@ export function Component() {
 
       <main className="auth-stage">
         <h1 className="sr-only">{t.heading}</h1>
-        <section className="auth-card" data-side={isSignup ? "b" : "a"}>
+        <section ref={cardRef} className="auth-card" data-side={isSignup ? "b" : "a"}>
           <div ref={welcomeRef} className="auth-panel auth-panel-welcome">
             <div className="auth-welcome">
               <div className="auth-welcome-text">
@@ -886,9 +1393,13 @@ export function Component() {
             </div>
           </div>
           <div ref={formPanelRef} className="auth-panel auth-panel-form">
-            <div key={view} className="auth-content">
+            <div
+              key={view}
+              className="auth-content"
+              style={{ "--auth-way": shown.way } as CSSProperties}
+            >
               {panel}
-              {view !== "success" && (
+              {view !== "success" && view !== "signup-code" && (
                 <p className="auth-foot">
                   <span>{isSignup ? t.haveAccount : t.noAccount}</span>
                   <Link className="auth-link" to={`/${locale}/${isSignup ? "sign-in" : "sign-up"}`}>

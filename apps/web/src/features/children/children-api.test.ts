@@ -9,6 +9,12 @@ describe("toPinCheck", () => {
     expect(toPinCheck({ ok: true, data: { ok: true } })).toBe("accepted");
   });
 
+  it("reads a wrong PIN as the API sends it (400, invalid_pin)", () => {
+    expect(toPinCheck(failure({ kind: "invalid", status: 400, code: "invalid_pin" }))).toBe(
+      "wrong-pin",
+    );
+  });
+
   it("tells a wrong PIN apart from an expired session", () => {
     expect(toPinCheck(failure({ kind: "unauthorized", status: 401, code: "invalid_pin" }))).toBe(
       "wrong-pin",

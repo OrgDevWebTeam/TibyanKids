@@ -20,6 +20,8 @@ describe("route table", () => {
     ["/en/dashboard/tasks", "tasks"],
     ["/ar/dashboard/profile", "profile"],
     ["/en/dashboard/add-child", "add-child"],
+    ["/ar/dashboard/sessions", "sessions"],
+    ["/en/dashboard/sessions/book", "sessions/book"],
   ])("opens %s", (url, path) => {
     expect(leafRoute(url)?.path).toBe(path);
   });

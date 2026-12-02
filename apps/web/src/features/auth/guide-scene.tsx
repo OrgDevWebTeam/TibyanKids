@@ -4,6 +4,8 @@ import standingUrl from "@/assets/auth/guide-standing.png";
 import waveLeftUrl from "@/assets/auth/guide-wave-left.png";
 import waveRightUrl from "@/assets/auth/guide-wave-right.png";
 import moonUrl from "@/assets/auth/moon.png";
+import { textDirection } from "@/i18n/config";
+import { useI18n } from "@/i18n/locale-data";
 import { HandIcon } from "./icons";
 
 /** What the character is doing: standing, covering her eyes, or waving with one hand. */
@@ -21,7 +23,7 @@ type GuideSceneProps = { pose: GuidePose; line?: GuideLine };
  * Places the speech bubble beside her head, on the reading side (right in English, left in Arabic)
  * when there is room, as the design file does. Positions are relative to the character.
  */
-function placeBubble(scene: HTMLElement, guide: HTMLElement, bubble: HTMLElement) {
+function placeBubble(scene: HTMLElement, guide: HTMLElement, bubble: HTMLElement, rtl: boolean) {
   const width = scene.clientWidth;
   const guideWidth = guide.offsetWidth;
   if (!width || !guideWidth) return;
@@ -33,7 +35,7 @@ function placeBubble(scene: HTMLElement, guide: HTMLElement, bubble: HTMLElement
     right: width - edge - center - headHalf - gap,
     left: center - headHalf - gap - edge,
   };
-  const preferred = getComputedStyle(scene).direction === "rtl" ? "left" : "right";
+  const preferred = rtl ? "left" : "right";
   const other = preferred === "right" ? "left" : "right";
   const side = room[preferred] < 88 && room[other] > room[preferred] + 12 ? other : preferred;
   const bubbleWidth = Math.min(145, width - 2 * edge, Math.max(88, room[side]));
@@ -55,19 +57,22 @@ export function GuideScene({ pose, line }: GuideSceneProps) {
   const sceneRef = useRef<HTMLDivElement>(null);
   const guideRef = useRef<HTMLDivElement>(null);
   const bubbleRef = useRef<HTMLDivElement>(null);
+  // From the language, not from the page: on a language switch this runs before the page turns,
+  // and her bubble moves to the new reading side with it (as in the design).
+  const rtl = textDirection(useI18n().locale) === "rtl";
 
   useLayoutEffect(() => {
     const scene = sceneRef.current;
     const guide = guideRef.current;
     const bubble = bubbleRef.current;
     if (!scene || !guide || !bubble) return;
-    const place = () => placeBubble(scene, guide, bubble);
+    const place = () => placeBubble(scene, guide, bubble, rtl);
     place();
     const observer = new ResizeObserver(place);
     observer.observe(scene);
     observer.observe(bubble);
     return () => observer.disconnect();
-  }, [line]);
+  }, [line, rtl]);
 
   return (
     <div ref={sceneRef} className="auth-scene" aria-hidden="true">

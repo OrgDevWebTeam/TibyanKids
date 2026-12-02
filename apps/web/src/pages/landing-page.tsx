@@ -88,10 +88,13 @@ function scrollToTop() {
   window.scrollTo({ top: 0, behavior: prefersReducedMotion() ? "auto" : "smooth" });
 }
 
-/** Sections and cards rise in as they scroll into view (at once with reduced motion). */
-function useReveal(root: RefObject<HTMLElement | null>) {
+/**
+ * Sections and cards rise in as they scroll into view (at once with reduced motion). Looked for
+ * again after a language switch, so a card the new language draws afresh is never left hidden.
+ */
+function useReveal(root: RefObject<HTMLElement | null>, locale: string) {
   useEffect(() => {
-    const items = root.current?.querySelectorAll<HTMLElement>(".lp-reveal") ?? [];
+    const items = root.current?.querySelectorAll<HTMLElement>(".lp-reveal:not([data-in])") ?? [];
     if (prefersReducedMotion() || !("IntersectionObserver" in window)) {
       items.forEach((item) => item.setAttribute("data-in", ""));
       return;
@@ -108,7 +111,7 @@ function useReveal(root: RefObject<HTMLElement | null>) {
     );
     items.forEach((item) => observer.observe(item));
     return () => observer.disconnect();
-  }, [root]);
+  }, [root, locale]);
 }
 
 /** The page's sections, in order: the header's links and the journey rail follow them. */
@@ -333,18 +336,39 @@ function useScrollState(root: RefObject<HTMLElement | null>) {
 }
 
 /**
- * The section links (menu, rail, skip link and buttons) still move to their section and its focus
- * the browser's way; then the address drops the "#section" part, so it stays the page's own.
+ * The section links (menu, rail, skip link and buttons) scroll to their section (smoothly, as in
+ * the design) and move the keyboard there, without the browser's own jump: that one writes
+ * "#section" into the address and makes a history entry, which the router then scrolled back to the
+ * top. So the address stays the page's own. A "#section" typed into the address is dropped too.
  */
-function useCleanAddress() {
+function useSectionLinks() {
   useEffect(() => {
+    const onClick = (event: MouseEvent) => {
+      const modified = event.metaKey || event.ctrlKey || event.shiftKey || event.altKey;
+      if (event.defaultPrevented || event.button !== 0 || modified) return;
+      const link = (event.target as Element | null)?.closest<HTMLAnchorElement>('a[href^="#"]');
+      const section = link && document.getElementById(link.hash.slice(1));
+      if (!section) return;
+      event.preventDefault();
+      section.scrollIntoView({ behavior: prefersReducedMotion() ? "auto" : "smooth" });
+      // Focusable only while it holds the focus, so a click inside it later does not select it.
+      if (!section.hasAttribute("tabindex")) {
+        section.setAttribute("tabindex", "-1");
+        section.addEventListener("blur", () => section.removeAttribute("tabindex"), { once: true });
+      }
+      section.focus({ preventScroll: true });
+    };
     const onHashChange = () => {
       if (!window.location.hash) return;
       const { pathname, search } = window.location;
       window.history.replaceState(window.history.state, "", pathname + search);
     };
+    document.addEventListener("click", onClick);
     window.addEventListener("hashchange", onHashChange);
-    return () => window.removeEventListener("hashchange", onHashChange);
+    return () => {
+      document.removeEventListener("click", onClick);
+      window.removeEventListener("hashchange", onHashChange);
+    };
   }, []);
 }
 
@@ -519,11 +543,11 @@ function Hero({ t }: { t: Text }) {
 /**
  * The five learning worlds: a swipeable row with buttons, dots, arrow keys and mouse drag. As in
  * the design, once the row is on screen it moves on by itself and lifts the world it reaches,
- * every 8 seconds so there is time to read each card; hovering, focus, a drag, a hidden tab or
+ * every 5 seconds so there is time to read each card; hovering, focus, a drag, a hidden tab or
  * reduced motion pause it, and "Next" stops it until the page is opened again. Screen readers hear
  * the world only when the visitor moves it.
  */
-const AUTO_MS = 8000;
+const AUTO_MS = 5000;
 const SCROLL_MS = 600;
 const WRAP_SCROLL_MS = 750;
 const PULSE_MS = 500;
@@ -665,7 +689,7 @@ function Worlds({ t }: { t: Text }) {
       timer = window.setTimeout(advance, AUTO_MS);
     };
 
-    // On reaching the row the first move starts at once; after a pause, lift now and move in 2s.
+    // On reaching the row the first move starts at once; after a pause, lift now and move in 5s.
     const schedule = (now = false) => {
       stop();
       if (!canMove()) return;
@@ -1268,7 +1292,8 @@ function HowItWorks({ t }: { t: Text }) {
         </div>
         <ol className="lp-steps" aria-label={t.how.title}>
           {steps.map(([title, text], index) => (
-            <li key={title} className="lp-step lp-reveal" style={{ "--i": index } as CSSProperties}>
+            // By place, not by words: a language switch keeps the same cards, already shown.
+            <li key={index} className="lp-step lp-reveal" style={{ "--i": index } as CSSProperties}>
               <span className="lp-step-num" aria-hidden="true">
                 {formatTemplate(locale, "{n}", { n: index + 1 })}
               </span>
@@ -1403,8 +1428,8 @@ export function Component() {
   const rootRef = useRef<HTMLDivElement>(null);
   const [theme, setTheme] = useTheme();
   const { current, goingUp, scrolling } = useScrollState(rootRef);
-  useReveal(rootRef);
-  useCleanAddress();
+  useReveal(rootRef, locale);
+  useSectionLinks();
   const range = ageRange(locale, t, AGES.min, AGES.max);
 
   return (

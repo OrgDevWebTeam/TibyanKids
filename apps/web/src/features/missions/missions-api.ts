@@ -36,7 +36,8 @@ type ApiMission = {
   status: MissionStatus;
   assignedAt: string;
   completedAt: string | null;
-  mission: {
+  /** The API calls missions tasks since #119. */
+  task: {
     title: string;
     description?: string;
     estimatedMinutes?: number;
@@ -49,30 +50,30 @@ function toFamilyMission(item: ApiMission): FamilyMission {
   return {
     id: item.id,
     status: item.status,
-    title: item.mission?.title ?? "",
-    description: item.mission?.description ?? "",
-    estimatedMinutes: item.mission?.estimatedMinutes,
-    domain: item.mission?.domain,
+    title: item.task?.title ?? "",
+    description: item.task?.description ?? "",
+    estimatedMinutes: item.task?.estimatedMinutes,
+    domain: item.task?.domain,
     assignedAt: item.assignedAt,
     completedAt: item.completedAt ?? undefined,
     observation: item.observation ?? undefined,
   };
 }
 
-/** A child's missions, newest first (GET /api/v1/children/:id/missions). */
+/** A child's missions, newest first (GET /api/v1/children/:id/tasks). */
 export async function listMissions(
   token: string,
   childId: string,
 ): Promise<ApiResult<FamilyMission[]>> {
-  const result = await apiRequest<{ missions: ApiMission[] }>(
-    `/api/v1/children/${encodeURIComponent(childId)}/missions`,
+  const result = await apiRequest<{ tasks: ApiMission[] }>(
+    `/api/v1/children/${encodeURIComponent(childId)}/tasks`,
     { token },
   );
   return result.ok
     ? {
         ok: true,
         // A mission whose content was removed has no title, so it cannot be shown.
-        data: result.data.missions.filter((item) => item.mission).map(toFamilyMission),
+        data: result.data.tasks.filter((item) => item.task).map(toFamilyMission),
       }
     : result;
 }
@@ -84,7 +85,7 @@ export type NewObservation = {
   clientObservationId: string;
 };
 
-/** Saves the parent's observation (POST /api/v1/children/:id/missions/:assignmentId/observe). */
+/** Saves the parent's observation (POST /api/v1/children/:id/tasks/:assignmentId/observe). */
 export function observeMission(
   token: string,
   childId: string,
@@ -92,7 +93,7 @@ export function observeMission(
   observation: NewObservation,
 ): Promise<ApiResult<unknown>> {
   return apiRequest<unknown>(
-    `/api/v1/children/${encodeURIComponent(childId)}/missions/${encodeURIComponent(missionId)}/observe`,
+    `/api/v1/children/${encodeURIComponent(childId)}/tasks/${encodeURIComponent(missionId)}/observe`,
     { method: "POST", token, body: observation },
   );
 }

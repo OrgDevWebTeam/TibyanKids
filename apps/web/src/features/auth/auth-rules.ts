@@ -92,3 +92,14 @@ export function nameFromEmail(email: string): string {
 export function fill(template: string, values: Record<string, string>): string {
   return template.replace(/\{(\w+)\}/g, (match, key: string) => values[key] ?? match);
 }
+
+/**
+ * The digits of a typed or pasted code, as plain 0–9: Arabic-Indic (٠–٩) and Persian (۰–۹) digits
+ * count too, as in the design file, and anything else (spaces, dashes) is dropped.
+ */
+export function codeDigits(text: string): string {
+  return text
+    .replace(/[٠-٩]/g, (digit) => String(digit.charCodeAt(0) - 0x660))
+    .replace(/[۰-۹]/g, (digit) => String(digit.charCodeAt(0) - 0x6f0))
+    .replace(/[^0-9]/g, "");
+}

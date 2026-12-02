@@ -36,7 +36,7 @@ export type ChildGender = (typeof GENDERS)[number];
 
 /**
  * The child form (Add Child, and editing on Child Profile) as the inputs hold it. The nickname and
- * the gender are in the design, but the API does not store them yet, so they are not sent.
+ * the gender are optional (the API stores them since #126 and #123).
  */
 export type ChildFormValues = {
   name: string;
@@ -60,7 +60,12 @@ export const EMPTY_CHILD_FORM: ChildFormValues = {
 
 /** The form filled with the child's saved details. */
 export function toChildForm(child: ChildDetails): ChildFormValues {
-  return { ...EMPTY_CHILD_FORM, name: child.name, dateOfBirth: child.dateOfBirth };
+  return {
+    name: child.name,
+    nickname: child.nickname ?? "",
+    dateOfBirth: child.dateOfBirth,
+    gender: child.gender ?? "",
+  };
 }
 
 /** Checks the form before it is sent, for the parent's convenience. */
@@ -82,7 +87,13 @@ export function validateChildForm(values: ChildFormValues, today: Date): ChildFo
 
 /** What Add Child sends (POST /api/v1/children); the API sets the home language itself. */
 export function toNewChild(values: ChildFormValues): NewChild {
-  return { name: values.name.trim(), dateOfBirth: values.dateOfBirth };
+  const nickname = values.nickname.trim();
+  return {
+    name: values.name.trim(),
+    dateOfBirth: values.dateOfBirth,
+    ...(nickname ? { nickname } : {}),
+    ...(values.gender ? { gender: values.gender } : {}),
+  };
 }
 
 /** Only the fields the parent changed, so the API gets the smallest update. */
@@ -90,8 +101,14 @@ export function childChanges(child: ChildDetails, values: ChildFormValues): Chil
   const changes: ChildChanges = {};
   const name = values.name.trim();
 
+  const nickname = values.nickname.trim();
+
   if (name !== child.name) changes.name = name;
+  // The API cannot clear a nickname or a gender (it refuses an empty one), so only a new value is
+  // sent: emptying the field keeps the saved one.
+  if (nickname && nickname !== (child.nickname ?? "")) changes.nickname = nickname;
   if (values.dateOfBirth !== child.dateOfBirth) changes.dateOfBirth = values.dateOfBirth;
+  if (values.gender && values.gender !== child.gender) changes.gender = values.gender;
 
   return changes;
 }

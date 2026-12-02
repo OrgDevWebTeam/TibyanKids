@@ -1,31 +1,30 @@
-import { AlertBanner, Button, PinPad, buttonClasses } from "@tibyan/ui";
+import { buttonClasses } from "@tibyan/ui";
 import { useState } from "react";
-import { Link, redirect, useLoaderData, useNavigate, type LoaderFunctionArgs } from "react-router";
+import {
+  Link,
+  redirect,
+  useLoaderData,
+  useLocation,
+  useNavigate,
+  type LoaderFunctionArgs,
+} from "react-router";
 import { LoadFailed } from "@/components/load-failed";
 import { PageTitle } from "@/components/page-title";
-import { CHILD_PIN_LENGTH } from "@/features/children/child-form";
-import {
-  listChildren,
-  verifyChildPin,
-  type ChildProfile,
-  type PinCheck,
-} from "@/features/children/children-api";
-import { formatTemplate } from "@/i18n/format";
+import { ChildPinScreen } from "./child-pin-screen";
+import { listChildren, type ChildProfile } from "@/features/children/children-api";
 import { useI18n } from "@/i18n/locale-data";
 import { type ApiResult } from "@/lib/api/client";
 import { clearActiveChild, getSession, setActiveChild } from "@/lib/session/session-store";
 
 // G08 — profile picker and child PIN (FR-AUTH-002). Parents land here after sign-in, and leaving
-// child mode (X05) returns here.
+// child mode (X05) returns here. Choosing a child opens the child's PIN screen (FE-06, Figma
+// "Child World · 6–8", section 1). "Enter child interface" on the dashboard comes here with the
+// child's id in the history entry (`{ childId }`), not in the address, and opens that PIN screen.
 
 type ProfilesData = { children: ApiResult<ChildProfile[]> } | null;
 
-const PIN_MESSAGES = {
-  "wrong-pin": "wrongPin",
-  locked: "locked",
-  "no-pin": "noPin",
-  failed: "checkFailed",
-} as const;
+/** The history state "Enter child interface" sends: the child whose PIN screen opens first. */
+export type ProfilesState = { childId?: string } | null;
 
 export async function loader({ params }: LoaderFunctionArgs): Promise<ProfilesData | Response> {
   const session = getSession();
@@ -44,7 +43,16 @@ export async function loader({ params }: LoaderFunctionArgs): Promise<ProfilesDa
 export function Component() {
   const data = useLoaderData<ProfilesData>();
   const { locale, dict } = useI18n();
-  const [selected, setSelected] = useState<ChildProfile>();
+  const navigate = useNavigate();
+  const asked = (useLocation().state as ProfilesState)?.childId;
+  const [selected, setSelected] = useState<ChildProfile | undefined>(() =>
+    data?.children.ok ? data.children.data.find((child) => child.id === asked) : undefined,
+  );
+
+  function open(child: ChildProfile) {
+    setActiveChild({ id: child.id, displayName: child.displayName });
+    void navigate(`/${locale}/today`);
+  }
 
   return (
     <>
@@ -59,7 +67,11 @@ export function Component() {
       {data && !data.children.ok && <LoadFailed />}
       {data?.children.ok &&
         (selected ? (
-          <PinStep child={selected} onCancel={() => setSelected(undefined)} />
+          <ChildPinScreen
+            child={selected}
+            onCancel={() => setSelected(undefined)}
+            onAccepted={() => open(selected)}
+          />
         ) : (
           <ProfileGrid profiles={data.children.data} onSelect={setSelected} />
         ))}
@@ -102,57 +114,5 @@ function ProfileGrid({ profiles, onSelect }: ProfileGridProps) {
         </Link>
       </div>
     </>
-  );
-}
-
-type PinStepProps = { child: ChildProfile; onCancel: () => void };
-
-function PinStep({ child, onCancel }: PinStepProps) {
-  const { dict, locale } = useI18n();
-  const navigate = useNavigate();
-  // A profile without a PIN cannot be opened, so say so before any digit is typed.
-  const [check, setCheck] = useState<PinCheck | "checking" | undefined>(
-    child.hasPin ? undefined : "no-pin",
-  );
-
-  async function handleComplete(pin: string) {
-    const session = getSession();
-    if (session.status !== "signed-in") return;
-    setCheck("checking");
-    const result = await verifyChildPin(session.token, child.id, pin);
-    if (result === "accepted") {
-      setActiveChild({ id: child.id, displayName: child.displayName });
-      void navigate(`/${locale}/today`);
-      return;
-    }
-    setCheck(result);
-  }
-
-  const message = check && check !== "checking" && check !== "accepted" && PIN_MESSAGES[check];
-  const isBlocked = check === "checking" || check === "locked" || check === "no-pin";
-
-  return (
-    <section aria-labelledby="pin-heading" className="flex flex-col items-center gap-4">
-      <h2 id="pin-heading" className="text-xl font-semibold">
-        <bdi>{child.displayName}</bdi>
-      </h2>
-      <p>{dict.profiles.enterPin}</p>
-      {message && <AlertBanner tone="warning">{dict.profiles[message]}</AlertBanner>}
-      <PinPad
-        length={CHILD_PIN_LENGTH}
-        disabled={isBlocked}
-        labels={{
-          pad: dict.profiles.enterPin,
-          back: dict.profiles.pinBack,
-          progress: (entered, total) =>
-            formatTemplate(locale, dict.profiles.pinProgress, { entered, total }),
-        }}
-        onComplete={(pin) => void handleComplete(pin)}
-      />
-      {check === "checking" && <p role="status">{dict.profiles.checking}</p>}
-      <Button variant="ghost" onClick={onCancel}>
-        {dict.profiles.chooseAnother}
-      </Button>
-    </section>
   );
 }

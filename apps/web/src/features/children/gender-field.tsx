@@ -3,7 +3,7 @@ import { type ChildGender, GENDERS } from "./child-profile";
 
 // Gender (Figma "Parent Dashboard": Add Child, and Child Profile while editing): two chips picked
 // like radio buttons, in the design's chip states (Default; Selected: secondary fill and a 2px
-// primary border). The API has no gender yet, so the choice is not sent.
+// primary border). Optional: the API stores it (male or female).
 
 type GenderFieldProps = {
   label: string;

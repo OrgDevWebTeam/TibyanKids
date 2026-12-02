@@ -230,6 +230,11 @@
     transition: transform var(--auth-slide) var(--auth-ease);
   }
 
+  /* A language switch: the halves take their mirrored places at once (the design's "no-anim"). */
+  .auth-card[data-instant] .auth-panel {
+    transition: none;
+  }
+
   .auth-panel-form {
     grid-column: 1;
     display: flex;
@@ -485,10 +490,11 @@
   animation: auth-view-in 340ms var(--auth-ease) backwards;
 }
 
+/* From the reading side going forward, from the other side going back (--auth-way, -1). */
 @keyframes auth-view-in {
   from {
     opacity: 0;
-    transform: translateX(calc(28px * var(--auth-dir)));
+    transform: translateX(calc(28px * var(--auth-dir) * var(--auth-way, 1)));
   }
 }
 
@@ -533,6 +539,17 @@
 .auth-badge svg {
   width: 30px;
   height: 30px;
+}
+
+/* Tone=Brand (the emailed code): solid color/decor/a (Violet, #7C5CFF) behind a 32px icon. */
+.auth-badge[data-tone="brand"] {
+  background: var(--tibyan-focus);
+  color: var(--tibyan-link);
+}
+
+.auth-badge[data-tone="brand"] svg {
+  width: 32px;
+  height: 32px;
 }
 
 /* Fields */
@@ -853,6 +870,133 @@
   align-self: center;
 }
 
+/* Sign up in two steps and the emailed code (Figma "tibyan v2", section "2 · Sign up"). */
+
+/* "(Optional)" after a label, in regular weight. */
+.auth-label-note {
+  font-weight: 400;
+}
+
+/* The country list has no icon at its start in the newer design. */
+.auth-control:not([data-icon]) select {
+  padding-inline-start: 16px;
+}
+
+/* "Continue →" points the reading way. */
+[dir="rtl"] .auth-flip {
+  transform: scaleX(-1);
+}
+
+/* The address the code went to: Label 16/24 Bold, in the ink colour, typed left to right. */
+.auth-address {
+  color: var(--tibyan-ink);
+  font-weight: 700;
+  overflow-wrap: anywhere;
+  unicode-bidi: plaintext;
+}
+
+[dir="rtl"] .auth-address {
+  text-align: right;
+}
+
+.auth-code {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  width: 100%;
+  max-width: 376px;
+  margin-inline: auto;
+}
+
+/* Four 88px boxes, 8px apart, always left to right; the digit in H3 (24/32 Bold). */
+.auth-code-boxes {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 8px;
+  direction: ltr;
+}
+
+.auth-code-digit {
+  width: 100%;
+  min-width: 44px;
+  height: 88px;
+  padding: 0;
+  border: 2px solid var(--tibyan-control);
+  border-radius: var(--tibyan-radius);
+  outline: none;
+  background: var(--tibyan-surface);
+  color: var(--tibyan-ink);
+  font-size: 24px;
+  font-weight: 700;
+  line-height: 32px;
+  text-align: center;
+  caret-color: var(--tibyan-focus);
+  font-variant-numeric: tabular-nums;
+  transition:
+    border-color 0.15s ease-out,
+    box-shadow 0.15s ease-out;
+}
+
+.auth-code-digit:hover {
+  border-color: var(--tibyan-control-hover);
+}
+
+.auth-code-digit[aria-invalid="true"] {
+  border-color: var(--tibyan-danger);
+}
+
+.auth-code-digit:focus {
+  border-color: var(--tibyan-control-hover);
+  box-shadow:
+    0 0 0 3px var(--tibyan-focus),
+    0 0 14px 8px color-mix(in srgb, var(--tibyan-focus) 30%, transparent);
+}
+
+.auth-code-msg {
+  justify-content: center;
+  color: var(--tibyan-ink-muted);
+  text-align: center;
+}
+
+/* "Resend code in 30s" waits with a clock in the disabled colour, then becomes a link. */
+.auth-resend {
+  display: flex;
+  justify-content: center;
+  min-height: var(--auth-touch);
+}
+
+.auth-resend-button {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  min-height: var(--auth-touch);
+  padding: 0 4px;
+  border: 0;
+  border-radius: 10px;
+  background: none;
+  color: var(--tibyan-ink-disabled);
+  font-weight: 700;
+  line-height: 24px;
+}
+
+.auth-resend-button svg {
+  width: 20px;
+  height: 20px;
+}
+
+.auth-resend-button[data-ready] {
+  color: var(--tibyan-link);
+  text-decoration: underline;
+  text-decoration-thickness: 2px;
+  text-underline-offset: 3px;
+  cursor: pointer;
+}
+
+.auth-resend-button[data-ready]:hover {
+  background: color-mix(in srgb, var(--tibyan-focus) 18%, transparent);
+  color: var(--tibyan-ink);
+}
+
 .auth-foot {
   display: flex;
   flex-wrap: wrap;
@@ -1079,4 +1223,20 @@
   from {
     opacity: 0;
   }
+}
+
+/* A sign-up field kept as typed once the account exists ("Change email"): dimmed, not editable. */
+.auth-control input:disabled,
+.auth-check:has(input:disabled) {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+
+.auth-control input:disabled:hover {
+  border-color: var(--tibyan-control);
+}
+
+.auth-eye:disabled {
+  opacity: 0.55;
+  pointer-events: none;
 }

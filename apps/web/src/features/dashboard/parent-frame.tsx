@@ -7,23 +7,31 @@ import { localizedPath } from "@/i18n/paths";
 import { rememberLocale } from "@/i18n/preferred-locale";
 import { signOut } from "@/lib/session/session-store";
 import {
+  BellIcon,
+  CalendarIcon,
   ChevronDownIcon,
+  CircleAlertIcon,
   CloseIcon,
+  CreditCardIcon,
   EyeIcon,
   GlobeIcon,
   LogOutIcon,
   MenuIcon,
   MoonIcon,
   PlusIcon,
+  QrCodeIcon,
+  RocketIcon,
   SunIcon,
+  UserIcon,
   UsersIcon,
 } from "./dashboard-icons";
 import { type Theme } from "@/lib/theme";
 
 // The frame of every dashboard page (Figma "Parent Dashboard", section 0: PD/Top bar and
-// PD/Sidebar), in the design's sizes. Notifications, the QR code, the child interface and the
-// sidebar's Sessions, Notifications, Content reporting, Subscription and Parent profile come with
-// their APIs. The design system has no glass tokens yet, so the glass uses surface and sheen.
+// PD/Sidebar, and "tibyan v2"), in the design's sizes. The sidebar's Sessions leads to its page
+// (section 14). The bell and the sidebar's Notifications, Content review, Subscription and Parent
+// profile are drawn as designed but lead nowhere yet: their pages come with their APIs. The QR code and the child interface come with
+// theirs too. The design system has no glass tokens yet, so the glass uses surface and sheen.
 
 const FOCUS_RING =
   "focus-visible:outline-3 focus-visible:outline-offset-2 focus-visible:outline-focus";
@@ -34,6 +42,9 @@ const GLASS =
 
 // The phone menu's pills: a 1.5px border/default on the surface.
 const OUTLINE = "border-[1.5px] border-[var(--tibyan-border)] bg-surface";
+
+/** A row of the chosen child's menu (Child menu): 44px, radius/md, 12px, a 20px icon, Body Small. */
+const CHILD_MENU_ITEM = `flex h-11 w-full items-center gap-3 rounded-control px-3 text-start text-sm leading-[22px] font-medium text-ink ${FOCUS_RING}`;
 
 type PillStyle = "glass" | "outline";
 const PILL: Record<PillStyle, string> = { glass: GLASS, outline: OUTLINE };
@@ -125,8 +136,38 @@ function ThemeToggle({ theme, onThemeChange, look = "glass" }: ThemeProps & { lo
   );
 }
 
+/**
+ * Notifications: a glass circle with the bell (40px on phones, 48px on desktop) that opens the
+ * inbox (FE-11). The design's coral dot (10px, action/fun) shows while something is unread.
+ */
+function NotificationsButton({ unread = 0 }: { unread?: number }) {
+  const { dict, locale } = useI18n();
+  const label = dict.dashboard.parentPages.notifications;
+  return (
+    <Link
+      to={`/${locale}/dashboard/notifications`}
+      aria-label={
+        unread > 0
+          ? `${label}, ${dict.dashboard.unreadNotifications.replace("{count}", String(unread))}`
+          : label
+      }
+      className={`relative grid size-10 shrink-0 place-items-center rounded-full text-primary lg:size-12 ${GLASS} ${FOCUS_RING}`}
+    >
+      <BellIcon />
+      {unread > 0 && (
+        <span
+          aria-hidden="true"
+          className="absolute end-2 top-2 size-2.5 rounded-full bg-fun ring-2 ring-surface"
+        />
+      )}
+    </Link>
+  );
+}
+
 type TopBarProps = ThemeProps & {
   parentName?: string;
+  /** How many notifications are unread, for the bell's dot. */
+  unread?: number;
   /** Opens the sidebar on phones. */
   onOpenMenu: () => void;
   menuId: string;
@@ -134,10 +175,12 @@ type TopBarProps = ThemeProps & {
 
 /**
  * PD/Top bar. Desktop: 72px, the logo (back to the dashboard home), the language switch, the
- * theme toggle and the profile menu. Phone: 64px, the menu button, the logo and the profile.
+ * theme toggle, notifications and the profile menu. Phone: 64px, the menu button, the logo,
+ * notifications and the profile.
  */
 export function ParentTopBar({
   parentName,
+  unread,
   theme,
   onThemeChange,
   onOpenMenu,
@@ -172,8 +215,9 @@ export function ParentTopBar({
         <div className="hidden items-center gap-2 lg:flex">
           <LanguagePill />
           <ThemeToggle theme={theme} onThemeChange={onThemeChange} />
-          <span aria-hidden="true" className="mx-2 h-8 w-px bg-line" />
         </div>
+        <NotificationsButton unread={unread} />
+        <span aria-hidden="true" className="mx-2 hidden h-8 w-px bg-line lg:block" />
         <AccountMenu name={parentName} />
       </div>
     </header>
@@ -236,21 +280,34 @@ function AccountMenu({ name }: { name?: string }) {
             name ? "hidden max-w-40 truncate leading-6 font-bold text-ink lg:inline" : "sr-only"
           }
         >
-          {name}
+          {/* The first name in the top bar, the full name inside the menu, as in "tibyan v2". */}
+          {name?.trim().split(/\s+/)[0]}
         </bdi>
         <ChevronDownIcon
           className={`hidden size-4 text-ink-muted transition-transform lg:block ${open ? "rotate-180" : ""}`}
         />
       </button>
+      {/* Profile menu ("tibyan v2", States · Profile menu open): 240px, 8px padding, 4px apart,
+          card radius, Elevation/3. The parent's initials and name, a divider, then Log out in the
+          error colour (44px, radius/md, a 20px icon, Body Small). */}
       <div
         id={menuId}
         hidden={!open}
-        className="absolute end-0 top-full z-40 mt-2 min-w-48 rounded-control border border-line bg-surface p-2 shadow-[0_8px_24px_color-mix(in_srgb,var(--tibyan-shadow)_18%,transparent)]"
+        className="absolute end-0 top-full z-40 mt-2 flex w-60 flex-col gap-1 rounded-card border border-line bg-surface p-2 shadow-[0_12px_24px_-4px_color-mix(in_srgb,var(--tibyan-shadow)_18%,transparent),0_2px_6px_color-mix(in_srgb,var(--tibyan-shadow)_10%,transparent)]"
       >
+        {name && (
+          <>
+            <div className="flex min-h-12 items-center gap-3 px-3 py-2">
+              <Avatar name={name} size="top" letters={2} />
+              <bdi className="min-w-0 flex-1 truncate leading-6 font-bold text-ink">{name}</bdi>
+            </div>
+            <div aria-hidden="true" className="h-px bg-line" />
+          </>
+        )}
         <button
           type="button"
           onClick={logOut}
-          className={`flex min-h-11 w-full items-center gap-3 rounded-control px-3 text-start font-medium text-ink hover:bg-surface-muted ${FOCUS_RING}`}
+          className={`flex h-11 w-full items-center gap-3 rounded-control px-3 text-start text-sm leading-[22px] font-medium text-danger hover:bg-surface-muted ${FOCUS_RING}`}
         >
           <LogOutIcon />
           {t.logOut}
@@ -269,90 +326,189 @@ type SidebarProps = {
   onSelect: (childId: string) => void;
 };
 
+/** The family's own pages under the children, with their design icons (secondary, 24px). */
+const PARENT_PAGES = [
+  { key: "sessions", Icon: CalendarIcon },
+  { key: "notifications", Icon: BellIcon },
+  { key: "contentReview", Icon: CircleAlertIcon },
+  { key: "subscription", Icon: CreditCardIcon },
+  { key: "parentProfile", Icon: UserIcon },
+] as const;
+
+/** The family pages that exist; the others wait for their APIs. */
+const PARENT_PAGE_PATHS: Partial<Record<(typeof PARENT_PAGES)[number]["key"], string>> = {
+  sessions: "dashboard/sessions",
+  notifications: "dashboard/notifications",
+};
+
+const PARENT_PAGE_ROW = `flex min-h-14 w-full items-center gap-3 rounded-control px-3 py-2 text-start ${FOCUS_RING}`;
+
+/**
+ * Sessions, Notifications, Content review, Subscription and Parent profile (PD/Sidebar items:
+ * 56px, radius/md, 8px by 12px, 12px between the icon and Body). Sessions leads to its page; the
+ * current page is a secondary pill with a 3px primary bar at its start, a bold label and a brand
+ * icon (Item · Sessions, State Current). The others are drawn as designed; they do nothing yet and
+ * tell assistive tech they are unavailable, until their pages and APIs exist.
+ */
+function ParentPages() {
+  const { dict, locale } = useI18n();
+  const t = dict.dashboard;
+
+  return (
+    <nav aria-label={t.parentPagesLabel}>
+      <ul className="flex flex-col gap-1">
+        {PARENT_PAGES.map(({ key, Icon }) => {
+          const path = PARENT_PAGE_PATHS[key];
+          return (
+            <li key={key}>
+              {path ? (
+                <NavLink
+                  to={`/${locale}/${path}`}
+                  className={({ isActive }) =>
+                    [
+                      PARENT_PAGE_ROW,
+                      "relative",
+                      isActive
+                        ? "bg-secondary leading-5 font-bold text-on-secondary before:absolute before:start-0 before:h-6 before:w-[3px] before:rounded-full before:bg-primary"
+                        : "leading-6 font-medium text-ink hover:bg-surface-muted",
+                    ].join(" ")
+                  }
+                >
+                  {({ isActive }) => (
+                    <>
+                      <Icon
+                        className={`size-6 shrink-0 ${isActive ? "text-primary" : "text-ink-muted"}`}
+                      />
+                      {t.parentPages[key]}
+                    </>
+                  )}
+                </NavLink>
+              ) : (
+                <button
+                  type="button"
+                  aria-disabled="true"
+                  className={`${PARENT_PAGE_ROW} leading-6 font-medium text-ink`}
+                >
+                  <Icon className="size-6 shrink-0 text-ink-muted" />
+                  {t.parentPages[key]}
+                </button>
+              )}
+            </li>
+          );
+        })}
+      </ul>
+    </nav>
+  );
+}
+
 /**
  * PD/Sidebar's content: the children youngest first, the chosen child's menu open under its card,
- * and "Add child" (only that, before the family has a child).
+ * "Add child" (only that, before the family has a child), a divider, then the family's pages.
  */
 export function ParentSidebar({ kids, selectedId, onSelect }: SidebarProps) {
   const { dict, locale } = useI18n();
   const t = dict.dashboard;
 
   return (
-    <nav aria-label={t.childrenLabel} className="flex flex-col gap-1">
-      <div className="flex h-10 items-center gap-2 px-3 text-ink-muted">
-        <UsersIcon />
-        <span className="flex-1 leading-6 font-bold">{t.children}</span>
-        {kids.length > 0 && <span className="text-caption">{t.byAge}</span>}
-      </div>
+    <div className="flex flex-col gap-1">
+      <nav aria-label={t.childrenLabel} className="flex flex-col gap-1">
+        <div className="flex h-10 items-center gap-2 px-3 text-ink-muted">
+          <UsersIcon />
+          <span className="flex-1 leading-6 font-bold">{t.children}</span>
+          {kids.length > 0 && <span className="text-caption">{t.byAge}</span>}
+        </div>
 
-      <ul className="flex flex-col gap-1 empty:hidden">
-        {kids.map((child) => {
-          const selected = child.id === selectedId;
-          return (
-            <li key={child.id} className="flex flex-col gap-1">
-              <button
-                type="button"
-                aria-current={selected ? "true" : undefined}
-                onClick={() => onSelect(child.id)}
-                className={[
-                  "flex h-15 w-full items-center gap-3 rounded-2xl border-[1.5px] px-3 py-2 text-start",
-                  selected
-                    ? "border-primary bg-secondary"
-                    : "border-transparent hover:bg-surface-muted",
-                  FOCUS_RING,
-                ].join(" ")}
-              >
-                <Avatar name={child.name} size="sidebar" />
-                <span className="flex min-w-0 flex-1 flex-col">
-                  <bdi
-                    className={`truncate leading-6 font-bold ${selected ? "text-link" : "text-ink"}`}
-                  >
-                    {child.name}
-                  </bdi>
-                  <span className="text-caption text-ink-muted">
-                    {child.details}
-                    {selected && ` · ${t.selected}`}
-                  </span>
-                </span>
-                <ChevronDownIcon
-                  className={`size-4 shrink-0 text-ink-muted ${selected ? "rotate-180" : ""}`}
-                />
-              </button>
-              {selected && (
-                <ul className="flex flex-col gap-1 rounded-2xl border border-line bg-background p-1">
-                  <li>
-                    <NavLink
-                      to={`/${locale}/dashboard/profile`}
-                      className={({ isActive }) =>
-                        [
-                          "relative flex h-11 items-center gap-3 rounded-control px-3 text-sm leading-[22px] font-medium text-ink hover:bg-surface",
-                          // The active item's 3px primary indicator, at its start.
-                          isActive
-                            ? "bg-surface before:absolute before:start-0 before:h-5 before:w-[3px] before:rounded-[2px] before:bg-primary"
-                            : "",
-                          FOCUS_RING,
-                        ].join(" ")
-                      }
+        <ul className="flex flex-col gap-1 empty:hidden">
+          {kids.map((child) => {
+            const selected = child.id === selectedId;
+            return (
+              <li key={child.id} className="flex flex-col gap-1">
+                <button
+                  type="button"
+                  aria-current={selected ? "true" : undefined}
+                  onClick={() => onSelect(child.id)}
+                  className={[
+                    "flex h-15 w-full items-center gap-3 rounded-2xl border-[1.5px] px-3 py-2 text-start",
+                    selected
+                      ? "border-primary bg-secondary"
+                      : "border-transparent hover:bg-surface-muted",
+                    FOCUS_RING,
+                  ].join(" ")}
+                >
+                  <Avatar name={child.name} size="sidebar" />
+                  <span className="flex min-w-0 flex-1 flex-col">
+                    <bdi
+                      className={`truncate leading-6 font-bold ${selected ? "text-link" : "text-ink"}`}
                     >
-                      <EyeIcon className="size-5 shrink-0 text-ink-muted" />
-                      {t.viewProfile}
-                    </NavLink>
-                  </li>
-                </ul>
-              )}
-            </li>
-          );
-        })}
-      </ul>
+                      {child.name}
+                    </bdi>
+                    <span className="text-caption text-ink-muted">
+                      {child.details}
+                      {selected && ` · ${t.selected}`}
+                    </span>
+                  </span>
+                  <ChevronDownIcon
+                    className={`size-4 shrink-0 text-ink-muted ${selected ? "rotate-180" : ""}`}
+                  />
+                </button>
+                {selected && (
+                  <ul className="flex flex-col gap-1 rounded-2xl border border-line bg-background p-1">
+                    {/* QR code ("tibyan v2", Child menu): drawn as designed, unavailable until the
+                        sign-in QR API exists. Enter child interface opens the child's PIN screen
+                        (FE-06) on the profile picker. */}
+                    <li>
+                      <button type="button" aria-disabled="true" className={CHILD_MENU_ITEM}>
+                        <QrCodeIcon className="size-5 shrink-0 text-ink-muted" />
+                        {t.qrCode}
+                      </button>
+                    </li>
+                    <li>
+                      <NavLink
+                        to={`/${locale}/dashboard/profile`}
+                        className={({ isActive }) =>
+                          [
+                            "relative flex h-11 items-center gap-3 rounded-control px-3 text-sm leading-[22px] font-medium text-ink hover:bg-surface",
+                            // The active item's 3px primary indicator, at its start.
+                            isActive
+                              ? "bg-surface before:absolute before:start-0 before:h-5 before:w-[3px] before:rounded-[2px] before:bg-primary"
+                              : "",
+                            FOCUS_RING,
+                          ].join(" ")
+                        }
+                      >
+                        <EyeIcon className="size-5 shrink-0 text-ink-muted" />
+                        {t.viewProfile}
+                      </NavLink>
+                    </li>
+                    <li>
+                      <Link
+                        to={`/${locale}/profiles`}
+                        state={{ childId: child.id }}
+                        className={CHILD_MENU_ITEM}
+                      >
+                        <RocketIcon className="size-5 shrink-0 text-ink-muted" />
+                        {t.enterChildInterface}
+                      </Link>
+                    </li>
+                  </ul>
+                )}
+              </li>
+            );
+          })}
+        </ul>
 
-      <Link
-        to={`/${locale}/dashboard/add-child`}
-        className={`flex h-12 items-center gap-2 rounded-2xl border-[1.5px] border-dashed border-[var(--tibyan-border)] px-3 leading-6 font-bold text-link hover:bg-surface-muted ${FOCUS_RING}`}
-      >
-        <PlusIcon />
-        {t.addChild}
-      </Link>
-    </nav>
+        <Link
+          to={`/${locale}/dashboard/add-child`}
+          className={`flex h-12 items-center gap-2 rounded-2xl border-[1.5px] border-dashed border-[var(--tibyan-border)] px-3 leading-6 font-bold text-link hover:bg-surface-muted ${FOCUS_RING}`}
+        >
+          <PlusIcon />
+          {t.addChild}
+        </Link>
+      </nav>
+      {/* Gap (12px), Divider (1px, border/subtle) and Gap, with the sidebar's 4px between rows. */}
+      <div aria-hidden="true" className="my-4 h-px bg-line" />
+      <ParentPages />
+    </div>
   );
 }
 

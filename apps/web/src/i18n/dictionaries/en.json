@@ -206,7 +206,11 @@
     "locked": "Too many tries. Ask your parent for help and try again later.",
     "noPin": "This profile has no PIN yet. Ask your parent to set one.",
     "checkFailed": "We could not check the PIN. Please try again.",
-    "chooseAnother": "Choose another profile"
+    "chooseAnother": "Choose another profile",
+    "hello": "Hi, {name}!",
+    "oops": "Oops! Try again",
+    "welcomeBack": "Welcome back, {name}!",
+    "blastingOff": "Blasting off to your world…"
   },
   "addChild": {
     "intro": "About a minute. You can edit everything later.",
@@ -240,7 +244,37 @@
   },
   "today": {
     "emptyTitle": "Nothing is planned for today",
-    "emptyBody": "You can still pick something you enjoy."
+    "emptyBody": "You can still pick something you enjoy.",
+    "missionsTitle": "Today's missions",
+    "missionCount": {
+      "zero": "{count} missions — do them any time today",
+      "one": "{count} mission — do it any time today",
+      "two": "{count} missions — do them any time today",
+      "few": "{count} missions — do them any time today",
+      "many": "{count} missions — do them any time today",
+      "other": "{count} missions — do them any time today"
+    },
+    "quranMission": "Quran mission",
+    "reviewMission": "Review mission",
+    "ayahLine": "{surah} · ayah {ayah}",
+    "types": {
+      "lesson": "Lesson",
+      "story": "Story",
+      "activity": "Activity",
+      "quran_task": "Quran task",
+      "task": "Task"
+    },
+    "minutes": {
+      "one": "{count} minute",
+      "two": "{count} minutes",
+      "few": "{count} minutes",
+      "many": "{count} minutes",
+      "other": "{count} minutes"
+    },
+    "start": "Start",
+    "soon": "Soon",
+    "noConsentTitle": "Your world opens soon",
+    "noConsentBody": "Ask your parent to give their consent on their dashboard first."
   },
   "childMode": {
     "exit": "Exit child mode"
@@ -365,13 +399,24 @@
       "other": "Age {count}"
     },
     "selected": "selected",
+    "qrCode": "QR code",
     "viewProfile": "View child profile",
+    "enterChildInterface": "Enter child interface",
     "addChild": "Add child",
+    "parentPagesLabel": "Family pages",
+    "parentPages": {
+      "sessions": "Sessions",
+      "notifications": "Notifications",
+      "contentReview": "Content review",
+      "subscription": "Subscription",
+      "parentProfile": "Parent profile"
+    },
     "back": "Back to dashboard",
     "tabsLabel": "Child pages",
     "tabs": {
       "home": "Dashboard",
-      "tasks": "Family tasks"
+      "tasks": "Family tasks",
+      "growth": "Child growth"
     },
     "greeting": {
       "morning": "Good morning, {name}",
@@ -414,6 +459,109 @@
       "save": "Save changes",
       "saving": "Saving…",
       "cancel": "Cancel"
+    },
+    "childPin": {
+      "title": "Child PIN",
+      "caption": "Your child types this to sign in on a shared device.",
+      "isSet": "A PIN is set",
+      "notSet": "No PIN yet. Set one so your child can open their world.",
+      "change": "Change PIN",
+      "set": "Set PIN",
+      "newPin": "New 4-digit PIN",
+      "hint": "Pick digits your child can remember",
+      "tooEasy": "Too easy to guess. Avoid repeats like 1111 or runs like 1234.",
+      "save": "Save PIN",
+      "cancel": "Cancel",
+      "saved": "PIN updated. Let your child know the new PIN.",
+      "saveFailed": "We could not save the PIN. Please try again."
+    },
+    "unreadNotifications": "{count} unread"
+  },
+  "sessions": {
+    "title": "Sessions",
+    "subtitle": "Group sessions and one-to-one lessons with Tibyan teachers. Sessions run on Google Meet — we send the link to you and your child.",
+    "bookOneToOne": "Book a one-to-one session",
+    "tabsLabel": "Session lists",
+    "tabs": {
+      "upcoming": "Upcoming",
+      "past": "Past sessions"
+    },
+    "yourSessions": "Your one-to-one sessions",
+    "noSessions": "No one-to-one sessions yet. Book one with a teacher and it shows here.",
+    "every": "Every {weekday}",
+    "forChild": "For {child}",
+    "join": "Join this session",
+    "cancel": "Cancel session",
+    "teacherFallback": "Teacher",
+    "oneToOne": {
+      "title": "One-to-one sessions",
+      "body": "Browse all teachers, read about them, then book a day and an hour for one child."
+    },
+    "joining": {
+      "title": "How joining works",
+      "body": "Sessions happen on Google Meet, not inside Tibyan. 15 minutes before the start we send the link to you and your child — in a notification and by email. Join opens the link."
+    },
+    "cancelDialog": {
+      "title": "Cancel this session?",
+      "body": "{child}’s weekly session with {teacher} on {weekday} at {time} will stop. You can book another time whenever you like.",
+      "keep": "Keep it",
+      "confirm": "Cancel session",
+      "cancelling": "Cancelling…",
+      "failed": "We could not cancel this session. Please try again.",
+      "done": "Session cancelled"
+    },
+    "booked": "Session booked",
+    "book": {
+      "back": "Back to sessions",
+      "title": "Book a one-to-one session",
+      "subtitle": "All teachers are shown. Open About to get to know a teacher, then tap Book to pick a day and an hour.",
+      "filter": "Filter",
+      "showing": {
+        "one": "Showing {count} teacher",
+        "other": "Showing all {count} teachers"
+      },
+      "sorted": "Sorted by soonest free time",
+      "about": "About",
+      "book": "Book",
+      "nextFree": "Next free time: {day}, {time}",
+      "noFreeTime": "No free time this week",
+      "noTeachers": "Your children have no teacher yet. Once Tibyan gives them one, you can book here."
+    },
+    "profile": {
+      "back": "Back to teachers",
+      "pickAnother": "Pick another time",
+      "availability": "Availability this week",
+      "availabilityNote": "For reference only. To book, tap Book or Pick another time."
+    },
+    "confirm": {
+      "title": "Confirm your booking",
+      "teacher": "Teacher",
+      "for": "For",
+      "when": "When",
+      "whenWeekly": "{day} · {time}, then every {weekday}",
+      "where": "Where",
+      "whereValue": "Google Meet · link sent to you and {child}",
+      "note": "We'll send the Google Meet link to you and {child} 15 minutes before — in a notification and by email. Tap Join to open it.",
+      "book": "Book",
+      "booking": "Booking…",
+      "back": "Back",
+      "taken": "This time was just taken. Please pick another time.",
+      "failed": "We could not book this session. Please try again."
+    },
+    "pick": {
+      "title": "Pick another time",
+      "subtitle": "{teacher} · {minutes}-minute one-to-one",
+      "close": "Close",
+      "previousMonth": "Previous month",
+      "nextMonth": "Next month",
+      "date": "Date",
+      "time": "Time",
+      "chosen": "{minutes}-minute session · {day}, {time}",
+      "freeTimes": "Free times · {day}",
+      "noTimes": "No free times on this day. Pick another day.",
+      "timeZone": "Times are in your time zone ({zone}).",
+      "sessionFor": "Session for",
+      "cancel": "Cancel"
     }
   },
   "agent": {
@@ -441,15 +589,16 @@
     "changeLabel": "Choose a different account",
     "selectedAccount": "Selected account",
     "savedLink": "Choose a saved account",
-    "name": "Name",
-    "namePlaceholder": "Your name",
+    "name": "Your name",
+    "namePlaceholder": "e.g. Amina Khalid",
     "email": "Email",
     "emailPlaceholder": "name@example.com",
     "password": "Password",
     "passwordPlaceholder": "At least 8 characters",
     "confirm": "Confirm password",
     "confirmPlaceholder": "Type it again",
-    "country": "Country (optional)",
+    "country": "Country",
+    "optional": "(Optional)",
     "countryPlaceholder": "Choose your country",
     "showPassword": "Show password",
     "hidePassword": "Hide password",
@@ -458,6 +607,30 @@
     "loggingIn": "Logging in…",
     "signupTitle": "Create your account",
     "signupSub": "For parents and guardians.",
+    "signupStep1": "Step 1 of 2 · For parents and guardians.",
+    "signupStep2": "Step 2 of 2 · For parents and guardians.",
+    "verifyButton": "Verify",
+    "codeSub": "Enter the four-digit verification code for:",
+    "codeAria": "Four-digit verification code",
+    "codeDigits": [
+      "Verification code, digit 1 of 4",
+      "Verification code, digit 2 of 4",
+      "Verification code, digit 3 of 4",
+      "Verification code, digit 4 of 4"
+    ],
+    "codeHint": "Enter all four digits to continue.",
+    "codeIncorrect": "That code is incorrect. Please try again.",
+    "codeLocked": "Too many wrong codes. Ask for a new one.",
+    "codeExpired": "This code has expired. Ask for a new one.",
+    "back": "Back",
+    "verifyEmailButton": "Verify email",
+    "resendCodeIn": "Resend code in {s}s",
+    "resendCode": "Resend code",
+    "codeAvailable": "You can resend the code now.",
+    "codeResent": "We sent you a new code. You can enter it now.",
+    "changeEmail": "Change email",
+    "announceSignupStep2": "Sign up form, step 2 of 2.",
+    "announceCode": "Email verification. Enter the four-digit code.",
     "signupButton": "Sign up",
     "signingUp": "Creating your account…",
     "policy": "I'm a parent or guardian, and I agree to the Terms of Use and Privacy Policy.",
@@ -497,11 +670,80 @@
     "successBody": "Step into your dashboard to follow your child's progress.",
     "continue": "Continue",
     "opening": "Opening your dashboard…",
+    "verifyTitle": "Verify your email",
+    "verifying": "Verifying…",
     "announceAccounts": "Saved accounts. Choose one to log in.",
     "announceLogin": "Log in form.",
     "announcePassword": "Enter the password for {name}.",
     "announceSignup": "Sign up form.",
     "langAria": "التبديل إلى العربية · Switch to Arabic",
     "langChanged": "Language changed to English."
+  },
+  "placement": {
+    "title": "Placement",
+    "progress": "Quest progress",
+    "check": "Check answer",
+    "didIt": "You did it! Here’s your level",
+    "level": "Level {level}",
+    "enterWorld": "Enter my world",
+    "sendFailed": "We could not send your answers. Please try again.",
+    "tracks": {
+      "quran": "Quran",
+      "arabic": "Arabic"
+    },
+    "count": "{index} / {total}"
+  },
+  "growth": {
+    "title": "Child growth",
+    "subtitleHer": "How {name} is growing over time — not just what she did.",
+    "subtitleHim": "How {name} is growing over time — not just what he did.",
+    "domains": {
+      "character": "Manners",
+      "arabic": "Arabic",
+      "future_skills": "Future skills",
+      "faith": "Faith"
+    },
+    "chips": {
+      "notAssessed": "Not assessed yet",
+      "emerging": "Emerging",
+      "growing": "Growing",
+      "strong": "Strong"
+    },
+    "nextGoal": "Next goal: {goal}",
+    "noGoal": "Lessons and family tasks will show what comes next.",
+    "evidence": {
+      "zero": "No evidence yet",
+      "one": "{count} piece of evidence",
+      "two": "{count} pieces of evidence",
+      "few": "{count} pieces of evidence",
+      "many": "{count} pieces of evidence",
+      "other": "{count} pieces of evidence"
+    },
+    "loadFailed": "We could not load the growth map.",
+    "subtitle": "How {name} is growing over time — not just what they did."
+  },
+  "notifications": {
+    "title": "Notifications",
+    "unread": {
+      "zero": "{count} unread · newest first",
+      "one": "{count} unread · newest first",
+      "two": "{count} unread · newest first",
+      "few": "{count} unread · newest first",
+      "many": "{count} unread · newest first",
+      "other": "{count} unread · newest first"
+    },
+    "nothingNew": "Nothing new right now.",
+    "markAll": "Mark all as read",
+    "groups": {
+      "today": "Today",
+      "past": "Past"
+    },
+    "emptyTitle": "No notifications yet",
+    "emptyBody": "Teacher notes, weekly reports and new missions will show up here.",
+    "dailySummary": "What your child did that day.",
+    "quranIncomplete": "The 10 minutes ended before the surah was finished. Next time it starts where it stopped.",
+    "unreadLabel": "unread",
+    "older": "Show older",
+    "loadFailed": "We could not load your notifications."
   }
 }

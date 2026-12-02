@@ -61,6 +61,44 @@ export const OkIcon = ({ className }: IconProps) => (
   </Icon>
 );
 
+/** Points the reading way: right in English, mirrored to the left in Arabic (`.auth-flip`). */
+export const ArrowNextIcon = ({ className }: IconProps) => (
+  <Icon className={className}>
+    <path d="M5 12h14" />
+    <path d="m12 5 7 7-7 7" />
+  </Icon>
+);
+
+/** Points back against the reading way, mirrored in Arabic (`.auth-flip`). */
+export const ArrowBackIcon = ({ className }: IconProps) => (
+  <Icon className={className}>
+    <path d="m12 19-7-7 7-7" />
+    <path d="M19 12H5" />
+  </Icon>
+);
+
+export const MailCheckIcon = ({ className }: IconProps) => (
+  <Icon className={className}>
+    <path d="M22 13V6a2 2 0 0 0-2-2H4a2 2 0 0 0-2 2v12c0 1.1.9 2 2 2h8" />
+    <path d="m22 7-8.97 5.7a1.94 1.94 0 0 1-2.06 0L2 7" />
+    <path d="m16 19 2 2 4-4" />
+  </Icon>
+);
+
+export const RotateIcon = ({ className }: IconProps) => (
+  <Icon className={className}>
+    <path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8" />
+    <path d="M3 3v5h5" />
+  </Icon>
+);
+
+export const ClockIcon = ({ className }: IconProps) => (
+  <Icon className={className}>
+    <circle cx="12" cy="12" r="10" />
+    <polyline points="12 6 12 12 16 14" />
+  </Icon>
+);
+
 export const CheckIcon = ({ className }: IconProps) => (
   <Icon className={className}>
     <path d="M20 6 9 17l-5-5" />
