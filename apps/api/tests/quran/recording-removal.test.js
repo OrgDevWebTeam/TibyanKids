@@ -46,18 +46,9 @@ describe("deleting recordings (SEC-006)", () => {
     kept = await record((await activeChild()).id);
   });
 
-  const consent = (childId, status) =>
-    api("/consents", {
-      method: "POST",
-      token: parent.token,
-      body: { childId, status, policyVersion: "v1" },
-    });
-
-  const activeChild = async () => {
-    const newChild = await createChild(parent.token);
-    await consent(newChild.id, "granted");
-    return newChild;
-  };
+  const activeChild = () => createChild(parent.token);
+  const archive = () =>
+    api(`/children/${child.id}/archive`, { method: "PATCH", token: parent.token });
 
   // Saves a file and its record, and returns the name of the file. Written directly, because no
   // attempt is needed here.
@@ -94,31 +85,20 @@ describe("deleting recordings (SEC-006)", () => {
     return log;
   };
 
-  it("deletes them when consent is withdrawn", async () => {
-    await record();
-    await record();
-
-    assert.equal((await consent(child.id, "withdrawn")).status, 201);
-    await assertLeft(kept);
-  });
-
   it("deletes them when the child is archived", async () => {
     await record();
+    await record();
 
-    const res = await api(`/children/${child.id}/archive`, {
-      method: "PATCH",
-      token: parent.token,
-    });
-    assert.equal(res.status, 200);
+    assert.equal((await archive()).status, 200);
     await assertLeft(kept);
   });
 
-  it("still withdraws consent when deleting fails, and tries again in the next cleanup", async (t) => {
+  it("still archives the child when deleting fails, and tries again in the next cleanup", async (t) => {
     const stuck = await record();
     await record();
     const log = failFor(t, stuck);
 
-    assert.equal((await consent(child.id, "withdrawn")).status, 201);
+    assert.equal((await archive()).status, 200);
     await assertLeft(kept, stuck);
     assert.equal(log.mock.callCount(), 1);
     assert.equal(log.mock.calls[0].arguments.join().includes(stuck), false);

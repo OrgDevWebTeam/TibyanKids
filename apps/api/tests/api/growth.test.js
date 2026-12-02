@@ -38,12 +38,6 @@ describe("growth map endpoint (API-004, FR-GRW-001, FR-GRW-003)", () => {
     other = await registerParent();
 
     child = await createChild(owner.token);
-    const granted = await api("/consents", {
-      method: "POST",
-      token: owner.token,
-      body: { childId: child._id, status: "granted", policyVersion: "v1" },
-    });
-    assert.equal(granted.status, 201);
 
     q1 = await Competency.create({ domain: "quran", code: "Q-1", name: { ar: "أ", en: "One" } });
     await Competency.create({ domain: "quran", code: "Q-2", name: { ar: "ب", en: "Two" } });

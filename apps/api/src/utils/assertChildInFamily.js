@@ -20,6 +20,6 @@ export async function assertChildInFamily(doc, { requireActive = false } = {}) {
   }
 
   if (requireActive && child.status !== "active") {
-    doc.invalidate("childId", "Child is not active (consent pending or archived)");
+    doc.invalidate("childId", "Child is not active (archived)");
   }
 }

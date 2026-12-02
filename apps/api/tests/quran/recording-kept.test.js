@@ -4,14 +4,7 @@ import { randomBytes } from "node:crypto";
 import { mkdtemp, readdir, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
-import {
-  startTestApp,
-  stopTestApp,
-  api,
-  apiUrl,
-  registerParent,
-  createChild,
-} from "../helpers/api.js";
+import { startTestApp, stopTestApp, apiUrl, registerParent, createChild } from "../helpers/api.js";
 import Child from "../../src/Models/Child.js";
 
 describe("keeping the recording of a recitation (SEC-003, SEC-006)", () => {
@@ -49,7 +42,7 @@ describe("keeping the recording of a recitation (SEC-003, SEC-006)", () => {
     await rm(folder, { recursive: true, force: true });
   });
 
-  // Every test starts with a new parent, a child with consent, and nothing kept
+  // Every test starts with a new parent, a child, and nothing kept
   beforeEach(async () => {
     await rm(folder, { recursive: true, force: true });
     await AudioRecording.deleteMany();
@@ -66,15 +59,7 @@ describe("keeping the recording of a recitation (SEC-003, SEC-006)", () => {
     };
     parent = await registerParent();
     child = await createChild(parent.token);
-    await consent("granted");
   });
-
-  const consent = (status) =>
-    api("/consents", {
-      method: "POST",
-      token: parent.token,
-      body: { childId: child.id, status, policyVersion: "v1" },
-    });
 
   const upload = () => {
     const form = new FormData();
@@ -151,7 +136,7 @@ describe("keeping the recording of a recitation (SEC-003, SEC-006)", () => {
     const create = AudioRecording.create.bind(AudioRecording);
     t.mock.method(AudioRecording, "create", async (fields) => {
       await create(fields);
-      await Child.updateOne({ _id: child.id }, { $set: { status: "pending_consent" } });
+      await Child.updateOne({ _id: child.id }, { $set: { status: "archived" } });
     });
 
     assert.equal((await upload()).status, 201);

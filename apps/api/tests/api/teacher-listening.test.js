@@ -68,11 +68,6 @@ describe("teacher listening (FR-QUR-006)", () => {
     otherTeacher = await makeStaff("teacher");
     parent = await registerParent();
     child = await createChild(parent.token);
-    await api("/consents", {
-      method: "POST",
-      token: parent.token,
-      body: { childId: child.id, status: "granted", policyVersion: "v1" },
-    });
     await api("/admin/teacher-assignments", {
       method: "POST",
       token: admin.token,

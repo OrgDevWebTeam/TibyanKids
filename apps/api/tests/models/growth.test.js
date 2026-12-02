@@ -80,8 +80,8 @@ describe("evidence events (FR-GRW-001)", () => {
     );
   });
 
-  it("rejects evidence for a child whose consent is still pending", async () => {
-    const child = await makeChild(await makeFamily(), "pending_consent");
+  it("rejects evidence for an archived child", async () => {
+    const child = await makeChild(await makeFamily(), "archived");
     const competency = await makeCompetency();
     await rejectsWith(EvidenceEvent.create(evidenceFor(child, competency)), "childId");
   });
@@ -216,18 +216,18 @@ describe("growth states (FR-GRW-001)", () => {
     );
   });
 
-  it("rejects a state for a child of another family or a child without consent", async () => {
+  it("rejects a state for a child of another family or an archived child", async () => {
     const familyA = await makeFamily("A");
     const familyB = await makeFamily("B");
     const child = await makeChild(familyA);
-    const pending = await makeChild(familyA, "pending_consent");
+    const archived = await makeChild(familyA, "archived");
     const competency = await makeCompetency();
 
     await rejectsWith(
       GrowthState.create(stateFor(child, competency, { familyId: familyB._id })),
       "familyId",
     );
-    await rejectsWith(GrowthState.create(stateFor(pending, competency)), "childId");
+    await rejectsWith(GrowthState.create(stateFor(archived, competency)), "childId");
   });
 
   it("needs an active competency as the next goal", async () => {

@@ -1,5 +1,4 @@
 import Child from "../Models/Child.js";
-import ConsentRecord from "../Models/ConsentRecord.js";
 import AppError from "../utils/AppError.js";
 import { childPhotos, removeChildPhoto } from "../utils/childPhotos.js";
 import { findMyChild } from "../utils/findMyChild.js";
@@ -14,8 +13,8 @@ async function myChild(req) {
 
 export async function saveChildPhoto(req, res) {
   const child = await myChild(req);
-  if (child.status !== "active" || !(await ConsentRecord.hasActiveConsent(child._id))) {
-    throw new AppError(403, "Active consent is required");
+  if (child.status !== "active") {
+    throw new AppError(403, "The child is not active");
   }
 
   const picture = await processPhoto(req.file.buffer);
@@ -38,7 +37,7 @@ export async function saveChildPhoto(req, res) {
   // The child stopped being active while we were working
   if (!before) {
     await childPhotos.remove(key);
-    throw new AppError(403, "Active consent is required");
+    throw new AppError(403, "The child is not active");
   }
 
   if (before.photoKey) await childPhotos.remove(before.photoKey);
@@ -47,7 +46,7 @@ export async function saveChildPhoto(req, res) {
 
 export async function getChildPhoto(req, res) {
   const child = await myChild(req);
-  // Without consent no picture is shown, even if a file could not be deleted
+  // An archived child's picture is never shown, even if a file could not be deleted
   if (child.status !== "active") throw new AppError(404, "This child has no picture");
   const { photoKey } = await Child.findById(child._id).select("+photoKey").lean();
 

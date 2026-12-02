@@ -150,7 +150,7 @@ The content list was already limited to published content for a parent, but it s
 | ------ | --------------------------------------------------------------------------------------------------------------------------------------------------- |
 | 400    | Invalid input: an extra field, a bad id, a challenge with the wrong number of options, a score in the completion body, a parent without `?childId=` |
 | 401    | Not signed in                                                                                                                                       |
-| 403    | The wrong role, or (for completion) the child has no active consent                                                                                 |
+| 403    | The wrong role (for completion, an archived child gives 404)                                                                                        |
 | 404    | The story, the package or the child does not exist, or belongs to another family, or the story does not suit the child                              |
 | 409    | The package is not ready (with the list), is already published, is archived, or already exists                                                      |
 
@@ -159,7 +159,7 @@ The content list was already limited to published content for a parent, but it s
 - **Family scoping (SEC-002).** A parent reaches a story's task or completes a story only for a child of their own family. Another family's child gives 404 and is written to the audit log as `access.denied`.
 - **No score from a client.** Completing a story takes an empty body. Only taking part is proven, so a parent cannot raise the Growth Map by sending a high score.
 - **No answers to leak.** The challenge stores a question and choices, never a correct answer, so a child's app cannot read one.
-- **Consent.** Completing a story needs a child with active consent, like a recording. Reading a task needs none, because a task is content and not child data.
+- **Archived children.** Completing a story needs an active child, like a recording. Reading a task does not, because a task is content and not child data.
 - **Audit (SEC-007).** Creating, replacing and publishing a package each write a `content.created`, `content.updated` or `content.published` event with the target type `StoryTask`, in the same transaction as the change.
 - **Nothing half-saved.** If the audit event cannot be written, the package is not published.
 - **Never blocks the child.** If linking fails, the child's progress is still saved and the failure is logged with ids only.
@@ -171,7 +171,7 @@ The content list was already limited to published content for a parent, but it s
 3. **A published package cannot be edited.** Changing a live package would need versions or an archive step.
 4. A completed story carries **no score**, so it counts as "partly met" evidence. Should it count for more?
 5. The **language** is not part of "suitable for a child".
-6. **Reading a task needs no consent**, completing a story does.
+6. **Reading a task needs no active child**, completing a story does.
 7. Outcomes are plain text. They are not linked to competencies.
 
 ## Where it differs from the CRS

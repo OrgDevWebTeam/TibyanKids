@@ -67,11 +67,6 @@ describe("lesson rooms (BE-09)", () => {
 
   async function activeChild(owner) {
     const made = await createChild(owner.token);
-    await api("/consents", {
-      method: "POST",
-      token: owner.token,
-      body: { childId: made.id, status: "granted", policyVersion: "v1" },
-    });
     return made;
   }
 
@@ -201,18 +196,14 @@ describe("lesson rooms (BE-09)", () => {
     assert.equal((await teacherRoom(second.booking.id)).status, 404);
   });
 
-  it("closes while the teacher is suspended or the consent is withdrawn", async () => {
+  it("closes while the teacher is suspended or when the child is archived", async () => {
     const { booking } = await lesson();
     await User.updateOne({ _id: teacher.id }, { status: "suspended" });
     assert.equal((await parentRoom(booking.id)).status, 404);
     await User.updateOne({ _id: teacher.id }, { status: "active" });
 
-    await api("/consents", {
-      method: "POST",
-      token: parent.token,
-      body: { childId: child.id, status: "withdrawn", policyVersion: "v1" },
-    });
-    assert.equal((await parentRoom(booking.id)).status, 403);
+    await api(`/children/${child.id}/archive`, { method: "PATCH", token: parent.token });
+    assert.equal((await parentRoom(booking.id)).status, 404);
     assert.equal((await teacherRoom(booking.id)).status, 404);
   });
 });

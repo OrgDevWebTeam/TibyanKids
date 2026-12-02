@@ -38,12 +38,6 @@ describe("family tasks on the CRS paths (API-005)", () => {
     other = await registerParent();
 
     child = await createChild(owner.token);
-    const granted = await api("/consents", {
-      method: "POST",
-      token: owner.token,
-      body: { childId: child._id, status: "granted", policyVersion: "v1" },
-    });
-    assert.equal(granted.status, 201);
 
     const competency = await Competency.create({
       domain: "quran",

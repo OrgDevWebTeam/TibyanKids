@@ -67,8 +67,9 @@ const childSchema = new mongoose.Schema(
 
     status: {
       type: String,
-      enum: ["pending_consent", "active", "archived"],
-      default: "pending_consent",
+      // A child can be used as soon as the parent adds them. Archived children are blocked everywhere.
+      enum: ["active", "archived"],
+      default: "active",
     },
   },
   {

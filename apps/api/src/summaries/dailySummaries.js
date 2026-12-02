@@ -125,7 +125,7 @@ async function summarize(child, date, range, timeZone) {
 
 /**
  * Makes the summaries of one day (yesterday by default) that do not exist yet, and returns how
- * many were made. Only active children: no summary for a child without consent.
+ * many were made. Only active children: no summary for an archived child.
  */
 export async function makeDailySummaries({
   date,

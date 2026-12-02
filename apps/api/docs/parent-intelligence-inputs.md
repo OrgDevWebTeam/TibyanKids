@@ -50,7 +50,7 @@ Summary: the server can supply inputs 1 and 2 today, and a rough version of 3. T
 - Child name, date of birth, contact details, location, or any child or family id sent to an AI provider (personalization guardrail 3).
 - Emotion or sentiment signals, until the AI team decides what personalization may use (open question in `docs/ai/personalization-genai-boundaries.md`).
 - Data about other children or families: no benchmarking or population ranking (CRS section 12, Growth).
-- Data from a child whose consent is not active (VAL-008), or whose profile is archived.
+- Data from a child whose profile is archived.
 
 ## Rules the insight must follow
 
@@ -61,8 +61,8 @@ Summary: the server can supply inputs 1 and 2 today, and a rough version of 3. T
 5. **At least one recommended action (FR-PAR-002).** It is picked from an approved set by rules. It is not invented and not written by a generative model (personalization guardrail 4; the prototype uses rules only).
 6. **Supportive language.** No shame, no trait labeling, no negative labeling (FR-PAR-001 acceptance criteria).
 7. **Missing periods are shown as missing (FR-PAR-003).** A week with no report is shown as a gap, not filled in.
-8. **Access.** Only the linked parent, found through the family-scoped lookup. Another family gets 404. This needs an object-level test like the ones for children and consents (SEC-002).
-9. **Consent.** No new insight is generated while consent is withdrawn (VAL-008).
+8. **Access.** Only the linked parent, found through the family-scoped lookup. Another family gets 404. This needs an object-level test like the ones for children (SEC-002).
+9. **Archived children.** No new insight is generated for an archived child. (VAL-008 asked for the same after a consent withdrawal; parental consent was removed (a child is active as soon as the parent adds them).)
 
 ## Shape of the weekly input
 
