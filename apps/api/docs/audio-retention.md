@@ -1,47 +1,64 @@
 # Audio Recordings: Purpose, Retention and Deletion (SEC-006)
 
-Date: 2026-11-22
-Status: proposed. It describes what the code does today and states the retention class that follows from it. The PM and the AI team need to confirm it.
+Date: 2026-12-02 (first written 2026-11-22)
+Status: proposed. The code can now store recordings, but storing is **off by default**. The retention time and who may listen wait for the PM. How the storage works, its threat review and its backups are in `audio-storage.md`.
 
 SEC-006: "Audio recitations shall have an explicit purpose, a retention class and a deletion pathway."
 
 ## Purpose
 
-A child's recording of one ayah is analysed to give the child preliminary feedback on their recitation (FR-QUR-003 and FR-QUR-004). The recording is used for that analysis and for nothing else. It is not used to train a model, to profile the child, or for advertising (SEC-009).
+A child's recording of one ayah is analysed to give the child preliminary feedback on their recitation (FR-QUR-003 and FR-QUR-004).
+
+When storing is turned on, the recording is also kept so that the child's parent can listen to it again, and later a teacher can review it (FR-QUR-005, FR-QUR-006). It is used for nothing else: not to train a model, not to profile the child, and not for advertising (SEC-009).
 
 ## What happens to a recording
 
-| Step                                  | Where                             | What happens                                                                                                             |
-| ------------------------------------- | --------------------------------- | ------------------------------------------------------------------------------------------------------------------------ |
-| 1. The parent's app uploads it        | API (`audioUpload.js`)            | Allowed only for an active child with active consent. At most 5 MB, one file. Held **in memory**, never written to disk. |
-| 2. The API sends it to the AI service | API to AI service (`aiClient.js`) | Sent with an attempt id, the surah, the ayah and the level. No name, date of birth, child id or family id.               |
-| 3. The AI service decodes it          | AI service (`app/audio.py`)       | Written to a **temporary folder** so that `ffmpeg` can read it. The folder is removed as soon as decoding ends.          |
-| 4. The AI service analyses it         | AI service (`app/pipeline.py`)    | Held in memory. The log entry has the attempt id, surah, ayah, level and timings only. It never has audio or a child id. |
-| 5. The API keeps the result           | API (`QuranAttempt`)              | Only the result is saved: findings, model name and version, decision, quality and timing. **There is no audio field.**   |
+| Step                                         | Where                             | What happens                                                                                                                                             |
+| -------------------------------------------- | --------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 1. The parent's app uploads it               | API (`audioUpload.js`)            | Allowed only for an active child with active consent. At most 5 MB, one file. Held in memory, never written to disk as it is.                            |
+| 2. The API sends it to the AI service        | API to AI service (`aiClient.js`) | Sent with an attempt id, the surah, the ayah and the level. No name, date of birth, child id or family id.                                               |
+| 3. The AI service decodes it                 | AI service (`app/audio.py`)       | Written to a temporary folder so that `ffmpeg` can read it. The folder is removed as soon as decoding ends.                                              |
+| 4. The AI service analyses it                | AI service (`app/pipeline.py`)    | Held in memory. The log entry has the attempt id, surah, ayah, level and timings only. It never has audio or a child id.                                 |
+| 5. The API saves the result                  | API (`QuranAttempt`)              | Only the result: findings, model name and version, decision, quality and timing. `QuranAttempt` has no audio field.                                      |
+| 6. Only when storing is on: the API keeps it | API (`childRecordings.js`)        | Encrypted (AES-256-GCM) and stored in a private bucket or folder under a random name. `AudioRecording` keeps the owner, the attempt and the delete date. |
 
 ## Retention class
 
-**Not retained.** No recording is stored anywhere that outlives the request. It exists in the API's memory and the AI service's memory for the length of the request, and in a temporary file in the AI service for the length of decoding.
+It depends on `AUDIO_RETENTION_DAYS`:
+
+| Setting           | Class                                    | Meaning                                                                                                                        |
+| ----------------- | ---------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------ |
+| `0` (the default) | **Not retained**                         | Steps 1 to 5 only. The recording exists only for the length of the request.                                                    |
+| 1 to 365          | **Retained for a fixed time, encrypted** | Kept until `expiresAt`, set when it is saved and never extended. A later change of the setting applies to new recordings only. |
+
+The number of days is not decided (OD-04, open question 1). Until it is, the setting stays at `0` in every environment that holds real family data.
 
 ## Deletion pathway
 
-- **Recordings:** there is nothing to delete, because none is stored. A request to delete a child's data (SEC-015) does not need to look for audio.
-- **Results:** the saved `QuranAttempt` results belong to the child's learning record. They are deleted with the child's data through the deletion workflow (SEC-015), which is not built yet.
+| When                                         | What deletes it                                                                         |
+| -------------------------------------------- | --------------------------------------------------------------------------------------- |
+| The delete date has passed                   | The cleanup, which runs when the API starts and then every hour (`recordingRemoval.js`) |
+| Consent is withdrawn                         | The consent route, at once. Existing listening links stop working                       |
+| The child is archived                        | The archive route, at once                                                              |
+| A deletion failed                            | The next cleanup tries again                                                            |
+| A file was left without a record             | The cleanup, once the file is older than the retention time                             |
+| Storing is turned off (days back to `0`)     | Nothing new is stored. Recordings already stored are still deleted on their own dates   |
+| A request to delete a child's data (SEC-015) | Not built yet. It must delete the child's recordings too (`discardChildRecordings`)     |
+
+The file is deleted before its record, so a failure never leaves a file that nothing points to. **Results** (`QuranAttempt`) are not deleted with the recording: they belong to the child's learning record and go with the deletion workflow (SEC-015).
 
 ## What must stay true
 
-These are the conditions that make "not retained" correct. A change to any of them needs this document to be updated first.
-
-1. The API keeps using memory storage for uploads, and `QuranAttempt` gets no audio field.
-2. The AI service removes the temporary file when decoding ends, including when decoding fails or times out. Its temporary folder should be on the container's own temporary storage, which disappears with the container.
-3. No log, error report or analytics event contains audio, and none contains a child or family id next to an attempt.
-4. The AI service is reachable only from the API (see finding S-13 in `security-review.md`).
-
-## This will have to change for teacher review
-
-The CRS asks for a teacher to be able to review a child's audio (FR-QUR-006), and for a recitation to be flagged for that review (FR-QUR-005). That cannot work without stored audio, so "not retained" is correct for the prototype only. Before any code stores a recording, this document has to define the new retention class (how long, and why), the storage (private, encrypted, not publicly readable), who can listen (only an assigned teacher and the child's parent), and how a recording is deleted on request (SEC-015).
+1. With the days at `0`, the API keeps no recording: uploads stay in memory and `QuranAttempt` gets no audio field.
+2. A stored recording is always encrypted before it is written, under a name the API made, and its key is kept apart from the files and the database.
+3. Only the child's parent can listen, through a short-lived link, and every listening is audited. Adding teachers needs this document updated first.
+4. The AI service removes its temporary file when decoding ends, including when decoding fails or times out.
+5. No log, error report or analytics event contains audio, a file name, or a child or family id next to an attempt.
+6. The AI service is reachable only from the API (finding S-13 in `security-review.md`).
 
 ## Open decisions
 
-- Does the PM accept "not retained" as the class for the prototype, knowing that FR-QUR-005 and FR-QUR-006 will need stored audio later?
-- Does the AI team confirm that the AI service keeps no copy of a recording (for example in a cache, a crash dump or a request log) beyond what is described above?
+1. How many days is a recording kept (OD-04)?
+2. Who may listen: only the parent, or also an assigned teacher?
+3. Does storing a child's voice need its own consent, separate from the general consent?
+4. Does the AI team confirm that the AI service keeps no copy of a recording (for example in a cache, a crash dump or a request log)?

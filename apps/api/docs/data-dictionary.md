@@ -27,6 +27,6 @@ This file maps every entity of the CRS data dictionary to what exists in `apps/a
 | `RewardEvent`        | Not built          | Needed for FR-GAM-001                                                                                                                                                                                                                                |
 | `WeeklyInsight`      | Not built          | Needed for FR-PAR-002. Its inputs are in `parent-intelligence-inputs.md`                                                                                                                                                                             |
 
-Models that are not in the CRS dictionary but exist: `Family`, `Progress`, `TeacherAssignment` and `TaskAssignment` (which task was given to which child, and until when).
+Models that are not in the CRS dictionary but exist: `Family`, `Progress`, `TeacherAssignment`, `TaskAssignment` (which task was given to which child, and until when) and `AudioRecording` (where the encrypted recording of an attempt is kept, and when it is deleted; see `audio-storage.md`).
 
 The data layer choices (mongoose and `ObjectId`s instead of the native driver and UUIDs) are recorded in `docs/adr/0009-mongoose-and-objectids-in-the-api.md`.

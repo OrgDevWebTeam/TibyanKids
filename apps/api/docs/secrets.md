@@ -14,12 +14,15 @@ This file explains where secrets live, how they are kept out of source control, 
 
 ## Current secrets
 
-| Name                | What it is                                                                             | Where it is used    |
-| ------------------- | -------------------------------------------------------------------------------------- | ------------------- |
-| `DATABASE_PASSWORD` | Password of the MongoDB Atlas database user                                            | `src/config/env.js` |
-| `JWT_SECRET`        | Key used to sign login tokens. Anyone who has it can create a valid token for any user | `src/config/env.js` |
+| Name                                         | What it is                                                                                                                                                                               | Where it is used               |
+| -------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------ |
+| `DATABASE_PASSWORD`                          | Password of the MongoDB Atlas database user                                                                                                                                              | `src/config/env.js`            |
+| `JWT_SECRET`                                 | Key used to sign login tokens. Anyone who has it can create a valid token for any user                                                                                                   | `src/config/env.js`            |
+| `AUDIO_ENCRYPTION_KEY`                       | Key that encrypts stored recordings (64 hex characters). Anyone with it and the files can play every recording. **Back it up apart from the bucket**: without it every recording is lost | `src/utils/childRecordings.js` |
+| `AUDIO_TOKEN_SECRET`                         | Signs the short-lived links to a recording. Must differ from `JWT_SECRET`                                                                                                                | `src/utils/childRecordings.js` |
+| `AWS_ACCESS_KEY_ID`, `AWS_SECRET_ACCESS_KEY` | Access to the recordings bucket (for R2, a token with Object Read and Write on that bucket only). Read by the AWS SDK                                                                    | `src/utils/s3ObjectStore.js`   |
 
-Non-secret settings are kept in the same file for convenience: `NODE_ENV`, `PORT`, `CLIENT_ORIGIN`, `JWT_EXPIRES_IN`, `AI_SERVICE_URL`, `AI_TIMEOUT_MS`, `API_RATE_LIMIT` (other requests per IP per 15 minutes, default 300), `AUTH_RATE_LIMIT` (register and verification requests, and separately failed logins, per IP per 15 minutes, default 20), `UPLOAD_RATE_LIMIT` (recitation and picture uploads per signed-in account per 15 minutes, default 60), `UPLOAD_DIR` (the folder for profile pictures, default `uploads`), `CACHE_TTL_SECONDS` (how long curriculum and published content are kept in memory, default 60, 0 = off), `TRUST_PROXY` (how many proxies sit in front of the API, default 0; set it to the real number behind a load balancer), and the `DATABASE` connection string with the `<PASSWORD>` placeholder.
+Non-secret settings are kept in the same file for convenience: `NODE_ENV`, `PORT`, `CLIENT_ORIGIN`, `JWT_EXPIRES_IN`, `AI_SERVICE_URL`, `AI_TIMEOUT_MS`, `API_RATE_LIMIT` (other requests per IP per 15 minutes, default 300), `AUTH_RATE_LIMIT` (register and verification requests, and separately failed logins, per IP per 15 minutes, default 20), `UPLOAD_RATE_LIMIT` (recitation and picture uploads per signed-in account per 15 minutes, default 60), `UPLOAD_DIR` (the folder for profile pictures, default `uploads`), `CACHE_TTL_SECONDS` (how long curriculum and published content are kept in memory, default 60, 0 = off), `TRUST_PROXY` (how many proxies sit in front of the API, default 0; set it to the real number behind a load balancer), the recording settings `AUDIO_RETENTION_DAYS`, `AUDIO_LINK_SECONDS`, `AUDIO_STORE`, `AUDIO_DIR`, `AUDIO_S3_BUCKET`, `AUDIO_S3_REGION` and `AUDIO_S3_ENDPOINT` (see `audio-storage.md`), and the `DATABASE` connection string with the `<PASSWORD>` placeholder.
 
 The AI service (`services/ai`) has no secret: it runs on our own machine and only the API can reach it.
 
@@ -52,7 +55,7 @@ Future secrets (for example the key of an email service) must be added to `.env.
 
 - **Passwords** are stored only as bcrypt hashes and are never returned by a query (`select: false`).
 - **Email verification tokens** are stored only as SHA-256 hashes, with an expiry.
-- **Audio** is not stored by the API. It is sent to the AI service and dropped.
+- **Audio** is not stored by default. With `AUDIO_RETENTION_DAYS` above 0 it is encrypted with AES-256-GCM (`AUDIO_ENCRYPTION_KEY`) before it is written to the bucket or folder (`audio-storage.md`).
 - **Database storage.** Encryption at rest is a property of the MongoDB Atlas cluster (ADR-0003). It cannot be checked from the code, so it must be confirmed for the chosen Atlas tier and recorded here.
 
 ### Open questions
@@ -71,6 +74,8 @@ If a secret is shared by mistake (chat, screenshot, commit, log):
 4. If it was committed to git, treat it as exposed even after the file is deleted, because it stays in the git history.
 
 Rotating `JWT_SECRET` logs everyone out, because old tokens stop being valid.
+
+Rotating `AUDIO_TOKEN_SECRET` only stops the listening links of the last few minutes. Rotating `AUDIO_ENCRYPTION_KEY` makes every stored recording unreadable, because old keys are not kept yet (S-19 in `security-review.md`): turn storing off and let the old recordings expire first.
 
 Owner of rotation: Mohammad (Team Leader)
 

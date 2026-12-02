@@ -37,7 +37,7 @@ The four diagrams below show the same tables in more detail. A lighter table is 
 
 - **Evidence is a fact.** `EvidenceEvent` is append-only. It records one piece of evidence for one competency. `sourceType` and `sourceId` say where it came from: an assessment, a completed activity (`Progress`) or a parent's observation. The same source counts once per competency. This link has no line, because `sourceId` can point at three different collections.
 - **The state is derived.** `GrowthState` is recalculated from the evidence. There is one per child and competency.
-- **No audio.** `QuranAttempt` keeps only the AI result, never the recording (see `audio-retention.md`).
+- **No audio in the database.** `QuranAttempt` keeps only the AI result. When storing is on, `AudioRecording` says where the encrypted recording is and when it is deleted. It is not in the diagram yet (see `audio-storage.md`).
 - **Embedded data.** `Assessment.items` and `QuranAttempt.result` are stored inside their own document, not in a collection of their own.
 
 ## 4. The family loop
@@ -63,6 +63,7 @@ These are unique indexes, so even a bug in the code cannot create a duplicate.
 | `Progress`          | `childId` + `contentId`                                | One progress record per child and content  |
 | `Assessment`        | `childId` + `domain` + `kind`                          | One assessment of each kind per domain     |
 | `QuranAttempt`      | `childId` + `clientAttemptId`                          | A repeated upload is the same attempt      |
+| `AudioRecording`    | `attemptId`                                            | One recording per attempt                  |
 | `EvidenceEvent`     | `sourceType` + `sourceId` + `competencyId`             | The same source never counts twice         |
 | `GrowthState`       | `childId` + `competencyId`                             | One state per child and competency         |
 | `TaskAssignment`    | `childId` + `sourceProgressId`                         | One task per completed lesson              |
