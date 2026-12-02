@@ -5,17 +5,33 @@
 //   review_sample       a share of the accepted ayat, so teachers also check what the model was
 //                       sure about (AP-04: a model result is always preliminary)
 import { createHmac } from "node:crypto";
+import { AI_ERROR_CODES } from "@tibyan/contracts";
 
 export const NOTE_SOURCES = ["uncertain_ayah", "incomplete_session", "review_sample"];
-export const NOTE_DECISIONS = ["correct", "needs_practice", "noted"];
+// The labels of the teacher review screen (SCR-T02, tajweed_taxonomy_and_feedback.md §4.2, and
+// teacher_annotation_guide.md §2), and "noted" for a session that ran out of time
+export const NOTE_DECISIONS = ["correct", "needs_practice", "poor_audio", "noted"];
+
+// The codes a teacher can name. Technical codes are the model's, never the child's.
+export const TEACHER_ERROR_CODES = AI_ERROR_CODES.filter((code) => !code.startsWith("ERR_TECH_"));
+export const MAX_TEACHER_ERRORS = 20;
 
 /** The decisions a teacher can give a note of this source. */
 export const decisionsFor = (source) =>
-  source === "incomplete_session" ? ["noted"] : ["correct", "needs_practice"];
+  source === "incomplete_session" ? ["noted"] : ["correct", "needs_practice", "poor_audio"];
 
-/** What a decision means for the attempt: the teacher's decision wins over the model's. */
+/**
+ * What a decision means for the attempt: the teacher's decision wins over the model's.
+ *   correct         the ayah counts as done
+ *   needs_practice  a real mistake: practised again
+ *   poor_audio      the recording could not be judged: not the child's error, it does not count
+ */
 export const attemptDecisionFor = (decision) =>
-  ({ correct: "accepted", needs_practice: "error" })[decision] ?? null;
+  ({ correct: "accepted", needs_practice: "error", poor_audio: "poor_audio" })[decision] ?? null;
+
+/** The category of an error code, from its prefix (the taxonomy: ERR_MEM, ERR_PRON, ERR_TAJ). */
+export const categoryOf = (code) =>
+  ({ MEM: "memorization", PRON: "pronunciation", TAJ: "tajweed" })[code.split("_")[1]];
 
 /**
  * True when this attempt is in the review sample. A keyed hash of the attempt id decides, so the

@@ -4,7 +4,12 @@ import authorize from "../middlewares/authorize.js";
 import validate from "../middlewares/validate.js";
 import { apiLimiter } from "../middlewares/rateLimiter.js";
 import { availabilitySchema, noteDecisionSchema } from "../validations/teacherValidation.js";
-import { listMyNotes, getMyNote, decideNote } from "../controllers/teacherNoteController.js";
+import {
+  listMyNotes,
+  getMyNote,
+  decideNote,
+  noteRecordingLink,
+} from "../controllers/teacherNoteController.js";
 import {
   getAvailability,
   setAvailability,
@@ -35,5 +40,7 @@ router.post("/bookings/:bookingId/room", teacherRoom);
 router.get("/notes", listMyNotes);
 router.get("/notes/:noteId", getMyNote);
 router.post("/notes/:noteId/decision", validate(noteDecisionSchema), decideNote);
+// A short-lived link to the note's recording, when TEACHER_RECORDING_ACCESS is on (FR-QUR-006)
+router.post("/notes/:noteId/recording-link", noteRecordingLink);
 
 export default router;

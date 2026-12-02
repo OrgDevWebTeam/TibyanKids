@@ -1,4 +1,5 @@
-// Listening to the recording of a recitation (SEC-003). For now only the child's parent may.
+// Listening to the recording of a recitation (SEC-003): the child's parent, and, when
+// TEACHER_RECORDING_ACCESS is on, a teacher assigned to the child to decide a note (FR-QUR-006).
 import AudioRecording from "../Models/AudioRecording.js";
 import Child from "../Models/Child.js";
 import Family from "../Models/Family.js";
@@ -6,8 +7,9 @@ import User from "../Models/User.js";
 import config from "../config/env.js";
 import AppError from "../utils/AppError.js";
 import { recordAudit } from "../utils/audit.js";
-import { audioStorage, audioTokens } from "../utils/childRecordings.js";
+import { audioStorage, audioTokens, sha256Of } from "../utils/childRecordings.js";
 import { findMyChild } from "../utils/findMyChild.js";
+import { assignedChildFor } from "../teaching/assignedChild.js";
 
 // The same answer for every reason, so it gives nothing away
 const notFound = () => new AppError(404, "Recording not found");
@@ -36,8 +38,22 @@ export async function createRecordingLink(req, res) {
 // The recording a token is for, if this user may STILL listen to it. A token cannot be cancelled,
 // so everything is checked again here.
 async function findAllowedRecording({ recordingId, userId }) {
-  const user = await User.findOne({ _id: userId, role: "parent", status: "active" });
+  const user = await User.findOne({
+    _id: userId,
+    role: { $in: config.teacherRecordingAccess ? ["parent", "teacher"] : ["parent"] },
+    status: "active",
+  });
   if (!user) return null;
+
+  if (user.role === "teacher") {
+    const recording = await AudioRecording.findOne({
+      _id: { $eq: String(recordingId) },
+      ...notExpired(),
+    }).select("+storageKey");
+    // Still assigned to this child, the child with consent and the family active (Gate 2)
+    const allowed = recording && (await assignedChildFor(user._id, recording.childId));
+    return allowed ? { user, recording } : null;
+  }
 
   const family = await Family.findOne({ parentId: user._id, status: "active" });
   if (!family) return null;
@@ -66,13 +82,21 @@ export async function playRecording(req, res) {
 
   const audio = await audioStorage.read(recording.storageKey);
   if (!audio) throw notFound();
+  // A damaged or replaced file is never played (the checksum saved with it)
+  if (recording.sha256 && sha256Of(audio) !== recording.sha256) {
+    console.error(`Recording ${recording._id} does not match its checksum`);
+    throw notFound();
+  }
 
   // Before sending: if this fails, nobody listens without being written down (SEC-007)
   await recordAudit({
     actor: user,
     action: "child.data_accessed",
     target: { type: "Child", id: recording.childId },
-    meta: { reason: "recitation recording" },
+    meta: {
+      reason:
+        user.role === "teacher" ? "recitation recording, teacher review" : "recitation recording",
+    },
   });
 
   // The web app has another address than the API. Helmet would stop its player from loading this.

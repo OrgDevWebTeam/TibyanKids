@@ -97,6 +97,7 @@ export async function createRecitationAttempt(req, res) {
       ayah,
       level,
       result,
+      audio: { contentType: file.mimetype, bytes: file.size },
       aiFailure: outcome.kind === "fallback" ? outcome.failure : null,
     });
 

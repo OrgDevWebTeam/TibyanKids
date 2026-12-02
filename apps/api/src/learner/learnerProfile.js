@@ -13,6 +13,12 @@ export const MAX_REPEATED_ERRORS = 50;
 // A teacher's decision wins over the model's (BE-10, Architecture §7.2)
 export const decisionOf = (attempt) => attempt.teacherDecision ?? attempt.result.decision;
 
+// The teacher's mistakes when they named any, otherwise the model's
+const findingsOf = (attempt) =>
+  attempt.teacherDecision && attempt.teacherFindings?.length
+    ? attempt.teacherFindings
+    : (attempt.result.findings ?? []);
+
 // Only "error" results say the child made a mistake. An "uncertain" result (or a technical
 // finding) is the checker not being sure, not the child being wrong.
 const countsAsMistake = (attempt, finding) =>
@@ -22,14 +28,16 @@ const countsAsMistake = (attempt, finding) =>
  * The profile of one child from their attempts, oldest first. A pure function: the same attempts
  * always give the same profile.
  */
-export function buildProfile(attempts, levels = {}) {
+export function buildProfile(allAttempts, levels = {}) {
   const ayat = new Map();
   const mistakes = new Map();
+  // A recording the teacher could not judge (poor_audio) is not the child's attempt (SCR-T02)
+  const attempts = allAttempts.filter((attempt) => attempt.teacherDecision !== "poor_audio");
 
   for (const attempt of attempts) {
     const { surah, ayah, createdAt } = attempt;
     const decision = decisionOf(attempt);
-    const { findings = [] } = attempt.result;
+    const findings = findingsOf(attempt);
 
     const key = `${surah}:${ayah}`;
     const entry = ayat.get(key) ?? {
@@ -79,7 +87,9 @@ export function buildProfile(attempts, levels = {}) {
       .filter((mistake) => mistake.count >= REPEATED_AFTER)
       .sort((a, b) => b.count - a.count || b.lastAt - a.lastAt)
       .slice(0, MAX_REPEATED_ERRORS),
-    attemptCount: attempts.length,
+    // All attempts, also the ones that do not count: a teacher's decision never lowers it, so the
+    // rebuild after a decision is never mistaken for an older one
+    attemptCount: allAttempts.length,
   };
 }
 
@@ -90,7 +100,7 @@ export async function rebuildLearnerProfile(childId) {
 
   const attempts = await QuranAttempt.find({ childId })
     .sort({ createdAt: 1, _id: 1 })
-    .select("surah ayah result.decision result.findings teacherDecision createdAt")
+    .select("surah ayah result.decision result.findings teacherDecision teacherFindings createdAt")
     .lean();
   const profile = buildProfile(attempts, { quran: child.quranLevel, arabic: child.arabicLevel });
 

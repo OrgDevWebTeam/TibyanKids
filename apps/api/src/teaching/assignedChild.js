@@ -41,17 +41,24 @@ export async function reachableChildren(assignments) {
  * so a teacher cannot tell "not yours" from "does not exist". A refusal for a child who exists is
  * written to the audit log.
  */
+/** The child and the assignment if this teacher may see the child now, or null. No audit. */
+export async function assignedChildFor(teacherId, childId) {
+  if (!mongoose.isValidObjectId(childId)) return null;
+  const assignment = await TeacherAssignment.findOne({
+    teacherId,
+    childId: { $eq: String(childId) },
+    status: "active",
+  }).lean();
+  const [child] = assignment ? await reachableChildren([assignment]) : [];
+  return child ? { child, assignment } : null;
+}
+
 export async function findAssignedChild(req, childId) {
   if (!mongoose.isValidObjectId(childId)) return null;
   const id = String(childId);
 
-  const assignment = await TeacherAssignment.findOne({
-    teacherId: req.user._id,
-    childId: { $eq: id },
-    status: "active",
-  }).lean();
-  const [child] = assignment ? await reachableChildren([assignment]) : [];
-  if (child) return { child, assignment };
+  const found = await assignedChildFor(req.user._id, id);
+  if (found) return found;
 
   try {
     if (await Child.exists({ _id: { $eq: id } })) {

@@ -40,6 +40,13 @@ const audioRecordingSchema = new mongoose.Schema(
       match: /^audio\/[a-z0-9.+-]+$/,
     },
 
+    // The size of the recording before encryption, in bytes
+    bytes: { type: Number, min: 1, immutable: true },
+
+    // SHA-256 of the recording before encryption: checked each time it is played, so a damaged or
+    // replaced file is never sent. Not required, for records from before it existed.
+    sha256: { type: String, match: /^[0-9a-f]{64}$/, immutable: true },
+
     expiresAt: { type: Date, required: true, immutable: true },
   },
   { timestamps: { createdAt: true, updatedAt: false } },

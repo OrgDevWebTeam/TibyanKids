@@ -74,6 +74,9 @@ const schema = z
       .optional(),
     JITSI_APP_ID: z.string().min(1).max(100).optional(),
     JITSI_APP_SECRET: z.string().min(32, "must be at least 32 characters").optional(),
+    // Whether an assigned teacher may listen to a recording to decide a note (FR-QUR-006). Off until
+    // the PM decides who may listen (docs/audio-retention.md, open question 2)
+    TEACHER_RECORDING_ACCESS: z.enum(["off", "on"]).default("off"),
     // The share of accepted ayat a teacher checks too, in percent (BE-10 review sample)
     REVIEW_SAMPLE_PERCENT: z.coerce.number().int().min(0).max(100).default(10),
     // How many proxies sit in front of the API (0 = none). Needed behind a load balancer, so that
@@ -134,6 +137,7 @@ const config = Object.freeze({
   weekStartsOn: env.WEEK_STARTS_ON,
   bookingMinutes: env.BOOKING_MINUTES,
   reviewSamplePercent: env.REVIEW_SAMPLE_PERCENT,
+  teacherRecordingAccess: env.TEACHER_RECORDING_ACCESS === "on",
   jitsi: env.JITSI_DOMAIN
     ? Object.freeze({
         domain: env.JITSI_DOMAIN,
