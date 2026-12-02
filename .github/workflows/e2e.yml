@@ -20,7 +20,7 @@ jobs:
     env:
       NODE_ENV: development
       PORT: 5000
-      DATABASE: mongodb://127.0.0.1:27018/tibyan_e2e?directConnection=true
+      DATABASE: "mongodb://127.0.0.1:27018/tibyan_e2e?directConnection=true&appName=<PASSWORD>"
       DATABASE_PASSWORD: ci-only-not-a-secret
       JWT_SECRET: ci-only-not-a-secret-ci-only-not-a-secret
       JWT_EXPIRES_IN: 1d
