@@ -1,0 +1,134 @@
+// A parent books a weekly lesson for their child with one of the child's teachers (BE-08).
+import mongoose from "mongoose";
+import AppError from "../utils/AppError.js";
+import Booking from "../Models/Booking.js";
+import ConsentRecord from "../Models/ConsentRecord.js";
+import TeacherAssignment from "../Models/TeacherAssignment.js";
+import TeacherAvailability from "../Models/TeacherAvailability.js";
+import User from "../Models/User.js";
+import config from "../config/env.js";
+import { findMyChild } from "../utils/findMyChild.js";
+import { fitsIn, showWindow, toClock, toMinute } from "../teaching/weeklyTime.js";
+import { showBooking } from "./teacherController.js";
+
+async function myActiveChild(req) {
+  const child = await findMyChild(req);
+  if (!child) throw new AppError(404, "Child not found");
+  if (child.status !== "active" || !(await ConsentRecord.hasActiveConsent(child._id))) {
+    throw new AppError(403, "Active consent is required");
+  }
+  return child;
+}
+
+/** The child's active assignments whose teachers are active, with the teachers' names. */
+async function activeTeachers(childId) {
+  const assignments = await TeacherAssignment.find({ childId, status: "active" }).lean();
+  const teachers = await User.find({
+    _id: { $in: assignments.map((a) => a.teacherId) },
+    role: "teacher",
+    status: "active",
+  })
+    .select("name")
+    .lean();
+  const byId = new Map(teachers.map((teacher) => [String(teacher._id), teacher]));
+  return assignments
+    .filter((assignment) => byId.has(String(assignment.teacherId)))
+    .map((assignment) => ({ assignment, teacher: byId.get(String(assignment.teacherId)) }));
+}
+
+/**
+ * The child's teachers, each with their weekly hours and the times already taken. Taken times
+ * say nothing about who booked them.
+ */
+export async function listChildTeachers(req, res) {
+  const child = await myActiveChild(req);
+  const teachers = [];
+  for (const { teacher } of await activeTeachers(child._id)) {
+    const availability = await TeacherAvailability.findOne({ teacherId: teacher._id }).lean();
+    const taken = await Booking.find({ teacherId: teacher._id, status: "active" })
+      .select("weekday start")
+      .sort({ weekday: 1, start: 1 })
+      .lean();
+    teachers.push({
+      id: teacher._id,
+      name: teacher.name ?? null,
+      timeZone: availability?.timeZone ?? config.familyTimeZone,
+      windows: (availability?.windows ?? []).map(showWindow),
+      taken: taken.map(({ weekday, start }) => ({ weekday, start: toClock(start) })),
+    });
+  }
+  res.status(200).json({ status: "success", bookingMinutes: config.bookingMinutes, teachers });
+}
+
+export async function listChildBookings(req, res) {
+  const child = await myActiveChild(req);
+  const bookings = await Booking.find({ childId: child._id, status: "active" })
+    .sort({ weekday: 1, start: 1 })
+    .lean();
+  res.status(200).json({ status: "success", bookings: bookings.map(showBooking) });
+}
+
+export async function createBooking(req, res) {
+  const child = await myActiveChild(req);
+  const teacherId = String(req.body.teacherId);
+  const slot = {
+    weekday: req.body.weekday,
+    start: toMinute(req.body.start),
+    minutes: config.bookingMinutes,
+  };
+
+  const match = (await activeTeachers(child._id)).find(
+    ({ teacher }) => String(teacher._id) === teacherId,
+  );
+  if (!match) throw new AppError(404, "This child has no such teacher");
+
+  // Lessons start on a multiple of their length, so two of them can never overlap (Booking.js)
+  if (slot.start % slot.minutes !== 0) {
+    throw new AppError(400, `Lessons start every ${slot.minutes} minutes from midnight`);
+  }
+  const availability = await TeacherAvailability.findOne({ teacherId: match.teacher._id }).lean();
+  if (!fitsIn(availability?.windows ?? [], slot)) {
+    throw new AppError(409, "The teacher is not available at this time");
+  }
+
+  let booking;
+  try {
+    booking = await Booking.create({
+      familyId: child.familyId,
+      childId: child._id,
+      teacherId: match.teacher._id,
+      assignmentId: match.assignment._id,
+      ...slot,
+      timeZone: availability.timeZone,
+      bookedBy: req.user._id,
+    });
+  } catch (error) {
+    if (error.code === 11000) throw new AppError(409, "This time is already taken");
+    throw error;
+  }
+
+  // The assignment may have ended while this was being booked: then the booking goes too
+  if (!(await TeacherAssignment.exists({ _id: match.assignment._id, status: "active" }))) {
+    await Booking.updateOne(
+      { _id: booking._id, status: "active" },
+      { $set: { status: "cancelled", cancelledAt: new Date(), cancelReason: "assignment_ended" } },
+    );
+    throw new AppError(404, "This child has no such teacher");
+  }
+
+  res.status(201).json({ status: "success", booking: showBooking(booking) });
+}
+
+export async function cancelBooking(req, res) {
+  const child = await findMyChild(req);
+  if (!child) throw new AppError(404, "Child not found");
+  if (!mongoose.isValidObjectId(req.params.bookingId)) throw new AppError(404, "Booking not found");
+
+  const booking = await Booking.findOneAndUpdate(
+    { _id: { $eq: String(req.params.bookingId) }, childId: child._id, status: "active" },
+    { $set: { status: "cancelled", cancelledAt: new Date(), cancelReason: "parent" } },
+    { returnDocument: "after" },
+  );
+  if (!booking) throw new AppError(404, "Booking not found");
+  res.status(200).json({ status: "success", booking: showBooking(booking) });
+}

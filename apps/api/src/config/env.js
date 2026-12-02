@@ -63,6 +63,9 @@ const schema = z
       .refine(isTimeZone, "must be a time zone name such as Asia/Amman"),
     // The first day of the week, 0 = Sunday ... 6 = Saturday. The planner reviews mistakes on it.
     WEEK_STARTS_ON: z.coerce.number().int().min(0).max(6).default(0),
+    // The length of a weekly lesson with a teacher, in minutes (BE-08). Lessons start on a multiple
+    // of it, so two lessons of one teacher can never overlap.
+    BOOKING_MINUTES: z.coerce.number().int().min(15).max(120).multipleOf(15).default(30),
     // How many proxies sit in front of the API (0 = none). Needed behind a load balancer, so that
     // each client has its own rate limit instead of all sharing the proxy's address.
     TRUST_PROXY: z.coerce.number().int().min(0).max(5).default(0),
@@ -108,6 +111,7 @@ const config = Object.freeze({
   audioDir: path.resolve(env.AUDIO_DIR),
   familyTimeZone: env.FAMILY_TIME_ZONE,
   weekStartsOn: env.WEEK_STARTS_ON,
+  bookingMinutes: env.BOOKING_MINUTES,
   referenceAudioDir: env.REFERENCE_AUDIO_DIR ? path.resolve(env.REFERENCE_AUDIO_DIR) : null,
   audioEncryptionKey: env.AUDIO_ENCRYPTION_KEY,
   audioTokenSecret: env.AUDIO_TOKEN_SECRET,

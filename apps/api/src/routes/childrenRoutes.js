@@ -49,6 +49,13 @@ import {
 import { listChildSummaries } from "../controllers/notificationController.js";
 import { getLearnerProfile } from "../controllers/learnerController.js";
 import { getToday } from "../controllers/plannerController.js";
+import {
+  listChildTeachers,
+  listChildBookings,
+  createBooking,
+  cancelBooking,
+} from "../controllers/bookingController.js";
+import { createBookingSchema } from "../validations/teacherValidation.js";
 
 const router = Router();
 router.use(apiLimiter);
@@ -90,6 +97,11 @@ router.post("/:id/pin/verify", validate(childPinSchema), verifyChildPin);
 router.get("/:id/profile", getLearnerProfile);
 // The child's plan for today, each item with the rule that chose it (BE-04)
 router.get("/:id/today", getToday);
+// The child's teachers and weekly lessons (BE-08)
+router.get("/:id/teachers", listChildTeachers);
+router.get("/:id/bookings", listChildBookings);
+router.post("/:id/bookings", validate(createBookingSchema), createBooking);
+router.patch("/:id/bookings/:bookingId/cancel", cancelBooking);
 // The child's daily summaries (BE-11, FR-PAR-004)
 router.get("/:id/summaries", listChildSummaries);
 // The placement test: one per track, for the child's age band (BE-05)
