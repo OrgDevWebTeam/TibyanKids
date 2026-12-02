@@ -1,5 +1,10 @@
 import { z } from "zod";
-import { CHILD_NAME_MAX_LENGTH, GENDERS, LANGUAGES } from "../constants/index.js";
+import {
+  CHILD_NAME_MAX_LENGTH,
+  CHILD_NICKNAME_MAX_LENGTH,
+  GENDERS,
+  LANGUAGES,
+} from "../constants/index.js";
 import { countryCode, text } from "./helpers.js";
 
 const level = (label) =>
@@ -25,6 +30,13 @@ const childFields = {
     .trim()
     .min(1, "Name is required")
     .max(CHILD_NAME_MAX_LENGTH, `Name must be at most ${CHILD_NAME_MAX_LENGTH} characters`),
+  nickname: text("Nickname")
+    .trim()
+    .min(1, "Nickname cannot be empty")
+    .max(
+      CHILD_NICKNAME_MAX_LENGTH,
+      `Nickname must be at most ${CHILD_NICKNAME_MAX_LENGTH} characters`,
+    ),
   dateOfBirth: z.iso.date({
     error: (issue) =>
       issue.input === undefined

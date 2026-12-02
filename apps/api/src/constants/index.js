@@ -19,6 +19,9 @@ export const USER_NAME_MAX_LENGTH = 80;
 // limit of the child form in the web app.
 export const CHILD_NAME_MAX_LENGTH = 50;
 
+// The longest nickname a child can have. The validation and the Child model both use it.
+export const CHILD_NICKNAME_MAX_LENGTH = 50;
+
 // The largest profile picture we store, after it has been resized
 export const CHILD_PHOTO_MAX_BYTES = 500 * 1024;
 

@@ -1,5 +1,10 @@
 import mongoose from "mongoose";
-import { CHILD_NAME_MAX_LENGTH, GENDERS, LANGUAGES } from "../constants/index.js";
+import {
+  CHILD_NAME_MAX_LENGTH,
+  CHILD_NICKNAME_MAX_LENGTH,
+  GENDERS,
+  LANGUAGES,
+} from "../constants/index.js";
 
 const getAgeBand = (dob) => {
   const now = new Date();
@@ -16,6 +21,9 @@ const getAgeBand = (dob) => {
 const childSchema = new mongoose.Schema(
   {
     name: { type: String, required: true, trim: true, maxlength: CHILD_NAME_MAX_LENGTH },
+
+    // What the app calls the child, if the parent gives one. Optional.
+    nickname: { type: String, trim: true, maxlength: CHILD_NICKNAME_MAX_LENGTH },
 
     dateOfBirth: { type: Date, required: true },
 
