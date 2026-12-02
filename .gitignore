@@ -49,3 +49,13 @@ services/ai/models/*
 *.log
 
 *.zip
+
+# Playwright reports and traces
+playwright-report/
+test-results/
+
+# Database and upload backups (contain children's data)
+backups/
+
+# Children's profile pictures uploaded to the API (UPLOAD_DIR)
+uploads/

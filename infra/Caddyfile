@@ -1,0 +1,14 @@
+{$SITE_ADDRESS} {
+	encode gzip
+	header Permissions-Policy "microphone=(self)"
+
+	handle /api/* {
+		reverse_proxy host.docker.internal:5000
+	}
+
+	handle {
+		root * /srv/web
+		try_files {path} /index.html
+		file_server
+	}
+}
