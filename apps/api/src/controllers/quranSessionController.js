@@ -74,7 +74,9 @@ async function activeSession(childId) {
 
 export async function startSession(req, res) {
   const child = await myActiveChild(req);
-  const { surah } = req.body;
+  // Already checked to be a whole number; turned into one again, so a query can never receive an
+  // object from the request (CodeQL: database query built from user-controlled sources)
+  const surah = Number(req.body.surah);
 
   const running = await activeSession(child._id);
   if (running) {
@@ -85,7 +87,7 @@ export async function startSession(req, res) {
     throw new AppError(409, "Another session is still running");
   }
 
-  const previous = await QuranSession.findOne({ childId: child._id, surah })
+  const previous = await QuranSession.findOne({ childId: child._id, surah: { $eq: surah } })
     .sort({ createdAt: -1, _id: -1 })
     .lean();
   const startedAt = new Date();

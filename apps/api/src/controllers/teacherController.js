@@ -36,7 +36,11 @@ export async function getAvailability(req, res) {
  */
 export async function setAvailability(req, res) {
   const windows = req.body.windows
-    .map(({ weekday, start, end }) => ({ weekday, start: toMinute(start), end: toMinute(end) }))
+    .map(({ weekday, start, end }) => ({
+      weekday: Number(weekday),
+      start: toMinute(String(start)),
+      end: toMinute(String(end)),
+    }))
     .sort((a, b) => a.weekday - b.weekday || a.start - b.start);
 
   const bookings = await Booking.find({ teacherId: req.user._id, status: "active" }).lean();
