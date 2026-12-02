@@ -65,6 +65,7 @@ import {
   cancelBooking,
 } from "../controllers/bookingController.js";
 import { createBookingSchema } from "../validations/teacherValidation.js";
+import { parentRoom } from "../controllers/lessonRoomController.js";
 
 const router = Router();
 router.use(apiLimiter);
@@ -115,6 +116,8 @@ router.get("/:id/teachers", listChildTeachers);
 router.get("/:id/bookings", listChildBookings);
 router.post("/:id/bookings", validate(createBookingSchema), createBooking);
 router.patch("/:id/bookings/:bookingId/cancel", cancelBooking);
+// The video room of a lesson, around its time only (BE-09)
+router.post("/:id/bookings/:bookingId/room", parentRoom);
 // The child's daily summaries (BE-11, FR-PAR-004)
 router.get("/:id/summaries", listChildSummaries);
 // The placement test: one per track, for the child's age band (BE-05)

@@ -15,6 +15,7 @@ export const AUDIT_ACTIONS = Object.freeze([
   "child.pin_locked",
   "teacher.assigned",
   "teacher.unassigned",
+  "lesson.joined",
   "access.denied",
   "audit.exported",
 ]);

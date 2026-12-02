@@ -11,6 +11,7 @@ import {
   getMyChild,
   listMyBookings,
 } from "../controllers/teacherController.js";
+import { teacherRoom } from "../controllers/lessonRoomController.js";
 
 const router = Router();
 router.use(apiLimiter);
@@ -27,5 +28,7 @@ router.get("/children", listMyChildren);
 router.get("/children/:childId", getMyChild);
 // The teacher's weekly lessons
 router.get("/bookings", listMyBookings);
+// The video room of a lesson, around its time only (BE-09)
+router.post("/bookings/:bookingId/room", teacherRoom);
 
 export default router;
