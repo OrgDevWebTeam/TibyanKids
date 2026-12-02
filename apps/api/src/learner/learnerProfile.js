@@ -101,7 +101,7 @@ export async function rebuildLearnerProfile(childId) {
         ],
       },
       { $set: profile, $setOnInsert: { familyId: child.familyId } },
-      { upsert: true, new: true, runValidators: true },
+      { upsert: true, returnDocument: "after", runValidators: true },
     );
   } catch (error) {
     // A newer profile is already saved: the condition failed and the upsert hit the unique index

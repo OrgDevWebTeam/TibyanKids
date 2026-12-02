@@ -68,7 +68,7 @@ export async function listChildSummaries(req, res) {
   const query = summaryRangeSchema.safeParse(req.query);
   if (!query.success) return invalidInput(res, query.error.issues);
 
-  const today = dayOf(new Date(), config.summaryTimeZone);
+  const today = dayOf(new Date(), config.familyTimeZone);
   const { from = addDays(today, -7), to = today } = query.data;
   if (from > to) throw new AppError(400, "from must not be after to");
   if (addDays(from, MAX_SUMMARY_DAYS) < to) {

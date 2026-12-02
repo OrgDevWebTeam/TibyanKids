@@ -130,7 +130,7 @@ async function summarize(child, date, range, timeZone) {
 export async function makeDailySummaries({
   date,
   now = new Date(),
-  timeZone = config.summaryTimeZone,
+  timeZone = config.familyTimeZone,
 } = {}) {
   const day = date ?? addDays(dayOf(now, timeZone), -1);
   const range = dayRange(day, timeZone);
