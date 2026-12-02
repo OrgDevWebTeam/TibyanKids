@@ -24,7 +24,7 @@
   - **The model never decides alone.** When nothing close to the expected word is heard, the
     answer is `uncertain` (record again, or the teacher checks), never `error` (§4).
 - Code: `services/ai/scripts/benchmark_arabic_whisper.py` (the measurement). The words-stage
-  endpoint `POST /v1/arabic/word` is week 5.
+  endpoint `POST /v1/arabic/word` (`services/ai/app/word_check.py`) was added in week 5 (§8).
 
 ## 1. What was measured
 
@@ -81,9 +81,11 @@ kept only the two candidates.
   not heard). So the words stage must treat "nothing close heard" as `uncertain`, never as
   `error`: the child records again or the teacher checks (FR-QUR-006 applies the same rule to
   recitation). The model's text is never shown to the child (AP-11).
-- **The matching rule is not decided.** The proposal for week 5 is "close" (at most one letter
-  apart), which had 0% false accepts with large-v3. A leading ال is not ignored for now: a child
-  who drops an ال that should be heard is not accepted.
+- **The matching rule (decided 2026-12-01, Qussai, after Ismail's decision 6):** exact letters,
+  otherwise `uncertain`. The "close" proposal (at most one letter apart) is dropped: it would
+  accept قلب for كلب. Vowel marks, shadda and sukun are not compared, because Whisper writes almost
+  none; the words stage does not claim to check them. `error` is not returned for a word until
+  the children's evaluation (question 1). An ال that should be heard must be heard.
 
 ## 5. Licences (listed in `docs/ai/model-register.md` v1.1)
 
@@ -107,12 +109,12 @@ stack; the register lists them as open until he does.
 
 ## 6. Open questions
 
-| #   | Question                                                                                                                              | Who                              | Needed by                 |
-| --- | ------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------- | ------------------------- |
-| 1   | Accuracy on children reading Arabic-track words: record a small set (a few children × the stage's words) and run the same measurement | Ismail + Qussai                  | Week 5                    |
-| 2   | The matching rule: "close" (proposal), "contains", or another                                                                         | Qussai + Ismail, from question 1 | Week 5                    |
-| 3   | The NVIDIA CUDA 12 libraries under "open source only" (§5)                                                                            | Mohammad                         | Before the pilot          |
-| 4   | The revision pin in the words-stage adapter, refused if the folder holds another one, like the recitation models                      | Qussai                           | Week 5, with the endpoint |
+| #   | Question                                                                                                                                  | Who             | Needed by        |
+| --- | ----------------------------------------------------------------------------------------------------------------------------------------- | --------------- | ---------------- |
+| 1   | Accuracy on children reading Arabic-track words: record a small set (a few children × the stage's words) and run the same measurement     | Ismail + Qussai | Week 5           |
+| 2   | The matching rule. **Decided 2026-12-01:** exact letters, otherwise `uncertain` (§4). Revisit with question 1                             | Qussai + Ismail | Done             |
+| 3   | The NVIDIA CUDA 12 libraries under "open source only" (§5)                                                                                | Mohammad        | Before the pilot |
+| 4   | The revision pin in the words-stage adapter, refused if the folder holds another one, like the recitation models. Done (`model_folder()`) | Qussai          | Done             |
 
 ## 7. How to measure again
 
@@ -125,3 +127,29 @@ python scripts/benchmark_arabic_whisper.py --sizes large-v3-turbo large-v3
 
 The results file keeps the transcripts of the reference reciter (never a child), so a change to
 the scoring can be worked out again without the GPU.
+
+## 8. Week 5: the endpoint
+
+`POST /v1/arabic/word` takes the audio, the attempt id and the vowelled word shown to the child
+(`docs/contracts/ai-result.md`). The same quality gate runs first; then Whisper large-v3 with the
+decoding of §1; then the letters of what was heard must be exactly the letters of the word. It
+returns the recitation result format, with `model: "faster-whisper"` and no findings.
+`ARABIC_WORDS_ENABLED=false` switches the model off. The transcript is never logged or returned.
+
+Checked on 2026-12-01 over HTTP, on the GPU machine with all three models loaded (6375 MiB in use), with the
+97 words of §1 sent as 16 kHz WAV:
+
+|                                       | Result                              |
+| ------------------------------------- | ----------------------------------- |
+| Right word: accepted                  | 29 of 97 (30%)                      |
+| Right word: `uncertain`, read again   | 61 of 97                            |
+| Rejected by the gate                  | 7 of 97 (6 `too_noisy`, 1 `silent`) |
+| Wrong word: accepted (false accept)   | 0 of 97                             |
+| Seconds per word over HTTP, p50 / p95 | 0.39 / 0.50                         |
+
+30% is below §2's 34% exact because the endpoint does not write a repeated letter once and the gate
+trims the clip first. These are an adult reciter's words cut from flowing recitation; the
+children's numbers are still question 1. In the 6 `too_noisy` clips speech fills the whole clip,
+with no silence at all, and the signal-to-noise ratio was 3.8 to 9.5 dB, under the 10 dB floor; the
+`silent` one had 0.29 s of speech, under the 0.3 s minimum. A child's recording has silence around
+the word, so these do not show how the gate treats children's words; that is part of question 1.

@@ -1,0 +1,93 @@
+{
+  "_meta": {
+    "version": "1.0",
+    "stage": "Arabic words stage only (FR-ARB-002). Recitation messages are in safe_messages_v1_1.json.",
+    "source": "docs/ai/arabic-word-stage-feedback.md v0.4, wording decided by Ismail (2026-11-29)",
+    "rules": [
+      "The app picks the form from the gender the parent selected; there is no default form and no fallback (§5).",
+      "The AI service returns a decision only; it never sees the child's gender or picks a text (§5.3).",
+      "FEEDBACK_ARABIC_WORD_CORRECT: the app plays one variation, never the same one twice in a row for a child, then the fixed ending (§4.2).",
+      "Male and female forms are a narrow exception for this stage only; the gender-neutral rule stays for every other message (§6)."
+    ]
+  },
+  "FEEDBACK_ARABIC_WORD_CORRECT": {
+    "ar": {
+      "male": "أحسنت يا بطل! هيا نكمل!",
+      "female": "أحسنتِ يا نجمة! هيا نكمل!"
+    },
+    "en": {
+      "male": "Well done, champ! Let's continue!",
+      "female": "Well done, star! Let's continue!"
+    },
+    "used_for": "decision=accepted",
+    "variations": {
+      "ar": {
+        "male": ["أحسنت يا بطل!", "رائع يا نجم!", "جميل جداً!", "مبدع!", "بارك الله فيك!"],
+        "female": ["أحسنتِ يا نجمة!", "رائعة يا مبدعة!", "جميل جداً!", "مبدعة!", "بارك الله فيكِ!"]
+      },
+      "en": {
+        "male": ["Well done, champ!", "Great job, star!", "Nice reading!", "Way to go!"],
+        "female": ["Well done, champ!", "Great job, star!", "Nice reading!", "Way to go!"]
+      }
+    },
+    "ending": {
+      "ar": "هيا نكمل!",
+      "en": "Let's continue!"
+    }
+  },
+  "FEEDBACK_ARABIC_WORD_TRY_AGAIN_SOFT": {
+    "ar": {
+      "male": "لم أسمعك بوضوح، هيا نجرّب مرة أخرى.",
+      "female": "لم أسمعكِ بوضوح، هيا نجرّب مرة أخرى."
+    },
+    "en": {
+      "male": "I didn't hear you clearly—let's try once more.",
+      "female": "I didn't hear you clearly—let's try once more."
+    },
+    "used_for": "decision=uncertain with quality=ok and a model that ran: not recognised, read again"
+  },
+  "FEEDBACK_ARABIC_WORD_AUDIO_UNCLEAR": {
+    "ar": {
+      "male": "حاول مجددًا يا بطل، لنسمعك بوضوح!",
+      "female": "حاولي مجددًا يا بطلة، لنسمعك بوضوح!"
+    },
+    "en": {
+      "male": "Try again, champ. Let's hear you clearly!",
+      "female": "Try again, champ. Let's hear you clearly!"
+    },
+    "used_for": "quality is not ok: the gate rejected the recording, not an attempt, record again"
+  },
+  "FEEDBACK_ARABIC_WORD_DELAYED": {
+    "ar": {
+      "male": "لا بأس، نكمل الآن ونراجع قراءتك لاحقاً.",
+      "female": "لا بأس، نكمل الآن ونراجع قراءتكِ لاحقاً."
+    },
+    "en": {
+      "male": "That's okay—let's keep going and check your reading later.",
+      "female": "That's okay—let's keep going and check your reading later."
+    },
+    "used_for": "model=none (AI down, slow, invalid or switched off). Not in self-practice until reworded (Q5)"
+  },
+  "FEEDBACK_ARABIC_WORD_MISMATCH": {
+    "ar": {
+      "male": "نسمعها معاً ثم نحاول مرة أخرى.",
+      "female": "نسمعها معاً ثم نحاول مرة أخرى."
+    },
+    "en": {
+      "male": "Let's listen together and try again.",
+      "female": "Let's listen together and try again."
+    },
+    "used_for": "decision=error. Not returned for a word yet: the check gives uncertain until the children's evaluation"
+  },
+  "FEEDBACK_ARABIC_WORD_TEACHER_REVIEW": {
+    "ar": {
+      "male": "سيستمع المعلم إلى المحاولة، ونكمل الآن!",
+      "female": "سيستمع المعلم إلى المحاولة، ونكمل الآن!"
+    },
+    "en": {
+      "male": "The teacher will listen to this attempt, and we'll continue now!",
+      "female": "The teacher will listen to this attempt, and we'll continue now!"
+    },
+    "used_for": "second wrong reading on the Qur'an path, referred to the teacher. Waits for M1 and Q6"
+  }
+}

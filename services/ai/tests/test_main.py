@@ -2,7 +2,7 @@
 import pytest
 from fastapi.testclient import TestClient
 
-from app import pipeline
+from app import pipeline, word_check
 from app.audio import AudioError
 from app.main import MAX_AUDIO_BYTES, app
 from app.mock import mock_recitation
@@ -123,3 +123,86 @@ def test_health_in_real_mode_lists_the_loaded_models(real_mode, monkeypatch):
 
     assert body["mockMode"] is False
     assert body["models"] == [{"name": "quran-muaalem", "version": "v1"}]
+
+
+def post_word(word="كَتَبَ", audio=b"\x00" * 2000):
+    """Posts one read word to the Arabic word endpoint."""
+    return client.post(
+        "/v1/arabic/word",
+        files={"audio": ("rec.webm", audio, "audio/webm")},
+        data={"attemptId": "attempt-1", "expectedWord": word},
+    )
+
+
+@pytest.mark.parametrize(
+    "word, audio, decision, quality",
+    [
+        ("كَتَبَ", b"\x00" * 2000, "uncertain", "ok"),
+        ("مَدْرَسَةٌ", b"\x00" * 2000, "accepted", "ok"),
+        ("سَمَكَةٌ", b"\x00" * 2000, "accepted", "ok"),
+        ("مَدْرَسَةٌ", b"\x00" * 10, "uncertain", "too_short"),
+    ],
+)
+def test_the_word_mock_follows_the_letter_count(word, audio, decision, quality):
+    """The mock: under 1 KB is too_short; 3 letters uncertain; 5 or 4 letters accepted."""
+    body = post_word(word, audio).json()
+
+    assert (body["decision"], body["quality"], body["model"]) == (decision, quality, "mock")
+
+
+@pytest.mark.parametrize("word", ["", "kitab", "كتب كتب", "َ", "ب" * 31, "كتب1"])
+def test_anything_but_one_arabic_word_is_a_validation_error(word):
+    """Empty, Latin, two words, marks only, over 30 characters or a digit: 400 VALIDATION_ERROR."""
+    response = post_word(word)
+
+    assert response.status_code == 400
+    assert response.json()["error"]["code"] == "VALIDATION_ERROR"
+
+
+def test_a_word_file_over_5_mb_is_rejected():
+    """A word file over 5 MB is rejected."""
+    response = post_word(audio=b"\x00" * (MAX_AUDIO_BYTES + 1))
+
+    assert (response.status_code, response.json()["error"]["code"]) == (400, "FILE_TOO_LARGE")
+
+
+def test_real_mode_returns_the_word_check_result(real_mode, monkeypatch):
+    """Real mode returns the word check's result."""
+    expected = mock_recitation("attempt-1", 2000, 1, 1)
+    monkeypatch.setattr(word_check, "check_word", FakeWordCheck(result=expected).check_word)
+
+    response = post_word()
+
+    assert response.status_code == 200
+    assert response.json()["decision"] == expected.decision
+
+
+@pytest.mark.parametrize(
+    "error, status, code",
+    [
+        (AudioError("DECODE_FAILED", "The file is not readable audio"), 400, "DECODE_FAILED"),
+        (pipeline.ModelFailed("faster-whisper"), 500, "MODEL_FAILED"),
+    ],
+)
+def test_word_errors_use_the_same_codes(real_mode, monkeypatch, error, status, code):
+    """Unreadable audio and a model crash answer like the recitation endpoint."""
+    monkeypatch.setattr(word_check, "check_word", FakeWordCheck(error=error).check_word)
+
+    response = post_word()
+
+    assert (response.status_code, response.json()["error"]["code"]) == (status, code)
+
+
+class FakeWordCheck:
+    """Stands in for app/word_check.py: one result, or one error."""
+
+    def __init__(self, result=None, error=None):
+        """The result to return or the error to raise."""
+        self.result = result
+        self.error = error
+
+    def check_word(self, audio_bytes, expected_word, attempt_id):
+        """The fixed result, or the error."""
+        if self.error is not None:
+            raise self.error
+        return self.result

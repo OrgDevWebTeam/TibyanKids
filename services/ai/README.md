@@ -7,26 +7,24 @@ over HTTP; browsers never do. It is Python, so it is not part of the pnpm worksp
 - Audio input and evaluation data: [`docs/ai/audio-io-and-eval-dataset.md`](../../docs/ai/audio-io-and-eval-dataset.md)
 - Safety rules: [`docs/ai/genai_and_safety_boundaries.md`](../../docs/ai/genai_and_safety_boundaries.md)
 
-## Where we are (week 4)
+## Where we are (week 5)
 
-- With `MOCK_MODE=true` (the default) the endpoint returns **mock** results, so nobody needs a GPU
+- With `MOCK_MODE=true` (the default) both endpoints return **mock** results, so nobody needs a GPU
   to build features.
-- With `MOCK_MODE=false` (the GPU machine) it runs the real pipeline (`app/pipeline.py`): quality
-  gate, both models, Whisper's findings with word segments, one decision (OD-02). It runs the same way in
-  Docker (`Dockerfile.gpu`).
+- With `MOCK_MODE=false` (the GPU machine) `/v1/recitation/analyze` runs the real pipeline
+  (`app/pipeline.py`): quality gate, both models, Whisper's findings with word segments, one
+  decision (OD-02). `/v1/arabic/word` runs the Arabic word check (`app/word_check.py`): the same
+  gate, then Whisper large-v3, then exact letters or `uncertain` (ADR-0010). It runs the same way
+  in Docker (`Dockerfile.gpu`).
+- Each model has a kill switch (`*_ENABLED`, see Settings): switched off, it is never loaded and
+  every recording that passes the gate goes to the teacher.
 - The API sends each recorded ayah here and saves the result (`apps/api`,
-  `POST /api/v1/children/:id/recitation-attempts`).
-- Week 4 evaluation, on the 17 children's recordings in `datasets/tibyan-eval` (ignored by git and
-  Docker):
-  1. `scripts/prepare_dataset.py`: `layout`, `split`, `import-labels` (again as the teacher labels
-     more), then `freeze`.
-  2. `scripts/run_models.py`: the gate and both models once on every recording; what they found is
-     saved (`app/saved_outputs.py`).
-  3. `scripts/evaluate.py` and `scripts/sweep_threshold.py`: the numbers and the threshold sweep on
-     the dev split, from the saved outputs, without loading a model. Then the main model and the
-     first threshold (OD-02).
-- The Arabic words stage (FR-ARB-002) will use Whisper large-v3 (ADR-0010, OD-03). Its adapter
-  (`app/adapters/arabic_words.py`) pins and loads the model; the word check endpoint is week 5.
+  `POST /api/v1/children/:id/recitation-attempts`). It does not call the word check yet.
+- Week 4 evaluation of the recitation check on 17 children's recordings:
+  `docs/ai/week-4-evaluation.md` (`scripts/prepare_dataset.py`, `run_models.py`, `evaluate.py`,
+  `sweep_threshold.py`).
+- Week 5: the word check, the kill switches and the load test (`scripts/load_test.py`, A-007):
+  `docs/ai/week-5-report.md`.
 
 ## How it works
 
@@ -93,45 +91,49 @@ silero-vad, faster-whisper) are installed everywhere, including CI and the lapto
 
 ### File map
 
-| File                                                   | What it does                                                                                     |
-| ------------------------------------------------------ | ------------------------------------------------------------------------------------------------ |
-| `app/main.py`                                          | The HTTP endpoints (`/health`, `/v1/recitation/analyze`): mock or real, and the error answers    |
-| `app/pipeline.py`                                      | The real check: decode, gate, both models, word segments, Whisper's decision, one log line       |
-| `app/combine.py`                                       | Merges the two models' findings for the evaluation (one per word; models disagree → teacher)     |
-| `app/schemas.py`                                       | The result format (Pydantic), kept in line with the contract's JSON Schema                       |
-| `app/policy.py`                                        | Error codes → category and child message; findings → decision for a level                        |
-| `app/mock.py`                                          | Fake but rule-following results for `MOCK_MODE` (real word segments), so nobody needs a GPU      |
-| `app/audio.py`                                         | Decoding (ffmpeg) and the quality gate (Silero VAD, loudness, signal-to-noise)                   |
-| `app/reference.py`                                     | The text and word timings of the 25 prototype ayat (`packages/contracts/data`)                   |
-| `app/model_files.py`                                   | Where the model files are loaded from (`services/ai/models/` or the cache)                       |
-| `app/adapters/muaalem.py`                              | quran-muaalem: sounds and tajweed → findings                                                     |
-| `app/adapters/whisper_quran.py`                        | whisper-quran: transcript → word comparison → findings                                           |
-| `app/adapters/arabic_words.py`                         | Whisper large-v3 for the Arabic words stage: the pinned model, loaded on the GPU (ADR-0010)      |
-| `app/saved_outputs.py`                                 | The models' saved output per recording, and the decisions worked out again from it (no GPU)      |
-| `scripts/run_real_audio.py`                            | Runs the gate and both models on a folder of recordings (GPU machine)                            |
-| `scripts/download_models.py`                           | Puts the pinned model files into `services/ai/models/` (GPU machine)                             |
-| `app/evaluation.py`                                    | Evaluation numbers: gold labels, false reject / accept, word location, gate, latency (no models) |
-| `scripts/prepare_dataset.py`                           | The children's recordings into the evaluation layout: layout, split, import-labels, freeze       |
-| `scripts/run_models.py`                                | The gate and both models once on every recording of the dataset; saves what they found (GPU)     |
-| `scripts/evaluate.py`                                  | One evaluation run from the saved outputs (no GPU). Writes `runs/*.json`                         |
-| `scripts/sweep_threshold.py`                           | The confidence threshold sweep on the dev split, from the saved outputs (OD-02)                  |
-| `scripts/benchmark_arabic_whisper.py`                  | OD-03: faster-whisper sizes for the Arabic words stage, on words of the reference recitation     |
-| `scripts/align_word_timings.py`                        | Proposes word timings for the reference recitation (GPU machine)                                 |
-| `tests/test_contract.py`                               | The service and the mock follow the contract's JSON Schema and message list                      |
-| `tests/test_policy.py`                                 | The decision rules                                                                               |
-| `tests/test_quality_gate.py`                           | The quality gate, with generated audio                                                           |
-| `tests/test_whisper_words.py`                          | whisper-quran's word logic: spelling, word comparison, token grouping                            |
-| `tests/test_whisper_model.py`                          | whisper-quran's model side with a fake transcript: `find_errors()`, the output cap, loading      |
-| `tests/test_muaalem_codes.py`                          | How quran-muaalem's errors become our codes, with errors built by hand                           |
-| `tests/test_evaluation.py`                             | The evaluation numbers, on synthetic labels with values worked out by hand                       |
-| `tests/test_prepare_dataset.py`                        | The dataset steps on synthetic folders (fake audio, never a recording)                           |
-| `tests/test_saved_outputs.py`                          | Saved outputs, the model run with fake models, and evaluate.py end to end                        |
-| `tests/test_sweep_threshold.py`                        | The threshold sweep and `decide()`'s threshold argument                                          |
-| `tests/test_benchmark_arabic_whisper.py`               | The OD-03 benchmark's cutting, comparing and scoring, with a fake model                          |
-| `tests/test_arabic_words.py`                           | Where the Arabic words model is loaded from, and the revision check                              |
-| `tests/test_main.py`, `tests/test_pipeline.py`         | The endpoints and the real pipeline, with fake models (no GPU)                                   |
-| `tests/test_combine.py`                                | Merging the two models' findings                                                                 |
-| `tests/test_reference.py`, `tests/test_model_files.py` | Loading the reference text and the model files                                                   |
+| File                                                   | What it does                                                                                                 |
+| ------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------ |
+| `app/main.py`                                          | The HTTP endpoints (`/health`, `/v1/recitation/analyze`): mock or real, and the error answers                |
+| `app/pipeline.py`                                      | The real check: decode, gate, both models, word segments, Whisper's decision, one log line                   |
+| `app/word_check.py`                                    | The real Arabic word check: decode, gate, Whisper large-v3, exact letters or uncertain, one log line         |
+| `app/combine.py`                                       | Merges the two models' findings for the evaluation (one per word; models disagree → teacher)                 |
+| `app/schemas.py`                                       | The result format (Pydantic), kept in line with the contract's JSON Schema                                   |
+| `app/policy.py`                                        | Error codes → category and child message; findings → decision for a level                                    |
+| `app/mock.py`                                          | Fake but rule-following results for `MOCK_MODE` (real word segments), so nobody needs a GPU                  |
+| `app/audio.py`                                         | Decoding (ffmpeg) and the quality gate (Silero VAD, loudness, signal-to-noise)                               |
+| `app/reference.py`                                     | The text and word timings of the 25 prototype ayat (`packages/contracts/data`)                               |
+| `app/model_files.py`                                   | Where the model files are loaded from (`services/ai/models/` or the cache)                                   |
+| `app/adapters/muaalem.py`                              | quran-muaalem: sounds and tajweed → findings                                                                 |
+| `app/adapters/whisper_quran.py`                        | whisper-quran: transcript → word comparison → findings                                                       |
+| `app/adapters/arabic_words.py`                         | Whisper large-v3 for the Arabic words stage: the pinned model, its transcript, the letter match              |
+| `app/saved_outputs.py`                                 | The models' saved output per recording, and the decisions worked out again from it (no GPU)                  |
+| `scripts/run_real_audio.py`                            | Runs the gate and both models on a folder of recordings (GPU machine)                                        |
+| `scripts/download_models.py`                           | Puts the pinned model files into `services/ai/models/` (GPU machine)                                         |
+| `app/evaluation.py`                                    | Evaluation numbers: gold labels, false reject / accept, word location, gate, latency (no models)             |
+| `scripts/prepare_dataset.py`                           | The children's recordings into the evaluation layout: layout, split, import-labels, freeze                   |
+| `scripts/run_models.py`                                | The gate and both models once on every recording of the dataset; saves what they found (GPU)                 |
+| `scripts/evaluate.py`                                  | One evaluation run from the saved outputs (no GPU). Writes `runs/*.json`                                     |
+| `scripts/sweep_threshold.py`                           | The confidence threshold sweep on the dev split, from the saved outputs (OD-02)                              |
+| `scripts/benchmark_arabic_whisper.py`                  | OD-03: faster-whisper sizes for the Arabic words stage, on words of the reference recitation                 |
+| `scripts/load_test.py`                                 | A-007: 1, 2, 4 and 8 children at once against a running service, ayat and words mixed (reference audio only) |
+| `scripts/align_word_timings.py`                        | Proposes word timings for the reference recitation (GPU machine)                                             |
+| `tests/test_contract.py`                               | The service and the mock follow the contract's JSON Schema and message list                                  |
+| `tests/test_policy.py`                                 | The decision rules                                                                                           |
+| `tests/test_quality_gate.py`                           | The quality gate, with generated audio                                                                       |
+| `tests/test_whisper_words.py`                          | whisper-quran's word logic: spelling, word comparison, token grouping                                        |
+| `tests/test_whisper_model.py`                          | whisper-quran's model side with a fake transcript: `find_errors()`, the output cap, loading                  |
+| `tests/test_muaalem_codes.py`                          | How quran-muaalem's errors become our codes, with errors built by hand                                       |
+| `tests/test_evaluation.py`                             | The evaluation numbers, on synthetic labels with values worked out by hand                                   |
+| `tests/test_prepare_dataset.py`                        | The dataset steps on synthetic folders (fake audio, never a recording)                                       |
+| `tests/test_saved_outputs.py`                          | Saved outputs, the model run with fake models, and evaluate.py end to end                                    |
+| `tests/test_sweep_threshold.py`                        | The threshold sweep and `decide()`'s threshold argument                                                      |
+| `tests/test_benchmark_arabic_whisper.py`               | The OD-03 benchmark's cutting, comparing and scoring, with a fake model                                      |
+| `tests/test_load_test.py`                              | The load test's rounds and counting, with a fake service                                                     |
+| `tests/test_arabic_words.py`                           | Where the Arabic words model is loaded from, the revision check, and the letter match                        |
+| `tests/test_word_check.py`                             | The real Arabic word check with a fake Whisper and a fake gate (no GPU)                                      |
+| `tests/test_main.py`, `tests/test_pipeline.py`         | The endpoints and the real pipeline, with fake models (no GPU)                                               |
+| `tests/test_combine.py`                                | Merging the two models' findings                                                                             |
+| `tests/test_reference.py`, `tests/test_model_files.py` | Loading the reference text and the model files                                                               |
 
 CI runs every test without a GPU: the model packages are installed, but no model is loaded. Changes to the model code are
 also checked on the GPU machine with `scripts/run_real_audio.py` on the 25 reference recordings
@@ -179,6 +181,9 @@ here.
 | `main.py` `MAX_AUDIO_BYTES`                                          | The same 5 MB limit as the API (VAL-016)                                                                                                         |
 | `policy.py` `DEFAULT_THRESHOLD = 0.95`                               | Week 4 dev sweep (OD-02): closest to the B.8 targets for Whisper; 0.95-0.97 give the same numbers                                                |
 | `pipeline.py` Whisper alone decides                                  | OD-02: combined was 64% uncertain on dev; muaalem's findings are logged for later evaluations                                                    |
+| `pipeline.py` `run_muaalem()` never fails a request                  | muaalem does not decide (OD-02), so its crash is logged and whisper-quran's answer is still returned (week 4 item 6)                             |
+| `pipeline.py` kill switches read at startup                          | A switched-off model is never loaded, so its GPU memory is free; turning it back on needs a restart                                              |
+| `pipeline.py` switched off: gate still runs                          | A silent recording is still "record again" (VAL-014); only a passing recording goes to the teacher (Architecture §4)                             |
 | `policy.py` `STOPS["advanced"]`                                      | Advanced also stops on the tajweed rules targeted in the lesson (`targeted_tajweed_codes`)                                                       |
 | `policy.py` `NOT_YET_APPROVED` has `ERR_TAJ_MADD_SHORT`              | Week 4 dev: quran-muaalem flagged 7 madd words, all wrong, against 1 the teacher marked; a reminder only                                         |
 | `combine.py` `CODES_MUAALEM_SHOULD_HEAR`                             | A skipped or different word changes the sounds, so muaalem should hear it too; if it did not, the models disagree                                |
@@ -204,6 +209,13 @@ here.
 | `prepare_dataset.py` `band_counts`                                   | Every age band gets the same test and dev share, so dev always has young children to tune on (ties: youngest)                                    |
 | `prepare_dataset.py` labels stored as round 1                        | One teacher labels every word, so each label is final (B.6 format)                                                                               |
 | `prepare_dataset.py` `layout`                                        | Nothing is copied until every file is named right                                                                                                |
+| `arabic_words.py` `is_the_word()`: exact letters                     | Ismail's strict rule as far as the model can hear it: no "close" match, no repeated letter written once, an extra or missing ال is not the word  |
+| `arabic_words.py` marks not compared                                 | Whisper large-v3 writes almost no vowel marks, so a haraka cannot be checked; the words stage does not claim to check it (ADR-0010 §4)           |
+| `word_check.py` never `error`                                        | On the adult reference words 61 of 97 correct readings were not heard exactly; the model's doubt must not tell a child they are wrong            |
+| `word_check.py` the transcript is never logged                       | Model text never leaves the service (AP-11); the log keeps only how many words were heard                                                        |
+| `main.py` `ARABIC_WORD`                                              | One word of Arabic letters (ء to ي, ٱ) and marks; the letters are what is compared                                                               |
+| `load_test.py` `REQUEST_TIMEOUT_SECONDS = 120`                       | Longer than the API's 20 s, so the test measures how long a request really takes instead of cutting it off                                       |
+| `load_test.py` a barrier per round                                   | Every child of a round sends at the same moment, the worst case for the one GPU lock                                                             |
 | `benchmark_arabic_whisper.py` `MAX_NEW_TOKENS = 10`                  | One Arabic word is a few tokens; more than this is a sentence that is not there                                                                  |
 | `benchmark_arabic_whisper.py` `SHORT_CLIP_SECONDS = 1.0`             | Invented phrases happen mostly below this, so short clips are scored apart                                                                       |
 | `benchmark_arabic_whisper.py` results and transcripts                | Saved after every size, so a later failure never loses a measured size; transcripts (reference reciter only) are kept to score again             |
@@ -283,15 +295,18 @@ from inside the repository.
 
 ## Settings
 
-| Variable                 | Default              | Meaning                                                                                                                                    |
-| ------------------------ | -------------------- | ------------------------------------------------------------------------------------------------------------------------------------------ |
-| `MOCK_MODE`              | `true`               | Fake results from the endpoint. `false` loads the real models at startup (`false` in `Dockerfile.gpu`)                                     |
-| `CONFIDENCE_THRESHOLD`   | `0.95`               | Below this a finding makes the ayah `uncertain`. Chosen in week 4 (OD-02)                                                                  |
-| `REFERENCE_DATA_DIR`     | repo                 | Folder with `reference_quran_text.json`. The repo's `packages/contracts/data` when unset; `/data/reference` in Docker (mounted by Compose) |
-| `MODELS_DIR`             | `services/ai/models` | Local model files (not in git), filled by `scripts/download_models.py`. Without them the Hugging Face cache is used                        |
-| `MUAALEM_REVISION`       | `01a1ef9f…`          | Exact Hugging Face commit of `obadx/muaalem-model-v3_2` (full 40 characters). Change only with an evaluation run                           |
-| `WHISPER_QURAN_REVISION` | `5c3c53fd…`          | Exact Hugging Face commit of `tarteel-ai/whisper-base-ar-quran` (full 40 characters). Change only with an evaluation run                   |
-| `ARABIC_WORDS_REVISION`  | `edaa852e…`          | Exact Hugging Face commit of `Systran/faster-whisper-large-v3` (full 40 characters). Change only with a new measurement (ADR-0010)         |
+| Variable                 | Default              | Meaning                                                                                                                                       |
+| ------------------------ | -------------------- | --------------------------------------------------------------------------------------------------------------------------------------------- |
+| `MOCK_MODE`              | `true`               | Fake results from the endpoint. `false` loads the real models at startup (`false` in `Dockerfile.gpu`)                                        |
+| `CONFIDENCE_THRESHOLD`   | `0.95`               | Below this a finding makes the ayah `uncertain`. Chosen in week 4 (OD-02)                                                                     |
+| `REFERENCE_DATA_DIR`     | repo                 | Folder with `reference_quran_text.json`. The repo's `packages/contracts/data` when unset; `/data/reference` in Docker (mounted by Compose)    |
+| `MODELS_DIR`             | `services/ai/models` | Local model files (not in git), filled by `scripts/download_models.py`. Without them the Hugging Face cache is used                           |
+| `MUAALEM_REVISION`       | `01a1ef9f…`          | Exact Hugging Face commit of `obadx/muaalem-model-v3_2` (full 40 characters). Change only with an evaluation run                              |
+| `WHISPER_QURAN_REVISION` | `5c3c53fd…`          | Exact Hugging Face commit of `tarteel-ai/whisper-base-ar-quran` (full 40 characters). Change only with an evaluation run                      |
+| `ARABIC_WORDS_REVISION`  | `edaa852e…`          | Exact Hugging Face commit of `Systran/faster-whisper-large-v3` (full 40 characters). Change only with a new measurement (ADR-0010)            |
+| `MUAALEM_ENABLED`        | `true`               | Kill switch: `false` never loads quran-muaalem. It only feeds the log since OD-02, so results do not change                                   |
+| `WHISPER_QURAN_ENABLED`  | `true`               | Kill switch: `false` never loads whisper-quran. The gate still runs; a recording that passes is `uncertain` with `model: none`, version `off` |
+| `ARABIC_WORDS_ENABLED`   | `true`               | Kill switch: `false` never loads faster-whisper. The gate still runs; a word that passes is `uncertain` with `model: none`, version `off`     |
 
 ## What the mock returns
 
@@ -301,6 +316,8 @@ from inside the repository.
 | ayah divisible by 5 (5, 10, …) | word 1 skipped, confidence 0.4 → `uncertain`             |
 | ayah divisible by 3 (3, 6, 9)  | word 1 read as a different word → `error` at every level |
 | any other ayah                 | `accepted`                                               |
+| a word with 3, 6, 9… letters   | `uncertain` (`/v1/arabic/word`; marks are not counted)   |
+| any other word                 | `accepted`                                               |
 
 ## Models and licences
 

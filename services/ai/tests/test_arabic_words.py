@@ -33,3 +33,36 @@ def test_a_folder_at_another_revision_is_refused(tmp_path, monkeypatch):
 def test_the_version_names_the_pinned_revision():
     """The version names the pinned revision."""
     assert arabic_words.model_version() == f"{arabic_words.HF_REPO}@{arabic_words.HF_REVISION[:12]}"
+
+
+@pytest.mark.parametrize(
+    "heard, expected",
+    [
+        ("كتب", "كَتَبَ"),
+        (" كتب.", "كَتَبَ"),
+        ("مدرسة", "مَدْرَسَةٌ"),
+        ("مدرسه", "مَدْرَسَةٌ"),
+        ("أسد", "اَسَد"),
+        ("الكتاب", "ٱلْكِتَابُ"),
+    ],
+)
+def test_the_same_letters_are_the_word(heard, expected):
+    """Marks, punctuation, hamza seats and ta marbuta are not compared: Whisper rarely writes marks."""
+    assert arabic_words.is_the_word(heard, expected)
+
+
+@pytest.mark.parametrize(
+    "heard, expected",
+    [
+        ("كلب", "قَلْب"),
+        ("صبر", "سَبَر"),
+        ("كتاب", "ٱلْكِتَابُ"),
+        ("كتب كتب", "كَتَبَ"),
+        ("ككتب", "كَتَبَ"),
+        ("", "كَتَبَ"),
+        ("Thank you.", "كَتَبَ"),
+    ],
+)
+def test_any_other_letters_are_not_the_word(heard, expected):
+    """One letter off, a dropped ال, a repeat, two words, nothing or another script: not the word."""
+    assert not arabic_words.is_the_word(heard, expected)
