@@ -3,7 +3,6 @@
 import mongoose from "mongoose";
 import AppError from "../utils/AppError.js";
 import ArabicAttempt from "../Models/ArabicAttempt.js";
-import ConsentRecord from "../Models/ConsentRecord.js";
 import { invalidInput } from "../middlewares/validate.js";
 import { findMyChild } from "../utils/findMyChild.js";
 import { ARABIC, ARABIC_STAGES, findItem, itemsForApp } from "../arabic/arabicItems.js";
@@ -34,8 +33,8 @@ const show = (attempt) => ({
 async function myActiveChild(req) {
   const child = await findMyChild(req);
   if (!child) throw new AppError(404, "Child not found");
-  if (child.status !== "active" || !(await ConsentRecord.hasActiveConsent(child._id))) {
-    throw new AppError(403, "Active consent is required");
+  if (child.status !== "active") {
+    throw new AppError(403, "The child is not active");
   }
   return child;
 }

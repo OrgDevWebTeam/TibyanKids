@@ -80,8 +80,8 @@ describe("audio recordings (SEC-006)", () => {
   it("refuses a child of another family, or one who is not active", async () => {
     await refuses({ familyId: newId() }, "familyId");
 
-    const pending = await makeChild("pending_consent");
-    await refuses({ childId: pending._id, familyId: pending.familyId }, "childId");
+    const archived = await makeChild("archived");
+    await refuses({ childId: archived._id, familyId: archived.familyId }, "childId");
   });
 
   it("refuses an attempt of another child", async () => {

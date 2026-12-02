@@ -1,6 +1,5 @@
 // The child's day (BE-04): GET /children/:id/today
 import AppError from "../utils/AppError.js";
-import ConsentRecord from "../Models/ConsentRecord.js";
 import Content from "../Models/Content.js";
 import { findMyChild } from "../utils/findMyChild.js";
 import { findAyah } from "../quran/referenceAyat.js";
@@ -44,9 +43,9 @@ async function showItems(items) {
 export async function getToday(req, res) {
   const child = await findMyChild(req);
   if (!child) throw new AppError(404, "Child not found");
-  // No plan, and nothing about the child is read, without the parent's consent
-  if (child.status !== "active" || !(await ConsentRecord.hasActiveConsent(child._id))) {
-    throw new AppError(403, "Active consent is required");
+  // No plan, and nothing about the child is read, for an archived child
+  if (child.status !== "active") {
+    throw new AppError(403, "The child is not active");
   }
 
   const plan = await planFor(child);

@@ -58,7 +58,7 @@ describe("family loop models (FR-FAM-001 to FR-FAM-003)", () => {
   });
 
   it("refuses an assignment for a child that is not active", async () => {
-    const child = await makeChild(await makeFamily(), "pending_consent");
+    const child = await makeChild(await makeFamily(), "archived");
     await rejectsWith(TaskAssignment.create(assignmentFor(child)), "childId");
   });
 

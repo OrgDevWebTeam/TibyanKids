@@ -54,11 +54,6 @@ describe("teacher notes (BE-10)", () => {
 
   async function activeChild(owner) {
     const made = await createChild(owner.token);
-    await api("/consents", {
-      method: "POST",
-      token: owner.token,
-      body: { childId: made.id, status: "granted", policyVersion: "v1" },
-    });
     return Child.findById(made.id);
   }
   const assign = (who, c) =>

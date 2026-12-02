@@ -4,7 +4,6 @@ import mongoose from "mongoose";
 import Family from "../../src/Models/Family.js";
 import Child from "../../src/Models/Child.js";
 import Progress from "../../src/Models/Progress.js";
-import ConsentRecord from "../../src/Models/ConsentRecord.js";
 import { connectTestDb, clearTestDb, disconnectTestDb } from "../helpers/db.js";
 
 const newId = () => new mongoose.Types.ObjectId();
@@ -48,9 +47,9 @@ describe("child-linked record checks", () => {
     );
   });
 
-  it("rejects Progress when the child is still pending consent", async () => {
+  it("rejects Progress when the child is archived", async () => {
     const family = await makeFamily();
-    const child = await makeChild(family, "pending_consent");
+    const child = await makeChild(family, "archived");
     await assert.rejects(
       Progress.create(progressFor(child)),
       (err) => err.name === "ValidationError" && Boolean(err.errors.childId),
@@ -67,19 +66,5 @@ describe("child-linked record checks", () => {
       }),
       (err) => err.name === "ValidationError" && Boolean(err.errors.childId),
     );
-  });
-
-  it("allows a ConsentRecord for a child that is still pending consent", async () => {
-    const family = await makeFamily();
-    const child = await makeChild(family, "pending_consent");
-    const saved = await ConsentRecord.create({
-      guardianId: family.parentId,
-      childId: child._id,
-      familyId: family._id,
-      status: "granted",
-      policyVersion: "v1",
-      method: "web_form",
-    });
-    assert.ok(saved._id);
   });
 });

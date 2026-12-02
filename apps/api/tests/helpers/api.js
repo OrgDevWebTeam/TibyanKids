@@ -20,7 +20,7 @@ let counter = 0;
 
 export async function startTestApp() {
   const { default: app } = await import("../../src/app.js");
-  // Registration and consent use transactions, so a replica set is needed.
+  // Registration and other changes use transactions, so a replica set is needed.
   replset = await MongoMemoryReplSet.create({ replSet: { count: 1 } });
   await mongoose.connect(replset.getUri());
   server = app.listen(0); // port 0 = pick any free port

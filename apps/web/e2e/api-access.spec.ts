@@ -4,7 +4,6 @@ import { test, expect } from "@playwright/test";
 // that the /api proxy reaches the API.
 const protectedPaths = [
   "/api/v1/children",
-  "/api/v1/consents",
   "/api/v1/tasks",
   "/api/v1/notifications",
   "/api/v1/admin",

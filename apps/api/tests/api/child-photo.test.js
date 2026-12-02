@@ -33,20 +33,15 @@ describe("a child's profile picture", () => {
     await rm(folder, { recursive: true, force: true });
   });
 
-  // Every test starts with a new parent, a child with consent, and an empty folder
+  // Every test starts with a new parent, a child, and an empty folder
   beforeEach(async () => {
     await rm(folder, { recursive: true, force: true });
     parent = await registerParent();
     child = await createChild(parent.token);
-    await consent("granted");
   });
 
-  const consent = (status) =>
-    api("/consents", {
-      method: "POST",
-      token: parent.token,
-      body: { childId: child.id, status, policyVersion: "v1" },
-    });
+  const archive = () =>
+    api(`/children/${child.id}/archive`, { method: "PATCH", token: parent.token });
 
   // The names of the saved files. A folder that does not exist yet has none.
   const savedFiles = () => readdir(folder).catch(() => []);
@@ -94,10 +89,10 @@ describe("a child's profile picture", () => {
     assert.deepEqual(await savedFiles(), before);
   });
 
-  it("needs consent to upload", async () => {
-    await consent("withdrawn");
+  it("refuses an upload for an archived child", async () => {
+    await archive();
 
-    assert.equal((await upload()).status, 403);
+    assert.equal((await upload()).status, 404);
     assert.deepEqual(await savedFiles(), []);
   });
 
@@ -137,10 +132,10 @@ describe("a child's profile picture", () => {
     assert.equal((await photo("DELETE")).status, 204);
   });
 
-  it("deletes it when consent is withdrawn", async () => {
+  it("deletes it when the child is archived", async () => {
     await upload();
 
-    assert.equal((await consent("withdrawn")).status, 201);
+    assert.equal((await archive()).status, 200);
     assert.deepEqual(await savedFiles(), []);
     assert.equal((await photo("GET")).status, 404);
   });

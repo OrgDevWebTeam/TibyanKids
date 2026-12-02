@@ -2,7 +2,6 @@
 // The rules are in src/quran/sessionRules.js; this file reads and saves.
 import mongoose from "mongoose";
 import AppError from "../utils/AppError.js";
-import ConsentRecord from "../Models/ConsentRecord.js";
 import QuranAttempt from "../Models/QuranAttempt.js";
 import QuranSession from "../Models/QuranSession.js";
 import { findMyChild } from "../utils/findMyChild.js";
@@ -56,8 +55,8 @@ export function showSession(session, now = new Date()) {
 async function myActiveChild(req) {
   const child = await findMyChild(req);
   if (!child) throw new AppError(404, "Child not found");
-  if (child.status !== "active" || !(await ConsentRecord.hasActiveConsent(child._id))) {
-    throw new AppError(403, "Active consent is required");
+  if (child.status !== "active") {
+    throw new AppError(403, "The child is not active");
   }
   return child;
 }

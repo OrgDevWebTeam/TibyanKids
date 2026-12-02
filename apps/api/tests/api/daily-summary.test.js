@@ -46,12 +46,6 @@ describe("daily summary and notifications (BE-11)", () => {
 
   async function activeChild(owner) {
     const made = await createChild(owner.token);
-    const res = await api("/consents", {
-      method: "POST",
-      token: owner.token,
-      body: { childId: made.id, status: "granted", policyVersion: "v1" },
-    });
-    assert.equal(res.status, 201);
     return Child.findById(made.id);
   }
 
@@ -181,7 +175,7 @@ describe("daily summary and notifications (BE-11)", () => {
       assert.equal(await Notification.countDocuments({ childId: child._id }), 1);
     });
 
-    it("makes nothing for a child whose consent was withdrawn or who was archived", async () => {
+    it("makes nothing for a child who was archived", async () => {
       await recite(child, 1, 1, at("12:00:00"));
       await Child.updateOne({ _id: child._id }, { status: "archived" });
 

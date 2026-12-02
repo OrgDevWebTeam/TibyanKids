@@ -89,7 +89,7 @@ export async function planFor(child, { date, timeZone = config.familyTimeZone } 
 
 /**
  * Makes today's plans for every active child who has none yet, and returns how many were made.
- * Only active children: no plan for a child without consent.
+ * Only active children: no plan for an archived child.
  */
 export async function makeDailyPlans({ now = new Date(), timeZone = config.familyTimeZone } = {}) {
   const date = dayOf(now, timeZone);

@@ -1,5 +1,5 @@
 // Security gate 2 (SEC-002, VAL-007): a teacher reaches a child only through an active assignment,
-// and only while the child (consent), the child's family and the assignment are all active. Every
+// and only while the child (not archived), the child's family and the assignment are all active. Every
 // teacher request about a child goes through findAssignedChild, never through Child directly.
 import mongoose from "mongoose";
 import Child from "../Models/Child.js";

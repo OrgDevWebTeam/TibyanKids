@@ -53,7 +53,6 @@ describe("listening to a recording (SEC-003)", () => {
   beforeEach(async () => {
     parent = await registerParent();
     child = await createChild(parent.token);
-    await consent("granted");
     const owner = { familyId: parent.familyId, childId: child.id };
     attempt = await QuranAttempt.create({
       ...owner,
@@ -78,13 +77,6 @@ describe("listening to a recording (SEC-003)", () => {
       expiresAt: audioExpiryFor(new Date(), 30),
     });
   });
-
-  const consent = (status) =>
-    api("/consents", {
-      method: "POST",
-      token: parent.token,
-      body: { childId: child.id, status, policyVersion: "v1" },
-    });
 
   const askLink = ({ token = parent.token, childId = child.id, attemptId = attempt._id } = {}) =>
     api(`/children/${childId}/recitation-attempts/${attemptId}/recording-link`, {
@@ -177,11 +169,6 @@ describe("listening to a recording (SEC-003)", () => {
   it("gives no link for another child's attempt through your own child", async () => {
     const other = await registerParent();
     const ownChild = await createChild(other.token);
-    await api("/consents", {
-      method: "POST",
-      token: other.token,
-      body: { childId: ownChild.id, status: "granted", policyVersion: "v1" },
-    });
 
     assert.equal((await askLink({ token: other.token, childId: ownChild.id })).status, 404);
   });
@@ -207,15 +194,13 @@ describe("listening to a recording (SEC-003)", () => {
   });
 
   // Changes the child directly, so the recording is not deleted with it
-  const deactivate = () =>
-    Child.updateOne({ _id: child.id }, { $set: { status: "pending_consent" } });
+  const deactivate = () => Child.updateOne({ _id: child.id }, { $set: { status: "archived" } });
 
   // Each of these happens AFTER the link was made
   const laterEvents = {
-    "consent is withdrawn": () => consent("withdrawn"),
     "the child is archived": () =>
       api(`/children/${child.id}/archive`, { method: "PATCH", token: parent.token }),
-    "the child is not active, but the recording is still there": deactivate,
+    "the child is archived, but the recording is still there": deactivate,
     "the recording expires": expire,
     "the recording is deleted": () => AudioRecording.deleteOne({ _id: recording._id }),
     "the file is gone": () => rm(folder, { recursive: true, force: true }),
@@ -240,8 +225,8 @@ describe("listening to a recording (SEC-003)", () => {
     });
   }
 
-  it("gives no new link when the child is not active", async () => {
-    await Child.updateOne({ _id: child.id }, { $set: { status: "pending_consent" } });
+  it("gives no new link when the child is archived", async () => {
+    await Child.updateOne({ _id: child.id }, { $set: { status: "archived" } });
 
     assert.equal((await askLink()).status, 404);
   });

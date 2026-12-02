@@ -23,8 +23,8 @@ const newId = () => new mongoose.Types.ObjectId();
 describe("completing a story (FR-STORY-002, FR-FAM-001)", () => {
   let parent;
   let stranger;
-  let child; // nine years old, with consent
-  let noConsentChild;
+  let child; // nine years old
+  let archivedChild;
   let strangersChild;
   let competency;
   let story;
@@ -33,15 +33,6 @@ describe("completing a story (FR-STORY-002, FR-FAM-001)", () => {
 
   const complete = (token, childId, storyId, body) =>
     api(`/children/${childId}/stories/${storyId}/complete`, { method: "POST", token, body });
-
-  const grantConsent = async (token, childId) => {
-    const res = await api("/consents", {
-      method: "POST",
-      token,
-      body: { childId, status: "granted", policyVersion: "v1" },
-    });
-    assert.equal(res.status, 201);
-  };
 
   const makeContent = (type, overrides = {}) =>
     Content.create({
@@ -65,10 +56,9 @@ describe("completing a story (FR-STORY-002, FR-FAM-001)", () => {
     parent = await registerParent();
     stranger = await registerParent();
     child = await createChild(parent.token);
-    noConsentChild = await createChild(parent.token, { name: "No consent" });
+    archivedChild = await createChild(parent.token, { name: "Archived" });
+    await api(`/children/${archivedChild._id}/archive`, { method: "PATCH", token: parent.token });
     strangersChild = await createChild(stranger.token);
-    await grantConsent(parent.token, child._id);
-    await grantConsent(stranger.token, strangersChild._id);
     admin = await makeStaff("content_admin");
 
     competency = await Competency.create({
@@ -181,10 +171,10 @@ describe("completing a story (FR-STORY-002, FR-FAM-001)", () => {
     assert.equal((await complete(parent.token, child._id, "not-an-id")).status, 400);
   });
 
-  it("a child without consent is refused", async () => {
-    const res = await complete(parent.token, noConsentChild._id, story._id);
-    assert.equal(res.status, 403);
-    assert.equal(await Progress.countDocuments({ childId: noConsentChild._id }), 0);
+  it("an archived child is refused", async () => {
+    const res = await complete(parent.token, archivedChild._id, story._id);
+    assert.equal(res.status, 404);
+    assert.equal(await Progress.countDocuments({ childId: archivedChild._id }), 0);
   });
 
   it("another family's child is a 404, and the attempt is audited", async () => {

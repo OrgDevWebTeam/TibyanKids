@@ -6,7 +6,6 @@ import authRoutes from "./routes/authRoutes.js";
 import childrenRoutes from "./routes/childrenRoutes.js";
 import taskRoutes from "./routes/taskRoutes.js";
 import AppError from "./utils/AppError.js";
-import consentRoutes from "./routes/consentRoutes.js";
 import curriculumRoutes from "./routes/curriculumRoutes.js";
 import contentRoutes from "./routes/contentRoutes.js";
 import adminRoutes from "./routes/adminRoutes.js";
@@ -45,7 +44,6 @@ app.get("/api/v1/health", (req, res) => {
 app.use("/api/v1/auth", authRoutes);
 app.use("/api/v1/children", childrenRoutes);
 app.use("/api/v1/tasks", taskRoutes);
-app.use("/api/v1/consents", consentRoutes);
 app.use("/api/v1/curriculum", curriculumRoutes);
 app.use("/api/v1/content", contentRoutes);
 app.use("/api/v1/admin", adminRoutes);

@@ -2,7 +2,6 @@
 import mongoose from "mongoose";
 import AppError from "../utils/AppError.js";
 import Booking from "../Models/Booking.js";
-import ConsentRecord from "../Models/ConsentRecord.js";
 import TeacherAssignment from "../Models/TeacherAssignment.js";
 import TeacherAvailability from "../Models/TeacherAvailability.js";
 import User from "../Models/User.js";
@@ -14,8 +13,8 @@ import { showBooking } from "./teacherController.js";
 async function myActiveChild(req) {
   const child = await findMyChild(req);
   if (!child) throw new AppError(404, "Child not found");
-  if (child.status !== "active" || !(await ConsentRecord.hasActiveConsent(child._id))) {
-    throw new AppError(403, "Active consent is required");
+  if (child.status !== "active") {
+    throw new AppError(403, "The child is not active");
   }
   return child;
 }
