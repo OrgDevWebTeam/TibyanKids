@@ -133,3 +133,34 @@ describe("AI client", () => {
     assert.equal(outcome.failure, "invalid_result");
   });
 });
+
+describe("AI client: the Arabic word check (BE-07)", () => {
+  const check = (fetchFn) =>
+    createAiClient({ baseUrl: "http://ai.test:8000", timeoutMs: 1000, fetchFn }).checkWord({
+      attemptId: ATTEMPT_ID,
+      expectedWord: "بَيْت",
+      audio: { buffer: Buffer.from("fake audio"), mimeType: "audio/webm" },
+    });
+  const wordResult = validResult({ model: "faster-whisper", decision: "accepted", findings: [] });
+
+  it("posts to /v1/arabic/word with only the attempt id, the word and the audio", async () => {
+    const { fetchFn, calls } = answering(200, wordResult);
+    const outcome = await check(fetchFn);
+    assert.equal(outcome.kind, "result");
+    assert.equal(calls[0].url, "http://ai.test:8000/v1/arabic/word");
+    const form = calls[0].options.body;
+    assert.deepEqual([...form.keys()].sort(), ["attemptId", "audio", "expectedWord"]);
+    assert.equal(form.get("expectedWord"), "بَيْت");
+  });
+
+  it("falls back and asks to record again exactly as the recitation check does", async () => {
+    assert.equal((await check(failing(new Error("down")))).failure, "unreachable");
+    const unreadable = answering(400, { error: { code: "EMPTY_AUDIO", message: "x" } });
+    assert.deepEqual(await check(unreadable.fetchFn), {
+      kind: "record_again",
+      code: "EMPTY_AUDIO",
+    });
+    const other = validResult({ attemptId: "000000000000000000000000" });
+    assert.equal((await check(answering(200, other).fetchFn)).failure, "invalid_result");
+  });
+});

@@ -37,3 +37,12 @@ export const availabilitySchema = z
 export const createBookingSchema = z
   .object({ teacherId: objectId("Teacher id"), weekday, start: clock("Start") })
   .strict();
+
+// ?status=open|closed (default open), text only (BE-10)
+export const listNotesQuery = z
+  .object({ status: oneOf("Status", ["open", "closed"]).default("open") })
+  .strict();
+
+export const noteDecisionSchema = z
+  .object({ decision: oneOf("Decision", ["correct", "needs_practice", "noted"]) })
+  .strict();

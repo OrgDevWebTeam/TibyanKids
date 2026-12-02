@@ -10,10 +10,13 @@ export const REPEATED_AFTER = 2;
 // Kept small: the planner only needs the most frequent ones
 export const MAX_REPEATED_ERRORS = 50;
 
+// A teacher's decision wins over the model's (BE-10, Architecture §7.2)
+export const decisionOf = (attempt) => attempt.teacherDecision ?? attempt.result.decision;
+
 // Only "error" results say the child made a mistake. An "uncertain" result (or a technical
 // finding) is the checker not being sure, not the child being wrong.
 const countsAsMistake = (attempt, finding) =>
-  attempt.result.decision === "error" && finding.category !== "technical";
+  decisionOf(attempt) === "error" && finding.category !== "technical";
 
 /**
  * The profile of one child from their attempts, oldest first. A pure function: the same attempts
@@ -25,7 +28,8 @@ export function buildProfile(attempts, levels = {}) {
 
   for (const attempt of attempts) {
     const { surah, ayah, createdAt } = attempt;
-    const { decision, findings = [] } = attempt.result;
+    const decision = decisionOf(attempt);
+    const { findings = [] } = attempt.result;
 
     const key = `${surah}:${ayah}`;
     const entry = ayat.get(key) ?? {
@@ -68,7 +72,7 @@ export function buildProfile(attempts, levels = {}) {
   return {
     levels: { quran: levels.quran ?? null, arabic: levels.arabic ?? null },
     lastAyah: last
-      ? { surah: last.surah, ayah: last.ayah, decision: last.result.decision, at: last.createdAt }
+      ? { surah: last.surah, ayah: last.ayah, decision: decisionOf(last), at: last.createdAt }
       : null,
     ayat: [...ayat.values()].sort((a, b) => a.surah - b.surah || a.ayah - b.ayah),
     repeatedErrors: [...mistakes.values()]
@@ -86,7 +90,7 @@ export async function rebuildLearnerProfile(childId) {
 
   const attempts = await QuranAttempt.find({ childId })
     .sort({ createdAt: 1, _id: 1 })
-    .select("surah ayah result.decision result.findings createdAt")
+    .select("surah ayah result.decision result.findings teacherDecision createdAt")
     .lean();
   const profile = buildProfile(attempts, { quran: child.quranLevel, arabic: child.arabicLevel });
 

@@ -1,0 +1,200 @@
+// The Arabic track of a child (BE-07, FR-ARB-001 to FR-ARB-003): letters, words and meanings.
+// Every step is saved as an ArabicAttempt. Only the word stage calls the AI (POST /v1/arabic/word).
+import mongoose from "mongoose";
+import AppError from "../utils/AppError.js";
+import ArabicAttempt from "../Models/ArabicAttempt.js";
+import ConsentRecord from "../Models/ConsentRecord.js";
+import { invalidInput } from "../middlewares/validate.js";
+import { findMyChild } from "../utils/findMyChild.js";
+import { ARABIC, ARABIC_STAGES, findItem, itemsForApp } from "../arabic/arabicItems.js";
+import { arabicItemsQuery } from "../validations/arabicValidation.js";
+
+// The child-safe message for a word result (packages/contracts/schemas/arabic_word_messages_v1.json).
+// The app picks the male or female form from the child's gender.
+export function wordMessageKey(outcome) {
+  if (outcome.kind === "record_again" || outcome.result.quality !== "ok") {
+    return "FEEDBACK_ARABIC_WORD_AUDIO_UNCLEAR";
+  }
+  if (outcome.result.decision === "accepted") return "FEEDBACK_ARABIC_WORD_CORRECT";
+  // Not recognised, and also when the AI failed: FEEDBACK_ARABIC_WORD_DELAYED is not used in
+  // self-practice until it is reworded (arabic-word-stage-feedback.md, Q5)
+  return "FEEDBACK_ARABIC_WORD_TRY_AGAIN_SOFT";
+}
+
+const show = (attempt) => ({
+  id: attempt._id,
+  stage: attempt.stage,
+  itemCode: attempt.itemCode,
+  correct: attempt.correct,
+  choice: attempt.choice ?? null,
+  decision: attempt.result?.decision ?? null,
+  createdAt: attempt.createdAt,
+});
+
+async function myActiveChild(req) {
+  const child = await findMyChild(req);
+  if (!child) throw new AppError(404, "Child not found");
+  if (child.status !== "active" || !(await ConsentRecord.hasActiveConsent(child._id))) {
+    throw new AppError(403, "Active consent is required");
+  }
+  return child;
+}
+
+function itemOf(stage, req) {
+  const item = findItem(stage, req.params.code);
+  if (!item) throw new AppError(404, "Item not found");
+  return item;
+}
+
+const sameStep = (childId, clientAttemptId) => ({
+  childId,
+  clientAttemptId: { $eq: String(clientAttemptId) },
+});
+
+/**
+ * The step this clientAttemptId already saved, or null. The same id for another step is a 409.
+ */
+async function savedStep(child, req, stage, itemCode) {
+  const saved = await ArabicAttempt.findOne(sameStep(child._id, req.body.clientAttemptId));
+  if (saved && (saved.stage !== stage || saved.itemCode !== itemCode)) {
+    throw new AppError(409, "clientAttemptId already used for another step");
+  }
+  return saved;
+}
+
+/** Saves a step once. A second save of the same step at the same moment gives the first one. */
+async function saveStep(child, fields) {
+  try {
+    return await ArabicAttempt.create({ familyId: child.familyId, childId: child._id, ...fields });
+  } catch (error) {
+    if (error.code === 11000) {
+      return ArabicAttempt.findOne(sameStep(child._id, fields.clientAttemptId));
+    }
+    throw error;
+  }
+}
+
+const triesOn = (childId, stage, itemCode) =>
+  ArabicAttempt.countDocuments({ childId, stage, itemCode: { $eq: itemCode } });
+
+export async function listArabicItems(req, res) {
+  const query = arabicItemsQuery.safeParse(req.query);
+  if (!query.success) return invalidInput(res, query.error.issues);
+  await myActiveChild(req);
+  res.status(200).json({
+    status: "success",
+    sample: ARABIC.sample,
+    stage: query.data.stage,
+    items: itemsForApp(query.data.stage),
+  });
+}
+
+/** A letter seen and heard. The AI never scores a letter (D-017, FR-ARB-001). */
+export async function completeLetter(req, res) {
+  const child = await myActiveChild(req);
+  const item = itemOf("letters", req);
+  const saved = await savedStep(child, req, "letters", item.code);
+  if (saved) return res.status(200).json({ status: "success", attempt: show(saved) });
+
+  const attempt = await saveStep(child, {
+    stage: "letters",
+    itemCode: item.code,
+    clientAttemptId: String(req.body.clientAttemptId),
+    correct: true,
+  });
+  res.status(201).json({ status: "success", attempt: show(attempt) });
+}
+
+/** A meaning chosen. The answer is checked here and never sent to the app before. */
+export async function answerMeaning(req, res) {
+  const child = await myActiveChild(req);
+  const item = itemOf("meanings", req);
+  const choice = String(req.body.choice);
+  if (!item.choices.some((c) => c.id === choice)) {
+    return invalidInput(res, [{ path: ["choice"], message: "Not one of the choices" }]);
+  }
+  const saved = await savedStep(child, req, "meanings", item.code);
+  if (saved) return res.status(200).json({ status: "success", attempt: show(saved) });
+
+  const attempt = await saveStep(child, {
+    stage: "meanings",
+    itemCode: item.code,
+    clientAttemptId: String(req.body.clientAttemptId),
+    choice,
+    correct: choice === item.answer,
+  });
+  res.status(201).json({ status: "success", attempt: show(attempt) });
+}
+
+/** A word read aloud: checked by the AI word check (FR-ARB-002). The audio is never stored. */
+export async function readWord(req, res) {
+  const child = await myActiveChild(req);
+  const item = itemOf("words", req);
+
+  const file = req.file;
+  if (!file || file.size === 0 || !file.mimetype.startsWith("audio/")) {
+    return invalidInput(res, [{ path: ["audio"], message: "An audio file is required" }]);
+  }
+  const saved = await savedStep(child, req, "words", item.code);
+  if (saved) {
+    return res.status(200).json({
+      status: "success",
+      attempt: show(saved),
+      tries: await triesOn(child._id, "words", item.code),
+    });
+  }
+
+  // The attempt's own id is the attemptId the AI service sees: no child or family id
+  const attemptId = new mongoose.Types.ObjectId();
+  const outcome = await req.app.locals.aiClient.checkWord({
+    attemptId: attemptId.toString(),
+    expectedWord: item.word,
+    audio: { buffer: file.buffer, mimeType: file.mimetype },
+  });
+
+  // Unreadable or rejected audio: not an attempt, nothing saved (VAL-014)
+  if (outcome.kind === "record_again" || outcome.result.quality !== "ok") {
+    return res.status(200).json({ status: "record_again", messageKey: wordMessageKey(outcome) });
+  }
+  if (outcome.kind === "fallback") {
+    // Ids and the reason only: never audio or child data in logs
+    console.warn(`AI word check failed (${outcome.failure}) for attempt ${attemptId}: uncertain`);
+  }
+
+  const { model, modelVersion, decision, quality, processingMs } = outcome.result;
+  const attempt = await saveStep(child, {
+    _id: attemptId,
+    stage: "words",
+    itemCode: item.code,
+    clientAttemptId: String(req.body.clientAttemptId),
+    correct: decision === "accepted",
+    result: { model, modelVersion, decision, quality, processingMs },
+    aiFailure: outcome.kind === "fallback" ? outcome.failure : null,
+  });
+  res.status(201).json({
+    status: "success",
+    attempt: show(attempt),
+    messageKey: wordMessageKey(outcome),
+    // How many times the child read this word. When to move on waits for approval (M3).
+    tries: await triesOn(child._id, "words", item.code),
+  });
+}
+
+/** What the child has done in each stage: the items done (correct once at least) and the tries. */
+export async function getArabicProgress(req, res) {
+  const child = await myActiveChild(req);
+  const attempts = await ArabicAttempt.find({ childId: child._id })
+    .select("stage itemCode correct")
+    .lean();
+
+  const progress = {};
+  for (const stage of ARABIC_STAGES) {
+    const mine = attempts.filter((a) => a.stage === stage);
+    progress[stage] = {
+      items: ARABIC[stage].length,
+      done: new Set(mine.filter((a) => a.correct).map((a) => a.itemCode)).size,
+      tries: mine.length,
+    };
+  }
+  res.status(200).json({ status: "success", sample: ARABIC.sample, progress });
+}

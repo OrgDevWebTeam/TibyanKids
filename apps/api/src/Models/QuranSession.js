@@ -55,6 +55,9 @@ const quranSessionSchema = new mongoose.Schema(
 
     // Every attempt counted in this session, in order
     tries: [trySchema],
+
+    // When the notes job made this session's teacher notes (BE-10). null: not yet
+    notesMadeAt: { type: Date, default: null },
   },
   { timestamps: true },
 );
@@ -71,6 +74,8 @@ quranSessionSchema.index(
 quranSessionSchema.index({ childId: 1, surah: 1, createdAt: -1 });
 // For the job that ends the sessions whose time is over
 quranSessionSchema.index({ status: 1, deadlineAt: 1 });
+// For the job that makes the teacher notes of ended sessions
+quranSessionSchema.index({ notesMadeAt: 1, status: 1 });
 
 const QuranSession = mongoose.model("QuranSession", quranSessionSchema);
 export default QuranSession;

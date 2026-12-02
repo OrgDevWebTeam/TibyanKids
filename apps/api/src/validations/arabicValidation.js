@@ -1,0 +1,18 @@
+import { z } from "zod";
+import { ARABIC_STAGES } from "../arabic/arabicItems.js";
+import { oneOf, text } from "./helpers.js";
+
+const clientAttemptId = text("clientAttemptId")
+  .trim()
+  .min(1, "clientAttemptId is required")
+  .max(64, "clientAttemptId is too long");
+
+// ?stage=letters|words|meanings, text only
+export const arabicItemsQuery = z.object({ stage: oneOf("Stage", ARABIC_STAGES) }).strict();
+
+// A letter seen and heard; a word read aloud (multipart, with the audio file)
+export const arabicStepSchema = z.object({ clientAttemptId }).strict();
+
+export const arabicMeaningSchema = z
+  .object({ clientAttemptId, choice: text("Choice").regex(/^[a-z]$/, "Choice is not valid") })
+  .strict();

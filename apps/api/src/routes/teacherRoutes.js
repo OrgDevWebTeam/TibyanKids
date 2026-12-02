@@ -3,7 +3,8 @@ import authenticate from "../middlewares/authenticate.js";
 import authorize from "../middlewares/authorize.js";
 import validate from "../middlewares/validate.js";
 import { apiLimiter } from "../middlewares/rateLimiter.js";
-import { availabilitySchema } from "../validations/teacherValidation.js";
+import { availabilitySchema, noteDecisionSchema } from "../validations/teacherValidation.js";
+import { listMyNotes, getMyNote, decideNote } from "../controllers/teacherNoteController.js";
 import {
   getAvailability,
   setAvailability,
@@ -30,5 +31,9 @@ router.get("/children/:childId", getMyChild);
 router.get("/bookings", listMyBookings);
 // The video room of a lesson, around its time only (BE-09)
 router.post("/bookings/:bookingId/room", teacherRoom);
+// Notes of the children's Quran sessions: read, decide, close (BE-10)
+router.get("/notes", listMyNotes);
+router.get("/notes/:noteId", getMyNote);
+router.post("/notes/:noteId/decision", validate(noteDecisionSchema), decideNote);
 
 export default router;
