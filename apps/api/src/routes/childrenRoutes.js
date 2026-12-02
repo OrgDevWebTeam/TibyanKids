@@ -4,7 +4,11 @@ import authorize from "../middlewares/authorize.js";
 import loadFamily from "../middlewares/loadFamily.js";
 import requireVerifiedEmail from "../middlewares/requireVerifiedEmail.js";
 import validate from "../middlewares/validate.js";
-import { createChildSchema, updateChildSchema } from "../validations/childValidation.js";
+import {
+  createChildSchema,
+  updateChildSchema,
+  childPinSchema,
+} from "../validations/childValidation.js";
 import {
   createChild,
   listChildren,
@@ -32,6 +36,7 @@ import {
   deleteChildPhoto,
 } from "../controllers/childPhotoController.js";
 import { createRecordingLink } from "../controllers/recordingController.js";
+import { setChildPin, removeChildPin, verifyChildPin } from "../controllers/childPinController.js";
 
 const router = Router();
 router.use(apiLimiter);
@@ -65,5 +70,9 @@ router.post("/:id/recitation-attempts/:attemptId/recording-link", createRecordin
 router.get("/:id/photo", getChildPhoto);
 router.put("/:id/photo", uploadLimiter, photoUpload, saveChildPhoto);
 router.delete("/:id/photo", deleteChildPhoto);
+// The child's PIN for the profile picker (FR-AUTH-002)
+router.put("/:id/pin", validate(childPinSchema), setChildPin);
+router.delete("/:id/pin", removeChildPin);
+router.post("/:id/pin/verify", validate(childPinSchema), verifyChildPin);
 
 export default router;

@@ -59,6 +59,13 @@ const childFields = {
     .max(200, "Preferred schedule must be at most 200 characters"),
 };
 
+// Exactly 4 digits, as text so "0042" keeps its zeros. The web app's PIN pad has 4 (CHILD_PIN_LENGTH).
+export const childPinSchema = z
+  .object({
+    pin: z.string({ error: "PIN is required" }).regex(/^[0-9]{4}$/, "The PIN must be 4 digits"),
+  })
+  .strict();
+
 export const createChildSchema = z
   .object(childFields)
   .partial()

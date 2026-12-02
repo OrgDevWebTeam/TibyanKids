@@ -12,6 +12,7 @@ export const AUDIT_ACTIONS = Object.freeze([
   "content.published",
   "content.archived",
   "child.data_accessed",
+  "child.pin_locked",
   "access.denied",
   "audit.exported",
 ]);
