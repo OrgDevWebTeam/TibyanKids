@@ -50,6 +50,10 @@ const schema = z
     AUDIO_S3_REGION: z.string().min(1).optional(),
     // Only for a provider other than AWS, or an S3 server on this computer
     AUDIO_S3_ENDPOINT: z.string().url().optional(),
+    // The folder with the reference recitation of the 25 ayat (001001.mp3 ...). Leave it empty
+    // until the recitation's licence is confirmed (docs/ai/model-register.md): without it the API
+    // serves the text and the word timings, and no audio.
+    REFERENCE_AUDIO_DIR: z.string().min(1).optional(),
     // How many proxies sit in front of the API (0 = none). Needed behind a load balancer, so that
     // each client has its own rate limit instead of all sharing the proxy's address.
     TRUST_PROXY: z.coerce.number().int().min(0).max(5).default(0),
@@ -93,6 +97,7 @@ const config = Object.freeze({
   uploadDir: path.resolve(env.UPLOAD_DIR),
   audioRetentionDays: env.AUDIO_RETENTION_DAYS,
   audioDir: path.resolve(env.AUDIO_DIR),
+  referenceAudioDir: env.REFERENCE_AUDIO_DIR ? path.resolve(env.REFERENCE_AUDIO_DIR) : null,
   audioEncryptionKey: env.AUDIO_ENCRYPTION_KEY,
   audioTokenSecret: env.AUDIO_TOKEN_SECRET,
   audioLinkSeconds: env.AUDIO_LINK_SECONDS,

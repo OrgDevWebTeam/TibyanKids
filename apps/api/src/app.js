@@ -12,6 +12,7 @@ import contentRoutes from "./routes/contentRoutes.js";
 import adminRoutes from "./routes/adminRoutes.js";
 import storyRoutes from "./routes/storyRoutes.js";
 import recordingRoutes from "./routes/recordingRoutes.js";
+import quranRoutes from "./routes/quranRoutes.js";
 import { createAiClient } from "./ai/aiClient.js";
 import noStore from "./middlewares/noStore.js";
 
@@ -48,6 +49,7 @@ app.use("/api/v1/content", contentRoutes);
 app.use("/api/v1/admin", adminRoutes);
 app.use("/api/v1/stories", storyRoutes);
 app.use("/api/v1/recordings", recordingRoutes);
+app.use("/api/v1/quran", quranRoutes);
 
 app.use((req, res) => {
   res.status(404).json({ message: "Route not found" });
