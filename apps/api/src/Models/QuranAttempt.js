@@ -69,6 +69,11 @@ const quranAttemptSchema = new mongoose.Schema(
 
     // Set only when the AI service failed and the fallback result was saved
     aiFailure: { type: String, enum: AI_FAILURES, default: null },
+
+    // A teacher's decision on this attempt (BE-10). It always wins over the model's (Architecture
+    // §7.2): the learner profile reads it first.
+    teacherDecision: { type: String, enum: ["accepted", "error"], default: null },
+    teacherDecidedAt: { type: Date, default: null },
   },
   { timestamps: true },
 );

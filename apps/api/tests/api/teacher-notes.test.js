@@ -1,0 +1,256 @@
+// Session notes, teacher decisions and the review sample (BE-10)
+import { describe, it, before, after, beforeEach } from "node:test";
+import assert from "node:assert/strict";
+import { randomUUID } from "node:crypto";
+import mongoose from "mongoose";
+import {
+  startTestApp,
+  stopTestApp,
+  api,
+  registerParent,
+  createChild,
+  makeStaff,
+} from "../helpers/api.js";
+import AuditEvent from "../../src/Models/AuditEvent.js";
+import Child from "../../src/Models/Child.js";
+import LearnerProfile from "../../src/Models/LearnerProfile.js";
+import QuranAttempt from "../../src/Models/QuranAttempt.js";
+import QuranSession from "../../src/Models/QuranSession.js";
+import TeacherAssignment from "../../src/Models/TeacherAssignment.js";
+import TeacherNote from "../../src/Models/TeacherNote.js";
+import { makeSessionNotes } from "../../src/notes/sessionNotes.js";
+
+describe("teacher notes (BE-10)", () => {
+  let admin;
+  let teacher;
+  let otherTeacher;
+  let parent;
+  let child;
+
+  before(async () => {
+    await startTestApp();
+    await TeacherNote.init();
+    admin = await makeStaff("platform_admin");
+  });
+  after(stopTestApp);
+
+  beforeEach(async () => {
+    for (const Model of [
+      TeacherNote,
+      QuranSession,
+      QuranAttempt,
+      TeacherAssignment,
+      LearnerProfile,
+    ]) {
+      await Model.deleteMany({});
+    }
+    await AuditEvent.collection.deleteMany({});
+    teacher = await makeStaff("teacher");
+    otherTeacher = await makeStaff("teacher");
+    parent = await registerParent();
+    child = await activeChild(parent);
+    await assign(teacher, child);
+  });
+
+  async function activeChild(owner) {
+    const made = await createChild(owner.token);
+    await api("/consents", {
+      method: "POST",
+      token: owner.token,
+      body: { childId: made.id, status: "granted", policyVersion: "v1" },
+    });
+    return Child.findById(made.id);
+  }
+  const assign = (who, c) =>
+    api("/admin/teacher-assignments", {
+      method: "POST",
+      token: admin.token,
+      body: { teacherId: who.id, childId: String(c._id) },
+    });
+
+  // A saved attempt and an ended session with these tries, written directly
+  async function endedSession(tries, { status = "completed", currentAyah = 4, c = child } = {}) {
+    const saved = [];
+    for (const [ayah, decision, findings = []] of tries) {
+      const { insertedId } = await QuranAttempt.collection.insertOne({
+        familyId: c.familyId,
+        childId: c._id,
+        clientAttemptId: randomUUID(),
+        surah: 112,
+        ayah,
+        level: "beginner",
+        result: { decision, findings },
+        createdAt: new Date(),
+      });
+      saved.push({ attemptId: insertedId, ayah, decision, at: new Date() });
+    }
+    const { insertedId } = await QuranSession.collection.insertOne({
+      familyId: c.familyId,
+      childId: c._id,
+      surah: 112,
+      status,
+      currentAyah,
+      startedAt: new Date(),
+      deadlineAt: new Date(),
+      endedAt: new Date(),
+      tries: saved,
+      notesMadeAt: null,
+    });
+    return { sessionId: insertedId, attempts: saved.map((s) => s.attemptId) };
+  }
+
+  const notes = (who = teacher, status = "open") =>
+    api(`/teacher/notes?status=${status}`, { token: who.token });
+  const decide = (id, decision, who = teacher) =>
+    api(`/teacher/notes/${id}/decision`, { method: "POST", token: who.token, body: { decision } });
+
+  it("the job makes each ended session's notes once", async () => {
+    await endedSession([
+      [1, "accepted"],
+      [2, "uncertain"],
+      [3, "accepted"],
+    ]);
+    await endedSession([[1, "error"]], { status: "incomplete", currentAyah: 1 });
+    // An active session gets no notes yet, even with an uncertain ayah
+    const { insertedId: activeId } = await QuranSession.collection.insertOne({
+      familyId: child.familyId,
+      childId: child._id,
+      surah: 113,
+      status: "active",
+      currentAyah: 1,
+      startedAt: new Date(),
+      deadlineAt: new Date(Date.now() + 600000),
+      tries: [
+        {
+          attemptId: new mongoose.Types.ObjectId(),
+          ayah: 1,
+          decision: "uncertain",
+          at: new Date(),
+        },
+      ],
+      notesMadeAt: null,
+    });
+
+    assert.equal(await makeSessionNotes({ percent: 0 }), 2);
+    assert.equal(await QuranSession.countDocuments({ notesMadeAt: null }), 1);
+    assert.equal((await QuranSession.findById(activeId)).notesMadeAt, null);
+    assert.equal(await makeSessionNotes({ percent: 0 }), 0);
+    const made = await TeacherNote.find({}).sort({ source: 1 }).lean();
+    assert.deepEqual(
+      made.map((n) => [n.source, n.ayah]),
+      [
+        ["incomplete_session", 1],
+        ["uncertain_ayah", 2],
+      ],
+    );
+  });
+
+  it("the review sample sends accepted ayat too", async () => {
+    await endedSession([
+      [1, "accepted"],
+      [2, "accepted"],
+    ]);
+    assert.equal(await makeSessionNotes({ percent: 100 }), 2);
+    assert.ok((await TeacherNote.find({}).lean()).every((n) => n.source === "review_sample"));
+  });
+
+  it("the teacher reads the open notes of their children, with codes only", async () => {
+    const finding = { wordIndex: 2, category: "tajweed", code: "ERR_TAJ_GHUNNAH", confidence: 0.5 };
+    await endedSession([[2, "uncertain", [finding]]]);
+    await makeSessionNotes({ percent: 0 });
+
+    const list = await notes();
+    assert.equal(list.status, 200);
+    assert.equal(list.json.notes.length, 1);
+    const [note] = list.json.notes;
+    assert.equal(note.source, "uncertain_ayah");
+    assert.deepEqual(note.decisions, ["correct", "needs_practice"]);
+    assert.equal(note.child.dateOfBirth, undefined);
+
+    const one = await api(`/teacher/notes/${note.id}`, { token: teacher.token });
+    assert.deepEqual(one.json.note.findings, [
+      { wordIndex: 2, category: "tajweed", code: "ERR_TAJ_GHUNNAH" },
+    ]);
+  });
+
+  it("deciding closes the note once, is audited, and overrides the model", async () => {
+    const finding = { wordIndex: 3, category: "memorization", code: "ERR_MEM_OMISSION" };
+    const { attempts } = await endedSession([[2, "uncertain", [finding]]]);
+    await makeSessionNotes({ percent: 0 });
+    const [note] = (await notes()).json.notes;
+
+    assert.equal((await decide(note.id, "noted")).status, 400);
+    const res = await decide(note.id, "needs_practice");
+    assert.equal(res.status, 200);
+    assert.equal(res.json.note.status, "closed");
+    assert.equal((await decide(note.id, "correct")).status, 409);
+
+    const attempt = await QuranAttempt.findById(attempts[0]).lean();
+    assert.equal(attempt.teacherDecision, "error");
+    assert.equal(attempt.result.decision, "uncertain"); // the model's result is kept as it was
+    const profile = await LearnerProfile.findOne({ childId: child._id }).lean();
+    assert.equal(profile.lastAyah.decision, "error");
+    assert.equal(profile.ayat[0].errors, 1);
+
+    const events = await AuditEvent.find({ action: "note.decided" }).lean();
+    assert.equal(events.length, 1);
+    assert.equal(String(events[0].actorId), teacher.id);
+
+    assert.equal((await notes()).json.notes.length, 0);
+    assert.equal((await notes(teacher, "closed")).json.notes.length, 1);
+  });
+
+  it("a teacher's correct makes an uncertain ayah accepted", async () => {
+    const { attempts } = await endedSession([[1, "uncertain"]]);
+    await makeSessionNotes({ percent: 0 });
+    const [note] = (await notes()).json.notes;
+    await decide(note.id, "correct");
+    assert.equal((await QuranAttempt.findById(attempts[0])).teacherDecision, "accepted");
+    const profile = await LearnerProfile.findOne({ childId: child._id }).lean();
+    assert.equal(profile.ayat[0].accepted, 1);
+  });
+
+  it("a session that ran out of time is only noted", async () => {
+    await endedSession([[1, "error"]], { status: "incomplete", currentAyah: 1 });
+    await makeSessionNotes({ percent: 0 });
+    const [note] = (await notes()).json.notes;
+    assert.equal((await decide(note.id, "correct")).status, 400);
+    assert.equal((await decide(note.id, "noted")).status, 200);
+  });
+
+  it("only the child's teachers, and only while assigned (security gate 2)", async () => {
+    await endedSession([[1, "uncertain"]]);
+    await makeSessionNotes({ percent: 0 });
+    const noteId = String((await TeacherNote.findOne())._id);
+
+    assert.equal((await notes(otherTeacher)).json.notes.length, 0);
+    assert.equal(
+      (await api(`/teacher/notes/${noteId}`, { token: otherTeacher.token })).status,
+      404,
+    );
+    assert.equal((await decide(noteId, "correct", otherTeacher)).status, 404);
+    assert.equal((await AuditEvent.countDocuments({ action: "access.denied" })) > 0, true);
+    assert.equal((await notes(parent)).status, 403);
+    assert.equal((await api("/teacher/notes/not-an-id", { token: teacher.token })).status, 404);
+    assert.equal((await notes(teacher, "x")).status, 400);
+    assert.equal(
+      (await api("/teacher/notes?status[$ne]=open", { token: teacher.token })).status,
+      400,
+    );
+
+    // After the assignment ends, the notes are gone for that teacher
+    const assignment = await TeacherAssignment.findOne({ teacherId: teacher.id });
+    await api(`/admin/teacher-assignments/${assignment._id}/end`, {
+      method: "PATCH",
+      token: admin.token,
+    });
+    assert.equal((await notes()).json.notes.length, 0);
+    assert.equal((await decide(noteId, "correct")).status, 404);
+    assert.equal((await TeacherNote.findById(noteId)).status, "open");
+  });
+
+  it("an unknown note is 404", async () => {
+    const id = String(new mongoose.Types.ObjectId());
+    assert.equal((await decide(id, "correct")).status, 404);
+  });
+});

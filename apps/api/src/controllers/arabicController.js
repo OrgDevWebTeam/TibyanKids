@@ -99,7 +99,7 @@ export async function completeLetter(req, res) {
   const attempt = await saveStep(child, {
     stage: "letters",
     itemCode: item.code,
-    clientAttemptId: req.body.clientAttemptId,
+    clientAttemptId: String(req.body.clientAttemptId),
     correct: true,
   });
   res.status(201).json({ status: "success", attempt: show(attempt) });
@@ -119,7 +119,7 @@ export async function answerMeaning(req, res) {
   const attempt = await saveStep(child, {
     stage: "meanings",
     itemCode: item.code,
-    clientAttemptId: req.body.clientAttemptId,
+    clientAttemptId: String(req.body.clientAttemptId),
     choice,
     correct: choice === item.answer,
   });
@@ -166,7 +166,7 @@ export async function readWord(req, res) {
     _id: attemptId,
     stage: "words",
     itemCode: item.code,
-    clientAttemptId: req.body.clientAttemptId,
+    clientAttemptId: String(req.body.clientAttemptId),
     correct: decision === "accepted",
     result: { model, modelVersion, decision, quality, processingMs },
     aiFailure: outcome.kind === "fallback" ? outcome.failure : null,

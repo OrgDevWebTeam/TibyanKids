@@ -6,6 +6,7 @@ import { startRecordingCleanup } from "./utils/recordingRemoval.js";
 import { startDailySummaries } from "./summaries/dailySummaries.js";
 import { startDailyPlans } from "./planner/dailyPlans.js";
 import { startSessionTimer } from "./quran/quranSessions.js";
+import { startSessionNotes } from "./notes/sessionNotes.js";
 
 process.on("uncaughtException", (err) => {
   if (err) {
@@ -24,6 +25,7 @@ mongoose.connect(config.databaseUrl).then(() => {
   startDailySummaries();
   startDailyPlans();
   startSessionTimer();
+  startSessionNotes();
 });
 
 const port = config.port;

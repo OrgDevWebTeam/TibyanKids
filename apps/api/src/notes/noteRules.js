@@ -1,0 +1,76 @@
+// Which teacher notes an ended Quran session gets (BE-10). Pure functions, like the session rules.
+//
+//   uncertain_ayah      every ayah the model was not sure about goes to the teacher (FR-QUR-006)
+//   incomplete_session  the session ran out of time: the teacher sees where it stopped (FR-QUR-007)
+//   review_sample       a share of the accepted ayat, so teachers also check what the model was
+//                       sure about (AP-04: a model result is always preliminary)
+import { createHmac } from "node:crypto";
+
+export const NOTE_SOURCES = ["uncertain_ayah", "incomplete_session", "review_sample"];
+export const NOTE_DECISIONS = ["correct", "needs_practice", "noted"];
+
+/** The decisions a teacher can give a note of this source. */
+export const decisionsFor = (source) =>
+  source === "incomplete_session" ? ["noted"] : ["correct", "needs_practice"];
+
+/** What a decision means for the attempt: the teacher's decision wins over the model's. */
+export const attemptDecisionFor = (decision) =>
+  ({ correct: "accepted", needs_practice: "error" })[decision] ?? null;
+
+/**
+ * True when this attempt is in the review sample. A keyed hash of the attempt id decides, so the
+ * same attempt is always in or out (a job that runs twice picks the same ones) and nobody can
+ * choose which attempts are checked.
+ */
+export function inReviewSample(attemptId, percent, key) {
+  if (percent <= 0) return false;
+  if (percent >= 100) return true;
+  const hash = createHmac("sha256", key).update(String(attemptId)).digest();
+  return hash.readUInt32BE(0) / 2 ** 32 < percent / 100;
+}
+
+/** The notes of one ended session (without ids of the family, added by the caller). */
+export function notesFor(session, { percent, key }) {
+  const notes = [];
+  const base = { sessionId: session._id, surah: session.surah };
+
+  // The last try of each ayah decides which note it gets
+  const lastTry = new Map();
+  for (const t of session.tries) lastTry.set(t.ayah, t);
+  const uncertain = new Map();
+  for (const t of session.tries) if (t.decision === "uncertain") uncertain.set(t.ayah, t);
+
+  for (const [ayah, t] of uncertain) {
+    notes.push({
+      ...base,
+      source: "uncertain_ayah",
+      ayah,
+      attemptId: t.attemptId,
+      aiDecision: "uncertain",
+    });
+  }
+  for (const [ayah, t] of lastTry) {
+    if (
+      t.decision === "accepted" &&
+      !uncertain.has(ayah) &&
+      inReviewSample(t.attemptId, percent, key)
+    ) {
+      notes.push({
+        ...base,
+        source: "review_sample",
+        ayah,
+        attemptId: t.attemptId,
+        aiDecision: "accepted",
+      });
+    }
+  }
+  if (session.status === "incomplete") {
+    notes.push({
+      ...base,
+      source: "incomplete_session",
+      ayah: session.currentAyah,
+      attemptId: null,
+    });
+  }
+  return notes.sort((a, b) => a.ayah - b.ayah || a.source.localeCompare(b.source));
+}

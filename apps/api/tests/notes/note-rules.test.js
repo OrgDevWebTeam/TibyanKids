@@ -1,0 +1,72 @@
+// Which teacher notes an ended session gets (BE-10), as pure functions
+import { describe, it } from "node:test";
+import assert from "node:assert/strict";
+import { randomBytes } from "node:crypto";
+import {
+  attemptDecisionFor,
+  decisionsFor,
+  inReviewSample,
+  notesFor,
+} from "../../src/notes/noteRules.js";
+
+const KEY = randomBytes(32);
+const t = (ayah, decision, attemptId = `${ayah}-${decision}`) => ({ ayah, decision, attemptId });
+const session = (tries, fields = {}) => ({
+  _id: "s1",
+  surah: 112,
+  status: "completed",
+  currentAyah: 4,
+  tries,
+  ...fields,
+});
+const pick = (notes) => notes.map((n) => [n.source, n.ayah, n.attemptId]);
+
+describe("teacher note rules (BE-10)", () => {
+  it("one note for each uncertain ayah, with its last uncertain attempt", () => {
+    const notes = notesFor(
+      session([t(1, "accepted"), t(2, "uncertain", "a"), t(2, "uncertain", "b"), t(3, "error")]),
+      { percent: 0, key: KEY },
+    );
+    assert.deepEqual(pick(notes), [["uncertain_ayah", 2, "b"]]);
+  });
+
+  it("a session that ran out of time gets a note where it stopped", () => {
+    const notes = notesFor(session([t(1, "error")], { status: "incomplete", currentAyah: 1 }), {
+      percent: 0,
+      key: KEY,
+    });
+    assert.deepEqual(pick(notes), [["incomplete_session", 1, null]]);
+  });
+
+  it("the review sample takes accepted ayat only, never one already sent as uncertain", () => {
+    const all = notesFor(
+      session([t(1, "accepted"), t(2, "uncertain"), t(2, "accepted"), t(3, "error")]),
+      { percent: 100, key: KEY },
+    );
+    assert.deepEqual(pick(all), [
+      ["review_sample", 1, "1-accepted"],
+      ["uncertain_ayah", 2, "2-uncertain"],
+    ]);
+    assert.equal(notesFor(session([t(1, "accepted")]), { percent: 0, key: KEY }).length, 0);
+  });
+
+  it("the sample is about the share asked for, and always the same for an attempt", () => {
+    const ids = Array.from({ length: 4000 }, (_, i) => `attempt-${i}`);
+    const share = ids.filter((id) => inReviewSample(id, 10, KEY)).length / ids.length;
+    assert.ok(share > 0.08 && share < 0.12, `share ${share}`);
+    // The same attempt is always in or always out
+    assert.ok(ids.every((id) => inReviewSample(id, 10, KEY) === inReviewSample(id, 10, KEY)));
+    // Another key picks other attempts
+    const other = randomBytes(32);
+    assert.ok(ids.some((id) => inReviewSample(id, 10, KEY) !== inReviewSample(id, 10, other)));
+  });
+
+  it("the decisions a teacher can give, and what they mean for the attempt", () => {
+    assert.deepEqual(decisionsFor("uncertain_ayah"), ["correct", "needs_practice"]);
+    assert.deepEqual(decisionsFor("review_sample"), ["correct", "needs_practice"]);
+    assert.deepEqual(decisionsFor("incomplete_session"), ["noted"]);
+    assert.equal(attemptDecisionFor("correct"), "accepted");
+    assert.equal(attemptDecisionFor("needs_practice"), "error");
+    assert.equal(attemptDecisionFor("noted"), null);
+  });
+});

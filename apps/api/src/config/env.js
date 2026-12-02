@@ -74,6 +74,8 @@ const schema = z
       .optional(),
     JITSI_APP_ID: z.string().min(1).max(100).optional(),
     JITSI_APP_SECRET: z.string().min(32, "must be at least 32 characters").optional(),
+    // The share of accepted ayat a teacher checks too, in percent (BE-10 review sample)
+    REVIEW_SAMPLE_PERCENT: z.coerce.number().int().min(0).max(100).default(10),
     // How many proxies sit in front of the API (0 = none). Needed behind a load balancer, so that
     // each client has its own rate limit instead of all sharing the proxy's address.
     TRUST_PROXY: z.coerce.number().int().min(0).max(5).default(0),
@@ -131,6 +133,7 @@ const config = Object.freeze({
   familyTimeZone: env.FAMILY_TIME_ZONE,
   weekStartsOn: env.WEEK_STARTS_ON,
   bookingMinutes: env.BOOKING_MINUTES,
+  reviewSamplePercent: env.REVIEW_SAMPLE_PERCENT,
   jitsi: env.JITSI_DOMAIN
     ? Object.freeze({
         domain: env.JITSI_DOMAIN,
