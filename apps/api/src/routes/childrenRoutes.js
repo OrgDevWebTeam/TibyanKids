@@ -31,6 +31,7 @@ import {
   getChildPhoto,
   deleteChildPhoto,
 } from "../controllers/childPhotoController.js";
+import { createRecordingLink } from "../controllers/recordingController.js";
 
 const router = Router();
 router.use(apiLimiter);
@@ -58,6 +59,8 @@ router.post(
   validate(recitationAttemptSchema),
   createRecitationAttempt,
 );
+// A short-lived token to listen to the recording of one attempt (SEC-003)
+router.post("/:id/recitation-attempts/:attemptId/recording-link", createRecordingLink);
 // The child's profile picture
 router.get("/:id/photo", getChildPhoto);
 router.put("/:id/photo", uploadLimiter, photoUpload, saveChildPhoto);

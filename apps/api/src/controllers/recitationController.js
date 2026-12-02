@@ -15,6 +15,7 @@ import ConsentRecord from "../Models/ConsentRecord.js";
 import QuranAttempt from "../Models/QuranAttempt.js";
 import { invalidInput } from "../middlewares/validate.js";
 import { findMyChild } from "../utils/findMyChild.js";
+import { keepRecording } from "../utils/childRecordings.js";
 
 // The attempt a child already saved under this id. The id comes from the request, so it is turned
 // into text and compared as a value only, never read as a query operator.
@@ -97,6 +98,10 @@ export async function createRecitationAttempt(req, res) {
       result,
       aiFailure: outcome.kind === "fallback" ? outcome.failure : null,
     });
+
+    // Only when recordings are kept (AUDIO_RETENTION_DAYS). It never throws.
+    await keepRecording(attempt, file);
+
     return res.status(201).json({ status: "success", attempt });
   } catch (error) {
     // The same recording arrived twice at the same time: the first one was saved

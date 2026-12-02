@@ -1,6 +1,7 @@
 import { z } from "zod";
 import { databaseUrlProblem } from "./envRules.js";
 import path from "node:path";
+import { audioSettingProblems } from "./audioRules.js";
 
 const schema = z
   .object({
@@ -29,6 +30,19 @@ const schema = z
     CACHE_TTL_SECONDS: z.coerce.number().int().min(0).max(3600).default(60),
     // The folder for children's profile pictures. Never serve it directly.
     UPLOAD_DIR: z.string().min(1).default("uploads"),
+    // How many days a recording is kept (SEC-006). 0 = recordings are not stored at all.
+    AUDIO_RETENTION_DAYS: z.coerce.number().int().min(0).max(365).default(0),
+    // The folder for encrypted recordings. Never serve it directly.
+    AUDIO_DIR: z.string().min(1).default("private-audio"),
+    // 32 bytes written as 64 hex characters. Encrypts the recordings (SEC-003).
+    AUDIO_ENCRYPTION_KEY: z
+      .string()
+      .regex(/^[0-9a-f]{64}$/i, "must be 64 hex characters")
+      .optional(),
+    // Signs the short-lived links to a recording
+    AUDIO_TOKEN_SECRET: z.string().min(32).optional(),
+    // How long a link to a recording works
+    AUDIO_LINK_SECONDS: z.coerce.number().int().min(30).max(900).default(300),
     // How many proxies sit in front of the API (0 = none). Needed behind a load balancer, so that
     // each client has its own rate limit instead of all sharing the proxy's address.
     TRUST_PROXY: z.coerce.number().int().min(0).max(5).default(0),
@@ -37,6 +51,10 @@ const schema = z
   .superRefine((env, ctx) => {
     const problem = databaseUrlProblem(env.NODE_ENV, env.DATABASE);
     if (problem) ctx.addIssue({ code: "custom", path: ["DATABASE"], message: problem });
+
+    for (const { setting, message } of audioSettingProblems(env)) {
+      ctx.addIssue({ code: "custom", path: [setting], message });
+    }
   });
 
 const result = schema.safeParse(process.env);
@@ -66,6 +84,11 @@ const config = Object.freeze({
   cacheTtlSeconds: env.CACHE_TTL_SECONDS,
   trustProxy: env.TRUST_PROXY,
   uploadDir: path.resolve(env.UPLOAD_DIR),
+  audioRetentionDays: env.AUDIO_RETENTION_DAYS,
+  audioDir: path.resolve(env.AUDIO_DIR),
+  audioEncryptionKey: env.AUDIO_ENCRYPTION_KEY,
+  audioTokenSecret: env.AUDIO_TOKEN_SECRET,
+  audioLinkSeconds: env.AUDIO_LINK_SECONDS,
 });
 
 export default config;
