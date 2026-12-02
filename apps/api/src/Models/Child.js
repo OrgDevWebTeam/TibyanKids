@@ -1,5 +1,5 @@
 import mongoose from "mongoose";
-import { CHILD_NAME_MAX_LENGTH, LANGUAGES } from "../constants/index.js";
+import { CHILD_NAME_MAX_LENGTH, GENDERS, LANGUAGES } from "../constants/index.js";
 
 const getAgeBand = (dob) => {
   const now = new Date();
@@ -25,6 +25,8 @@ const childSchema = new mongoose.Schema(
       required: true,
       immutable: true,
     },
+
+    gender: { type: String, enum: GENDERS },
 
     country: { type: String, trim: true, maxlength: 60 },
 

@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { CHILD_NAME_MAX_LENGTH, LANGUAGES } from "../constants/index.js";
+import { CHILD_NAME_MAX_LENGTH, GENDERS, LANGUAGES } from "../constants/index.js";
 import { countryCode, text } from "./helpers.js";
 
 const level = (label) =>
@@ -30,6 +30,9 @@ const childFields = {
       issue.input === undefined
         ? "Date of birth is required"
         : "Date of birth must look like 2018-03-15",
+  }),
+  gender: z.enum(GENDERS, {
+    error: `Gender must be one of: ${GENDERS.join(", ")}`,
   }),
   country: countryCode("Country"),
   homeLanguage: z.enum(LANGUAGES, {

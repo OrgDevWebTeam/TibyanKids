@@ -24,3 +24,5 @@ export const CHILD_PHOTO_MAX_BYTES = 500 * 1024;
 
 // The largest file a parent can upload, before it is resized
 export const CHILD_PHOTO_MAX_UPLOAD_BYTES = 8 * 1024 * 1024;
+
+export const GENDERS = ["male", "female"];
