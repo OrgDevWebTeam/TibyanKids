@@ -110,13 +110,16 @@ describe("changing the email before it is verified", () => {
       401,
     );
 
-    const p = await registerParent({ verified: false });
+    // Each try uses its own account: the per-account limit counts refused requests too
     for (const body of [
       {},
       { email: "not-an-email" },
       { email: 5 },
+      { email: { $ne: "" } },
+      { email: ["a@test.com"] },
       { email: newAddress(), name: "x" },
     ]) {
+      const p = await registerParent({ verified: false });
       const res = await api("/auth/email", { method: "PATCH", token: p.token, body });
       assert.equal(res.status, 400, JSON.stringify(body));
     }

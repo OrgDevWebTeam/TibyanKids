@@ -176,7 +176,9 @@ const EMAIL_IN_USE = "This email is already used by another account";
 // A parent who typed the wrong email can fix it before verifying. The account, its family and its
 // sign-in token stay the same: only the email changes, and a new code goes to the new address.
 export async function changeEmail(req, res) {
-  const { email } = req.body;
+  // The validation already makes it a string. String() and $eq make sure, here too, that it is
+  // only ever used as a value and never read as a query operator such as { "$ne": "" }.
+  const email = String(req.body.email);
   const user = await User.findById(req.user._id);
 
   if (user.emailVerifiedAt) {
@@ -187,7 +189,7 @@ export async function changeEmail(req, res) {
   if (user.email === email) {
     return res.status(400).json({ status: "fail", message: "This is already your email" });
   }
-  if (await User.exists({ email })) {
+  if (await User.exists({ email: { $eq: email } })) {
     return res.status(409).json({ status: "fail", message: EMAIL_IN_USE });
   }
 
