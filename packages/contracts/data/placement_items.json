@@ -1,0 +1,52 @@
+{
+  "version": "sample-0",
+  "sample": true,
+  "note": "SAMPLE questions only, to test the placement flow (BE-05). The AI team replaces them with the real test items. Format: apps/api/src/placement/placementItems.js",
+  "items": [
+    {
+      "code": "SAMPLE-QURAN-1",
+      "track": "quran",
+      "ageBands": ["6-8", "9-11", "12-14"],
+      "prompt": {
+        "ar": "ما اسم السورة الأولى في القرآن الكريم؟",
+        "en": "What is the name of the first surah of the Quran?"
+      },
+      "choices": [
+        { "id": "a", "ar": "الفاتحة", "en": "Al-Fatiha" },
+        { "id": "b", "ar": "الإخلاص", "en": "Al-Ikhlas" },
+        { "id": "c", "ar": "الناس", "en": "An-Nas" }
+      ],
+      "answer": "a"
+    },
+    {
+      "code": "SAMPLE-QURAN-2",
+      "track": "quran",
+      "ageBands": ["6-8", "9-11", "12-14"],
+      "prompt": {
+        "ar": "كم عدد آيات سورة الإخلاص؟",
+        "en": "How many ayat does Surat Al-Ikhlas have?"
+      },
+      "choices": [
+        { "id": "a", "ar": "ثلاث", "en": "3" },
+        { "id": "b", "ar": "أربع", "en": "4" },
+        { "id": "c", "ar": "سبع", "en": "7" }
+      ],
+      "answer": "b"
+    },
+    {
+      "code": "SAMPLE-ARABIC-1",
+      "track": "arabic",
+      "ageBands": ["6-8", "9-11", "12-14"],
+      "prompt": {
+        "ar": "ما اسم هذا الحرف: ب ؟",
+        "en": "What is the name of this letter: ب ?"
+      },
+      "choices": [
+        { "id": "a", "ar": "تاء", "en": "Taa" },
+        { "id": "b", "ar": "باء", "en": "Baa" },
+        { "id": "c", "ar": "ثاء", "en": "Thaa" }
+      ],
+      "answer": "b"
+    }
+  ]
+}
