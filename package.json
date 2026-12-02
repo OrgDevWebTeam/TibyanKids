@@ -22,7 +22,9 @@
     "format": "prettier --write .",
     "format:check": "prettier --check .",
     "check": "pnpm format:check && pnpm lint && pnpm typecheck && pnpm test && pnpm build",
-    "prepare": "husky"
+    "prepare": "husky",
+    "dev:all": "pnpm --filter @tibyan/api services:up && pnpm --parallel --filter @tibyan/api --filter @tibyan/web run dev",
+    "stop:all": "pnpm --filter @tibyan/api db:down"
   },
   "devDependencies": {
     "@commitlint/cli": "^19.6.0",
