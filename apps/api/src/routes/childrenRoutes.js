@@ -59,6 +59,14 @@ import { listChildSummaries } from "../controllers/notificationController.js";
 import { getLearnerProfile } from "../controllers/learnerController.js";
 import { getToday } from "../controllers/plannerController.js";
 import {
+  listArabicItems,
+  completeLetter,
+  readWord,
+  answerMeaning,
+  getArabicProgress,
+} from "../controllers/arabicController.js";
+import { arabicStepSchema, arabicMeaningSchema } from "../validations/arabicValidation.js";
+import {
   listChildTeachers,
   listChildBookings,
   createBooking,
@@ -118,6 +126,18 @@ router.post("/:id/bookings", validate(createBookingSchema), createBooking);
 router.patch("/:id/bookings/:bookingId/cancel", cancelBooking);
 // The video room of a lesson, around its time only (BE-09)
 router.post("/:id/bookings/:bookingId/room", parentRoom);
+// The Arabic track: letters, words read aloud (AI word check), meanings (BE-07)
+router.get("/:id/arabic/items", listArabicItems);
+router.get("/:id/arabic/progress", getArabicProgress);
+router.post("/:id/arabic/letters/:code/complete", validate(arabicStepSchema), completeLetter);
+router.post(
+  "/:id/arabic/words/:code/attempts",
+  uploadLimiter,
+  audioUpload,
+  validate(arabicStepSchema),
+  readWord,
+);
+router.post("/:id/arabic/meanings/:code/answer", validate(arabicMeaningSchema), answerMeaning);
 // The child's daily summaries (BE-11, FR-PAR-004)
 router.get("/:id/summaries", listChildSummaries);
 // The placement test: one per track, for the child's age band (BE-05)

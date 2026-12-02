@@ -2,8 +2,8 @@
 // Contract: docs/contracts/ai-result.md. The result is checked with the one shared zod schema
 // (packages/contracts, aiResultSchema).
 //
-// Only the attempt id, surah, ayah, level and the audio are sent: no child id, family id or name
-// crosses this boundary.
+// Only the attempt id, surah, ayah, level (or the expected word) and the audio are sent: no child
+// id, family id or name crosses this boundary.
 //
 // Every call ends in one of three outcomes, so the caller never has to handle an exception:
 //   { kind: "result", result }              the AI service answered with a valid result
@@ -19,9 +19,11 @@ export const AUDIO_ERROR_CODES = ["EMPTY_AUDIO", "DECODE_FAILED", "DECODE_TIMEOU
  * baseUrl: AI_SERVICE_URL. timeoutMs: AI_TIMEOUT_MS. fetchFn replaces fetch in tests.
  */
 export function createAiClient({ baseUrl, timeoutMs, fetchFn = fetch }) {
-  const url = new URL("/v1/recitation/analyze", baseUrl).toString();
+  const recitationUrl = new URL("/v1/recitation/analyze", baseUrl).toString();
+  const wordUrl = new URL("/v1/arabic/word", baseUrl).toString();
 
-  async function analyzeRecitation({ attemptId, surah, ayah, level, audio }) {
+  // Sends one form and turns every answer into one of the three outcomes
+  async function send(url, attemptId, fields, audio) {
     const started = Date.now();
     const fallback = (failure) => ({
       kind: "fallback",
@@ -31,9 +33,7 @@ export function createAiClient({ baseUrl, timeoutMs, fetchFn = fetch }) {
 
     const form = new FormData();
     form.set("attemptId", attemptId);
-    form.set("surah", String(surah));
-    form.set("ayah", String(ayah));
-    form.set("level", level);
+    for (const [name, value] of Object.entries(fields)) form.set(name, String(value));
     form.set("audio", new Blob([audio.buffer], { type: audio.mimeType }), "recording");
 
     let response;
@@ -73,5 +73,16 @@ export function createAiClient({ baseUrl, timeoutMs, fetchFn = fetch }) {
     return { kind: "result", result: parsed.data };
   }
 
-  return { analyzeRecitation };
+  /** One recited ayah (FR-QUR-003). */
+  const analyzeRecitation = ({ attemptId, surah, ayah, level, audio }) =>
+    send(recitationUrl, attemptId, { surah, ayah, level }, audio);
+
+  /**
+   * One read word of the Arabic words stage (FR-ARB-002). Same outcomes and the same result
+   * format; the decision is "accepted" or "uncertain", never "error" (ADR-0010 §4).
+   */
+  const checkWord = ({ attemptId, expectedWord, audio }) =>
+    send(wordUrl, attemptId, { expectedWord }, audio);
+
+  return { analyzeRecitation, checkWord };
 }
