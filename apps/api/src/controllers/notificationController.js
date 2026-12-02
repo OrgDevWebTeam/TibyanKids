@@ -1,0 +1,90 @@
+// The user's inbox (BE-11) and a child's daily summaries (FR-PAR-004)
+import mongoose from "mongoose";
+import DailySummary from "../Models/DailySummary.js";
+import Notification from "../Models/Notification.js";
+import AppError from "../utils/AppError.js";
+import { findMyChild } from "../utils/findMyChild.js";
+import { addDays, dayOf } from "../summaries/days.js";
+import config from "../config/env.js";
+import { invalidInput } from "../middlewares/validate.js";
+import { summaryRangeSchema } from "../validations/summaryValidation.js";
+
+const PAGE_SIZE = 20;
+const MAX_SUMMARY_DAYS = 31;
+
+const view = (n) => ({
+  id: n._id,
+  type: n.type,
+  title: n.title,
+  childId: n.childId,
+  summaryId: n.summaryId,
+  read: Boolean(n.readAt),
+  createdAt: n.createdAt,
+});
+
+/** The newest notifications first. `before` (a notification id) gives the next page. */
+export async function listNotifications(req, res) {
+  const filter = { userId: req.user._id };
+  const { before } = req.query;
+  if (before !== undefined) {
+    if (!mongoose.isValidObjectId(before)) throw new AppError(400, "before must be an id");
+    filter._id = { $lt: new mongoose.Types.ObjectId(String(before)) };
+  }
+
+  const found = await Notification.find(filter)
+    .sort({ _id: -1 })
+    .limit(PAGE_SIZE + 1)
+    .lean();
+  const page = found.slice(0, PAGE_SIZE);
+  const unread = await Notification.countDocuments({ userId: req.user._id, readAt: null });
+
+  res.status(200).json({
+    status: "success",
+    unread,
+    notifications: page.map(view),
+    next: found.length > PAGE_SIZE ? page.at(-1)._id : null,
+  });
+}
+
+/** Marks one of the user's own notifications as read. */
+export async function readNotification(req, res) {
+  const { id } = req.params;
+  if (!mongoose.isValidObjectId(id)) throw new AppError(404, "Notification not found");
+
+  // Only the user's own. readAt keeps the time it was first read.
+  const mine = { _id: { $eq: String(id) }, userId: req.user._id };
+  await Notification.updateOne({ ...mine, readAt: null }, { $set: { readAt: new Date() } });
+  const found = await Notification.findOne(mine).lean();
+  if (!found) throw new AppError(404, "Notification not found");
+
+  res.status(200).json({ status: "success", notification: view(found) });
+}
+
+/** A child's summaries, newest first: the last 7 days, or ?from=YYYY-MM-DD&to=YYYY-MM-DD. */
+export async function listChildSummaries(req, res) {
+  const child = await findMyChild(req);
+  if (!child) throw new AppError(404, "Child not found");
+
+  const query = summaryRangeSchema.safeParse(req.query);
+  if (!query.success) return invalidInput(res, query.error.issues);
+
+  const today = dayOf(new Date(), config.summaryTimeZone);
+  const { from = addDays(today, -7), to = today } = query.data;
+  if (from > to) throw new AppError(400, "from must not be after to");
+  if (addDays(from, MAX_SUMMARY_DAYS) < to) {
+    throw new AppError(400, `At most ${MAX_SUMMARY_DAYS} days at a time`);
+  }
+
+  const summaries = await DailySummary.find({
+    childId: child._id,
+    date: { $gte: from, $lte: to },
+  })
+    .sort({ date: -1 })
+    .select("date facts lines")
+    .lean();
+
+  res.status(200).json({
+    status: "success",
+    summaries: summaries.map(({ _id, date, facts, lines }) => ({ id: _id, date, facts, lines })),
+  });
+}

@@ -2,6 +2,7 @@ import { z } from "zod";
 import { databaseUrlProblem } from "./envRules.js";
 import path from "node:path";
 import { audioSettingProblems } from "./audioRules.js";
+import { isTimeZone } from "../summaries/days.js";
 
 const schema = z
   .object({
@@ -54,6 +55,11 @@ const schema = z
     // until the recitation's licence is confirmed (docs/ai/model-register.md): without it the API
     // serves the text and the word timings, and no audio.
     REFERENCE_AUDIO_DIR: z.string().min(1).optional(),
+    // The day of the daily summary (BE-11) is a day in this time zone, for example Asia/Amman
+    SUMMARY_TIME_ZONE: z
+      .string()
+      .default("UTC")
+      .refine(isTimeZone, "must be a time zone name such as Asia/Amman"),
     // How many proxies sit in front of the API (0 = none). Needed behind a load balancer, so that
     // each client has its own rate limit instead of all sharing the proxy's address.
     TRUST_PROXY: z.coerce.number().int().min(0).max(5).default(0),
@@ -97,6 +103,7 @@ const config = Object.freeze({
   uploadDir: path.resolve(env.UPLOAD_DIR),
   audioRetentionDays: env.AUDIO_RETENTION_DAYS,
   audioDir: path.resolve(env.AUDIO_DIR),
+  summaryTimeZone: env.SUMMARY_TIME_ZONE,
   referenceAudioDir: env.REFERENCE_AUDIO_DIR ? path.resolve(env.REFERENCE_AUDIO_DIR) : null,
   audioEncryptionKey: env.AUDIO_ENCRYPTION_KEY,
   audioTokenSecret: env.AUDIO_TOKEN_SECRET,
