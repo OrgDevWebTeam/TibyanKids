@@ -1,0 +1,54 @@
+name: E2E
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+concurrency:
+  group: e2e-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  e2e:
+    name: E2E tests
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    env:
+      NODE_ENV: development
+      PORT: 5000
+      DATABASE: mongodb://127.0.0.1:27018/tibyan_e2e?directConnection=true
+      DATABASE_PASSWORD: ci-only-not-a-secret
+      JWT_SECRET: ci-only-not-a-secret-ci-only-not-a-secret
+      JWT_EXPIRES_IN: 1d
+      CLIENT_ORIGIN: http://localhost:3000
+      AI_SERVICE_URL: http://127.0.0.1:8000
+      AUTH_RATE_LIMIT: "1000"
+      API_RATE_LIMIT: "10000"
+      UPLOAD_RATE_LIMIT: "1000"
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      # Shared packages must be built before the API imports them.
+      - run: pnpm build
+      - run: pnpm --filter @tibyan/web exec playwright install --with-deps chromium
+      - name: Start MongoDB (single-node replica set)
+        run: pnpm --filter @tibyan/api db:up
+      - run: pnpm --filter @tibyan/web test:e2e
+      - uses: actions/upload-artifact@v4
+        if: ${{ !cancelled() }}
+        with:
+          name: playwright-report
+          path: apps/web/playwright-report
+          retention-days: 7
+      - name: Stop MongoDB
+        if: always()
+        run: pnpm --filter @tibyan/api db:down
