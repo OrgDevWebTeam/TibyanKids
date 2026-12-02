@@ -72,7 +72,7 @@ export async function createBooking(req, res) {
   const child = await myActiveChild(req);
   const teacherId = String(req.body.teacherId);
   const slot = {
-    weekday: req.body.weekday,
+    weekday: Number(req.body.weekday),
     start: toMinute(req.body.start),
     minutes: config.bookingMinutes,
   };

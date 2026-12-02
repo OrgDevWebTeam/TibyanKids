@@ -1,0 +1,223 @@
+// The Quran session engine (BE-02): a surah completed through the API with saved AI results
+import { describe, it, before, after, beforeEach } from "node:test";
+import assert from "node:assert/strict";
+import { randomUUID } from "node:crypto";
+import { startTestApp, stopTestApp, api, registerParent, createChild } from "../helpers/api.js";
+import Child from "../../src/Models/Child.js";
+import Notification from "../../src/Models/Notification.js";
+import QuranAttempt from "../../src/Models/QuranAttempt.js";
+import QuranSession from "../../src/Models/QuranSession.js";
+import { endTimedOutSessions } from "../../src/quran/quranSessions.js";
+
+describe("Quran sessions (BE-02)", () => {
+  let parent;
+  let other;
+  let child;
+
+  before(async () => {
+    await startTestApp();
+    await QuranSession.init();
+    await Notification.init();
+    parent = await registerParent();
+    other = await registerParent();
+  });
+  after(stopTestApp);
+
+  beforeEach(async () => {
+    for (const Model of [QuranSession, QuranAttempt, Notification]) await Model.deleteMany({});
+    child = await activeChild(parent);
+  });
+
+  async function activeChild(owner) {
+    const made = await createChild(owner.token);
+    const res = await api("/consents", {
+      method: "POST",
+      token: owner.token,
+      body: { childId: made.id, status: "granted", policyVersion: "v1" },
+    });
+    assert.equal(res.status, 201);
+    return Child.findById(made.id);
+  }
+
+  // A saved attempt with its saved AI result, as the upload endpoint leaves it
+  async function saved(surah, ayah, decision, { owner = child, createdAt = new Date() } = {}) {
+    const { insertedId } = await QuranAttempt.collection.insertOne({
+      familyId: owner.familyId,
+      childId: owner._id,
+      clientAttemptId: randomUUID(),
+      surah,
+      ayah,
+      level: "beginner",
+      result: { decision, findings: [] },
+      createdAt,
+    });
+    return String(insertedId);
+  }
+
+  const base = (c = child) => `/children/${c._id}/quran-sessions`;
+  const start = (surah = 112, owner = parent, c = child) =>
+    api(base(c), { method: "POST", token: owner.token, body: { surah } });
+  const count = (sessionId, attemptId, owner = parent, c = child) =>
+    api(`${base(c)}/${sessionId}/attempts`, {
+      method: "POST",
+      token: owner.token,
+      body: { attemptId },
+    });
+  const current = (owner = parent, c = child) => api(`${base(c)}/current`, { token: owner.token });
+  // Moves the session's clock back, as if it had started this many minutes ago
+  const startedAgo = (id, minutes) => {
+    const startedAt = new Date(Date.now() - minutes * 60 * 1000);
+    return QuranSession.collection.updateOne(
+      { _id: QuranSession.castObject({ _id: id })._id },
+      { $set: { startedAt, deadlineAt: new Date(startedAt.getTime() + 10 * 60 * 1000) } },
+    );
+  };
+
+  it("completes a surah ayah by ayah with saved results", async () => {
+    const started = await start(112);
+    assert.equal(started.status, 201);
+    const { session } = started.json;
+    assert.equal(session.status, "active");
+    assert.equal(session.currentAyah, 1);
+    assert.equal(session.ayatInSurah, 4);
+    assert.ok(session.secondsLeft > 590 && session.secondsLeft <= 600);
+
+    let last;
+    for (const [ayah, decision] of [
+      [1, "accepted"],
+      [2, "error"], // stays
+      [2, "accepted"],
+      [3, "uncertain"], // moves on, for the teacher
+      [4, "accepted"],
+    ]) {
+      last = await count(session.id, await saved(112, ayah, decision));
+      assert.equal(last.status, 200);
+    }
+    assert.equal(last.json.session.status, "completed");
+    assert.ok(last.json.session.endedAt);
+    assert.equal(last.json.session.tries.length, 5);
+    assert.deepEqual(last.json.session.forTeacher, [3]);
+    assert.equal((await current()).json.session, null);
+  });
+
+  it("does not move on after an error", async () => {
+    const { session } = (await start()).json;
+    const res = await count(session.id, await saved(112, 1, "error"));
+    assert.equal(res.json.decision, "error");
+    assert.equal(res.json.session.currentAyah, 1);
+    assert.equal(res.json.session.status, "active");
+  });
+
+  it("refuses an attempt for another ayah, from before the session, or counted twice", async () => {
+    const before = await saved(112, 1, "accepted", { createdAt: new Date(Date.now() - 60000) });
+    const { session } = (await start()).json;
+
+    assert.equal((await count(session.id, await saved(112, 2, "accepted"))).status, 409);
+    assert.equal((await count(session.id, await saved(113, 1, "accepted"))).status, 409);
+    assert.equal((await count(session.id, before)).json.error, "before_session");
+
+    const once = await saved(112, 1, "error");
+    assert.equal((await count(session.id, once)).status, 200);
+    assert.equal((await count(session.id, once)).json.error, "already_counted");
+  });
+
+  it("counts one of two attempts sent at the same moment", async () => {
+    const { session } = (await start()).json;
+    const [a, b] = [await saved(112, 1, "accepted"), await saved(112, 1, "accepted")];
+    const answers = await Promise.all([count(session.id, a), count(session.id, b)]);
+    assert.deepEqual(answers.map((r) => r.status).sort(), [200, 409]);
+    const stored = await QuranSession.findById(session.id);
+    assert.equal(stored.currentAyah, 2);
+    assert.equal(stored.tries.length, 1);
+  });
+
+  it("counts the same error attempt once, even sent twice at the same moment", async () => {
+    const { session } = (await start()).json;
+    const wrong = await saved(112, 1, "error");
+    const answers = await Promise.all([count(session.id, wrong), count(session.id, wrong)]);
+    assert.deepEqual(answers.map((r) => r.status).sort(), [200, 409]);
+    assert.equal((await QuranSession.findById(session.id)).tries.length, 1);
+  });
+
+  it("is incomplete after 10 minutes, tells the parent once, and resumes there", async () => {
+    const { session } = (await start()).json;
+    await count(session.id, await saved(112, 1, "accepted"));
+    await startedAgo(session.id, 11);
+
+    // Nothing counts any more
+    const late = await count(session.id, await saved(112, 2, "accepted"));
+    assert.equal(late.json.error, "session_ended");
+    const stored = await QuranSession.findById(session.id);
+    assert.equal(stored.status, "incomplete");
+    assert.equal(stored.currentAyah, 2);
+
+    const notices = await Notification.find({ sessionId: session.id }).lean();
+    assert.equal(notices.length, 1);
+    assert.equal(notices[0].type, "quran_session_incomplete");
+    assert.equal(String(notices[0].userId), parent.userId);
+    assert.equal(await endTimedOutSessions(), 0);
+
+    // The next session of this surah resumes from ayah 2
+    const resumed = await start();
+    assert.equal(resumed.status, 201);
+    assert.equal(resumed.json.session.currentAyah, 2);
+    assert.equal(resumed.json.session.resumedFrom, session.id);
+  });
+
+  it("the timer job ends sessions nobody touches", async () => {
+    const { session } = (await start()).json;
+    const second = await activeChild(parent);
+    const another = (await start(113, parent, second)).json.session;
+    await startedAgo(session.id, 10);
+
+    assert.equal(await endTimedOutSessions(), 1);
+    assert.equal((await QuranSession.findById(session.id)).status, "incomplete");
+    assert.equal((await QuranSession.findById(another.id)).status, "active");
+    assert.equal((await current()).json.session, null);
+  });
+
+  it("reading the current session after the deadline ends it", async () => {
+    const { session } = (await start()).json;
+    await startedAgo(session.id, 12);
+    assert.equal((await current()).json.session, null);
+    assert.equal((await QuranSession.findById(session.id)).status, "incomplete");
+  });
+
+  it("starts over after a completed surah", async () => {
+    const { session } = (await start(112)).json;
+    for (const ayah of [1, 2, 3, 4]) await count(session.id, await saved(112, ayah, "accepted"));
+    const again = await start(112);
+    assert.equal(again.json.session.currentAyah, 1);
+    assert.equal(again.json.session.resumedFrom, null);
+  });
+
+  it("one active session per child", async () => {
+    const answers = await Promise.all([start(112), start(112), start(112)]);
+    assert.ok(answers.every((r) => [200, 201].includes(r.status)));
+    assert.equal(new Set(answers.map((r) => r.json.session.id)).size, 1);
+    assert.equal((await start(113)).status, 409);
+    assert.equal(await QuranSession.countDocuments({ childId: child._id }), 1);
+  });
+
+  it("checks the surah, the consent and the family", async () => {
+    assert.equal((await start(2)).status, 400);
+    assert.equal((await start("112")).status, 400);
+
+    const waiting = await createChild(parent.token);
+    const res = await api(`/children/${waiting.id}/quran-sessions`, {
+      method: "POST",
+      token: parent.token,
+      body: { surah: 112 },
+    });
+    assert.equal(res.status, 403);
+
+    const { session } = (await start()).json;
+    assert.equal((await start(112, other)).status, 404);
+    assert.equal((await current(other)).status, 404);
+    // Another family's attempt cannot be counted, even in a session of theirs
+    const theirChild = await activeChild(other);
+    const theirs = await saved(112, 1, "accepted", { owner: theirChild });
+    assert.equal((await count(session.id, theirs)).status, 404);
+    assert.equal((await count(session.id, await saved(112, 1, "accepted"), other)).status, 404);
+  });
+});

@@ -66,6 +66,14 @@ const schema = z
     // The length of a weekly lesson with a teacher, in minutes (BE-08). Lessons start on a multiple
     // of it, so two lessons of one teacher can never overlap.
     BOOKING_MINUTES: z.coerce.number().int().min(15).max(120).multipleOf(15).default(30),
+    // The video room of a weekly lesson (BE-09): a Jitsi server with token login. All three or none;
+    // without them the room routes answer 503.
+    JITSI_DOMAIN: z
+      .string()
+      .regex(/^[a-z0-9.-]+(:\d+)?$/i, "must be a host name such as meet.example.com")
+      .optional(),
+    JITSI_APP_ID: z.string().min(1).max(100).optional(),
+    JITSI_APP_SECRET: z.string().min(32, "must be at least 32 characters").optional(),
     // How many proxies sit in front of the API (0 = none). Needed behind a load balancer, so that
     // each client has its own rate limit instead of all sharing the proxy's address.
     TRUST_PROXY: z.coerce.number().int().min(0).max(5).default(0),
@@ -74,6 +82,17 @@ const schema = z
   .superRefine((env, ctx) => {
     const problem = databaseUrlProblem(env.NODE_ENV, env.DATABASE);
     if (problem) ctx.addIssue({ code: "custom", path: ["DATABASE"], message: problem });
+
+    const jitsi = ["JITSI_DOMAIN", "JITSI_APP_ID", "JITSI_APP_SECRET"];
+    if (jitsi.some((name) => env[name]) && !jitsi.every((name) => env[name])) {
+      for (const name of jitsi.filter((n) => !env[n])) {
+        ctx.addIssue({
+          code: "custom",
+          path: [name],
+          message: "set all three Jitsi settings or none",
+        });
+      }
+    }
 
     for (const { setting, message } of audioSettingProblems(env)) {
       ctx.addIssue({ code: "custom", path: [setting], message });
@@ -112,6 +131,13 @@ const config = Object.freeze({
   familyTimeZone: env.FAMILY_TIME_ZONE,
   weekStartsOn: env.WEEK_STARTS_ON,
   bookingMinutes: env.BOOKING_MINUTES,
+  jitsi: env.JITSI_DOMAIN
+    ? Object.freeze({
+        domain: env.JITSI_DOMAIN,
+        appId: env.JITSI_APP_ID,
+        appSecret: env.JITSI_APP_SECRET,
+      })
+    : null,
   referenceAudioDir: env.REFERENCE_AUDIO_DIR ? path.resolve(env.REFERENCE_AUDIO_DIR) : null,
   audioEncryptionKey: env.AUDIO_ENCRYPTION_KEY,
   audioTokenSecret: env.AUDIO_TOKEN_SECRET,

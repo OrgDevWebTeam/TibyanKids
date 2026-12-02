@@ -1,0 +1,76 @@
+import mongoose from "mongoose";
+import { AI_DECISIONS } from "@tibyan/contracts";
+import { SESSION_STATES } from "../quran/sessionRules.js";
+import { assertChildInFamily } from "../utils/assertChildInFamily.js";
+
+// One sitting of a child reciting a surah (BE-02). The rules are in src/quran/sessionRules.js.
+// Only ids, numbers and decisions: the audio and the findings stay with the attempts.
+const trySchema = new mongoose.Schema(
+  {
+    attemptId: { type: mongoose.Schema.Types.ObjectId, ref: "QuranAttempt", required: true },
+    ayah: { type: Number, required: true },
+    decision: { type: String, enum: AI_DECISIONS, required: true },
+    at: { type: Date, required: true },
+  },
+  { _id: false },
+);
+
+const quranSessionSchema = new mongoose.Schema(
+  {
+    familyId: {
+      type: mongoose.Schema.Types.ObjectId,
+      ref: "Family",
+      required: true,
+      immutable: true,
+    },
+
+    childId: {
+      type: mongoose.Schema.Types.ObjectId,
+      ref: "Child",
+      required: true,
+      immutable: true,
+    },
+
+    surah: { type: Number, required: true, immutable: true },
+
+    status: { type: String, enum: SESSION_STATES, default: "active" },
+
+    // The ayah the child is on. Never goes back.
+    currentAyah: { type: Number, min: 1, required: true },
+
+    startedAt: { type: Date, required: true, immutable: true },
+
+    // startedAt + 10 minutes (FR-QUR-007)
+    deadlineAt: { type: Date, required: true, immutable: true },
+
+    endedAt: { type: Date, default: null },
+
+    // The incomplete session this one continues, if any
+    resumedFrom: {
+      type: mongoose.Schema.Types.ObjectId,
+      ref: "QuranSession",
+      default: null,
+      immutable: true,
+    },
+
+    // Every attempt counted in this session, in order
+    tries: [trySchema],
+  },
+  { timestamps: true },
+);
+
+quranSessionSchema.pre("validate", async function () {
+  await assertChildInFamily(this, { requireActive: true });
+});
+
+// One active session per child, even when the app asks to start twice at the same moment
+quranSessionSchema.index(
+  { childId: 1 },
+  { unique: true, partialFilterExpression: { status: "active" } },
+);
+quranSessionSchema.index({ childId: 1, surah: 1, createdAt: -1 });
+// For the job that ends the sessions whose time is over
+quranSessionSchema.index({ status: 1, deadlineAt: 1 });
+
+const QuranSession = mongoose.model("QuranSession", quranSessionSchema);
+export default QuranSession;

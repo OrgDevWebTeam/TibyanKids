@@ -20,7 +20,16 @@ import { apiLimiter, uploadLimiter } from "../middlewares/rateLimiter.js";
 import audioUpload from "../middlewares/audioUpload.js";
 import { createRecitationAttempt } from "../controllers/recitationController.js";
 import { getGrowth } from "../controllers/growthController.js";
-import { recitationAttemptSchema } from "../validations/recitationValidation.js";
+import {
+  recitationAttemptSchema,
+  startSessionSchema,
+  countAttemptSchema,
+} from "../validations/recitationValidation.js";
+import {
+  startSession,
+  getCurrentSession,
+  countAttempt,
+} from "../controllers/quranSessionController.js";
 import {
   listChildTasks,
   observeChildTask,
@@ -56,6 +65,7 @@ import {
   cancelBooking,
 } from "../controllers/bookingController.js";
 import { createBookingSchema } from "../validations/teacherValidation.js";
+import { parentRoom } from "../controllers/lessonRoomController.js";
 
 const router = Router();
 router.use(apiLimiter);
@@ -83,6 +93,10 @@ router.post(
   validate(recitationAttemptSchema),
   createRecitationAttempt,
 );
+// A Quran session: a surah ayah by ayah, 10 minutes at most, with saved attempts (BE-02)
+router.post("/:id/quran-sessions", validate(startSessionSchema), startSession);
+router.get("/:id/quran-sessions/current", getCurrentSession);
+router.post("/:id/quran-sessions/:sessionId/attempts", validate(countAttemptSchema), countAttempt);
 // A short-lived token to listen to the recording of one attempt (SEC-003)
 router.post("/:id/recitation-attempts/:attemptId/recording-link", createRecordingLink);
 // The child's profile picture
@@ -102,6 +116,8 @@ router.get("/:id/teachers", listChildTeachers);
 router.get("/:id/bookings", listChildBookings);
 router.post("/:id/bookings", validate(createBookingSchema), createBooking);
 router.patch("/:id/bookings/:bookingId/cancel", cancelBooking);
+// The video room of a lesson, around its time only (BE-09)
+router.post("/:id/bookings/:bookingId/room", parentRoom);
 // The child's daily summaries (BE-11, FR-PAR-004)
 router.get("/:id/summaries", listChildSummaries);
 // The placement test: one per track, for the child's age band (BE-05)

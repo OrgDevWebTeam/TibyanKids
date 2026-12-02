@@ -18,6 +18,7 @@ const view = (n) => ({
   title: n.title,
   childId: n.childId,
   summaryId: n.summaryId,
+  sessionId: n.sessionId,
   read: Boolean(n.readAt),
   createdAt: n.createdAt,
 });
