@@ -29,6 +29,24 @@ describe("audio settings (SEC-003, SEC-006)", () => {
     ]);
   });
 
+  it("needs a bucket and a region for s3, even when nothing new is stored", () => {
+    for (const days of [30, 0]) {
+      const problems = settingsWithProblems({ AUDIO_STORE: "s3", AUDIO_RETENTION_DAYS: days });
+      assert.deepEqual(problems, ["AUDIO_S3_BUCKET", "AUDIO_S3_REGION"]);
+    }
+
+    const bucket = { AUDIO_S3_BUCKET: "recordings", AUDIO_S3_REGION: "eu-central-1" };
+    assert.deepEqual(settingsWithProblems({ AUDIO_STORE: "s3", ...bucket }), []);
+  });
+
+  it("refuses the server's own folder in production", () => {
+    assert.deepEqual(settingsWithProblems({ NODE_ENV: "production", AUDIO_STORE: "local" }), [
+      "AUDIO_STORE",
+    ]);
+    const nothingStored = { NODE_ENV: "production", AUDIO_RETENTION_DAYS: 0 };
+    assert.deepEqual(settingsWithProblems(nothingStored), []);
+  });
+
   it("refuses the login secret as the audio secret", () => {
     assert.deepEqual(settingsWithProblems({ AUDIO_TOKEN_SECRET: complete.JWT_SECRET }), [
       "AUDIO_TOKEN_SECRET",

@@ -43,6 +43,13 @@ const schema = z
     AUDIO_TOKEN_SECRET: z.string().min(32).optional(),
     // How long a link to a recording works
     AUDIO_LINK_SECONDS: z.coerce.number().int().min(30).max(900).default(300),
+    // Where the encrypted recordings are kept: the folder AUDIO_DIR on this server, or a bucket
+    AUDIO_STORE: z.enum(["local", "s3"]).default("local"),
+    // The bucket and its region. The access keys are read by the AWS SDK itself (AWS_ACCESS_KEY_ID).
+    AUDIO_S3_BUCKET: z.string().min(1).optional(),
+    AUDIO_S3_REGION: z.string().min(1).optional(),
+    // Only for a provider other than AWS, or an S3 server on this computer
+    AUDIO_S3_ENDPOINT: z.string().url().optional(),
     // How many proxies sit in front of the API (0 = none). Needed behind a load balancer, so that
     // each client has its own rate limit instead of all sharing the proxy's address.
     TRUST_PROXY: z.coerce.number().int().min(0).max(5).default(0),
@@ -89,6 +96,10 @@ const config = Object.freeze({
   audioEncryptionKey: env.AUDIO_ENCRYPTION_KEY,
   audioTokenSecret: env.AUDIO_TOKEN_SECRET,
   audioLinkSeconds: env.AUDIO_LINK_SECONDS,
+  audioStore: env.AUDIO_STORE,
+  audioS3Bucket: env.AUDIO_S3_BUCKET,
+  audioS3Region: env.AUDIO_S3_REGION,
+  audioS3Endpoint: env.AUDIO_S3_ENDPOINT,
 });
 
 export default config;

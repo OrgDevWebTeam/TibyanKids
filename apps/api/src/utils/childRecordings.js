@@ -5,14 +5,25 @@ import { createAudioCipher } from "./audioCipher.js";
 import { audioExpiryFor } from "./audioExpiry.js";
 import { createAudioStorage } from "./audioStorage.js";
 import { createLocalObjectStore } from "./localObjectStore.js";
+import { createS3ObjectStore } from "./s3ObjectStore.js";
 import { createAudioTokens } from "./audioToken.js";
 
 // New recordings are kept only when a retention time is set
 export const keepsRecordings = config.audioRetentionDays > 0;
 
+// Where the encrypted files are: a bucket (AUDIO_STORE=s3), or the folder AUDIO_DIR on this server
+const store =
+  config.audioStore === "s3"
+    ? createS3ObjectStore({
+        bucket: config.audioS3Bucket,
+        region: config.audioS3Region,
+        endpoint: config.audioS3Endpoint,
+      })
+    : createLocalObjectStore(config.audioDir);
+
 // Where the app keeps recordings. Without a cipher it can still delete old ones.
 export const audioStorage = createAudioStorage({
-  store: createLocalObjectStore(config.audioDir),
+  store,
   cipher: keepsRecordings ? createAudioCipher(config.audioEncryptionKey) : null,
 });
 
