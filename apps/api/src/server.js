@@ -2,6 +2,8 @@ import mongoose from "mongoose";
 import dns from "node:dns";
 import app from "./app.js";
 import config from "./config/env.js";
+import { startRecordingCleanup } from "./utils/recordingRemoval.js";
+import { startDailySummaries } from "./summaries/dailySummaries.js";
 
 process.on("uncaughtException", (err) => {
   if (err) {
@@ -14,7 +16,11 @@ process.on("uncaughtException", (err) => {
 });
 
 dns.setServers(["8.8.8.8", "1.1.1.1"]);
-mongoose.connect(config.databaseUrl).then(() => console.log("CONNECTED TO DB ✅"));
+mongoose.connect(config.databaseUrl).then(() => {
+  console.log("CONNECTED TO DB ✅");
+  startRecordingCleanup();
+  startDailySummaries();
+});
 
 const port = config.port;
 const server = app.listen(port, () => {

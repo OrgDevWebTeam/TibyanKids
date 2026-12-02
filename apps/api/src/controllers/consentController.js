@@ -5,6 +5,7 @@ import AppError from "../utils/AppError.js";
 import { recordAudit } from "../utils/audit.js";
 import { auditIfOtherFamily } from "../utils/auditCrossFamily.js";
 import { discardChildPhoto } from "../utils/childPhotos.js";
+import { discardChildRecordings } from "../utils/recordingRemoval.js";
 
 export async function createConsent(req, res) {
   const { childId, status, policyVersion } = req.body;
@@ -69,7 +70,10 @@ export async function createConsent(req, res) {
   }
 
   // After the transaction: a deleted file cannot be brought back if the transaction is cancelled
-  if (status === "withdrawn") await discardChildPhoto(child._id);
+  if (status === "withdrawn") {
+    await discardChildPhoto(child._id);
+    await discardChildRecordings(child._id);
+  }
 
   res.status(201).json({
     status: "success",

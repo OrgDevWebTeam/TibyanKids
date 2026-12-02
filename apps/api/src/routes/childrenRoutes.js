@@ -4,7 +4,11 @@ import authorize from "../middlewares/authorize.js";
 import loadFamily from "../middlewares/loadFamily.js";
 import requireVerifiedEmail from "../middlewares/requireVerifiedEmail.js";
 import validate from "../middlewares/validate.js";
-import { createChildSchema, updateChildSchema } from "../validations/childValidation.js";
+import {
+  createChildSchema,
+  updateChildSchema,
+  childPinSchema,
+} from "../validations/childValidation.js";
 import {
   createChild,
   listChildren,
@@ -31,6 +35,18 @@ import {
   getChildPhoto,
   deleteChildPhoto,
 } from "../controllers/childPhotoController.js";
+import { createRecordingLink } from "../controllers/recordingController.js";
+import { setChildPin, removeChildPin, verifyChildPin } from "../controllers/childPinController.js";
+import {
+  getPlacements,
+  startPlacement,
+  answerPlacement,
+} from "../controllers/placementController.js";
+import {
+  startPlacementSchema,
+  placementAnswersSchema,
+} from "../validations/placementValidation.js";
+import { listChildSummaries } from "../controllers/notificationController.js";
 
 const router = Router();
 router.use(apiLimiter);
@@ -58,9 +74,25 @@ router.post(
   validate(recitationAttemptSchema),
   createRecitationAttempt,
 );
+// A short-lived token to listen to the recording of one attempt (SEC-003)
+router.post("/:id/recitation-attempts/:attemptId/recording-link", createRecordingLink);
 // The child's profile picture
 router.get("/:id/photo", getChildPhoto);
 router.put("/:id/photo", uploadLimiter, photoUpload, saveChildPhoto);
 router.delete("/:id/photo", deleteChildPhoto);
+// The child's PIN for the profile picker (FR-AUTH-002)
+router.put("/:id/pin", validate(childPinSchema), setChildPin);
+router.delete("/:id/pin", removeChildPin);
+router.post("/:id/pin/verify", validate(childPinSchema), verifyChildPin);
+// The child's daily summaries (BE-11, FR-PAR-004)
+router.get("/:id/summaries", listChildSummaries);
+// The placement test: one per track, for the child's age band (BE-05)
+router.get("/:id/placement", getPlacements);
+router.post("/:id/placement", validate(startPlacementSchema), startPlacement);
+router.post(
+  "/:id/placement/:assessmentId/answers",
+  validate(placementAnswersSchema),
+  answerPlacement,
+);
 
 export default router;

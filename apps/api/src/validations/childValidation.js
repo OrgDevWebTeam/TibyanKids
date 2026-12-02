@@ -1,5 +1,10 @@
 import { z } from "zod";
-import { CHILD_NAME_MAX_LENGTH, GENDERS, LANGUAGES } from "../constants/index.js";
+import {
+  CHILD_NAME_MAX_LENGTH,
+  CHILD_NICKNAME_MAX_LENGTH,
+  GENDERS,
+  LANGUAGES,
+} from "../constants/index.js";
 import { countryCode, text } from "./helpers.js";
 
 const level = (label) =>
@@ -25,6 +30,13 @@ const childFields = {
     .trim()
     .min(1, "Name is required")
     .max(CHILD_NAME_MAX_LENGTH, `Name must be at most ${CHILD_NAME_MAX_LENGTH} characters`),
+  nickname: text("Nickname")
+    .trim()
+    .min(1, "Nickname cannot be empty")
+    .max(
+      CHILD_NICKNAME_MAX_LENGTH,
+      `Nickname must be at most ${CHILD_NICKNAME_MAX_LENGTH} characters`,
+    ),
   dateOfBirth: z.iso.date({
     error: (issue) =>
       issue.input === undefined
@@ -46,6 +58,13 @@ const childFields = {
     .trim()
     .max(200, "Preferred schedule must be at most 200 characters"),
 };
+
+// Exactly 4 digits, as text so "0042" keeps its zeros. The web app's PIN pad has 4 (CHILD_PIN_LENGTH).
+export const childPinSchema = z
+  .object({
+    pin: z.string({ error: "PIN is required" }).regex(/^[0-9]{4}$/, "The PIN must be 4 digits"),
+  })
+  .strict();
 
 export const createChildSchema = z
   .object(childFields)

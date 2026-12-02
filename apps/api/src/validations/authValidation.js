@@ -2,16 +2,18 @@ import { z } from "zod";
 import { USER_NAME_MAX_LENGTH } from "../constants/index.js";
 import { countryCode, text } from "./helpers.js";
 
+const email = text("Email")
+  .trim()
+  .toLowerCase()
+  .email("Email is not valid")
+  .max(254, "Email is too long");
+
 export const registerSchema = z.object({
   name: text("Name")
     .trim()
     .min(1, "Name is required")
     .max(USER_NAME_MAX_LENGTH, `Name must be at most ${USER_NAME_MAX_LENGTH} characters`),
-  email: text("Email")
-    .trim()
-    .toLowerCase()
-    .email("Email is not valid")
-    .max(254, "Email is too long"),
+  email,
   password: text("Password")
     .min(6, "Password must be at least 6 characters")
     .max(72, "Password must be at most 72 characters")
@@ -31,8 +33,10 @@ export const loginSchema = z.object({
   password: text("Password").min(1, "Password is required").max(72),
 });
 
-export const verifyEmailSchema = z
+export const verifyEmailCodeSchema = z
   .object({
-    token: z.string().regex(/^[a-f0-9]{64}$/, "Invalid verification link"),
+    code: z.string({ error: "Code is required" }).regex(/^\d{4}$/, "The code must be 4 digits"),
   })
   .strict();
+
+export const changeEmailSchema = z.object({ email }).strict();

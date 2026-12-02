@@ -1,5 +1,10 @@
 import mongoose from "mongoose";
-import { CHILD_NAME_MAX_LENGTH, GENDERS, LANGUAGES } from "../constants/index.js";
+import {
+  CHILD_NAME_MAX_LENGTH,
+  CHILD_NICKNAME_MAX_LENGTH,
+  GENDERS,
+  LANGUAGES,
+} from "../constants/index.js";
 
 const getAgeBand = (dob) => {
   const now = new Date();
@@ -16,6 +21,9 @@ const getAgeBand = (dob) => {
 const childSchema = new mongoose.Schema(
   {
     name: { type: String, required: true, trim: true, maxlength: CHILD_NAME_MAX_LENGTH },
+
+    // What the app calls the child, if the parent gives one. Optional.
+    nickname: { type: String, trim: true, maxlength: CHILD_NICKNAME_MAX_LENGTH },
 
     dateOfBirth: { type: Date, required: true },
 
@@ -46,6 +54,17 @@ const childSchema = new mongoose.Schema(
     // select: false leaves it out of queries unless they ask for it.
     photoKey: { type: String, trim: true, maxlength: 100, select: false },
 
+    // The child's PIN for opening their profile on a shared device (FR-AUTH-002). Only a bcrypt
+    // hash is kept, and it never leaves the API. pinSetAt is not secret: it gives hasPin.
+    pinHash: { type: String, select: false },
+
+    pinSetAt: { type: Date, default: null },
+
+    // Wrong PINs in a row. At 5 the profile locks until pinLockedUntil (src/utils/childPin.js).
+    pinFailedAttempts: { type: Number, min: 0, select: false },
+
+    pinLockedUntil: { type: Date, select: false },
+
     status: {
       type: String,
       enum: ["pending_consent", "active", "archived"],
@@ -54,10 +73,25 @@ const childSchema = new mongoose.Schema(
   },
   {
     timestamps: true,
-    toJSON: { virtuals: true },
+    toJSON: {
+      virtuals: true,
+      // The PIN fields never reach a response, even when a query loaded them. hasPin says enough.
+      transform: (_doc, ret) => {
+        delete ret.pinHash;
+        delete ret.pinSetAt;
+        delete ret.pinFailedAttempts;
+        delete ret.pinLockedUntil;
+        return ret;
+      },
+    },
     toObject: { virtuals: true },
   },
 );
+
+// What the profile picker needs to know: whether a PIN must be typed
+childSchema.virtual("hasPin").get(function () {
+  return Boolean(this.pinSetAt);
+});
 
 childSchema.virtual("ageBand").get(function () {
   return this.dateOfBirth ? getAgeBand(this.dateOfBirth) : undefined;

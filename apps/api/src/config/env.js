@@ -1,6 +1,8 @@
 import { z } from "zod";
 import { databaseUrlProblem } from "./envRules.js";
 import path from "node:path";
+import { audioSettingProblems } from "./audioRules.js";
+import { isTimeZone } from "../summaries/days.js";
 
 const schema = z
   .object({
@@ -29,6 +31,35 @@ const schema = z
     CACHE_TTL_SECONDS: z.coerce.number().int().min(0).max(3600).default(60),
     // The folder for children's profile pictures. Never serve it directly.
     UPLOAD_DIR: z.string().min(1).default("uploads"),
+    // How many days a recording is kept (SEC-006). 0 = recordings are not stored at all.
+    AUDIO_RETENTION_DAYS: z.coerce.number().int().min(0).max(365).default(0),
+    // The folder for encrypted recordings. Never serve it directly.
+    AUDIO_DIR: z.string().min(1).default("private-audio"),
+    // 32 bytes written as 64 hex characters. Encrypts the recordings (SEC-003).
+    AUDIO_ENCRYPTION_KEY: z
+      .string()
+      .regex(/^[0-9a-f]{64}$/i, "must be 64 hex characters")
+      .optional(),
+    // Signs the short-lived links to a recording
+    AUDIO_TOKEN_SECRET: z.string().min(32).optional(),
+    // How long a link to a recording works
+    AUDIO_LINK_SECONDS: z.coerce.number().int().min(30).max(900).default(300),
+    // Where the encrypted recordings are kept: the folder AUDIO_DIR on this server, or a bucket
+    AUDIO_STORE: z.enum(["local", "s3"]).default("local"),
+    // The bucket and its region. The access keys are read by the AWS SDK itself (AWS_ACCESS_KEY_ID).
+    AUDIO_S3_BUCKET: z.string().min(1).optional(),
+    AUDIO_S3_REGION: z.string().min(1).optional(),
+    // Only for a provider other than AWS, or an S3 server on this computer
+    AUDIO_S3_ENDPOINT: z.string().url().optional(),
+    // The folder with the reference recitation of the 25 ayat (001001.mp3 ...). Leave it empty
+    // until the recitation's licence is confirmed (docs/ai/model-register.md): without it the API
+    // serves the text and the word timings, and no audio.
+    REFERENCE_AUDIO_DIR: z.string().min(1).optional(),
+    // The day of the daily summary (BE-11) is a day in this time zone, for example Asia/Amman
+    SUMMARY_TIME_ZONE: z
+      .string()
+      .default("UTC")
+      .refine(isTimeZone, "must be a time zone name such as Asia/Amman"),
     // How many proxies sit in front of the API (0 = none). Needed behind a load balancer, so that
     // each client has its own rate limit instead of all sharing the proxy's address.
     TRUST_PROXY: z.coerce.number().int().min(0).max(5).default(0),
@@ -37,6 +68,10 @@ const schema = z
   .superRefine((env, ctx) => {
     const problem = databaseUrlProblem(env.NODE_ENV, env.DATABASE);
     if (problem) ctx.addIssue({ code: "custom", path: ["DATABASE"], message: problem });
+
+    for (const { setting, message } of audioSettingProblems(env)) {
+      ctx.addIssue({ code: "custom", path: [setting], message });
+    }
   });
 
 const result = schema.safeParse(process.env);
@@ -66,6 +101,17 @@ const config = Object.freeze({
   cacheTtlSeconds: env.CACHE_TTL_SECONDS,
   trustProxy: env.TRUST_PROXY,
   uploadDir: path.resolve(env.UPLOAD_DIR),
+  audioRetentionDays: env.AUDIO_RETENTION_DAYS,
+  audioDir: path.resolve(env.AUDIO_DIR),
+  summaryTimeZone: env.SUMMARY_TIME_ZONE,
+  referenceAudioDir: env.REFERENCE_AUDIO_DIR ? path.resolve(env.REFERENCE_AUDIO_DIR) : null,
+  audioEncryptionKey: env.AUDIO_ENCRYPTION_KEY,
+  audioTokenSecret: env.AUDIO_TOKEN_SECRET,
+  audioLinkSeconds: env.AUDIO_LINK_SECONDS,
+  audioStore: env.AUDIO_STORE,
+  audioS3Bucket: env.AUDIO_S3_BUCKET,
+  audioS3Region: env.AUDIO_S3_REGION,
+  audioS3Endpoint: env.AUDIO_S3_ENDPOINT,
 });
 
 export default config;

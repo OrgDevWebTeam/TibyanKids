@@ -118,6 +118,16 @@ Table "QuranAttempt" {
   "aiFailure" String
 }
 
+Table "AudioRecording" {
+  "_id" ObjectId [pk]
+  "familyId" ObjectId
+  "childId" ObjectId
+  "attemptId" ObjectId [unique]
+  "storageKey" String [note: 'name of the encrypted file, hidden by default']
+  "contentType" String
+  "expiresAt" Date [note: 'fixed when saved; deleted after it']
+}
+
 Table "EvidenceEvent" {
   "_id" ObjectId [pk]
   "familyId" ObjectId
@@ -202,6 +212,8 @@ Ref: "Progress"."childId" > "Child"."_id"
 Ref: "Progress"."contentId" > "Content"."_id"
 Ref: "Assessment"."childId" > "Child"."_id"
 Ref: "QuranAttempt"."childId" > "Child"."_id"
+Ref: "AudioRecording"."attemptId" - "QuranAttempt"."_id"
+Ref: "AudioRecording"."childId" > "Child"."_id"
 Ref: "EvidenceEvent"."childId" > "Child"."_id"
 Ref: "EvidenceEvent"."competencyId" > "Competency"."_id"
 Ref: "GrowthState"."childId" > "Child"."_id"

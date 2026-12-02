@@ -1,0 +1,71 @@
+// The 25 prototype ayat for the Quran practice screen (BE-01, FR-QUR-009)
+import config from "../config/env.js";
+import AppError from "../utils/AppError.js";
+import { AYAT, findAyah } from "../quran/referenceAyat.js";
+
+const audioUrl = ({ surah, ayah }) =>
+  config.referenceAudioDir ? `/api/v1/quran/ayat/${surah}/${ayah}/audio` : null;
+
+// What the list shows: no words and no file names
+const summary = ({ surah, ayah, surahNameAr, surahNameEn, text, durationMs }) => ({
+  surah,
+  ayah,
+  surahNameAr,
+  surahNameEn,
+  text,
+  durationMs,
+});
+
+function ayahFromUrl(req) {
+  const found = findAyah(req.params.surah, req.params.ayah);
+  if (!found) throw new AppError(404, "This ayah is not part of the prototype");
+  return found;
+}
+
+export function listAyat(req, res) {
+  res.status(200).json({ status: "success", count: AYAT.length, ayat: AYAT.map(summary) });
+}
+
+export function getAyah(req, res) {
+  const found = ayahFromUrl(req);
+  res.status(200).json({
+    status: "success",
+    ayah: { ...summary(found), words: found.words, audioUrl: audioUrl(found) },
+  });
+}
+
+// The reference recitation of one ayah. No sign-in: an <audio> element cannot send one, and the
+// file holds no family data. Only the 25 file names from the data can be served, never a name from
+// the request.
+export function playReferenceAudio(req, res, next) {
+  const found = ayahFromUrl(req);
+  if (!config.referenceAudioDir) {
+    throw new AppError(404, "The reference recitation is not available yet");
+  }
+
+  res.sendFile(
+    found.audioFile,
+    {
+      root: config.referenceAudioDir,
+      dotfiles: "deny",
+      headers: {
+        "Content-Type": "audio/mpeg",
+        // The same for everyone and never changes, so browsers may keep it for a day
+        "Cache-Control": "public, max-age=86400",
+        // The web app is on another address in development
+        "Cross-Origin-Resource-Policy": "cross-origin",
+      },
+    },
+    (error) => {
+      if (!error) return;
+      if (error.code === "ENOENT" || error.status === 404) {
+        if (!res.headersSent) {
+          res.set("Cache-Control", "no-store");
+          res.status(404).json({ status: "fail", message: "The recitation file is missing" });
+        }
+        return;
+      }
+      next(error);
+    },
+  );
+}

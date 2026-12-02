@@ -1,6 +1,6 @@
 // One recited ayah of a child, with the AI result for it. Owner: Qussai.
-// Highly sensitive (a child's voice was analysed), but the audio itself is never stored here: it is
-// only sent to the AI service and dropped (audio retention is not decided yet).
+// Highly sensitive (a child's voice was analysed), but the audio itself is never stored here.
+// When recordings are kept, AudioRecording says where (see src/utils/childRecordings.js).
 // A quality rejection is not an attempt (VAL-014), so it is never saved.
 import mongoose from "mongoose";
 import {

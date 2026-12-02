@@ -40,3 +40,14 @@ export const uploadLimiter = rateLimit({
   legacyHeaders: false,
   message: { status: "fail", message: "Too many recordings, please try again later" },
 });
+
+// Changing the email before it is verified. Each change sends an email, so one account cannot use
+// it to send codes to many addresses. Counted per account, so use it after authenticate.
+export const emailChangeLimiter = rateLimit({
+  windowMs: 60 * 60 * 1000,
+  limit: 5,
+  keyGenerator: (req) => String(req.user._id),
+  standardHeaders: true,
+  legacyHeaders: false,
+  message: { status: "fail", message: "Too many email changes, please try again later" },
+});
