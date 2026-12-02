@@ -1,0 +1,380 @@
+// The teacher side (BE-08): assignments by a platform admin, the teacher's weekly hours, weekly
+// bookings by parents, and security gate 2 (a teacher sees only assigned children).
+import { describe, it, before, after, beforeEach } from "node:test";
+import assert from "node:assert/strict";
+import mongoose from "mongoose";
+import {
+  startTestApp,
+  stopTestApp,
+  api,
+  registerParent,
+  createChild,
+  makeStaff,
+} from "../helpers/api.js";
+import AuditEvent from "../../src/Models/AuditEvent.js";
+import Booking from "../../src/Models/Booking.js";
+import Family from "../../src/Models/Family.js";
+import TeacherAssignment from "../../src/Models/TeacherAssignment.js";
+import TeacherAvailability from "../../src/Models/TeacherAvailability.js";
+import User from "../../src/Models/User.js";
+
+describe("the teacher side (BE-08)", () => {
+  let admin;
+  let teacher;
+  let otherTeacher;
+  let parent;
+  let otherParent;
+  let child;
+
+  before(async () => {
+    await startTestApp();
+    await Booking.init();
+    await TeacherAssignment.init();
+    await TeacherAvailability.init();
+    admin = await makeStaff("platform_admin");
+  });
+  after(stopTestApp);
+
+  beforeEach(async () => {
+    for (const Model of [Booking, TeacherAssignment, TeacherAvailability]) {
+      await Model.deleteMany({});
+    }
+    // The model refuses deletes (the log is append-only), so the test clears the collection itself
+    await AuditEvent.collection.deleteMany({});
+    teacher = await makeStaff("teacher");
+    otherTeacher = await makeStaff("teacher");
+    parent = await registerParent();
+    otherParent = await registerParent();
+    child = await activeChild(parent);
+  });
+
+  async function activeChild(owner) {
+    const made = await createChild(owner.token);
+    const res = await api("/consents", {
+      method: "POST",
+      token: owner.token,
+      body: { childId: made.id, status: "granted", policyVersion: "v1" },
+    });
+    assert.equal(res.status, 201);
+    return made;
+  }
+
+  const assign = (teacherId = teacher.id, childId = child.id, token = admin.token) =>
+    api("/admin/teacher-assignments", { method: "POST", token, body: { teacherId, childId } });
+  const endAssignment = (id) =>
+    api(`/admin/teacher-assignments/${id}/end`, { method: "PATCH", token: admin.token });
+  const setHours = (windows, who = teacher) =>
+    api("/teacher/availability", { method: "PUT", token: who.token, body: { windows } });
+  const book = (body, owner = parent, childId = child.id) =>
+    api(`/children/${childId}/bookings`, {
+      method: "POST",
+      token: owner.token,
+      body: { teacherId: teacher.id, weekday: 1, start: "16:00", ...body },
+    });
+  const MONDAY_AFTERNOON = [{ weekday: 1, start: "15:00", end: "18:00" }];
+
+  describe("assignments (platform admin)", () => {
+    it("assigns a teacher to a child, once, and writes it to the audit log", async () => {
+      const res = await assign();
+      assert.equal(res.status, 201);
+      assert.equal(res.json.assignment.status, "active");
+      assert.equal((await assign()).status, 409);
+
+      const events = await AuditEvent.find({ action: "teacher.assigned" }).lean();
+      assert.equal(events.length, 1);
+      assert.equal(String(events[0].targetId), child.id);
+      assert.equal(String(events[0].actorId), admin.id);
+    });
+
+    it("only a platform admin can assign, and only a teacher to a child with consent", async () => {
+      assert.equal((await assign(teacher.id, child.id, parent.token)).status, 403);
+      assert.equal((await assign(teacher.id, child.id, teacher.token)).status, 403);
+      // Not a teacher
+      const reviewer = await makeStaff("reviewer");
+      assert.equal((await assign(reviewer.id)).status, 404);
+      // No consent yet
+      const waiting = await createChild(parent.token);
+      assert.equal((await assign(teacher.id, waiting.id)).status, 409);
+      // Unknown child
+      assert.equal((await assign(teacher.id, String(new mongoose.Types.ObjectId()))).status, 404);
+      // An operator instead of an id
+      const bad = await api("/admin/teacher-assignments", {
+        method: "POST",
+        token: admin.token,
+        body: { teacherId: { $ne: null }, childId: child.id },
+      });
+      assert.equal(bad.status, 400);
+      assert.equal(await TeacherAssignment.countDocuments(), 0);
+    });
+
+    it("ending an assignment cancels its weekly lessons and is audited", async () => {
+      const { assignment } = (await assign()).json;
+      await setHours(MONDAY_AFTERNOON);
+      assert.equal((await book({})).status, 201);
+
+      const res = await endAssignment(assignment.id);
+      assert.equal(res.status, 200);
+      assert.equal(res.json.bookingsCancelled, 1);
+      const booking = await Booking.findOne({ childId: child.id }).lean();
+      assert.equal(booking.status, "cancelled");
+      assert.equal(booking.cancelReason, "assignment_ended");
+      assert.equal(await AuditEvent.countDocuments({ action: "teacher.unassigned" }), 1);
+
+      assert.equal((await endAssignment(assignment.id)).status, 409);
+      assert.equal((await endAssignment(String(new mongoose.Types.ObjectId()))).status, 404);
+      // A new assignment is possible after the old one ended
+      assert.equal((await assign()).status, 201);
+    });
+
+    it("lists assignments with filters, and refuses operators in the query", async () => {
+      await assign();
+      await assign(otherTeacher.id);
+      const all = await api("/admin/teacher-assignments", { token: admin.token });
+      assert.equal(all.json.assignments.length, 2);
+      const one = await api(`/admin/teacher-assignments?teacherId=${teacher.id}`, {
+        token: admin.token,
+      });
+      assert.deepEqual(
+        one.json.assignments.map((a) => a.teacherId),
+        [teacher.id],
+      );
+      const bad = await api("/admin/teacher-assignments?teacherId[$ne]=x", { token: admin.token });
+      assert.equal(bad.status, 400);
+    });
+  });
+
+  describe("weekly hours (teacher)", () => {
+    it("are set and read back as HH:MM", async () => {
+      const res = await setHours([
+        { weekday: 3, start: "09:00", end: "12:00" },
+        { weekday: 1, start: "15:00", end: "18:00" },
+      ]);
+      assert.equal(res.status, 200);
+      const read = await api("/teacher/availability", { token: teacher.token });
+      assert.deepEqual(read.json.windows, [
+        { weekday: 1, start: "15:00", end: "18:00" },
+        { weekday: 3, start: "09:00", end: "12:00" },
+      ]);
+    });
+
+    it("refuses overlapping, backwards or odd times", async () => {
+      const overlap = await setHours([
+        { weekday: 1, start: "09:00", end: "11:00" },
+        { weekday: 1, start: "10:00", end: "12:00" },
+      ]);
+      assert.equal(overlap.status, 400);
+      assert.equal((await setHours([{ weekday: 1, start: "12:00", end: "09:00" }])).status, 400);
+      assert.equal((await setHours([{ weekday: 1, start: "09:10", end: "10:00" }])).status, 400);
+      assert.equal((await setHours([{ weekday: 7, start: "09:00", end: "10:00" }])).status, 400);
+      assert.equal(await TeacherAvailability.countDocuments(), 0);
+    });
+
+    it("cannot drop hours that a weekly lesson still uses", async () => {
+      await assign();
+      await setHours(MONDAY_AFTERNOON);
+      await book({});
+      const res = await setHours([{ weekday: 2, start: "15:00", end: "18:00" }]);
+      assert.equal(res.status, 409);
+      assert.equal(res.json.bookings.length, 1);
+    });
+
+    it("are for teachers only", async () => {
+      assert.equal((await setHours(MONDAY_AFTERNOON, parent)).status, 403);
+    });
+  });
+
+  describe("weekly lessons (parent)", () => {
+    beforeEach(async () => {
+      await assign();
+      await setHours(MONDAY_AFTERNOON);
+    });
+
+    it("books a lesson inside the teacher's hours and lists it", async () => {
+      const res = await book({});
+      assert.equal(res.status, 201);
+      assert.deepEqual(
+        {
+          weekday: res.json.booking.weekday,
+          start: res.json.booking.start,
+          end: res.json.booking.end,
+        },
+        { weekday: 1, start: "16:00", end: "16:30" },
+      );
+      const list = await api(`/children/${child.id}/bookings`, { token: parent.token });
+      assert.equal(list.json.bookings.length, 1);
+    });
+
+    it("shows the child's teachers with their hours and taken times, not who took them", async () => {
+      const sibling = await activeChild(parent);
+      await assign(teacher.id, sibling.id);
+      await book({}, parent, sibling.id);
+
+      const res = await api(`/children/${child.id}/teachers`, { token: parent.token });
+      assert.equal(res.status, 200);
+      assert.equal(res.json.bookingMinutes, 30);
+      const [shown] = res.json.teachers;
+      assert.equal(shown.id, teacher.id);
+      assert.deepEqual(shown.windows, MONDAY_AFTERNOON);
+      assert.deepEqual(shown.taken, [{ weekday: 1, start: "16:00" }]);
+    });
+
+    it("refuses a time outside the hours, off the grid, or already taken", async () => {
+      assert.equal((await book({ start: "18:00" })).status, 409); // ends after 18:00
+      assert.equal((await book({ weekday: 2 })).status, 409);
+      assert.equal((await book({ start: "16:15" })).status, 400);
+
+      const sibling = await activeChild(parent);
+      await assign(teacher.id, sibling.id);
+      assert.equal((await book({}, parent, sibling.id)).status, 201);
+      assert.equal((await book({})).status, 409);
+    });
+
+    it("gives one lesson when the same time is booked at the same moment", async () => {
+      const sibling = await activeChild(parent);
+      await assign(teacher.id, sibling.id);
+      const answers = await Promise.all([book({}), book({}, parent, sibling.id)]);
+      assert.deepEqual(answers.map((a) => a.status).sort(), [201, 409]);
+      assert.equal(await Booking.countDocuments({ status: "active" }), 1);
+    });
+
+    it("only with the child's own teacher, and only for the parent's own child", async () => {
+      await setHours(MONDAY_AFTERNOON, otherTeacher);
+      assert.equal((await book({ teacherId: otherTeacher.id })).status, 404);
+      assert.equal((await book({}, otherParent)).status, 404);
+
+      // A suspended teacher cannot be booked
+      await User.updateOne({ _id: teacher.id }, { status: "suspended" });
+      assert.equal((await book({})).status, 404);
+    });
+
+    it("the parent cancels a lesson, and the time is free again", async () => {
+      const { booking } = (await book({})).json;
+      const cancel = (owner) =>
+        api(`/children/${child.id}/bookings/${booking.id}/cancel`, {
+          method: "PATCH",
+          token: owner.token,
+        });
+      assert.equal((await cancel(otherParent)).status, 404);
+      // Nor through the other parent's own child
+      const theirs = await activeChild(otherParent);
+      const through = await api(`/children/${theirs.id}/bookings/${booking.id}/cancel`, {
+        method: "PATCH",
+        token: otherParent.token,
+      });
+      assert.equal(through.status, 404);
+      assert.equal((await cancel(parent)).status, 200);
+      assert.equal((await cancel(parent)).status, 404);
+      assert.equal((await book({})).status, 201);
+    });
+  });
+
+  describe("what a teacher sees (security gate 2)", () => {
+    it("only assigned children, with the limited fields", async () => {
+      const { assignment } = (await assign()).json;
+      await activeChild(otherParent); // not assigned
+
+      const list = await api("/teacher/children", { token: teacher.token });
+      assert.equal(list.status, 200);
+      assert.deepEqual(
+        list.json.children.map((c) => c.id),
+        [child.id],
+      );
+      assert.deepEqual(Object.keys(list.json.children[0]).sort(), [
+        "ageBand",
+        "arabicLevel",
+        "id",
+        "name",
+        "nickname",
+        "quranLevel",
+      ]);
+
+      const one = await api(`/teacher/children/${child.id}`, { token: teacher.token });
+      assert.equal(one.status, 200);
+      assert.equal(one.json.child.dateOfBirth, undefined);
+
+      // After the assignment ends, nothing
+      await endAssignment(assignment.id);
+      assert.equal(
+        (await api("/teacher/children", { token: teacher.token })).json.children.length,
+        0,
+      );
+      assert.equal(
+        (await api(`/teacher/children/${child.id}`, { token: teacher.token })).status,
+        404,
+      );
+    });
+
+    it("another teacher's child is 404, and the attempt is audited", async () => {
+      await assign();
+      const res = await api(`/teacher/children/${child.id}`, { token: otherTeacher.token });
+      assert.equal(res.status, 404);
+      const events = await AuditEvent.find({ action: "access.denied", targetId: child.id }).lean();
+      assert.equal(events.length, 1);
+      assert.equal(String(events[0].actorId), otherTeacher.id);
+      // A made-up id is 404 too, with no audit event about a child
+      const unknown = String(new mongoose.Types.ObjectId());
+      assert.equal(
+        (await api(`/teacher/children/${unknown}`, { token: otherTeacher.token })).status,
+        404,
+      );
+      assert.equal(
+        (await api("/teacher/children/not-an-id", { token: teacher.token })).status,
+        404,
+      );
+    });
+
+    it("nothing while the consent is withdrawn or the family is suspended", async () => {
+      await assign();
+      await setHours(MONDAY_AFTERNOON);
+      await book({});
+
+      const parentFamily = await Family.findOne({ parentId: parent.userId });
+      await Family.updateOne({ _id: parentFamily._id }, { status: "suspended" });
+      assert.equal(
+        (await api("/teacher/children", { token: teacher.token })).json.children.length,
+        0,
+      );
+      assert.equal(
+        (await api("/teacher/bookings", { token: teacher.token })).json.bookings.length,
+        0,
+      );
+      assert.equal(
+        (await api(`/teacher/children/${child.id}`, { token: teacher.token })).status,
+        404,
+      );
+      await Family.updateOne({ _id: parentFamily._id }, { status: "active" });
+
+      const withdraw = await api("/consents", {
+        method: "POST",
+        token: parent.token,
+        body: { childId: child.id, status: "withdrawn", policyVersion: "v1" },
+      });
+      assert.equal(withdraw.status, 201);
+      assert.equal(
+        (await api("/teacher/children", { token: teacher.token })).json.children.length,
+        0,
+      );
+    });
+
+    it("lists the teacher's lessons with the child's limited fields", async () => {
+      await assign();
+      await setHours(MONDAY_AFTERNOON);
+      await book({});
+      const res = await api("/teacher/bookings", { token: teacher.token });
+      assert.equal(res.status, 200);
+      assert.equal(res.json.bookings.length, 1);
+      assert.equal(res.json.bookings[0].child.id, child.id);
+      assert.equal(res.json.bookings[0].child.dateOfBirth, undefined);
+      // Another teacher sees none of them
+      assert.equal(
+        (await api("/teacher/bookings", { token: otherTeacher.token })).json.bookings.length,
+        0,
+      );
+    });
+
+    it("parents and admins cannot use the teacher routes", async () => {
+      assert.equal((await api("/teacher/children", { token: parent.token })).status, 403);
+      assert.equal((await api("/teacher/children", { token: admin.token })).status, 403);
+    });
+  });
+});

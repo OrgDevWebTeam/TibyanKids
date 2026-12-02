@@ -1,0 +1,112 @@
+// A platform admin gives a child a teacher, or ends it (BE-08). Both are written to the audit log
+// in the same transaction as the change: no change without its audit event.
+import mongoose from "mongoose";
+import AppError from "../utils/AppError.js";
+import Booking from "../Models/Booking.js";
+import Child from "../Models/Child.js";
+import TeacherAssignment from "../Models/TeacherAssignment.js";
+import User from "../Models/User.js";
+import { recordAudit } from "../utils/audit.js";
+import { inTransaction } from "../utils/inTransaction.js";
+import { invalidInput } from "../middlewares/validate.js";
+import { listAssignmentsQuery } from "../validations/teacherValidation.js";
+
+const view = (assignment) => ({
+  id: assignment._id,
+  teacherId: assignment.teacherId,
+  childId: assignment.childId,
+  familyId: assignment.familyId,
+  assignedBy: assignment.assignedBy,
+  status: assignment.status,
+  startedAt: assignment.startedAt,
+  endedAt: assignment.endedAt,
+});
+
+export async function createAssignment(req, res) {
+  const teacherId = String(req.body.teacherId);
+  const childId = String(req.body.childId);
+
+  const teacher = await User.exists({ _id: { $eq: teacherId }, role: "teacher", status: "active" });
+  if (!teacher) throw new AppError(404, "Teacher not found");
+  const child = await Child.findOne({ _id: { $eq: childId } }).select("familyId status");
+  if (!child || child.status === "archived") throw new AppError(404, "Child not found");
+  if (child.status !== "active") {
+    throw new AppError(409, "The child needs their parent's consent first");
+  }
+
+  try {
+    const assignment = await inTransaction(async (session) => {
+      const [made] = await TeacherAssignment.create(
+        [{ teacherId, childId: child._id, familyId: child.familyId, assignedBy: req.user._id }],
+        { session },
+      );
+      await recordAudit({
+        actor: req.user,
+        action: "teacher.assigned",
+        target: { type: "Child", id: child._id },
+        meta: { reason: `teacher ${teacherId}` },
+        session,
+      });
+      return made;
+    });
+    res.status(201).json({ status: "success", assignment: view(assignment) });
+  } catch (error) {
+    if (error.code === 11000) throw new AppError(409, "This teacher already has this child");
+    throw error;
+  }
+}
+
+/** Ends an assignment and cancels its weekly bookings, together or not at all. */
+export async function endAssignment(req, res) {
+  if (!mongoose.isValidObjectId(req.params.id)) throw new AppError(404, "Assignment not found");
+  const id = String(req.params.id);
+
+  const ended = await inTransaction(async (session) => {
+    const now = new Date();
+    const assignment = await TeacherAssignment.findOneAndUpdate(
+      { _id: { $eq: id }, status: "active" },
+      { $set: { status: "ended", endedAt: now } },
+      { returnDocument: "after", session },
+    );
+    if (!assignment) return null;
+
+    const cancelled = await Booking.updateMany(
+      { assignmentId: assignment._id, status: "active" },
+      { $set: { status: "cancelled", cancelledAt: now, cancelReason: "assignment_ended" } },
+      { session },
+    );
+    await recordAudit({
+      actor: req.user,
+      action: "teacher.unassigned",
+      target: { type: "Child", id: assignment.childId },
+      meta: { reason: `teacher ${assignment.teacherId}` },
+      session,
+    });
+    return { assignment, bookingsCancelled: cancelled.modifiedCount };
+  });
+
+  if (!ended) {
+    if (await TeacherAssignment.exists({ _id: { $eq: id } })) {
+      throw new AppError(409, "This assignment has already ended");
+    }
+    throw new AppError(404, "Assignment not found");
+  }
+  res.status(200).json({
+    status: "success",
+    assignment: view(ended.assignment),
+    bookingsCancelled: ended.bookingsCancelled,
+  });
+}
+
+export async function listAssignments(req, res) {
+  const query = listAssignmentsQuery.safeParse(req.query);
+  if (!query.success) return invalidInput(res, query.error.issues);
+
+  const filter = {};
+  for (const [key, value] of Object.entries(query.data)) filter[key] = { $eq: value };
+  const assignments = await TeacherAssignment.find(filter)
+    .sort({ createdAt: -1, _id: -1 })
+    .limit(200)
+    .lean();
+  res.status(200).json({ status: "success", assignments: assignments.map(view) });
+}

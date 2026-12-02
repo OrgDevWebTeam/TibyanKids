@@ -1,0 +1,31 @@
+import { Router } from "express";
+import authenticate from "../middlewares/authenticate.js";
+import authorize from "../middlewares/authorize.js";
+import validate from "../middlewares/validate.js";
+import { apiLimiter } from "../middlewares/rateLimiter.js";
+import { availabilitySchema } from "../validations/teacherValidation.js";
+import {
+  getAvailability,
+  setAvailability,
+  listMyChildren,
+  getMyChild,
+  listMyBookings,
+} from "../controllers/teacherController.js";
+
+const router = Router();
+router.use(apiLimiter);
+
+// Teachers only. A refused request is audited by authorize. Children are reached only through an
+// active assignment (src/teaching/assignedChild.js, security gate 2).
+router.use(authenticate, authorize("teacher"));
+
+// The teacher's weekly hours (BE-08)
+router.get("/availability", getAvailability);
+router.put("/availability", validate(availabilitySchema), setAvailability);
+// The children assigned to this teacher, with only the fields a teacher needs
+router.get("/children", listMyChildren);
+router.get("/children/:childId", getMyChild);
+// The teacher's weekly lessons
+router.get("/bookings", listMyBookings);
+
+export default router;

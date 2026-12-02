@@ -2,6 +2,7 @@ import Child from "../Models/Child.js";
 import { findMyChild } from "../utils/findMyChild.js";
 import { discardChildPhoto } from "../utils/childPhotos.js";
 import { discardChildRecordings } from "../utils/recordingRemoval.js";
+import { refreshLearnerProfile } from "../learner/learnerProfile.js";
 
 export async function createChild(req, res) {
   const child = await Child.create({
@@ -40,6 +41,8 @@ export async function updateChild(req, res) {
 
   child.set(req.body);
   await child.save();
+  // A level set by the parent is part of the learner profile (BE-03)
+  if ("quranLevel" in req.body || "arabicLevel" in req.body) await refreshLearnerProfile(child._id);
 
   res.status(200).json({ status: "success", child });
 }

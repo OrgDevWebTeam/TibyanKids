@@ -7,6 +7,7 @@ import ConsentRecord from "../Models/ConsentRecord.js";
 import AppError from "../utils/AppError.js";
 import { findMyChild } from "../utils/findMyChild.js";
 import { recordAssessmentEvidence } from "../growth/growthService.js";
+import { refreshLearnerProfile } from "../learner/learnerProfile.js";
 import {
   PLACEMENT_TRACKS,
   findItem,
@@ -158,6 +159,7 @@ export async function answerPlacement(req, res) {
     { _id: child._id },
     { $set: { [PLACEMENT_TRACKS[finished.domain]]: level } },
   );
+  await refreshLearnerProfile(child._id);
 
   // Evidence for the Growth Map, as when an assessment is saved. It must not undo the placement.
   try {

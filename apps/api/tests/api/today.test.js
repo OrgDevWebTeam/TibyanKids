@@ -1,0 +1,196 @@
+// The child's day (BE-04): GET /children/:id/today and the job that makes the plans
+import { describe, it, before, after, beforeEach } from "node:test";
+import assert from "node:assert/strict";
+import { randomUUID } from "node:crypto";
+import mongoose from "mongoose";
+import { startTestApp, stopTestApp, api, registerParent, createChild } from "../helpers/api.js";
+import Child from "../../src/Models/Child.js";
+import Content from "../../src/Models/Content.js";
+import DailyPlan from "../../src/Models/DailyPlan.js";
+import LearnerProfile from "../../src/Models/LearnerProfile.js";
+import Progress from "../../src/Models/Progress.js";
+import QuranAttempt from "../../src/Models/QuranAttempt.js";
+import { makeDailyPlans, planFor } from "../../src/planner/dailyPlans.js";
+import { AYAT } from "../../src/quran/referenceAyat.js";
+
+const oid = () => new mongoose.Types.ObjectId();
+
+describe("the child's day (BE-04)", () => {
+  let parent;
+  let other;
+  let child;
+
+  before(async () => {
+    await startTestApp();
+    await DailyPlan.init();
+    parent = await registerParent();
+    other = await registerParent();
+  });
+  after(stopTestApp);
+
+  beforeEach(async () => {
+    for (const Model of [DailyPlan, LearnerProfile, QuranAttempt, Progress, Content, Child]) {
+      await Model.deleteMany({});
+    }
+    child = await activeChild(parent);
+  });
+
+  async function activeChild(owner) {
+    const made = await createChild(owner.token);
+    const res = await api("/consents", {
+      method: "POST",
+      token: owner.token,
+      body: { childId: made.id, status: "granted", policyVersion: "v1" },
+    });
+    assert.equal(res.status, 201);
+    return Child.findById(made.id);
+  }
+
+  // Written directly: the planner only reads these fields
+  const lesson = async (fields = {}) => {
+    const _id = oid();
+    await Content.collection.insertOne({
+      _id,
+      rootId: _id,
+      title: "Lesson",
+      type: "lesson",
+      domain: "arabic",
+      ageBand: child.ageBand,
+      level: 1,
+      estimatedMinutes: 5,
+      status: "published",
+      createdAt: new Date(),
+      ...fields,
+    });
+    return _id;
+  };
+  const progress = (contentId, status) =>
+    Progress.collection.insertOne({
+      familyId: child.familyId,
+      childId: child._id,
+      contentId,
+      status,
+      updatedAt: new Date(),
+    });
+  const today = (owner, id = child._id) => api(`/children/${id}/today`, { token: owner.token });
+
+  it("a new child starts at the first ayah, and the plan says why", async () => {
+    const { status, json } = await today(parent);
+    assert.equal(status, 200);
+    assert.equal(json.plan.rulesVersion, 1);
+    assert.deepEqual(json.plan.items, [
+      {
+        kind: "ayah",
+        reasonRule: "continue_quran",
+        surah: AYAT[0].surah,
+        ayah: AYAT[0].ayah,
+        text: AYAT[0].text,
+      },
+    ]);
+  });
+
+  it("resumes the unfinished lesson, then the next Arabic lesson not done yet", async () => {
+    const started = await lesson({ title: "Started", domain: "quran" });
+    await progress(started, "in_progress");
+    // The child finished version 2 of a lesson: versions 1 and 3 count as finished too
+    const done = await lesson({ title: "Done v1", status: "archived" });
+    const doneV2 = await lesson({ title: "Done v2", rootId: done, version: 2 });
+    await progress(doneV2, "completed");
+    await lesson({ title: "Done v3", rootId: done, version: 3 });
+    await lesson({ title: "Level 3", level: 3 });
+    await lesson({ title: "Draft", status: "draft" });
+    await lesson({ title: "Other age", ageBand: child.ageBand === "6-8" ? "9-11" : "6-8" });
+    const next = await lesson({ title: "Next" });
+
+    const { json } = await today(parent);
+    const lessons = json.plan.items.filter((item) => item.kind === "content");
+    assert.deepEqual(
+      lessons.map(({ reasonRule, contentId, title }) => [reasonRule, contentId, title]),
+      [
+        ["resume_lesson", String(started), "Started"],
+        ["next_arabic", String(next), "Next"],
+      ],
+    );
+  });
+
+  it("follows the child's Arabic level", async () => {
+    await Child.updateOne({ _id: child._id }, { arabicLevel: 3 });
+    await lesson({ title: "Level 1" });
+    const three = await lesson({ title: "Level 3", level: 3 });
+    const { json } = await today(parent);
+    assert.equal(json.plan.items.at(-1).contentId, String(three));
+  });
+
+  it("continues after the last accepted ayah", async () => {
+    await QuranAttempt.collection.insertOne({
+      familyId: child.familyId,
+      childId: child._id,
+      clientAttemptId: randomUUID(),
+      surah: AYAT[2].surah,
+      ayah: AYAT[2].ayah,
+      result: { decision: "accepted", findings: [] },
+      createdAt: new Date(),
+    });
+    const { json } = await today(parent);
+    const quran = json.plan.items.find((item) => item.reasonRule === "continue_quran");
+    assert.deepEqual([quran.surah, quran.ayah], [AYAT[3].surah, AYAT[3].ayah]);
+  });
+
+  it("is made once a day and then kept, even when asked at the same moment", async () => {
+    const answers = await Promise.all([today(parent), today(parent), today(parent)]);
+    assert.ok(answers.every((answer) => answer.status === 200));
+    assert.equal(await DailyPlan.countDocuments({ childId: child._id }), 1);
+
+    // A lesson published later does not change today's plan
+    await lesson({ title: "Later" });
+    const again = await today(parent);
+    assert.deepEqual(again.json.plan, answers[0].json.plan);
+  });
+
+  it("needs consent, and another family cannot see it", async () => {
+    assert.equal((await today(other)).status, 404);
+
+    const waiting = await createChild(parent.token);
+    assert.equal((await today(parent, waiting.id)).status, 403);
+    assert.equal(await DailyPlan.countDocuments({ childId: waiting.id }), 0);
+  });
+
+  it("the job plans each active child once, and only them", async () => {
+    await createChild(parent.token); // no consent yet: no plan
+    const second = await activeChild(other);
+    const now = new Date();
+
+    assert.equal(await makeDailyPlans({ now }), 2);
+    assert.equal(await makeDailyPlans({ now }), 0);
+    const planned = (await DailyPlan.find({}).lean()).map((plan) => String(plan.childId)).sort();
+    assert.deepEqual(planned, [String(child._id), String(second._id)].sort());
+  });
+
+  it("one child's problem does not stop the others", async (t) => {
+    await activeChild(other);
+    const real = LearnerProfile.findOne.bind(LearnerProfile);
+    let calls = 0;
+    t.mock.method(LearnerProfile, "findOne", (...args) => {
+      calls += 1;
+      if (calls === 1) throw new Error("database down");
+      return real(...args);
+    });
+    t.mock.method(console, "error", () => {});
+
+    assert.equal(await makeDailyPlans(), 1);
+  });
+
+  it("uses the family's day, not the server's", async () => {
+    // 22:30 UTC on 30 November is already 1 December in Amman (UTC+3)
+    const now = new Date("2026-11-30T22:30:00Z");
+    await makeDailyPlans({ now, timeZone: "Asia/Amman" });
+    const plan = await DailyPlan.findOne({ childId: child._id }).lean();
+    assert.equal(plan.date, "2026-12-01");
+    assert.equal(plan.timeZone, "Asia/Amman");
+    // Asking for it again gives the same plan
+    assert.equal(
+      String((await planFor(child, { date: "2026-12-01", timeZone: "Asia/Amman" }))._id),
+      String(plan._id),
+    );
+  });
+});

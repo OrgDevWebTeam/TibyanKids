@@ -1,0 +1,83 @@
+import mongoose from "mongoose";
+import { DAY_MINUTES } from "../teaching/weeklyTime.js";
+import { assertChildInFamily } from "../utils/assertChildInFamily.js";
+
+// A weekly lesson with a teacher (BE-08): the same weekday and time every week, until it is
+// cancelled. A parent books it for their child with one of the child's assigned teachers.
+// Times are minutes after midnight in `timeZone` (src/teaching/weeklyTime.js).
+const bookingSchema = new mongoose.Schema(
+  {
+    familyId: {
+      type: mongoose.Schema.Types.ObjectId,
+      ref: "Family",
+      required: true,
+      immutable: true,
+    },
+
+    childId: {
+      type: mongoose.Schema.Types.ObjectId,
+      ref: "Child",
+      required: true,
+      immutable: true,
+    },
+
+    teacherId: {
+      type: mongoose.Schema.Types.ObjectId,
+      ref: "User",
+      required: true,
+      immutable: true,
+    },
+
+    // The assignment that allowed it. Ending the assignment cancels the booking.
+    assignmentId: {
+      type: mongoose.Schema.Types.ObjectId,
+      ref: "TeacherAssignment",
+      required: true,
+      immutable: true,
+    },
+
+    // 0 = Sunday ... 6 = Saturday
+    weekday: { type: Number, min: 0, max: 6, required: true, immutable: true },
+
+    start: { type: Number, min: 0, max: DAY_MINUTES, required: true, immutable: true },
+
+    minutes: { type: Number, min: 1, required: true, immutable: true },
+
+    timeZone: { type: String, required: true, immutable: true },
+
+    status: { type: String, enum: ["active", "cancelled"], default: "active" },
+
+    cancelledAt: { type: Date, default: null },
+
+    // Who or what cancelled it
+    cancelReason: { type: String, enum: ["parent", "assignment_ended"], default: null },
+
+    bookedBy: {
+      type: mongoose.Schema.Types.ObjectId,
+      ref: "User",
+      required: true,
+      immutable: true,
+    },
+  },
+  { timestamps: true },
+);
+
+bookingSchema.pre("validate", async function () {
+  await assertChildInFamily(this, { requireActive: true });
+});
+
+// Slots start on a multiple of their length, so two active bookings of the same teacher (or the
+// same child) at the same time always have the same start: these indexes refuse the second one,
+// even when both are booked at the same moment.
+bookingSchema.index(
+  { teacherId: 1, weekday: 1, start: 1 },
+  { unique: true, partialFilterExpression: { status: "active" } },
+);
+bookingSchema.index(
+  { childId: 1, weekday: 1, start: 1 },
+  { unique: true, partialFilterExpression: { status: "active" } },
+);
+bookingSchema.index({ assignmentId: 1, status: 1 });
+
+const Booking = mongoose.model("Booking", bookingSchema);
+export default Booking;

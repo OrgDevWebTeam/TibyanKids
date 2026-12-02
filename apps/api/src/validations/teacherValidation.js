@@ -1,0 +1,39 @@
+import { z } from "zod";
+import { MAX_WINDOWS } from "../Models/TeacherAvailability.js";
+import { objectId, oneOf, text, whole } from "./helpers.js";
+
+// "HH:MM" on the hour or the quarter hour. "24:00" is allowed as the end of a day.
+const clock = (label) =>
+  text(label).regex(
+    /^(([01]\d|2[0-3]):(00|15|30|45)|24:00)$/,
+    `${label} must look like 09:30, on the hour or a quarter past`,
+  );
+
+const weekday = whole("Weekday", 0, 6);
+
+export const createAssignmentSchema = z
+  .object({ teacherId: objectId("Teacher id"), childId: objectId("Child id") })
+  .strict();
+
+// Query: ?teacherId=&childId=&status=, all optional, text only
+export const listAssignmentsQuery = z
+  .object({
+    teacherId: objectId("Teacher id").optional(),
+    childId: objectId("Child id").optional(),
+    status: oneOf("Status", ["active", "ended"]).optional(),
+  })
+  .strict();
+
+export const availabilitySchema = z
+  .object({
+    windows: z
+      .array(z.object({ weekday, start: clock("Start"), end: clock("End") }).strict(), {
+        error: "Windows must be a list",
+      })
+      .max(MAX_WINDOWS, `At most ${MAX_WINDOWS} windows`),
+  })
+  .strict();
+
+export const createBookingSchema = z
+  .object({ teacherId: objectId("Teacher id"), weekday, start: clock("Start") })
+  .strict();
