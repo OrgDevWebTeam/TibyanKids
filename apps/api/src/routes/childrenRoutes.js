@@ -47,6 +47,7 @@ import {
   placementAnswersSchema,
 } from "../validations/placementValidation.js";
 import { listChildSummaries } from "../controllers/notificationController.js";
+import { getLearnerProfile } from "../controllers/learnerController.js";
 
 const router = Router();
 router.use(apiLimiter);
@@ -84,6 +85,8 @@ router.delete("/:id/photo", deleteChildPhoto);
 router.put("/:id/pin", validate(childPinSchema), setChildPin);
 router.delete("/:id/pin", removeChildPin);
 router.post("/:id/pin/verify", validate(childPinSchema), verifyChildPin);
+// Where the child stands: levels, last ayah, repeated mistakes (BE-03)
+router.get("/:id/profile", getLearnerProfile);
 // The child's daily summaries (BE-11, FR-PAR-004)
 router.get("/:id/summaries", listChildSummaries);
 // The placement test: one per track, for the child's age band (BE-05)

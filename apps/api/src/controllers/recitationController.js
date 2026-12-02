@@ -16,6 +16,7 @@ import QuranAttempt from "../Models/QuranAttempt.js";
 import { invalidInput } from "../middlewares/validate.js";
 import { findMyChild } from "../utils/findMyChild.js";
 import { keepRecording } from "../utils/childRecordings.js";
+import { refreshLearnerProfile } from "../learner/learnerProfile.js";
 
 // The attempt a child already saved under this id. The id comes from the request, so it is turned
 // into text and compared as a value only, never read as a query operator.
@@ -101,6 +102,8 @@ export async function createRecitationAttempt(req, res) {
 
     // Only when recordings are kept (AUDIO_RETENTION_DAYS). It never throws.
     await keepRecording(attempt, file);
+    // The learner profile (BE-03) learns from every saved attempt. It never throws.
+    await refreshLearnerProfile(child._id);
 
     return res.status(201).json({ status: "success", attempt });
   } catch (error) {
