@@ -141,3 +141,22 @@
     opacity: 0;
   }
 }
+
+/* Quran session (section 16), state 04: the waveform beside "Recording · 0:04" moves while the
+   child records. Reduced motion: the bars stay still. */
+.cw-wave span {
+  transform-origin: center;
+  animation: cw-wave 700ms ease-in-out infinite alternate;
+}
+
+@keyframes cw-wave {
+  to {
+    transform: scaleY(0.45);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .cw-wave span {
+    animation: none;
+  }
+}
