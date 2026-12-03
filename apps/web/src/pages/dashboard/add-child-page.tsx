@@ -21,8 +21,8 @@ import { useDashboard } from "./dashboard-context";
 
 // Add Child (Figma "Parent Dashboard", section 6; O01): the profile picture, which only the parent
 // adds; the name and nickname; the date of birth and gender. Children need no email or phone
-// number (privacy rules). Only the name and date of birth are sent (POST /api/v1/children): the
-// API cannot take the photo, nickname or gender yet.
+// number (privacy rules). The name, date of birth, nickname and gender are sent
+// (POST /api/v1/children). The photo is not sent yet (PUT /children/:id/photo is still to wire).
 
 const FOCUS_RING =
   "focus-visible:outline-3 focus-visible:outline-offset-2 focus-visible:outline-focus";

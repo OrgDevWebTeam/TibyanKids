@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
+  codeDigits,
   confirmError,
   emailError,
   fill,
@@ -89,5 +90,18 @@ describe("nameFromEmail", () => {
 describe("fill", () => {
   it("replaces known keys and keeps unknown ones", () => {
     expect(fill("Hi {name}, {other}", { name: "Sara" })).toBe("Hi Sara, {other}");
+  });
+});
+
+describe("codeDigits", () => {
+  it("keeps plain digits and drops anything else", () => {
+    expect(codeDigits("12 34")).toBe("1234");
+    expect(codeDigits("1-2a")).toBe("12");
+    expect(codeDigits("")).toBe("");
+  });
+
+  it("reads Arabic-Indic and Persian digits as 0–9", () => {
+    expect(codeDigits("١٢٣٤")).toBe("1234");
+    expect(codeDigits("۵۶۷۸")).toBe("5678");
   });
 });

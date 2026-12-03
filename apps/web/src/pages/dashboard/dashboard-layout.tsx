@@ -10,6 +10,7 @@ import {
 } from "react-router";
 import { LoadFailed } from "@/components/load-failed";
 import { type ChildDetails, listChildDetails } from "@/features/children/children-api";
+import { listNotifications } from "@/features/notifications/notifications-api";
 import { childAge, sortByAge } from "@/features/children/child-profile";
 import { DashboardPlanets, planetPageFor } from "@/features/dashboard/dashboard-planets";
 import { EmptyDashboard } from "@/features/dashboard/empty-dashboard";
@@ -25,7 +26,11 @@ import { type DashboardContext } from "./dashboard-context";
 // The parent dashboard's frame (Figma "Parent Dashboard"): top bar, the children in the sidebar,
 // then the page. Its pages get the children and the chosen child through the outlet context.
 
-type LayoutData = { children: ApiResult<ChildDetails[]> };
+type LayoutData = {
+  children: ApiResult<ChildDetails[]>;
+  /** Unread notifications, for the bell's dot (0 when they cannot be read). */
+  unread: number;
+};
 
 export async function loader({ params }: LoaderFunctionArgs): Promise<LayoutData | Response> {
   const session = getSession();
@@ -34,9 +39,13 @@ export async function loader({ params }: LoaderFunctionArgs): Promise<LayoutData
   if (target) return redirect(`/${params.locale}/${target}`);
   if (session.status !== "signed-in") return redirect(`/${params.locale}/sign-in`);
 
-  const result = await listChildDetails(session.token);
-  if (!result.ok) return { children: result };
-  return { children: { ok: true, data: sortByAge(result.data) } };
+  const [result, inbox] = await Promise.all([
+    listChildDetails(session.token),
+    listNotifications(session.token),
+  ]);
+  const unread = inbox.ok ? inbox.data.unread : 0;
+  if (!result.ok) return { children: result, unread };
+  return { children: { ok: true, data: sortByAge(result.data) }, unread };
 }
 
 export function Component() {
@@ -76,8 +85,8 @@ export function Component() {
   // A family with no children sees the empty dashboard (J-01), unless it is adding one.
   const addingChild = pathname.replace(/\/$/, "").endsWith("/dashboard/add-child");
   const empty = kids.length === 0 && !addingChild;
-  // Each page's own background planets.
-  const planetPage = planetPageFor(pathname);
+  // Each page's own background planets; the empty dashboard has its own (States, section 10).
+  const planetPage = data.children.ok && empty ? "empty" : planetPageFor(pathname);
 
   return (
     // Every dashboard screen has a light and a dark version in the design.
@@ -88,6 +97,7 @@ export function Component() {
       {planetPage && <DashboardPlanets page={planetPage} />}
       <ParentTopBar
         parentName={parentName}
+        unread={data.unread}
         theme={theme}
         onThemeChange={changeTheme}
         onOpenMenu={() => setMenuOpen(true)}

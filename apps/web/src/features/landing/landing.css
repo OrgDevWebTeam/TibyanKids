@@ -133,6 +133,11 @@
   top: 12px;
 }
 
+/* A section reached from a link holds the focus for the keyboard, without a ring around it all. */
+.landing :is(main, section)[tabindex="-1"]:focus {
+  outline: none;
+}
+
 .lp-sec {
   position: relative;
   padding-block: var(--lp-sec-pad);

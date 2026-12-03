@@ -38,3 +38,25 @@ export function dateOfBirthRange(today: Date): { min: string; max: string } {
   earliest.setUTCDate(earliest.getUTCDate() + 1);
   return { min: toIsoDate(earliest), max: toIsoDate(latest) };
 }
+
+/**
+ * What the parent typed as a new PIN (Child Profile, "Child PIN" card): four digits, and not too
+ * easy to guess. The design names the easy ones: repeats like 1111 and runs like 1234 (or 4321).
+ * Arabic-Indic digits count as their Latin twins, since the API takes 0–9 only.
+ */
+export type NewPinCheck = { pin: string; problem?: "incomplete" | "tooEasy" };
+
+export function checkNewPin(typed: string): NewPinCheck {
+  const pin = toLatinDigits(typed).replace(/\D/g, "").slice(0, CHILD_PIN_LENGTH);
+  if (pin.length < CHILD_PIN_LENGTH) return { pin, problem: "incomplete" };
+  const digits = [...pin].map(Number);
+  const steps = digits.slice(1).map((digit, i) => digit - digits[i]!);
+  const repeats = steps.every((step) => step === 0);
+  const run = steps.every((step) => step === 1) || steps.every((step) => step === -1);
+  return repeats || run ? { pin, problem: "tooEasy" } : { pin };
+}
+
+/** Arabic-Indic (٠–٩) and Eastern Arabic (۰–۹) digits as 0–9. */
+export function toLatinDigits(text: string): string {
+  return text.replace(/[٠-٩۰-۹]/g, (digit) => String(digit.charCodeAt(0) % 16));
+}

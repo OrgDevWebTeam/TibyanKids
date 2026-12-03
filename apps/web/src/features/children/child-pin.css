@@ -1,0 +1,131 @@
+/*
+ * The child's PIN screen (Figma "Child World · 6–8", section 1: Enter PIN, Typing, Error,
+ * Success). Always the dark scene of the Child World. Values from the frames at 1440×1024; the
+ * keys are 88px from tablets up and 64px on phones, as the key component says.
+ */
+.cw-pin {
+  /* world/glass/fill and world/glass/border: white at 3% and 16%. */
+  --cw-pin-glass: rgb(255 255 255 / 0.03);
+  --cw-pin-glass-border: rgb(255 255 255 / 0.16);
+  --cw-pin-glass-pressed: rgb(255 255 255 / 0.16);
+  --cw-pin-ink: #f3f0ff;
+  --cw-pin-muted: #a99bdb;
+  --cw-pin-error: #ff5a5f;
+  --cw-pin-error-text: #ffb49f;
+  --cw-pin-error-tint: #45284e;
+  --cw-pin-success: #3ddc97;
+  --cw-pin-reward: #ffc53d;
+  --cw-pin-key: 4rem;
+
+  position: fixed;
+  inset: 0;
+  z-index: 50;
+  overflow-y: auto;
+  color: var(--cw-pin-ink);
+}
+
+@media (min-width: 768px) {
+  .cw-pin {
+    --cw-pin-key: 5.5rem;
+  }
+}
+
+/* Glass: the dots and the keys (Glass/Child · Control). */
+.cw-pin-glass {
+  border: 1px solid var(--cw-pin-glass-border);
+  background: var(--cw-pin-glass);
+  backdrop-filter: blur(12px);
+}
+
+.cw-pin-key {
+  width: var(--cw-pin-key);
+  height: var(--cw-pin-key);
+  border-radius: 9999px;
+  font-size: calc(var(--cw-pin-key) * 0.64);
+  line-height: 1;
+  font-weight: 800;
+  transition:
+    background-color 120ms ease-out,
+    transform 120ms ease-out;
+}
+
+.cw-pin-key:active:not(:disabled) {
+  background: var(--cw-pin-glass-pressed);
+  transform: scale(0.96);
+}
+
+.cw-pin-key:disabled {
+  opacity: 0.4;
+}
+
+.cw-pin-dot {
+  width: 1.75rem;
+  height: 1.75rem;
+  border-radius: 9999px;
+}
+
+/* Filled: white with a reward glow. Error and Success: their fill and a glow of the same colour. */
+.cw-pin-dot[data-state="filled"] {
+  border-color: transparent;
+  background: #fff;
+  box-shadow: 0 0 12px rgb(255 197 61 / 0.6);
+}
+
+.cw-pin-dot[data-state="error"] {
+  border-color: transparent;
+  background: var(--cw-pin-error);
+  box-shadow: 0 0 12px rgb(255 90 95 / 0.6);
+}
+
+.cw-pin-dot[data-state="success"] {
+  border-color: transparent;
+  background: var(--cw-pin-success);
+  box-shadow: 0 0 12px rgb(61 220 151 / 0.6);
+}
+
+/* A wrong PIN shakes the dots once. */
+.cw-pin-dots[data-shake="true"] {
+  animation: cw-pin-shake 400ms ease-in-out;
+}
+
+@keyframes cw-pin-shake {
+  20%,
+  60% {
+    transform: translateX(-8px);
+  }
+
+  40%,
+  80% {
+    transform: translateX(8px);
+  }
+}
+
+/* The five planets around the screen (decor/pic1–5), placed as in the 1440×1024 frame. */
+.cw-pin-decor img {
+  position: absolute;
+  pointer-events: none;
+  user-select: none;
+}
+
+/* Success: the rocket flies across. */
+.cw-pin-rocket {
+  animation: cw-pin-rocket 1200ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+@keyframes cw-pin-rocket {
+  from {
+    opacity: 0;
+    transform: translate(-120px, 80px) rotate(-12deg);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .cw-pin-dots[data-shake="true"],
+  .cw-pin-rocket {
+    animation: none;
+  }
+
+  .cw-pin-key {
+    transition: none;
+  }
+}

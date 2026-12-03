@@ -1,0 +1,175 @@
+import type { AiDecision, AiFinding } from "@tibyan/contracts/ai";
+import { type ApiResult, apiRequest } from "@/lib/api/client";
+
+// The Quran session (BE-01, BE-02, FE-01): the child recites a surah of the prototype ayah by
+// ayah, for 10 minutes at most. Each recording is uploaded and checked (an AI model that may make
+// mistakes, FE-15), then counted in the session: "accepted" or "uncertain" moves on ("uncertain"
+// goes to the teacher), "error" stays on the same ayah. 403 until the parent's consent is recorded.
+// The reference recitation is not played: it is not licensed for families yet, and the product
+// has no sounds (Osama, 25/11).
+
+/** The surahs of the prototype and their number of ayat (apps/api recitationValidation.js). */
+export const PROTOTYPE_SURAHS = { 1: 7, 108: 3, 112: 4, 113: 5, 114: 6 } as const;
+export type PrototypeSurah = keyof typeof PROTOTYPE_SURAHS;
+
+/** One of the 25 ayat, with the reference text the API serves (not typed by us). */
+export type Ayah = {
+  surah: number;
+  ayah: number;
+  surahNameAr: string;
+  surahNameEn: string;
+  text: string;
+};
+
+export type SessionStatus = "active" | "completed" | "incomplete";
+
+export type QuranSession = {
+  id: string;
+  surah: number;
+  ayatInSurah: number;
+  status: SessionStatus;
+  currentAyah: number;
+  /** 0 once the session is over. */
+  secondsLeft: number;
+  /** Ayat the teacher will check because the checker was not sure. */
+  forTeacher: number[];
+};
+
+/** What the checker said about one recording. */
+export type RecitationCheck =
+  | { kind: "checked"; attemptId: string; decision: AiDecision; findings: AiFinding[] }
+  /** Too quiet, too short, too noisy or too long: not an attempt, record again. */
+  | { kind: "record-again"; reason: string };
+
+/** The level the checker is strict at; the app sends it until the session engine decides it. */
+export type RecitationLevel = "beginner" | "intermediate" | "advanced";
+
+const childPath = (childId: string) => `/api/v1/children/${encodeURIComponent(childId)}`;
+
+function toSession(session: QuranSession): QuranSession {
+  const { id, surah, ayatInSurah, status, currentAyah, secondsLeft, forTeacher } = session;
+  return { id, surah, ayatInSurah, status, currentAyah, secondsLeft, forTeacher };
+}
+
+/** The 25 ayat of the prototype (GET /api/v1/quran/ayat). */
+export async function listAyat(token: string): Promise<ApiResult<Ayah[]>> {
+  const result = await apiRequest<{ ayat: Ayah[] }>("/api/v1/quran/ayat", { token });
+  return result.ok
+    ? {
+        ok: true,
+        data: result.data.ayat.map(({ surah, ayah, surahNameAr, surahNameEn, text }) => ({
+          surah,
+          ayah,
+          surahNameAr,
+          surahNameEn,
+          text,
+        })),
+      }
+    : result;
+}
+
+/**
+ * Starts a session of a surah, resumes where an unfinished one stopped, or gives back the one
+ * running (POST /children/:id/quran-sessions). 409 when a session of another surah is running.
+ */
+export async function startQuranSession(
+  token: string,
+  childId: string,
+  surah: number,
+): Promise<ApiResult<QuranSession>> {
+  const result = await apiRequest<{ session: QuranSession }>(
+    `${childPath(childId)}/quran-sessions`,
+    { method: "POST", token, body: { surah } },
+  );
+  return result.ok ? { ok: true, data: toSession(result.data.session) } : result;
+}
+
+/** The running session, or null (GET /children/:id/quran-sessions/current). */
+export async function getCurrentQuranSession(
+  token: string,
+  childId: string,
+): Promise<ApiResult<QuranSession | null>> {
+  const result = await apiRequest<{ session: QuranSession | null }>(
+    `${childPath(childId)}/quran-sessions/current`,
+    { token },
+  );
+  if (!result.ok) return result;
+  return { ok: true, data: result.data.session ? toSession(result.data.session) : null };
+}
+
+type UploadedAttempt = {
+  status: string;
+  reason?: string;
+  attempt?: { _id: string; result: { decision: AiDecision; findings: AiFinding[] } };
+};
+
+/**
+ * Uploads one recording of the ayah to be checked (POST /children/:id/recitation-attempts).
+ * `clientAttemptId` is made once per recording, so sending it again is the same attempt.
+ */
+export async function uploadRecitation(
+  token: string,
+  childId: string,
+  recording: {
+    audio: Blob;
+    clientAttemptId: string;
+    surah: number;
+    ayah: number;
+    level: RecitationLevel;
+  },
+): Promise<ApiResult<RecitationCheck>> {
+  const form = new FormData();
+  form.set("clientAttemptId", recording.clientAttemptId);
+  form.set("surah", String(recording.surah));
+  form.set("ayah", String(recording.ayah));
+  form.set("level", recording.level);
+  form.set("audio", recording.audio, "recitation.webm");
+
+  const result = await apiRequest<UploadedAttempt>(`${childPath(childId)}/recitation-attempts`, {
+    method: "POST",
+    token,
+    body: form,
+  });
+  return toRecitationCheck(result);
+}
+
+/** Reads the upload's answer: checked, or record again (200 or 422 with `record_again`). */
+export function toRecitationCheck(result: ApiResult<UploadedAttempt>): ApiResult<RecitationCheck> {
+  if (!result.ok) {
+    const { body } = result.error;
+    if (body?.status === "record_again") {
+      return {
+        ok: true,
+        data: { kind: "record-again", reason: typeof body.reason === "string" ? body.reason : "" },
+      };
+    }
+    return result;
+  }
+  const { status, reason, attempt } = result.data;
+  if (status === "record_again" || !attempt) {
+    return { ok: true, data: { kind: "record-again", reason: reason ?? "" } };
+  }
+  return {
+    ok: true,
+    data: {
+      kind: "checked",
+      attemptId: attempt._id,
+      decision: attempt.result.decision,
+      findings: attempt.result.findings,
+    },
+  };
+}
+
+/** Counts a checked attempt in the session, which moves it on or not (POST .../attempts). */
+export async function countAttempt(
+  token: string,
+  childId: string,
+  sessionId: string,
+  attemptId: string,
+): Promise<ApiResult<QuranSession>> {
+  const result = await apiRequest<{ session: QuranSession }>(
+    `${childPath(childId)}/quran-sessions/${encodeURIComponent(sessionId)}/attempts`,
+    { method: "POST", token, body: { attemptId } },
+  );
+  return result.ok ? { ok: true, data: toSession(result.data.session) } : result;
+}

@@ -30,6 +30,8 @@ type AuthFieldProps = {
   hideLabel?: string;
   /** More text that describes the field, such as the strength meter. */
   extraDescriptionId?: string;
+  /** Kept as typed but not editable (a sign-up's password once the account exists). */
+  disabled?: boolean;
   children?: ReactNode;
 };
 
@@ -54,6 +56,7 @@ export function AuthField({
   showLabel,
   hideLabel,
   extraDescriptionId,
+  disabled,
   children,
 }: AuthFieldProps) {
   const [shown, setShown] = useState(false);
@@ -84,6 +87,7 @@ export function AuthField({
           placeholder={placeholder}
           value={value}
           required
+          disabled={disabled}
           aria-invalid={error ? true : undefined}
           aria-describedby={[messageId, extraDescriptionId].filter(Boolean).join(" ")}
           onChange={(event) => onChange(event.target.value)}
@@ -97,6 +101,7 @@ export function AuthField({
             aria-controls={id}
             aria-pressed={shown}
             aria-label={shown ? hideLabel : showLabel}
+            disabled={disabled}
             onClick={() => setShown((current) => !current)}
           >
             {shown ? <EyeOffIcon /> : <EyeIcon />}
@@ -119,10 +124,12 @@ export function AuthField({
 type AuthSelectProps = {
   id: string;
   label: string;
+  /** Written after the label in regular weight, as "(Optional)" in the design. */
+  labelNote?: string;
   value: string;
   onChange: (value: string) => void;
-  /** The icon at the start, like the other fields. */
-  icon: ReactNode;
+  /** An icon at the start, like the other fields. The newer sign-up design has none. */
+  icon?: ReactNode;
   /** The first, empty choice ("Choose your country"). */
   placeholder: string;
   options: { value: string; label: string }[];
@@ -136,6 +143,7 @@ type AuthSelectProps = {
 export function AuthSelect({
   id,
   label,
+  labelNote,
   value,
   onChange,
   icon,
@@ -145,8 +153,11 @@ export function AuthSelect({
 }: AuthSelectProps) {
   return (
     <div className="auth-field">
-      <label htmlFor={id}>{label}</label>
-      <div className="auth-control">
+      <label htmlFor={id}>
+        {label}
+        {labelNote && <span className="auth-label-note"> {labelNote}</span>}
+      </label>
+      <div className="auth-control" data-icon={icon ? "true" : undefined}>
         {icon}
         <select
           id={id}
@@ -176,6 +187,7 @@ type AuthCheckboxProps = {
   error?: string;
   /** Smaller box, for "Remember me" next to the forgotten-password link. */
   compact?: boolean;
+  disabled?: boolean;
 };
 
 /** A checkbox with the design file's 28px box (24px when compact) and an optional message. */
@@ -186,6 +198,7 @@ export function AuthCheckbox({
   children,
   error,
   compact,
+  disabled,
 }: AuthCheckboxProps) {
   const messageId = `${id}-msg`;
   return (
@@ -195,6 +208,7 @@ export function AuthCheckbox({
           id={id}
           type="checkbox"
           checked={checked}
+          disabled={disabled}
           aria-invalid={error ? true : undefined}
           aria-describedby={error ? messageId : undefined}
           onChange={(event) => onChange(event.target.checked)}

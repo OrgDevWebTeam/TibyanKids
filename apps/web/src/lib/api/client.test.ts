@@ -62,6 +62,23 @@ describe("apiRequest", () => {
     expect(init.headers).toMatchObject({ "Content-Type": "application/json" });
   });
 
+  it("sends a form as it is, so the browser sets its multipart content type", async () => {
+    const fetchMock = respond(201, { attempt: { _id: "a1" } });
+    vi.stubGlobal("fetch", fetchMock);
+    const form = new FormData();
+    form.set("surah", "1");
+
+    await apiRequest("/v1/children/c1/recitation-attempts", {
+      method: "POST",
+      token: "t",
+      body: form,
+    });
+
+    const [, init] = fetchMock.mock.calls[0] as [string, RequestInit];
+    expect(init.body).toBe(form);
+    expect(init.headers).toEqual({ Authorization: "Bearer t" });
+  });
+
   it("accepts 204 No Content", async () => {
     vi.stubGlobal("fetch", respond(204));
     expect(await apiRequest("/v1/children/c1/pin", { method: "POST", token: "t" })).toEqual({
@@ -70,11 +87,29 @@ describe("apiRequest", () => {
     });
   });
 
-  it("keeps the API error code", async () => {
+  it("keeps the API error code and the rest of its answer", async () => {
     vi.stubGlobal("fetch", respond(401, { error: "invalid_pin" }));
     expect(await apiRequest("/v1/x", { token: "t" })).toEqual({
       ok: false,
-      error: { kind: "unauthorized", status: 401, code: "invalid_pin" },
+      error: {
+        kind: "unauthorized",
+        status: 401,
+        code: "invalid_pin",
+        body: { error: "invalid_pin" },
+      },
+    });
+
+    vi.stubGlobal(
+      "fetch",
+      respond(400, { status: "fail", message: "Wrong code", attemptsLeft: 3 }),
+    );
+    expect(await apiRequest("/v1/x", { token: "t" })).toEqual({
+      ok: false,
+      error: {
+        kind: "invalid",
+        status: 400,
+        body: { status: "fail", message: "Wrong code", attemptsLeft: 3 },
+      },
     });
   });
 

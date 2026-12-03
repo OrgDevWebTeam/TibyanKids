@@ -38,9 +38,80 @@ export type NewParent = {
   country?: string;
 };
 
+/** The number of digits in the code emailed at sign-up (G04), as the API checks it. */
+export const EMAIL_CODE_LENGTH = 4;
+
+/**
+ * What checking the emailed code did: verified (or verified already), a wrong code with tries
+ * left, no tries left (5 wrong codes), an expired or missing code (it lasts 10 minutes), or a
+ * failure worth trying again (no network, too many requests, a server error).
+ */
+export type EmailCodeCheck = "verified" | "wrong" | "locked" | "expired" | "failed";
+
+export function toEmailCodeCheck(result: ApiResult<unknown>): EmailCodeCheck {
+  if (result.ok) return "verified";
+  const { status, body } = result.error;
+  if (status === 409) return "verified";
+  if (status !== 400) return "failed";
+  // A wrong code says how many tries are left; a refused one (expired, none, too many) does not.
+  const left = body?.attemptsLeft;
+  if (typeof left === "number") return left > 0 ? "wrong" : "locked";
+  return typeof body?.message === "string" && /too many/i.test(body.message) ? "locked" : "expired";
+}
+
+/** Checks the code emailed at sign-up, as the new, signed-in parent (POST /auth/verify-email-code). */
+export async function verifyEmailCode(token: string, code: string): Promise<EmailCodeCheck> {
+  const result = await apiRequest<unknown>("/api/v1/auth/verify-email-code", {
+    method: "POST",
+    token,
+    body: { code },
+  });
+  return toEmailCodeCheck(result);
+}
+
+/** What asking for a new code did: sent, or the email was verified already. */
+export type EmailCodeResend = "sent" | "verified" | "failed";
+
+export function toEmailCodeResend(result: ApiResult<unknown>): EmailCodeResend {
+  if (result.ok) return "sent";
+  return result.error.status === 409 ? "verified" : "failed";
+}
+
+/** Emails the signed-in parent a new code; the old one stops working (POST /auth/resend-verification). */
+export async function resendEmailCode(token: string): Promise<EmailCodeResend> {
+  const result = await apiRequest<unknown>("/api/v1/auth/resend-verification", {
+    method: "POST",
+    token,
+  });
+  return toEmailCodeResend(result);
+}
+
+/**
+ * What changing the email before it is verified did: changed (a new code went to it), changed but
+ * the code could not be sent, the address belongs to another account, or a failure to retry.
+ */
+export type EmailChange = "changed" | "changed-unsent" | "taken" | "failed";
+
+export function toEmailChange(result: ApiResult<unknown>): EmailChange {
+  if (result.ok) return "changed";
+  if (result.error.status === 503) return "changed-unsent";
+  // 409 is also the answer once the email is verified; the code screen is not shown then.
+  return result.error.status === 409 ? "taken" : "failed";
+}
+
+/** Changes the new parent's email before it is verified (PATCH /api/v1/auth/email). */
+export async function changeEmail(token: string, email: string): Promise<EmailChange> {
+  const result = await apiRequest<unknown>("/api/v1/auth/email", {
+    method: "PATCH",
+    token,
+    body: { email },
+  });
+  return toEmailChange(result);
+}
+
 /**
  * Creates a parent account and its family (POST /api/v1/auth/register). The API then emails a
- * link to verify the address; until then, the parent cannot add a child.
+ * four-digit code to verify the address; until then, the parent cannot add a child.
  */
 export async function register(parent: NewParent): Promise<ApiResult<SignedInAccount>> {
   const result = await apiRequest<AuthResponse>("/api/v1/auth/register", {

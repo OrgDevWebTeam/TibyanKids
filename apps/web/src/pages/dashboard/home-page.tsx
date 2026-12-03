@@ -1,10 +1,11 @@
-import { AlertBanner, Button, Skeleton } from "@tibyan/ui";
+import { AlertBanner, Button } from "@tibyan/ui";
 import { type ReactNode } from "react";
 import { Link } from "react-router";
 import { PageTitle } from "@/components/page-title";
 import { fill } from "@/features/auth/auth-rules";
 import { type ChildDetails } from "@/features/children/children-api";
 import { EyeIcon, ListChecksIcon } from "@/features/dashboard/dashboard-icons";
+import { DashboardLoading } from "@/features/dashboard/dashboard-loading";
 import { dayPart } from "@/features/dashboard/dashboard-rules";
 import { dayProgress, pendingFromEarlier, todaysMissions } from "@/features/missions/mission-day";
 import { type FamilyMission } from "@/features/missions/missions-api";
@@ -23,9 +24,9 @@ import { useSelectedChild } from "./dashboard-context";
 /** Keeps a name in its own direction inside a sentence of the other language. */
 const isolate = (text: string) => `⁨${text}⁩`;
 
-// Card: card/radius, border/subtle, 24px padding, 16px gap, Elevation/1.
+// Card: card/radius (28px), border/subtle, 24px padding, 16px gap, Elevation/1.
 const CARD =
-  "flex flex-col gap-4 rounded-button border border-line bg-surface p-6 shadow-[0_1px_3px_color-mix(in_srgb,var(--tibyan-shadow)_10%,transparent)]";
+  "flex flex-col gap-4 rounded-card border border-line bg-surface p-6 shadow-[0_1px_3px_color-mix(in_srgb,var(--tibyan-shadow)_10%,transparent)]";
 
 export function Component() {
   const child = useSelectedChild();
@@ -56,41 +57,12 @@ function Home({ child }: { child: ChildDetails }) {
       .filter(Boolean)
       .join(" · ");
 
-  // States · Dashboard loading: the page's shape in grey, and what is happening underneath. Only
-  // the blocks this page shows; the status card and the insight come with their APIs.
+  // States · Dashboard loading, as designed (Figma "tibyan v2").
   if (state.status === "loading") {
     return (
       <>
         <PageTitle title={dict.screens.dashboard} />
-        <div aria-hidden="true" className="flex flex-col gap-8">
-          <div className="flex flex-col gap-2">
-            <Skeleton className="h-9 w-full max-w-90" />
-            <Skeleton className="h-4 w-full max-w-120" />
-          </div>
-          <Skeleton className="h-6 w-48" />
-          <div className="grid gap-6 lg:grid-cols-2">
-            <div className={CARD}>
-              <div className="flex items-center gap-3">
-                <Skeleton className="size-10 shrink-0 rounded-full!" />
-                <Skeleton className="h-4 w-40" />
-              </div>
-              <Skeleton className="h-13 w-full" />
-              <Skeleton className="h-28 w-full" />
-              <Skeleton className="h-13 w-full" />
-            </div>
-          </div>
-        </div>
-        {/* Body Small with the loader: 14/22, 14/24 in Arabic. */}
-        <p
-          role="status"
-          className="flex items-center gap-2 text-sm leading-[22px] font-medium text-ink-muted rtl:leading-6"
-        >
-          <span
-            aria-hidden="true"
-            className="size-4 shrink-0 animate-spin rounded-full border-2 border-current border-e-transparent motion-reduce:animate-none"
-          />
-          {t.gathering}
-        </p>
+        <DashboardLoading />
       </>
     );
   }

@@ -1,10 +1,11 @@
 import { cx } from "./cx";
 
 // Utility/Skeleton: a light band sweeps across the placeholder in 800ms, in the reading direction
-// (right to left in Arabic). With reduced motion the block stays still.
+// (right to left in Arabic). With reduced motion the block stays still. The block is bg/raised, as
+// in Figma "tibyan v2" (States · Dashboard loading).
 const SHIMMER = cx(
-  "bg-surface-muted",
-  "motion-safe:bg-[linear-gradient(90deg,var(--tibyan-surface-muted)_25%,var(--tibyan-surface)_50%,var(--tibyan-surface-muted)_75%)]",
+  "bg-raised",
+  "motion-safe:bg-[linear-gradient(90deg,var(--tibyan-raised)_25%,var(--tibyan-surface)_50%,var(--tibyan-raised)_75%)]",
   "motion-safe:bg-[length:200%_100%] motion-safe:animate-shimmer rtl:[--shimmer-dir:-1]",
 );
 
