@@ -54,6 +54,12 @@ describe("family loop endpoints (FR-FAM-001 to FR-FAM-003, API-005)", () => {
     other = await registerParent();
 
     child = await createChild(owner.token);
+    const granted = await api("/consents", {
+      method: "POST",
+      token: owner.token,
+      body: { childId: child._id, status: "granted", policyVersion: "v1" },
+    });
+    assert.equal(granted.status, 201);
 
     competency = await Competency.create({
       domain: "quran",

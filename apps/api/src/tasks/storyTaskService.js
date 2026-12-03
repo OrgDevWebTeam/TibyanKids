@@ -10,6 +10,7 @@ import StoryTask from "../Models/StoryTask.js";
 import { eligibleForChild, packageProblems } from "./contentLinking.js";
 import TaskAssignment from "../Models/TaskAssignment.js";
 import Progress from "../Models/Progress.js";
+import ConsentRecord from "../Models/ConsentRecord.js";
 
 // A request value is turned into text, and compared as a value only (never as an operator)
 const byId = (id) => ({ _id: { $eq: String(id) } });
@@ -166,9 +167,9 @@ export async function completeStory({ child, storyId }) {
   // The same answer for a story that does not exist and one that is not for this child
   if (!eligibleForChild(story, child)) throw new AppError(404, "Story not found");
 
-  // Like a recording, no learning data is saved for an archived child
-  if (child.status !== "active") {
-    throw new AppError(403, "The child is not active");
+  // Like a recording, learning data about a child needs active consent
+  if (child.status !== "active" || !(await ConsentRecord.hasActiveConsent(child._id))) {
+    throw new AppError(403, "Active consent is required");
   }
 
   const find = () => Progress.findOne({ childId: child._id, contentId: story._id });

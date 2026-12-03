@@ -50,7 +50,7 @@ async function findAllowedRecording({ recordingId, userId }) {
       _id: { $eq: String(recordingId) },
       ...notExpired(),
     }).select("+storageKey");
-    // Still assigned to this child, the child and the family active (Gate 2)
+    // Still assigned to this child, the child with consent and the family active (Gate 2)
     const allowed = recording && (await assignedChildFor(user._id, recording.childId));
     return allowed ? { user, recording } : null;
   }

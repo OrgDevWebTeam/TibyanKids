@@ -15,7 +15,7 @@ When storing is turned on, the recording is also kept so that the child's parent
 
 | Step                                         | Where                             | What happens                                                                                                                                             |
 | -------------------------------------------- | --------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| 1. The parent's app uploads it               | API (`audioUpload.js`)            | Allowed only for an active child (not archived). At most 5 MB, one file. Held in memory, never written to disk as it is.                                 |
+| 1. The parent's app uploads it               | API (`audioUpload.js`)            | Allowed only for an active child with active consent. At most 5 MB, one file. Held in memory, never written to disk as it is.                            |
 | 2. The API sends it to the AI service        | API to AI service (`aiClient.js`) | Sent with an attempt id, the surah, the ayah and the level. No name, date of birth, child id or family id.                                               |
 | 3. The AI service decodes it                 | AI service (`app/audio.py`)       | Written to a temporary folder so that `ffmpeg` can read it. The folder is removed as soon as decoding ends.                                              |
 | 4. The AI service analyses it                | AI service (`app/pipeline.py`)    | Held in memory. The log entry has the attempt id, surah, ayah, level and timings only. It never has audio or a child id.                                 |
@@ -38,6 +38,7 @@ The number of days is not decided (OD-04, open question 1). Until it is, the set
 | When                                         | What deletes it                                                                         |
 | -------------------------------------------- | --------------------------------------------------------------------------------------- |
 | The delete date has passed                   | The cleanup, which runs when the API starts and then every hour (`recordingRemoval.js`) |
+| Consent is withdrawn                         | The consent route, at once. Existing listening links stop working                       |
 | The child is archived                        | The archive route, at once                                                              |
 | A deletion failed                            | The next cleanup tries again                                                            |
 | A file was left without a record             | The cleanup, once the file is older than the retention time                             |
@@ -59,5 +60,5 @@ The file is deleted before its record, so a failure never leaves a file that not
 
 1. How many days is a recording kept (OD-04)?
 2. Who may listen: only the parent, or also an assigned teacher?
-3. Does storing a child's voice need the parent's permission? Parental consent was removed (a child is active as soon as the parent adds them), so nothing asks for it today.
+3. Does storing a child's voice need its own consent, separate from the general consent?
 4. Does the AI team confirm that the AI service keeps no copy of a recording (for example in a cache, a crash dump or a request log)?

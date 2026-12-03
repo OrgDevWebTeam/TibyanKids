@@ -2,17 +2,17 @@
 
 A parent can give each of their children one profile picture, see it and delete it.
 
-A child's photo is sensitive personal data, so it follows the same family rules as the rest of the child's data.
+A child's photo is sensitive personal data, so it follows the same family and consent rules as the rest of the child's data.
 
 ## Routes
 
 All routes need a signed-in parent. The child must belong to the parent's family.
 
-| Route                               | What it does                      | Success | Needs        |
-| ----------------------------------- | --------------------------------- | ------- | ------------ |
-| `PUT /api/v1/children/:id/photo`    | Saves or replaces the picture     | `200`   | Active child |
-| `GET /api/v1/children/:id/photo`    | Sends the picture as `image/webp` | `200`   | Active child |
-| `DELETE /api/v1/children/:id/photo` | Deletes the picture               | `204`   | No           |
+| Route                               | What it does                      | Success | Needs consent |
+| ----------------------------------- | --------------------------------- | ------- | ------------- |
+| `PUT /api/v1/children/:id/photo`    | Saves or replaces the picture     | `200`   | Yes           |
+| `GET /api/v1/children/:id/photo`    | Sends the picture as `image/webp` | `200`   | Active child  |
+| `DELETE /api/v1/children/:id/photo` | Deletes the picture               | `204`   | No            |
 
 `PUT` takes a multipart form with exactly one file, in a field called `photo`, and no text fields. `DELETE` answers `204` when there is no picture too.
 
@@ -21,6 +21,7 @@ All routes need a signed-in parent. The child must belong to the parent's family
 | Status | When                                                                       |
 | ------ | -------------------------------------------------------------------------- |
 | `400`  | No file, a wrong field name, two files, or not a JPEG, PNG or WebP picture |
+| `403`  | Upload for a child without active consent                                  |
 | `404`  | Another family's child, a missing or archived child, or no picture to show |
 | `413`  | The file is over 8 MB, or the processed picture is over 500 KB             |
 | `429`  | Too many requests (see `caching-and-rate-limits.md`)                       |
@@ -28,7 +29,7 @@ All routes need a signed-in parent. The child must belong to the parent's family
 ## How an upload works
 
 1. `photoUpload` reads the file into memory. The original is never written to disk.
-2. The controller checks the family, and that the child is active.
+2. The controller checks the family and the consent.
 3. `processPhoto` reads the content of the file (not its name), turns it upright, crops it to a 512 by 512 square and makes a new WebP. The new file carries no metadata, so a location stored by the phone is removed.
 4. The picture is saved under a random name.
 5. The name is stored in `Child.photoKey`, and the previous file is deleted.
@@ -47,6 +48,7 @@ All routes need a signed-in parent. The child must belong to the parent's family
 | ------------------------- | --------------------------------------------- |
 | A new picture is uploaded | The old file is deleted                       |
 | The parent deletes it     | The file is deleted and `photoKey` is cleared |
+| Consent is withdrawn      | The same, after the withdrawal is saved       |
 | The child is archived     | The same, after the child is saved            |
 
 If deleting fails after a withdrawal or an archive, the action still succeeds and the failure is logged with the child id. A picture is shown only for an active child.
@@ -64,7 +66,7 @@ If deleting fails after a withdrawal or an archive, the action still succeeds an
 
 ## Open questions for the product manager
 
-1. Does a photo need the parent's permission? Parental consent was removed (a child is active as soon as the parent adds them), so nothing asks for it today.
+1. Does a photo need its own permission, separate from the general consent?
 2. The web design mentions an "approved" photo. Who approves it, and what happens before that?
 3. Where will pictures be stored in production, and in which region?
 4. Should viewing a child's picture be written to the audit log?

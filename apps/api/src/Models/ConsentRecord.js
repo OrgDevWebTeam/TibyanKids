@@ -1,5 +1,3 @@
-// History only: consent was removed for children (a child is active as soon as the parent adds
-// them), so nothing writes or checks these records any more. Older records are kept as they are.
 import mongoose from "mongoose";
 import { assertChildInFamily } from "../utils/assertChildInFamily.js";
 

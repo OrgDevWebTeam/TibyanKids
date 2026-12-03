@@ -53,7 +53,7 @@ Schema: `src/validations/analyticsValidation.js`. Tests: `tests/validations/anal
 | Quality          | `error_occurred`                | `errorCode`                                                                          |
 | Quality          | `upload_failed`                 | `reason` (`too_large`, `unsupported_format`, `network`, `quality_rejected`, `other`) |
 | Quality          | `content_flagged`               | `reason` (`incorrect`, `inappropriate`, `other`)                                     |
-| Quality          | `consent_issue`                 | `kind` (`missing`, `withdrawn`). Not expected any more: parental consent was removed |
+| Quality          | `consent_issue`                 | `kind` (`missing`, `withdrawn`)                                                      |
 | Quality          | `support_ticket_created`        | `category` (`account`, `child_data`, `content`, `technical`, `other`)                |
 
 Metrics such as DAU/WAU, streak distribution, funnels, review turnaround and escalation rate are computed from these events (timestamps and the pseudonym), not stored as separate fields.

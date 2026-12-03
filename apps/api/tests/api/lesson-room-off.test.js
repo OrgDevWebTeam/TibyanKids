@@ -19,6 +19,11 @@ describe("lesson rooms when Jitsi is not set up (BE-09)", () => {
     const teacher = await makeStaff("teacher");
     const parent = await registerParent();
     const child = await createChild(parent.token);
+    await api("/consents", {
+      method: "POST",
+      token: parent.token,
+      body: { childId: child.id, status: "granted", policyVersion: "v1" },
+    });
     await api("/admin/teacher-assignments", {
       method: "POST",
       token: admin.token,

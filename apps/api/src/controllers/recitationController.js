@@ -1,7 +1,7 @@
 // POST /api/v1/children/:id/recitation-attempts: one recorded ayah of a child. Owner: Qussai.
 //
 // The fields are checked first by validate(recitationAttemptSchema) in the route. Then:
-//   1. The child belongs to this family, and is active (not archived)
+//   1. The child belongs to this family, is active, and has active consent
 //   2. An audio file is there
 //   3. The same clientAttemptId again returns the saved attempt (VAL-010), or 409 for another ayah
 //   4. The AI service checks the recording (src/ai/aiClient.js)
@@ -11,6 +11,7 @@
 //      - a result, or the fallback "uncertain" result when the AI failed: saved and returned.
 //        The child is never stuck because the AI is down or slow (FR-QUR-006)
 import mongoose from "mongoose";
+import ConsentRecord from "../Models/ConsentRecord.js";
 import QuranAttempt from "../Models/QuranAttempt.js";
 import { invalidInput } from "../middlewares/validate.js";
 import { findMyChild } from "../utils/findMyChild.js";
@@ -35,9 +36,9 @@ export async function createRecitationAttempt(req, res) {
   if (!child) {
     return res.status(404).json({ status: "fail", message: "Child not found" });
   }
-  // A child's voice is highly sensitive: no audio is accepted for an archived child
-  if (child.status !== "active") {
-    return res.status(403).json({ status: "fail", message: "The child is not active" });
+  // A child's voice is highly sensitive: no audio is accepted without active consent
+  if (child.status !== "active" || !(await ConsentRecord.hasActiveConsent(child._id))) {
+    return res.status(403).json({ status: "fail", message: "Active consent is required" });
   }
 
   // 2. The audio
