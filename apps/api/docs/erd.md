@@ -18,7 +18,7 @@ The four diagrams below show the same tables in more detail. A lighter table is 
 ![Identity, consent and audit](erd/erd-identity.svg)
 
 - **One family per parent.** `Family.parentId` is unique. A parent can have several children.
-- **Consent.** Removed: a child is `active` as soon as the parent adds them, and `archived` is the only other status. `ConsentRecord` keeps the older records as history; nothing writes it. Run `scripts/activate-pending-children.js` once to activate children who were still `pending_consent`.
+- **Consent.** A child starts as `pending_consent` and becomes `active` when a `ConsentRecord` with status `granted` is saved. Consent records are never updated: a withdrawal is a new record.
 - **Teachers.** A `TeacherAssignment` links a teacher to a child. A teacher sees only assigned children.
 - **Audit.** `AuditEvent` is append-only. Its target is a type and an id with no foreign key, because it can point at any collection.
 

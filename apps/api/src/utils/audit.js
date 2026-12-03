@@ -1,7 +1,6 @@
 import AuditEvent from "../Models/AuditEvent.js";
 
 export const AUDIT_ACTIONS = Object.freeze([
-  // No longer written (the consent routes were removed), kept so older audit entries stay valid
   "consent.granted",
   "consent.withdrawn",
   "role.changed",

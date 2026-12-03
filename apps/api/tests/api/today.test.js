@@ -37,6 +37,12 @@ describe("the child's day (BE-04)", () => {
 
   async function activeChild(owner) {
     const made = await createChild(owner.token);
+    const res = await api("/consents", {
+      method: "POST",
+      token: owner.token,
+      body: { childId: made.id, status: "granted", policyVersion: "v1" },
+    });
+    assert.equal(res.status, 201);
     return Child.findById(made.id);
   }
 
@@ -141,18 +147,16 @@ describe("the child's day (BE-04)", () => {
     assert.deepEqual(again.json.plan, answers[0].json.plan);
   });
 
-  it("refuses an archived child, and another family cannot see it", async () => {
+  it("needs consent, and another family cannot see it", async () => {
     assert.equal((await today(other)).status, 404);
 
-    const archived = await createChild(parent.token);
-    await api(`/children/${archived.id}/archive`, { method: "PATCH", token: parent.token });
-    assert.equal((await today(parent, archived.id)).status, 404);
-    assert.equal(await DailyPlan.countDocuments({ childId: archived.id }), 0);
+    const waiting = await createChild(parent.token);
+    assert.equal((await today(parent, waiting.id)).status, 403);
+    assert.equal(await DailyPlan.countDocuments({ childId: waiting.id }), 0);
   });
 
   it("the job plans each active child once, and only them", async () => {
-    const archived = await createChild(parent.token); // archived: no plan
-    await api(`/children/${archived.id}/archive`, { method: "PATCH", token: parent.token });
+    await createChild(parent.token); // no consent yet: no plan
     const second = await activeChild(other);
     const now = new Date();
 

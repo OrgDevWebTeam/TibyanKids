@@ -29,7 +29,10 @@ export async function createAssignment(req, res) {
   const teacher = await User.exists({ _id: { $eq: teacherId }, role: "teacher", status: "active" });
   if (!teacher) throw new AppError(404, "Teacher not found");
   const child = await Child.findOne({ _id: { $eq: childId } }).select("familyId status");
-  if (!child || child.status !== "active") throw new AppError(404, "Child not found");
+  if (!child || child.status === "archived") throw new AppError(404, "Child not found");
+  if (child.status !== "active") {
+    throw new AppError(409, "The child needs their parent's consent first");
+  }
 
   try {
     const assignment = await inTransaction(async (session) => {

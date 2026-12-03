@@ -26,9 +26,15 @@ describe("the placement test (BE-05)", () => {
   });
   after(stopTestApp);
 
-  // A child, 9 years old by default
+  // A child with consent, 9 years old by default
   async function activeChild(overrides = {}) {
     const child = await createChild(parent.token, overrides);
+    const res = await api("/consents", {
+      method: "POST",
+      token: parent.token,
+      body: { childId: child.id, status: "granted", policyVersion: "v1" },
+    });
+    assert.equal(res.status, 201);
     return child;
   }
 
@@ -174,10 +180,9 @@ describe("the placement test (BE-05)", () => {
     }
   });
 
-  it("refuses an archived child", async () => {
+  it("needs a child with consent", async () => {
     const child = await createChild(parent.token);
-    await api(`/children/${child.id}/archive`, { method: "PATCH", token: parent.token });
-    assert.equal((await start(child.id, "quran")).status, 404);
+    assert.equal((await start(child.id, "quran")).status, 403);
   });
 
   it("another family cannot start, answer or see it", async () => {

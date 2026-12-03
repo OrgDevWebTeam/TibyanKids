@@ -58,7 +58,7 @@ export async function keepRecording(attempt, file) {
       expiresAt: audioExpiryFor(attempt.createdAt, config.audioRetentionDays),
     });
 
-    // Last on purpose: the child may have been archived in the meantime
+    // Last on purpose: consent may have been withdrawn, or the child archived, in the meantime
     if (!(await Child.exists({ _id: attempt.childId, status: "active" }))) {
       throw new Error("The child is no longer active");
     }

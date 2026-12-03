@@ -3,6 +3,7 @@
 import mongoose from "mongoose";
 import Assessment from "../Models/Assessment.js";
 import Child from "../Models/Child.js";
+import ConsentRecord from "../Models/ConsentRecord.js";
 import AppError from "../utils/AppError.js";
 import { findMyChild } from "../utils/findMyChild.js";
 import { recordAssessmentEvidence } from "../growth/growthService.js";
@@ -21,8 +22,8 @@ const placementOf = (childId, track) => ({ childId, domain: track, kind: "baseli
 async function myActiveChild(req) {
   const child = await findMyChild(req);
   if (!child) throw new AppError(404, "Child not found");
-  if (child.status !== "active") {
-    throw new AppError(403, "The child is not active");
+  if (child.status !== "active" || !(await ConsentRecord.hasActiveConsent(child._id))) {
+    throw new AppError(403, "Active consent is required");
   }
   return child;
 }

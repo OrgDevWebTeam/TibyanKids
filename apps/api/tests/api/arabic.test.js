@@ -58,6 +58,11 @@ describe("the Arabic track (BE-07)", () => {
 
   async function activeChild(owner) {
     const made = await createChild(owner.token);
+    await api("/consents", {
+      method: "POST",
+      token: owner.token,
+      body: { childId: made.id, status: "granted", policyVersion: "v1" },
+    });
     return made;
   }
 
@@ -196,12 +201,11 @@ describe("the Arabic track (BE-07)", () => {
     });
   });
 
-  it("refuses an archived child, and another family gets nothing", async () => {
+  it("needs consent, and another family gets nothing", async () => {
     assert.equal((await letter("L-BA", randomUUID(), other)).status, 404);
     assert.equal((await readWord("W-BAYT", { owner: other })).status, 404);
-    const archived = await createChild(parent.token);
-    await api(`/children/${archived.id}/archive`, { method: "PATCH", token: parent.token });
-    assert.equal((await readWord("W-BAYT", { c: archived })).status, 404);
+    const waiting = await createChild(parent.token);
+    assert.equal((await readWord("W-BAYT", { c: waiting })).status, 403);
     assert.equal(calls.length, 0);
   });
 });

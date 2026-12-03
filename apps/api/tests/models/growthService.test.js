@@ -105,8 +105,8 @@ describe("growth service (FR-GRW-001, FR-GRW-002)", () => {
     assert.equal(await EvidenceEvent.countDocuments(), 1);
   });
 
-  it("refuses evidence for an archived child", async () => {
-    const child = await makeChild("archived");
+  it("refuses evidence for a child without active consent", async () => {
+    const child = await makeChild("pending_consent");
     const competency = await makeCompetency();
     await assert.rejects(
       recordEvidence(evidenceInput(child, competency)),

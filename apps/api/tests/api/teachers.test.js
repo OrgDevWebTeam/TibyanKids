@@ -13,7 +13,6 @@ import {
 } from "../helpers/api.js";
 import AuditEvent from "../../src/Models/AuditEvent.js";
 import Booking from "../../src/Models/Booking.js";
-import Child from "../../src/Models/Child.js";
 import Family from "../../src/Models/Family.js";
 import TeacherAssignment from "../../src/Models/TeacherAssignment.js";
 import TeacherAvailability from "../../src/Models/TeacherAvailability.js";
@@ -51,6 +50,12 @@ describe("the teacher side (BE-08)", () => {
 
   async function activeChild(owner) {
     const made = await createChild(owner.token);
+    const res = await api("/consents", {
+      method: "POST",
+      token: owner.token,
+      body: { childId: made.id, status: "granted", policyVersion: "v1" },
+    });
+    assert.equal(res.status, 201);
     return made;
   }
 
@@ -81,16 +86,15 @@ describe("the teacher side (BE-08)", () => {
       assert.equal(String(events[0].actorId), admin.id);
     });
 
-    it("only a platform admin can assign, and only a teacher to an active child", async () => {
+    it("only a platform admin can assign, and only a teacher to a child with consent", async () => {
       assert.equal((await assign(teacher.id, child.id, parent.token)).status, 403);
       assert.equal((await assign(teacher.id, child.id, teacher.token)).status, 403);
       // Not a teacher
       const reviewer = await makeStaff("reviewer");
       assert.equal((await assign(reviewer.id)).status, 404);
-      // An archived child
-      const archived = await createChild(parent.token);
-      await api(`/children/${archived.id}/archive`, { method: "PATCH", token: parent.token });
-      assert.equal((await assign(teacher.id, archived.id)).status, 404);
+      // No consent yet
+      const waiting = await createChild(parent.token);
+      assert.equal((await assign(teacher.id, waiting.id)).status, 409);
       // Unknown child
       assert.equal((await assign(teacher.id, String(new mongoose.Types.ObjectId()))).status, 404);
       // An operator instead of an id
@@ -319,7 +323,7 @@ describe("the teacher side (BE-08)", () => {
       );
     });
 
-    it("nothing while the family is suspended or the child is archived", async () => {
+    it("nothing while the consent is withdrawn or the family is suspended", async () => {
       await assign();
       await setHours(MONDAY_AFTERNOON);
       await book({});
@@ -340,8 +344,12 @@ describe("the teacher side (BE-08)", () => {
       );
       await Family.updateOne({ _id: parentFamily._id }, { status: "active" });
 
-      // The child stays in the database, archived (the assignment is not ended here)
-      await Child.updateOne({ _id: child.id }, { status: "archived" });
+      const withdraw = await api("/consents", {
+        method: "POST",
+        token: parent.token,
+        body: { childId: child.id, status: "withdrawn", policyVersion: "v1" },
+      });
+      assert.equal(withdraw.status, 201);
       assert.equal(
         (await api("/teacher/children", { token: teacher.token })).json.children.length,
         0,

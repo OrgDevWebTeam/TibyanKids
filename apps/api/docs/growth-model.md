@@ -48,7 +48,7 @@ A competency or domain with no evidence is `not_assessed` and has no level, no c
 
 ## Other rules the models enforce
 
-- **Family scoping (SEC-002).** Both models carry `familyId` and `childId`, and a record is refused unless the child belongs to that family and is active (not archived).
+- **Family scoping (SEC-002).** Both models carry `familyId` and `childId`, and a record is refused unless the child belongs to that family and is active (consent granted).
 - **The competency decides the domain.** A new record needs an existing, active competency and takes its domain from it.
 - **Evidence is a fact.** An `EvidenceEvent` is append-only: updating it fails with an error. It can only be removed by the deletion workflow (SEC-015, VAL-008).
 - **One state per child and competency** (unique index).

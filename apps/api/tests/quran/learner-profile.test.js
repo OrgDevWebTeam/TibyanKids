@@ -14,6 +14,7 @@ const { signToken } = await import("../../src/utils/token.js");
 const { default: User } = await import("../../src/Models/User.js");
 const { default: Family } = await import("../../src/Models/Family.js");
 const { default: Child } = await import("../../src/Models/Child.js");
+const { default: ConsentRecord } = await import("../../src/Models/ConsentRecord.js");
 const { default: QuranAttempt } = await import("../../src/Models/QuranAttempt.js");
 const { default: LearnerProfile } = await import("../../src/Models/LearnerProfile.js");
 const { buildProfile, rebuildLearnerProfile, REPEATED_AFTER } =
@@ -65,6 +66,14 @@ async function makeFamily() {
     dateOfBirth: new Date(Date.UTC(new Date().getUTCFullYear() - 8, 0, 1)),
     familyId: family._id,
     status: "active",
+  });
+  await ConsentRecord.create({
+    guardianId: parent._id,
+    childId: child._id,
+    familyId: family._id,
+    status: "granted",
+    policyVersion: "test",
+    method: "web_form",
   });
   return { token: signToken(parent), child };
 }

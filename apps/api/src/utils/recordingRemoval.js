@@ -30,7 +30,7 @@ async function removeWhere(filter) {
   }
 }
 
-// For after the child was archived. It never throws.
+// For after consent was withdrawn or the child was archived. It never throws.
 export async function discardChildRecordings(childId) {
   await safely(`remove the recordings of child ${childId}`, () => removeWhere({ childId }));
 }

@@ -30,6 +30,12 @@ describe("Quran sessions (BE-02)", () => {
 
   async function activeChild(owner) {
     const made = await createChild(owner.token);
+    const res = await api("/consents", {
+      method: "POST",
+      token: owner.token,
+      body: { childId: made.id, status: "granted", policyVersion: "v1" },
+    });
+    assert.equal(res.status, 201);
     return Child.findById(made.id);
   }
 
@@ -193,18 +199,17 @@ describe("Quran sessions (BE-02)", () => {
     assert.equal(await QuranSession.countDocuments({ childId: child._id }), 1);
   });
 
-  it("checks the surah, the child and the family", async () => {
+  it("checks the surah, the consent and the family", async () => {
     assert.equal((await start(2)).status, 400);
     assert.equal((await start("112")).status, 400);
 
-    const archived = await createChild(parent.token);
-    await api(`/children/${archived.id}/archive`, { method: "PATCH", token: parent.token });
-    const res = await api(`/children/${archived.id}/quran-sessions`, {
+    const waiting = await createChild(parent.token);
+    const res = await api(`/children/${waiting.id}/quran-sessions`, {
       method: "POST",
       token: parent.token,
       body: { surah: 112 },
     });
-    assert.equal(res.status, 404);
+    assert.equal(res.status, 403);
 
     const { session } = (await start()).json;
     assert.equal((await start(112, other)).status, 404);

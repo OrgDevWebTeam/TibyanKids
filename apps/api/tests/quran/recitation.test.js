@@ -19,6 +19,7 @@ const { signToken } = await import("../../src/utils/token.js");
 const { default: User } = await import("../../src/Models/User.js");
 const { default: Family } = await import("../../src/Models/Family.js");
 const { default: Child } = await import("../../src/Models/Child.js");
+const { default: ConsentRecord } = await import("../../src/Models/ConsentRecord.js");
 const { default: QuranAttempt } = await import("../../src/Models/QuranAttempt.js");
 const { PROTOTYPE_AYAT } = await import("../../src/validations/recitationValidation.js");
 
@@ -56,13 +57,24 @@ async function makeParent(email) {
   return { token: signToken(parent), parent, family };
 }
 
-async function makeChild({ family }, { status = "active" } = {}) {
-  return Child.create({
+async function makeChild({ family, parent }, { consent = true } = {}) {
+  const child = await Child.create({
     name: "Child",
     dateOfBirth: new Date(Date.UTC(new Date().getUTCFullYear() - 8, 0, 1)),
     familyId: family._id,
-    status,
+    status: "active",
   });
+  if (consent) {
+    await ConsentRecord.create({
+      guardianId: parent._id,
+      childId: child._id,
+      familyId: family._id,
+      status: "granted",
+      policyVersion: "test",
+      method: "web_form",
+    });
+  }
+  return child;
 }
 
 function upload(token, childId, fields = {}, audio = Buffer.from("fake audio")) {
@@ -232,13 +244,13 @@ describe("recitation attempts", () => {
     assert.equal(aiCalls.length, 0);
   });
 
-  it("refuses audio for an archived child", async () => {
+  it("refuses audio for a child without active consent", async () => {
     const owner = await makeParent("a@test.dev");
-    const child = await makeChild(owner, { status: "archived" });
+    const child = await makeChild(owner, { consent: false });
 
     const response = await upload(owner.token, child._id);
 
-    assert.equal(response.status, 404);
+    assert.equal(response.status, 403);
     assert.equal(aiCalls.length, 0);
   });
 
