@@ -12,8 +12,10 @@
   --tibyan-surface: #ffffff;
   /* bg/canvas: the page behind them. */
   --tibyan-background: #f5f2ff;
-  /* bg/sunken: tinted areas and loading placeholders. */
+  /* bg/sunken: tinted areas. */
   --tibyan-surface-muted: #eeebf7;
+  /* bg/raised: loading placeholders (Figma "tibyan v2", States · Dashboard loading). */
+  --tibyan-raised: #efeaff;
   /* text/primary, text/secondary and text/disabled. */
   --tibyan-ink: #1a1238;
   --tibyan-ink-muted: #5e5880;
@@ -64,10 +66,12 @@
   /* sheen: white, for highlights and glass edges. The same in both themes. */
   --tibyan-sheen: #ffffff;
 
-  /* radius/md for inputs and cards, radius/xl for buttons, radius/2xl for dialogs. */
+  /* radius/md for inputs, radius/xl for buttons, radius/2xl for dialogs, and card/radius (28px in
+     Figma "tibyan v2"). */
   --tibyan-radius: 0.75rem;
   --tibyan-radius-button: 1.25rem;
   --tibyan-radius-dialog: 1.75rem;
+  --tibyan-radius-card: 1.75rem;
   /*
    * One size scale for Arabic and English. Arabic changes only the line height of reading text
    * (the app's body text); controls, labels and captions keep the same line height in both.
@@ -93,6 +97,7 @@
   --tibyan-surface: #1e1645;
   --tibyan-background: #120c2b;
   --tibyan-surface-muted: #2a1f5c;
+  --tibyan-raised: #2a1f5c;
   /* text/primary, text/secondary and text/disabled. */
   --tibyan-ink: #f3f0ff;
   --tibyan-ink-muted: #a99bdb;
@@ -145,6 +150,7 @@
   --color-surface: var(--tibyan-surface);
   --color-background: var(--tibyan-background);
   --color-surface-muted: var(--tibyan-surface-muted);
+  --color-raised: var(--tibyan-raised);
   --color-ink: var(--tibyan-ink);
   --color-ink-muted: var(--tibyan-ink-muted);
   --color-ink-disabled: var(--tibyan-ink-disabled);
@@ -182,6 +188,7 @@
   --radius-control: var(--tibyan-radius);
   --radius-button: var(--tibyan-radius-button);
   --radius-dialog: var(--tibyan-radius-dialog);
+  --radius-card: var(--tibyan-radius-card);
   --text-body: var(--tibyan-text-body);
   --leading-button: var(--tibyan-leading-button);
   --text-caption: var(--tibyan-text-caption);

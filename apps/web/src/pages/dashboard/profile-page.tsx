@@ -14,6 +14,7 @@ import {
   toChildForm,
   validateChildForm,
 } from "@/features/children/child-profile";
+import { ChildPinCard } from "./child-pin-card";
 import { ChildPhotoField } from "@/features/dashboard/child-photo-field";
 import { ArrowBackIcon, PencilIcon, SparklesIcon } from "@/features/dashboard/dashboard-icons";
 import { GenderField } from "@/features/children/gender-field";
@@ -24,10 +25,9 @@ import { getSession } from "@/lib/session/session-store";
 import { useSelectedChild } from "./dashboard-context";
 
 // Child Profile (Figma "Parent Dashboard", section 7): the child's details, which the parent can
-// change (PATCH /api/v1/children/:id). While editing, the parent can pick a photo, a nickname and
-// a gender as in the design, but the API cannot store them yet, so they are not sent and the saved
-// details show the child's initial. The sign-in QR code, child PIN and "Delete profile" come with
-// their APIs.
+// change (PATCH /api/v1/children/:id), the nickname and gender included. The photo picked while
+// editing is not sent yet, so the saved details show the child's initial. The child PIN is set here
+// (FE-06). The sign-in QR code and "Delete profile" come with their APIs.
 
 const CARD = "rounded-button border border-line bg-surface p-6";
 const FOCUS_RING =
@@ -93,59 +93,68 @@ function Profile({ child }: { child: ChildDetails }) {
         </div>
       </header>
 
-      <section aria-labelledby="profile-info" className={`flex flex-col gap-5 ${CARD} max-w-3xl`}>
-        <div className="flex min-h-11 items-center justify-between gap-3">
-          <h2
-            id="profile-info"
-            ref={heading}
-            tabIndex={-1}
-            className="text-xl leading-7 font-bold text-ink focus:outline-none"
-          >
-            {p.info}
-          </h2>
-          {editing ? (
-            // The design's "Editing" chip, in place of the edit button.
-            <span className="inline-flex items-center gap-1.5 rounded-full bg-secondary px-3 py-1 text-caption font-bold text-on-secondary">
-              <PencilIcon className="size-4" />
-              {p.editing}
-            </span>
-          ) : (
-            <button
-              ref={editButton}
-              type="button"
-              aria-label={p.edit}
-              onClick={startEditing}
-              className={`grid size-11 place-items-center rounded-control text-link hover:bg-surface-muted ${FOCUS_RING}`}
+      {/* The design's two columns: the details, and a 400px column with the child's PIN. The
+          sign-in QR code and "Delete profile" of that column come with their APIs. */}
+      <div className="grid items-start gap-6 lg:grid-cols-[minmax(0,1fr)_400px]">
+        <section aria-labelledby="profile-info" className={`flex flex-col gap-5 ${CARD}`}>
+          <div className="flex min-h-11 items-center justify-between gap-3">
+            <h2
+              id="profile-info"
+              ref={heading}
+              tabIndex={-1}
+              className="text-xl leading-7 font-bold text-ink focus:outline-none"
             >
-              <PencilIcon />
-            </button>
-          )}
-        </div>
-
-        {/* Always there, so screen readers announce the message; empty, it takes no space. */}
-        <div role="status" className="empty:-mt-5">
-          {saved && <AlertBanner tone="success">{p.saved}</AlertBanner>}
-        </div>
-
-        {editing ? (
-          <ProfileForm child={child} onDone={stopEditing} />
-        ) : (
-          <dl className="flex flex-col gap-4">
-            <Detail label={p.picture}>
-              <span className="flex items-center gap-2">
-                <Avatar name={child.name} size="line" />
-                {p.noPhoto}
+              {p.info}
+            </h2>
+            {editing ? (
+              // The design's "Editing" chip, in place of the edit button.
+              <span className="inline-flex items-center gap-1.5 rounded-full bg-secondary px-3 py-1 text-caption font-bold text-on-secondary">
+                <PencilIcon className="size-4" />
+                {p.editing}
               </span>
-            </Detail>
-            <Detail label={p.name}>
-              <bdi>{child.name}</bdi>
-            </Detail>
-            <Detail label={p.dateOfBirth}>
-              {born ? formatDate(locale, born, { dateStyle: "long", timeZone: "UTC" }) : ""}
-            </Detail>
-          </dl>
-        )}
-      </section>
+            ) : (
+              <button
+                ref={editButton}
+                type="button"
+                aria-label={p.edit}
+                onClick={startEditing}
+                className={`grid size-11 place-items-center rounded-control text-link hover:bg-surface-muted ${FOCUS_RING}`}
+              >
+                <PencilIcon />
+              </button>
+            )}
+          </div>
+
+          {/* Always there, so screen readers announce the message; empty, it takes no space. */}
+          <div role="status" className="empty:-mt-5">
+            {saved && <AlertBanner tone="success">{p.saved}</AlertBanner>}
+          </div>
+
+          {editing ? (
+            <ProfileForm child={child} onDone={stopEditing} />
+          ) : (
+            <dl className="flex flex-col gap-4">
+              <Detail label={p.picture}>
+                <span className="flex items-center gap-2">
+                  <Avatar name={child.name} size="line" />
+                  {p.noPhoto}
+                </span>
+              </Detail>
+              <Detail label={p.name}>
+                <bdi>{child.name}</bdi>
+              </Detail>
+              <Detail label={p.dateOfBirth}>
+                {born ? formatDate(locale, born, { dateStyle: "long", timeZone: "UTC" }) : ""}
+              </Detail>
+            </dl>
+          )}
+        </section>
+        <ChildPinCard
+          childId={child.id}
+          hasPin={child.hasPin}
+          onSaved={() => void revalidator.revalidate()}
+        />
+      </div>
     </>
   );
 }

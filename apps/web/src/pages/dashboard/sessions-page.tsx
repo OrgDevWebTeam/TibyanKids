@@ -1,0 +1,198 @@
+import { AlertBanner, Button, Skeleton, buttonClasses } from "@tibyan/ui";
+import { useEffect, useRef, useState } from "react";
+import { Link, useLocation } from "react-router";
+import { PageTitle } from "@/components/page-title";
+import { CancelSessionDialog } from "@/features/sessions/cancel-session-dialog";
+import { upcomingFirst } from "@/features/sessions/family-sessions";
+import { SessionCard } from "@/features/sessions/session-card";
+import { VideoIcon } from "@/features/sessions/session-icons";
+import { type Booking } from "@/features/sessions/sessions-api";
+import { useFamilySessions } from "@/features/sessions/use-family-sessions";
+import { useI18n } from "@/i18n/locale-data";
+import { useDashboard } from "./dashboard-context";
+
+// Sessions (Figma "Parent Dashboard", section 14: Overview (Upcoming), FE-09): the family's
+// one-to-one sessions, every child's together, with the way to book one and how joining works.
+// Group sessions and their seats, Past sessions, joining (BE-09) and the session link notification
+// come with their APIs: until then the group sessions card is left out and the Past sessions tab
+// and Join are drawn as designed but unavailable.
+
+// Card: radius/2xl, border/subtle, 24px padding (16px on phones), 16px gap, Elevation/1.
+const SESSIONS_CARD =
+  "flex flex-col gap-4 rounded-card border border-line bg-surface p-4 lg:p-6 shadow-[0_1px_3px_color-mix(in_srgb,var(--tibyan-shadow)_10%,transparent)]";
+
+export function Component() {
+  const { dict, locale } = useI18n();
+  const t = dict.sessions;
+  const { kids } = useDashboard();
+  const { state, reload, cancel } = useFamilySessions(kids);
+  const [cancelling, setCancelling] = useState<Booking>();
+  // Booking ends here (Book a one-to-one session sends `booked`): screen readers hear it.
+  const booked = (useLocation().state as { booked?: boolean } | null)?.booked === true;
+  const [announcement, setAnnouncement] = useState(booked ? t.booked : "");
+  // A cancelled session's card leaves the page with its button: focus goes to the list instead,
+  // once the dialog has closed (its own effect runs first and gives focus back to the button).
+  const listHeading = useRef<HTMLHeadingElement>(null);
+  const [focusList, setFocusList] = useState(false);
+  useEffect(() => {
+    if (!focusList) return;
+    listHeading.current?.focus();
+    setFocusList(false);
+  }, [focusList]);
+
+  const childName = (childId: string) => kids.find((kid) => kid.id === childId)?.name ?? "";
+  const teacherName = (teacherId?: string) =>
+    (state.status === "ready" &&
+      state.family.teachers.find((teacher) => teacher.id === teacherId)?.name) ||
+    t.teacherFallback;
+
+  return (
+    <>
+      <PageTitle title={t.title} />
+      {/* Header row: the heading (H2 title, Body subtitle, 4px apart) and the main action. */}
+      <header className="flex flex-col gap-6 lg:flex-row lg:items-center">
+        <div className="flex min-w-0 flex-1 flex-col gap-1">
+          <h1 className="text-[2rem] leading-10 font-bold text-ink">{t.title}</h1>
+          <p className="leading-6 font-medium text-ink-muted">{t.subtitle}</p>
+        </div>
+        <Link
+          to={`/${locale}/dashboard/sessions/book`}
+          className={`${buttonClasses("primary", "md", true)} shrink-0 lg:w-auto`}
+        >
+          {t.bookOneToOne}
+        </Link>
+      </header>
+
+      {/* Tabs: Upcoming (this page) and Past sessions, which comes with its API. */}
+      <nav aria-label={t.tabsLabel} className="border-b border-line">
+        <ul className="-mb-px flex gap-2 overflow-x-auto">
+          <li>
+            <span
+              aria-current="page"
+              className="flex min-h-11 items-center border-b-3 border-primary px-4 py-3 leading-5 font-bold text-link"
+            >
+              {t.tabs.upcoming}
+            </span>
+          </li>
+          <li>
+            <button
+              type="button"
+              aria-disabled="true"
+              className="flex min-h-11 items-center rounded-t-sm border-b border-line px-4 py-3 leading-6 font-medium text-ink-muted focus-visible:outline-3 focus-visible:outline-offset-2 focus-visible:outline-focus"
+            >
+              {t.tabs.past}
+            </button>
+          </li>
+        </ul>
+      </nav>
+
+      <p className="sr-only" role="status">
+        {announcement}
+      </p>
+
+      {/* Content: the sessions, and the 400px rail beside them from 1280px (under them before);
+          24px apart, 16px on phones. */}
+      <div className="grid gap-4 lg:gap-6 xl:grid-cols-[minmax(0,1fr)_400px] xl:items-start">
+        <section aria-labelledby="one-to-one-sessions" className={SESSIONS_CARD}>
+          <h2
+            ref={listHeading}
+            id="one-to-one-sessions"
+            tabIndex={-1}
+            className="leading-[22px] font-bold text-ink focus:outline-none"
+          >
+            {t.yourSessions}
+          </h2>
+
+          {state.status === "loading" && (
+            <div aria-busy="true" className="flex flex-col gap-4">
+              <Skeleton className="h-[168px] w-full" />
+              <Skeleton className="h-[168px] w-full" />
+            </div>
+          )}
+
+          {state.status === "failed" && (
+            <AlertBanner
+              tone="danger"
+              action={
+                <Button variant="secondary" onClick={() => void reload()}>
+                  {dict.common.retry}
+                </Button>
+              }
+            >
+              {dict.common.loadFailed}
+            </AlertBanner>
+          )}
+
+          {state.status === "ready" && state.family.bookings.length === 0 && (
+            <p className="text-sm leading-[22px] font-medium text-ink-muted">{t.noSessions}</p>
+          )}
+
+          {state.status === "ready" && state.family.bookings.length > 0 && (
+            <ul className="flex flex-col gap-4">
+              {upcomingFirst(state.family.bookings, new Date()).map(({ booking, day }) => (
+                <SessionCard
+                  key={booking.id}
+                  t={t}
+                  locale={locale}
+                  booking={booking}
+                  day={day}
+                  teacherName={teacherName(booking.teacherId)}
+                  childName={childName(booking.childId)}
+                  onCancel={setCancelling}
+                />
+              ))}
+            </ul>
+          )}
+        </section>
+
+        <div className="flex flex-col gap-4 lg:gap-6">
+          <section aria-labelledby="book-one-to-one" className={SESSIONS_CARD}>
+            <h2 id="book-one-to-one" className="leading-[22px] font-bold text-ink">
+              {t.oneToOne.title}
+            </h2>
+            <p className="text-sm leading-[22px] font-medium text-ink-muted rtl:leading-6">
+              {t.oneToOne.body}
+            </p>
+            <Link
+              to={`/${locale}/dashboard/sessions/book`}
+              className={buttonClasses("secondary", "md", true)}
+            >
+              {t.bookOneToOne}
+            </Link>
+          </section>
+
+          {/* On phones How joining works comes first, as in the Mobile frames. */}
+          <section
+            aria-labelledby="how-joining-works"
+            className={`${SESSIONS_CARD} max-xl:order-first`}
+          >
+            <div className="flex items-center gap-3">
+              <span className="grid size-10 shrink-0 place-items-center rounded-full bg-primary/12 text-primary">
+                <VideoIcon />
+              </span>
+              <h2 id="how-joining-works" className="leading-[22px] font-bold text-ink">
+                {t.joining.title}
+              </h2>
+            </div>
+            <p className="text-sm leading-[22px] font-medium text-ink-muted rtl:leading-6">
+              {t.joining.body}
+            </p>
+          </section>
+        </div>
+      </div>
+
+      <CancelSessionDialog
+        booking={cancelling}
+        teacherName={teacherName(cancelling?.teacherId)}
+        childName={cancelling ? childName(cancelling.childId) : ""}
+        onCancel={cancel}
+        onClose={(cancelled) => {
+          setCancelling(undefined);
+          if (!cancelled) return;
+          setAnnouncement(t.cancelDialog.done);
+          setFocusList(true);
+        }}
+      />
+    </>
+  );
+}

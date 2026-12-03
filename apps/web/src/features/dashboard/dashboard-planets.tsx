@@ -2,6 +2,7 @@ import blueUrl from "@/assets/dashboard/planet-blue.webp";
 import coralUrl from "@/assets/dashboard/planet-coral.webp";
 import greenUrl from "@/assets/dashboard/planet-green.webp";
 import lilacUrl from "@/assets/dashboard/planet-lilac.webp";
+import roseUrl from "@/assets/dashboard/planet-rose.webp";
 import saturnUrl from "@/assets/dashboard/planet-saturn.webp";
 import violetUrl from "@/assets/dashboard/planet-violet.webp";
 
@@ -24,7 +25,7 @@ type Planet = {
   turn: `[--spin:${number}s]` | `[--spin:${number}s] [--turn:reverse]`;
 };
 
-export type PlanetPage = "home" | "tasks" | "addChild";
+export type PlanetPage = "home" | "empty" | "tasks" | "addChild" | "sessions";
 
 // Where the top planet sits in every frame: on desktop about 200px down and 108px past the far edge,
 // on phones 42px down (89px in the frame, which has the phone's 47px status bar above the page) and
@@ -56,6 +57,25 @@ const PLANETS: Record<PlanetPage, Planet[]> = {
       turn: "[--spin:100s]",
     },
   ],
+  // Section 10, States · Dashboard empty (no child yet). Desktop: lilac at the top, past the far
+  // edge, and coral at the bottom by the sidebar, 144px in and 144px below the frame. Phone: blue
+  // by the top bar and rose at the bottom, 60px past the near edge and 54px below the frame.
+  empty: [
+    { src: lilacUrl, size: 260, className: DESKTOP_TOP, turn: "[--spin:110s]" },
+    {
+      src: coralUrl,
+      size: 320,
+      className: "start-36 -bottom-36 hidden size-80 lg:block",
+      turn: "[--spin:120s] [--turn:reverse]",
+    },
+    { src: blueUrl, size: 150, className: PHONE_TOP, turn: "[--spin:110s]" },
+    {
+      src: roseUrl,
+      size: 200,
+      className: "-start-15 -bottom-13.5 size-50 lg:hidden",
+      turn: "[--spin:100s] [--turn:reverse]",
+    },
+  ],
   // Section 2, Family Tasks: saturn on desktop (green lies outside), blue on phones (pink lies
   // outside).
   tasks: [
@@ -67,6 +87,17 @@ const PLANETS: Record<PlanetPage, Planet[]> = {
     { src: coralUrl, size: 260, className: DESKTOP_TOP, turn: "[--spin:120s]" },
     { src: greenUrl, size: 150, className: PHONE_TOP, turn: "[--spin:100s] [--turn:reverse]" },
   ],
+  // Section 14, Sessions: violet (320px) on desktop, by the header past the far edge (the yellow
+  // planet lies outside); orange (150px) on phones (the blue one lies outside).
+  sessions: [
+    {
+      src: violetUrl,
+      size: 320,
+      className: "-end-30 top-40 hidden size-80 lg:block",
+      turn: "[--spin:120s] [--turn:reverse]",
+    },
+    { src: coralUrl, size: 150, className: PHONE_TOP, turn: "[--spin:110s]" },
+  ],
 };
 
 /** The page whose planets an address shows, if that page's planets are in the repository. */
@@ -75,6 +106,7 @@ export function planetPageFor(pathname: string): PlanetPage | undefined {
   if (path.endsWith("/dashboard")) return "home";
   if (path.endsWith("/dashboard/tasks")) return "tasks";
   if (path.endsWith("/dashboard/add-child")) return "addChild";
+  if (path.includes("/dashboard/sessions")) return "sessions";
   return undefined;
 }
 

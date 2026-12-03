@@ -19,6 +19,8 @@ const child = (overrides: Partial<ChildDetails>): ChildDetails => ({
   ageBand: "6-8",
   homeLanguage: "ar",
   interests: ["Space", "Animals"],
+  learningGoals: [],
+  hasPin: false,
   status: "active",
   ...overrides,
 });
@@ -86,7 +88,7 @@ describe("validateChildForm", () => {
 });
 
 describe("toNewChild", () => {
-  it("sends the trimmed name and the date of birth, not the fields the API does not store", () => {
+  it("sends the trimmed name, the date of birth, the nickname and the gender", () => {
     const form = {
       ...EMPTY_CHILD_FORM,
       name: " Huda ",
@@ -94,7 +96,19 @@ describe("toNewChild", () => {
       dateOfBirth: "2018-03-14",
       gender: "female" as const,
     };
-    expect(toNewChild(form)).toEqual({ name: "Huda", dateOfBirth: "2018-03-14" });
+    expect(toNewChild(form)).toEqual({
+      name: "Huda",
+      dateOfBirth: "2018-03-14",
+      nickname: "Hoodi",
+      gender: "female",
+    });
+  });
+
+  it("leaves out an empty nickname and gender", () => {
+    expect(toNewChild({ ...EMPTY_CHILD_FORM, name: "Huda", dateOfBirth: "2018-03-14" })).toEqual({
+      name: "Huda",
+      dateOfBirth: "2018-03-14",
+    });
   });
 });
 
@@ -107,7 +121,12 @@ describe("childChanges", () => {
       nickname: "Lu",
       gender: "female" as const,
     };
-    expect(childChanges(saved, form)).toEqual({ name: "Lulu" });
+    expect(childChanges(saved, form)).toEqual({ name: "Lulu", nickname: "Lu", gender: "female" });
+  });
+
+  it("keeps a saved nickname when the field is emptied, as the API cannot clear it", () => {
+    const saved = child({ nickname: "Lu", gender: "female" });
+    expect(childChanges(saved, { ...toChildForm(saved), nickname: " ", gender: "" })).toEqual({});
   });
 
   it("sends nothing when nothing changed", () => {

@@ -58,7 +58,8 @@ export const routes: RouteObject[] = [
               { path: "maintenance", lazy: () => import("@/pages/maintenance-page") },
 
               // G06 and G03: log in and sign up. One page for both paths, so switching between
-              // them keeps the page and slides its card. It has its own header (`bare`).
+              // them keeps the page and slides its card. It has its own header (`bare`). The
+              // emailed code (G04) is a step of sign up, on the same page.
               {
                 lazy: () => import("@/pages/auth-page"),
                 handle: { bare: true },
@@ -97,10 +98,24 @@ export const routes: RouteObject[] = [
                     children: [
                       { index: true, lazy: () => import("@/pages/dashboard/home-page") },
                       { path: "tasks", lazy: () => import("@/pages/dashboard/tasks-page") },
+                      // FE-10: the child's Growth Map.
+                      { path: "growth", lazy: () => import("@/pages/dashboard/growth-page") },
                     ],
                   },
                   { path: "profile", lazy: () => import("@/pages/dashboard/profile-page") },
                   { path: "add-child", lazy: () => import("@/pages/dashboard/add-child-page") },
+                  // FE-09, section 14: the family's sessions, and booking a one-to-one session.
+                  // The teacher shown in About stays in the history entry, not in the address.
+                  { path: "sessions", lazy: () => import("@/pages/dashboard/sessions-page") },
+                  // FE-11, section 13: the parent's inbox and the daily summaries.
+                  {
+                    path: "notifications",
+                    lazy: () => import("@/pages/dashboard/notifications-page"),
+                  },
+                  {
+                    path: "sessions/book",
+                    lazy: () => import("@/pages/dashboard/book-session-page"),
+                  },
                 ],
               },
 
@@ -109,7 +124,14 @@ export const routes: RouteObject[] = [
               // The lesson journey (Figma "Child World · 6–8", section 5) fills the screen with its
               // own header (`bare`). The story it shows stays in memory, not in the address.
               area("child", [
-                { path: "today", lazy: () => import("@/pages/today-page") },
+                // C01: the child's day, in the Child World's dark scene (`bare`).
+                { path: "today", handle: { bare: true }, lazy: () => import("@/pages/today-page") },
+                // FE-05: the placement test, one track after the other. Bare as well.
+                {
+                  path: "placement",
+                  handle: { bare: true },
+                  lazy: () => import("@/pages/placement-page"),
+                },
                 {
                   path: "lesson",
                   handle: { bare: true },
@@ -117,7 +139,7 @@ export const routes: RouteObject[] = [
                 },
               ]),
 
-              // Email verification and password recovery (G04, G07), and the parent (P01–P09),
+              // Password recovery (G07), and the parent (P01–P09),
               // teacher (T01–T05) and staff (A01–A10) areas are added with their tasks.
 
               ...DEV_ROUTES,

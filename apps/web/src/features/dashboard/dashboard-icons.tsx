@@ -45,6 +45,37 @@ export const UserIcon = ({ className }: IconProps) => (
   </Icon>
 );
 
+export const CalendarIcon = ({ className }: IconProps) => (
+  <Icon className={className}>
+    <path d="M8 2v4" />
+    <path d="M16 2v4" />
+    <rect width="18" height="18" x="3" y="4" rx="2" />
+    <path d="M3 10h18" />
+  </Icon>
+);
+
+export const BellIcon = ({ className }: IconProps) => (
+  <Icon className={className}>
+    <path d="M10.268 21a2 2 0 0 0 3.464 0" />
+    <path d="M3.262 15.326A1 1 0 0 0 4 17h16a1 1 0 0 0 .74-1.673C19.41 13.956 18 12.499 18 8A6 6 0 0 0 6 8c0 4.499-1.411 5.956-2.738 7.326" />
+  </Icon>
+);
+
+export const CircleAlertIcon = ({ className }: IconProps) => (
+  <Icon className={className}>
+    <circle cx="12" cy="12" r="10" />
+    <path d="M12 8v4" />
+    <path d="M12 16h.01" />
+  </Icon>
+);
+
+export const CreditCardIcon = ({ className }: IconProps) => (
+  <Icon className={className}>
+    <rect width="20" height="14" x="2" y="5" rx="2" />
+    <path d="M2 10h20" />
+  </Icon>
+);
+
 export const ChevronDownIcon = ({ className }: IconProps) => (
   <Icon className={className}>
     <path d="m6 9 6 6 6-6" />
@@ -70,6 +101,32 @@ export const LogOutIcon = ({ className }: IconProps) => (
     <path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4" />
     <path d="m16 17 5-5-5-5" />
     <path d="M21 12H9" />
+  </Icon>
+);
+
+export const QrCodeIcon = ({ className }: IconProps) => (
+  <Icon className={className}>
+    <rect width="5" height="5" x="3" y="3" rx="1" />
+    <rect width="5" height="5" x="16" y="3" rx="1" />
+    <rect width="5" height="5" x="3" y="16" rx="1" />
+    <path d="M21 16h-3a2 2 0 0 0-2 2v3" />
+    <path d="M21 21v.01" />
+    <path d="M12 7v3a2 2 0 0 1-2 2H7" />
+    <path d="M3 12h.01" />
+    <path d="M12 3h.01" />
+    <path d="M12 16v.01" />
+    <path d="M16 12h1" />
+    <path d="M21 12v.01" />
+    <path d="M12 21v-1" />
+  </Icon>
+);
+
+export const RocketIcon = ({ className }: IconProps) => (
+  <Icon className={className}>
+    <path d="M4.5 16.5c-1.5 1.26-2 5-2 5s3.74-.5 5-2c.71-.84.7-2.13-.09-2.91a2.18 2.18 0 0 0-2.91-.09z" />
+    <path d="m12 15-3-3a22 22 0 0 1 2-3.95A12.88 12.88 0 0 1 22 2c0 2.72-.78 7.5-6 11a22.35 22.35 0 0 1-4 2z" />
+    <path d="M9 12H4s.55-3.03 2-4c1.62-1.08 5 0 5 0" />
+    <path d="M12 15v5s3.03-.55 4-2c1.08-1.62 0-5 0-5" />
   </Icon>
 );
 
@@ -154,6 +211,13 @@ export const CircleCheckIcon = ({ className }: IconProps) => (
   </Icon>
 );
 
+/** Lucide "loader-circle". Not mirrored in Arabic. */
+export const LoaderCircleIcon = ({ className }: IconProps) => (
+  <Icon className={className}>
+    <path d="M21 12a9 9 0 1 1-6.219-8.56" />
+  </Icon>
+);
+
 export const CheckIcon = ({ className }: IconProps) => (
   <Icon className={className}>
     <path d="M20 6 9 17l-5-5" />
@@ -228,5 +292,21 @@ export const ShieldCheckIcon = ({ className }: IconProps) => (
 export const ChevronForwardIcon = ({ className }: IconProps) => (
   <Icon className={`${className ?? "size-5 shrink-0"} rtl:-scale-x-100`}>
     <path d="m9 18 6-6-6-6" />
+  </Icon>
+);
+
+// Lucide "lock": the Child PIN card's icon bubble.
+export const LockIcon = ({ className }: IconProps) => (
+  <Icon className={className}>
+    <rect width="18" height="11" x="3" y="11" rx="2" ry="2" />
+    <path d="M7 11V7a5 5 0 0 1 10 0v4" />
+  </Icon>
+);
+
+// Lucide "rotate-ccw": the child's "Oops! Try again" on the PIN screen.
+export const RotateCcwIcon = ({ className }: IconProps) => (
+  <Icon className={className}>
+    <path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8" />
+    <path d="M3 3v5h5" />
   </Icon>
 );

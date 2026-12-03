@@ -1,0 +1,29 @@
+import { type GrowthDomain } from "./growth-api";
+
+// The domain cards of Child Growth (FE-10, Figma "Parent Dashboard", section 3), in the design's
+// order. Quran has its own tab (Quran progress), so it is not one of them. Pure, so it is easy to
+// test.
+
+export const GROWTH_CARDS = ["character", "arabic", "future_skills", "faith"] as const;
+export type GrowthCard = (typeof GROWTH_CARDS)[number];
+
+/** color/domain/*: each domain's text and tint, as on the design's chips and icon tiles. */
+export const GROWTH_COLOURS: Record<GrowthCard, { text: string; tint: string }> = {
+  character: { text: "#d46247", tint: "#ffe9e2" },
+  arabic: { text: "#e5a300", tint: "#fff4de" },
+  future_skills: { text: "#11a56b", tint: "#e3faf0" },
+  faith: { text: "#853a6b", tint: "#ffe8f7" },
+};
+
+export type GrowthChip = "notAssessed" | "emerging" | "growing" | "strong";
+
+/**
+ * The chip of a domain card. The design names three stages; the API gives a level from 0 to 5, so
+ * 0–1 is Emerging, 2–3 Growing and 4–5 Strong. No evidence yet is its own state, never a low level.
+ */
+export function growthChip(domain?: Pick<GrowthDomain, "status" | "level">): GrowthChip {
+  if (!domain || domain.status === "not_assessed" || domain.level === null) return "notAssessed";
+  if (domain.level <= 1) return "emerging";
+  if (domain.level <= 3) return "growing";
+  return "strong";
+}

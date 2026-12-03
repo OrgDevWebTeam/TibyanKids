@@ -1,0 +1,100 @@
+import { type ApiResult, apiRequest } from "@/lib/api/client";
+
+// The parent's inbox and the children's daily summaries (BE-11, FE-11, FR-PAR-004). A summary is
+// made after a day with activity: facts only, as 3 short lines in both languages, never a
+// judgement of the child. Only the fields the screens use.
+
+export type NotificationType = "daily_summary" | "quran_session_incomplete";
+
+/** Text the API writes in both interface languages. */
+export type Words = { ar: string; en: string };
+
+export type ParentNotification = {
+  id: string;
+  type: NotificationType;
+  title: Words;
+  childId?: string;
+  summaryId?: string;
+  read: boolean;
+  /** ISO time. */
+  createdAt: string;
+};
+
+/** One page of the inbox, newest first, and how many are unread in all. */
+export type Inbox = {
+  unread: number;
+  notifications: ParentNotification[];
+  /** Give it back as `before` for the next (older) page; null on the last one. */
+  next: string | null;
+};
+
+export type DailySummary = {
+  id: string;
+  /** YYYY-MM-DD, the family's day. */
+  date: string;
+  /** Always 3 lines: Quran, learning, family. */
+  lines: Words[];
+};
+
+type ApiNotification = Omit<ParentNotification, "childId" | "summaryId"> & {
+  childId?: string | null;
+  summaryId?: string | null;
+};
+
+function toNotification(item: ApiNotification): ParentNotification {
+  const { id, type, title, childId, summaryId, read, createdAt } = item;
+  return {
+    id,
+    type,
+    title,
+    ...(childId ? { childId } : {}),
+    ...(summaryId ? { summaryId } : {}),
+    read,
+    createdAt,
+  };
+}
+
+/** One page of the inbox (GET /api/v1/notifications?before=). */
+export async function listNotifications(token: string, before?: string): Promise<ApiResult<Inbox>> {
+  const query = before ? `?${new URLSearchParams({ before })}` : "";
+  const result = await apiRequest<{
+    unread: number;
+    notifications: ApiNotification[];
+    next: string | null;
+  }>(`/api/v1/notifications${query}`, { token });
+  if (!result.ok) return result;
+  return {
+    ok: true,
+    data: {
+      unread: result.data.unread,
+      notifications: result.data.notifications.map(toNotification),
+      next: result.data.next,
+    },
+  };
+}
+
+/** Marks one notification as read (PATCH /api/v1/notifications/:id/read). */
+export async function markRead(token: string, id: string): Promise<ApiResult<void>> {
+  const result = await apiRequest<unknown>(`/api/v1/notifications/${encodeURIComponent(id)}/read`, {
+    method: "PATCH",
+    token,
+  });
+  return result.ok ? { ok: true, data: undefined } : result;
+}
+
+/** A child's daily summaries of the last 7 days, newest first (GET /children/:id/summaries). */
+export async function listSummaries(
+  token: string,
+  childId: string,
+): Promise<ApiResult<DailySummary[]>> {
+  const result = await apiRequest<{ summaries: DailySummary[] }>(
+    `/api/v1/children/${encodeURIComponent(childId)}/summaries`,
+    { token },
+  );
+  return result.ok
+    ? {
+        ok: true,
+        data: result.data.summaries.map(({ id, date, lines }) => ({ id, date, lines })),
+      }
+    : result;
+}

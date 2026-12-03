@@ -16,6 +16,8 @@ export type ApiError = {
   status?: number;
   /** The API's own error code, such as "invalid_pin". */
   code?: string;
+  /** The rest of the API's answer, for the few screens that read more (such as `attemptsLeft`). */
+  body?: Record<string, unknown>;
 };
 
 /** The data on success, or the reason on failure. Check `ok` before reading `data`. */
@@ -23,12 +25,13 @@ export type ApiResult<T> = { ok: true; data: T } | { ok: false; error: ApiError 
 
 /** What `apiRequest` sends besides the path. */
 export type ApiRequestOptions = {
-  method?: "GET" | "POST" | "PATCH";
+  method?: "GET" | "POST" | "PUT" | "PATCH" | "DELETE";
   /**
    * The signed-in account's bearer token. Every API route needs one (ADR-0006), except health,
-   * register, login and verify-email.
+   * register and login.
    */
   token?: string;
+  /** Sent as JSON, or as it is when it is a form (a file upload sets its own content type). */
   body?: unknown;
 };
 
@@ -51,11 +54,11 @@ export function errorKind(status: number): ApiErrorKind {
   return KIND_BY_STATUS[status] ?? (status >= 500 ? "server" : "invalid");
 }
 
-async function errorCode(response: Response): Promise<string | undefined> {
+async function errorBody(response: Response): Promise<Record<string, unknown> | undefined> {
   try {
     const body: unknown = await response.json();
-    if (typeof body === "object" && body !== null && "error" in body) {
-      return typeof body.error === "string" ? body.error : undefined;
+    if (typeof body === "object" && body !== null && !Array.isArray(body)) {
+      return body as Record<string, unknown>;
     }
   } catch {
     // Not JSON: the status alone describes the error.
@@ -72,15 +75,16 @@ export async function apiRequest<T>(
   path: string,
   { method = "GET", token, body }: ApiRequestOptions,
 ): Promise<ApiResult<T>> {
+  const isForm = body instanceof FormData;
   let response: Response;
   try {
     response = await fetch(`${API_BASE_URL}${path}`, {
       method,
       headers: {
         ...(token === undefined ? {} : { Authorization: `Bearer ${token}` }),
-        ...(body === undefined ? {} : { "Content-Type": "application/json" }),
+        ...(body === undefined || isForm ? {} : { "Content-Type": "application/json" }),
       },
-      body: body === undefined ? undefined : JSON.stringify(body),
+      body: body === undefined ? undefined : isForm ? body : JSON.stringify(body),
     });
   } catch {
     return { ok: false, error: { kind: "network" } };
@@ -88,8 +92,10 @@ export async function apiRequest<T>(
 
   if (!response.ok) {
     const error: ApiError = { kind: errorKind(response.status), status: response.status };
-    const code = await errorCode(response);
-    return { ok: false, error: code ? { ...error, code } : error };
+    const body = await errorBody(response);
+    if (!body) return { ok: false, error };
+    const code = typeof body.error === "string" ? body.error : undefined;
+    return { ok: false, error: { ...error, ...(code ? { code } : {}), body } };
   }
   // 204 No Content has no body to read.
   if (response.status === 204) return { ok: true, data: undefined as T };

@@ -8,21 +8,25 @@ export type ChildProfile = {
 };
 
 /**
- * What Add Child sends: the API needs a name and the full date of birth (YYYY-MM-DD); the home
- * language and interests are optional.
+ * What Add Child sends: the API needs a name and the full date of birth (YYYY-MM-DD); the rest is
+ * optional, and a field the API does not know is refused (400), so only these are sent.
  */
 export type NewChild = {
   name: string;
   dateOfBirth: string;
+  nickname?: string;
+  gender?: Gender;
   homeLanguage?: HomeLanguage;
   interests?: string[];
 };
 
+/** The API's genders (optional on a child). */
+export type Gender = "male" | "female";
+
 /** A child as the API returns it; only the fields the screens use. */
 type ApiChild = { id: string; name: string; hasPin?: boolean };
 
-// The API has no PIN endpoints yet (open decision O-03 in the CRS), so `hasPin` is false until it
-// sends the field, and G08 shows its "no PIN" state.
+// `hasPin` says whether the profile picker must ask for the child's PIN (FR-AUTH-002).
 function toChildProfile(child: ApiChild): ChildProfile {
   return { id: child.id, displayName: child.name, hasPin: child.hasPin === true };
 }
@@ -55,15 +59,28 @@ export type AgeBand = "6-8" | "9-11" | "12-14";
 /** The language spoken at home, as the API stores it. */
 export type HomeLanguage = "ar" | "en";
 
+/** A level the API keeps for a track, from 0 to 5 (set by onboarding or the placement test). */
+export type TrackLevel = 0 | 1 | 2 | 3 | 4 | 5;
+
 /** A child as the parent dashboard shows it. */
 export type ChildDetails = {
   id: string;
   name: string;
+  nickname?: string;
+  gender?: Gender;
   /** YYYY-MM-DD, as a date input gives it. */
   dateOfBirth: string;
   ageBand?: AgeBand;
   homeLanguage: HomeLanguage;
   interests: string[];
+  /** Onboarding (FE-04): what the family wants, and when the child usually learns. */
+  learningGoals: string[];
+  preferredSchedule?: string;
+  /** Missing until onboarding or the placement test sets them. */
+  arabicLevel?: TrackLevel;
+  quranLevel?: TrackLevel;
+  /** Whether the child's profile is locked with a PIN. */
+  hasPin: boolean;
   /** A child is `pending_consent` until the parent's consent is recorded. */
   status: "pending_consent" | "active" | "archived";
 };
@@ -71,10 +88,17 @@ export type ChildDetails = {
 type ApiChildDetails = {
   id: string;
   name: string;
+  nickname?: string;
+  gender?: Gender;
   dateOfBirth: string;
   ageBand?: AgeBand;
   homeLanguage?: HomeLanguage;
   interests?: string[];
+  learningGoals?: string[];
+  preferredSchedule?: string;
+  arabicLevel?: TrackLevel;
+  quranLevel?: TrackLevel;
+  hasPin?: boolean;
   status: ChildDetails["status"];
 };
 
@@ -82,11 +106,18 @@ function toChildDetails(child: ApiChildDetails): ChildDetails {
   return {
     id: child.id,
     name: child.name,
+    ...(child.nickname ? { nickname: child.nickname } : {}),
+    ...(child.gender ? { gender: child.gender } : {}),
     // The API sends a full timestamp at midnight UTC.
     dateOfBirth: child.dateOfBirth.slice(0, 10),
     ageBand: child.ageBand,
     homeLanguage: child.homeLanguage ?? "ar",
     interests: child.interests ?? [],
+    learningGoals: child.learningGoals ?? [],
+    ...(child.preferredSchedule ? { preferredSchedule: child.preferredSchedule } : {}),
+    ...(child.arabicLevel === undefined ? {} : { arabicLevel: child.arabicLevel }),
+    ...(child.quranLevel === undefined ? {} : { quranLevel: child.quranLevel }),
+    hasPin: child.hasPin === true,
     status: child.status,
   };
 }
@@ -97,9 +128,21 @@ export async function listChildDetails(token: string): Promise<ApiResult<ChildDe
   return result.ok ? { ok: true, data: result.data.children.map(toChildDetails) } : result;
 }
 
-/** What the parent can change on the child profile. */
+/** What the parent can change on the child profile and in onboarding (PATCH /children/:id). */
 export type ChildChanges = Partial<
-  Pick<ChildDetails, "name" | "dateOfBirth" | "homeLanguage" | "interests">
+  Pick<
+    ChildDetails,
+    | "name"
+    | "nickname"
+    | "gender"
+    | "dateOfBirth"
+    | "homeLanguage"
+    | "interests"
+    | "learningGoals"
+    | "preferredSchedule"
+    | "arabicLevel"
+    | "quranLevel"
+  >
 >;
 
 /** Saves changes to a child's profile (PATCH /api/v1/children/:id). */
@@ -118,13 +161,14 @@ export async function updateChild(
 /** What G08 shows for the API's answer to a PIN check. */
 export function toPinCheck(result: ApiResult<unknown>): PinCheck {
   if (result.ok) return "accepted";
-  // Repeated wrong PINs lock the profile (FR-AUTH-002). The API has no PIN endpoints yet, so the
-  // status (423) and the error codes below follow the earlier API and may change with it.
+  // Five wrong PINs in a row lock the profile for a while (423, FR-AUTH-002).
   if (result.error.kind === "locked") return "locked";
   if (result.error.code === "invalid_pin") return "wrong-pin";
   if (result.error.code === "pin_not_set") return "no-pin";
   return "failed";
 }
+
+const pinPath = (childId: string) => `/api/v1/children/${encodeURIComponent(childId)}/pin`;
 
 /** Checks a child's PIN on the server; the browser never keeps it. */
 export async function verifyChildPin(
@@ -132,10 +176,30 @@ export async function verifyChildPin(
   childId: string,
   pin: string,
 ): Promise<PinCheck> {
-  const result = await apiRequest<{ ok: true }>(`/api/v1/children/${childId}/pin/verify`, {
+  const result = await apiRequest<{ ok: true }>(`${pinPath(childId)}/verify`, {
     method: "POST",
     token,
     body: { pin },
   });
   return toPinCheck(result);
+}
+
+/** Sets or changes the child's PIN (PUT /children/:id/pin). A new PIN also ends a lock. */
+export async function setChildPin(
+  token: string,
+  childId: string,
+  pin: string,
+): Promise<ApiResult<void>> {
+  const result = await apiRequest<unknown>(pinPath(childId), {
+    method: "PUT",
+    token,
+    body: { pin },
+  });
+  return result.ok ? { ok: true, data: undefined } : result;
+}
+
+/** Removes the child's PIN (DELETE /children/:id/pin): the profile then opens without one. */
+export async function removeChildPin(token: string, childId: string): Promise<ApiResult<void>> {
+  const result = await apiRequest<unknown>(pinPath(childId), { method: "DELETE", token });
+  return result.ok ? { ok: true, data: undefined } : result;
 }
