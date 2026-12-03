@@ -303,7 +303,7 @@ export const LockIcon = ({ className }: IconProps) => (
   </Icon>
 );
 
-// Lucide "rotate-ccw": the child's "Oops! Try again" on the PIN screen.
+// Lucide "mic": the Quran session's record button, and Quran reviews in the teacher's pages.
 export const MicIcon = ({ className }: IconProps) => (
   <Icon className={className}>
     <path d="M12 19v3" />
@@ -312,6 +312,7 @@ export const MicIcon = ({ className }: IconProps) => (
   </Icon>
 );
 
+// Lucide "rotate-ccw": the child's "Oops! Try again" on the PIN screen.
 export const RotateCcwIcon = ({ className }: IconProps) => (
   <Icon className={className}>
     <path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8" />
