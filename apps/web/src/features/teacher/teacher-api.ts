@@ -1,0 +1,225 @@
+import { type ApiResult, apiRequest } from "@/lib/api/client";
+
+// The teacher's side of the API (BE-08, BE-09, BE-10): their weekly hours, the weekly lessons
+// parents booked with them, and the Quran recitations the checker was not sure about. A teacher
+// only ever sees the children assigned to them, and only a few fields of each. Times are "HH:MM"
+// in the family time zone the API sends with them. Only the fields the screens use.
+
+const BASE = "/api/v1/teacher";
+
+/** 0 = Sunday ... 6 = Saturday, as the API counts. */
+export type Weekday = 0 | 1 | 2 | 3 | 4 | 5 | 6;
+
+/** When the teacher teaches each week: from `start` to `end` ("24:00" is the end of the day). */
+export type TeachingWindow = { weekday: Weekday; start: string; end: string };
+
+/** A weekly lesson that is on, as the API sends it. */
+type Booking = {
+  id: string;
+  teacherId: string;
+  childId: string;
+  weekday: Weekday;
+  start: string;
+  end: string;
+  minutes: number;
+  timeZone: string;
+};
+
+/** What a teacher sees of a child: never the date of birth, photo or family. */
+export type TeacherChild = { id: string; name: string; nickname?: string };
+
+/** The teacher's weekly hours. */
+export type Availability = { timeZone: string; windows: TeachingWindow[] };
+
+/** A weekly lesson with one of the teacher's children. */
+export type TeacherBooking = Booking & { child?: TeacherChild };
+
+/** Why a note was made: an ayah the checker was not sure about, a sample or a session cut short. */
+export type NoteSource = "uncertain_ayah" | "review_sample" | "incomplete_session";
+export type NoteDecision = "correct" | "needs_practice" | "poor_audio" | "noted";
+
+/** Something the teacher checks after a child's Quran session. */
+export type TeacherNote = {
+  id: string;
+  childId: string;
+  source: NoteSource;
+  surah: number;
+  ayah: number;
+  status: "open" | "closed";
+  decision?: NoteDecision;
+  /** The answers the API takes for this note. */
+  decisions: NoteDecision[];
+  /** Whether there is a recording to ask a link for. */
+  hasRecording: boolean;
+  /** ISO time. */
+  createdAt: string;
+  decidedAt?: string;
+  child?: TeacherChild;
+};
+
+/** The notes of one status, and how many are open of each kind (for the tabs). */
+export type NoteList = { open: Partial<Record<NoteSource, number>>; notes: TeacherNote[] };
+
+type ApiChild = { id: string; name: string; nickname: string | null };
+
+type ApiNote = Omit<TeacherNote, "decision" | "decidedAt" | "child" | "hasRecording"> & {
+  attemptId: string | null;
+  decision: NoteDecision | null;
+  decidedAt: string | null;
+  child?: ApiChild | null;
+};
+
+export function toChild({ id, name, nickname }: ApiChild): TeacherChild {
+  return nickname ? { id, name, nickname } : { id, name };
+}
+
+export function toNote(note: ApiNote): TeacherNote {
+  const { id, childId, source, surah, ayah, status, decisions, createdAt } = note;
+  return {
+    id,
+    childId,
+    source,
+    surah,
+    ayah,
+    status,
+    decisions,
+    hasRecording: note.attemptId !== null,
+    createdAt,
+    ...(note.decision ? { decision: note.decision } : {}),
+    ...(note.decidedAt ? { decidedAt: note.decidedAt } : {}),
+    ...(note.child ? { child: toChild(note.child) } : {}),
+  };
+}
+
+function toBooking(booking: Booking & { child?: ApiChild | null }): TeacherBooking {
+  const { id, teacherId, childId, weekday, start, end, minutes, timeZone } = booking;
+  return {
+    id,
+    teacherId,
+    childId,
+    weekday,
+    start,
+    end,
+    minutes,
+    timeZone,
+    ...(booking.child ? { child: toChild(booking.child) } : {}),
+  };
+}
+
+/** The teacher's weekly hours (GET /api/v1/teacher/availability). */
+export async function getAvailability(token: string): Promise<ApiResult<Availability>> {
+  const result = await apiRequest<Availability>(`${BASE}/availability`, { token });
+  return result.ok
+    ? { ok: true, data: { timeZone: result.data.timeZone, windows: result.data.windows } }
+    : result;
+}
+
+/** What saving the weekly hours came to. */
+export type SaveAvailability =
+  | { status: "saved"; availability: Availability }
+  /** Some weekly lessons fall outside the new hours: the API kept the old ones. */
+  | { status: "lessons-outside"; bookings: TeacherBooking[] }
+  | { status: "failed" };
+
+/** Reads the API's answer to saving the weekly hours. Pure, so it is easy to test. */
+export function toSaveResult(result: ApiResult<Availability>): SaveAvailability {
+  if (result.ok) {
+    return {
+      status: "saved",
+      availability: { timeZone: result.data.timeZone, windows: result.data.windows },
+    };
+  }
+  const bookings = result.error.body?.bookings;
+  if (result.error.status === 409 && Array.isArray(bookings)) {
+    return { status: "lessons-outside", bookings: (bookings as Booking[]).map(toBooking) };
+  }
+  return { status: "failed" };
+}
+
+/** Replaces the teacher's weekly hours (PUT /api/v1/teacher/availability). */
+export async function saveAvailability(
+  token: string,
+  windows: TeachingWindow[],
+): Promise<SaveAvailability> {
+  const result = await apiRequest<Availability>(`${BASE}/availability`, {
+    method: "PUT",
+    token,
+    body: { windows: windows.map(({ weekday, start, end }) => ({ weekday, start, end })) },
+  });
+  return toSaveResult(result);
+}
+
+/** The teacher's weekly lessons that are on (GET /api/v1/teacher/bookings). */
+export async function listBookings(token: string): Promise<ApiResult<TeacherBooking[]>> {
+  const result = await apiRequest<{ bookings: (Booking & { child?: ApiChild | null })[] }>(
+    `${BASE}/bookings`,
+    { token },
+  );
+  return result.ok ? { ok: true, data: result.data.bookings.map(toBooking) } : result;
+}
+
+/** The teacher's notes of one status, optionally of one kind (GET /api/v1/teacher/notes). */
+export async function listNotes(
+  token: string,
+  { status, source }: { status: "open" | "closed"; source?: NoteSource },
+): Promise<ApiResult<NoteList>> {
+  const query = new URLSearchParams({ status, ...(source ? { source } : {}) });
+  const result = await apiRequest<{ open: NoteList["open"]; notes: ApiNote[] }>(
+    `${BASE}/notes?${query}`,
+    { token },
+  );
+  return result.ok
+    ? { ok: true, data: { open: result.data.open, notes: result.data.notes.map(toNote) } }
+    : result;
+}
+
+/** One note (GET /api/v1/teacher/notes/:id). */
+export async function getNote(token: string, noteId: string): Promise<ApiResult<TeacherNote>> {
+  const result = await apiRequest<{ note: ApiNote }>(
+    `${BASE}/notes/${encodeURIComponent(noteId)}`,
+    { token },
+  );
+  return result.ok ? { ok: true, data: toNote(result.data.note) } : result;
+}
+
+/** What deciding a note came to. */
+export type DecideResult = "sent" | "already-closed" | "failed";
+
+/** Reads the API's answer to a decision. Pure, so it is easy to test. */
+export function toDecideResult(result: ApiResult<unknown>): DecideResult {
+  if (result.ok) return "sent";
+  // Another teacher (or another tab) decided it first.
+  return result.error.status === 409 ? "already-closed" : "failed";
+}
+
+/** Decides and closes a note, once (POST /api/v1/teacher/notes/:id/decision). */
+export async function decideNote(
+  token: string,
+  noteId: string,
+  decision: NoteDecision,
+): Promise<DecideResult> {
+  const result = await apiRequest<unknown>(`${BASE}/notes/${encodeURIComponent(noteId)}/decision`, {
+    method: "POST",
+    token,
+    body: { decision },
+  });
+  return toDecideResult(result);
+}
+
+/**
+ * The address of a note's recording, good for a few minutes (POST .../recording-link, then GET
+ * /api/v1/recordings?token=). 404 while the platform keeps recordings away from teachers
+ * (TEACHER_RECORDING_ACCESS) or the recording has expired.
+ */
+export async function recordingUrl(token: string, noteId: string): Promise<ApiResult<string>> {
+  const result = await apiRequest<{ token: string }>(
+    `${BASE}/notes/${encodeURIComponent(noteId)}/recording-link`,
+    { method: "POST", token },
+  );
+  if (!result.ok) return result;
+  const base = String(import.meta.env.VITE_API_BASE_URL ?? "");
+  return {
+    ok: true,
+    data: `${base}/api/v1/recordings?${new URLSearchParams({ token: result.data.token })}`,
+  };
+}

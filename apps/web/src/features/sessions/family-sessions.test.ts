@@ -57,7 +57,7 @@ describe("mergeFamily", () => {
     expect(family?.bookings.map((item) => item.id)).toEqual(["b1", "b2"]);
   });
 
-  it("skips a child the API refuses (no active consent)", () => {
+  it("skips a child the API refuses (archived)", () => {
     const family = mergeFamily([
       { childId: "c1", teachers: fail("forbidden"), bookings: fail("forbidden") },
       { childId: "c2", teachers: teachers(teacher("t2")), bookings: ok([]) },

@@ -56,9 +56,9 @@ function Globe({ colour, className }: { colour: string; className?: string }) {
   );
 }
 
-/** "Arabic planet" in the lesson header: 56px, 44px on phones. */
-export function PlanetBadge({ domain }: { domain?: StoryDomain }) {
-  return <Globe colour={planetColour(domain)} className="size-11 shrink-0 md:size-14" />;
+/** "Arabic planet" in the lesson header: 56px, 44px on phones. A colour replaces the subject's. */
+export function PlanetBadge({ domain, colour }: { domain?: StoryDomain; colour?: string }) {
+  return <Globe colour={colour ?? planetColour(domain)} className="size-11 shrink-0 md:size-14" />;
 }
 
 // Planet complete (ring fills · glow): a 272px CW/Planet whose daily ring fills, with a glow and

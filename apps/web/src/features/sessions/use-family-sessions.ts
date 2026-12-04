@@ -16,7 +16,7 @@ export type FamilySessionsState =
 
 /**
  * Every child's teachers and weekly lessons (FE-09), loaded together, with booking and cancelling.
- * Only children whose consent is recorded (`active`) can have lessons, so only they are asked.
+ * Archived children cannot have lessons, so only active children are asked.
  */
 export function useFamilySessions(kids: { id: string; status: string }[]) {
   const [state, setState] = useState<FamilySessionsState>({ status: "loading" });

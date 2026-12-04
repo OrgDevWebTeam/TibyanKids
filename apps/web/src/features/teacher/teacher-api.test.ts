@@ -1,0 +1,121 @@
+import { describe, expect, it } from "vitest";
+import { type ApiError } from "@/lib/api/client";
+import { toDecideResult, toNote, toSaveResult } from "./teacher-api";
+
+const failure = (error: ApiError) => ({ ok: false as const, error });
+
+const apiBooking = {
+  id: "b1",
+  teacherId: "t1",
+  childId: "c1",
+  weekday: 3 as const,
+  start: "17:00",
+  end: "17:30",
+  minutes: 30,
+  timeZone: "Asia/Amman",
+  status: "active",
+};
+
+describe("toSaveResult", () => {
+  it("keeps the saved hours", () => {
+    const availability = {
+      timeZone: "Asia/Amman",
+      windows: [{ weekday: 1 as const, start: "09:00", end: "11:00" }],
+    };
+    expect(toSaveResult({ ok: true, data: availability })).toEqual({
+      status: "saved",
+      availability,
+    });
+  });
+
+  it("names the weekly lessons that would fall outside the new hours (409)", () => {
+    const result = toSaveResult(
+      failure({ kind: "conflict", status: 409, body: { status: "fail", bookings: [apiBooking] } }),
+    );
+    expect(result.status).toBe("lessons-outside");
+    if (result.status !== "lessons-outside") return;
+    expect(result.bookings).toEqual([
+      {
+        id: "b1",
+        teacherId: "t1",
+        childId: "c1",
+        weekday: 3,
+        start: "17:00",
+        end: "17:30",
+        minutes: 30,
+        timeZone: "Asia/Amman",
+      },
+    ]);
+  });
+
+  it("treats any other failure as one to retry", () => {
+    expect(toSaveResult(failure({ kind: "conflict", status: 409 }))).toEqual({ status: "failed" });
+    expect(toSaveResult(failure({ kind: "invalid", status: 400 }))).toEqual({ status: "failed" });
+    expect(toSaveResult(failure({ kind: "network" }))).toEqual({ status: "failed" });
+  });
+});
+
+describe("toDecideResult", () => {
+  it("reads a decision the API took", () => {
+    expect(toDecideResult({ ok: true, data: {} })).toBe("sent");
+  });
+
+  it("tells a note someone already closed apart from a failure", () => {
+    expect(toDecideResult(failure({ kind: "conflict", status: 409 }))).toBe("already-closed");
+    expect(toDecideResult(failure({ kind: "not-found", status: 404 }))).toBe("failed");
+    expect(toDecideResult(failure({ kind: "network" }))).toBe("failed");
+  });
+});
+
+describe("toNote", () => {
+  const apiNote = {
+    id: "n1",
+    childId: "c1",
+    sessionId: "s1",
+    source: "uncertain_ayah" as const,
+    surah: 112,
+    ayah: 3,
+    attemptId: "a1",
+    aiDecision: "uncertain",
+    status: "open" as const,
+    decision: null,
+    errors: [],
+    decisions: ["correct" as const, "needs_practice" as const, "poor_audio" as const],
+    decidedAt: null,
+    createdAt: "2026-12-03T13:12:00.000Z",
+    child: { id: "c1", name: "Layla", nickname: null, ageBand: "6-8", quranLevel: null },
+  };
+
+  it("keeps only what the screens use, and drops empty values", () => {
+    expect(toNote(apiNote)).toEqual({
+      id: "n1",
+      childId: "c1",
+      source: "uncertain_ayah",
+      surah: 112,
+      ayah: 3,
+      status: "open",
+      decisions: ["correct", "needs_practice", "poor_audio"],
+      hasRecording: true,
+      createdAt: "2026-12-03T13:12:00.000Z",
+      child: { id: "c1", name: "Layla" },
+    });
+  });
+
+  it("knows a session cut short has no recording, and keeps a decision", () => {
+    const note = toNote({
+      ...apiNote,
+      source: "incomplete_session",
+      attemptId: null,
+      status: "closed",
+      decision: "noted",
+      decidedAt: "2026-12-03T14:00:00.000Z",
+      child: { id: "c1", name: "Layla", nickname: "Lulu" },
+    });
+    expect(note).toMatchObject({
+      hasRecording: false,
+      decision: "noted",
+      decidedAt: "2026-12-03T14:00:00.000Z",
+      child: { nickname: "Lulu" },
+    });
+  });
+});

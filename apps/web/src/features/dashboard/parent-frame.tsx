@@ -33,7 +33,7 @@ import { type Theme } from "@/lib/theme";
 // profile are drawn as designed but lead nowhere yet: their pages come with their APIs. The QR code and the child interface come with
 // theirs too. The design system has no glass tokens yet, so the glass uses surface and sheen.
 
-const FOCUS_RING =
+export const FOCUS_RING =
   "focus-visible:outline-3 focus-visible:outline-offset-2 focus-visible:outline-focus";
 
 // color/glass/fill, border and shadow: the pills of the top bar.
@@ -140,12 +140,25 @@ function ThemeToggle({ theme, onThemeChange, look = "glass" }: ThemeProps & { lo
  * Notifications: a glass circle with the bell (40px on phones, 48px on desktop) that opens the
  * inbox (FE-11). The design's coral dot (10px, action/fun) shows while something is unread.
  */
-function NotificationsButton({ unread = 0 }: { unread?: number }) {
+function NotificationsButton({ unread = 0, path }: { unread?: number; path: string | null }) {
   const { dict, locale } = useI18n();
   const label = dict.dashboard.parentPages.notifications;
+  // A bell whose inbox has no API yet (the teacher's) is drawn as designed and does nothing.
+  if (path === null) {
+    return (
+      <button
+        type="button"
+        aria-disabled="true"
+        aria-label={label}
+        className={`relative grid size-10 shrink-0 place-items-center rounded-full text-primary lg:size-12 ${GLASS} ${FOCUS_RING}`}
+      >
+        <BellIcon />
+      </button>
+    );
+  }
   return (
     <Link
-      to={`/${locale}/dashboard/notifications`}
+      to={`/${locale}/${path}`}
       aria-label={
         unread > 0
           ? `${label}, ${dict.dashboard.unreadNotifications.replace("{count}", String(unread))}`
@@ -171,6 +184,10 @@ type TopBarProps = ThemeProps & {
   /** Opens the sidebar on phones. */
   onOpenMenu: () => void;
   menuId: string;
+  /** Where the logo leads, under the language: the area's home. */
+  homePath?: string;
+  /** The inbox the bell opens, or null while the area's inbox has no API. */
+  notificationsPath?: string | null;
 };
 
 /**
@@ -185,6 +202,8 @@ export function ParentTopBar({
   onThemeChange,
   onOpenMenu,
   menuId,
+  homePath = "dashboard",
+  notificationsPath = "dashboard/notifications",
 }: TopBarProps) {
   const { dict, locale } = useI18n();
   const logo = LOGOS[theme][locale];
@@ -202,7 +221,7 @@ export function ParentTopBar({
         >
           <MenuIcon className="size-4" />
         </button>
-        <Link to={`/${locale}/dashboard`} className={`inline-flex rounded-control ${FOCUS_RING}`}>
+        <Link to={`/${locale}/${homePath}`} className={`inline-flex rounded-control ${FOCUS_RING}`}>
           <img
             src={logo.src}
             alt={dict.meta.title}
@@ -216,7 +235,7 @@ export function ParentTopBar({
           <LanguagePill />
           <ThemeToggle theme={theme} onThemeChange={onThemeChange} />
         </div>
-        <NotificationsButton unread={unread} />
+        <NotificationsButton unread={unread} path={notificationsPath} />
         <span aria-hidden="true" className="mx-2 hidden h-8 w-px bg-line lg:block" />
         <AccountMenu name={parentName} />
       </div>
@@ -514,6 +533,8 @@ export function ParentSidebar({ kids, selectedId, onSelect }: SidebarProps) {
 
 type DrawerProps = ThemeProps & {
   id: string;
+  /** The menu's name for assistive tech; the family's says "Your children". */
+  label?: string;
   open: boolean;
   onClose: () => void;
   children: ReactNode;
@@ -525,7 +546,15 @@ type DrawerProps = ThemeProps & {
  * (which have no room in the phone's top bar), then the sidebar. A modal dialog, so focus stays
  * inside and Escape closes it.
  */
-export function SidebarDrawer({ id, open, onClose, theme, onThemeChange, children }: DrawerProps) {
+export function SidebarDrawer({
+  id,
+  label,
+  open,
+  onClose,
+  theme,
+  onThemeChange,
+  children,
+}: DrawerProps) {
   const { dict, locale } = useI18n();
   const dialog = useRef<HTMLDialogElement>(null);
   const logo = LOGOS[theme][locale];
@@ -541,7 +570,7 @@ export function SidebarDrawer({ id, open, onClose, theme, onThemeChange, childre
     <dialog
       ref={dialog}
       id={id}
-      aria-label={dict.dashboard.childrenLabel}
+      aria-label={label ?? dict.dashboard.childrenLabel}
       onClose={onClose}
       className="m-0 h-dvh max-h-none w-80 max-w-[85vw] bg-surface p-0 text-ink shadow-[0_24px_48px_-8px_color-mix(in_srgb,var(--tibyan-shadow)_18%,transparent),0_4px_12px_color-mix(in_srgb,var(--tibyan-shadow)_10%,transparent)] backdrop:bg-[color-mix(in_srgb,var(--tibyan-overlay)_60%,transparent)] lg:hidden"
     >

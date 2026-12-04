@@ -303,10 +303,35 @@ export const LockIcon = ({ className }: IconProps) => (
   </Icon>
 );
 
+// Lucide "mic": the Quran session's record button, and Quran reviews in the teacher's pages.
+export const MicIcon = ({ className }: IconProps) => (
+  <Icon className={className}>
+    <path d="M12 19v3" />
+    <path d="M19 10v2a7 7 0 0 1-14 0v-2" />
+    <rect x="9" y="2" width="6" height="13" rx="3" />
+  </Icon>
+);
+
 // Lucide "rotate-ccw": the child's "Oops! Try again" on the PIN screen.
 export const RotateCcwIcon = ({ className }: IconProps) => (
   <Icon className={className}>
     <path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8" />
     <path d="M3 3v5h5" />
+  </Icon>
+);
+
+// Lucide "settings": the teacher's Settings in TD/Sidebar.
+export const SettingsIcon = ({ className }: IconProps) => (
+  <Icon className={className}>
+    <path d="M12.22 2h-.44a2 2 0 0 0-2 2v.18a2 2 0 0 1-1 1.73l-.43.25a2 2 0 0 1-2 0l-.15-.08a2 2 0 0 0-2.73.73l-.22.38a2 2 0 0 0 .73 2.73l.15.1a2 2 0 0 1 1 1.72v.51a2 2 0 0 1-1 1.74l-.15.09a2 2 0 0 0-.73 2.73l.22.38a2 2 0 0 0 2.73.73l.15-.08a2 2 0 0 1 2 0l.43.25a2 2 0 0 1 1 1.73V20a2 2 0 0 0 2 2h.44a2 2 0 0 0 2-2v-.18a2 2 0 0 1 1-1.73l.43-.25a2 2 0 0 1 2 0l.15.08a2 2 0 0 0 2.73-.73l.22-.39a2 2 0 0 0-.73-2.73l-.15-.08a2 2 0 0 1-1-1.74v-.5a2 2 0 0 1 1-1.74l.15-.09a2 2 0 0 0 .73-2.73l-.22-.38a2 2 0 0 0-2.73-.73l-.15.08a2 2 0 0 1-2 0l-.43-.25a2 2 0 0 1-1-1.73V4a2 2 0 0 0-2-2z" />
+    <circle cx="12" cy="12" r="3" />
+  </Icon>
+);
+
+// Lucide "pause": the review's player while the recording plays.
+export const PauseIcon = ({ className }: IconProps) => (
+  <Icon className={className}>
+    <rect x="14" y="4" width="4" height="16" rx="1" />
+    <rect x="6" y="4" width="4" height="16" rx="1" />
   </Icon>
 );

@@ -73,7 +73,8 @@ import {
   register,
   type SignedInAccount,
 } from "@/lib/session/account";
-import { signIn } from "@/lib/session/session-store";
+import { homeOf } from "@/lib/session/area-access";
+import { getSession, signIn } from "@/lib/session/session-store";
 
 // G06 and G03: log in and sign up for parents (FR-AUTH-001), from the designer's file. One page
 // for both, so switching slides the two halves of the card instead of loading a new page. Sign up
@@ -1231,8 +1232,9 @@ export function Component() {
     stopGreeting();
     setSaying({ id: Date.now(), words: "letsGo", wave: true });
     // As in the design: the parent dashboard (P01), which opens "Add a child" when the family has
-    // none. The profile picker (G08) stays the way into child mode.
-    window.setTimeout(() => void navigate(`/${locale}/dashboard`), 550);
+    // none. The profile picker (G08) stays the way into child mode. A teacher opens their pages.
+    const home = homeOf(getSession());
+    window.setTimeout(() => void navigate(`/${locale}/${home}`), 550);
   }
 
   const otherLocale = LOCALES.find((candidate) => candidate !== locale) ?? locale;

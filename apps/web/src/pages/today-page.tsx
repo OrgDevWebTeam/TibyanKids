@@ -6,7 +6,8 @@ import { PageTitle } from "@/components/page-title";
 import { ChildWorldBar } from "./child-world-bar";
 import { BookOpenIcon, PlayIcon, SparklesIcon } from "@/features/dashboard/dashboard-icons";
 import { listPlacements } from "@/features/placement/placement-api";
-import { listAyat } from "@/features/quran/quran-api";
+import { PROTOTYPE_SURAHS, listAyat } from "@/features/quran/quran-api";
+import { openQuran } from "@/features/quran/quran-choice";
 import "@/features/story/child-world.css";
 import { SpaceBackground } from "@/features/story/space-background";
 import { openStory } from "@/features/story/story-choice";
@@ -19,10 +20,10 @@ import { getSession } from "@/lib/session/session-store";
 
 // C01 — the child's day (FE-02, BE-04): Figma "Child World · 6–8", section 12, "Missions · Today's
 // missions (side sheet)". Each item the planner chose for today is one mission: an ayah to recite
-// (continue or review) or a lesson. A story opens the lesson journey; the Quran session (FE-01)
-// and the other lessons have no screen yet (no design), so their missions say "Soon". The Space home around it (planets, pet, streak, XP, level)
-// comes with its APIs. A child who has not taken the placement test yet takes it first
-// (section 2, "Welcome + placement assessment"). The plan needs the parent's consent (403).
+// (continue or review) or a lesson. A story opens the lesson journey and an ayah the Quran session
+// (FE-01); the other lessons have no screen yet (no design), so their missions say "Soon". The
+// Space home around it (planets, pet, streak, XP, level) comes with its APIs. A child who has not
+// taken the placement test yet takes it first (section 2, "Welcome + placement assessment").
 
 type TodayData = { rows: PlanRow[]; date: string } | { error: ApiError };
 
@@ -61,16 +62,9 @@ export function Component() {
       <ChildWorldBar />
       <main className="flex flex-col items-center px-4 pt-4 pb-10 sm:pt-10">
         {"error" in data ? (
-          data.error.kind === "forbidden" ? (
-            <section className={`${SHEET} text-center`}>
-              <h1 className="text-2xl leading-8 font-bold">{t.noConsentTitle}</h1>
-              <p className="mt-2 text-[#a99bdb]">{t.noConsentBody}</p>
-            </section>
-          ) : (
-            <div className="w-full max-w-[480px]">
-              <LoadFailed />
-            </div>
-          )
+          <div className="w-full max-w-[480px]">
+            <LoadFailed />
+          </div>
         ) : (
           <section aria-labelledby={headingId} className={SHEET}>
             <h1 id={headingId} className="text-[32px] leading-10 font-bold text-[#f3f0ff]">
@@ -126,6 +120,14 @@ function MissionRow({ row }: { row: PlanRow }) {
     subtitle = t.ayahLine.replace("{surah}", surah).replace("{ayah}", String(row.ayah));
     icon = <BookOpenIcon className="size-5" />;
     tile = "bg-[#3ddc97]";
+    // The session (FE-01) takes the surahs of the prototype only.
+    if (row.surah in PROTOTYPE_SURAHS) {
+      const surahNumber = row.surah;
+      start = () => {
+        openQuran(surahNumber);
+        void navigate(`/${locale}/quran`);
+      };
+    }
   } else {
     title = row.title;
     subtitle = [

@@ -1,6 +1,6 @@
 import { type Locale } from "@/i18n/config";
 import { formatDate } from "@/i18n/format";
-import { type CalendarDay, dayAsDate, toMinute } from "./weekly-time";
+import { type CalendarDay, dayAsDate, sameDay, toMinute, zonedNow } from "./weekly-time";
 
 // Days and hours as the Sessions design writes them ("Thu 3 Dec", "5:00–5:30 PM"), in the page
 // language. Days and minutes are already in the family time zone (weekly-time.ts), so they are
@@ -109,4 +109,43 @@ export function zoneLabel(locale: Locale, timeZone: string, now: Date): string {
   const city =
     CITIES[timeZone]?.[locale] ?? timeZone.split("/").at(-1)?.replaceAll("_", " ") ?? timeZone;
   return `${city}${locale === "ar" ? "، " : ", "}${zoneOffset(timeZone, now)}`;
+}
+
+/** "5:00 – 5:30 PM": the teacher's pages write a lesson's hours with spaces around the dash. */
+export function lessonHours(locale: Locale, start: string, end: string): string {
+  return formatTimeRange(locale, start, end).replace("–", " – ");
+}
+
+/** "Thursday 3 December 2026" ("الخميس 3 ديسمبر 2026"), the teacher's next session. */
+export function longDay(locale: Locale, day: CalendarDay): string {
+  const date = dayAsDate(day);
+  const part = (options: Intl.DateTimeFormatOptions) =>
+    formatDate(locale, date, { ...UTC, ...options });
+  return `${part({ weekday: "long" })} ${part({ day: "numeric" })} ${part({ month: "long" })} ${part({ year: "numeric" })}`;
+}
+
+/** "Amman (GMT+3)", as the teacher's pages write a time zone: `template` places the two parts. */
+export function zoneName(locale: Locale, template: string, timeZone: string, now: Date): string {
+  const city =
+    CITIES[timeZone]?.[locale] ?? timeZone.split("/").at(-1)?.replaceAll("_", " ") ?? timeZone;
+  // Isolated: a Latin name such as "UTC (GMT+0)" must not move its brackets in an Arabic line.
+  return isolate(fill(template, { city, offset: zoneOffset(timeZone, now) }));
+}
+
+/**
+ * When something happened, in the time zone: whether it was today, its day ("Wed 2 Dec") and its
+ * time ("6:05 PM"), for lines such as "Sent today, 4:12 PM".
+ */
+export function happenedAt(
+  locale: Locale,
+  iso: string,
+  timeZone: string,
+  now: Date,
+): { today: boolean; day: string; time: string } {
+  const at = zonedNow(new Date(iso), timeZone);
+  return {
+    today: sameDay(at.today, zonedNow(now, timeZone).today),
+    day: shortDay(locale, at.today),
+    time: formatTime(locale, at.minute),
+  };
 }

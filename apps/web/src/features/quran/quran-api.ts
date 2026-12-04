@@ -4,7 +4,7 @@ import { type ApiResult, apiRequest } from "@/lib/api/client";
 // The Quran session (BE-01, BE-02, FE-01): the child recites a surah of the prototype ayah by
 // ayah, for 10 minutes at most. Each recording is uploaded and checked (an AI model that may make
 // mistakes, FE-15), then counted in the session: "accepted" or "uncertain" moves on ("uncertain"
-// goes to the teacher), "error" stays on the same ayah. 403 until the parent's consent is recorded.
+// goes to the teacher), "error" stays on the same ayah.
 // The reference recitation is not played: it is not licensed for families yet, and the product
 // has no sounds (Osama, 25/11).
 
@@ -33,6 +33,8 @@ export type QuranSession = {
   secondsLeft: number;
   /** Ayat the teacher will check because the checker was not sure. */
   forTeacher: number[];
+  /** Every counted recording of the session, oldest first. */
+  tries: { ayah: number; decision: AiDecision }[];
 };
 
 /** What the checker said about one recording. */
@@ -46,9 +48,10 @@ export type RecitationLevel = "beginner" | "intermediate" | "advanced";
 
 const childPath = (childId: string) => `/api/v1/children/${encodeURIComponent(childId)}`;
 
-function toSession(session: QuranSession): QuranSession {
+export function toSession(session: QuranSession): QuranSession {
   const { id, surah, ayatInSurah, status, currentAyah, secondsLeft, forTeacher } = session;
-  return { id, surah, ayatInSurah, status, currentAyah, secondsLeft, forTeacher };
+  const tries = (session.tries ?? []).map(({ ayah, decision }) => ({ ayah, decision }));
+  return { id, surah, ayatInSurah, status, currentAyah, secondsLeft, forTeacher, tries };
 }
 
 /** The 25 ayat of the prototype (GET /api/v1/quran/ayat). */
@@ -123,7 +126,11 @@ export async function uploadRecitation(
   form.set("surah", String(recording.surah));
   form.set("ayah", String(recording.ayah));
   form.set("level", recording.level);
-  form.set("audio", recording.audio, "recitation.webm");
+  form.set(
+    "audio",
+    recording.audio,
+    recording.audio.type.includes("mp4") ? "recitation.m4a" : "recitation.webm",
+  );
 
   const result = await apiRequest<UploadedAttempt>(`${childPath(childId)}/recitation-attempts`, {
     method: "POST",

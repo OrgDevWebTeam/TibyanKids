@@ -1,8 +1,8 @@
 import { type ApiResult, apiRequest } from "@/lib/api/client";
 
 // The child's day (BE-04, FE-02): GET /api/v1/children/:id/today. Each item says which fixed rule
-// chose it (`reasonRule`), so a parent can always see why it is in the day. 403 until the parent's
-// consent is recorded. Only the fields the screens use.
+// chose it (`reasonRule`), so a parent can always see why it is in the day. Only the fields the
+// screens use.
 
 /** The planner's rules (apps/api/src/planner/planDay.js), in the order it applies them. */
 export type PlanRule = "resume_lesson" | "review_errors" | "continue_quran" | "next_arabic";
