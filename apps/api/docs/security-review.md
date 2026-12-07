@@ -4,6 +4,8 @@ Date: 2026-11-22
 Scope: `apps/api`, the AI service call (`services/ai`), and the parts of `apps/web` that touch children. Reviewed against CRS section 9 (SEC-003 to SEC-011) and `docs/SECURITY-GATES.md`.
 Status: Steps 1 to 6 are done (checklist, evidence, tools, probes, ratings, fixes). Step 7, the sign-off in `docs/SECURITY-GATES.md`, is for the team once the open findings below have an owner and a decision.
 
+Updated 2026-12-07 for TL-18: see "Update for TL-18" at the end.
+
 ## How to read the status
 
 - **Met**: the requirement is satisfied and there is evidence.
@@ -254,7 +256,7 @@ These are the weaknesses seen while gathering evidence. They will be confirmed, 
 | S-11 | SEC-011, Gate 5  | The Python dependencies of the AI service are never audited. CI audits only the Node dependencies.                                                                                                    | `.github/workflows/ci.yml` (`ai-service` job runs install, pytest and a data check only)                                                                                       | Medium   | Add `pip-audit` to CI, and review its first result.                                                                                                                         | Open                                                                                                                                                    |
 | S-12 | SEC-011          | `requirements.txt` has lower bounds only, so a rebuild can pull a newer, untested, or vulnerable version.                                                                                             | `services/ai/requirements.txt`                                                                                                                                                 | Low      | Pin exact versions, as `requirements-gpu.txt` does, or use a lock file.                                                                                                     | Open                                                                                                                                                    |
 | S-13 | SEC-003, SEC-010 | The AI service has no authentication. Anyone who can reach port 8000 can send audio. Today it is bound to `127.0.0.1`, but in staging and production only the network protects it.                    | `services/ai/app/main.py`, `docker-compose.yml`                                                                                                                                | Medium   | Add a shared secret header checked by the AI service, and keep it on a private network.                                                                                     | Open                                                                                                                                                    |
-| S-14 | SEC-011          | A moderate vulnerability in `minimatch` (denial of service) is reached through `eslint`. It is a development tool and does not ship.                                                                  | `pnpm audit` (GHSA-g3hv-75wg-m249)                                                                                                                                             | Low      | Update `eslint` when a release uses `minimatch` 11.0.1 or later.                                                                                                            | Open                                                                                                                                                    |
+| S-14 | SEC-011          | A moderate vulnerability in `minimatch` (denial of service) is reached through `eslint`. It is a development tool and does not ship.                                                                  | `pnpm audit` (GHSA-g3hv-75wg-m249)                                                                                                                                             | Low      | Update `eslint` when a release uses `minimatch` 11.0.1 or later.                                                                                                            | Fixed (2026-12): `pnpm.overrides` in the root `package.json` moves `minimatch` and `cross-spawn` to patched versions. `pnpm audit`: 0 vulnerabilities   |
 | S-15 | SEC-008, SEC-005 | Registering with an email that already exists answers `409 email already exists`, so anyone can find out which emails have an account.                                                                | Probe 'registering an existing email'. The message comes from the duplicate-key handler in `src/app.js`                                                                        | Low      | Answer the same way for new and existing emails, and tell the owner by email once a provider exists. Until then the auth rate limit slows harvesting.                       | Open                                                                                                                                                    |
 | S-16 | SEC-003          | A weak password such as `12345678` is accepted. The only rule is a length of 8 to 72.                                                                                                                 | Probe 'a weak password', `src/validations/authValidation.js`                                                                                                                   | Low      | Refuse the most common passwords (a short deny list). Keep the maximum of 72, which is the bcrypt limit.                                                                    | Partly fixed: new passwords need 6 to 72 characters, a capital letter and a special character. Common passwords such as `Password1!` are still accepted |
 | S-17 | SEC-008          | The auth limit counts successful requests too, per IP. Families sharing one public IP (a school, a mobile network) share the 20 attempts per 15 minutes.                                              | Probes on the auth limiter, `src/app.js`                                                                                                                                       | Low      | Count only failed attempts, and limit per account as well as per IP.                                                                                                        | Fixed (after the review). The limit is still per IP only                                                                                                |
@@ -271,7 +273,7 @@ Findings from earlier reviews that still apply: staff accounts and MFA do not ex
 
 ## Final ratings and who must act (Step 5)
 
-The probes confirmed S-1 and added S-15, S-16 and S-17. They did not lower or raise any other rating. **No finding is High.** None lets someone read another family's data, escalate a role, or reach the database with an injection. Of the 16 findings (S-5 was reserved and not used), 4 are fixed, 3 are fixed in part or documented, and 9 are open.
+The probes confirmed S-1 and added S-15, S-16 and S-17. They did not lower or raise any other rating. **No finding is High.** None lets someone read another family's data, escalate a role, or reach the database with an injection. Of the 16 findings (S-5 was reserved and not used), 4 are fixed, 3 are fixed in part or documented, and 9 are open. (At the time of the review; today's count is in "Update for TL-18".)
 
 | Who acts                         | Findings                                                                                                                                                                                                         |
 | -------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -304,7 +306,36 @@ Not fixed now, and why:
 
 ## Not done yet
 
-- **Step 3, what remains:** run gitleaks exactly as CI does (Docker was off), read the final CodeQL result on the pull request, and run `pip-audit` on the AI service.
+- **Step 3, what remains:** read the gitleaks and CodeQL results on the pull request (both run in CI: `ci.yml`, `codeql.yml`), and run `pip-audit` on the AI service.
 - **Step 4, what remains:** no load testing, and staging and production do not exist yet. The answer to an unexpected 500 error is now covered by the test for S-9.
 - **Step 7: sign-off.** Fill in the sign-off table in `docs/SECURITY-GATES.md` from this review.
 - **Manual check D** (no advertising) with the browser's network panel.
+
+## Update for TL-18 (2026-12-07)
+
+### What changed since the review
+
+| Finding / area | Change                                                                                                                                              |
+| -------------- | --------------------------------------------------------------------------------------------------------------------------------------------------- |
+| S-14           | Fixed: patched `minimatch` and `cross-spawn` through overrides. `pnpm audit` on 2026-12-07: 0 vulnerabilities                                       |
+| SEC-006        | Deletion pathway complete: recordings are deleted with a child or a family (BE-13), closed out in BE-15 (`audio-retention.md`)                      |
+| SEC-015        | Built: family data export, deleting a child, deleting the family (`family-data.md`), all audited                                                    |
+| SEC-007        | New audited actions: `family.data_exported`, `child.deleted`, `family.deleted`. `child.data_accessed` is written for recordings (`audit-review.md`) |
+| F8             | Fixed: an automated test proves a `role` sent at registration never makes an admin (`authorization-review.md`)                                      |
+| CI             | gitleaks and CodeQL run on every pull request                                                                                                       |
+
+### Count
+
+22 findings (S-1 to S-23, S-5 unused): 5 fixed, 3 partly fixed or documented, 14 open. No finding is High.
+
+### Open, by owner
+
+| Owner        | Findings                                                                         |
+| ------------ | -------------------------------------------------------------------------------- |
+| PM           | S-4, S-7, S-15, S-16, S-18; A5 (audit retention)                                 |
+| AI team      | S-6, S-10, S-11, S-12, S-13                                                      |
+| Hosting      | S-2, S-3, S-21                                                                   |
+| Bucket owner | S-20                                                                             |
+| API (later)  | S-19, S-22, S-23; F16 (staff accounts and MFA before the admin view is deployed) |
+
+The sign-off table in `docs/SECURITY-GATES.md` is left for TL-18.
