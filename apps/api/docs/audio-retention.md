@@ -35,17 +35,17 @@ The number of days is not decided (OD-04, open question 1). Until it is, the set
 
 ## Deletion pathway
 
-| When                                         | What deletes it                                                                         |
-| -------------------------------------------- | --------------------------------------------------------------------------------------- |
-| The delete date has passed                   | The cleanup, which runs when the API starts and then every hour (`recordingRemoval.js`) |
-| Consent is withdrawn                         | The consent route, at once. Existing listening links stop working                       |
-| The child is archived                        | The archive route, at once                                                              |
-| A deletion failed                            | The next cleanup tries again                                                            |
-| A file was left without a record             | The cleanup, once the file is older than the retention time                             |
-| Storing is turned off (days back to `0`)     | Nothing new is stored. Recordings already stored are still deleted on their own dates   |
-| A request to delete a child's data (SEC-015) | Not built yet. It must delete the child's recordings too (`discardChildRecordings`)     |
+| When                                       | What deletes it                                                                              |
+| ------------------------------------------ | -------------------------------------------------------------------------------------------- |
+| The delete date has passed                 | The cleanup, which runs when the API starts and then every hour (`recordingRemoval.js`)      |
+| Consent is withdrawn                       | The consent route, at once. Existing listening links stop working                            |
+| The child is archived                      | The archive route, at once                                                                   |
+| A deletion failed                          | The next cleanup tries again                                                                 |
+| A file was left without a record           | The cleanup, once the file is older than the retention time                                  |
+| Storing is turned off (days back to `0`)   | Nothing new is stored. Recordings already stored are still deleted on their own dates        |
+| The child or the family is deleted (BE-13) | The delete routes, first, before any record. If a file cannot be removed, nothing is deleted |
 
-The file is deleted before its record, so a failure never leaves a file that nothing points to. **Results** (`QuranAttempt`) are not deleted with the recording: they belong to the child's learning record and go with the deletion workflow (SEC-015).
+The file is deleted before its record, so a failure never leaves a file that nothing points to. **Results** (`QuranAttempt`) are not deleted with the recording: they belong to the child's learning record and are deleted with the child (BE-13).
 
 ## What must stay true
 
