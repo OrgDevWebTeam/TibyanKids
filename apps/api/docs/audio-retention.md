@@ -1,6 +1,6 @@
 # Audio Recordings: Purpose, Retention and Deletion (SEC-006)
 
-Date: 2026-12-02 (first written 2026-11-22)
+Date: 2026-12-07 (first written 2026-11-22)
 Status: proposed. The code can now store recordings, but storing is **off by default**. The retention time and who may listen wait for the PM. How the storage works, its threat review and its backups are in `audio-storage.md`.
 
 SEC-006: "Audio recitations shall have an explicit purpose, a retention class and a deletion pathway."
@@ -62,3 +62,24 @@ The file is deleted before its record, so a failure never leaves a file that not
 2. Who may listen: only the parent, or also an assigned teacher?
 3. Does storing a child's voice need its own consent, separate from the general consent?
 4. Does the AI team confirm that the AI service keeps no copy of a recording (for example in a cache, a crash dump or a request log)?
+
+## BE-15 close-out (2026-12-07)
+
+| Done when                                 | Proof                                                                                                                                |
+| ----------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------ |
+| Stored encrypted                          | `audioCipher.js` (AES-256-GCM); `tests/utils/audioCipher.test.js`, `tests/utils/audioStorage.test.js`                                |
+| Removed when they expire                  | The hourly cleanup, started in `server.js`; `tests/quran/recording-removal.test.js`                                                  |
+| Deleted on withdrawal                     | `consentController`; `tests/quran/recording-removal.test.js`                                                                         |
+| Deleted with the child or the family      | BE-13; `tests/api/family-data.test.js`                                                                                               |
+| No public storage (gate 13, code side)    | Random names, a private git-ignored folder, nothing served statically, 5-minute signed links; `tests/api/recordings.test.js`         |
+| Recordings can be checked after a restore | `scripts/check-recordings.js`: counts only, changes nothing, nothing unlocks with another key; `tests/data/check-recordings.test.js` |
+
+Test run on 2026-12-07 (the six files above): 58 tests, 58 passed, 0 failed.
+
+`scripts/check-recordings.js` was not run against a real database: storing is off everywhere
+(`AUDIO_RETENTION_DAYS` is `0`), so there is nothing to check. It is run in backup drill B
+(`docs/SECURITY-GATES.md`) once storing is on somewhere.
+
+Still open, outside the code: S-18 (the days and who may listen, PM), S-20 (the bucket settings,
+gate 13), S-19 (key rotation) and S-23 (a real bucket and iOS playback). Until S-18 is decided,
+`AUDIO_RETENTION_DAYS` stays at `0` wherever real families are.
