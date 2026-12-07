@@ -75,6 +75,10 @@ if the range spans it.
 | Uncertain, overall          | 62 of 146, 0.42, 0.347-0.506 | ≤ 0.30                                  | **Yes** (the whole range is above 0.30)              | Not with whisper-quran's rows: the lowest is 0.31 at 0.70, where false reject is 0.170 / 0.135. W4 §3: "No model met all three targets at any threshold from 0.50 to 0.99. Lowering false rejects always raised uncertain." |
 | Uncertain, age 6-8          | 22 of 24, 0.92, 0.742-0.977  | None for the band ("-"); overall ≤ 0.30 | No band target. Whole range above the overall ≤ 0.30 | Not known: the sweep has no rows by age band                                                                                                                                                                                |
 
+**Age 6-8 row:** the dev value rests on one child ("Dev has only one child aged 6-8", W4 §3). For
+context only, the test value for the same band is 0.53 (W4 §3, "By age band"; test was evaluated
+once and is quoted only).
+
 Read with W4 §3: "The ranges are wider than the gaps to the targets, so neither "meets the target"
 nor "just misses it" can be read from one number." Intermediate and advanced give the same numbers,
 "because no lesson targets a tajweed rule in this evaluation" (W4 §3).
@@ -171,6 +175,9 @@ ayat, so their teacher reviews most of them. Dev has only one child aged 6-8."
   `ERR_TAJ_MADD_SHORT` is a reminder only (W4 §2), so these did not stop a child.
 
 ## 6. Quran accuracy review: what week 5 adds
+
+The accuracy of Quran recitation checking on the children's recordings is in §3–§5; this section
+adds the week 5 checks on the adult reference recitation (the word check and the kill-switch run).
 
 | Check (W5)                               | Model and version                                           | Result                                                                       | Source |
 | ---------------------------------------- | ----------------------------------------------------------- | ---------------------------------------------------------------------------- | ------ |
