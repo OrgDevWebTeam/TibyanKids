@@ -20,10 +20,19 @@ export async function getAiStats(req, res) {
 
   const stats = await buildAiStats(range);
 
-  // Ensure the response matches the shared AI statistics contract.
-  const response = aiStatsSchema.parse(stats);
+  // Validate the server-generated response.
+  const response = aiStatsSchema.safeParse(stats);
+
+  if (!response.success) {
+    console.error("AI statistics response validation failed:", response.error.issues);
+
+    return res.status(500).json({
+      status: "error",
+      message: "Internal server error",
+    });
+  }
 
   res.set("Cache-Control", "no-store");
 
-  return res.status(200).json(response);
+  return res.status(200).json(response.data);
 }
