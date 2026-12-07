@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { type Area, areaRedirect } from "./area-access";
+import { type Area, areaRedirect, homeOf } from "./area-access";
 import { type Session } from "./session-store";
 
 const signedOut: Session = { status: "signed-out" };
@@ -9,6 +9,11 @@ const parent: Session = {
   account: { userId: "u1", roles: ["parent"], familyId: "f1" },
 };
 const childMode: Session = { ...parent, activeChild: { id: "c1", displayName: "Child One" } };
+const teacher: Session = {
+  status: "signed-in",
+  token: "t",
+  account: { userId: "u2", roles: ["teacher"], familyId: null },
+};
 
 describe("areaRedirect", () => {
   it.each<Area>(["family", "child"])("sends a signed-out visitor from %s to log in", (area) => {
@@ -22,5 +27,23 @@ describe("areaRedirect", () => {
   it("opens the child area only with an active child", () => {
     expect(areaRedirect("child", parent)).toBe("profiles");
     expect(areaRedirect("child", childMode)).toBeNull();
+  });
+
+  it("keeps the teacher's pages for teachers", () => {
+    expect(areaRedirect("teacher", signedOut)).toBe("sign-in");
+    expect(areaRedirect("teacher", parent)).toBe("dashboard");
+    expect(areaRedirect("teacher", teacher)).toBeNull();
+  });
+
+  it.each<Area>(["family", "child"])("sends a teacher from %s to their own pages", (area) => {
+    expect(areaRedirect(area, teacher)).toBe("teacher");
+  });
+});
+
+describe("homeOf", () => {
+  it("opens the teacher's pages for a teacher and the dashboard for a parent", () => {
+    expect(homeOf(teacher)).toBe("teacher");
+    expect(homeOf(parent)).toBe("dashboard");
+    expect(homeOf(signedOut)).toBe("dashboard");
   });
 });

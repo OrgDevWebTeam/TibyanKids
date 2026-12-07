@@ -2,7 +2,7 @@ import { type ApiResult, apiRequest } from "@/lib/api/client";
 
 // The placement test (BE-05, FE-05): one test per track, for the child's age band. The browser
 // never sees the right answers: the API marks them and gives a starting level from 0 to 5, which
-// is only a starting point, never mastery. 403 until the parent's consent is recorded.
+// is only a starting point, never mastery.
 
 export type PlacementTrack = "quran" | "arabic";
 

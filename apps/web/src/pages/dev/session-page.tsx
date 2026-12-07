@@ -5,7 +5,8 @@ import { PageTitle } from "@/components/page-title";
 import { type Locale } from "@/i18n/config";
 import { useI18n } from "@/i18n/locale-data";
 import { logIn, register, type SignedInAccount } from "@/lib/session/account";
-import { signIn, signOut, useSession } from "@/lib/session/session-store";
+import { homeOf } from "@/lib/session/area-access";
+import { getSession, signIn, signOut, useSession } from "@/lib/session/session-store";
 import { type ApiResult } from "@/lib/api/client";
 
 // Development only: signs in a test parent on the local API (apps/api), creating the account the
@@ -99,7 +100,8 @@ export function Component() {
       return;
     }
     signIn(result.data.token, result.data.account);
-    void navigate(`/${locale}/profiles`);
+    // A test teacher (made by docs/tools) opens the teacher's pages.
+    void navigate(`/${locale}/${homeOf(getSession()) === "teacher" ? "teacher" : "profiles"}`);
   }
 
   return (

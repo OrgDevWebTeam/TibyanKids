@@ -1,0 +1,100 @@
+import { Skeleton } from "@tibyan/ui";
+import { useEffect, useId, useState } from "react";
+import {
+  Outlet,
+  redirect,
+  useLoaderData,
+  useLocation,
+  useNavigation,
+  type LoaderFunctionArgs,
+  type ShouldRevalidateFunctionArgs,
+} from "react-router";
+import { ParentTopBar, SidebarDrawer } from "@/features/dashboard/parent-frame";
+import { listNotes } from "@/features/teacher/teacher-api";
+import { TeacherSidebar } from "@/features/dashboard/teacher-frame";
+import { useI18n } from "@/i18n/locale-data";
+import { areaRedirect } from "@/lib/session/area-access";
+import { getSession, useSession } from "@/lib/session/session-store";
+import { useTheme } from "@/lib/theme";
+
+// The teacher's frame (Figma "Teacher Dashboard"): the top bar, the teacher's sidebar, then the
+// page. The same frame as the parent dashboard, with the teacher's pages in the sidebar. The bell
+// is drawn as designed: the teacher's inbox comes with its API.
+
+type LayoutData = {
+  /** Recordings waiting for the teacher, for the sidebar's count (0 when they cannot be read). */
+  waiting: number;
+};
+
+export async function loader({ params }: LoaderFunctionArgs): Promise<LayoutData | Response> {
+  const session = getSession();
+  const target = areaRedirect("teacher", session);
+  if (target) return redirect(`/${params.locale}/${target}`);
+  if (session.status !== "signed-in") return redirect(`/${params.locale}/sign-in`);
+
+  const result = await listNotes(session.token, { status: "open", source: "uncertain_ayah" });
+  return { waiting: result.ok ? (result.data.open.uncertain_ayah ?? 0) : 0 };
+}
+
+/** Every page change reads the waiting count again, so a sent review leaves the sidebar's count. */
+export function shouldRevalidate({ currentUrl, nextUrl }: ShouldRevalidateFunctionArgs) {
+  return currentUrl.pathname !== nextUrl.pathname;
+}
+
+export function Component() {
+  const data = useLoaderData<LayoutData>();
+  const session = useSession();
+  const isLoading = useNavigation().state === "loading";
+  const name = session.status === "signed-in" ? session.name : undefined;
+  const { dict } = useI18n();
+
+  const [theme, changeTheme] = useTheme();
+  const [menuOpen, setMenuOpen] = useState(false);
+  const menuId = useId();
+  const { pathname } = useLocation();
+
+  // A new page closes the phone menu.
+  useEffect(() => setMenuOpen(false), [pathname]);
+
+  const sidebar = <TeacherSidebar name={name} waiting={data.waiting} />;
+
+  return (
+    <div
+      data-theme={theme === "dark" ? "dark" : undefined}
+      className="relative flex min-h-dvh flex-col overflow-clip bg-background text-ink"
+    >
+      <ParentTopBar
+        parentName={name}
+        theme={theme}
+        onThemeChange={changeTheme}
+        onOpenMenu={() => setMenuOpen(true)}
+        menuId={menuId}
+        homePath="teacher"
+        notificationsPath={null}
+      />
+      <SidebarDrawer
+        id={menuId}
+        label={dict.teacher.menuLabel}
+        open={menuOpen}
+        onClose={() => setMenuOpen(false)}
+        theme={theme}
+        onThemeChange={changeTheme}
+      >
+        {sidebar}
+      </SidebarDrawer>
+      <div className="flex flex-1">
+        {/* TD/Sidebar: 264px, full height, border/subtle at its end. */}
+        <aside className="hidden w-66 shrink-0 border-e border-line bg-surface px-4 py-6 lg:block">
+          <div className="sticky top-24">{sidebar}</div>
+        </aside>
+        {/* Main: 32px around (48px below), 32px between blocks. */}
+        <main
+          aria-busy={isLoading}
+          className="flex min-w-0 flex-1 flex-col gap-8 px-4 pt-6 pb-12 lg:px-8 lg:pt-8"
+        >
+          {isLoading ? <Skeleton className="h-64 w-full" /> : <Outlet />}
+        </main>
+      </div>
+    </div>
+  );
+}

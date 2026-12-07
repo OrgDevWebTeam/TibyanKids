@@ -137,10 +137,36 @@ export const routes: RouteObject[] = [
                   handle: { bare: true },
                   lazy: () => import("@/pages/lesson-page"),
                 },
+                // FE-01: the Quran session (section 16), from a Quran mission of the day. Bare.
+                { path: "quran", handle: { bare: true }, lazy: () => import("@/pages/quran-page") },
               ]),
 
-              // Password recovery (G07), and the parent (P01–P09),
-              // teacher (T01–T05) and staff (A01–A10) areas are added with their tasks.
+              // FE-08: the teacher's pages (Figma "Teacher Dashboard"). Private: its frame's loader
+              // checks the session and the role. It draws its own top bar and sidebar (`bare`).
+              {
+                path: "teacher",
+                handle: { bare: true },
+                lazy: () => import("@/pages/teacher/teacher-layout"),
+                children: [
+                  {
+                    index: true,
+                    loader: ({ params }) => redirect(`/${params.locale}/teacher/sessions`),
+                    Component: LoadingPage,
+                  },
+                  { path: "availability", lazy: () => import("@/pages/teacher/availability-page") },
+                  { path: "sessions", lazy: () => import("@/pages/teacher/sessions-page") },
+                  // The session and the recording shown stay in the history entry, not in the
+                  // address.
+                  {
+                    path: "sessions/details",
+                    lazy: () => import("@/pages/teacher/session-detail-page"),
+                  },
+                  { path: "reviews", lazy: () => import("@/pages/teacher/reviews-page") },
+                  { path: "reviews/recording", lazy: () => import("@/pages/teacher/review-page") },
+                ],
+              },
+
+              // Password recovery (G07) and the staff (A01–A10) areas are added with their tasks.
 
               ...DEV_ROUTES,
               { path: "*", Component: NotFoundPage },
