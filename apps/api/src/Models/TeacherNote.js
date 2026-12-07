@@ -66,6 +66,13 @@ const teacherNoteSchema = new mongoose.Schema(
 // The job never makes the same note twice, even when two runs overlap
 teacherNoteSchema.index({ sessionId: 1, source: 1, ayah: 1 }, { unique: true });
 teacherNoteSchema.index({ childId: 1, status: 1, createdAt: -1 });
+// The AI statistics read the notes opened and decided in a window of days, and the open ones (AI-06)
+teacherNoteSchema.index({ createdAt: 1 });
+teacherNoteSchema.index(
+  { decidedAt: 1 },
+  { partialFilterExpression: { decidedAt: { $type: "date" } } },
+);
+teacherNoteSchema.index({ status: 1 });
 
 const TeacherNote = mongoose.model("TeacherNote", teacherNoteSchema);
 export default TeacherNote;

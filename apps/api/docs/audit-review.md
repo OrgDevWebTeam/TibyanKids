@@ -47,5 +47,6 @@ Also written: `note.decided` when a teacher decides a session note (`teacherNote
 ## Tests
 
 - `tests/models/audit.test.js`: validation, and the append-only rules for updates and deletes.
+- `GET /admin/ai-stats` (AI-06) writes no event: its answer is counts, rates and times only, with no child data (`tests/api/ai-stats.test.js` checks that no id is sent).
 - `tests/api/admin-audit.test.js`: only a platform admin can read the events (filters, pagination, read-only), and refused requests are logged.
 - `tests/api/audit-coverage.test.js`: consent and denied-access events are written, other-family attempts on a child are logged, and the log holds no child data, passwords or tokens.

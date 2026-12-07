@@ -112,6 +112,8 @@ quranAttemptSchema.pre("validate", async function () {
 // One attempt per recording, even if the app sends it twice (VAL-010)
 quranAttemptSchema.index({ childId: 1, clientAttemptId: 1 }, { unique: true });
 quranAttemptSchema.index({ familyId: 1, childId: 1, createdAt: -1 });
+// The AI statistics read a window of days (AI-06)
+quranAttemptSchema.index({ createdAt: 1 });
 
 const QuranAttempt = mongoose.model("QuranAttempt", quranAttemptSchema);
 export default QuranAttempt;
