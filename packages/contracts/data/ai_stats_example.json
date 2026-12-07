@@ -1,0 +1,345 @@
+{
+  "statsVersion": "1.0",
+  "from": "2026-12-01",
+  "to": "2026-12-07",
+  "generatedAt": "2026-12-07T12:00:00.000Z",
+  "minGroupSize": 5,
+  "ayat": {
+    "total": {
+      "attempts": 120,
+      "decisions": { "accepted": 70, "error": 14, "uncertain": 36 },
+      "decisionRates": { "accepted": 0.583, "error": 0.117, "uncertain": 0.3 },
+      "fallbacks": 2,
+      "fallbacksByFailure": {
+        "timeout": 1,
+        "unreachable": 1,
+        "ai_error": 0,
+        "bad_request": 0,
+        "invalid_result": 0
+      },
+      "fallbackRate": 0.017,
+      "latencyMs": { "p50": 1150, "p95": 2400, "max": 20004 }
+    },
+    "byLevel": [
+      {
+        "level": "beginner",
+        "attempts": 60,
+        "decisions": { "accepted": 40, "error": 4, "uncertain": 16 },
+        "decisionRates": { "accepted": 0.667, "error": 0.067, "uncertain": 0.267 },
+        "fallbacks": 1,
+        "fallbacksByFailure": {
+          "timeout": 1,
+          "unreachable": 0,
+          "ai_error": 0,
+          "bad_request": 0,
+          "invalid_result": 0
+        },
+        "fallbackRate": 0.017,
+        "latencyMs": { "p50": 1100, "p95": 2200, "max": 20004 }
+      },
+      {
+        "level": "intermediate",
+        "attempts": 56,
+        "decisions": { "accepted": 28, "error": 10, "uncertain": 18 },
+        "decisionRates": { "accepted": 0.5, "error": 0.179, "uncertain": 0.321 },
+        "fallbacks": 1,
+        "fallbacksByFailure": {
+          "timeout": 0,
+          "unreachable": 1,
+          "ai_error": 0,
+          "bad_request": 0,
+          "invalid_result": 0
+        },
+        "fallbackRate": 0.018,
+        "latencyMs": { "p50": 1200, "p95": 2500, "max": 2900 }
+      },
+      {
+        "level": "advanced",
+        "attempts": 4,
+        "decisions": { "accepted": 2, "error": 0, "uncertain": 2 },
+        "decisionRates": { "accepted": null, "error": null, "uncertain": null },
+        "fallbacks": 0,
+        "fallbacksByFailure": {
+          "timeout": 0,
+          "unreachable": 0,
+          "ai_error": 0,
+          "bad_request": 0,
+          "invalid_result": 0
+        },
+        "fallbackRate": null,
+        "latencyMs": null
+      }
+    ],
+    "byAgeBand": [
+      {
+        "ageBand": "6-8",
+        "attempts": 30,
+        "decisions": { "accepted": 12, "error": 2, "uncertain": 16 },
+        "decisionRates": { "accepted": 0.4, "error": 0.067, "uncertain": 0.533 },
+        "fallbacks": 1,
+        "fallbacksByFailure": {
+          "timeout": 1,
+          "unreachable": 0,
+          "ai_error": 0,
+          "bad_request": 0,
+          "invalid_result": 0
+        },
+        "fallbackRate": 0.033,
+        "latencyMs": { "p50": 1300, "p95": 2600, "max": 20004 }
+      },
+      {
+        "ageBand": "9-11",
+        "attempts": 40,
+        "decisions": { "accepted": 25, "error": 5, "uncertain": 10 },
+        "decisionRates": { "accepted": 0.625, "error": 0.125, "uncertain": 0.25 },
+        "fallbacks": 1,
+        "fallbacksByFailure": {
+          "timeout": 0,
+          "unreachable": 1,
+          "ai_error": 0,
+          "bad_request": 0,
+          "invalid_result": 0
+        },
+        "fallbackRate": 0.025,
+        "latencyMs": { "p50": 1100, "p95": 2300, "max": 2700 }
+      },
+      {
+        "ageBand": "12-14",
+        "attempts": 50,
+        "decisions": { "accepted": 33, "error": 7, "uncertain": 10 },
+        "decisionRates": { "accepted": 0.66, "error": 0.14, "uncertain": 0.2 },
+        "fallbacks": 0,
+        "fallbacksByFailure": {
+          "timeout": 0,
+          "unreachable": 0,
+          "ai_error": 0,
+          "bad_request": 0,
+          "invalid_result": 0
+        },
+        "fallbackRate": 0,
+        "latencyMs": { "p50": 1100, "p95": 2200, "max": 2600 }
+      }
+    ],
+    "byModel": [
+      {
+        "model": "whisper-quran",
+        "modelVersion": "tarteel-ai/whisper-base-ar-quran@5c3c53fdf927",
+        "attempts": 118,
+        "decisions": { "accepted": 70, "error": 14, "uncertain": 34 },
+        "decisionRates": { "accepted": 0.593, "error": 0.119, "uncertain": 0.288 },
+        "fallbacks": 0,
+        "fallbacksByFailure": {
+          "timeout": 0,
+          "unreachable": 0,
+          "ai_error": 0,
+          "bad_request": 0,
+          "invalid_result": 0
+        },
+        "fallbackRate": 0,
+        "latencyMs": { "p50": 1150, "p95": 2350, "max": 2900 }
+      },
+      {
+        "model": "none",
+        "modelVersion": "none",
+        "attempts": 2,
+        "decisions": { "accepted": 0, "error": 0, "uncertain": 2 },
+        "decisionRates": { "accepted": null, "error": null, "uncertain": null },
+        "fallbacks": 2,
+        "fallbacksByFailure": {
+          "timeout": 1,
+          "unreachable": 1,
+          "ai_error": 0,
+          "bad_request": 0,
+          "invalid_result": 0
+        },
+        "fallbackRate": null,
+        "latencyMs": null
+      }
+    ]
+  },
+  "words": {
+    "total": {
+      "attempts": 40,
+      "decisions": { "accepted": 18, "error": 0, "uncertain": 22 },
+      "decisionRates": { "accepted": 0.45, "error": 0, "uncertain": 0.55 },
+      "fallbacks": 1,
+      "fallbacksByFailure": {
+        "timeout": 0,
+        "unreachable": 0,
+        "ai_error": 1,
+        "bad_request": 0,
+        "invalid_result": 0
+      },
+      "fallbackRate": 0.025,
+      "latencyMs": { "p50": 300, "p95": 700, "max": 1600 }
+    },
+    "byAgeBand": [
+      {
+        "ageBand": "6-8",
+        "attempts": 3,
+        "decisions": { "accepted": 1, "error": 0, "uncertain": 2 },
+        "decisionRates": { "accepted": null, "error": null, "uncertain": null },
+        "fallbacks": 0,
+        "fallbacksByFailure": {
+          "timeout": 0,
+          "unreachable": 0,
+          "ai_error": 0,
+          "bad_request": 0,
+          "invalid_result": 0
+        },
+        "fallbackRate": null,
+        "latencyMs": null
+      },
+      {
+        "ageBand": "9-11",
+        "attempts": 17,
+        "decisions": { "accepted": 8, "error": 0, "uncertain": 9 },
+        "decisionRates": { "accepted": 0.471, "error": 0, "uncertain": 0.529 },
+        "fallbacks": 1,
+        "fallbacksByFailure": {
+          "timeout": 0,
+          "unreachable": 0,
+          "ai_error": 1,
+          "bad_request": 0,
+          "invalid_result": 0
+        },
+        "fallbackRate": 0.059,
+        "latencyMs": { "p50": 320, "p95": 750, "max": 1600 }
+      },
+      {
+        "ageBand": "12-14",
+        "attempts": 20,
+        "decisions": { "accepted": 9, "error": 0, "uncertain": 11 },
+        "decisionRates": { "accepted": 0.45, "error": 0, "uncertain": 0.55 },
+        "fallbacks": 0,
+        "fallbacksByFailure": {
+          "timeout": 0,
+          "unreachable": 0,
+          "ai_error": 0,
+          "bad_request": 0,
+          "invalid_result": 0
+        },
+        "fallbackRate": 0,
+        "latencyMs": { "p50": 280, "p95": 650, "max": 900 }
+      }
+    ],
+    "byModel": [
+      {
+        "model": "faster-whisper",
+        "modelVersion": "Systran/faster-whisper-large-v3@edaa852ec7e1",
+        "attempts": 39,
+        "decisions": { "accepted": 18, "error": 0, "uncertain": 21 },
+        "decisionRates": { "accepted": 0.462, "error": 0, "uncertain": 0.538 },
+        "fallbacks": 0,
+        "fallbacksByFailure": {
+          "timeout": 0,
+          "unreachable": 0,
+          "ai_error": 0,
+          "bad_request": 0,
+          "invalid_result": 0
+        },
+        "fallbackRate": 0,
+        "latencyMs": { "p50": 300, "p95": 690, "max": 900 }
+      },
+      {
+        "model": "none",
+        "modelVersion": "none",
+        "attempts": 1,
+        "decisions": { "accepted": 0, "error": 0, "uncertain": 1 },
+        "decisionRates": { "accepted": null, "error": null, "uncertain": null },
+        "fallbacks": 1,
+        "fallbacksByFailure": {
+          "timeout": 0,
+          "unreachable": 0,
+          "ai_error": 1,
+          "bad_request": 0,
+          "invalid_result": 0
+        },
+        "fallbackRate": null,
+        "latencyMs": null
+      }
+    ]
+  },
+  "escalations": {
+    "opened": 39,
+    "openedBySource": { "uncertain_ayah": 30, "incomplete_session": 2, "review_sample": 7 },
+    "decided": 33,
+    "openNow": 9,
+    "hoursToDecision": { "p50": 5.5, "p95": 30 }
+  },
+  "teacherAgreement": {
+    "uncertainAyat": { "decided": 26, "correct": 17, "needsPractice": 7, "poorAudio": 2 },
+    "reviewSample": {
+      "decided": 6,
+      "correct": 5,
+      "needsPractice": 1,
+      "poorAudio": 0,
+      "missedErrorRate": 0.167
+    }
+  },
+  "days": [
+    {
+      "date": "2026-12-01",
+      "ayatAttempts": 15,
+      "ayatUncertain": 4,
+      "wordAttempts": 5,
+      "wordUncertain": 3,
+      "fallbacks": 0,
+      "escalationsOpened": 5
+    },
+    {
+      "date": "2026-12-02",
+      "ayatAttempts": 20,
+      "ayatUncertain": 6,
+      "wordAttempts": 6,
+      "wordUncertain": 3,
+      "fallbacks": 1,
+      "escalationsOpened": 6
+    },
+    {
+      "date": "2026-12-03",
+      "ayatAttempts": 18,
+      "ayatUncertain": 5,
+      "wordAttempts": 7,
+      "wordUncertain": 4,
+      "fallbacks": 0,
+      "escalationsOpened": 6
+    },
+    {
+      "date": "2026-12-04",
+      "ayatAttempts": 12,
+      "ayatUncertain": 4,
+      "wordAttempts": 4,
+      "wordUncertain": 2,
+      "fallbacks": 0,
+      "escalationsOpened": 4
+    },
+    {
+      "date": "2026-12-05",
+      "ayatAttempts": 25,
+      "ayatUncertain": 8,
+      "wordAttempts": 8,
+      "wordUncertain": 4,
+      "fallbacks": 1,
+      "escalationsOpened": 8
+    },
+    {
+      "date": "2026-12-06",
+      "ayatAttempts": 20,
+      "ayatUncertain": 6,
+      "wordAttempts": 6,
+      "wordUncertain": 4,
+      "fallbacks": 1,
+      "escalationsOpened": 7
+    },
+    {
+      "date": "2026-12-07",
+      "ayatAttempts": 10,
+      "ayatUncertain": 3,
+      "wordAttempts": 4,
+      "wordUncertain": 2,
+      "fallbacks": 0,
+      "escalationsOpened": 3
+    }
+  ]
+}
