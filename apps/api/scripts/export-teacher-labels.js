@@ -8,6 +8,9 @@
 // when it is anywhere else in the repository, where git would not ignore it (public repo).
 // The file is sensitive: attemptId links each row back to a child through the database. Keep it on
 // the machine that made it; never share, upload or commit it.
+// The rows are NOT filtered by consent (SEC-017): ConsentRecord has no model-use field yet. So the
+// file may be used only to evaluate the live model, never for training (AI-05). Before anyone joins
+// attemptId to audio for training, a consent filter is required.
 import { mkdir, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
@@ -33,7 +36,7 @@ export async function exportTeacherLabels(out) {
     ).map((a) => [String(a._id), a]),
   );
 
-  const { rows, skipped, droppedCodes } = labelRows(notes, attempts);
+  const { rows, skipped, droppedCodes, droppedPairs } = labelRows(notes, attempts);
   await mkdir(path.dirname(out), { recursive: true });
   const lines = rows.map((row) => JSON.stringify(allowedFieldsOnly(row)));
   await writeFile(out, lines.length ? `${lines.join("\n")}\n` : "");
@@ -43,6 +46,7 @@ export async function exportTeacherLabels(out) {
     rows: rows.length,
     skipped,
     droppedCodes,
+    droppedPairs,
     summary: confusionSummary(rows),
   };
 }

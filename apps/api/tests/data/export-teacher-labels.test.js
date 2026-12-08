@@ -76,7 +76,11 @@ describe("exporting teacher labels (AI-08)", () => {
       attemptId: await saveAttempt("accepted"),
       aiDecision: "accepted",
       decision: "needs_practice",
-      errors: [{ wordIndex: 2, code: "ERR_PRON_HARAKA" }],
+      // A saved subdocument can carry an _id: it must not reach the file
+      errors: [
+        { _id: id(), wordIndex: 5, code: "ERR_MEM_OMISSION" },
+        { _id: id(), wordIndex: 2, code: "ERR_PRON_HARAKA" },
+      ],
     });
     await saveNote({
       source: "uncertain_ayah",
@@ -127,16 +131,29 @@ describe("exporting teacher labels (AI-08)", () => {
     const text = await readFile(out, "utf8");
     const rows = text.trim().split("\n").map(JSON.parse);
     assert.equal(rows.length, 3);
-    for (const r of rows) assert.deepEqual(Object.keys(r), LABEL_FIELDS);
+    for (const r of rows) {
+      assert.deepEqual(Object.keys(r), LABEL_FIELDS);
+      for (const pair of r.errors) assert.deepEqual(Object.keys(pair), ["wordIndex", "code"]);
+    }
     for (const secret of [familyId, childId, teacherId, sessionId]) {
       assert.equal(text.includes(String(secret)), false);
     }
+    assert.equal(text.includes("_id"), false);
     assert.deepEqual(
-      rows.map((r) => [r.ayah, r.decision, r.audioUsable, r.errorCodes]),
+      rows.map((r) => [r.ayah, r.decision, r.audioUsable, r.errors, r.errorCodes]),
       [
-        [1, "needs_practice", true, ["ERR_PRON_HARAKA"]],
-        [2, "correct", true, []],
-        [3, "poor_audio", false, []],
+        [
+          1,
+          "needs_practice",
+          true,
+          [
+            { wordIndex: 2, code: "ERR_PRON_HARAKA" },
+            { wordIndex: 5, code: "ERR_MEM_OMISSION" },
+          ],
+          ["ERR_MEM_OMISSION", "ERR_PRON_HARAKA"],
+        ],
+        [2, "correct", true, [], []],
+        [3, "poor_audio", false, [], []],
       ],
     );
   });

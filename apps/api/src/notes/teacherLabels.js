@@ -7,6 +7,9 @@
 // Notes are made only for "uncertain" ayat and for a sample of "accepted" ones (noteRules.js), never
 // for "error". So false rejects cannot be measured from notes: only false accepts (review_sample
 // accepted -> needs_practice) and unneeded teacher reviews (uncertain_ayah -> correct).
+//
+// Rows are NOT filtered by consent (SEC-017: ConsentRecord has no model-use field yet), so they may
+// be used only to evaluate the live model, never for training (AI-05).
 import { AI_CATEGORIES } from "@tibyan/contracts";
 import { categoryOf, TEACHER_ERROR_CODES } from "./noteRules.js";
 
@@ -20,6 +23,7 @@ export const LABEL_FIELDS = [
   "model",
   "modelVersion",
   "decision",
+  "errors",
   "audioUsable",
   "errorCodes",
   "categories",
@@ -31,19 +35,38 @@ export const AI_NOTE_DECISIONS = ["accepted", "uncertain"];
 
 const KNOWN_CODES = new Set(TEACHER_ERROR_CODES);
 
-/** The codes and categories of the teacher's errors: sorted, once each, ERR_TECH_* and unknown codes left out. */
+const isWordIndex = (value) => Number.isInteger(value) && value >= 1;
+
+/**
+ * The teacher's errors as labels, ERR_TECH_* and unknown codes left out (counted in `dropped`):
+ *   errors      { wordIndex, code } pairs, once each, by word then code; a pair whose wordIndex is
+ *               not a whole number >= 1 is left out (counted in `droppedPairs`)
+ *   errorCodes  the codes, once each, sorted
+ *   categories  their categories, in the contract's order
+ */
 export function errorLabels(errors) {
   const codes = new Set();
+  const pairs = new Map();
   let dropped = 0;
+  let droppedPairs = 0;
   for (const error of errors ?? []) {
     const code = String(error?.code ?? "");
-    if (KNOWN_CODES.has(code)) codes.add(code);
-    else dropped += 1;
+    if (!KNOWN_CODES.has(code)) {
+      dropped += 1;
+      continue;
+    }
+    codes.add(code);
+    const wordIndex = error.wordIndex;
+    if (isWordIndex(wordIndex)) pairs.set(`${wordIndex}:${code}`, { wordIndex, code });
+    else droppedPairs += 1;
   }
   const errorCodes = [...codes].sort();
   const found = new Set(errorCodes.map(categoryOf));
   const categories = AI_CATEGORIES.filter((category) => found.has(category));
-  return { errorCodes, categories, dropped };
+  const sortedPairs = [...pairs.values()].sort(
+    (a, b) => a.wordIndex - b.wordIndex || (a.code < b.code ? -1 : a.code > b.code ? 1 : 0),
+  );
+  return { errors: sortedPairs, errorCodes, categories, dropped, droppedPairs };
 }
 
 /**
@@ -64,10 +87,10 @@ export function labelRowFor(note, attempt) {
   if (!attempt) return { skip: "no_saved_attempt" };
 
   // Mistakes are named only with "needs_practice" (teacherNoteController.decideNote)
-  const { errorCodes, categories, dropped } =
+  const { errors, errorCodes, categories, dropped, droppedPairs } =
     note.decision === "needs_practice"
       ? errorLabels(note.errors)
-      : { errorCodes: [], categories: [], dropped: 0 };
+      : { errors: [], errorCodes: [], categories: [], dropped: 0, droppedPairs: 0 };
 
   const row = {
     attemptId: String(note.attemptId),
@@ -79,11 +102,12 @@ export function labelRowFor(note, attempt) {
     model: attempt.result?.model ?? null,
     modelVersion: attempt.result?.modelVersion ?? null,
     decision: note.decision,
+    errors,
     audioUsable: note.decision !== "poor_audio",
     errorCodes,
     categories,
   };
-  return { row, droppedCodes: dropped };
+  return { row, droppedCodes: dropped, droppedPairs };
 }
 
 /** The rows of all notes, and counts of what was left out. `attempts` maps attempt id to attempt. */
@@ -91,6 +115,7 @@ export function labelRows(notes, attempts) {
   const rows = [];
   const skipped = { open: 0, no_attempt: 0, no_saved_attempt: 0, unknown_value: 0 };
   let droppedCodes = 0;
+  let droppedPairs = 0;
   for (const note of notes) {
     const attempt = note.attemptId ? attempts.get(String(note.attemptId)) : undefined;
     const result = labelRowFor(note, attempt);
@@ -100,8 +125,9 @@ export function labelRows(notes, attempts) {
     }
     rows.push(result.row);
     droppedCodes += result.droppedCodes;
+    droppedPairs += result.droppedPairs;
   }
-  return { rows, skipped, droppedCodes };
+  return { rows, skipped, droppedCodes, droppedPairs };
 }
 
 const emptyMatrix = () => ({

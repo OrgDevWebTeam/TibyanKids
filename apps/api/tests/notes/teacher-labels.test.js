@@ -54,10 +54,77 @@ describe("teacher labels (AI-08)", () => {
       model: MODEL,
       modelVersion: VERSION,
       decision: "correct",
+      errors: [],
       audioUsable: true,
       errorCodes: [],
       categories: [],
     });
+  });
+
+  it("a needs_practice row keeps each word and code the teacher named", () => {
+    const r = row({
+      decision: "needs_practice",
+      errors: [{ wordIndex: 3, code: "ERR_PRON_HARAKA" }],
+    });
+    assert.deepEqual(r.errors, [{ wordIndex: 3, code: "ERR_PRON_HARAKA" }]);
+    assert.deepEqual(r.errorCodes, ["ERR_PRON_HARAKA"]);
+    assert.deepEqual(r.categories, ["pronunciation"]);
+  });
+
+  it("each pair holds only wordIndex and code, whatever the saved subdocument has", () => {
+    const r = row({
+      decision: "needs_practice",
+      errors: [{ _id: "sub-1", wordIndex: 2, code: "ERR_MEM_OMISSION", note: "free text" }],
+    });
+    assert.deepEqual(r.errors, [{ wordIndex: 2, code: "ERR_MEM_OMISSION" }]);
+    for (const pair of allowedFieldsOnly(r).errors) {
+      assert.deepEqual(Object.keys(pair), ["wordIndex", "code"]);
+    }
+  });
+
+  it("pairs are kept once and sorted by word, then code", () => {
+    const r = row({
+      decision: "needs_practice",
+      errors: [
+        { wordIndex: 4, code: "ERR_TAJ_QALQALA_OMIT" },
+        { wordIndex: 2, code: "ERR_PRON_HARAKA" },
+        { wordIndex: 2, code: "ERR_MEM_OMISSION" },
+        { wordIndex: 4, code: "ERR_TAJ_QALQALA_OMIT" },
+        { wordIndex: 10, code: "ERR_MEM_OMISSION" },
+      ],
+    });
+    assert.deepEqual(r.errors, [
+      { wordIndex: 2, code: "ERR_MEM_OMISSION" },
+      { wordIndex: 2, code: "ERR_PRON_HARAKA" },
+      { wordIndex: 4, code: "ERR_TAJ_QALQALA_OMIT" },
+      { wordIndex: 10, code: "ERR_MEM_OMISSION" },
+    ]);
+  });
+
+  it("a pair whose word is not a whole number from 1 is left out and counted, its code is kept", () => {
+    const result = labelRowFor(
+      note({
+        decision: "needs_practice",
+        errors: [
+          { wordIndex: 0, code: "ERR_MEM_OMISSION" },
+          { wordIndex: -1, code: "ERR_MEM_OMISSION" },
+          { wordIndex: 1.5, code: "ERR_MEM_OMISSION" },
+          { wordIndex: "2", code: "ERR_MEM_OMISSION" },
+          { wordIndex: null, code: "ERR_MEM_OMISSION" },
+          { code: "ERR_PRON_HARAKA" },
+          { wordIndex: 1, code: "ERR_MEM_SUBSTITUTION" },
+        ],
+      }),
+      attempt(),
+    );
+    assert.deepEqual(result.row.errors, [{ wordIndex: 1, code: "ERR_MEM_SUBSTITUTION" }]);
+    assert.equal(result.droppedPairs, 6);
+    assert.equal(result.droppedCodes, 0);
+    assert.deepEqual(result.row.errorCodes, [
+      "ERR_MEM_OMISSION",
+      "ERR_MEM_SUBSTITUTION",
+      "ERR_PRON_HARAKA",
+    ]);
   });
 
   it("no row carries an id of a family, child or teacher, or any field not allowed", () => {
@@ -69,6 +136,7 @@ describe("teacher labels (AI-08)", () => {
     ];
     for (const r of rows.map(allowedFieldsOnly)) {
       assert.deepEqual(Object.keys(r), LABEL_FIELDS);
+      for (const pair of r.errors) assert.deepEqual(Object.keys(pair), ["wordIndex", "code"]);
       for (const field of ["familyId", "childId", "decidedBy", "sessionId", "decidedAt", "_id"]) {
         assert.equal(field in r, false, field);
       }
@@ -105,8 +173,9 @@ describe("teacher labels (AI-08)", () => {
 
   it("needs_practice with no errors named gives empty codes", () => {
     const r = row({ decision: "needs_practice", errors: [] });
-    assert.deepEqual([r.errorCodes, r.categories], [[], []]);
-    assert.deepEqual(row({ decision: "needs_practice", errors: undefined }).errorCodes, []);
+    assert.deepEqual([r.errors, r.errorCodes, r.categories], [[], [], []]);
+    const missing = row({ decision: "needs_practice", errors: undefined });
+    assert.deepEqual([missing.errors, missing.errorCodes], [[], []]);
   });
 
   it("codes are sorted and kept once, categories follow the contract's order", () => {
@@ -131,9 +200,11 @@ describe("teacher labels (AI-08)", () => {
       { wordIndex: 4, code: "ERR_PRON_LETTER_SUB" },
     ]);
     assert.deepEqual(labels, {
+      errors: [{ wordIndex: 4, code: "ERR_PRON_LETTER_SUB" }],
       errorCodes: ["ERR_PRON_LETTER_SUB"],
       categories: ["pronunciation"],
       dropped: 3,
+      droppedPairs: 0,
     });
   });
 
@@ -145,12 +216,15 @@ describe("teacher labels (AI-08)", () => {
     }));
     const r = labelRowFor(note({ decision: "needs_practice", errors }), attempt());
     assert.deepEqual(r.row.errorCodes, [...codes].sort());
+    assert.deepEqual(r.row.errors, errors);
+    assert.equal(r.row.errors.length, MAX_TEACHER_ERRORS);
     assert.equal(r.droppedCodes, 0);
+    assert.equal(r.droppedPairs, 0);
   });
 
   it("errors are not read for a decision other than needs_practice", () => {
     const r = row({ decision: "correct", errors: [{ wordIndex: 1, code: "ERR_MEM_OMISSION" }] });
-    assert.deepEqual(r.errorCodes, []);
+    assert.deepEqual([r.errors, r.errorCodes], [[], []]);
   });
 
   it("labelRows counts every note it leaves out", () => {
@@ -176,6 +250,7 @@ describe("teacher labels (AI-08)", () => {
       unknown_value: 0,
     });
     assert.equal(result.droppedCodes, 1);
+    assert.equal(result.droppedPairs, 0);
   });
 });
 
