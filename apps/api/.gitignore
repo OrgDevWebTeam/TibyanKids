@@ -4,3 +4,5 @@ node_modules
 uploads/
 # Children's recordings: never commit them
 private-audio/
+# Labelled data from teachers' decisions (scripts/export-teacher-labels.js): never commit it
+exports/
