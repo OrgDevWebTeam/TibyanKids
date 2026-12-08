@@ -202,15 +202,27 @@ And the API does not call the word endpoint yet (W5 §7).
 
 ## 7. Teacher decisions (AI-08)
 
-The export of teachers' decisions on notes is in a pull request, not yet merged
-(`feat/ai-08-teacher-labels`):
+The export of teachers' decisions on notes is on `main` (merged in #140):
 
 - `apps/api/scripts/export-teacher-labels.js` reads the closed notes and their attempts and writes
-  one row per decided attempt: `attemptId, surah, ayah, level, source, aiDecision, model,
-modelVersion, decision, audioUsable, errorCodes, categories`. No family, child or teacher id.
+  one row per decided attempt with the fields of `LABEL_FIELDS` (`apps/api/src/notes/teacherLabels.js`):
+  `attemptId, surah, ayah, level, source, aiDecision, model, modelVersion, decision, errors,
+audioUsable, errorCodes, categories`. `errors` holds the teacher's `{ wordIndex, code }` pairs (only
+  for `needs_practice`, once each, sorted by word). No family, child or teacher id.
+- The run also counts what it leaves out, including `droppedPairs` (a pair whose `wordIndex` is not
+  a whole number from 1).
 - Its confusion summary, per model and version: model decision × teacher decision, false accepts
   (`review_sample` → `needs_practice`), unneeded teacher reviews (`uncertain_ayah` → `correct`),
   `needs_practice` by category, and `poor_audio` apart (with how many the model had accepted).
+- **Consent limit**, as the script states: the rows are not filtered by consent (SEC-017), so they
+  may be used only to evaluate the live model, never for training.
+- The admin statistics (merged in #142, `GET /api/v1/admin/ai-stats`) show the same two counts:
+  `teacherAgreement.reviewSample.missedErrorRate` (false accepts: `needs_practice` over `correct`
+  plus `needs_practice`, `poor_audio` left out) and `teacherAgreement.uncertainAyat.correct`
+  (unneeded reviews). Open notes are left out of both. Differences: they count only notes decided in
+  the requested window (7 days by default, at most 90), give no rate below 5 judged notes, are not
+  split by model version, and still count notes whose attempt was deleted (the export skips them as
+  `no_saved_attempt`).
 
 **It has not been run on real data, so this section has no numbers yet.** Whether any closed teacher
 notes exist is not known. When it is run, its numbers give the false accepts and unneeded reviews in
