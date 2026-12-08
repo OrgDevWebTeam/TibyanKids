@@ -4,9 +4,7 @@
 - **No new measurement.** No model was run and no recording or label was opened for this report.
   Every number is copied from a file on `main`, with its section:
   [week-4-evaluation.md](week-4-evaluation.md) (W4), [week-5-report.md](week-5-report.md) (W5) and
-  [model-register.md](model-register.md) (MR). A number found only in the unmerged week 5 draft
-  (commit `4eb7a1c`, branch `backup/week5-policy-docs`) is marked **unverified (week 5 draft, not
-  merged)**. No rate is computed here.
+  [model-register.md](model-register.md) (MR). No rate is computed here.
 - Used by: Qussai's fine-tune decision (AI-05). This report states facts and gaps; it does not
   recommend a decision.
 - Agreed with Qussai: the week 4 frozen dataset; the analysis is on dev; test stays untouched (it was
@@ -39,11 +37,8 @@ From W4 §3, quoted: rates are "per recording that passed the gate and that the 
 **False accept:** the child goes on although the teacher found one. **Uncertain:** the ayah goes to
 the teacher."
 
-In this report, following the ticket:
-
-- **False positives** are the false accepts (an error the model let through).
-- **False negatives** are the false rejects and the unneeded `uncertain` answers (a correct reading
-  the model stopped or sent to the teacher).
+The ticket's false-positive/negative analysis is reported here as false accepts and false rejects,
+to avoid ambiguity (in error-detection terms a false positive is a false reject).
 
 **What teacher notes can and cannot measure (BE-10).** The API makes a note only for an `uncertain`
 ayah and for a sample of `accepted` ones (`apps/api/src/notes/noteRules.js`, `notesFor`), never for
@@ -91,7 +86,7 @@ The full whisper-quran sweep rows, for comparison (W4 §3, dev, 146 recordings):
 | whisper-quran, 0.95 | 0.059 / 0.045              | 0.0 / 0.0       | 0.20            | 0.42      |
 | whisper-quran, 0.99 | 0.037 / 0.018              | 0.0 / 0.0       | 0.20            | 0.45      |
 
-## 4. False positives (false accepts)
+## 4. False accepts
 
 whisper-quran `@5c3c53fdf927` at 0.95. W4 §3.
 
@@ -130,11 +125,17 @@ Every cell rests on 19 recordings or fewer.
   (W4 §2: "`whisper-quran` decides alone"), and "a wrong vowel or letter is caught only when it
   changes the word" (W4 §3). So `accepted` at intermediate and advanced does not mean pronunciation
   was checked.
-- **A matched word heard with low confidence** is `accepted` whatever its confidence (gap C1):
-  **unverified (week 5 draft, not merged)**, `week-5-recitation-evaluation.md` §4.2. How often C1
-  happens is not known.
+- **A matched word heard with low confidence is still `accepted` (gap C1).** In
+  `services/ai/app/adapters/whisper_quran.py`, `compare_words()` makes an error only for skipped,
+  replaced or extra words (the `delete`, `replace` and `insert` operations); a word read as written
+  makes none, and `find_errors()` builds findings only from those errors, so a matched word's
+  confidence is never checked for that word itself (it is read only as evidence for a neighbouring
+  skipped word). The pipeline passes only these findings to `decide()`
+  (`services/ai/app/pipeline.py`), and `decide()` in `services/ai/app/policy.py` checks the
+  confidence of findings only: with no finding it returns `accepted`. How often this happens is not
+  known.
 
-## 5. False negatives (false rejects and unneeded `uncertain`)
+## 5. False rejects and unneeded `uncertain`
 
 whisper-quran `@5c3c53fdf927` at 0.95. W4 §3.
 
