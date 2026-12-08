@@ -72,6 +72,14 @@ def test_a_model_without_an_answer_is_uncertain_alone_and_combined():
     assert decisions[muaalem.NAME]["beginner"][0] == "accepted"
 
 
+def test_whisper_quran_is_checked_by_muaalem_pronunciation_as_in_the_service():
+    """The whisper-quran row is the service's decision: a sure muaalem pronunciation error is uncertain."""
+    output = saved(muaalem_findings=[finding(2, "ERR_PRON_HARAKA")])
+    decisions = saved_outputs.case_output(output)["decisions"]
+    assert decisions[whisper_quran.NAME]["beginner"] == ("accepted", [])
+    assert decisions[whisper_quran.NAME]["intermediate"][0] == "uncertain"
+
+
 def test_the_two_models_are_combined_when_read():
     """whisper says a word was skipped but muaalem heard it: the models disagree, so uncertain."""
     output = saved(whisper_findings=[finding(3, "ERR_MEM_OMISSION")])
