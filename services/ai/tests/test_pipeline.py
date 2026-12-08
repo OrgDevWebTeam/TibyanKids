@@ -82,8 +82,8 @@ def test_the_level_decides_what_stops_the_child(monkeypatch):
     assert pipeline.analyze_recording(b"audio", 1, 1, "intermediate", ATTEMPT).decision == "error"
 
 
-def test_only_whisper_decides_and_muaalem_is_only_logged(monkeypatch, caplog):
-    """A muaalem finding alone never changes the decision (OD-02); it goes to the log line."""
+def test_a_muaalem_memorization_finding_is_only_logged(monkeypatch, caplog):
+    """A muaalem memorization finding never changes the decision (OD-02); it goes to the log line."""
     use_models(monkeypatch, fake_model("quran-muaalem", [make_finding(3, "ERR_MEM_OMISSION", 0.99, 0, 0)]))
 
     with caplog.at_level(logging.INFO, logger="tibyan.ai"):
@@ -92,6 +92,28 @@ def test_only_whisper_decides_and_muaalem_is_only_logged(monkeypatch, caplog):
     assert (result.decision, result.findings) == ("accepted", [])
     entry = json.loads(caplog.records[0].getMessage())
     assert entry["muaalemFindings"] == [{"code": "ERR_MEM_OMISSION", "wordIndex": 3, "confidence": 0.99}]
+
+
+def test_a_sure_muaalem_pronunciation_error_sends_the_ayah_to_the_teacher(monkeypatch):
+    """whisper-quran accepts, muaalem is sure of a pronunciation error at intermediate: uncertain (AI-05)."""
+    use_models(monkeypatch, fake_model("quran-muaalem", [make_finding(2, "ERR_PRON_HARAKA", 0.99, 0, 0)]))
+
+    result = pipeline.analyze_recording(b"audio", 1, 1, "intermediate", ATTEMPT)
+
+    assert result.decision == "uncertain"
+    assert [(f.wordIndex, f.code, f.wordStartMs, f.wordEndMs) for f in result.findings] == [
+        (2, "ERR_PRON_HARAKA", 520, 1240)
+    ]
+    assert result.findings[0].messageKey == "FEEDBACK_TEACHER_REVIEW"
+
+
+def test_a_muaalem_pronunciation_error_is_only_logged_at_beginner(monkeypatch):
+    """Pronunciation does not stop a beginner, so the ayah stays accepted."""
+    use_models(monkeypatch, fake_model("quran-muaalem", [make_finding(2, "ERR_PRON_HARAKA", 0.99, 0, 0)]))
+
+    result = pipeline.analyze_recording(b"audio", 1, 1, "beginner", ATTEMPT)
+
+    assert (result.decision, result.findings) == ("accepted", [])
 
 
 def test_a_gate_rejection_never_reaches_the_models(monkeypatch):

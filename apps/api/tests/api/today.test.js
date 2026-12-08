@@ -77,7 +77,7 @@ describe("the child's day (BE-04)", () => {
   it("a new child starts at the first ayah, and the plan says why", async () => {
     const { status, json } = await today(parent);
     assert.equal(status, 200);
-    assert.equal(json.plan.rulesVersion, 1);
+    assert.equal(json.plan.rulesVersion, 2);
     assert.deepEqual(json.plan.items, [
       {
         kind: "ayah",

@@ -8,11 +8,14 @@ import {
   weekdayOf,
   RULES,
   RULES_VERSION,
+  MAX_ITEMS_BY_AGE_BAND,
 } from "../../src/planner/planDay.js";
 import { AYAT } from "../../src/quran/referenceAyat.js";
 
 const SUNDAY = "2026-11-29";
 const MONDAY = "2026-11-30";
+// The oldest band keeps every item, so the rules can be tested one by one
+const OLDEST = "12-14";
 const mistake = (surah, ayah, count, wordIndex = 0) => ({ surah, ayah, wordIndex, count });
 const last = (index, decision) => ({ surah: AYAT[index].surah, ayah: AYAT[index].ayah, decision });
 const pos = ({ surah, ayah }) => ({ surah, ayah });
@@ -62,7 +65,7 @@ describe("the daily planner rules (BE-04)", () => {
   });
 
   it("a new child gets the first ayah only", () => {
-    const plan = planDay({ date: MONDAY, weekStartsOn: 0, profile: null });
+    const plan = planDay({ ageBand: OLDEST, date: MONDAY, weekStartsOn: 0, profile: null });
     assert.equal(plan.rulesVersion, RULES_VERSION);
     assert.deepEqual(plan.items, [
       { kind: "ayah", reasonRule: RULES.CONTINUE_QURAN, ...pos(AYAT[0]) },
@@ -71,6 +74,7 @@ describe("the daily planner rules (BE-04)", () => {
 
   it("puts every rule in its order, each with its reason", () => {
     const plan = planDay({
+      ageBand: OLDEST,
       date: SUNDAY,
       weekStartsOn: 0,
       profile: { lastAyah: last(0, "accepted"), repeatedErrors: [mistake(1, 5, 2)] },
@@ -88,20 +92,27 @@ describe("the daily planner rules (BE-04)", () => {
   it("reviews mistakes only on the first day of the week", () => {
     const profile = { lastAyah: null, repeatedErrors: [mistake(1, 5, 2)] };
     assert.ok(
-      !rules(planDay({ date: MONDAY, weekStartsOn: 0, profile })).includes("review_errors"),
+      !rules(planDay({ ageBand: OLDEST, date: MONDAY, weekStartsOn: 0, profile })).includes(
+        "review_errors",
+      ),
     );
-    assert.ok(rules(planDay({ date: MONDAY, weekStartsOn: 1, profile })).includes("review_errors"));
+    assert.ok(
+      rules(planDay({ ageBand: OLDEST, date: MONDAY, weekStartsOn: 1, profile })).includes(
+        "review_errors",
+      ),
+    );
   });
 
   it("does not review the ayah the child recites today anyway", () => {
     const profile = { lastAyah: last(1, "error"), repeatedErrors: [mistake(1, 2, 2)] };
-    assert.deepEqual(rules(planDay({ date: SUNDAY, weekStartsOn: 0, profile })), [
+    assert.deepEqual(rules(planDay({ ageBand: OLDEST, date: SUNDAY, weekStartsOn: 0, profile })), [
       "continue_quran",
     ]);
   });
 
   it("does not list the same lesson twice", () => {
     const plan = planDay({
+      ageBand: OLDEST,
       date: MONDAY,
       weekStartsOn: 0,
       profile: null,
@@ -109,5 +120,41 @@ describe("the daily planner rules (BE-04)", () => {
       nextArabicLesson: "same",
     });
     assert.deepEqual(rules(plan), ["resume_lesson", "continue_quran"]);
+  });
+  describe("the size of the day by age band (ADR-0008 §2)", () => {
+    const fullDay = (ageBand) =>
+      planDay({
+        ageBand,
+        date: SUNDAY,
+        weekStartsOn: 0,
+        profile: { lastAyah: last(0, "accepted"), repeatedErrors: [mistake(1, 5, 2)] },
+        lessonInProgress: "lesson-a",
+        nextArabicLesson: "lesson-b",
+      });
+
+    it("gives a younger child fewer items, keeping the first rules", () => {
+      assert.deepEqual(rules(fullDay("6-8")), ["resume_lesson", "review_errors"]);
+      assert.deepEqual(rules(fullDay("9-11")), [
+        "resume_lesson",
+        "review_errors",
+        "continue_quran",
+      ]);
+      assert.equal(fullDay("12-14").items.length, 4);
+    });
+
+    it("never cuts a day that is already short", () => {
+      for (const ageBand of Object.keys(MAX_ITEMS_BY_AGE_BAND)) {
+        const plan = planDay({ ageBand, date: MONDAY, weekStartsOn: 0, profile: null });
+        assert.deepEqual(rules(plan), ["continue_quran"]);
+      }
+    });
+
+    it("refuses an unknown age band", () => {
+      assert.throws(
+        () => planDay({ ageBand: "3-5", date: MONDAY, weekStartsOn: 0, profile: null }),
+        TypeError,
+      );
+      assert.throws(() => planDay({ date: MONDAY, weekStartsOn: 0, profile: null }), TypeError);
+    });
   });
 });

@@ -7,7 +7,7 @@ from app import evaluation
 from app.adapters import muaalem, whisper_quran
 from app.combine import combine_findings
 from app.evaluation import GUARD, LEVELS
-from app.policy import decide
+from app.policy import check_pronunciation, decide
 from app.reference import add_word_segments, get_word_timings
 from app.schemas import Finding
 
@@ -119,14 +119,16 @@ def model_findings(saved):
     return {muaalem.NAME: muaalem_findings, whisper_quran.NAME: whisper_findings, COMBINED: combined}
 
 
-def decisions_at_every_level(findings, timings, threshold):
-    """{level: (decision, findings)} for one model's findings."""
+def decisions_at_every_level(findings, timings, threshold, muaalem_findings):
+    """{level: (decision, findings)} for one model's findings; muaalem's checks pronunciation (AI-05)."""
+    muaalem_timed = add_word_segments(muaalem_findings, timings)
     decisions = {}
     for level in LEVELS:
         if findings is None:
             decisions[level] = ("uncertain", [])
-        else:
-            decisions[level] = decide(add_word_segments(findings, timings), level, threshold=threshold)
+            continue
+        decision, found = decide(add_word_segments(findings, timings), level, threshold=threshold)
+        decisions[level] = check_pronunciation(decision, found, muaalem_timed, level, threshold)
     return decisions
 
 
@@ -139,7 +141,10 @@ def case_output(saved, threshold=None):
         return {"quality": quality, "seconds": saved["seconds"], "decisions": {}}
 
     timings = get_word_timings(saved["surah"], saved["ayah"])
+    found = model_findings(saved)
+    muaalem_findings = found[muaalem.NAME] or []
     decisions = {}
-    for model, findings in model_findings(saved).items():
-        decisions[model] = decisions_at_every_level(findings, timings, threshold)
+    for model, findings in found.items():
+        checks = muaalem_findings if model == whisper_quran.NAME else []
+        decisions[model] = decisions_at_every_level(findings, timings, threshold, checks)
     return {"quality": "ok", "seconds": saved["seconds"], "decisions": decisions}
