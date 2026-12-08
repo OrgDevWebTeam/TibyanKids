@@ -53,6 +53,21 @@ values are a proposal for Ola (child UX) and Mohammad.
 There is no fallback to another band: a mission not reviewed for the child's age is never given.
 If none fits, the answer is `RULE_NO_MISSION`.
 
+### 2.1 The size of the day (week 6)
+
+The daily planner (BE-04, `apps/api/src/planner/planDay.js`) also follows the age band: a younger
+child gets a shorter day. The planner's rules run in their usual order (resume a lesson, review
+mistakes, the next ayah, the next Arabic lesson), and the day keeps only the first items. Planner
+rules version 2. 🔶 Values proposed, to confirm with Mohammad and Ola.
+
+| Age band | Most items in a day (`MAX_ITEMS_BY_AGE_BAND`) |
+| -------- | --------------------------------------------- |
+| 6–8      | 2                                             |
+| 9–11     | 3                                             |
+| 12–14    | 4 (every rule, as before)                     |
+
+A plan already made for today keeps its version; the next day's plan uses the new rules.
+
 ## 3. The rules, in order
 
 1. **Filter.** Keep a mission only if it is for the child's age band, takes no longer than the

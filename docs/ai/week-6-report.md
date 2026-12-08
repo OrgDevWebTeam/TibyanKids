@@ -140,7 +140,15 @@ Run files: `datasets/tibyan-eval/runs/2026-12-08-174837-dev.json` and
 
 ## 7. Age-aware task logic
 
-To be written with the code.
+Rules only, as in ADR-0008: no model and no generated text for children.
+
+- **Already age-aware before this week:** a Family Loop task is given only to its own age band,
+  and only up to the band's length (10, 15 or 20 minutes, `selectTask.js`); the next Arabic lesson
+  is of the child's age band (`dailyPlans.js`).
+- **New: the size of the day.** `planDay()` keeps at most 2 items for 6-8, 3 for 9-11 and 4 for
+  12-14, in the order of its rules, so the most important items stay (resume a lesson, review
+  mistakes, the next ayah, the next Arabic lesson). Planner rules version 2. ADR-0008 §2.1.
+- 🔶 The values are proposed, to confirm with Mohammad and Ola (ADR-0008 §5, question 2).
 
 ## 8. Checks
 
@@ -149,6 +157,8 @@ To be written with the code.
   branch with `processingMs` removed: identical (75 of 75 `accepted`). The adult reference reciter
   has no pronunciation error muaalem is sure of, so this check shows nothing else changed.
 - `scripts/evaluate.py` on dev and on test (§5).
+- The planner tests (`tests/planner/plan-day.test.js`: the day's size by age band, an unknown band
+  refused) and the API test suite.
 
 ## 9. Not done, and open questions
 
@@ -159,3 +169,4 @@ To be written with the code.
 | 3   | Consent for model use (SEC-017) in `ConsentRecord`, so pilot recordings can become a train split           | Mohammad, Ahmad | Week 7           |
 | 4   | More children aged 6-8 and a second teacher for the week 7 re-check (W4 §9 question 2)                     | Ismail + Qussai | Week 7           |
 | 5   | Check policy v1 on the pilot with the AI-06 numbers (`missedErrorRate`, `uncertainAyat.correct`, by model) | Qussai          | Week 8           |
+| 6   | The day's size by age band (2 / 3 / 4 items), and accepting ADR-0008                                       | Mohammad, Ola   | Week 7           |

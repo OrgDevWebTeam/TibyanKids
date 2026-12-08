@@ -66,6 +66,7 @@ export async function planFor(child, { date, timeZone = config.familyTimeZone } 
   const resume = await lessonInProgress(child._id);
   const plan = planDay({
     date: day,
+    ageBand: child.ageBand,
     weekStartsOn: config.weekStartsOn,
     profile,
     lessonInProgress: resume,
