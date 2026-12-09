@@ -2,7 +2,6 @@ import { Router } from "express";
 import authenticate from "../middlewares/authenticate.js";
 import authorize from "../middlewares/authorize.js";
 import { listAuditEvents, exportAuditEvents } from "../controllers/adminController.js";
-import { getAiStats } from "../controllers/aiStatsController.js";
 import { apiLimiter } from "../middlewares/rateLimiter.js";
 import validate from "../middlewares/validate.js";
 import {
@@ -26,8 +25,5 @@ router.get("/audit-events/export", exportAuditEvents);
 router.get("/teacher-assignments", listAssignments);
 router.post("/teacher-assignments", validate(createAssignmentSchema), createAssignment);
 router.patch("/teacher-assignments/:id/end", endAssignment);
-
-// The AI statistics (AI-06, docs/contracts/ai-stats.md): numbers only, computed on request
-router.get("/ai-stats", getAiStats);
 
 export default router;

@@ -6,9 +6,8 @@ import {
   LANGUAGES,
 } from "../constants/index.js";
 
-/** The age band of a child born on dob, on the day on (today by default), or null outside 6-14. */
-export const ageBandOn = (dob, on = new Date()) => {
-  const now = on;
+const getAgeBand = (dob) => {
+  const now = new Date();
   let age = now.getUTCFullYear() - dob.getUTCFullYear();
   const m = now.getUTCMonth() - dob.getUTCMonth();
   if (m < 0 || (m === 0 && now.getUTCDate() < dob.getUTCDate())) age -= 1;
@@ -95,12 +94,12 @@ childSchema.virtual("hasPin").get(function () {
 });
 
 childSchema.virtual("ageBand").get(function () {
-  return this.dateOfBirth ? ageBandOn(this.dateOfBirth) : undefined;
+  return this.dateOfBirth ? getAgeBand(this.dateOfBirth) : undefined;
 });
 
 childSchema.pre("validate", function () {
   if ((this.isNew || this.isModified("dateOfBirth")) && this.dateOfBirth) {
-    if (!ageBandOn(this.dateOfBirth)) {
+    if (!getAgeBand(this.dateOfBirth)) {
       this.invalidate("dateOfBirth", "Child age must be between 6 and 14");
     }
   }

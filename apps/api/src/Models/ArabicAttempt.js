@@ -66,8 +66,6 @@ arabicAttemptSchema.pre("validate", async function () {
 // One attempt per step, even if the app sends it twice (VAL-010)
 arabicAttemptSchema.index({ childId: 1, clientAttemptId: 1 }, { unique: true });
 arabicAttemptSchema.index({ childId: 1, stage: 1, itemCode: 1, createdAt: 1 });
-// The AI statistics read the words of a window of days (AI-06)
-arabicAttemptSchema.index({ stage: 1, createdAt: 1 });
 
 const ArabicAttempt = mongoose.model("ArabicAttempt", arabicAttemptSchema);
 export default ArabicAttempt;
