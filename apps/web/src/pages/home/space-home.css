@@ -1,0 +1,470 @@
+/*
+ * The Space home (Figma "Child World · 6–8", section "5· Revised home space"): Phone landscape
+ * (844×390), Tablet (1024×768) and Desktop (1440×1024), English and Arabic, dark only.
+ *
+ * "Planet orbit stage": a dashed ellipse (2px, white at 16%) and the five planets on it, 72°
+ * apart, drifting along it, one turn in 60s (still with reduced motion). The ellipse is the
+ * frames': its centre at 50% of the width and 46.2–46.9% of the height, its radii 35.2–36.1% of
+ * the width and 21.5% of the height. The stage is a size container, so those are cqw and cqh.
+ *
+ * Every planet is drawn at the desktop size (the planet box P is 156px at the front of the orbit)
+ * and scaled by --k (1 on desktops, 5/6 on tablets, 2/3 on phones, as the frames are) and by its
+ * depth on the orbit: 1 at the front, 0.92 at the sides and 0.82 at the back, as in the frames
+ * (156, 143.52 and 127.92 on desktop). The curve through those three is
+ * 0.8888 + 0.0968·sin(a) + 0.0144·sin²(a), where a is the planet's angle (90° at the front).
+ */
+@property --cw-drift {
+  syntax: "<angle>";
+  inherits: true;
+  initial-value: 0deg;
+}
+
+.cw-home-stage {
+  --rx: 35.545cqw;
+  --ry: 21.538cqh;
+  --cy: 46.154cqh;
+  --k: 0.6667;
+  /* The rocket's own scale: 7/12 on phones (smaller than the planets), --k elsewhere. */
+  --rocket-k: 0.5833;
+
+  position: absolute;
+  inset: 0;
+  container-type: size;
+  animation: cw-drift 60s linear infinite;
+}
+
+@media (min-width: 768px) and (min-height: 501px) {
+  .cw-home-stage {
+    --rx: 35.156cqw;
+    --ry: 21.484cqh;
+    --cy: 46.224cqh;
+    --k: 0.8333;
+    --rocket-k: 0.8333;
+  }
+}
+
+@media (min-width: 1280px) and (min-height: 501px) {
+  .cw-home-stage {
+    --rx: 36.111cqw;
+    --cy: 46.875cqh;
+    --k: 1;
+    --rocket-k: 1;
+  }
+}
+
+/* While a planet is chosen or the rocket flies, the orbit waits. */
+.cw-home-stage[data-paused] {
+  animation-play-state: paused;
+}
+
+@keyframes cw-drift {
+  to {
+    --cw-drift: 360deg;
+  }
+}
+
+.cw-home-orbit {
+  position: absolute;
+  left: calc(50cqw - var(--rx));
+  top: calc(var(--cy) - var(--ry));
+  width: calc(var(--rx) * 2);
+  height: calc(var(--ry) * 2);
+  overflow: visible;
+  pointer-events: none;
+}
+
+.cw-home-orbit ellipse {
+  fill: none;
+  stroke: rgb(255 255 255 / 0.16);
+  stroke-width: 2px;
+  stroke-dasharray: 8 10;
+  vector-effect: non-scaling-stroke;
+}
+
+/* A planet: a point on the orbit, scaled there. Its parts are placed from the planet's centre. */
+.cw-home-planet {
+  --a: calc(var(--base) + var(--cw-drift));
+  --depth: calc(0.8888 + 0.0968 * sin(var(--a)) + 0.0144 * sin(var(--a)) * sin(var(--a)));
+
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 0;
+  height: 0;
+  translate: calc(50cqw + var(--rx) * cos(var(--a))) calc(var(--cy) + var(--ry) * sin(var(--a)));
+  scale: calc(var(--k) * var(--depth));
+}
+
+.cw-home-planet[data-selected] {
+  z-index: 2;
+}
+
+/* The planet's art: the planet image is 108.24px of the 156px box (0.451 of the 240px art),
+   and 1.273× that when chosen. A chosen planet rises 11.85px (its ring, glow, art and tag), as
+   in the "Planet tapped" frames. */
+.cw-home-art {
+  --cw-art-scale: 0.451;
+
+  position: absolute;
+  left: 0;
+  top: 0;
+  transition:
+    scale 200ms cubic-bezier(0.22, 1, 0.36, 1),
+    top 200ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.cw-home-planet[data-selected] .cw-home-art {
+  top: -11.85px;
+  scale: 1.273;
+}
+
+/* Selected: a dashed ring in the planet's colour (1.23 P, 3px at 130px on the tablet) and a glow
+   behind it (45%, layer blur 17.5 on the tablet, half of it in CSS). */
+.cw-home-ring,
+.cw-home-glow {
+  position: absolute;
+  left: 0;
+  top: 0;
+  border-radius: 9999px;
+  translate: -50% -50%;
+  pointer-events: none;
+}
+
+.cw-home-ring {
+  width: 192px;
+  height: 192px;
+  border: 4.5px dashed var(--color);
+}
+
+.cw-home-glow {
+  width: 168px;
+  height: 168px;
+  background: var(--color);
+  opacity: 0.45;
+  filter: blur(10.5px);
+}
+
+.cw-home-planet[data-selected] :is(.cw-home-ring, .cw-home-glow) {
+  top: -11.85px;
+}
+
+/* The planet the rocket flies to: the Selected look at the planet's own size (ring 156, glow
+   132, filled tag), without growing or rising ("Planet switching"). */
+.cw-home-planet[data-target] .cw-home-ring {
+  width: 156px;
+  height: 156px;
+}
+
+.cw-home-planet[data-target] .cw-home-glow {
+  width: 132px;
+  height: 132px;
+}
+
+/* The name tag: Glass/Child · Control, under the planet (18px over its box), in the planet's
+   colour when chosen. */
+.cw-home-tag {
+  position: absolute;
+  left: 0;
+  top: 60px;
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  height: 45px;
+  padding: 0 18px;
+  translate: -50% 0;
+  border: 1.5px solid rgb(255 255 255 / 0.16);
+  border-radius: 9999px;
+  background: rgb(255 255 255 / 0.03);
+  backdrop-filter: blur(12px);
+  color: #f3f0ff;
+  font-size: 21px;
+  font-weight: 700;
+  line-height: 30px;
+  white-space: nowrap;
+  transition: top 200ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.cw-home-tag-dot {
+  width: 12px;
+  height: 12px;
+  border-radius: 9999px;
+  background: var(--color);
+}
+
+.cw-home-planet:is([data-selected], [data-target]) .cw-home-tag {
+  top: 63px;
+  height: 42px;
+  border-color: transparent;
+  background: var(--color);
+  color: #120c2b;
+}
+
+.cw-home-planet[data-selected] .cw-home-tag {
+  top: 66.15px;
+}
+
+.cw-home-planet:is([data-selected], [data-target]) .cw-home-tag-dot {
+  display: none;
+}
+
+/* The tap target: the planet's box and its tag. */
+.cw-home-hit {
+  position: absolute;
+  left: -78px;
+  top: -78px;
+  width: 156px;
+  height: 183px;
+  border-radius: 78px;
+  cursor: pointer;
+}
+
+.cw-home-hit:focus-visible {
+  outline: 3px solid var(--tibyan-focus);
+  outline-offset: 4px;
+}
+
+/* The rocket, parked by the home planet (CW/Brand rocket, nose up, launch pad glow), lower when
+   the planet is chosen ("waiting for Continue"). Idle hover 2s; still with reduced motion. */
+.cw-home-rocket {
+  position: absolute;
+  left: -117px;
+  top: -68.1px;
+  width: 74.83px;
+  height: 87.63px;
+  pointer-events: none;
+  transition:
+    left 200ms cubic-bezier(0.22, 1, 0.36, 1),
+    top 200ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.cw-home-planet[data-selected] .cw-home-rocket,
+.cw-home-rocket-spot {
+  left: -127.5px;
+  top: -6.97px;
+}
+
+.cw-home-rocket-spot {
+  position: absolute;
+  width: 74.83px;
+  height: 87.63px;
+  visibility: hidden;
+}
+
+/* On phones the rocket is 7/8 of that (43.65 × 51.12 in the 844 frame), a little closer to the
+   planet. */
+@media (max-width: 767px), (max-height: 500px) {
+  .cw-home-rocket,
+  .cw-home-rocket-spot {
+    left: -111.87px;
+    top: -58.54px;
+    scale: 0.875;
+    transform-origin: 0 0;
+  }
+
+  .cw-home-planet[data-selected] .cw-home-rocket,
+  .cw-home-rocket-spot {
+    left: -123.69px;
+    top: -3.72px;
+  }
+}
+
+.cw-home-rocket-pad {
+  position: absolute;
+  left: 20.73px;
+  top: 69.14px;
+  width: 32px;
+  height: 15px;
+  border-radius: 9999px;
+  background: rgb(113 235 173 / 0.9);
+  opacity: 0.45;
+  filter: blur(3.5px);
+}
+
+.cw-home-rocket img {
+  position: absolute;
+  left: 17.04px;
+  top: 10.14px;
+  width: 39.38px;
+  height: 76.8px;
+  animation: cw-rocket-hover 2s ease-in-out infinite alternate;
+}
+
+@keyframes cw-rocket-hover {
+  to {
+    translate: 0 -4px;
+  }
+}
+
+/* Planet → planet: the rocket follows a dashed path in the start planet's colour (3px, 80%),
+   1.6s on easing/standard, its nose along the path (flight.ts moves it). */
+.cw-home-flight {
+  position: absolute;
+  inset: 0;
+  z-index: 3;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+  pointer-events: none;
+}
+
+.cw-home-flight path {
+  fill: none;
+  stroke-width: 3px;
+  stroke-dasharray: 8 8;
+  opacity: 0.8;
+}
+
+.cw-home-flying {
+  position: absolute;
+  left: 0;
+  top: 0;
+  z-index: 3;
+  pointer-events: none;
+}
+
+/* With reduced motion the rocket fades from one planet to the next. */
+@media (prefers-reduced-motion: reduce) {
+  .cw-home-stage {
+    animation: none;
+  }
+
+  .cw-home-rocket img {
+    animation: none;
+  }
+
+  .cw-home-planet[data-selected] .cw-home-rocket {
+    animation: tibyan-fade-in 300ms ease-out;
+  }
+
+  .cw-home-art,
+  .cw-home-tag,
+  .cw-home-rocket {
+    transition: none;
+  }
+}
+
+/* "Continue": Glass/Child · Surface beside the chosen planet, scale 0.9 → 1 in 200ms
+   (easing/enter); it fades with reduced motion. */
+.cw-home-continue {
+  position: absolute;
+  z-index: 4;
+  animation: cw-continue-in 200ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+@keyframes cw-continue-in {
+  from {
+    opacity: 0;
+    scale: 0.9;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .cw-home-continue {
+    animation: tibyan-fade-in 200ms ease-out;
+  }
+}
+
+/*
+ * The bottom bar: the pet dock at the start, the missions button at the end, vertically centred
+ * on the pet. Inset 48 / 40 / 64px from the sides and 7.4 / 14.8 / 20.9px from the bottom. The
+ * dock is drawn in --u, the desktop px (121.79px pet): 0.833 of it on tablets, 0.594 on phones.
+ */
+.cw-home-bottom {
+  --u: 0.5938px;
+
+  position: absolute;
+  inset-inline: 48px;
+  bottom: 7.44px;
+  z-index: 5;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  height: calc(121.79 * var(--u));
+  pointer-events: none;
+}
+
+.cw-home-bottom > * {
+  pointer-events: auto;
+}
+
+@media (min-width: 768px) and (min-height: 501px) {
+  .cw-home-bottom {
+    --u: 0.8328px;
+
+    inset-inline: 40px;
+    bottom: 14.78px;
+  }
+}
+
+@media (min-width: 1280px) and (min-height: 501px) {
+  .cw-home-bottom {
+    --u: 1px;
+
+    inset-inline: 64px;
+    bottom: 20.93px;
+  }
+}
+
+.cw-home-pet {
+  position: relative;
+  width: calc(121.79 * var(--u));
+  height: calc(121.79 * var(--u));
+}
+
+.cw-home-pet img {
+  width: 100%;
+  height: 100%;
+}
+
+/* "Hi <name>": a white bubble over the pet, its tail on the pet, opening toward the middle. */
+.cw-home-bubble {
+  position: absolute;
+  /* The frame's bubble: 84.51px high from 78.31px above the dock, so its tail ends 6.2px into the
+     pet's box. */
+  inset-inline-start: calc(8.1 * var(--u));
+  bottom: calc(115.59 * var(--u));
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  animation: tibyan-fade-in 300ms ease-out;
+}
+
+.cw-home-bubble-body {
+  padding: calc(13.5 * var(--u)) calc(24.3 * var(--u));
+  border-radius: calc(27 * var(--u));
+  background: #fff;
+  box-shadow: 0 calc(5.4 * var(--u)) calc(16.2 * var(--u)) rgb(0 0 0 / 0.18);
+  color: #1a1238;
+  font-size: calc(32.4 * var(--u));
+  font-weight: 700;
+  line-height: calc(43 * var(--u));
+  white-space: nowrap;
+}
+
+.cw-home-bubble-tail {
+  width: calc(29.7 * var(--u));
+  height: calc(16.2 * var(--u));
+  margin-top: calc(-2.7 * var(--u));
+  margin-inline-start: calc(37.8 * var(--u));
+  background: #fff;
+  clip-path: polygon(0 0, 100% 0, 50% 100%);
+}
+
+/* "Today's missions" (section "6 · Mission flow", "Mission pop-up · centred modal"): it fades and
+   scales in, 0.96 → 1 in 240ms ease-out; it only fades with reduced motion. */
+.cw-home-popup[open] {
+  animation: cw-popup-in 240ms ease-out;
+}
+
+@keyframes cw-popup-in {
+  from {
+    opacity: 0;
+    scale: 0.96;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .cw-home-popup[open] {
+    animation: tibyan-fade-in 240ms ease-out;
+  }
+}

@@ -1,31 +1,40 @@
 import { buttonClasses } from "@tibyan/ui";
-import { useId } from "react";
+import { type CSSProperties } from "react";
 import { redirect, useLoaderData, useNavigate, type LoaderFunctionArgs } from "react-router";
 import { LoadFailed } from "@/components/load-failed";
 import { PageTitle } from "@/components/page-title";
 import { ChildWorldBar } from "./child-world-bar";
 import { BookOpenIcon, PlayIcon, SparklesIcon } from "@/features/dashboard/dashboard-icons";
+import { PLANET_COLOR, missionPlanet } from "./home/home-world";
+import { SpaceHome } from "./home/space-home";
+import { type Pet, chosenPet } from "@/features/pet/pet-choice";
 import { listPlacements } from "@/features/placement/placement-api";
 import { PROTOTYPE_SURAHS, listAyat } from "@/features/quran/quran-api";
 import { openQuran } from "@/features/quran/quran-choice";
 import "@/features/story/child-world.css";
 import { SpaceBackground } from "@/features/story/space-background";
+import { RotatePrompt } from "@/features/story/rotate-prompt";
 import { openStory } from "@/features/story/story-choice";
 import { type PlanRow, planRows } from "@/features/today/plan-rows";
 import { getToday } from "@/features/today/today-api";
 import { plural } from "@/i18n/format";
+import { type Locale } from "@/i18n/config";
 import { useI18n } from "@/i18n/locale-data";
 import { type ApiError } from "@/lib/api/client";
 import { getSession } from "@/lib/session/session-store";
 
-// C01 — the child's day (FE-02, BE-04): Figma "Child World · 6–8", section 12, "Missions · Today's
-// missions (side sheet)". Each item the planner chose for today is one mission: an ayah to recite
-// (continue or review) or a lesson. A story opens the lesson journey and an ayah the Quran session
-// (FE-01); the other lessons have no screen yet (no design), so their missions say "Soon". The
-// Space home around it (planets, pet, streak, XP, level) comes with its APIs. A child who has not
-// taken the placement test yet takes it first (section 2, "Welcome + placement assessment").
+// C01 — the child's home (FE-02, BE-04): Figma "Child World · 6–8", section "5· Revised home space"
+// (the planets, the rocket and the pet, pages/home) and section "6 · Mission flow", the missions
+// pop-up opened from its missions button. Each item the planner chose for today is one
+// mission: an ayah to recite (continue or review) or a lesson. A story opens the lesson journey and
+// an ayah the Quran session (FE-01); the other lessons have no screen yet (no design), so their
+// missions say "Soon". The streak, XP, level and pet meals come with their APIs. A child who has
+// not taken the placement test yet takes it first (section 2, "Welcome + placement assessment"),
+// then chooses a pet (section 4). The plan needs the parent's consent (403).
 
-type TodayData = { rows: PlanRow[]; date: string } | { error: ApiError };
+type TodayData =
+  | { rows: PlanRow[]; date: string; childId: string; childName: string; pet?: Pet }
+  | { error: ApiError };
 
 export async function loader({ params }: LoaderFunctionArgs): Promise<TodayData | Response> {
   const session = getSession();
@@ -43,7 +52,16 @@ export async function loader({ params }: LoaderFunctionArgs): Promise<TodayData 
   if (placements.ok && placements.data.some((track) => track.status !== "completed")) {
     return redirect(`/${params.locale}/placement`);
   }
-  return { rows: planRows(plan.data, ayat.ok ? ayat.data : []), date: plan.data.date };
+  // Then the space buddy, once on this device (section 4 · Pet).
+  const pet = chosenPet(child.id);
+  if (!pet) return redirect(`/${params.locale}/pet`);
+  return {
+    rows: planRows(plan.data, ayat.ok ? ayat.data : []),
+    date: plan.data.date,
+    childId: child.id,
+    childName: child.displayName,
+    pet,
+  };
 }
 
 const SHEET =
@@ -51,115 +69,155 @@ const SHEET =
 
 export function Component() {
   const data = useLoaderData<TodayData>();
-  const { dict } = useI18n();
-  const t = dict.today;
-  const headingId = useId();
-
-  return (
-    <div className="child-world" data-theme="dark">
-      <SpaceBackground />
-      <PageTitle title={dict.screens.today} />
-      <ChildWorldBar />
-      <main className="flex flex-col items-center px-4 pt-4 pb-10 sm:pt-10">
-        {"error" in data ? (
-          <div className="w-full max-w-[480px]">
-            <LoadFailed />
-          </div>
-        ) : (
-          <section aria-labelledby={headingId} className={SHEET}>
-            <h1 id={headingId} className="text-[32px] leading-10 font-bold text-[#f3f0ff]">
-              {t.missionsTitle}
-            </h1>
-            {data.rows.length === 0 ? (
-              <>
-                <p className="mt-1 text-[#a99bdb]">{t.emptyTitle}</p>
-                <p className="text-[#a99bdb]">{t.emptyBody}</p>
-              </>
-            ) : (
-              <>
-                <MissionCount count={data.rows.length} />
-                <ul className="mt-4 flex flex-col gap-3">
-                  {data.rows.map((row) => (
-                    <MissionRow key={row.key} row={row} />
-                  ))}
-                </ul>
-              </>
-            )}
-          </section>
-        )}
-      </main>
-    </div>
-  );
-}
-
-function MissionCount({ count }: { count: number }) {
-  const { dict, locale } = useI18n();
-  return (
-    <p className="mt-1 leading-6 font-medium text-[#a99bdb]">
-      {plural(locale, count, dict.today.missionCount)}
-    </p>
-  );
-}
-
-const ICON_TILE = "grid size-10 shrink-0 place-items-center rounded-xl text-[#120c2b]";
-
-function MissionRow({ row }: { row: PlanRow }) {
   const { dict, locale } = useI18n();
   const t = dict.today;
   const navigate = useNavigate();
 
-  let title: string;
-  let subtitle: string;
-  let start: (() => void) | undefined;
-  let icon = <SparklesIcon className="size-5" />;
-  let tile = "bg-[#ffc53d]";
+  if ("error" in data) {
+    return (
+      <div className="child-world" data-theme="dark">
+        <SpaceBackground />
+        <PageTitle title={dict.screens.today} />
+        <ChildWorldBar />
+        <main className="flex flex-col items-center px-4 pt-4 pb-10 sm:pt-10">
+          {data.error.kind === "forbidden" ? (
+            <section className={`${SHEET} text-center`}>
+              <h1 className="text-2xl leading-8 font-bold">{t.noConsentTitle}</h1>
+              <p className="mt-2 text-[#a99bdb]">{t.noConsentBody}</p>
+            </section>
+          ) : (
+            <div className="w-full max-w-[480px]">
+              <LoadFailed />
+            </div>
+          )}
+        </main>
+      </div>
+    );
+  }
 
+  return (
+    <div className="child-world fixed inset-0 overflow-hidden" data-theme="dark">
+      <SpaceBackground />
+      <PageTitle title={dict.screens.today} />
+      <SpaceHome
+        childId={data.childId}
+        childName={data.childName}
+        pet={data.pet}
+        rows={data.rows}
+        startFor={(row) => missionStart(row, locale, (path) => void navigate(path))}
+        lineFor={(row) => {
+          const text = missionText(row, locale, t);
+          return row.kind === "ayah" ? text.subtitle : text.title;
+        }}
+        missions={
+          data.rows.length === 0 ? (
+            <p className="leading-6 font-medium text-[#a99bdb]">{t.emptyBody}</p>
+          ) : (
+            <ul className="flex flex-col gap-3 tablet:gap-4">
+              {data.rows.map((row) => (
+                <MissionRow key={row.key} row={row} />
+              ))}
+            </ul>
+          )
+        }
+      />
+      {/* The bar is drawn over the sky. */}
+      <div className="relative z-10">
+        <ChildWorldBar />
+      </div>
+      <RotatePrompt />
+    </div>
+  );
+}
+
+type TodayDict = ReturnType<typeof useI18n>["dict"]["today"];
+
+/** How a mission reads: its title and the line under it. */
+function missionText(row: PlanRow, locale: Locale, t: TodayDict) {
   if (row.kind === "ayah") {
-    title = row.rule === "review_errors" ? t.reviewMission : t.quranMission;
     const surah = row.surahName ? row.surahName[locale] : String(row.surah);
-    subtitle = t.ayahLine.replace("{surah}", surah).replace("{ayah}", String(row.ayah));
-    icon = <BookOpenIcon className="size-5" />;
-    tile = "bg-[#3ddc97]";
-    // The session (FE-01) takes the surahs of the prototype only.
-    if (row.surah in PROTOTYPE_SURAHS) {
-      const surahNumber = row.surah;
-      start = () => {
-        openQuran(surahNumber);
-        void navigate(`/${locale}/quran`);
-      };
-    }
-  } else {
-    title = row.title;
-    subtitle = [
+    return {
+      title: row.rule === "review_errors" ? t.reviewMission : t.quranMission,
+      subtitle: t.ayahLine.replace("{surah}", surah).replace("{ayah}", String(row.ayah)),
+    };
+  }
+  return {
+    title: row.title,
+    subtitle: [
       t.types[row.type ?? "lesson"],
       row.minutes ? plural(locale, row.minutes, t.minutes) : undefined,
     ]
       .filter(Boolean)
-      .join(" · ");
-    if (row.type === "story") {
-      icon = <PlayIcon className="size-5" />;
-      tile = "bg-[#ff7a59]";
-      start = () => {
-        openStory(row.contentId);
-        void navigate(`/${locale}/lesson`);
-      };
-    }
+      .join(" · "),
+  };
+}
+
+/**
+ * What starts a mission: the Quran session for an ayah of the prototype's surahs (FE-01), the
+ * lesson journey for a story. Undefined when the mission has no screen yet.
+ */
+function missionStart(row: PlanRow, locale: Locale, go: (path: string) => void) {
+  if (row.kind === "ayah") {
+    if (!(row.surah in PROTOTYPE_SURAHS)) return undefined;
+    const surahNumber = row.surah;
+    return () => {
+      openQuran(surahNumber);
+      go(`/${locale}/quran`);
+    };
   }
+  if (row.type !== "story") return undefined;
+  const contentId = row.contentId;
+  return () => {
+    openStory(contentId);
+    go(`/${locale}/lesson`);
+  };
+}
+
+/**
+ * A mission (Figma section "6 · Mission flow", CW/Mission card): Glass/Child · Surface, its art in
+ * its planet's colour, the title and the line under it, and its button in the same colour with
+ * the Fun button's dark label (#1A1238). The design's button is "Done", which marks the mission done and feeds the pet; the API has no done
+ * yet, so the button starts the mission, and a mission with no screen yet says "Soon".
+ */
+function MissionRow({ row }: { row: PlanRow }) {
+  const { dict, locale } = useI18n();
+  const t = dict.today;
+  const navigate = useNavigate();
+  const { title, subtitle } = missionText(row, locale, t);
+  const start = missionStart(row, locale, (path) => void navigate(path));
+  const planet = missionPlanet(row);
+  // A mission on no planet takes the violet of the design's habit mission.
+  const color = planet ? PLANET_COLOR[planet] : "#8b7cf6";
+  let icon = <SparklesIcon className="size-6" />;
+  if (row.kind === "ayah") icon = <BookOpenIcon className="size-6" />;
+  else if (row.type === "story") icon = <PlayIcon className="size-6" />;
 
   return (
-    <li className="flex items-center gap-3 rounded-[20px] border border-[rgb(255_255_255/0.16)] bg-[rgb(255_255_255/0.04)] p-3">
-      <span aria-hidden="true" className={`${ICON_TILE} ${tile}`}>
+    <li className="flex min-h-[72px] items-center gap-3 rounded-[20px] border border-[rgb(255_255_255/0.16)] bg-[rgb(255_255_255/0.03)] p-3">
+      <span
+        aria-hidden="true"
+        className="grid size-12 shrink-0 place-items-center rounded-[14px] text-[#1a0d1f]"
+        style={{ background: color }}
+      >
         {icon}
       </span>
       <span className="flex min-w-0 flex-1 flex-col">
         <bdi className="truncate leading-6 font-bold text-[#f3f0ff]">{title}</bdi>
-        <span className="truncate text-sm leading-5 font-medium text-[#a99bdb]">{subtitle}</span>
+        <span className="line-clamp-2 text-sm leading-5 font-medium text-[#a99bdb]">
+          {subtitle}
+        </span>
       </span>
       {start ? (
         <button
           type="button"
           onClick={start}
-          className={`${buttonClasses("fun")} shrink-0 px-4`}
+          className={`${buttonClasses("fun")} shrink-0`}
+          style={
+            {
+              "--tibyan-fun": color,
+              "--tibyan-fun-edge": `color-mix(in srgb, ${color} 80%, #000)`,
+            } as CSSProperties
+          }
           aria-label={`${t.start}: ${title}`}
         >
           {t.start}
