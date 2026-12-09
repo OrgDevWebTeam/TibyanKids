@@ -71,6 +71,10 @@ export async function startPlacement(req, res) {
   const child = await myActiveChild(req);
   const { track } = req.body;
 
+  if (track === "quran" && child.quranLevelConfirmedAt) {
+    throw new AppError(409, "Quran level changes require teacher confirmation");
+  }
+
   if (await Assessment.exists({ ...placementOf(child._id, track), status: "completed" })) {
     throw new AppError(409, "This child already has a placement for this track");
   }
@@ -121,6 +125,9 @@ export async function answerPlacement(req, res) {
     domain: { $in: Object.keys(PLACEMENT_TRACKS) },
   });
   if (!assessment) throw new AppError(404, "Placement not found");
+  if (assessment.domain === "quran" && child.quranLevelConfirmedAt) {
+    throw new AppError(409, "Quran level changes require teacher confirmation");
+  }
   if (assessment.status !== "in_progress") {
     throw new AppError(409, "This placement is already finished");
   }
@@ -156,7 +163,10 @@ export async function answerPlacement(req, res) {
   if (!finished) throw new AppError(409, "This placement is already finished");
 
   await Child.updateOne(
-    { _id: child._id },
+    {
+      _id: child._id,
+      ...(finished.domain === "quran" ? { quranLevelConfirmedAt: null } : {}),
+    },
     { $set: { [PLACEMENT_TRACKS[finished.domain]]: level } },
   );
   await refreshLearnerProfile(child._id);

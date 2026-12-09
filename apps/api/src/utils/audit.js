@@ -17,6 +17,7 @@ export const AUDIT_ACTIONS = Object.freeze([
   "teacher.unassigned",
   "lesson.joined",
   "note.decided",
+  "child.quran_level_confirmed",
   "access.denied",
   "audit.exported",
 ]);

@@ -68,3 +68,10 @@ export const noteDecisionSchema = z
       .optional(),
   })
   .strict();
+
+export const levelUpConfirmationSchema = z
+  .object({
+    currentLevel: whole("Current level", 0, 4),
+    confirm: z.literal(true),
+  })
+  .strict();
