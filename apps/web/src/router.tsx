@@ -103,6 +103,13 @@ export const routes: RouteObject[] = [
                     ],
                   },
                   { path: "profile", lazy: () => import("@/pages/dashboard/profile-page") },
+                  // "tibyan v2", section 15: the parent profile, with the family's consent, and
+                  // the privacy policy.
+                  {
+                    path: "parent-profile",
+                    lazy: () => import("@/pages/dashboard/parent-profile-page"),
+                  },
+                  { path: "privacy", lazy: () => import("@/pages/dashboard/privacy-policy-page") },
                   { path: "add-child", lazy: () => import("@/pages/dashboard/add-child-page") },
                   // FE-09, section 14: the family's sessions, and booking a one-to-one session.
                   // The teacher shown in About stays in the history entry, not in the address.

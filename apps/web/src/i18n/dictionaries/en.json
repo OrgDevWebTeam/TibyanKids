@@ -180,7 +180,8 @@
     "addChild": "Add a child",
     "today": "Today",
     "dashboard": "Parent dashboard",
-    "childProfile": "Child profile"
+    "childProfile": "Child profile",
+    "parentProfile": "Parent profile"
   },
   "common": {
     "retry": "Try again",
@@ -272,7 +273,9 @@
       "other": "{count} minutes"
     },
     "start": "Start",
-    "soon": "Soon"
+    "soon": "Soon",
+    "noConsentTitle": "Your world opens soon",
+    "noConsentBody": "Ask your parent to give their consent on their dashboard first."
   },
   "childMode": {
     "exit": "Exit child mode"
@@ -872,7 +875,12 @@
       "recording": "Session recording",
       "afterSession": "After the session",
       "afterHelp": "You can send a note and upload the recording once the session ends.",
-      "gone": "This session is no longer booked."
+      "gone": "This session is no longer booked.",
+      "upcomingTab": "Upcoming",
+      "loading": "Loading your sessions…",
+      "loadFailedTitle": "We couldn’t load your sessions",
+      "loadFailedBody": "Check your internet connection and try again. Nothing has changed in your bookings.",
+      "retry": "Try again"
     },
     "reviews": {
       "title": "Quran reviews",
@@ -913,6 +921,142 @@
       "sentBody": "{child}’s parent will see it in Quran progress.",
       "yourDecision": "Your review: {decision}",
       "gone": "This recording is no longer waiting for you."
+    }
+  },
+  "consent": {
+    "popupTitle": "Welcome! One choice before you start",
+    "popupLead": "Your children’s photos and voices are used in some activities. Please read this and choose. It applies to all your children.",
+    "points": {
+      "collect": {
+        "title": "What we collect",
+        "text": "The photos you add to your children’s profiles, recordings of their voices, and booked live session recordings."
+      },
+      "why": {
+        "title": "Why we collect it",
+        "text": "To run lessons and live sessions, give feedback on recitation, and track progress."
+      },
+      "who": {
+        "title": "Who can see or hear it",
+        "text": "You and your children. An AI tool listens first; the teacher may listen to give feedback and sends you booked session recordings. Never sold or used for ads."
+      },
+      "keep": {
+        "title": "How long we keep it",
+        "text": "You can ask us to delete it at any time."
+      },
+      "choice": {
+        "title": "Your choice",
+        "text": "If you reject, your children can’t add a photo or record their Quran recitation. They learn with an avatar and tap answers, and live sessions can’t be booked. You can change this any time in your profile."
+      }
+    },
+    "choiceAnswered": "One choice for all your children. You can change it at any time, as easily as you gave it.",
+    "readPolicy": "Read the full privacy policy",
+    "reject": "Reject the policy",
+    "accept": "Accept the policy",
+    "title": "Privacy and consent",
+    "subtitle": "How the app uses your children’s photos and voices",
+    "accepted": "Accepted",
+    "notAccepted": "Not accepted",
+    "acceptedOn": "Accepted on {date}",
+    "featuresOn": "Picture and voice features are on.",
+    "featuresOff": "Picture and voice features are off",
+    "featuresOffHelp": "Your children can’t add a photo or record their recitation. They learn with the default avatar and tap answers, and live sessions can’t be booked.",
+    "featuresOffShort": "Picture and voice features are off.",
+    "withdraw": "Withdraw consent",
+    "review": "Review and accept",
+    "withdrawTitle": "Withdraw consent?",
+    "withdrawLead": "Here is what happens next:",
+    "withdrawPoints": {
+      "stops": "The app stops using your children’s photos and stops recording their voices.",
+      "sessions": "Any booked live sessions are cancelled.",
+      "learning": "Your children keep learning with the default avatar and tap answers.",
+      "again": "You can accept again at any time."
+    },
+    "withdrawDeletes": "What we already collected is deleted now: your children’s photos and voice recordings.",
+    "cancel": "Cancel",
+    "failed": "We could not save your choice. Please try again.",
+    "verifyEmail": "Confirm your email address first, then try again.",
+    "loadFailed": "We could not load your choice. Please try again."
+  },
+  "parentProfile": {
+    "title": "Parent profile",
+    "intro": "Your details, safety and notifications.",
+    "account": "Parent account",
+    "children": {
+      "zero": "{count} children",
+      "one": "{count} child",
+      "two": "{count} children",
+      "few": "{count} children",
+      "many": "{count} children",
+      "other": "{count} children"
+    },
+    "info": "Personal information",
+    "edit": "Edit profile information",
+    "fullName": "Full name",
+    "email": "Email",
+    "language": "Website language",
+    "languageName": "English",
+    "theme": "Theme",
+    "themes": {
+      "light": "Light",
+      "dark": "Dark"
+    },
+    "logOutTitle": "Log out of Tibyan Kids",
+    "logOutBody": "Your children’s spaces stay safe and locked."
+  },
+  "privacyPolicy": {
+    "back": "Back to your profile",
+    "title": "Privacy Policy",
+    "intro": "This policy explains what Tibyan Kids collects about your children, why we collect it, and the choices you have. Your choice applies to all your children. It is written for parents.",
+    "sections": {
+      "collect": {
+        "heading": "What we collect",
+        "lead": "With your consent, we collect three kinds of information about your child:",
+        "items": [
+          "Your child’s photo: only the photo you add to the profile.",
+          "Your child’s recorded audio: voice answers and Quran recitation recorded during lessons.",
+          "Live session recordings: a live session happens only when you or your child book one. During a booked session, the camera and microphone are on, and the teacher records the session. Sessions run on Google Meet, an external platform with its own privacy policy."
+        ]
+      },
+      "why": {
+        "heading": "Why we collect it",
+        "items": [
+          "To run learning activities, such as voice answers and showing your child’s photo or avatar.",
+          "To give feedback on Quran recitation: an AI system checks it first, then a teacher may review it.",
+          "To run booked live sessions. The teacher records each session and sends the recording to you.",
+          "To track your child’s progress and show it in your dashboard."
+        ],
+        "end": "We never sell this information and never use it for advertising."
+      },
+      "who": {
+        "heading": "Who can see or hear it",
+        "lead": "Your child’s photo, recordings and feedback can be seen or heard only by:",
+        "items": [
+          "You, the parent, and your child.",
+          "An AI system, which listens first to check recitation.",
+          "Your child’s teacher, who may listen to give feedback, runs booked live sessions, records them and sends the recording to you.",
+          "Google Meet, which carries the live session video and audio."
+        ],
+        "end": "No one else. We never sell it or use it for ads."
+      },
+      "rights": {
+        "heading": "Your rights",
+        "lead": "You can, at any time:",
+        "items": [
+          "See what we have collected about your child.",
+          "Ask us to delete it.",
+          "Withdraw your consent from your profile, in one tap."
+        ],
+        "end": "Withdrawing does not delete your child’s progress. The app keeps working with the default avatar and tap answers. If you withdraw or reject consent, any booked live sessions are cancelled, and new sessions can’t be booked until you accept."
+      },
+      "where": {
+        "heading": "Your rights where you live",
+        "lead": "Tibyan Kids is offered in the United States, the United Kingdom and Canada.",
+        "items": [
+          "United States (COPPA): we ask for your verifiable consent before we collect your child’s information. You can review it, ask us to delete it, and refuse further collection. You can complain to the Federal Trade Commission (FTC).",
+          "United Kingdom (UK GDPR and the Children’s Code): you can access, correct or delete your child’s data, restrict or object to its use, and ask for a copy. You can complain to the Information Commissioner’s Office (ICO).",
+          "Canada (PIPEDA, and Law 25 in Quebec): you can access and correct your child’s data and withdraw consent. You can complain to the Office of the Privacy Commissioner of Canada, or in Quebec to the Commission d’accès à l’information."
+        ]
+      }
     }
   }
 }

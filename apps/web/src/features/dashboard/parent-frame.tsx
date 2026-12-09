@@ -28,10 +28,11 @@ import {
 import { type Theme } from "@/lib/theme";
 
 // The frame of every dashboard page (Figma "Parent Dashboard", section 0: PD/Top bar and
-// PD/Sidebar, and "tibyan v2"), in the design's sizes. The sidebar's Sessions leads to its page
-// (section 14). The bell and the sidebar's Notifications, Content review, Subscription and Parent
-// profile are drawn as designed but lead nowhere yet: their pages come with their APIs. The QR code and the child interface come with
-// theirs too. The design system has no glass tokens yet, so the glass uses surface and sheen.
+// PD/Sidebar, and "tibyan v2"), in the design's sizes. The sidebar's Sessions, Notifications and
+// Parent profile lead to their pages. The bell and the sidebar's Content review and Subscription
+// are drawn as designed but lead nowhere yet: their pages come with their APIs, and so do the QR
+// code and the child interface. The design system has no glass tokens yet, so the glass uses
+// surface and sheen.
 
 export const FOCUS_RING =
   "focus-visible:outline-3 focus-visible:outline-offset-2 focus-visible:outline-focus";
@@ -66,6 +67,7 @@ export function initials(name: string, count: 1 | 2): string {
 // Caption. Child Profile's "Profile picture" line: 28px, Caption.
 const AVATAR_SIZES = {
   sidebar: "size-9 text-[15px]",
+  row: "size-12 text-xl",
   header: "size-14 text-2xl",
   profile: "size-16 text-2xl",
   top: "size-8 text-caption",
@@ -358,16 +360,18 @@ const PARENT_PAGES = [
 const PARENT_PAGE_PATHS: Partial<Record<(typeof PARENT_PAGES)[number]["key"], string>> = {
   sessions: "dashboard/sessions",
   notifications: "dashboard/notifications",
+  parentProfile: "dashboard/parent-profile",
 };
 
 const PARENT_PAGE_ROW = `flex min-h-14 w-full items-center gap-3 rounded-control px-3 py-2 text-start ${FOCUS_RING}`;
 
 /**
  * Sessions, Notifications, Content review, Subscription and Parent profile (PD/Sidebar items:
- * 56px, radius/md, 8px by 12px, 12px between the icon and Body). Sessions leads to its page; the
- * current page is a secondary pill with a 3px primary bar at its start, a bold label and a brand
- * icon (Item · Sessions, State Current). The others are drawn as designed; they do nothing yet and
- * tell assistive tech they are unavailable, until their pages and APIs exist.
+ * 56px, radius/md, 8px by 12px, 12px between the icon and Body). Sessions, Notifications and
+ * Parent profile lead to their pages; the current page is a secondary pill with a 3px primary bar
+ * at its start, a bold label and a brand icon (Item · Sessions, State Current). The others are
+ * drawn as designed; they do nothing yet and tell assistive tech they are unavailable, until their
+ * pages and APIs exist.
  */
 function ParentPages() {
   const { dict, locale } = useI18n();

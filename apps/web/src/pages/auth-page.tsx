@@ -48,7 +48,7 @@ import {
   VolumeIcon,
   VolumeOffIcon,
 } from "@/features/auth/icons";
-import { NightSky } from "@/features/auth/night-sky";
+import { NightSky } from "@/components/night-sky";
 import {
   forgetAccount,
   mutedChoice,
@@ -1159,7 +1159,7 @@ export function Component() {
   function keepSignedIn(signedIn: SignedInAccount, email: string, remembered: boolean): string {
     // The name the parent gave at sign-up, as the API returns it; older accounts may have none.
     const given = signedIn.name?.trim() || undefined;
-    signIn(signedIn.token, signedIn.account, given);
+    signIn(signedIn.token, signedIn.account, given, email);
     let name = given ?? nameFromEmail(email);
     if (remembered) name = saveAccount(email, given).name;
     else forgetAccount(email);
