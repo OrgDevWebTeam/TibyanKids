@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { PETS_STORAGE_KEY, choosePet, chosenPet } from "./pet-choice";
+import { PETS_STORAGE_NAME, choosePet, chosenPet } from "./pet-choice";
 
 describe("the pet choice", () => {
   // Tests run in Node, which has no localStorage: an in-memory stand-in with the same methods.
@@ -24,12 +24,12 @@ describe("the pet choice", () => {
   });
 
   it("ignores stored values that are not a pet", () => {
-    items.set(PETS_STORAGE_KEY, JSON.stringify({ c1: "dragon", c2: 3 }));
+    items.set(PETS_STORAGE_NAME, JSON.stringify({ c1: "dragon", c2: 3 }));
     expect(chosenPet("c1")).toBeUndefined();
     expect(chosenPet("c2")).toBeUndefined();
-    items.set(PETS_STORAGE_KEY, "{not json");
+    items.set(PETS_STORAGE_NAME, "{not json");
     expect(chosenPet("c1")).toBeUndefined();
-    items.set(PETS_STORAGE_KEY, JSON.stringify(["cat"]));
+    items.set(PETS_STORAGE_NAME, JSON.stringify(["cat"]));
     choosePet("c1", "rabbit");
     expect(chosenPet("c1")).toBe("rabbit");
   });

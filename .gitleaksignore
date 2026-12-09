@@ -11,3 +11,8 @@ a4e1c7a0abe54a9858030cd19fde16f38655dd38:apps/api/tests/helpers/api.js:generic-a
 # (feature/week3-tests-audit-analytics, feature/week3-email-verification). Not real credentials.
 5b046fd44ddb8f78e4021d83d06aa0ce8de8b93d:apps/api/tests/helpers/api.js:generic-api-key:8
 1c73beb61b4f880b42755af5753182da5a48276f:apps/api/tests/api/isolation.test.js:generic-api-key:10
+
+# The localStorage name for the child's pet ("tibyan.pets.v1") in the space buddy commit of
+# feat/web-kids-app (#151), not a credential. The constant is renamed in a later commit, so the
+# squashed commit on main does not match the rule.
+162b736d41c306f435e4fd1bbcc2b77842ac68cf:apps/web/src/features/pet/pet-choice.ts:generic-api-key:43

@@ -40,7 +40,7 @@ export const PET_SHIP_ART: Record<Pet, { quiet: string; waving: string }> = {
 };
 
 /** Where the choices are kept: child id to pet. */
-export const PETS_STORAGE_KEY = "tibyan.pets.v1";
+export const PETS_STORAGE_NAME = "tibyan.pets.v1";
 
 function isPet(value: unknown): value is Pet {
   return typeof value === "string" && (PETS as readonly string[]).includes(value);
@@ -50,7 +50,7 @@ function isPet(value: unknown): value is Pet {
 // and the child is asked again next time.
 function readChoices(): Record<string, unknown> {
   try {
-    const value = JSON.parse(localStorage.getItem(PETS_STORAGE_KEY) ?? "{}") as unknown;
+    const value = JSON.parse(localStorage.getItem(PETS_STORAGE_NAME) ?? "{}") as unknown;
     return typeof value === "object" && value !== null && !Array.isArray(value)
       ? (value as Record<string, unknown>)
       : {};
@@ -68,7 +68,7 @@ export function chosenPet(childId: string): Pet | undefined {
 /** Keeps the child's pet on this device. */
 export function choosePet(childId: string, pet: Pet): void {
   try {
-    localStorage.setItem(PETS_STORAGE_KEY, JSON.stringify({ ...readChoices(), [childId]: pet }));
+    localStorage.setItem(PETS_STORAGE_NAME, JSON.stringify({ ...readChoices(), [childId]: pet }));
   } catch {
     // Not saved: the pet screen shows again next time.
   }
