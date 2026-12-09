@@ -175,7 +175,27 @@ export const routes: RouteObject[] = [
                 ],
               },
 
-              // Password recovery (G07) and the staff (A01–A10) areas are added with their tasks.
+              // FE-14: the platform admin's console (Figma "Platform Admin"). Private like the
+              // teacher's pages: its frame's loader checks the session and the role.
+              {
+                path: "admin",
+                handle: { bare: true },
+                lazy: () => import("@/pages/admin/admin-layout"),
+                children: [
+                  {
+                    index: true,
+                    loader: ({ params }) => redirect(`/${params.locale}/admin/audit`),
+                    Component: LoadingPage,
+                  },
+                  { path: "audit", lazy: () => import("@/pages/admin/audit-page") },
+                  {
+                    path: "assignments",
+                    lazy: () => import("@/pages/admin/assignments-page"),
+                  },
+                ],
+              },
+
+              // Password recovery (G07) and the other staff areas are added with their tasks.
 
               ...DEV_ROUTES,
               { path: "*", Component: NotFoundPage },

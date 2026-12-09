@@ -21,6 +21,7 @@ import {
   PlusIcon,
   QrCodeIcon,
   RocketIcon,
+  ShieldCheckIcon,
   SunIcon,
   UserIcon,
   UsersIcon,
@@ -190,6 +191,10 @@ type TopBarProps = ThemeProps & {
   homePath?: string;
   /** The inbox the bell opens, or null while the area's inbox has no API. */
   notificationsPath?: string | null;
+  /** The console's name after the logo (Platform Admin: "Child World · Admin console"). */
+  areaLabel?: string;
+  /** The staff role's chip before the profile (Platform Admin: "Role: Platform Admin"). */
+  roleLabel?: string;
 };
 
 /**
@@ -206,6 +211,8 @@ export function ParentTopBar({
   menuId,
   homePath = "dashboard",
   notificationsPath = "dashboard/notifications",
+  areaLabel,
+  roleLabel,
 }: TopBarProps) {
   const { dict, locale } = useI18n();
   const logo = LOGOS[theme][locale];
@@ -232,12 +239,24 @@ export function ParentTopBar({
             className="h-8 w-auto"
           />
         </Link>
+        {areaLabel && (
+          <span className="hidden items-center gap-3 lg:flex">
+            <span aria-hidden="true" className="h-6 w-px bg-line" />
+            <span className="text-sm leading-[22px] font-medium text-ink-muted">{areaLabel}</span>
+          </span>
+        )}
         <span className="flex-1" />
         <div className="hidden items-center gap-2 lg:flex">
           <LanguagePill />
           <ThemeToggle theme={theme} onThemeChange={onThemeChange} />
         </div>
         <NotificationsButton unread={unread} path={notificationsPath} />
+        {roleLabel && (
+          <span className="hidden h-10 items-center gap-2 rounded-full bg-secondary px-4 text-sm leading-5 font-bold text-on-secondary lg:inline-flex">
+            <ShieldCheckIcon className="size-4 shrink-0 text-primary" />
+            {roleLabel}
+          </span>
+        )}
         <span aria-hidden="true" className="mx-2 hidden h-8 w-px bg-line lg:block" />
         <AccountMenu name={parentName} />
       </div>

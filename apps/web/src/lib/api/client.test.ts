@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { apiRequest, errorKind } from "./client";
+import { apiDownload, apiRequest, errorKind } from "./client";
 
 function respond(status: number, body?: unknown) {
   const response = new Response(body === undefined ? null : JSON.stringify(body), { status });
@@ -119,5 +119,35 @@ describe("apiRequest", () => {
       ok: false,
       error: { kind: "network" },
     });
+  });
+});
+
+describe("apiDownload", () => {
+  it("returns the file and its headers, with the bearer token sent", async () => {
+    const response = new Response("a,b\r\n", {
+      status: 200,
+      headers: { "X-Export-Truncated": "false" },
+    });
+    const fetchMock = vi.fn().mockResolvedValue(response);
+    vi.stubGlobal("fetch", fetchMock);
+
+    const result = await apiDownload("/v1/export", "t");
+
+    expect(result.ok).toBe(true);
+    if (!result.ok) return;
+    expect(await result.data.blob.text()).toBe("a,b\r\n");
+    expect(result.data.headers.get("X-Export-Truncated")).toBe("false");
+    const [, init] = fetchMock.mock.calls[0] as [string, RequestInit];
+    expect(init.headers).toEqual({ Authorization: "Bearer t" });
+  });
+
+  it("reports a refusal and a network failure as errors", async () => {
+    vi.stubGlobal("fetch", respond(403, { message: "Forbidden" }));
+    expect(await apiDownload("/v1/export", "t")).toEqual({
+      ok: false,
+      error: { kind: "forbidden", status: 403 },
+    });
+    vi.stubGlobal("fetch", vi.fn().mockRejectedValue(new TypeError("Failed to fetch")));
+    expect(await apiDownload("/v1/export", "t")).toEqual({ ok: false, error: { kind: "network" } });
   });
 });

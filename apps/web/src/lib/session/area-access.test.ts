@@ -14,6 +14,11 @@ const teacher: Session = {
   token: "t",
   account: { userId: "u2", roles: ["teacher"], familyId: null },
 };
+const admin: Session = {
+  status: "signed-in",
+  token: "t",
+  account: { userId: "u3", roles: ["platform_admin"], familyId: null },
+};
 
 describe("areaRedirect", () => {
   it.each<Area>(["family", "child"])("sends a signed-out visitor from %s to log in", (area) => {
@@ -38,10 +43,22 @@ describe("areaRedirect", () => {
   it.each<Area>(["family", "child"])("sends a teacher from %s to their own pages", (area) => {
     expect(areaRedirect(area, teacher)).toBe("teacher");
   });
+
+  it("keeps the admin console for platform admins", () => {
+    expect(areaRedirect("admin", signedOut)).toBe("sign-in");
+    expect(areaRedirect("admin", parent)).toBe("dashboard");
+    expect(areaRedirect("admin", teacher)).toBe("teacher");
+    expect(areaRedirect("admin", admin)).toBeNull();
+  });
+
+  it.each<Area>(["family", "child", "teacher"])("sends an admin from %s to the console", (area) => {
+    expect(areaRedirect(area, admin)).toBe("admin");
+  });
 });
 
 describe("homeOf", () => {
-  it("opens the teacher's pages for a teacher and the dashboard for a parent", () => {
+  it("opens each role's own pages, and the dashboard for a parent", () => {
+    expect(homeOf(admin)).toBe("admin");
     expect(homeOf(teacher)).toBe("teacher");
     expect(homeOf(parent)).toBe("dashboard");
     expect(homeOf(signedOut)).toBe("dashboard");
