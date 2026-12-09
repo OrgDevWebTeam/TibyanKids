@@ -123,4 +123,59 @@ describe("growth map endpoint (API-004, FR-GRW-001, FR-GRW-003)", () => {
     const staff = await makeStaff("platform_admin");
     assert.equal((await read(staff.token)).status, 403);
   });
+
+  it("returns eight completed weeks of growth history", async () => {
+    const res = await read(owner.token);
+
+    assert.equal(res.status, 200);
+    assert.equal(res.json.history.length, 8);
+
+    for (const week of res.json.history) {
+      assert.match(week.from, /^\d{4}-\d{2}-\d{2}$/);
+      assert.match(week.to, /^\d{4}-\d{2}-\d{2}$/);
+
+      assert.deepEqual(
+        week.domains.map((d) => d.domain),
+        DOMAINS,
+      );
+
+      assert.ok(week.from < week.to);
+    }
+
+    for (let i = 1; i < res.json.history.length; i += 1) {
+      assert.ok(res.json.history[i - 1].to < res.json.history[i].from);
+    }
+  });
+
+  it("does not count current-week evidence in previous weeks", async () => {
+    const res = await read(owner.token);
+
+    for (const week of res.json.history) {
+      const quran = week.domains.find((d) => d.domain === "quran");
+
+      assert.equal(quran.status, "not_assessed");
+      assert.equal(quran.level, null);
+      assert.equal(quran.evidenceCount, 0);
+    }
+  });
+
+  it("reconstructs historical growth from past evidence", async () => {
+    const past = new Date(Date.now() - 14 * 24 * 60 * 60 * 1000);
+
+    await evidence(q1, { occurredAt: past });
+
+    const res = await read(owner.token);
+    const latest = res.json.history.at(-1);
+    const quran = latest.domains.find((d) => d.domain === "quran");
+
+    assert.equal(quran.status, "assessed");
+    assert.equal(quran.level, 2);
+    assert.equal(quran.evidenceCount, 1);
+
+    const oldest = res.json.history[0];
+    const oldQuran = oldest.domains.find((d) => d.domain === "quran");
+
+    assert.equal(oldQuran.status, "not_assessed");
+    assert.equal(oldQuran.level, null);
+  });
 });
