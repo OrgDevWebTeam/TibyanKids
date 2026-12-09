@@ -56,6 +56,12 @@ import {
   placementAnswersSchema,
 } from "../validations/placementValidation.js";
 import { listChildSummaries } from "../controllers/notificationController.js";
+
+import {
+  getWeeklyInsight,
+  listWeeklyInsightHistory,
+} from "../controllers/weeklyInsightController.js";
+
 import { getLearnerProfile } from "../controllers/learnerController.js";
 import { getToday } from "../controllers/plannerController.js";
 import {
@@ -140,6 +146,9 @@ router.post(
 router.post("/:id/arabic/meanings/:code/answer", validate(arabicMeaningSchema), answerMeaning);
 // The child's daily summaries (BE-11, FR-PAR-004)
 router.get("/:id/summaries", listChildSummaries);
+
+router.get("/:id/insights/weekly", getWeeklyInsight);
+router.get("/:id/insights/weekly/history", listWeeklyInsightHistory);
 // The placement test: one per track, for the child's age band (BE-05)
 router.get("/:id/placement", getPlacements);
 router.post("/:id/placement", validate(startPlacementSchema), startPlacement);
