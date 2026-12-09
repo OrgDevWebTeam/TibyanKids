@@ -6,6 +6,7 @@
   "main": "src/server.js",
   "description": "Tibyan Kids backend (Express, MongoDB)",
   "scripts": {
+    "seed:admin": "node --env-file=.env scripts/seed-admin.js",
     "dev": "node --watch --env-file=.env src/server.js",
     "start": "node src/server.js",
     "start:local": "node --env-file=.env src/server.js",
