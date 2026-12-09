@@ -712,13 +712,6 @@
     "count": "{index} / {total}",
     "welcome": {
       "title": "Pick your adventure level!",
-      "games": {
-        "one": "{count} short game",
-        "two": "{count} short games",
-        "few": "{count} short games",
-        "many": "{count} short games",
-        "other": "{count} short games"
-      },
       "start": "Start",
       "words": {
         "faith": ["Wudu’", "Salah", "Dua’"],

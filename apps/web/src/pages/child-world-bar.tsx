@@ -4,9 +4,10 @@ import { useI18n } from "@/i18n/locale-data";
 import { clearActiveChild, useSession } from "@/lib/session/session-store";
 
 // Glass/Child · Control: world/glass/fill (white at 3%) with a 1px world/glass/border (16%), the
-// same in every flow's nav bar.
+// same in every flow's nav bar. Its frost is 35 in every nav bar (Ola, 09/12); CSS blur is half
+// the Figma value, as for the other blurs of the Child World.
 const GLASS =
-  "border border-[rgb(255_255_255/0.16)] bg-[rgb(255_255_255/0.03)] backdrop-blur-md text-[#f3f0ff]";
+  "border border-[rgb(255_255_255/0.16)] bg-[rgb(255_255_255/0.03)] backdrop-blur-[17.5px] text-[#f3f0ff]";
 const FOCUS_RING =
   "focus-visible:outline-3 focus-visible:outline-offset-2 focus-visible:outline-focus";
 

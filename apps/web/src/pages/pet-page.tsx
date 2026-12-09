@@ -7,6 +7,7 @@ import { CheckIcon } from "@/features/dashboard/dashboard-icons";
 import { PETS, PET_ART, type Pet, choosePet, chosenPet } from "@/features/pet/pet-choice";
 import "@/features/pet/pet.css";
 import "@/features/story/child-world.css";
+import { RotatePrompt } from "@/features/story/rotate-prompt";
 import { SpaceBackground } from "@/features/story/space-background";
 import { useI18n } from "@/i18n/locale-data";
 import { getSession } from "@/lib/session/session-store";
@@ -17,7 +18,9 @@ import { getSession } from "@/lib/session/session-store";
 // kept on this device until the API has a field for it (`pet-choice`). Nothing is selected at
 // first (the frames show the cat selected as a sample), so the button waits for a choice. The nav
 // bar is the Child World's (`ChildWorldBar`): the XP, bell and language switch come with their
-// APIs. The design has no portrait layout: there the cards go two by two.
+// APIs. The design has no portrait layout, on purpose (Ola, 09/12: a game does not work upright):
+// a phone held upright gets the rotate prompt, as on the Welcome and the home, and behind it the
+// cards go two by two.
 
 type PetData = { childId: string; chosen?: Pet };
 
@@ -37,10 +40,11 @@ const CARD_SELECTED =
   "border-primary bg-secondary shadow-[inset_0_0_0_3px_var(--tibyan-primary),0_0_32px_rgb(125_92_255/0.6)]";
 const CARD_FOCUS =
   "has-[:focus-visible]:outline-3 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-focus";
-// The art's size in each frame. The rabbit is drawn smaller than the others.
+// The art's size in each frame. The rabbit is drawn smaller than the others: on desktops 190×252
+// (Ola, 09/12, the English Desktop frame), the others 190×285.
 const ART_SIZE: Record<Pet, string> = {
   rabbit:
-    "h-[87.92px] w-[66.1px] tablet:h-[171.3px] tablet:w-[128.8px] desktop:h-[232.48px] desktop:w-[174.8px]",
+    "h-[87.92px] w-[66.1px] tablet:h-[171.3px] tablet:w-[128.8px] desktop:h-[252px] desktop:w-[190px]",
   cat: "h-[108px] w-[72px] tablet:h-[210px] tablet:w-[140px] desktop:h-[285px] desktop:w-[190px]",
   dog: "h-[108px] w-[72px] tablet:h-[210px] tablet:w-[140px] desktop:h-[285px] desktop:w-[190px]",
   bird: "h-[108px] w-[72px] tablet:h-[210px] tablet:w-[140px] desktop:h-[285px] desktop:w-[190px]",
@@ -157,6 +161,7 @@ export function Component() {
           {pet ? t.choose[pet] : t.pickOne}
         </Button>
       </main>
+      <RotatePrompt />
     </div>
   );
 }

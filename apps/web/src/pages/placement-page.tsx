@@ -36,8 +36,8 @@ import { clearActiveChild, getSession } from "@/lib/session/session-store";
 type PlacementData = {
   childId: string;
   placement: ApiResult<OpenPlacement>;
-  /** Before the first test only (the Welcome screen): how many questions every test has. */
-  games?: number;
+  /** No test taken yet: the Welcome screen comes first. */
+  welcome?: boolean;
 } | null;
 
 export async function loader({ params }: LoaderFunctionArgs): Promise<PlacementData | Response> {
@@ -51,26 +51,10 @@ export async function loader({ params }: LoaderFunctionArgs): Promise<PlacementD
   const left = tracks.data.filter((track) => track.status !== "completed");
   // Every track is placed: the child's day.
   if (left.length === 0) return redirect(`/${params.locale}/today`);
-  if (left.length < tracks.data.length) {
-    return {
-      childId: child.id,
-      placement: await startPlacement(session.token, child.id, left[0]!.track),
-    };
-  }
-  // No test taken yet: the Welcome screen comes first and says how many games are ahead, so every
-  // test is opened (or given back, if open) to count its questions.
-  const opened = await Promise.all(
-    left.map((track) => startPlacement(session.token, child.id, track.track)),
-  );
-  const failed = opened.find((placement) => !placement.ok);
-  if (failed) return { childId: child.id, placement: failed };
   return {
     childId: child.id,
-    placement: opened[0]!,
-    games: opened.reduce(
-      (sum, placement) => sum + (placement.ok ? placement.data.questions.length : 0),
-      0,
-    ),
+    placement: await startPlacement(session.token, child.id, left[0]!.track),
+    welcome: left.length === tracks.data.length,
   };
 }
 
@@ -84,8 +68,8 @@ export function Component() {
       <SpaceBackground />
       <PageTitle title={dict.placement.title} />
       {data?.placement.ok ? (
-        data.games !== undefined && !started ? (
-          <PlacementWelcome games={data.games} onStart={() => setStarted(true)} />
+        data.welcome && !started ? (
+          <PlacementWelcome onStart={() => setStarted(true)} />
         ) : (
           // A new test (the next track) starts from its first question.
           <Quiz key={data.placement.data.id} childId={data.childId} test={data.placement.data} />

@@ -1,17 +1,17 @@
 import { useEffect, useId, useRef } from "react";
-import { CloseIcon } from "@tibyan/ui";
 import { useI18n } from "@/i18n/locale-data";
 
 // The rotate prompt of the Child World (Figma "Child World · 6–8", section "2.Welcome": "Rotate
 // prompt visible on first frame (portrait phones only · hides on rotate)"). The child's screens
 // are drawn for a phone held sideways, so a phone held upright gets this Feedback/Modal when the
 // screen opens: the scrim (#050313 at 80%), a dialog with the smartphone-rotate badge, "Turn your
-// phone!" and a line under it, and a Ghost close button (✕ in color/text/brand, 56px, the 6–8
-// touch target) in its top corner. No enter animation; it dissolves out in 200ms (ease-out), as
-// the prototype's ✕ and scrim do. It closes when the phone turns sideways, on ✕, on a tap on the
-// scrim and on Escape, and does not come back on that screen. Never on tablets and computers.
+// phone!" and a line under it, all centred. No enter animation; it dissolves out in 200ms
+// (ease-out), as the prototype's scrim does. Ola (09/12): no ✕, and it goes by itself after 10
+// seconds. It also closes when the phone turns sideways, on a tap on the scrim and on Escape, and
+// does not come back on that screen. Never on tablets and computers.
 
 const UPRIGHT_PHONE = "(orientation: portrait) and (max-width: 767px)";
+const SHOWN_FOR_MS = 10_000;
 
 export function RotatePrompt() {
   const { dict, locale } = useI18n();
@@ -25,12 +25,17 @@ export function RotatePrompt() {
     const dialog = ref.current;
     if (!dialog || typeof dialog.showModal !== "function") return;
     const upright = matchMedia(UPRIGHT_PHONE);
-    if (upright.matches) dialog.showModal();
+    let timer: number | undefined;
+    if (upright.matches) {
+      dialog.showModal();
+      timer = window.setTimeout(() => dialog.close(), SHOWN_FOR_MS);
+    }
     const onTurn = () => {
       if (!upright.matches && dialog.open) dialog.close();
     };
     upright.addEventListener("change", onTurn);
     return () => {
+      window.clearTimeout(timer);
       upright.removeEventListener("change", onTurn);
       if (dialog.open) dialog.close();
     };
@@ -55,7 +60,7 @@ export function RotatePrompt() {
         "backdrop:transition-[opacity,overlay,display] backdrop:transition-discrete backdrop:duration-200 backdrop:ease-[ease-out] [&:not([open])::backdrop]:opacity-0",
       ].join(" ")}
     >
-      <div className="relative flex flex-col gap-4 p-6">
+      <div className="flex flex-col items-center gap-4 p-6 text-center">
         <span className="grid size-16 place-items-center rounded-full bg-secondary">
           <SmartphoneRotateIcon className="size-8" />
         </span>
@@ -65,14 +70,6 @@ export function RotatePrompt() {
         <p id={bodyId} className="text-ink-muted">
           {t.rotateBody}
         </p>
-        <button
-          type="button"
-          aria-label={t.close}
-          onClick={() => ref.current?.close()}
-          className="absolute end-2 top-2 grid size-14 place-items-center rounded-full text-link hover:bg-background focus-visible:outline-3 focus-visible:outline-offset-2 focus-visible:outline-focus active:bg-secondary"
-        >
-          <CloseIcon className="size-6" />
-        </button>
       </div>
     </dialog>
   );
