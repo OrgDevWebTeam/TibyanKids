@@ -1,0 +1,14 @@
+/*
+ * The pet has no "Small phone landscape (568×320)" frame: as on the welcome (section 2), the phone
+ * frame at 67.3%, so the four cards fit, except the button, which keeps the design system's 44px
+ * touch target at least.
+ */
+@media (orientation: landscape) and (max-height: 500px) and (max-width: 799px) {
+  .cw-pet {
+    zoom: 0.673;
+  }
+
+  .cw-pet .cw-pet-choose {
+    min-height: calc(44px / 0.673);
+  }
+}

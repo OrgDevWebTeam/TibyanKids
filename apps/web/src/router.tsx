@@ -139,6 +139,8 @@ export const routes: RouteObject[] = [
                   handle: { bare: true },
                   lazy: () => import("@/pages/placement-page"),
                 },
+                // Section 4: the child's space buddy, chosen once, before the first day. Bare.
+                { path: "pet", handle: { bare: true }, lazy: () => import("@/pages/pet-page") },
                 {
                   path: "lesson",
                   handle: { bare: true },
