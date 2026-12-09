@@ -1,29 +1,27 @@
 import { type PlanetName } from "@/features/placement/planet-art";
 import { type PlanRow } from "@/features/today/plan-rows";
 
-// The Space home (Figma "Child World · 6–8", section "5· Revised home space"): the five planets
-// on their orbit, the rocket parked on the child's home planet and the pet in its ship. Pure parts
-// and the little the home keeps on this device, so they are easy to test.
+// The Space home (Figma "Child World · 6–8", section "9· Space home · Journey map"): the five
+// planets on the journey map, the rocket parked by the child's planet and the pet in its ship.
+// Pure parts and the little the home keeps on this device, so they are easy to test.
+
+/** A planet of the journey map: the Story planet took the Future skills planet's place. */
+export type HomePlanet = Exclude<PlanetName, "future"> | "story";
+
+/** The planets in the map's order, from its start: Arabic (the default home planet) to Story. */
+export const HOME_PLANETS: readonly HomePlanet[] = ["arabic", "quran", "manners", "faith", "story"];
 
 /**
- * The planets in the frames' places, clockwise from the bottom of the orbit, 72° apart: Arabic
- * (the default home planet, in front), Manners, Faith, Quran and Future skills.
+ * Each planet's colour (world/planet/*): its glow, its dot, and its ring and tag when the rocket
+ * is there. The Story planet uses world/planet/future.
  */
-export const HOME_PLANETS: readonly PlanetName[] = [
-  "arabic",
-  "manners",
-  "faith",
-  "quran",
-  "future",
-];
-
-/** Each planet's colour (world/planet/*): its glow, its dot, and its ring when selected. */
-export const PLANET_COLOR: Record<PlanetName, string> = {
+export const PLANET_COLOR: Record<PlanetName | "story", string> = {
   arabic: "#ffc53d",
   manners: "#ff7a59",
   faith: "#ff8ad8",
   quran: "#7c5cff",
   future: "#71e3ab",
+  story: "#71e3ab",
 };
 
 /** The planet of a growth domain, as the API names them. */
@@ -36,17 +34,12 @@ const DOMAIN_PLANET: Record<string, PlanetName> = {
 };
 
 /**
- * The planet a mission belongs to: an ayah is the Quran's, a lesson its domain's. A lesson with
- * no known domain belongs to no planet (it stays in the missions sheet).
+ * The planet a mission belongs to (its colour in the missions pop-up): an ayah is the Quran's, a
+ * lesson its domain's. A lesson with no known domain belongs to no planet.
  */
 export function missionPlanet(row: PlanRow): PlanetName | undefined {
   if (row.kind === "ayah") return "quran";
   return row.domain ? DOMAIN_PLANET[row.domain] : undefined;
-}
-
-/** Today's missions of one planet, in the plan's order. */
-export function planetMissions(rows: readonly PlanRow[], planet: PlanetName): PlanRow[] {
-  return rows.filter((row) => missionPlanet(row) === planet);
 }
 
 /** Where the home keeps the rocket's planet (child id to planet) and who was greeted. */
@@ -75,18 +68,21 @@ function writeState(state: HomeState): void {
   }
 }
 
-function isPlanet(value: unknown): value is PlanetName {
+function isPlanet(value: unknown): value is HomePlanet {
   return typeof value === "string" && (HOME_PLANETS as readonly string[]).includes(value);
 }
 
-/** The planet the rocket is parked on: the last one the child flew to, Arabic at first. */
-export function homePlanet(childId: string): PlanetName {
+/**
+ * The planet the rocket is parked by: the last one the child travelled to, Arabic at first (and
+ * when the record names a planet the map no longer has, such as Future skills).
+ */
+export function homePlanet(childId: string): HomePlanet {
   const planet = readState().planet?.[childId];
   return isPlanet(planet) ? planet : "arabic";
 }
 
-/** Parks the rocket on a planet, for the next visit. */
-export function setHomePlanet(childId: string, planet: PlanetName): void {
+/** Parks the rocket by a planet, for the next visit. */
+export function setHomePlanet(childId: string, planet: HomePlanet): void {
   const state = readState();
   writeState({ ...state, planet: { ...state.planet, [childId]: planet } });
 }

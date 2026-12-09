@@ -23,9 +23,9 @@ import { useI18n } from "@/i18n/locale-data";
 import { type ApiError } from "@/lib/api/client";
 import { getSession } from "@/lib/session/session-store";
 
-// C01 — the child's home (FE-02, BE-04): Figma "Child World · 6–8", section "5· Revised home space"
-// (the planets, the rocket and the pet, pages/home) and section "6 · Mission flow", the missions
-// pop-up opened from its missions button. Each item the planner chose for today is one
+// C01 — the child's home (FE-02, BE-04): Figma "Child World · 6–8", section "9· Space home ·
+// Journey map" (the planets, the rocket and the pet, pages/home) and section "6 · Mission flow",
+// the missions pop-up opened from its missions button. Each item the planner chose for today is one
 // mission: an ayah to recite (continue or review) or a lesson. A story opens the lesson journey and
 // an ayah the Quran session (FE-01); the other lessons have no screen yet (no design), so their
 // missions say "Soon". The streak, XP, level and pet meals come with their APIs. A child who has
@@ -69,9 +69,8 @@ const SHEET =
 
 export function Component() {
   const data = useLoaderData<TodayData>();
-  const { dict, locale } = useI18n();
+  const { dict } = useI18n();
   const t = dict.today;
-  const navigate = useNavigate();
 
   if ("error" in data) {
     return (
@@ -103,12 +102,7 @@ export function Component() {
         childId={data.childId}
         childName={data.childName}
         pet={data.pet}
-        rows={data.rows}
-        startFor={(row) => missionStart(row, locale, (path) => void navigate(path))}
-        lineFor={(row) => {
-          const text = missionText(row, locale, t);
-          return row.kind === "ayah" ? text.subtitle : text.title;
-        }}
+        count={data.rows.length}
         missions={
           data.rows.length === 0 ? (
             <p className="leading-6 font-medium text-[#a99bdb]">{t.emptyBody}</p>

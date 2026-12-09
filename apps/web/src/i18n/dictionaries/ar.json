@@ -311,15 +311,13 @@
   "spaceHome": {
     "greeting": "أهلًا {name}",
     "missions": "المهام",
-    "continue": "تابع",
-    "planetTitle": "كوكب {name}",
     "planetsLabel": "الكواكب",
     "planets": {
       "arabic": "العربية",
       "manners": "الأخلاق",
       "faith": "الإيمان",
       "quran": "القرآن",
-      "future": "مهارات المستقبل"
+      "story": "قصة"
     }
   },
   "notFound": {

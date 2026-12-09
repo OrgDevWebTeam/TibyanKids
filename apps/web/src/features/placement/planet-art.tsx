@@ -164,17 +164,20 @@ type PlanetArtProps = {
   rtl: boolean;
   /** The glow colour, when a screen uses another one (the Space home uses world/planet/*). */
   glow?: string;
+  /** Only the glow and the planet, without words or puzzle pieces. */
+  plain?: boolean;
 };
 
 /**
  * The art, drawn so its planet image's centre is at its parent's origin, and scaled by the
  * `--cw-art-scale` of the orbit (the planet image's size in the frame over 240px). Decorative.
  */
-export function PlanetArt({ planet, words, rtl, glow }: PlanetArtProps) {
+export function PlanetArt({ planet, words, rtl, glow, plain = false }: PlanetArtProps) {
   const art = ART[planet];
   const centreX = art.image.x + IMAGE / 2;
   const centreY = art.image.y + IMAGE / 2;
-  const places = art.words ? (rtl ? art.words.rtl : art.words.ltr) : [];
+  const places = art.words && !plain ? (rtl ? art.words.rtl : art.words.ltr) : [];
+  const pieces = plain ? [] : (art.pieces ?? []);
 
   return (
     <span
@@ -209,7 +212,7 @@ export function PlanetArt({ planet, words, rtl, glow }: PlanetArtProps) {
             {words?.[index]}
           </span>
         ))}
-      {art.pieces?.map((piece, index) => (
+      {pieces.map((piece, index) => (
         <svg
           key={index}
           className="cw-art-piece"

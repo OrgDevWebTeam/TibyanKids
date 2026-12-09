@@ -311,15 +311,13 @@
   "spaceHome": {
     "greeting": "Hi {name}",
     "missions": "Missions",
-    "continue": "Continue",
-    "planetTitle": "{name} planet",
     "planetsLabel": "Planets",
     "planets": {
       "arabic": "Arabic",
       "manners": "Manners",
       "faith": "Faith",
       "quran": "Quran",
-      "future": "Future skills"
+      "story": "Story"
     }
   },
   "notFound": {

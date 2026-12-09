@@ -4,7 +4,6 @@ import {
   HOME_STORAGE_KEY,
   homePlanet,
   missionPlanet,
-  planetMissions,
   setHomePlanet,
   takeFirstVisit,
 } from "./home-world";
@@ -42,14 +41,6 @@ describe("missionPlanet", () => {
   });
 });
 
-describe("planetMissions", () => {
-  it("keeps the plan's order", () => {
-    const rows = [LESSON, AYAH, STORY, { ...AYAH, key: "b", ayah: 2 }];
-    expect(planetMissions(rows, "quran").map((row) => row.key)).toEqual(["a", "b"]);
-    expect(planetMissions(rows, "faith")).toEqual([]);
-  });
-});
-
 describe("the home's storage", () => {
   // Tests run in Node, which has no localStorage: an in-memory stand-in with the same methods.
   const items = new Map<string, string>();
@@ -67,6 +58,8 @@ describe("the home's storage", () => {
     setHomePlanet("c1", "faith");
     expect(homePlanet("c1")).toBe("faith");
     expect(homePlanet("c2")).toBe("arabic");
+    setHomePlanet("c2", "story");
+    expect(homePlanet("c2")).toBe("story");
   });
 
   it("greets each child once", () => {
@@ -88,6 +81,9 @@ describe("the home's storage", () => {
     localStorage.setItem(HOME_STORAGE_KEY, "[1]");
     expect(homePlanet("c1")).toBe("arabic");
     localStorage.setItem(HOME_STORAGE_KEY, JSON.stringify({ planet: { c1: "moon" } }));
+    expect(homePlanet("c1")).toBe("arabic");
+    // The Future skills planet left the map.
+    localStorage.setItem(HOME_STORAGE_KEY, JSON.stringify({ planet: { c1: "future" } }));
     expect(homePlanet("c1")).toBe("arabic");
   });
 });
