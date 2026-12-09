@@ -131,6 +131,15 @@ describe("the teacher side (BE-08)", () => {
       await assign(otherTeacher.id);
       const all = await api("/admin/teacher-assignments", { token: admin.token });
       assert.equal(all.json.assignments.length, 2);
+      for (const assignment of all.json.assignments) {
+        assert.equal(assignment.childId, child.id);
+        assert.equal(typeof assignment.childName, "string");
+        assert.ok(assignment.childName);
+
+        const assignedTeacher = await User.findById(assignment.teacherId).lean();
+
+        assert.equal(assignment.teacherName, assignedTeacher.name ?? null);
+      }
       const one = await api(`/admin/teacher-assignments?teacherId=${teacher.id}`, {
         token: admin.token,
       });
