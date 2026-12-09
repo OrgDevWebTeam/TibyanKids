@@ -15,6 +15,15 @@
   --font-sans: var(--font-ui), system-ui, sans-serif;
 }
 
+/*
+ * The Child World frames come in three sizes: Phone landscape (844×390), Tablet (1024×768) and
+ * Desktop (1440×1024). A phone held sideways is as wide as a tablet, so the tablet and desktop
+ * sizes also need the height of a tablet.
+ */
+@custom-variant phone-landscape (@media (orientation: landscape) and (max-height: 500px));
+@custom-variant tablet (@media (min-width: 768px) and (min-height: 501px));
+@custom-variant desktop (@media (min-width: 1280px) and (min-height: 501px));
+
 :root {
   --font-ui: "Baloo Bhaijaan 2 Variable";
 }

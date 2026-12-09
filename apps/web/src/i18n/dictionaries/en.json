@@ -278,7 +278,10 @@
     "noConsentBody": "Ask your parent to give their consent on their dashboard first."
   },
   "childMode": {
-    "exit": "Exit child mode"
+    "exit": "Exit child mode",
+    "rotateTitle": "Turn your phone!",
+    "rotateBody": "Turn your phone sideways to play.",
+    "close": "Close"
   },
   "story": {
     "lesson": "Lesson",
@@ -304,6 +307,20 @@
     "later": "Do it later",
     "complete": "Lesson complete!",
     "backToSpace": "Back to space"
+  },
+  "spaceHome": {
+    "greeting": "Hi {name}",
+    "missions": "Missions",
+    "continue": "Continue",
+    "planetTitle": "{name} planet",
+    "planetsLabel": "Planets",
+    "planets": {
+      "arabic": "Arabic",
+      "manners": "Manners",
+      "faith": "Faith",
+      "quran": "Quran",
+      "future": "Future skills"
+    }
   },
   "notFound": {
     "title": "Page not found",
@@ -685,14 +702,48 @@
     "progress": "Quest progress",
     "check": "Check answer",
     "didIt": "You did it! Here’s your level",
-    "level": "Level {level}",
-    "enterWorld": "Enter my world",
+    "level": "Level {level}, {track}",
+    "enterWorld": "Let’s go to my world",
     "sendFailed": "We could not send your answers. Please try again.",
     "tracks": {
       "quran": "Quran",
       "arabic": "Arabic"
     },
-    "count": "{index} / {total}"
+    "count": "{index} / {total}",
+    "welcome": {
+      "title": "Pick your adventure level!",
+      "games": {
+        "one": "{count} short game",
+        "two": "{count} short games",
+        "few": "{count} short games",
+        "many": "{count} short games",
+        "other": "{count} short games"
+      },
+      "start": "Start",
+      "words": {
+        "faith": ["Wudu’", "Salah", "Dua’"],
+        "quran": ["An-Nas", "Al-Ikhlas", "Al-Falaq"],
+        "arabic": ["ت", "ب", "أ"],
+        "manners": ["Respect", "Honesty", "Kindness"]
+      }
+    }
+  },
+  "pet": {
+    "title": "Choose your space buddy!",
+    "subtitle": "Your buddy cheers you on every day.",
+    "names": {
+      "rabbit": "Rabbit",
+      "cat": "Cat",
+      "dog": "Dog",
+      "bird": "Bird"
+    },
+    "choose": {
+      "rabbit": "Choose Rabbit",
+      "cat": "Choose Cat",
+      "dog": "Choose Dog",
+      "bird": "Choose Bird"
+    },
+    "pickOne": "Pick a buddy"
   },
   "growth": {
     "title": "Child growth",
