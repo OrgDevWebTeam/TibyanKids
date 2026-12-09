@@ -1,9 +1,10 @@
-# Decision policy v0: turns findings into accepted / error / uncertain (CRS 5.4).
+# Decision policy v1: turns findings into accepted / error / uncertain (CRS 5.4).
 import os
+from operator import attrgetter
 
 from app.schemas import Finding
 
-POLICY_VERSION = "v0"
+POLICY_VERSION = "v1"
 DEFAULT_THRESHOLD = 0.95
 
 CODES = {
@@ -73,3 +74,23 @@ def decide(findings, level, targeted_tajweed_codes=(), threshold=None):
         return "error", findings
 
     return "accepted", findings
+
+
+def check_pronunciation(decision, findings, muaalem_findings, level, threshold=None):
+    """(decision, findings): accepted goes to the teacher if muaalem is sure of a stopping pron. error."""
+    if threshold is None:
+        threshold = confidence_threshold()
+    if decision != "accepted":
+        return decision, findings
+
+    sure = []
+    for finding in muaalem_findings:
+        is_pronunciation = finding.category == "pronunciation"
+        if is_pronunciation and finding.confidence >= threshold and stops_child(finding, level):
+            sure.append(finding)
+    if not sure:
+        return decision, findings
+
+    together = sorted(findings + sure, key=attrgetter("wordIndex"))
+    teacher = [f.model_copy(update={"messageKey": "FEEDBACK_TEACHER_REVIEW"}) for f in together]
+    return "uncertain", teacher

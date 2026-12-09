@@ -1,4 +1,4 @@
-# The real check of one recorded ayah: decode, gate, both models, word segments, Whisper's decision (OD-02).
+# The real check of one recorded ayah: decode, gate, both models, word segments, the decision (OD-02, AI-05).
 import json
 import logging
 import os
@@ -7,7 +7,7 @@ import time
 
 from app.adapters import arabic_words, muaalem, whisper_quran
 from app.audio import AudioError, check_quality, decode_audio
-from app.policy import decide
+from app.policy import check_pronunciation, decide
 from app.reference import add_word_segments, get_ayah, get_word_timings
 from app.schemas import AnalysisResult
 
@@ -142,8 +142,10 @@ def check_recording(audio_bytes, surah, ayah, level, log_entry):
         log_entry["ms"][whisper_quran.NAME] = int((time.perf_counter() - stage_started) * 1000)
         log_entry["models"][whisper_quran.NAME] = "ok"
 
-    findings = add_word_segments(whisper_findings, get_word_timings(surah, ayah))
-    decision, findings = decide(findings, level)
+    timings = get_word_timings(surah, ayah)
+    decision, findings = decide(add_word_segments(whisper_findings, timings), level)
+    muaalem_timed = add_word_segments(muaalem_findings, timings)
+    decision, findings = check_pronunciation(decision, findings, muaalem_timed, level)
 
     log_entry["decision"] = decision
     log_entry["findings"] = logged_findings(findings)

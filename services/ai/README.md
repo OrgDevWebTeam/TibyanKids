@@ -57,7 +57,7 @@ One request checks **one recorded ayah**. The recording goes through four steps:
       │
       ▼
     WHISPER DECIDES (OD-02)      app/pipeline.py  check_recording()
-    whisper-quran's findings go on; muaalem's findings only go to the log line
+    whisper-quran's findings go on; muaalem's go to the log line and to step 5
     (the evaluation scripts still merge both: app/combine.py  combine_findings())
     then each finding gets its word's segment of the reference audio, to replay
                                  app/reference.py  add_word_segments()
@@ -69,15 +69,20 @@ One request checks **one recorded ayah**. The recording goes through four steps:
     otherwise                                   ──► "accepted"  (other findings kept as notes)
       │
       ▼
+ 5. PRONUNCIATION CHECK (AI-05)  app/policy.py  check_pronunciation()
+    "accepted" + muaalem sure of a pronunciation error that stops this level ──► "uncertain"
+      │
+      ▼
  RESULT                          app/schemas.py  AnalysisResult
  the format the API receives: docs/contracts/ai-result.md
 ```
 
 `app/pipeline.py` runs these steps for the endpoint, one request at a time (the gate and both models
 share one GPU; `MODELS_LOCK`). It writes one JSON log line per request: numbers and codes only.
-Each adapter's `find_errors()` returns its findings and decides nothing; `decide()` makes the one
-decision. Every module imports its packages at the top, so the model packages (torch, transformers,
-silero-vad, faster-whisper) are installed everywhere, including CI and the laptop image; no model is loaded there.
+Each adapter's `find_errors()` returns its findings and decides nothing; `decide()`, then
+`check_pronunciation()`, make the one decision. Every module imports its packages at the top, so the
+model packages (torch, transformers, silero-vad, faster-whisper) are installed everywhere, including
+CI and the laptop image; no model is loaded there.
 
 ### Where to start reading
 
@@ -181,6 +186,7 @@ here.
 | `main.py` `MAX_AUDIO_BYTES`                                          | The same 5 MB limit as the API (VAL-016)                                                                                                         |
 | `policy.py` `DEFAULT_THRESHOLD = 0.95`                               | Week 4 dev sweep (OD-02): closest to the B.8 targets for Whisper; 0.95-0.97 give the same numbers                                                |
 | `pipeline.py` Whisper alone decides                                  | OD-02: combined was 64% uncertain on dev; muaalem's findings are logged for later evaluations                                                    |
+| `policy.py` `check_pronunciation()`                                  | AI-05: errors let through at intermediate 7/28 → 3/28 on dev, no more false rejects; `uncertain`, since `error` stopped 2 more correct children  |
 | `pipeline.py` `run_muaalem()` never fails a request                  | muaalem does not decide (OD-02), so its crash is logged and whisper-quran's answer is still returned (week 4 item 6)                             |
 | `pipeline.py` kill switches read at startup                          | A switched-off model is never loaded, so its GPU memory is free; turning it back on needs a restart                                              |
 | `pipeline.py` switched off: gate still runs                          | A silent recording is still "record again" (VAL-014); only a passing recording goes to the teacher (Architecture §4)                             |

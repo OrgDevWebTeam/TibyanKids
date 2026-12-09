@@ -1,8 +1,9 @@
 # AI model and data licence register (OPS-009)
 
 - Owners: Ismail (AI 2) + Qussai (AI 1). Approves licences: Mohammad.
-- Version: v1.2, 2026-12-01 (the words-stage endpoint uses the pinned revision). v1.1 was
-  2026-11-23 (the Arabic words stage, ADR-0010).
+- Version: v1.3, 2026-12-08 (decision policy v1, AI-05: no model or revision change). v1.2 was
+  2026-12-01 (the words-stage endpoint uses the pinned revision). v1.1 was 2026-11-23 (the Arabic
+  words stage, ADR-0010).
 - Requirement: OPS-009 "Register of every open-source model and its licence". Also AP-06 (no
   runtime call to an outside service: everything below runs on our machines).
 - Related: `docs/ai/genai_and_safety_boundaries.md` §3 (QML 1.0 conditions and the AI notice).
@@ -165,3 +166,4 @@ The licences above put these duties on the product, not only on the AI service:
 | 2026-11-15 | First version of the register                                                                                                     | Qussai / Ismail |
 | 2026-11-23 | The Arabic words stage (ADR-0010): `faster-whisper-large-v3`, its libraries, and the NVIDIA runtime libraries (open for Mohammad) | Qussai          |
 | 2026-11-23 | torch moved to the CUDA 12.6 build; the separate `nvidia-*-cu12` packages are no longer installed                                 | Qussai          |
+| 2026-12-08 | Decision policy v1 (AI-05, ADR-0011): muaalem's sure pronunciation findings send an accepted ayah to the teacher                  | Qussai          |
