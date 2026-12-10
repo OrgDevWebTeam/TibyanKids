@@ -338,6 +338,18 @@
       "story": "Story"
     }
   },
+  "spaceHome": {
+    "greeting": "Hi {name}",
+    "missions": "Missions",
+    "planetsLabel": "Planets",
+    "planets": {
+      "arabic": "Arabic",
+      "manners": "Manners",
+      "faith": "Faith",
+      "quran": "Quran",
+      "story": "Story"
+    }
+  },
   "notFound": {
     "title": "Page not found",
     "body": "The page you are looking for does not exist.",

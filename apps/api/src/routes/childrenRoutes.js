@@ -8,6 +8,7 @@ import {
   createChildSchema,
   updateChildSchema,
   childPinSchema,
+  deleteChildSchema,
 } from "../validations/childValidation.js";
 import {
   createChild,
@@ -15,6 +16,7 @@ import {
   getChild,
   updateChild,
   archiveChild,
+  deleteChild,
 } from "../controllers/childrenController.js";
 import { apiLimiter, uploadLimiter } from "../middlewares/rateLimiter.js";
 import audioUpload from "../middlewares/audioUpload.js";
@@ -85,6 +87,8 @@ router.get("/", listChildren);
 router.get("/:id", getChild);
 router.patch("/:id", validate(updateChildSchema), updateChild);
 router.patch("/:id/archive", archiveChild);
+// BE-13: delete a child and all their data, for good
+router.delete("/:id", validate(deleteChildSchema), deleteChild);
 // The Growth Map of one child (API-004)
 router.get("/:id/growth", getGrowth);
 // The family loop: tasks, a parent's observation, the child's reflection (FR-FAM-001 to FR-FAM-003, API-005)

@@ -338,6 +338,18 @@
       "story": "قصة"
     }
   },
+  "spaceHome": {
+    "greeting": "أهلًا {name}",
+    "missions": "المهام",
+    "planetsLabel": "الكواكب",
+    "planets": {
+      "arabic": "العربية",
+      "manners": "الأخلاق",
+      "faith": "الإيمان",
+      "quran": "القرآن",
+      "story": "قصة"
+    }
+  },
   "notFound": {
     "title": "الصفحة غير موجودة",
     "body": "الصفحة التي تبحث عنها غير موجودة.",

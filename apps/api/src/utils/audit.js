@@ -19,6 +19,12 @@ export const AUDIT_ACTIONS = Object.freeze([
   "note.decided",
   "access.denied",
   "audit.exported",
+  // A parent downloaded all their family's data (BE-13)
+  "family.data_exported",
+  // A parent deleted a child and all the child's data (BE-13)
+  "child.deleted",
+  // A parent deleted their account, family and all their children's data (BE-13)
+  "family.deleted",
 ]);
 
 export async function recordAudit({ actor, action, target, result = "success", meta, session }) {

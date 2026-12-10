@@ -30,6 +30,15 @@ describe("registration (FR-AUTH-001)", () => {
     assert.equal(user.country, "JO");
   });
 
+  it("never makes an admin from a role sent by the client (F8)", async () => {
+    const res = await register({ ...valid(41), role: "platform_admin" });
+    // Refused (400) or accepted without the field (201): both are safe
+    assert.ok([201, 400].includes(res.status), `unexpected status ${res.status}`);
+
+    const user = await User.findOne({ email: "reg41@test.com" });
+    if (user) assert.equal(user.role, "parent");
+  });
+
   it("country is optional", async () => {
     const res = await register(valid(2));
     assert.equal(res.status, 201);
