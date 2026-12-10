@@ -100,8 +100,9 @@ export function Component() {
       return;
     }
     signIn(result.data.token, result.data.account);
-    // A test teacher (made by docs/tools) opens the teacher's pages.
-    void navigate(`/${locale}/${homeOf(getSession()) === "teacher" ? "teacher" : "profiles"}`);
+    // A test teacher or admin (made by docs/tools) opens their own pages.
+    const home = homeOf(getSession());
+    void navigate(`/${locale}/${home === "dashboard" ? "profiles" : home}`);
   }
 
   return (

@@ -74,7 +74,7 @@ export function TeacherSidebar({ name, waiting }: { name?: string; waiting: numb
               <>
                 <span
                   aria-hidden="true"
-                  className="ms-auto grid h-6 min-w-6 place-items-center rounded-full bg-danger-fill px-1.5 text-sm leading-[14px] font-extrabold text-ink"
+                  className="ms-auto grid h-6 min-w-6 place-items-center rounded-full bg-danger-fill px-1.5 text-sm leading-[14px] font-extrabold text-on-fill"
                 >
                   {count}
                 </span>
@@ -207,7 +207,7 @@ export function SuccessToast({
       >
         <span
           aria-hidden="true"
-          className="grid size-8 shrink-0 place-items-center rounded-full bg-success-fill text-ink"
+          className="grid size-8 shrink-0 place-items-center rounded-full bg-success-fill text-on-fill"
         >
           <CircleCheckIcon className="size-5" />
         </span>
