@@ -7,12 +7,15 @@ import { type GrowthDomain } from "./growth-api";
 export const GROWTH_CARDS = ["character", "arabic", "future_skills", "faith"] as const;
 export type GrowthCard = (typeof GROWTH_CARDS)[number];
 
-/** color/domain/*: each domain's text and tint, as on the design's chips and icon tiles. */
-export const GROWTH_COLOURS: Record<GrowthCard, { text: string; tint: string }> = {
-  character: { text: "#d46247", tint: "#ffe9e2" },
-  arabic: { text: "#e5a300", tint: "#fff4de" },
-  future_skills: { text: "#11a56b", tint: "#e3faf0" },
-  faith: { text: "#853a6b", tint: "#ffe8f7" },
+/**
+ * color/domain/*: each domain's text and tint, as on the design's chips and icon tiles, and its
+ * fill (color/domain/<name>/fill), for the history lines, the legend and the weekly bars.
+ */
+export const GROWTH_COLOURS: Record<GrowthCard, { text: string; tint: string; fill: string }> = {
+  character: { text: "#d46247", tint: "#ffe9e2", fill: "#f04828" },
+  arabic: { text: "#e5a300", tint: "#fff4de", fill: "#e5a300" },
+  future_skills: { text: "#11a56b", tint: "#e3faf0", fill: "#11a56b" },
+  faith: { text: "#853a6b", tint: "#ffe8f7", fill: "#e42374" },
 };
 
 export type GrowthChip = "notAssessed" | "emerging" | "growing" | "strong";

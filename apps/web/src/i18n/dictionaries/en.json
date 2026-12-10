@@ -338,18 +338,6 @@
       "story": "Story"
     }
   },
-  "spaceHome": {
-    "greeting": "Hi {name}",
-    "missions": "Missions",
-    "planetsLabel": "Planets",
-    "planets": {
-      "arabic": "Arabic",
-      "manners": "Manners",
-      "faith": "Faith",
-      "quran": "Quran",
-      "story": "Story"
-    }
-  },
   "notFound": {
     "title": "Page not found",
     "body": "The page you are looking for does not exist.",
@@ -794,7 +782,35 @@
       "other": "{count} pieces of evidence"
     },
     "loadFailed": "We could not load the growth map.",
-    "subtitle": "How {name} is growing over time — not just what they did."
+    "subtitle": "How {name} is growing over time — not just what they did.",
+    "history": {
+      "title": "Growth history",
+      "subtitle": "One point a week, from the evidence so far",
+      "from": "From",
+      "to": "To",
+      "range": {
+        "zero": "{count} weeks: {from} to {to}",
+        "one": "{count} week: {from} to {to}",
+        "two": "{count} weeks: {from} to {to}",
+        "few": "{count} weeks: {from} to {to}",
+        "many": "{count} weeks: {from} to {to}",
+        "other": "{count} weeks: {from} to {to}"
+      },
+      "week": "W{week}",
+      "span": {
+        "label": "Time span",
+        "week": "Week",
+        "month": "Month",
+        "year": "Year"
+      },
+      "soon": "{span}, coming soon",
+      "table": {
+        "caption": "Growth history, week by week",
+        "week": "Week",
+        "level": "{stage}, level {level} of 5",
+        "weekRow": "{week} · {day}"
+      }
+    }
   },
   "weekly": {
     "title": "Weekly report",
