@@ -4,7 +4,7 @@ import { type ApiResult, apiRequest } from "@/lib/api/client";
 // The Quran session (BE-01, BE-02, FE-01): the child recites a surah of the prototype ayah by
 // ayah, for 10 minutes at most. Each recording is uploaded and checked (an AI model that may make
 // mistakes, FE-15), then counted in the session: "accepted" or "uncertain" moves on ("uncertain"
-// goes to the teacher), "error" stays on the same ayah.
+// goes to the teacher), "error" stays on the same ayah. 403 until the parent's consent is recorded.
 // The reference recitation is not played: it is not licensed for families yet, and the product
 // has no sounds (Osama, 25/11).
 

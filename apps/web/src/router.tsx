@@ -103,6 +103,13 @@ export const routes: RouteObject[] = [
                     ],
                   },
                   { path: "profile", lazy: () => import("@/pages/dashboard/profile-page") },
+                  // "tibyan v2", section 15: the parent profile, with the family's consent, and
+                  // the privacy policy.
+                  {
+                    path: "parent-profile",
+                    lazy: () => import("@/pages/dashboard/parent-profile-page"),
+                  },
+                  { path: "privacy", lazy: () => import("@/pages/dashboard/privacy-policy-page") },
                   { path: "add-child", lazy: () => import("@/pages/dashboard/add-child-page") },
                   // FE-09, section 14: the family's sessions, and booking a one-to-one session.
                   // The teacher shown in About stays in the history entry, not in the address.
@@ -132,6 +139,8 @@ export const routes: RouteObject[] = [
                   handle: { bare: true },
                   lazy: () => import("@/pages/placement-page"),
                 },
+                // Section 4: the child's space buddy, chosen once, before the first day. Bare.
+                { path: "pet", handle: { bare: true }, lazy: () => import("@/pages/pet-page") },
                 {
                   path: "lesson",
                   handle: { bare: true },
@@ -166,7 +175,27 @@ export const routes: RouteObject[] = [
                 ],
               },
 
-              // Password recovery (G07) and the staff (A01–A10) areas are added with their tasks.
+              // FE-14: the platform admin's console (Figma "Platform Admin"). Private like the
+              // teacher's pages: its frame's loader checks the session and the role.
+              {
+                path: "admin",
+                handle: { bare: true },
+                lazy: () => import("@/pages/admin/admin-layout"),
+                children: [
+                  {
+                    index: true,
+                    loader: ({ params }) => redirect(`/${params.locale}/admin/audit`),
+                    Component: LoadingPage,
+                  },
+                  { path: "audit", lazy: () => import("@/pages/admin/audit-page") },
+                  {
+                    path: "assignments",
+                    lazy: () => import("@/pages/admin/assignments-page"),
+                  },
+                ],
+              },
+
+              // Password recovery (G07) and the other staff areas are added with their tasks.
 
               ...DEV_ROUTES,
               { path: "*", Component: NotFoundPage },

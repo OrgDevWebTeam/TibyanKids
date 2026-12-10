@@ -135,10 +135,7 @@ function ReviewRow({ note, ayat }: { note: TeacherNote; ayat: Ayah[] }) {
     note.status === "open"
       ? { text: t.aiNotSure, style: "bg-warning-tint text-warning" }
       : note.decision === "correct"
-        ? {
-            text: t.decisions.correct,
-            style: "bg-success-tint text-success in-data-[theme=dark]:text-[#0f7a52]",
-          }
+        ? { text: t.decisions.correct, style: "bg-success-tint text-success" }
         : { text: t.decisions[note.decision ?? "noted"], style: "bg-warning-tint text-warning" };
 
   return (
@@ -159,7 +156,9 @@ function ReviewRow({ note, ayat }: { note: TeacherNote; ayat: Ayah[] }) {
           {sentLine(t, happenedAt(locale, note.createdAt, FAMILY_TIME_ZONE, new Date()))}
         </span>
       </div>
-      <span className={`rounded-full px-3 py-0.5 text-sm leading-[22px] font-bold ${chip.style}`}>
+      <span
+        className={`rounded-full px-2.5 py-1 text-sm leading-5 font-bold whitespace-nowrap ${chip.style}`}
+      >
         {chip.text}
       </span>
       <ChevronForwardIcon className="size-5 shrink-0 text-ink-muted" />

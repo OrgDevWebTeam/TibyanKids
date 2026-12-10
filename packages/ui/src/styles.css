@@ -52,6 +52,8 @@
   --tibyan-success-tint: #e3faf0;
   --tibyan-warning-tint: #fff4dc;
   --tibyan-info-tint: #e5f1ff;
+  /* text/onFill: the icon on a bright fill (an alert's or a toast's circle), dark in both themes. */
+  --tibyan-on-fill: #1a1238;
   /* text/link. */
   --tibyan-link: #4520d6;
   /* focus/ring. */
@@ -125,9 +127,15 @@
   --tibyan-danger: #ffb49f;
   --tibyan-success: #3ddc97;
   --tibyan-success-edge: #0f7a52;
+  /* feedback/warning text (the Teacher Dashboard's dark frames). */
+  --tibyan-warning: #ffb020;
   /* feedback/info text and tint (the Family Tasks tip card in the Parent Dashboard's dark frames). */
   --tibyan-info: #6cb6ff;
   --tibyan-info-tint: #2e3367;
+  /* The other status tints in dark (Foundations / Color: the darkTint of each status). */
+  --tibyan-danger-tint: #45284e;
+  --tibyan-success-tint: #283c58;
+  --tibyan-warning-tint: #43364d;
   /* focus/ring: Violet 400 (Changelog v1.1). */
   --tibyan-focus: #7c5cff;
   /* bg/sunken: the deepest shade, for shadows. */
@@ -182,6 +190,7 @@
   --color-success-tint: var(--tibyan-success-tint);
   --color-warning-tint: var(--tibyan-warning-tint);
   --color-info-tint: var(--tibyan-info-tint);
+  --color-on-fill: var(--tibyan-on-fill);
   --color-action-disabled: var(--tibyan-action-disabled);
   --color-action-disabled-text: var(--tibyan-action-disabled-text);
 

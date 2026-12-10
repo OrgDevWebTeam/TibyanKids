@@ -1,20 +1,23 @@
 import { buttonClasses, EmptyState } from "@tibyan/ui";
 import { Link, useLoaderData } from "react-router";
-import { LoadFailed } from "@/components/load-failed";
-import { PageTitle } from "@/components/page-title";
-import { CalendarIcon, ChevronForwardIcon } from "@/features/dashboard/dashboard-icons";
+import { CalendarIcon, ChevronForwardIcon, ClockIcon } from "@/features/dashboard/dashboard-icons";
 import { Avatar, FOCUS_RING } from "@/features/dashboard/parent-frame";
 import { daysBetween, zonedNow } from "@/features/sessions/weekly-time";
 import { type TeacherBooking, listBookings } from "@/features/teacher/teacher-api";
 import { fill, lessonHours, longDay, shortDay, zoneName } from "@/features/sessions/session-format";
-import { TEACHER_CARD, TabLink, TeacherPageHeader } from "@/features/dashboard/teacher-frame";
+import { TEACHER_CARD } from "@/features/dashboard/teacher-frame";
+import {
+  FAMILY_TIME_ZONE,
+  SessionsHeader,
+  SessionsLoadFailed,
+} from "@/pages/teacher/sessions-states";
 import { type Occurrence, upcomingDays } from "@/features/sessions/teacher-week";
 import { plural } from "@/i18n/format";
 import { useI18n } from "@/i18n/locale-data";
 import { type ApiResult } from "@/lib/api/client";
 import { getSession } from "@/lib/session/session-store";
 
-// Reserved sessions (Figma "Teacher Dashboard", section 3: Upcoming, Empty). The weekly lessons
+// Reserved sessions (Figma "tibyan v2", Teacher section 3: Upcoming, Empty; section 5: Error). The weekly lessons
 // parents booked, each on the next day it falls on, grouped by day, with the next one beside the
 // list. Past sessions need their own API (what happened in each lesson), so that tab waits.
 
@@ -23,9 +26,6 @@ export async function loader(): Promise<ApiResult<TeacherBooking[]>> {
   if (session.status !== "signed-in") throw new Response("", { status: 401 });
   return listBookings(session.token);
 }
-
-/** The family time zone: every lesson has the same one. */
-const FAMILY_TIME_ZONE = "Asia/Amman";
 
 export function Component() {
   const result = useLoaderData<ApiResult<TeacherBooking[]>>();
@@ -50,21 +50,9 @@ export function Component() {
 
   return (
     <>
-      <PageTitle title={t.title} />
-      <TeacherPageHeader title={t.title} subtitle={fill(t.subtitle, { zone })} />
+      <SessionsHeader timeZone={timeZone} count={result.ok ? total : undefined} />
 
-      <nav aria-label={t.tabsLabel} className="border-b border-line">
-        <ul className="-mb-px flex gap-2 overflow-x-auto">
-          <li>
-            <TabLink current>{fill(t.upcoming, { count: String(total) })}</TabLink>
-          </li>
-          <li>
-            <TabLink current={false}>{t.past}</TabLink>
-          </li>
-        </ul>
-      </nav>
-
-      {!result.ok && <LoadFailed />}
+      {!result.ok && <SessionsLoadFailed />}
       {result.ok && total === 0 && (
         <section className={`${TEACHER_CARD} min-h-[560px] items-center justify-center`}>
           <EmptyState
@@ -80,7 +68,7 @@ export function Component() {
         </section>
       )}
       {result.ok && next && (
-        <div className="grid gap-4 lg:gap-6 xl:grid-cols-[minmax(0,1fr)_360px] xl:items-start">
+        <div className="grid gap-4 lg:gap-6 xl:grid-cols-[minmax(0,1fr)_328px] xl:items-start">
           <div className="flex flex-col gap-6">
             {days.map((group) => {
               const title = dayTitle(group);
@@ -88,15 +76,16 @@ export function Component() {
                 <section
                   key={`${group.day.year}-${group.day.month}-${group.day.day}`}
                   aria-label={title}
-                  className="flex flex-col gap-3"
+                  className="flex flex-col gap-2"
                 >
-                  <div className="flex items-center gap-3">
-                    <h2 className="flex-1 leading-6 font-bold text-ink">{title}</h2>
+                  {/* Group header: the day, then how many sessions it has. */}
+                  <div className="flex flex-wrap items-baseline gap-x-2">
+                    <h2 className="leading-[22px] font-bold text-ink">{title}</h2>
                     <p className="text-sm leading-[22px] font-medium text-ink-muted">
                       {plural(locale, group.lessons.length, t.count)}
                     </p>
                   </div>
-                  <ul className="flex flex-col gap-3">
+                  <ul className="flex flex-col gap-2">
                     {group.lessons.map((lesson) => (
                       <li key={lesson.booking.id}>
                         <SessionRow lesson={lesson} />
@@ -107,6 +96,7 @@ export function Component() {
               );
             })}
           </div>
+          {/* Side panel · Sessions is on desktop only (the tablet and phone frames have none). */}
           <NextSession lesson={next} today={daysBetween(zoned.today, next.day) === 0} zone={zone} />
         </div>
       )}
@@ -123,27 +113,31 @@ function SessionRow({ lesson: { booking, day } }: { lesson: Occurrence<TeacherBo
     <Link
       to={`/${locale}/teacher/sessions/details`}
       state={{ bookingId: booking.id }}
-      className={`flex items-center gap-4 rounded-card border border-line bg-surface p-4 shadow-[0_1px_3px_color-mix(in_srgb,var(--tibyan-shadow)_10%,transparent)] hover:bg-surface-muted ${FOCUS_RING}`}
+      className={`flex min-h-16 items-center gap-4 rounded-card border border-line bg-surface px-4 py-3 shadow-[0_1px_3px_color-mix(in_srgb,var(--tibyan-shadow)_10%,transparent)] hover:bg-surface-muted ${FOCUS_RING}`}
     >
-      <Avatar name={name} size="sidebar" />
+      <Avatar name={name} size="row" />
       <div className="flex min-w-0 flex-1 flex-col">
         <span className="truncate leading-6 font-bold text-ink">
           <bdi>{name}</bdi>
         </span>
-        <span className="text-sm leading-[22px] font-medium text-ink-muted">
+        <span className="flex items-center gap-1 text-sm leading-[22px] font-medium text-ink-muted">
+          <ClockIcon className="size-4 shrink-0" />
           {fill(t.rowTime, {
             day: shortDay(locale, day),
             time: lessonHours(locale, booking.start, booking.end),
           })}
         </span>
       </div>
-      <span className="rounded-full bg-secondary px-3 py-0.5 text-sm leading-[22px] font-bold text-on-secondary">
+      <span className="rounded-full bg-surface-muted px-2.5 py-1 text-sm leading-5 font-bold whitespace-nowrap text-ink-muted">
         {t.oneToOne}
       </span>
       <ChevronForwardIcon className="size-5 shrink-0 text-ink-muted" />
     </Link>
   );
 }
+
+const NEXT_PANEL =
+  "hidden xl:flex flex-col gap-5 rounded-card border border-line bg-surface p-4 lg:p-6 shadow-[0_1px_3px_color-mix(in_srgb,var(--tibyan-shadow)_10%,transparent)]";
 
 /** The next session, beside the list: the child, its date and hours, and View session. */
 function NextSession({
@@ -160,7 +154,8 @@ function NextSession({
   const name = booking.child?.name ?? "";
   const date = longDay(locale, day);
   return (
-    <section aria-labelledby="next-session" className={TEACHER_CARD}>
+    // Side panel · Sessions: 328px, 24px inside, 20px between blocks.
+    <section aria-labelledby="next-session" className={NEXT_PANEL}>
       <h2 id="next-session" className="leading-6 font-bold text-ink">
         {t.next}
       </h2>

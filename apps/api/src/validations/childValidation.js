@@ -66,6 +66,16 @@ export const childPinSchema = z
   })
   .strict();
 
+// Deleting a child (BE-13): the parent types the child's name, so a slip of the finger deletes nothing
+export const deleteChildSchema = z
+  .object({
+    confirmName: z
+      .string({ error: "Type the child's name to confirm" })
+      .trim()
+      .min(1, "Type the child's name to confirm"),
+  })
+  .strict();
+
 export const createChildSchema = z
   .object(childFields)
   .partial()

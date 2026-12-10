@@ -24,6 +24,8 @@ export type PlanRow =
       contentId: string;
       title: string;
       type: "lesson" | "story" | "activity" | "quran_task" | "task" | null;
+      /** The growth domain, as the API names it: the Space home puts the mission on its planet. */
+      domain?: string;
       minutes?: number;
     };
 
@@ -49,6 +51,7 @@ export function planRows(plan: DailyPlan, ayat: SurahNames[]): PlanRow[] {
         contentId: item.contentId,
         title: item.title,
         type: item.type,
+        ...(item.domain ? { domain: item.domain } : {}),
         ...(item.estimatedMinutes ? { minutes: item.estimatedMinutes } : {}),
       });
     }

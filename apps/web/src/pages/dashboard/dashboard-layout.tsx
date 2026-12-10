@@ -1,15 +1,17 @@
 import { Skeleton } from "@tibyan/ui";
-import { useEffect, useId, useState } from "react";
+import { useCallback, useEffect, useId, useState } from "react";
 import {
   Outlet,
   redirect,
   useLoaderData,
   useLocation,
   useNavigation,
+  useRevalidator,
   type LoaderFunctionArgs,
 } from "react-router";
 import { LoadFailed } from "@/components/load-failed";
 import { type ChildDetails, listChildDetails } from "@/features/children/children-api";
+import { useFamilyConsent } from "@/features/consent/use-family-consent";
 import { listNotifications } from "@/features/notifications/notifications-api";
 import { childAge, sortByAge } from "@/features/children/child-profile";
 import { DashboardPlanets, planetPageFor } from "@/features/dashboard/dashboard-planets";
@@ -21,10 +23,16 @@ import { type ApiResult } from "@/lib/api/client";
 import { areaRedirect } from "@/lib/session/area-access";
 import { getSession, useSession } from "@/lib/session/session-store";
 import { useTheme } from "@/lib/theme";
+import { ChoicePopup } from "./consent-parts";
 import { type DashboardContext } from "./dashboard-context";
 
 // The parent dashboard's frame (Figma "Parent Dashboard"): top bar, the children in the sidebar,
-// then the page. Its pages get the children and the chosen child through the outlet context.
+// then the page. Its pages get the children, the chosen child and the family's consent through the
+// outlet context. Until the parent chooses, the consent pop-up ("tibyan v2", section 15) covers
+// the page, except the privacy policy opened from it, whose Back returns to it.
+
+/** The frame's pages that are about the family, not a child. */
+const FAMILY_PAGES = ["/dashboard/add-child", "/dashboard/parent-profile", "/dashboard/privacy"];
 
 type LayoutData = {
   children: ApiResult<ChildDetails[]>;
@@ -66,10 +74,23 @@ export function Component() {
     return { id: kid.id, name: kid.name, details };
   });
 
+  const revalidator = useRevalidator();
+  const reload = useCallback(() => void revalidator.revalidate(), [revalidator]);
+  const consent = useFamilyConsent(kids, reload);
+  // "Review and accept": the pop-up again, over the parent profile.
+  const [reviewing, setReviewing] = useState(false);
+
   const [theme, changeTheme] = useTheme();
   const [menuOpen, setMenuOpen] = useState(false);
   const menuId = useId();
-  const { pathname } = useLocation();
+  const { pathname, state } = useLocation();
+  const path = pathname.replace(/\/$/, "");
+  // The privacy policy is a reading page: no sidebar, and it lays out its own column.
+  const reading = path.endsWith("/dashboard/privacy");
+  const fromChoice = (state as { fromChoice?: boolean } | null)?.fromChoice === true;
+  const unanswered =
+    consent.state.status === "ready" && consent.state.choice.state === "unanswered";
+  const choosing = (unanswered || reviewing) && !(reading && fromChoice);
 
   // A new page closes the phone menu.
   useEffect(() => setMenuOpen(false), [pathname]);
@@ -82,9 +103,10 @@ export function Component() {
   const sidebar = data.children.ok && (
     <ParentSidebar kids={sidebarKids} selectedId={child?.id} onSelect={choose} />
   );
-  // A family with no children sees the empty dashboard (J-01), unless it is adding one.
-  const addingChild = pathname.replace(/\/$/, "").endsWith("/dashboard/add-child");
-  const empty = kids.length === 0 && !addingChild;
+  // A family with no children sees the empty dashboard (J-01) instead of a child's pages. Adding a
+  // child, the parent profile and the privacy policy need no child.
+  const familyPage = FAMILY_PAGES.some((page) => path.endsWith(page));
+  const empty = kids.length === 0 && !familyPage;
   // Each page's own background planets; the empty dashboard has its own (States, section 10).
   const planetPage = data.children.ok && empty ? "empty" : planetPageFor(pathname);
 
@@ -114,7 +136,7 @@ export function Component() {
       </SidebarDrawer>
       <div className="flex flex-1">
         {/* PD/Sidebar: 264px, full height, border/subtle at its end. */}
-        {sidebar && (
+        {sidebar && !reading && (
           <aside className="hidden w-66 shrink-0 border-e border-line bg-surface px-4 py-6 lg:block">
             <div className="sticky top-24">{sidebar}</div>
           </aside>
@@ -122,7 +144,11 @@ export function Component() {
         {/* Main: 32px around (48px below), 32px between blocks. */}
         <main
           aria-busy={isLoading}
-          className="flex min-w-0 flex-1 flex-col gap-8 px-4 pt-6 pb-12 lg:px-8 lg:pt-8"
+          className={
+            reading
+              ? "flex min-w-0 flex-1 flex-col"
+              : "flex min-w-0 flex-1 flex-col gap-8 px-4 pt-6 pb-12 lg:px-8 lg:pt-8"
+          }
         >
           {!data.children.ok && <LoadFailed />}
           {data.children.ok &&
@@ -132,11 +158,31 @@ export function Component() {
               <EmptyDashboard />
             ) : (
               <Outlet
-                context={{ kids, child, selectChild: setSelectedId } satisfies DashboardContext}
+                context={
+                  {
+                    kids,
+                    child,
+                    selectChild: setSelectedId,
+                    consent,
+                    reviewChoice: () => setReviewing(true),
+                  } satisfies DashboardContext
+                }
               />
             ))}
         </main>
       </div>
+      <ChoicePopup
+        open={choosing}
+        onAccept={async () => {
+          const result = await consent.accept();
+          if (result.ok) setReviewing(false);
+          return result;
+        }}
+        onReject={() => {
+          consent.reject();
+          setReviewing(false);
+        }}
+      />
     </div>
   );
 }

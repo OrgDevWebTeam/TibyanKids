@@ -29,7 +29,7 @@ describe("planRows", () => {
     );
     expect(rows.map((row) => row.kind)).toEqual(["content", "ayah"]);
     expect(rows[1]).toMatchObject({ surah: 112, ayah: 2, surahName: { en: "Al-Ikhlas" } });
-    expect(rows[0]).toMatchObject({ title: "Letters", minutes: 10 });
+    expect(rows[0]).toMatchObject({ title: "Letters", domain: "arabic", minutes: 10 });
   });
 
   it("leaves out content that was removed", () => {

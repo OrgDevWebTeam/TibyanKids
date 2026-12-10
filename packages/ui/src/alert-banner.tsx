@@ -61,7 +61,10 @@ export function AlertBanner({ tone = "info", title, children, action }: AlertBan
     >
       <span
         aria-hidden="true"
-        className={cx("grid size-8 shrink-0 place-items-center rounded-full text-ink", style.badge)}
+        className={cx(
+          "grid size-8 shrink-0 place-items-center rounded-full text-on-fill",
+          style.badge,
+        )}
       >
         {style.icon}
       </span>
