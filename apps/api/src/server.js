@@ -4,6 +4,7 @@ import app from "./app.js";
 import config from "./config/env.js";
 import { startRecordingCleanup } from "./utils/recordingRemoval.js";
 import { startDailySummaries } from "./summaries/dailySummaries.js";
+import { startWeeklyInsights } from "./summaries/weeklyInsights.js";
 import { startDailyPlans } from "./planner/dailyPlans.js";
 import { startSessionTimer } from "./quran/quranSessions.js";
 import { startSessionNotes } from "./notes/sessionNotes.js";
@@ -23,6 +24,7 @@ mongoose.connect(config.databaseUrl).then(() => {
   console.log("CONNECTED TO DB ✅");
   startRecordingCleanup();
   startDailySummaries();
+  startWeeklyInsights();
   startDailyPlans();
   startSessionTimer();
   startSessionNotes();

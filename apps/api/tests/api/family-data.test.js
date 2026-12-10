@@ -24,6 +24,7 @@ import DailySummary from "../../src/Models/DailySummary.js";
 import Family from "../../src/Models/Family.js";
 import Notification from "../../src/Models/Notification.js";
 import User from "../../src/Models/User.js";
+import WeeklyInsight from "../../src/Models/WeeklyInsight.js";
 import { CHILD_DATA } from "../../src/privacy/childData.js";
 
 const oid = (id) => new mongoose.Types.ObjectId(id);
@@ -62,6 +63,13 @@ describe("family data: export and deletion (BE-13)", () => {
       expiresAt: new Date(Date.now() + 30 * 86_400_000),
     });
     await DailySummary.collection.insertOne({ childId, note: "synthetic" });
+    await WeeklyInsight.collection.insertOne({
+      childId,
+      familyId: oid(parent.familyId),
+      from: "2026-11-29",
+      to: "2026-12-05",
+      evidenceStatus: "limited",
+    });
     await ConsentRecord.collection.insertOne({ childId, status: "granted" });
     await Notification.collection.insertOne({ userId: oid(parent.userId), childId: null });
 
@@ -99,6 +107,8 @@ describe("family data: export and deletion (BE-13)", () => {
       assert.equal(body.children[0]._id, child.id);
       assert.equal(Object.keys(body.data).length, CHILD_DATA.length);
       assert.equal(body.data.AudioRecording.length, 1);
+      assert.equal(body.data.WeeklyInsight.length, 1);
+      assert.equal(body.data.WeeklyInsight[0].childId, child.id);
       assert.equal(body.notifications.length, 1);
 
       for (const secret of [
@@ -156,6 +166,7 @@ describe("family data: export and deletion (BE-13)", () => {
 
       assert.equal(await Child.countDocuments({ _id: childId }), 0);
       assert.equal(await DailySummary.countDocuments({ childId }), 0);
+      assert.equal(await WeeklyInsight.countDocuments({ childId }), 0);
       assert.equal(await AudioRecording.countDocuments({ childId }), 0);
       assert.equal(await fileExists(storageKey), false);
       assert.equal(await ConsentRecord.countDocuments({ childId }), 1);
@@ -176,6 +187,7 @@ describe("family data: export and deletion (BE-13)", () => {
       assert.equal(res.status, 503);
       assert.equal(await Child.countDocuments({ _id: childId }), 1);
       assert.equal(await DailySummary.countDocuments({ childId }), 1);
+      assert.equal(await WeeklyInsight.countDocuments({ childId }), 1);
       assert.equal(
         await AuditEvent.countDocuments({ action: "child.deleted", targetId: childId }),
         0,
@@ -218,6 +230,7 @@ describe("family data: export and deletion (BE-13)", () => {
       // The other family is untouched
       assert.equal(await Child.countDocuments({ _id: other.childId }), 1);
       assert.equal(await DailySummary.countDocuments({ childId: other.childId }), 1);
+      assert.equal(await WeeklyInsight.countDocuments({ childId: other.childId }), 1);
       assert.equal(await fileExists(other.storageKey), true);
     });
 
