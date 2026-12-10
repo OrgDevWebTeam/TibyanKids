@@ -1,0 +1,24 @@
+import { Router } from "express";
+import authenticate from "../middlewares/authenticate.js";
+import authorize from "../middlewares/authorize.js";
+import loadFamily from "../middlewares/loadFamily.js";
+import validate from "../middlewares/validate.js";
+import { apiLimiter, loginLimiter } from "../middlewares/rateLimiter.js";
+import { deleteFamilySchema } from "../validations/familyValidation.js";
+import { exportFamilyData, deleteFamily } from "../controllers/familyDataController.js";
+
+const router = Router();
+router.use(apiLimiter);
+
+// The parent's own family only: "me" is the family loadFamily finds for the signed-in parent.
+// No route takes a family id, so none can reach another family (SEC-002).
+router.use(authenticate, authorize("parent"), loadFamily);
+
+// BE-13: all the family's data as one file. Audited (family.data_exported).
+router.get("/me/export", exportFamilyData);
+
+// BE-13: delete the account, the family and all the children's data, for good.
+// loginLimiter counts wrong passwords, so the password cannot be guessed here either.
+router.delete("/me", loginLimiter, validate(deleteFamilySchema), deleteFamily);
+
+export default router;

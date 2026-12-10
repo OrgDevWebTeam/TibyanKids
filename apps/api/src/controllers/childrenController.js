@@ -1,6 +1,10 @@
 import Child from "../Models/Child.js";
 import { findMyChild } from "../utils/findMyChild.js";
 import { discardChildPhoto } from "../utils/childPhotos.js";
+import { auditIfOtherFamily } from "../utils/auditCrossFamily.js";
+import { inTransaction } from "../utils/inTransaction.js";
+import { recordAudit } from "../utils/audit.js";
+import { deleteChildData, removeChildFiles } from "../privacy/deleteChildData.js";
 import { discardChildRecordings } from "../utils/recordingRemoval.js";
 import { refreshLearnerProfile } from "../learner/learnerProfile.js";
 
@@ -60,4 +64,44 @@ export async function archiveChild(req, res) {
   await discardChildRecordings(child._id);
 
   res.status(200).json({ status: "success", child });
+}
+
+/**
+ * DELETE /children/:id (BE-13, SEC-015): deletes a child and all their data, for good. Archived
+ * children too. The files go first, because they cannot be part of a transaction: if one cannot be
+ * removed, nothing else is deleted and the parent can try again. Then the records and the audit
+ * event, in one transaction. Only the audit log (ids, no name) and the consent records remain.
+ */
+export async function deleteChild(req, res) {
+  // Not findMyChild: that one leaves out archived children
+  const child = await Child.findOne({
+    _id: { $eq: String(req.params.id) },
+    familyId: req.family._id,
+  });
+  if (!child) {
+    await auditIfOtherFamily(req, req.params.id);
+    return res.status(404).json({ status: "fail", message: "Child not found" });
+  }
+
+  if (req.body.confirmName !== child.name.trim()) {
+    return res.status(400).json({ status: "fail", message: "The name does not match" });
+  }
+
+  if (!(await removeChildFiles(child._id))) {
+    return res
+      .status(503)
+      .json({ status: "fail", message: "Could not delete the recordings, try again" });
+  }
+
+  await inTransaction(async (session) => {
+    await deleteChildData([child._id], session);
+    await recordAudit({
+      actor: req.user,
+      action: "child.deleted",
+      target: { type: "Child", id: child._id },
+      session,
+    });
+  });
+
+  res.status(200).json({ status: "success", message: "Child deleted" });
 }
