@@ -6,9 +6,10 @@ import Content from "../Models/Content.js";
 import DailyPlan from "../Models/DailyPlan.js";
 import LearnerProfile from "../Models/LearnerProfile.js";
 import Progress from "../Models/Progress.js";
-import { rebuildLearnerProfile } from "../learner/learnerProfile.js";
-import { dayOf } from "../summaries/days.js";
-import { planDay } from "./planDay.js";
+import QuranAttempt from "../Models/QuranAttempt.js";
+import { buildProfile, rebuildLearnerProfile } from "../learner/learnerProfile.js";
+import { addDays, dayOf, startOfDay } from "../summaries/days.js";
+import { planDay, weekdayOf } from "./planDay.js";
 
 const HOUR_MS = 60 * 60 * 1000;
 
@@ -54,6 +55,23 @@ async function nextArabicLesson(child, profile, skip) {
   return lesson?._id ?? null;
 }
 
+/** Repeated Quran mistakes from the previous completed week. */
+async function weeklyRepeatedErrors(child, date, timeZone) {
+  const attempts = await QuranAttempt.find({
+    childId: child._id,
+    familyId: child.familyId,
+    createdAt: {
+      $gte: startOfDay(addDays(date, -7), timeZone),
+      $lt: startOfDay(date, timeZone),
+    },
+  })
+    .sort({ createdAt: 1, _id: 1 })
+    .select("surah ayah result.decision result.findings teacherDecision teacherFindings createdAt")
+    .lean();
+
+  return buildProfile(attempts).repeatedErrors;
+}
+
 /** Makes the plan of one child for one day, or gives back the one that exists. */
 export async function planFor(child, { date, timeZone = config.familyTimeZone } = {}) {
   const day = date ?? dayOf(new Date(), timeZone);
@@ -64,11 +82,16 @@ export async function planFor(child, { date, timeZone = config.familyTimeZone } 
     (await LearnerProfile.findOne({ childId: child._id }).lean()) ??
     (await rebuildLearnerProfile(child._id));
   const resume = await lessonInProgress(child._id);
+  const weeklyErrors =
+    weekdayOf(day) === config.weekStartsOn ? await weeklyRepeatedErrors(child, day, timeZone) : [];
   const plan = planDay({
     date: day,
     ageBand: child.ageBand,
     weekStartsOn: config.weekStartsOn,
-    profile,
+    profile: {
+      lastAyah: profile?.lastAyah ?? null,
+      repeatedErrors: weeklyErrors,
+    },
     lessonInProgress: resume,
     nextArabicLesson: await nextArabicLesson(child, profile, resume),
   });
