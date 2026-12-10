@@ -1,8 +1,13 @@
 import { Button, Skeleton } from "@tibyan/ui";
 import { useCallback, useEffect, useState } from "react";
-import { useRevalidator } from "react-router";
+import { useNavigate, useRevalidator } from "react-router";
 import { PageTitle } from "@/components/page-title";
-import { BellIcon, BookOpenIcon, ListChecksIcon } from "@/features/dashboard/dashboard-icons";
+import {
+  BellIcon,
+  BookOpenIcon,
+  ChartColumnIcon,
+  ListChecksIcon,
+} from "@/features/dashboard/dashboard-icons";
 import { appendPage, groupByDay } from "@/features/notifications/inbox";
 import {
   type DailySummary,
@@ -14,13 +19,15 @@ import {
 import { formatDate, plural } from "@/i18n/format";
 import { useI18n } from "@/i18n/locale-data";
 import { getSession } from "@/lib/session/session-store";
+import { useDashboard } from "./dashboard-context";
 
 // Notifications (FE-11, BE-11): Figma "Parent Dashboard", section 13, "Notifications" and
 // "Notifications · Empty". The parent's inbox, newest first, in "Today" and "Past": each child's
 // daily summary (its 3 lines, facts only) and a Quran session that ran out of time. Opening one
 // marks it read (the unread row's tint and dot go). "Mark all as read" marks the loaded ones: the
-// API has no call for all of them. Older pages load on demand. The design's teacher notes, weekly
-// reports and session links come with their APIs.
+// API has no call for all of them. Older pages load on demand. A weekly report's notice (BE-12)
+// opens the child's Weekly reports tab. The design's teacher notes and session links come with
+// their APIs.
 
 const CARD =
   "rounded-card border border-[#eeebf7] bg-surface p-4 shadow-[0_1px_3px_color-mix(in_srgb,var(--tibyan-shadow)_10%,transparent)] dark:border-line sm:p-6";
@@ -52,6 +59,8 @@ export function Component() {
   const { dict, locale } = useI18n();
   const t = dict.notifications;
   const revalidator = useRevalidator();
+  const navigate = useNavigate();
+  const { selectChild } = useDashboard();
   const [state, setState] = useState<State>({ status: "loading" });
   const [busy, setBusy] = useState(false);
 
@@ -75,6 +84,10 @@ export function Component() {
 
   async function open(item: ParentNotification) {
     const session = getSession();
+    if (item.type === "weekly_insight" && item.childId) {
+      selectChild(item.childId);
+      void navigate(`/${locale}/dashboard/weekly`);
+    }
     if (item.read || session.status !== "signed-in") return;
     const result = await markRead(session.token, item.id);
     if (!result.ok) return;
@@ -234,11 +247,14 @@ function NotificationRow({ item, today, summary, onOpen }: RowProps) {
     ? formatDate(locale, created, { timeStyle: "short" })
     : formatDate(locale, created, { day: "numeric", month: "short" });
   const quran = item.type === "quran_session_incomplete";
+  const weekly = item.type === "weekly_insight";
   const description = quran
     ? t.quranIncomplete
-    : summary
-      ? summary.lines.map((line) => line[locale]).join(" · ")
-      : t.dailySummary;
+    : weekly
+      ? t.weeklyInsight
+      : summary
+        ? summary.lines.map((line) => line[locale]).join(" · ")
+        : t.dailySummary;
 
   return (
     <button
@@ -255,7 +271,13 @@ function NotificationRow({ item, today, summary, onOpen }: RowProps) {
           quran ? "bg-[#e3faf0] text-[#1f9968]" : "bg-[rgb(91_46_255/0.12)] text-primary"
         }`}
       >
-        {quran ? <BookOpenIcon className="size-5" /> : <ListChecksIcon className="size-5" />}
+        {quran ? (
+          <BookOpenIcon className="size-5" />
+        ) : weekly ? (
+          <ChartColumnIcon className="size-5" />
+        ) : (
+          <ListChecksIcon className="size-5" />
+        )}
       </span>
       <span className="flex min-w-0 flex-1 flex-col gap-0.5">
         <span className="flex items-baseline gap-2">

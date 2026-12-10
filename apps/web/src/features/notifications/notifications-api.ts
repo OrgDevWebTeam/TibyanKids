@@ -2,9 +2,10 @@ import { type ApiResult, apiRequest } from "@/lib/api/client";
 
 // The parent's inbox and the children's daily summaries (BE-11, FE-11, FR-PAR-004). A summary is
 // made after a day with activity: facts only, as 3 short lines in both languages, never a
-// judgement of the child. Only the fields the screens use.
+// judgement of the child. The inbox also says when a weekly report is ready (BE-12, FE-12). Only
+// the fields the screens use.
 
-export type NotificationType = "daily_summary" | "quran_session_incomplete";
+export type NotificationType = "daily_summary" | "quran_session_incomplete" | "weekly_insight";
 
 /** Text the API writes in both interface languages. */
 export type Words = { ar: string; en: string };

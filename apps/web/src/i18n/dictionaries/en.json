@@ -432,7 +432,8 @@
     "tabs": {
       "home": "Dashboard",
       "tasks": "Family tasks",
-      "growth": "Child growth"
+      "growth": "Child growth",
+      "weekly": "Weekly reports"
     },
     "greeting": {
       "morning": "Good morning, {name}",
@@ -765,6 +766,22 @@
     "loadFailed": "We could not load the growth map.",
     "subtitle": "How {name} is growing over time — not just what they did."
   },
+  "weekly": {
+    "title": "Weekly report",
+    "subtitle": "Insight, not statistics · about 4 minutes",
+    "from": "From",
+    "to": "To",
+    "period": "1 week: {from} to {to}",
+    "summary": "Summary",
+    "progress": "Progress",
+    "consistency": "Consistency",
+    "reinforcement": "Needs reinforcement",
+    "reinforcementHint": "Small, playful practice works best",
+    "actions": "Recommended actions",
+    "pendingTitle": "This week’s report is on its way",
+    "pendingBody": "We need a few more days of activity to write a useful insight",
+    "loadFailed": "We could not load the weekly report."
+  },
   "notifications": {
     "title": "Notifications",
     "unread": {
@@ -784,6 +801,7 @@
     "emptyTitle": "No notifications yet",
     "emptyBody": "Teacher notes, weekly reports and new missions will show up here.",
     "dailySummary": "What your child did that day.",
+    "weeklyInsight": "Open it to read the week’s report.",
     "quranIncomplete": "The 10 minutes ended before the surah was finished. Next time it starts where it stopped.",
     "unreadLabel": "unread",
     "older": "Show older",
