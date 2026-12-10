@@ -9,13 +9,27 @@ export type GrowthCard = (typeof GROWTH_CARDS)[number];
 
 /**
  * color/domain/*: each domain's text and tint, as on the design's chips and icon tiles, and its
- * fill (color/domain/<name>/fill), for the history lines, the legend and the weekly bars.
+ * fill (color/domain/<name>/fill), for the history lines, the legend and the weekly bars. Each has
+ * the design's light and dark value.
  */
-export const GROWTH_COLOURS: Record<GrowthCard, { text: string; tint: string; fill: string }> = {
-  character: { text: "#d46247", tint: "#ffe9e2", fill: "#f04828" },
-  arabic: { text: "#e5a300", tint: "#fff4de", fill: "#e5a300" },
-  future_skills: { text: "#11a56b", tint: "#e3faf0", fill: "#11a56b" },
-  faith: { text: "#853a6b", tint: "#ffe8f7", fill: "#e42374" },
+type Colours = { text: string; tint: string; fill: string };
+export const GROWTH_COLOURS: Record<GrowthCard, { light: Colours; dark: Colours }> = {
+  character: {
+    light: { text: "#d46247", tint: "#ffe9e2", fill: "#f04828" },
+    dark: { text: "#ffb49f", tint: "#5d2215", fill: "#ff7a59" },
+  },
+  arabic: {
+    light: { text: "#e5a300", tint: "#fff4de", fill: "#e5a300" },
+    dark: { text: "#ffdd99", tint: "#604607", fill: "#ffc53d" },
+  },
+  future_skills: {
+    light: { text: "#11a56b", tint: "#e3faf0", fill: "#11a56b" },
+    dark: { text: "#96eabe", tint: "#0a5238", fill: "#71e3ab" },
+  },
+  faith: {
+    light: { text: "#853a6b", tint: "#ffe8f7", fill: "#e42374" },
+    dark: { text: "#ffbbe8", tint: "#60224b", fill: "#ff8ad8" },
+  },
 };
 
 export type GrowthChip = "notAssessed" | "emerging" | "growing" | "strong";

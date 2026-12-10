@@ -197,6 +197,23 @@ test("without a history, the page keeps the domain cards only", async ({ page })
   await expect(page.getByTestId("weekly-bars")).toHaveCount(0);
 });
 
+test("in the dark theme each domain takes the design's dark colours", async ({ page }) => {
+  await page.emulateMedia({ colorScheme: "dark" });
+  await mockParent(page, { ...GROWTH, history: HISTORY });
+  await openGrowth(page);
+
+  const manners = page
+    .getByRole("listitem")
+    .filter({ has: page.getByRole("heading", { name: "Manners" }) });
+  const bar = manners.getByTestId("weekly-bars").locator("span").last();
+  await expect(bar).toHaveCSS("background-color", "rgb(255, 122, 89)");
+  await expect(manners.getByText("Strong")).toHaveCSS("color", "rgb(255, 180, 159)");
+
+  // The theme is the app's own choice: picking light wins over a dark device.
+  await page.getByRole("button", { name: "Dark mode" }).click();
+  await expect(bar).toHaveCSS("background-color", "rgb(240, 72, 40)");
+});
+
 test("in Arabic the chart runs from the right, oldest week first", async ({ page }) => {
   await mockParent(page, { ...GROWTH, history: HISTORY });
   await openGrowth(page, "ar");

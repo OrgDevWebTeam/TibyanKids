@@ -3,6 +3,7 @@ import { type CSSProperties, useCallback, useEffect, useState } from "react";
 import { PageTitle } from "@/components/page-title";
 import {
   BookOpenIcon,
+  CalendarIcon,
   HeartIcon,
   SparklesIcon,
   ZapIcon,
@@ -33,7 +34,14 @@ import { useSelectedChild } from "./dashboard-context";
 // Week 44…") has no text from the API yet.
 
 const SHADOW = "shadow-[0_1px_3px_color-mix(in_srgb,var(--tibyan-shadow)_10%,transparent)]";
-const CARD = `flex flex-col gap-4 rounded-card border border-[#eeebf7] bg-surface p-6 dark:border-line ${SHADOW}`;
+const CARD = `flex flex-col gap-4 rounded-card border border-[#eeebf7] bg-surface p-6 in-data-[theme=dark]:border-line ${SHADOW}`;
+
+// A domain's colours follow the page's theme; domainColours() gives both sets to an element.
+const DOMAIN_LIGHT =
+  "[--growth-fill:var(--growth-fill-light)] [--growth-text:var(--growth-text-light)] [--growth-tint:var(--growth-tint-light)]";
+const DOMAIN_DARK =
+  "in-data-[theme=dark]:[--growth-fill:var(--growth-fill-dark)] in-data-[theme=dark]:[--growth-text:var(--growth-text-dark)] in-data-[theme=dark]:[--growth-tint:var(--growth-tint-dark)]";
+const DOMAIN = `${DOMAIN_LIGHT} ${DOMAIN_DARK}`;
 
 const ICONS = {
   character: HeartIcon,
@@ -42,10 +50,10 @@ const ICONS = {
   faith: SparklesIcon,
 } as const;
 
-/** The chart's drawing box, as on the design: 1062 wide, gridlines 55 apart, level 0 to 5. */
+/** The chart's drawing box, as on the design: 1062 wide, gridlines 55 apart (40 on a phone). */
 const CHART_WIDTH = 1062;
-const PLOT_HEIGHT = 165;
-const GRIDLINES = [0, 55, 110, 165];
+const PLOT_HEIGHT = 220;
+const GRIDLINES = [0, 55, 110, 165, 220];
 
 export function Component() {
   const child = useSelectedChild();
@@ -107,12 +115,12 @@ function ChildGrowth({ childId }: { childId: string }) {
               const chip = growthChip(domain);
               const Icon = ICONS[name];
               return (
-                <li key={name} className={CARD} style={domainColours(name)}>
+                <li key={name} className={`${CARD} ${DOMAIN}`} style={domainColours(name)}>
                   {/* The chip goes under the name when both do not fit on one line. */}
                   <div className="flex flex-wrap items-center gap-3">
                     <span
                       aria-hidden="true"
-                      className="grid size-10 shrink-0 place-items-center rounded-xl bg-[var(--growth-tint)] text-[var(--growth-text)]"
+                      className="grid size-10 shrink-0 place-items-center rounded-xl bg-[var(--growth-tint)] text-[var(--growth-text)] in-data-[theme=dark]:text-[var(--growth-fill)]"
                     >
                       <Icon className="size-5" />
                     </span>
@@ -141,11 +149,14 @@ function ChildGrowth({ childId }: { childId: string }) {
 }
 
 function domainColours(name: (typeof GROWTH_CARDS)[number]): CSSProperties {
-  const colours = GROWTH_COLOURS[name];
+  const { light, dark } = GROWTH_COLOURS[name];
   return {
-    ["--growth-text" as string]: colours.text,
-    ["--growth-tint" as string]: colours.tint,
-    ["--growth-fill" as string]: colours.fill,
+    ["--growth-text-light" as string]: light.text,
+    ["--growth-tint-light" as string]: light.tint,
+    ["--growth-fill-light" as string]: light.fill,
+    ["--growth-text-dark" as string]: dark.text,
+    ["--growth-tint-dark" as string]: dark.tint,
+    ["--growth-fill-dark" as string]: dark.fill,
   };
 }
 
@@ -210,8 +221,8 @@ function GrowthHistory({ history }: { history: GrowthWeek[] }) {
           {GROWTH_CARDS.map((name) => (
             <li key={name} className="flex items-center gap-2">
               <span
-                className="size-2.5 shrink-0 rounded-full"
-                style={{ background: GROWTH_COLOURS[name].fill }}
+                className={`size-2.5 shrink-0 rounded-full bg-[var(--growth-fill)] ${DOMAIN}`}
+                style={domainColours(name)}
               />
               <span className="text-sm leading-5 font-medium text-ink-muted">
                 {t.domains[name]}
@@ -223,15 +234,10 @@ function GrowthHistory({ history }: { history: GrowthWeek[] }) {
 
       <div className="flex flex-col gap-4 sm:flex-row">
         <div className="flex-1">
-          <TextField
-            id="growth-from"
-            label={h.from}
-            value={formatDay(locale, first.from)}
-            readOnly
-          />
+          <DateField id="growth-from" label={h.from} value={formatDay(locale, first.from)} />
         </div>
         <div className="flex-1">
-          <TextField id="growth-to" label={h.to} value={formatDay(locale, last.to)} readOnly />
+          <DateField id="growth-to" label={h.to} value={formatDay(locale, last.to)} />
         </div>
       </div>
       <p className="text-sm leading-5 font-medium text-ink-muted">
@@ -242,7 +248,7 @@ function GrowthHistory({ history }: { history: GrowthWeek[] }) {
 
       {/* The picture; the same numbers are in the table under it for screen readers. */}
       <div aria-hidden="true" data-testid="growth-chart">
-        <div className="relative h-[100px] sm:h-[165px]">
+        <div className="relative h-40 sm:h-[220px]">
           <svg
             viewBox={`0 0 ${CHART_WIDTH} ${PLOT_HEIGHT}`}
             preserveAspectRatio="none"
@@ -270,8 +276,9 @@ function GrowthHistory({ history }: { history: GrowthWeek[] }) {
                     points={run
                       .map((index) => `${along(index) * CHART_WIDTH},${height(weeks[index] ?? 0)}`)
                       .join(" ")}
+                    className={`stroke-[var(--growth-fill)] ${DOMAIN}`}
+                    style={domainColours(name)}
                     fill="none"
-                    stroke={GROWTH_COLOURS[name].fill}
                     strokeWidth={3}
                     strokeLinecap="round"
                     strokeLinejoin="round"
@@ -288,17 +295,17 @@ function GrowthHistory({ history }: { history: GrowthWeek[] }) {
             return dots.map((index) => (
               <span
                 key={`${name}-dot-${index}`}
-                className="absolute size-3 -translate-x-1/2 -translate-y-1/2 rounded-full rtl:translate-x-1/2"
+                className={`absolute size-3 -translate-x-1/2 -translate-y-1/2 rounded-full bg-[var(--growth-fill)] rtl:translate-x-1/2 ${DOMAIN}`}
                 style={{
+                  ...domainColours(name),
                   insetInlineStart: `${along(index) * 100}%`,
                   top: `${(height(weeks[index] ?? 0) / PLOT_HEIGHT) * 100}%`,
-                  background: GROWTH_COLOURS[name].fill,
                 }}
               />
             ));
           })}
         </div>
-        <ol className="mt-8 flex justify-between sm:mt-[63px]">
+        <ol className="mt-2 flex justify-between">
           {history.map((week) => (
             <li key={week.from} className="text-sm leading-5 font-medium text-ink-muted">
               {weekName(week)}
@@ -347,6 +354,22 @@ function GrowthHistory({ history }: { history: GrowthWeek[] }) {
   );
 }
 
+/** The design's date field: 64px tall, with a calendar icon and a violet outline. */
+function DateField({ id, label, value }: { id: string; label: string; value: string }) {
+  return (
+    <div className="relative">
+      <TextField
+        id={id}
+        label={label}
+        value={value}
+        readOnly
+        className="h-16 border-[#9c8eff]! ps-11! in-data-[theme=dark]:border-[#7c5cff]!"
+      />
+      <CalendarIcon className="pointer-events-none absolute start-4 bottom-[22px] size-5 text-primary" />
+    </div>
+  );
+}
+
 /** One bar a week, oldest first: its height is the week's level; a week without one is a stub. */
 function WeeklyBars({ levels }: { levels: (number | null)[] }) {
   return (
@@ -357,7 +380,7 @@ function WeeklyBars({ levels }: { levels: (number | null)[] }) {
           data-level={level ?? "none"}
           className={
             level === null
-              ? "h-1 flex-1 rounded-[4px] bg-[var(--growth-tint)] dark:bg-line"
+              ? "h-1 flex-1 rounded-[4px] bg-[var(--growth-tint)] in-data-[theme=dark]:bg-line"
               : "flex-1 rounded-[4px] bg-[var(--growth-fill)]"
           }
           style={
