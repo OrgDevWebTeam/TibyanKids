@@ -306,7 +306,25 @@
     "didIt": "لقد فعلتها!",
     "later": "لاحقًا",
     "complete": "أنهيت الدرس!",
-    "backToSpace": "العودة إلى الفضاء"
+    "backToSpace": "العودة إلى الفضاء",
+    "manners": {
+      "planet": "كوكب الأخلاق",
+      "plate": "كوكب الأخلاق · {title}",
+      "home": "البيت",
+      "progress": "تقدّم المهمة",
+      "hi": "أهلًا يا {name}!",
+      "letsStart": "هيا نبدأ رحلة التعلّم في كوكب الأخلاق!",
+      "welcomeBack": "أهلًا بعودتك يا {name}!",
+      "stoppedAt": "توقفت عند الخطوة {step}. هل نكمل؟",
+      "continue": "تابع",
+      "startOver": "ابدأ من جديد",
+      "leaveTitle": "هل تريد مغادرة كوكب الأخلاق؟",
+      "leaveBody": "لا تقلق يا {name}، حفظتُ تقدّمك. ارجع متى شئت!",
+      "stay": "ابقَ هنا",
+      "goHome": "اذهب للبيت",
+      "excellent": "ممتاز!",
+      "nextPlanet": "انتقل إلى الكوكب التالي"
+    }
   },
   "spaceHome": {
     "greeting": "أهلًا {name}",

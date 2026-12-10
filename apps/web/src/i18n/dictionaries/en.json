@@ -306,7 +306,25 @@
     "didIt": "I did it!",
     "later": "Do it later",
     "complete": "Lesson complete!",
-    "backToSpace": "Back to space"
+    "backToSpace": "Back to space",
+    "manners": {
+      "planet": "Manners planet",
+      "plate": "Manners planet · {title}",
+      "home": "Home",
+      "progress": "Mission progress",
+      "hi": "Hi {name}!",
+      "letsStart": "Let’s start learning on the Manners planet!",
+      "welcomeBack": "Welcome back, {name}!",
+      "stoppedAt": "You stopped at step {step}. Shall we carry on?",
+      "continue": "Continue",
+      "startOver": "Start over",
+      "leaveTitle": "Do you want to leave the Manners planet?",
+      "leaveBody": "Don’t worry, {name}, I saved your progress. Come back any time!",
+      "stay": "Stay here",
+      "goHome": "Go home",
+      "excellent": "Excellent!",
+      "nextPlanet": "Go to the next planet"
+    }
   },
   "spaceHome": {
     "greeting": "Hi {name}",
