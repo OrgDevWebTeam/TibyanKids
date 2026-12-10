@@ -16,3 +16,5 @@ a4e1c7a0abe54a9858030cd19fde16f38655dd38:apps/api/tests/helpers/api.js:generic-a
 # feat/web-kids-app (#151), not a credential. The constant is renamed in a later commit, so the
 # squashed commit on main does not match the rule.
 162b736d41c306f435e4fd1bbcc2b77842ac68cf:apps/web/src/features/pet/pet-choice.ts:generic-api-key:43
+# False positive: PETS_STORAGE_KEY is a browser storage key name, not a secret
+162b736d41c306f435e4fd1bbcc2b77842ac68cf:apps/web/src/features/pet/pet-choice.ts:generic-api-key:43
