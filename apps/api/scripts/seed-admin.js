@@ -1,0 +1,51 @@
+import mongoose from "mongoose";
+import bcrypt from "bcrypt";
+import config from "../src/config/env.js";
+import User from "../src/Models/User.js";
+
+async function seedAdmin() {
+  if (config.nodeEnv !== "development") {
+    throw new Error("This script is only allowed in development.");
+  }
+
+  const localDatabase = /^mongodb:\/\/(?:[^@/]+@)?(?:localhost|127\.0\.0\.1)(?::\d+)?\//i;
+
+  if (!localDatabase.test(config.databaseUrl)) {
+    throw new Error("Only a local database is allowed.");
+  }
+
+  const email = process.env.ADMIN_EMAIL?.trim().toLowerCase();
+  const password = process.env.ADMIN_PASSWORD;
+
+  if (!email || !password || password.length < 12) {
+    throw new Error("Set ADMIN_EMAIL and ADMIN_PASSWORD (at least 12 characters).");
+  }
+
+  await mongoose.connect(config.databaseUrl);
+
+  const existing = await User.findOne({ email });
+
+  if (existing) {
+    throw new Error("An account with this email already exists.");
+  }
+
+  await User.create({
+    name: "Local Platform Admin",
+    email,
+    passwordHash: await bcrypt.hash(password, 10),
+    role: "platform_admin",
+    status: "active",
+    emailVerifiedAt: new Date(),
+  });
+
+  console.log(`Local platform admin created: ${email}`);
+}
+
+try {
+  await seedAdmin();
+} catch (error) {
+  console.error(error.message);
+  process.exitCode = 1;
+} finally {
+  await mongoose.disconnect();
+}

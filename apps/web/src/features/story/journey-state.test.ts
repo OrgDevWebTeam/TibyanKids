@@ -75,6 +75,12 @@ describe("journeyReducer", () => {
     expect(complete.screen).toBe("complete");
     expect(journeyReducer(complete, { type: "next" }).screen).toBe("complete");
   });
+
+  it("starts over from the story, forgetting the choice", () => {
+    const atActivity = run([{ type: "next" }, { type: "choose", choice: 2 }, { type: "next" }]);
+    expect(journeyReducer(atActivity, { type: "restart" })).toEqual(startJourney(true));
+    expect(journeyReducer(run([], false), { type: "restart" }).hasChallenge).toBe(false);
+  });
 });
 
 describe("stepState", () => {

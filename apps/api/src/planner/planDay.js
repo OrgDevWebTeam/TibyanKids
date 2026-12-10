@@ -4,7 +4,7 @@
 import { AYAT } from "../quran/referenceAyat.js";
 
 // Raised whenever a rule changes, so an old plan can be told apart from a new one
-export const RULES_VERSION = 1;
+export const RULES_VERSION = 3;
 
 export const RULES = Object.freeze({
   RESUME_LESSON: "resume_lesson",
@@ -12,6 +12,10 @@ export const RULES = Object.freeze({
   CONTINUE_QURAN: "continue_quran",
   NEXT_ARABIC: "next_arabic",
 });
+
+// The most items in one day, by age band (ADR-0008 §2): a younger child gets a shorter day. The
+// items keep their order, so the first rules win. Values proposed, to confirm with Mohammad and Ola.
+export const MAX_ITEMS_BY_AGE_BAND = Object.freeze({ "6-8": 2, "9-11": 3, "12-14": 4 });
 
 /** The day of the week of a YYYY-MM-DD day: 0 = Sunday ... 6 = Saturday. */
 export const weekdayOf = (date) => new Date(`${date}T00:00:00Z`).getUTCDay();
@@ -49,7 +53,7 @@ export function ayahToReview(repeatedErrors = []) {
 }
 
 /**
- * The plan of one day, in this order:
+ * The plan of one day, in this order, cut to the age band's number of items:
  *   1. resume_lesson   a lesson the child started and has not finished
  *   2. review_errors   on the first day of the week, the ayah with the most repeated mistakes
  *   3. continue_quran  the next ayah (see nextAyah)
@@ -57,6 +61,7 @@ export function ayahToReview(repeatedErrors = []) {
  *
  * @param {object} input
  * @param {string} input.date                 YYYY-MM-DD, the family's day
+ * @param {"6-8"|"9-11"|"12-14"} input.ageBand  The child's age band
  * @param {number} input.weekStartsOn         0 = Sunday ... 6 = Saturday
  * @param {object|null} input.profile         The learner profile (BE-03): lastAyah, repeatedErrors
  * @param {string|null} input.lessonInProgress  The content id of an unfinished lesson
@@ -64,12 +69,15 @@ export function ayahToReview(repeatedErrors = []) {
  */
 export function planDay({
   date,
+  ageBand,
   weekStartsOn,
   profile,
   lessonInProgress = null,
   nextArabicLesson = null,
   ayat = AYAT,
 }) {
+  const maxItems = MAX_ITEMS_BY_AGE_BAND[ageBand];
+  if (!maxItems) throw new TypeError(`Unknown age band: ${ageBand}`);
   const items = [];
 
   if (lessonInProgress) items.push(contentItem(RULES.RESUME_LESSON, lessonInProgress));
@@ -87,5 +95,5 @@ export function planDay({
     items.push(contentItem(RULES.NEXT_ARABIC, nextArabicLesson));
   }
 
-  return { date, rulesVersion: RULES_VERSION, items };
+  return { date, rulesVersion: RULES_VERSION, items: items.slice(0, maxItems) };
 }

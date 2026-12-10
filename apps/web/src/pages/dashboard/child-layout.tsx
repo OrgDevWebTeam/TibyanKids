@@ -8,8 +8,7 @@ import { useDashboard, useSelectedChild } from "./dashboard-context";
 
 // The chosen child above the child's pages, with tabs between them (Figma "Parent Dashboard":
 // Child context). "Enter child interface" opens the child's PIN screen on the profile picker
-// (FE-06). "Week 12 of the journey", and the Weekly reports and Quran progress tabs, come with
-// their APIs.
+// (FE-06). "Week 12 of the journey", and the Quran progress tab, come with their APIs.
 
 export function Component() {
   const { dict, locale } = useI18n();
@@ -48,6 +47,7 @@ export function Component() {
             <Tab to={base} end label={t.tabs.home} />
             <Tab to={`${base}/growth`} label={t.tabs.growth} />
             <Tab to={`${base}/tasks`} label={t.tabs.tasks} />
+            <Tab to={`${base}/weekly`} label={t.tabs.weekly} />
           </ul>
         </nav>
       </section>

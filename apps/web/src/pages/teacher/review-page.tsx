@@ -3,12 +3,7 @@ import { useEffect, useId, useRef, useState } from "react";
 import { Link, useLoaderData, useLocation, useNavigate } from "react-router";
 import { LoadFailed } from "@/components/load-failed";
 import { PageTitle } from "@/components/page-title";
-import {
-  ArrowBackIcon,
-  CircleAlertIcon,
-  PauseIcon,
-  PlayIcon,
-} from "@/features/dashboard/dashboard-icons";
+import { ArrowBackIcon, PauseIcon, PlayIcon } from "@/features/dashboard/dashboard-icons";
 import { FOCUS_RING } from "@/features/dashboard/parent-frame";
 import { type Ayah, listAyat } from "@/features/quran/quran-api";
 import { fill, happenedAt, isolate } from "@/features/sessions/session-format";
@@ -135,20 +130,10 @@ export function Component() {
       </div>
 
       <div className="flex max-w-[760px] flex-col gap-6">
-        {/* Alert · Warning: why the recording is here. The tint has no dark value in the design
-            system, so in the dark scene its text keeps the light theme’s ink. */}
-        <div className="flex items-start gap-3 rounded-control border border-s-4 border-warning-fill bg-warning-tint p-4 text-ink in-data-[theme=dark]:text-[#1a1238]">
-          <span
-            aria-hidden="true"
-            className="grid size-8 shrink-0 place-items-center rounded-full bg-warning-fill text-ink in-data-[theme=dark]:text-[#1a1238]"
-          >
-            <CircleAlertIcon className="size-5" />
-          </span>
-          <div className="flex flex-col gap-0.5">
-            <p className="leading-5 font-bold text-warning">{t.aiTitle}</p>
-            <p className="leading-6 font-medium">{fill(t.aiBody, { child: isolate(name) })}</p>
-          </div>
-        </div>
+        {/* Alert · Warning: why the recording is here. */}
+        <AlertBanner tone="warning" title={t.aiTitle}>
+          <p className="leading-6 font-medium">{fill(t.aiBody, { child: isolate(name) })}</p>
+        </AlertBanner>
 
         <section aria-labelledby="listen" className={TEACHER_CARD}>
           <h2 id="listen" className="leading-6 font-bold text-ink">

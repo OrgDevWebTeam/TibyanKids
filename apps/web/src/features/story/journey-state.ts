@@ -27,7 +27,9 @@ export type JourneyAction =
   | { type: "choose"; choice: number }
   | { type: "complete-started" }
   | { type: "complete-succeeded"; mission?: AssignedMission }
-  | { type: "complete-failed" };
+  | { type: "complete-failed" }
+  // "Start over" (the Manners planet's welcome back): the journey from its first step again.
+  | { type: "restart" };
 
 export function startJourney(hasChallenge: boolean): JourneyState {
   return { screen: "story", hasChallenge, completing: false, completeFailed: false };
@@ -64,6 +66,8 @@ export function journeyReducer(state: JourneyState, action: JourneyAction): Jour
       return state.screen === "activity"
         ? { ...state, completing: false, completeFailed: true }
         : state;
+    case "restart":
+      return startJourney(state.hasChallenge);
   }
 }
 

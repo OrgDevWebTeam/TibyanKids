@@ -15,6 +15,7 @@ import recordingRoutes from "./routes/recordingRoutes.js";
 import quranRoutes from "./routes/quranRoutes.js";
 import notificationRoutes from "./routes/notificationRoutes.js";
 import teacherRoutes from "./routes/teacherRoutes.js";
+import familyRoutes from "./routes/familyRoutes.js";
 import { createAiClient } from "./ai/aiClient.js";
 import noStore from "./middlewares/noStore.js";
 
@@ -54,6 +55,7 @@ app.use("/api/v1/recordings", recordingRoutes);
 app.use("/api/v1/quran", quranRoutes);
 app.use("/api/v1/notifications", notificationRoutes);
 app.use("/api/v1/teacher", teacherRoutes);
+app.use("/api/v1/families", familyRoutes);
 
 app.use((req, res) => {
   res.status(404).json({ message: "Route not found" });

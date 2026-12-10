@@ -1,7 +1,8 @@
 # ADR-0011: whisper-quran decides recitation, at a 0.95 confidence threshold (OD-02)
 
-- Status: Accepted (Qussai, AI lead, 2026-11-24). The target numbers it was measured against are
-  the B.8 starting targets and wait for Mohammad's approval.
+- Status: Accepted (Qussai, AI lead, 2026-11-24). Updated 2026-12-08 (AI-05): muaalem's
+  pronunciation findings send an accepted ayah to the teacher, see "Week 6 update". The target
+  numbers it was measured against are the B.8 starting targets and wait for Mohammad's approval.
 - Decides: OD-02, "the main model and the first confidence threshold", due in week 4.
 - Context: Two recitation models run on every ayah: `quran-muaalem` listens to sounds (letters,
   vowels, tajweed) and `whisper-quran` writes down words (skipped, different or extra words). Until
@@ -46,7 +47,7 @@ starting targets (false reject ≤ 0.05, false accept on memorization ≤ 0.15, 
 - **Pronunciation errors are missed more often.** whisper-quran catches a wrong vowel or letter only
   when it changes the word: 0.20-0.30 of the recordings with a pronunciation error were accepted at
   intermediate. This was accepted for now; bringing back muaalem's pronunciation findings is week
-  6 (report §9, question 4).
+  6 (report §9, question 4). Done in week 6, see "Week 6 update".
 - **The teacher reviews about 4 ayat in 10**, and most ayat of the youngest children (0.53 on test,
   0.92 on the one dev child aged 6-8).
 - **`ERR_TECH_MODELS_DISAGREE` no longer comes from the service**, only from the evaluation.
@@ -54,6 +55,20 @@ starting targets (false reject ≤ 0.05, false accept on memorization ≤ 0.15, 
   muaalem no longer decides (report §9, question 6).
 - The 25-reference-recording check and the HTTP check give the same answers as before: their
   findings are either confidence 0.0 or always-uncertain codes.
+
+## Week 6 update (AI-05, 2026-12-08)
+
+Evidence: [the week 6 report](../ai/week-6-report.md) §3-§5. No fine-tune (the train split is
+empty); whisper-quran stays the main model at 0.95.
+
+- **New rule, policy v1:** at intermediate and advanced, an ayah whisper-quran accepted becomes
+  `uncertain` when quran-muaalem finds an approved pronunciation error at or above the threshold
+  (`check_pronunciation()` in `app/policy.py`). muaalem never stops a child by itself, and beginner
+  does not change.
+- **Why:** on dev at intermediate it let through 3 of 28 pronunciation errors instead of 7, with no
+  more false rejects; on the one test run, 0 of 10 instead of 3. More ayat go to the teacher: dev
+  0.42 → 0.47, test 0.28 → 0.33 at intermediate.
+- `error` instead of `uncertain` was rejected: it stopped 2 more correct children on dev.
 
 ## How to measure again
 

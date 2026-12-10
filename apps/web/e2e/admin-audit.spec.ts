@@ -1,0 +1,165 @@
+import { test, expect, type Page, type Route } from "@playwright/test";
+
+// The audit log (FE-14) with synthetic data: the API answers are mocked, so every state of the
+// Figma section (Default, Event detail, Export, Large result set, Empty, Error, No permission)
+// can be shown without a real platform admin or thousands of events.
+
+const ADMIN = { token: "e2e-admin-token", user: { id: "e2e-admin-0001", role: "platform_admin" } };
+
+const EVENTS = [
+  {
+    _id: "aud00000000000000000a001",
+    actorId: "e2e-admin-0001",
+    actorRole: "platform_admin",
+    action: "role.changed",
+    result: "success",
+    targetType: "User",
+    targetId: "user0000000000000000b001",
+    meta: { fromRole: "parent", toRole: "teacher", requestId: "req-e2e-1" },
+    createdAt: "2026-12-06T08:42:08.000Z",
+  },
+  {
+    _id: "aud00000000000000000a002",
+    actorId: "user0000000000000000b002",
+    actorRole: "parent",
+    action: "access.denied",
+    result: "denied",
+    targetType: "Child",
+    targetId: "child000000000000000c001",
+    createdAt: "2026-12-06T07:10:00.000Z",
+  },
+];
+
+type Answer = { status: number; body?: unknown };
+
+/** Answers the audit list with `answer` and keeps the addresses the page asked for. */
+async function mockAudit(page: Page, answer: (url: URL) => Answer) {
+  const asked: URL[] = [];
+  await page.route("**/api/v1/admin/audit-events?**", (route: Route) => {
+    const url = new URL(route.request().url());
+    asked.push(url);
+    const { status, body } = answer(url);
+    return route.fulfill({ status, json: body ?? { status: "error" } });
+  });
+  return asked;
+}
+
+function list(total: number, items = EVENTS, page = 1, limit = 20) {
+  return {
+    status: 200,
+    body: { status: "success", total, page, pages: Math.ceil(total / limit), items },
+  };
+}
+
+/** Signs the synthetic admin in through the dev session page, which then opens the audit log. */
+async function signInAsAdmin(page: Page) {
+  await page.route("**/api/v1/auth/login", (route) =>
+    route.fulfill({ status: 200, json: { status: "success", ...ADMIN } }),
+  );
+  await page.goto("/en/dev/session");
+  await page.getByRole("textbox").fill("e2e-admin");
+  await page.getByRole("button", { name: "Start session" }).click();
+  await expect(page).toHaveURL(/\/en\/admin\/audit/);
+  // The address changes a moment before the page shows: wait for the page itself.
+  await expect(page.getByRole("heading", { name: "Audit log", exact: true })).toBeVisible();
+}
+
+test("lists the events and filters them by result", async ({ page }) => {
+  const asked = await mockAudit(page, (url) =>
+    url.searchParams.get("result") === "denied" ? list(1, [EVENTS[1]!]) : list(2),
+  );
+  await signInAsAdmin(page);
+
+  await expect(page.getByRole("heading", { name: "Audit log" })).toBeVisible();
+  await expect(page.getByText("2 events · last 7 days")).toBeVisible();
+  await expect(page.getByRole("row")).toHaveCount(3);
+  await expect(page.getByRole("table").getByText("Role change")).toBeVisible();
+  await expect(page.getByText("Showing 1–2 of 2")).toBeVisible();
+
+  await page.getByLabel("Result").selectOption("denied");
+  await expect(page).toHaveURL(/result=denied/);
+  await expect(page.getByRole("row")).toHaveCount(2);
+  expect(asked.at(-1)?.searchParams.get("result")).toBe("denied");
+  expect(asked.at(-1)?.searchParams.get("from")).toBeTruthy();
+});
+
+test("opens an event in a read-only sheet", async ({ page }) => {
+  await mockAudit(page, () => list(2));
+  await signInAsAdmin(page);
+
+  await page.getByRole("button", { name: "View details" }).first().click();
+  const sheet = page.getByRole("dialog", { name: "aud00000000000000000a001" });
+  await expect(sheet).toBeVisible();
+  await expect(sheet.getByText("Parent → Teacher")).toBeVisible();
+  await expect(sheet.getByText("req-e2e-1")).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(sheet).toBeHidden();
+});
+
+test("warns about a large result set and exports the newest 5,000 as CSV", async ({ page }) => {
+  await mockAudit(page, () => list(48210));
+  await page.route("**/api/v1/admin/audit-events/export?**", (route) =>
+    route.fulfill({
+      status: 200,
+      body: "createdAt,action,result,actorId,actorRole,targetType,targetId,meta\n",
+      headers: {
+        "Content-Type": "text/csv",
+        "Content-Disposition": 'attachment; filename="audit-events-2026-12-06.csv"',
+        "X-Export-Truncated": "true",
+      },
+    }),
+  );
+  await signInAsAdmin(page);
+
+  await expect(page.getByText("Large result set")).toBeVisible();
+  await page.getByRole("button", { name: "Export", exact: true }).click();
+  const dialog = page.getByRole("dialog", { name: "Export 5,000 events?" });
+  await expect(dialog.getByText("This is a large export")).toBeVisible();
+
+  const download = page.waitForEvent("download");
+  await dialog.getByRole("button", { name: "Export 5,000 events" }).click();
+  expect((await download).suggestedFilename()).toBe("audit-events-2026-12-06.csv");
+  await expect(dialog).toBeHidden();
+});
+
+test("says when no events match and clears the filters", async ({ page }) => {
+  await mockAudit(page, (url) => (url.searchParams.get("action") ? list(0, []) : list(2)));
+  await signInAsAdmin(page);
+
+  await page.getByLabel("Event type").selectOption("consent.withdrawn");
+  await expect(page.getByRole("heading", { name: "No events match these filters" })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Export", exact: true })).toBeDisabled();
+  await page.getByRole("button", { name: "Clear filters" }).click();
+  await expect(page).toHaveURL(/\/admin\/audit$/);
+  await expect(page.getByText("Showing 1–2 of 2")).toBeVisible();
+});
+
+test("offers to try again when the log does not load", async ({ page }) => {
+  let calls = 0;
+  await mockAudit(page, () => (++calls === 1 ? { status: 500 } : list(2)));
+  await signInAsAdmin(page);
+
+  await expect(page.getByText("Couldn't load audit events")).toBeVisible();
+  await page.getByRole("button", { name: "Try again" }).click();
+  await expect(page.getByText("Showing 1–2 of 2")).toBeVisible();
+});
+
+test("explains when the account may not read the log", async ({ page }) => {
+  await mockAudit(page, () => ({ status: 403 }));
+  await signInAsAdmin(page);
+
+  await expect(
+    page.getByRole("heading", { name: "The full audit log is limited to Platform Admins" }),
+  ).toBeVisible();
+  await expect(page.getByRole("button", { name: "Export", exact: true })).toBeDisabled();
+});
+
+test("reads right to left in Arabic", async ({ page }) => {
+  await mockAudit(page, () => list(2));
+  await signInAsAdmin(page);
+  await page.getByRole("link", { name: "العربية" }).first().click();
+
+  await expect(page).toHaveURL(/\/ar\/admin\/audit/);
+  await expect(page.locator("html")).toHaveAttribute("dir", "rtl");
+  await expect(page.getByRole("heading", { name: "سجل التدقيق" })).toBeVisible();
+});

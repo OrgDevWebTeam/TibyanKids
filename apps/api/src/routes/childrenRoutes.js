@@ -8,6 +8,7 @@ import {
   createChildSchema,
   updateChildSchema,
   childPinSchema,
+  deleteChildSchema,
 } from "../validations/childValidation.js";
 import {
   createChild,
@@ -15,6 +16,7 @@ import {
   getChild,
   updateChild,
   archiveChild,
+  deleteChild,
 } from "../controllers/childrenController.js";
 import { apiLimiter, uploadLimiter } from "../middlewares/rateLimiter.js";
 import audioUpload from "../middlewares/audioUpload.js";
@@ -56,6 +58,12 @@ import {
   placementAnswersSchema,
 } from "../validations/placementValidation.js";
 import { listChildSummaries } from "../controllers/notificationController.js";
+
+import {
+  getWeeklyInsight,
+  listWeeklyInsightHistory,
+} from "../controllers/weeklyInsightController.js";
+
 import { getLearnerProfile } from "../controllers/learnerController.js";
 import { getToday } from "../controllers/plannerController.js";
 import {
@@ -85,6 +93,8 @@ router.get("/", listChildren);
 router.get("/:id", getChild);
 router.patch("/:id", validate(updateChildSchema), updateChild);
 router.patch("/:id/archive", archiveChild);
+// BE-13: delete a child and all their data, for good
+router.delete("/:id", validate(deleteChildSchema), deleteChild);
 // The Growth Map of one child (API-004)
 router.get("/:id/growth", getGrowth);
 // The family loop: tasks, a parent's observation, the child's reflection (FR-FAM-001 to FR-FAM-003, API-005)
@@ -140,6 +150,9 @@ router.post(
 router.post("/:id/arabic/meanings/:code/answer", validate(arabicMeaningSchema), answerMeaning);
 // The child's daily summaries (BE-11, FR-PAR-004)
 router.get("/:id/summaries", listChildSummaries);
+
+router.get("/:id/insights/weekly", getWeeklyInsight);
+router.get("/:id/insights/weekly/history", listWeeklyInsightHistory);
 // The placement test: one per track, for the child's age band (BE-05)
 router.get("/:id/placement", getPlacements);
 router.post("/:id/placement", validate(startPlacementSchema), startPlacement);

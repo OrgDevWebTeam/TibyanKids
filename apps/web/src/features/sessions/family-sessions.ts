@@ -34,8 +34,8 @@ export type ChildAnswers = {
 const DEFAULT_MINUTES = 30;
 
 /**
- * Puts the children's answers together, or says why it cannot. A child the API refuses (403: an
- * archived child) or no longer finds (404) simply has no teachers or lessons; any other failure
+ * Puts the children's answers together, or says why it cannot. A child the API refuses (403: no
+ * active consent) or no longer finds (404) simply has no teachers or lessons; any other failure
  * fails the page, so it never shows a part of the family as the whole.
  */
 export function mergeFamily(answers: ChildAnswers[]): FamilySessions | undefined {

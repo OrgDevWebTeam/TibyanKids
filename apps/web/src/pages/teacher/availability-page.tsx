@@ -288,7 +288,8 @@ function AvailabilityEditor({
         <p className="text-sm leading-[22px] font-medium text-ink-muted">{t.help}</p>
 
         <div className="overflow-x-auto">
-          <table className="w-full min-w-[760px] table-fixed border-separate border-spacing-2">
+          {/* Tablet (Size Small): the week fits without scrolling and the cells show only their icon. */}
+          <table className="w-full min-w-[760px] table-fixed border-separate border-spacing-2 lg:min-w-0">
             <thead>
               <tr>
                 <th scope="col" className="w-22">
@@ -347,13 +348,17 @@ function AvailabilityEditor({
                           {state === "available" && (
                             <>
                               <CheckIcon className="size-4 shrink-0" />
-                              <span aria-hidden="true">{t.available}</span>
+                              <span aria-hidden="true" className="lg:max-xl:hidden">
+                                {t.available}
+                              </span>
                             </>
                           )}
                           {state === "booked" && (
                             <>
                               <LockIcon className="size-4 shrink-0" />
-                              <span aria-hidden="true">{t.booked}</span>
+                              <span aria-hidden="true" className="lg:max-xl:hidden">
+                                {t.booked}
+                              </span>
                             </>
                           )}
                         </button>
@@ -378,7 +383,7 @@ function AvailabilityEditor({
           )}
           {changes === 0 && savedAt ? (
             // Button · Save availability, Saved: a success fill with a check until the next change.
-            <p className="inline-flex min-h-control items-center gap-2 rounded-button bg-success-fill px-6 leading-button font-bold text-ink">
+            <p className="inline-flex min-h-control items-center gap-2 rounded-button bg-success-fill px-6 leading-button font-bold text-on-fill">
               <CheckIcon className="size-5" />
               {t.saved}
             </p>

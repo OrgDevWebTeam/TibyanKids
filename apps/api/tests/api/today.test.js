@@ -1,4 +1,6 @@
 // The child's day (BE-04): GET /children/:id/today and the job that makes the plans
+
+import { addDays, startOfDay } from "../../src/summaries/days.js";
 import { describe, it, before, after, beforeEach } from "node:test";
 import assert from "node:assert/strict";
 import { randomUUID } from "node:crypto";
@@ -12,6 +14,7 @@ import Progress from "../../src/Models/Progress.js";
 import QuranAttempt from "../../src/Models/QuranAttempt.js";
 import { makeDailyPlans, planFor } from "../../src/planner/dailyPlans.js";
 import { AYAT } from "../../src/quran/referenceAyat.js";
+const { default: config } = await import("../../src/config/env.js");
 
 const oid = () => new mongoose.Types.ObjectId();
 
@@ -77,7 +80,7 @@ describe("the child's day (BE-04)", () => {
   it("a new child starts at the first ayah, and the plan says why", async () => {
     const { status, json } = await today(parent);
     assert.equal(status, 200);
-    assert.equal(json.plan.rulesVersion, 1);
+    assert.equal(json.plan.rulesVersion, 3);
     assert.deepEqual(json.plan.items, [
       {
         kind: "ayah",
@@ -134,6 +137,93 @@ describe("the child's day (BE-04)", () => {
     const { json } = await today(parent);
     const quran = json.plan.items.find((item) => item.reasonRule === "continue_quran");
     assert.deepEqual([quran.surah, quran.ayah], [AYAT[3].surah, AYAT[3].ayah]);
+  });
+
+  it("reviews repeated mistakes from the previous week only", async () => {
+    const date = addDays("2026-12-06", config.weekStartsOn);
+    const timeZone = "Asia/Amman";
+    const from = startOfDay(addDays(date, -7), timeZone);
+    const to = startOfDay(date, timeZone);
+
+    const attempt = (ayah, createdAt, decision = "error", teacherDecision = null) => ({
+      familyId: child.familyId,
+      childId: child._id,
+      clientAttemptId: randomUUID(),
+      surah: 1,
+      ayah,
+      result: {
+        decision,
+        findings: [
+          {
+            wordIndex: 0,
+            code: "wrong_word",
+            category: "recitation",
+          },
+        ],
+      },
+      teacherDecision,
+      createdAt,
+    });
+
+    await QuranAttempt.collection.insertMany([
+      // Older mistakes must not influence the weekly review.
+      attempt(5, new Date(from.getTime() - 3000)),
+      attempt(5, new Date(from.getTime() - 2000)),
+      attempt(5, new Date(from.getTime() - 1000)),
+
+      // Valid repeated mistakes in the previous week.
+      attempt(3, from),
+      attempt(3, new Date(from.getTime() + 1000)),
+
+      // Uncertain results are not confirmed mistakes.
+      attempt(4, new Date(from.getTime() + 2000), "uncertain"),
+      attempt(4, new Date(from.getTime() + 3000), "uncertain"),
+
+      // Teacher decisions override AI errors.
+      attempt(4, new Date(from.getTime() + 4000), "error", "accepted"),
+      attempt(4, new Date(from.getTime() + 5000), "error", "accepted"),
+
+      // Poor audio must not count.
+      attempt(4, new Date(from.getTime() + 6000), "error", "poor_audio"),
+      attempt(4, new Date(from.getTime() + 7000), "error", "poor_audio"),
+
+      // Attempts in the new week must not count.
+      attempt(6, to),
+      attempt(6, new Date(to.getTime() + 1000)),
+      attempt(6, new Date(to.getTime() + 2000)),
+    ]);
+
+    const plan = await planFor(child, { date, timeZone });
+    const review = plan.items.find((item) => item.reasonRule === "review_errors");
+
+    assert.ok(review);
+    assert.equal(review.surah, 1);
+    assert.equal(review.ayah, 3);
+    assert.equal(plan.rulesVersion, 3);
+  });
+
+  it("does not review old mistakes when the previous week has no attempts", async () => {
+    const date = addDays("2026-12-06", config.weekStartsOn);
+    const timeZone = "Asia/Amman";
+
+    await LearnerProfile.create({
+      familyId: child.familyId,
+      childId: child._id,
+      repeatedErrors: [
+        {
+          surah: 1,
+          ayah: 5,
+          wordIndex: 0,
+          code: "wrong_word",
+          count: 5,
+          lastAt: startOfDay(addDays(date, -10), timeZone),
+        },
+      ],
+    });
+
+    const plan = await planFor(child, { date, timeZone });
+
+    assert.ok(!plan.items.some((item) => item.reasonRule === "review_errors"));
   });
 
   it("is made once a day and then kept, even when asked at the same moment", async () => {

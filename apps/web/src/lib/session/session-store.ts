@@ -14,6 +14,8 @@ export type SignedInSession = {
   account: Account;
   /** The parent's name from the API, for the dashboard's greeting and menu. */
   name?: string;
+  /** The email the parent signed in with, for the parent profile. */
+  email?: string;
   activeChild?: ActiveChild;
 };
 
@@ -45,8 +47,8 @@ export function getSession(): Session {
 }
 
 /** Starts a session after sign-in. It replaces any previous session, active child included. */
-export function signIn(token: string, account: Account, name?: string) {
-  update({ status: "signed-in", token, account, name });
+export function signIn(token: string, account: Account, name?: string, email?: string) {
+  update({ status: "signed-in", token, account, name, email });
 }
 
 /** Ends the session and forgets the token and the active child. */
@@ -68,6 +70,7 @@ export function clearActiveChild() {
     token: current.token,
     account: current.account,
     name: current.name,
+    email: current.email,
   });
 }
 

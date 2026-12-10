@@ -1,0 +1,512 @@
+import Notification from "../../src/Models/Notification.js";
+import { describe, it, before, after, beforeEach } from "node:test";
+import assert from "node:assert/strict";
+import { randomUUID } from "node:crypto";
+import mongoose from "mongoose";
+import Content from "../../src/Models/Content.js";
+import TaskAssignment from "../../src/Models/TaskAssignment.js";
+
+import {
+  startTestApp,
+  stopTestApp,
+  api,
+  registerParent,
+  createChild,
+  makeStaff,
+} from "../helpers/api.js";
+
+import Child from "../../src/Models/Child.js";
+import EvidenceEvent from "../../src/Models/EvidenceEvent.js";
+import Progress from "../../src/Models/Progress.js";
+import QuranAttempt from "../../src/Models/QuranAttempt.js";
+import WeeklyInsight from "../../src/Models/WeeklyInsight.js";
+import { DOMAINS } from "../../src/constants/index.js";
+
+import { generateWeeklyInsight, buildWeeklyInsight } from "../../src/summaries/weeklyInsights.js";
+
+import { weekOf, previousWeek } from "../../src/summaries/weeks.js";
+
+import { addDays } from "../../src/summaries/days.js";
+
+const PERIOD = previousWeek();
+const FROM = PERIOD.from;
+const TO = PERIOD.to;
+
+const oid = () => new mongoose.Types.ObjectId();
+
+const at = (offset = 0) => new Date(`${addDays(FROM, offset)}T12:00:00Z`);
+
+describe("weekly insights and history (BE-12)", () => {
+  let parent;
+  let other;
+  let child;
+
+  before(async () => {
+    await startTestApp();
+
+    parent = await registerParent();
+    other = await registerParent();
+
+    await WeeklyInsight.init();
+    await Notification.init();
+  });
+
+  after(stopTestApp);
+
+  beforeEach(async () => {
+    for (const Model of [
+      WeeklyInsight,
+      Notification,
+      EvidenceEvent,
+      Progress,
+      QuranAttempt,
+      Content,
+      TaskAssignment,
+    ]) {
+      await Model.deleteMany({});
+    }
+
+    child = await activeChild(parent);
+  });
+
+  async function activeChild(owner) {
+    const made = await createChild(owner.token);
+
+    const res = await api("/consents", {
+      method: "POST",
+      token: owner.token,
+      body: {
+        childId: made.id,
+        status: "granted",
+        policyVersion: "v1",
+      },
+    });
+
+    assert.equal(res.status, 201);
+
+    return Child.findById(made.id);
+  }
+
+  const ids = (c) => ({
+    familyId: c.familyId,
+    childId: c._id,
+  });
+
+  const lesson = (c, completedAt) =>
+    Progress.collection.insertOne({
+      ...ids(c),
+      contentId: oid(),
+      status: "completed",
+      completedAt,
+    });
+
+  const recite = (c, createdAt, options = {}) =>
+    QuranAttempt.collection.insertOne({
+      ...ids(c),
+      clientAttemptId: randomUUID(),
+      surah: 1,
+      ayah: 1,
+      createdAt,
+      ...options,
+    });
+
+  const evidence = (c, occurredAt, sourceId = oid()) =>
+    EvidenceEvent.collection.insertOne({
+      ...ids(c),
+      competencyId: oid(),
+      domain: DOMAINS[0],
+      sourceType: "activity",
+      sourceId,
+      result: "met",
+      weight: 1,
+      occurredAt,
+    });
+
+  const familyTask = async (options = {}) => {
+    const task = {
+      _id: oid(),
+      title: "Practice together",
+      type: "task",
+      status: "published",
+      ageBand: child.ageBand,
+      domain: DOMAINS[0],
+      language: "en",
+      level: 1,
+      estimatedMinutes: 5,
+      competencies: [oid()],
+      reviewRequired: true,
+      createdBy: oid(),
+      reviewedBy: oid(),
+      approvedAt: at(0),
+      ...options,
+    };
+
+    await Content.collection.insertOne(task);
+    return task;
+  };
+
+  const make = (c = child, options = {}) =>
+    generateWeeklyInsight(c._id, {
+      from: FROM,
+      timeZone: "UTC",
+      ...options,
+    });
+
+  const weekly = (id = child._id, query = "", token = parent.token) =>
+    api(`/children/${id}/insights/weekly${query}`, {
+      token,
+    });
+
+  const history = (id = child._id, query = "", token = parent.token) =>
+    api(`/children/${id}/insights/weekly/history${query}`, { token });
+
+  describe("report generation", () => {
+    it("creates one weekly notification for the linked parent", async () => {
+      await lesson(child, at(0));
+
+      const report = await make();
+      assert.ok(report);
+
+      const notifications = await Notification.find({
+        childId: child._id,
+        type: "weekly_insight",
+      }).lean();
+
+      assert.equal(notifications.length, 1);
+      assert.equal(String(notifications[0].userId), String(parent.userId));
+      assert.equal(String(notifications[0].weeklyInsightId), String(report._id));
+    });
+
+    it("does not duplicate weekly notifications", async () => {
+      await lesson(child, at(0));
+
+      await Promise.all([make(), make()]);
+      await make();
+
+      assert.equal(
+        await Notification.countDocuments({
+          childId: child._id,
+          type: "weekly_insight",
+        }),
+        1,
+      );
+    });
+
+    it("does not notify when there is no weekly activity", async () => {
+      assert.equal(await make(), null);
+
+      assert.equal(
+        await Notification.countDocuments({
+          childId: child._id,
+          type: "weekly_insight",
+        }),
+        0,
+      );
+    });
+
+    it("generates a report with sufficient evidence", async () => {
+      await evidence(child, at(0));
+      await evidence(child, at(0));
+      await evidence(child, at(1));
+
+      await lesson(child, at(0));
+      await recite(child, at(1));
+
+      const report = await make();
+
+      assert.ok(report);
+      assert.equal(report.from, FROM);
+      assert.equal(report.to, TO);
+      assert.equal(report.evidenceStatus, "sufficient");
+      assert.equal(report.message, null);
+
+      assert.equal(report.progress[0].en, "Completed activities: 1");
+
+      assert.equal(report.consistency[0].en, "Active learning days: 2 of 7");
+    });
+
+    it("reports limited evidence without unsupported conclusions", async () => {
+      await evidence(child, at(0));
+
+      const report = await make();
+
+      assert.ok(report);
+      assert.equal(report.evidenceStatus, "limited");
+      assert.match(report.message.en, /Limited evidence/);
+      assert.equal(report.reinforcement.length, 0);
+    });
+
+    it("does not treat repeated evidence from one source as independent evidence", async () => {
+      const sourceId = oid();
+
+      await evidence(child, at(0), sourceId);
+      await evidence(child, at(1), sourceId);
+      await evidence(child, at(2), sourceId);
+
+      const report = await make();
+
+      assert.equal(report.evidenceStatus, "limited");
+    });
+
+    it("requires evidence across at least two days", async () => {
+      await evidence(child, at(0));
+      await evidence(child, at(0));
+      await evidence(child, at(0));
+
+      const report = await make();
+
+      assert.equal(report.evidenceStatus, "limited");
+    });
+
+    it("does not generate a report for a week without activity", async () => {
+      assert.equal(await make(), null);
+
+      assert.equal(
+        await WeeklyInsight.countDocuments({
+          childId: child._id,
+        }),
+        0,
+      );
+    });
+
+    it("does not count activity outside the requested week", async () => {
+      await lesson(child, at(-1));
+      await lesson(child, at(7));
+
+      assert.equal(await make(), null);
+    });
+
+    it("does not generate duplicate reports", async () => {
+      await lesson(child, at(0));
+
+      await Promise.all([make(), make(), make()]);
+
+      assert.equal(
+        await WeeklyInsight.countDocuments({
+          childId: child._id,
+          from: FROM,
+        }),
+        1,
+      );
+    });
+
+    it("does not generate reports for archived children", async () => {
+      await lesson(child, at(0));
+
+      await Child.updateOne({ _id: child._id }, { status: "archived" });
+
+      assert.equal(await make(), null);
+    });
+
+    it("excludes attempts marked as poor audio", async () => {
+      await recite(child, at(0), {
+        teacherDecision: "poor_audio",
+      });
+
+      assert.equal(await make(), null);
+    });
+
+    it("respects teacher decisions over uncertain AI results", async () => {
+      await recite(child, at(0), {
+        result: { decision: "uncertain" },
+        teacherDecision: "accepted",
+      });
+
+      const report = await make();
+
+      assert.ok(report);
+      assert.equal(report.reinforcement.length, 0);
+    });
+
+    it("rejects generation for the current week", async () => {
+      const currentFrom = addDays(FROM, 7);
+
+      await assert.rejects(() => make(child, { from: currentFrom }), /Only completed weeks/);
+    });
+
+    it("recommends a reviewed and published family task", async () => {
+      const task = await familyTask();
+      await lesson(child, at(0));
+
+      const report = await make();
+
+      assert.equal(report.recommendedActions.length, 1);
+
+      const action = report.recommendedActions[0];
+
+      assert.equal(String(action.contentId), String(task._id));
+      assert.ok(action.reasonRule);
+      assert.ok(action.rulesVersion);
+      assert.ok(action.en);
+      assert.ok(action.ar);
+    });
+
+    it("does not recommend unapproved or unpublished tasks", async () => {
+      await familyTask({
+        reviewedBy: null,
+        approvedAt: null,
+      });
+
+      await familyTask({
+        status: "draft",
+      });
+
+      await lesson(child, at(0));
+
+      const report = await make();
+
+      assert.equal(report.recommendedActions.length, 0);
+    });
+
+    it("does not recommend tasks that exceed the age-band duration limit", async () => {
+      await familyTask({
+        estimatedMinutes: 60,
+      });
+
+      await lesson(child, at(0));
+
+      const report = await make();
+
+      assert.equal(report.recommendedActions.length, 0);
+    });
+
+    it("recommends an activity without creating a task assignment", async () => {
+      await familyTask();
+      await lesson(child, at(0));
+
+      const report = await make();
+
+      assert.equal(report.recommendedActions.length, 1);
+
+      assert.equal(
+        await TaskAssignment.countDocuments({
+          childId: child._id,
+          familyId: child.familyId,
+        }),
+        0,
+      );
+    });
+
+    it("produces bilingual report lines", () => {
+      const report = buildWeeklyInsight({
+        completedActivities: 2,
+        activeDays: 2,
+        evidenceByDomain: {},
+        quran: {
+          attempts: 1,
+          uncertain: 0,
+        },
+      });
+
+      for (const line of [...report.progress, ...report.consistency]) {
+        assert.ok(line.en);
+        assert.match(line.ar, /[\u0600-\u06FF]/);
+      }
+    });
+  });
+
+  describe("weekly insight API", () => {
+    it("returns the parent's own weekly report", async () => {
+      await lesson(child, at(0));
+      await make();
+
+      const res = await weekly(child._id, `?from=${FROM}&to=${TO}`);
+
+      assert.equal(res.status, 200);
+      assert.equal(res.json.status, "success");
+      assert.equal(res.json.insight.from, FROM);
+      assert.equal(res.json.insight.to, TO);
+
+      for (const section of ["progress", "consistency", "reinforcement", "recommendedActions"]) {
+        assert.ok(Array.isArray(res.json.insight[section]));
+      }
+    });
+
+    it("returns null when the requested week has no report", async () => {
+      const res = await weekly(child._id, `?from=${FROM}&to=${TO}`);
+
+      assert.equal(res.status, 200);
+      assert.equal(res.json.insight, null);
+    });
+
+    it("returns history with missing weeks", async () => {
+      await lesson(child, at(0));
+      await make();
+
+      const res = await history(child._id, "?weeks=3");
+
+      assert.equal(res.status, 200);
+      assert.equal(res.json.weeks.length, 3);
+
+      assert.deepEqual(res.json.weeks[0], {
+        from: FROM,
+        to: TO,
+        hasReport: true,
+        evidenceStatus: "limited",
+      });
+
+      assert.equal(res.json.weeks[1].from, addDays(FROM, -7));
+
+      assert.equal(res.json.weeks[1].hasReport, false);
+      assert.equal(res.json.weeks[1].evidenceStatus, null);
+      assert.equal(res.json.weeks[2].hasReport, false);
+    });
+
+    it("does not generate reports when history is opened", async () => {
+      await lesson(child, at(0));
+
+      const res = await history();
+
+      assert.equal(res.status, 200);
+      assert.equal(res.json.weeks[0].hasReport, false);
+
+      assert.equal(
+        await WeeklyInsight.countDocuments({
+          childId: child._id,
+        }),
+        0,
+      );
+    });
+
+    it("prevents another family from reading reports and history", async () => {
+      await lesson(child, at(0));
+      await make();
+
+      assert.equal((await weekly(child._id, "", other.token)).status, 404);
+
+      assert.equal((await history(child._id, "", other.token)).status, 404);
+    });
+
+    it("requires authentication", async () => {
+      const res = await api(`/children/${child._id}/insights/weekly`);
+
+      assert.equal(res.status, 401);
+    });
+
+    it("rejects non-parent roles", async () => {
+      const admin = await makeStaff("platform_admin");
+
+      assert.equal((await weekly(child._id, "", admin.token)).status, 403);
+    });
+
+    it("rejects invalid reporting periods", async () => {
+      const current = weekOf(addDays(FROM, 7));
+
+      for (const query of [
+        `?from=${FROM}`,
+        `?from=${FROM}&to=${FROM}`,
+        "?from=yesterday&to=today",
+        `?from=${current.from}&to=${current.to}`,
+        "?other=1",
+      ]) {
+        assert.equal((await weekly(child._id, query)).status, 400, query);
+      }
+    });
+
+    it("rejects invalid history limits", async () => {
+      for (const query of ["?weeks=0", "?weeks=53", "?weeks=-1", "?weeks=abc", "?weeks=1.5"]) {
+        assert.equal((await history(child._id, query)).status, 400, query);
+      }
+    });
+  });
+});

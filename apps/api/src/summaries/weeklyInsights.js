@@ -1,0 +1,304 @@
+import Family from "../Models/Family.js";
+import Notification from "../Models/Notification.js";
+import { inTransaction } from "../utils/inTransaction.js";
+import config from "../config/env.js";
+import Child from "../Models/Child.js";
+import EvidenceEvent from "../Models/EvidenceEvent.js";
+import Progress from "../Models/Progress.js";
+import QuranAttempt from "../Models/QuranAttempt.js";
+import WeeklyInsight from "../Models/WeeklyInsight.js";
+import { DOMAINS } from "../constants/index.js";
+import { dayOf } from "./days.js";
+import { weekOf, weekRange, previousWeek } from "./weeks.js";
+import { selectWeeklyRecommendation } from "./weeklyRecommendations.js";
+
+export const EVIDENCE_THRESHOLD = {
+  minItems: 3,
+  minDays: 2,
+};
+
+export async function collectWeeklyEvidence(child, from, timeZone = config.familyTimeZone) {
+  const range = weekRange(from, timeZone);
+
+  const when = {
+    $gte: range.from,
+    $lt: range.to,
+  };
+
+  const scope = {
+    childId: child._id,
+    familyId: child.familyId,
+  };
+
+  const [events, activities, attempts] = await Promise.all([
+    EvidenceEvent.find({
+      ...scope,
+      occurredAt: when,
+    })
+      .select("domain result occurredAt sourceType sourceId weight")
+      .lean(),
+
+    Progress.find({
+      ...scope,
+      status: "completed",
+      completedAt: when,
+    })
+      .select("completedAt")
+      .lean(),
+
+    QuranAttempt.find({
+      ...scope,
+      createdAt: when,
+    })
+      .select("surah ayah createdAt result.decision teacherDecision")
+      .lean(),
+  ]);
+
+  const validAttempts = attempts.filter((attempt) => attempt.teacherDecision !== "poor_audio");
+
+  const activeDays = new Set([
+    ...events.map((event) => dayOf(event.occurredAt, timeZone)),
+    ...activities.map((activity) => dayOf(activity.completedAt, timeZone)),
+    ...validAttempts.map((attempt) => dayOf(attempt.createdAt, timeZone)),
+  ]);
+
+  const evidenceByDomain = Object.fromEntries(
+    DOMAINS.map((domain) => {
+      const items = events.filter((event) => event.domain === domain && event.weight > 0);
+
+      const sources = new Map();
+
+      for (const item of items) {
+        const key = item.sourceId ? `${item.sourceType}:${item.sourceId}` : String(item._id);
+
+        if (!sources.has(key)) {
+          sources.set(key, item);
+        }
+      }
+
+      const distinctItems = [...sources.values()];
+
+      const days = new Set(distinctItems.map((item) => dayOf(item.occurredAt, timeZone)));
+
+      return [
+        domain,
+        {
+          evidenceCount: distinctItems.length,
+          activeDays: days.size,
+          sufficient:
+            distinctItems.length >= EVIDENCE_THRESHOLD.minItems &&
+            days.size >= EVIDENCE_THRESHOLD.minDays,
+        },
+      ];
+    }),
+  );
+
+  return {
+    completedActivities: activities.length,
+    activeDays: activeDays.size,
+    evidenceByDomain,
+    quran: {
+      attempts: validAttempts.length,
+      uncertain: validAttempts.filter(
+        (attempt) => !attempt.teacherDecision && attempt.result?.decision === "uncertain",
+      ).length,
+    },
+  };
+}
+
+export function buildWeeklyInsight(evidence) {
+  const sufficient = Object.values(evidence.evidenceByDomain).some((domain) => domain.sufficient);
+
+  const progress = [
+    {
+      en: `Completed activities: ${evidence.completedActivities}`,
+      ar: `الأنشطة المكتملة: ${evidence.completedActivities}`,
+    },
+    {
+      en: `Quran attempts: ${evidence.quran.attempts}`,
+      ar: `محاولات التلاوة: ${evidence.quran.attempts}`,
+    },
+  ];
+
+  const consistency = [
+    {
+      en: `Active learning days: ${evidence.activeDays} of 7`,
+      ar: `أيام التعلم النشط: ${evidence.activeDays} من 7`,
+    },
+  ];
+
+  const reinforcement = [];
+
+  if (evidence.quran.uncertain > 0) {
+    reinforcement.push({
+      en: `Recitation results requiring clarification: ${evidence.quran.uncertain}`,
+      ar: `نتائج التلاوة غير المؤكدة: ${evidence.quran.uncertain}`,
+    });
+  }
+
+  return {
+    evidenceStatus: sufficient ? "sufficient" : "limited",
+    progress,
+    consistency,
+    reinforcement,
+    recommendedActions: [],
+    message: sufficient
+      ? null
+      : {
+          en: "Limited evidence. No reliable learning conclusions can be drawn for this week.",
+          ar: "الأدلة محدودة. لا يمكن استخلاص نتائج تعليمية موثوقة لهذا الأسبوع.",
+        },
+  };
+}
+
+export async function generateWeeklyInsight(
+  childId,
+  {
+    now = new Date(),
+    timeZone = config.familyTimeZone,
+    from = previousWeek(now, timeZone).from,
+  } = {},
+) {
+  const period = weekOf(from);
+
+  if (period.from !== from) {
+    throw new Error("Invalid week start date");
+  }
+
+  if (period.to > previousWeek(now, timeZone).to) {
+    throw new Error("Only completed weeks can be generated");
+  }
+
+  const child = await Child.findOne({
+    _id: childId,
+    status: "active",
+  }).select("familyId status dateOfBirth quranLevel arabicLevel");
+
+  if (!child) return null;
+
+  const scope = {
+    childId: child._id,
+    familyId: child.familyId,
+    from: period.from,
+  };
+
+  const existing = await WeeklyInsight.findOne(scope).lean();
+
+  if (existing) return existing;
+
+  const evidence = await collectWeeklyEvidence(child, period.from, timeZone);
+
+  if (evidence.activeDays === 0) {
+    return null;
+  }
+
+  const stillActive = await Child.exists({
+    _id: child._id,
+    familyId: child.familyId,
+    status: "active",
+  });
+
+  if (!stillActive) return null;
+
+  const report = buildWeeklyInsight(evidence);
+
+  report.recommendedActions = await selectWeeklyRecommendation(child, {
+    now,
+  });
+
+  const family = await Family.findById(child.familyId).select("parentId").lean();
+
+  if (!family?.parentId) return null;
+
+  let savedReport;
+
+  try {
+    await inTransaction(async (session) => {
+      const active = await Child.exists({
+        _id: child._id,
+        familyId: child.familyId,
+        status: "active",
+      }).session(session);
+
+      if (!active) return;
+
+      const [created] = await WeeklyInsight.create(
+        [
+          {
+            ...scope,
+            to: period.to,
+            timeZone,
+            ...report,
+          },
+        ],
+        { session },
+      );
+
+      await Notification.create(
+        [
+          {
+            userId: family.parentId,
+            familyId: child.familyId,
+            childId: child._id,
+            type: "weekly_insight",
+            title: {
+              en: `Weekly report available: ${period.from} - ${period.to}`,
+              ar: `التقرير الأسبوعي متاح: ${period.from} - ${period.to}`,
+            },
+            weeklyInsightId: created._id,
+          },
+        ],
+        { session },
+      );
+
+      savedReport = created;
+    });
+
+    return savedReport ?? null;
+  } catch (error) {
+    if (error.code === 11000) {
+      return WeeklyInsight.findOne(scope).lean();
+    }
+
+    throw error;
+  }
+}
+
+export async function makeWeeklyInsights({
+  now = new Date(),
+  timeZone = config.familyTimeZone,
+} = {}) {
+  const period = previousWeek(now, timeZone);
+
+  const children = await Child.find({
+    status: "active",
+  })
+    .select("_id")
+    .lean();
+
+  for (const child of children) {
+    try {
+      await generateWeeklyInsight(child._id, {
+        from: period.from,
+        timeZone,
+        now,
+      });
+    } catch (error) {
+      console.error(`Weekly insight failed for child ${child._id}: ${error.message}`);
+    }
+  }
+}
+
+async function runWeeklyInsightsSafely() {
+  try {
+    await makeWeeklyInsights();
+  } catch (error) {
+    console.error(`Weekly insights failed: ${error.message}`);
+  }
+}
+
+export function startWeeklyInsights() {
+  void runWeeklyInsightsSafely();
+
+  setInterval(runWeeklyInsightsSafely, 60 * 60 * 1000).unref();
+}

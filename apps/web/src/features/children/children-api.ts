@@ -81,8 +81,8 @@ export type ChildDetails = {
   quranLevel?: TrackLevel;
   /** Whether the child's profile is locked with a PIN. */
   hasPin: boolean;
-  /** A child is active as soon as the parent adds them (#134); an archived child is blocked. */
-  status: "active" | "archived";
+  /** A child is `pending_consent` until the parent's consent is recorded (#136). */
+  status: "pending_consent" | "active" | "archived";
 };
 
 type ApiChildDetails = {

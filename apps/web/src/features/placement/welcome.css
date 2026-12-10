@@ -1,0 +1,184 @@
+/*
+ * The Welcome screen's "Planet orbit" (Figma "Child World · 6–8", section "2.Welcome"): a dashed
+ * ring (color/glass/border, white at 16%) and the five planets on it, each the
+ * "CW/Planet group art" scaled so its planet image is 75.6px on phones, 106.4px on tablets and
+ * 134.4px on desktops (of the 240px art). The box and the ring's centre are the frames' (the
+ * "Orbit" frame on phones). In the tablet and phone frames the planets sit 16 to 20px before the
+ * ring's centre; here they ride on the ring, as they turn along it. The ring and the planets never
+ * mirror in Arabic.
+ */
+.cw-orbit {
+  --r: 113.85px;
+  --cx: 169.3px;
+  --cy: 155.3px;
+  --cw-art-scale: 0.315;
+  --ring: 1.52px;
+  --dash: 6.09px;
+  --dash-gap: 7.62px;
+
+  position: relative;
+  flex-shrink: 0;
+  width: 327px;
+  height: 291px;
+  pointer-events: none;
+  user-select: none;
+}
+
+/* The tablet and desktop variants of styles.css. */
+@media (min-width: 768px) and (min-height: 501px) {
+  .cw-orbit {
+    --r: 187.5px;
+    --cx: 225.5px;
+    --cy: 225.5px;
+    --cw-art-scale: 0.4433;
+    --ring: 2px;
+    --dash: 8px;
+    --dash-gap: 10px;
+
+    width: 451px;
+    height: 431px;
+  }
+}
+
+@media (min-width: 1280px) and (min-height: 501px) {
+  .cw-orbit {
+    --r: 237.5px;
+    --cx: 285.5px;
+    --cy: 285.5px;
+    --cw-art-scale: 0.56;
+
+    width: 571px;
+    height: 547px;
+  }
+}
+
+/*
+ * "Small phone landscape (568×320)": the phone frame at 67.3%, so everything is drawn at that
+ * size, except Start, which keeps the design system's 44px touch target at least.
+ */
+@media (orientation: landscape) and (max-height: 500px) and (max-width: 799px) {
+  .cw-welcome {
+    zoom: 0.673;
+  }
+
+  .cw-welcome .cw-welcome-start {
+    min-height: calc(44px / 0.673);
+  }
+}
+
+.cw-orbit-ring {
+  position: absolute;
+  left: calc(var(--cx) - var(--r));
+  top: calc(var(--cy) - var(--r));
+  width: calc(var(--r) * 2);
+  height: calc(var(--r) * 2);
+  overflow: visible;
+}
+
+.cw-orbit-ring circle {
+  cx: var(--r);
+  cy: var(--r);
+  r: var(--r);
+  fill: none;
+  stroke: rgb(255 255 255 / 0.16);
+  stroke-width: var(--ring);
+  stroke-dasharray: var(--dash) var(--dash-gap);
+}
+
+/*
+ * The planets turn clockwise, 24s a turn, and stay upright: the orbit turns, each planet turns
+ * back as much. Each planet's place on the ring is 72° from the last, from the top.
+ */
+.cw-orbit-spin {
+  position: absolute;
+  left: var(--cx);
+  top: var(--cy);
+  animation: cw-orbit 24s linear infinite;
+}
+
+.cw-orbit-slot {
+  position: absolute;
+  transform: rotate(var(--angle)) translateX(var(--r)) rotate(calc(var(--angle) * -1));
+}
+
+.cw-orbit-upright {
+  position: absolute;
+  animation: cw-orbit 24s linear infinite reverse;
+}
+
+.cw-orbit-faith {
+  --angle: -90deg;
+}
+
+.cw-orbit-quran {
+  --angle: -18deg;
+}
+
+.cw-orbit-arabic {
+  --angle: 54deg;
+}
+
+.cw-orbit-manners {
+  --angle: 126deg;
+}
+
+.cw-orbit-future {
+  --angle: 198deg;
+}
+
+@keyframes cw-orbit {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .cw-orbit-spin,
+  .cw-orbit-upright {
+    animation: none;
+  }
+}
+
+/* CW/Planet group art (planet-art.tsx). */
+.cw-art {
+  position: absolute;
+  transform: scale(var(--cw-art-scale));
+}
+
+.cw-art-glow {
+  position: absolute;
+  width: 205.33px;
+  height: 205.33px;
+  border-radius: 9999px;
+  opacity: 0.22;
+  filter: blur(30px);
+}
+
+.cw-art-image {
+  position: absolute;
+  display: grid;
+  place-items: center;
+  width: 240px;
+  height: 240px;
+}
+
+.cw-art-image img {
+  width: 100%;
+  height: 100%;
+}
+
+.cw-art-word {
+  position: absolute;
+  color: #f5f2ff;
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+.cw-art-piece {
+  position: absolute;
+  width: 44.74px;
+  height: 45.78px;
+  overflow: visible;
+  fill: #fff;
+  filter: drop-shadow(0 1.12px 0 #3ddc97);
+}

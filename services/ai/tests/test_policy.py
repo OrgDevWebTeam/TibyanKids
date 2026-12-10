@@ -1,7 +1,7 @@
 # The decision rules (app/policy.py).
 import pytest
 
-from app.policy import CODES, DEFAULT_THRESHOLD, decide, make_finding
+from app.policy import CODES, DEFAULT_THRESHOLD, check_pronunciation, decide, make_finding
 
 SURE = 0.95
 UNSURE = 0.40
@@ -119,3 +119,39 @@ def test_the_threshold_comes_from_the_setting(monkeypatch):
     assert decide([finding("ERR_MEM_OMISSION", UNSURE)], "beginner")[0] == "error"
     monkeypatch.setenv("CONFIDENCE_THRESHOLD", "0.99")
     assert decide([finding("ERR_MEM_OMISSION", SURE)], "beginner")[0] == "uncertain"
+
+
+def test_a_sure_muaalem_pronunciation_error_sends_an_accepted_ayah_to_the_teacher():
+    """muaalem sure of a pronunciation error at intermediate: uncertain, in word order, teacher review."""
+    whisper = [finding("ERR_MEM_INSERTION", word=3)]
+    muaalem = [finding("ERR_PRON_HARAKA", word=2)]
+    decision, findings = check_pronunciation("accepted", whisper, muaalem, "intermediate")
+    assert decision == "uncertain"
+    assert [(f.wordIndex, f.code) for f in findings] == [(2, "ERR_PRON_HARAKA"), (3, "ERR_MEM_INSERTION")]
+    assert {f.messageKey for f in findings} == {"FEEDBACK_TEACHER_REVIEW"}
+
+
+def test_muaalem_pronunciation_does_not_matter_at_beginner():
+    """Pronunciation does not stop a beginner, so muaalem's finding changes nothing."""
+    muaalem = [finding("ERR_PRON_LETTER_SUB")]
+    assert check_pronunciation("accepted", [], muaalem, "beginner") == ("accepted", [])
+
+
+def test_an_unsure_muaalem_pronunciation_finding_changes_nothing():
+    """A muaalem finding below the threshold changes nothing."""
+    muaalem = [finding("ERR_PRON_HARAKA", UNSURE)]
+    assert check_pronunciation("accepted", [], muaalem, "intermediate") == ("accepted", [])
+
+
+@pytest.mark.parametrize("code", ["ERR_PRON_MADD_ASLI_SHORT", "ERR_MEM_OMISSION", "ERR_TAJ_GHONNA_OMIT"])
+def test_only_approved_pronunciation_codes_from_muaalem_count(code):
+    """Unapproved codes and other categories from muaalem change nothing."""
+    assert check_pronunciation("accepted", [], [finding(code)], "advanced") == ("accepted", [])
+
+
+@pytest.mark.parametrize("decision", ["error", "uncertain"])
+def test_muaalem_never_changes_an_error_or_an_uncertain_ayah(decision):
+    """Only whisper-quran's accepted is checked again."""
+    whisper = [finding("ERR_MEM_OMISSION")]
+    muaalem = [finding("ERR_PRON_HARAKA")]
+    assert check_pronunciation(decision, whisper, muaalem, "intermediate") == (decision, whisper)

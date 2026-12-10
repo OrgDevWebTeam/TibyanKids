@@ -3,7 +3,11 @@ import authenticate from "../middlewares/authenticate.js";
 import authorize from "../middlewares/authorize.js";
 import validate from "../middlewares/validate.js";
 import { apiLimiter } from "../middlewares/rateLimiter.js";
-import { availabilitySchema, noteDecisionSchema } from "../validations/teacherValidation.js";
+import {
+  availabilitySchema,
+  noteDecisionSchema,
+  levelUpConfirmationSchema,
+} from "../validations/teacherValidation.js";
 import {
   listMyNotes,
   getMyNote,
@@ -19,6 +23,8 @@ import {
 } from "../controllers/teacherController.js";
 import { teacherRoom } from "../controllers/lessonRoomController.js";
 
+import { getLevelUp, confirmLevelUp } from "../controllers/levelUpController.js";
+
 const router = Router();
 router.use(apiLimiter);
 
@@ -32,6 +38,14 @@ router.put("/availability", validate(availabilitySchema), setAvailability);
 // The children assigned to this teacher, with only the fields a teacher needs
 router.get("/children", listMyChildren);
 router.get("/children/:childId", getMyChild);
+// Quran level-up eligibility and teacher confirmation (BE-16)
+router.get("/children/:childId/level-up", getLevelUp);
+
+router.post(
+  "/children/:childId/level-up/confirm",
+  validate(levelUpConfirmationSchema),
+  confirmLevelUp,
+);
 // The teacher's weekly lessons
 router.get("/bookings", listMyBookings);
 // The video room of a lesson, around its time only (BE-09)
