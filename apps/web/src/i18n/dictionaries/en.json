@@ -306,7 +306,37 @@
     "didIt": "I did it!",
     "later": "Do it later",
     "complete": "Lesson complete!",
-    "backToSpace": "Back to space"
+    "backToSpace": "Back to space",
+    "manners": {
+      "planet": "Manners planet",
+      "plate": "Manners planet · {title}",
+      "home": "Home",
+      "progress": "Mission progress",
+      "hi": "Hi {name}!",
+      "letsStart": "Let’s start learning on the Manners planet!",
+      "welcomeBack": "Welcome back, {name}!",
+      "stoppedAt": "You stopped at step {step}. Shall we carry on?",
+      "continue": "Continue",
+      "startOver": "Start over",
+      "leaveTitle": "Do you want to leave the Manners planet?",
+      "leaveBody": "Don’t worry, {name}, I saved your progress. Come back any time!",
+      "stay": "Stay here",
+      "goHome": "Go home",
+      "excellent": "Excellent!",
+      "nextPlanet": "Go to the next planet"
+    }
+  },
+  "spaceHome": {
+    "greeting": "Hi {name}",
+    "missions": "Missions",
+    "planetsLabel": "Planets",
+    "planets": {
+      "arabic": "Arabic",
+      "manners": "Manners",
+      "faith": "Faith",
+      "quran": "Quran",
+      "story": "Story"
+    }
   },
   "spaceHome": {
     "greeting": "Hi {name}",
@@ -432,7 +462,8 @@
     "tabs": {
       "home": "Dashboard",
       "tasks": "Family tasks",
-      "growth": "Child growth"
+      "growth": "Child growth",
+      "weekly": "Weekly reports"
     },
     "greeting": {
       "morning": "Good morning, {name}",
@@ -765,6 +796,22 @@
     "loadFailed": "We could not load the growth map.",
     "subtitle": "How {name} is growing over time — not just what they did."
   },
+  "weekly": {
+    "title": "Weekly report",
+    "subtitle": "Insight, not statistics · about 4 minutes",
+    "from": "From",
+    "to": "To",
+    "period": "1 week: {from} to {to}",
+    "summary": "Summary",
+    "progress": "Progress",
+    "consistency": "Consistency",
+    "reinforcement": "Needs reinforcement",
+    "reinforcementHint": "Small, playful practice works best",
+    "actions": "Recommended actions",
+    "pendingTitle": "This week’s report is on its way",
+    "pendingBody": "We need a few more days of activity to write a useful insight",
+    "loadFailed": "We could not load the weekly report."
+  },
   "notifications": {
     "title": "Notifications",
     "unread": {
@@ -784,6 +831,7 @@
     "emptyTitle": "No notifications yet",
     "emptyBody": "Teacher notes, weekly reports and new missions will show up here.",
     "dailySummary": "What your child did that day.",
+    "weeklyInsight": "Open it to read the week’s report.",
     "quranIncomplete": "The 10 minutes ended before the surah was finished. Next time it starts where it stopped.",
     "unreadLabel": "unread",
     "older": "Show older",

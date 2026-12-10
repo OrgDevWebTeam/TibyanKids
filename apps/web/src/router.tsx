@@ -100,6 +100,9 @@ export const routes: RouteObject[] = [
                       { path: "tasks", lazy: () => import("@/pages/dashboard/tasks-page") },
                       // FE-10: the child's Growth Map.
                       { path: "growth", lazy: () => import("@/pages/dashboard/growth-page") },
+                      // FE-12, section 4: the child's weekly report. The week shown stays in
+                      // memory, not in the address.
+                      { path: "weekly", lazy: () => import("@/pages/dashboard/weekly-page") },
                     ],
                   },
                   { path: "profile", lazy: () => import("@/pages/dashboard/profile-page") },
