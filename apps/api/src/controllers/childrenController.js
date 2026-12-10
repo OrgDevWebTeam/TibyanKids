@@ -43,6 +43,19 @@ export async function updateChild(req, res) {
     return res.status(404).json({ message: "Child not found" });
   }
 
+  // Initial Quran placement is allowed, but subsequent
+  // level changes require teacher confirmation (BE-16).
+  if (
+    "quranLevel" in req.body &&
+    child.quranLevel != null &&
+    req.body.quranLevel !== child.quranLevel
+  ) {
+    return res.status(409).json({
+      status: "fail",
+      message: "Quran level changes require teacher confirmation",
+    });
+  }
+
   child.set(req.body);
   await child.save();
   // A level set by the parent is part of the learner profile (BE-03)

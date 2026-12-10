@@ -1,7 +1,6 @@
 import mongoose from "mongoose";
 
-export const NOTIFICATION_TYPES = ["daily_summary", "quran_session_incomplete"];
-
+export const NOTIFICATION_TYPES = ["daily_summary", "quran_session_incomplete", "weekly_insight"];
 // A message in a user's inbox in the app (BE-11). Only its recipient can read it.
 const notificationSchema = new mongoose.Schema(
   {
@@ -26,6 +25,13 @@ const notificationSchema = new mongoose.Schema(
     // For a daily summary: the summary it points to
     summaryId: { type: mongoose.Schema.Types.ObjectId, ref: "DailySummary", immutable: true },
 
+    // For a weekly insight: the report it points to
+    weeklyInsightId: {
+      type: mongoose.Schema.Types.ObjectId,
+      ref: "WeeklyInsight",
+      immutable: true,
+    },
+
     // For a Quran session that ran out of time (BE-02): the session it points to
     sessionId: { type: mongoose.Schema.Types.ObjectId, ref: "QuranSession", immutable: true },
 
@@ -45,6 +51,17 @@ notificationSchema.index(
 notificationSchema.index(
   { sessionId: 1 },
   { unique: true, partialFilterExpression: { sessionId: { $exists: true } } },
+);
+
+// One notification per weekly insight
+notificationSchema.index(
+  { weeklyInsightId: 1 },
+  {
+    unique: true,
+    partialFilterExpression: {
+      weeklyInsightId: { $exists: true },
+    },
+  },
 );
 
 const Notification = mongoose.model("Notification", notificationSchema);
