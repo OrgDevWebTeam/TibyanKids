@@ -5,9 +5,11 @@
 - **Gate:** 18 in `docs/SECURITY-GATES.md` (line 29): "Use of recitation checking follows the
   rulings of Islamic Sharia". Verified by: "Sign-off by the qualified religious reviewer (O-04). QML
   1.0 §2.2"
-- **Built from:** `main` at commit `3970b78dbc7afe780c669de8ffe393f0efcfe4fd`. Every text, rule and
-  line number below is copied from the files at that commit.
-- **Status:** **Pending O-04 review.** Gate 18 is not passed. Its sign-off row in
+- **Built from:** `main` at commit `3cad1ff0d49142d0729782be56cca17fc40c613b`. Every text, rule and
+  line number below is copied from the files at that commit. (First prepared from `3970b78`; brought
+  up to date after #143, #150 and #151.)
+- **Status:** **Pending O-04 review.** Gate 18 is not passed. Its row (line 29, status "Manual") is
+  unchanged at this commit: #143 changed the wording of gate 13 only. Its sign-off row in
   `docs/SECURITY-GATES.md` (line 116) stays empty until the reviewer signs.
 
 > **Re-opening rule.** Any later change to a text, code, level rule or notice listed in this package
@@ -50,28 +52,28 @@ need their own review when they are filled in (open item 5.4, §4 below).
 Source of the texts: `packages/contracts/schemas/safe_messages_v1_1.json` (its `_meta.version` is
 `"1.1-proposal"`, line 3). The list of keys and their use: `docs/ai/tajweed_taxonomy_and_feedback.md`
 §3 (table, lines 159–174). The code that sets the key for each error code: `services/ai/app/policy.py`
-`CODES` (lines 9–21).
+`CODES` (lines 10–22).
 
 **Gender forms:** each key has **one** Arabic text in `safe_messages_v1_1.json`. There are no male or
 female variants in this file (the gendered forms exist only for the Arabic words stage, in
 `docs/ai/arabic-word-stage-feedback.md`, which is not part of this package).
 
-| #   | `messageKey`                      | Arabic text (verbatim)                                             | Used for (`used_for` in the JSON, verbatim)                                                      | Codes that set it in `policy.py` `CODES`                                                                        | Source lines (JSON / taxonomy §3) |
-| --- | --------------------------------- | ------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------ | --------------------------------------------------------------------------------------------------------------- | --------------------------------- |
-| 1   | `FEEDBACK_CORRECT_EXCELLENT`      | ما شاء الله! قراءة جميلة. هيا نكمل.                                | decision=accepted                                                                                | none (set for `decision = accepted`)                                                                            | 13–17 / 161                       |
-| 2   | `FEEDBACK_LISTEN_AND_REPEAT_WORD` | محاولة طيبة! لنستمع معاً إلى الكلمة الملوّنة، ثم نقرؤها مرة أخرى.  | ERR_PRON_LETTER_SUB                                                                              | `ERR_PRON_LETTER_SUB`, `ERR_PRON_MADD_ASLI_SHORT` (see §6.2)                                                    | 18–22 / 162                       |
-| 3   | `FEEDBACK_CHECK_HARAKA`           | محاولة طيبة! لنستمع إلى حركة الحرف الملوّن مرة أخرى.               | ERR_PRON_HARAKA                                                                                  | `ERR_PRON_HARAKA`                                                                                               | 23–27 / 163                       |
-| 4   | `FEEDBACK_WORD_MISSED`            | لنستمع إلى الكلمة الملوّنة، فقد تخطّيناها. ثم نقرأ الآية مرة أخرى. | ERR_MEM_OMISSION                                                                                 | `ERR_MEM_OMISSION`                                                                                              | 28–32 / 164                       |
-| 5   | `FEEDBACK_WORD_DIFFERENT`         | لنستمع مرة أخرى إلى الآية كما وردت، ثم نقرؤها معاً.                | ERR_MEM_SUBSTITUTION, ERR_MEM_INSERTION                                                          | `ERR_MEM_SUBSTITUTION`, `ERR_MEM_INSERTION`                                                                     | 33–37 / 165                       |
-| 6   | `FEEDBACK_MADD_REMINDER`          | لنمدّ صوت الحرف الملوّن قليلاً. هيا نسمعه معاً.                    | ERR_TAJ_MADD_SHORT                                                                               | `ERR_TAJ_MADD_SHORT`                                                                                            | 38–42 / 166                       |
-| 7   | `FEEDBACK_GHUNNA_REMINDER`        | لنُسمِع صوت الغنّة الخفيف من الأنف عند الحرف الملوّن.              | ERR_TAJ_GHONNA_OMIT                                                                              | `ERR_TAJ_GHONNA_OMIT`                                                                                           | 43–47 / 167                       |
-| 8   | `FEEDBACK_QALQALA_REMINDER`       | لنعطِ الحرف الملوّن نبرة خفيفة ترتدّ، وهذه هي القلقلة.             | ERR_TAJ_QALQALA_OMIT                                                                             | `ERR_TAJ_QALQALA_OMIT`                                                                                          | 48–52 / 168                       |
-| 9   | `FEEDBACK_AUDIO_UNCLEAR`          | لم يصلنا صوت واضح. لنقترب من الميكروفون ونسجّل مرة أخرى بهدوء.     | quality != ok (not counted as an attempt)                                                        | none (quality gate, not a finding)                                                                              | 53–57 / 169                       |
-| 10  | `FEEDBACK_AUDIO_TOO_LONG`         | التسجيل طويل جداً. لنقرأ هذه الآية وحدها، ثم نضغط زر الإيقاف.      | quality == too_long (not counted as an attempt). Drafted 2026-11-15, waiting for Ismail's review | none (quality gate, not a finding)                                                                              | 58–62 / 170                       |
-| 11  | `FEEDBACK_TEACHER_REVIEW`         | جهد مبارك! سيستمع معلمك إلى تلاوتك.                                | decision=uncertain (the ayah goes to the teacher); ERR_TAJ_UNMAPPED, ERR_TECH_MODELS_DISAGREE    | `ERR_TAJ_UNMAPPED`, `ERR_TECH_MODELS_DISAGREE`; and every finding when the decision is `uncertain` (`decide()`) | 63–67 / 171                       |
-| 12  | `FEEDBACK_RETRY_LIMIT_MOVE_ON`    | لا بأس! سيساعدنا معلمك في هذه الآية. هيا ننتقل إلى الآية التالية.  | escalation after repeated attempts (only if the CRS change is approved)                          | none (session engine, pending rule §4.1 of the taxonomy)                                                        | 68–72 / 172                       |
-| 13  | `FEEDBACK_ANALYSIS_DELAYED`       | ما زلنا نستمع لتلاوتك. يمكننا المتابعة إلى الآية التالية.          | API fallback: model=none, AI down or timeout (Arch 8.5)                                          | none (API fallback)                                                                                             | 73–77 / 173                       |
-| 14  | `FEEDBACK_SESSION_TIMEOUT`        | شكراً لجهدك اليوم! سنكمل غداً من حيث توقفنا.                       | session INCOMPLETE after 10 minutes (FR-QUR-007)                                                 | none (API, `apps/api/src/quran/quranSessions.js` line 38)                                                       | 78–82 / 174                       |
+| #   | `messageKey`                      | Arabic text (verbatim)                                             | Used for (`used_for` in the JSON, verbatim)                                                      | Codes that set it in `policy.py` `CODES`                                                                                                 | Source lines (JSON / taxonomy §3) |
+| --- | --------------------------------- | ------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------ | ---------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------- |
+| 1   | `FEEDBACK_CORRECT_EXCELLENT`      | ما شاء الله! قراءة جميلة. هيا نكمل.                                | decision=accepted                                                                                | none (set for `decision = accepted`)                                                                                                     | 13–17 / 161                       |
+| 2   | `FEEDBACK_LISTEN_AND_REPEAT_WORD` | محاولة طيبة! لنستمع معاً إلى الكلمة الملوّنة، ثم نقرؤها مرة أخرى.  | ERR_PRON_LETTER_SUB                                                                              | `ERR_PRON_LETTER_SUB`, `ERR_PRON_MADD_ASLI_SHORT` (see §6.2)                                                                             | 18–22 / 162                       |
+| 3   | `FEEDBACK_CHECK_HARAKA`           | محاولة طيبة! لنستمع إلى حركة الحرف الملوّن مرة أخرى.               | ERR_PRON_HARAKA                                                                                  | `ERR_PRON_HARAKA`                                                                                                                        | 23–27 / 163                       |
+| 4   | `FEEDBACK_WORD_MISSED`            | لنستمع إلى الكلمة الملوّنة، فقد تخطّيناها. ثم نقرأ الآية مرة أخرى. | ERR_MEM_OMISSION                                                                                 | `ERR_MEM_OMISSION`                                                                                                                       | 28–32 / 164                       |
+| 5   | `FEEDBACK_WORD_DIFFERENT`         | لنستمع مرة أخرى إلى الآية كما وردت، ثم نقرؤها معاً.                | ERR_MEM_SUBSTITUTION, ERR_MEM_INSERTION                                                          | `ERR_MEM_SUBSTITUTION`, `ERR_MEM_INSERTION`                                                                                              | 33–37 / 165                       |
+| 6   | `FEEDBACK_MADD_REMINDER`          | لنمدّ صوت الحرف الملوّن قليلاً. هيا نسمعه معاً.                    | ERR_TAJ_MADD_SHORT                                                                               | `ERR_TAJ_MADD_SHORT`                                                                                                                     | 38–42 / 166                       |
+| 7   | `FEEDBACK_GHUNNA_REMINDER`        | لنُسمِع صوت الغنّة الخفيف من الأنف عند الحرف الملوّن.              | ERR_TAJ_GHONNA_OMIT                                                                              | `ERR_TAJ_GHONNA_OMIT`                                                                                                                    | 43–47 / 167                       |
+| 8   | `FEEDBACK_QALQALA_REMINDER`       | لنعطِ الحرف الملوّن نبرة خفيفة ترتدّ، وهذه هي القلقلة.             | ERR_TAJ_QALQALA_OMIT                                                                             | `ERR_TAJ_QALQALA_OMIT`                                                                                                                   | 48–52 / 168                       |
+| 9   | `FEEDBACK_AUDIO_UNCLEAR`          | لم يصلنا صوت واضح. لنقترب من الميكروفون ونسجّل مرة أخرى بهدوء.     | quality != ok (not counted as an attempt)                                                        | none (quality gate, not a finding)                                                                                                       | 53–57 / 169                       |
+| 10  | `FEEDBACK_AUDIO_TOO_LONG`         | التسجيل طويل جداً. لنقرأ هذه الآية وحدها، ثم نضغط زر الإيقاف.      | quality == too_long (not counted as an attempt). Drafted 2026-11-15, waiting for Ismail's review | none (quality gate, not a finding)                                                                                                       | 58–62 / 170                       |
+| 11  | `FEEDBACK_TEACHER_REVIEW`         | جهد مبارك! سيستمع معلمك إلى تلاوتك.                                | decision=uncertain (the ayah goes to the teacher); ERR_TAJ_UNMAPPED, ERR_TECH_MODELS_DISAGREE    | `ERR_TAJ_UNMAPPED`, `ERR_TECH_MODELS_DISAGREE`; and every finding when the decision is `uncertain` (`decide()`, `check_pronunciation()`) | 63–67 / 171                       |
+| 12  | `FEEDBACK_RETRY_LIMIT_MOVE_ON`    | لا بأس! سيساعدنا معلمك في هذه الآية. هيا ننتقل إلى الآية التالية.  | escalation after repeated attempts (only if the CRS change is approved)                          | none (session engine, pending rule §4.1 of the taxonomy)                                                                                 | 68–72 / 172                       |
+| 13  | `FEEDBACK_ANALYSIS_DELAYED`       | ما زلنا نستمع لتلاوتك. يمكننا المتابعة إلى الآية التالية.          | API fallback: model=none, AI down or timeout (Arch 8.5)                                          | none (API fallback)                                                                                                                      | 73–77 / 173                       |
+| 14  | `FEEDBACK_SESSION_TIMEOUT`        | شكراً لجهدك اليوم! سنكمل غداً من حيث توقفنا.                       | session INCOMPLETE after 10 minutes (FR-QUR-007)                                                 | none (API, `apps/api/src/quran/quranSessions.js` line 38)                                                                                | 78–82 / 174                       |
 
 The writing rules these texts follow are in `safe_messages_v1_1.json` `_meta.rules` (lines 4–11)
 and in `docs/ai/tajweed_taxonomy_and_feedback.md` §3 (lines 146–157).
@@ -103,9 +105,9 @@ The rule, from `docs/ai/tajweed_taxonomy_and_feedback.md` §2 (lines 100–119),
 > - `ERR_PRON_MADD_ASLI_SHORT` 🔶 is treated as pronunciation (stops from intermediate) if approved.
 > - Errors that do not stop the child get a gentle reminder and are kept as preliminary evidence only.
 
-The same rule in the code, `services/ai/app/policy.py` (`POLICY_VERSION = "v0"`, line 6):
+The same rule in the code, `services/ai/app/policy.py` (`POLICY_VERSION = "v1"`, line 7):
 
-| Level          | Categories that stop the child (`STOPS`, lines 27–31) | Also stops                                                 |
+| Level          | Categories that stop the child (`STOPS`, lines 28–32) | Also stops                                                 |
 | -------------- | ----------------------------------------------------- | ---------------------------------------------------------- |
 | `beginner`     | `memorization`                                        | none                                                       |
 | `intermediate` | `memorization`, `pronunciation`                       | none                                                       |
@@ -115,11 +117,24 @@ Two code sets change this table for every level:
 
 | Set (`policy.py`)            | Codes                                                                                        | Effect in the code                                                                                      |
 | ---------------------------- | -------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------- |
-| `NOT_YET_APPROVED` (line 25) | `ERR_MEM_INSERTION`, `ERR_PRON_MADD_ASLI_SHORT`, `ERR_TAJ_GHONNA_OMIT`, `ERR_TAJ_MADD_SHORT` | Never stop the child, at any level (`stops_child()` returns false): reminder only                       |
-| `ALWAYS_UNCERTAIN` (line 24) | `ERR_TAJ_UNMAPPED`, `ERR_TECH_MODELS_DISAGREE`                                               | The ayah is `uncertain` and goes to the teacher; the child hears `FEEDBACK_TEACHER_REVIEW` (`decide()`) |
+| `NOT_YET_APPROVED` (line 26) | `ERR_MEM_INSERTION`, `ERR_PRON_MADD_ASLI_SHORT`, `ERR_TAJ_GHONNA_OMIT`, `ERR_TAJ_MADD_SHORT` | Never stop the child, at any level (`stops_child()` returns false): reminder only                       |
+| `ALWAYS_UNCERTAIN` (line 25) | `ERR_TAJ_UNMAPPED`, `ERR_TECH_MODELS_DISAGREE`                                               | The ayah is `uncertain` and goes to the teacher; the child hears `FEEDBACK_TEACHER_REVIEW` (`decide()`) |
 
 Also in `decide()`: any finding with a confidence below the threshold makes the ayah `uncertain`
-(`DEFAULT_THRESHOLD = 0.95`, line 7; the setting `CONFIDENCE_THRESHOLD`).
+(`DEFAULT_THRESHOLD = 0.95`, line 8; the setting `CONFIDENCE_THRESHOLD`).
+
+**New in policy v1 (#150, AI-05):** after `decide()`, the pipeline runs `check_pronunciation()`
+(`services/ai/app/policy.py` lines 79–96; called in `services/ai/app/pipeline.py` line 148). Its
+summary line (line 80), quoted: "(decision, findings): accepted goes to the teacher if muaalem is
+sure of a stopping pron. error." The rule, from `docs/adr/0011-recitation-whisper-quran-threshold-095.md`
+(lines 64–67), quoted:
+
+> **New rule, policy v1:** at intermediate and advanced, an ayah whisper-quran accepted becomes
+> `uncertain` when quran-muaalem finds an approved pronunciation error at or above the threshold
+> (`check_pronunciation()` in `app/policy.py`). muaalem never stops a child by itself, and beginner
+> does not change.
+
+When it applies, every finding's message becomes `FEEDBACK_TEACHER_REVIEW` (line 95).
 
 Why `ERR_TAJ_MADD_SHORT` is reminder only, from `docs/ai/tajweed_taxonomy_and_feedback.md` §1.4
 rule 4 (lines 89–92), quoted:
@@ -230,10 +245,10 @@ from §2 above:
 
 | Key in `ar.json`          | Shown today (verbatim)                                     | `ar.json` line | Closest key in §2 (verbatim)                                                             |
 | ------------------------- | ---------------------------------------------------------- | -------------- | ---------------------------------------------------------------------------------------- |
-| `quran.correct`           | ما شاء الله! تلاوة جميلة                                   | 761            | `FEEDBACK_CORRECT_EXCELLENT`: ما شاء الله! قراءة جميلة. هيا نكمل.                        |
-| `quran.incorrect`         | أوشكت! لنتدرّب على الكلمة الملوّنة بالأصفر.                | 764            | One text per code (§2 rows 2–8)                                                          |
-| `quran.notClear`          | لم أسمعك بوضوح. اختر مكانًا هادئًا واقرأ بصوت أعلى قليلًا. | 766            | `FEEDBACK_AUDIO_UNCLEAR`: لم يصلنا صوت واضح. لنقترب من الميكروفون ونسجّل مرة أخرى بهدوء. |
-| `quran.teacherWillListen` | سيستمع معلّمك إلى هذه التلاوة                              | 768            | `FEEDBACK_TEACHER_REVIEW`: جهد مبارك! سيستمع معلمك إلى تلاوتك.                           |
+| `quran.correct`           | ما شاء الله! تلاوة جميلة                                   | 854            | `FEEDBACK_CORRECT_EXCELLENT`: ما شاء الله! قراءة جميلة. هيا نكمل.                        |
+| `quran.incorrect`         | أوشكت! لنتدرّب على الكلمة الملوّنة بالأصفر.                | 857            | One text per code (§2 rows 2–8)                                                          |
+| `quran.notClear`          | لم أسمعك بوضوح. اختر مكانًا هادئًا واقرأ بصوت أعلى قليلًا. | 859            | `FEEDBACK_AUDIO_UNCLEAR`: لم يصلنا صوت واضح. لنقترب من الميكروفون ونسجّل مرة أخرى بهدوء. |
+| `quran.teacherWillListen` | سيستمع معلّمك إلى هذه التلاوة                              | 861            | `FEEDBACK_TEACHER_REVIEW`: جهد مبارك! سيستمع معلمك إلى تلاوتك.                           |
 
 Points for Ismail and the app team (not decided here):
 
@@ -247,13 +262,38 @@ reviewer may want to review the four `ar.json` texts too, or wait until the scre
 
 ### 6.2 `ERR_PRON_MADD_ASLI_SHORT` and its message
 
-`services/ai/app/policy.py` line 15 gives `ERR_PRON_MADD_ASLI_SHORT` the message
+`services/ai/app/policy.py` line 16 gives `ERR_PRON_MADD_ASLI_SHORT` the message
 `FEEDBACK_LISTEN_AND_REPEAT_WORD`. Neither `safe_messages_v1_1.json` (`used_for`, line 21: only
 `ERR_PRON_LETTER_SUB`) nor the taxonomy §3 table (line 162) lists it for that key. The code is in
 `NOT_YET_APPROVED`, so it does not stop the child, but the message would be heard if the code were
 produced.
 
-### 6.3 Checked and consistent
+### 6.3 Four messages use the second-person singular
+
+Writing rule 1 (`_meta.rules`, line 5) reads: "Gender-neutral address: Adeeb's sentences (the agent)
+are pre-recorded human audio (CRS C-02), and Arabic second-person forms are gendered when spoken.
+Use we-forms / impersonal forms." Four messages in `safe_messages_v1_1.json` still use a
+second-person singular form:
+
+| Key                            | Arabic (verbatim)                                                 | JSON line | Second-person form |
+| ------------------------------ | ----------------------------------------------------------------- | --------- | ------------------ |
+| `FEEDBACK_TEACHER_REVIEW`      | جهد مبارك! سيستمع معلمك إلى تلاوتك.                               | 64        | معلمك، تلاوتك      |
+| `FEEDBACK_RETRY_LIMIT_MOVE_ON` | لا بأس! سيساعدنا معلمك في هذه الآية. هيا ننتقل إلى الآية التالية. | 69        | معلمك              |
+| `FEEDBACK_ANALYSIS_DELAYED`    | ما زلنا نستمع لتلاوتك. يمكننا المتابعة إلى الآية التالية.         | 74        | لتلاوتك            |
+| `FEEDBACK_SESSION_TIMEOUT`     | شكراً لجهدك اليوم! سنكمل غداً من حيث توقفنا.                      | 79        | لجهدك              |
+
+Listed here, not fixed. The reviewer may approve them as they are or ask for a change (§7 rows
+11–14).
+
+### 6.4 Taxonomy §4 rule 2 and policy v1
+
+`docs/ai/tajweed_taxonomy_and_feedback.md` §4 rule 2 (lines 191–193) says: "Since week 4 (OD-02)
+the service decides on whisper-quran alone and logs muaalem's findings, so this rule is used only in
+the evaluation." Since policy v1 (#150), `check_pronunciation()` (`services/ai/app/policy.py`, lines
+79–96) uses muaalem's findings at runtime: at intermediate and advanced, an accepted ayah becomes
+`uncertain` (see §3.1). The taxonomy text was not updated in #150. Listed here, not fixed.
+
+### 6.5 Checked and consistent
 
 - The 14 keys and their English texts are the same in `safe_messages_v1_1.json` and the taxonomy §3
   table.
@@ -265,32 +305,33 @@ produced.
 
 ## 7. Checklist for the reviewer
 
-| #   | Item                                                                       | Source                                                              | Decision (Approved / Change needed / Rejected) | Reviewer notes |
-| --- | -------------------------------------------------------------------------- | ------------------------------------------------------------------- | ---------------------------------------------- | -------------- |
-| 1   | `FEEDBACK_CORRECT_EXCELLENT`                                               | `safe_messages_v1_1.json` lines 13–17                               |                                                |                |
-| 2   | `FEEDBACK_LISTEN_AND_REPEAT_WORD`                                          | `safe_messages_v1_1.json` lines 18–22                               |                                                |                |
-| 3   | `FEEDBACK_CHECK_HARAKA`                                                    | `safe_messages_v1_1.json` lines 23–27                               |                                                |                |
-| 4   | `FEEDBACK_WORD_MISSED`                                                     | `safe_messages_v1_1.json` lines 28–32                               |                                                |                |
-| 5   | `FEEDBACK_WORD_DIFFERENT`                                                  | `safe_messages_v1_1.json` lines 33–37                               |                                                |                |
-| 6   | `FEEDBACK_MADD_REMINDER`                                                   | `safe_messages_v1_1.json` lines 38–42                               |                                                |                |
-| 7   | `FEEDBACK_GHUNNA_REMINDER`                                                 | `safe_messages_v1_1.json` lines 43–47                               |                                                |                |
-| 8   | `FEEDBACK_QALQALA_REMINDER`                                                | `safe_messages_v1_1.json` lines 48–52                               |                                                |                |
-| 9   | `FEEDBACK_AUDIO_UNCLEAR`                                                   | `safe_messages_v1_1.json` lines 53–57                               |                                                |                |
-| 10  | `FEEDBACK_AUDIO_TOO_LONG`                                                  | `safe_messages_v1_1.json` lines 58–62                               |                                                |                |
-| 11  | `FEEDBACK_TEACHER_REVIEW`                                                  | `safe_messages_v1_1.json` lines 63–67                               |                                                |                |
-| 12  | `FEEDBACK_RETRY_LIMIT_MOVE_ON`                                             | `safe_messages_v1_1.json` lines 68–72                               |                                                |                |
-| 13  | `FEEDBACK_ANALYSIS_DELAYED`                                                | `safe_messages_v1_1.json` lines 73–77                               |                                                |                |
-| 14  | `FEEDBACK_SESSION_TIMEOUT`                                                 | `safe_messages_v1_1.json` lines 78–82                               |                                                |                |
-| 15  | Level table: what stops the child at each level                            | taxonomy §2 lines 100–119; `policy.py` `STOPS` lines 27–31          |                                                |                |
-| 16  | Reminder-only codes (`NOT_YET_APPROVED`)                                   | `policy.py` line 25; taxonomy §1.4 rules 4–5 lines 89–96            |                                                |                |
-| 17  | Always-uncertain codes (`ALWAYS_UNCERTAIN`)                                | `policy.py` line 24; taxonomy §1.4 line 76, §4 lines 191–192        |                                                |                |
-| 18  | The error codes and their descriptions                                     | taxonomy §1 lines 24–34; `packages/contracts/src/ai.ts` lines 19–31 |                                                |                |
-| 19  | The mapping of the model's output to the codes                             | taxonomy §1.4 lines 70–96                                           |                                                |                |
-| 20  | Open item 5.2: `ERR_PRON_MADD_ASLI_SHORT` and the example مَٰلِكِ → مَلِكِ | taxonomy §5 line 234                                                |                                                |                |
-| 21  | Open item 5.3: the expected madd lengths                                   | taxonomy §5 line 235                                                |                                                |                |
-| 22  | The AI notice text (Arabic)                                                | `genai_and_safety_boundaries.md` §3.3 lines 185–186                 |                                                |                |
-| 23  | The rule: never a substitute for a teacher (QML §2.1(f))                   | `genai_and_safety_boundaries.md` §3.2 line 172                      |                                                |                |
-| 24  | The texts the child's Quran screen shows today (§6.1)                      | `apps/web/src/i18n/dictionaries/ar.json` lines 761, 764, 766, 768   |                                                |                |
+| #   | Item                                                                       | Source                                                                | Decision (Approved / Change needed / Rejected) | Reviewer notes |
+| --- | -------------------------------------------------------------------------- | --------------------------------------------------------------------- | ---------------------------------------------- | -------------- |
+| 1   | `FEEDBACK_CORRECT_EXCELLENT`                                               | `safe_messages_v1_1.json` lines 13–17                                 |                                                |                |
+| 2   | `FEEDBACK_LISTEN_AND_REPEAT_WORD`                                          | `safe_messages_v1_1.json` lines 18–22                                 |                                                |                |
+| 3   | `FEEDBACK_CHECK_HARAKA`                                                    | `safe_messages_v1_1.json` lines 23–27                                 |                                                |                |
+| 4   | `FEEDBACK_WORD_MISSED`                                                     | `safe_messages_v1_1.json` lines 28–32                                 |                                                |                |
+| 5   | `FEEDBACK_WORD_DIFFERENT`                                                  | `safe_messages_v1_1.json` lines 33–37                                 |                                                |                |
+| 6   | `FEEDBACK_MADD_REMINDER`                                                   | `safe_messages_v1_1.json` lines 38–42                                 |                                                |                |
+| 7   | `FEEDBACK_GHUNNA_REMINDER`                                                 | `safe_messages_v1_1.json` lines 43–47                                 |                                                |                |
+| 8   | `FEEDBACK_QALQALA_REMINDER`                                                | `safe_messages_v1_1.json` lines 48–52                                 |                                                |                |
+| 9   | `FEEDBACK_AUDIO_UNCLEAR`                                                   | `safe_messages_v1_1.json` lines 53–57                                 |                                                |                |
+| 10  | `FEEDBACK_AUDIO_TOO_LONG`                                                  | `safe_messages_v1_1.json` lines 58–62                                 |                                                |                |
+| 11  | `FEEDBACK_TEACHER_REVIEW`                                                  | `safe_messages_v1_1.json` lines 63–67                                 |                                                |                |
+| 12  | `FEEDBACK_RETRY_LIMIT_MOVE_ON`                                             | `safe_messages_v1_1.json` lines 68–72                                 |                                                |                |
+| 13  | `FEEDBACK_ANALYSIS_DELAYED`                                                | `safe_messages_v1_1.json` lines 73–77                                 |                                                |                |
+| 14  | `FEEDBACK_SESSION_TIMEOUT`                                                 | `safe_messages_v1_1.json` lines 78–82                                 |                                                |                |
+| 15  | Level table: what stops the child at each level                            | taxonomy §2 lines 100–119; `policy.py` `STOPS` lines 28–32            |                                                |                |
+| 16  | Reminder-only codes (`NOT_YET_APPROVED`)                                   | `policy.py` line 26; taxonomy §1.4 rules 4–5 lines 89–96              |                                                |                |
+| 17  | Always-uncertain codes (`ALWAYS_UNCERTAIN`)                                | `policy.py` line 25; taxonomy §1.4 line 76, §4 lines 191–192          |                                                |                |
+| 18  | The error codes and their descriptions                                     | taxonomy §1 lines 24–34; `packages/contracts/src/ai.ts` lines 19–31   |                                                |                |
+| 19  | The mapping of the model's output to the codes                             | taxonomy §1.4 lines 70–96                                             |                                                |                |
+| 20  | Open item 5.2: `ERR_PRON_MADD_ASLI_SHORT` and the example مَٰلِكِ → مَلِكِ | taxonomy §5 line 234                                                  |                                                |                |
+| 21  | Open item 5.3: the expected madd lengths                                   | taxonomy §5 line 235                                                  |                                                |                |
+| 22  | The AI notice text (Arabic)                                                | `genai_and_safety_boundaries.md` §3.3 lines 185–186                   |                                                |                |
+| 23  | The rule: never a substitute for a teacher (QML §2.1(f))                   | `genai_and_safety_boundaries.md` §3.2 line 172                        |                                                |                |
+| 24  | The texts the child's Quran screen shows today (§6.1)                      | `apps/web/src/i18n/dictionaries/ar.json` lines 854, 857, 859, 861     |                                                |                |
+| 25  | Policy v1: muaalem sends an accepted ayah to the teacher (§3.1, §6.4)      | `policy.py` `check_pronunciation()` lines 79–96; ADR-0011 lines 64–67 |                                                |                |
 
 Open item 5.4 (per-lesson targets) is not in this checklist: see §1.
 
