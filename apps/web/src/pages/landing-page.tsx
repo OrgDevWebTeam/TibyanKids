@@ -24,7 +24,7 @@ import planetYellowUrl from "@/assets/landing/planet-quran.webp";
 import shamHeroUrl from "@/assets/landing/sham-hero.webp";
 import shamSmallUrl from "@/assets/landing/sham-300.webp";
 import { fill } from "@/features/auth/auth-rules";
-import { NightSky } from "@/features/auth/night-sky";
+import { NightSky } from "@/components/night-sky";
 import {
   ArrowIcon,
   CheckIcon,

@@ -6,6 +6,7 @@ import { DOMAINS } from "../constants/index.js";
 import { chooseNextGoal, summarizeDomain } from "../growth/growthRules.js";
 import AppError from "../utils/AppError.js";
 import { auditIfOtherFamily } from "../utils/auditCrossFamily.js";
+import { getGrowthHistory } from "../growth/growthHistory.js";
 
 // API-004 / FR-GRW-003: the Growth Map of one child, for the child's parent.
 // All five domains are always listed. A domain with no evidence says "not_assessed" and has no
@@ -56,10 +57,12 @@ export async function getGrowth(req, res) {
     };
   });
 
+  const history = await getGrowthHistory(child, competencies);
   res.json({
     status: "success",
     childId: child._id,
     domains,
+    history,
     recentEvidence: recent.map((e) => ({
       competencyId: e.competencyId,
       domain: e.domain,

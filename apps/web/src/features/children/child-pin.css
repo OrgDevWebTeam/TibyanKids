@@ -1,7 +1,9 @@
 /*
  * The child's PIN screen (Figma "Child World · 6–8", section 1: Enter PIN, Typing, Error,
- * Success). Always the dark scene of the Child World. Values from the frames at 1440×1024; the
- * keys are 88px from tablets up and 64px on phones, as the key component says.
+ * Success). Always the dark scene of the Child World. Values from the Mobile 390×844, Tablet
+ * 1024×768 and Desktop 1440×1024 frames: the keys are 64px with a 40px digit on phones, 80px with
+ * a 56px digit on tablets and 88px with a 56px digit on desktops, as the frames have them (the key
+ * component's note says 88 on tablets too).
  */
 .cw-pin {
   /* world/glass/fill and world/glass/border: white at 3% and 16%. */
@@ -16,6 +18,7 @@
   --cw-pin-success: #3ddc97;
   --cw-pin-reward: #ffc53d;
   --cw-pin-key: 4rem;
+  --cw-pin-digit: 2.5rem;
 
   position: fixed;
   inset: 0;
@@ -24,7 +27,15 @@
   color: var(--cw-pin-ink);
 }
 
-@media (min-width: 768px) {
+/* The tablet and desktop variants of styles.css. */
+@media (min-width: 768px) and (min-height: 501px) {
+  .cw-pin {
+    --cw-pin-key: 5rem;
+    --cw-pin-digit: 3.5rem;
+  }
+}
+
+@media (min-width: 1280px) and (min-height: 501px) {
   .cw-pin {
     --cw-pin-key: 5.5rem;
   }
@@ -41,7 +52,7 @@
   width: var(--cw-pin-key);
   height: var(--cw-pin-key);
   border-radius: 9999px;
-  font-size: calc(var(--cw-pin-key) * 0.64);
+  font-size: var(--cw-pin-digit);
   line-height: 1;
   font-weight: 800;
   transition:
@@ -100,11 +111,152 @@
   }
 }
 
-/* The five planets around the screen (decor/pic1–5), placed as in the 1440×1024 frame. */
-.cw-pin-decor img {
+/*
+ * The five planets around the screen (decor/pic1–5) and the soft glow behind each one ("Planet
+ * glows"), as in the Mobile 390×844, Tablet 1024×768 and Desktop 1440×1024 frames (the same
+ * breakpoints as the tablet and desktop variants of styles.css). A planet keeps its size in px and
+ * its place in % of the screen, from the frame edge it sits by; on phones, in % of the page under
+ * the frame's 47px status bar (797px). The Arabic frames keep the planets where the English ones
+ * have them, so they never mirror. A glow is the planet's colour at 22%, 0.86 of the planet's
+ * size, with a layer blur of a quarter of that size (CSS blur is half the Figma value).
+ */
+.cw-pin-planet {
   position: absolute;
+  display: grid;
+  place-items: center;
+  width: var(--size);
+  height: var(--size);
   pointer-events: none;
   user-select: none;
+}
+
+.cw-pin-planet::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  width: 85.56%;
+  height: 85.56%;
+  margin: auto;
+  border-radius: 9999px;
+  background: var(--glow);
+  opacity: 0.22;
+  filter: blur(calc(var(--size) / 8));
+}
+
+.cw-pin-planet img {
+  position: relative;
+  width: 100%;
+  height: 100%;
+  opacity: var(--opacity, 0.9);
+}
+
+/* pic1: world/planet/faith. */
+.cw-pin-faith {
+  --glow: #ff8ad8;
+  --size: 88px;
+  left: -9.23%;
+  top: 10.16%;
+}
+
+/* pic2: world/planet/quran. */
+.cw-pin-quran {
+  --glow: #7c5cff;
+  --size: 64px;
+  --opacity: 0.85;
+  right: 2.05%;
+  top: 17.94%;
+}
+
+/* pic3: world/planet/arabic. */
+.cw-pin-arabic {
+  --glow: #ffc53d;
+  --size: 84px;
+  right: -4.1%;
+  top: 84.44%;
+}
+
+/* pic4: world/planet/manners (planet6.png from Figma, as assets/child/planet6.webp). */
+.cw-pin-manners {
+  --glow: #ff7a59;
+  --size: 72px;
+  left: -6.67%;
+  top: 76.91%;
+}
+
+/* pic5: world/planet/future. */
+.cw-pin-future {
+  --glow: #71e3ab;
+  --size: 52px;
+  left: -5.64%;
+  top: 48.06%;
+}
+
+@media (min-width: 768px) and (min-height: 501px) {
+  .cw-pin-faith {
+    --size: 170px;
+    left: -4.88%;
+    top: 16.93%;
+  }
+
+  .cw-pin-quran {
+    --size: 130px;
+    --opacity: 0.9;
+    right: 3.32%;
+    top: 15.63%;
+  }
+
+  .cw-pin-arabic {
+    --size: 160px;
+    --opacity: 0.8;
+    right: 1.37%;
+    top: 72.92%;
+  }
+
+  .cw-pin-manners {
+    --size: 110px;
+    left: 6.84%;
+    top: 78.13%;
+  }
+
+  .cw-pin-future {
+    --size: 64px;
+    left: 11.72%;
+    top: 49.48%;
+  }
+}
+
+@media (min-width: 1280px) and (min-height: 501px) {
+  .cw-pin-faith {
+    --size: 240px;
+    left: -4.17%;
+    top: 14.65%;
+  }
+
+  .cw-pin-quran {
+    --size: 170px;
+    right: 5.56%;
+    top: 13.67%;
+  }
+
+  .cw-pin-arabic {
+    --size: 230px;
+    --opacity: 0.85;
+    right: 2.78%;
+    top: 67.38%;
+  }
+
+  .cw-pin-manners {
+    --size: 140px;
+    --opacity: 0.85;
+    left: 8.33%;
+    top: 77.15%;
+  }
+
+  .cw-pin-future {
+    --size: 90px;
+    left: 22.92%;
+    top: 45.9%;
+  }
 }
 
 /* Success: the rocket flies across. */

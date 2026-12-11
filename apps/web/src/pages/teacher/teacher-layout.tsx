@@ -10,6 +10,7 @@ import {
   type ShouldRevalidateFunctionArgs,
 } from "react-router";
 import { ParentTopBar, SidebarDrawer } from "@/features/dashboard/parent-frame";
+import { SessionsLoading } from "@/pages/teacher/sessions-states";
 import { listNotes } from "@/features/teacher/teacher-api";
 import { TeacherSidebar } from "@/features/dashboard/teacher-frame";
 import { useI18n } from "@/i18n/locale-data";
@@ -44,7 +45,10 @@ export function shouldRevalidate({ currentUrl, nextUrl }: ShouldRevalidateFuncti
 export function Component() {
   const data = useLoaderData<LayoutData>();
   const session = useSession();
-  const isLoading = useNavigation().state === "loading";
+  const navigation = useNavigation();
+  const isLoading = navigation.state === "loading";
+  // Reserved sessions has its own loading frame (section 5); the other pages a plain placeholder.
+  const loadingSessions = navigation.location?.pathname.endsWith("/teacher/sessions") ?? false;
   const name = session.status === "signed-in" ? session.name : undefined;
   const { dict } = useI18n();
 
@@ -92,7 +96,15 @@ export function Component() {
           aria-busy={isLoading}
           className="flex min-w-0 flex-1 flex-col gap-8 px-4 pt-6 pb-12 lg:px-8 lg:pt-8"
         >
-          {isLoading ? <Skeleton className="h-64 w-full" /> : <Outlet />}
+          {isLoading ? (
+            loadingSessions ? (
+              <SessionsLoading />
+            ) : (
+              <Skeleton className="h-64 w-full" />
+            )
+          ) : (
+            <Outlet />
+          )}
         </main>
       </div>
     </div>

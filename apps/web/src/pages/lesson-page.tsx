@@ -1,16 +1,10 @@
 import { AlertBanner, Button, EmptyState, buttonClasses } from "@tibyan/ui";
-import { useEffect, useReducer, useRef } from "react";
 import { Link, redirect, useLoaderData, type LoaderFunctionArgs } from "react-router";
 import { LoadFailed } from "@/components/load-failed";
 import { PageTitle } from "@/components/page-title";
+import { type Pet, chosenPet } from "@/features/pet/pet-choice";
 import "@/features/story/child-world.css";
 import { JourneyBar } from "@/features/story/journey-bar";
-import {
-  type JourneyScreen,
-  journeyReducer,
-  saveJourney,
-  savedJourney,
-} from "@/features/story/journey-state";
 import {
   DecisionStep,
   EmptyStage,
@@ -19,20 +13,29 @@ import {
 } from "@/features/story/lesson-steps";
 import { PlanetBadge } from "@/features/story/planet";
 import { SpaceBackground } from "@/features/story/space-background";
-import { type StoryJourney, completeStory, getStoryJourney } from "@/features/story/story-api";
+import { type StoryJourney, getStoryJourney } from "@/features/story/story-api";
 import { chosenStory } from "@/features/story/story-choice";
 import { CloseGlyph } from "@/features/story/story-icons";
+import { type Lesson, useJourney } from "@/features/story/use-journey";
 import { useI18n } from "@/i18n/locale-data";
 import { type ApiResult } from "@/lib/api/client";
-import { getSession, useSession } from "@/lib/session/session-store";
+import { getSession } from "@/lib/session/session-store";
+import { MannersPlanet } from "@/pages/lesson/manners-planet";
 
 // C-area lesson journey (KAN-39, FR-STORY-002): Figma "Child World · 6–8", section 5. A story,
 // its decision challenge, a learning activity, then the real-life mission the story gives, and
 // "Lesson complete". Always the dark scene; it draws its own header (`bare`). The story comes from
 // memory (`openStory`), not the address. The way in is the Space home and its planets (sections 3
-// and 4), which come with their APIs.
+// and 4), which come with their APIs. A manners story (domain "character") takes the Manners
+// planet's cockpit instead (section 13, `MannersPlanet`), with the same journey.
 
-type StoryData = { childId: string; journey: ApiResult<StoryJourney> };
+type StoryData = {
+  childId: string;
+  childName: string;
+  /** The child's space buddy; the design's cat when none was chosen on this device. */
+  pet: Pet;
+  journey: ApiResult<StoryJourney>;
+};
 
 export async function loader({ params }: LoaderFunctionArgs): Promise<StoryData | Response> {
   const session = getSession();
@@ -44,20 +47,33 @@ export async function loader({ params }: LoaderFunctionArgs): Promise<StoryData 
   if (!storyId) return redirect(`/${params.locale}/today`);
 
   const journey = await getStoryJourney(session.token, storyId, child.id);
-  return { childId: child.id, journey };
+  return {
+    childId: child.id,
+    childName: child.displayName,
+    pet: chosenPet(child.id) ?? "cat",
+    journey,
+  };
 }
 
 export function Component() {
-  const { childId, journey } = useLoaderData<StoryData>();
+  const { childId, childName, pet, journey } = useLoaderData<StoryData>();
   const { dict, locale } = useI18n();
+  const manners = journey.ok && journey.data.mission.domain === "character";
 
   return (
     <div className="child-world" data-theme="dark">
-      <SpaceBackground />
+      {/* The Manners planet draws its own space, in the cockpit's window. */}
+      {!manners && <SpaceBackground />}
       <PageTitle title={journey.ok ? journey.data.title : dict.story.lesson} />
       {journey.ok ? (
         // A new story starts a new journey.
-        <Journey key={journey.data.storyId} childId={childId} journey={journey.data} />
+        <Journey
+          key={journey.data.storyId}
+          childId={childId}
+          childName={childName}
+          pet={pet}
+          journey={journey.data}
+        />
       ) : (
         <main className="mx-auto flex min-h-dvh w-full max-w-xl flex-col justify-center gap-6 px-4 py-8">
           {/* No story for this child: not published, or for another age (the API answers 404). */}
@@ -81,39 +97,29 @@ export function Component() {
   );
 }
 
-function Journey({ childId, journey }: { childId: string; journey: StoryJourney }) {
+type JourneyProps = { childId: string; childName: string; pet: Pet; journey: StoryJourney };
+
+function Journey({ childId, childName, pet, journey }: JourneyProps) {
+  const lesson = useJourney(childId, journey);
+  return journey.mission.domain === "character" ? (
+    <MannersPlanet
+      childId={childId}
+      childName={childName}
+      pet={pet}
+      journey={journey}
+      lesson={lesson}
+    />
+  ) : (
+    <SpaceJourney journey={journey} lesson={lesson} />
+  );
+}
+
+/** Section 5's look: the journey bar in a header, the step, and its action under it. */
+function SpaceJourney({ journey, lesson }: { journey: StoryJourney; lesson: Lesson }) {
   const { dict, locale } = useI18n();
   const t = dict.story;
-  const session = useSession();
-  const [state, dispatch] = useReducer(journeyReducer, undefined, () =>
-    savedJourney(childId, journey.storyId, journey.challenge !== undefined),
-  );
-  const headingRef = useRef<HTMLHeadingElement>(null);
-  const shownScreen = useRef<JourneyScreen>(state.screen);
-
-  // The place is kept, so leaving the lesson and coming back resumes it.
-  useEffect(() => saveJourney(childId, journey.storyId, state), [childId, journey.storyId, state]);
-
-  // A new screen moves the focus to its heading; the first one keeps the page's normal start.
-  useEffect(() => {
-    if (shownScreen.current === state.screen) return;
-    shownScreen.current = state.screen;
-    headingRef.current?.focus();
-  }, [state.screen]);
-
-  async function finishStory() {
-    if (session.status !== "signed-in") return;
-    dispatch({ type: "complete-started" });
-    const result = await completeStory(session.token, childId, journey.storyId);
-    dispatch(
-      result.ok
-        ? { type: "complete-succeeded", mission: result.data }
-        : { type: "complete-failed" },
-    );
-  }
-
+  const { state, dispatch, headingRef, finishStory, mission } = lesson;
   const next = () => dispatch({ type: "next" });
-  const mission = state.mission?.mission ?? journey.mission;
   const home = `/${locale}/today`;
   // The design's main action: 360px, the whole width on phones.
   const action = "w-full md:w-90";

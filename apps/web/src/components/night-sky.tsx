@@ -25,11 +25,11 @@ function channels(hex: string): string {
 }
 
 /**
- * The night sky behind the sign-in pages, as in the design file: stars that twinkle and drift
- * slowly (deeper stars drift faster), and a shooting star every 7 to 16 seconds. With reduced
- * motion it draws one still frame. Decorative only.
+ * The night sky behind the sign-in pages, the landing page and the Child World, as in the design
+ * file: stars that twinkle and drift slowly (deeper stars drift faster), and a shooting star every
+ * 7 to 16 seconds. With reduced motion it draws one still frame. Decorative only.
  */
-export function NightSky() {
+export function NightSky({ className = "auth-sky" }: { className?: string }) {
   const canvasRef = useRef<HTMLCanvasElement>(null);
 
   useEffect(() => {
@@ -170,5 +170,5 @@ export function NightSky() {
     };
   }, []);
 
-  return <canvas ref={canvasRef} className="auth-sky" aria-hidden="true" />;
+  return <canvas ref={canvasRef} className={className} aria-hidden="true" />;
 }

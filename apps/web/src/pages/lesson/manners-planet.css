@@ -1,0 +1,1085 @@
+/*
+ * The Manners planet (Figma "Child World · 6–8", section "13· Manners planet"), manners-planet.tsx.
+ * Three sets of sizes, from the frames: Phone landscape (844×390) by default, Tablet (1024×768)
+ * and Desktop (1440×1024), with the same breakpoints as the app's tablet and desktop variants.
+ * The cockpit keeps the frames' distances from the edges, so the window grows with the screen.
+ */
+.mp-cockpit {
+  /* Cockpit window. */
+  --mp-window-top: 34px;
+  --mp-window-x: 68px;
+  --mp-window-radius: 44px;
+  --mp-window-border: 8px;
+  --mp-window-glow: 24px;
+  /* Side windows: from the window's top and bottom, and their part left on the screen. */
+  --mp-side-width: 104px;
+  --mp-side-x: -56px;
+  --mp-side-top: 18px;
+  --mp-side-bottom: 6px;
+  --mp-side-radius: 36px;
+  --mp-side-border: 6px;
+  /* Cockpit console: how much of it is under the screen's bottom, how far Home and the progress are
+     above its middle, and the gap between it and the window. */
+  --mp-console-height: 96px;
+  --mp-console-drop: 4px;
+  --mp-console-lift: 9px;
+  --mp-console-radius: 56px;
+  --mp-console-gap: 20px;
+  /* The console's part on the screen, with the gap: where the window ends. */
+  --mp-window-bottom: calc(
+    var(--mp-console-height) - var(--mp-console-drop) + var(--mp-console-gap)
+  );
+  /* Home button. */
+  --mp-home-x: 48px;
+  --mp-home-height: 44px;
+  --mp-home-radius: 18px;
+  /* Pet in ship, docked in the console, and in the middle while it says hi. */
+  --mp-pet: 88px;
+  --mp-pet-end: 42px;
+  --mp-pet-bottom: 10px;
+  --mp-pet-centre: 104px;
+  /* How far under the screen's middle the pet's centre is while it says hi. */
+  --mp-pet-drop: 24px;
+  /* CW/Mission progress. */
+  --mp-step: 36px;
+  --mp-step-current: 48px;
+  --mp-step-gap: 4px;
+
+  position: relative;
+  min-height: 100dvh;
+  overflow: hidden;
+  background: #1a0f4a;
+}
+
+@media (min-width: 768px) and (min-height: 501px) {
+  .mp-cockpit {
+    --mp-window-top: 60px;
+    --mp-window-x: 90px;
+    --mp-window-radius: 60px;
+    --mp-window-border: 10px;
+    --mp-window-glow: 32px;
+    --mp-side-width: 162.5px;
+    --mp-side-x: -87.5px;
+    --mp-side-top: 43.2px;
+    --mp-side-bottom: 37.8px;
+    --mp-side-radius: 50px;
+    --mp-side-border: 8px;
+    --mp-console-height: 148px;
+    --mp-console-drop: 8px;
+    --mp-console-lift: 0px;
+    --mp-console-radius: 72px;
+    --mp-console-gap: 28px;
+    --mp-home-x: 40px;
+    --mp-home-height: 56px;
+    --mp-home-radius: 20px;
+    --mp-pet: 118px;
+    --mp-pet-end: 40px;
+    --mp-pet-bottom: 7px;
+    --mp-pet-centre: 160px;
+    --mp-pet-drop: 11px;
+    --mp-step: 45px;
+    --mp-step-current: 60px;
+    --mp-step-gap: 8px;
+  }
+}
+
+@media (min-width: 1280px) and (min-height: 501px) {
+  .mp-cockpit {
+    --mp-window-top: 72px;
+    --mp-window-x: 124px;
+    --mp-window-radius: 72px;
+    --mp-side-width: 195px;
+    --mp-side-x: -105px;
+    --mp-side-top: 60.16px;
+    --mp-side-bottom: 52.64px;
+    --mp-side-radius: 60px;
+    --mp-console-height: 180px;
+    --mp-home-x: 64px;
+    --mp-home-height: 64px;
+    --mp-pet: 150px;
+    --mp-pet-end: 64px;
+    --mp-pet-centre: 200px;
+    --mp-step: 54px;
+    --mp-step-current: 72px;
+  }
+}
+
+/* The window: #140B3A behind the space, a violet frame (outside its box) and its glow. */
+.mp-window {
+  position: absolute;
+  top: var(--mp-window-top);
+  bottom: var(--mp-window-bottom);
+  inset-inline: var(--mp-window-x);
+  z-index: 1;
+  isolation: isolate;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  overflow: hidden;
+  border-radius: var(--mp-window-radius);
+  outline: var(--mp-window-border) solid #7c5cff;
+  background: #140b3a;
+  box-shadow: 0 0 calc(var(--mp-window-glow) + var(--mp-window-border)) rgb(124 92 255 / 0.45);
+}
+
+.mp-window .cw-space {
+  border-radius: inherit;
+}
+
+/* Meteor streaks across the window's space (decorative). */
+.mp-streak {
+  position: absolute;
+  z-index: -1;
+  height: 2px;
+  border-radius: 2px;
+  background: linear-gradient(90deg, rgb(255 255 255 / 0), rgb(255 255 255 / 0.7));
+  transform: rotate(-24deg);
+  pointer-events: none;
+  animation: mp-streak 9s linear infinite;
+}
+
+.mp-streak-1 {
+  top: 12%;
+  left: 18%;
+  width: 18%;
+}
+
+.mp-streak-2 {
+  top: 22%;
+  left: 70%;
+  width: 14%;
+  animation-delay: -3s;
+}
+
+.mp-streak-3 {
+  top: 64%;
+  left: 40%;
+  width: 10%;
+  animation-delay: -6s;
+}
+
+@keyframes mp-streak {
+  0%,
+  70% {
+    opacity: 0;
+    translate: 0 0;
+  }
+  80% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 0;
+    translate: -40% 18%;
+  }
+}
+
+.mp-side {
+  position: absolute;
+  top: calc(var(--mp-window-top) + var(--mp-side-top));
+  bottom: calc(var(--mp-window-bottom) + var(--mp-side-bottom));
+  width: var(--mp-side-width);
+  border: var(--mp-side-border) solid #7c5cff;
+  border-radius: var(--mp-side-radius);
+  background: #140b3a;
+}
+
+.mp-side-start {
+  inset-inline-start: var(--mp-side-x);
+}
+
+.mp-side-end {
+  inset-inline-end: var(--mp-side-x);
+}
+
+/* Planet title plate: hangs from the top, in the middle. */
+.mp-plate {
+  position: absolute;
+  top: 0;
+  left: 50%;
+  z-index: 2;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  max-width: calc(100% - 2 * var(--mp-window-x) - 48px);
+  padding: 6px 20px 8px;
+  border: 2px solid #7c5cff;
+  border-top: 0;
+  border-radius: 0 0 20px 20px;
+  background: #3b1fa8;
+  color: #f3f0ff;
+  font-size: 1rem;
+  font-weight: 700;
+  line-height: 1.5rem;
+  translate: -50% 0;
+}
+
+.mp-plate img {
+  flex: none;
+  width: 30px;
+  height: 30px;
+}
+
+.mp-plate bdi {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* Cockpit console: the full width at the bottom, Home at the start and the progress in the middle. */
+.mp-console {
+  position: absolute;
+  bottom: calc(-1 * var(--mp-console-drop));
+  inset-inline: 0;
+  z-index: 2;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  height: var(--mp-console-height);
+  padding-bottom: calc(2 * var(--mp-console-lift));
+  border: 2px solid rgb(155 132 255 / 0.6);
+  border-bottom: 0;
+  border-radius: var(--mp-console-radius) var(--mp-console-radius) 0 0;
+  background: linear-gradient(180deg, #3e22b0, #24127a);
+}
+
+.mp-home {
+  position: absolute;
+  top: calc(50% - var(--mp-console-lift));
+  /* From the screen, so without the console's 2px border. */
+  inset-inline-start: calc(var(--mp-home-x) - 2px);
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  height: var(--mp-home-height);
+  padding-inline: 14px;
+  border-radius: var(--mp-home-radius);
+  background: #7c5cff;
+  box-shadow: 0 4px 0 #2e1480;
+  color: #f3f0ff;
+  font-size: 0.9375rem;
+  font-weight: 700;
+  line-height: 1.375rem;
+  translate: 0 -50%;
+  cursor: pointer;
+}
+
+.mp-home:hover {
+  filter: brightness(1.06);
+}
+
+.mp-home:active {
+  box-shadow: none;
+  translate: 0 calc(-50% + 4px);
+}
+
+.mp-home:focus-visible,
+.mp-answer:focus-visible {
+  outline: 3px solid var(--tibyan-focus);
+  outline-offset: 2px;
+}
+
+.mp-home-glyph {
+  width: 20px;
+  height: 20px;
+}
+
+/* CW/Mission progress: the label over four circles, two dots between them. */
+.mp-progress {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+}
+
+.mp-progress-label {
+  color: #a99bdb;
+  font-size: 0.875rem;
+  font-weight: 700;
+  line-height: 1.25rem;
+}
+
+.mp-progress-steps {
+  display: flex;
+  align-items: center;
+  min-height: var(--mp-step-current);
+}
+
+.mp-progress-step {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: var(--mp-step);
+  height: var(--mp-step);
+  border: 2px solid #5a43c8;
+  border-radius: 9999px;
+  background: #2a1580;
+  color: #f3f0ff;
+  font-size: 0.875rem;
+  font-weight: 700;
+  line-height: 1.25rem;
+}
+
+.mp-progress-step + .mp-progress-step {
+  margin-inline-start: calc(18px + 2 * var(--mp-step-gap));
+}
+
+.mp-progress-step + .mp-progress-step::before {
+  position: absolute;
+  top: 50%;
+  inset-inline-end: calc(100% + var(--mp-step-gap));
+  width: 18px;
+  height: 5px;
+  background:
+    radial-gradient(circle at 2.5px 50%, #5a43c8 2.5px, transparent 2.6px),
+    radial-gradient(circle at 15.5px 50%, #5a43c8 2.5px, transparent 2.6px);
+  content: "";
+  translate: 0 -50%;
+}
+
+.mp-progress-step.is-current {
+  width: var(--mp-step-current);
+  height: var(--mp-step-current);
+  border: 4px solid #ff7a59;
+  font-size: 1rem;
+  line-height: 1.5rem;
+}
+
+.mp-progress-step.is-done {
+  border-color: #ff7a59;
+  background: #ff7a59;
+  color: #1a1238;
+}
+
+.mp-progress-check {
+  width: 50%;
+  height: 50%;
+}
+
+/* On phones the console's progress is the component's Phone size at 90%. */
+@media (max-width: 767.98px), (max-height: 500.98px) {
+  .mp-console {
+    --mp-step: 32.4px;
+    --mp-step-current: 43.2px;
+    --mp-step-gap: 5.4px;
+  }
+
+  .mp-console .mp-progress {
+    gap: 5.4px;
+  }
+
+  .mp-console .mp-progress-label {
+    font-size: 0.73125rem;
+    font-weight: 500;
+    line-height: 1.0125rem;
+  }
+
+  .mp-console .mp-progress-step {
+    border-width: 1.8px;
+    font-size: 0.73125rem;
+    line-height: 1.0125rem;
+  }
+
+  .mp-console .mp-progress-step.is-current {
+    border-width: 3.6px;
+    font-size: 0.95625rem;
+    line-height: 1.35rem;
+  }
+
+  .mp-console .mp-progress-step + .mp-progress-step {
+    margin-inline-start: calc(12.6px + 2 * var(--mp-step-gap));
+  }
+
+  .mp-console .mp-progress-step + .mp-progress-step::before {
+    width: 12.6px;
+    height: 3.6px;
+    background:
+      radial-gradient(circle at 1.8px 50%, #5a43c8 1.8px, transparent 1.9px),
+      radial-gradient(circle at 10.8px 50%, #5a43c8 1.8px, transparent 1.9px);
+  }
+}
+
+/* The pet in its ship: docked at the console's end, or in the middle while it says hi. */
+.mp-pet {
+  position: absolute;
+  inset-inline-end: var(--mp-pet-end);
+  bottom: var(--mp-pet-bottom);
+  z-index: 3;
+  width: var(--mp-pet);
+  height: var(--mp-pet);
+  pointer-events: none;
+  transition-duration: 700ms;
+  transition-property: inset-inline-end, bottom, width, height;
+  transition-timing-function: ease-in-out;
+}
+
+.mp-pet.is-centre {
+  inset-inline-end: calc(50% - var(--mp-pet-centre) / 2);
+  bottom: calc(50% - var(--mp-pet-centre) / 2 - var(--mp-pet-drop));
+  width: var(--mp-pet-centre);
+  height: var(--mp-pet-centre);
+  animation: mp-rise 1s ease-out;
+}
+
+@keyframes mp-rise {
+  from {
+    opacity: 0;
+    translate: 0 40px;
+  }
+}
+
+/* The pet's white bubble, its tail toward the pet. */
+.mp-bubble {
+  position: absolute;
+  z-index: 4;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 16px 20px;
+  border-radius: 24px;
+  background: #fff;
+  box-shadow: 0 6px 18px rgb(0 0 0 / 0.18);
+  color: #1a1238;
+  animation: mp-pop 240ms ease-out both;
+}
+
+.mp-bubble-tail {
+  position: absolute;
+  top: calc(100% - 1px);
+  width: 30px;
+  height: 16px;
+  background: #fff;
+  clip-path: polygon(0 0, 100% 0, 50% 100%);
+}
+
+.mp-bubble-title {
+  font-size: 1.25rem;
+  font-weight: 700;
+  line-height: 1.75rem;
+}
+
+.mp-bubble-text {
+  color: #594d80;
+  font-size: 0.875rem;
+  font-weight: 500;
+  line-height: 1.25rem;
+}
+
+@keyframes mp-pop {
+  from {
+    opacity: 0;
+    scale: 0.6;
+  }
+}
+
+/* "Hi Layla!": over the pet in the middle, popping in after the pet rose (1.0–1.35s). */
+.mp-greeting {
+  bottom: calc(50% + var(--mp-pet-centre) / 2 - var(--mp-pet-drop) + 12px);
+  left: 50%;
+  align-items: center;
+  max-width: min(560px, calc(100% - 32px));
+  text-align: center;
+  translate: -50% 0;
+  transform-origin: 50% 100%;
+  animation: mp-pop 350ms ease-out 1s both;
+  transition: opacity 300ms ease-out;
+}
+
+.mp-greeting.is-gone {
+  opacity: 0;
+}
+
+.mp-greeting .mp-bubble-tail {
+  left: calc(50% - 15px);
+}
+
+/* The step in the window. */
+.mp-step {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  width: 100%;
+  height: 100%;
+  padding: 12px 24px;
+  overflow-y: auto;
+  animation: tibyan-fade-in 300ms ease-out;
+}
+
+.mp-question {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 28px;
+  width: min(578px, 100%);
+}
+
+.mp-prompt {
+  color: #f3f0ff;
+  font-size: 1.125rem;
+  font-weight: 700;
+  line-height: 1.5rem;
+  text-align: center;
+}
+
+.mp-prompt:focus,
+.mp-resume-title:focus,
+.mp-mission-title:focus,
+.mp-cel-title:focus {
+  outline: none;
+}
+
+.mp-answers {
+  display: flex;
+  justify-content: center;
+  gap: 10px;
+  width: 100%;
+}
+
+/* Learning/Word tile in the dark scene: a 6px edge under the face. */
+.mp-answer {
+  display: flex;
+  flex: 1 1 0;
+  align-items: center;
+  justify-content: center;
+  min-width: 0;
+  max-width: 186px;
+  min-height: 76px;
+  margin-bottom: 6px;
+  padding: 8px 16px;
+  border: 2px solid #6c639c;
+  border-radius: var(--tibyan-radius-card);
+  background: #1e1645;
+  box-shadow: 0 6px 0 #050313;
+  color: #f3f0ff;
+  cursor: pointer;
+}
+
+.mp-answer:hover:not(:disabled) {
+  background: #2a1f5c;
+}
+
+.mp-answer[aria-pressed="true"] {
+  border-color: var(--tibyan-control-hover);
+  background: var(--tibyan-secondary);
+  box-shadow:
+    inset 0 0 0 1px var(--tibyan-control-hover),
+    0 6px 0 var(--tibyan-control-hover);
+}
+
+.mp-answer:disabled {
+  cursor: default;
+  opacity: 0.6;
+}
+
+.mp-answer-word {
+  font-size: 1.5rem;
+  font-weight: 700;
+  line-height: 2.25rem;
+  overflow-wrap: anywhere;
+}
+
+.mp-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+}
+
+/* The steps without content: Next at the window's bottom. */
+.mp-empty-actions {
+  position: absolute;
+  bottom: 16px;
+  left: 50%;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 12px;
+  width: min(360px, calc(100% - 48px));
+  translate: -50% 0;
+}
+
+.mp-next {
+  width: 100%;
+}
+
+/* The real-life mission, in the window. */
+.mp-mission {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 10px;
+  max-width: 720px;
+  text-align: center;
+}
+
+.mp-mission-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 4px 14px;
+  border-radius: 9999px;
+  background: var(--cw-glass-fill);
+  font-size: 0.875rem;
+  font-weight: 700;
+  line-height: 1.25rem;
+}
+
+.mp-mission-title {
+  font-size: 1.5rem;
+  font-weight: 700;
+  line-height: 2rem;
+}
+
+.mp-mission-ask {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  color: var(--tibyan-ink-muted);
+  line-height: 1.5rem;
+}
+
+/* "Welcome back": the glass card in the window's middle. */
+.mp-resume {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  max-width: calc(100% - 32px);
+  padding: 12px 24px;
+  border: 1px solid rgb(255 255 255 / 0.16);
+  border-radius: 28px;
+  background: rgb(255 255 255 / 0.03);
+  text-align: center;
+  backdrop-filter: blur(12px);
+  animation: tibyan-fade-in 300ms ease-out;
+}
+
+.mp-resume-title {
+  font-size: 1.5rem;
+  font-weight: 800;
+  line-height: 2rem;
+}
+
+.mp-resume-text {
+  color: #a99bdb;
+  font-size: 0.875rem;
+  font-weight: 500;
+  line-height: 1.25rem;
+}
+
+.mp-resume .mp-progress-label {
+  display: none;
+}
+
+.mp-resume-actions {
+  flex-wrap: nowrap;
+}
+
+/* "Leave planet": the scrim, the pet in its place and its bubble above it. */
+.mp-leave {
+  width: 100%;
+  max-width: none;
+  height: 100%;
+  max-height: none;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  overflow: hidden;
+}
+
+.mp-leave::backdrop {
+  background: rgb(8 5 26 / 0.62);
+}
+
+.mp-leave .mp-pet {
+  transition: none;
+}
+
+.mp-leave-bubble {
+  inset-inline-end: calc(var(--mp-pet-end) - 8px);
+  bottom: calc(var(--mp-pet-bottom) + var(--mp-pet) + 14px);
+  width: max-content;
+  max-width: min(400px, calc(100% - 32px));
+  transform-origin: 85% 100%;
+}
+
+.mp-leave-bubble .mp-bubble-tail {
+  inset-inline-end: calc(var(--mp-pet) / 2 - 7px);
+}
+
+.mp-leave-actions {
+  justify-content: flex-start;
+  padding-top: 8px;
+}
+
+/* The tablet's and desktop's sizes of the parts above. */
+@media (min-width: 768px) and (min-height: 501px) {
+  .mp-plate {
+    gap: 8px;
+    padding: 8px 20px 10px;
+    border-radius: 0 0 24px 24px;
+    font-size: 1.125rem;
+  }
+
+  .mp-plate img {
+    width: 36px;
+    height: 36px;
+  }
+
+  .mp-home {
+    gap: 10px;
+    padding-inline: 24px;
+    box-shadow: 0 5px 0 #2e1480;
+    font-size: 1.125rem;
+    line-height: 1.5rem;
+  }
+
+  .mp-home:active {
+    translate: 0 calc(-50% + 5px);
+  }
+
+  .mp-home-glyph {
+    width: 26px;
+    height: 26px;
+  }
+
+  .mp-progress {
+    gap: 8px;
+  }
+
+  .mp-progress-step {
+    font-size: 1rem;
+    line-height: 1.5rem;
+  }
+
+  .mp-progress-step.is-current {
+    border-width: 5px;
+    font-size: 1.25rem;
+    line-height: 1.75rem;
+  }
+
+  .mp-bubble {
+    padding: 24px 28px;
+    border-radius: 32px;
+  }
+
+  .mp-bubble-title {
+    font-size: 2rem;
+    line-height: 2.5rem;
+  }
+
+  .mp-bubble-text {
+    font-size: 1.125rem;
+    line-height: 1.75rem;
+  }
+
+  .mp-leave-bubble {
+    max-width: min(560px, calc(100% - 48px));
+  }
+
+  .mp-step {
+    padding: 24px 48px;
+  }
+
+  .mp-question {
+    width: min(720px, 100%);
+  }
+
+  .mp-prompt {
+    font-size: 1.5rem;
+    line-height: 2rem;
+  }
+
+  .mp-answers {
+    gap: 16px;
+  }
+
+  .mp-answer {
+    max-width: 229px;
+    min-height: 122px;
+    padding: 12px 24px;
+  }
+
+  .mp-answer-word {
+    font-size: 2rem;
+    line-height: 3rem;
+  }
+
+  .mp-empty-actions {
+    bottom: 40px;
+  }
+
+  .mp-mission {
+    gap: 20px;
+  }
+
+  .mp-mission-title {
+    font-size: 2.5rem;
+    line-height: 3rem;
+  }
+
+  .mp-resume {
+    gap: 12px;
+    padding: 32px 40px;
+    border-radius: 36px;
+  }
+
+  .mp-resume-title {
+    font-size: 2.5rem;
+    line-height: 3rem;
+  }
+
+  .mp-resume-text {
+    font-size: 1.125rem;
+    line-height: 1.75rem;
+  }
+
+  .mp-resume .mp-progress-label {
+    display: block;
+  }
+
+  .mp-resume-actions {
+    gap: 16px;
+    padding-top: 8px;
+  }
+}
+
+@media (min-width: 1280px) and (min-height: 501px) {
+  .mp-plate {
+    gap: 10px;
+    padding: 10px 28px 12px;
+  }
+
+  .mp-question {
+    width: min(980px, 100%);
+  }
+
+  .mp-prompt {
+    font-size: 2rem;
+    line-height: 2.5rem;
+  }
+
+  .mp-answers {
+    gap: 20px;
+  }
+
+  .mp-answer {
+    max-width: 313px;
+    min-height: 156px;
+    padding: 16px 32px;
+  }
+
+  .mp-answer-word {
+    font-size: 2.5rem;
+    font-weight: 800;
+    line-height: 3.75rem;
+  }
+}
+
+/*
+ * "Celebration · Manners coral · reveal motion": no cockpit. The planet with its words grows in
+ * and floats, over "Lesson complete!" and its two actions; the pet cheers at the bottom start.
+ */
+.mp-celebration {
+  --mp-cel-gap: 24px;
+  --mp-cel-copy-gap: 12px;
+  --mp-cel-bottom: 8px;
+  --mp-cel-pet: 84px;
+  --mp-cel-pet-x: 33px;
+  --mp-cel-pet-bottom: 18px;
+
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: flex-end;
+  min-height: 100dvh;
+  padding: 16px 16px var(--mp-cel-bottom);
+  overflow: hidden;
+}
+
+.mp-cel-group {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--mp-cel-gap);
+}
+
+/* The art's planet centre sits a little under the box's middle (manners: 141.89 of 262). */
+.mp-cel-planet {
+  --cw-art-scale: 0.405;
+
+  position: relative;
+  width: 187px;
+  height: 118px;
+  animation: mp-reveal 700ms cubic-bezier(0.34, 1.56, 0.64, 1) both;
+}
+
+.mp-cel-origin {
+  position: absolute;
+  top: 54%;
+  left: 50%;
+  animation: mp-float 3.2s ease-in-out 700ms infinite;
+}
+
+@keyframes mp-reveal {
+  from {
+    opacity: 0;
+    scale: 0.5;
+  }
+}
+
+@keyframes mp-float {
+  50% {
+    translate: 0 -8px;
+  }
+}
+
+.mp-cel-copy {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--mp-cel-copy-gap);
+  width: 224px;
+  animation: tibyan-fade-in 400ms ease-out 300ms both;
+}
+
+.mp-cel-title {
+  color: #f3f0ff;
+  font-size: 1.75rem;
+  font-weight: 800;
+  line-height: 2.25rem;
+  text-align: center;
+  white-space: nowrap;
+}
+
+.mp-cel-actions {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  width: 100%;
+}
+
+.mp-cel-pet {
+  position: absolute;
+  bottom: var(--mp-cel-pet-bottom);
+  inset-inline-start: var(--mp-cel-pet-x);
+  width: var(--mp-cel-pet);
+  height: var(--mp-cel-pet);
+  animation: mp-rise 600ms ease-out both;
+}
+
+.mp-cel-pet img {
+  width: 100%;
+  height: 100%;
+}
+
+.mp-cel-bubble {
+  bottom: calc(100% + 10px);
+  inset-inline-start: -11px;
+  padding: 6px 14px;
+  border-radius: 16px;
+  font-size: 1.125rem;
+  font-weight: 700;
+  line-height: 1.5rem;
+  white-space: nowrap;
+  transform-origin: 25% 100%;
+  animation-delay: 700ms;
+}
+
+.mp-cel-bubble .mp-bubble-tail {
+  inset-inline-start: 24px;
+  width: 20px;
+  height: 11px;
+}
+
+@media (min-width: 768px) and (min-height: 501px) {
+  .mp-celebration {
+    --mp-cel-gap: 32px;
+    --mp-cel-copy-gap: 16px;
+    --mp-cel-bottom: 76px;
+    --mp-cel-pet: 136px;
+    --mp-cel-pet-x: 54px;
+    --mp-cel-pet-bottom: 29px;
+  }
+
+  .mp-cel-planet {
+    --cw-art-scale: 0.557;
+
+    width: 257px;
+    height: 162px;
+  }
+
+  .mp-cel-copy {
+    width: 448px;
+  }
+
+  .mp-cel-title {
+    font-size: 3.5rem;
+    line-height: 4rem;
+  }
+
+  .mp-cel-actions {
+    width: 320px;
+  }
+
+  .mp-cel-bubble {
+    inset-inline-start: -3px;
+    padding: 10px 20px;
+    border-radius: 20px;
+    font-size: 1.5rem;
+    line-height: 2rem;
+  }
+
+  .mp-cel-bubble .mp-bubble-tail {
+    inset-inline-start: 40px;
+    width: 30px;
+    height: 16px;
+  }
+}
+
+@media (min-width: 1280px) and (min-height: 501px) {
+  .mp-celebration {
+    --mp-cel-copy-gap: 24px;
+    --mp-cel-bottom: 167px;
+    --mp-cel-pet: 180px;
+    --mp-cel-pet-x: 71px;
+    --mp-cel-pet-bottom: 38px;
+  }
+
+  .mp-cel-planet {
+    --cw-art-scale: 0.75;
+
+    width: 346px;
+    height: 218px;
+  }
+
+  .mp-cel-bubble {
+    inset-inline-start: 18px;
+  }
+}
+
+/* Reduced motion: things appear in place; nothing rises, docks, floats or streaks. */
+@media (prefers-reduced-motion: reduce) {
+  .mp-pet,
+  .mp-pet.is-centre,
+  .mp-bubble,
+  .mp-greeting,
+  .mp-step,
+  .mp-resume,
+  .mp-streak,
+  .mp-cel-planet,
+  .mp-cel-origin,
+  .mp-cel-copy,
+  .mp-cel-pet {
+    transition: none;
+    animation: none;
+  }
+
+  .mp-streak {
+    opacity: 0;
+  }
+}

@@ -26,6 +26,7 @@ import QuranSession from "../Models/QuranSession.js";
 import TaskAssignment from "../Models/TaskAssignment.js";
 import TeacherAssignment from "../Models/TeacherAssignment.js";
 import TeacherNote from "../Models/TeacherNote.js";
+import WeeklyInsight from "../Models/WeeklyInsight.js";
 
 /**
  * Model     the collection, found by the child's id (childId)
@@ -54,6 +55,7 @@ export const CHILD_DATA = Object.freeze([
   // deletion also removes the parent's notifications by userId.
   { Model: DailyPlan, hide: [], onDelete: "delete" },
   { Model: DailySummary, hide: [], onDelete: "delete" },
+  { Model: WeeklyInsight, hide: [], onDelete: "delete" },
   { Model: Notification, hide: [], onDelete: "delete" },
 
   // Teachers

@@ -30,11 +30,26 @@ export type GrowthEvidence = {
   occurredAt: string;
 };
 
-export type GrowthMap = { domains: GrowthDomain[]; recentEvidence: GrowthEvidence[] };
+/** One domain at the end of a past week: the same rules as today's map, without the goal. */
+export type GrowthWeekDomain = Pick<GrowthDomain, "domain" | "status" | "level" | "evidenceCount">;
+
+/**
+ * One completed week of the growth history (BE-18): what the evidence up to that week's end said.
+ * `from` and `to` are calendar days ("2026-12-07"), in the family's time zone.
+ */
+export type GrowthWeek = { from: string; to: string; domains: GrowthWeekDomain[] };
+
+export type GrowthMap = {
+  domains: GrowthDomain[];
+  recentEvidence: GrowthEvidence[];
+  /** The last 8 completed weeks, oldest first. Empty while the API has no history. */
+  history: GrowthWeek[];
+};
 
 type ApiGrowth = {
   domains: (GrowthDomain & { competencies?: unknown })[];
   recentEvidence: (GrowthEvidence & { result?: unknown; competencyId?: string })[];
+  history?: { from: string; to: string; domains: (GrowthWeekDomain & Record<string, unknown>)[] }[];
 };
 
 /** The child's Growth Map (GET /api/v1/children/:id/growth). */
@@ -72,6 +87,16 @@ export async function getGrowth(token: string, childId: string): Promise<ApiResu
         domain,
         sourceType,
         occurredAt,
+      })),
+      history: (result.data.history ?? []).map(({ from, to, domains }) => ({
+        from,
+        to,
+        domains: domains.map(({ domain, status, level, evidenceCount }) => ({
+          domain,
+          status,
+          level,
+          evidenceCount,
+        })),
       })),
     },
   };

@@ -101,3 +101,22 @@ export async function apiRequest<T>(
   if (response.status === 204) return { ok: true, data: undefined as T };
   return { ok: true, data: (await response.json()) as T };
 }
+
+/** A file the API sends to save (an export), with its response headers. */
+export type ApiFile = { blob: Blob; headers: Headers };
+
+/** Like `apiRequest` for a GET that answers with a file instead of JSON. */
+export async function apiDownload(path: string, token: string): Promise<ApiResult<ApiFile>> {
+  let response: Response;
+  try {
+    response = await fetch(`${API_BASE_URL}${path}`, {
+      headers: { Authorization: `Bearer ${token}` },
+    });
+  } catch {
+    return { ok: false, error: { kind: "network" } };
+  }
+  if (!response.ok) {
+    return { ok: false, error: { kind: errorKind(response.status), status: response.status } };
+  }
+  return { ok: true, data: { blob: await response.blob(), headers: response.headers } };
+}

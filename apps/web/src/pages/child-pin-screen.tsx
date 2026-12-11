@@ -4,6 +4,7 @@ import greenUrl from "@/assets/dashboard/planet-green.webp";
 import roseUrl from "@/assets/dashboard/planet-rose.webp";
 import saturnUrl from "@/assets/dashboard/planet-saturn.webp";
 import violetUrl from "@/assets/dashboard/planet-violet.webp";
+import planet6Url from "@/assets/child/planet6.webp";
 import { LOGOS } from "@/components/brand-logos";
 import { LanguageSwitcher } from "@/components/language-switcher";
 import { CHILD_PIN_LENGTH } from "@/features/children/child-form";
@@ -121,106 +122,140 @@ export function ChildPinScreen({ child, onCancel, onAccepted }: ChildPinScreenPr
   return (
     <div className="child-world cw-pin" data-theme="dark">
       <SpaceBackground />
-      <div aria-hidden="true" className="cw-pin-decor">
-        <img src={roseUrl} alt="" className="-start-[3%] top-[18%] w-[15.6%] min-w-24" />
-        <img src={violetUrl} alt="" className="end-[6%] top-[16%] w-[11%] min-w-20" />
-        <img src={greenUrl} alt="" className="start-[21%] top-[46%] w-[6%] min-w-12" />
-        <img src={saturnUrl} alt="" className="end-[4%] top-[70%] w-[15%] min-w-24" />
+      {/* decor/pic1–5, each with its soft glow behind it (child-pin.css). */}
+      <div aria-hidden="true">
+        <span className="cw-pin-planet cw-pin-faith">
+          <img src={roseUrl} alt="" />
+        </span>
+        <span className="cw-pin-planet cw-pin-quran">
+          <img src={violetUrl} alt="" />
+        </span>
+        <span className="cw-pin-planet cw-pin-arabic">
+          <img src={saturnUrl} alt="" />
+        </span>
+        <span className="cw-pin-planet cw-pin-manners">
+          <img src={planet6Url} alt="" />
+        </span>
+        <span className="cw-pin-planet cw-pin-future">
+          <img src={greenUrl} alt="" />
+        </span>
       </div>
 
-      <header className="flex items-center justify-between gap-4 px-4 py-4 sm:px-8">
+      {/* Over the page, as the nav bar is over the frame's Content (z-10: over the main's top
+          padding too, so the language switch can be clicked). */}
+      <header className="absolute inset-x-0 top-0 z-10 flex items-center justify-between gap-4 px-4 py-4 sm:px-8">
         <img src={logo.src} alt={dict.meta.title} className="h-8 w-auto" />
         <div className="cw-pin-glass rounded-full px-2 text-sm">
           <LanguageSwitcher current={locale} label={dict.languageSwitcher.label} />
         </div>
       </header>
 
-      <main className="flex flex-col items-center gap-6 px-4 pt-6 pb-10 sm:pt-[72px]">
-        <div className="flex flex-col items-center gap-3">
-          <span
-            aria-hidden="true"
-            className={`grid place-items-center rounded-full bg-[#2a1f5c] text-5xl font-extrabold ${
-              success
-                ? "size-40 ring-4 ring-[var(--cw-pin-success)] ring-offset-4 ring-offset-[#120c2b]"
-                : "size-32"
-            }`}
-          >
-            {name.trim().charAt(0)}
-          </span>
-          <h1
-            ref={heading}
-            tabIndex={-1}
-            className="text-center text-[32px] leading-10 font-extrabold focus:outline-none sm:text-[40px] sm:leading-[48px]"
-          >
-            {/* The name is the parent's text: bdi keeps its direction. */}
-            {(success ? t.welcomeBack : t.hello)
-              .split("{name}")
-              .map((part, index) => (index === 0 ? part : [<bdi key={index}>{name}</bdi>, part]))}
-          </h1>
-          {success && (
-            <p className="text-lg leading-7 font-medium text-[var(--cw-pin-muted)]">
-              {t.blastingOff}
-            </p>
-          )}
-          {/* Read out when it changes: the error, or how many digits are in. */}
-          <div role="status" className="flex min-h-10 items-center">
-            {message ? (
-              <span className="inline-flex items-center gap-2 rounded-full bg-[var(--cw-pin-error-tint)] px-4 py-2 leading-6 font-bold text-[var(--cw-pin-error-text)]">
-                <RotateCcwIcon className="size-5 shrink-0" />
-                {message}
+      {/* The frame's Content starts 112px down on tablets and desktops, and 88px under the phone's
+          status bar (135 in the frame, with the 47px status bar). Relative, so it stays over the
+          planets. */}
+      <main className="relative flex flex-col items-center gap-4 px-4 pt-22 pb-10 tablet:gap-6 tablet:pt-28">
+        {/* One column on phones and desktops; "Two columns" on tablets: the greeting and the dots,
+            then the pad. */}
+        <div className="flex flex-col items-center gap-4 tablet:flex-row tablet:gap-24 desktop:flex-col desktop:gap-6">
+          <div className="flex flex-col items-center gap-4 tablet:gap-6">
+            <div className="flex flex-col items-center gap-2 tablet:gap-3">
+              <span
+                aria-hidden="true"
+                className={`grid size-16 place-items-center rounded-full bg-[#2a1f5c] text-2xl font-extrabold tablet:size-28 tablet:text-[42px] desktop:size-32 desktop:text-5xl ${
+                  success
+                    ? "ring-4 ring-[var(--cw-pin-success)] ring-offset-4 ring-offset-[#120c2b]"
+                    : ""
+                }`}
+              >
+                {name.trim().charAt(0)}
               </span>
-            ) : (
-              <span className="sr-only">
-                {status === "checking"
-                  ? t.checking
-                  : formatTemplate(locale, t.pinProgress, {
-                      entered: digits.length,
-                      total: CHILD_PIN_LENGTH,
-                    })}
-              </span>
-            )}
-          </div>
-        </div>
+              <h1
+                ref={heading}
+                tabIndex={-1}
+                className="text-center text-2xl leading-8 font-bold focus:outline-none tablet:text-[40px] tablet:leading-[48px] tablet:font-extrabold"
+              >
+                {/* The name is the parent's text: bdi keeps its direction. */}
+                {(success ? t.welcomeBack : t.hello)
+                  .split("{name}")
+                  .map((part, index) =>
+                    index === 0 ? part : [<bdi key={index}>{name}</bdi>, part],
+                  )}
+              </h1>
+              {success && (
+                <p className="text-lg leading-7 font-medium text-[var(--cw-pin-muted)]">
+                  {t.blastingOff}
+                </p>
+              )}
+              {/* Read out when it changes: the error, or how many digits are in. */}
+              <div role="status" className="flex min-h-10 items-center">
+                {message ? (
+                  <span className="inline-flex items-center gap-2 rounded-full bg-[var(--cw-pin-error-tint)] px-4 py-2 leading-6 font-bold text-[var(--cw-pin-error-text)]">
+                    <RotateCcwIcon className="size-5 shrink-0" />
+                    {message}
+                  </span>
+                ) : (
+                  <span className="sr-only">
+                    {status === "checking"
+                      ? t.checking
+                      : formatTemplate(locale, t.pinProgress, {
+                          entered: digits.length,
+                          total: CHILD_PIN_LENGTH,
+                        })}
+                  </span>
+                )}
+              </div>
+            </div>
 
-        <div
-          key={shake}
-          aria-hidden="true"
-          dir="ltr"
-          data-shake={shake > 0}
-          className="cw-pin-dots flex gap-4"
-        >
-          {Array.from({ length: CHILD_PIN_LENGTH }, (_, index) => (
-            <span key={index} data-state={dotState(index)} className="cw-pin-dot cw-pin-glass" />
-          ))}
-        </div>
-
-        {success ? (
-          <RocketIcon className="cw-pin-rocket size-12 text-[var(--cw-pin-reward)]" />
-        ) : (
-          // Number pads are never mirrored: 1-2-3 on top in both languages.
-          <div role="group" aria-label={t.enterPin} dir="ltr" className="grid grid-cols-3 gap-5">
-            {ROWS.flat().map((key) => (
-              <PadKey key={key} label={key} disabled={blocked} onPress={() => press(key)} />
-            ))}
-            <span />
-            <PadKey label="0" disabled={blocked} onPress={() => press("0")} />
-            <PadKey
-              label={t.pinBack}
-              disabled={blocked || digits.length === 0 || status !== "typing"}
-              onPress={() => press("back")}
+            <div
+              key={shake}
+              aria-hidden="true"
+              dir="ltr"
+              data-shake={shake > 0}
+              className="cw-pin-dots flex gap-4"
             >
-              <svg viewBox="0 0 24 24" className="size-7" aria-hidden="true">
-                <path
-                  d="M6 6l12 12M18 6L6 18"
-                  fill="none"
-                  stroke="currentColor"
-                  strokeWidth="2.5"
-                  strokeLinecap="round"
+              {Array.from({ length: CHILD_PIN_LENGTH }, (_, index) => (
+                <span
+                  key={index}
+                  data-state={dotState(index)}
+                  className="cw-pin-dot cw-pin-glass"
                 />
-              </svg>
-            </PadKey>
+              ))}
+            </div>
           </div>
-        )}
+
+          {success ? (
+            <RocketIcon className="cw-pin-rocket size-12 text-[var(--cw-pin-reward)]" />
+          ) : (
+            // Number pads are never mirrored: 1-2-3 on top in both languages.
+            <div
+              role="group"
+              aria-label={t.enterPin}
+              dir="ltr"
+              className="grid grid-cols-3 gap-x-4 gap-y-3 tablet:gap-4 desktop:gap-5"
+            >
+              {ROWS.flat().map((key) => (
+                <PadKey key={key} label={key} disabled={blocked} onPress={() => press(key)} />
+              ))}
+              <span />
+              <PadKey label="0" disabled={blocked} onPress={() => press("0")} />
+              <PadKey
+                label={t.pinBack}
+                disabled={blocked || digits.length === 0 || status !== "typing"}
+                onPress={() => press("back")}
+              >
+                <svg viewBox="0 0 24 24" className="size-7" aria-hidden="true">
+                  <path
+                    d="M6 6l12 12M18 6L6 18"
+                    fill="none"
+                    stroke="currentColor"
+                    strokeWidth="2.5"
+                    strokeLinecap="round"
+                  />
+                </svg>
+              </PadKey>
+            </div>
+          )}
+        </div>
 
         {!success && (
           <button

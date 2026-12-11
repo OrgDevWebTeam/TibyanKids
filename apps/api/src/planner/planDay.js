@@ -4,7 +4,7 @@
 import { AYAT } from "../quran/referenceAyat.js";
 
 // Raised whenever a rule changes, so an old plan can be told apart from a new one
-export const RULES_VERSION = 2;
+export const RULES_VERSION = 3;
 
 export const RULES = Object.freeze({
   RESUME_LESSON: "resume_lesson",

@@ -103,10 +103,39 @@ export async function listAssignments(req, res) {
   if (!query.success) return invalidInput(res, query.error.issues);
 
   const filter = {};
-  for (const [key, value] of Object.entries(query.data)) filter[key] = { $eq: value };
+  for (const [key, value] of Object.entries(query.data)) {
+    filter[key] = { $eq: value };
+  }
+
   const assignments = await TeacherAssignment.find(filter)
     .sort({ createdAt: -1, _id: -1 })
     .limit(200)
     .lean();
-  res.status(200).json({ status: "success", assignments: assignments.map(view) });
+
+  const [teachers, children] = await Promise.all([
+    User.find({
+      _id: { $in: assignments.map((a) => a.teacherId) },
+    })
+      .select("name")
+      .lean(),
+
+    Child.find({
+      _id: { $in: assignments.map((a) => a.childId) },
+    })
+      .select("name")
+      .lean(),
+  ]);
+
+  const teacherNames = new Map(teachers.map((teacher) => [String(teacher._id), teacher.name]));
+
+  const childNames = new Map(children.map((child) => [String(child._id), child.name]));
+
+  res.status(200).json({
+    status: "success",
+    assignments: assignments.map((assignment) => ({
+      ...view(assignment),
+      teacherName: teacherNames.get(String(assignment.teacherId)) ?? null,
+      childName: childNames.get(String(assignment.childId)) ?? null,
+    })),
+  });
 }

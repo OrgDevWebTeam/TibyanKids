@@ -180,7 +180,8 @@
     "addChild": "Add a child",
     "today": "Today",
     "dashboard": "Parent dashboard",
-    "childProfile": "Child profile"
+    "childProfile": "Child profile",
+    "parentProfile": "Parent profile"
   },
   "common": {
     "retry": "Try again",
@@ -272,10 +273,22 @@
       "other": "{count} minutes"
     },
     "start": "Start",
-    "soon": "Soon"
+    "soon": "Soon",
+    "noConsentTitle": "Your world opens soon",
+    "noConsentBody": "Ask your parent to give their consent on their dashboard first."
   },
   "childMode": {
-    "exit": "Exit child mode"
+    "exit": "Exit child mode",
+    "menu": "{name}’s menu",
+    "logOut": "Log Out",
+    "logOutTitle": "Are you sure you want to log out?",
+    "logOutBody": "You’ll need your PIN to come back in. See you soon, {name}!",
+    "stay": "Stay In",
+    "goodbyeTitle": "See you soon, {name}!",
+    "goodbyeBody": "You logged out. Enter your PIN to come back.",
+    "rotateTitle": "Turn your phone!",
+    "rotateBody": "Turn your phone sideways to play.",
+    "close": "Close"
   },
   "story": {
     "lesson": "Lesson",
@@ -300,7 +313,37 @@
     "didIt": "I did it!",
     "later": "Do it later",
     "complete": "Lesson complete!",
-    "backToSpace": "Back to space"
+    "backToSpace": "Back to space",
+    "manners": {
+      "planet": "Manners planet",
+      "plate": "Manners planet · {title}",
+      "home": "Home",
+      "progress": "Mission progress",
+      "hi": "Hi {name}!",
+      "letsStart": "Let’s start learning on the Manners planet!",
+      "welcomeBack": "Welcome back, {name}!",
+      "stoppedAt": "You stopped at step {step}. Shall we carry on?",
+      "continue": "Continue",
+      "startOver": "Start over",
+      "leaveTitle": "Do you want to leave the Manners planet?",
+      "leaveBody": "Don’t worry, {name}, I saved your progress. Come back any time!",
+      "stay": "Stay here",
+      "goHome": "Go home",
+      "excellent": "Excellent!",
+      "nextPlanet": "Go to the next planet"
+    }
+  },
+  "spaceHome": {
+    "greeting": "Hi {name}",
+    "missions": "Missions",
+    "planetsLabel": "Planets",
+    "planets": {
+      "arabic": "Arabic",
+      "manners": "Manners",
+      "faith": "Faith",
+      "quran": "Quran",
+      "story": "Story"
+    }
   },
   "notFound": {
     "title": "Page not found",
@@ -414,7 +457,8 @@
     "tabs": {
       "home": "Dashboard",
       "tasks": "Family tasks",
-      "growth": "Child growth"
+      "growth": "Child growth",
+      "weekly": "Weekly reports"
     },
     "greeting": {
       "morning": "Good morning, {name}",
@@ -682,14 +726,41 @@
     "progress": "Quest progress",
     "check": "Check answer",
     "didIt": "You did it! Here’s your level",
-    "level": "Level {level}",
-    "enterWorld": "Enter my world",
+    "level": "Level {level}, {track}",
+    "enterWorld": "Let’s go to my world",
     "sendFailed": "We could not send your answers. Please try again.",
     "tracks": {
       "quran": "Quran",
       "arabic": "Arabic"
     },
-    "count": "{index} / {total}"
+    "count": "{index} / {total}",
+    "welcome": {
+      "title": "Pick your adventure level!",
+      "start": "Start",
+      "words": {
+        "faith": ["Wudu’", "Salah", "Dua’"],
+        "quran": ["An-Nas", "Al-Ikhlas", "Al-Falaq"],
+        "arabic": ["ت", "ب", "أ"],
+        "manners": ["Respect", "Honesty", "Kindness"]
+      }
+    }
+  },
+  "pet": {
+    "title": "Choose your space buddy!",
+    "subtitle": "Your buddy cheers you on every day.",
+    "names": {
+      "rabbit": "Rabbit",
+      "cat": "Cat",
+      "dog": "Dog",
+      "bird": "Bird"
+    },
+    "choose": {
+      "rabbit": "Choose Rabbit",
+      "cat": "Choose Cat",
+      "dog": "Choose Dog",
+      "bird": "Choose Bird"
+    },
+    "pickOne": "Pick a buddy"
   },
   "growth": {
     "title": "Child growth",
@@ -718,7 +789,51 @@
       "other": "{count} pieces of evidence"
     },
     "loadFailed": "We could not load the growth map.",
-    "subtitle": "How {name} is growing over time — not just what they did."
+    "subtitle": "How {name} is growing over time — not just what they did.",
+    "history": {
+      "title": "Growth history",
+      "subtitle": "One point a week, from the evidence so far",
+      "from": "From",
+      "to": "To",
+      "range": {
+        "zero": "{count} weeks: {from} to {to}",
+        "one": "{count} week: {from} to {to}",
+        "two": "{count} weeks: {from} to {to}",
+        "few": "{count} weeks: {from} to {to}",
+        "many": "{count} weeks: {from} to {to}",
+        "other": "{count} weeks: {from} to {to}"
+      },
+      "week": "W{week}",
+      "span": {
+        "label": "Time span",
+        "week": "Week",
+        "month": "Month",
+        "year": "Year"
+      },
+      "soon": "{span}, coming soon",
+      "table": {
+        "caption": "Growth history, week by week",
+        "week": "Week",
+        "level": "{stage}, level {level} of 5",
+        "weekRow": "{week} · {day}"
+      }
+    }
+  },
+  "weekly": {
+    "title": "Weekly report",
+    "subtitle": "Insight, not statistics · about 4 minutes",
+    "from": "From",
+    "to": "To",
+    "period": "1 week: {from} to {to}",
+    "summary": "Summary",
+    "progress": "Progress",
+    "consistency": "Consistency",
+    "reinforcement": "Needs reinforcement",
+    "reinforcementHint": "Small, playful practice works best",
+    "actions": "Recommended actions",
+    "pendingTitle": "This week’s report is on its way",
+    "pendingBody": "We need a few more days of activity to write a useful insight",
+    "loadFailed": "We could not load the weekly report."
   },
   "notifications": {
     "title": "Notifications",
@@ -739,6 +854,7 @@
     "emptyTitle": "No notifications yet",
     "emptyBody": "Teacher notes, weekly reports and new missions will show up here.",
     "dailySummary": "What your child did that day.",
+    "weeklyInsight": "Open it to read the week’s report.",
     "quranIncomplete": "The 10 minutes ended before the surah was finished. Next time it starts where it stopped.",
     "unreadLabel": "unread",
     "older": "Show older",
@@ -872,7 +988,12 @@
       "recording": "Session recording",
       "afterSession": "After the session",
       "afterHelp": "You can send a note and upload the recording once the session ends.",
-      "gone": "This session is no longer booked."
+      "gone": "This session is no longer booked.",
+      "upcomingTab": "Upcoming",
+      "loading": "Loading your sessions…",
+      "loadFailedTitle": "We couldn’t load your sessions",
+      "loadFailedBody": "Check your internet connection and try again. Nothing has changed in your bookings.",
+      "retry": "Try again"
     },
     "reviews": {
       "title": "Quran reviews",
@@ -913,6 +1034,386 @@
       "sentBody": "{child}’s parent will see it in Quran progress.",
       "yourDecision": "Your review: {decision}",
       "gone": "This recording is no longer waiting for you."
+    }
+  },
+  "consent": {
+    "popupTitle": "Welcome! One choice before you start",
+    "popupLead": "Your children’s photos and voices are used in some activities. Please read this and choose. It applies to all your children.",
+    "points": {
+      "collect": {
+        "title": "What we collect",
+        "text": "The photos you add to your children’s profiles, recordings of their voices, and booked live session recordings."
+      },
+      "why": {
+        "title": "Why we collect it",
+        "text": "To run lessons and live sessions, give feedback on recitation, and track progress."
+      },
+      "who": {
+        "title": "Who can see or hear it",
+        "text": "You and your children. An AI tool listens first; the teacher may listen to give feedback and sends you booked session recordings. Never sold or used for ads."
+      },
+      "keep": {
+        "title": "How long we keep it",
+        "text": "You can ask us to delete it at any time."
+      },
+      "choice": {
+        "title": "Your choice",
+        "text": "If you reject, your children can’t add a photo or record their Quran recitation. They learn with an avatar and tap answers, and live sessions can’t be booked. You can change this any time in your profile."
+      }
+    },
+    "choiceAnswered": "One choice for all your children. You can change it at any time, as easily as you gave it.",
+    "readPolicy": "Read the full privacy policy",
+    "reject": "Reject the policy",
+    "accept": "Accept the policy",
+    "title": "Privacy and consent",
+    "subtitle": "How the app uses your children’s photos and voices",
+    "accepted": "Accepted",
+    "notAccepted": "Not accepted",
+    "acceptedOn": "Accepted on {date}",
+    "featuresOn": "Picture and voice features are on.",
+    "featuresOff": "Picture and voice features are off",
+    "featuresOffHelp": "Your children can’t add a photo or record their recitation. They learn with the default avatar and tap answers, and live sessions can’t be booked.",
+    "featuresOffShort": "Picture and voice features are off.",
+    "withdraw": "Withdraw consent",
+    "review": "Review and accept",
+    "withdrawTitle": "Withdraw consent?",
+    "withdrawLead": "Here is what happens next:",
+    "withdrawPoints": {
+      "stops": "The app stops using your children’s photos and stops recording their voices.",
+      "sessions": "Any booked live sessions are cancelled.",
+      "learning": "Your children keep learning with the default avatar and tap answers.",
+      "again": "You can accept again at any time."
+    },
+    "withdrawDeletes": "What we already collected is deleted now: your children’s photos and voice recordings.",
+    "cancel": "Cancel",
+    "failed": "We could not save your choice. Please try again.",
+    "verifyEmail": "Confirm your email address first, then try again.",
+    "loadFailed": "We could not load your choice. Please try again."
+  },
+  "parentProfile": {
+    "title": "Parent profile",
+    "intro": "Your details, safety and notifications.",
+    "account": "Parent account",
+    "children": {
+      "zero": "{count} children",
+      "one": "{count} child",
+      "two": "{count} children",
+      "few": "{count} children",
+      "many": "{count} children",
+      "other": "{count} children"
+    },
+    "info": "Personal information",
+    "edit": "Edit profile information",
+    "fullName": "Full name",
+    "email": "Email",
+    "language": "Website language",
+    "languageName": "English",
+    "theme": "Theme",
+    "themes": {
+      "light": "Light",
+      "dark": "Dark"
+    },
+    "logOutTitle": "Log out of Tibyan Kids",
+    "logOutBody": "Your children’s spaces stay safe and locked."
+  },
+  "privacyPolicy": {
+    "back": "Back to your profile",
+    "title": "Privacy Policy",
+    "intro": "This policy explains what Tibyan Kids collects about your children, why we collect it, and the choices you have. Your choice applies to all your children. It is written for parents.",
+    "sections": {
+      "collect": {
+        "heading": "What we collect",
+        "lead": "With your consent, we collect three kinds of information about your child:",
+        "items": [
+          "Your child’s photo: only the photo you add to the profile.",
+          "Your child’s recorded audio: voice answers and Quran recitation recorded during lessons.",
+          "Live session recordings: a live session happens only when you or your child book one. During a booked session, the camera and microphone are on, and the teacher records the session. Sessions run on Google Meet, an external platform with its own privacy policy."
+        ]
+      },
+      "why": {
+        "heading": "Why we collect it",
+        "items": [
+          "To run learning activities, such as voice answers and showing your child’s photo or avatar.",
+          "To give feedback on Quran recitation: an AI system checks it first, then a teacher may review it.",
+          "To run booked live sessions. The teacher records each session and sends the recording to you.",
+          "To track your child’s progress and show it in your dashboard."
+        ],
+        "end": "We never sell this information and never use it for advertising."
+      },
+      "who": {
+        "heading": "Who can see or hear it",
+        "lead": "Your child’s photo, recordings and feedback can be seen or heard only by:",
+        "items": [
+          "You, the parent, and your child.",
+          "An AI system, which listens first to check recitation.",
+          "Your child’s teacher, who may listen to give feedback, runs booked live sessions, records them and sends the recording to you.",
+          "Google Meet, which carries the live session video and audio."
+        ],
+        "end": "No one else. We never sell it or use it for ads."
+      },
+      "rights": {
+        "heading": "Your rights",
+        "lead": "You can, at any time:",
+        "items": [
+          "See what we have collected about your child.",
+          "Ask us to delete it.",
+          "Withdraw your consent from your profile, in one tap."
+        ],
+        "end": "Withdrawing does not delete your child’s progress. The app keeps working with the default avatar and tap answers. If you withdraw or reject consent, any booked live sessions are cancelled, and new sessions can’t be booked until you accept."
+      },
+      "where": {
+        "heading": "Your rights where you live",
+        "lead": "Tibyan Kids is offered in the United States, the United Kingdom and Canada.",
+        "items": [
+          "United States (COPPA): we ask for your verifiable consent before we collect your child’s information. You can review it, ask us to delete it, and refuse further collection. You can complain to the Federal Trade Commission (FTC).",
+          "United Kingdom (UK GDPR and the Children’s Code): you can access, correct or delete your child’s data, restrict or object to its use, and ask for a copy. You can complain to the Information Commissioner’s Office (ICO).",
+          "Canada (PIPEDA, and Law 25 in Quebec): you can access and correct your child’s data and withdraw consent. You can complain to the Office of the Privacy Commissioner of Canada, or in Quebec to the Commission d’accès à l’information."
+        ]
+      }
+    }
+  },
+  "admin": {
+    "area": "Child World · Admin console",
+    "role": "Role: Platform Admin",
+    "menuLabel": "Admin menu",
+    "pagesLabel": "Admin pages",
+    "console": "Platform console",
+    "consoleSub": "Operations and security",
+    "pages": {
+      "dashboard": "Dashboard",
+      "users": "Users",
+      "roles": "Roles and Access",
+      "assignments": "Teacher Assignments",
+      "supportFlags": "Support Flags",
+      "audit": "Audit Log",
+      "rewardRules": "Reward Rules",
+      "reported": "Reported Content",
+      "settings": "Settings"
+    },
+    "audit": {
+      "title": "Audit log",
+      "subtitle": "{events} · {range}",
+      "events": {
+        "zero": "{count} events",
+        "one": "{count} event",
+        "two": "{count} events",
+        "few": "{count} events",
+        "many": "{count} events",
+        "other": "{count} events"
+      },
+      "export": "Export",
+      "appendOnly": "Audit records are append-only. No one can edit or delete them, including Platform Admins.",
+      "search": "Search",
+      "searchHint": "Event ID, actor or target",
+      "dateRange": "Date range",
+      "eventType": "Event type",
+      "actor": "Actor",
+      "role": "Role",
+      "result": "Result",
+      "ranges": {
+        "1": "Last 24 hours",
+        "7": "Last 7 days",
+        "30": "Last 30 days",
+        "90": "Last 90 days",
+        "all": "All time"
+      },
+      "rangeLower": {
+        "1": "last 24 hours",
+        "7": "last 7 days",
+        "30": "last 30 days",
+        "90": "last 90 days",
+        "all": "all time"
+      },
+      "allTypes": "All types",
+      "anyone": "Anyone",
+      "allRoles": "All roles",
+      "anyResult": "Any",
+      "results": {
+        "success": "Success",
+        "denied": "Denied",
+        "failure": "Failed"
+      },
+      "actions": {
+        "role.changed": "Role change",
+        "user.suspended": "Account suspended",
+        "account.email_changed": "Email changed",
+        "child.data_accessed": "Child data access",
+        "child.pin_locked": "Child PIN locked",
+        "consent.granted": "Consent given",
+        "consent.withdrawn": "Consent withdrawn",
+        "content.created": "Content created",
+        "content.updated": "Content updated",
+        "content.version_created": "Content version",
+        "content.published": "Content publication",
+        "content.archived": "Content archived",
+        "teacher.assigned": "Teacher assigned",
+        "teacher.unassigned": "Teacher unassigned",
+        "note.decided": "Teacher decision",
+        "lesson.joined": "Lesson joined",
+        "audit.exported": "Audit export",
+        "access.denied": "Access denied"
+      },
+      "roles": {
+        "parent": "Parent",
+        "teacher": "Teacher",
+        "content_admin": "Content Admin",
+        "platform_admin": "Platform Admin"
+      },
+      "targets": {
+        "Child": "Child",
+        "User": "User",
+        "Content": "Content",
+        "Booking": "Booking"
+      },
+      "system": "System",
+      "columns": {
+        "when": "Date and time",
+        "actor": "Actor",
+        "role": "Role",
+        "type": "Event type",
+        "target": "Target",
+        "result": "Result"
+      },
+      "view": "View details",
+      "showing": "Showing {from}–{to} of {total}",
+      "loading": "Loading…",
+      "perPage": "{size} per page",
+      "perPageLabel": "Events per page",
+      "pagesLabel": "Audit log pages",
+      "previous": "Previous page",
+      "next": "Next page",
+      "page": "Page {page}",
+      "gap": "…",
+      "largeTitle": "Large result set",
+      "largeBody": "{count} events match. Add a filter or narrow the date range to find what you need. One export holds the newest {max}.",
+      "emptyTitle": "No events match these filters",
+      "emptyBody": "Try removing a filter or changing the date range.",
+      "clear": "Clear filters",
+      "errorTitle": "Couldn't load audit events",
+      "errorBody": "The audit service didn't respond. Events are still being recorded. Try again in a moment.",
+      "retry": "Try again",
+      "deniedTitle": "The full audit log is limited to Platform Admins",
+      "deniedBody": "Your account can't read the audit log.",
+      "detail": {
+        "when": "Date and time",
+        "actor": "Actor",
+        "target": "Target",
+        "change": "Change",
+        "reason": "Reason",
+        "field": "Field",
+        "request": "Request ID",
+        "readOnlyTag": "Read-only",
+        "readOnly": "This record is read-only. It can't be edited or deleted.",
+        "close": "Close",
+        "roleChange": "Role: {from} → {to}"
+      },
+      "exportDialog": {
+        "title": "Export {count} events?",
+        "format": "Format",
+        "csv": "CSV",
+        "cappedTitle": "This is a large export",
+        "cappedBody": "{total} events match, and one export holds the newest {max}. Narrow the filters to export the rest.",
+        "logged": "The export itself is recorded in the audit log.",
+        "cancel": "Cancel",
+        "confirm": "Export {count} events",
+        "failed": "The export didn't work. Try again."
+      }
+    },
+    "assignments": {
+      "title": "Teacher assignments",
+      "count": {
+        "zero": "{count} children with a teacher",
+        "one": "{count} child with a teacher",
+        "two": "{count} children with a teacher",
+        "few": "{count} children with a teacher",
+        "many": "{count} children with a teacher",
+        "other": "{count} children with a teacher"
+      },
+      "assign": "Assign teacher",
+      "deniedTitle": "Teacher assignments are for platform admins only",
+      "deniedBody": "Ask a platform admin when a child needs a teacher.",
+      "errorTitle": "The assignments did not load",
+      "errorBody": "The service did not answer. Try again in a moment.",
+      "retry": "Try again",
+      "emptyTitle": "No teacher assignments yet",
+      "emptyBody": "No child has a teacher yet. Assign one to get started.",
+      "search": "Search",
+      "searchHint": "Teacher, class or child",
+      "school": "School",
+      "allSchools": "All schools",
+      "orderLabel": "Order",
+      "byClass": "By class",
+      "byTeacher": "By teacher",
+      "columns": {
+        "child": "Class or child",
+        "ages": "Ages",
+        "children": "Children",
+        "teacher": "Teacher",
+        "status": "Status",
+        "actions": "Actions"
+      },
+      "noMatch": "No assignment matches your search.",
+      "childRow": "{child} · one-to-one",
+      "noAges": "—",
+      "tutor": "Tutor",
+      "assigned": "Assigned",
+      "change": "Change",
+      "remove": "Remove",
+      "changeLabel": "Change {child}'s teacher",
+      "removeLabel": "Remove {teacher} from {child}",
+      "showing": "{shown} of {total}",
+      "pagesLabel": "Pages",
+      "previous": "Previous page",
+      "next": "Next page",
+      "notices": {
+        "assignedTitle": "{teacher} is now the tutor of {child}",
+        "assignedBody": "The teacher sees the child from their next sign-in. The change is in the audit log.",
+        "changedTitle": "{teacher} is now the tutor of {child}",
+        "changedHalf": "{old} still has this child: the old assignment did not end. Remove it from the list.",
+        "removedTitle": "{teacher} no longer teaches {child}",
+        "removedBody": "Their weekly lessons together were cancelled. The change is in the audit log.",
+        "undoneTitle": "Undone: {teacher} no longer teaches {child}",
+        "undo": "Undo",
+        "endedTitle": "This assignment had already ended",
+        "endedBody": "The list is up to date now.",
+        "failedTitle": "The change did not save",
+        "failedBody": "The service did not answer. Try again in a moment.",
+        "dismiss": "Close"
+      },
+      "dialog": {
+        "title": "Assign teacher",
+        "changeTitle": "Change {child}'s teacher",
+        "close": "Close",
+        "cancel": "Cancel",
+        "confirm": "Assign",
+        "teacher": "Teacher",
+        "teacherHint": "The teacher's account ID: 24 letters and numbers.",
+        "assignTo": "Assign to",
+        "aClass": "A class",
+        "oneChild": "One child",
+        "child": "Child",
+        "childHint": "The child's ID: 24 letters and numbers.",
+        "replaces": "{teacher}'s assignment ends once the new teacher is assigned.",
+        "noTeacher": "No active teacher has this ID.",
+        "noChild": "No child has this ID.",
+        "idError": "An ID has 24 characters: the numbers 0 to 9 and the letters a to f.",
+        "consent": {
+          "title": "This child needs their parent's consent first",
+          "body": "A teacher can be assigned once a parent agrees in the parent app."
+        },
+        "duplicate": {
+          "title": "This teacher already has this child",
+          "body": "Choose another teacher or another child."
+        },
+        "failedTitle": "The change did not save",
+        "failedBody": "The service did not answer. Try again in a moment.",
+        "resolve": "Change the teacher or the child to continue"
+      },
+      "removeDialog": {
+        "title": "Remove {teacher} from {child}?",
+        "body": "Their weekly lessons together are cancelled, and the change is written to the audit log.",
+        "confirm": "Remove"
+      }
     }
   }
 }

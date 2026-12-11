@@ -1,0 +1,96 @@
+import { describe, expect, it } from "vitest";
+import {
+  MAPS,
+  cubicBezier,
+  fitMap,
+  mainLine,
+  orbitOf,
+  parkPoint,
+  planetPoint,
+  standardEasing,
+  tripMs,
+  tripPath,
+} from "./journey";
+
+const desktop = MAPS.desktop;
+
+describe("the journey map", () => {
+  it("puts the planets in the desktop frame's zigzag", () => {
+    expect([0, 1, 2, 3, 4].map((index) => planetPoint(desktop, index))).toEqual([
+      { x: 210, y: 389.2 },
+      { x: 520, y: 589.2 },
+      { x: 830, y: 389.2 },
+      { x: 1140, y: 589.2 },
+      { x: 1450, y: 389.2 },
+    ]);
+  });
+
+  it("draws each orbit line round its planet, 248 × 257.28, and parks on its bottom point", () => {
+    const orbit = orbitOf(desktop, 0);
+    expect([orbit.cx, orbit.rx, orbit.ry]).toEqual([210, 124, 128.64]);
+    expect(orbit.cy).toBeCloseTo(400, 6);
+    // The frames' rocket: on Arabic and on Faith.
+    expect(parkPoint(desktop, 0).x).toBe(210);
+    expect(parkPoint(desktop, 0).y).toBeCloseTo(528.64, 6);
+    expect(parkPoint(desktop, 3).x).toBe(1140);
+    expect(parkPoint(desktop, 3).y).toBeCloseTo(728.64, 6);
+  });
+
+  it("draws the main line through the bottom points, level at each", () => {
+    expect(mainLine(desktop)).toBe(
+      "M 210 528.64 C 365 528.64 365 728.64 520 728.64 C 675 728.64 675 528.64 830 528.64" +
+        " C 985 528.64 985 728.64 1140 728.64 C 1295 728.64 1295 528.64 1450 528.64",
+    );
+  });
+
+  it("scales the tablet frame from the desktop one", () => {
+    expect(planetPoint(MAPS.tablet, 1)).toEqual({ x: 416, y: 471.36 });
+    expect(parkPoint(MAPS.tablet, 0).y).toBeCloseTo(528.64 * 0.8, 6);
+  });
+
+  it("draws a shorter screen smaller", () => {
+    expect(fitMap(desktop, 1)).toBe(desktop);
+    const small = fitMap(desktop, 0.75);
+    expect(small.width).toBe(1245);
+    expect(planetPoint(small, 1).x).toBeCloseTo(390, 6);
+    expect(planetPoint(small, 1).y).toBeCloseTo(441.9, 6);
+    expect(small.stroke).toBe(desktop.stroke);
+  });
+});
+
+describe("a trip", () => {
+  it("goes on the main line, then once round the new planet the way it came", () => {
+    // Arabic → Quran: to the right, so up the right side (anticlockwise, sweep 0).
+    expect(tripPath(desktop, 0, 1)).toBe(
+      "M 210 528.64 C 365 528.64 365 728.64 520 728.64" +
+        " A 124 128.64 0 0 0 520 471.36 A 124 128.64 0 0 0 520 728.64",
+    );
+    // Faith → Manners: to the left, so up the left side (sweep 1).
+    expect(tripPath(desktop, 3, 2)).toBe(
+      "M 1140 728.64 C 985 728.64 985 528.64 830 528.64" +
+        " A 124 128.64 0 0 1 830 271.36 A 124 128.64 0 0 1 830 528.64",
+    );
+  });
+
+  it("passes every planet on the way", () => {
+    const path = tripPath(desktop, 4, 0);
+    expect(path.match(/C /g)).toHaveLength(4);
+    expect(path.endsWith("A 124 128.64 0 0 1 210 528.64")).toBe(true);
+  });
+
+  it("takes as long as the prototype's trips", () => {
+    expect(tripMs(0, 1)).toBe(3740);
+    expect(tripMs(0, 2)).toBe(4640);
+    expect(tripMs(3, 0)).toBe(5540);
+    expect(tripMs(4, 0)).toBe(6440);
+  });
+});
+
+describe("easing", () => {
+  it("starts at 0, ends at 1 and follows the curve", () => {
+    expect(standardEasing(0)).toBe(0);
+    expect(standardEasing(1)).toBe(1);
+    expect(standardEasing(0.5)).toBeCloseTo(0.774, 2);
+    expect(cubicBezier(0, 0, 1, 1)(0.3)).toBeCloseTo(0.3, 3);
+  });
+});
