@@ -286,9 +286,14 @@ export async function getMyProfile(req, res) {
  * comes from the login only. The first save creates it.
  */
 export async function saveMyProfile(req, res) {
+  // Each field by name, so only these eight can ever be written
+  const { city, country, nationality, languages, subjects, bio, experiences, qualifications } =
+    req.body;
   await TeacherProfile.findOneAndUpdate(
     { teacherId: req.user._id },
-    { $set: req.body },
+    {
+      $set: { city, country, nationality, languages, subjects, bio, experiences, qualifications },
+    },
     { upsert: true, runValidators: true, setDefaultsOnInsert: true },
   );
   res.status(200).json({ status: "success", profile: await showProfile(await me(req)) });
