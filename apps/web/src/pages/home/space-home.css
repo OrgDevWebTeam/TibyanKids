@@ -6,6 +6,86 @@
  * map (space-home.tsx).
  */
 
+/* "Space background glow" (section 0k, "Nebula · violet · centre"): a violet light over the sky,
+   behind the map, that stays put when the map scrolls. 955×658 at 255, 147 in the 1440×1024
+   frame, #5b2eff (world/nebula/violet) at 10%, layer blur 240 (half of it in CSS); the smaller
+   frames scale it, the blur with their width. */
+.cw-home-glow {
+  position: absolute;
+  left: 17.71%;
+  top: 14.36%;
+  width: 66.32%;
+  height: 64.26%;
+  border-radius: 50%;
+  background: rgb(91 46 255 / 0.1);
+  filter: blur(8.333vw);
+  pointer-events: none;
+}
+
+/* "Satellite (brand asset · slow drift across the whole screen, nav bar → bottom bar · 82s loop)":
+   one loop round the middle of the screen, over the glow and behind the planets and the bars,
+   mirrored in Arabic. The two keyframes are the frame's timeline (1440×1024) in shares of the
+   screen. Reduced motion: it stays where the loop starts. */
+.cw-home-satellite {
+  --cw-satellite-side: 1;
+
+  position: absolute;
+  inset: 0;
+  margin: auto;
+  width: 40px;
+  height: auto;
+  opacity: 0.9;
+  pointer-events: none;
+  animation:
+    cw-satellite-x 82s cubic-bezier(0.14, -0.22, 0.94, 1.15) -0.6s infinite,
+    cw-satellite-y 82s cubic-bezier(0.36, -0.03, 0.64, 0.97) -69.1s infinite;
+}
+
+[dir="rtl"] .cw-home-satellite {
+  --cw-satellite-side: -1;
+}
+
+@keyframes cw-satellite-x {
+  0%,
+  100% {
+    translate: calc(44.1vw * var(--cw-satellite-side));
+  }
+
+  50% {
+    translate: calc(-44.1vw * var(--cw-satellite-side));
+  }
+}
+
+@keyframes cw-satellite-y {
+  0%,
+  100% {
+    transform: translateY(44.6dvh);
+  }
+
+  50% {
+    transform: translateY(-44.6dvh);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .cw-home-satellite {
+    translate: calc(45.6vw * var(--cw-satellite-side)) 22.3dvh;
+    animation: none;
+  }
+}
+
+@media (min-width: 768px) and (min-height: 501px) {
+  .cw-home-satellite {
+    width: 52px;
+  }
+}
+
+@media (min-width: 1280px) and (min-height: 501px) {
+  .cw-home-satellite {
+    width: 64px;
+  }
+}
+
 /* "Journey scroller (horizontal scroll · clip)": the whole screen, sideways only, no bar. */
 .cw-journey {
   position: absolute;

@@ -279,6 +279,13 @@
   },
   "childMode": {
     "exit": "Exit child mode",
+    "menu": "{name}’s menu",
+    "logOut": "Log Out",
+    "logOutTitle": "Are you sure you want to log out?",
+    "logOutBody": "You’ll need your PIN to come back in. See you soon, {name}!",
+    "stay": "Stay In",
+    "goodbyeTitle": "See you soon, {name}!",
+    "goodbyeBody": "You logged out. Enter your PIN to come back.",
     "rotateTitle": "Turn your phone!",
     "rotateBody": "Turn your phone sideways to play.",
     "close": "Close"
