@@ -13,27 +13,106 @@ import { addDays } from "../summaries/days.js";
 
 const DEFAULT_HISTORY_WEEKS = 12;
 
-function buildSummary(report) {
+function buildSummary(report, child) {
+  const name = child.name || "";
+  const subjectEn = name || "Your child";
+  const subjectAr = name || "طفلك";
+
+  const readCount = (items, prefix) => {
+    const line = items.find((item) => item.en.startsWith(prefix));
+    return Number(line?.en.match(/\d+/)?.[0] ?? 0);
+  };
+
+  const activities = readCount(report.progress, "Completed activities:");
+  const attempts = readCount(report.progress, "Quran attempts:");
+  const days = readCount(report.consistency, "Active learning days:");
+
   if (report.evidenceStatus === "limited") {
     return {
-      en: "Learning activity was recorded this week, but more evidence is needed to assess progress reliably.",
-      ar: "تم تسجيل أنشطة تعليمية هذا الأسبوع، ولكن نحتاج إلى مزيد من الأدلة لتقييم التقدم بشكل موثوق.",
+      title: {
+        en: "Small Steps in Learning",
+        ar: "خطوات صغيرة نحو التعلم",
+      },
+      summary: {
+        en: `${subjectEn} engaged in learning this week, but more evidence is needed to understand learning progress reliably.`,
+        ar: `شهد هذا الأسبوع مشاركة ${subjectAr} في التعلم، ونحتاج إلى مزيد من الأدلة لتقييم التقدم بشكل موثوق.`,
+      },
+    };
+  }
+
+  if (days >= 5) {
+    return {
+      title: {
+        en: "A Week of Consistent Learning",
+        ar: "أسبوع من الاستمرارية في التعلم",
+      },
+      summary: {
+        en: `${subjectEn} maintained a regular learning routine across most of the week, building a foundation for continued learning.`,
+        ar: `أظهر سجل تعلم ${subjectAr} انتظامًا في المشاركة خلال معظم أيام الأسبوع، مما يدعم استمرارية التعلم.`,
+      },
+    };
+  }
+
+  if (activities > 0 && attempts > 0) {
+    return {
+      title: {
+        en: "A Week of Varied Learning",
+        ar: "أسبوع من التعلم المتنوع",
+      },
+      summary: {
+        en: `${subjectEn} explored different learning experiences this week through completed activities and Quran recitation practice.`,
+        ar: `تنوعت تجربة تعلم ${subjectAr} هذا الأسبوع بين إكمال الأنشطة التعليمية وممارسة تلاوة القرآن.`,
+      },
+    };
+  }
+
+  if (attempts > 0) {
+    return {
+      title: {
+        en: "A Week of Quran Practice",
+        ar: "أسبوع من ممارسة التلاوة",
+      },
+      summary: {
+        en: `${subjectEn} engaged in Quran recitation practice this week, with opportunities to continue developing recitation skills.`,
+        ar: `شهد هذا الأسبوع مشاركة ${subjectAr} في ممارسة تلاوة القرآن، مع فرص لمواصلة تطوير مهارات التلاوة.`,
+      },
+    };
+  }
+
+  if (activities > 0) {
+    return {
+      title: {
+        en: "Learning Through Activities",
+        ar: "التعلم من خلال الأنشطة",
+      },
+      summary: {
+        en: `${subjectEn} completed learning activities this week, providing a foundation for further practice and exploration.`,
+        ar: `شهد هذا الأسبوع إكمال ${subjectAr} للأنشطة التعليمية، مما يوفر أساسًا لمواصلة التعلم والممارسة.`,
+      },
     };
   }
 
   return {
-    en: [...report.progress, ...report.consistency].map((item) => item.en).join("; ") + ".",
-    ar: [...report.progress, ...report.consistency].map((item) => item.ar).join("، ") + ".",
+    title: {
+      en: "A Week of Learning Engagement",
+      ar: "أسبوع من المشاركة في التعلم",
+    },
+    summary: {
+      en: `${subjectEn} engaged in recorded learning experiences this week, with opportunities to build a more regular learning routine.`,
+      ar: `شهد هذا الأسبوع مشاركة ${subjectAr} في تجارب تعليمية، مع فرص لتعزيز انتظام التعلم.`,
+    },
   };
 }
 
-function view(report) {
+function view(report, child) {
+  const { title, summary } = buildSummary(report, child);
   return {
     id: report._id,
     from: report.from,
     to: report.to,
     evidenceStatus: report.evidenceStatus,
-    summary: buildSummary(report),
+    summaryTitle: title,
+    summary,
     progress: report.progress,
     consistency: report.consistency,
     reinforcement: report.reinforcement,
@@ -78,7 +157,7 @@ export async function getWeeklyInsight(req, res) {
 
   res.status(200).json({
     status: "success",
-    insight: report ? view(report) : null,
+    insight: report ? view(report, child) : null,
   });
 }
 

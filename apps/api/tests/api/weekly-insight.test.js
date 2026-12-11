@@ -420,7 +420,7 @@ describe("weekly insights and history (BE-12)", () => {
       return { task, report };
     }
 
-    it("returns a bilingual summary based on recorded evidence", async () => {
+    it("returns a personalized bilingual narrative and title", async () => {
       await evidence(child, at(0));
       await evidence(child, at(0));
       await evidence(child, at(1));
@@ -430,9 +430,15 @@ describe("weekly insights and history (BE-12)", () => {
       const res = await weekly();
 
       assert.equal(res.status, 200);
-      assert.match(res.json.insight.summary.en, /Completed activities: 1/);
-      assert.match(res.json.insight.summary.en, /Active learning days: 2 of 7/);
+      assert.equal(res.json.insight.summaryTitle.en, "Learning Through Activities");
+      assert.ok(res.json.insight.summary.en.includes(child.name));
+      assert.match(res.json.insight.summary.en, /completed learning activities/);
       assert.match(res.json.insight.summary.ar, /[\u0600-\u06FF]/);
+      assert.match(res.json.insight.summaryTitle.ar, /[\u0600-\u06FF]/);
+      assert.doesNotMatch(
+        res.json.insight.summary.en,
+        /Completed activities:|Active learning days:|Quran attempts:/,
+      );
     });
 
     it("returns a cautious summary for limited evidence", async () => {
