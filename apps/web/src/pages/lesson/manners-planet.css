@@ -18,13 +18,20 @@
   --mp-side-bottom: 6px;
   --mp-side-radius: 36px;
   --mp-side-border: 6px;
-  /* Cockpit console, and the gap between it and the window. */
-  --mp-console-height: 108px;
+  /* Cockpit console: how much of it is under the screen's bottom, how far Home and the progress are
+     above its middle, and the gap between it and the window. */
+  --mp-console-height: 96px;
+  --mp-console-drop: 4px;
+  --mp-console-lift: 9px;
   --mp-console-radius: 56px;
-  --mp-console-gap: 8px;
+  --mp-console-gap: 20px;
+  /* The console's part on the screen, with the gap: where the window ends. */
+  --mp-window-bottom: calc(
+    var(--mp-console-height) - var(--mp-console-drop) + var(--mp-console-gap)
+  );
   /* Home button. */
-  --mp-home-x: 42px;
-  --mp-home-height: 52px;
+  --mp-home-x: 48px;
+  --mp-home-height: 44px;
   --mp-home-radius: 18px;
   /* Pet in ship, docked in the console, and in the middle while it says hi. */
   --mp-pet: 88px;
@@ -58,6 +65,8 @@
     --mp-side-radius: 50px;
     --mp-side-border: 8px;
     --mp-console-height: 148px;
+    --mp-console-drop: 8px;
+    --mp-console-lift: 0px;
     --mp-console-radius: 72px;
     --mp-console-gap: 28px;
     --mp-home-x: 40px;
@@ -99,7 +108,7 @@
 .mp-window {
   position: absolute;
   top: var(--mp-window-top);
-  bottom: calc(var(--mp-console-height) + var(--mp-console-gap));
+  bottom: var(--mp-window-bottom);
   inset-inline: var(--mp-window-x);
   z-index: 1;
   isolation: isolate;
@@ -168,7 +177,7 @@
 .mp-side {
   position: absolute;
   top: calc(var(--mp-window-top) + var(--mp-side-top));
-  bottom: calc(var(--mp-console-height) + var(--mp-console-gap) + var(--mp-side-bottom));
+  bottom: calc(var(--mp-window-bottom) + var(--mp-side-bottom));
   width: var(--mp-side-width);
   border: var(--mp-side-border) solid #7c5cff;
   border-radius: var(--mp-side-radius);
@@ -220,13 +229,14 @@
 /* Cockpit console: the full width at the bottom, Home at the start and the progress in the middle. */
 .mp-console {
   position: absolute;
-  bottom: 0;
+  bottom: calc(-1 * var(--mp-console-drop));
   inset-inline: 0;
   z-index: 2;
   display: flex;
   align-items: center;
   justify-content: center;
   height: var(--mp-console-height);
+  padding-bottom: calc(2 * var(--mp-console-lift));
   border: 2px solid rgb(155 132 255 / 0.6);
   border-bottom: 0;
   border-radius: var(--mp-console-radius) var(--mp-console-radius) 0 0;
@@ -235,20 +245,21 @@
 
 .mp-home {
   position: absolute;
-  top: 50%;
-  inset-inline-start: var(--mp-home-x);
+  top: calc(50% - var(--mp-console-lift));
+  /* From the screen, so without the console's 2px border. */
+  inset-inline-start: calc(var(--mp-home-x) - 2px);
   display: flex;
   align-items: center;
-  gap: 8px;
+  gap: 6px;
   height: var(--mp-home-height);
-  padding-inline: 16px 18px;
+  padding-inline: 14px;
   border-radius: var(--mp-home-radius);
   background: #7c5cff;
   box-shadow: 0 4px 0 #2e1480;
-  color: #fff;
-  font-size: 1rem;
+  color: #f3f0ff;
+  font-size: 0.9375rem;
   font-weight: 700;
-  line-height: 1.5rem;
+  line-height: 1.375rem;
   translate: 0 -50%;
   cursor: pointer;
 }
@@ -269,8 +280,8 @@
 }
 
 .mp-home-glyph {
-  width: 22px;
-  height: 22px;
+  width: 20px;
+  height: 20px;
 }
 
 /* CW/Mission progress: the label over four circles, two dots between them. */
@@ -343,6 +354,49 @@
 .mp-progress-check {
   width: 50%;
   height: 50%;
+}
+
+/* On phones the console's progress is the component's Phone size at 90%. */
+@media (max-width: 767.98px), (max-height: 500.98px) {
+  .mp-console {
+    --mp-step: 32.4px;
+    --mp-step-current: 43.2px;
+    --mp-step-gap: 5.4px;
+  }
+
+  .mp-console .mp-progress {
+    gap: 5.4px;
+  }
+
+  .mp-console .mp-progress-label {
+    font-size: 0.73125rem;
+    font-weight: 500;
+    line-height: 1.0125rem;
+  }
+
+  .mp-console .mp-progress-step {
+    border-width: 1.8px;
+    font-size: 0.73125rem;
+    line-height: 1.0125rem;
+  }
+
+  .mp-console .mp-progress-step.is-current {
+    border-width: 3.6px;
+    font-size: 0.95625rem;
+    line-height: 1.35rem;
+  }
+
+  .mp-console .mp-progress-step + .mp-progress-step {
+    margin-inline-start: calc(12.6px + 2 * var(--mp-step-gap));
+  }
+
+  .mp-console .mp-progress-step + .mp-progress-step::before {
+    width: 12.6px;
+    height: 3.6px;
+    background:
+      radial-gradient(circle at 1.8px 50%, #5a43c8 1.8px, transparent 1.9px),
+      radial-gradient(circle at 10.8px 50%, #5a43c8 1.8px, transparent 1.9px);
+  }
 }
 
 /* The pet in its ship: docked at the console's end, or in the middle while it says hi. */
@@ -680,6 +734,7 @@
     padding-inline: 24px;
     box-shadow: 0 5px 0 #2e1480;
     font-size: 1.125rem;
+    line-height: 1.5rem;
   }
 
   .mp-home:active {

@@ -338,18 +338,6 @@
       "story": "قصة"
     }
   },
-  "spaceHome": {
-    "greeting": "أهلًا {name}",
-    "missions": "المهام",
-    "planetsLabel": "الكواكب",
-    "planets": {
-      "arabic": "العربية",
-      "manners": "الأخلاق",
-      "faith": "الإيمان",
-      "quran": "القرآن",
-      "story": "قصة"
-    }
-  },
   "notFound": {
     "title": "الصفحة غير موجودة",
     "body": "الصفحة التي تبحث عنها غير موجودة.",
@@ -794,7 +782,35 @@
       "other": "{count} دليل"
     },
     "loadFailed": "تعذّر تحميل خريطة النمو.",
-    "subtitle": "كيف ينمو {name} مع الوقت — لا مجرد ما فعله."
+    "subtitle": "كيف ينمو {name} مع الوقت — لا مجرد ما فعله.",
+    "history": {
+      "title": "سجلّ النمو",
+      "subtitle": "نقطة لكل أسبوع، من الأدلة حتى الآن",
+      "from": "من",
+      "to": "إلى",
+      "range": {
+        "zero": "{count} أسبوع: من {from} إلى {to}",
+        "one": "أسبوع واحد: من {from} إلى {to}",
+        "two": "أسبوعان: من {from} إلى {to}",
+        "few": "{count} أسابيع: من {from} إلى {to}",
+        "many": "{count} أسبوعًا: من {from} إلى {to}",
+        "other": "{count} أسبوع: من {from} إلى {to}"
+      },
+      "week": "أ{week}",
+      "span": {
+        "label": "المدة",
+        "week": "أسبوع",
+        "month": "شهر",
+        "year": "سنة"
+      },
+      "soon": "{span}، قريبًا",
+      "table": {
+        "caption": "سجلّ النمو أسبوعًا بأسبوع",
+        "week": "الأسبوع",
+        "level": "{stage}، المستوى {level} من 5",
+        "weekRow": "{week} · {day}"
+      }
+    }
   },
   "weekly": {
     "title": "التقرير الأسبوعي",
