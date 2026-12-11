@@ -10,8 +10,8 @@ import { type QuranSession } from "./quran-api";
 //   05 checking      "Checking your recitation…"
 //   06 correct       "Masha'Allah!", next ayah in 3…
 //   07 incorrect     the word to practise in yellow, "Record again"
-//   08 record-again  "I couldn't hear you clearly…", "Record again"
-//   09 not-sure      "Your teacher will listen to this one", "Next ayah"
+//   08 record-again  "We couldn't hear a clear voice…", "Record again"
+//   09 not-sure      "…Your teacher will listen to this one", "Next ayah"
 //   10              "1 minute left": a warning over any screen (not a screen of its own)
 //   11 ended         the summary
 // 03 "Listening to the Sheikh" (and "Listen to the word" in 07) plays the reference recitation,

@@ -385,7 +385,7 @@ function Status({
   } else if (screen === "record-again") {
     content = (
       <span className="flex items-center gap-2">
-        <InfoIcon className="size-6" />
+        <InfoIcon className="size-6 shrink-0" />
         <span className="leading-6 font-medium">{t.notClear}</span>
       </span>
     );
@@ -401,14 +401,14 @@ function Status({
   } else if (screen === "ayah" && failed) {
     content = (
       <span className="flex items-center gap-2">
-        <InfoIcon className="size-6" />
+        <InfoIcon className="size-6 shrink-0" />
         <span className="leading-6 font-medium">{t.sendFailed}</span>
       </span>
     );
   }
 
   return (
-    <div role="status" className="flex flex-col items-center gap-6 empty:hidden">
+    <div role="status" className="flex flex-col items-center gap-6 text-center empty:hidden">
       {content}
     </div>
   );
