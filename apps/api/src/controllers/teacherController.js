@@ -10,6 +10,8 @@ import Notification from "../Models/Notification.js";
 import LearnerProfile from "../Models/LearnerProfile.js";
 import TeacherAvailability from "../Models/TeacherAvailability.js";
 import TeacherAssignment from "../Models/TeacherAssignment.js";
+import TeacherProfile from "../Models/TeacherProfile.js";
+import User from "../Models/User.js";
 import config from "../config/env.js";
 import { recordAudit } from "../utils/audit.js";
 import { inTransaction } from "../utils/inTransaction.js";
@@ -19,6 +21,7 @@ import { invalidInput } from "../middlewares/validate.js";
 import { pastLessonsQuerySchema } from "../validations/teacherValidation.js";
 import { addDays, dayOf, startOfDay } from "../summaries/days.js";
 import { pastLessons } from "../teaching/pastLessons.js";
+import { showProfile } from "../teaching/teacherProfile.js";
 
 // Past lessons: the default range, and the longest one a single request may ask for
 const PAST_LESSON_DEFAULT_DAYS = 28;
@@ -267,4 +270,26 @@ export async function listPastLessons(req, res) {
   // 5. Newest first
   lessons.sort((a, b) => b.startsAt - a.startsAt);
   res.status(200).json({ status: "success", from, to, lessons });
+}
+
+// The login (authenticate) only puts the id and role on req.user, so the name is read here
+const me = (req) => User.findById(req.user._id).select("name").lean();
+
+/** GET /teacher/profile: the teacher's own profile, with empty fields if not filled in yet. */
+export async function getMyProfile(req, res) {
+  res.status(200).json({ status: "success", profile: await showProfile(await me(req)) });
+}
+
+/**
+ * PUT /teacher/profile: saves the whole profile (lists included), checked by teacherProfileSchema
+ * (unknown fields refused, every field filled, so $set replaces the whole profile). The teacher
+ * comes from the login only. The first save creates it.
+ */
+export async function saveMyProfile(req, res) {
+  await TeacherProfile.findOneAndUpdate(
+    { teacherId: req.user._id },
+    { $set: req.body },
+    { upsert: true, runValidators: true, setDefaultsOnInsert: true },
+  );
+  res.status(200).json({ status: "success", profile: await showProfile(await me(req)) });
 }

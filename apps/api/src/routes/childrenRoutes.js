@@ -76,6 +76,7 @@ import {
 import { arabicStepSchema, arabicMeaningSchema } from "../validations/arabicValidation.js";
 import {
   listChildTeachers,
+  getChildTeacherProfile,
   listChildBookings,
   createBooking,
   cancelBooking,
@@ -131,6 +132,8 @@ router.get("/:id/profile", getLearnerProfile);
 router.get("/:id/today", getToday);
 // The child's teachers and weekly lessons (BE-08)
 router.get("/:id/teachers", listChildTeachers);
+// One of the child's teachers' profile, read before booking (FE-08)
+router.get("/:id/teachers/:teacherId/profile", getChildTeacherProfile);
 router.get("/:id/bookings", listChildBookings);
 router.post("/:id/bookings", validate(createBookingSchema), createBooking);
 router.patch("/:id/bookings/:bookingId/cancel", cancelBooking);
