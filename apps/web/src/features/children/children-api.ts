@@ -1,4 +1,4 @@
-import { type ApiResult, apiRequest } from "@/lib/api/client";
+import { type ApiResult, apiDownload, apiRequest } from "@/lib/api/client";
 
 /** A child profile as the screens use it. */
 export type ChildProfile = {
@@ -156,6 +156,49 @@ export async function updateChild(
     { method: "PATCH", token, body: changes },
   );
   return result.ok ? { ok: true, data: toChildDetails(result.data.child) } : result;
+}
+
+/**
+ * Deletes a child and everything kept about them, for good (DELETE /children/:id, BE-13). The API
+ * asks for the child's name again, so a slip of the finger deletes nothing.
+ */
+export async function deleteChild(
+  token: string,
+  child: Pick<ChildDetails, "id" | "name">,
+): Promise<ApiResult<void>> {
+  const result = await apiRequest<unknown>(`/api/v1/children/${encodeURIComponent(child.id)}`, {
+    method: "DELETE",
+    token,
+    body: { confirmName: child.name.trim() },
+  });
+  return result.ok ? { ok: true, data: undefined } : result;
+}
+
+const photoPath = (childId: string) => `/api/v1/children/${encodeURIComponent(childId)}/photo`;
+
+/** The child's photo, or null when they have none (GET /children/:id/photo). */
+export async function getChildPhoto(
+  token: string,
+  childId: string,
+): Promise<ApiResult<Blob | null>> {
+  const result = await apiDownload(photoPath(childId), token);
+  if (result.ok) return { ok: true, data: result.data.blob };
+  return result.error.kind === "not-found" ? { ok: true, data: null } : result;
+}
+
+/**
+ * Saves or replaces the child's photo (PUT /children/:id/photo). Only an active child, one with
+ * the parent's consent, can have one (403).
+ */
+export async function saveChildPhoto(
+  token: string,
+  childId: string,
+  photo: Blob,
+): Promise<ApiResult<void>> {
+  const body = new FormData();
+  body.append("photo", photo);
+  const result = await apiRequest<unknown>(photoPath(childId), { method: "PUT", token, body });
+  return result.ok ? { ok: true, data: undefined } : result;
 }
 
 /** What G08 shows for the API's answer to a PIN check. */

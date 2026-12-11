@@ -217,14 +217,17 @@
     "intro": "About a minute. You can edit everything later.",
     "details": "Child details",
     "photo": {
-      "heading": "Profile picture",
-      "intro": "Optional. Only the parent account can add or change your child’s photo.",
-      "title": "Child’s photo",
+      "heading": "Photo",
+      "optional": "Optional",
       "empty": "JPG or PNG, up to 5 MB. Only you can add or change it.",
       "added": "Photo added. Only you can change or remove it.",
       "upload": "Upload photo",
+      "add": "Add photo",
       "change": "Change photo",
-      "wrongFile": "Choose a JPG or PNG photo up to 5 MB."
+      "save": "Save photo",
+      "wrongFile": "Choose a JPG or PNG photo up to 5 MB.",
+      "saveFailed": "We could not save the photo. Please try again.",
+      "notSaved": "We could not save the photo. You can add it from your child’s profile."
     },
     "nameLabel": "Name",
     "nicknameLabel": "Nickname (optional)",
@@ -478,6 +481,27 @@
     "allTasks": "All tasks",
     "allCaughtUp": "Nothing is waiting for you right now.",
     "gathering": "Gathering this week’s insight…",
+    "insight": {
+      "title": "This week’s insight",
+      "ready": "Weekly review ready · 4 min",
+      "fullReport": "Full report",
+      "nextGoals": "Next goals",
+      "review": "Review this week · 4 min"
+    },
+    "deleteProfile": {
+      "heading": "Delete profile",
+      "body": "Permanently removes {child}’s progress, reports and Quran recordings. This can’t be undone.",
+      "title": "Delete {child}’s profile?",
+      "lead": "This permanently removes:",
+      "growth": "Growth history and weekly reports",
+      "tasks": "Family task observations",
+      "quran": "Quran recordings and teacher feedback",
+      "typeName": "Type {name} to confirm",
+      "understand": "I understand this can’t be undone",
+      "keep": "Keep profile",
+      "confirm": "Delete forever",
+      "failed": "We could not delete this profile. Please try again."
+    },
     "empty": {
       "title": "Let’s add your first child",
       "body": "Their dashboard appears here: today’s priorities, growth and Quran progress.",
@@ -492,8 +516,6 @@
       "edit": "Edit profile information",
       "editing": "Editing",
       "saved": "Changes saved",
-      "picture": "Profile picture",
-      "noPhoto": "Initial shown · no photo yet",
       "name": "Name",
       "nickname": "Nickname",
       "dateOfBirth": "Date of birth",
