@@ -136,7 +136,7 @@ export const routes: RouteObject[] = [
               area("child", [
                 // C01: the child's day, in the Child World's dark scene (`bare`).
                 { path: "today", handle: { bare: true }, lazy: () => import("@/pages/today-page") },
-                // FE-05: the placement test, one track after the other. Bare as well.
+                // FE-05: a subject's placement test, before the child first opens it. Bare as well.
                 {
                   path: "placement",
                   handle: { bare: true },
