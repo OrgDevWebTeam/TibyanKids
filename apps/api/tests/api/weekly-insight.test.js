@@ -405,6 +405,121 @@ describe("weekly insights and history (BE-12)", () => {
     });
   });
 
+  describe("weekly summary and family task assignment", () => {
+    const addTask = (report, contentId, token = parent.token) =>
+      api(`/children/${child._id}/insights/weekly/${report._id}/tasks/${contentId}`, {
+        method: "POST",
+        token,
+      });
+
+    async function setupRecommendation() {
+      const task = await familyTask();
+      await lesson(child, at(0));
+      const report = await make();
+      assert.equal(report.recommendedActions.length, 1);
+      return { task, report };
+    }
+
+    it("returns a bilingual summary based on recorded evidence", async () => {
+      await evidence(child, at(0));
+      await evidence(child, at(0));
+      await evidence(child, at(1));
+      await lesson(child, at(0));
+      await make();
+
+      const res = await weekly();
+
+      assert.equal(res.status, 200);
+      assert.match(res.json.insight.summary.en, /Completed activities: 1/);
+      assert.match(res.json.insight.summary.en, /Active learning days: 2 of 7/);
+      assert.match(res.json.insight.summary.ar, /[\u0600-\u06FF]/);
+    });
+
+    it("returns a cautious summary for limited evidence", async () => {
+      await lesson(child, at(0));
+      await make();
+
+      const res = await weekly();
+
+      assert.equal(res.status, 200);
+      assert.match(res.json.insight.summary.en, /more evidence is needed/);
+      assert.match(res.json.insight.summary.ar, /[\u0600-\u06FF]/);
+    });
+
+    it("adds the recommended activity to family tasks", async () => {
+      const { task, report } = await setupRecommendation();
+
+      const res = await addTask(report, task._id);
+
+      assert.equal(res.status, 201);
+      assert.equal(res.json.duplicate, false);
+
+      const assignment = await TaskAssignment.findById(res.json.assignmentId);
+
+      assert.ok(assignment);
+      assert.equal(String(assignment.taskId), String(task._id));
+      assert.equal(String(assignment.childId), String(child._id));
+      assert.equal(String(assignment.sourceWeeklyInsightId), String(report._id));
+
+      const tasks = await api(`/children/${child._id}/tasks`, {
+        token: parent.token,
+      });
+
+      assert.equal(tasks.status, 200);
+    });
+
+    it("does not create duplicate assignments", async () => {
+      const { task, report } = await setupRecommendation();
+
+      const first = await addTask(report, task._id);
+      const second = await addTask(report, task._id);
+
+      assert.equal(first.status, 201);
+      assert.equal(second.status, 200);
+      assert.equal(second.json.duplicate, true);
+      assert.equal(first.json.assignmentId, second.json.assignmentId);
+
+      assert.equal(await TaskAssignment.countDocuments({ childId: child._id }), 1);
+    });
+
+    it("prevents another family from adding a recommendation", async () => {
+      const { task, report } = await setupRecommendation();
+
+      const res = await addTask(report, task._id, other.token);
+
+      assert.equal(res.status, 404);
+      assert.equal(await TaskAssignment.countDocuments({}), 0);
+    });
+
+    it("rejects content that was not recommended", async () => {
+      const { report } = await setupRecommendation();
+
+      const res = await addTask(report, oid());
+
+      assert.equal(res.status, 404);
+      assert.equal(await TaskAssignment.countDocuments({}), 0);
+    });
+
+    it("rejects a recommendation that is no longer published", async () => {
+      const { task, report } = await setupRecommendation();
+
+      await Content.updateOne({ _id: task._id }, { $set: { status: "draft" } });
+
+      const res = await addTask(report, task._id);
+
+      assert.equal(res.status, 409);
+      assert.equal(await TaskAssignment.countDocuments({}), 0);
+    });
+
+    it("rejects malformed content IDs", async () => {
+      const { report } = await setupRecommendation();
+
+      const res = await addTask(report, "invalid-id");
+
+      assert.equal(res.status, 400);
+    });
+  });
+
   describe("weekly insight API", () => {
     it("returns the parent's own weekly report", async () => {
       await lesson(child, at(0));

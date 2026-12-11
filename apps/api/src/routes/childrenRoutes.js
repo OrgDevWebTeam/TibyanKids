@@ -62,6 +62,7 @@ import { listChildSummaries } from "../controllers/notificationController.js";
 import {
   getWeeklyInsight,
   listWeeklyInsightHistory,
+  addWeeklyRecommendation,
 } from "../controllers/weeklyInsightController.js";
 
 import { getLearnerProfile } from "../controllers/learnerController.js";
@@ -153,6 +154,7 @@ router.get("/:id/summaries", listChildSummaries);
 
 router.get("/:id/insights/weekly", getWeeklyInsight);
 router.get("/:id/insights/weekly/history", listWeeklyInsightHistory);
+router.post("/:id/insights/weekly/:insightId/tasks/:contentId", addWeeklyRecommendation);
 // The placement test: one per track, for the child's age band (BE-05)
 router.get("/:id/placement", getPlacements);
 router.post("/:id/placement", validate(startPlacementSchema), startPlacement);
