@@ -9,6 +9,7 @@ import {
   useSyncExternalStore,
 } from "react";
 import rocketUrl from "@/assets/home/rocket.webp";
+import satelliteUrl from "@/assets/home/satellite.webp";
 import { CloseIcon, ListChecksIcon } from "@/features/dashboard/dashboard-icons";
 import { PET_SHIP_ART, type Pet } from "@/features/pet/pet-choice";
 import { PlanetArt } from "@/features/placement/planet-art";
@@ -198,6 +199,8 @@ export function SpaceHome({ childId, childName, pet, count, missions }: SpaceHom
   return (
     <main className="absolute inset-0">
       <h1 className="sr-only">{dict.screens.today}</h1>
+      <div aria-hidden="true" className="cw-home-glow" />
+      <img src={satelliteUrl} alt="" className="cw-home-satellite" />
       <div
         ref={scroller}
         className="cw-journey"
