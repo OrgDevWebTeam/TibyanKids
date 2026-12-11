@@ -1,11 +1,17 @@
 // The teacher's side (BE-08): their weekly hours, their children and their bookings. Children are
 // only ever reached through src/teaching/assignedChild.js (security gate 2).
+import mongoose from "mongoose";
 import AppError from "../utils/AppError.js";
 import Booking from "../Models/Booking.js";
+import Child from "../Models/Child.js";
+import Family from "../Models/Family.js";
+import Notification from "../Models/Notification.js";
 import LearnerProfile from "../Models/LearnerProfile.js";
 import TeacherAvailability from "../Models/TeacherAvailability.js";
 import TeacherAssignment from "../Models/TeacherAssignment.js";
 import config from "../config/env.js";
+import { recordAudit } from "../utils/audit.js";
+import { inTransaction } from "../utils/inTransaction.js";
 import { findAssignedChild, reachableChildren, teacherView } from "../teaching/assignedChild.js";
 import { fitsIn, showWindow, toClock, toMinute } from "../teaching/weeklyTime.js";
 
@@ -120,4 +126,56 @@ export async function listMyBookings(req, res) {
       child: teacherView(children.get(String(booking.childId))),
     })),
   });
+}
+
+/**
+ * PATCH /teacher/bookings/:bookingId/cancel: the teacher cancels one of their own weekly lessons,
+ * for example before changing their hours (setAvailability refuses hours that leave a lesson out).
+ * The cancel, the parent's notification and the audit event happen together or not at all.
+ */
+export async function cancelMyBooking(req, res) {
+  if (!mongoose.isValidObjectId(req.params.bookingId)) throw new AppError(404, "Booking not found");
+
+  const booking = await inTransaction(async (session) => {
+    // Only the teacher's own active lesson: anything else is "not found"
+    const cancelled = await Booking.findOneAndUpdate(
+      { _id: { $eq: String(req.params.bookingId) }, teacherId: req.user._id, status: "active" },
+      { $set: { status: "cancelled", cancelledAt: new Date(), cancelReason: "teacher" } },
+      { returnDocument: "after", session },
+    );
+    if (!cancelled) return null;
+
+    const child = await Child.findById(cancelled.childId).select("name").session(session).lean();
+    const family = await Family.findById(cancelled.familyId)
+      .select("parentId")
+      .session(session)
+      .lean();
+    if (family) {
+      await Notification.create(
+        [
+          {
+            userId: family.parentId,
+            familyId: cancelled.familyId,
+            childId: cancelled.childId,
+            type: "lesson_cancelled",
+            title: {
+              en: `${child?.name ?? "Your child"}: the teacher cancelled a weekly lesson.`,
+              ar: `${child?.name ?? "طفلك"}: ألغى المعلم درسًا أسبوعيًا.`,
+            },
+          },
+        ],
+        { session },
+      );
+    }
+    await recordAudit({
+      actor: req.user,
+      action: "booking.cancelled",
+      target: { type: "Booking", id: cancelled._id },
+      session,
+    });
+    return cancelled;
+  });
+
+  if (!booking) throw new AppError(404, "Booking not found");
+  res.status(200).json({ status: "success", booking: showBooking(booking) });
 }

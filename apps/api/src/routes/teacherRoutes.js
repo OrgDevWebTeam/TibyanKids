@@ -20,6 +20,7 @@ import {
   listMyChildren,
   getMyChild,
   listMyBookings,
+  cancelMyBooking,
 } from "../controllers/teacherController.js";
 import { teacherRoom } from "../controllers/lessonRoomController.js";
 
@@ -50,6 +51,8 @@ router.post(
 router.get("/bookings", listMyBookings);
 // The video room of a lesson, around its time only (BE-09)
 router.post("/bookings/:bookingId/room", teacherRoom);
+// The teacher cancels one of their weekly lessons; the parent is told in the app
+router.patch("/bookings/:bookingId/cancel", cancelMyBooking);
 // Notes of the children's Quran sessions: read, decide, close (BE-10)
 router.get("/notes", listMyNotes);
 router.get("/notes/:noteId", getMyNote);

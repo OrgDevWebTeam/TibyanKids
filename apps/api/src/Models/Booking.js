@@ -50,7 +50,7 @@ const bookingSchema = new mongoose.Schema(
     cancelledAt: { type: Date, default: null },
 
     // Who or what cancelled it
-    cancelReason: { type: String, enum: ["parent", "assignment_ended"], default: null },
+    cancelReason: { type: String, enum: ["parent", "teacher", "assignment_ended"], default: null },
 
     bookedBy: {
       type: mongoose.Schema.Types.ObjectId,
