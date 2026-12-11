@@ -595,7 +595,16 @@
       "back": "العودة إلى المعلمين",
       "pickAnother": "اختر وقتًا آخر",
       "availability": "الأوقات المتاحة هذا الأسبوع",
-      "availabilityNote": "للاطلاع فقط. للحجز اضغط احجز أو اختر وقتًا آخر."
+      "availabilityNote": "للاطلاع فقط. للحجز اضغط احجز أو اختر وقتًا آخر.",
+      "background": "نبذة",
+      "experience": "الخبرة في التعليم",
+      "qualifications": "المؤهلات",
+      "present": "حتى الآن",
+      "nationality": "الجنسية: {country}"
+    },
+    "subjects": {
+      "quran": "القرآن",
+      "arabic": "العربية"
     },
     "confirm": {
       "title": "تأكيد الحجز",

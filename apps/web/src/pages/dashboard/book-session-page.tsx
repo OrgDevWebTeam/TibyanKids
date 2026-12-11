@@ -71,6 +71,7 @@ export function Component() {
       {about ? (
         <TeacherProfile
           teacher={about}
+          childId={firstChild(about)?.id}
           minutes={minutes}
           onBack={() => void navigate(-1)}
           onBook={() => openBook(about)}

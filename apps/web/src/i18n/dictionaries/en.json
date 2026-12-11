@@ -595,7 +595,16 @@
       "back": "Back to teachers",
       "pickAnother": "Pick another time",
       "availability": "Availability this week",
-      "availabilityNote": "For reference only. To book, tap Book or Pick another time."
+      "availabilityNote": "For reference only. To book, tap Book or Pick another time.",
+      "background": "Background",
+      "experience": "Teaching experience",
+      "qualifications": "Qualifications",
+      "present": "Present",
+      "nationality": "Nationality: {country}"
+    },
+    "subjects": {
+      "quran": "Quran",
+      "arabic": "Arabic"
     },
     "confirm": {
       "title": "Confirm your booking",
