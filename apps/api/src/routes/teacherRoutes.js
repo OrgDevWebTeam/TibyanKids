@@ -21,6 +21,7 @@ import {
   getMyChild,
   listMyBookings,
   cancelMyBooking,
+  listPastLessons,
 } from "../controllers/teacherController.js";
 import { teacherRoom } from "../controllers/lessonRoomController.js";
 
@@ -53,6 +54,8 @@ router.get("/bookings", listMyBookings);
 router.post("/bookings/:bookingId/room", teacherRoom);
 // The teacher cancels one of their weekly lessons; the parent is told in the app
 router.patch("/bookings/:bookingId/cancel", cancelMyBooking);
+// The teacher's past lessons, worked out from their weekly bookings (FE-08)
+router.get("/lessons/past", listPastLessons);
 // Notes of the children's Quran sessions: read, decide, close (BE-10)
 router.get("/notes", listMyNotes);
 router.get("/notes/:noteId", getMyNote);

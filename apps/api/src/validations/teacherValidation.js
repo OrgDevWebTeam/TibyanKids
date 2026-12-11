@@ -17,6 +17,9 @@ const clock = (label) =>
 
 const weekday = whole("Weekday", 0, 6);
 
+// A calendar day, "YYYY-MM-DD" (impossible dates such as 2026-02-30 are refused)
+const day = (label) => z.iso.date({ error: `${label} must look like 2026-12-01` });
+
 export const createAssignmentSchema = z
   .object({ teacherId: objectId("Teacher id"), childId: objectId("Child id") })
   .strict();
@@ -74,4 +77,10 @@ export const levelUpConfirmationSchema = z
     currentLevel: whole("Current level", 0, 4),
     confirm: z.literal(true),
   })
+  .strict();
+
+// GET /teacher/lessons/past: an optional range of days. The controller fills in the default
+// (the last 28 days) and checks the order and the length.
+export const pastLessonsQuerySchema = z
+  .object({ from: day("from").optional(), to: day("to").optional() })
   .strict();
