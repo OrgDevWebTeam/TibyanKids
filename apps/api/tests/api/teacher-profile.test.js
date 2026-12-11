@@ -19,33 +19,36 @@ import { addDays, dayOf } from "../../src/summaries/days.js";
 import { weekdayOf } from "../../src/planner/planDay.js";
 
 const FULL_PROFILE = {
-  city: "  Amman ",
-  country: "jo",
-  nationality: "JO",
-  languages: ["AR", "en"],
-  subjects: [{ subject: "quran", description: "Tajweed for beginners" }],
-  bio: "Teaching children for ten years",
+  name: "  Ahmad Saleh ",
+  nationality: "jo",
+  yearsOfExperience: 8,
+  subjects: ["quran", "arabic"],
   experiences: [
-    { title: "Quran teacher", place: "Amman centre", from: "2020-09", current: true },
-    { title: "Arabic tutor", place: "Online", from: "2018-01", to: "2020-08" },
+    {
+      title: "Quran teacher",
+      organization: "Al-Noor School",
+      location: "Amman, Jordan",
+      from: "2020-09",
+      current: true,
+      taught: "Tajweed and memorisation for ages 6-10",
+    },
+    { title: "Arabic tutor", organization: "Online", from: "2018-01", to: "2020-08" },
   ],
-  qualifications: [{ name: "Ijazah in Hafs", institution: "Amman centre" }],
+  qualifications: [
+    { name: "Ijazah in Hafs", institution: "Amman centre", year: 2019, subjects: ["quran"] },
+  ],
 };
 
 // Exactly the fields a profile shows, to the teacher and to a parent
 const PROFILE_KEYS = [
-  "bio",
-  "city",
-  "country",
   "experiences",
   "id",
-  "languages",
   "name",
   "nationality",
   "qualifications",
   "subjects",
-  "timeZone",
   "updatedAt",
+  "yearsOfExperience",
 ];
 
 describe("the teacher's profile", () => {
@@ -104,6 +107,7 @@ describe("the teacher's profile", () => {
     api("/teacher/profile", { method: "PUT", token: who.token, body });
   const asParent = (teacherId = teacher.id, ofChild = child, who = parent) =>
     api(`/children/${ofChild.id}/teachers/${teacherId}/profile`, { token: who.token });
+  const nameOf = async (who) => (await User.findById(who.id).lean()).name;
 
   describe("the teacher's own profile", () => {
     it("is empty before the first save, with the teacher's name", async () => {
@@ -113,7 +117,7 @@ describe("the teacher's profile", () => {
       assert.deepEqual(Object.keys(profile).sort(), PROFILE_KEYS);
       assert.equal(profile.id, teacher.id);
       assert.equal(profile.name, "teacher");
-      assert.equal(profile.bio, "");
+      assert.equal(profile.yearsOfExperience, null);
       assert.deepEqual(profile.experiences, []);
       assert.equal(profile.updatedAt, null);
     });
@@ -122,36 +126,65 @@ describe("the teacher's profile", () => {
       const saved = await save(FULL_PROFILE);
       assert.equal(saved.status, 200);
       const { profile } = saved.json;
-      assert.equal(profile.city, "Amman");
-      assert.equal(profile.country, "JO");
-      assert.deepEqual(profile.languages, ["ar", "en"]);
-      assert.deepEqual(profile.experiences[0], {
-        title: "Quran teacher",
-        place: "Amman centre",
-        from: "2020-09",
-        to: null,
-        current: true,
+      assert.equal(profile.name, "Ahmad Saleh");
+      assert.equal(profile.nationality, "JO");
+      assert.equal(profile.yearsOfExperience, 8);
+      assert.deepEqual(profile.subjects, ["quran", "arabic"]);
+      assert.deepEqual(profile.experiences[0], { ...FULL_PROFILE.experiences[0], to: null });
+      assert.deepEqual(profile.experiences[1], {
+        ...FULL_PROFILE.experiences[1],
+        location: "",
+        current: false,
+        taught: "",
       });
+      assert.deepEqual(profile.qualifications, FULL_PROFILE.qualifications);
       assert.ok(profile.updatedAt);
       assert.deepEqual((await mine()).json.profile, profile);
     });
 
-    it("clears what the new profile leaves out, and keeps one profile", async () => {
+    it("saves the name on the teacher's account", async () => {
       await save(FULL_PROFILE);
-      const res = await save({ bio: "Only a bio now" });
+      assert.equal(await nameOf(teacher), "Ahmad Saleh");
+    });
+
+    it("clears what the new profile leaves out, but always needs a name", async () => {
+      await save(FULL_PROFILE);
+      const res = await save({ name: "Ahmad" });
       assert.equal(res.status, 200);
-      assert.equal(res.json.profile.bio, "Only a bio now");
-      assert.equal(res.json.profile.city, "");
-      assert.equal(res.json.profile.country, null);
+      assert.equal(res.json.profile.nationality, null);
+      assert.equal(res.json.profile.yearsOfExperience, null);
       assert.deepEqual(res.json.profile.experiences, []);
       assert.equal(await TeacherProfile.countDocuments(), 1);
+
+      assert.equal((await save({ yearsOfExperience: 3 })).status, 400);
+      assert.equal((await save({ name: "   " })).status, 400);
+      assert.equal(await nameOf(teacher), "Ahmad");
+    });
+
+    it("changes neither the name nor the profile when saving the profile fails", async () => {
+      await save(FULL_PROFILE);
+      const before = await TeacherProfile.findOne().lean();
+      // The profile write fails after the name was written: both are undone
+      const original = TeacherProfile.findOneAndUpdate;
+      TeacherProfile.findOneAndUpdate = () => {
+        throw new Error("Simulated failure");
+      };
+      try {
+        const res = await save({ ...FULL_PROFILE, name: "New name", yearsOfExperience: 3 });
+        assert.equal(res.status, 500);
+      } finally {
+        TeacherProfile.findOneAndUpdate = original;
+      }
+      assert.equal(await nameOf(teacher), "Ahmad Saleh");
+      assert.deepEqual(await TeacherProfile.findOne().lean(), before);
     });
 
     it("only ever reads and changes the teacher's own profile", async () => {
       await save(FULL_PROFILE);
-      await save({ bio: "The other teacher" }, otherTeacher);
-      assert.equal((await mine()).json.profile.bio, FULL_PROFILE.bio);
-      assert.equal((await mine(otherTeacher)).json.profile.bio, "The other teacher");
+      await save({ name: "Other", yearsOfExperience: 2 }, otherTeacher);
+      assert.equal((await mine()).json.profile.yearsOfExperience, 8);
+      assert.equal((await mine(otherTeacher)).json.profile.yearsOfExperience, 2);
+      assert.equal(await nameOf(teacher), "Ahmad Saleh");
       const profiles = await TeacherProfile.find().lean();
       assert.deepEqual(
         profiles.map((profile) => String(profile.teacherId)).sort(),
@@ -162,43 +195,58 @@ describe("the teacher's profile", () => {
     it("refuses unknown fields and anything that is not plain data", async () => {
       await save(FULL_PROFILE);
       for (const body of [
-        { teacherId: otherTeacher.id },
-        { $set: { bio: "x" } },
-        { city: { $gt: "" } },
-        { experiences: [{ ...FULL_PROFILE.experiences[0], salary: 5 }] },
-        { country: "Jordan" },
-        { subjects: [{ subject: "quran" }, { subject: "quran" }] },
+        { ...FULL_PROFILE, teacherId: otherTeacher.id },
+        { ...FULL_PROFILE, $set: { name: "x" } },
+        { ...FULL_PROFILE, name: { $gt: "" } },
+        { ...FULL_PROFILE, bio: "Removed field" },
+        { ...FULL_PROFILE, experiences: [{ ...FULL_PROFILE.experiences[0], salary: 5 }] },
+        { ...FULL_PROFILE, nationality: "Jordan" },
+        { ...FULL_PROFILE, subjects: ["quran", "quran"] },
+        { ...FULL_PROFILE, yearsOfExperience: 2.5 },
+        {
+          ...FULL_PROFILE,
+          qualifications: [{ ...FULL_PROFILE.qualifications[0], year: 2999 }],
+        },
+        { ...FULL_PROFILE, qualifications: [{ ...FULL_PROFILE.qualifications[0], subjects: [] }] },
       ]) {
-        assert.equal((await save(body)).status, 400, JSON.stringify(body));
+        assert.equal((await save(body)).status, 400, JSON.stringify(body).slice(0, 80));
       }
       // Nothing changed
-      assert.equal((await mine()).json.profile.city, "Amman");
+      assert.equal((await mine()).json.profile.yearsOfExperience, 8);
     });
 
-    it("takes a full Arabic profile over 10 KB, but not a huge body", async () => {
+    it("takes the fullest Arabic profile, but not a huge body", async () => {
       // Arabic letters take 2 bytes each
       const arabic = (length) => "م".repeat(length);
-      const big = {
-        bio: arabic(1000),
-        subjects: [
-          { subject: "quran", description: arabic(300) },
-          { subject: "arabic", description: arabic(300) },
-        ],
+      const fullest = {
+        name: arabic(80),
+        nationality: "JO",
+        yearsOfExperience: 60,
+        subjects: ["quran", "arabic"],
         experiences: Array.from({ length: 20 }, () => ({
           title: arabic(100),
-          place: arabic(100),
+          organization: arabic(100),
+          location: arabic(100),
           from: "2020-01",
           current: true,
+          taught: arabic(200),
+        })),
+        qualifications: Array.from({ length: 20 }, () => ({
+          name: arabic(100),
+          institution: arabic(100),
+          year: 2019,
+          subjects: ["quran", "arabic"],
         })),
       };
-      assert.ok(Buffer.byteLength(JSON.stringify(big)) > 10 * 1024);
-      assert.equal((await save(big)).status, 200);
-      assert.equal((await save({ bio: arabic(20000) })).status, 413);
+      // About 31 KB: over the 10 KB of other routes, inside this route's 48 KB
+      assert.ok(Buffer.byteLength(JSON.stringify(fullest)) > 30 * 1024);
+      assert.equal((await save(fullest)).status, 200);
+      assert.equal((await save({ name: arabic(30000) })).status, 413);
     });
 
     it("is for teachers only", async () => {
       assert.equal((await mine(parent)).status, 403);
-      assert.equal((await save({ bio: "x" }, parent)).status, 403);
+      assert.equal((await save({ name: "x" }, parent)).status, 403);
       assert.equal((await api("/teacher/profile")).status, 401);
     });
   });
@@ -274,6 +322,7 @@ describe("the teacher's profile", () => {
         start: "10:00",
         date: day,
         startsAt: `${day}T10:00:00.000Z`,
+        timeZone: "UTC",
       });
       await book(teacher, "10:00");
       assert.equal((await next()).start, "10:30");

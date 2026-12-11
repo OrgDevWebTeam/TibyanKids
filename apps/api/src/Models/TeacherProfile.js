@@ -4,14 +4,14 @@ import mongoose from "mongoose";
 // profile at once (PUT /teacher/profile). The name stays on the user and the time zone on the
 // teacher's hours (TeacherAvailability), so each is kept in one place only.
 export const PROFILE_LIMITS = Object.freeze({
-  city: 60,
-  bio: 1000,
-  subjectDescription: 300,
-  // A title, place, qualification or institution
+  // A title, organisation, location, certificate or institution
   itemText: 100,
-  languages: 5,
+  // What the teacher taught in a job
+  taught: 200,
   experiences: 20,
   qualifications: 20,
+  maxYearsOfExperience: 60,
+  earliestYear: 1950,
 });
 export const SUBJECTS = ["quran", "arabic"];
 
@@ -22,28 +22,28 @@ const maxItems = (max, label) => ({
   validator: (list) => list.length <= max,
   message: `At most ${max} ${label}`,
 });
-
-const subjectSchema = new mongoose.Schema(
-  {
-    subject: { type: String, enum: SUBJECTS, required: true },
-    description: {
-      type: String,
-      trim: true,
-      maxlength: PROFILE_LIMITS.subjectDescription,
-      default: "",
-    },
-  },
-  { _id: false },
-);
+const eachOnce = {
+  validator: (list) => new Set(list).size === list.length,
+  message: "Each subject only once",
+};
+const subjectList = () => [{ type: String, enum: SUBJECTS }];
 
 const experienceSchema = new mongoose.Schema(
   {
     title: { type: String, trim: true, maxlength: PROFILE_LIMITS.itemText, required: true },
-    place: { type: String, trim: true, maxlength: PROFILE_LIMITS.itemText, required: true },
+    // The school or organisation
+    organization: {
+      type: String,
+      trim: true,
+      maxlength: PROFILE_LIMITS.itemText,
+      required: true,
+    },
+    location: { type: String, trim: true, maxlength: PROFILE_LIMITS.itemText, default: "" },
     // `to` is empty while the teacher still works there
     from: { type: String, match: MONTH, required: true },
     to: { type: String, match: MONTH, default: null },
     current: { type: Boolean, default: false },
+    taught: { type: String, trim: true, maxlength: PROFILE_LIMITS.taught, default: "" },
   },
   { _id: false },
 );
@@ -52,6 +52,27 @@ const qualificationSchema = new mongoose.Schema(
   {
     name: { type: String, trim: true, maxlength: PROFILE_LIMITS.itemText, required: true },
     institution: { type: String, trim: true, maxlength: PROFILE_LIMITS.itemText, required: true },
+    year: {
+      type: Number,
+      min: PROFILE_LIMITS.earliestYear,
+      required: true,
+      validate: [
+        { validator: Number.isInteger, message: "Year must be a whole number" },
+        // Checked when saving, so "this year" is always right
+        {
+          validator: (year) => year <= new Date().getUTCFullYear(),
+          message: "Year is in the future",
+        },
+      ],
+    },
+    // The subjects this qualification lets the teacher teach
+    subjects: {
+      type: subjectList(),
+      validate: [
+        eachOnce,
+        { validator: (list) => list.length > 0, message: "At least one subject" },
+      ],
+    },
   },
   { _id: false },
 );
@@ -64,23 +85,20 @@ const teacherProfileSchema = new mongoose.Schema(
       required: true,
       immutable: true,
     },
-    city: { type: String, trim: true, maxlength: PROFILE_LIMITS.city, default: "" },
-    // Two-letter ISO 3166-1 codes, for example JO
-    country: { type: String, match: /^[A-Z]{2}$/, default: null },
+    // A two-letter ISO 3166-1 code, for example JO
     nationality: { type: String, match: /^[A-Z]{2}$/, default: null },
-    // Two-letter ISO 639-1 codes, for example ar, en
-    languages: {
-      type: [{ type: String, match: /^[a-z]{2}$/ }],
-      validate: maxItems(PROFILE_LIMITS.languages, "languages"),
-    },
-    subjects: {
-      type: [subjectSchema],
+    yearsOfExperience: {
+      type: Number,
+      min: 0,
+      max: PROFILE_LIMITS.maxYearsOfExperience,
+      default: null,
+      // Empty (null) until the teacher fills it in
       validate: {
-        validator: (list) => new Set(list.map((item) => item.subject)).size === list.length,
-        message: "Each subject only once",
+        validator: (years) => years === null || Number.isInteger(years),
+        message: "Years must be a whole number",
       },
     },
-    bio: { type: String, trim: true, maxlength: PROFILE_LIMITS.bio, default: "" },
+    subjects: { type: subjectList(), validate: eachOnce },
     experiences: {
       type: [experienceSchema],
       validate: [

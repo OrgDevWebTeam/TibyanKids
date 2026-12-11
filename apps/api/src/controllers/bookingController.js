@@ -87,17 +87,21 @@ export async function getChildTeacherProfile(req, res) {
       .lean(),
   ]);
 
+  // "Monday 16:00" means that time in the teacher's time zone, so the slot says which one
+  const timeZone = availability?.timeZone ?? config.familyTimeZone;
+  const slot = nextFreeSlot({
+    windows: availability?.windows ?? [],
+    timeZone,
+    taken,
+    minutes: config.bookingMinutes,
+  });
+
   res.status(200).json({
     status: "success",
     teacher: {
       ...profile,
       // The soonest time this child could book with this teacher, or null
-      nextFreeSlot: nextFreeSlot({
-        windows: availability?.windows ?? [],
-        timeZone: availability?.timeZone ?? config.familyTimeZone,
-        taken,
-        minutes: config.bookingMinutes,
-      }),
+      nextFreeSlot: slot && { ...slot, timeZone },
     },
   });
 }
