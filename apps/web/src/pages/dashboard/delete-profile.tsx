@@ -8,7 +8,7 @@ import { CheckIcon, CloseIcon, TrashIcon } from "@/features/dashboard/dashboard-
 import { FOCUS_RING } from "@/features/dashboard/parent-frame";
 import { useI18n } from "@/i18n/locale-data";
 import { getSession } from "@/lib/session/session-store";
-import { DashboardDialog } from "./dashboard-dialog";
+import { DANGER_BUTTON, DashboardDialog } from "./dashboard-dialog";
 
 // "Delete profile" on Child Profile (Figma "Parent Dashboard", section 7: Danger zone and Delete
 // confirm; BE-13). Deleting is for good, so the parent types the child's name and ticks that they
@@ -159,7 +159,7 @@ function DeleteForm({ child, id, deleting, onDeleting, onClose }: DeleteFormProp
           type="submit"
           disabled={!ready || deleting}
           aria-busy={deleting || undefined}
-          className={`inline-flex min-h-control items-center justify-center gap-2 rounded-button bg-danger-fill px-4 leading-5 font-bold text-on-fill hover:brightness-105 disabled:cursor-not-allowed [&:disabled:not([aria-busy=true])]:bg-action-disabled [&:disabled:not([aria-busy=true])]:text-action-disabled-text ${FOCUS_RING}`}
+          className={DANGER_BUTTON}
         >
           {deleting ? (
             <span

@@ -227,7 +227,15 @@
       "save": "Save photo",
       "wrongFile": "Choose a JPG or PNG photo up to 5 MB.",
       "saveFailed": "We could not save the photo. Please try again.",
-      "notSaved": "We could not save the photo. You can add it from your child’s profile."
+      "notSaved": "We could not save the photo. You can add it from your child’s profile.",
+      "remove": "Remove picture",
+      "close": "Close",
+      "removeTitle": "Remove {child}’s picture?",
+      "removeBody": "Their profile will show their first initial instead. You can add a new picture any time.",
+      "removeBodyHer": "Her profile will show her first initial instead. You can add a new picture any time.",
+      "removeBodyHim": "His profile will show his first initial instead. You can add a new picture any time.",
+      "keep": "Keep picture",
+      "removeFailed": "We could not remove the picture. Please try again."
     },
     "nameLabel": "Name",
     "nicknameLabel": "Nickname (optional)",
@@ -406,7 +414,7 @@
       "quran": "Quran",
       "arabic": "Arabic",
       "character": "Manners",
-      "future_skills": "Future skills"
+      "future_skills": "Stories"
     },
     "loop": {
       "title": "How a family task works",
@@ -556,6 +564,10 @@
     "forChild": "For {child}",
     "join": "Join this session",
     "cancel": "Cancel session",
+    "cancelFree": "Free cancellation up to 24 hours before.",
+    "cancelClosed": "Cancellation closes 24 hours before the session.",
+    "cancelledTag": "Cancelled",
+    "bookAgain": "Book again",
     "teacherFallback": "Teacher",
     "oneToOne": {
       "title": "One-to-one sessions",
@@ -567,12 +579,20 @@
     },
     "cancelDialog": {
       "title": "Cancel this session?",
-      "body": "{child}’s weekly session with {teacher} on {weekday} at {time} will stop. You can book another time whenever you like.",
-      "keep": "Keep it",
+      "teacher": "Teacher",
+      "child": "For",
+      "when": "When",
+      "whenValue": "{day} · {time}",
+      "note": "Sessions can be cancelled up to 24 hours before they start. We’ll let {teacher} and {child} know, and the time opens up again.",
       "confirm": "Cancel session",
-      "cancelling": "Cancelling…",
-      "failed": "We could not cancel this session. Please try again.",
-      "done": "Session cancelled"
+      "keep": "Keep session",
+      "failedTitle": "We couldn’t cancel this session",
+      "failedBody": "Something went wrong on our side. Your session is still booked. Please try again.",
+      "tryAgain": "Try again",
+      "close": "Close",
+      "doneTitle": "Session cancelled",
+      "doneBody": "We let {teacher} and {child} know. {when} is free again.",
+      "doneWhen": "{day}, {time}"
     },
     "booked": "Session booked",
     "book": {
@@ -800,7 +820,7 @@
     "domains": {
       "character": "Manners",
       "arabic": "Arabic",
-      "future_skills": "Future skills",
+      "future_skills": "Stories",
       "faith": "Faith"
     },
     "chips": {

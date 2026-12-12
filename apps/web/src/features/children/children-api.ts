@@ -201,6 +201,12 @@ export async function saveChildPhoto(
   return result.ok ? { ok: true, data: undefined } : result;
 }
 
+/** Removes the child's photo (DELETE /children/:id/photo, 204); the profile shows the initial. */
+export async function deleteChildPhoto(token: string, childId: string): Promise<ApiResult<void>> {
+  const result = await apiRequest<unknown>(photoPath(childId), { method: "DELETE", token });
+  return result.ok ? { ok: true, data: undefined } : result;
+}
+
 /** What G08 shows for the API's answer to a PIN check. */
 export function toPinCheck(result: ApiResult<unknown>): PinCheck {
   if (result.ok) return "accepted";

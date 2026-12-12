@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { type ApiResult } from "@/lib/api/client";
 import { getSession } from "@/lib/session/session-store";
-import { type ChildDetails, getChildPhoto, saveChildPhoto } from "./children-api";
+import { type ChildDetails, deleteChildPhoto, getChildPhoto, saveChildPhoto } from "./children-api";
 
 // The children's photos on the parent dashboard. The API gives a photo only with the parent's
 // token, so each one is fetched and shown from memory: an address only this page knows, gone when
@@ -12,6 +12,8 @@ export type ChildPhotos = {
   urls: ReadonlyMap<string, string>;
   /** Saves a child's photo, then shows it. */
   save: (childId: string, photo: Blob) => Promise<ApiResult<void>>;
+  /** Removes a child's photo; the initial shows instead. */
+  remove: (childId: string) => Promise<ApiResult<void>>;
   /** Keeps a new child's photo until their consent is recorded, then saves it. */
   saveWhenActive: (childId: string, photo: Blob) => void;
   /** A photo kept for later could not be saved. */
@@ -61,6 +63,17 @@ export function useChildPhotos(kids: Pick<ChildDetails, "id" | "status">[]): Chi
     [load],
   );
 
+  const remove = useCallback(
+    async (childId: string): Promise<ApiResult<void>> => {
+      const session = getSession();
+      if (session.status !== "signed-in") return { ok: false, error: { kind: "unauthorized" } };
+      const result = await deleteChildPhoto(session.token, childId);
+      if (result.ok && mounted.current) show(childId, null);
+      return result;
+    },
+    [show],
+  );
+
   useEffect(() => {
     mounted.current = true;
     const photos = shown.current;
@@ -91,5 +104,5 @@ export function useChildPhotos(kids: Pick<ChildDetails, "id" | "status">[]): Chi
     waiting.current.set(childId, photo);
   }, []);
 
-  return { urls, save, saveWhenActive, failed };
+  return { urls, save, remove, saveWhenActive, failed };
 }

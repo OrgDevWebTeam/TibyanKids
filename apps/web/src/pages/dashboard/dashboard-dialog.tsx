@@ -1,4 +1,23 @@
 import { type ReactNode, useEffect, useRef } from "react";
+import { CloseIcon } from "@/features/dashboard/dashboard-icons";
+import { FOCUS_RING } from "@/features/dashboard/parent-frame";
+
+/** The design's Danger button (error fill, on-fill text), grey when it may not be pressed yet. */
+export const DANGER_BUTTON = `inline-flex min-h-control items-center justify-center gap-2 rounded-button bg-danger-fill px-4 leading-5 font-bold text-on-fill hover:brightness-105 disabled:cursor-not-allowed [&:disabled:not([aria-busy=true])]:bg-action-disabled [&:disabled:not([aria-busy=true])]:text-action-disabled-text ${FOCUS_RING}`;
+
+/** A pop-up's close button: ghost, round, the touch target, a 24px brand x at the top end. */
+export function DialogClose({ label, onClick }: { label: string; onClick: () => void }) {
+  return (
+    <button
+      type="button"
+      aria-label={label}
+      onClick={onClick}
+      className={`absolute end-3 top-3 grid size-12 place-items-center rounded-full text-primary hover:bg-background ${FOCUS_RING}`}
+    >
+      <CloseIcon className="size-6" />
+    </button>
+  );
+}
 
 type DashboardDialogProps = {
   open: boolean;

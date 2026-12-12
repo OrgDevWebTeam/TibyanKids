@@ -41,9 +41,9 @@ const INSIGHT = {
 };
 
 /** The parent's API, with two children and their photos; it keeps what was changed. */
-async function mockParent(page: Page, { deleteStatus = 200 } = {}) {
-  const calls = { deleted: [] as unknown[], photos: 0 };
-  const photos = new Set<string>();
+async function mockParent(page: Page, { deleteStatus = 200, withPhoto = false } = {}) {
+  const calls = { deleted: [] as unknown[], photos: 0, removed: 0 };
+  const photos = new Set<string>(withPhoto ? [LAYLA.id] : []);
   let kids = [LAYLA, YUSUF];
   await page.route("**/api/v1/**", async (route) => {
     const request = route.request();
@@ -70,6 +70,11 @@ async function mockParent(page: Page, { deleteStatus = 200 } = {}) {
       calls.photos += 1;
       photos.add(id);
       return ok();
+    }
+    if (rest === "/photo" && method === "DELETE") {
+      calls.removed += 1;
+      photos.delete(id);
+      return route.fulfill({ status: 204 });
     }
     if (rest === "/photo") {
       return photos.has(id) ? route.fulfill({ contentType: "image/png", body: PNG }) : missing();
@@ -147,6 +152,44 @@ test("saves the child's photo and shows it everywhere", async ({ page }) => {
   // The header's photo and the sidebar's.
   await expect(page.locator("main img[src^='blob:']")).toHaveCount(1);
   await expect(page.locator("aside img[src^='blob:']")).toHaveCount(1);
+});
+
+test("removes the child's photo only after asking", async ({ page }) => {
+  const calls = await mockParent(page, { withPhoto: true });
+  await openProfile(page);
+  await expect(page.locator("main img[src^='blob:']")).toHaveCount(1);
+
+  await page.getByRole("button", { name: "Change photo" }).last().click();
+  const dialog = page.getByRole("dialog");
+  await dialog.getByRole("button", { name: "Remove picture" }).click();
+  await expect(
+    dialog.getByRole("heading", { name: /^Remove .*Layla.*’s picture\?$/ }),
+  ).toBeVisible();
+  await expect(dialog).toContainText("Her profile will show her first initial instead.");
+
+  // Keep picture goes back to the photo, and nothing is removed.
+  await dialog.getByRole("button", { name: "Keep picture" }).click();
+  await expect(dialog.getByRole("button", { name: "Save photo" })).toBeVisible();
+  expect(calls.removed).toBe(0);
+
+  await dialog.getByRole("button", { name: "Remove picture" }).click();
+  await dialog.getByRole("button", { name: "Remove picture" }).click();
+  await expect(dialog).toBeHidden();
+  expect(calls.removed).toBe(1);
+  await expect(page.locator("main img[src^='blob:']")).toHaveCount(0);
+  await expect(page.locator("aside img[src^='blob:']")).toHaveCount(0);
+  await expect(page.getByRole("button", { name: "Add photo" })).toHaveCount(2);
+});
+
+test("closes the photo with its x", async ({ page }) => {
+  await mockParent(page);
+  await openProfile(page);
+  await page.getByRole("button", { name: "Add photo" }).last().click();
+  const dialog = page.getByRole("dialog", { name: "Add photo" });
+  // No photo yet: nothing to remove.
+  await expect(dialog.getByRole("button", { name: "Remove picture" })).toHaveCount(0);
+  await dialog.getByRole("button", { name: "Close" }).click();
+  await expect(dialog).toBeHidden();
 });
 
 test("deletes a child only after their name and the tick", async ({ page }) => {

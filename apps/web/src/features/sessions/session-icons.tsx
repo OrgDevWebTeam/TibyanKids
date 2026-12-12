@@ -117,3 +117,12 @@ export const GraduationCapIcon = ({ className = "size-5 shrink-0" }: IconProps) 
     <path d="M6 12.5V16a6 3 0 0 0 12 0v-3.5" />
   </Icon>
 );
+
+/** Glyph/circle-x: the Cancelled tag of a session card. */
+export const CircleXIcon = ({ className = "size-4 shrink-0" }: IconProps) => (
+  <Icon className={className}>
+    <circle cx="12" cy="12" r="10" />
+    <path d="m15 9-6 6" />
+    <path d="m9 9 6 6" />
+  </Icon>
+);

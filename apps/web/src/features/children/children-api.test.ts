@@ -1,6 +1,12 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { type ApiError } from "@/lib/api/client";
-import { deleteChild, getChildPhoto, saveChildPhoto, toPinCheck } from "./children-api";
+import {
+  deleteChild,
+  deleteChildPhoto,
+  getChildPhoto,
+  saveChildPhoto,
+  toPinCheck,
+} from "./children-api";
 
 const failure = (error: ApiError) => ({ ok: false as const, error });
 
@@ -84,5 +90,16 @@ describe("deleting a child and their photo", () => {
     expect(url).toBe("/api/v1/children/c1/photo");
     expect(init?.method).toBe("PUT");
     expect((init?.body as FormData).get("photo")).toBeInstanceOf(Blob);
+  });
+
+  it("removes a photo", async () => {
+    const fetchMock = answer(new Response(null, { status: 204 }));
+    expect(await deleteChildPhoto("t", "c1")).toEqual({ ok: true });
+    const [url, init] = fetchMock.mock.calls[0]!;
+    expect(url).toBe("/api/v1/children/c1/photo");
+    expect(init?.method).toBe("DELETE");
+
+    answer(Response.json({}, { status: 500 }));
+    expect(await deleteChildPhoto("t", "c1")).toMatchObject({ ok: false });
   });
 });

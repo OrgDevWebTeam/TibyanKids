@@ -1,9 +1,10 @@
 import { Button } from "@tibyan/ui";
+import { type ReactNode, useId } from "react";
 import { type Locale } from "@/i18n/config";
 import { type Dictionary } from "@/i18n/locale-data";
 import { type Booking } from "./sessions-api";
 import { dateTile, fill, formatTimeRange, initials, isolate, weekdayName } from "./session-format";
-import { ClockIcon, UserIcon, VideoIcon } from "./session-icons";
+import { CircleXIcon, ClockIcon, UserIcon, VideoIcon } from "./session-icons";
 import { type CalendarDay } from "./weekly-time";
 
 /**
@@ -58,18 +59,26 @@ type SessionCardProps = {
   day: CalendarDay;
   teacherName: string;
   childName: string;
+  /** Cancel session works until 24 hours before the lesson (Within 24h: disabled). */
+  canCancel: boolean;
   onCancel: (booking: Booking) => void;
+  /** Cancelled on this visit: the card says so and offers Book again instead. */
+  bookAgain?: ReactNode;
 };
 
+// Danger ghost: 40px tall, 12px at each side, the error text, its tint on hover; grey when off.
+const DANGER_GHOST =
+  "inline-flex h-10 min-w-11 items-center justify-center rounded-button px-3 leading-5 font-bold text-danger hover:bg-danger-tint active:bg-danger-tint disabled:cursor-not-allowed disabled:text-action-disabled-text disabled:hover:bg-transparent focus-visible:outline-3 focus-visible:outline-offset-2 focus-visible:outline-focus";
+
 /**
- * A one-to-one session (PD/Session card, One-to-one, Join locked): the date tile, then the
- * session, its teacher, its hour and its child, then Join. 16px padding, radius/xl, border/subtle;
- * on phones Join goes under the rest, full width, 12px below.
+ * A one-to-one session (PD/Session card, One-to-one): the date tile, then the session, its
+ * teacher, its hour and its child, then Join and Cancel session with the 24-hour rule under it
+ * (Join locked, Within 24h). Once cancelled, a Cancelled tag and Book again (Cancelled). 16px
+ * padding, radius/xl, border/subtle; on phones the buttons go under the rest, full width.
  *
  * The API keeps no subject or title for a lesson, so the subject tag is left out and the title
  * says when the lesson repeats. Join stays locked: the video room (BE-09) is not part of this page
- * yet. Cancelling is not in the design; it is a ghost button under Join until the designer draws
- * it.
+ * yet.
  */
 export function SessionCard({
   t,
@@ -78,8 +87,11 @@ export function SessionCard({
   day,
   teacherName,
   childName,
+  canCancel,
   onCancel,
+  bookAgain,
 }: SessionCardProps) {
+  const ruleId = useId();
   const title = fill(t.every, { weekday: weekdayName(locale, day) });
   return (
     <li className="flex flex-col gap-3 rounded-button border border-line bg-surface p-4 lg:flex-row lg:items-center lg:gap-4">
@@ -97,20 +109,44 @@ export function SessionCard({
               {formatTimeRange(locale, booking.start, booking.end)}
             </p>
           </div>
-          <p className="flex items-center gap-2 text-sm leading-[22px] font-medium text-ink-muted">
-            <UserIcon className="size-4 shrink-0" />
-            {fill(t.forChild, { child: isolate(childName) })}
-          </p>
+          <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
+            <p className="flex items-center gap-2 text-sm leading-[22px] font-medium text-ink-muted">
+              <UserIcon className="size-4 shrink-0" />
+              {fill(t.forChild, { child: isolate(childName) })}
+            </p>
+            {bookAgain && (
+              // Tag · Cancelled: the error tone, radius/sm, 4px by 8px, the circle-x glyph.
+              <span className="inline-flex items-center gap-1 rounded-sm bg-danger-tint px-2 py-1 text-xs leading-4 font-bold text-danger">
+                <CircleXIcon />
+                {t.cancelledTag}
+              </span>
+            )}
+          </div>
         </div>
       </div>
       <div className="flex shrink-0 flex-col gap-2 lg:w-[194px]">
-        <Button aria-disabled="true" disabled className="w-full">
-          <VideoIcon />
-          {t.join}
-        </Button>
-        <Button variant="ghost" className="w-full" onClick={() => onCancel(booking)}>
-          {t.cancel}
-        </Button>
+        {bookAgain ?? (
+          <>
+            <Button aria-disabled="true" disabled className="w-full">
+              <VideoIcon />
+              {t.join}
+            </Button>
+            <div className="flex flex-col items-center gap-1 text-center">
+              <button
+                type="button"
+                disabled={!canCancel}
+                aria-describedby={ruleId}
+                onClick={() => onCancel(booking)}
+                className={DANGER_GHOST}
+              >
+                {t.cancel}
+              </button>
+              <p id={ruleId} className="text-xs leading-4 font-medium text-ink-muted">
+                {canCancel ? t.cancelFree : t.cancelClosed}
+              </p>
+            </div>
+          </>
+        )}
       </div>
     </li>
   );
