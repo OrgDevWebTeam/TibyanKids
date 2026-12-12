@@ -69,7 +69,7 @@ const childSchema = new mongoose.Schema(
 
     preferredSchedule: { type: String, trim: true },
 
-    // The file name of the profile picture in the upload folder, not the picture itself.
+    // The file name of the profile picture in the photo store, not the picture itself.
     // select: false leaves it out of queries unless they ask for it.
     photoKey: { type: String, trim: true, maxlength: 100, select: false },
 
@@ -83,6 +83,14 @@ const childSchema = new mongoose.Schema(
     pinFailedAttempts: { type: Number, min: 0, select: false },
 
     pinLockedUntil: { type: Date, select: false },
+
+    // The QR that signs the child in on their own device (src/utils/childLogin.js): the hash of its
+    // code, and until when it works
+    loginCodeHash: { type: String, select: false },
+    loginCodeExpiresAt: { type: Date, select: false },
+
+    // Goes up when the parent signs the child out, so the child's older logins are refused
+    loginVersion: { type: Number, min: 0, default: 0, select: false },
 
     status: {
       type: String,
@@ -101,6 +109,9 @@ const childSchema = new mongoose.Schema(
         delete ret.pinSetAt;
         delete ret.pinFailedAttempts;
         delete ret.pinLockedUntil;
+        delete ret.loginCodeHash;
+        delete ret.loginCodeExpiresAt;
+        delete ret.loginVersion;
         return ret;
       },
     },
@@ -135,6 +146,10 @@ childSchema.statics.findOwned = function (childId, familyId) {
 };
 
 childSchema.index({ familyId: 1, status: 1 });
+childSchema.index(
+  { loginCodeHash: 1 },
+  { unique: true, partialFilterExpression: { loginCodeHash: { $exists: true } } },
+);
 
 const Child = mongoose.model("Child", childSchema);
 export default Child;

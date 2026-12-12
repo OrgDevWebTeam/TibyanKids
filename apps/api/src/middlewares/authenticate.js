@@ -1,6 +1,45 @@
 import jwt from "jsonwebtoken";
 import config from "../config/env.js";
+import Child from "../Models/Child.js";
 import User from "../Models/User.js";
+import { recordAudit } from "../utils/audit.js";
+import { childMayCall } from "../utils/childAccess.js";
+
+// A child's own login: it must still be good, and may only do what is on the child's list
+async function authenticateChild(req, res, next, { payload, user }) {
+  const child = await Child.findById(payload.childId).select("+loginVersion status").lean();
+  if (
+    user.role !== "parent" ||
+    child?.status !== "active" ||
+    (child.loginVersion ?? 0) !== payload.childVersion
+  ) {
+    return res.status(401).json({ status: "fail", message: "Invalid or expired token" });
+  }
+
+  // _id is the parent's account, which the family and the rate limits are found by
+  req.user = {
+    _id: user._id,
+    role: "child",
+    childId: child._id,
+    emailVerified: Boolean(user.emailVerifiedAt),
+  };
+  if (childMayCall({ method: req.method, url: req.originalUrl }, child._id)) return next();
+
+  try {
+    await recordAudit({
+      actor: req.user,
+      action: "access.denied",
+      result: "denied",
+      target: { type: "Child", id: child._id },
+      meta: { reason: `${req.method} ${req.baseUrl}`.slice(0, 200) },
+    });
+  } catch (error) {
+    console.error("Failed to record audit event:", error.message);
+  }
+  return res
+    .status(403)
+    .json({ status: "fail", message: "You do not have permission to perform this action" });
+}
 
 export default async function authenticate(req, res, next) {
   const header = req.headers.authorization;
@@ -31,6 +70,9 @@ export default async function authenticate(req, res, next) {
   if ((payload.tokenVersion ?? 0) !== (user.tokenVersion ?? 0)) {
     return res.status(401).json({ status: "fail", message: "Invalid or expired token" });
   }
+
+  // Present at all, whatever its value: such a token can never count as the parent's
+  if ("childId" in payload) return authenticateChild(req, res, next, { payload, user });
 
   req.user = {
     _id: user._id,

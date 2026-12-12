@@ -1,5 +1,5 @@
-// The teacher's settings (FE-08): language and theme, saved one at a time, and the time zone of
-// their hours, shown but not changed yet.
+// The teacher's settings (FE-08): the language of the site, and the time zone of their hours,
+// shown but not changed yet. The theme stays in the browser.
 import { describe, it, before, after } from "node:test";
 import assert from "node:assert/strict";
 import { startTestApp, stopTestApp, api, registerParent, makeStaff } from "../helpers/api.js";
@@ -13,25 +13,19 @@ describe("the teacher's settings", () => {
   const change = (body, who) =>
     api("/teacher/settings", { method: "PATCH", token: who.token, body });
 
-  it("starts in Arabic, light, in the platform's time zone", async () => {
+  it("starts in Arabic, in the platform's time zone", async () => {
     const teacher = await makeStaff("teacher");
     const res = await settingsOf(teacher);
     assert.equal(res.status, 200);
-    assert.deepEqual(res.json.settings, { locale: "ar", theme: "light", timeZone: "UTC" });
+    assert.deepEqual(res.json.settings, { locale: "ar", timeZone: "UTC" });
   });
 
-  it("saves only the setting sent", async () => {
+  it("saves the language", async () => {
     const teacher = await makeStaff("teacher");
     const english = await change({ locale: "en" }, teacher);
     assert.equal(english.status, 200);
-    assert.deepEqual(english.json.settings, { locale: "en", theme: "light", timeZone: "UTC" });
-
-    // Changing the theme leaves the language as it was, and the other way round
-    const dark = await change({ theme: "dark" }, teacher);
-    assert.deepEqual(dark.json.settings, { locale: "en", theme: "dark", timeZone: "UTC" });
-    const arabic = await change({ locale: "ar" }, teacher);
-    assert.deepEqual(arabic.json.settings, { locale: "ar", theme: "dark", timeZone: "UTC" });
-    assert.deepEqual((await settingsOf(teacher)).json.settings, arabic.json.settings);
+    assert.deepEqual(english.json.settings, { locale: "en", timeZone: "UTC" });
+    assert.deepEqual((await settingsOf(teacher)).json.settings, english.json.settings);
   });
 
   it("keeps the time zone of the teacher's hours, which cannot be changed yet", async () => {
@@ -52,31 +46,30 @@ describe("the teacher's settings", () => {
     const teacher = await makeStaff("teacher");
     for (const body of [
       {},
-      { theme: "blue" },
+      { theme: "dark" },
       { locale: "fr" },
-      { theme: { $ne: "" } },
-      { theme: "dark", role: "platform_admin" },
-      { preferences: { theme: "dark" } },
+      { locale: { $ne: "" } },
+      { locale: "en", role: "platform_admin" },
+      { preferences: { locale: "en" } },
     ]) {
       assert.equal((await change(body, teacher)).status, 400, JSON.stringify(body));
     }
     const user = await User.findById(teacher.id).lean();
     assert.equal(user.role, "teacher");
     assert.equal(user.preferences.locale, "ar");
-    assert.equal(user.preferences.theme, "light");
   });
 
   it("only ever changes the teacher's own settings", async () => {
     const teacher = await makeStaff("teacher");
     const other = await makeStaff("teacher");
-    await change({ theme: "dark" }, teacher);
-    assert.equal((await settingsOf(other)).json.settings.theme, "light");
+    await change({ locale: "en" }, teacher);
+    assert.equal((await settingsOf(other)).json.settings.locale, "ar");
   });
 
   it("is for teachers only", async () => {
     const parent = await registerParent();
     assert.equal((await settingsOf(parent)).status, 403);
-    assert.equal((await change({ theme: "dark" }, parent)).status, 403);
+    assert.equal((await change({ locale: "en" }, parent)).status, 403);
     assert.equal((await api("/teacher/settings")).status, 401);
   });
 });

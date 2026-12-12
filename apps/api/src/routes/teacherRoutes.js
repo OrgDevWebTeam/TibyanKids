@@ -2,13 +2,16 @@ import { Router } from "express";
 import authenticate from "../middlewares/authenticate.js";
 import authorize from "../middlewares/authorize.js";
 import validate from "../middlewares/validate.js";
-import { apiLimiter } from "../middlewares/rateLimiter.js";
+import { apiLimiter, messageLimiter } from "../middlewares/rateLimiter.js";
+import audioUpload from "../middlewares/audioUpload.js";
 import {
   availabilitySchema,
   noteDecisionSchema,
   levelUpConfirmationSchema,
   teacherProfileSchema,
   teacherSettingsSchema,
+  meetingLinkSchema,
+  groupSessionSchema,
 } from "../validations/teacherValidation.js";
 import {
   listMyNotes,
@@ -28,7 +31,22 @@ import {
   saveMyProfile,
   getMySettings,
   saveMySettings,
+  saveMeetingLink,
 } from "../controllers/teacherController.js";
+import {
+  listMyGroupSessions,
+  createGroupSession,
+  saveGroupMeetingLink,
+  cancelGroupSession,
+  teacherGroupRoom,
+} from "../controllers/groupSessionController.js";
+import {
+  listTeacherMessages,
+  sendTeacherMessage,
+  readTeacherMessages,
+  playTeacherVoice,
+} from "../controllers/messageController.js";
+import { messageSchema, readMessagesSchema } from "../validations/messageValidation.js";
 import { teacherRoom } from "../controllers/lessonRoomController.js";
 
 import { getLevelUp, confirmLevelUp } from "../controllers/levelUpController.js";
@@ -56,16 +74,39 @@ router.post(
 );
 // The teacher's weekly lessons
 router.get("/bookings", listMyBookings);
-// The video room of a lesson, around its time only (BE-09)
+// The Google Meet link of a lesson: the teacher saves it, and the room route gives it around the
+// lesson's time only (BE-09, FE-08)
+router.put("/bookings/:bookingId/meeting-link", validate(meetingLinkSchema), saveMeetingLink);
 router.post("/bookings/:bookingId/room", teacherRoom);
 // The teacher cancels one of their weekly lessons; the parent is told in the app
 router.patch("/bookings/:bookingId/cancel", cancelMyBooking);
+// Messages with the parent, as text or voice (multipart, the sound in "audio")
+router.get("/children/:childId/messages", listTeacherMessages);
+router.post(
+  "/children/:childId/messages",
+  messageLimiter,
+  audioUpload,
+  validate(messageSchema),
+  sendTeacherMessage,
+);
+router.patch("/children/:childId/messages/read", validate(readMessagesSchema), readTeacherMessages);
+router.get("/children/:childId/messages/:messageId/voice", playTeacherVoice);
+// Group sessions: planned by the teacher, for children assigned to them (FE-08)
+router.get("/group-sessions", listMyGroupSessions);
+router.post("/group-sessions", validate(groupSessionSchema), createGroupSession);
+router.put(
+  "/group-sessions/:sessionId/meeting-link",
+  validate(meetingLinkSchema),
+  saveGroupMeetingLink,
+);
+router.patch("/group-sessions/:sessionId/cancel", cancelGroupSession);
+router.post("/group-sessions/:sessionId/room", teacherGroupRoom);
 // The teacher's past lessons, worked out from their weekly bookings (FE-08)
 router.get("/lessons/past", listPastLessons);
 // The teacher's own profile, as parents see it before booking (FE-08)
 router.get("/profile", getMyProfile);
 router.put("/profile", validate(teacherProfileSchema), saveMyProfile);
-// The teacher's settings: language and theme; the time zone is shown only (FE-08)
+// The teacher's settings: their language; the time zone is shown only (FE-08)
 router.get("/settings", getMySettings);
 router.patch("/settings", validate(teacherSettingsSchema), saveMySettings);
 // Notes of the children's Quran sessions: read, decide, close (BE-10)

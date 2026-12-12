@@ -1,13 +1,15 @@
 import { z } from "zod";
 import { MAX_WINDOWS } from "../Models/TeacherAvailability.js";
 import { PROFILE_LIMITS, SUBJECTS } from "../Models/TeacherProfile.js";
+import { GROUP_LIMITS } from "../Models/GroupSession.js";
+import { MEETING_URL } from "../teaching/meetingUrl.js";
 import {
   MAX_TEACHER_ERRORS,
   NOTE_DECISIONS,
   NOTE_SOURCES,
   TEACHER_ERROR_CODES,
 } from "../notes/noteRules.js";
-import { LANGUAGES, THEMES, USER_NAME_MAX_LENGTH } from "../constants/index.js";
+import { AGE_BANDS, LANGUAGES, USER_NAME_MAX_LENGTH } from "../constants/index.js";
 import { countryCode, objectId, oneOf, text, whole } from "./helpers.js";
 
 // "HH:MM" on the hour or the quarter hour. "24:00" is allowed as the end of a day.
@@ -156,7 +158,31 @@ export const teacherProfileSchema = z
 export const teacherSettingsSchema = z
   .object({
     locale: oneOf("Language", LANGUAGES).optional(),
-    theme: oneOf("Theme", THEMES).optional(),
   })
   .strict()
   .refine((settings) => Object.keys(settings).length > 0, "Send at least one setting");
+
+// PUT .../meeting-link. null removes the link.
+export const meetingLinkSchema = z
+  .object({
+    url: text("Link")
+      .trim()
+      .regex(MEETING_URL, "The link must look like https://meet.google.com/abc-defg-hij")
+      .nullable(),
+  })
+  .strict();
+
+// POST /teacher/group-sessions
+export const groupSessionSchema = z
+  .object({
+    title: filled("Title", GROUP_LIMITS.title),
+    description: limited("Description", GROUP_LIMITS.description).default(""),
+    subject: oneOf("Subject", SUBJECTS),
+    ageBand: oneOf("Age band", AGE_BANDS).nullable().default(null),
+    startsAt: z.iso
+      .datetime({ offset: true, error: "Start must look like 2026-12-20T16:00:00+03:00" })
+      .transform((value) => new Date(value)),
+    minutes: whole("Length", GROUP_LIMITS.minMinutes, GROUP_LIMITS.maxMinutes),
+    seats: whole("Seats", GROUP_LIMITS.minSeats, GROUP_LIMITS.maxSeats),
+  })
+  .strict();

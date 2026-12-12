@@ -224,8 +224,8 @@ describe("the teacher's past lessons", () => {
 
   it("does not count a join outside the lesson's room time", async () => {
     const lastStart = startOfDay(yesterday, "UTC").getTime();
-    // Before the room opens (it opens 10 minutes early), and after the lesson ended
-    await joined("parent", new Date(lastStart - 11 * MINUTE));
+    // Before the room opens (it opens 15 minutes early), and after the lesson ended
+    await joined("parent", new Date(lastStart - 16 * MINUTE));
     await joined("teacher", new Date(lastStart + 31 * MINUTE));
     const [last] = (await past()).json.lessons;
     assert.deepEqual(last.joined, { teacher: false, child: false });

@@ -8,6 +8,7 @@ import { startWeeklyInsights } from "./summaries/weeklyInsights.js";
 import { startDailyPlans } from "./planner/dailyPlans.js";
 import { startSessionTimer } from "./quran/quranSessions.js";
 import { startSessionNotes } from "./notes/sessionNotes.js";
+import { startLessonReminders } from "./teaching/lessonReminders.js";
 
 process.on("uncaughtException", (err) => {
   if (err) {
@@ -28,6 +29,7 @@ mongoose.connect(config.databaseUrl).then(() => {
   startDailyPlans();
   startSessionTimer();
   startSessionNotes();
+  startLessonReminders();
 });
 
 const port = config.port;

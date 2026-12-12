@@ -3,6 +3,7 @@
 import mongoose from "mongoose";
 import AppError from "../utils/AppError.js";
 import Booking from "../Models/Booking.js";
+import GroupEnrollment from "../Models/GroupEnrollment.js";
 import Child from "../Models/Child.js";
 import TeacherAssignment from "../Models/TeacherAssignment.js";
 import User from "../Models/User.js";
@@ -56,7 +57,7 @@ export async function createAssignment(req, res) {
   }
 }
 
-/** Ends an assignment and cancels its weekly bookings, together or not at all. */
+/** Ends an assignment and cancels its weekly bookings and group seats, together or not at all. */
 export async function endAssignment(req, res) {
   if (!mongoose.isValidObjectId(req.params.id)) throw new AppError(404, "Assignment not found");
   const id = String(req.params.id);
@@ -73,6 +74,11 @@ export async function endAssignment(req, res) {
     const cancelled = await Booking.updateMany(
       { assignmentId: assignment._id, status: "active" },
       { $set: { status: "cancelled", cancelledAt: now, cancelReason: "assignment_ended" } },
+      { session },
+    );
+    await GroupEnrollment.updateMany(
+      { assignmentId: assignment._id, status: "active" },
+      { $set: { status: "cancelled", cancelledAt: now } },
       { session },
     );
     await recordAudit({

@@ -13,7 +13,7 @@ import { showBooking } from "./teacherController.js";
 import { showProfile } from "../teaching/teacherProfile.js";
 import { nextFreeSlot } from "../teaching/nextFreeSlot.js";
 
-async function myActiveChild(req) {
+export async function myActiveChild(req) {
   const child = await findMyChild(req);
   if (!child) throw new AppError(404, "Child not found");
   if (child.status !== "active" || !(await ConsentRecord.hasActiveConsent(child._id))) {
@@ -23,7 +23,7 @@ async function myActiveChild(req) {
 }
 
 /** The child's active assignments whose teachers are active, with the teachers' names. */
-async function activeTeachers(childId) {
+export async function activeTeachers(childId) {
   const assignments = await TeacherAssignment.find({ childId, status: "active" }).lean();
   const teachers = await User.find({
     _id: { $in: assignments.map((a) => a.teacherId) },

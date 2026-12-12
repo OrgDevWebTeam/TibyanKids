@@ -133,7 +133,7 @@ The teacher's own answer (`GET` and `PUT /teacher/profile`) is `{ "status": "suc
 4. **Only profile fields leave the server.** No email or account data; taken times never say whose
    they are.
 5. **No audit event.** It is the teacher's own public profile, with nothing about a child.
-6. **Chosen for Ola's v1.1 list, to confirm with Osama:** the teacher can edit their name;
+6. **Chosen for Ola's v1.1 list, confirmed by Osama on 2026-12-12:** the teacher can edit their name;
    experience dates are months (`2020-09`); `location` and `taught` are free text.
 7. **The photo comes later,** reusing the child photo upload (`apps/api/docs/child-photo.md`). It
    will add one field and change nothing else.

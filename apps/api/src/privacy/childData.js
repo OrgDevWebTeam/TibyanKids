@@ -16,6 +16,7 @@ import ConsentRecord from "../Models/ConsentRecord.js";
 import DailyPlan from "../Models/DailyPlan.js";
 import DailySummary from "../Models/DailySummary.js";
 import EvidenceEvent from "../Models/EvidenceEvent.js";
+import GroupEnrollment from "../Models/GroupEnrollment.js";
 import GrowthState from "../Models/GrowthState.js";
 import LearnerProfile from "../Models/LearnerProfile.js";
 import Notification from "../Models/Notification.js";
@@ -25,6 +26,7 @@ import QuranAttempt from "../Models/QuranAttempt.js";
 import QuranSession from "../Models/QuranSession.js";
 import TaskAssignment from "../Models/TaskAssignment.js";
 import TeacherAssignment from "../Models/TeacherAssignment.js";
+import TeacherMessage from "../Models/TeacherMessage.js";
 import TeacherNote from "../Models/TeacherNote.js";
 import WeeklyInsight from "../Models/WeeklyInsight.js";
 
@@ -61,7 +63,11 @@ export const CHILD_DATA = Object.freeze([
   // Teachers
   { Model: TeacherAssignment, hide: [], onDelete: "delete" },
   { Model: TeacherNote, hide: [], onDelete: "delete" },
-  { Model: Booking, hide: [], onDelete: "delete" },
+  // The voice files go first, as for recordings
+  { Model: TeacherMessage, hide: ["voice.storageKey", "voice.sha256"], onDelete: "delete" },
+  // The meeting link is also the way into the next lesson, so it stays out of a file
+  { Model: Booking, hide: ["meetingUrl"], onDelete: "delete" },
+  { Model: GroupEnrollment, hide: [], onDelete: "delete" },
 
   // Proof that the parent gave consent. Kept until the PM decides (BE-13, decision 3).
   { Model: ConsentRecord, hide: [], onDelete: "keep" },

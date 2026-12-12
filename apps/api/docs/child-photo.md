@@ -36,11 +36,15 @@ All routes need a signed-in parent. The child must belong to the parent's family
 
 ## Storage
 
-- The files are in the folder set by `UPLOAD_DIR` (default `uploads`, so `apps/api/uploads` in development).
+- `PHOTO_STORE=local` (the default) keeps the files in the folder set by `UPLOAD_DIR` (default `uploads`, so `apps/api/uploads` in development).
+- `PHOTO_STORE=s3` keeps them in a private bucket, such as Cloudflare R2 (`PHOTO_S3_BUCKET`, `PHOTO_S3_REGION`, and `PHOTO_S3_ENDPOINT` for a provider other than AWS). **Production refuses to start with anything else**: a server's own folder is lost when it is redeployed.
+- With `PHOTO_ENCRYPTION_KEY`, required for the bucket, every new picture is encrypted with AES-256-GCM before it is stored, in the same way as recordings. An encrypted file is called `<uuid>.bin`; plain files from before the key (`<uuid>.webp`) can still be read.
+- The bucket must not be the recordings bucket (checked at startup): the recordings cleanup deletes every file there that has no recording.
+- The bucket must not be public. The API reads the picture and sends it after checking the family, as before.
 - The database stores only the file name. The field is `select: false`, so it is not part of the API's answers, and clients cannot set it.
 - The folder is listed in `apps/api/.gitignore` and `.dockerignore`. A different `UPLOAD_DIR` inside the repository must be added to both. **Photos must never be committed: the repository is public.**
 - The folder must never be served directly (for example with `express.static`).
-- Only `src/utils/photoStorage.js` touches the files, and it accepts only names it made itself. Moving to shared storage such as S3 changes that module.
+- Only `src/utils/photoStorage.js` touches the files, and it accepts only names it made itself.
 
 ## When a picture is deleted
 
@@ -55,7 +59,8 @@ If deleting fails after a withdrawal or an archive, the action still succeeds an
 
 ## Limitations
 
-- **Production storage is not decided.** A container's files are lost when it is redeployed, and two API instances would not share them. A persistent volume or shared storage is needed.
+- **Not tried against a real bucket.** The store is the one recordings use, tested with a fake S3. Someone still has to create the bucket and its access keys.
+- **Pictures in a local folder are not moved** to the bucket when the setting changes: parents upload them again.
 - **The container may not be able to write the folder.** The API runs as the `node` user in Docker. Uploading in a container has not been tested.
 - **Backups** of the database do not include the pictures.
 - **Left-over files are not cleaned up.** If deleting fails, a file can stay on disk. After a withdrawal, `DELETE` can try again. After an archive, or when an old picture could not be removed during a replacement, it has to be removed by hand.
@@ -68,7 +73,7 @@ If deleting fails after a withdrawal or an archive, the action still succeeds an
 
 1. Does a photo need its own permission, separate from the general consent?
 2. The web design mentions an "approved" photo. Who approves it, and what happens before that?
-3. Where will pictures be stored in production, and in which region?
+3. Which bucket and region will hold the pictures? Built for any S3 bucket; the recordings use the same provider.
 4. Should viewing a child's picture be written to the audit log?
 
 ## Tests

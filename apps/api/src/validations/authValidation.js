@@ -56,3 +56,20 @@ export const changePasswordSchema = z
     message: "The new password must be different from the current one",
     path: ["newPassword"],
   });
+
+// POST /auth/forgot-password
+export const forgotPasswordSchema = z.object({ email }).strict();
+
+// POST /auth/reset-password
+export const resetPasswordSchema = z
+  .object({
+    email,
+    code: text("Code").regex(/^\d{6}$/, "The code must be 6 digits"),
+    newPassword: newPassword("New password"),
+  })
+  .strict();
+
+// POST /auth/child-login
+export const childLoginSchema = z
+  .object({ code: text("Code").regex(/^[\w-]{43}$/, "This code is not valid") })
+  .strict();

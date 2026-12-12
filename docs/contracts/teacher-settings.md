@@ -1,4 +1,4 @@
-# Teacher settings contract (v1.0)
+# Teacher settings contract (v1.1)
 
 - Owners: Mousa (the API), Osama (the teacher settings screen, FE-08), Ola (the design).
 - Status: proposed on 2026-12-11, for Qussai to agree.
@@ -6,7 +6,8 @@
   `preferences` of `apps/api/src/Models/User.js`.
 
 The teacher's settings screen has the language, the theme, the time zone and a log out button.
-Log out needs no API (the web app forgets the token).
+Log out needs no API (the web app forgets the token), and neither does the theme: it stays in the
+browser.
 
 ## Routes
 
@@ -19,14 +20,13 @@ All under `/api/v1`, for teachers only.
 
 ## Fields
 
-| Field      | Values          | Default                             | Can change              |
-| ---------- | --------------- | ----------------------------------- | ----------------------- |
-| `locale`   | `ar`, `en`      | `ar`                                | yes                     |
-| `theme`    | `light`, `dark` | `light`                             | yes                     |
-| `timeZone` | an IANA name    | the platform's (`FAMILY_TIME_ZONE`) | **not yet** (read only) |
+| Field      | Values       | Default                             | Can change              |
+| ---------- | ------------ | ----------------------------------- | ----------------------- |
+| `locale`   | `ar`, `en`   | `ar`                                | yes                     |
+| `timeZone` | an IANA name | the platform's (`FAMILY_TIME_ZONE`) | **not yet** (read only) |
 
 ```json
-{ "status": "success", "settings": { "locale": "en", "theme": "dark", "timeZone": "Asia/Amman" } }
+{ "status": "success", "settings": { "locale": "en", "timeZone": "Asia/Amman" } }
 ```
 
 ## Errors
@@ -39,10 +39,10 @@ All under `/api/v1`, for teachers only.
 
 ## Decisions
 
-1. **`PATCH`, not `PUT`.** Each switch saves on its own, so changing the theme never resets the
-   language.
-2. **Saved on the server,** so the teacher sees the same language and theme on every device. Before
-   login the web app can keep using the browser's theme (`apps/web/src/lib/theme.ts`).
+1. **`PATCH`, not `PUT`.** It saves only what is sent, so a setting added later is never reset by a
+   screen that does not know it.
+2. **The theme is not saved on the server** (Osama, 2026-12-12). It is a choice for one screen, and
+   the web app already keeps it in the browser (`apps/web/src/lib/theme.ts`). Sending it is a 400.
 3. **The time zone is read only for now.** The API serves one time zone for the whole platform
    (`apps/api/src/teaching/weeklyTime.js`). Letting a teacher change it means their hours, the
    parents' booking screen and the lesson times work across zones; that is a later decision for

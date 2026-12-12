@@ -18,16 +18,17 @@ login limit (`loginLimiter`).
 ## What the export holds
 
 `account`, `family`, `children` (archived ones too), `data` (one key per model in `CHILD_DATA`) and
-the parent's own `notifications`. Never: password, PIN or verification hashes, the login token version, photo or recording
+the parent's own `notifications` and `contentReports`. Never: password, PIN, verification, reset or QR code hashes, the login token version, photo or recording
 file names, or audio. Each export writes `family.data_exported` before the file is sent.
 
 ## What a deletion removes and keeps
 
 | Removed                                                                    | Kept                                                    |
 | -------------------------------------------------------------------------- | ------------------------------------------------------- |
-| The child's photo and recording files (first)                              | `AuditEvent`: append-only, ids only, no names           |
+| The child's photo, recording and voice message files (first)               | `AuditEvent`: append-only, ids only, no names           |
 | Every record in `CHILD_DATA` marked `delete`                               | `ConsentRecord`: proof of consent, until the PM decides |
 | The child. For a family also: the parent's notifications, `Family`, `User` |                                                         |
+|                                                                            | `ContentReport`, without the person and the text        |
 
 Order: files first (they cannot be part of a transaction). If one cannot be removed, nothing else is
 deleted (`503`), and the parent can try again. Then all records and the audit event (`child.deleted`

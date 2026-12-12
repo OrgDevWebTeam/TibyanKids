@@ -22,6 +22,7 @@ import { pastLessonsQuerySchema } from "../validations/teacherValidation.js";
 import { addDays, dayOf, startOfDay } from "../summaries/days.js";
 import { pastLessons } from "../teaching/pastLessons.js";
 import { showProfile } from "../teaching/teacherProfile.js";
+import { linkIsTaken } from "../teaching/meetingLink.js";
 
 // Past lessons: the default range, and the longest one a single request may ask for
 const PAST_LESSON_DEFAULT_DAYS = 28;
@@ -37,6 +38,8 @@ export const showBooking = (booking) => ({
   minutes: booking.minutes,
   timeZone: booking.timeZone,
   status: booking.status,
+  // Only whether there is a link: a family gets the link itself from the room route
+  hasMeetingLink: Boolean(booking.meetingUrl),
 });
 
 export async function getAvailability(req, res) {
@@ -135,6 +138,7 @@ export async function listMyBookings(req, res) {
     status: "success",
     bookings: bookings.map((booking) => ({
       ...showBooking(booking),
+      meetingUrl: booking.meetingUrl ?? null,
       child: teacherView(children.get(String(booking.childId))),
     })),
   });
@@ -170,6 +174,7 @@ export async function cancelMyBooking(req, res) {
             familyId: cancelled.familyId,
             childId: cancelled.childId,
             type: "lesson_cancelled",
+            bookingId: cancelled._id,
             title: {
               en: `${child?.name ?? "Your child"}: the teacher cancelled a weekly lesson.`,
               ar: `${child?.name ?? "طفلك"}: ألغى المعلم درسًا أسبوعيًا.`,
@@ -190,6 +195,36 @@ export async function cancelMyBooking(req, res) {
 
   if (!booking) throw new AppError(404, "Booking not found");
   res.status(200).json({ status: "success", booking: showBooking(booking) });
+}
+
+/**
+ * PUT /teacher/bookings/:bookingId/meeting-link: the Google Meet link of one of the teacher's weekly
+ * lessons, or null to remove it. Every lesson needs a link of its own.
+ */
+export async function saveMeetingLink(req, res) {
+  if (!mongoose.isValidObjectId(req.params.bookingId)) throw new AppError(404, "Booking not found");
+  const mine = {
+    _id: { $eq: String(req.params.bookingId) },
+    teacherId: req.user._id,
+    status: "active",
+  };
+  const found = await Booking.findOne(mine).select("childId").lean();
+  // Security gate 2, as for the room
+  if (!found || !(await findAssignedChild(req, found.childId))) {
+    throw new AppError(404, "Booking not found");
+  }
+
+  const meetingUrl = req.body.url === null ? null : String(req.body.url);
+  if (meetingUrl && (await linkIsTaken(meetingUrl, { exceptId: found._id }))) {
+    throw new AppError(409, "This link is already used for another lesson. Make a new one");
+  }
+  const booking = await Booking.findOneAndUpdate(
+    mine,
+    { $set: { meetingUrl } },
+    { returnDocument: "after", runValidators: true },
+  );
+  if (!booking) throw new AppError(404, "Booking not found");
+  res.status(200).json({ status: "success", booking: { ...showBooking(booking), meetingUrl } });
 }
 
 /** GET /teacher/lessons/past: the teacher's lessons that already happened, newest first. */
@@ -259,7 +294,8 @@ export async function listPastLessons(req, res) {
       );
       lesson.joined = {
         teacher: inRoom.some((join) => join.actorRole === "teacher"),
-        child: inRoom.some((join) => join.actorRole === "parent"),
+        // Through the parent's login, or the child's own (QR) login
+        child: inRoom.some((join) => ["parent", "child"].includes(join.actorRole)),
       };
     }
   }
@@ -304,7 +340,7 @@ export async function saveMyProfile(req, res) {
   res.status(200).json({ status: "success", profile: await showProfile(await me(req)) });
 }
 
-/** The teacher's settings: their language and theme, and the time zone of their hours (read only). */
+/** The teacher's settings: their language, and the time zone of their hours (read only). */
 async function showSettings(teacherId) {
   const [user, availability] = await Promise.all([
     User.findById(teacherId).select("preferences").lean(),
@@ -312,7 +348,6 @@ async function showSettings(teacherId) {
   ]);
   return {
     locale: user?.preferences?.locale ?? "ar",
-    theme: user?.preferences?.theme ?? "light",
     timeZone: availability?.timeZone ?? config.familyTimeZone,
   };
 }
@@ -327,7 +362,6 @@ export async function saveMySettings(req, res) {
   // Each setting by name, so only these can ever be written
   const changes = {};
   if (req.body.locale !== undefined) changes["preferences.locale"] = req.body.locale;
-  if (req.body.theme !== undefined) changes["preferences.theme"] = req.body.theme;
   await User.updateOne({ _id: req.user._id }, { $set: changes }, { runValidators: true });
   res.status(200).json({ status: "success", settings: await showSettings(req.user._id) });
 }

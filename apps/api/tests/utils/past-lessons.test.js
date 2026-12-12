@@ -32,10 +32,10 @@ describe("past lessons of a weekly booking", () => {
     ]);
   });
 
-  it("gives the times in the booking's time zone, with the room opening 10 minutes early", () => {
+  it("gives the times in the booking's time zone, with the room opening 15 minutes early", () => {
     const [first] = pastLessons(booking, RANGE);
     assert.deepEqual(first.startsAt, new Date("2026-11-23T13:00:00Z"));
-    assert.deepEqual(first.opensAt, new Date("2026-11-23T12:50:00Z"));
+    assert.deepEqual(first.opensAt, new Date("2026-11-23T12:45:00Z"));
     assert.deepEqual(first.endsAt, new Date("2026-11-23T13:30:00Z"));
   });
 

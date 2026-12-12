@@ -44,7 +44,7 @@ const lineageFilter = (rootId) => ({ $or: [{ rootId }, { _id: rootId }] });
 // content team cannot use it (they have the ageBand filter).
 async function childForRequest(req, childId) {
   if (childId === undefined) return null;
-  if (req.user.role !== "parent") {
+  if (!["parent", "child"].includes(req.user.role)) {
     throw new AppError(400, "childId can only be used by a parent");
   }
   return findChildInFamily(req, childId);

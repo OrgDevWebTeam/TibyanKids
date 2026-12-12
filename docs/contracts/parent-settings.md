@@ -59,15 +59,15 @@ working at once, on every device, and that includes the token that made the requ
 
 ## What each switch does today
 
-| Switch          | Starts | Today                                                                                  |
-| --------------- | ------ | -------------------------------------------------------------------------------------- |
-| `weeklyReport`  | on     | **Works.** Off = no notice about a new weekly report. The report itself is still made. |
-| `dailyReminder` | on     | Saved only: the app sends no daily task reminder yet                                   |
-| `teacherNotes`  | on     | Saved only: the app sends no notice about a teacher's note yet                         |
-| `productNews`   | off    | Saved only, with the date the parent agreed. Nothing is sent yet                       |
+| Switch          | Starts | Today                                                                                      |
+| --------------- | ------ | ------------------------------------------------------------------------------------------ |
+| `weeklyReport`  | on     | **Works.** Off = no notice about a new weekly report. The report itself is still made.     |
+| `dailyReminder` | on     | Saved only: the app sends no daily task reminder yet                                       |
+| `teacherNotes`  | on     | **Works.** Off = no notice about a new message from a teacher. The message is still there. |
+| `productNews`   | off    | Saved only, with the date the parent agreed. Nothing is sent yet                           |
 
-Whoever builds one of those notices must check its switch first. A cancelled lesson, the daily
-summary and an unfinished Quran session have no switch: they are always sent.
+Whoever builds one of those notices must check its switch first. A cancelled lesson, a
+lesson that starts soon, the daily summary and an unfinished Quran session have no switch: they are always sent.
 
 ## Errors
 

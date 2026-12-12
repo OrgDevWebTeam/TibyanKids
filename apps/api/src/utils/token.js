@@ -8,3 +8,21 @@ export function signToken(user) {
     expiresIn: config.jwtExpiresIn,
   });
 }
+
+/**
+ * The login of a child (src/controllers/childLoginController.js). It hangs on the parent's account:
+ * it ends with a new parent password, and when the parent signs the child out.
+ */
+export function signChildToken(parent, child) {
+  const token = jwt.sign(
+    {
+      userId: parent._id,
+      tokenVersion: parent.tokenVersion ?? 0,
+      childId: child._id,
+      childVersion: child.loginVersion ?? 0,
+    },
+    config.jwtSecret,
+    { algorithm: "HS256", expiresIn: config.childSessionMinutes * 60 },
+  );
+  return { token, expiresAt: new Date(jwt.decode(token).exp * 1000) };
+}

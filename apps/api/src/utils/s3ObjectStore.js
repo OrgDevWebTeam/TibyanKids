@@ -1,5 +1,6 @@
 // Keeps files in an S3 bucket, such as Cloudflare R2. It has the same four actions as the local
-// store, so the rest of the app does not know which one it uses. Use a bucket for recordings only.
+// store, so the rest of the app does not know which one it uses. Recordings and
+// profile pictures each need a bucket of their own (src/config/photoRules.js).
 import {
   DeleteObjectCommand,
   GetObjectCommand,

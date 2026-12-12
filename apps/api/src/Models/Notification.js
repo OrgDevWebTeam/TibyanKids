@@ -5,6 +5,9 @@ export const NOTIFICATION_TYPES = [
   "quran_session_incomplete",
   "weekly_insight",
   "lesson_cancelled",
+  "lesson_starting",
+  "teacher_message",
+  "parent_message",
 ];
 // A message in a user's inbox in the app (BE-11). Only its recipient can read it.
 const notificationSchema = new mongoose.Schema(
@@ -40,6 +43,16 @@ const notificationSchema = new mongoose.Schema(
     // For a Quran session that ran out of time (BE-02): the session it points to
     sessionId: { type: mongoose.Schema.Types.ObjectId, ref: "QuranSession", immutable: true },
 
+    // For a lesson: the weekly booking or the group session it is about
+    bookingId: { type: mongoose.Schema.Types.ObjectId, ref: "Booking", immutable: true },
+    groupSessionId: { type: mongoose.Schema.Types.ObjectId, ref: "GroupSession", immutable: true },
+
+    // For a message: the teacher of the conversation, which is about childId
+    teacherId: { type: mongoose.Schema.Types.ObjectId, ref: "User", immutable: true },
+
+    // For lesson_starting: which lesson on which day, so each person is reminded once
+    reminderKey: { type: String, maxlength: 80, immutable: true },
+
     readAt: { type: Date, default: null },
   },
   { timestamps: { createdAt: true, updatedAt: false } },
@@ -67,6 +80,12 @@ notificationSchema.index(
       weeklyInsightId: { $exists: true },
     },
   },
+);
+
+// One reminder per person and lesson
+notificationSchema.index(
+  { userId: 1, reminderKey: 1 },
+  { unique: true, partialFilterExpression: { reminderKey: { $exists: true } } },
 );
 
 const Notification = mongoose.model("Notification", notificationSchema);

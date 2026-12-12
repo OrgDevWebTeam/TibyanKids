@@ -13,11 +13,11 @@ router.use(apiLimiter);
 router.use(authenticate);
 
 const contentAdmins = authorize("content_admin", "platform_admin");
-const readers = authorize("parent", "content_admin", "reviewer", "platform_admin");
+const readers = authorize("parent", "child", "content_admin", "reviewer", "platform_admin");
 
-// Only a parent has a family to load. The content team reads the package without one.
+// Only a parent and their child have a family to load. The content team reads the package without one.
 const familyForParents = (req, res, next) =>
-  req.user.role === "parent" ? loadFamily(req, res, next) : next();
+  ["parent", "child"].includes(req.user.role) ? loadFamily(req, res, next) : next();
 
 router.get("/:id/task", readers, familyForParents, getStoryTask);
 router.put("/:id/task", contentAdmins, validate(savePackageSchema), saveStoryTask);

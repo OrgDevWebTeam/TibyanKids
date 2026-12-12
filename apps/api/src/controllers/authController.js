@@ -201,7 +201,11 @@ export async function changeEmail(req, res) {
   try {
     updated = await User.findOneAndUpdate(
       { _id: user._id, emailVerifiedAt: null },
-      { $set: { email, ...verification.fields } },
+      {
+        $set: { email, ...verification.fields },
+        // A code for a new password went to the old address
+        $unset: { passwordResetHash: "", passwordResetExpiresAt: "", passwordResetAttempts: "" },
+      },
       { new: true, runValidators: true },
     );
   } catch (error) {
