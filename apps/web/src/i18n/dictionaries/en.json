@@ -1179,6 +1179,30 @@
       "sentBody": "{child}’s parent will see it in Quran progress.",
       "yourDecision": "Your review: {decision}",
       "gone": "This recording is no longer waiting for you."
+    },
+    "settings": {
+      "title": "Settings",
+      "language": "Language",
+      "languageHint": "The language of your dashboard.",
+      "languages": {
+        "en": "English",
+        "ar": "العربية"
+      },
+      "languageFailed": "We couldn’t change the language. Check your connection and try again.",
+      "theme": "Theme",
+      "themeHint": "Light or dark colours.",
+      "themes": {
+        "light": "Light",
+        "dark": "Dark"
+      },
+      "timeZone": "Time zone",
+      "timeZoneHint": "Your availability and sessions use this time zone. Times show in 12-hour format.",
+      "account": "Account",
+      "signedInAs": "Logged in as {name}",
+      "logOut": "Log out",
+      "logOutTitle": "Log out?",
+      "logOutBody": "You’ll need your email and password to log in again. Your profile, availability and sessions stay saved.",
+      "close": "Close"
     }
   },
   "consent": {
