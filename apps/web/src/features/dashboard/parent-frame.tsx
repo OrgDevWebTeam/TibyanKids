@@ -42,19 +42,22 @@ export const FOCUS_RING =
 const GLASS =
   "border border-[color-mix(in_srgb,var(--tibyan-sheen)_60%,transparent)] bg-surface/70 shadow-[0_2px_8px_color-mix(in_srgb,var(--tibyan-shadow)_12%,transparent)] backdrop-blur-md";
 
+/** The states of a row one can press (sidebar, menus): action/ghostHover, then action/ghostPressed. */
+export const ROW_STATES = "hover:bg-background active:bg-secondary";
+
 // The phone menu's pills: a 1.5px border/default on the surface.
 const OUTLINE = "border-[1.5px] border-[var(--tibyan-border)] bg-surface";
 
 /** A row of the chosen child's menu (Child menu): 44px, radius/md, 12px, a 20px icon, Body Small. */
-const CHILD_MENU_ITEM = `flex h-11 w-full items-center gap-3 rounded-control px-3 text-start text-sm leading-[22px] font-medium text-ink ${FOCUS_RING}`;
+const CHILD_MENU_ITEM = `flex h-11 w-full items-center gap-3 rounded-control px-3 text-start text-sm leading-[22px] font-medium ${FOCUS_RING}`;
 
 type PillStyle = "glass" | "outline";
 const PILL: Record<PillStyle, string> = { glass: GLASS, outline: OUTLINE };
 
 /**
  * A child's first letter (PD/Sidebar), or the parent's initials (PD/Top bar: Avatar, Initials).
- * The design shows the approved photo when there is one, never a generated avatar; photos come
- * with their API. A zero-width non-joiner keeps two Arabic initials from joining into a word.
+ * The design shows the child's photo when there is one, never a generated avatar. A zero-width
+ * non-joiner keeps two Arabic initials from joining into a word.
  */
 export function initials(name: string, count: 1 | 2): string {
   const words = name.trim().split(/\s+/).filter(Boolean);
@@ -70,7 +73,7 @@ const AVATAR_SIZES = {
   sidebar: "size-9 text-[15px]",
   row: "size-12 text-xl",
   header: "size-14 text-2xl",
-  profile: "size-16 text-2xl",
+  profile: "size-20 text-[34px]",
   top: "size-8 text-caption",
   line: "size-7 text-caption",
 };
@@ -79,17 +82,24 @@ export function Avatar({
   name,
   size,
   letters = 1,
+  photo,
 }: {
   name: string;
   size: keyof typeof AVATAR_SIZES;
   letters?: 1 | 2;
+  /** The child's photo, as an address only this page knows (`useChildPhotos`). */
+  photo?: string;
 }) {
   return (
     <span
       aria-hidden="true"
-      className={`grid shrink-0 place-items-center rounded-full bg-secondary font-medium text-on-secondary ${AVATAR_SIZES[size]}`}
+      className={`grid shrink-0 place-items-center overflow-hidden rounded-full bg-secondary font-medium text-on-secondary ${AVATAR_SIZES[size]}`}
     >
-      {initials(name, letters)}
+      {photo ? (
+        <img src={photo} alt="" className="size-full object-cover" />
+      ) : (
+        initials(name, letters)
+      )}
     </span>
   );
 }
@@ -191,6 +201,8 @@ type TopBarProps = ThemeProps & {
   homePath?: string;
   /** The inbox the bell opens, or null while the area's inbox has no API. */
   notificationsPath?: string | null;
+  /** The account's own page, opened from its name in the menu; missing while the area has none. */
+  profilePath?: string;
   /** The console's name after the logo (Platform Admin: "Child World · Admin console"). */
   areaLabel?: string;
   /** The staff role's chip before the profile (Platform Admin: "Role: Platform Admin"). */
@@ -211,6 +223,7 @@ export function ParentTopBar({
   menuId,
   homePath = "dashboard",
   notificationsPath = "dashboard/notifications",
+  profilePath,
   areaLabel,
   roleLabel,
 }: TopBarProps) {
@@ -258,14 +271,14 @@ export function ParentTopBar({
           </span>
         )}
         <span aria-hidden="true" className="mx-2 hidden h-8 w-px bg-line lg:block" />
-        <AccountMenu name={parentName} />
+        <AccountMenu name={parentName} profilePath={profilePath} />
       </div>
     </header>
   );
 }
 
-/** The parent's menu. The design opens Parent Profile from here too; that comes with its API. */
-function AccountMenu({ name }: { name?: string }) {
+/** The account's menu: its own profile, where the area has one, then Log out. */
+function AccountMenu({ name, profilePath }: { name?: string; profilePath?: string }) {
   const { dict, locale } = useI18n();
   const t = dict.dashboard;
   const navigate = useNavigate();
@@ -297,6 +310,16 @@ function AccountMenu({ name }: { name?: string }) {
     signOut();
     void navigate(`/${locale}/sign-in`);
   }
+
+  // The account's initials and name; an older account without a name shows the page's name.
+  const owner = (
+    <>
+      {name ? <Avatar name={name} size="top" letters={2} /> : <UserIcon className="m-1.5 size-5" />}
+      <bdi className="min-w-0 flex-1 truncate leading-6 font-bold text-ink">
+        {name ?? t.parentPages.parentProfile}
+      </bdi>
+    </>
+  );
 
   return (
     <div ref={wrapper} className="relative">
@@ -335,19 +358,27 @@ function AccountMenu({ name }: { name?: string }) {
         hidden={!open}
         className="absolute end-0 top-full z-40 mt-2 flex w-60 flex-col gap-1 rounded-card border border-line bg-surface p-2 shadow-[0_12px_24px_-4px_color-mix(in_srgb,var(--tibyan-shadow)_18%,transparent),0_2px_6px_color-mix(in_srgb,var(--tibyan-shadow)_10%,transparent)]"
       >
-        {name && (
+        {(name || profilePath) && (
           <>
-            <div className="flex min-h-12 items-center gap-3 px-3 py-2">
-              <Avatar name={name} size="top" letters={2} />
-              <bdi className="min-w-0 flex-1 truncate leading-6 font-bold text-ink">{name}</bdi>
-            </div>
+            {profilePath ? (
+              <Link
+                to={`/${locale}/${profilePath}`}
+                onClick={() => setOpen(false)}
+                className={`flex min-h-12 items-center gap-3 rounded-control px-3 py-2 ${ROW_STATES} ${FOCUS_RING}`}
+              >
+                {owner}
+                {name && <span className="sr-only">{t.parentPages.parentProfile}</span>}
+              </Link>
+            ) : (
+              <div className="flex min-h-12 items-center gap-3 px-3 py-2">{owner}</div>
+            )}
             <div aria-hidden="true" className="h-px bg-line" />
           </>
         )}
         <button
           type="button"
           onClick={logOut}
-          className={`flex h-11 w-full items-center gap-3 rounded-control px-3 text-start text-sm leading-[22px] font-medium text-danger hover:bg-surface-muted ${FOCUS_RING}`}
+          className={`flex h-11 w-full items-center gap-3 rounded-control px-3 text-start text-sm leading-[22px] font-medium text-danger ${ROW_STATES} ${FOCUS_RING}`}
         >
           <LogOutIcon />
           {t.logOut}
@@ -358,7 +389,7 @@ function AccountMenu({ name }: { name?: string }) {
 }
 
 /** A child in the sidebar: the page works out the details line ("Age 7"). */
-export type SidebarChild = { id: string; name: string; details: string };
+export type SidebarChild = { id: string; name: string; details: string; photo?: string };
 
 type SidebarProps = {
   kids: SidebarChild[];
@@ -412,7 +443,7 @@ function ParentPages() {
                       "relative",
                       isActive
                         ? "bg-secondary leading-5 font-bold text-on-secondary before:absolute before:start-0 before:h-6 before:w-[3px] before:rounded-full before:bg-primary"
-                        : "leading-6 font-medium text-ink hover:bg-surface-muted",
+                        : `leading-6 font-medium text-ink ${ROW_STATES}`,
                     ].join(" ")
                   }
                 >
@@ -471,16 +502,14 @@ export function ParentSidebar({ kids, selectedId, onSelect }: SidebarProps) {
                   onClick={() => onSelect(child.id)}
                   className={[
                     "flex h-15 w-full items-center gap-3 rounded-2xl border-[1.5px] px-3 py-2 text-start",
-                    selected
-                      ? "border-primary bg-secondary"
-                      : "border-transparent hover:bg-surface-muted",
+                    selected ? "border-primary bg-secondary" : `border-transparent ${ROW_STATES}`,
                     FOCUS_RING,
                   ].join(" ")}
                 >
-                  <Avatar name={child.name} size="sidebar" />
+                  <Avatar name={child.name} size="sidebar" photo={child.photo} />
                   <span className="flex min-w-0 flex-1 flex-col">
                     <bdi
-                      className={`truncate leading-6 font-bold ${selected ? "text-link" : "text-ink"}`}
+                      className={`max-w-full self-start truncate leading-6 font-bold ${selected ? "text-link" : "text-ink"}`}
                     >
                       {child.name}
                     </bdi>
@@ -499,7 +528,11 @@ export function ParentSidebar({ kids, selectedId, onSelect }: SidebarProps) {
                         sign-in QR API exists. Enter child interface opens the child's PIN screen
                         (FE-06) on the profile picker. */}
                     <li>
-                      <button type="button" aria-disabled="true" className={CHILD_MENU_ITEM}>
+                      <button
+                        type="button"
+                        aria-disabled="true"
+                        className={`${CHILD_MENU_ITEM} text-ink`}
+                      >
                         <QrCodeIcon className="size-5 shrink-0 text-ink-muted" />
                         {t.qrCode}
                       </button>
@@ -509,24 +542,31 @@ export function ParentSidebar({ kids, selectedId, onSelect }: SidebarProps) {
                         to={`/${locale}/dashboard/profile`}
                         className={({ isActive }) =>
                           [
-                            "relative flex h-11 items-center gap-3 rounded-control px-3 text-sm leading-[22px] font-medium text-ink hover:bg-surface",
-                            // The active item's 3px primary indicator, at its start.
+                            "relative",
+                            CHILD_MENU_ITEM,
+                            // Active: the violet tint, a 3px primary bar at its start, and the
+                            // label and icon in brand.
                             isActive
-                              ? "bg-surface before:absolute before:start-0 before:h-5 before:w-[3px] before:rounded-[2px] before:bg-primary"
-                              : "",
-                            FOCUS_RING,
+                              ? "bg-secondary text-link before:absolute before:start-0 before:h-5 before:w-[3px] before:rounded-[2px] before:bg-primary"
+                              : `text-ink ${ROW_STATES}`,
                           ].join(" ")
                         }
                       >
-                        <EyeIcon className="size-5 shrink-0 text-ink-muted" />
-                        {t.viewProfile}
+                        {({ isActive }) => (
+                          <>
+                            <EyeIcon
+                              className={`size-5 shrink-0 ${isActive ? "text-link" : "text-ink-muted"}`}
+                            />
+                            {t.viewProfile}
+                          </>
+                        )}
                       </NavLink>
                     </li>
                     <li>
                       <Link
                         to={`/${locale}/profiles`}
                         state={{ childId: child.id }}
-                        className={CHILD_MENU_ITEM}
+                        className={`${CHILD_MENU_ITEM} text-ink ${ROW_STATES}`}
                       >
                         <RocketIcon className="size-5 shrink-0 text-ink-muted" />
                         {t.enterChildInterface}
@@ -541,7 +581,7 @@ export function ParentSidebar({ kids, selectedId, onSelect }: SidebarProps) {
 
         <Link
           to={`/${locale}/dashboard/add-child`}
-          className={`flex h-12 items-center gap-2 rounded-2xl border-[1.5px] border-dashed border-[var(--tibyan-border)] px-3 leading-6 font-bold text-link hover:bg-surface-muted ${FOCUS_RING}`}
+          className={`flex h-12 items-center gap-2 rounded-2xl border-[1.5px] border-dashed border-[var(--tibyan-border)] px-3 leading-6 font-bold text-link ${ROW_STATES} ${FOCUS_RING}`}
         >
           <PlusIcon />
           {t.addChild}
@@ -560,6 +600,8 @@ type DrawerProps = ThemeProps & {
   label?: string;
   open: boolean;
   onClose: () => void;
+  /** Where the logo leads, under the language: the area's home, as in the top bar. */
+  homePath?: string;
   children: ReactNode;
 };
 
@@ -574,6 +616,7 @@ export function SidebarDrawer({
   label,
   open,
   onClose,
+  homePath = "dashboard",
   theme,
   onThemeChange,
   children,
@@ -600,14 +643,21 @@ export function SidebarDrawer({
       {/* 16px around and between the rows. */}
       <div className="flex h-full flex-col gap-4 overflow-y-auto p-4">
         <div className="flex items-center gap-2">
-          {/* The product name is the logo's text for screen readers. */}
-          <img
-            src={logo.src}
-            alt={dict.meta.title}
-            width={logo.width}
-            height={logo.height}
-            className="h-[21px] w-auto"
-          />
+          {/* Home, as in the top bar; already there, it only closes the menu. The product name is
+              the logo's text for screen readers. */}
+          <Link
+            to={`/${locale}/${homePath}`}
+            onClick={onClose}
+            className={`inline-flex min-h-11 items-center rounded-control ${FOCUS_RING}`}
+          >
+            <img
+              src={logo.src}
+              alt={dict.meta.title}
+              width={logo.width}
+              height={logo.height}
+              className="h-[21px] w-auto"
+            />
+          </Link>
           <span className="flex-1" />
           <button
             type="button"

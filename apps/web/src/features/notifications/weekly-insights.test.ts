@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { formatDay, getWeeklyInsight, listInsightWeeks } from "./weekly-insights";
+import { formatDay, formatWeek, getWeeklyInsight, listInsightWeeks } from "./weekly-insights";
 
 afterEach(() => {
   vi.unstubAllGlobals();
@@ -79,5 +79,13 @@ describe("formatDay", () => {
   it("writes the day first, the same day in every time zone", () => {
     expect(formatDay("en", "2026-11-23")).toBe("23 Nov 2026");
     expect(formatDay("ar", "2026-11-29")).toBe("29 نوفمبر 2026");
+  });
+});
+
+describe("formatWeek", () => {
+  it("writes the week's first and last day, without the year", () => {
+    const week = { from: "2026-11-16", to: "2026-11-22" };
+    expect(formatWeek("en", week)).toBe("16 Nov–22 Nov");
+    expect(formatWeek("ar", week)).toBe("16 نوفمبر–22 نوفمبر");
   });
 });

@@ -4,6 +4,7 @@ import {
   type FamilySessions,
   mergeFamily,
   soonestFirst,
+  canCancel,
   upcomingFirst,
   withBooking,
   withoutBooking,
@@ -91,6 +92,10 @@ describe("upcomingFirst", () => {
       ["saturday", 5],
       ["thursday-over", 10],
     ]);
+    // 20 minutes to the first; Saturday and next Thursday at 16:00 are 70 minutes short of two
+    // and seven days.
+    expect(lessons.map((item) => item.until)).toEqual([20, 2 * 1440 - 70, 7 * 1440 - 70]);
+    expect(lessons.map(canCancel)).toEqual([false, true, true]);
   });
 });
 

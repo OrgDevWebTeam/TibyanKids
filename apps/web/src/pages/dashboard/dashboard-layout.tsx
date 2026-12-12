@@ -1,4 +1,4 @@
-import { Skeleton } from "@tibyan/ui";
+import { AlertBanner, Skeleton } from "@tibyan/ui";
 import { useCallback, useEffect, useId, useState } from "react";
 import {
   Outlet,
@@ -10,6 +10,7 @@ import {
   type LoaderFunctionArgs,
 } from "react-router";
 import { LoadFailed } from "@/components/load-failed";
+import { useChildPhotos } from "@/features/children/child-photos";
 import { type ChildDetails, listChildDetails } from "@/features/children/children-api";
 import { useFamilyConsent } from "@/features/consent/use-family-consent";
 import { listNotifications } from "@/features/notifications/notifications-api";
@@ -67,11 +68,12 @@ export function Component() {
   // The dashboard opens on the youngest child (PD/Sidebar: the first child is chosen).
   const [selectedId, setSelectedId] = useState(kids[0]?.id);
   const child = kids.find((item) => item.id === selectedId) ?? kids[0];
+  const photos = useChildPhotos(kids);
   const today = new Date();
   const sidebarKids = kids.map((kid) => {
     const age = childAge(kid.dateOfBirth, today);
     const details = age === undefined ? "" : plural(locale, age, dict.dashboard.age);
-    return { id: kid.id, name: kid.name, details };
+    return { id: kid.id, name: kid.name, details, photo: photos.urls.get(kid.id) };
   });
 
   const revalidator = useRevalidator();
@@ -124,6 +126,7 @@ export function Component() {
         onThemeChange={changeTheme}
         onOpenMenu={() => setMenuOpen(true)}
         menuId={menuId}
+        profilePath="dashboard/parent-profile"
       />
       <SidebarDrawer
         id={menuId}
@@ -151,6 +154,7 @@ export function Component() {
           }
         >
           {!data.children.ok && <LoadFailed />}
+          {photos.failed && <AlertBanner tone="danger">{dict.addChild.photo.notSaved}</AlertBanner>}
           {data.children.ok &&
             (isLoading ? (
               <Skeleton className="h-64 w-full" />
@@ -165,6 +169,7 @@ export function Component() {
                     selectChild: setSelectedId,
                     consent,
                     reviewChoice: () => setReviewing(true),
+                    photos,
                   } satisfies DashboardContext
                 }
               />

@@ -1,4 +1,4 @@
-import { AlertBanner, Button, TextField } from "@tibyan/ui";
+import { AlertBanner, Button, buttonClasses, TextField } from "@tibyan/ui";
 import { type FormEvent, type ReactNode, useRef, useState } from "react";
 import { flushSync } from "react-dom";
 import { Link, useRevalidator } from "react-router";
@@ -6,30 +6,32 @@ import { PageTitle } from "@/components/page-title";
 import { dateOfBirthRange, parseDate } from "@/features/children/child-form";
 import { type ChildDetails, updateChild } from "@/features/children/children-api";
 import {
-  BAND_KEYS,
-  childAge,
   childChanges,
   type ChildFormErrors,
   type ChildFormValues,
   toChildForm,
   validateChildForm,
 } from "@/features/children/child-profile";
-import { ChildPinCard } from "./child-pin-card";
-import { ChildPhotoField } from "@/features/dashboard/child-photo-field";
-import { ArrowBackIcon, PencilIcon, SparklesIcon } from "@/features/dashboard/dashboard-icons";
+import { PhotoEditBadge } from "@/features/dashboard/child-photo-field";
+import { ArrowBackIcon, PencilIcon } from "@/features/dashboard/dashboard-icons";
 import { GenderField } from "@/features/children/gender-field";
 import { Avatar } from "@/features/dashboard/parent-frame";
-import { formatDate, plural } from "@/i18n/format";
+import { formatDate } from "@/i18n/format";
 import { useI18n } from "@/i18n/locale-data";
 import { getSession } from "@/lib/session/session-store";
-import { useSelectedChild } from "./dashboard-context";
+import { ChangePhoto } from "./change-photo";
+import { ChildPinCard } from "./child-pin-card";
+import { useDashboard, useSelectedChild } from "./dashboard-context";
+import { DeleteProfile } from "./delete-profile";
 
-// Child Profile (Figma "Parent Dashboard", section 7): the child's details, which the parent can
-// change (PATCH /api/v1/children/:id), the nickname and gender included. The photo picked while
-// editing is not sent yet, so the saved details show the child's initial. The child PIN is set here
-// (FE-06). The sign-in QR code and "Delete profile" come with their APIs.
+// Child Profile (Figma "Parent Dashboard", section 7): the child's photo (only with the parent's
+// consent), the details, which the parent can change (PATCH /api/v1/children/:id), the nickname and
+// gender included, the child PIN (FE-06) and Delete profile (BE-13). The sign-in QR code comes with
+// its API.
 
-const CARD = "rounded-button border border-line bg-surface p-6";
+// card/radius, border/subtle and Elevation/1.
+const CARD =
+  "rounded-card border border-line bg-surface p-6 shadow-[0_1px_3px_color-mix(in_srgb,var(--tibyan-shadow)_10%,transparent)]";
 const FOCUS_RING =
   "focus-visible:outline-3 focus-visible:outline-offset-2 focus-visible:outline-focus";
 
@@ -48,8 +50,6 @@ function Profile({ child }: { child: ChildDetails }) {
   const heading = useRef<HTMLHeadingElement>(null);
   const editButton = useRef<HTMLButtonElement>(null);
 
-  const age = childAge(child.dateOfBirth, new Date());
-  const band = child.ageBand && dict.landing.preview[BAND_KEYS[child.ageBand]].name;
   const born = parseDate(child.dateOfBirth);
 
   function startEditing() {
@@ -77,24 +77,10 @@ function Profile({ child }: { child: ChildDetails }) {
         {t.back}
       </Link>
 
-      <header className={`flex flex-wrap items-center gap-4 ${CARD}`}>
-        <Avatar name={child.name} size="profile" />
-        <div className="flex min-w-0 flex-col gap-1">
-          <h1 className="text-3xl leading-10 font-bold text-ink">
-            <bdi>{child.name}</bdi>
-          </h1>
-          {age !== undefined && <p className="text-ink-muted">{plural(locale, age, t.age)}</p>}
-          {band && (
-            <span className="inline-flex items-center gap-1.5 self-start rounded-full bg-secondary px-3 py-1 text-caption font-bold text-on-secondary">
-              <SparklesIcon className="size-4" />
-              {band}
-            </span>
-          )}
-        </div>
-      </header>
+      <ProfileHeader child={child} />
 
-      {/* The design's two columns: the details, and a 400px column with the child's PIN. The
-          sign-in QR code and "Delete profile" of that column come with their APIs. */}
+      {/* The design's two columns: the details, and a 400px column with the child's PIN and Delete
+          profile. The sign-in QR code above them comes with its API. */}
       <div className="grid items-start gap-6 lg:grid-cols-[minmax(0,1fr)_400px]">
         <section aria-labelledby="profile-info" className={`flex flex-col gap-5 ${CARD}`}>
           <div className="flex min-h-11 items-center justify-between gap-3">
@@ -133,35 +119,95 @@ function Profile({ child }: { child: ChildDetails }) {
           {editing ? (
             <ProfileForm child={child} onDone={stopEditing} />
           ) : (
-            <dl className="flex flex-col gap-4">
-              <Detail label={p.picture}>
-                <span className="flex items-center gap-2">
-                  <Avatar name={child.name} size="line" />
-                  {p.noPhoto}
-                </span>
-              </Detail>
+            <dl className="-my-4 flex flex-col divide-y divide-line">
               <Detail label={p.name}>
                 <bdi>{child.name}</bdi>
               </Detail>
+              {child.nickname && (
+                <Detail label={p.nickname}>
+                  <bdi>{child.nickname}</bdi>
+                </Detail>
+              )}
               <Detail label={p.dateOfBirth}>
                 {born ? formatDate(locale, born, { dateStyle: "long", timeZone: "UTC" }) : ""}
               </Detail>
+              {child.gender && (
+                <Detail label={p.gender}>{dict.addChild.genders[child.gender]}</Detail>
+              )}
             </dl>
           )}
         </section>
-        <ChildPinCard
-          childId={child.id}
-          hasPin={child.hasPin}
-          onSaved={() => void revalidator.revalidate()}
-        />
+        <div className="flex flex-col gap-6">
+          <ChildPinCard
+            childId={child.id}
+            hasPin={child.hasPin}
+            onSaved={() => void revalidator.revalidate()}
+          />
+          <DeleteProfile child={child} />
+        </div>
       </div>
     </>
   );
 }
 
+/**
+ * Profile header: the 80px photo with its edit badge, the name, "Add photo" and the way into the
+ * child's interface. The photo needs the parent's consent, so without it there is only the initial.
+ */
+function ProfileHeader({ child }: { child: ChildDetails }) {
+  const { dict, locale } = useI18n();
+  const t = dict.addChild.photo;
+  const { photos } = useDashboard();
+  const [changing, setChanging] = useState(false);
+  const photo = photos.urls.get(child.id);
+  const changeText = photo ? t.change : t.add;
+  const avatar = <Avatar name={child.name} size="profile" photo={photo} />;
+
+  return (
+    <header className={`flex flex-wrap items-center gap-4 ${CARD}`}>
+      {child.status === "active" ? (
+        <button
+          type="button"
+          aria-label={changeText}
+          onClick={() => setChanging(true)}
+          className={`relative shrink-0 rounded-full ${FOCUS_RING}`}
+        >
+          {avatar}
+          <PhotoEditBadge />
+        </button>
+      ) : (
+        avatar
+      )}
+      <div className="flex min-w-0 flex-1 basis-40 flex-col items-start gap-1">
+        <h1 className="max-w-full truncate text-[2rem] leading-10 font-bold text-ink">
+          <bdi>{child.name}</bdi>
+        </h1>
+        {child.status === "active" && (
+          <button
+            type="button"
+            onClick={() => setChanging(true)}
+            className={`rounded-sm leading-6 font-bold text-link underline decoration-2 underline-offset-4 ${FOCUS_RING}`}
+          >
+            {changeText}
+          </button>
+        )}
+      </div>
+      <Link
+        to={`/${locale}/profiles`}
+        state={{ childId: child.id }}
+        className={`${buttonClasses("primary")} max-sm:w-full`}
+      >
+        {dict.dashboard.enterChildInterface}
+      </Link>
+      <ChangePhoto child={child} open={changing} onClose={() => setChanging(false)} />
+    </header>
+  );
+}
+
+/** Row: 16px above and below, a Caption over a Label, 4px apart; a line between rows. */
 function Detail({ label, children }: { label: string; children: ReactNode }) {
   return (
-    <div className="flex flex-col gap-1">
+    <div className="flex flex-col gap-1 py-4">
       <dt className="text-caption text-ink-muted">{label}</dt>
       <dd className="leading-6 font-bold text-ink">{children}</dd>
     </div>
@@ -221,8 +267,6 @@ function ProfileForm({ child, onDone }: FormProps) {
       className="flex flex-col gap-5"
     >
       {state === "failed" && <AlertBanner tone="danger">{t.saveFailed}</AlertBanner>}
-      <ChildPhotoField text={t.photo} />
-      <hr className="border-line" />
       <TextField
         id="profile-name"
         label={p.name}
