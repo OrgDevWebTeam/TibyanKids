@@ -36,8 +36,9 @@ app.locals.aiClient = createAiClient({
 app.use(helmet());
 app.use(cors({ origin: config.clientOrigin }));
 app.use("/api", noStore);
-// The teacher's whole profile can pass 10 KB in Arabic (2 bytes a letter); only this route gets more
-app.use("/api/v1/teacher/profile", express.json({ limit: "32kb" }));
+// The teacher's whole profile can pass 10 KB in Arabic (2 bytes a letter: about 31 KB when
+// every field is full, more with emoji); only this route gets more
+app.use("/api/v1/teacher/profile", express.json({ limit: "48kb" }));
 app.use(express.json({ limit: "10kb" }));
 
 app.get("/api/v1/health", (req, res) => {

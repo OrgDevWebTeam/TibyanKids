@@ -4,7 +4,15 @@ import { mkdtemp, readdir, rm, writeFile } from "node:fs/promises";
 import { randomUUID } from "node:crypto";
 import { tmpdir } from "node:os";
 import path from "node:path";
-import { startTestApp, stopTestApp, api } from "../helpers/api.js";
+import {
+  startTestApp,
+  stopTestApp,
+  api,
+  apiUrl,
+  registerParent,
+  createChild,
+  makeStaff,
+} from "../helpers/api.js";
 
 describe("when no retention time is set (SEC-006)", () => {
   let folder;
@@ -40,5 +48,31 @@ describe("when no retention time is set (SEC-006)", () => {
     await cleanUpRecordings();
     assert.deepEqual(await readdir(folder), []);
     assert.equal(await AudioRecording.countDocuments(), 0);
+  });
+
+  it("refuses a voice message, and still takes a text (FE-08)", async () => {
+    const parent = await registerParent();
+    const child = await createChild(parent.token);
+    await api("/consents", {
+      method: "POST",
+      token: parent.token,
+      body: { childId: child.id, status: "granted", policyVersion: "v1" },
+    });
+    const teacher = await makeStaff("teacher");
+    await api("/admin/teacher-assignments", {
+      method: "POST",
+      token: (await makeStaff("platform_admin")).token,
+      body: { teacherId: teacher.id, childId: child.id },
+    });
+
+    const url = `/teacher/children/${child.id}/messages`;
+    const form = new FormData();
+    form.append("audio", new Blob([Buffer.from("OggS and the rest")]), "voice.ogg");
+    const headers = { authorization: `Bearer ${teacher.token}` };
+    const voice = await fetch(apiUrl(url), { method: "POST", headers, body: form });
+    assert.equal(voice.status, 503);
+    assert.deepEqual(await readdir(folder), []);
+    const body = { text: "Hello" };
+    assert.equal((await api(url, { method: "POST", token: teacher.token, body })).status, 201);
   });
 });

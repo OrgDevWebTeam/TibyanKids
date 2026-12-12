@@ -51,3 +51,14 @@ export const emailChangeLimiter = rateLimit({
   legacyHeaders: false,
   message: { status: "fail", message: "Too many email changes, please try again later" },
 });
+
+// Messages between a parent and a teacher: per account, so nobody can flood the other side. A voice
+// is up to 5 MB, like a recitation.
+export const messageLimiter = rateLimit({
+  windowMs: 15 * 60 * 1000,
+  limit: 30,
+  keyGenerator: (req) => String(req.user._id),
+  standardHeaders: true,
+  legacyHeaders: false,
+  message: { status: "fail", message: "Too many messages, please try again later" },
+});

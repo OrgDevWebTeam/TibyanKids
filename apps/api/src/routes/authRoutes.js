@@ -5,6 +5,10 @@ import {
   loginSchema,
   verifyEmailCodeSchema,
   changeEmailSchema,
+  changePasswordSchema,
+  forgotPasswordSchema,
+  resetPasswordSchema,
+  childLoginSchema,
 } from "../validations/authValidation.js";
 import {
   registerParent,
@@ -12,7 +16,10 @@ import {
   verifyEmailCode,
   resendVerification,
   changeEmail,
+  changePassword,
 } from "../controllers/authController.js";
+import { forgotPassword, resetPassword } from "../controllers/passwordResetController.js";
+import { childLogin } from "../controllers/childLoginController.js";
 import authenticate from "../middlewares/authenticate.js";
 import { authLimiter, loginLimiter, emailChangeLimiter } from "../middlewares/rateLimiter.js";
 
@@ -36,5 +43,18 @@ router.patch(
   validate(changeEmailSchema),
   changeEmail,
 );
+// loginLimiter counts the wrong passwords, so an open session cannot be used to guess the password
+router.patch(
+  "/password",
+  loginLimiter,
+  authenticate,
+  validate(changePasswordSchema),
+  changePassword,
+);
+// A forgotten password, without a login. authLimiter counts every request, right or wrong.
+router.post("/forgot-password", authLimiter, validate(forgotPasswordSchema), forgotPassword);
+router.post("/reset-password", authLimiter, validate(resetPasswordSchema), resetPassword);
+// A child's own device, with the code from the parent's QR
+router.post("/child-login", loginLimiter, validate(childLoginSchema), childLogin);
 
 export default router;

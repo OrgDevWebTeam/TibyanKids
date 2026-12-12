@@ -5,6 +5,7 @@ import Child from "../Models/Child.js";
 import Family from "../Models/Family.js";
 import Notification from "../Models/Notification.js";
 import User from "../Models/User.js";
+import ContentReport from "../Models/ContentReport.js";
 import { CHILD_DATA } from "../privacy/childData.js";
 import { recordAudit } from "../utils/audit.js";
 import { inTransaction } from "../utils/inTransaction.js";
@@ -20,7 +21,8 @@ const EXPORT_VERSION = 1;
  * them out again, in case a model changes.
  */
 export async function exportFamilyData(req, res) {
-  const account = await User.findById(req.user._id).lean();
+  // tokenVersion is how the app ends old logins, not data about the parent
+  const account = await User.findById(req.user._id).select("-tokenVersion").lean();
   // Archived children too: their data still exists, so it belongs in the file
   const children = await Child.find({ familyId: req.family._id }).lean();
   const childIds = children.map((child) => child._id);
@@ -35,6 +37,11 @@ export async function exportFamilyData(req, res) {
 
   // The parent's own notifications, about no child: the loop above only finds those of a child
   const notifications = await Notification.find({ userId: req.user._id, childId: null }).lean();
+
+  // What the parent reported about content (SEC-013)
+  const contentReports = await ContentReport.find({ reporterId: req.user._id })
+    .select("contentId reason details status createdAt")
+    .lean();
 
   // Before sending: if this fails, nothing leaves without being written down (SEC-007)
   await recordAudit({
@@ -52,6 +59,7 @@ export async function exportFamilyData(req, res) {
     children,
     data,
     notifications,
+    contentReports,
   });
 }
 
@@ -85,6 +93,12 @@ export async function deleteFamily(req, res) {
     await deleteChildData(childIds, session);
     // The parent's own notifications, about no child
     await Notification.deleteMany({ userId: user._id }, { session });
+    // Their content reports stay, without who wrote them or the text they typed
+    await ContentReport.updateMany(
+      { reporterId: user._id },
+      { $unset: { reporterId: "" }, $set: { details: "" } },
+      { session },
+    );
     await Family.deleteOne({ _id: req.family._id }, { session });
     await User.deleteOne({ _id: user._id }, { session });
     await recordAudit({

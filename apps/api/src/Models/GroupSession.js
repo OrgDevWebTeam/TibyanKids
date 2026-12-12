@@ -1,0 +1,69 @@
+import mongoose from "mongoose";
+import { AGE_BANDS } from "../constants/index.js";
+import { MEETING_URL } from "../teaching/meetingUrl.js";
+import { SUBJECTS } from "./TeacherProfile.js";
+
+export const GROUP_LIMITS = Object.freeze({
+  title: 100,
+  description: 300,
+  minSeats: 2,
+  maxSeats: 12,
+  minMinutes: 15,
+  maxMinutes: 120,
+  // How far ahead a session can be planned
+  daysAhead: 90,
+});
+
+// A live session of one teacher with several children, once, on Google Meet (FE-08). Only children
+// assigned to the teacher can be enrolled (GroupEnrollment), so security gate 2 still holds.
+const groupSessionSchema = new mongoose.Schema(
+  {
+    teacherId: {
+      type: mongoose.Schema.Types.ObjectId,
+      ref: "User",
+      required: true,
+      immutable: true,
+    },
+
+    title: { type: String, trim: true, required: true, maxlength: GROUP_LIMITS.title },
+
+    description: { type: String, trim: true, default: "", maxlength: GROUP_LIMITS.description },
+
+    subject: { type: String, enum: SUBJECTS, required: true },
+
+    // null = every age
+    ageBand: { type: String, enum: [...AGE_BANDS, null], default: null },
+
+    startsAt: { type: Date, required: true, immutable: true },
+
+    minutes: {
+      type: Number,
+      min: GROUP_LIMITS.minMinutes,
+      max: GROUP_LIMITS.maxMinutes,
+      required: true,
+      immutable: true,
+    },
+
+    // startsAt + minutes, kept so sessions can be found by when they end
+    endsAt: { type: Date, required: true, immutable: true },
+
+    seats: { type: Number, min: GROUP_LIMITS.minSeats, max: GROUP_LIMITS.maxSeats, required: true },
+
+    meetingUrl: { type: String, match: MEETING_URL, default: null },
+
+    status: { type: String, enum: ["active", "cancelled"], default: "active" },
+
+    cancelledAt: { type: Date, default: null },
+
+    // Goes up with each enrolment, so two parents taking the last seat at the same moment cannot
+    // both succeed (src/controllers/groupSessionController.js)
+    changes: { type: Number, default: 0 },
+  },
+  { timestamps: true },
+);
+
+groupSessionSchema.index({ teacherId: 1, status: 1, startsAt: 1 });
+groupSessionSchema.index({ status: 1, startsAt: 1 });
+
+const GroupSession = mongoose.model("GroupSession", groupSessionSchema);
+export default GroupSession;

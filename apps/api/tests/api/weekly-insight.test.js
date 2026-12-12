@@ -177,6 +177,30 @@ describe("weekly insights and history (BE-12)", () => {
       assert.equal(String(notifications[0].weeklyInsightId), String(report._id));
     });
 
+    it("saves the report without a notice when the parent turned the weekly report off", async () => {
+      const quiet = await registerParent();
+      const theirs = await activeChild(quiet);
+      const turn = (weeklyReport) =>
+        api("/families/me/notifications", {
+          method: "PATCH",
+          token: quiet.token,
+          body: { weeklyReport },
+        });
+      assert.equal((await turn(false)).status, 200);
+      await lesson(theirs, at(0));
+      await lesson(child, at(0));
+
+      assert.ok(await make(theirs));
+      assert.ok(await make());
+      assert.equal((await weekly(theirs._id, "", quiet.token)).status, 200);
+      // The other parent still gets theirs
+      const notices = await Notification.find({ type: "weekly_insight" }).lean();
+      assert.deepEqual(
+        notices.map((notice) => String(notice.userId)),
+        [parent.userId],
+      );
+    });
+
     it("does not duplicate weekly notifications", async () => {
       await lesson(child, at(0));
 
@@ -527,6 +551,76 @@ describe("weekly insights and history (BE-12)", () => {
   });
 
   describe("weekly insight API", () => {
+    it("returns all seven days with their activity status", async () => {
+      await lesson(child, at(0));
+      await lesson(child, at(0));
+      await evidence(child, at(2));
+      await recite(child, at(6));
+
+      await make();
+
+      const res = await weekly();
+
+      assert.equal(res.status, 200);
+      assert.deepEqual(
+        res.json.insight.dailyActivity,
+        Array.from({ length: 7 }, (_, index) => ({
+          date: addDays(FROM, index),
+          active: [0, 2, 6].includes(index),
+        })),
+      );
+
+      assert.equal(res.json.insight.consistency[0].en, "Active learning days: 3 of 7");
+    });
+
+    it("excludes poor audio and activity outside the week", async () => {
+      await lesson(child, at(1));
+      await lesson(child, at(-1));
+      await lesson(child, at(7));
+
+      await recite(child, at(3), {
+        teacherDecision: "poor_audio",
+      });
+
+      await make();
+
+      const res = await weekly();
+
+      assert.equal(res.status, 200);
+      assert.deepEqual(
+        res.json.insight.dailyActivity.filter((day) => day.active).map((day) => day.date),
+        [addDays(FROM, 1)],
+      );
+    });
+
+    it("returns null daily activity for legacy reports", async () => {
+      await lesson(child, at(0));
+
+      const report = await make();
+
+      await WeeklyInsight.collection.updateOne(
+        { _id: report._id },
+        { $unset: { dailyActivity: "" } },
+      );
+
+      const res = await weekly();
+
+      assert.equal(res.status, 200);
+      assert.equal(res.json.insight.dailyActivity, null);
+    });
+
+    it("uses the report time zone for daily activity", async () => {
+      await lesson(child, new Date(`${FROM}T22:30:00Z`));
+
+      await make(child, { timeZone: "Asia/Amman" });
+
+      const res = await weekly();
+
+      assert.equal(res.status, 200);
+      assert.equal(res.json.insight.dailyActivity[0].active, false);
+      assert.equal(res.json.insight.dailyActivity[1].active, true);
+    });
+
     it("returns the parent's own weekly report", async () => {
       await lesson(child, at(0));
       await make();

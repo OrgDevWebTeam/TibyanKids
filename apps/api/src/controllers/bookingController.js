@@ -13,7 +13,7 @@ import { showBooking } from "./teacherController.js";
 import { showProfile } from "../teaching/teacherProfile.js";
 import { nextFreeSlot } from "../teaching/nextFreeSlot.js";
 
-async function myActiveChild(req) {
+export async function myActiveChild(req) {
   const child = await findMyChild(req);
   if (!child) throw new AppError(404, "Child not found");
   if (child.status !== "active" || !(await ConsentRecord.hasActiveConsent(child._id))) {
@@ -23,7 +23,7 @@ async function myActiveChild(req) {
 }
 
 /** The child's active assignments whose teachers are active, with the teachers' names. */
-async function activeTeachers(childId) {
+export async function activeTeachers(childId) {
   const assignments = await TeacherAssignment.find({ childId, status: "active" }).lean();
   const teachers = await User.find({
     _id: { $in: assignments.map((a) => a.teacherId) },
@@ -87,17 +87,21 @@ export async function getChildTeacherProfile(req, res) {
       .lean(),
   ]);
 
+  // "Monday 16:00" means that time in the teacher's time zone, so the slot says which one
+  const timeZone = availability?.timeZone ?? config.familyTimeZone;
+  const slot = nextFreeSlot({
+    windows: availability?.windows ?? [],
+    timeZone,
+    taken,
+    minutes: config.bookingMinutes,
+  });
+
   res.status(200).json({
     status: "success",
     teacher: {
       ...profile,
       // The soonest time this child could book with this teacher, or null
-      nextFreeSlot: nextFreeSlot({
-        windows: availability?.windows ?? [],
-        timeZone: availability?.timeZone ?? config.familyTimeZone,
-        taken,
-        minutes: config.bookingMinutes,
-      }),
+      nextFreeSlot: slot && { ...slot, timeZone },
     },
   });
 }

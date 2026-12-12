@@ -1,5 +1,6 @@
 import mongoose from "mongoose";
 import { DAY_MINUTES } from "../teaching/weeklyTime.js";
+import { MEETING_URL } from "../teaching/meetingUrl.js";
 import { assertChildInFamily } from "../utils/assertChildInFamily.js";
 
 // A weekly lesson with a teacher (BE-08): the same weekday and time every week, until it is
@@ -44,6 +45,9 @@ const bookingSchema = new mongoose.Schema(
     minutes: { type: Number, min: 1, required: true, immutable: true },
 
     timeZone: { type: String, required: true, immutable: true },
+
+    // The Google Meet link the teacher saved for this lesson, the same every week
+    meetingUrl: { type: String, match: MEETING_URL, default: null },
 
     status: { type: String, enum: ["active", "cancelled"], default: "active" },
 

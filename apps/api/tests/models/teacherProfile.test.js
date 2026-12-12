@@ -8,10 +8,18 @@ import { connectTestDb, clearTestDb, disconnectTestDb } from "../helpers/db.js";
 const newId = () => new mongoose.Types.ObjectId();
 const job = (fields) => ({
   title: "Quran teacher",
-  place: "Amman centre",
+  organization: "Al-Noor School",
   from: "2020-09",
   ...fields,
 });
+const certificate = (fields) => ({
+  name: "Ijazah in Hafs",
+  institution: "Amman centre",
+  year: 2019,
+  subjects: ["quran"],
+  ...fields,
+});
+const thisYear = new Date().getUTCFullYear();
 
 /** The paths the model refuses for these fields, or [] when it accepts them. */
 async function refused(fields) {
@@ -34,22 +42,22 @@ describe("the teacher profile model", () => {
   it("saves a full profile, trimmed, and an empty one", async () => {
     const saved = await TeacherProfile.create({
       teacherId: newId(),
-      city: "  Amman ",
-      country: "JO",
       nationality: "JO",
-      languages: ["ar", "en"],
-      subjects: [{ subject: "quran", description: "Tajweed" }, { subject: "arabic" }],
-      bio: "Teaching children for ten years",
-      experiences: [job({ current: true }), job({ from: "2018-01", to: "2020-08" })],
-      qualifications: [{ name: "Ijazah in Hafs", institution: "Amman centre" }],
+      yearsOfExperience: 8,
+      subjects: ["quran", "arabic"],
+      experiences: [
+        job({ location: "  Amman ", current: true, taught: "Tajweed" }),
+        job({ from: "2018-01", to: "2020-08" }),
+      ],
+      qualifications: [certificate({ subjects: ["quran", "arabic"] })],
     });
-    assert.equal(saved.city, "Amman");
-    assert.equal(saved.subjects[1].description, "");
+    assert.equal(saved.experiences[0].location, "Amman");
+    assert.equal(saved.experiences[1].taught, "");
     assert.equal(saved.experiences[0].to, null);
 
     const empty = await TeacherProfile.create({ teacherId: newId() });
-    assert.equal(empty.bio, "");
-    assert.deepEqual(empty.languages, []);
+    assert.equal(empty.yearsOfExperience, null);
+    assert.deepEqual(empty.subjects, []);
   });
 
   it("keeps one profile per teacher, always the same teacher's", async () => {
@@ -63,10 +71,15 @@ describe("the teacher profile model", () => {
   });
 
   it("takes each subject once, and only Quran or Arabic", async () => {
-    assert.deepEqual(await refused({ subjects: [{ subject: "quran" }, { subject: "quran" }] }), [
-      "subjects",
-    ]);
-    assert.deepEqual(await refused({ subjects: [{ subject: "math" }] }), ["subjects.0.subject"]);
+    assert.deepEqual(await refused({ subjects: ["quran", "quran"] }), ["subjects"]);
+    assert.deepEqual(await refused({ subjects: ["math"] }), ["subjects.0"]);
+  });
+
+  it("takes whole years of experience from 0 to 60", async () => {
+    assert.deepEqual(await refused({ yearsOfExperience: 0 }), []);
+    assert.deepEqual(await refused({ yearsOfExperience: -1 }), ["yearsOfExperience"]);
+    assert.deepEqual(await refused({ yearsOfExperience: 61 }), ["yearsOfExperience"]);
+    assert.deepEqual(await refused({ yearsOfExperience: 2.5 }), ["yearsOfExperience"]);
   });
 
   it("needs an experience to end after it starts, or to be current", async () => {
@@ -79,29 +92,48 @@ describe("the teacher profile model", () => {
       "experiences.0.from",
     ]);
     assert.deepEqual(await refused({ experiences: [job({ to: "2020-09" })] }), []);
+    assert.deepEqual(
+      await refused({ experiences: [job({ organization: undefined, current: true })] }),
+      ["experiences.0.organization"],
+    );
+  });
+
+  it("needs a qualification's year in the past and at least one subject", async () => {
+    assert.deepEqual(await refused({ qualifications: [certificate({ year: thisYear })] }), []);
+    for (const year of [PROFILE_LIMITS.earliestYear - 1, thisYear + 1, 2019.5]) {
+      assert.deepEqual(await refused({ qualifications: [certificate({ year })] }), [
+        "qualifications.0.year",
+      ]);
+    }
+    assert.deepEqual(await refused({ qualifications: [certificate({ subjects: [] })] }), [
+      "qualifications.0.subjects",
+    ]);
+    assert.deepEqual(
+      await refused({ qualifications: [certificate({ subjects: ["arabic", "arabic"] })] }),
+      ["qualifications.0.subjects"],
+    );
   });
 
   it("refuses more than the limits", async () => {
     const many = (count, item) => Array.from({ length: count }, () => item);
-    assert.deepEqual(await refused({ languages: ["ar", "en", "fr", "de", "tr", "ur"] }), [
-      "languages",
-    ]);
     assert.deepEqual(
       await refused({ experiences: many(PROFILE_LIMITS.experiences + 1, job({ current: true })) }),
       ["experiences"],
     );
     assert.deepEqual(
-      await refused({
-        qualifications: many(PROFILE_LIMITS.qualifications + 1, { name: "a", institution: "b" }),
-      }),
+      await refused({ qualifications: many(PROFILE_LIMITS.qualifications + 1, certificate({})) }),
       ["qualifications"],
     );
-    assert.deepEqual(await refused({ bio: "x".repeat(PROFILE_LIMITS.bio + 1) }), ["bio"]);
+    assert.deepEqual(
+      await refused({
+        experiences: [job({ current: true, taught: "x".repeat(PROFILE_LIMITS.taught + 1) })],
+      }),
+      ["experiences.0.taught"],
+    );
   });
 
-  it("keeps countries and languages as short codes", async () => {
-    assert.deepEqual(await refused({ country: "Jordan" }), ["country"]);
+  it("keeps the nationality as a short code", async () => {
+    assert.deepEqual(await refused({ nationality: "Jordan" }), ["nationality"]);
     assert.deepEqual(await refused({ nationality: "jo" }), ["nationality"]);
-    assert.deepEqual(await refused({ languages: ["Arabic"] }), ["languages.0"]);
   });
 });

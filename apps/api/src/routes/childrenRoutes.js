@@ -18,7 +18,7 @@ import {
   archiveChild,
   deleteChild,
 } from "../controllers/childrenController.js";
-import { apiLimiter, uploadLimiter } from "../middlewares/rateLimiter.js";
+import { apiLimiter, messageLimiter, uploadLimiter } from "../middlewares/rateLimiter.js";
 import audioUpload from "../middlewares/audioUpload.js";
 import { createRecitationAttempt } from "../controllers/recitationController.js";
 import { getGrowth } from "../controllers/growthController.js";
@@ -47,6 +47,7 @@ import {
   deleteChildPhoto,
 } from "../controllers/childPhotoController.js";
 import { createRecordingLink } from "../controllers/recordingController.js";
+import { createChildLogin, endChildLogins } from "../controllers/childLoginController.js";
 import { setChildPin, removeChildPin, verifyChildPin } from "../controllers/childPinController.js";
 import {
   getPlacements,
@@ -83,12 +84,26 @@ import {
   cancelBooking,
 } from "../controllers/bookingController.js";
 import { createBookingSchema } from "../validations/teacherValidation.js";
+import {
+  listChildGroupSessions,
+  enrollChild,
+  leaveGroupSession,
+  childGroupRoom,
+} from "../controllers/groupSessionController.js";
+import {
+  listParentMessages,
+  sendParentMessage,
+  readParentMessages,
+  playParentVoice,
+} from "../controllers/messageController.js";
+import { messageSchema, readMessagesSchema } from "../validations/messageValidation.js";
 import { parentRoom } from "../controllers/lessonRoomController.js";
 
 const router = Router();
 router.use(apiLimiter);
 
-router.use(authenticate, authorize("parent"), loadFamily);
+// A child's own login gets no further than the list in src/utils/childAccess.js
+router.use(authenticate, authorize("parent", "child"), loadFamily);
 
 router.post("/", requireVerifiedEmail, validate(createChildSchema), createChild);
 router.get("/", listChildren);
@@ -127,6 +142,9 @@ router.delete("/:id/photo", deleteChildPhoto);
 router.put("/:id/pin", validate(childPinSchema), setChildPin);
 router.delete("/:id/pin", removeChildPin);
 router.post("/:id/pin/verify", validate(childPinSchema), verifyChildPin);
+// The QR that signs the child in on their own device, and signing them out everywhere
+router.post("/:id/child-login", createChildLogin);
+router.delete("/:id/child-login", endChildLogins);
 // Where the child stands: levels, last ayah, repeated mistakes (BE-03)
 router.get("/:id/profile", getLearnerProfile);
 // The child's plan for today, each item with the rule that chose it (BE-04)
@@ -135,11 +153,31 @@ router.get("/:id/today", getToday);
 router.get("/:id/teachers", listChildTeachers);
 // One of the child's teachers' profile, read before booking (FE-08)
 router.get("/:id/teachers/:teacherId/profile", getChildTeacherProfile);
+// Messages with the teacher, as text or voice (multipart, the sound in "audio")
+router.get("/:id/teachers/:teacherId/messages", listParentMessages);
+router.post(
+  "/:id/teachers/:teacherId/messages",
+  messageLimiter,
+  audioUpload,
+  validate(messageSchema),
+  sendParentMessage,
+);
+router.patch(
+  "/:id/teachers/:teacherId/messages/read",
+  validate(readMessagesSchema),
+  readParentMessages,
+);
+router.get("/:id/teachers/:teacherId/messages/:messageId/voice", playParentVoice);
 router.get("/:id/bookings", listChildBookings);
 router.post("/:id/bookings", validate(createBookingSchema), createBooking);
 router.patch("/:id/bookings/:bookingId/cancel", cancelBooking);
-// The video room of a lesson, around its time only (BE-09)
+// The Google Meet link of a lesson, around its time only (BE-09)
 router.post("/:id/bookings/:bookingId/room", parentRoom);
+// Group sessions of the child's teachers (FE-08)
+router.get("/:id/group-sessions", listChildGroupSessions);
+router.post("/:id/group-sessions/:sessionId/enroll", enrollChild);
+router.patch("/:id/group-sessions/:sessionId/leave", leaveGroupSession);
+router.post("/:id/group-sessions/:sessionId/room", childGroupRoom);
 // The Arabic track: letters, words read aloud (AI word check), meanings (BE-07)
 router.get("/:id/arabic/items", listArabicItems);
 router.get("/:id/arabic/progress", getArabicProgress);

@@ -1,12 +1,15 @@
 import { z } from "zod";
 import { MAX_WINDOWS } from "../Models/TeacherAvailability.js";
 import { PROFILE_LIMITS, SUBJECTS } from "../Models/TeacherProfile.js";
+import { GROUP_LIMITS } from "../Models/GroupSession.js";
+import { MEETING_URL } from "../teaching/meetingUrl.js";
 import {
   MAX_TEACHER_ERRORS,
   NOTE_DECISIONS,
   NOTE_SOURCES,
   TEACHER_ERROR_CODES,
 } from "../notes/noteRules.js";
+import { AGE_BANDS, LANGUAGES, USER_NAME_MAX_LENGTH } from "../constants/index.js";
 import { countryCode, objectId, oneOf, text, whole } from "./helpers.js";
 
 // "HH:MM" on the hour or the quarter hour. "24:00" is allowed as the end of a day.
@@ -95,47 +98,33 @@ export const pastLessonsQuerySchema = z
   .object({ from: day("from").optional(), to: day("to").optional() })
   .strict();
 
-// PUT /teacher/profile: the whole profile. A field left out is saved empty, so the profile is
-// always exactly what the teacher's screen sent.
+// Arabic and/or Quran, each once
+const subjects = (label) =>
+  z
+    .array(oneOf(label, SUBJECTS))
+    .refine((list) => new Set(list).size === list.length, "Each subject only once");
+
+// PUT /teacher/profile: the whole profile. A field left out is saved empty (except the name, which
+// is required), so the profile is always exactly what the teacher's screen sent.
 export const teacherProfileSchema = z
   .object({
-    city: limited("City", PROFILE_LIMITS.city).default(""),
-    country: countryCode("Country").nullable().default(null),
+    name: filled("Name", USER_NAME_MAX_LENGTH),
     nationality: countryCode("Nationality").nullable().default(null),
-    languages: z
-      .array(
-        text("Language")
-          .trim()
-          .toLowerCase()
-          .regex(/^[a-z]{2}$/, "A language must be a two-letter code, for example ar"),
-      )
-      .max(PROFILE_LIMITS.languages, `At most ${PROFILE_LIMITS.languages} languages`)
-      .refine((list) => new Set(list).size === list.length, "Each language only once")
-      .default([]),
-    subjects: z
-      .array(
-        z
-          .object({
-            subject: oneOf("Subject", SUBJECTS),
-            description: limited("Description", PROFILE_LIMITS.subjectDescription).default(""),
-          })
-          .strict(),
-      )
-      .refine(
-        (list) => new Set(list.map((item) => item.subject)).size === list.length,
-        "Each subject only once",
-      )
-      .default([]),
-    bio: limited("Bio", PROFILE_LIMITS.bio).default(""),
+    yearsOfExperience: whole("Years of experience", 0, PROFILE_LIMITS.maxYearsOfExperience)
+      .nullable()
+      .default(null),
+    subjects: subjects("Subject").default([]),
     experiences: z
       .array(
         z
           .object({
             title: filled("Title", PROFILE_LIMITS.itemText),
-            place: filled("Place", PROFILE_LIMITS.itemText),
+            organization: filled("School or organisation", PROFILE_LIMITS.itemText),
+            location: limited("Location", PROFILE_LIMITS.itemText).default(""),
             from: month("From"),
             to: month("To").nullable().default(null),
             current: z.boolean().default(false),
+            taught: limited("What you taught", PROFILE_LIMITS.taught).default(""),
           })
           .strict()
           .refine(
@@ -149,12 +138,51 @@ export const teacherProfileSchema = z
       .array(
         z
           .object({
-            name: filled("Name", PROFILE_LIMITS.itemText),
+            name: filled("Certificate", PROFILE_LIMITS.itemText),
             institution: filled("Institution", PROFILE_LIMITS.itemText),
+            year: whole("Year", PROFILE_LIMITS.earliestYear, 9999).refine(
+              (year) => year <= new Date().getUTCFullYear(),
+              "Year cannot be in the future",
+            ),
+            subjects: subjects("Subject").min(1, "Choose at least one subject"),
           })
           .strict(),
       )
       .max(PROFILE_LIMITS.qualifications, `At most ${PROFILE_LIMITS.qualifications} qualifications`)
       .default([]),
+  })
+  .strict();
+
+// PATCH /teacher/settings: only the settings sent change. The time zone is shown but cannot be
+// changed yet (one time zone for the platform), so it is refused here like any unknown field.
+export const teacherSettingsSchema = z
+  .object({
+    locale: oneOf("Language", LANGUAGES).optional(),
+  })
+  .strict()
+  .refine((settings) => Object.keys(settings).length > 0, "Send at least one setting");
+
+// PUT .../meeting-link. null removes the link.
+export const meetingLinkSchema = z
+  .object({
+    url: text("Link")
+      .trim()
+      .regex(MEETING_URL, "The link must look like https://meet.google.com/abc-defg-hij")
+      .nullable(),
+  })
+  .strict();
+
+// POST /teacher/group-sessions
+export const groupSessionSchema = z
+  .object({
+    title: filled("Title", GROUP_LIMITS.title),
+    description: limited("Description", GROUP_LIMITS.description).default(""),
+    subject: oneOf("Subject", SUBJECTS),
+    ageBand: oneOf("Age band", AGE_BANDS).nullable().default(null),
+    startsAt: z.iso
+      .datetime({ offset: true, error: "Start must look like 2026-12-20T16:00:00+03:00" })
+      .transform((value) => new Date(value)),
+    minutes: whole("Length", GROUP_LIMITS.minMinutes, GROUP_LIMITS.maxMinutes),
+    seats: whole("Seats", GROUP_LIMITS.minSeats, GROUP_LIMITS.maxSeats),
   })
   .strict();
