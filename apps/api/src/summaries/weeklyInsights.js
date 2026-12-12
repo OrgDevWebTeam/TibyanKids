@@ -8,7 +8,7 @@ import Progress from "../Models/Progress.js";
 import QuranAttempt from "../Models/QuranAttempt.js";
 import WeeklyInsight from "../Models/WeeklyInsight.js";
 import { DOMAINS } from "../constants/index.js";
-import { dayOf } from "./days.js";
+import { addDays, dayOf } from "./days.js";
 import { weekOf, weekRange, previousWeek } from "./weeks.js";
 import { selectWeeklyRecommendation } from "./weeklyRecommendations.js";
 
@@ -62,6 +62,15 @@ export async function collectWeeklyEvidence(child, from, timeZone = config.famil
     ...validAttempts.map((attempt) => dayOf(attempt.createdAt, timeZone)),
   ]);
 
+  const dailyActivity = Array.from({ length: 7 }, (_, index) => {
+    const date = addDays(from, index);
+
+    return {
+      date,
+      active: activeDays.has(date),
+    };
+  });
+
   const evidenceByDomain = Object.fromEntries(
     DOMAINS.map((domain) => {
       const items = events.filter((event) => event.domain === domain && event.weight > 0);
@@ -96,6 +105,7 @@ export async function collectWeeklyEvidence(child, from, timeZone = config.famil
   return {
     completedActivities: activities.length,
     activeDays: activeDays.size,
+    dailyActivity,
     evidenceByDomain,
     quran: {
       attempts: validAttempts.length,
@@ -138,6 +148,7 @@ export function buildWeeklyInsight(evidence) {
 
   return {
     evidenceStatus: sufficient ? "sufficient" : "limited",
+    dailyActivity: evidence.dailyActivity,
     progress,
     consistency,
     reinforcement,
