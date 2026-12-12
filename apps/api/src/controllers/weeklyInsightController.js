@@ -115,6 +115,7 @@ function view(report, child) {
     summary,
     progress: report.progress,
     consistency: report.consistency,
+    dailyActivity: report.dailyActivity ?? null,
     reinforcement: report.reinforcement,
     recommendedActions: report.recommendedActions,
     message: report.message,
