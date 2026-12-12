@@ -18,7 +18,7 @@ login limit (`loginLimiter`).
 ## What the export holds
 
 `account`, `family`, `children` (archived ones too), `data` (one key per model in `CHILD_DATA`) and
-the parent's own `notifications`. Never: password, PIN or verification hashes, photo or recording
+the parent's own `notifications`. Never: password, PIN or verification hashes, the login token version, photo or recording
 file names, or audio. Each export writes `family.data_exported` before the file is sent.
 
 ## What a deletion removes and keeps

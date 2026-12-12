@@ -10,6 +10,7 @@ import {
 } from "../utils/verificationCode.js";
 import { mailer } from "../utils/mailer.js";
 import { recordAudit } from "../utils/audit.js";
+import { inTransaction } from "../utils/inTransaction.js";
 
 const DUMMY_HASH = bcrypt.hashSync("not-a-real-password", 10);
 
@@ -241,5 +242,49 @@ export async function changeEmail(req, res) {
     status: "success",
     message: "Email changed. A new code was sent",
     user: { id: updated._id, name: updated.name, email: updated.email, role: updated.role },
+  });
+}
+
+/**
+ * PATCH /auth/password, for any signed-in user. Every login made before the change stops working,
+ * on every device. The answer has a new token, so the device that made the change stays signed in.
+ */
+export async function changePassword(req, res) {
+  const { currentPassword, newPassword } = req.body;
+  const user = await User.findById(req.user._id).select("+passwordHash");
+  // 403 and not 401: the web app treats a 401 as "signed out"
+  if (!(await bcrypt.compare(currentPassword, user.passwordHash))) {
+    return res.status(403).json({ status: "fail", message: "The current password is incorrect" });
+  }
+
+  const passwordHash = await bcrypt.hash(newPassword, 10);
+  const updated = await inTransaction(async (session) => {
+    // Only while the password is still the one just checked: of two changes sent at the same
+    // moment, the second finds nothing
+    const changed = await User.findOneAndUpdate(
+      { _id: user._id, passwordHash: user.passwordHash },
+      { $set: { passwordHash, passwordChangedAt: new Date() }, $inc: { tokenVersion: 1 } },
+      { returnDocument: "after", runValidators: true, session },
+    );
+    if (!changed) return null;
+    await recordAudit({
+      actor: req.user,
+      action: "account.password_changed",
+      target: { type: "User", id: user._id },
+      session,
+    });
+    return changed;
+  });
+  if (!updated) {
+    return res
+      .status(409)
+      .json({ status: "fail", message: "The password was just changed, sign in again" });
+  }
+
+  res.status(200).json({
+    status: "success",
+    message: "Password changed",
+    token: signToken(updated),
+    passwordChangedAt: updated.passwordChangedAt,
   });
 }

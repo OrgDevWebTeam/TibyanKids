@@ -26,9 +26,19 @@ describe("rate limits (SEC-008)", () => {
   });
 
   it("failed logins are counted, and then even the right password waits", async () => {
-    for (let i = 0; i < 3; i += 1) {
+    const { token } = (await login()).json;
+    const changePassword = () =>
+      api("/auth/password", {
+        method: "PATCH",
+        token,
+        body: { currentPassword: "Wrong123!", newPassword: "Different456?" },
+      });
+    for (let i = 0; i < 2; i += 1) {
       assert.equal((await login("Wrong123!")).status, 401);
     }
+    // A wrong password when changing it counts too, so it cannot be guessed there
+    assert.equal((await changePassword()).status, 403);
+    assert.equal((await changePassword()).status, 429);
     const res = await login();
     assert.equal(res.status, 429);
     assert.equal(res.json.message, "Too many failed logins, please try again later");

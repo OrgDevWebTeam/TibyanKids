@@ -8,6 +8,7 @@ const protectedPaths = [
   "/api/v1/tasks",
   "/api/v1/notifications",
   "/api/v1/admin",
+  "/api/v1/families/me",
   "/api/v1/families/me/export",
 ];
 

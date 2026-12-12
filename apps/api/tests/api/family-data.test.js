@@ -113,6 +113,7 @@ describe("family data: export and deletion (BE-13)", () => {
 
       for (const secret of [
         "passwordHash",
+        "tokenVersion",
         "pinHash",
         "photoKey",
         "storageKey",

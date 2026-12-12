@@ -8,19 +8,23 @@ const email = text("Email")
   .email("Email is not valid")
   .max(254, "Email is too long");
 
+// The rules of a password someone chooses, at sign-up and when they change it
+const newPassword = (label) =>
+  text(label)
+    .min(6, `${label} must be at least 6 characters`)
+    .max(72, `${label} must be at most 72 characters`)
+    // \p{Lu} is a capital letter in any alphabet. A special character is anything that is not a
+    // letter, an accent mark, a number or a space.
+    .regex(/\p{Lu}/u, `${label} must contain at least one capital letter`)
+    .regex(/[^\p{L}\p{M}\p{N}\s]/u, `${label} must contain at least one special character`);
+
 export const registerSchema = z.object({
   name: text("Name")
     .trim()
     .min(1, "Name is required")
     .max(USER_NAME_MAX_LENGTH, `Name must be at most ${USER_NAME_MAX_LENGTH} characters`),
   email,
-  password: text("Password")
-    .min(6, "Password must be at least 6 characters")
-    .max(72, "Password must be at most 72 characters")
-    // \p{Lu} is a capital letter in any alphabet. A special character is anything that is not a
-    // letter, an accent mark, a number or a space.
-    .regex(/\p{Lu}/u, "Password must contain at least one capital letter")
-    .regex(/[^\p{L}\p{M}\p{N}\s]/u, "Password must contain at least one special character"),
+  password: newPassword("Password"),
   country: countryCode("Country").optional(),
   policyVersion: text("Policy version")
     .trim()
@@ -40,3 +44,15 @@ export const verifyEmailCodeSchema = z
   .strict();
 
 export const changeEmailSchema = z.object({ email }).strict();
+
+// PATCH /auth/password. The current password is compared exactly as typed, so it only has to be there.
+export const changePasswordSchema = z
+  .object({
+    currentPassword: text("Current password").min(1, "Current password is required").max(72),
+    newPassword: newPassword("New password"),
+  })
+  .strict()
+  .refine((body) => body.currentPassword !== body.newPassword, {
+    message: "The new password must be different from the current one",
+    path: ["newPassword"],
+  });

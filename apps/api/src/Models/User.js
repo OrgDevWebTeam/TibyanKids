@@ -36,11 +36,28 @@ const userSchema = new mongoose.Schema(
     // Codes tried since the last one was sent. At 5 the code stops working.
     verificationAttempts: { type: Number, min: 0, select: false },
 
-    // The user's own settings (teacher settings, FE-08). A parent's site language stays on the
-    // family (Family.locale).
+    // When the password was last changed. null = never, since sign-up.
+    passwordChangedAt: { type: Date, default: null },
+
+    // Goes up by 1 at each password change, so the login tokens made before it can be refused. A
+    // number and not passwordChangedAt: token times are whole seconds, so a token made in the same
+    // second as the change could not be told from an older one.
+    tokenVersion: { type: Number, min: 0, default: 0 },
+
+    // The user's own settings: language and theme (teacher settings, FE-08) and the parent's
+    // notification switches. A parent's site language stays on the family (Family.locale).
     preferences: {
       locale: { type: String, enum: LANGUAGES, default: "ar" },
       theme: { type: String, enum: THEMES, default: "light" },
+      notifications: {
+        dailyReminder: { type: Boolean, default: true },
+        weeklyReport: { type: Boolean, default: true },
+        teacherNotes: { type: Boolean, default: true },
+        // Marketing: off until the parent turns it on
+        productNews: { type: Boolean, default: false },
+      },
+      // When the parent turned product news on, the proof of their consent. null while it is off.
+      productNewsConsentAt: { type: Date, default: null },
     },
   },
   {
@@ -51,6 +68,7 @@ const userSchema = new mongoose.Schema(
         delete ret.verificationCodeHash;
         delete ret.verificationCodeExpiresAt;
         delete ret.verificationAttempts;
+        delete ret.tokenVersion;
         delete ret.__v;
         return ret;
       },

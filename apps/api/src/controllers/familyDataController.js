@@ -20,7 +20,8 @@ const EXPORT_VERSION = 1;
  * them out again, in case a model changes.
  */
 export async function exportFamilyData(req, res) {
-  const account = await User.findById(req.user._id).lean();
+  // tokenVersion is how the app ends old logins, not data about the parent
+  const account = await User.findById(req.user._id).select("-tokenVersion").lean();
   // Archived children too: their data still exists, so it belongs in the file
   const children = await Child.find({ familyId: req.family._id }).lean();
   const childIds = children.map((child) => child._id);

@@ -62,7 +62,8 @@ describe("the teacher's settings", () => {
     }
     const user = await User.findById(teacher.id).lean();
     assert.equal(user.role, "teacher");
-    assert.deepEqual(user.preferences, { locale: "ar", theme: "light" });
+    assert.equal(user.preferences.locale, "ar");
+    assert.equal(user.preferences.theme, "light");
   });
 
   it("only ever changes the teacher's own settings", async () => {
