@@ -19,6 +19,7 @@ function view(report) {
     evidenceStatus: report.evidenceStatus,
     progress: report.progress,
     consistency: report.consistency,
+    dailyActivity: report.dailyActivity ?? null,
     reinforcement: report.reinforcement,
     recommendedActions: report.recommendedActions,
     message: report.message,

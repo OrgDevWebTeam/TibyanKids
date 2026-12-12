@@ -60,6 +60,25 @@ const weeklyInsightSchema = new mongoose.Schema(
       type: [lineSchema],
       default: [],
     },
+    dailyActivity: {
+      type: [
+        new mongoose.Schema(
+          {
+            date: {
+              type: String,
+              required: true,
+              match: /^\d{4}-\d{2}-\d{2}$/,
+            },
+            active: {
+              type: Boolean,
+              required: true,
+            },
+          },
+          { _id: false },
+        ),
+      ],
+      default: undefined,
+    },
 
     reinforcement: {
       type: [lineSchema],
