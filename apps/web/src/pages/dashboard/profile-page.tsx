@@ -3,6 +3,7 @@ import { type FormEvent, type ReactNode, useRef, useState } from "react";
 import { flushSync } from "react-dom";
 import { Link, useRevalidator } from "react-router";
 import { PageTitle } from "@/components/page-title";
+import { childPicture } from "@/features/children/avatars";
 import { dateOfBirthRange, parseDate } from "@/features/children/child-form";
 import { type ChildDetails, updateChild } from "@/features/children/children-api";
 import {
@@ -151,17 +152,18 @@ function Profile({ child }: { child: ChildDetails }) {
 }
 
 /**
- * Profile header: the 80px photo with its edit badge, the name, "Add photo" and the way into the
- * child's interface. The photo needs the parent's consent, so without it there is only the initial.
+ * Profile header: the 80px picture (the photo, else the avatar, else the initial) with its edit
+ * badge, the name, "Add photo" and the way into the child's interface. Changing it needs the
+ * parent's consent, so without it the picture only shows.
  */
 function ProfileHeader({ child }: { child: ChildDetails }) {
   const { dict, locale } = useI18n();
   const t = dict.addChild.photo;
   const { photos } = useDashboard();
   const [changing, setChanging] = useState(false);
-  const photo = photos.urls.get(child.id);
-  const changeText = photo ? t.change : t.add;
-  const avatar = <Avatar name={child.name} size="profile" photo={photo} />;
+  const picture = childPicture(photos.urls.get(child.id), child.avatarId);
+  const changeText = picture ? t.change : t.add;
+  const avatar = <Avatar name={child.name} size="profile" photo={picture} />;
 
   return (
     <header className={`flex flex-wrap items-center gap-4 ${CARD}`}>

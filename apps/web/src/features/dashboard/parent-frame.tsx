@@ -87,7 +87,7 @@ export function Avatar({
   name: string;
   size: keyof typeof AVATAR_SIZES;
   letters?: 1 | 2;
-  /** The child's photo, as an address only this page knows (`useChildPhotos`). */
+  /** The child's picture: their photo (an address only this page knows) or avatar (`childPicture`). */
   photo?: string;
 }) {
   return (

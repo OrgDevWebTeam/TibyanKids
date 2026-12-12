@@ -1,10 +1,14 @@
 import { AlertBanner, Button } from "@tibyan/ui";
 import { useId, useState } from "react";
+import { useRevalidator } from "react-router";
 import { fill } from "@/features/auth/auth-rules";
-import { type ChildDetails } from "@/features/children/children-api";
+import { avatarChoices, avatarsFor } from "@/features/children/avatars";
+import { type AvatarId, type ChildDetails, updateChild } from "@/features/children/children-api";
 import { ChildPhotoField } from "@/features/dashboard/child-photo-field";
 import { TrashIcon } from "@/features/dashboard/dashboard-icons";
 import { useI18n } from "@/i18n/locale-data";
+import { type ApiResult } from "@/lib/api/client";
+import { getSession } from "@/lib/session/session-store";
 import { useDashboard } from "./dashboard-context";
 import { DANGER_BUTTON, DashboardDialog, DialogClose } from "./dashboard-dialog";
 
@@ -13,11 +17,27 @@ type ChangePhotoProps = { child: ChildDetails; open: boolean; onClose: () => voi
 /** Keeps a name in its own direction inside a sentence of the other language. */
 const isolate = (text: string) => `⁨${text}⁩`;
 
+/** Nothing to undo: what a step that had nothing to do returns. */
+const DONE: ApiResult<void> = { ok: true, data: undefined };
+
+/** Not found: already gone, on another device. */
+const gone = (result: ApiResult<unknown>) => result.ok || result.error.kind === "not-found";
+
+/** Sets or clears the child's avatar (PATCH /children/:id, #168). */
+async function setAvatar(childId: string, avatarId: AvatarId | null): Promise<ApiResult<void>> {
+  const session = getSession();
+  if (session.status !== "signed-in") return { ok: false, error: { kind: "unauthorized" } };
+  const result = await updateChild(session.token, childId, { avatarId });
+  return result.ok ? DONE : result;
+}
+
 /**
- * Child Profile · Change photo (Figma "Parent Dashboard", section 7): the photo upload, then Save
- * photo, and Remove picture when there is one; the x closes it. Remove picture asks first
- * (Remove picture confirm), and its x and Keep picture go back to the photo. Once removed, the
- * profile shows the child's initial (Picture removed). The ready-made avatars come with their API.
+ * Child Profile · Change photo (Figma "Parent Dashboard", section 7): the photo upload and the
+ * avatars that match the child's gender (all of them while it is not set), then Save photo, and
+ * Remove picture when there is one; the x closes it. Whatever was saved last stays: a new photo
+ * clears the avatar, a new avatar deletes the photo. Remove picture asks first (Remove picture
+ * confirm), and its x and Keep picture go back to the photo. Once removed, the profile shows the
+ * child's initial (Picture removed).
  */
 export function ChangePhoto({ child, open, onClose }: ChangePhotoProps) {
   const titleId = useId();
@@ -33,7 +53,8 @@ export function ChangePhoto({ child, open, onClose }: ChangePhotoProps) {
     <DashboardDialog
       open={open}
       labelledBy={titleId}
-      width="sm:max-w-[520px]"
+      // Popover · Change photo is 690px wide; Remove picture confirm keeps its 520px.
+      width={confirming ? "sm:max-w-[520px]" : "sm:max-w-[690px]"}
       onEscape={busy ? undefined : confirming ? () => setConfirming(false) : close}
     >
       {confirming ? (
@@ -73,35 +94,71 @@ function PhotoForm({ child, titleId, saving, onSaving, onRemove, onClose }: Phot
   const { dict } = useI18n();
   const t = dict.addChild.photo;
   const { photos } = useDashboard();
+  const revalidator = useRevalidator();
   const photo = photos.urls.get(child.id);
+  // The photo shows before the avatar, so with a photo no avatar is chosen.
+  const current = photo ? null : child.avatarId;
   const [file, setFile] = useState<File>();
+  const [avatar, setChosenAvatar] = useState<AvatarId | null>(current);
   const [error, setError] = useState<string>();
+  const changed = file !== undefined || avatar !== current;
+
+  async function savePhoto(photoFile: File): Promise<ApiResult<void>> {
+    const result = await photos.save(child.id, photoFile);
+    // The photo shows first, so an avatar left behind would only be hidden.
+    if (result.ok && child.avatarId) await setAvatar(child.id, null);
+    return result;
+  }
+
+  async function saveAvatar(chosen: AvatarId): Promise<ApiResult<void>> {
+    const result = await setAvatar(child.id, chosen);
+    // Unless the API says there is no photo: one that did not load is still deleted.
+    if (!result.ok || (!photo && child.hasPhoto === false)) return result;
+    const removed = await photos.remove(child.id);
+    return gone(removed) ? DONE : removed;
+  }
 
   async function save() {
-    if (!file) return;
+    if (!changed) return;
     onSaving(true);
     setError(undefined);
-    const result = await photos.save(child.id, file);
+    const result = file ? await savePhoto(file) : avatar ? await saveAvatar(avatar) : DONE;
+    // The sidebar and the header show the new picture.
+    await revalidator.revalidate();
     onSaving(false);
     if (result.ok) return onClose();
     // 400 and 413: a file the API does not take.
-    setError(result.error.kind === "invalid" ? t.wrongFile : t.saveFailed);
+    setError(file && result.error.kind === "invalid" ? t.wrongFile : t.saveFailed);
   }
 
   return (
     <>
       <h2 id={titleId} className="sr-only">
-        {photo ? t.change : t.add}
+        {photo || child.avatarId ? t.change : t.add}
       </h2>
       {!saving && <DialogClose label={t.close} onClick={onClose} />}
-      <ChildPhotoField text={t} photo={photo} onChoose={setFile} />
+      <ChildPhotoField
+        text={t}
+        mode="change"
+        photo={photo}
+        onChoose={(chosen) => {
+          setFile(chosen);
+          setChosenAvatar(null);
+        }}
+        avatars={avatarChoices(avatarsFor(child.gender), t)}
+        avatar={avatar}
+        onAvatar={(chosen) => {
+          setChosenAvatar(chosen);
+          setFile(undefined);
+        }}
+      />
       {error && <AlertBanner tone="danger">{error}</AlertBanner>}
       {/* Actions: Save photo, and Remove picture at the other end. */}
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <Button onClick={() => void save()} loading={saving} disabled={!file}>
+        <Button onClick={() => void save()} loading={saving} disabled={!changed}>
           {t.save}
         </Button>
-        {photo && (
+        {(photo || child.avatarId) && (
           <button type="button" onClick={onRemove} disabled={saving} className={DANGER_BUTTON}>
             <TrashIcon className="size-5" />
             {t.remove}
@@ -129,16 +186,21 @@ function RemovePhoto({ child, titleId, busy, onBusy, onKeep, onRemoved }: Remove
   const { dict } = useI18n();
   const t = dict.addChild.photo;
   const { photos } = useDashboard();
+  const revalidator = useRevalidator();
   const [failed, setFailed] = useState(false);
   const bodies = { female: t.removeBodyHer, male: t.removeBodyHim } as const;
 
+  /** The photo and the avatar both go, so the initial shows. */
   async function remove() {
     onBusy(true);
     setFailed(false);
-    const result = await photos.remove(child.id);
+    let result = await photos.remove(child.id);
+    if (gone(result) && child.avatarId) {
+      result = await setAvatar(child.id, null);
+      await revalidator.revalidate();
+    }
     onBusy(false);
-    // Not found: already removed, on another device.
-    if (result.ok || result.error.kind === "not-found") return onRemoved();
+    if (gone(result)) return onRemoved();
     setFailed(true);
   }
 

@@ -5,7 +5,8 @@ import { type ChildDetails, deleteChildPhoto, getChildPhoto, saveChildPhoto } fr
 
 // The children's photos on the parent dashboard. The API gives a photo only with the parent's
 // token, so each one is fetched and shown from memory: an address only this page knows, gone when
-// the parent leaves the dashboard. Only an active child (with the parent's consent) has one.
+// the parent leaves the dashboard. Only an active child (with the parent's consent) has one, and a
+// child the API says has none (`hasPhoto`, #166) is not asked for it.
 
 export type ChildPhotos = {
   /** The address of each child's photo; a child without one is missing. */
@@ -25,7 +26,9 @@ export function activeIds(kids: Pick<ChildDetails, "id" | "status">[]): string[]
   return kids.filter((kid) => kid.status === "active").map((kid) => kid.id);
 }
 
-export function useChildPhotos(kids: Pick<ChildDetails, "id" | "status">[]): ChildPhotos {
+export function useChildPhotos(
+  kids: Pick<ChildDetails, "id" | "status" | "hasPhoto">[],
+): ChildPhotos {
   const [urls, setUrls] = useState<ReadonlyMap<string, string>>(new Map());
   const [failed, setFailed] = useState(false);
   const shown = useRef(new Map<string, string>());
@@ -85,8 +88,13 @@ export function useChildPhotos(kids: Pick<ChildDetails, "id" | "status">[]): Chi
   }, []);
 
   const key = activeIds(kids).join(",");
+  const noPhoto = kids
+    .filter((kid) => kid.hasPhoto === false)
+    .map((kid) => kid.id)
+    .join(",");
   useEffect(() => {
     const ids = key ? key.split(",") : [];
+    const without = noPhoto.split(",");
     // Consent withdrawn, or the child deleted: the photo goes at once.
     for (const id of shown.current.keys()) if (!ids.includes(id)) show(id, null);
     for (const id of ids) {
@@ -96,9 +104,9 @@ export function useChildPhotos(kids: Pick<ChildDetails, "id" | "status">[]): Chi
         void save(id, photo).then((result) => {
           if (!result.ok && mounted.current) setFailed(true);
         });
-      } else if (!shown.current.has(id)) void load(id);
+      } else if (!shown.current.has(id) && !without.includes(id)) void load(id);
     }
-  }, [key, load, save, show]);
+  }, [key, noPhoto, load, save, show]);
 
   const saveWhenActive = useCallback((childId: string, photo: Blob) => {
     waiting.current.set(childId, photo);
