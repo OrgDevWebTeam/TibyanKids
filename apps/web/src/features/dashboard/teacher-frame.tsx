@@ -1,5 +1,5 @@
 import { type ReactNode, useEffect } from "react";
-import { NavLink } from "react-router";
+import { Link, NavLink } from "react-router";
 import {
   BellIcon,
   CalendarIcon,
@@ -146,14 +146,19 @@ export function TeacherPageHeader({
   );
 }
 
-/** A tab of the design's underlined tabs: the current one, or one that waits for its API. */
+/**
+ * A tab of the design's underlined tabs: the current one, another page (`to`), one that changes
+ * the list in place (`onSelect`), or one that waits for its API (neither).
+ */
 export function TabLink({
   current,
   children,
+  to,
   onSelect,
 }: {
   current: boolean;
   children: ReactNode;
+  to?: string;
   /** Missing while the tab's list has no API. */
   onSelect?: () => void;
 }) {
@@ -167,12 +172,20 @@ export function TabLink({
       </span>
     );
   }
+  const className = `flex min-h-11 items-center rounded-t-sm border-b border-line px-4 py-3 leading-6 font-medium text-ink-muted hover:text-ink ${FOCUS_RING}`;
+  if (to) {
+    return (
+      <Link to={to} className={className}>
+        {children}
+      </Link>
+    );
+  }
   return (
     <button
       type="button"
       aria-disabled={onSelect ? undefined : "true"}
       onClick={onSelect}
-      className={`flex min-h-11 items-center rounded-t-sm border-b border-line px-4 py-3 leading-6 font-medium text-ink-muted hover:text-ink ${FOCUS_RING}`}
+      className={className}
     >
       {children}
     </button>

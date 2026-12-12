@@ -1072,6 +1072,9 @@
       "bookedBody": "{child}’s parent booked {day}, {time}. If you remove this hour, the session is cancelled and the parent is told.",
       "keepHour": "Keep this hour",
       "removeAndCancel": "Remove and cancel session",
+      "cancelledTitle": "Session cancelled",
+      "cancelledBody": "We told {child}’s parent. Save your hours to remove this hour.",
+      "cancelFailed": "We couldn’t cancel this session. The hour is still booked. Please try again.",
       "close": "Close"
     },
     "sessions": {
@@ -1082,6 +1085,7 @@
       "past": "Past",
       "today": "Today · {day}",
       "tomorrow": "Tomorrow · {day}",
+      "yesterday": "Yesterday · {day}",
       "count": {
         "zero": "{count} sessions",
         "one": "1 session",
@@ -1102,6 +1106,8 @@
       "emptyTitle": "No reserved sessions yet",
       "emptyBody": "When a parent books one of your available hours, the session shows up here.",
       "emptyAction": "Set your availability",
+      "pastEmptyTitle": "No past sessions yet",
+      "pastEmptyBody": "Sessions you have had in the last 4 weeks show up here.",
       "back": "Back to reserved sessions",
       "detailTitle": "Session details",
       "summary": "Session summary",
