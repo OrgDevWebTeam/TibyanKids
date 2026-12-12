@@ -67,8 +67,18 @@ export function mergeFamily(answers: ChildAnswers[]): FamilySessions | undefined
   };
 }
 
-/** A lesson with the next day it falls on, in its own time zone. */
-export type UpcomingLesson = { booking: Booking; day: CalendarDay };
+/** A lesson with the next day it falls on, in its own time zone, and the minutes until then. */
+export type UpcomingLesson = { booking: Booking; day: CalendarDay; until: number };
+
+/**
+ * Parents may cancel a lesson until 24 hours before it starts (Figma "Parent Dashboard", 14 ·
+ * Sessions: "Free cancellation up to 24 hours before", and Cancel disabled within 24 h).
+ */
+export const CANCEL_CLOSES_MINUTES = 24 * 60;
+
+/** Whether the lesson can still be cancelled. */
+export const canCancel = (lesson: Pick<UpcomingLesson, "until">) =>
+  lesson.until >= CANCEL_CLOSES_MINUTES;
 
 /** The lessons by the next date they fall on, soonest first. */
 export function upcomingFirst(bookings: Booking[], now: Date): UpcomingLesson[] {
@@ -82,8 +92,7 @@ export function upcomingFirst(bookings: Booking[], now: Date): UpcomingLesson[] 
       );
       return { booking, day, until };
     })
-    .sort((a, b) => a.until - b.until)
-    .map(({ booking, day }) => ({ booking, day }));
+    .sort((a, b) => a.until - b.until);
 }
 
 /** The teachers by their soonest free time; those with none come last, by name. */

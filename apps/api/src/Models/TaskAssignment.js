@@ -33,6 +33,12 @@ const taskAssignmentSchema = new mongoose.Schema(
     // Why selectTask chose it (ADR-0008), kept so a parent or reviewer can see the reason
     reasonRule: { type: String, immutable: true },
 
+    sourceWeeklyInsightId: {
+      type: mongoose.Schema.Types.ObjectId,
+      ref: "WeeklyInsight",
+      immutable: true,
+    },
+
     assignedAt: { type: Date, default: Date.now, immutable: true },
 
     // Set from assignedAt by the rules file. Never sent by a client.
@@ -57,6 +63,16 @@ taskAssignmentSchema.index({ familyId: 1, childId: 1, completedAt: 1, expiresAt:
 taskAssignmentSchema.index(
   { childId: 1, sourceProgressId: 1 },
   { unique: true, partialFilterExpression: { sourceProgressId: { $exists: true } } },
+);
+
+taskAssignmentSchema.index(
+  { childId: 1, sourceWeeklyInsightId: 1, taskId: 1 },
+  {
+    unique: true,
+    partialFilterExpression: {
+      sourceWeeklyInsightId: { $exists: true },
+    },
+  },
 );
 
 const TaskAssignment = mongoose.model("TaskAssignment", taskAssignmentSchema);

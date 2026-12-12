@@ -217,14 +217,25 @@
     "intro": "About a minute. You can edit everything later.",
     "details": "Child details",
     "photo": {
-      "heading": "Profile picture",
-      "intro": "Optional. Only the parent account can add or change your child’s photo.",
-      "title": "Child’s photo",
+      "heading": "Photo",
+      "optional": "Optional",
       "empty": "JPG or PNG, up to 5 MB. Only you can add or change it.",
       "added": "Photo added. Only you can change or remove it.",
       "upload": "Upload photo",
+      "add": "Add photo",
       "change": "Change photo",
-      "wrongFile": "Choose a JPG or PNG photo up to 5 MB."
+      "save": "Save photo",
+      "wrongFile": "Choose a JPG or PNG photo up to 5 MB.",
+      "saveFailed": "We could not save the photo. Please try again.",
+      "notSaved": "We could not save the photo. You can add it from your child’s profile.",
+      "remove": "Remove picture",
+      "close": "Close",
+      "removeTitle": "Remove {child}’s picture?",
+      "removeBody": "Their profile will show their first initial instead. You can add a new picture any time.",
+      "removeBodyHer": "Her profile will show her first initial instead. You can add a new picture any time.",
+      "removeBodyHim": "His profile will show his first initial instead. You can add a new picture any time.",
+      "keep": "Keep picture",
+      "removeFailed": "We could not remove the picture. Please try again."
     },
     "nameLabel": "Name",
     "nicknameLabel": "Nickname (optional)",
@@ -403,7 +414,7 @@
       "quran": "Quran",
       "arabic": "Arabic",
       "character": "Manners",
-      "future_skills": "Future skills"
+      "future_skills": "Stories"
     },
     "loop": {
       "title": "How a family task works",
@@ -478,6 +489,27 @@
     "allTasks": "All tasks",
     "allCaughtUp": "Nothing is waiting for you right now.",
     "gathering": "Gathering this week’s insight…",
+    "insight": {
+      "title": "This week’s insight",
+      "ready": "Weekly review ready · 4 min",
+      "fullReport": "Full report",
+      "nextGoals": "Next goals",
+      "review": "Review this week · 4 min"
+    },
+    "deleteProfile": {
+      "heading": "Delete profile",
+      "body": "Permanently removes {child}’s progress, reports and Quran recordings. This can’t be undone.",
+      "title": "Delete {child}’s profile?",
+      "lead": "This permanently removes:",
+      "growth": "Growth history and weekly reports",
+      "tasks": "Family task observations",
+      "quran": "Quran recordings and teacher feedback",
+      "typeName": "Type {name} to confirm",
+      "understand": "I understand this can’t be undone",
+      "keep": "Keep profile",
+      "confirm": "Delete forever",
+      "failed": "We could not delete this profile. Please try again."
+    },
     "empty": {
       "title": "Let’s add your first child",
       "body": "Their dashboard appears here: today’s priorities, growth and Quran progress.",
@@ -492,8 +524,6 @@
       "edit": "Edit profile information",
       "editing": "Editing",
       "saved": "Changes saved",
-      "picture": "Profile picture",
-      "noPhoto": "Initial shown · no photo yet",
       "name": "Name",
       "nickname": "Nickname",
       "dateOfBirth": "Date of birth",
@@ -534,6 +564,10 @@
     "forChild": "For {child}",
     "join": "Join this session",
     "cancel": "Cancel session",
+    "cancelFree": "Free cancellation up to 24 hours before.",
+    "cancelClosed": "Cancellation closes 24 hours before the session.",
+    "cancelledTag": "Cancelled",
+    "bookAgain": "Book again",
     "teacherFallback": "Teacher",
     "oneToOne": {
       "title": "One-to-one sessions",
@@ -545,12 +579,20 @@
     },
     "cancelDialog": {
       "title": "Cancel this session?",
-      "body": "{child}’s weekly session with {teacher} on {weekday} at {time} will stop. You can book another time whenever you like.",
-      "keep": "Keep it",
+      "teacher": "Teacher",
+      "child": "For",
+      "when": "When",
+      "whenValue": "{day} · {time}",
+      "note": "Sessions can be cancelled up to 24 hours before they start. We’ll let {teacher} and {child} know, and the time opens up again.",
       "confirm": "Cancel session",
-      "cancelling": "Cancelling…",
-      "failed": "We could not cancel this session. Please try again.",
-      "done": "Session cancelled"
+      "keep": "Keep session",
+      "failedTitle": "We couldn’t cancel this session",
+      "failedBody": "Something went wrong on our side. Your session is still booked. Please try again.",
+      "tryAgain": "Try again",
+      "close": "Close",
+      "doneTitle": "Session cancelled",
+      "doneBody": "We let {teacher} and {child} know. {when} is free again.",
+      "doneWhen": "{day}, {time}"
     },
     "booked": "Session booked",
     "book": {
@@ -573,7 +615,16 @@
       "back": "Back to teachers",
       "pickAnother": "Pick another time",
       "availability": "Availability this week",
-      "availabilityNote": "For reference only. To book, tap Book or Pick another time."
+      "availabilityNote": "For reference only. To book, tap Book or Pick another time.",
+      "background": "Background",
+      "experience": "Teaching experience",
+      "qualifications": "Qualifications",
+      "present": "Present",
+      "nationality": "Nationality: {country}"
+    },
+    "subjects": {
+      "quran": "Quran",
+      "arabic": "Arabic"
     },
     "confirm": {
       "title": "Confirm your booking",
@@ -769,7 +820,7 @@
     "domains": {
       "character": "Manners",
       "arabic": "Arabic",
-      "future_skills": "Future skills",
+      "future_skills": "Stories",
       "faith": "Faith"
     },
     "chips": {
@@ -877,11 +928,11 @@
     "correct": "Masha’Allah! Beautiful recitation",
     "nextIn": "Next ayah in {count}…",
     "nextAyah": "Next ayah",
-    "incorrect": "Almost! Let’s practise the word in yellow.",
+    "incorrect": "Good try! Let’s practise the word in yellow.",
     "recordAgain": "Record again",
-    "notClear": "I couldn’t hear you clearly. Find a quiet spot and read a little louder.",
+    "notClear": "We couldn’t hear a clear voice. Let’s move closer to the microphone and record again, calmly.",
     "waitingTeacher": "Waiting for the teacher",
-    "teacherWillListen": "Your teacher will listen to this one",
+    "teacherWillListen": "Blessed effort! Your teacher will listen to this one",
     "oneMinute": "1 minute left. Let’s finish this ayah!",
     "greatWork": "Great work today!",
     "ayatCompleted": "Ayahs completed",

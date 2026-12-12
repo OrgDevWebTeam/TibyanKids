@@ -94,13 +94,22 @@ export async function listInsightWeeks(
  * read and written in UTC: it stays the same day in every time zone.
  */
 export function formatDay(locale: Locale, day: string): string {
+  return dayText(locale, day, { year: "numeric" });
+}
+
+/** The insight card's week: "16 Nov–22 Nov" ("16 نوفمبر–22 نوفمبر"). */
+export function formatWeek(locale: Locale, week: { from: string; to: string }): string {
+  return `${dayText(locale, week.from)}–${dayText(locale, week.to)}`;
+}
+
+function dayText(locale: Locale, day: string, options: Intl.DateTimeFormatOptions = {}): string {
   const date = new Date(`${day}T00:00:00Z`);
   return locale === "en"
     ? new Intl.DateTimeFormat("en-GB", {
         day: "numeric",
         month: "short",
-        year: "numeric",
         timeZone: "UTC",
+        ...options,
       }).format(date)
-    : formatDate(locale, date, { day: "numeric", month: "long", year: "numeric", timeZone: "UTC" });
+    : formatDate(locale, date, { day: "numeric", month: "long", timeZone: "UTC", ...options });
 }

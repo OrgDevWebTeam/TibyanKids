@@ -21,13 +21,19 @@ export async function listChildren(req, res) {
   const children = await Child.find({
     familyId: req.family._id,
     status: { $ne: "archived" },
-  }).sort({ createdAt: -1 });
+  })
+    .select("+photoKey")
+    .sort({ createdAt: -1 });
 
-  res.status(200).json({ status: "success", count: children.length, children });
+  res.status(200).json({
+    status: "success",
+    count: children.length,
+    children,
+  });
 }
 
 export async function getChild(req, res) {
-  const child = await findMyChild(req);
+  const child = await findMyChild(req, { includePhoto: true });
 
   if (!child) {
     return res.status(404).json({ status: "fail", message: "Child not found" });
@@ -37,8 +43,7 @@ export async function getChild(req, res) {
 }
 
 export async function updateChild(req, res) {
-  const child = await findMyChild(req);
-
+  const child = await findMyChild(req, { includePhoto: true });
   if (!child) {
     return res.status(404).json({ message: "Child not found" });
   }

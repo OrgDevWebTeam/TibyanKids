@@ -151,7 +151,8 @@ function Choice({
         onChange={() => onChange?.(value)}
         className="peer sr-only"
       />
-      {/* Option: 44px, 1px border/default; chosen, the selected border and a check. */}
+      {/* Option: 44px, 1px border/default; on hover ghostHover and border/strong; pressed, a 2px
+          selected border on secondaryPressed; chosen, the selected border and a check. */}
       <span
         className={[
           "inline-flex min-h-11 items-center gap-2 rounded-full border px-4 leading-6 font-bold",
@@ -160,7 +161,9 @@ function Choice({
           checked
             ? "border-primary bg-secondary text-on-secondary ring-1 ring-primary"
             : "border-[var(--tibyan-border)] bg-surface text-ink",
-          disabled ? "" : "cursor-pointer hover:border-control-hover",
+          disabled ? "" : "cursor-pointer active:border-primary active:bg-secondary-hover",
+          disabled ? "" : "active:ring-1 active:ring-primary",
+          disabled || checked ? "" : "hover:border-control hover:bg-background",
         ].join(" ")}
       >
         <Icon className={`size-5 ${checked ? "" : "text-ink-muted"}`} />

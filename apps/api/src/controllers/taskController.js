@@ -5,8 +5,7 @@ import { listTasks, observeTask, reflectOnTask } from "../tasks/taskService.js";
 import AppError from "../utils/AppError.js";
 import { auditIfOtherFamily } from "../utils/auditCrossFamily.js";
 import { findMyChild } from "../utils/findMyChild.js";
-import { tasksQuery } from "../validations/taskValidation.js";
-
+import { childTasksQuery, tasksQuery } from "../validations/taskValidation.js";
 // The family loop endpoints (FR-FAM-001 to FR-FAM-003, API-005). Each action exists twice:
 // under the child (/children/:id/tasks/...) and as the CRS paths (/tasks/...). Both end in the
 // same service functions, so they behave the same.
@@ -53,8 +52,8 @@ async function childOfAssignment(req) {
   return child;
 }
 
-async function sendTasks(res, child) {
-  const tasks = await listTasks(child);
+async function sendTasks(res, child, week) {
+  const tasks = await listTasks(child, { week });
   res.json({ status: "success", count: tasks.length, tasks });
 }
 
@@ -106,7 +105,10 @@ const reflectionInput = (req, child) => ({
 
 // Under the child: /children/:id/tasks...
 export async function listChildTasks(req, res) {
-  await sendTasks(res, await childOfUrl(req));
+  const query = childTasksQuery.safeParse(req.query);
+  if (!query.success) return invalidInput(res, query.error.issues);
+
+  await sendTasks(res, await childOfUrl(req), query.data.week);
 }
 
 export async function observeChildTask(req, res) {
@@ -123,7 +125,8 @@ export async function reflectChildTask(req, res) {
 export async function listFamilyTasks(req, res) {
   const query = tasksQuery.safeParse(req.query);
   if (!query.success) return invalidInput(res, query.error.issues);
-  await sendTasks(res, await childById(req, query.data.childId));
+
+  await sendTasks(res, await childById(req, query.data.childId), query.data.week);
 }
 
 export async function observeTaskById(req, res) {

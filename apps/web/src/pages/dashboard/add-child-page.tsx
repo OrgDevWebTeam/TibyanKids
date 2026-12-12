@@ -21,8 +21,9 @@ import { useDashboard } from "./dashboard-context";
 
 // Add Child (Figma "Parent Dashboard", section 6; O01): the profile picture, which only the parent
 // adds; the name and nickname; the date of birth and gender. Children need no email or phone
-// number (privacy rules). The name, date of birth, nickname and gender are sent
-// (POST /api/v1/children). The photo is not sent yet (PUT /children/:id/photo is still to wire).
+// number (privacy rules). The details are sent first (POST /api/v1/children). The photo follows once
+// the family's consent is recorded for the new child (PUT /children/:id/photo): a family that did
+// not accept has no photo to choose ("Consent rejected", in the design).
 
 const FOCUS_RING =
   "focus-visible:outline-3 focus-visible:outline-offset-2 focus-visible:outline-focus";
@@ -30,7 +31,9 @@ const FOCUS_RING =
 export function Component() {
   const { dict, locale } = useI18n();
   const t = dict.addChild;
-  const { kids, selectChild } = useDashboard();
+  const { kids, selectChild, consent, photos } = useDashboard();
+  const [photo, setPhoto] = useState<File>();
+  const canAddPhoto = consent.state.status === "ready" && consent.state.choice.state === "accepted";
   const navigate = useNavigate();
   const revalidator = useRevalidator();
   const [values, setValues] = useState<ChildFormValues>(EMPTY_CHILD_FORM);
@@ -66,6 +69,7 @@ export function Component() {
     const result = await createChild(session.token, toNewChild(values));
     if (!result.ok) return setState("failed");
 
+    if (photo && canAddPhoto) photos.saveWhenActive(result.data.id, photo);
     // The new child joins the sidebar, chosen, and the dashboard opens on them.
     await revalidator.revalidate();
     selectChild(result.data.id);
@@ -102,17 +106,12 @@ export function Component() {
         </h2>
         {state === "failed" && <AlertBanner tone="danger">{t.saveFailed}</AlertBanner>}
 
-        <section aria-labelledby="child-photo" className="flex flex-col gap-4">
-          <div className="flex flex-col gap-1">
-            <h3 id="child-photo" className="leading-6 font-bold text-ink">
-              {t.photo.heading}
-            </h3>
-            <p className="text-caption text-ink-muted">{t.photo.intro}</p>
-          </div>
-          <ChildPhotoField text={t.photo} />
-        </section>
-
-        <hr className="border-line" />
+        {canAddPhoto && (
+          <>
+            <ChildPhotoField text={t.photo} onChoose={setPhoto} />
+            <hr className="border-line" />
+          </>
+        )}
 
         <div className="grid gap-4 sm:grid-cols-2">
           <TextField

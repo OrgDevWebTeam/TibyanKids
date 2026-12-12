@@ -3,6 +3,7 @@ import { type ChildDetails } from "./children-api";
 import {
   childAge,
   childChanges,
+  confirmsName,
   EMPTY_CHILD_FORM,
   sortByAge,
   toChildForm,
@@ -132,5 +133,18 @@ describe("childChanges", () => {
   it("sends nothing when nothing changed", () => {
     const saved = child({});
     expect(childChanges(saved, toChildForm(saved))).toEqual({});
+  });
+});
+
+describe("confirmsName", () => {
+  it("takes the child's name in any case, with spaces around it", () => {
+    expect(confirmsName(" LAYLA ", "Layla")).toBe(true);
+    expect(confirmsName("ليلى", "ليلى")).toBe(true);
+  });
+
+  it("refuses another name, or none", () => {
+    expect(confirmsName("Lay", "Layla")).toBe(false);
+    expect(confirmsName("", "Layla")).toBe(false);
+    expect(confirmsName(" ", " ")).toBe(false);
   });
 });

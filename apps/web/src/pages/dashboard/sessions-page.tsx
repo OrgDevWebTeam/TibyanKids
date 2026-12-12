@@ -2,13 +2,14 @@ import { AlertBanner, Button, Skeleton, buttonClasses } from "@tibyan/ui";
 import { useEffect, useRef, useState } from "react";
 import { Link, useLocation } from "react-router";
 import { PageTitle } from "@/components/page-title";
-import { CancelSessionDialog } from "@/features/sessions/cancel-session-dialog";
-import { upcomingFirst } from "@/features/sessions/family-sessions";
+import { type UpcomingLesson, canCancel, upcomingFirst } from "@/features/sessions/family-sessions";
 import { SessionCard } from "@/features/sessions/session-card";
+import { fill, formatTime, isolate, shortDay } from "@/features/sessions/session-format";
 import { VideoIcon } from "@/features/sessions/session-icons";
-import { type Booking } from "@/features/sessions/sessions-api";
 import { useFamilySessions } from "@/features/sessions/use-family-sessions";
+import { toMinute } from "@/features/sessions/weekly-time";
 import { useI18n } from "@/i18n/locale-data";
+import { CancelSession } from "./cancel-session";
 import { useDashboard } from "./dashboard-context";
 
 // Sessions (Figma "Parent Dashboard", section 14: Overview (Upcoming), FE-09): the family's
@@ -26,10 +27,12 @@ export function Component() {
   const t = dict.sessions;
   const { kids } = useDashboard();
   const { state, reload, cancel } = useFamilySessions(kids);
-  const [cancelling, setCancelling] = useState<Booking>();
+  const [cancelling, setCancelling] = useState<UpcomingLesson>();
+  // Cancelled on this visit: the card stays, marked Cancelled with Book again, under the alert.
+  const [cancelled, setCancelled] = useState<UpcomingLesson[]>([]);
   // Booking ends here (Book a one-to-one session sends `booked`): screen readers hear it.
   const booked = (useLocation().state as { booked?: boolean } | null)?.booked === true;
-  const [announcement, setAnnouncement] = useState(booked ? t.booked : "");
+  const announcement = booked ? t.booked : "";
   // A cancelled session's card leaves the page with its button: focus goes to the list instead,
   // once the dialog has closed (its own effect runs first and gives focus back to the button).
   const listHeading = useRef<HTMLHeadingElement>(null);
@@ -45,6 +48,19 @@ export function Component() {
     (state.status === "ready" &&
       state.family.teachers.find((teacher) => teacher.id === teacherId)?.name) ||
     t.teacherFallback;
+
+  const lastCancelled = cancelled[0];
+  // Active lessons and the ones cancelled here, by when they fall, soonest first.
+  const lessons =
+    state.status === "ready"
+      ? [
+          ...upcomingFirst(state.family.bookings, new Date()).map((lesson) => ({
+            ...lesson,
+            cancelled: false,
+          })),
+          ...cancelled.map((lesson) => ({ ...lesson, cancelled: true })),
+        ].sort((a, b) => a.until - b.until)
+      : [];
 
   return (
     <>
@@ -62,6 +78,21 @@ export function Component() {
           {t.bookOneToOne}
         </Link>
       </header>
+
+      {/* Alert · Session cancelled (success), between the header and the tabs. The design's "View
+          receipt" link is left out: sessions have no receipt yet. */}
+      {lastCancelled && (
+        <AlertBanner tone="success" title={t.cancelDialog.doneTitle}>
+          {fill(t.cancelDialog.doneBody, {
+            teacher: isolate(teacherName(lastCancelled.booking.teacherId)),
+            child: isolate(childName(lastCancelled.booking.childId)),
+            when: fill(t.cancelDialog.doneWhen, {
+              day: shortDay(locale, lastCancelled.day),
+              time: formatTime(locale, toMinute(lastCancelled.booking.start)),
+            }),
+          })}
+        </AlertBanner>
+      )}
 
       {/* Tabs: Upcoming (this page) and Past sessions, which comes with its API. */}
       <nav aria-label={t.tabsLabel} className="border-b border-line">
@@ -123,22 +154,33 @@ export function Component() {
             </AlertBanner>
           )}
 
-          {state.status === "ready" && state.family.bookings.length === 0 && (
+          {state.status === "ready" && lessons.length === 0 && (
             <p className="text-sm leading-[22px] font-medium text-ink-muted">{t.noSessions}</p>
           )}
 
-          {state.status === "ready" && state.family.bookings.length > 0 && (
+          {state.status === "ready" && lessons.length > 0 && (
             <ul className="flex flex-col gap-4">
-              {upcomingFirst(state.family.bookings, new Date()).map(({ booking, day }) => (
+              {lessons.map((lesson) => (
                 <SessionCard
-                  key={booking.id}
+                  key={lesson.booking.id}
                   t={t}
                   locale={locale}
-                  booking={booking}
-                  day={day}
-                  teacherName={teacherName(booking.teacherId)}
-                  childName={childName(booking.childId)}
-                  onCancel={setCancelling}
+                  booking={lesson.booking}
+                  day={lesson.day}
+                  teacherName={teacherName(lesson.booking.teacherId)}
+                  childName={childName(lesson.booking.childId)}
+                  canCancel={canCancel(lesson)}
+                  onCancel={() => setCancelling(lesson)}
+                  bookAgain={
+                    lesson.cancelled ? (
+                      <Link
+                        to={`/${locale}/dashboard/sessions/book`}
+                        className={buttonClasses("secondary", "md", true)}
+                      >
+                        {t.bookAgain}
+                      </Link>
+                    ) : undefined
+                  }
                 />
               ))}
             </ul>
@@ -181,15 +223,16 @@ export function Component() {
         </div>
       </div>
 
-      <CancelSessionDialog
-        booking={cancelling}
-        teacherName={teacherName(cancelling?.teacherId)}
-        childName={cancelling ? childName(cancelling.childId) : ""}
+      <CancelSession
+        lesson={cancelling}
+        teacherName={teacherName(cancelling?.booking.teacherId)}
+        childName={cancelling ? childName(cancelling.booking.childId) : ""}
         onCancel={cancel}
-        onClose={(cancelled) => {
+        onClose={(done) => {
+          const lesson = cancelling;
           setCancelling(undefined);
-          if (!cancelled) return;
-          setAnnouncement(t.cancelDialog.done);
+          if (!done || !lesson) return;
+          setCancelled((current) => [lesson, ...current]);
           setFocusList(true);
         }}
       />
