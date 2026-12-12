@@ -209,6 +209,69 @@ export async function assignTaskForProgress(progress, { session } = {}) {
   return assignTask(child, { sourceProgressId: progress._id, session });
 }
 
+export async function assignWeeklyTask(child, report, recommendation) {
+  const scope = {
+    childId: child._id,
+    familyId: child.familyId,
+    taskId: recommendation.contentId,
+  };
+
+  const source = {
+    ...scope,
+    sourceWeeklyInsightId: report._id,
+  };
+
+  const existing = await TaskAssignment.findOne(source);
+
+  if (existing) {
+    return { assignment: existing, duplicate: true };
+  }
+
+  const task = await Content.findOne({
+    _id: recommendation.contentId,
+    type: "task",
+    status: "published",
+    ageBand: child.ageBand,
+    reviewedBy: { $exists: true, $ne: null },
+    approvedAt: { $lte: new Date() },
+  });
+
+  if (!task || !eligibleForChild(task, child)) {
+    throw new AppError(409, "Recommended task is no longer available");
+  }
+
+  const alreadyOpen = await TaskAssignment.findOne({
+    ...scope,
+    completedAt: null,
+    expiresAt: { $gt: new Date() },
+  });
+
+  if (alreadyOpen) {
+    return { assignment: alreadyOpen, duplicate: true };
+  }
+
+  if (!(await hasRoomForAnotherTask(child))) {
+    throw new AppError(409, "Maximum pending family tasks reached");
+  }
+
+  try {
+    const assignment = await TaskAssignment.create({
+      ...source,
+      reasonRule: recommendation.reasonRule,
+    });
+
+    return { assignment, duplicate: false };
+  } catch (error) {
+    if (error.code !== 11000) throw error;
+
+    const repeated = await TaskAssignment.findOne(source);
+
+    if (!repeated) throw error;
+
+    return { assignment: repeated, duplicate: true };
+  }
+}
+
 /** The child's tasks, newest first, each with its status and what was said about it. */
 export async function listTasks(child) {
   const assignments = await TaskAssignment.find({ childId: child._id, familyId: child.familyId })
