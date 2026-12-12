@@ -1,6 +1,7 @@
 // The family loop (FR-FAM-001 to FR-FAM-003): a task is assigned to a child, a parent observes it,
 // the child reflects on it. The rules are in familyLoopRules.js, the choice of task is in
 // selectTask.js (ADR-0008). This file is the only place that touches the database for it.
+
 import AppError from "../utils/AppError.js";
 import Child from "../Models/Child.js";
 import { inTransaction } from "../utils/inTransaction.js";
@@ -273,11 +274,32 @@ export async function assignWeeklyTask(child, report, recommendation) {
 }
 
 /** The child's tasks, newest first, each with its status and what was said about it. */
-export async function listTasks(child) {
-  const assignments = await TaskAssignment.find({ childId: child._id, familyId: child.familyId })
-    .sort({ assignedAt: -1 })
-    .limit(50)
-    .lean();
+export async function listTasks(child, { week } = {}) {
+  const filter = {
+    childId: child._id,
+    familyId: child.familyId,
+  };
+
+  if (week) {
+    const { weekOf, weekRange } = await import("../summaries/weeks.js");
+
+    const period = weekOf(week);
+    const range = weekRange(period.from);
+
+    filter.assignedAt = {
+      $gte: range.from,
+      $lt: range.to,
+    };
+  }
+
+  const query = TaskAssignment.find(filter).sort({ assignedAt: -1 });
+
+  if (!week) {
+    query.limit(50);
+  }
+
+  const assignments = await query.lean();
+
   if (assignments.length === 0) return [];
 
   const ids = assignments.map((a) => a._id);

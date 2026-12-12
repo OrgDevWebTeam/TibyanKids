@@ -1,3 +1,4 @@
+import TaskAssignment from "../../src/Models/TaskAssignment.js";
 import { describe, it, before, after } from "node:test";
 import assert from "node:assert/strict";
 import mongoose from "mongoose";
@@ -190,5 +191,95 @@ describe("family loop endpoints (FR-FAM-001 to FR-FAM-003, API-005)", () => {
     const otherChild = await createChild(other.token);
     const res = await observe(other.token, second._id, { status: "independent" }, otherChild._id);
     assert.equal(res.status, 404);
+  });
+
+  it("filters assignments by the selected calendar week", async () => {
+    const { weekOf, weekRange } = await import("../../src/summaries/weeks.js");
+
+    const selectedWeek = weekOf("2026-11-18");
+    const range = weekRange(selectedWeek.from);
+
+    const assignments = [];
+
+    try {
+      for (const assignedAt of [
+        new Date(range.from.getTime() - 1),
+        range.from,
+        new Date(range.to.getTime() - 1),
+        range.to,
+      ]) {
+        assignments.push(
+          await TaskAssignment.create({
+            familyId: first.familyId,
+            childId: child._id,
+            taskId: first.taskId,
+            assignedAt,
+          }),
+        );
+      }
+
+      const res = await api(`/children/${child._id}/tasks?week=2026-11-18`, { token: owner.token });
+
+      assert.equal(res.status, 200);
+      assert.equal(res.json.count, 2);
+
+      assert.deepEqual(
+        res.json.tasks.map((task) => task.id),
+        [String(assignments[2]._id), String(assignments[1]._id)],
+      );
+
+      const equivalent = await api(`/tasks?childId=${child._id}&week=${selectedWeek.from}`, {
+        token: owner.token,
+      });
+
+      assert.equal(equivalent.status, 200);
+      assert.deepEqual(equivalent.json.tasks, res.json.tasks);
+    } finally {
+      await TaskAssignment.deleteMany({
+        _id: { $in: assignments.map((assignment) => assignment._id) },
+      });
+    }
+  });
+
+  it("returns an empty list for a week without assignments", async () => {
+    const res = await api(`/children/${child._id}/tasks?week=2020-01-05`, { token: owner.token });
+
+    assert.equal(res.status, 200);
+    assert.equal(res.json.count, 0);
+    assert.deepEqual(res.json.tasks, []);
+  });
+
+  it("rejects invalid week dates on both task endpoints", async () => {
+    for (const week of ["invalid", "2026-02-30", "2026-13-01"]) {
+      const childRes = await api(`/children/${child._id}/tasks?week=${week}`, {
+        token: owner.token,
+      });
+
+      const familyRes = await api(`/tasks?childId=${child._id}&week=${week}`, {
+        token: owner.token,
+      });
+
+      assert.equal(childRes.status, 400);
+      assert.equal(familyRes.status, 400);
+    }
+  });
+
+  it("protects weekly tasks from cross-family access", async () => {
+    const res = await api(`/children/${child._id}/tasks?week=2026-11-15`, { token: other.token });
+
+    assert.equal(res.status, 404);
+
+    const equivalent = await api(`/tasks?childId=${child._id}&week=2026-11-15`, {
+      token: other.token,
+    });
+
+    assert.equal(equivalent.status, 404);
+  });
+
+  it("preserves the existing unfiltered task list", async () => {
+    const res = await tasks(owner.token);
+
+    assert.equal(res.status, 200);
+    assert.equal(res.json.count, 2);
   });
 });
