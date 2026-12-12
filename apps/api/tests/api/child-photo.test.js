@@ -145,6 +145,39 @@ describe("a child's profile picture", () => {
     assert.equal((await photo("GET")).status, 404);
   });
 
+  it("preserves the selected avatar when consent is withdrawn", async () => {
+    const selected = await api(`/children/${child.id}`, {
+      method: "PATCH",
+      token: parent.token,
+      body: { avatarId: "girl-34" },
+    });
+
+    assert.equal(selected.status, 200);
+    assert.equal(selected.json.child.avatarId, "girl-34");
+
+    assert.equal((await upload()).status, 200);
+    assert.equal((await consent("withdrawn")).status, 201);
+
+    assert.deepEqual(await savedFiles(), []);
+    assert.equal((await photo("GET")).status, 404);
+
+    const res = await api(`/children/${child.id}`, {
+      token: parent.token,
+    });
+
+    assert.equal(res.status, 200);
+    assert.equal(res.json.child.avatarId, "girl-34");
+
+    const updated = await api(`/children/${child.id}`, {
+      method: "PATCH",
+      token: parent.token,
+      body: { avatarId: "girl-38" },
+    });
+
+    assert.equal(updated.status, 200);
+    assert.equal(updated.json.child.avatarId, "girl-38");
+  });
+
   it("deletes it when the child is archived", async () => {
     await upload();
 

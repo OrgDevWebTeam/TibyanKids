@@ -29,3 +29,16 @@ export const CHILD_PHOTO_MAX_BYTES = 500 * 1024;
 export const CHILD_PHOTO_MAX_UPLOAD_BYTES = 8 * 1024 * 1024;
 
 export const GENDERS = ["male", "female"];
+
+export const CHILD_AVATAR_IDS = Object.freeze([
+  "girl-34",
+  "girl-38",
+  "girl-17",
+  "girl-40",
+  "girl-33",
+  "boy-11",
+  "boy-12",
+  "boy-18",
+  "boy-20",
+  "boy-19",
+]);
