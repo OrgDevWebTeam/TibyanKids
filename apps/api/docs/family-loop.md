@@ -64,11 +64,28 @@ Every action exists on two paths that behave the same, because both end in the s
 | Observe a task       | `POST /children/:id/tasks/:assignmentId/observe` | `POST /tasks/:assignmentId/observe` |
 | Reflect on a task    | `POST /children/:id/tasks/:assignmentId/reflect` | `POST /tasks/:assignmentId/reflect` |
 
-On the CRS paths the child is worked out from the task itself, and only if that task belongs to the parent's family. `GET /tasks` needs `?childId=` and accepts nothing else.
+On the CRS paths the child is worked out from the task itself, and only if that task belongs to the parent's family. `GET /tasks` requires `childId` and accepts an optional `week` parameter.
 
 ### List: `GET /api/v1/children/:id/tasks` or `GET /api/v1/tasks?childId=...`
 
-The child's tasks, newest first (the last 50).
+The child's tasks, newest first (the last 50 by default).
+
+#### Optional weekly filtering
+
+Both task-list endpoints support an optional `week` query parameter in YYYY-MM-DD format.
+
+- `GET /api/v1/children/:id/tasks?week=2026-12-06`
+- `GET /api/v1/tasks?childId=<childId>&week=2026-12-06`
+
+The supplied date is normalized to its calendar week.
+
+- Week boundaries use the configured family timezone.
+- Filtering is based on `assignedAt`.
+- The start boundary is inclusive and the end is exclusive.
+- Invalid dates return 400.
+- Family ownership restrictions remain unchanged.
+- Weeks without assignments return an empty list.
+- Without `week`, the latest 50 assignments are returned.
 
 ```json
 {

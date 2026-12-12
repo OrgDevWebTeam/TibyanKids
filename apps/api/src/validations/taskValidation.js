@@ -6,8 +6,7 @@ import {
 } from "../tasks/familyLoopRules.js";
 import { objectId, oneOf, text } from "./helpers.js";
 
-// A parent's observation of a task (FR-FAM-002). Only these three fields are accepted: a client
-// can never choose the child, the family, the result or the weight of the evidence.
+// A parent's observation of a task.
 export const observeTaskSchema = z
   .object({
     status: oneOf("Status", OBSERVATION_STATUSES),
@@ -18,9 +17,7 @@ export const observeTaskSchema = z
         `Note must be at most ${FAMILY_LOOP_RULES.NOTE_MAX_LENGTH} characters`,
       )
       .optional()
-      // A note with only spaces is no note
       .transform((note) => note || undefined),
-    // Made by the app for each observation, so a repeated request is the same observation
     clientObservationId: text("clientObservationId")
       .trim()
       .min(1, "clientObservationId cannot be empty")
@@ -29,12 +26,25 @@ export const observeTaskSchema = z
   })
   .strict();
 
-// The child's reflection (FR-FAM-003): one of the fixed choices, never free text
+// The child's reflection.
 export const reflectTaskSchema = z
   .object({
     choice: oneOf("Choice", REFLECTION_CHOICES),
   })
   .strict();
 
-// GET /tasks: whose tasks. The child is required, and nothing else is accepted.
-export const tasksQuery = z.object({ childId: objectId("childId") }).strict();
+// Optional weekly filtering.
+const weekDate = z.iso.date().optional();
+
+export const childTasksQuery = z
+  .object({
+    week: weekDate,
+  })
+  .strict();
+
+export const tasksQuery = z
+  .object({
+    childId: objectId("childId"),
+    week: weekDate,
+  })
+  .strict();
