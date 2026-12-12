@@ -4,8 +4,17 @@ import authorize from "../middlewares/authorize.js";
 import loadFamily from "../middlewares/loadFamily.js";
 import validate from "../middlewares/validate.js";
 import { apiLimiter, loginLimiter } from "../middlewares/rateLimiter.js";
-import { deleteFamilySchema } from "../validations/familyValidation.js";
+import {
+  deleteFamilySchema,
+  familyAccountSchema,
+  familyNotificationsSchema,
+} from "../validations/familyValidation.js";
 import { exportFamilyData, deleteFamily } from "../controllers/familyDataController.js";
+import {
+  getMyAccount,
+  saveMyAccount,
+  saveMyNotifications,
+} from "../controllers/familySettingsController.js";
 
 const router = Router();
 router.use(apiLimiter);
@@ -13,6 +22,11 @@ router.use(apiLimiter);
 // The parent's own family only: "me" is the family loadFamily finds for the signed-in parent.
 // No route takes a family id, so none can reach another family (SEC-002).
 router.use(authenticate, authorize("parent"), loadFamily);
+
+// The parent's settings (FE-08): their account, and which notices they get
+router.get("/me", getMyAccount);
+router.patch("/me", validate(familyAccountSchema), saveMyAccount);
+router.patch("/me/notifications", validate(familyNotificationsSchema), saveMyNotifications);
 
 // BE-13: all the family's data as one file. Audited (family.data_exported).
 router.get("/me/export", exportFamilyData);

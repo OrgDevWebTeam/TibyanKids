@@ -1,6 +1,8 @@
 export const DOMAINS = ["faith", "quran", "arabic", "character", "future_skills"];
 export const AGE_BANDS = ["6-8", "9-11", "12-14"];
 export const LANGUAGES = ["ar", "en"];
+// The look of the web app, saved per user so it is the same on every device
+export const THEMES = ["light", "dark"];
 export const ROLES = [
   "child",
   "parent",

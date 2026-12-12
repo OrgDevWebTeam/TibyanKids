@@ -5,6 +5,7 @@ import {
   loginSchema,
   verifyEmailCodeSchema,
   changeEmailSchema,
+  changePasswordSchema,
 } from "../validations/authValidation.js";
 import {
   registerParent,
@@ -12,6 +13,7 @@ import {
   verifyEmailCode,
   resendVerification,
   changeEmail,
+  changePassword,
 } from "../controllers/authController.js";
 import authenticate from "../middlewares/authenticate.js";
 import { authLimiter, loginLimiter, emailChangeLimiter } from "../middlewares/rateLimiter.js";
@@ -35,6 +37,14 @@ router.patch(
   emailChangeLimiter,
   validate(changeEmailSchema),
   changeEmail,
+);
+// loginLimiter counts the wrong passwords, so an open session cannot be used to guess the password
+router.patch(
+  "/password",
+  loginLimiter,
+  authenticate,
+  validate(changePasswordSchema),
+  changePassword,
 );
 
 export default router;

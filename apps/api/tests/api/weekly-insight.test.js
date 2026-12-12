@@ -177,6 +177,30 @@ describe("weekly insights and history (BE-12)", () => {
       assert.equal(String(notifications[0].weeklyInsightId), String(report._id));
     });
 
+    it("saves the report without a notice when the parent turned the weekly report off", async () => {
+      const quiet = await registerParent();
+      const theirs = await activeChild(quiet);
+      const turn = (weeklyReport) =>
+        api("/families/me/notifications", {
+          method: "PATCH",
+          token: quiet.token,
+          body: { weeklyReport },
+        });
+      assert.equal((await turn(false)).status, 200);
+      await lesson(theirs, at(0));
+      await lesson(child, at(0));
+
+      assert.ok(await make(theirs));
+      assert.ok(await make());
+      assert.equal((await weekly(theirs._id, "", quiet.token)).status, 200);
+      // The other parent still gets theirs
+      const notices = await Notification.find({ type: "weekly_insight" }).lean();
+      assert.deepEqual(
+        notices.map((notice) => String(notice.userId)),
+        [parent.userId],
+      );
+    });
+
     it("does not duplicate weekly notifications", async () => {
       await lesson(child, at(0));
 

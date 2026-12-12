@@ -18,10 +18,18 @@ export default async function authenticate(req, res, next) {
     return res.status(401).json({ status: "fail", message: "Invalid or expired token" });
   }
 
-  const user = await User.findById(payload.userId).select("role status emailVerifiedAt");
+  const user = await User.findById(payload.userId).select(
+    "role status emailVerifiedAt tokenVersion",
+  );
 
   if (!user || user.status !== "active") {
     return res.status(401).json({ status: "fail", message: "Invalid or inactive account" });
+  }
+
+  // A token from before the last password change. Tokens made before this check existed carry no
+  // version and count as 0, like an account whose password never changed.
+  if ((payload.tokenVersion ?? 0) !== (user.tokenVersion ?? 0)) {
+    return res.status(401).json({ status: "fail", message: "Invalid or expired token" });
   }
 
   req.user = {

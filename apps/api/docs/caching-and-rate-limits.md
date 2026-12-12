@@ -10,7 +10,7 @@ All limits are counted over 15 minutes. A request over the limit gets `429` with
 | -------------------- | ---------------------------------------------------------------------------------------- | ---------- | ----------- | -------------------- | ------------------- |
 | `authLimiter`        | `POST /auth/register`, `/verify-email-code`, `/resend-verification`, `PATCH /auth/email` | 20         | IP          | Every request        | `AUTH_RATE_LIMIT`   |
 | `emailChangeLimiter` | `PATCH /auth/email`                                                                      | 5 per hour | Account     | Every request        | None                |
-| `loginLimiter`       | `POST /auth/login`, `DELETE /families/me` (wrong passwords)                              | 20         | IP          | Only failed attempts | `AUTH_RATE_LIMIT`   |
+| `loginLimiter`       | `POST /auth/login`, `DELETE /families/me` and `PATCH /auth/password` (wrong passwords)   | 20         | IP          | Only failed attempts | `AUTH_RATE_LIMIT`   |
 | `apiLimiter`         | All other route groups, which share one count                                            | 300        | IP          | Every request        | `API_RATE_LIMIT`    |
 | `uploadLimiter`      | Recitation and picture uploads, one shared count, on top of `apiLimiter`                 | 60         | Account     | Every request        | `UPLOAD_RATE_LIMIT` |
 

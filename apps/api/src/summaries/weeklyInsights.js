@@ -6,6 +6,7 @@ import Child from "../Models/Child.js";
 import EvidenceEvent from "../Models/EvidenceEvent.js";
 import Progress from "../Models/Progress.js";
 import QuranAttempt from "../Models/QuranAttempt.js";
+import User from "../Models/User.js";
 import WeeklyInsight from "../Models/WeeklyInsight.js";
 import { DOMAINS } from "../constants/index.js";
 import { dayOf } from "./days.js";
@@ -234,6 +235,16 @@ export async function generateWeeklyInsight(
         { session },
       );
 
+      savedReport = created;
+
+      // The report is always saved. The parent can turn off only the notice about it (settings);
+      // an account from before the switches has none saved, which means on.
+      const parent = await User.findById(family.parentId)
+        .select("preferences.notifications.weeklyReport")
+        .session(session)
+        .lean();
+      if (parent?.preferences?.notifications?.weeklyReport === false) return;
+
       await Notification.create(
         [
           {
@@ -250,8 +261,6 @@ export async function generateWeeklyInsight(
         ],
         { session },
       );
-
-      savedReport = created;
     });
 
     return savedReport ?? null;
