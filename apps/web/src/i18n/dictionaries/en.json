@@ -900,7 +900,31 @@
     "actions": "Recommended actions",
     "pendingTitle": "This week’s report is on its way",
     "pendingBody": "We need a few more days of activity to write a useful insight",
-    "loadFailed": "We could not load the weekly report."
+    "loadFailed": "We could not load the weekly report.",
+    "activeDays": {
+      "zero": "{count} active days",
+      "one": "{count} active day",
+      "two": "{count} active days",
+      "few": "{count} active days",
+      "many": "{count} active days",
+      "other": "{count} active days"
+    },
+    "restDays": {
+      "zero": "{count} rest days",
+      "one": "{count} rest day",
+      "two": "{count} rest days",
+      "few": "{count} rest days",
+      "many": "{count} rest days",
+      "other": "{count} rest days"
+    },
+    "days": ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"],
+    "dayActive": "active",
+    "dayRest": "rest day",
+    "addTask": "Add to family tasks",
+    "taskAdded": "Added to family tasks",
+    "taskAlready": "Already in family tasks",
+    "taskGone": "This activity is no longer available.",
+    "taskFailed": "We couldn’t add it to family tasks. Try again."
   },
   "notifications": {
     "title": "Notifications",

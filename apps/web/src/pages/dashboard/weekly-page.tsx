@@ -4,6 +4,7 @@ import {
   type ReactNode,
   useCallback,
   useEffect,
+  useId,
   useRef,
   useState,
 } from "react";
@@ -11,6 +12,7 @@ import { PageTitle } from "@/components/page-title";
 import {
   CalendarIcon,
   ChartColumnIcon,
+  CheckIcon,
   CircleAlertIcon,
   RocketIcon,
   SparklesIcon,
@@ -18,12 +20,16 @@ import {
 } from "@/features/dashboard/dashboard-icons";
 import { type Words } from "@/features/notifications/notifications-api";
 import {
+  type AddTaskResult,
+  type DayActivity,
   type InsightWeek,
   type WeeklyInsight,
+  addRecommendedTask,
   formatDay,
   getWeeklyInsight,
   listInsightWeeks,
 } from "@/features/notifications/weekly-insights";
+import { plural } from "@/i18n/format";
 import { useI18n } from "@/i18n/locale-data";
 import { type ApiResult } from "@/lib/api/client";
 import { getSession } from "@/lib/session/session-store";
@@ -36,9 +42,11 @@ import { useSelectedChild } from "./dashboard-context";
 // so in the Summary card and draws no conclusion.
 //
 // The API takes whole weeks only, so "From" lists the last 12 weeks (…/weekly/history) and "To"
-// follows it. The API has no summary sentence, no domain meters or "+8%", no day-by-day
-// consistency and no "Add to family tasks", so those parts of the design come with it; until then
-// each card shows the API's lines, and a card without lines is not shown.
+// follows it. The Summary card has the week in a few words and a sentence about the child (#163),
+// Consistency the week's seven days (#169), and each recommended activity can be added to the
+// family tasks (#163). The API has no domain meters or "+8%", no minutes a day and no activity
+// details ("5 min · Arabic"), so those parts of the design come with it; until then the cards show
+// the API's lines, and a card without lines is not shown.
 
 /** The design's cards: card/radius, the surface, Elevation/1. */
 const SHELL =
@@ -170,26 +178,36 @@ function WeeklyReport({ childId }: { childId: string }) {
           <p className="leading-6 font-medium text-ink-muted">{t.pendingBody}</p>
         </section>
       ) : (
-        <Report report={report.data} />
+        <Report report={report.data} childId={childId} />
       )}
     </>
   );
 }
 
-function Report({ report }: { report: WeeklyInsight }) {
+function Report({ report, childId }: { report: WeeklyInsight; childId: string }) {
   const { dict, locale } = useI18n();
   const t = dict.weekly;
   const text = (line: Words) => line[locale];
 
   return (
     <>
-      {report.message && (
+      {(report.summaryTitle ?? report.message) && (
         <section className={CARD}>
           <span className="inline-flex w-fit items-center gap-1 rounded-full bg-[rgb(91_46_255/0.12)] px-2.5 py-1 text-xs leading-4 font-bold text-primary">
             <SparklesIcon className="size-4" />
             {t.summary}
           </span>
-          <h3 className="text-2xl leading-8 font-bold text-ink">{text(report.message)}</h3>
+          <div className="flex flex-col gap-2">
+            <h3 className="text-2xl leading-8 font-bold text-ink">
+              {text(report.summaryTitle ?? report.message!)}
+            </h3>
+            {report.summary && (
+              <p className="leading-6 font-medium text-ink-muted">{text(report.summary)}</p>
+            )}
+            {report.summaryTitle && report.message && (
+              <p className="leading-6 font-medium text-ink-muted">{text(report.message)}</p>
+            )}
+          </div>
         </section>
       )}
 
@@ -212,19 +230,30 @@ function Report({ report }: { report: WeeklyInsight }) {
           )}
         </div>
         <div className="flex flex-col gap-6">
-          <ReportCard icon={CalendarIcon} title={t.consistency}>
-            <Lines lines={report.consistency} />
-          </ReportCard>
+          {report.dailyActivity ? (
+            <ReportCard
+              icon={CalendarIcon}
+              title={t.consistency}
+              hint={dayCounts(locale, t, report.dailyActivity)}
+            >
+              <WeekDays days={report.dailyActivity} />
+            </ReportCard>
+          ) : (
+            <ReportCard icon={CalendarIcon} title={t.consistency}>
+              <Lines lines={report.consistency} />
+            </ReportCard>
+          )}
           {report.recommendedActions.length > 0 && (
             <ReportCard icon={RocketIcon} title={t.actions} selected>
               <ul className="flex flex-col gap-3">
                 {report.recommendedActions.map((action) => (
-                  <li
+                  <RecommendedAction
                     key={action.contentId}
-                    className="rounded-2xl bg-background p-4 leading-6 font-bold text-ink"
-                  >
-                    {text(action)}
-                  </li>
+                    childId={childId}
+                    insightId={report.id}
+                    contentId={action.contentId}
+                    text={text(action)}
+                  />
                 ))}
               </ul>
             </ReportCard>
@@ -250,14 +279,20 @@ function ReportCard({
   selected?: boolean;
   children: ReactNode;
 }) {
+  const id = useId();
   return (
-    <section className={selected ? `${SHELL} gap-4 border-2 border-primary p-6` : CARD}>
+    <section
+      aria-labelledby={id}
+      className={selected ? `${SHELL} gap-4 border-2 border-primary p-6` : CARD}
+    >
       <div className="flex items-center gap-3">
         <span aria-hidden="true" className={BUBBLE}>
           <Icon className="size-5" />
         </span>
         <div className="flex min-w-0 flex-col">
-          <h3 className="text-lg leading-6 font-bold text-ink">{title}</h3>
+          <h3 id={id} className="text-lg leading-6 font-bold text-ink">
+            {title}
+          </h3>
           {hint && <p className="text-sm leading-5 font-medium text-ink-muted">{hint}</p>}
         </div>
       </div>
@@ -276,5 +311,105 @@ function Lines({ lines }: { lines: Words[] }) {
         </li>
       ))}
     </ul>
+  );
+}
+
+type WeeklyWords = ReturnType<typeof useI18n>["dict"]["weekly"];
+
+/** "5 active days · 2 rest days" ("5 أيام نشطة · يوما راحة"). */
+function dayCounts(
+  locale: ReturnType<typeof useI18n>["locale"],
+  t: WeeklyWords,
+  days: DayActivity[],
+) {
+  const active = days.filter((day) => day.active).length;
+  return `${plural(locale, active, t.activeDays)} · ${plural(locale, days.length - active, t.restDays)}`;
+}
+
+/**
+ * The week's days, Sunday first: a 36px circle each, a check on success/tint when the child
+ * learned that day, a dash on secondary for a rest day, and the day's short name below.
+ */
+function WeekDays({ days }: { days: DayActivity[] }) {
+  const { dict, locale } = useI18n();
+  const t = dict.weekly;
+  return (
+    <ol className="flex flex-wrap gap-2">
+      {days.map((day) => {
+        const weekday = new Date(`${day.date}T00:00:00Z`).getUTCDay();
+        // Read as "Sun, active" ("أحد، نشط"): the circle says it only by its look.
+        const state = `${locale === "ar" ? "، " : ", "}${day.active ? t.dayActive : t.dayRest}`;
+        return (
+          <li key={day.date} className="flex w-9 flex-col items-center gap-2.5">
+            <span
+              aria-hidden="true"
+              className={[
+                "grid size-9 place-items-center rounded-full text-sm leading-5 font-bold",
+                day.active ? "bg-success-tint text-success" : "bg-secondary text-primary",
+              ].join(" ")}
+            >
+              {day.active ? <CheckIcon className="size-4" /> : "–"}
+            </span>
+            <span className="text-[13px] leading-4 font-medium text-ink-muted">
+              {t.days[weekday]}
+              <span className="sr-only">{state}</span>
+            </span>
+          </li>
+        );
+      })}
+    </ol>
+  );
+}
+
+/**
+ * A recommended activity and its "Add to family tasks" (Secondary). Once added, or when it was
+ * already there, the button gives way to a note; when the activity is no longer published, so
+ * does it, with that note instead.
+ */
+function RecommendedAction({
+  childId,
+  insightId,
+  contentId,
+  text,
+}: {
+  childId: string;
+  insightId: string;
+  contentId: string;
+  text: string;
+}) {
+  const { dict } = useI18n();
+  const t = dict.weekly;
+  const [state, setState] = useState<"idle" | "busy" | AddTaskResult>("idle");
+  const done = state === "added" || state === "already-added";
+
+  async function add() {
+    const session = getSession();
+    if (session.status !== "signed-in" || state === "busy") return;
+    setState("busy");
+    setState(await addRecommendedTask(session.token, childId, insightId, contentId));
+  }
+
+  return (
+    <li className="flex flex-col items-start gap-6 rounded-2xl bg-background p-4">
+      <p className="leading-6 font-bold text-ink">{text}</p>
+      {!done && state !== "gone" && (
+        <Button variant="secondary" loading={state === "busy"} onClick={() => void add()}>
+          {t.addTask}
+        </Button>
+      )}
+      <p role="status" className="empty:hidden">
+        {done && (
+          <span className="inline-flex items-center gap-2 leading-6 font-bold text-success">
+            <CheckIcon className="size-5" />
+            {state === "added" ? t.taskAdded : t.taskAlready}
+          </span>
+        )}
+      </p>
+      {(state === "gone" || state === "failed") && (
+        <p role="alert" className="leading-6 font-medium text-danger">
+          {state === "gone" ? t.taskGone : t.taskFailed}
+        </p>
+      )}
+    </li>
   );
 }

@@ -15,6 +15,11 @@ export type WeeklyInsight = {
   from: string;
   to: string;
   evidenceStatus: EvidenceStatus;
+  /** The week in a few words ("A Week of Consistent Learning") and a sentence about the child. */
+  summaryTitle: Words | null;
+  summary: Words | null;
+  /** The week's seven days, Sunday first, and whether the child learned on each; null in older reports. */
+  dailyActivity: DayActivity[] | null;
   progress: Words[];
   consistency: Words[];
   reinforcement: Words[];
@@ -24,6 +29,8 @@ export type WeeklyInsight = {
   message: Words | null;
 };
 
+export type DayActivity = { date: string; active: boolean };
+
 /** One week of the history: whether it has a report, and how much evidence it had. */
 export type InsightWeek = {
   from: string;
@@ -32,7 +39,13 @@ export type InsightWeek = {
   evidenceStatus: EvidenceStatus | null;
 };
 
-type ApiInsight = Omit<WeeklyInsight, "recommendedActions"> & {
+type ApiInsight = Omit<
+  WeeklyInsight,
+  "recommendedActions" | "summaryTitle" | "summary" | "dailyActivity"
+> & {
+  summaryTitle?: Words | null;
+  summary?: Words | null;
+  dailyActivity?: DayActivity[] | null;
   recommendedActions: (Words & { contentId: string; reasonRule?: string; rulesVersion?: string })[];
 };
 
@@ -62,6 +75,9 @@ export async function getWeeklyInsight(
       from,
       to,
       evidenceStatus,
+      summaryTitle: insight.summaryTitle ?? null,
+      summary: insight.summary ?? null,
+      dailyActivity: insight.dailyActivity?.map(({ date, active }) => ({ date, active })) ?? null,
       progress,
       consistency,
       reinforcement,
@@ -73,6 +89,28 @@ export async function getWeeklyInsight(
       message,
     },
   };
+}
+
+/** What adding a recommended activity to the family tasks came to. */
+export type AddTaskResult = "added" | "already-added" | "gone" | "failed";
+
+/**
+ * Adds the report's recommended activity to the child's family tasks (POST
+ * /children/:id/insights/weekly/:insightId/tasks/:contentId). The API answers 200 with
+ * `duplicate` when the task is already there, and 409 when the activity is no longer published.
+ */
+export async function addRecommendedTask(
+  token: string,
+  childId: string,
+  insightId: string,
+  contentId: string,
+): Promise<AddTaskResult> {
+  const result = await apiRequest<{ duplicate?: boolean }>(
+    `${base(childId)}/${encodeURIComponent(insightId)}/tasks/${encodeURIComponent(contentId)}`,
+    { method: "POST", token },
+  );
+  if (result.ok) return result.data.duplicate ? "already-added" : "added";
+  return result.error.status === 409 ? "gone" : "failed";
 }
 
 /** The last `weeks` finished weeks, newest first (GET /children/:id/insights/weekly/history). */
