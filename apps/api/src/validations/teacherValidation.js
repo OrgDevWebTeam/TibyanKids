@@ -7,7 +7,7 @@ import {
   NOTE_SOURCES,
   TEACHER_ERROR_CODES,
 } from "../notes/noteRules.js";
-import { USER_NAME_MAX_LENGTH } from "../constants/index.js";
+import { LANGUAGES, THEMES, USER_NAME_MAX_LENGTH } from "../constants/index.js";
 import { countryCode, objectId, oneOf, text, whole } from "./helpers.js";
 
 // "HH:MM" on the hour or the quarter hour. "24:00" is allowed as the end of a day.
@@ -150,3 +150,13 @@ export const teacherProfileSchema = z
       .default([]),
   })
   .strict();
+
+// PATCH /teacher/settings: only the settings sent change. The time zone is shown but cannot be
+// changed yet (one time zone for the platform), so it is refused here like any unknown field.
+export const teacherSettingsSchema = z
+  .object({
+    locale: oneOf("Language", LANGUAGES).optional(),
+    theme: oneOf("Theme", THEMES).optional(),
+  })
+  .strict()
+  .refine((settings) => Object.keys(settings).length > 0, "Send at least one setting");

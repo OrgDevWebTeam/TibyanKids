@@ -8,6 +8,7 @@ import {
   noteDecisionSchema,
   levelUpConfirmationSchema,
   teacherProfileSchema,
+  teacherSettingsSchema,
 } from "../validations/teacherValidation.js";
 import {
   listMyNotes,
@@ -25,6 +26,8 @@ import {
   listPastLessons,
   getMyProfile,
   saveMyProfile,
+  getMySettings,
+  saveMySettings,
 } from "../controllers/teacherController.js";
 import { teacherRoom } from "../controllers/lessonRoomController.js";
 
@@ -62,6 +65,9 @@ router.get("/lessons/past", listPastLessons);
 // The teacher's own profile, as parents see it before booking (FE-08)
 router.get("/profile", getMyProfile);
 router.put("/profile", validate(teacherProfileSchema), saveMyProfile);
+// The teacher's settings: language and theme; the time zone is shown only (FE-08)
+router.get("/settings", getMySettings);
+router.patch("/settings", validate(teacherSettingsSchema), saveMySettings);
 // Notes of the children's Quran sessions: read, decide, close (BE-10)
 router.get("/notes", listMyNotes);
 router.get("/notes/:noteId", getMyNote);

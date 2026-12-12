@@ -1,5 +1,5 @@
 import mongoose from "mongoose";
-import { ROLES, USER_NAME_MAX_LENGTH } from "../constants/index.js";
+import { LANGUAGES, ROLES, THEMES, USER_NAME_MAX_LENGTH } from "../constants/index.js";
 
 const userSchema = new mongoose.Schema(
   {
@@ -35,6 +35,13 @@ const userSchema = new mongoose.Schema(
 
     // Codes tried since the last one was sent. At 5 the code stops working.
     verificationAttempts: { type: Number, min: 0, select: false },
+
+    // The user's own settings (teacher settings, FE-08). A parent's site language stays on the
+    // family (Family.locale).
+    preferences: {
+      locale: { type: String, enum: LANGUAGES, default: "ar" },
+      theme: { type: String, enum: THEMES, default: "light" },
+    },
   },
   {
     timestamps: true,

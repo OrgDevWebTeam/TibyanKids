@@ -303,3 +303,31 @@ export async function saveMyProfile(req, res) {
   });
   res.status(200).json({ status: "success", profile: await showProfile(await me(req)) });
 }
+
+/** The teacher's settings: their language and theme, and the time zone of their hours (read only). */
+async function showSettings(teacherId) {
+  const [user, availability] = await Promise.all([
+    User.findById(teacherId).select("preferences").lean(),
+    TeacherAvailability.findOne({ teacherId }).select("timeZone").lean(),
+  ]);
+  return {
+    locale: user?.preferences?.locale ?? "ar",
+    theme: user?.preferences?.theme ?? "light",
+    timeZone: availability?.timeZone ?? config.familyTimeZone,
+  };
+}
+
+/** GET /teacher/settings */
+export async function getMySettings(req, res) {
+  res.status(200).json({ status: "success", settings: await showSettings(req.user._id) });
+}
+
+/** PATCH /teacher/settings: saves only the settings sent, checked by teacherSettingsSchema. */
+export async function saveMySettings(req, res) {
+  // Each setting by name, so only these can ever be written
+  const changes = {};
+  if (req.body.locale !== undefined) changes["preferences.locale"] = req.body.locale;
+  if (req.body.theme !== undefined) changes["preferences.theme"] = req.body.theme;
+  await User.updateOne({ _id: req.user._id }, { $set: changes }, { runValidators: true });
+  res.status(200).json({ status: "success", settings: await showSettings(req.user._id) });
+}
