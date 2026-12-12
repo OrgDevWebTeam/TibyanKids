@@ -113,6 +113,77 @@ describe("a child's profile picture", () => {
     assert.equal((await savedFiles()).length, 1);
   });
 
+  it("returns hasPhoto false before uploading a picture", async () => {
+    const one = await api(`/children/${child.id}`, {
+      token: parent.token,
+    });
+    const all = await api("/children", {
+      token: parent.token,
+    });
+
+    assert.equal(one.status, 200);
+    assert.equal(all.status, 200);
+    assert.equal(one.json.child.hasPhoto, false);
+    assert.equal(all.json.children[0].hasPhoto, false);
+  });
+
+  it("returns hasPhoto true after uploading a picture", async () => {
+    assert.equal((await upload()).status, 200);
+
+    const one = await api(`/children/${child.id}`, {
+      token: parent.token,
+    });
+    const all = await api("/children", {
+      token: parent.token,
+    });
+
+    assert.equal(one.status, 200);
+    assert.equal(all.status, 200);
+    assert.equal(one.json.child.hasPhoto, true);
+    assert.equal(all.json.children[0].hasPhoto, true);
+  });
+
+  it("preserves hasPhoto when updating the child profile", async () => {
+    assert.equal((await upload()).status, 200);
+
+    const res = await api(`/children/${child.id}`, {
+      method: "PATCH",
+      token: parent.token,
+      body: { nickname: "Star" },
+    });
+
+    assert.equal(res.status, 200);
+    assert.equal(res.json.child.hasPhoto, true);
+    assert.equal("photoKey" in res.json.child, false);
+  });
+
+  it("returns hasPhoto false after deleting the picture", async () => {
+    assert.equal((await upload()).status, 200);
+    assert.equal((await photo("DELETE")).status, 204);
+
+    const one = await api(`/children/${child.id}`, {
+      token: parent.token,
+    });
+    const all = await api("/children", {
+      token: parent.token,
+    });
+
+    assert.equal(one.status, 200);
+    assert.equal(all.status, 200);
+    assert.equal(one.json.child.hasPhoto, false);
+    assert.equal(all.json.children[0].hasPhoto, false);
+  });
+
+  it("does not allow parents to set hasPhoto directly", async () => {
+    const res = await api(`/children/${child.id}`, {
+      method: "PATCH",
+      token: parent.token,
+      body: { hasPhoto: true },
+    });
+
+    assert.equal(res.status, 400);
+  });
+
   it("never shows or accepts the file name", async () => {
     await upload();
 
@@ -143,6 +214,18 @@ describe("a child's profile picture", () => {
     assert.equal((await consent("withdrawn")).status, 201);
     assert.deepEqual(await savedFiles(), []);
     assert.equal((await photo("GET")).status, 404);
+
+    const one = await api(`/children/${child.id}`, {
+      token: parent.token,
+    });
+    const all = await api("/children", {
+      token: parent.token,
+    });
+
+    assert.equal(one.status, 200);
+    assert.equal(all.status, 200);
+    assert.equal(one.json.child.hasPhoto, false);
+    assert.equal(all.json.children[0].hasPhoto, false);
   });
 
   it("deletes it when the child is archived", async () => {
