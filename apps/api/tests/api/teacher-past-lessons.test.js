@@ -144,6 +144,13 @@ describe("the teacher's past lessons", () => {
     );
   });
 
+  it("counts the child's own login as the child's side", async () => {
+    await joined("child", new Date(`${yesterday}T00:05:00Z`));
+    const [last, before] = (await past()).json.lessons;
+    assert.deepEqual(last.joined, { teacher: false, child: true });
+    assert.deepEqual(before.joined, { teacher: false, child: false });
+  });
+
   it("keeps the lessons of a cancelled booking that happened before the cancel", async () => {
     const cancel = await api(`/teacher/bookings/${booking.id}/cancel`, {
       method: "PATCH",

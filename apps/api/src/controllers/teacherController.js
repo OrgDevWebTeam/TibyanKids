@@ -272,8 +272,8 @@ export async function listPastLessons(req, res) {
     })),
   );
 
-  // 4b. Who joined: a room token for this booking while its room was open. The room routes write
-  //     `lesson.joined` for every token, so the audit log already says who came.
+  // 4b. Who joined: who was given this booking's link while it was open. The room routes write
+  //     `lesson.joined` each time, so the audit log already says who came.
   if (lessons.length > 0) {
     const joins = await AuditEvent.find({
       action: "lesson.joined",
