@@ -1252,14 +1252,52 @@
     "fullName": "Full name",
     "email": "Email",
     "language": "Website language",
-    "languageName": "English",
     "theme": "Theme",
     "themes": {
       "light": "Light",
-      "dark": "Dark"
+      "dark": "Dark",
+      "system": "System"
     },
     "logOutTitle": "Log out of Tibyan Kids",
-    "logOutBody": "Your children’s spaces stay safe and locked."
+    "logOutBody": "Your children’s spaces stay safe and locked.",
+    "memberSince": "member since {date}",
+    "country": "Country",
+    "optional": "Optional",
+    "languages": {
+      "en": "English",
+      "ar": "العربية"
+    },
+    "cancel": "Cancel",
+    "save": "Save changes",
+    "saveFailed": "We could not save your changes. Please try again.",
+    "security": "Safety and security",
+    "password": "Password",
+    "passwordChanged": "Last changed {when}",
+    "change": "Change",
+    "changePassword": "Change password",
+    "notifications": "Notifications",
+    "notificationLabels": {
+      "dailyReminder": "Daily family-task reminder",
+      "weeklyReport": "Weekly report is ready",
+      "teacherNotes": "Teacher feedback",
+      "productNews": "Product news"
+    },
+    "notificationsSaved": "Notification settings saved.",
+    "notificationsFailed": "We could not save this setting. Please try again.",
+    "passwordDialog": {
+      "title": "Change password",
+      "lead": "You stay signed in here. Other devices will need to sign in again.",
+      "current": "Current password",
+      "new": "New password",
+      "newHint": "At least 8 characters, with a capital letter and a symbol.",
+      "confirm": "Confirm new password",
+      "wrong": "That is not your current password.",
+      "same": "Choose a password different from your current one.",
+      "tooMany": "Too many tries. Please wait a few minutes and try again.",
+      "failed": "We could not change your password. Please try again.",
+      "submit": "Change password",
+      "done": "Your password was changed."
+    }
   },
   "privacyPolicy": {
     "back": "Back to your profile",

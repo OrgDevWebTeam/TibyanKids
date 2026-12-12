@@ -1,0 +1,568 @@
+import { AlertBanner, Button, SelectField, Skeleton, TextField } from "@tibyan/ui";
+import { type FormEvent, type ReactNode, useEffect, useId, useMemo, useRef, useState } from "react";
+import { useLocation, useNavigate } from "react-router";
+import {
+  type FamilyAccount,
+  NOTIFICATION_KEYS,
+  type NotificationKey,
+  accountChanges,
+  changePassword,
+  passwordProblem,
+  updateFamilyAccount,
+  updateNotifications,
+} from "@/features/account/family-account";
+import {
+  type AuthFieldError,
+  NAME_MAX_LENGTH,
+  confirmError,
+  fill,
+  nameError,
+  newPasswordError,
+} from "@/features/auth/auth-rules";
+import { countryOptions } from "@/features/auth/countries";
+import {
+  CheckIcon,
+  KeyIcon,
+  MoonIcon,
+  PencilIcon,
+  SettingsIcon,
+  SunIcon,
+} from "@/features/dashboard/dashboard-icons";
+import { FOCUS_RING } from "@/features/dashboard/parent-frame";
+import { type Locale } from "@/i18n/config";
+import { formatSince } from "@/i18n/format";
+import { useI18n } from "@/i18n/locale-data";
+import { localizedPath } from "@/i18n/paths";
+import { rememberLocale } from "@/i18n/preferred-locale";
+import { getSession, updateSession, useSession } from "@/lib/session/session-store";
+import { type ThemeChoice, useThemeChoice } from "@/lib/theme";
+import { DashboardDialog } from "./dashboard-dialog";
+
+// Parent profile's settings (Figma "Parent Dashboard", section 8 · Parent Profile, with its
+// Editing frames; docs/contracts/parent-settings.md): Personal information and its edit form,
+// Safety and security (the password) and Notifications. The design has no frame for changing the
+// password, so that pop-up follows Delete profile's (noted for Ola).
+
+export const CARD = "rounded-card border border-line bg-surface p-6";
+// Elevation/1: the details, security, notifications and consent cards.
+export const RAISED =
+  "shadow-[0_2px_6px_color-mix(in_srgb,var(--tibyan-shadow)_10%,transparent),0_1px_2px_color-mix(in_srgb,var(--tibyan-shadow)_10%,transparent)]";
+
+const TITLE = "text-lg leading-6 font-bold text-ink rtl:leading-7";
+
+/** The design's checkbox: 24px, border/strong, the brand fill and a white check when ticked. */
+const CHECKBOX = `peer size-6 cursor-pointer appearance-none rounded-lg border-2 border-control bg-surface checked:border-primary checked:bg-primary hover:border-control-hover aria-disabled:cursor-wait ${FOCUS_RING}`;
+
+const THEME_ICONS: Record<ThemeChoice, typeof SunIcon> = {
+  light: SunIcon,
+  dark: MoonIcon,
+  system: SettingsIcon,
+};
+
+/** The name of a country in the page language, from its two-letter code. */
+function countryName(locale: Locale, code: string): string {
+  return new Intl.DisplayNames([locale], { type: "region" }).of(code) ?? code;
+}
+
+type CardProps = {
+  /** Missing while the account loads, or when it could not be loaded. */
+  account?: FamilyAccount;
+  /** Keeps the account the API answered with. */
+  keep: (account: FamilyAccount) => void;
+};
+
+/** Personal information: the details, and the edit form behind the pencil. */
+export function PersonalInfoCard({ account, keep }: CardProps) {
+  const { dict, locale } = useI18n();
+  const p = dict.parentProfile;
+  const session = useSession();
+  const [theme] = useThemeChoice();
+  const [editing, setEditing] = useState(false);
+  const editButton = useRef<HTMLButtonElement>(null);
+  const signedIn = session.status === "signed-in" ? session : undefined;
+  const name = account?.name ?? signedIn?.name;
+  const email = account?.email ?? signedIn?.email;
+
+  function stopEditing() {
+    setEditing(false);
+    // Back on the pencil, which comes back once the details show again.
+    requestAnimationFrame(() => editButton.current?.focus());
+  }
+
+  return (
+    <section aria-labelledby="parent-info" className={`flex flex-col ${CARD} ${RAISED}`}>
+      <div className={`flex items-center justify-between gap-2 pb-4 ${editing ? "" : "min-h-11"}`}>
+        <h2 id="parent-info" className={TITLE}>
+          {p.info}
+        </h2>
+        {!(editing && account) && (
+          <button
+            ref={editButton}
+            type="button"
+            aria-label={p.edit}
+            aria-disabled={account ? undefined : "true"}
+            onClick={() => account && setEditing(true)}
+            className={`grid size-11 place-items-center rounded-full text-link hover:bg-secondary aria-disabled:cursor-not-allowed aria-disabled:text-ink-disabled ${FOCUS_RING}`}
+          >
+            <PencilIcon className="size-6" />
+          </button>
+        )}
+      </div>
+      {editing && account ? (
+        <AccountForm
+          account={account}
+          onCancel={stopEditing}
+          onSaved={(saved) => {
+            keep(saved);
+            stopEditing();
+          }}
+        />
+      ) : (
+        <dl className="flex flex-col divide-y divide-line">
+          {name && (
+            <Detail label={p.fullName}>
+              <bdi>{name}</bdi>
+            </Detail>
+          )}
+          {email && (
+            <Detail label={p.email}>
+              <bdi>{email}</bdi>
+            </Detail>
+          )}
+          {account?.country && (
+            <Detail label={p.country}>{countryName(locale, account.country)}</Detail>
+          )}
+          <Detail label={p.language}>
+            <span lang={account?.locale ?? locale}>{p.languages[account?.locale ?? locale]}</span>
+          </Detail>
+          <Detail label={p.theme}>{p.themes[theme]}</Detail>
+        </dl>
+      )}
+    </section>
+  );
+}
+
+/** A row of Personal information: a Caption label over a Label value, 16px above and below. */
+function Detail({ label, children }: { label: string; children: ReactNode }) {
+  return (
+    <div className="flex flex-col gap-1 py-4 last:pb-0">
+      <dt className="text-caption font-medium text-ink-muted">{label}</dt>
+      <dd className="leading-6 font-bold break-words text-ink">{children}</dd>
+    </div>
+  );
+}
+
+type AccountFormProps = {
+  account: FamilyAccount;
+  onCancel: () => void;
+  onSaved: (account: FamilyAccount) => void;
+};
+
+/**
+ * The Editing frame: name, email (the API cannot change it, so it is read only), country
+ * (optional), the site language and the theme, 16px apart, then Cancel and Save changes. The
+ * theme is this device's, so it changes on Save without the API.
+ */
+function AccountForm({ account, onCancel, onSaved }: AccountFormProps) {
+  const { dict, locale } = useI18n();
+  const p = dict.parentProfile;
+  const id = useId();
+  const navigate = useNavigate();
+  const { pathname } = useLocation();
+  const [savedTheme, setThemeChoice] = useThemeChoice();
+  const [name, setName] = useState(account.name);
+  const [country, setCountry] = useState(account.country ?? "");
+  const [language, setLanguage] = useState<Locale>(account.locale);
+  const [theme, setTheme] = useState<ThemeChoice>(savedTheme);
+  const [nameProblem, setNameProblem] = useState<AuthFieldError>();
+  const [saving, setSaving] = useState(false);
+  const [failed, setFailed] = useState(false);
+  const countries = useMemo(() => countryOptions(locale), [locale]);
+  // The page's language first, as in both language frames.
+  const languages: Locale[] = locale === "ar" ? ["ar", "en"] : ["en", "ar"];
+
+  useEffect(() => {
+    document.getElementById(`${id}-name`)?.focus();
+  }, [id]);
+
+  async function submit(event: FormEvent) {
+    event.preventDefault();
+    const problem = nameError(name);
+    setNameProblem(problem);
+    if (problem) return document.getElementById(`${id}-name`)?.focus();
+    const session = getSession();
+    if (session.status !== "signed-in") return;
+    const changes = accountChanges(account, { name, country, locale: language });
+    let saved = account;
+    if (Object.keys(changes).length > 0) {
+      setSaving(true);
+      setFailed(false);
+      const result = await updateFamilyAccount(session.token, changes);
+      setSaving(false);
+      if (!result.ok) return setFailed(true);
+      saved = result.data;
+      if (changes.name) updateSession({ name: saved.name });
+    }
+    setThemeChoice(theme);
+    onSaved(saved);
+    if (changes.locale) {
+      rememberLocale(changes.locale);
+      void navigate(localizedPath(pathname, changes.locale));
+    }
+  }
+
+  return (
+    <form noValidate className="flex flex-col gap-4" onSubmit={(event) => void submit(event)}>
+      <TextField
+        id={`${id}-name`}
+        label={p.fullName}
+        autoComplete="name"
+        maxLength={NAME_MAX_LENGTH}
+        value={name}
+        onChange={(event) => setName(event.target.value)}
+        error={nameProblem && dict.auth.errors[nameProblem]}
+      />
+      <TextField
+        id={`${id}-email`}
+        label={p.email}
+        type="email"
+        dir="ltr"
+        value={account.email}
+        readOnly
+        disabled
+      />
+      <SelectField
+        id={`${id}-country`}
+        label={p.country}
+        note={p.optional}
+        autoComplete="country"
+        value={country}
+        onChange={(event) => setCountry(event.target.value)}
+        options={
+          account.country
+            ? countries
+            : [{ value: "", label: dict.auth.countryPlaceholder }, ...countries]
+        }
+      />
+      <hr className="border-line" />
+      <fieldset>
+        <legend className="mb-3 leading-6 font-bold text-ink">{p.language}</legend>
+        <div className="grid gap-3 sm:grid-cols-2">
+          {languages.map((code) => (
+            <label
+              key={code}
+              className="group flex min-h-[78px] cursor-pointer items-center gap-3 rounded-2xl border border-line bg-surface p-4 has-[:checked]:border-primary has-[:checked]:bg-secondary has-[:checked]:ring-1 has-[:checked]:ring-primary has-[:checked]:ring-inset has-[:focus-visible]:outline-3 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-focus"
+            >
+              <span
+                aria-hidden="true"
+                className="grid size-11 shrink-0 place-items-center rounded-xl bg-raised text-lg font-bold text-primary group-has-[:checked]:bg-surface"
+              >
+                {code === "en" ? "Aa" : "ع"}
+              </span>
+              <span lang={code} className="min-w-0 flex-1 leading-6 font-bold text-ink">
+                {p.languages[code]}
+              </span>
+              <input
+                type="radio"
+                name={`${id}-language`}
+                value={code}
+                checked={language === code}
+                onChange={() => setLanguage(code)}
+                className="size-5 shrink-0 cursor-pointer appearance-none rounded-full border-2 border-control bg-surface checked:border-[6px] checked:border-primary focus-visible:outline-none"
+              />
+            </label>
+          ))}
+        </div>
+      </fieldset>
+      <fieldset>
+        <legend className="mb-6 leading-6 font-bold text-ink">{p.theme}</legend>
+        {/* The segmented control: a pill on bg/raised, the chosen mode on the surface. On a
+            phone it takes the whole width, the three modes sharing it. */}
+        <div className="flex gap-1 rounded-full bg-raised p-1.5 sm:inline-flex sm:p-3">
+          {(["light", "dark", "system"] as const).map((choice) => {
+            const Icon = THEME_ICONS[choice];
+            return (
+              <label
+                key={choice}
+                className="flex h-14 flex-1 cursor-pointer items-center justify-center gap-2 rounded-full px-3 leading-6 font-bold text-ink-muted has-[:checked]:bg-surface has-[:checked]:text-link has-[:checked]:shadow-[0_2px_6px_color-mix(in_srgb,var(--tibyan-shadow)_10%,transparent)] has-[:focus-visible]:outline-3 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-focus sm:flex-none sm:px-5"
+              >
+                <input
+                  type="radio"
+                  name={`${id}-theme`}
+                  value={choice}
+                  checked={theme === choice}
+                  onChange={() => setTheme(choice)}
+                  className="sr-only"
+                />
+                <Icon className="size-4" />
+                {p.themes[choice]}
+              </label>
+            );
+          })}
+        </div>
+      </fieldset>
+      <hr className="border-line" />
+      {failed && <AlertBanner tone="danger">{p.saveFailed}</AlertBanner>}
+      <div className="flex flex-wrap items-center justify-end gap-6">
+        <button
+          type="button"
+          onClick={onCancel}
+          disabled={saving}
+          className={`min-h-control rounded-button px-4 leading-6 font-bold text-link hover:underline ${FOCUS_RING}`}
+        >
+          {p.cancel}
+        </button>
+        <Button type="submit" loading={saving}>
+          {p.save}
+        </Button>
+      </div>
+    </form>
+  );
+}
+
+/** Safety and security: when the password last changed, and Change. */
+export function SecurityCard({ account, keep }: CardProps) {
+  const { dict, locale } = useI18n();
+  const p = dict.parentProfile;
+  const id = useId();
+  const [open, setOpen] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const [changed, setChanged] = useState(false);
+  const changeButton = useRef<HTMLButtonElement>(null);
+  // Never changed: the password is the one chosen at sign-up.
+  const since =
+    account &&
+    fill(p.passwordChanged, {
+      when: formatSince(
+        locale,
+        new Date(account.passwordChangedAt ?? account.joinedAt),
+        new Date(),
+      ),
+    });
+
+  function close() {
+    setOpen(false);
+    requestAnimationFrame(() => changeButton.current?.focus());
+  }
+
+  return (
+    <section aria-labelledby={`${id}-title`} className={`flex flex-col gap-6 ${CARD} ${RAISED}`}>
+      <h2 id={`${id}-title`} className={TITLE}>
+        {p.security}
+      </h2>
+      <div className="flex items-center gap-3">
+        <KeyIcon className="size-5 shrink-0 text-primary" />
+        <div className="flex min-w-0 flex-1 flex-col">
+          <p className="leading-6 font-bold text-ink">{p.password}</p>
+          {since ? (
+            <p className="text-caption font-medium text-ink-muted">{since}</p>
+          ) : (
+            <Skeleton className="h-5 w-40" />
+          )}
+        </div>
+        <button
+          ref={changeButton}
+          type="button"
+          aria-label={p.changePassword}
+          disabled={!account}
+          onClick={() => {
+            setChanged(false);
+            setOpen(true);
+          }}
+          className={`min-h-11 rounded-sm px-1 leading-6 font-bold text-link underline underline-offset-4 hover:no-underline disabled:text-ink-disabled ${FOCUS_RING}`}
+        >
+          {p.change}
+        </button>
+      </div>
+      {changed && <AlertBanner tone="success">{p.passwordDialog.done}</AlertBanner>}
+      <DashboardDialog
+        open={open}
+        labelledBy={`${id}-dialog`}
+        width="sm:max-w-[520px]"
+        onEscape={busy ? undefined : close}
+      >
+        <PasswordForm
+          id={id}
+          busy={busy}
+          onBusy={setBusy}
+          onClose={close}
+          onChanged={(passwordChangedAt) => {
+            if (account) keep({ ...account, passwordChangedAt });
+            setChanged(true);
+            close();
+          }}
+        />
+      </DashboardDialog>
+    </section>
+  );
+}
+
+type PasswordFormProps = {
+  id: string;
+  busy: boolean;
+  onBusy: (busy: boolean) => void;
+  onClose: () => void;
+  onChanged: (passwordChangedAt: string) => void;
+};
+
+type PasswordField = "current" | "next" | "confirm";
+
+/**
+ * Change password, in its own component so it starts empty every time. The new password follows
+ * the sign-up rules. The answer's token replaces the session's: every older one stops working.
+ */
+function PasswordForm({ id, busy, onBusy, onClose, onChanged }: PasswordFormProps) {
+  const { dict } = useI18n();
+  const t = dict.parentProfile.passwordDialog;
+  const errors = dict.auth.errors;
+  const [values, setValues] = useState<Record<PasswordField, string>>({
+    current: "",
+    next: "",
+    confirm: "",
+  });
+  const [problems, setProblems] = useState<Partial<Record<PasswordField, string>>>({});
+  const [failure, setFailure] = useState<string>();
+  const focus = (field: PasswordField) => document.getElementById(`${id}-${field}`)?.focus();
+
+  useEffect(() => {
+    document.getElementById(`${id}-current`)?.focus();
+  }, [id]);
+
+  async function submit(event: FormEvent) {
+    event.preventDefault();
+    const { current, next, confirm } = values;
+    const nextError = newPasswordError(next);
+    const confirmProblem = confirmError(confirm, next);
+    const found: Partial<Record<PasswordField, string>> = {
+      ...(current === "" ? { current: errors.passwordRequired } : {}),
+      ...(nextError ? { next: errors[nextError] } : next === current ? { next: t.same } : {}),
+      ...(confirmProblem ? { confirm: errors[confirmProblem] } : {}),
+    };
+    setProblems(found);
+    setFailure(undefined);
+    const first = (["current", "next", "confirm"] as const).find((field) => found[field]);
+    if (first) return focus(first);
+    const session = getSession();
+    if (session.status !== "signed-in") return;
+    onBusy(true);
+    const result = await changePassword(session.token, current, next);
+    onBusy(false);
+    if (result.ok) {
+      updateSession({ token: result.data.token });
+      return onChanged(result.data.passwordChangedAt);
+    }
+    const problem = passwordProblem(result.error);
+    if (problem === "wrong") {
+      setProblems({ current: t.wrong });
+      return focus("current");
+    }
+    setFailure(problem === "too-many" ? t.tooMany : t.failed);
+  }
+
+  const field = (name: PasswordField, label: string, autoComplete: string, hint?: string) => (
+    <TextField
+      id={`${id}-${name}`}
+      type="password"
+      dir="ltr"
+      label={label}
+      hint={hint}
+      autoComplete={autoComplete}
+      maxLength={72}
+      value={values[name]}
+      onChange={(event) => setValues((all) => ({ ...all, [name]: event.target.value }))}
+      error={problems[name]}
+    />
+  );
+
+  return (
+    <form noValidate className="flex flex-col gap-4" onSubmit={(event) => void submit(event)}>
+      <span
+        aria-hidden="true"
+        className="grid size-14 place-items-center rounded-full bg-secondary text-primary"
+      >
+        <KeyIcon className="size-6" />
+      </span>
+      <div className="flex flex-col gap-1">
+        <h2 id={`${id}-dialog`} className="text-2xl leading-8 font-bold text-ink rtl:leading-9">
+          {t.title}
+        </h2>
+        <p className="leading-6 font-medium text-ink-muted rtl:leading-7">{t.lead}</p>
+      </div>
+      {field("current", t.current, "current-password")}
+      {field("next", t.new, "new-password", t.newHint)}
+      {field("confirm", t.confirm, "new-password")}
+      {failure && <AlertBanner tone="danger">{failure}</AlertBanner>}
+      <div className="flex flex-col gap-4 sm:flex-row sm:gap-6">
+        <Button variant="secondary" className="sm:flex-1" onClick={onClose} disabled={busy}>
+          {dict.parentProfile.cancel}
+        </Button>
+        <Button type="submit" className="sm:flex-1" loading={busy}>
+          {t.submit}
+        </Button>
+      </div>
+    </form>
+  );
+}
+
+/**
+ * Notifications: four switches as checkboxes. The design has no Save, so each one saves when it
+ * changes; it shows at once and goes back if the API refuses.
+ */
+export function NotificationsCard({ account, keep }: CardProps) {
+  const { dict } = useI18n();
+  const p = dict.parentProfile;
+  const id = useId();
+  const [saving, setSaving] = useState<NotificationKey>();
+  const [status, setStatus] = useState<"saved" | "failed">();
+
+  async function toggle(key: NotificationKey, on: boolean) {
+    const session = getSession();
+    if (!account || session.status !== "signed-in") return;
+    setSaving(key);
+    setStatus(undefined);
+    keep({ ...account, notifications: { ...account.notifications, [key]: on } });
+    const result = await updateNotifications(session.token, { [key]: on });
+    setSaving(undefined);
+    keep(result.ok ? result.data : account);
+    setStatus(result.ok ? "saved" : "failed");
+  }
+
+  return (
+    <section aria-labelledby={`${id}-title`} className={`flex flex-col gap-6 ${CARD} ${RAISED}`}>
+      <h2 id={`${id}-title`} className={TITLE}>
+        {p.notifications}
+      </h2>
+      {account ? (
+        <ul className="flex flex-col gap-6">
+          {NOTIFICATION_KEYS.map((key) => (
+            <li key={key}>
+              <label className="flex min-h-12 cursor-pointer items-center gap-3 leading-6 font-bold text-ink">
+                <span className="relative grid size-6 shrink-0">
+                  <input
+                    type="checkbox"
+                    checked={account.notifications[key]}
+                    // Not disabled, which would drop the keyboard focus: a change waits instead.
+                    aria-disabled={saving !== undefined || undefined}
+                    aria-busy={saving === key || undefined}
+                    onChange={(event) => {
+                      if (saving === undefined) void toggle(key, event.target.checked);
+                    }}
+                    className={CHECKBOX}
+                  />
+                  <CheckIcon className="pointer-events-none absolute inset-0 m-auto size-4 text-on-primary opacity-0 peer-checked:opacity-100" />
+                </span>
+                {p.notificationLabels[key]}
+              </label>
+            </li>
+          ))}
+        </ul>
+      ) : (
+        <Skeleton className="h-[264px] w-full rounded-xl" />
+      )}
+      <p role="status" className="sr-only">
+        {status === "saved" ? p.notificationsSaved : ""}
+      </p>
+      {status === "failed" && <AlertBanner tone="danger">{p.notificationsFailed}</AlertBanner>}
+    </section>
+  );
+}
