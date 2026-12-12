@@ -1,0 +1,74 @@
+# Teacher messages contract (v1.0)
+
+- Owners: Mousa (the API), Osama (the screens, FE-08), Ola (the design).
+- Status: proposed on 2026-12-12, for Qussai to agree.
+- Code: `apps/api/src/controllers/messageController.js`, `apps/api/src/Models/TeacherMessage.js`.
+
+A teacher and the parent of a child assigned to them write to each other about that child. There is
+one conversation for each teacher and child.
+
+## Routes
+
+All under `/api/v1`. The base is:
+
+- parent: `/children/:id/teachers/:teacherId/messages`
+- teacher: `/teacher/children/:childId/messages`
+
+| Route                         | Body                                                     | Answer                       |
+| ----------------------------- | -------------------------------------------------------- | ---------------------------- |
+| `GET <base>?before=`          | none                                                     | `{ unread, messages, next }` |
+| `POST <base>`                 | JSON `{ text }`, or a form with `audio` and maybe `text` | 201 `{ message }`            |
+| `PATCH <base>/read`           | `{ lastMessageId }`                                      | `{ read }`, how many         |
+| `GET <base>/:messageId/voice` | none                                                     | the sound itself             |
+
+```json
+{
+  "id": "665f1c2ab7e4d20012a3b4c5",
+  "from": "teacher",
+  "text": "Great work today",
+  "voice": {
+    "available": true,
+    "contentType": "audio/webm",
+    "bytes": 48213,
+    "expiresAt": "2027-01-11T09:00:00.000Z"
+  },
+  "readAt": null,
+  "createdAt": "2026-12-12T09:00:00.000Z"
+}
+```
+
+- Messages come newest first, 30 at a time. Send `next` as `before` for the older ones.
+- `text` is up to 1000 characters, and `""` for a voice alone. `voice` is `null` for text alone.
+- `readAt` is when the other side saw it. Send `lastMessageId` = the newest message on the screen.
+- A voice is up to 5 MB: WebM, Ogg, MP4, MP3, AAC or WAV.
+- The voice needs the login, so an `<audio src>` does not work alone: fetch it, then play the blob.
+
+## Notifications
+
+`teacher_message` (to the parent) and `parent_message` (to the teacher), with `childId` and
+`teacherId` to open the conversation. The text of the message is never in it. A conversation has at
+most one unread notice. The parent's `teacherNotes` switch turns theirs off.
+
+## Errors
+
+| Status | When                                                                             |
+| ------ | -------------------------------------------------------------------------------- |
+| 400    | an empty or long message, or a file that is not a sound                          |
+| 403    | no active consent, or the wrong role (the child's own login cannot use messages) |
+| 404    | not assigned to each other now, another family's child, or a voice that is gone  |
+| 413    | the voice is over 5 MB                                                           |
+| 429    | over 30 messages in 15 minutes                                                   |
+| 503    | voice messages are off on this server                                            |
+
+## Decisions
+
+These were made so the work could go on. Mohammad can change any of them.
+
+1. **Voice follows the rules of recitations:** encrypted, deleted after `AUDIO_RETENTION_DAYS`, and
+   at once when consent is withdrawn. That setting is 0 until Mohammad decides it, so **voice answers
+   503 until then**. Text works now.
+2. **The parent answers, not the child.** A child writing to an adult needs its own decision.
+3. **A message cannot be edited or deleted,** so both sides can trust what was said. It goes with the
+   child's data, and it is in the family's export.
+4. **The conversation closes when the assignment ends.** It comes back if the same teacher is
+   assigned again.

@@ -6,13 +6,24 @@ export const AUDIT_ACTIONS = Object.freeze([
   "role.changed",
   "user.suspended",
   "account.email_changed",
+  "account.password_changed",
+  // With the code sent by email, without the old password
+  "account.password_reset",
   "content.created",
   "content.updated",
   "content.version_created",
   "content.published",
   "content.archived",
+  // Someone reported content that is wrong or not suitable, and the team closed the report (SEC-013)
+  "content.reported",
+  "content.report_decided",
   "child.data_accessed",
   "child.pin_locked",
+  // The child's own login by QR. The child has no account: its events carry the parent's id and the
+  // role "child".
+  "child.login_created",
+  "child.signed_in",
+  "child.signed_out",
   "teacher.assigned",
   "teacher.unassigned",
   "lesson.joined",
@@ -28,6 +39,7 @@ export const AUDIT_ACTIONS = Object.freeze([
   "family.deleted",
   // A teacher cancelled one of their weekly lessons with a family
   "booking.cancelled",
+  "group_session.cancelled",
 ]);
 
 export async function recordAudit({ actor, action, target, result = "success", meta, session }) {

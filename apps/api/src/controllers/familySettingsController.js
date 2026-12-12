@@ -1,0 +1,78 @@
+// The parent's own settings (FE-08). The family always comes from loadFamily and the account from
+// the login, never from the request.
+import User from "../Models/User.js";
+import Family from "../Models/Family.js";
+import { inTransaction } from "../utils/inTransaction.js";
+
+const SWITCHES = ["dailyReminder", "weeklyReport", "teacherNotes", "productNews"];
+
+/** The parent's settings screen, read again from the database. */
+async function showAccount({ userId, familyId }) {
+  // Not lean: an account from before these settings gets their defaults
+  const [user, family] = await Promise.all([User.findById(userId), Family.findById(familyId)]);
+  const { notifications } = user.preferences;
+  return {
+    id: user._id,
+    name: user.name,
+    email: user.email,
+    emailVerified: Boolean(user.emailVerifiedAt),
+    country: user.country ?? null,
+    locale: family.locale,
+    joinedAt: user.createdAt,
+    passwordChangedAt: user.passwordChangedAt,
+    notifications: Object.fromEntries(SWITCHES.map((name) => [name, notifications[name]])),
+  };
+}
+
+const mine = (req) => ({ userId: req.user._id, familyId: req.family._id });
+
+/** GET /families/me */
+export async function getMyAccount(req, res) {
+  res.status(200).json({ status: "success", account: await showAccount(mine(req)) });
+}
+
+/** PATCH /families/me: the name, country and site language. Only the fields sent change. */
+export async function saveMyAccount(req, res) {
+  const { name, country, locale } = req.body;
+  const changes = {};
+  if (name !== undefined) changes.name = name;
+  if (country !== undefined) changes.country = country;
+
+  // The language is on the family and the rest on the user: both are saved, or neither
+  await inTransaction(async (session) => {
+    const options = { runValidators: true, session };
+    if (Object.keys(changes).length > 0) {
+      await User.updateOne({ _id: req.user._id }, { $set: changes }, options);
+    }
+    if (locale !== undefined) {
+      await Family.updateOne({ _id: req.family._id }, { $set: { locale } }, options);
+    }
+  });
+  res.status(200).json({ status: "success", account: await showAccount(mine(req)) });
+}
+
+/** PATCH /families/me/notifications: only the switches sent change. */
+export async function saveMyNotifications(req, res) {
+  const at = "preferences.notifications";
+  const changes = {};
+  for (const name of SWITCHES) {
+    if (req.body[name] !== undefined) changes[`${at}.${name}`] = req.body[name];
+  }
+
+  // Product news needs a proof of consent. Turning it on keeps the date, but only when it was off:
+  // sending "on" again must not move the date the parent really agreed.
+  if (req.body.productNews === true) {
+    await User.updateOne(
+      { _id: req.user._id, [`${at}.productNews`]: { $ne: true } },
+      { $set: { [`${at}.productNews`]: true, "preferences.productNewsConsentAt": new Date() } },
+    );
+    delete changes[`${at}.productNews`];
+  } else if (req.body.productNews === false) {
+    changes["preferences.productNewsConsentAt"] = null;
+  }
+
+  if (Object.keys(changes).length > 0) {
+    await User.updateOne({ _id: req.user._id }, { $set: changes }, { runValidators: true });
+  }
+  res.status(200).json({ status: "success", account: await showAccount(mine(req)) });
+}

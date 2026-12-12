@@ -1,24 +1,24 @@
-// The video room of a weekly lesson (BE-09): only that booking's two sides get the room
+// The Google Meet link of a weekly lesson (BE-09): only that booking's two sides get it, around its
+// time, and both are reminded 15 minutes before
 import { describe, it, before, after, beforeEach } from "node:test";
 import assert from "node:assert/strict";
-import { randomBytes } from "node:crypto";
-import jwt from "jsonwebtoken";
+import {
+  startTestApp,
+  stopTestApp,
+  api,
+  registerParent,
+  createChild,
+  makeStaff,
+} from "../helpers/api.js";
+import AuditEvent from "../../src/Models/AuditEvent.js";
+import Booking from "../../src/Models/Booking.js";
+import Notification from "../../src/Models/Notification.js";
+import TeacherAssignment from "../../src/Models/TeacherAssignment.js";
+import TeacherAvailability from "../../src/Models/TeacherAvailability.js";
+import User from "../../src/Models/User.js";
+import { sendLessonReminders } from "../../src/teaching/lessonReminders.js";
 
-// Jitsi is on in this file. Settings are read once, when the app is first imported.
-const SECRET = randomBytes(32).toString("hex");
-process.env.JITSI_DOMAIN = "meet.test.dev";
-process.env.JITSI_APP_ID = "tibyan";
-process.env.JITSI_APP_SECRET = SECRET;
-
-const { startTestApp, stopTestApp, api, registerParent, createChild, makeStaff } =
-  await import("../helpers/api.js");
-const { default: AuditEvent } = await import("../../src/Models/AuditEvent.js");
-const { default: Booking } = await import("../../src/Models/Booking.js");
-const { default: TeacherAssignment } = await import("../../src/Models/TeacherAssignment.js");
-const { default: TeacherAvailability } = await import("../../src/Models/TeacherAvailability.js");
-const { default: User } = await import("../../src/Models/User.js");
-const { roomName } = await import("../../src/teaching/lessonRoom.js");
-
+const LINK = "https://meet.google.com/abc-defg-hij";
 const MINUTE = 60 * 1000;
 const clock = (minute) =>
   `${String(Math.floor(minute / 60)).padStart(2, "0")}:${String(minute % 60).padStart(2, "0")}`;
@@ -29,7 +29,7 @@ function openSlot() {
   const minute = now.getUTCHours() * 60 + now.getUTCMinutes();
   let start = Math.floor(minute / 30) * 30;
   let weekday = now.getUTCDay();
-  // Too close to its end: take the next lesson, which opens 10 minutes early
+  // Too close to its end: take the next lesson, which opens 15 minutes early
   if (start + 30 - minute < 3) {
     start += 30;
     if (start === 1440) [start, weekday] = [0, (weekday + 1) % 7];
@@ -76,7 +76,8 @@ describe("lesson rooms (BE-09)", () => {
   }
 
   /** Assigns the teacher, opens every hour of the week, and books a lesson. */
-  async function lesson(slot = openSlot(), c = child, owner = parent) {
+  async function lesson(slot = openSlot(), { link = LINK } = {}) {
+    const [c, owner] = [child, parent];
     // Already assigned (409) is fine: the active assignment is read back below
     await api("/admin/teacher-assignments", {
       method: "POST",
@@ -100,60 +101,103 @@ describe("lesson rooms (BE-09)", () => {
       body: { teacherId: teacher.id, ...slot },
     });
     assert.equal(booked.status, 201);
+    if (link) assert.equal((await saveLink(booked.json.booking.id, link)).status, 200);
     const assignment = await TeacherAssignment.findOne({ childId: c.id, status: "active" });
     return { booking: booked.json.booking, assignmentId: String(assignment._id) };
   }
 
+  const saveLink = (bookingId, url, who = teacher) =>
+    api(`/teacher/bookings/${bookingId}/meeting-link`, {
+      method: "PUT",
+      token: who.token,
+      body: { url },
+    });
   const parentRoom = (bookingId, owner = parent, c = child) =>
     api(`/children/${c.id}/bookings/${bookingId}/room`, { method: "POST", token: owner.token });
   const teacherRoom = (bookingId, who = teacher) =>
     api(`/teacher/bookings/${bookingId}/room`, { method: "POST", token: who.token });
 
-  it("gives the parent and the teacher a token for that room only, until the lesson ends", async () => {
+  it("gives the parent and the teacher the link around the lesson, and writes both down", async () => {
     const { booking } = await lesson();
-
-    const forChild = await parentRoom(booking.id);
-    assert.equal(forChild.status, 200);
-    const forTeacher = await teacherRoom(booking.id);
-    assert.equal(forTeacher.status, 200);
-
-    for (const [res, moderator] of [
-      [forChild, false],
-      [forTeacher, true],
-    ]) {
+    for (const res of [await parentRoom(booking.id), await teacherRoom(booking.id)]) {
+      assert.equal(res.status, 200);
       const { room } = res.json;
-      assert.equal(room.domain, "meet.test.dev");
-      assert.equal(room.room, roomName(booking.id));
-      const claims = jwt.verify(room.token, SECRET, { algorithms: ["HS256"], audience: "jitsi" });
-      assert.equal(claims.room, room.room);
-      assert.notEqual(claims.room, "*");
-      assert.equal(claims.iss, "tibyan");
-      assert.equal(claims.sub, "meet.test.dev");
-      assert.equal(claims.context.user.moderator, moderator);
-      assert.ok(claims.exp * 1000 > Date.now());
-      assert.ok(claims.exp * 1000 - Date.now() <= 40 * MINUTE);
-      assert.ok(claims.nbf * 1000 <= Date.now());
-      // A token made with another secret is not accepted by Jitsi
-      assert.throws(() => jwt.verify(room.token, randomBytes(32).toString("hex")));
+      assert.equal(room.provider, "google_meet");
+      assert.equal(room.url, LINK);
+      assert.equal(new Date(room.startsAt) - new Date(room.opensAt), 15 * MINUTE);
+      assert.equal(new Date(room.closesAt) - new Date(room.startsAt), 30 * MINUTE);
+      assert.ok(new Date(room.closesAt) > new Date());
     }
-    // Both joins are audited. The teacher's past lessons read these fields to say who joined.
+    // The teacher's past lessons read these fields to say who joined
     const joins = await AuditEvent.find({ action: "lesson.joined" }).lean();
-    assert.equal(joins.length, 2);
     assert.deepEqual(joins.map((join) => join.actorRole).sort(), ["parent", "teacher"]);
     for (const join of joins) {
       assert.equal(join.targetType, "Booking");
       assert.equal(String(join.targetId), booking.id);
+      assert.ok(!JSON.stringify(join).includes("meet.google"));
     }
   });
 
-  it("gives each booking its own room that cannot be guessed", async () => {
-    const { booking } = await lesson();
-    assert.match(roomName(booking.id), /^tibyan-[0-9a-f]{32}$/);
-    assert.ok(!roomName(booking.id).includes(booking.id));
-    const another = randomBytes(12).toString("hex");
-    assert.notEqual(roomName(booking.id), roomName(another));
-    // The same booking always has the same room, every week
-    assert.equal(roomName(booking.id), roomName(booking.id));
+  it("shows families only whether there is a link, outside the room route", async () => {
+    const { booking } = await lesson(openSlot(), { link: null });
+    const list = async (who, path) => (await api(path, { token: who.token })).json.bookings[0];
+    const ofChild = `/children/${child.id}/bookings`;
+    assert.equal((await list(parent, ofChild)).hasMeetingLink, false);
+
+    await saveLink(booking.id, LINK);
+    const seen = await list(parent, ofChild);
+    assert.equal(seen.hasMeetingLink, true);
+    assert.ok(!JSON.stringify(seen).includes("meet.google"));
+    assert.equal((await list(teacher, "/teacher/bookings")).meetingUrl, LINK);
+  });
+
+  it("says when the teacher has not added the link, and the teacher can remove it", async () => {
+    const { booking } = await lesson(openSlot(), { link: null });
+    const none = await parentRoom(booking.id);
+    assert.deepEqual([none.status, none.json.error], [409, "no_link"]);
+    assert.equal(await AuditEvent.countDocuments({ action: "lesson.joined" }), 0);
+
+    await saveLink(booking.id, LINK);
+    assert.equal((await parentRoom(booking.id)).status, 200);
+    assert.equal((await saveLink(booking.id, null)).status, 200);
+    assert.equal((await parentRoom(booking.id)).json.error, "no_link");
+  });
+
+  it("takes only a Google Meet room as the link", async () => {
+    const { booking } = await lesson(openSlot(), { link: null });
+    for (const url of [
+      "",
+      "meet.google.com/abc-defg-hij",
+      "http://meet.google.com/abc-defg-hij",
+      "https://meet.google.com.evil.dev/abc-defg-hij",
+      "https://evil.dev/https://meet.google.com/abc-defg-hij",
+      "https://meet.google.com/abc-defg-hij?authuser=1",
+      "https://meet.google.com/abc-defg-hij\nhttps://evil.dev",
+      "javascript:alert(1)",
+      { $ne: "" },
+      undefined,
+    ]) {
+      assert.equal((await saveLink(booking.id, url)).status, 400, String(url));
+    }
+  });
+
+  it("keeps one link for one lesson, and lets only its teacher save it", async () => {
+    const slot = openSlot();
+    const { booking } = await lesson(slot);
+    const second = await lesson(
+      { weekday: (slot.weekday + 2) % 7, start: "10:00" },
+      { link: null },
+    );
+    assert.equal((await saveLink(second.booking.id, LINK)).status, 409);
+    assert.equal((await saveLink(booking.id, LINK)).status, 200);
+
+    assert.equal((await saveLink(booking.id, LINK, otherTeacher)).status, 404);
+    assert.equal((await saveLink(booking.id, LINK, parent)).status, 403);
+    assert.equal((await saveLink("not-an-id", LINK)).status, 404);
+    await Booking.updateOne({ _id: booking.id }, { status: "cancelled" });
+    assert.equal((await saveLink(booking.id, LINK)).status, 404);
+    // The cancelled lesson no longer holds the link
+    assert.equal((await saveLink(second.booking.id, LINK)).status, 200);
   });
 
   it("is closed outside the lesson time, and says when it opens", async () => {
@@ -220,5 +264,74 @@ describe("lesson rooms (BE-09)", () => {
     });
     assert.equal((await parentRoom(booking.id)).status, 403);
     assert.equal((await teacherRoom(booking.id)).status, 404);
+  });
+
+  describe("the reminder", () => {
+    beforeEach(() => Notification.deleteMany({}));
+
+    // Wednesday 2 December 2026, 10:00 UTC
+    const slot = { weekday: 3, start: "10:00" };
+    const at = (time) => new Date(`2026-12-02T${time}Z`);
+    const reminders = () => Notification.find({ type: "lesson_starting" }).lean();
+
+    it("goes once to the parent and once to the teacher, 15 minutes before", async () => {
+      const { booking } = await lesson(slot);
+      assert.equal(await sendLessonReminders(at("09:44:59")), 0);
+      assert.equal(await sendLessonReminders(at("09:45:00")), 2);
+      assert.equal(await sendLessonReminders(at("09:46:00")), 0);
+
+      const sent = await reminders();
+      assert.deepEqual(
+        sent.map((notice) => String(notice.userId)).sort(),
+        [parent.userId, teacher.id].sort(),
+      );
+      for (const notice of sent) {
+        assert.equal(String(notice.bookingId), booking.id);
+        assert.ok(!JSON.stringify(notice).includes("meet.google"));
+      }
+      // The next week's lesson has its own reminder
+      assert.equal(await sendLessonReminders(new Date("2026-12-09T09:50:00Z")), 2);
+    });
+
+    it("sends each one once when two servers run at the same moment", async () => {
+      await lesson(slot);
+      await Promise.all([sendLessonReminders(at("09:50:00")), sendLessonReminders(at("09:50:00"))]);
+      assert.equal((await reminders()).length, 2);
+    });
+
+    it("is still sent late, but never after the start", async () => {
+      await lesson(slot);
+      assert.equal(await sendLessonReminders(at("10:00:00")), 0);
+      assert.equal(await sendLessonReminders(at("09:59:00")), 2);
+    });
+
+    it("asks the teacher for the link when there is none", async () => {
+      await lesson(slot, { link: null });
+      await sendLessonReminders(at("09:50:00"));
+      const texts = (await reminders()).map((notice) => [String(notice.userId), notice.title.en]);
+      const text = new Map(texts);
+      assert.match(text.get(teacher.id), /Add the Meet link/);
+      assert.doesNotMatch(text.get(parent.userId), /Meet link/);
+    });
+
+    it("is not sent for a lesson that will not happen", async () => {
+      const { booking, assignmentId } = await lesson(slot);
+      await User.updateOne({ _id: teacher.id }, { status: "suspended" });
+      assert.equal(await sendLessonReminders(at("09:50:00")), 0);
+      await User.updateOne({ _id: teacher.id }, { status: "active" });
+
+      await TeacherAssignment.updateOne({ _id: assignmentId }, { status: "ended" });
+      assert.equal(await sendLessonReminders(at("09:50:00")), 0);
+      await TeacherAssignment.updateOne({ _id: assignmentId }, { status: "active" });
+
+      await api("/consents", {
+        method: "POST",
+        token: parent.token,
+        body: { childId: child.id, status: "withdrawn", policyVersion: "v1" },
+      });
+      assert.equal(await sendLessonReminders(at("09:50:00")), 0);
+      await Booking.updateOne({ _id: booking.id }, { status: "cancelled" });
+      assert.equal(await sendLessonReminders(at("09:50:00")), 0);
+    });
   });
 });

@@ -2,6 +2,7 @@ import { z } from "zod";
 import { databaseUrlProblem } from "./envRules.js";
 import path from "node:path";
 import { audioSettingProblems } from "./audioRules.js";
+import { photoSettingProblems } from "./photoRules.js";
 import { isTimeZone } from "../summaries/days.js";
 
 const schema = z
@@ -17,6 +18,8 @@ const schema = z
     DATABASE_PASSWORD: z.string().min(1),
     JWT_SECRET: z.string().min(32),
     JWT_EXPIRES_IN: z.string().default("7d"),
+    // How long a child stays signed in on their own device after scanning the QR
+    CHILD_SESSION_MINUTES: z.coerce.number().int().min(5).max(1440).default(60),
     CLIENT_ORIGIN: z.string().url().default("http://localhost:5173"),
     // The internal AI service (services/ai). Never exposed to browsers.
     AI_SERVICE_URL: z.string().url().default("http://127.0.0.1:8000"),
@@ -31,6 +34,16 @@ const schema = z
     CACHE_TTL_SECONDS: z.coerce.number().int().min(0).max(3600).default(60),
     // The folder for children's profile pictures. Never serve it directly.
     UPLOAD_DIR: z.string().min(1).default("uploads"),
+    // Where the pictures are kept: the folder UPLOAD_DIR on this server, or a bucket of their own
+    PHOTO_STORE: z.enum(["local", "s3"]).default("local"),
+    PHOTO_S3_BUCKET: z.string().min(1).optional(),
+    PHOTO_S3_REGION: z.string().min(1).optional(),
+    PHOTO_S3_ENDPOINT: z.string().url().optional(),
+    // 32 bytes written as 64 hex characters. Encrypts the pictures (SEC-003).
+    PHOTO_ENCRYPTION_KEY: z
+      .string()
+      .regex(/^[0-9a-f]{64}$/i, "must be 64 hex characters")
+      .optional(),
     // How many days a recording is kept (SEC-006). 0 = recordings are not stored at all.
     AUDIO_RETENTION_DAYS: z.coerce.number().int().min(0).max(365).default(0),
     // The folder for encrypted recordings. Never serve it directly.
@@ -66,14 +79,6 @@ const schema = z
     // The length of a weekly lesson with a teacher, in minutes (BE-08). Lessons start on a multiple
     // of it, so two lessons of one teacher can never overlap.
     BOOKING_MINUTES: z.coerce.number().int().min(15).max(120).multipleOf(15).default(30),
-    // The video room of a weekly lesson (BE-09): a Jitsi server with token login. All three or none;
-    // without them the room routes answer 503.
-    JITSI_DOMAIN: z
-      .string()
-      .regex(/^[a-z0-9.-]+(:\d+)?$/i, "must be a host name such as meet.example.com")
-      .optional(),
-    JITSI_APP_ID: z.string().min(1).max(100).optional(),
-    JITSI_APP_SECRET: z.string().min(32, "must be at least 32 characters").optional(),
     // Whether an assigned teacher may listen to a recording to decide a note (FR-QUR-006). Off until
     // the PM decides who may listen (docs/audio-retention.md, open question 2)
     TEACHER_RECORDING_ACCESS: z.enum(["off", "on"]).default("off"),
@@ -88,18 +93,10 @@ const schema = z
     const problem = databaseUrlProblem(env.NODE_ENV, env.DATABASE);
     if (problem) ctx.addIssue({ code: "custom", path: ["DATABASE"], message: problem });
 
-    const jitsi = ["JITSI_DOMAIN", "JITSI_APP_ID", "JITSI_APP_SECRET"];
-    if (jitsi.some((name) => env[name]) && !jitsi.every((name) => env[name])) {
-      for (const name of jitsi.filter((n) => !env[n])) {
-        ctx.addIssue({
-          code: "custom",
-          path: [name],
-          message: "set all three Jitsi settings or none",
-        });
-      }
-    }
-
-    for (const { setting, message } of audioSettingProblems(env)) {
+    for (const { setting, message } of [
+      ...audioSettingProblems(env),
+      ...photoSettingProblems(env),
+    ]) {
       ctx.addIssue({ code: "custom", path: [setting], message });
     }
   });
@@ -122,6 +119,7 @@ const config = Object.freeze({
   databaseUrl: env.DATABASE.replace("<PASSWORD>", encodeURIComponent(env.DATABASE_PASSWORD)),
   jwtSecret: env.JWT_SECRET,
   jwtExpiresIn: env.JWT_EXPIRES_IN,
+  childSessionMinutes: env.CHILD_SESSION_MINUTES,
   clientOrigin: env.CLIENT_ORIGIN,
   aiServiceUrl: env.AI_SERVICE_URL,
   aiTimeoutMs: env.AI_TIMEOUT_MS,
@@ -131,6 +129,11 @@ const config = Object.freeze({
   cacheTtlSeconds: env.CACHE_TTL_SECONDS,
   trustProxy: env.TRUST_PROXY,
   uploadDir: path.resolve(env.UPLOAD_DIR),
+  photoStore: env.PHOTO_STORE,
+  photoS3Bucket: env.PHOTO_S3_BUCKET,
+  photoS3Region: env.PHOTO_S3_REGION,
+  photoS3Endpoint: env.PHOTO_S3_ENDPOINT,
+  photoEncryptionKey: env.PHOTO_ENCRYPTION_KEY,
   audioRetentionDays: env.AUDIO_RETENTION_DAYS,
   audioDir: path.resolve(env.AUDIO_DIR),
   familyTimeZone: env.FAMILY_TIME_ZONE,
@@ -138,13 +141,6 @@ const config = Object.freeze({
   bookingMinutes: env.BOOKING_MINUTES,
   reviewSamplePercent: env.REVIEW_SAMPLE_PERCENT,
   teacherRecordingAccess: env.TEACHER_RECORDING_ACCESS === "on",
-  jitsi: env.JITSI_DOMAIN
-    ? Object.freeze({
-        domain: env.JITSI_DOMAIN,
-        appId: env.JITSI_APP_ID,
-        appSecret: env.JITSI_APP_SECRET,
-      })
-    : null,
   referenceAudioDir: env.REFERENCE_AUDIO_DIR ? path.resolve(env.REFERENCE_AUDIO_DIR) : null,
   audioEncryptionKey: env.AUDIO_ENCRYPTION_KEY,
   audioTokenSecret: env.AUDIO_TOKEN_SECRET,
