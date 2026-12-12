@@ -10,6 +10,8 @@ import config from "../config/env.js";
 import { findMyChild } from "../utils/findMyChild.js";
 import { fitsIn, showWindow, toClock, toMinute } from "../teaching/weeklyTime.js";
 import { showBooking } from "./teacherController.js";
+import { showProfile } from "../teaching/teacherProfile.js";
+import { nextFreeSlot } from "../teaching/nextFreeSlot.js";
 
 async function myActiveChild(req) {
   const child = await findMyChild(req);
@@ -58,6 +60,46 @@ export async function listChildTeachers(req, res) {
     });
   }
   res.status(200).json({ status: "success", bookingMinutes: config.bookingMinutes, teachers });
+}
+
+/**
+ * GET /children/:id/teachers/:teacherId/profile: the profile of one of the child's assigned
+ * teachers, with the soonest free slot, for the parent to read before booking. Any other teacher is "not found". The id is
+ * only compared with the assigned teachers' ids, never put in a query.
+ */
+export async function getChildTeacherProfile(req, res) {
+  const child = await myActiveChild(req);
+  const teacherId = String(req.params.teacherId);
+  const found = (await activeTeachers(child._id)).find(
+    ({ teacher }) => String(teacher._id) === teacherId,
+  );
+  if (!found) throw new AppError(404, "Teacher not found");
+
+  const [profile, availability, taken] = await Promise.all([
+    showProfile(found.teacher),
+    TeacherAvailability.findOne({ teacherId: found.teacher._id }).lean(),
+    // Both sides: the teacher's lessons and the child's (a child has one lesson at a time)
+    Booking.find({
+      status: "active",
+      $or: [{ teacherId: found.teacher._id }, { childId: child._id }],
+    })
+      .select("weekday start")
+      .lean(),
+  ]);
+
+  res.status(200).json({
+    status: "success",
+    teacher: {
+      ...profile,
+      // The soonest time this child could book with this teacher, or null
+      nextFreeSlot: nextFreeSlot({
+        windows: availability?.windows ?? [],
+        timeZone: availability?.timeZone ?? config.familyTimeZone,
+        taken,
+        minutes: config.bookingMinutes,
+      }),
+    },
+  });
 }
 
 export async function listChildBookings(req, res) {

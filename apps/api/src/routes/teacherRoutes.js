@@ -7,6 +7,7 @@ import {
   availabilitySchema,
   noteDecisionSchema,
   levelUpConfirmationSchema,
+  teacherProfileSchema,
 } from "../validations/teacherValidation.js";
 import {
   listMyNotes,
@@ -20,6 +21,10 @@ import {
   listMyChildren,
   getMyChild,
   listMyBookings,
+  cancelMyBooking,
+  listPastLessons,
+  getMyProfile,
+  saveMyProfile,
 } from "../controllers/teacherController.js";
 import { teacherRoom } from "../controllers/lessonRoomController.js";
 
@@ -50,6 +55,13 @@ router.post(
 router.get("/bookings", listMyBookings);
 // The video room of a lesson, around its time only (BE-09)
 router.post("/bookings/:bookingId/room", teacherRoom);
+// The teacher cancels one of their weekly lessons; the parent is told in the app
+router.patch("/bookings/:bookingId/cancel", cancelMyBooking);
+// The teacher's past lessons, worked out from their weekly bookings (FE-08)
+router.get("/lessons/past", listPastLessons);
+// The teacher's own profile, as parents see it before booking (FE-08)
+router.get("/profile", getMyProfile);
+router.put("/profile", validate(teacherProfileSchema), saveMyProfile);
 // Notes of the children's Quran sessions: read, decide, close (BE-10)
 router.get("/notes", listMyNotes);
 router.get("/notes/:noteId", getMyNote);

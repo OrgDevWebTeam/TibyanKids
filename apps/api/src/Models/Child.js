@@ -1,6 +1,7 @@
 import mongoose from "mongoose";
 import {
   CHILD_NAME_MAX_LENGTH,
+  CHILD_AVATAR_IDS,
   CHILD_NICKNAME_MAX_LENGTH,
   GENDERS,
   LANGUAGES,
@@ -35,6 +36,12 @@ const childSchema = new mongoose.Schema(
     },
 
     gender: { type: String, enum: GENDERS },
+
+    avatarId: {
+      type: String,
+      enum: CHILD_AVATAR_IDS,
+      default: null,
+    },
 
     country: { type: String, trim: true, maxlength: 60 },
 
@@ -89,6 +96,7 @@ const childSchema = new mongoose.Schema(
       virtuals: true,
       // The PIN fields never reach a response, even when a query loaded them. hasPin says enough.
       transform: (_doc, ret) => {
+        delete ret.photoKey;
         delete ret.pinHash;
         delete ret.pinSetAt;
         delete ret.pinFailedAttempts;
@@ -103,6 +111,11 @@ const childSchema = new mongoose.Schema(
 // What the profile picker needs to know: whether a PIN must be typed
 childSchema.virtual("hasPin").get(function () {
   return Boolean(this.pinSetAt);
+});
+
+// Whether the child has an uploaded profile picture.
+childSchema.virtual("hasPhoto").get(function () {
+  return this.status === "active" && Boolean(this.photoKey);
 });
 
 childSchema.virtual("ageBand").get(function () {

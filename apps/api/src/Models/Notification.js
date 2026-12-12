@@ -1,6 +1,11 @@
 import mongoose from "mongoose";
 
-export const NOTIFICATION_TYPES = ["daily_summary", "quran_session_incomplete", "weekly_insight"];
+export const NOTIFICATION_TYPES = [
+  "daily_summary",
+  "quran_session_incomplete",
+  "weekly_insight",
+  "lesson_cancelled",
+];
 // A message in a user's inbox in the app (BE-11). Only its recipient can read it.
 const notificationSchema = new mongoose.Schema(
   {

@@ -26,6 +26,8 @@ export const AUDIT_ACTIONS = Object.freeze([
   "child.deleted",
   // A parent deleted their account, family and all their children's data (BE-13)
   "family.deleted",
+  // A teacher cancelled one of their weekly lessons with a family
+  "booking.cancelled",
 ]);
 
 export async function recordAudit({ actor, action, target, result = "success", meta, session }) {
