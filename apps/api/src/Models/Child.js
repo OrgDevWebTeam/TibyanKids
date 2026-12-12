@@ -1,6 +1,7 @@
 import mongoose from "mongoose";
 import {
   CHILD_NAME_MAX_LENGTH,
+  CHILD_AVATAR_IDS,
   CHILD_NICKNAME_MAX_LENGTH,
   GENDERS,
   LANGUAGES,
@@ -35,6 +36,12 @@ const childSchema = new mongoose.Schema(
     },
 
     gender: { type: String, enum: GENDERS },
+
+    avatarId: {
+      type: String,
+      enum: CHILD_AVATAR_IDS,
+      default: null,
+    },
 
     country: { type: String, trim: true, maxlength: 60 },
 
