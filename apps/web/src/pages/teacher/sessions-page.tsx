@@ -19,7 +19,7 @@ import { getSession } from "@/lib/session/session-store";
 
 // Reserved sessions (Figma "tibyan v2", Teacher section 3: Upcoming, Empty; section 5: Error). The weekly lessons
 // parents booked, each on the next day it falls on, grouped by day, with the next one beside the
-// list. Past sessions need their own API (what happened in each lesson), so that tab waits.
+// list. Past is its own page (past-sessions-page.tsx).
 
 export async function loader(): Promise<ApiResult<TeacherBooking[]>> {
   const session = getSession();

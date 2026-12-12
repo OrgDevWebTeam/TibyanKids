@@ -1,5 +1,5 @@
 import { type ReactNode, useEffect } from "react";
-import { NavLink } from "react-router";
+import { Link, NavLink } from "react-router";
 import {
   BellIcon,
   CalendarIcon,
@@ -15,8 +15,8 @@ import { plural } from "@/i18n/format";
 import { useI18n } from "@/i18n/locale-data";
 
 // The frame of the teacher's pages (Figma "Teacher Dashboard", section 0, TD/Sidebar): the same
-// pattern as the parent's sidebar. Availability, Reserved sessions and Quran reviews lead to their
-// pages; Profile, Notifications and Settings are drawn as designed but wait for their APIs.
+// pattern as the parent's sidebar. Profile, Availability, Reserved sessions and Quran reviews lead
+// to their pages; Notifications and Settings are drawn as designed but wait for their APIs.
 
 /** Card: radius/2xl, border/subtle, 24px padding (16px on phones), Elevation/1. */
 export const TEACHER_CARD =
@@ -35,6 +35,7 @@ type PageKey = (typeof PAGES)[number]["key"];
 
 /** The teacher's pages that exist; the others wait for their APIs. */
 const PAGE_PATHS: Partial<Record<PageKey, string>> = {
+  profile: "teacher/profile",
   availability: "teacher/availability",
   sessions: "teacher/sessions",
   reviews: "teacher/reviews",
@@ -145,14 +146,19 @@ export function TeacherPageHeader({
   );
 }
 
-/** A tab of the design's underlined tabs: the current one, or one that waits for its API. */
+/**
+ * A tab of the design's underlined tabs: the current one, another page (`to`), one that changes
+ * the list in place (`onSelect`), or one that waits for its API (neither).
+ */
 export function TabLink({
   current,
   children,
+  to,
   onSelect,
 }: {
   current: boolean;
   children: ReactNode;
+  to?: string;
   /** Missing while the tab's list has no API. */
   onSelect?: () => void;
 }) {
@@ -166,12 +172,20 @@ export function TabLink({
       </span>
     );
   }
+  const className = `flex min-h-11 items-center rounded-t-sm border-b border-line px-4 py-3 leading-6 font-medium text-ink-muted hover:text-ink ${FOCUS_RING}`;
+  if (to) {
+    return (
+      <Link to={to} className={className}>
+        {children}
+      </Link>
+    );
+  }
   return (
     <button
       type="button"
       aria-disabled={onSelect ? undefined : "true"}
       onClick={onSelect}
-      className={`flex min-h-11 items-center rounded-t-sm border-b border-line px-4 py-3 leading-6 font-medium text-ink-muted hover:text-ink ${FOCUS_RING}`}
+      className={className}
     >
       {children}
     </button>

@@ -1,0 +1,151 @@
+import { test, expect, type Page } from "@playwright/test";
+
+// The teacher's past sessions and cancelling a lesson (FE-08, Figma "tibyan v2": 3 · Reserved
+// sessions · Past, and 2 · Availability · Booked hour warning), on Mousa's contract
+// (GET /teacher/lessons/past, PATCH /teacher/bookings/:id/cancel). Synthetic data: the API answers
+// are mocked, the clock is fixed, and calls the test does not answer get a 404.
+
+const TEACHER = "64b000000000000000000001";
+// Thursday 3 December 2026, 17:10 in Amman (UTC+3).
+const NOW = new Date(Date.UTC(2026, 11, 3, 14, 10));
+const LAYLA = { id: "c00000000000000000000001", name: "Layla", nickname: null };
+const YUSUF = { id: "c00000000000000000000002", name: "Yusuf", nickname: null };
+
+// Layla's weekly lesson, Saturdays 16:00–16:30, in the teacher's Saturday 16:00–17:00 hour.
+const SATURDAY = {
+  id: "b00000000000000000000001",
+  teacherId: TEACHER,
+  childId: LAYLA.id,
+  weekday: 6,
+  start: "16:00",
+  end: "16:30",
+  minutes: 30,
+  timeZone: "Asia/Amman",
+  child: LAYLA,
+};
+
+const past = (bookingId: string, date: string, start: string, end: string, child: object) => ({
+  bookingId,
+  date,
+  start,
+  end,
+  startsAt: `${date}T00:00:00.000Z`,
+  endsAt: `${date}T00:30:00.000Z`,
+  child,
+  joined: { teacher: true, child: true },
+});
+const PAST = [
+  past("b00000000000000000000002", "2026-12-02", "17:00", "17:30", LAYLA),
+  past("b00000000000000000000003", "2026-11-28", "16:00", "16:30", YUSUF),
+];
+
+/** The teacher's API: their hours, their lessons and past lessons; cancelling fails first. */
+async function mockTeacher(page: Page, pastLessons: object[] = PAST) {
+  const cancels: string[] = [];
+  let bookings = [SATURDAY];
+  await page.route("**/api/v1/**", async (route) => {
+    const request = route.request();
+    const { pathname: path } = new URL(request.url());
+    const ok = (body: object = {}) => route.fulfill({ json: { status: "success", ...body } });
+
+    if (path === "/api/v1/auth/login") {
+      return ok({
+        token: "e2e-teacher-token",
+        user: { id: TEACHER, role: "teacher", name: "Mariam" },
+      });
+    }
+    if (path === "/api/v1/teacher/availability") {
+      return ok({
+        timeZone: "Asia/Amman",
+        windows: [{ weekday: 6, start: "16:00", end: "17:00" }],
+      });
+    }
+    if (path === "/api/v1/teacher/bookings") return ok({ bookings });
+    if (path === "/api/v1/teacher/lessons/past") {
+      return ok({ from: "2026-11-05", to: "2026-12-03", lessons: pastLessons });
+    }
+    if (path === `/api/v1/teacher/bookings/${SATURDAY.id}/cancel` && request.method() === "PATCH") {
+      cancels.push(path);
+      if (cancels.length === 1) return route.fulfill({ status: 500, json: { message: "No" } });
+      bookings = [];
+      return ok({ booking: { ...SATURDAY, status: "cancelled" } });
+    }
+    return route.fulfill({ status: 404, json: { message: "Not found" } });
+  });
+  return cancels;
+}
+
+/** Signs the synthetic teacher in, then opens a page from the sidebar. */
+async function openPage(page: Page, link: string, locale: "en" | "ar" = "en") {
+  await page.clock.setFixedTime(NOW);
+  await page.goto(`/${locale}/dev/session`);
+  await page.getByRole("textbox").fill("e2e-teacher");
+  await page
+    .getByRole("button", { name: locale === "en" ? "Start session" : "ابدأ الجلسة" })
+    .click();
+  await page.waitForURL(/\/(en|ar)\/teacher\//);
+  await page
+    .getByRole("navigation", { name: locale === "en" ? "Teacher pages" : "صفحات المعلّم" })
+    .first()
+    .getByRole("link", { name: link })
+    .click();
+}
+
+test.describe("Teacher's past sessions", () => {
+  test("lists the past lessons by day, newest first", async ({ page }) => {
+    await mockTeacher(page);
+    await openPage(page, "Reserved sessions");
+    await page.getByRole("link", { name: "Past" }).click();
+    await page.waitForURL(/\/teacher\/sessions\/past$/);
+
+    await expect(page.getByText("Past", { exact: true })).toHaveAttribute("aria-current", "page");
+    await expect(page.getByRole("link", { name: "Upcoming · 1" })).toBeVisible();
+    const yesterday = page.getByRole("region", { name: "Yesterday · Wed 2 Dec" });
+    await expect(yesterday).toContainText("1 session");
+    await expect(yesterday.getByRole("listitem")).toContainText("Layla");
+    await expect(yesterday.getByRole("listitem")).toContainText("Wed 2 Dec · 5:00 – 5:30 PM");
+    const saturday = page.getByRole("region", { name: "Sat 28 Nov" });
+    await expect(saturday.getByRole("listitem")).toContainText("Yusuf");
+
+    await page.getByRole("link", { name: "Upcoming · 1" }).click();
+    await page.waitForURL(/\/teacher\/sessions$/);
+  });
+
+  test("says so when there is none yet, in Arabic too", async ({ page }) => {
+    await mockTeacher(page, []);
+    await openPage(page, "الجلسات المحجوزة", "ar");
+    await page.getByRole("link", { name: "السابقة" }).click();
+
+    await expect(page.locator("html")).toHaveAttribute("dir", "rtl");
+    await expect(page.getByText("لا توجد جلسات سابقة بعد")).toBeVisible();
+  });
+});
+
+test.describe("Teacher cancels a lesson", () => {
+  test("removing a booked hour cancels its lesson after the warning", async ({ page }) => {
+    const cancels = await mockTeacher(page);
+    await openPage(page, "Availability");
+
+    const bookedHour = page.getByRole("button", { name: /booked$/ });
+    await expect(bookedHour).toHaveCount(1);
+    await bookedHour.click();
+    const dialog = page.getByRole("dialog", { name: "Remove a booked hour?" });
+    await expect(dialog).toContainText("Layla");
+
+    // Keep this hour cancels nothing.
+    await dialog.getByRole("button", { name: "Keep this hour" }).click();
+    await expect(dialog).toBeHidden();
+    expect(cancels).toHaveLength(0);
+
+    // The first try fails and the lesson stays; the second cancels it.
+    await bookedHour.click();
+    await dialog.getByRole("button", { name: "Remove and cancel session" }).click();
+    await expect(dialog).toContainText("We couldn’t cancel this session.");
+    await dialog.getByRole("button", { name: "Remove and cancel session" }).click();
+    await expect(dialog).toBeHidden();
+    expect(cancels).toHaveLength(2);
+
+    await expect(page.getByText("Session cancelled")).toBeVisible();
+    await expect(page.getByRole("button", { name: /booked$/ })).toHaveCount(0);
+  });
+});

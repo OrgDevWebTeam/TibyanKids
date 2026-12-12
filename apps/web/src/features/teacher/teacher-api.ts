@@ -158,6 +158,46 @@ export async function listBookings(token: string): Promise<ApiResult<TeacherBook
   return result.ok ? { ok: true, data: result.data.bookings.map(toBooking) } : result;
 }
 
+/**
+ * The teacher cancels one of their weekly lessons (PATCH /api/v1/teacher/bookings/:id/cancel), as
+ * when they remove its hour. The API tells the parent. A lesson that is no longer on is not found.
+ */
+export async function cancelLesson(token: string, bookingId: string): Promise<ApiResult<void>> {
+  const result = await apiRequest<unknown>(
+    `${BASE}/bookings/${encodeURIComponent(bookingId)}/cancel`,
+    { method: "PATCH", token },
+  );
+  return result.ok ? { ok: true, data: undefined } : result;
+}
+
+/** A lesson the teacher already had: its day ("YYYY-MM-DD"), its hours and its child. */
+export type PastLesson = {
+  bookingId: string;
+  date: string;
+  start: string;
+  end: string;
+  child?: TeacherChild;
+};
+
+type ApiPastLesson = Omit<PastLesson, "child"> & { child?: ApiChild | null };
+
+/** Only the fields the Past list shows: who joined (`joined`) has no place in the design yet. */
+export function toPastLesson({ bookingId, date, start, end, child }: ApiPastLesson): PastLesson {
+  const lesson = { bookingId, date, start, end };
+  return child ? { ...lesson, child: toChild(child) } : lesson;
+}
+
+/**
+ * The teacher's lessons of the last 28 days that are over, newest first (GET
+ * /api/v1/teacher/lessons/past). The API works them out from the weekly bookings.
+ */
+export async function listPastLessons(token: string): Promise<ApiResult<PastLesson[]>> {
+  const result = await apiRequest<{ lessons: ApiPastLesson[] }>(`${BASE}/lessons/past`, {
+    token,
+  });
+  return result.ok ? { ok: true, data: result.data.lessons.map(toPastLesson) } : result;
+}
+
 /** The teacher's notes of one status, optionally of one kind (GET /api/v1/teacher/notes). */
 export async function listNotes(
   token: string,

@@ -1,5 +1,5 @@
 import { type Locale } from "@/i18n/config";
-import { type Experience } from "./teacher-profile-api";
+import { type Experience } from "@/lib/api/teacher-profile";
 
 // How the teacher profile reads (FE-08): country and language codes as names in the interface
 // language (the browser's own names, no list of our own), and an experience's months.
