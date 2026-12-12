@@ -89,6 +89,7 @@ const childSchema = new mongoose.Schema(
       virtuals: true,
       // The PIN fields never reach a response, even when a query loaded them. hasPin says enough.
       transform: (_doc, ret) => {
+        delete ret.photoKey;
         delete ret.pinHash;
         delete ret.pinSetAt;
         delete ret.pinFailedAttempts;
@@ -103,6 +104,11 @@ const childSchema = new mongoose.Schema(
 // What the profile picker needs to know: whether a PIN must be typed
 childSchema.virtual("hasPin").get(function () {
   return Boolean(this.pinSetAt);
+});
+
+// Whether the child has an uploaded profile picture.
+childSchema.virtual("hasPhoto").get(function () {
+  return this.status === "active" && Boolean(this.photoKey);
 });
 
 childSchema.virtual("ageBand").get(function () {
