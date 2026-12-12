@@ -1,11 +1,11 @@
 import { Button } from "@tibyan/ui";
 import { type ReactNode, useEffect, useId, useState } from "react";
-import { countryName, experienceDates, placeText } from "./profile-format";
+import { countryName, experienceDates, placeText } from "@/i18n/profile-format";
 import {
   type ParentTeacherProfile,
   type ProfileSubject,
   getChildTeacherProfile,
-} from "./teacher-profile-api";
+} from "@/lib/api/teacher-profile";
 import { useI18n } from "@/i18n/locale-data";
 import { getSession } from "@/lib/session/session-store";
 import { type FamilyTeacher } from "./family-sessions";

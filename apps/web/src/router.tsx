@@ -165,6 +165,7 @@ export const routes: RouteObject[] = [
                     loader: ({ params }) => redirect(`/${params.locale}/teacher/sessions`),
                     Component: LoadingPage,
                   },
+                  { path: "profile", lazy: () => import("@/pages/teacher/profile-page") },
                   { path: "availability", lazy: () => import("@/pages/teacher/availability-page") },
                   { path: "sessions", lazy: () => import("@/pages/teacher/sessions-page") },
                   // The session and the recording shown stay in the history entry, not in the
