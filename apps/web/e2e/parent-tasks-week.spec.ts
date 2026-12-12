@@ -1,0 +1,168 @@
+import { test, expect, type Page } from "@playwright/test";
+
+// Family Tasks' week switcher (#167) with synthetic data: the API answers are mocked, so this
+// week, last week and an empty week can be shown without a real child. The clock is fixed on
+// Wednesday 25 Nov 2026 in Amman, so this week (from Sunday, as the API counts) is 22–28 Nov.
+// Calls the test does not answer get a 404, which every page shows as an error of its own.
+
+test.use({ timezoneId: "Asia/Amman" });
+
+const NOW = new Date(Date.UTC(2026, 10, 25, 12, 0));
+
+const PARENT = {
+  token: "e2e-parent-token",
+  user: { id: "e2e-parent-0001", role: "parent", name: "Amina" },
+  family: { id: "f00000000000000000000001" },
+};
+
+const LAYLA = "c00000000000000000000001";
+
+const mission = (id: string, title: string, assignedAt: string, done: boolean) => ({
+  id,
+  status: done ? "completed" : "pending",
+  assignedAt,
+  completedAt: done ? assignedAt : null,
+  task: { title, description: "", estimatedMinutes: 10, domain: "character" },
+  observation: done ? { status: "independent" } : null,
+});
+
+// This week: Monday all answered, Tuesday and today one of two.
+const THIS_WEEK = [
+  mission("a6", "Share your snack with someone at home", "2026-11-25T11:00:00.000Z", false),
+  mission("a5", "Make your bed and tidy up together", "2026-11-25T06:00:00.000Z", true),
+  mission("a4", "Help set the table for dinner", "2026-11-24T11:00:00.000Z", false),
+  mission("a3", "Thank someone who helped you", "2026-11-24T06:00:00.000Z", true),
+  mission("a2", "Water the plants together", "2026-11-23T11:00:00.000Z", true),
+  mission("a1", "Say good morning to the family", "2026-11-23T06:00:00.000Z", true),
+];
+
+const LAST_WEEK = [
+  mission("b2", "Tidy the toys after playing", "2026-11-18T11:00:00.000Z", false),
+  mission("b1", "Help carry the shopping bags", "2026-11-17T06:00:00.000Z", true),
+];
+
+/** The parent's API: one child (Layla) with consent, and her missions. Keeps the weeks asked. */
+async function mockParent(page: Page) {
+  const weeks: (string | null)[] = [];
+  await page.route("**/api/v1/**", async (route) => {
+    const url = new URL(route.request().url());
+    const path = url.pathname;
+    if (path === "/api/v1/auth/login")
+      return route.fulfill({ json: { status: "success", ...PARENT } });
+    if (path === "/api/v1/children") {
+      return route.fulfill({
+        json: {
+          status: "success",
+          children: [
+            {
+              id: LAYLA,
+              name: "Layla",
+              gender: "female",
+              dateOfBirth: "2019-05-01T00:00:00.000Z",
+              ageBand: "6-8",
+              status: "active",
+              hasPin: true,
+            },
+          ],
+        },
+      });
+    }
+    if (path === `/api/v1/consents/${LAYLA}`) {
+      return route.fulfill({
+        json: {
+          status: "success",
+          consents: [{ status: "granted", createdAt: "2026-11-01T09:00:00.000Z" }],
+        },
+      });
+    }
+    if (path === `/api/v1/children/${LAYLA}/tasks`) {
+      const week = url.searchParams.get("week");
+      if (route.request().resourceType() === "fetch") weeks.push(week);
+      let tasks: unknown[] = [];
+      if (week === null) tasks = THIS_WEEK;
+      else if (week === "2026-11-15") tasks = LAST_WEEK;
+      return route.fulfill({ json: { status: "success", count: tasks.length, tasks } });
+    }
+    return route.fulfill({ status: 404, json: { message: "Not found" } });
+  });
+  return weeks;
+}
+
+const TEXT = {
+  en: { start: "Start session", dashboard: "Parent dashboard", tab: "Family tasks" },
+  ar: { start: "ابدأ الجلسة", dashboard: "لوحة الأهل", tab: "المهام العائلية" },
+} as const;
+
+/** Signs the synthetic parent in, then opens Family tasks. */
+async function openTasks(page: Page, locale: "en" | "ar" = "en") {
+  await page.clock.setFixedTime(NOW);
+  await page.goto(`/${locale}/dev/session`);
+  await page.getByRole("textbox").fill("e2e-parent");
+  await page.getByRole("button", { name: TEXT[locale].start }).click();
+  await page.getByRole("link", { name: TEXT[locale].dashboard }).click();
+  await expect(page).toHaveURL(new RegExp(`/${locale}/dashboard$`), { timeout: 20000 });
+  await page.getByRole("link", { name: TEXT[locale].tab }).click();
+  await expect(page).toHaveURL(new RegExp(`/${locale}/dashboard/tasks$`), { timeout: 20000 });
+}
+
+test("shows this week's days, goes back a week at a time and stops at this week", async ({
+  page,
+}) => {
+  const weeks = await mockParent(page);
+  await openTasks(page);
+
+  const main = page.getByRole("main");
+  // The week the switcher names, read out when it changes.
+  const label = main.locator("header [aria-live]");
+  await expect(label).toHaveText("Week 48 · 22–28 Nov");
+  const previous = main.getByRole("button", { name: "Previous week" });
+  const next = main.getByRole("button", { name: "Next week" });
+  await expect(next).toBeDisabled();
+
+  // This week: each day says how its missions went.
+  const card = main.getByRole("region", { name: "This week" });
+  await expect(card.getByRole("listitem")).toHaveText([
+    "–SSunday: no tasks",
+    "MMonday: all done",
+    "1/2TTuesday: 1 of 2 done",
+    "1/2WWednesday: 1 of 2 done",
+    "–TThursday: no tasks",
+    "–FFriday: no tasks",
+    "–SSaturday: no tasks",
+  ]);
+  await expect(main.getByText("Share your snack with someone at home")).toBeVisible();
+
+  // Last week: its own missions, asked by its first day.
+  await previous.click();
+  await expect(label).toHaveText("Week 47 · 15–21 Nov");
+  await expect(main.getByText("Help carry the shopping bags")).toBeVisible();
+  await expect(main.getByText("Tidy the toys after playing")).toBeVisible();
+  await expect(main.getByText("Share your snack with someone at home")).toHaveCount(0);
+  await expect(main.getByRole("region", { name: "Week 47 · 15–21 Nov" })).toBeVisible();
+  await expect(next).toBeEnabled();
+
+  // A week without missions.
+  await previous.click();
+  await expect(label).toHaveText("Week 46 · 8–14 Nov");
+  await expect(main.getByRole("heading", { name: "No family tasks this week" })).toBeVisible();
+
+  // Back to this week, where Next stops.
+  await next.click();
+  await next.click();
+  await expect(label).toHaveText("Week 48 · 22–28 Nov");
+  await expect(next).toBeDisabled();
+  // Development mode may ask twice, so only which weeks were asked counts.
+  expect(new Set(weeks)).toEqual(new Set([null, "2026-11-15", "2026-11-08"]));
+});
+
+test("names the week in Arabic", async ({ page }) => {
+  await mockParent(page);
+  await openTasks(page, "ar");
+
+  const main = page.getByRole("main");
+  const label = main.locator("header [aria-live]");
+  await expect(label).toHaveText("الأسبوع 48 · 22–28 نوفمبر");
+  await expect(main.getByRole("region", { name: "هذا الأسبوع" })).toBeVisible();
+  await main.getByRole("button", { name: "الأسبوع السابق" }).click();
+  await expect(label).toHaveText("الأسبوع 47 · 15–21 نوفمبر");
+});

@@ -440,6 +440,16 @@
     "todayHeading": "Today's tasks",
     "pendingTitle": "Pending observations",
     "pendingSub": "From yesterday — still counts toward growth",
+    "week": {
+      "label": "Week {week} · {range}",
+      "previous": "Previous week",
+      "next": "Next week",
+      "title": "This week",
+      "done": "{day}: all done",
+      "partial": "{day}: {done} of {total} done",
+      "none": "{day}: no tasks",
+      "emptyTitle": "No family tasks this week"
+    },
     "observationsHelp": {
       "title": "Your taps shape the next journey",
       "body": "You observe — no need to test or grade. “Not yet” is fine: the next mission adapts to {child}."
