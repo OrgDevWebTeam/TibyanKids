@@ -136,8 +136,14 @@ describe("lesson rooms (BE-09)", () => {
       // A token made with another secret is not accepted by Jitsi
       assert.throws(() => jwt.verify(room.token, randomBytes(32).toString("hex")));
     }
-    // Both joins are audited
-    assert.equal(await AuditEvent.countDocuments({ action: "lesson.joined" }), 2);
+    // Both joins are audited. The teacher's past lessons read these fields to say who joined.
+    const joins = await AuditEvent.find({ action: "lesson.joined" }).lean();
+    assert.equal(joins.length, 2);
+    assert.deepEqual(joins.map((join) => join.actorRole).sort(), ["parent", "teacher"]);
+    for (const join of joins) {
+      assert.equal(join.targetType, "Booking");
+      assert.equal(String(join.targetId), booking.id);
+    }
   });
 
   it("gives each booking its own room that cannot be guessed", async () => {
