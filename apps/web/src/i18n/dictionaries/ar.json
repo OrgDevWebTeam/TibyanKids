@@ -1366,8 +1366,13 @@
         "role.changed": "تغيير دور",
         "user.suspended": "إيقاف حساب",
         "account.email_changed": "تغيير البريد",
+        "account.password_changed": "تغيير كلمة المرور",
         "child.data_accessed": "وصول لبيانات طفل",
         "child.pin_locked": "قفل رمز الطفل",
+        "child.quran_level_confirmed": "تأكيد مستوى القرآن",
+        "child.deleted": "حذف طفل",
+        "family.data_exported": "تصدير بيانات العائلة",
+        "family.deleted": "حذف عائلة",
         "consent.granted": "منح الموافقة",
         "consent.withdrawn": "سحب الموافقة",
         "content.created": "إنشاء محتوى",
@@ -1379,6 +1384,7 @@
         "teacher.unassigned": "إلغاء تعيين معلّم",
         "note.decided": "قرار المعلّم",
         "lesson.joined": "دخول درس",
+        "booking.cancelled": "إلغاء درس",
         "audit.exported": "تصدير السجل",
         "access.denied": "رفض الوصول"
       },
@@ -1392,7 +1398,8 @@
         "Child": "طفل",
         "User": "مستخدم",
         "Content": "محتوى",
-        "Booking": "حجز"
+        "Booking": "حجز",
+        "Family": "عائلة"
       },
       "system": "النظام",
       "columns": {

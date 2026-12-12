@@ -1366,8 +1366,13 @@
         "role.changed": "Role change",
         "user.suspended": "Account suspended",
         "account.email_changed": "Email changed",
+        "account.password_changed": "Password changed",
         "child.data_accessed": "Child data access",
         "child.pin_locked": "Child PIN locked",
+        "child.quran_level_confirmed": "Quran level confirmed",
+        "child.deleted": "Child deleted",
+        "family.data_exported": "Family data export",
+        "family.deleted": "Family deleted",
         "consent.granted": "Consent given",
         "consent.withdrawn": "Consent withdrawn",
         "content.created": "Content created",
@@ -1379,6 +1384,7 @@
         "teacher.unassigned": "Teacher unassigned",
         "note.decided": "Teacher decision",
         "lesson.joined": "Lesson joined",
+        "booking.cancelled": "Lesson cancelled",
         "audit.exported": "Audit export",
         "access.denied": "Access denied"
       },
@@ -1392,7 +1398,8 @@
         "Child": "Child",
         "User": "User",
         "Content": "Content",
-        "Booking": "Booking"
+        "Booking": "Booking",
+        "Family": "Family"
       },
       "system": "System",
       "columns": {
