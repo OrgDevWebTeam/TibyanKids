@@ -1,3 +1,4 @@
+import { contentMaterialInputSchema } from "./contentMaterialValidation.js";
 import { z } from "zod";
 import { AGE_BANDS, DOMAINS, LANGUAGES } from "../constants/index.js";
 import { text, objectId, oneOf, whole } from "./helpers.js";
@@ -7,6 +8,7 @@ const STATUSES = ["draft", "in_review", "published", "archived"];
 
 const contentFields = {
   title: text("Title").trim().min(1, "Title is required").max(200, "Title is too long"),
+  material: contentMaterialInputSchema,
   type: oneOf("Type", TYPES),
   description: text("Description").trim().max(2000, "Description is too long"),
   ageBand: oneOf("Age band", AGE_BANDS),

@@ -14,6 +14,7 @@ import {
   publishContent,
   createContentVersion,
   listContentVersions,
+  archiveContent,
 } from "../controllers/contentController.js";
 import { reportContentSchema, decideReportSchema } from "../validations/reportValidation.js";
 import {
@@ -22,6 +23,10 @@ import {
   decideReport,
 } from "../controllers/contentReportController.js";
 import { apiLimiter } from "../middlewares/rateLimiter.js";
+
+import contentMediaUpload from "../middlewares/contentMediaUpload.js";
+import { uploadContentMedia, getContentMedia } from "../controllers/contentMediaController.js";
+import { uploadLimiter } from "../middlewares/rateLimiter.js";
 
 const router = Router();
 router.use(apiLimiter);
@@ -51,6 +56,7 @@ router.post(
   reportContent,
 );
 router.get("/:id/versions", staffAndReviewers, listContentVersions);
+router.get("/:id/media", familyWhenAskingForAChild, getContentMedia);
 router.get("/:id", familyWhenAskingForAChild, getContent);
 
 router.post("/", staff, validate(createContentSchema), createContent);
@@ -59,5 +65,7 @@ router.patch("/:id/submit-review", staff, submitForReview);
 router.patch("/:id/approve", reviewers, approveContent);
 router.patch("/:id/publish", staff, publishContent);
 router.post("/:id/new-version", staff, createContentVersion);
+router.delete("/:id", staff, archiveContent);
+router.put("/:id/media", staff, uploadLimiter, contentMediaUpload, uploadContentMedia);
 
 export default router;

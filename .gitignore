@@ -59,3 +59,5 @@ backups/
 
 # Children's profile pictures uploaded to the API (UPLOAD_DIR)
 uploads/
+# Uploaded learning materials
+private-content/

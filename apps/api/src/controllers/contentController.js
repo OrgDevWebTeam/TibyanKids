@@ -199,6 +199,7 @@ export async function createContentVersion(req, res) {
           title: source.title,
           type: source.type,
           description: source.description,
+          material: source.material,
           ageBand: source.ageBand,
           language: source.language,
           domain: source.domain,
@@ -350,6 +351,35 @@ export async function publishContent(req, res) {
   }
 
   // After the transaction: what readers may see has changed
+  publishedContentCache.clear();
+
+  res.json({ status: "success", content });
+}
+export async function archiveContent(req, res) {
+  const content = await inTransaction(async (session) => {
+    const found = await Content.findById(req.params.id).session(session);
+
+    if (!found) {
+      throw new AppError(404, "Content not found");
+    }
+
+    if (found.status === "archived") {
+      return found;
+    }
+
+    found.status = "archived";
+    await found.save({ session });
+
+    await recordAudit({
+      actor: req.user,
+      action: "content.archived",
+      target: { type: "Content", id: found._id },
+      session,
+    });
+
+    return found;
+  });
+
   publishedContentCache.clear();
 
   res.json({ status: "success", content });

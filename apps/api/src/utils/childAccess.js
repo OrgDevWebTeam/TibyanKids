@@ -41,6 +41,7 @@ const SHARED = [/^\/quran\/ayat$/, /^\/quran\/ayat\/\d{1,3}\/\d{1,3}$/];
 const FOR_CHILD = [
   /^\/content$/,
   new RegExp(`^/content/${ID}$`),
+  new RegExp(`^/content/${ID}/media$`),
   new RegExp(`^/stories/${ID}/task$`),
 ];
 

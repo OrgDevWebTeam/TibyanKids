@@ -36,6 +36,11 @@ const schema = z
     UPLOAD_DIR: z.string().min(1).default("uploads"),
     // Where the pictures are kept: the folder UPLOAD_DIR on this server, or a bucket of their own
     PHOTO_STORE: z.enum(["local", "s3"]).default("local"),
+    CONTENT_MEDIA_DIR: z.string().min(1).default("private-content"),
+    CONTENT_MEDIA_STORE: z.enum(["local", "s3"]).default("local"),
+    CONTENT_MEDIA_S3_BUCKET: z.string().min(1).optional(),
+    CONTENT_MEDIA_S3_REGION: z.string().min(1).optional(),
+    CONTENT_MEDIA_S3_ENDPOINT: z.string().url().optional(),
     PHOTO_S3_BUCKET: z.string().min(1).optional(),
     PHOTO_S3_REGION: z.string().min(1).optional(),
     PHOTO_S3_ENDPOINT: z.string().url().optional(),
@@ -90,6 +95,29 @@ const schema = z
   })
   // SEC-003: outside development the database must be reached over TLS and must not be local
   .superRefine((env, ctx) => {
+    if (env.CONTENT_MEDIA_STORE === "s3") {
+      for (const setting of ["CONTENT_MEDIA_S3_BUCKET", "CONTENT_MEDIA_S3_REGION"]) {
+        if (!env[setting]) {
+          ctx.addIssue({
+            code: "custom",
+            path: [setting],
+            message: "is required when CONTENT_MEDIA_STORE is s3",
+          });
+        }
+      }
+
+      if (
+        env.CONTENT_MEDIA_S3_BUCKET &&
+        (env.CONTENT_MEDIA_S3_BUCKET === env.AUDIO_S3_BUCKET ||
+          env.CONTENT_MEDIA_S3_BUCKET === env.PHOTO_S3_BUCKET)
+      ) {
+        ctx.addIssue({
+          code: "custom",
+          path: ["CONTENT_MEDIA_S3_BUCKET"],
+          message: "Content media must use a separate bucket",
+        });
+      }
+    }
     const problem = databaseUrlProblem(env.NODE_ENV, env.DATABASE);
     if (problem) ctx.addIssue({ code: "custom", path: ["DATABASE"], message: problem });
 
@@ -130,6 +158,11 @@ const config = Object.freeze({
   trustProxy: env.TRUST_PROXY,
   uploadDir: path.resolve(env.UPLOAD_DIR),
   photoStore: env.PHOTO_STORE,
+  contentMediaDir: path.resolve(env.CONTENT_MEDIA_DIR),
+  contentMediaStore: env.CONTENT_MEDIA_STORE,
+  contentMediaS3Bucket: env.CONTENT_MEDIA_S3_BUCKET,
+  contentMediaS3Region: env.CONTENT_MEDIA_S3_REGION,
+  contentMediaS3Endpoint: env.CONTENT_MEDIA_S3_ENDPOINT,
   photoS3Bucket: env.PHOTO_S3_BUCKET,
   photoS3Region: env.PHOTO_S3_REGION,
   photoS3Endpoint: env.PHOTO_S3_ENDPOINT,
