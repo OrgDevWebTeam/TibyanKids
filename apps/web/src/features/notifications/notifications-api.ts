@@ -5,7 +5,15 @@ import { type ApiResult, apiRequest } from "@/lib/api/client";
 // judgement of the child. The inbox also says when a weekly report is ready (BE-12, FE-12). Only
 // the fields the screens use.
 
-export type NotificationType = "daily_summary" | "quran_session_incomplete" | "weekly_insight";
+// Lessons and messages (BE-15, BE-19) reach the parent and the teacher; their title says it all.
+export type NotificationType =
+  | "daily_summary"
+  | "quran_session_incomplete"
+  | "weekly_insight"
+  | "lesson_cancelled"
+  | "lesson_starting"
+  | "teacher_message"
+  | "parent_message";
 
 /** Text the API writes in both interface languages. */
 export type Words = { ar: string; en: string };

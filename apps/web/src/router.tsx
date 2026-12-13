@@ -56,6 +56,13 @@ export const routes: RouteObject[] = [
                 handle: { bare: true, ownMeta: true },
               },
               { path: "maintenance", lazy: () => import("@/pages/maintenance-page") },
+              // The child's side of the sign-in QR: the code after `#` signs the child in on their
+              // own device, then opens their day. Public, and bare like the Child World.
+              {
+                path: "child-login",
+                handle: { bare: true },
+                lazy: () => import("@/pages/child-login-page"),
+              },
 
               // G06 and G03: log in and sign up. One page for both paths, so switching between
               // them keeps the page and slides its card. It has its own header (`bare`). The

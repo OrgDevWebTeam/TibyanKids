@@ -9,9 +9,11 @@ import {
   type LoaderFunctionArgs,
   type ShouldRevalidateFunctionArgs,
 } from "react-router";
-import { ParentTopBar, SidebarDrawer } from "@/features/dashboard/parent-frame";
+import { BELL_LOOK, ParentTopBar, SidebarDrawer } from "@/features/dashboard/parent-frame";
+import { NotificationsMenu } from "@/pages/notifications-menu";
 import { SessionsLoading } from "@/pages/teacher/sessions-states";
 import { listNotes } from "@/features/teacher/teacher-api";
+import { listNotifications } from "@/features/notifications/notifications-api";
 import { TeacherSidebar } from "@/features/dashboard/teacher-frame";
 import { useI18n } from "@/i18n/locale-data";
 import { areaRedirect } from "@/lib/session/area-access";
@@ -20,11 +22,13 @@ import { useTheme } from "@/lib/theme";
 
 // The teacher's frame (Figma "Teacher Dashboard"): the top bar, the teacher's sidebar, then the
 // page. The same frame as the parent dashboard, with the teacher's pages in the sidebar. The bell
-// is drawn as designed: the teacher's inbox comes with its API.
+// opens the teacher's newest notifications in a dropdown.
 
 type LayoutData = {
   /** Recordings waiting for the teacher, for the sidebar's count (0 when they cannot be read). */
   waiting: number;
+  /** Unread notifications, for the bell's dot. */
+  unread: number;
 };
 
 export async function loader({ params }: LoaderFunctionArgs): Promise<LayoutData | Response> {
@@ -33,8 +37,14 @@ export async function loader({ params }: LoaderFunctionArgs): Promise<LayoutData
   if (target) return redirect(`/${params.locale}/${target}`);
   if (session.status !== "signed-in") return redirect(`/${params.locale}/sign-in`);
 
-  const result = await listNotes(session.token, { status: "open", source: "uncertain_ayah" });
-  return { waiting: result.ok ? (result.data.open.uncertain_ayah ?? 0) : 0 };
+  const [result, inbox] = await Promise.all([
+    listNotes(session.token, { status: "open", source: "uncertain_ayah" }),
+    listNotifications(session.token),
+  ]);
+  return {
+    waiting: result.ok ? (result.data.open.uncertain_ayah ?? 0) : 0,
+    unread: inbox.ok ? inbox.data.unread : 0,
+  };
 }
 
 /** Every page change reads the waiting count again, so a sent review leaves the sidebar's count. */
@@ -74,7 +84,14 @@ export function Component() {
         onOpenMenu={() => setMenuOpen(true)}
         menuId={menuId}
         homePath="teacher"
-        notificationsPath={null}
+        // The teacher's history page (tibyan v2, 9 · Notifications) is still to build: no "View all".
+        bell={
+          <NotificationsMenu
+            unread={data.unread}
+            emptyBody={dict.notifications.teacherEmpty}
+            buttonClassName={BELL_LOOK}
+          />
+        }
       />
       <SidebarDrawer
         id={menuId}

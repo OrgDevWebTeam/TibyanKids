@@ -49,7 +49,6 @@ export function Component() {
         onOpenMenu={() => setMenuOpen(true)}
         menuId={menuId}
         homePath="admin"
-        notificationsPath={null}
         areaLabel={dict.admin.area}
         roleLabel={dict.admin.role}
       />

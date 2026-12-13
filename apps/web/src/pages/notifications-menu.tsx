@@ -1,0 +1,230 @@
+import { Skeleton } from "@tibyan/ui";
+import { useCallback, useEffect, useId, useRef, useState } from "react";
+import { Link } from "react-router";
+import { BellIcon } from "@/features/dashboard/dashboard-icons";
+import { useI18n } from "@/i18n/locale-data";
+import { getSession } from "@/lib/session/session-store";
+import { groupByDay } from "@/features/notifications/inbox";
+import {
+  type ParentNotification,
+  listNotifications,
+  markRead,
+} from "@/features/notifications/notifications-api";
+import { NotificationRow } from "./notification-row";
+
+// The bell's dropdown in the top bar (parent and teacher): the newest notices, opened in place.
+// The Notifications page stays the history, reached from "View all". tibyan v2 draws the inbox as
+// a page only, so the panel takes the account menu's look (card radius, Elevation/3) and the
+// page's rows (PD/Notification item). Opening a notice marks it read.
+
+const FOCUS_RING =
+  "focus-visible:outline-3 focus-visible:outline-offset-2 focus-visible:outline-focus";
+const LINK = `rounded-sm px-1 text-sm leading-[22px] font-bold text-link underline decoration-2 underline-offset-[3px] hover:bg-background active:bg-secondary disabled:opacity-60 ${FOCUS_RING}`;
+
+type State =
+  { status: "idle" | "loading" | "failed" } | { status: "ready"; items: ParentNotification[] };
+
+type MenuProps = {
+  /** The unread count the page already knows, for the dot before the list loads. */
+  unread?: number;
+  /** The history page ("View all"); missing while the area has none. */
+  historyPath?: string;
+  /** Takes the user to a notice's place (a weekly report); true when it did, to close the menu. */
+  onOpenItem?: (item: ParentNotification) => boolean;
+  /** Something was read: the page may count again. */
+  onRead?: () => void;
+  /** The empty list's line, where the area's notices differ from the parent's. */
+  emptyBody?: string;
+  /** The bell's own look: the top bar's glass circle. */
+  buttonClassName: string;
+};
+
+export function NotificationsMenu({
+  unread = 0,
+  historyPath,
+  onOpenItem,
+  onRead,
+  emptyBody,
+  buttonClassName,
+}: MenuProps) {
+  const { dict, locale } = useI18n();
+  const t = dict.notifications;
+  const label = dict.dashboard.parentPages.notifications;
+  const [open, setOpen] = useState(false);
+  const [state, setState] = useState<State>({ status: "idle" });
+  const [count, setCount] = useState(unread);
+  const [busy, setBusy] = useState(false);
+  const panelId = useId();
+  const titleId = useId();
+  const wrapper = useRef<HTMLDivElement>(null);
+  const button = useRef<HTMLButtonElement>(null);
+
+  // The page's count wins when it reads it again (after the history page marks some read).
+  useEffect(() => setCount(unread), [unread]);
+
+  const load = useCallback(async () => {
+    const session = getSession();
+    if (session.status !== "signed-in") return;
+    setState({ status: "loading" });
+    const inbox = await listNotifications(session.token);
+    if (!inbox.ok) return setState({ status: "failed" });
+    setCount(inbox.data.unread);
+    setState({ status: "ready", items: inbox.data.notifications });
+  }, []);
+
+  // Every opening reads the inbox again: new notices arrive while the page stays open.
+  useEffect(() => {
+    if (open) void load();
+  }, [open, load]);
+
+  // Escape or a click outside closes the menu; Escape puts focus back on the bell.
+  useEffect(() => {
+    if (!open) return;
+    function onPointer(event: PointerEvent) {
+      if (!wrapper.current?.contains(event.target as Node)) setOpen(false);
+    }
+    function onKey(event: KeyboardEvent) {
+      if (event.key !== "Escape") return;
+      setOpen(false);
+      button.current?.focus();
+    }
+    document.addEventListener("pointerdown", onPointer);
+    document.addEventListener("keydown", onKey);
+    return () => {
+      document.removeEventListener("pointerdown", onPointer);
+      document.removeEventListener("keydown", onKey);
+    };
+  }, [open]);
+
+  async function openItem(item: ParentNotification) {
+    if (onOpenItem?.(item)) setOpen(false);
+    const session = getSession();
+    if (item.read || session.status !== "signed-in") return;
+    const result = await markRead(session.token, item.id);
+    if (!result.ok) return;
+    setState((current) =>
+      current.status === "ready"
+        ? {
+            ...current,
+            items: current.items.map((n) => (n.id === item.id ? { ...n, read: true } : n)),
+          }
+        : current,
+    );
+    setCount((value) => Math.max(0, value - 1));
+    onRead?.();
+  }
+
+  async function markAll() {
+    const session = getSession();
+    if (state.status !== "ready" || session.status !== "signed-in") return;
+    setBusy(true);
+    // The API has no call for all of them: the ones in the list.
+    const unreadItems = state.items.filter((item) => !item.read);
+    await Promise.all(unreadItems.map((item) => markRead(session.token, item.id)));
+    setBusy(false);
+    await load();
+    onRead?.();
+  }
+
+  const items = state.status === "ready" ? state.items : [];
+  const today = new Set(groupByDay(items, new Date()).today.map((item) => item.id));
+
+  return (
+    <div ref={wrapper} className="lg:relative">
+      <button
+        ref={button}
+        type="button"
+        aria-expanded={open}
+        aria-controls={panelId}
+        aria-label={
+          count > 0
+            ? `${label}, ${dict.dashboard.unreadNotifications.replace("{count}", String(count))}`
+            : label
+        }
+        onClick={() => setOpen((value) => !value)}
+        className={`relative ${buttonClassName}`}
+      >
+        <BellIcon />
+        {count > 0 && (
+          <span
+            aria-hidden="true"
+            className="absolute end-2 top-2 size-2.5 rounded-full bg-fun ring-2 ring-surface"
+          />
+        )}
+      </button>
+      <section
+        id={panelId}
+        hidden={!open}
+        aria-labelledby={titleId}
+        className="fixed inset-x-4 top-[72px] z-40 flex max-h-[calc(100dvh-88px)] flex-col gap-2 rounded-card border border-line bg-surface p-2 shadow-[0_12px_24px_-4px_color-mix(in_srgb,var(--tibyan-shadow)_18%,transparent),0_2px_6px_color-mix(in_srgb,var(--tibyan-shadow)_10%,transparent)] lg:absolute lg:inset-x-auto lg:end-0 lg:top-full lg:mt-2 lg:max-h-[min(560px,calc(100dvh-96px))] lg:w-[400px]"
+      >
+        <div className="flex items-center justify-between gap-3 px-2 pt-1">
+          <h2 id={titleId} className="text-lg leading-7 font-bold text-ink">
+            {t.title}
+          </h2>
+          {items.some((item) => !item.read) && (
+            <button type="button" disabled={busy} onClick={() => void markAll()} className={LINK}>
+              {t.markAll}
+            </button>
+          )}
+        </div>
+
+        {(state.status === "loading" || state.status === "idle") && (
+          <div aria-busy="true" className="flex flex-col gap-2 p-2">
+            <Skeleton className="h-16 w-full" />
+            <Skeleton className="h-16 w-full" />
+          </div>
+        )}
+
+        {state.status === "failed" && (
+          <div role="alert" className="flex flex-col items-start gap-2 px-2 pb-2">
+            <p className="leading-6 font-medium text-ink">{t.loadFailed}</p>
+            <button type="button" onClick={() => void load()} className={LINK}>
+              {dict.common.retry}
+            </button>
+          </div>
+        )}
+
+        {state.status === "ready" && items.length === 0 && (
+          // Notifications · Empty, smaller: the bell bubble, the title and its line.
+          <div className="flex flex-col items-center gap-2 px-4 py-6 text-center">
+            <span
+              aria-hidden="true"
+              className="grid size-16 place-items-center rounded-full bg-[rgb(91_46_255/0.12)] text-primary"
+            >
+              <BellIcon className="size-7" />
+            </span>
+            <p className="leading-6 font-bold text-ink">{t.emptyTitle}</p>
+            <p className="text-sm leading-[22px] font-medium text-ink-muted">
+              {emptyBody ?? t.emptyBody}
+            </p>
+          </div>
+        )}
+
+        {items.length > 0 && (
+          <ul className="-mx-1 flex min-h-0 flex-col gap-1 overflow-y-auto px-1">
+            {items.map((item) => (
+              <li key={item.id}>
+                <NotificationRow
+                  item={item}
+                  today={today.has(item.id)}
+                  onOpen={() => void openItem(item)}
+                />
+              </li>
+            ))}
+          </ul>
+        )}
+
+        {historyPath && (
+          <Link
+            to={`/${locale}/${historyPath}`}
+            onClick={() => setOpen(false)}
+            className={`flex min-h-11 items-center justify-center rounded-control border-t border-line leading-6 font-bold text-link hover:bg-background active:bg-secondary ${FOCUS_RING}`}
+          >
+            {t.viewAll}
+          </Link>
+        )}
+      </section>
+    </div>
+  );
+}

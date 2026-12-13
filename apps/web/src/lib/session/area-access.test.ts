@@ -64,3 +64,21 @@ describe("homeOf", () => {
     expect(homeOf(signedOut)).toBe("dashboard");
   });
 });
+
+describe("a child signed in with the parent's QR", () => {
+  const qrChild: Session = {
+    status: "signed-in",
+    token: "child-token",
+    account: { userId: "c1", roles: [], familyId: null },
+    activeChild: { id: "c1", displayName: "Child One" },
+    childLogin: { expiresAt: "2026-12-13T11:00:00.000Z" },
+  };
+
+  it("opens the child area", () => {
+    expect(areaRedirect("child", qrChild)).toBeNull();
+  });
+
+  it.each<Area>(["family", "teacher", "admin"])("is sent from %s to their day", (area) => {
+    expect(areaRedirect(area, qrChild)).toBe("today");
+  });
+});

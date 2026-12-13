@@ -8,7 +8,7 @@ export const HOME_CARD =
 
 /** The design's Link at the end of a card's header ("All tasks", "Full report"). */
 export const HOME_LINK =
-  "inline-flex min-h-11 items-center rounded-sm px-1 leading-6 font-bold text-link underline decoration-2 underline-offset-[3px] focus-visible:outline-3 focus-visible:outline-offset-2 focus-visible:outline-focus";
+  "inline-flex min-h-11 items-center rounded-sm px-1 leading-6 font-bold text-link underline decoration-2 underline-offset-[3px] hover:bg-background active:bg-secondary focus-visible:outline-3 focus-visible:outline-offset-2 focus-visible:outline-focus";
 
 /** A card's header: the icon bubble, the title (H5) and its line, and an optional end item. */
 export function HomeCardHeader({

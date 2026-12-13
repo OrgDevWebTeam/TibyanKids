@@ -4,6 +4,7 @@ import {
   getSession,
   setActiveChild,
   signIn,
+  signInAsChild,
   signOut,
   updateSession,
 } from "./session-store";
@@ -62,6 +63,22 @@ describe("session store", () => {
 
   it("does not sign in when the account changes after signing out", () => {
     updateSession({ token: "new" });
+    expect(getSession()).toEqual({ status: "signed-out" });
+  });
+
+  it("starts a child's own session from the QR, in child mode at once", () => {
+    signInAsChild("child-token", { id: "c1", displayName: "Child One" }, "2026-12-13T11:00:00Z");
+    expect(getSession()).toMatchObject({
+      status: "signed-in",
+      token: "child-token",
+      activeChild: { id: "c1" },
+      childLogin: { expiresAt: "2026-12-13T11:00:00Z" },
+    });
+  });
+
+  it("signs a QR child out when they leave child mode: there is no parent behind them", () => {
+    signInAsChild("child-token", { id: "c1", displayName: "Child One" }, "2026-12-13T11:00:00Z");
+    clearActiveChild();
     expect(getSession()).toEqual({ status: "signed-out" });
   });
 });

@@ -72,7 +72,7 @@ function Profile({ child }: { child: ChildDetails }) {
       <PageTitle title={dict.screens.childProfile} />
       <Link
         to={`/${locale}/dashboard`}
-        className={`inline-flex items-center gap-2 self-start rounded-control leading-6 font-bold text-link underline decoration-2 underline-offset-4 ${FOCUS_RING}`}
+        className={`-mx-1 inline-flex items-center gap-2 self-start rounded-control px-1 leading-6 font-bold text-link underline decoration-2 underline-offset-4 hover:bg-background active:bg-secondary ${FOCUS_RING}`}
       >
         <ArrowBackIcon />
         {t.back}
@@ -172,7 +172,7 @@ function ProfileHeader({ child }: { child: ChildDetails }) {
           type="button"
           aria-label={changeText}
           onClick={() => setChanging(true)}
-          className={`relative shrink-0 rounded-full ${FOCUS_RING}`}
+          className={`relative shrink-0 rounded-full hover:brightness-95 ${FOCUS_RING}`}
         >
           {avatar}
           <PhotoEditBadge />
@@ -188,7 +188,7 @@ function ProfileHeader({ child }: { child: ChildDetails }) {
           <button
             type="button"
             onClick={() => setChanging(true)}
-            className={`rounded-sm leading-6 font-bold text-link underline decoration-2 underline-offset-4 ${FOCUS_RING}`}
+            className={`-mx-1 rounded-sm px-1 leading-6 font-bold text-link underline decoration-2 underline-offset-4 hover:bg-background active:bg-secondary ${FOCUS_RING}`}
           >
             {changeText}
           </button>

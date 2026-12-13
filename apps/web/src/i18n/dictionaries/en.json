@@ -307,6 +307,22 @@
     "rotateBody": "Turn your phone sideways to play.",
     "close": "Close"
   },
+  "childLogin": {
+    "qrTitle": "Sign-in QR code",
+    "qrLabel": "QR code that signs {name} in on their own device",
+    "newCodeIn": "New code in {time}",
+    "changes": "This code changes regularly for security.",
+    "making": "Making the code…",
+    "failed": "We couldn’t make a code. Please try again.",
+    "retry": "Try again",
+    "close": "Close",
+    "pageTitle": "Signing in",
+    "signingIn": "Signing you in…",
+    "expiredTitle": "This link has expired",
+    "expiredBody": "Ask your parent for a new QR code.",
+    "expiredParent": "Parents can make a new QR code from their dashboard.",
+    "tryAgain": "Try again"
+  },
   "story": {
     "lesson": "Lesson",
     "exit": "Exit lesson",
@@ -950,7 +966,10 @@
     "quranIncomplete": "The 10 minutes ended before the surah was finished. Next time it starts where it stopped.",
     "unreadLabel": "unread",
     "older": "Show older",
-    "loadFailed": "We could not load your notifications."
+    "loadFailed": "We could not load your notifications.",
+    "viewAll": "View all notifications",
+    "childEmpty": "When something new happens, you will see it here.",
+    "teacherEmpty": "Messages from parents and lesson reminders will show up here."
   },
   "quran": {
     "planet": "Quran planet",

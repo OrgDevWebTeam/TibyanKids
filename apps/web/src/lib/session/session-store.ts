@@ -17,6 +17,12 @@ export type SignedInSession = {
   /** The email the parent signed in with, for the parent profile. */
   email?: string;
   activeChild?: ActiveChild;
+  /**
+   * Set when a child signed in on their own device with the parent's QR
+   * (docs/contracts/child-login.md): the token is the child's, works for this child only and ends
+   * at `expiresAt`. Such a session opens the child area only.
+   */
+  childLogin?: { expiresAt: string };
 };
 
 /** Who is using the app right now. */
@@ -51,6 +57,20 @@ export function signIn(token: string, account: Account, name?: string, email?: s
   update({ status: "signed-in", token, account, name, email });
 }
 
+/**
+ * Starts a child's own session from the QR. The child is the active child from the start, and there
+ * is no parent account behind it on this device.
+ */
+export function signInAsChild(token: string, child: ActiveChild, expiresAt: string) {
+  update({
+    status: "signed-in",
+    token,
+    account: { userId: child.id, roles: [], familyId: null },
+    activeChild: child,
+    childLogin: { expiresAt },
+  });
+}
+
 /** Ends the session and forgets the token and the active child. */
 export function signOut() {
   update(SIGNED_OUT);
@@ -77,6 +97,11 @@ export function setActiveChild(child: ActiveChild) {
 
 /** Leaves child mode (X05). */
 export function clearActiveChild() {
+  // A child signed in with a QR has no parent session to go back to: leaving ends the session.
+  if (current.status === "signed-in" && current.childLogin) {
+    update(SIGNED_OUT);
+    return;
+  }
   if (current.status !== "signed-in" || !current.activeChild) return;
   update({
     status: "signed-in",

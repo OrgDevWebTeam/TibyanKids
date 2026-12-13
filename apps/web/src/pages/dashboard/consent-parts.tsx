@@ -68,7 +68,7 @@ export function PolicyLink({ fromChoice = false }: { fromChoice?: boolean }) {
       to={policyPath(locale)}
       // Opened from the first-visit pop-up, the policy has no consent bar and goes back to it.
       state={fromChoice ? { fromChoice: true } : undefined}
-      className={`self-start rounded-sm leading-6 font-bold text-link underline decoration-2 underline-offset-4 ${FOCUS_RING}`}
+      className={`-mx-1 self-start rounded-sm px-1 leading-6 font-bold text-link underline decoration-2 underline-offset-4 hover:bg-background active:bg-secondary ${FOCUS_RING}`}
     >
       {dict.consent.readPolicy}
     </Link>

@@ -5,6 +5,7 @@ import {
   redirect,
   useLoaderData,
   useLocation,
+  useNavigate,
   useNavigation,
   useRevalidator,
   type LoaderFunctionArgs,
@@ -14,17 +15,28 @@ import { childPicture } from "@/features/children/avatars";
 import { useChildPhotos } from "@/features/children/child-photos";
 import { type ChildDetails, listChildDetails } from "@/features/children/children-api";
 import { useFamilyConsent } from "@/features/consent/use-family-consent";
-import { listNotifications } from "@/features/notifications/notifications-api";
+import {
+  type ParentNotification,
+  listNotifications,
+} from "@/features/notifications/notifications-api";
 import { childAge, sortByAge } from "@/features/children/child-profile";
 import { DashboardPlanets, planetPageFor } from "@/features/dashboard/dashboard-planets";
 import { EmptyDashboard } from "@/features/dashboard/empty-dashboard";
-import { ParentSidebar, ParentTopBar, SidebarDrawer } from "@/features/dashboard/parent-frame";
+import {
+  ParentSidebar,
+  BELL_LOOK,
+  ParentTopBar,
+  type SidebarChild,
+  SidebarDrawer,
+} from "@/features/dashboard/parent-frame";
 import { plural } from "@/i18n/format";
 import { useI18n } from "@/i18n/locale-data";
 import { type ApiResult } from "@/lib/api/client";
 import { areaRedirect } from "@/lib/session/area-access";
 import { getSession, useSession } from "@/lib/session/session-store";
 import { useTheme } from "@/lib/theme";
+import { NotificationsMenu } from "../notifications-menu";
+import { ChildQrDialog } from "./child-qr-dialog";
 import { ChoicePopup } from "./consent-parts";
 import { type DashboardContext } from "./dashboard-context";
 
@@ -103,13 +115,30 @@ export function Component() {
   // A new page closes the phone menu.
   useEffect(() => setMenuOpen(false), [pathname]);
 
+  const [qrChild, setQrChild] = useState<SidebarChild | null>(null);
+
+  function showQr(kid: SidebarChild) {
+    setMenuOpen(false);
+    setQrChild(kid);
+  }
+
+  const navigate = useNavigate();
+
+  // A weekly report's notice opens that child's Weekly reports tab, as on the history page.
+  function openNotice(item: ParentNotification) {
+    if (item.type !== "weekly_insight" || !item.childId) return false;
+    setSelectedId(item.childId);
+    void navigate(`/${locale}/dashboard/weekly`);
+    return true;
+  }
+
   function choose(childId: string) {
     setSelectedId(childId);
     setMenuOpen(false);
   }
 
   const sidebar = data.children.ok && (
-    <ParentSidebar kids={sidebarKids} selectedId={child?.id} onSelect={choose} />
+    <ParentSidebar kids={sidebarKids} selectedId={child?.id} onSelect={choose} onShowQr={showQr} />
   );
   // A family with no children sees the empty dashboard (J-01) instead of a child's pages. Adding a
   // child, the parent profile and the privacy policy need no child.
@@ -127,7 +156,14 @@ export function Component() {
       {planetPage && <DashboardPlanets page={planetPage} />}
       <ParentTopBar
         parentName={parentName}
-        unread={data.unread}
+        bell={
+          <NotificationsMenu
+            unread={data.unread}
+            historyPath="dashboard/notifications"
+            onOpenItem={openNotice}
+            buttonClassName={BELL_LOOK}
+          />
+        }
         theme={theme}
         onThemeChange={changeTheme}
         onOpenMenu={() => setMenuOpen(true)}
@@ -194,6 +230,7 @@ export function Component() {
           setReviewing(false);
         }}
       />
+      {qrChild && <ChildQrDialog child={qrChild} open onClose={() => setQrChild(null)} />}
     </div>
   );
 }
