@@ -172,7 +172,7 @@ export function NotificationsMenu({
           </h2>
           {items.some((item) => !item.read) && (
             <button type="button" disabled={busy} onClick={() => void markAll()} className={LINK}>
-              {t.menuMarkAll}
+              {t.markAll}
             </button>
           )}
         </div>

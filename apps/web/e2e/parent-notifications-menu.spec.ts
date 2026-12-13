@@ -144,7 +144,7 @@ test("the dropdown reads right to left in Arabic", async ({ page }) => {
   const { bell, menu } = await openBell(page, "ar");
 
   await expect(menu.getByRole("heading", { name: "الإشعارات" })).toBeVisible();
-  await expect(menu.getByRole("button", { name: "تعليم الكل كمقروء" })).toBeVisible();
+  await expect(menu.getByRole("button", { name: "تحديد الكل كمقروء" })).toBeVisible();
   for (const age of ["قبل 10 دقائق", "قبل ساعة", "أمس", "2 ديسمبر"]) {
     await expect(menu.getByText(age, { exact: true })).toBeVisible();
   }
