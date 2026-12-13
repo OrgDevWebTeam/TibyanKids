@@ -344,13 +344,15 @@ type LeaveProps = {
   dialogRef: RefObject<HTMLDialogElement | null>;
   pet: Pet;
   childName: string;
+  /** The question, the Manners planet's by default (the Quran planet asks its own). */
+  title?: string;
 };
 
 /**
  * "Leave planet · bubble above pet": the scrim, and the pet asking in its bubble. "Stay here" (and
  * Escape) closes it; "Go home" goes to the Space home, and the journey is kept for next time.
  */
-function LeaveDialog({ dialogRef, pet, childName }: LeaveProps) {
+export function LeaveDialog({ dialogRef, pet, childName, title }: LeaveProps) {
   const { dict, locale } = useI18n();
   const m = dict.story.manners;
   const navigate = useNavigate();
@@ -360,7 +362,7 @@ function LeaveDialog({ dialogRef, pet, childName }: LeaveProps) {
       <img className="mp-pet" src={PET_SHIP_ART[pet].quiet} alt="" width={256} height={256} />
       <div className="mp-bubble mp-leave-bubble">
         <h2 id={titleId} className="mp-bubble-title">
-          {m.leaveTitle}
+          {title ?? m.leaveTitle}
         </h2>
         <p className="mp-bubble-text">
           <bdi>{m.leaveBody.replace("{name}", childName)}</bdi>
@@ -377,28 +379,35 @@ function LeaveDialog({ dialogRef, pet, childName }: LeaveProps) {
   );
 }
 
-type CelebrationProps = { childId: string; pet: Pet; headingRef: Ref<HTMLHeadingElement> };
+type CelebrationProps = {
+  childId: string;
+  pet: Pet;
+  headingRef?: Ref<HTMLHeadingElement>;
+  /** The planet celebrated: the Manners planet's coral, or the Quran planet's violet (section 12). */
+  planet?: "manners" | "quran";
+};
 
 /**
- * "Celebration · Manners coral · reveal motion": the planet with its words, "Lesson complete!",
- * and the pet cheering. "Go to the next planet" parks the rocket by the map's next planet.
+ * "Celebration · Manners coral · reveal motion" (and section 12's "Quran violet"): the planet with
+ * its words, "Lesson complete!", and the pet cheering. "Go to the next planet" parks the rocket by
+ * the map's next planet. The Quran planet's "Back to space" is a Ghost button in its frames.
  */
-function Celebration({ childId, pet, headingRef }: CelebrationProps) {
+export function Celebration({ childId, pet, headingRef, planet = "manners" }: CelebrationProps) {
   const { dict, locale } = useI18n();
   const t = dict.story;
   const navigate = useNavigate();
   const home = `/${locale}/today`;
-  const next = HOME_PLANETS[HOME_PLANETS.indexOf("manners") + 1];
+  const next = HOME_PLANETS[HOME_PLANETS.indexOf(planet) + 1];
 
   return (
-    <main className="mp-celebration">
+    <main className={`mp-celebration is-${planet}`}>
       <SpaceBackground />
       <div className="mp-cel-group">
         <div aria-hidden="true" className="mp-cel-planet">
           <span className="mp-cel-origin">
             <PlanetArt
-              planet="manners"
-              words={dict.placement.welcome.words.manners}
+              planet={planet}
+              words={dict.placement.welcome.words[planet]}
               rtl={locale === "ar"}
             />
           </span>
@@ -417,7 +426,7 @@ function Celebration({ childId, pet, headingRef }: CelebrationProps) {
             >
               {t.manners.nextPlanet}
             </Button>
-            <Link to={home} className={buttonClasses("secondary")}>
+            <Link to={home} className={buttonClasses(planet === "quran" ? "ghost" : "secondary")}>
               {t.backToSpace}
             </Link>
           </div>

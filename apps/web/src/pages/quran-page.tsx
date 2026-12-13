@@ -1,26 +1,33 @@
 import { type AiFinding } from "@tibyan/contracts/ai";
-import { buttonClasses } from "@tibyan/ui";
+import { Button, buttonClasses } from "@tibyan/ui";
 import { type ReactNode, useCallback, useEffect, useId, useReducer, useRef, useState } from "react";
-import { Link, redirect, useLoaderData, type LoaderFunctionArgs } from "react-router";
+import { redirect, useLoaderData, type LoaderFunctionArgs } from "react-router";
+import violetUrl from "@/assets/dashboard/planet-violet.webp";
 import { LoadFailed } from "@/components/load-failed";
 import { PageTitle } from "@/components/page-title";
-import moonImage from "@/assets/auth/moon.png";
 import {
   ClockIcon,
-  CloseIcon,
+  HeadphonesIcon,
   InfoIcon,
   LoaderCircleIcon,
-  LockIcon,
   MicIcon,
-  RotateCcwIcon,
+  PauseIcon,
+  PlayIcon,
   SparklesIcon,
+  StopIcon,
+  Volume2Icon,
 } from "@/features/dashboard/dashboard-icons";
+import { PET_SHIP_ART, type Pet, chosenPet } from "@/features/pet/pet-choice";
+import { listChildDetails } from "@/features/children/children-api";
 import {
   type Ayah,
   type QuranSession,
+  type RecitationLevel,
   countAttempt,
   getCurrentQuranSession,
+  getReferenceAudio,
   listAyat,
+  recitationLevel,
   startQuranSession,
   uploadRecitation,
 } from "@/features/quran/quran-api";
@@ -32,25 +39,43 @@ import {
   noticeSeen,
   rememberNotice,
   sessionReducer,
-  sessionSummary,
   startSession,
 } from "@/features/quran/session-state";
 import { useRecorder } from "@/features/quran/use-recorder";
 import "@/features/story/child-world.css";
-import { PlanetBadge } from "@/features/story/planet";
+import { RotatePrompt } from "@/features/story/rotate-prompt";
 import { SpaceBackground } from "@/features/story/space-background";
+import { HouseGlyph } from "@/features/story/story-icons";
 import { useI18n } from "@/i18n/locale-data";
 import { type ApiError } from "@/lib/api/client";
 import { getSession } from "@/lib/session/session-store";
+// The cockpit's styles (mp-*) come with the Manners planet.
+import { Celebration, LeaveDialog } from "./lesson/manners-planet";
+import "./quran-planet.css";
 
-// C-area Quran session (FE-01, FE-15, BE-02): Figma "Child World · 6–8", section 16, "Quran
-// planet · Ayah session · ages 6–8 (dark)". The child recites a surah of the prototype ayah by
-// ayah, for 10 minutes at most; each recording is checked by an AI model that may make mistakes,
-// and the AI notice comes before the first one. The screens and their order are in
-// session-state.ts. The reference recitation ("Listen to the Sheikh", "Listen to the word") is not
-// built: it is not licensed for families, and the product has no sounds. XP has no API.
+// C-area Quran session (FE-01, FE-15, BE-02): Figma "Child World · 6–8", section 12, "Quran
+// planet", in the same cockpit as the Manners planet (section 13). The window shows the ayah, the
+// console holds Home and the two Ayah controls (Listen, Record), and the pet in its ship says what
+// is going on in its bubble. The child recites a surah of the prototype ayah by ayah, for 10
+// minutes at most; each recording is checked by an AI model that may make mistakes, and the AI
+// notice comes before the first one. The screens and their order are in session-state.ts.
+// "Listen to the Ayah" plays the reference recitation only when the API serves it (its licence is
+// not confirmed yet, so REFERENCE_AUDIO_DIR stays unset); without it Listen is off and the ayah
+// opens on "Your turn". The design's XP, stars and "Send to teacher for review" have no API.
 
-type QuranData = { childId: string; session: QuranSession; ayat: Ayah[] } | { error: ApiError };
+type QuranData =
+  | {
+      childId: string;
+      childName: string;
+      pet: Pet;
+      /** How strict the checker is, from the child's Quran level. */
+      level: RecitationLevel;
+      session: QuranSession;
+      ayat: Ayah[];
+      /** Each ayah's reference recitation, by its number: null when the API serves none. */
+      audio: Record<number, string | null>;
+    }
+  | { error: ApiError };
 
 export async function loader({ params }: LoaderFunctionArgs): Promise<QuranData | Response> {
   const session = getSession();
@@ -71,22 +96,32 @@ export async function loader({ params }: LoaderFunctionArgs): Promise<QuranData 
   }
   if (!started.ok) return { error: started.error };
 
-  const ayat = await listAyat(session.token);
-  if (!ayat.ok) return { error: ayat.error };
+  const [all, children] = await Promise.all([
+    listAyat(session.token),
+    listChildDetails(session.token),
+  ]);
+  if (!all.ok) return { error: all.error };
+  // The checker's level comes from the child's Quran level: never a guess, so no list, no session.
+  if (!children.ok) return { error: children.error };
+  const quranLevel = children.data.find(({ id }) => id === child.id)?.quranLevel;
+  const ayat = all.data.filter((ayah) => ayah.surah === started.data.surah);
+  // Without its recitation an ayah is still recited: a failed answer only turns Listen off.
+  const audio = await Promise.all(
+    ayat.map(async ({ surah: number, ayah }) => {
+      const found = await getReferenceAudio(session.token, number, ayah);
+      return [ayah, found.ok ? found.data : null] as const;
+    }),
+  );
   return {
     childId: child.id,
+    childName: child.displayName,
+    pet: chosenPet(child.id) ?? "cat",
+    level: recitationLevel(quranLevel),
     session: started.data,
-    ayat: ayat.data.filter((ayah) => ayah.surah === started.data.surah),
+    ayat,
+    audio: Object.fromEntries(audio),
   };
 }
-
-// The section's glass: white at 3% with a 16% border (world/glass/fill and border).
-const GLASS = "border border-[rgb(255_255_255/0.16)] bg-[rgb(255_255_255/0.03)] backdrop-blur-md";
-const FOCUS = "focus-visible:outline-3 focus-visible:outline-offset-2 focus-visible:outline-focus";
-// world/planet/quran in this section.
-const QURAN = "#7c5cff";
-const WARNING = "text-[#ffb020]";
-const MUTED = "text-[#a99bdb]";
 
 export function Component() {
   const data = useLoaderData<QuranData>();
@@ -94,12 +129,14 @@ export function Component() {
 
   return (
     <div className="child-world" data-theme="dark">
-      <SpaceBackground />
       <PageTitle title={dict.quran.planet} />
       {"error" in data ? (
-        <main className="mx-auto flex min-h-dvh w-full max-w-xl flex-col justify-center gap-4 px-4 py-8">
-          <LoadFailed />
-        </main>
+        <>
+          <SpaceBackground />
+          <main className="mx-auto flex min-h-dvh w-full max-w-xl flex-col justify-center gap-4 px-4 py-8">
+            <LoadFailed />
+          </main>
+        </>
       ) : (
         <Session key={data.session.id} {...data} />
       )}
@@ -107,44 +144,64 @@ export function Component() {
   );
 }
 
-const PICKED_UP: SessionScreen[] = ["ayah", "incorrect", "record-again", "mic-off"];
+/** The screens on which "1 minute left" takes the pet's bubble (state 10). */
+const REMINDED: SessionScreen[] = ["listen-first", "ayah"];
+/** The screens on which the child can play the recitation again. */
+const CAN_LISTEN: SessionScreen[] = [
+  "listen-first",
+  "ayah",
+  "mic-off",
+  "correct",
+  "incorrect",
+  "record-again",
+  "not-sure",
+];
+/** The screens on which Record starts a recording. */
+const CAN_RECORD: SessionScreen[] = ["ayah", "mic-off", "incorrect", "record-again"];
+
+type Playback = "idle" | "loading" | "playing" | "paused";
 
 function Session({
   childId,
+  childName,
+  pet,
+  level,
   session: first,
   ayat,
-}: {
-  childId: string;
-  session: QuranSession;
-  ayat: Ayah[];
-}) {
+  audio,
+}: Exclude<QuranData, { error: ApiError }>) {
   const { dict, locale } = useI18n();
   const t = dict.quran;
+  const hasAudio = ayat.some(({ ayah }) => Boolean(audio[ayah]));
   const [state, dispatch] = useReducer(
     sessionReducer,
     { first, seen: noticeSeen(childId) },
-    ({ first, seen }) => startSession(first, seen),
+    ({ first, seen }) => startSession(first, seen, hasAudio),
   );
   const [aboutOpen, setAboutOpen] = useState(false);
+  const [playback, setPlayback] = useState<Playback>("idle");
+  const player = useRef<HTMLAudioElement>(null);
+  const leave = useRef<HTMLDialogElement>(null);
   const secondsLeft = useCountdown(state.session, state.screen === "ended");
   const sending = useRef(false);
 
   const ayah = ayat.find((item) => item.ayah === state.ayah);
   const surahName = ayah ? (locale === "ar" ? ayah.surahNameAr : ayah.surahNameEn) : "";
+  const source = audio[state.ayah] ?? null;
   const showNotice = state.screen === "notice" || aboutOpen;
 
   const send = useCallback(
-    async (audio: Blob) => {
+    async (recording: Blob) => {
       const token = getSession();
       if (token.status !== "signed-in" || sending.current) return;
       sending.current = true;
       dispatch({ type: "record-stopped" });
       const checked = await uploadRecitation(token.token, childId, {
-        audio,
+        audio: recording,
         clientAttemptId: crypto.randomUUID(),
         surah: state.session.surah,
         ayah: state.ayah,
-        level: "beginner",
+        level,
       });
       if (!checked.ok) {
         dispatch({ type: "failed" });
@@ -177,23 +234,49 @@ function Session({
       }
       sending.current = false;
     },
-    [childId, state.session.id, state.session.surah, state.ayah],
+    [childId, level, state.session.id, state.session.surah, state.ayah],
   );
 
-  const recorder = useRecorder((audio) => void send(audio));
+  const recorder = useRecorder((recording) => void send(recording));
+
+  function stopListening() {
+    player.current?.pause();
+    if (player.current) player.current.currentTime = 0;
+    setPlayback("idle");
+  }
+
+  function listen() {
+    const element = player.current;
+    if (!element || !source) return;
+    if (playback === "playing" || playback === "loading") {
+      element.pause();
+      setPlayback("paused");
+      return;
+    }
+    setPlayback("loading");
+    element.play().then(
+      () => setPlayback("playing"),
+      () => {
+        // The file could not play: the ayah is recited without it.
+        setPlayback("idle");
+        dispatch({ type: "listened" });
+      },
+    );
+  }
 
   async function record() {
+    stopListening();
     const started = await recorder.start();
     dispatch({ type: started === "recording" ? "record-started" : "mic-denied" });
   }
 
   async function stop() {
-    const audio = await recorder.stop();
-    if (audio) void send(audio);
+    const recording = await recorder.stop();
+    if (recording) void send(recording);
     else dispatch({ type: "record-cancelled" });
   }
 
-  // The time is over: the recording in progress is dropped, and the summary shows.
+  // The time is over: the recording in progress is dropped, and the celebration shows.
   const { cancel } = recorder;
   useEffect(() => {
     if (secondsLeft > 0 || state.screen === "ended" || state.screen === "checking") return;
@@ -207,104 +290,152 @@ function Session({
     dispatch({ type: "notice-accepted" });
   }
 
-  const ended = state.screen === "ended";
-  const warn = !ended && secondsLeft > 0 && secondsLeft <= 60;
+  if (state.screen === "ended") {
+    return <Celebration childId={childId} pet={pet} planet="quran" />;
+  }
+
+  const warn = secondsLeft > 0 && secondsLeft <= 60;
+  const recording = state.screen === "recording";
+  const listening = playback === "playing" || playback === "loading";
+  const answered = state.screen === "correct" || state.screen === "not-sure";
 
   return (
     <>
       <main
-        className="mx-auto flex min-h-dvh w-full max-w-[1440px] flex-col gap-4 px-4 py-4 md:gap-6 md:px-20 md:py-10"
+        className="mp-cockpit qp-cockpit"
         aria-hidden={showNotice || undefined}
         inert={showNotice || undefined}
       >
-        {/* On phones the planet pill takes a row of its own under the close button and timer. */}
-        <header className="flex flex-wrap items-center justify-between gap-3">
-          <Link
-            to={`/${locale}/today`}
-            aria-label={dict.childMode.exit}
-            className={`grid size-12 shrink-0 place-items-center rounded-full md:size-14 ${GLASS} ${FOCUS}`}
-          >
-            <CloseIcon className="size-6" />
-          </Link>
-          <div className="order-last flex min-w-0 basis-full justify-center sm:order-none sm:basis-auto">
-            <div
-              className={`flex min-w-0 items-center gap-2.5 rounded-full px-3 py-1.5 md:px-[18px] ${GLASS}`}
-            >
-              <PlanetBadge colour={QURAN} />
-              <div className="flex min-w-0 flex-col">
-                <span className="leading-6 font-bold whitespace-nowrap">{t.planet}</span>
-                <span className={`truncate text-sm leading-5 font-medium ${MUTED}`}>
-                  {ended
-                    ? t.complete.replace("{surah}", surahName)
-                    : t.position
-                        .replace("{surah}", surahName)
-                        .replace("{ayah}", String(state.ayah))
-                        .replace("{total}", String(state.session.ayatInSurah))}
-                </span>
-              </div>
-            </div>
-          </div>
-          <div className="flex shrink-0 items-center gap-2">
+        <span aria-hidden="true" className="mp-side mp-side-start" />
+        <span aria-hidden="true" className="mp-side mp-side-end" />
+
+        <div className="mp-window">
+          <SpaceBackground />
+          <span aria-hidden="true" className="mp-streak mp-streak-1" />
+          <span aria-hidden="true" className="mp-streak mp-streak-2" />
+          <span aria-hidden="true" className="mp-streak mp-streak-3" />
+
+          <div className="qp-top">
+            <p className={warn ? "qp-timer is-warn" : "qp-timer"}>
+              <ClockIcon className="qp-timer-glyph" />
+              <span className="sr-only">{t.timeLeft} </span>
+              {clock(secondsLeft)}
+            </p>
             {/* The AI notice stays reachable after the first recording (gate 14). */}
             <button
               type="button"
+              className="qp-info"
               onClick={() => setAboutOpen(true)}
               aria-label={t.aboutChecker}
-              className={`grid size-12 place-items-center rounded-full md:size-14 ${GLASS} ${FOCUS}`}
             >
-              <InfoIcon className="size-6" />
+              <InfoIcon className="qp-timer-glyph" />
             </button>
-            <div
-              className={`flex h-12 items-center gap-2 rounded-full px-[18px] md:h-14 ${GLASS} ${
-                warn ? "border-2 border-[#ffb020]" : ""
-              }`}
-            >
-              <ClockIcon className="size-6" />
-              <span
-                className={`min-w-[2.6rem] text-center leading-6 font-bold ${warn ? WARNING : ""}`}
-              >
-                <span className="sr-only">{t.timeLeft} </span>
-                {clock(ended ? 0 : secondsLeft)}
-              </span>
-            </div>
           </div>
-        </header>
 
-        <section
-          className={`flex flex-1 flex-col items-center justify-center gap-6 rounded-[28px] px-6 py-8 text-center md:rounded-[40px] ${GLASS}`}
-        >
-          {ended ? (
-            <Summary session={state.session} />
-          ) : (
-            <>
-              {warn && PICKED_UP.includes(state.screen) ? (
-                <p className={`leading-6 font-bold ${WARNING}`}>{t.oneMinute}</p>
-              ) : null}
+          <div className="qp-content">
+            <div className="qp-ayah-card">
+              <h1 className="sr-only">{t.plate.replace("{surah}", surahName)}</h1>
               <AyahText
                 text={ayah?.text ?? ""}
                 practise={state.screen === "incorrect" ? state.findings : []}
               />
-              <Status screen={state.screen} failed={state.failed} seconds={recorder.seconds} />
-            </>
-          )}
-        </section>
+            </div>
+            {answered && (
+              <div className="qp-after">
+                <Button
+                  onClick={() => {
+                    // A new ayah starts from silence.
+                    stopListening();
+                    dispatch({ type: "next" });
+                  }}
+                >
+                  {t.nextAyah}
+                </Button>
+              </div>
+            )}
+          </div>
+        </div>
 
-        <div className="flex min-h-[112px] flex-wrap items-center justify-center gap-6 md:gap-[72px]">
-          <Controls
+        <p className="mp-plate qp-plate">
+          <img src={violetUrl} alt="" width={36} height={36} />
+          <bdi>{t.plate.replace("{surah}", surahName)}</bdi>
+        </p>
+
+        <div className="mp-console">
+          <button type="button" className="mp-home" onClick={() => leave.current?.showModal()}>
+            <HouseGlyph className="mp-home-glyph" />
+            {dict.story.manners.home}
+          </button>
+          <div className="qp-controls">
+            <AyahControl
+              caption={listening ? t.listeningCaption : t.listen}
+              icon={
+                playback === "loading" ? (
+                  <LoaderCircleIcon className="qp-control-glyph qp-spin" />
+                ) : playback === "playing" ? (
+                  <PauseIcon className="qp-control-glyph" />
+                ) : (
+                  <PlayIcon className="qp-control-glyph" />
+                )
+              }
+              active={listening}
+              pressed={listening}
+              disabled={!source || !CAN_LISTEN.includes(state.screen)}
+              onClick={listen}
+            />
+            <AyahControl
+              caption={recording ? t.stop : t.record}
+              icon={
+                recording ? (
+                  <StopIcon className="qp-control-glyph" />
+                ) : (
+                  <MicIcon className="qp-control-glyph" />
+                )
+              }
+              active={recording}
+              disabled={!recording && (listening || !CAN_RECORD.includes(state.screen))}
+              onClick={() => void (recording ? stop() : record())}
+            />
+          </div>
+        </div>
+
+        <img className="mp-pet" src={PET_SHIP_ART[pet].quiet} alt="" width={256} height={256} />
+        <div role="status" className="qp-say">
+          <PetMessage
             screen={state.screen}
-            onRecord={() => void record()}
-            onStop={() => void stop()}
-            onCancel={() => {
-              recorder.cancel();
-              dispatch({ type: "record-cancelled" });
-            }}
-            onNext={() => dispatch({ type: "next" })}
+            failed={state.failed}
+            listening={listening}
+            reminder={warn && REMINDED.includes(state.screen)}
+            seconds={recorder.seconds}
           />
         </div>
+
+        {source && (
+          // The recitation's words are the Ayah card's: they are on screen while it plays.
+          // eslint-disable-next-line jsx-a11y/media-has-caption
+          <audio
+            key={state.ayah}
+            ref={player}
+            src={source}
+            preload="none"
+            onEnded={() => {
+              setPlayback("idle");
+              dispatch({ type: "listened" });
+            }}
+            onError={() => {
+              setPlayback("idle");
+              dispatch({ type: "listened" });
+            }}
+          />
+        )}
+
+        <LeaveDialog dialogRef={leave} pet={pet} childName={childName} title={t.leaveTitle} />
       </main>
       {showNotice ? (
         <AiNotice onAccept={state.screen === "notice" ? acceptNotice : () => setAboutOpen(false)} />
       ) : null}
+      {/* The cockpit is drawn for a phone held sideways, as the map is. */}
+      <RotatePrompt />
     </>
   );
 }
@@ -334,82 +465,117 @@ function AyahText({ text, practise }: { text: string; practise: AiFinding[] }) {
   return (
     // The text the API serves (docs/data), never typed here. Amiri Quran is the design's font;
     // it is not in the app, so the browser's Arabic font shows until it is added.
-    <p
-      lang="ar"
-      dir="rtl"
-      className="font-[Amiri_Quran,Amiri,'Noto_Naskh_Arabic',serif] text-[40px] leading-[1.6] text-[#f3f0ff] md:text-[64px] md:leading-[100px]"
-    >
+    <p lang="ar" dir="rtl" className="qp-ayah">
       {words.map(({ word, practise: mark }, index) => (
         <span key={index}>
           {index > 0 ? " " : null}
-          {mark ? <mark className="bg-transparent text-[#ffb020] underline">{word}</mark> : word}
+          {mark ? <mark className="qp-practise">{word}</mark> : word}
         </span>
       ))}
     </p>
   );
 }
 
-function Status({
-  screen,
-  failed,
-  seconds,
-}: {
+type AyahControlProps = {
+  caption: string;
+  icon: ReactNode;
+  /** Playing, or recording: the button sits flat in violet/700. */
+  active: boolean;
+  pressed?: boolean;
+  disabled: boolean;
+  onClick: () => void;
+};
+
+/** CW/Ayah control: a round violet button with its grey caption under it, in the console. */
+function AyahControl({ caption, icon, active, pressed, disabled, onClick }: AyahControlProps) {
+  return (
+    <button
+      type="button"
+      className={active ? "qp-control is-active" : "qp-control"}
+      aria-pressed={pressed}
+      disabled={disabled}
+      onClick={onClick}
+    >
+      <span aria-hidden="true" className="qp-control-button">
+        {icon}
+      </span>
+      <span className="qp-control-caption">{caption}</span>
+    </button>
+  );
+}
+
+type PetMessageProps = {
   screen: SessionScreen;
   failed: boolean;
+  listening: boolean;
+  reminder: boolean;
   seconds: number;
-}) {
+};
+
+/** The pet's chat bubble (status): what is going on, over the cockpit window's edge. */
+function PetMessage({ screen, failed, listening, reminder, seconds }: PetMessageProps) {
   const { dict } = useI18n();
   const t = dict.quran;
-  let content: ReactNode = null;
+  const sparkles = <SparklesIcon className="qp-say-glyph" />;
 
   if (screen === "recording") {
-    content = (
-      <span className="flex items-center gap-2.5">
-        <span aria-hidden="true" className="size-3 rounded-full bg-[#ff5a5f]" />
-        <span className="leading-6 font-bold">{t.recording.replace("{time}", clock(seconds))}</span>
+    return (
+      <Bubble lead={<span className="qp-live-dot" />} title={t.recordingTitle}>
+        <span className="qp-say-body">{t.recording.replace("{time}", clock(seconds))}</span>
         <Waveform />
-      </span>
-    );
-  } else if (screen === "correct") {
-    content = (
-      <>
-        <Stars />
-        <span className="flex items-center gap-2 text-[#3ddc97]">
-          <SparklesIcon className="size-6 text-[#f3f0ff]" />
-          <span className="leading-6 font-medium">{t.correct}</span>
-        </span>
-      </>
-    );
-  } else if (screen === "incorrect") {
-    content = <span className={`leading-6 font-medium ${WARNING}`}>{t.incorrect}</span>;
-  } else if (screen === "record-again") {
-    content = (
-      <span className="flex items-center gap-2">
-        <InfoIcon className="size-6 shrink-0" />
-        <span className="leading-6 font-medium">{t.notClear}</span>
-      </span>
-    );
-  } else if (screen === "not-sure") {
-    content = (
-      <>
-        <span className={`rounded-full px-3.5 py-1.5 text-sm leading-5 font-bold ${GLASS}`}>
-          {t.waitingTeacher}
-        </span>
-        <span className={`leading-6 font-medium ${MUTED}`}>{t.teacherWillListen}</span>
-      </>
-    );
-  } else if (screen === "ayah" && failed) {
-    content = (
-      <span className="flex items-center gap-2">
-        <InfoIcon className="size-6 shrink-0" />
-        <span className="leading-6 font-medium">{t.sendFailed}</span>
-      </span>
+      </Bubble>
     );
   }
+  if (screen === "listen-first" && listening) {
+    return <Bubble lead={<Volume2Icon className="qp-say-glyph" />} title={t.listenCarefully} />;
+  }
+  if (reminder) {
+    return <Bubble lead={sparkles} title={t.reminderTitle} body={t.reminderBody} />;
+  }
 
+  switch (screen) {
+    case "listen-first":
+      return <Bubble lead={<HeadphonesIcon className="qp-say-glyph" />} title={t.listenFirst} />;
+    case "ayah":
+      return failed ? (
+        <Bubble lead={sparkles} title={t.sendFailed} />
+      ) : (
+        <Bubble lead={<MicIcon className="qp-say-glyph" />} title={t.yourTurn} />
+      );
+    case "mic-off":
+      return <Bubble lead={<MicIcon className="qp-say-glyph" />} title={t.micOff} />;
+    case "checking":
+      return (
+        <Bubble lead={<LoaderCircleIcon className="qp-say-glyph qp-spin" />} title={t.checking} />
+      );
+    case "correct":
+      return <Bubble lead={sparkles} title={t.correctTitle} body={t.correctBody} />;
+    case "incorrect":
+      return <Bubble lead={sparkles} title={t.incorrectTitle} body={t.incorrectBody} />;
+    case "record-again":
+      return <Bubble lead={sparkles} title={t.unclearTitle} body={t.unclearBody} />;
+    case "not-sure":
+      return <Bubble lead={sparkles} title={t.teacherWillListen} />;
+    default:
+      return null;
+  }
+}
+
+type BubbleProps = { lead: ReactNode; title: string; body?: string; children?: ReactNode };
+
+function Bubble({ lead, title, body, children }: BubbleProps) {
   return (
-    <div role="status" className="flex flex-col items-center gap-6 text-center empty:hidden">
-      {content}
+    // A new message pops in again.
+    <div key={title} className="qp-bubble">
+      <span aria-hidden="true" className="qp-say-lead">
+        {lead}
+      </span>
+      <span className="qp-say-message">
+        <span className="qp-say-title">{title}</span>
+        {body && <span className="qp-say-body">{body}</span>}
+        {children}
+      </span>
+      <span aria-hidden="true" className="qp-bubble-tail" />
     </div>
   );
 }
@@ -418,205 +584,15 @@ const WAVE = [8, 14, 22, 12, 26, 18, 10, 20, 28, 14, 8, 16];
 
 function Waveform() {
   return (
-    <span aria-hidden="true" className="cw-wave flex h-7 items-center gap-[3px]">
+    <span aria-hidden="true" className="qp-wave cw-wave">
       {WAVE.map((height, index) => (
-        <span
-          key={index}
-          className="w-1 rounded-sm"
-          style={{ height, background: QURAN, animationDelay: `${index * 80}ms` }}
-        />
+        <span key={index} style={{ height, animationDelay: `${index * 80}ms` }} />
       ))}
     </span>
   );
 }
 
-/** Rewards/Star · Earned, three of them: decorative, the message says the ayah was right. */
-function Stars() {
-  return (
-    <span aria-hidden="true" className="flex gap-2">
-      {[0, 1, 2].map((star) => (
-        <svg
-          key={star}
-          className="size-12 drop-shadow-[0_0_6px_rgb(255_197_61/0.55)]"
-          viewBox="0 0 24 24"
-        >
-          <path
-            d="M12 1c.6 5.6 4.4 9.4 11 11-6.6 1.6-10.4 5.4-11 11-.6-5.6-4.4-9.4-11-11 6.6-1.6 10.4-5.4 11-11z"
-            fill="#ffc53d"
-          />
-        </svg>
-      ))}
-    </span>
-  );
-}
-
-const ROUND = `grid size-[88px] shrink-0 place-items-center rounded-full md:size-28 ${FOCUS}`;
-
-function Controls({
-  screen,
-  onRecord,
-  onStop,
-  onCancel,
-  onNext,
-}: {
-  screen: SessionScreen;
-  onRecord: () => void;
-  onStop: () => void;
-  onCancel: () => void;
-  onNext: () => void;
-}) {
-  const { dict, locale } = useI18n();
-  const t = dict.quran;
-
-  switch (screen) {
-    case "notice":
-    case "ayah":
-    case "incorrect":
-    case "record-again": {
-      const label = screen === "ayah" || screen === "notice" ? t.tapToRecord : t.recordAgain;
-      return (
-        <span className="flex items-center gap-3">
-          <button
-            type="button"
-            onClick={onRecord}
-            aria-label={label}
-            className={ROUND}
-            style={{ background: QURAN }}
-          >
-            <MicIcon className="size-12 text-[#120c2b]" />
-          </button>
-          <span aria-hidden="true" className="leading-6 font-bold">
-            {label}
-          </span>
-        </span>
-      );
-    }
-    case "recording":
-      return (
-        <>
-          <span className="flex items-center gap-2.5">
-            <button
-              type="button"
-              onClick={onCancel}
-              aria-label={t.startAgain}
-              className={`grid size-14 place-items-center rounded-full ${GLASS} ${FOCUS}`}
-            >
-              <RotateCcwIcon className="size-6" />
-            </button>
-            <span aria-hidden="true" className="leading-6 font-bold">
-              {t.startAgain}
-            </span>
-          </span>
-          <span className="flex items-center gap-3">
-            <button
-              type="button"
-              onClick={onStop}
-              aria-label={t.tapToStop}
-              className={`${ROUND} border-4 border-white bg-[#ff5a5f]`}
-            >
-              <span className="size-[30px] rounded-md bg-white md:size-[37px]" />
-            </button>
-            <span aria-hidden="true" className="leading-6 font-bold">
-              {t.tapToStop}
-            </span>
-          </span>
-        </>
-      );
-    case "mic-off":
-      return (
-        <div
-          className={`flex flex-wrap items-center justify-center gap-3 rounded-3xl px-4 py-2 ${GLASS}`}
-        >
-          <LockIcon className="size-6" />
-          <p className="leading-6 font-bold">{t.micOff}</p>
-          <button type="button" onClick={onRecord} className={buttonClasses("secondary")}>
-            {t.recordAgain}
-          </button>
-        </div>
-      );
-    case "checking":
-      return (
-        <span className="flex items-center gap-3">
-          <img src={moonImage} alt="" className="size-16 object-contain" />
-          <LoaderCircleIcon className="size-8 animate-spin motion-reduce:animate-none" />
-          <span className="text-xl leading-7 font-bold">{t.checking}</span>
-        </span>
-      );
-    case "correct":
-      return <NextIn onNext={onNext} />;
-    case "not-sure":
-      return (
-        <button type="button" onClick={onNext} className={buttonClasses("primary")}>
-          {t.nextAyah}
-        </button>
-      );
-    case "ended":
-      return (
-        <Link to={`/${locale}/today`} className={buttonClasses("primary")}>
-          {t.backToSpace}
-        </Link>
-      );
-  }
-}
-
-/** 06: "Next ayah in 3…", then the next ayah on its own; the button goes there at once. */
-function NextIn({ onNext }: { onNext: () => void }) {
-  const { dict } = useI18n();
-  const [left, setLeft] = useState(3);
-  const next = useRef(onNext);
-  next.current = onNext;
-
-  useEffect(() => {
-    if (left <= 0) {
-      next.current();
-      return;
-    }
-    const timer = window.setTimeout(() => setLeft(left - 1), 1000);
-    return () => window.clearTimeout(timer);
-  }, [left]);
-
-  return (
-    <>
-      <span className={`leading-6 font-bold ${MUTED}`}>
-        {dict.quran.nextIn.replace("{count}", String(Math.max(left, 1)))}
-      </span>
-      <button type="button" onClick={onNext} className={buttonClasses("primary")}>
-        {dict.quran.nextAyah}
-      </button>
-    </>
-  );
-}
-
-function Summary({ session }: { session: QuranSession }) {
-  const { dict } = useI18n();
-  const t = dict.quran;
-  const { completed, needPractice, forTeacher } = sessionSummary(session);
-  const tiles = [
-    [completed, t.ayatCompleted],
-    [needPractice, t.needPractice],
-    [forTeacher, t.sentToTeacher],
-  ] as const;
-
-  return (
-    <>
-      <h1 className="text-2xl leading-8 font-bold">{t.greatWork}</h1>
-      <ul className="flex flex-wrap justify-center gap-3">
-        {tiles.map(([count, label]) => (
-          <li
-            key={label}
-            className={`flex w-[160px] flex-col items-center gap-0.5 rounded-[20px] px-3 py-2.5 md:w-[220px] ${GLASS}`}
-          >
-            <span className="text-[40px] leading-12 font-extrabold">{count}</span>
-            <span className={`text-sm leading-5 font-medium ${MUTED}`}>{label}</span>
-          </li>
-        ))}
-      </ul>
-      <Stars />
-    </>
-  );
-}
-
-/** 01: the AI notice, word for word (SECURITY-GATES, manual check C), over a dark scrim. */
+/** 1: the AI notice, word for word (SECURITY-GATES, manual check C), over a dark scrim. */
 function AiNotice({ onAccept }: { onAccept: () => void }) {
   const { dict, locale } = useI18n();
   const t = dict.quran;
@@ -631,7 +607,7 @@ function AiNotice({ onAccept }: { onAccept: () => void }) {
     </p>
   );
   const english = (
-    <p lang="en" dir="ltr" className={`text-start text-sm leading-[22px] font-medium ${MUTED}`}>
+    <p lang="en" dir="ltr" className="text-start text-sm leading-[22px] font-medium text-[#a99bdb]">
       {AI_NOTICE.en}
     </p>
   );
@@ -642,7 +618,7 @@ function AiNotice({ onAccept }: { onAccept: () => void }) {
         role="dialog"
         aria-modal="true"
         aria-labelledby={titleId}
-        className="flex w-full max-w-[822px] flex-col gap-2.5 rounded-[28px] border border-[rgb(255_255_255/0.16)] bg-[#120c2b] px-7 py-5"
+        className="flex max-h-full w-full max-w-[822px] flex-col gap-2.5 overflow-y-auto rounded-[28px] border border-[rgb(255_255_255/0.16)] bg-[#120c2b] px-7 py-5"
       >
         <h2
           id={titleId}
