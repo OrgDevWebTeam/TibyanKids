@@ -29,6 +29,12 @@ describe("the lesson window (BE-09)", () => {
     assert.deepEqual(sunday.opensAt, at("2026-11-30T12:45:00Z"));
   });
 
+  it("leaves out the dates that were cancelled on their own", () => {
+    const skipped = ["2026-11-30", "2026-12-07"].map((date) => ({ date }));
+    const next = lessonWindow({ ...booking, skipped }, at("2026-11-30T13:00:00Z"));
+    assert.deepEqual([next.open, next.date], [false, "2026-12-14"]);
+  });
+
   it("a lesson at midnight opens the evening before", () => {
     const midnight = { weekday: 2, start: 0, minutes: 30, timeZone: "UTC" };
     // Monday 23:55 UTC: Tuesday's 00:00 lesson is open

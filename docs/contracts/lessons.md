@@ -1,8 +1,9 @@
-# Lessons contract: Google Meet, reminders and group sessions (v1.0)
+# Lessons contract: Google Meet, topics, cancelling, reminders and group sessions (v1.1)
 
 - Owners: Mousa (the API), Osama (the screens, FE-08), Ola (the design).
-- Status: proposed on 2026-12-12, for Qussai to agree.
-- Code: `lessonRoomController.js`, `groupSessionController.js` in `apps/api/src/controllers`, and
+- Status: proposed on 2026-12-12, for Qussai to agree. v1.1 (2026-12-13) adds the lesson's topic,
+  cancelling one lesson and the 24-hour rule.
+- Code: `lessonRoomController.js`, `lessonCancelController.js`, `lessonTopicController.js`, `groupSessionController.js` in `apps/api/src/controllers`, and
   `lessonRoom.js`, `lessonReminders.js` in `apps/api/src/teaching`.
 
 Lessons use **Google Meet**. Jitsi is removed. All routes are under `/api/v1`.
@@ -45,6 +46,56 @@ The API never talks to Google, so no Google account or key is needed on the serv
 | `error: "no_link"`                     | "The teacher has not added the link yet" |
 
 `PUT .../meeting-link` answers 409 when the link is already used for another lesson.
+
+## Cancelling
+
+A lesson repeats every week. It can be cancelled for one date, or for good.
+
+| Route                                                          | Who     | What                                    |
+| -------------------------------------------------------------- | ------- | --------------------------------------- |
+| `PATCH /children/:id/bookings/:bookingId/lessons/:date/cancel` | parent  | one lesson, `date` such as `2026-12-16` |
+| `PATCH /teacher/bookings/:bookingId/lessons/:date/cancel`      | teacher | one lesson                              |
+| `PATCH /children/:id/bookings/:bookingId/cancel`               | parent  | the weekly lesson, for good             |
+| `PATCH /teacher/bookings/:bookingId/cancel`                    | teacher | the weekly lesson, for good             |
+
+No body. Each answers `{ booking }`, and every booking now also has:
+
+```json
+{
+  "nextLesson": {
+    "date": "2026-12-23",
+    "startsAt": "2026-12-23T13:00:00.000Z",
+    "endsAt": "2026-12-23T13:30:00.000Z",
+    "topic": "Surah Al-Ikhlas"
+  },
+  "topics": [{ "date": "2026-12-23", "topic": "Surah Al-Ikhlas" }],
+  "cancelledDates": ["2026-12-16"]
+}
+```
+
+- **Show `nextLesson` instead of working out the day in the app,** or a cancelled lesson still shows.
+- `topics` and `cancelledDates` have today and the coming dates only. `nextLesson` is `null` for an ended lesson.
+- **The 24-hour rule:** a parent can cancel until 24 hours before the lesson starts. Ending the weekly
+  lesson follows the next lesson that is still on. The teacher has no limit before the start.
+- The other side gets a `lesson_cancelled` notification with the day, and `bookingId`.
+- A cancelled lesson sends no reminder, gives no link and is not in the teacher's past lessons.
+
+| Status | When                                                                                      |
+| ------ | ----------------------------------------------------------------------------------------- |
+| 400    | not a date, no lesson on that day, or more than 56 days ahead                             |
+| 404    | not this family's or this teacher's lesson                                                |
+| 409    | `error: "too_late"` with `cancelBefore` (parents only), already cancelled, or has started |
+
+## The topic of a lesson
+
+`PUT /teacher/bookings/:bookingId/lessons/:date/topic` with `{ "topic": "Surah Al-Ikhlas" }`, for the
+teacher. It answers `{ lesson: { date, topic }, booking }`.
+
+- Each date has its own topic, 1 to 100 characters. `null` removes it.
+- It can be written up to 56 days ahead, and up to 28 days after the lesson.
+- The family and the child see it as `nextLesson.topic`, or `null`: use it as the title of the card.
+- The teacher's past lessons have `topic` too.
+- 400: a bad topic, or no lesson on that day. 404: not this teacher's lesson. 409: the lesson is cancelled.
 
 ## The reminder
 
@@ -100,5 +151,11 @@ These were made so the work could go on. Mohammad can change any of them.
 4. **One link for one lesson.** Two families must never meet in the same room by mistake.
 5. **A weekly lesson can still be booked over a group session.** The other way round is refused (409).
    A session happens once, so it does not block a weekly time for good.
-6. **Anyone who has a Meet link can try to join.** Google does not know our accounts, so the teacher
-   must keep "Host must join first" and admitting people by hand turned on.
+6. **A teacher can cancel at any time before the lesson,** for example when ill. The 24 hours are for
+   parents.
+7. **A cancelled lesson cannot be put back,** and its time is not offered to another family.
+8. **The teacher writes the topic,** a new one each week. The family cannot change it, and is not
+   notified about it.
+9. **Leaving a group session has no 24-hour rule yet.**
+10. **Anyone who has a Meet link can try to join.** Google does not know our accounts, so the teacher
+    must keep "Host must join first" and admitting people by hand turned on.

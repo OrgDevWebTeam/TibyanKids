@@ -1,5 +1,4 @@
 // A parent books a weekly lesson for their child with one of the child's teachers (BE-08).
-import mongoose from "mongoose";
 import AppError from "../utils/AppError.js";
 import Booking from "../Models/Booking.js";
 import ConsentRecord from "../Models/ConsentRecord.js";
@@ -163,18 +162,4 @@ export async function createBooking(req, res) {
   }
 
   res.status(201).json({ status: "success", booking: showBooking(booking) });
-}
-
-export async function cancelBooking(req, res) {
-  const child = await findMyChild(req);
-  if (!child) throw new AppError(404, "Child not found");
-  if (!mongoose.isValidObjectId(req.params.bookingId)) throw new AppError(404, "Booking not found");
-
-  const booking = await Booking.findOneAndUpdate(
-    { _id: { $eq: String(req.params.bookingId) }, childId: child._id, status: "active" },
-    { $set: { status: "cancelled", cancelledAt: new Date(), cancelReason: "parent" } },
-    { returnDocument: "after" },
-  );
-  if (!booking) throw new AppError(404, "Booking not found");
-  res.status(200).json({ status: "success", booking: showBooking(booking) });
 }

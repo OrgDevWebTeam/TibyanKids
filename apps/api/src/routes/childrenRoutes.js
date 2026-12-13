@@ -82,8 +82,8 @@ import {
   getChildTeacherProfile,
   listChildBookings,
   createBooking,
-  cancelBooking,
 } from "../controllers/bookingController.js";
+import { cancelBooking, cancelLesson } from "../controllers/lessonCancelController.js";
 import { createBookingSchema } from "../validations/teacherValidation.js";
 import {
   listChildGroupSessions,
@@ -173,7 +173,9 @@ router.patch(
 router.get("/:id/teachers/:teacherId/messages/:messageId/voice", playParentVoice);
 router.get("/:id/bookings", listChildBookings);
 router.post("/:id/bookings", validate(createBookingSchema), createBooking);
+// The weekly lesson for good, or only the lesson of one date; until 24 hours before
 router.patch("/:id/bookings/:bookingId/cancel", cancelBooking);
+router.patch("/:id/bookings/:bookingId/lessons/:date/cancel", cancelLesson);
 // The Google Meet link of a lesson, around its time only (BE-09)
 router.post("/:id/bookings/:bookingId/room", parentRoom);
 // Group sessions of the child's teachers (FE-08)

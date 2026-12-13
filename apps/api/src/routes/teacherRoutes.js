@@ -11,6 +11,7 @@ import {
   teacherProfileSchema,
   teacherSettingsSchema,
   meetingLinkSchema,
+  lessonTopicSchema,
   groupSessionSchema,
 } from "../validations/teacherValidation.js";
 import {
@@ -25,7 +26,6 @@ import {
   listMyChildren,
   getMyChild,
   listMyBookings,
-  cancelMyBooking,
   listPastLessons,
   getMyProfile,
   saveMyProfile,
@@ -47,6 +47,8 @@ import {
   playTeacherVoice,
 } from "../controllers/messageController.js";
 import { messageSchema, readMessagesSchema } from "../validations/messageValidation.js";
+import { cancelMyBooking, cancelMyLesson } from "../controllers/lessonCancelController.js";
+import { saveLessonTopic } from "../controllers/lessonTopicController.js";
 import { teacherRoom } from "../controllers/lessonRoomController.js";
 
 import { getLevelUp, confirmLevelUp } from "../controllers/levelUpController.js";
@@ -78,8 +80,15 @@ router.get("/bookings", listMyBookings);
 // lesson's time only (BE-09, FE-08)
 router.put("/bookings/:bookingId/meeting-link", validate(meetingLinkSchema), saveMeetingLink);
 router.post("/bookings/:bookingId/room", teacherRoom);
-// The teacher cancels one of their weekly lessons; the parent is told in the app
+// What the lesson of one date is about, shown to the family
+router.put(
+  "/bookings/:bookingId/lessons/:date/topic",
+  validate(lessonTopicSchema),
+  saveLessonTopic,
+);
+// The teacher cancels a weekly lesson for good, or only the lesson of one date; the parent is told
 router.patch("/bookings/:bookingId/cancel", cancelMyBooking);
+router.patch("/bookings/:bookingId/lessons/:date/cancel", cancelMyLesson);
 // Messages with the parent, as text or voice (multipart, the sound in "audio")
 router.get("/children/:childId/messages", listTeacherMessages);
 router.post(

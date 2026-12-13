@@ -3,6 +3,8 @@ import { DAY_MINUTES } from "../teaching/weeklyTime.js";
 import { MEETING_URL } from "../teaching/meetingUrl.js";
 import { assertChildInFamily } from "../utils/assertChildInFamily.js";
 
+export const TOPIC_MAX_LENGTH = 100;
+
 // A weekly lesson with a teacher (BE-08): the same weekday and time every week, until it is
 // cancelled. A parent books it for their child with one of the child's assigned teachers.
 // Times are minutes after midnight in `timeZone` (src/teaching/weeklyTime.js).
@@ -48,6 +50,29 @@ const bookingSchema = new mongoose.Schema(
 
     // The Google Meet link the teacher saved for this lesson, the same every week
     meetingUrl: { type: String, match: MEETING_URL, default: null },
+
+    // Dates on which only that week's lesson was cancelled, and by whom
+    skipped: [
+      new mongoose.Schema(
+        {
+          date: { type: String, match: /^\d{4}-\d{2}-\d{2}$/, required: true },
+          by: { type: String, enum: ["parent", "teacher"], required: true },
+          at: { type: Date, required: true },
+        },
+        { _id: false },
+      ),
+    ],
+
+    // What the lesson of a date is about, written by the teacher
+    topics: [
+      new mongoose.Schema(
+        {
+          date: { type: String, match: /^\d{4}-\d{2}-\d{2}$/, required: true },
+          topic: { type: String, trim: true, maxlength: TOPIC_MAX_LENGTH, required: true },
+        },
+        { _id: false },
+      ),
+    ],
 
     status: { type: String, enum: ["active", "cancelled"], default: "active" },
 
