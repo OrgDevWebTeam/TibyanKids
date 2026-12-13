@@ -1,0 +1,43 @@
+// The parent's "Quran progress" tab (SCR-P05, docs/contracts/quran-progress.md). The rules are in
+// src/quran/quranProgress.js; this file only reads.
+import AppError from "../utils/AppError.js";
+import QuranAttempt from "../Models/QuranAttempt.js";
+import QuranSession from "../Models/QuranSession.js";
+import TeacherNote from "../Models/TeacherNote.js";
+import { findMyChild } from "../utils/findMyChild.js";
+import { progressView } from "../quran/quranProgress.js";
+
+const MAX_REVIEWS = 20;
+
+/** GET /children/:id/quran-progress */
+export async function getQuranProgress(req, res) {
+  const child = await findMyChild(req);
+  if (!child) throw new AppError(404, "Child not found");
+  const mine = { childId: child._id };
+
+  const [attempts, session, waitingNotes, reviews] = await Promise.all([
+    // A recording the teacher could not judge is not the child's attempt (SCR-T02)
+    QuranAttempt.find({ ...mine, teacherDecision: { $ne: "poor_audio" } })
+      .select("surah ayah result.decision teacherDecision createdAt")
+      .lean(),
+    QuranSession.findOne(mine)
+      .sort({ createdAt: -1, _id: -1 })
+      .select("surah status currentAyah endedAt")
+      .lean(),
+    // Only what the checker was not sure about. The quality sample is our own check, not a doubt
+    // about the child, so a parent does not wait for it.
+    TeacherNote.find({ ...mine, status: "open", source: "uncertain_ayah" })
+      .select("surah")
+      .lean(),
+    TeacherNote.find({ ...mine, status: "closed", attemptId: { $ne: null } })
+      .sort({ decidedAt: -1, _id: -1 })
+      .limit(MAX_REVIEWS)
+      .select("surah ayah decision errors decidedAt")
+      .lean(),
+  ]);
+
+  res.status(200).json({
+    status: "success",
+    progress: progressView({ attempts, session, waitingNotes, reviews }),
+  });
+}

@@ -68,6 +68,7 @@ import {
 } from "../controllers/weeklyInsightController.js";
 
 import { getLearnerProfile } from "../controllers/learnerController.js";
+import { getQuranProgress } from "../controllers/quranProgressController.js";
 import { getToday } from "../controllers/plannerController.js";
 import {
   listArabicItems,
@@ -150,6 +151,8 @@ router.post("/:id/child-login", createChildLogin);
 router.delete("/:id/child-login", endChildLogins);
 // Where the child stands: levels, last ayah, repeated mistakes (BE-03)
 router.get("/:id/profile", getLearnerProfile);
+// The parent's Quran progress tab: surahs, current ayah, teacher reviews (SCR-P05)
+router.get("/:id/quran-progress", getQuranProgress);
 // The child's plan for today, each item with the rule that chose it (BE-04)
 router.get("/:id/today", getToday);
 // The child's teachers and weekly lessons (BE-08)

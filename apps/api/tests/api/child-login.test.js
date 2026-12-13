@@ -159,6 +159,7 @@ describe("child login by QR", () => {
       ["POST", `/children/${id}/bookings`, {}],
       ["POST", `/children/${id}/group-sessions/${SOME_ID}/enroll`],
       ["GET", `/children/${id}/summaries`],
+      ["GET", `/children/${id}/quran-progress`],
       ["GET", `/children/${id}/insights/weekly`],
       ["GET", "/families/me"],
       ["GET", "/families/me/export"],
