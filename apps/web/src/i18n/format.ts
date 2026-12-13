@@ -49,3 +49,18 @@ export function plural(locale: Locale, count: number, forms: PluralForms): strin
   const text = forms[category] ?? forms.other;
   return text.replace("{count}", formatNumber(locale, count));
 }
+
+const DAY_MS = 24 * 60 * 60 * 1000;
+
+/**
+ * How long ago a date was, in the page language and its largest whole unit: "today",
+ * "yesterday", "3 weeks ago", "3 months ago" ("قبل 3 أشهر"). Dates after `now` count as today.
+ */
+export function formatSince(locale: Locale, date: Date, now: Date): string {
+  const format = new Intl.RelativeTimeFormat(intlLocale(locale), { numeric: "auto" });
+  const days = Math.max(0, Math.floor((now.getTime() - date.getTime()) / DAY_MS));
+  if (days < 7) return format.format(-days, "day");
+  if (days < 30) return format.format(-Math.floor(days / 7), "week");
+  if (days < 365) return format.format(-Math.floor(days / 30), "month");
+  return format.format(-Math.floor(days / 365), "year");
+}

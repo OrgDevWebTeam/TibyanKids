@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { type ApiError } from "@/lib/api/client";
-import { toDecideResult, toNote, toPastLesson, toSaveResult } from "./teacher-api";
+import { toDecideResult, toNote, toPastLesson, toSaveResult, toSettings } from "./teacher-api";
 
 const failure = (error: ApiError) => ({ ok: false as const, error });
 
@@ -145,5 +145,12 @@ describe("toPastLesson", () => {
 
   it("leaves the child out when the API has none", () => {
     expect(toPastLesson({ ...lesson, child: null })).not.toHaveProperty("child");
+  });
+});
+
+describe("toSettings", () => {
+  it("keeps the language and the time zone only", () => {
+    const settings = { locale: "en" as const, timeZone: "Asia/Amman", theme: "dark" };
+    expect(toSettings(settings)).toEqual({ locale: "en", timeZone: "Asia/Amman" });
   });
 });

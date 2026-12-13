@@ -3,6 +3,7 @@ import {
   ARABIC_NUMBERING,
   formatDate,
   formatNumber,
+  formatSince,
   formatTemplate,
   plural,
   type PluralForms,
@@ -76,5 +77,28 @@ describe("plural", () => {
     const missionsEn: PluralForms = { one: "1 mission", other: "{count} missions" };
     expect(plural("en", 1, missionsEn)).toBe("1 mission");
     expect(plural("en", 2, missionsEn)).toBe("2 missions");
+  });
+});
+
+describe("formatSince", () => {
+  const now = new Date("2026-12-12T10:00:00Z");
+  const ago = (days: number) => new Date(now.getTime() - days * 24 * 60 * 60 * 1000);
+
+  it("uses the largest whole unit", () => {
+    expect(formatSince("en", ago(0), now)).toBe("today");
+    expect(formatSince("en", ago(1), now)).toBe("yesterday");
+    expect(formatSince("en", ago(3), now)).toBe("3 days ago");
+    expect(formatSince("en", ago(15), now)).toBe("2 weeks ago");
+    expect(formatSince("en", ago(95), now)).toBe("3 months ago");
+    expect(formatSince("en", ago(800), now)).toBe("2 years ago");
+  });
+
+  it("writes Arabic with the page's digits", () => {
+    expect(formatSince("ar", ago(95), now)).toBe(`قبل ${formatNumber("ar", 3)} أشهر`);
+    expect(formatSince("ar", ago(0), now)).toBe("اليوم");
+  });
+
+  it("counts a date after now as today", () => {
+    expect(formatSince("en", new Date("2026-12-13T10:00:00Z"), now)).toBe("today");
   });
 });

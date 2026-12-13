@@ -10,6 +10,7 @@ import {
   type LoaderFunctionArgs,
 } from "react-router";
 import { LoadFailed } from "@/components/load-failed";
+import { childPicture } from "@/features/children/avatars";
 import { useChildPhotos } from "@/features/children/child-photos";
 import { type ChildDetails, listChildDetails } from "@/features/children/children-api";
 import { useFamilyConsent } from "@/features/consent/use-family-consent";
@@ -73,7 +74,12 @@ export function Component() {
   const sidebarKids = kids.map((kid) => {
     const age = childAge(kid.dateOfBirth, today);
     const details = age === undefined ? "" : plural(locale, age, dict.dashboard.age);
-    return { id: kid.id, name: kid.name, details, photo: photos.urls.get(kid.id) };
+    return {
+      id: kid.id,
+      name: kid.name,
+      details,
+      photo: childPicture(photos.urls.get(kid.id), kid.avatarId),
+    };
   });
 
   const revalidator = useRevalidator();

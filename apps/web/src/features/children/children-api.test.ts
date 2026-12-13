@@ -4,6 +4,7 @@ import {
   deleteChild,
   deleteChildPhoto,
   getChildPhoto,
+  listChildDetails,
   saveChildPhoto,
   toPinCheck,
 } from "./children-api";
@@ -101,5 +102,34 @@ describe("deleting a child and their photo", () => {
 
     answer(Response.json({}, { status: 500 }));
     expect(await deleteChildPhoto("t", "c1")).toMatchObject({ ok: false });
+  });
+});
+
+describe("the child's avatar (#168)", () => {
+  afterEach(() => {
+    vi.unstubAllGlobals();
+  });
+
+  const apiChild = (extra: object) => ({
+    id: "c1",
+    name: "Layla",
+    dateOfBirth: "2019-05-01T00:00:00.000Z",
+    status: "active",
+    ...extra,
+  });
+
+  it("reads the avatar and whether there is a photo", async () => {
+    const children = [apiChild({ avatarId: "girl-38", hasPhoto: false })];
+    vi.stubGlobal("fetch", vi.fn<typeof fetch>().mockResolvedValue(Response.json({ children })));
+    const result = await listChildDetails("t");
+    expect(result.ok && result.data[0]).toMatchObject({ avatarId: "girl-38", hasPhoto: false });
+  });
+
+  it("shows the initial for an avatar the app does not know, or none", async () => {
+    const children = [apiChild({ avatarId: "girl-99" }), apiChild({ id: "c2" })];
+    vi.stubGlobal("fetch", vi.fn<typeof fetch>().mockResolvedValue(Response.json({ children })));
+    const result = await listChildDetails("t");
+    expect(result.ok && result.data.map((child) => child.avatarId)).toEqual([null, null]);
+    expect(result.ok && "hasPhoto" in result.data[1]!).toBe(false);
   });
 });

@@ -1,19 +1,15 @@
-import { Skeleton, buttonClasses } from "@tibyan/ui";
-import { type ReactNode, useState } from "react";
+import { AlertBanner, Button, Skeleton, buttonClasses } from "@tibyan/ui";
+import { useState } from "react";
 import { useNavigate } from "react-router";
 import { LoadFailed } from "@/components/load-failed";
 import { PageTitle } from "@/components/page-title";
-import {
-  CircleCheckIcon,
-  CircleXIcon,
-  LogOutIcon,
-  PencilIcon,
-} from "@/features/dashboard/dashboard-icons";
+import { useFamilyAccount } from "@/features/account/family-account";
+import { fill } from "@/features/auth/auth-rules";
+import { CircleCheckIcon, CircleXIcon, LogOutIcon } from "@/features/dashboard/dashboard-icons";
 import { FOCUS_RING, initials } from "@/features/dashboard/parent-frame";
-import { plural } from "@/i18n/format";
+import { formatDate, plural } from "@/i18n/format";
 import { useI18n } from "@/i18n/locale-data";
 import { signOut, useSession } from "@/lib/session/session-store";
-import { useTheme } from "@/lib/theme";
 import {
   ConsentPoints,
   ConsentStatus,
@@ -23,16 +19,13 @@ import {
   WithdrawDialog,
 } from "./consent-parts";
 import { useDashboard } from "./dashboard-context";
+import { CARD, NotificationsCard, PersonalInfoCard, RAISED, SecurityCard } from "./parent-settings";
 
-// Parent Profile (Figma "tibyan v2", section 15, rows 2–4): the parent's details, the family's
-// consent and logging out. The details have no API to change them yet, so "Edit" waits for it,
-// and the country and "member since" are not shown (the API does not send them after sign-in).
-// The design's Safety and security (password) and Notifications cards come with their APIs.
-
-const CARD = "rounded-card border border-line bg-surface p-6";
-// Elevation/1: the details and consent cards.
-const RAISED =
-  "shadow-[0_2px_6px_color-mix(in_srgb,var(--tibyan-shadow)_10%,transparent),0_1px_2px_color-mix(in_srgb,var(--tibyan-shadow)_10%,transparent)]";
+// Parent Profile (Figma "Parent Dashboard", section 8, and "tibyan v2", section 15 for the
+// consent card): the parent's header, Personal information (with its edit form), the family's
+// consent, Safety and security, Notifications and logging out. The account comes from
+// GET /families/me (docs/contracts/parent-settings.md); until it does, the header and details
+// show what sign-in gave.
 
 export function Component() {
   const { dict, locale } = useI18n();
@@ -40,12 +33,26 @@ export function Component() {
   const session = useSession();
   const { kids } = useDashboard();
   const navigate = useNavigate();
-  const [theme] = useTheme();
+  const family = useFamilyAccount();
+  const account = family.state.status === "ready" ? family.state.account : undefined;
 
-  const name = session.status === "signed-in" ? session.name : undefined;
+  const name = account?.name ?? (session.status === "signed-in" ? session.name : undefined);
   const email = session.status === "signed-in" ? session.email : undefined;
   const children = kids.filter((kid) => kid.status !== "archived").length;
-  const account = [p.account, plural(locale, children, p.children)].join(" · ");
+  const summary = [
+    p.account,
+    plural(locale, children, p.children),
+    ...(account
+      ? [
+          fill(p.memberSince, {
+            date: formatDate(locale, new Date(account.joinedAt), {
+              month: "short",
+              year: "numeric",
+            }),
+          }),
+        ]
+      : []),
+  ].join(" · ");
 
   function logOut() {
     signOut();
@@ -68,7 +75,7 @@ export function Component() {
           aria-hidden="true"
           className="grid size-16 shrink-0 place-items-center rounded-full bg-secondary text-2xl font-bold text-on-secondary lg:size-24 lg:text-[2rem]"
         >
-          {initials(name ?? email ?? "", 2)}
+          {initials(name ?? account?.email ?? email ?? "", 2)}
         </span>
         <div className="flex min-w-0 flex-col gap-1">
           {name && (
@@ -77,83 +84,61 @@ export function Component() {
             </p>
           )}
           <p className="text-sm leading-[22px] font-medium text-ink-muted rtl:leading-6">
-            {account}
+            {summary}
           </p>
         </div>
       </section>
 
+      {family.state.status === "failed" && (
+        <AlertBanner
+          tone="danger"
+          action={
+            <Button variant="secondary" onClick={() => void family.reload()}>
+              {dict.common.retry}
+            </Button>
+          }
+        >
+          {dict.common.loadFailed}
+        </AlertBanner>
+      )}
+
       <div className="grid items-start gap-6 lg:grid-cols-[minmax(0,1fr)_420px]">
         <div className="flex min-w-0 flex-col gap-6">
-          <section aria-labelledby="parent-info" className={`flex flex-col ${CARD} ${RAISED}`}>
-            <div className="flex min-h-11 items-center justify-between gap-2 pb-4">
-              <h2 id="parent-info" className="text-lg leading-6 font-bold text-ink rtl:leading-7">
-                {p.info}
-              </h2>
-              {/* Changing the details needs an API (PATCH of the parent's account). */}
-              <button
-                type="button"
-                aria-disabled="true"
-                aria-label={p.edit}
-                className={`grid size-11 place-items-center rounded-full text-link ${FOCUS_RING}`}
-              >
-                <PencilIcon className="size-6" />
-              </button>
-            </div>
-            <dl className="flex flex-col divide-y divide-line">
-              {name && (
-                <Detail label={p.fullName}>
-                  <bdi>{name}</bdi>
-                </Detail>
-              )}
-              {email && (
-                <Detail label={p.email}>
-                  <bdi>{email}</bdi>
-                </Detail>
-              )}
-              <Detail label={p.language}>{p.languageName}</Detail>
-              <Detail label={p.theme}>{p.themes[theme]}</Detail>
-            </dl>
-          </section>
+          <PersonalInfoCard account={account} keep={family.keep} />
           <ConsentCard />
         </div>
 
-        {/* Log out: no shadow; the outlined button (border/strong, 48px). */}
-        <section aria-labelledby="parent-log-out" className={CARD}>
-          <div className="flex flex-wrap items-center gap-6">
-            <span
-              aria-hidden="true"
-              className="grid size-10 shrink-0 place-items-center rounded-full bg-primary/12 text-primary"
-            >
-              <LogOutIcon className="size-5 rtl:-scale-x-100" />
-            </span>
-            <div className="flex min-w-0 flex-1 flex-col gap-1">
-              <h2 id="parent-log-out" className="leading-6 font-bold text-ink">
-                {p.logOutTitle}
-              </h2>
-              <p className="text-caption font-medium text-ink-muted">{p.logOutBody}</p>
+        <div className="flex min-w-0 flex-col gap-6">
+          <SecurityCard account={account} keep={family.keep} />
+          <NotificationsCard account={account} keep={family.keep} />
+          {/* Log out: no shadow; the outlined button (border/strong, 48px). */}
+          <section aria-labelledby="parent-log-out" className={CARD}>
+            <div className="flex flex-wrap items-center gap-6">
+              <span
+                aria-hidden="true"
+                className="grid size-10 shrink-0 place-items-center rounded-full bg-primary/12 text-primary"
+              >
+                <LogOutIcon className="size-5 rtl:-scale-x-100" />
+              </span>
+              <div className="flex min-w-0 flex-1 flex-col gap-1">
+                <h2 id="parent-log-out" className="leading-6 font-bold text-ink">
+                  {p.logOutTitle}
+                </h2>
+                <p className="text-caption font-medium text-ink-muted">{p.logOutBody}</p>
+              </div>
+              <button
+                type="button"
+                onClick={logOut}
+                className={`inline-flex h-12 items-center gap-2 rounded-button border border-control px-4 leading-button font-bold text-ink hover:bg-surface-muted ${FOCUS_RING}`}
+              >
+                <LogOutIcon className="size-5 rtl:-scale-x-100" />
+                {dict.dashboard.logOut}
+              </button>
             </div>
-            <button
-              type="button"
-              onClick={logOut}
-              className={`inline-flex h-12 items-center gap-2 rounded-button border border-control px-4 leading-button font-bold text-ink hover:bg-surface-muted ${FOCUS_RING}`}
-            >
-              <LogOutIcon className="size-5 rtl:-scale-x-100" />
-              {dict.dashboard.logOut}
-            </button>
-          </div>
-        </section>
+          </section>
+        </div>
       </div>
     </>
-  );
-}
-
-/** A row of Personal information: a Caption label over a Label value, 16px above and below. */
-function Detail({ label, children }: { label: string; children: ReactNode }) {
-  return (
-    <div className="flex flex-col gap-1 py-4 last:pb-0">
-      <dt className="text-caption font-medium text-ink-muted">{label}</dt>
-      <dd className="leading-6 font-bold break-words text-ink">{children}</dd>
-    </div>
   );
 }
 

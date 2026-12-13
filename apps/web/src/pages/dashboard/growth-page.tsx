@@ -10,16 +10,11 @@ import {
 } from "@/features/dashboard/dashboard-icons";
 import { GROWTH_CARDS, GROWTH_COLOURS, growthChip } from "@/features/growth/growth-cards";
 import { type GrowthMap, type GrowthWeek, getGrowth } from "@/features/growth/growth-api";
-import {
-  TOP_LEVEL,
-  lastLevelled,
-  lineRuns,
-  weekNumber,
-  weeklyLevels,
-} from "@/features/growth/growth-history";
+import { TOP_LEVEL, lastLevelled, lineRuns, weeklyLevels } from "@/features/growth/growth-history";
 import { formatDay } from "@/features/notifications/weekly-insights";
 import { formatNumber, plural } from "@/i18n/format";
 import { useI18n } from "@/i18n/locale-data";
+import { weekNumber } from "@/i18n/weeks";
 import { type ApiResult } from "@/lib/api/client";
 import { getSession } from "@/lib/session/session-store";
 import { useSelectedChild } from "./dashboard-context";

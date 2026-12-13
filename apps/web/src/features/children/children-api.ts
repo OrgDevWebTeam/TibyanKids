@@ -16,12 +16,36 @@ export type NewChild = {
   dateOfBirth: string;
   nickname?: string;
   gender?: Gender;
+  avatarId?: AvatarId;
   homeLanguage?: HomeLanguage;
   interests?: string[];
 };
 
 /** The API's genders (optional on a child). */
 export type Gender = "male" | "female";
+
+/**
+ * The ready-made avatars (#168, `CHILD_AVATAR_IDS`), in the design's order: Figma's "Avatar image"
+ * component, Girl 34, 38, 17, 40, 33, then Boy 11, 12, 18, 20, 19.
+ */
+export const AVATAR_IDS = [
+  "girl-34",
+  "girl-38",
+  "girl-17",
+  "girl-40",
+  "girl-33",
+  "boy-11",
+  "boy-12",
+  "boy-18",
+  "boy-20",
+  "boy-19",
+] as const;
+
+export type AvatarId = (typeof AVATAR_IDS)[number];
+
+export function isAvatarId(value: unknown): value is AvatarId {
+  return AVATAR_IDS.some((id) => id === value);
+}
 
 /** A child as the API returns it; only the fields the screens use. */
 type ApiChild = { id: string; name: string; hasPin?: boolean };
@@ -83,6 +107,10 @@ export type ChildDetails = {
   hasPin: boolean;
   /** A child is `pending_consent` until the parent's consent is recorded (#136). */
   status: "pending_consent" | "active" | "archived";
+  /** The ready-made avatar the parent chose, or null (#168). */
+  avatarId: AvatarId | null;
+  /** Whether the API keeps a photo of the child (#166); missing when the API does not say. */
+  hasPhoto?: boolean;
 };
 
 type ApiChildDetails = {
@@ -90,6 +118,8 @@ type ApiChildDetails = {
   name: string;
   nickname?: string;
   gender?: Gender;
+  avatarId?: string | null;
+  hasPhoto?: boolean;
   dateOfBirth: string;
   ageBand?: AgeBand;
   homeLanguage?: HomeLanguage;
@@ -119,6 +149,9 @@ function toChildDetails(child: ApiChildDetails): ChildDetails {
     ...(child.quranLevel === undefined ? {} : { quranLevel: child.quranLevel }),
     hasPin: child.hasPin === true,
     status: child.status,
+    // An id this app has no picture for shows the initial, as no avatar does.
+    avatarId: isAvatarId(child.avatarId) ? child.avatarId : null,
+    ...(typeof child.hasPhoto === "boolean" ? { hasPhoto: child.hasPhoto } : {}),
   };
 }
 
@@ -135,6 +168,7 @@ export type ChildChanges = Partial<
     | "name"
     | "nickname"
     | "gender"
+    | "avatarId"
     | "dateOfBirth"
     | "homeLanguage"
     | "interests"

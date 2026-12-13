@@ -1,9 +1,11 @@
 import { AlertBanner, Button, EmptyState, Skeleton } from "@tibyan/ui";
-import { type ReactNode } from "react";
+import { type ReactNode, useState } from "react";
 import { PageTitle } from "@/components/page-title";
 import { fill } from "@/features/auth/auth-rules";
 import {
   BookOpenIcon,
+  CheckIcon,
+  ChevronBackIcon,
   ChevronForwardIcon,
   EyeIcon,
   HeartIcon,
@@ -11,7 +13,15 @@ import {
   PlayIcon,
   TargetIcon,
 } from "@/features/dashboard/dashboard-icons";
+import { FOCUS_RING } from "@/features/dashboard/parent-frame";
 import { dayProgress, pendingFromEarlier, todaysMissions } from "@/features/missions/mission-day";
+import {
+  dayKey,
+  type WeekDay,
+  weekLabel,
+  weekProgress,
+  weekStart,
+} from "@/features/missions/mission-week";
 import { type FamilyMission } from "@/features/missions/missions-api";
 import { TaskCard, TaskRow } from "@/features/missions/task-card";
 import { useChildMissions } from "@/features/missions/use-child-missions";
@@ -21,9 +31,9 @@ import { useSelectedChild } from "./dashboard-context";
 
 // Family Tasks (Figma "Parent Dashboard", section 2), with the parent's observation (P03,
 // FR-FAM-002): how a family task works, then today's timeline (today's progress, observations
-// still open from earlier days, today's tasks) with the rail beside it ("How observations help").
-// The week switcher, the morning, afternoon and evening groups, the unlock times, the week's value
-// and the week's days come with their APIs.
+// still open from earlier days, today's tasks) with the rail beside it ("This week" and "How
+// observations help"). Missions are open all day, two a day (Ola). The week switcher goes back a
+// week at a time (#167); another week lists its own missions. This week's value comes with its API.
 
 // Card: card/radius, border/subtle, 24px padding, Elevation/1.
 const CARD =
@@ -37,11 +47,22 @@ export function Component() {
 function ChildTasks({ childId, childName }: { childId: string; childName: string }) {
   const { dict, locale } = useI18n();
   const t = dict.familyTasks;
-  const { state, announcement, reload, observe } = useChildMissions(childId, t.saved);
+  // 0 is this week, -1 last week, and so on: the switcher never goes past this week.
+  const [offset, setOffset] = useState(0);
+  const current = offset === 0;
   const now = new Date();
+  const start = weekStart(now, offset);
+  // This week shows the latest missions, so one still open from last week waits under Pending
+  // observations; another week shows exactly its own.
+  const { state, announcement, reload, observe } = useChildMissions(
+    childId,
+    t.saved,
+    current ? undefined : dayKey(start),
+  );
   const missions = state.status === "ready" ? state.missions : [];
-  const today = todaysMissions(missions, now);
-  const pending = pendingFromEarlier(missions, now);
+  const today = current ? todaysMissions(missions, now) : [];
+  const pending = current ? pendingFromEarlier(missions, now) : [];
+  const label = weekLabel(locale, t.week.label, start);
   const progress = dayProgress(today);
   const progressText = formatTemplate(
     locale,
@@ -60,9 +81,18 @@ function ChildTasks({ childId, childName }: { childId: string; childName: string
   return (
     <>
       <PageTitle title={t.title} />
-      <header className="flex flex-col gap-1">
-        <h1 className="text-[2rem] leading-10 font-bold text-ink">{t.title}</h1>
-        <p className="leading-6 font-medium text-ink-muted">{t.subtitle}</p>
+      {/* Page header: the title, with the week switcher beside it, under it on phones. */}
+      <header className="flex flex-wrap items-center justify-between gap-x-6 gap-y-4">
+        <div className="flex min-w-0 flex-1 basis-80 flex-col gap-1">
+          <h1 className="text-[2rem] leading-10 font-bold text-ink">{t.title}</h1>
+          <p className="leading-6 font-medium text-ink-muted">{t.subtitle}</p>
+        </div>
+        <WeekSwitcher
+          label={label}
+          canGoNext={!current}
+          onPrevious={() => setOffset((value) => value - 1)}
+          onNext={() => setOffset((value) => Math.min(0, value + 1))}
+        />
       </header>
 
       <ValueLoop />
@@ -95,8 +125,29 @@ function ChildTasks({ childId, childName }: { childId: string; childName: string
             </AlertBanner>
           )}
 
-          {state.status === "ready" && today.length === 0 && pending.length === 0 && (
+          {state.status === "ready" && current && today.length === 0 && pending.length === 0 && (
             <EmptyState title={t.emptyTitle} description={t.emptyBody} headingLevel={2} />
+          )}
+
+          {state.status === "ready" && !current && missions.length === 0 && (
+            <EmptyState title={t.week.emptyTitle} description={t.emptyBody} headingLevel={2} />
+          )}
+
+          {!current && missions.length > 0 && (
+            // Another week: its missions, newest first, each with its answer or still open. The
+            // rail's card already carries the week's name as a region, so this one stays unnamed.
+            <section className="flex flex-col gap-4">
+              <h2 className="sr-only">{label}</h2>
+              {missions.map((mission) => (
+                <TaskCard
+                  key={mission.id}
+                  t={t}
+                  locale={locale}
+                  mission={mission}
+                  onObserve={observe}
+                />
+              ))}
+            </section>
           )}
 
           {today.length > 0 && (
@@ -170,10 +221,119 @@ function ChildTasks({ childId, childName }: { childId: string; childName: string
           )}
         </div>
         <div className="flex flex-col gap-6">
+          {state.status === "ready" && (
+            <WeekCard
+              title={current ? t.week.title : label}
+              days={weekProgress(missions, start, now)}
+            />
+          )}
           <ObservationsHelp childName={childName} />
         </div>
       </div>
     </>
+  );
+}
+
+// The switcher's pills (Figma "Pill · chevron-left"): 48px, a 1.5px border/default ring, no fill,
+// and a 20px chevron in primary.
+const PILL = `grid size-12 shrink-0 place-items-center rounded-full border-[1.5px] border-[var(--tibyan-border)] text-primary transition-colors hover:bg-secondary disabled:cursor-not-allowed disabled:text-ink-disabled disabled:hover:bg-transparent ${FOCUS_RING}`;
+
+/**
+ * The week switcher (Figma "Date switcher", 8px gap): the pills around the week in Label (16/24
+ * bold). Next stops at this week, since later weeks have no missions yet.
+ */
+function WeekSwitcher({
+  label,
+  canGoNext,
+  onPrevious,
+  onNext,
+}: {
+  label: string;
+  canGoNext: boolean;
+  onPrevious: () => void;
+  onNext: () => void;
+}) {
+  const t = useI18n().dict.familyTasks.week;
+
+  return (
+    <div className="flex items-center gap-2">
+      <button type="button" aria-label={t.previous} onClick={onPrevious} className={PILL}>
+        <ChevronBackIcon />
+      </button>
+      <p aria-live="polite" className="leading-6 font-bold whitespace-nowrap text-ink">
+        {label}
+      </p>
+      <button
+        type="button"
+        aria-label={t.next}
+        disabled={!canGoNext}
+        onClick={onNext}
+        className={PILL}
+      >
+        <ChevronForwardIcon />
+      </button>
+    </div>
+  );
+}
+
+/**
+ * The rail's "This week" (Figma: a card, 24px padding, 16px gap, H6 heading): the week's days in
+ * 36px circles 8px apart, each over its initial in Caption (12px between). Today is ringed in
+ * primary with how many of its missions are answered, a day all answered has a success check, and
+ * a day without missions a dash. A day partly answered (not drawn in the design) shows its count.
+ */
+function WeekCard({ title, days }: { title: string; days: WeekDay[] }) {
+  const { dict, locale } = useI18n();
+  const t = dict.familyTasks.week;
+
+  return (
+    <section aria-labelledby="week-days" className={`flex flex-col gap-4 ${CARD}`}>
+      <h2 id="week-days" className="leading-[22px] font-bold text-ink">
+        {title}
+      </h2>
+      <ol className="flex gap-2">
+        {days.map((day) => {
+          const name = formatDate(locale, day.date, { weekday: "long" });
+          const count = `${formatNumber(locale, day.done)}/${formatNumber(locale, day.total)}`;
+          let text = fill(t.none, { day: name });
+          if (day.total > 0 && day.done === day.total) text = fill(t.done, { day: name });
+          else if (day.total > 0) {
+            text = fill(t.partial, {
+              day: name,
+              done: formatNumber(locale, day.done),
+              total: formatNumber(locale, day.total),
+            });
+          }
+          let mark: ReactNode = "–";
+          let look = "bg-raised text-ink-muted";
+          if (day.state === "today") {
+            mark = day.total > 0 ? count : "–";
+            look = "border-2 border-primary bg-secondary text-link";
+          } else if (day.state === "done") {
+            mark = <CheckIcon className="size-4 shrink-0" />;
+            look = "bg-success-tint text-success";
+          } else if (day.state === "partial") {
+            mark = count;
+            look = "bg-secondary text-link";
+          }
+
+          return (
+            <li key={day.date.getTime()} className="flex flex-col items-center gap-3">
+              <span
+                aria-hidden="true"
+                className={`grid size-9 place-items-center rounded-full text-sm leading-5 font-medium ${look}`}
+              >
+                {mark}
+              </span>
+              <span aria-hidden="true" className="text-sm leading-5 font-medium text-ink-muted">
+                {formatDate(locale, day.date, { weekday: "narrow" })}
+              </span>
+              <span className="sr-only">{text}</span>
+            </li>
+          );
+        })}
+      </ol>
+    </section>
   );
 }
 
