@@ -63,7 +63,16 @@ const bookingSchema = new mongoose.Schema(
       ),
     ],
 
-    // What the lesson of a date is about, written by the teacher
+    // What the parent asked for when booking, or null when it is left to the teacher
+    topic: {
+      type: String,
+      trim: true,
+      maxlength: TOPIC_MAX_LENGTH,
+      default: null,
+      immutable: true,
+    },
+
+    // What the lesson of a date is about, written by the teacher. It comes before `topic`.
     topics: [
       new mongoose.Schema(
         {

@@ -35,6 +35,8 @@ export const showBooking = (booking) => ({
   minutes: booking.minutes,
   timeZone: booking.timeZone,
   status: booking.status,
+  // What the parent asked for when booking. null: left to the teacher
+  topic: booking.topic ?? null,
   // Only whether there is a link: a family gets the link itself from the room route
   hasMeetingLink: Boolean(booking.meetingUrl),
   ...comingLessons(booking),

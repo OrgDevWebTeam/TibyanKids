@@ -61,7 +61,13 @@ export const availabilitySchema = z
   .strict();
 
 export const createBookingSchema = z
-  .object({ teacherId: objectId("Teacher id"), weekday, start: clock("Start") })
+  .object({
+    teacherId: objectId("Teacher id"),
+    weekday,
+    start: clock("Start"),
+    // null, or left out: the teacher decides
+    topic: filled("Topic", TOPIC_MAX_LENGTH).nullable().default(null),
+  })
   .strict();
 
 // ?status=open|closed (default open), text only (BE-10)

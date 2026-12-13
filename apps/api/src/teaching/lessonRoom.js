@@ -13,9 +13,9 @@ const MINUTE_MS = 60 * 1000;
 export const isSkipped = (booking, date) =>
   (booking.skipped ?? []).some((skip) => skip.date === date);
 
-/** What the lesson of this date is about, or null. */
+/** What the lesson of this date is about: the teacher's topic, else the parent's, else null. */
 export const topicOf = (booking, date) =>
-  (booking.topics ?? []).find((item) => item.date === date)?.topic ?? null;
+  (booking.topics ?? []).find((item) => item.date === date)?.topic ?? booking.topic ?? null;
 
 /** When the lesson of this date opens, starts and ends. The date must be one of its weekdays. */
 export function lessonTimes(booking, date) {

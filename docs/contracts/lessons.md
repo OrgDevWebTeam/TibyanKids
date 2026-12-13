@@ -88,12 +88,17 @@ No body. Each answers `{ booking }`, and every booking now also has:
 
 ## The topic of a lesson
 
-`PUT /teacher/bookings/:bookingId/lessons/:date/topic` with `{ "topic": "Surah Al-Ikhlas" }`, for the
-teacher. It answers `{ lesson: { date, topic }, booking }`.
+**The parent, when booking:** `POST /children/:id/bookings` also takes an optional `topic`, 1 to 100
+characters. `null`, or no `topic`, leaves it to the teacher. Every booking has it back as `topic`, for
+the family and for the teacher. It is for every week, and cannot be changed after booking.
 
-- Each date has its own topic, 1 to 100 characters. `null` removes it.
+**The teacher, for one date:** `PUT /teacher/bookings/:bookingId/lessons/:date/topic` with
+`{ "topic": "Surah Al-Ikhlas" }`. It answers `{ lesson: { date, topic }, booking }`.
+
+- It comes before the parent's topic, on that date only. The booking's `topic` stays as it was.
+- 1 to 100 characters. `null` removes it, and the lesson has the parent's topic again.
 - It can be written up to 56 days ahead, and up to 28 days after the lesson.
-- The family and the child see it as `nextLesson.topic`, or `null`: use it as the title of the card.
+- **Show `nextLesson.topic`:** the teacher's topic, else the parent's, else `null` (the teacher decides).
 - The teacher's past lessons have `topic` too.
 - 400: a bad topic, or no lesson on that day. 404: not this teacher's lesson. 409: the lesson is cancelled.
 
@@ -154,7 +159,8 @@ These were made so the work could go on. Mohammad can change any of them.
 6. **A teacher can cancel at any time before the lesson,** for example when ill. The 24 hours are for
    parents.
 7. **A cancelled lesson cannot be put back,** and its time is not offered to another family.
-8. **The teacher writes the topic,** a new one each week. The family cannot change it, and is not
+8. **The parent can ask for a topic when booking, and the teacher can set another for a date.** The
+   family cannot change the teacher's topic, and is not
    notified about it.
 9. **Leaving a group session has no 24-hour rule yet.**
 10. **Anyone who has a Meet link can try to join.** Google does not know our accounts, so the teacher

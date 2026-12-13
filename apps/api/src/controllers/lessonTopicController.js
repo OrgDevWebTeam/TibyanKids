@@ -1,11 +1,13 @@
 // What one lesson is about, such as "Surah Al-Ikhlas, ayat 1 to 3" (FE-08, docs/contracts/lessons.md).
-// The teacher writes it for each date; the child's family reads it.
+// The teacher writes it for each date, and the child's family reads it. Without one, the lesson has
+// the topic the parent wrote when booking (bookingController.js).
 import mongoose from "mongoose";
 import AppError from "../utils/AppError.js";
 import Booking from "../Models/Booking.js";
 import { addDays, dayOf } from "../summaries/days.js";
 import { findAssignedChild } from "../teaching/assignedChild.js";
 import { lessonOn } from "../teaching/lessonDate.js";
+import { topicOf } from "../teaching/lessonRoom.js";
 import { inTransaction } from "../utils/inTransaction.js";
 import { showBooking } from "./teacherController.js";
 
@@ -50,7 +52,7 @@ export async function saveLessonTopic(req, res) {
   if (!booking) throw new AppError(404, "Booking not found");
   res.status(200).json({
     status: "success",
-    lesson: { date, topic },
+    lesson: { date, topic: topicOf(booking, date) },
     booking: showBooking(booking),
   });
 }

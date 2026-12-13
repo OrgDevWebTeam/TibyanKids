@@ -145,6 +145,7 @@ export async function createBooking(req, res) {
       assignmentId: match.assignment._id,
       ...slot,
       timeZone: availability.timeZone,
+      topic: req.body.topic === null ? null : String(req.body.topic),
       bookedBy: req.user._id,
     });
   } catch (error) {

@@ -57,13 +57,14 @@ describe("one lesson of a weekly booking", () => {
   });
 
   /** A weekly lesson whose next one starts at least this many hours from now (the tests are in UTC). */
-  async function lessonIn(hours) {
+  async function lessonIn(hours, more = {}) {
     const half = 30 * MINUTE;
     const startsAt = new Date(Math.ceil((Date.now() + hours * HOUR) / half) * half);
     const body = {
       teacherId: teacher.id,
       weekday: startsAt.getUTCDay(),
       start: toClock(startsAt.getUTCHours() * 60 + startsAt.getUTCMinutes()),
+      ...more,
     };
     const res = await api(`/children/${child.id}/bookings`, {
       method: "POST",
@@ -252,6 +253,54 @@ describe("one lesson of a weekly booking", () => {
         token: who.token,
         body: { topic },
       });
+
+    it("can be written by the parent when booking, for every lesson", async () => {
+      const { id, date } = await lessonIn(30, { topic: "  Short vowels  " });
+      const mine = await api("/teacher/bookings", { token: teacher.token });
+      for (const [booking] of [await listed(), mine.json.bookings]) {
+        assert.equal(booking.topic, "Short vowels");
+        assert.equal(booking.nextLesson.topic, "Short vowels");
+      }
+
+      // The teacher's topic is for its own date only, and what the parent asked for stays
+      const res = await write(id, date, "Surah Al-Ikhlas");
+      assert.equal(res.json.booking.nextLesson.topic, "Surah Al-Ikhlas");
+      assert.equal(res.json.booking.topic, "Short vowels");
+      await byTeacher(id, date);
+      assert.equal((await listed())[0].nextLesson.topic, "Short vowels");
+    });
+
+    it("goes back to the parent's when the teacher removes theirs", async () => {
+      const { id, date } = await lessonIn(30, { topic: "Short vowels" });
+      await write(id, date, "Surah Al-Ikhlas");
+      const res = await write(id, date, null);
+      assert.deepEqual(res.json.lesson, { date, topic: "Short vowels" });
+      assert.equal(res.json.booking.nextLesson.topic, "Short vowels");
+    });
+
+    it("is left to the teacher when the parent sends null or nothing", async () => {
+      for (const more of [{}, { topic: null }]) {
+        const { id } = await lessonIn(30, more);
+        const [booking] = await listed();
+        assert.equal(booking.topic, null);
+        assert.equal(booking.nextLesson.topic, null);
+        assert.equal((await weekly(id)).status, 200);
+      }
+    });
+
+    it("refuses a bad topic when booking, and books nothing", async () => {
+      for (const topic of ["", "   ", "x".repeat(101), 5, { $ne: "" }, ["a"]]) {
+        const res = await api(`/children/${child.id}/bookings`, {
+          method: "POST",
+          token: parent.token,
+          body: { teacherId: teacher.id, weekday: 1, start: "10:00", topic },
+        });
+        assert.equal(res.status, 400, JSON.stringify(topic));
+      }
+      assert.deepEqual(await listed(), []);
+      await lessonIn(30, { topic: "x".repeat(100) });
+      assert.equal((await listed()).length, 1);
+    });
 
     it("is written by the teacher for one date and read by the family", async () => {
       const { id, date } = await lessonIn(30);
