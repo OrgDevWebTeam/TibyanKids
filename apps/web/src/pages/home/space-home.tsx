@@ -98,11 +98,23 @@ type SpaceHomeProps = {
   count: number;
   /** Today's missions, the body of the missions pop-up (its heading comes from here). */
   missions: ReactNode;
+  /**
+   * What opens a planet when the child taps the one the rocket is parked by: undefined for a
+   * planet with no screen yet. The design has no frame for this tap (noted for Ola).
+   */
+  openPlanet?: (planet: HomePlanet) => (() => void) | undefined;
 };
 
 type Trip = { from: number; to: number };
 
-export function SpaceHome({ childId, childName, pet, count, missions }: SpaceHomeProps) {
+export function SpaceHome({
+  childId,
+  childName,
+  pet,
+  count,
+  missions,
+  openPlanet,
+}: SpaceHomeProps) {
   const { dict, locale } = useI18n();
   const t = dict.spaceHome;
   const rtl = locale === "ar";
@@ -122,7 +134,12 @@ export function SpaceHome({ childId, childName, pet, count, missions }: SpaceHom
   const parked = `translate(${across(park.x)}px, ${park.y}px) translate(-50%, -50%)`;
 
   function choose(planet: HomePlanet) {
-    if (trip || planet === home) return;
+    if (trip) return;
+    // The rocket is already there: the planet opens.
+    if (planet === home) {
+      openPlanet?.(planet)?.();
+      return;
+    }
     if (matchMedia("(prefers-reduced-motion: reduce)").matches) {
       land(planet);
       return;

@@ -2,7 +2,12 @@ import { AlertBanner, Button, Skeleton, buttonClasses } from "@tibyan/ui";
 import { useEffect, useRef, useState } from "react";
 import { Link, useLocation } from "react-router";
 import { PageTitle } from "@/components/page-title";
-import { type UpcomingLesson, canCancel, upcomingFirst } from "@/features/sessions/family-sessions";
+import {
+  type UpcomingLesson,
+  canCancel,
+  canJoin,
+  upcomingFirst,
+} from "@/features/sessions/family-sessions";
 import { SessionCard } from "@/features/sessions/session-card";
 import { fill, formatTime, isolate, shortDay } from "@/features/sessions/session-format";
 import { VideoIcon } from "@/features/sessions/session-icons";
@@ -14,9 +19,13 @@ import { useDashboard } from "./dashboard-context";
 
 // Sessions (Figma "Parent Dashboard", section 14: Overview (Upcoming), FE-09): the family's
 // one-to-one sessions, every child's together, with the way to book one and how joining works.
-// Group sessions and their seats, Past sessions, joining (BE-09) and the session link notification
-// come with their APIs: until then the group sessions card is left out and the Past sessions tab
-// and Join are drawn as designed but unavailable.
+// Join opens the lesson's Google Meet link (docs/contracts/lessons.md). Group sessions and their
+// seats, Past sessions and the session link notification come with their APIs: until then the
+// group sessions card is left out and the Past sessions tab is drawn as designed but unavailable.
+
+// Join unlocks 15 minutes before a lesson and locks when it ends: the page looks at the clock
+// this often, so it does without a reload.
+const CLOCK_MS = 30_000;
 
 // Card: radius/2xl, border/subtle, 24px padding (16px on phones), 16px gap, Elevation/1.
 const SESSIONS_CARD =
@@ -26,7 +35,15 @@ export function Component() {
   const { dict, locale } = useI18n();
   const t = dict.sessions;
   const { kids } = useDashboard();
-  const { state, reload, cancel } = useFamilySessions(kids);
+  const { state, reload, cancel, join } = useFamilySessions(kids);
+  const [now, setNow] = useState(() => new Date());
+  useEffect(() => {
+    const timer = window.setInterval(() => setNow(new Date()), CLOCK_MS);
+    return () => window.clearInterval(timer);
+  }, []);
+  // The lesson whose link is on its way, and whether the last Join failed.
+  const [joiningId, setJoiningId] = useState<string>();
+  const [joinFailed, setJoinFailed] = useState(false);
   const [cancelling, setCancelling] = useState<UpcomingLesson>();
   // Cancelled on this visit: the card stays, marked Cancelled with Book again, under the alert.
   const [cancelled, setCancelled] = useState<UpcomingLesson[]>([]);
@@ -49,12 +66,34 @@ export function Component() {
       state.family.teachers.find((teacher) => teacher.id === teacherId)?.name) ||
     t.teacherFallback;
 
+  async function openLesson(booking: UpcomingLesson["booking"]) {
+    setJoinFailed(false);
+    setJoiningId(booking.id);
+    // The tab opens in the tap itself, so the browser does not block it as a pop-up; the link goes
+    // in once the API gives it. A new tab keeps this page, and its session, where it is.
+    const tab = window.open("", "_blank");
+    const result = await join(booking);
+    setJoiningId(undefined);
+    if (!result.ok) {
+      tab?.close();
+      setJoinFailed(true);
+      return;
+    }
+    if (!tab) {
+      window.open(result.data.url, "_blank", "noopener,noreferrer");
+      return;
+    }
+    // Google Meet gets no way back to this page.
+    tab.opener = null;
+    tab.location.replace(result.data.url);
+  }
+
   const lastCancelled = cancelled[0];
   // Active lessons and the ones cancelled here, by when they fall, soonest first.
   const lessons =
     state.status === "ready"
       ? [
-          ...upcomingFirst(state.family.bookings, new Date()).map((lesson) => ({
+          ...upcomingFirst(state.family.bookings, now).map((lesson) => ({
             ...lesson,
             cancelled: false,
           })),
@@ -93,6 +132,9 @@ export function Component() {
           })}
         </AlertBanner>
       )}
+
+      {/* A Join that failed (not in the design: the text is ours). */}
+      {joinFailed && <AlertBanner tone="danger">{t.joinFailed}</AlertBanner>}
 
       {/* Tabs: Upcoming (this page) and Past sessions, which comes with its API. */}
       <nav aria-label={t.tabsLabel} className="border-b border-line">
@@ -171,6 +213,9 @@ export function Component() {
                   childName={childName(lesson.booking.childId)}
                   canCancel={canCancel(lesson)}
                   onCancel={() => setCancelling(lesson)}
+                  canJoin={!lesson.cancelled && canJoin(lesson)}
+                  joining={joiningId === lesson.booking.id}
+                  onJoin={(booking) => void openLesson(booking)}
                   bookAgain={
                     lesson.cancelled ? (
                       <Link

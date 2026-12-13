@@ -1,0 +1,457 @@
+/*
+ * The Quran planet (Figma "Child World · 6–8", section 12), quran-page.tsx: what it adds to the
+ * Manners planet's cockpit (manners-planet.css). The same three sets of sizes: Phone landscape
+ * (844×390) by default, Tablet (1024×768) and Desktop (1440×1024).
+ */
+.qp-cockpit {
+  /* The session timer: the design's pill at 64%, 95% and 115%. */
+  --qp-timer-scale: 0.64;
+  --qp-top-y: 12px;
+  --qp-top-x: 14px;
+  /* Quran session content: the Ayah card's distance from the window's sides, and how far under
+     the window's middle the content sits. */
+  --qp-content-x: 57px;
+  --qp-content-drop: 26px;
+  --qp-content-gap: 6px;
+  /* CW/Ayah control: Compact on phones, Large on tablets and desktops. */
+  --qp-control: 44px;
+  --qp-control-edge: 4px;
+  --qp-control-glyph: 20px;
+  --qp-controls-gap: 32px;
+  /* The pet's bubble: from the screen's end, and its body's bottom from the pet's top. */
+  --qp-say-end: 43px;
+  --qp-say-lift: -10px;
+  --qp-say-width: 260px;
+}
+
+@media (min-width: 768px) and (min-height: 501px) {
+  .qp-cockpit {
+    --qp-timer-scale: 0.95;
+    --qp-top-y: 24px;
+    --qp-top-x: 32px;
+    --qp-content-x: 64px;
+    --qp-content-drop: 48px;
+    --qp-content-gap: 16px;
+    --qp-control: 80px;
+    --qp-control-edge: 4.44px;
+    --qp-control-glyph: 32px;
+    --qp-controls-gap: 56px;
+    --qp-say-end: 46px;
+    --qp-say-lift: 2px;
+    --qp-say-width: 400px;
+  }
+}
+
+@media (min-width: 1280px) and (min-height: 501px) {
+  .qp-cockpit {
+    --qp-timer-scale: 1.15;
+    --qp-top-y: 28px;
+    --qp-top-x: 63px;
+    --qp-content-x: 96px;
+    --qp-content-drop: 68px;
+    --qp-content-gap: 32px;
+    --qp-say-end: 86px;
+  }
+}
+
+/* Session timer · 10 min, at the window's top start, and the AI notice's button beside it. */
+.qp-top {
+  position: absolute;
+  top: var(--qp-top-y);
+  inset-inline-start: var(--qp-top-x);
+  z-index: 1;
+  display: flex;
+  gap: calc(8px * var(--qp-timer-scale));
+}
+
+.qp-timer,
+.qp-info {
+  display: flex;
+  align-items: center;
+  height: calc(56px * var(--qp-timer-scale));
+  border: calc(1px * var(--qp-timer-scale)) solid rgb(255 255 255 / 0.16);
+  border-radius: 9999px;
+  background: rgb(255 255 255 / 0.03);
+  color: #f3f0ff;
+  backdrop-filter: blur(12px);
+}
+
+.qp-timer {
+  gap: calc(8px * var(--qp-timer-scale));
+  padding-inline: calc(18px * var(--qp-timer-scale));
+  font-size: calc(1rem * var(--qp-timer-scale));
+  font-weight: 700;
+  line-height: calc(1.5rem * var(--qp-timer-scale));
+  font-variant-numeric: tabular-nums;
+}
+
+/* State 10: one minute left. */
+.qp-timer.is-warn {
+  border: 2px solid #ffb020;
+  color: #ffb020;
+}
+
+.qp-info {
+  justify-content: center;
+  width: calc(56px * var(--qp-timer-scale));
+  cursor: pointer;
+}
+
+.qp-timer-glyph {
+  flex: none;
+  width: calc(24px * var(--qp-timer-scale));
+  height: calc(24px * var(--qp-timer-scale));
+}
+
+/* Quran session content: the Ayah card across the window, Next ayah under it. */
+.qp-content {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--qp-content-gap);
+  width: 100%;
+  position: relative;
+  padding: var(--qp-content-drop) var(--qp-content-x) 0;
+  animation: tibyan-fade-in 300ms ease-out;
+}
+
+/* Next ayah hangs under the card, so the card stays where it was. */
+.qp-after {
+  position: absolute;
+  top: calc(100% + var(--qp-content-gap));
+  left: 50%;
+  translate: -50% 0;
+}
+
+/* Ayah card: Glass/Child · Surface. */
+.qp-ayah-card {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 100%;
+  min-height: 96px;
+  padding: 6px 16px;
+  border: 1px solid rgb(255 255 255 / 0.16);
+  border-radius: 18px;
+  background: rgb(255 255 255 / 0.03);
+  backdrop-filter: blur(12px);
+}
+
+/* The ayah as the API serves it. Amiri Quran is not in the app yet: the next Arabic font shows. */
+.qp-ayah {
+  color: #f3f0ff;
+  font-family: "Amiri Quran", Amiri, "Noto Naskh Arabic", serif;
+  font-size: 28px;
+  line-height: 48px;
+  text-align: center;
+}
+
+/* State 7: the word to practise, in yellow and underlined. */
+.qp-practise {
+  background: transparent;
+  color: #ffb020;
+  text-decoration: underline;
+  text-underline-offset: 0.2em;
+}
+
+/* Planet title plate: "Quran planet · Al-Ikhlas" in Latin/H6, its planet at 32px (phones: 44px high). */
+.qp-plate {
+  gap: 6px;
+  height: 44px;
+  padding-inline: 16px;
+  font-size: 0.875rem;
+  line-height: 1.25rem;
+}
+
+.qp-plate img {
+  width: 24px;
+  height: 24px;
+}
+
+/* Ayah controls · Listen + Record, in the console's middle. */
+.qp-controls {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--qp-controls-gap);
+}
+
+/* CW/Ayah control: the round button (its edge under it) and its grey caption. */
+.qp-control {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+  border-radius: 16px;
+  color: #a99bdb;
+  cursor: pointer;
+}
+
+.qp-control:focus-visible {
+  outline: 3px solid var(--tibyan-focus);
+  outline-offset: 2px;
+}
+
+.qp-control-button {
+  display: grid;
+  place-items: center;
+  width: var(--qp-control);
+  height: var(--qp-control);
+  margin-bottom: var(--qp-control-edge);
+  border-radius: 9999px;
+  background: #7c5cff;
+  box-shadow: 0 var(--qp-control-edge) 0 #5027ea;
+  color: #fff;
+}
+
+.qp-control:hover:not(:disabled) .qp-control-button {
+  filter: brightness(1.06);
+}
+
+/* Pressed, playing or recording: the edge is gone and the button sits on it. */
+.qp-control:active:not(:disabled) .qp-control-button,
+.qp-control.is-active .qp-control-button {
+  box-shadow: none;
+  translate: 0 var(--qp-control-edge);
+}
+
+.qp-control.is-active .qp-control-button {
+  background: #4520d6;
+}
+
+.qp-control:disabled {
+  cursor: default;
+}
+
+.qp-control:disabled .qp-control-button {
+  background: var(--tibyan-action-disabled);
+  box-shadow: none;
+  color: var(--tibyan-action-disabled-text);
+  translate: 0 var(--qp-control-edge);
+}
+
+.qp-control-glyph {
+  width: var(--qp-control-glyph);
+  height: var(--qp-control-glyph);
+}
+
+.qp-control-caption {
+  font-size: 0.6875rem;
+  font-weight: 700;
+  line-height: 0.75rem;
+  white-space: nowrap;
+}
+
+/* The loader spins (duration/800); with reduced motion it stays still. */
+.qp-spin {
+  animation: qp-spin 800ms linear infinite;
+}
+
+@keyframes qp-spin {
+  to {
+    rotate: 360deg;
+  }
+}
+
+/* The pet's chat bubble: above the pet in its ship, over the cockpit window's edge. */
+.qp-say {
+  position: absolute;
+  inset-inline-end: var(--qp-say-end);
+  bottom: calc(var(--mp-pet-bottom) + var(--mp-pet) + var(--qp-say-lift));
+  z-index: 4;
+  width: var(--qp-say-width);
+  max-width: calc(100% - 32px);
+}
+
+.qp-bubble {
+  position: relative;
+  display: flex;
+  gap: 10px;
+  padding: 12px 14px;
+  border-radius: 20px;
+  background: #fff;
+  box-shadow: 0 4px 12px rgb(0 0 0 / 0.18);
+  color: #1a1238;
+  transform-origin: 85% 100%;
+  animation: mp-pop 240ms ease-out both;
+}
+
+.qp-bubble-tail {
+  position: absolute;
+  top: calc(100% - 1px);
+  inset-inline-end: 36px;
+  width: 22px;
+  height: 12px;
+  background: #fff;
+  clip-path: polygon(0 0, 100% 0, 50% 100%);
+}
+
+.qp-say-lead {
+  display: flex;
+  flex: none;
+  padding-top: 2px;
+  color: #7c5cff;
+}
+
+.qp-say-glyph {
+  width: 20px;
+  height: 20px;
+}
+
+/* The recording's live dot. */
+.qp-live-dot {
+  width: 14px;
+  height: 14px;
+  margin-top: 5px;
+  border-radius: 9999px;
+  background: #ff5a5f;
+}
+
+.qp-say-message {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+}
+
+.qp-say-title {
+  font-size: 0.9375rem;
+  font-weight: 700;
+  line-height: 1.25rem;
+}
+
+.qp-say-body {
+  font-size: 0.875rem;
+  font-weight: 500;
+  line-height: 1.25rem;
+  opacity: 0.75;
+}
+
+.qp-wave {
+  display: flex;
+  align-items: center;
+  gap: 3px;
+  height: 28px;
+}
+
+.qp-wave span {
+  width: 4px;
+  border-radius: 2px;
+  background: #7c5cff;
+}
+
+@media (min-width: 768px) and (min-height: 501px) {
+  .qp-ayah-card {
+    min-height: 152px;
+    padding: 24px 32px;
+    border-radius: 28px;
+  }
+
+  .qp-ayah {
+    font-size: 48px;
+    line-height: 82px;
+  }
+
+  .qp-plate {
+    gap: 8px;
+    height: 60px;
+    padding-inline: 20px;
+    font-size: 1rem;
+    line-height: 1.375rem;
+  }
+
+  .qp-plate img {
+    width: 32px;
+    height: 32px;
+  }
+
+  .qp-control {
+    gap: 5.56px;
+  }
+
+  .qp-control-caption {
+    font-size: 0.8125rem;
+    line-height: 1.125rem;
+  }
+
+  .qp-bubble {
+    gap: 12px;
+    padding: 16px 20px;
+    border-radius: 24px;
+  }
+
+  .qp-say-glyph {
+    width: 24px;
+    height: 24px;
+  }
+
+  .qp-live-dot {
+    margin-top: 7px;
+  }
+
+  .qp-say-title {
+    font-size: 1.125rem;
+    line-height: 1.5rem;
+  }
+
+  .qp-say-body {
+    font-size: 1rem;
+    line-height: 1.5rem;
+  }
+}
+
+@media (min-width: 1280px) and (min-height: 501px) {
+  .qp-ayah-card {
+    min-height: 208px;
+    padding: 36px 48px;
+  }
+
+  .qp-ayah {
+    font-size: 60px;
+    line-height: 102px;
+  }
+
+  /* The Quran plate keeps the tablet's padding on desktops. */
+  .qp-plate {
+    gap: 8px;
+    padding: 0 20px;
+  }
+}
+
+/* Section 12's celebration: the Quran art in its slot (373×273 at 42.6%, 58.4% and 78.8%). */
+.mp-celebration.is-quran .mp-cel-planet {
+  --cw-art-scale: 0.426;
+
+  width: 159px;
+  height: 103px;
+}
+
+.mp-celebration.is-quran .mp-cel-origin {
+  top: 56%;
+}
+
+@media (min-width: 768px) and (min-height: 501px) {
+  .mp-celebration.is-quran .mp-cel-planet {
+    --cw-art-scale: 0.584;
+
+    width: 218px;
+    height: 141px;
+  }
+}
+
+@media (min-width: 1280px) and (min-height: 501px) {
+  .mp-celebration.is-quran .mp-cel-planet {
+    --cw-art-scale: 0.788;
+
+    width: 294px;
+    height: 190px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .qp-content,
+  .qp-bubble,
+  .qp-spin {
+    animation: none;
+  }
+}
