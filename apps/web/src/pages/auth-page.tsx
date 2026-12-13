@@ -1180,7 +1180,8 @@ export function Component() {
   function keepSignedIn(signedIn: SignedInAccount, email: string, remembered: boolean): string {
     // The name the parent gave at sign-up, as the API returns it; older accounts may have none.
     const given = signedIn.name?.trim() || undefined;
-    signIn(signedIn.token, signedIn.account, given, email);
+    // "Remember me" keeps the session on this device too; unticked, it ends with the tab.
+    signIn(signedIn.token, signedIn.account, given, email, { remember: remembered });
     let name = given ?? nameFromEmail(email);
     if (remembered) name = saveAccount(email, given).name;
     else forgetAccount(email);

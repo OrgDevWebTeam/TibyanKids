@@ -4,6 +4,7 @@ import { LocaleLayout } from "@/components/locale-layout";
 import { LOCALE_ROUTE_ID, loadLocale } from "@/i18n/locale-data";
 import { preferredLocale } from "@/i18n/preferred-locale";
 import { areaRedirect, type Area } from "@/lib/session/area-access";
+import { entryPage, isEntering } from "@/lib/session/entry";
 import { getSession } from "@/lib/session/session-store";
 import { ErrorPage } from "@/pages/error-page";
 import { GlobalErrorPage } from "@/pages/global-error-page";
@@ -37,8 +38,16 @@ export const routes: RouteObject[] = [
     errorElement: <GlobalErrorPage />,
     HydrateFallback: LoadingPage,
     children: [
-      // The loader always redirects; the router still expects a leaf route to have a component.
-      { index: true, loader: () => redirect(`/${preferredLocale()}`), Component: LoadingPage },
+      // The loader always redirects (to the entry page, `entry.ts`); the router still expects a
+      // leaf route to have a component.
+      {
+        index: true,
+        loader: () => {
+          const page = entryPage();
+          return redirect(`/${preferredLocale()}${page ? `/${page}` : ""}`);
+        },
+        Component: LoadingPage,
+      },
       {
         id: LOCALE_ROUTE_ID,
         path: ":locale",
@@ -50,8 +59,13 @@ export const routes: RouteObject[] = [
             children: [
               // G01: the landing page draws its own header and footer (`bare`) and writes its own
               // title and description (`ownMeta`).
+              // Opened from outside the site, it gives way to the entry page (`entry.ts`).
               {
                 index: true,
+                loader: ({ params }) => {
+                  const page = isEntering() ? entryPage() : "";
+                  return page ? redirect(`/${params.locale}/${page}`) : null;
+                },
                 lazy: () => import("@/pages/landing-page"),
                 handle: { bare: true, ownMeta: true },
               },
@@ -67,7 +81,13 @@ export const routes: RouteObject[] = [
               // G06 and G03: log in and sign up. One page for both paths, so switching between
               // them keeps the page and slides its card. It has its own header (`bare`). The
               // emailed code (G04) is a step of sign up, on the same page.
+              // Opened from outside the site with a session kept on this device, they give way to
+              // its home.
               {
+                loader: ({ params }) => {
+                  if (!isEntering() || getSession().status !== "signed-in") return null;
+                  return redirect(`/${params.locale}/${entryPage()}`);
+                },
                 lazy: () => import("@/pages/auth-page"),
                 handle: { bare: true },
                 children: [{ path: "sign-in" }, { path: "sign-up" }],

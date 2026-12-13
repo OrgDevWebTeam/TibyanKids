@@ -52,7 +52,7 @@ const TEXT: Record<
     pageTitle: "Dev session",
     heading: "Test parent session",
     intro:
-      "Signs in a test parent on the local API, creating the account the first time, and keeps the token in memory only. A reload signs out. Use a different parent ID to test a second family.",
+      "Signs in a test parent on the local API, creating the account the first time, and keeps the session on this device until you sign out. Use a different parent ID to test a second family.",
     noApi: "The API did not answer. Is it running?",
     refused: "The API refused the test account.",
     signedInAs: "Signed in as",
@@ -69,7 +69,7 @@ const TEXT: Record<
     pageTitle: "جلسة تجريبية",
     heading: "جلسة ولي أمر تجريبية",
     intro:
-      "تسجّل دخول ولي أمر تجريبي على الـ API المحلي، وتنشئ الحساب في المرة الأولى، وتحفظ الرمز في الذاكرة فقط. إعادة تحميل الصفحة تُنهي الجلسة. استخدم معرّفًا مختلفًا لتجربة عائلة ثانية.",
+      "تسجّل دخول ولي أمر تجريبي على الـ API المحلي، وتنشئ الحساب في المرة الأولى، وتحفظ الجلسة على هذا الجهاز حتى تسجّل الخروج. استخدم معرّفًا مختلفًا لتجربة عائلة ثانية.",
     noApi: "لم يردّ الـ API. هل هو يعمل؟",
     refused: "رفض الـ API الحساب التجريبي.",
     signedInAs: "تم الدخول باسم",

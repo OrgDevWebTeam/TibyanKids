@@ -23,8 +23,10 @@ pnpm --filter @tibyan/api dev           # API on http://localhost:5000, settings
 pnpm --filter @tibyan/web dev
 ```
 
-Parents sign up at `/en/sign-up` and log in at `/en/sign-in` (G03, G06). The session lives in
-memory only, so a reload signs out; without a session, private pages send the visitor to log in.
+Parents sign up at `/en/sign-up` and log in at `/en/sign-in` (G03, G06). The session stays on
+the device ("Remember me") or in the tab until signing out or until the API's token runs out; a
+device that has signed in before opens the sign-in page. Without a session, private pages send the
+visitor to log in.
 `/en/dev/session` signs in a test parent; the first time, it asks for the code the API prints.
 
 A new parent must verify their email before they can sign in (FR-AUTH-001). In development the API
@@ -60,7 +62,7 @@ src/
   assets/                 The logo, from the design system's Logo page
   lib/
     api/                  API client
-    session/              Session in memory, active child, area access rules
+    session/              Session (kept on the device), active child, entry page, area access rules
   i18n/                   Languages, dictionaries, localized paths, number/date/plural formatting
 public/
   manifest.webmanifest    PWA manifest

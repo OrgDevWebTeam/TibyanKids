@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { apiDownload, apiRequest, errorKind } from "./client";
+import { apiDownload, apiRequest, errorKind, setUnauthorizedHandler } from "./client";
 
 function respond(status: number, body?: unknown) {
   const response = new Response(body === undefined ? null : JSON.stringify(body), { status });
@@ -24,6 +24,35 @@ describe("errorKind", () => {
     [418, "invalid"],
   ] as const)("maps %i to %s", (status, kind) => {
     expect(errorKind(status)).toBe(kind);
+  });
+});
+
+describe("a token the API refuses", () => {
+  afterEach(() => setUnauthorizedHandler(() => undefined));
+
+  it("is handed to the session store when a request with it gets 401", async () => {
+    const refused = vi.fn();
+    setUnauthorizedHandler(refused);
+    vi.stubGlobal("fetch", respond(401, { message: "Invalid or expired token" }));
+    const result = await apiRequest("/v1/children", { token: "old-token" });
+    expect(result).toMatchObject({ ok: false, error: { kind: "unauthorized" } });
+    expect(refused).toHaveBeenCalledWith("old-token");
+  });
+
+  it("is not involved in a wrong password at login, which sends no token", async () => {
+    const refused = vi.fn();
+    setUnauthorizedHandler(refused);
+    vi.stubGlobal("fetch", respond(401, { message: "Invalid email or password" }));
+    await apiRequest("/v1/auth/login", { method: "POST", body: {} });
+    expect(refused).not.toHaveBeenCalled();
+  });
+
+  it("is not involved in other refusals", async () => {
+    const refused = vi.fn();
+    setUnauthorizedHandler(refused);
+    vi.stubGlobal("fetch", respond(403, {}));
+    await apiRequest("/v1/children", { token: "token" });
+    expect(refused).not.toHaveBeenCalled();
   });
 });
 

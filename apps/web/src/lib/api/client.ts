@@ -54,6 +54,17 @@ const KIND_BY_STATUS: Partial<Record<number, ApiErrorKind>> = {
   429: "rate-limited",
 };
 
+let onUnauthorized: ((token: string) => void) | undefined;
+
+/**
+ * What to do when the API refuses a request's token (401): only the API's sign-in check answers
+ * 401 to a request that sent one, so the token no longer works. The session store ends the
+ * session.
+ */
+export function setUnauthorizedHandler(handler: (token: string) => void) {
+  onUnauthorized = handler;
+}
+
 /** The error kind for an HTTP status that is not a success. */
 export function errorKind(status: number): ApiErrorKind {
   return KIND_BY_STATUS[status] ?? (status >= 500 ? "server" : "invalid");
@@ -96,6 +107,7 @@ export async function apiRequest<T>(
   }
 
   if (!response.ok) {
+    if (response.status === 401 && token !== undefined) onUnauthorized?.(token);
     const error: ApiError = { kind: errorKind(response.status), status: response.status };
     const body = await errorBody(response);
     if (!body) return { ok: false, error };
@@ -121,6 +133,7 @@ export async function apiDownload(path: string, token: string): Promise<ApiResul
     return { ok: false, error: { kind: "network" } };
   }
   if (!response.ok) {
+    if (response.status === 401) onUnauthorized?.(token);
     return { ok: false, error: { kind: errorKind(response.status), status: response.status } };
   }
   return { ok: true, data: { blob: await response.blob(), headers: response.headers } };
