@@ -1,3 +1,4 @@
+import { type Locale } from "@/i18n/config";
 import { type ApiResult, apiRequest } from "@/lib/api/client";
 
 // The teacher's side of the API (BE-08, BE-09, BE-10): their weekly hours, the weekly lessons
@@ -262,4 +263,36 @@ export async function recordingUrl(token: string, noteId: string): Promise<ApiRe
     ok: true,
     data: `${base}/api/v1/recordings?${new URLSearchParams({ token: result.data.token })}`,
   };
+}
+
+/**
+ * The teacher's settings (GET and PATCH /api/v1/teacher/settings, Mousa's contract): the dashboard's
+ * language, and the time zone of their hours and lessons, which only the platform sets for now. The
+ * theme stays in the browser: the API refuses it.
+ */
+export type TeacherSettings = { locale: Locale; timeZone: string };
+
+type SettingsResponse = { settings: TeacherSettings };
+
+/** Only the fields the screen uses. */
+export function toSettings({ locale, timeZone }: TeacherSettings): TeacherSettings {
+  return { locale, timeZone };
+}
+
+export async function getSettings(token: string): Promise<ApiResult<TeacherSettings>> {
+  const result = await apiRequest<SettingsResponse>(`${BASE}/settings`, { token });
+  return result.ok ? { ok: true, data: toSettings(result.data.settings) } : result;
+}
+
+/** Saves the dashboard's language (PATCH sends only what changes). */
+export async function saveLocale(
+  token: string,
+  locale: Locale,
+): Promise<ApiResult<TeacherSettings>> {
+  const result = await apiRequest<SettingsResponse>(`${BASE}/settings`, {
+    method: "PATCH",
+    token,
+    body: { locale },
+  });
+  return result.ok ? { ok: true, data: toSettings(result.data.settings) } : result;
 }

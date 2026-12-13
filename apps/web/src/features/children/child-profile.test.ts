@@ -23,6 +23,7 @@ const child = (overrides: Partial<ChildDetails>): ChildDetails => ({
   learningGoals: [],
   hasPin: false,
   status: "active",
+  avatarId: null,
   ...overrides,
 });
 

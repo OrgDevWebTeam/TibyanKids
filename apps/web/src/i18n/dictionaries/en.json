@@ -221,6 +221,12 @@
       "optional": "Optional",
       "empty": "JPG or PNG, up to 5 MB. Only you can add or change it.",
       "added": "Photo added. Only you can change or remove it.",
+      "pickAny": "Upload a photo or pick any avatar — girls’ and boys’ avatars are all here.",
+      "avatarChosen": "Avatar chosen. Tap another to switch, or upload a photo.",
+      "avatarsOnly": "Photo upload is off because the privacy policy wasn’t accepted. Pick an avatar instead.",
+      "or": "or",
+      "avatarGirl": "Girl avatar {n}",
+      "avatarBoy": "Boy avatar {n}",
       "upload": "Upload photo",
       "add": "Add photo",
       "change": "Change photo",
@@ -434,6 +440,16 @@
     "todayHeading": "Today's tasks",
     "pendingTitle": "Pending observations",
     "pendingSub": "From yesterday — still counts toward growth",
+    "week": {
+      "label": "Week {week} · {range}",
+      "previous": "Previous week",
+      "next": "Next week",
+      "title": "This week",
+      "done": "{day}: all done",
+      "partial": "{day}: {done} of {total} done",
+      "none": "{day}: no tasks",
+      "emptyTitle": "No family tasks this week"
+    },
     "observationsHelp": {
       "title": "Your taps shape the next journey",
       "body": "You observe — no need to test or grade. “Not yet” is fine: the next mission adapts to {child}."
@@ -884,7 +900,31 @@
     "actions": "Recommended actions",
     "pendingTitle": "This week’s report is on its way",
     "pendingBody": "We need a few more days of activity to write a useful insight",
-    "loadFailed": "We could not load the weekly report."
+    "loadFailed": "We could not load the weekly report.",
+    "activeDays": {
+      "zero": "{count} active days",
+      "one": "{count} active day",
+      "two": "{count} active days",
+      "few": "{count} active days",
+      "many": "{count} active days",
+      "other": "{count} active days"
+    },
+    "restDays": {
+      "zero": "{count} rest days",
+      "one": "{count} rest day",
+      "two": "{count} rest days",
+      "few": "{count} rest days",
+      "many": "{count} rest days",
+      "other": "{count} rest days"
+    },
+    "days": ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"],
+    "dayActive": "active",
+    "dayRest": "rest day",
+    "addTask": "Add to family tasks",
+    "taskAdded": "Added to family tasks",
+    "taskAlready": "Already in family tasks",
+    "taskGone": "This activity is no longer available.",
+    "taskFailed": "We couldn’t add it to family tasks. Try again."
   },
   "notifications": {
     "title": "Notifications",
@@ -1163,6 +1203,30 @@
       "sentBody": "{child}’s parent will see it in Quran progress.",
       "yourDecision": "Your review: {decision}",
       "gone": "This recording is no longer waiting for you."
+    },
+    "settings": {
+      "title": "Settings",
+      "language": "Language",
+      "languageHint": "The language of your dashboard.",
+      "languages": {
+        "en": "English",
+        "ar": "العربية"
+      },
+      "languageFailed": "We couldn’t change the language. Check your connection and try again.",
+      "theme": "Theme",
+      "themeHint": "Light or dark colours.",
+      "themes": {
+        "light": "Light",
+        "dark": "Dark"
+      },
+      "timeZone": "Time zone",
+      "timeZoneHint": "Your availability and sessions use this time zone. Times show in 12-hour format.",
+      "account": "Account",
+      "signedInAs": "Logged in as {name}",
+      "logOut": "Log out",
+      "logOutTitle": "Log out?",
+      "logOutBody": "You’ll need your email and password to log in again. Your profile, availability and sessions stay saved.",
+      "close": "Close"
     }
   },
   "consent": {
@@ -1236,14 +1300,52 @@
     "fullName": "Full name",
     "email": "Email",
     "language": "Website language",
-    "languageName": "English",
     "theme": "Theme",
     "themes": {
       "light": "Light",
-      "dark": "Dark"
+      "dark": "Dark",
+      "system": "System"
     },
     "logOutTitle": "Log out of Tibyan Kids",
-    "logOutBody": "Your children’s spaces stay safe and locked."
+    "logOutBody": "Your children’s spaces stay safe and locked.",
+    "memberSince": "member since {date}",
+    "country": "Country",
+    "optional": "Optional",
+    "languages": {
+      "en": "English",
+      "ar": "العربية"
+    },
+    "cancel": "Cancel",
+    "save": "Save changes",
+    "saveFailed": "We could not save your changes. Please try again.",
+    "security": "Safety and security",
+    "password": "Password",
+    "passwordChanged": "Last changed {when}",
+    "change": "Change",
+    "changePassword": "Change password",
+    "notifications": "Notifications",
+    "notificationLabels": {
+      "dailyReminder": "Daily family-task reminder",
+      "weeklyReport": "Weekly report is ready",
+      "teacherNotes": "Teacher feedback",
+      "productNews": "Product news"
+    },
+    "notificationsSaved": "Notification settings saved.",
+    "notificationsFailed": "We could not save this setting. Please try again.",
+    "passwordDialog": {
+      "title": "Change password",
+      "lead": "You stay signed in here. Other devices will need to sign in again.",
+      "current": "Current password",
+      "new": "New password",
+      "newHint": "At least 8 characters, with a capital letter and a symbol.",
+      "confirm": "Confirm new password",
+      "wrong": "That is not your current password.",
+      "same": "Choose a password different from your current one.",
+      "tooMany": "Too many tries. Please wait a few minutes and try again.",
+      "failed": "We could not change your password. Please try again.",
+      "submit": "Change password",
+      "done": "Your password was changed."
+    }
   },
   "privacyPolicy": {
     "back": "Back to your profile",
