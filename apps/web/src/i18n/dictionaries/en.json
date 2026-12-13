@@ -498,7 +498,8 @@
       "home": "Dashboard",
       "tasks": "Family tasks",
       "growth": "Child growth",
-      "weekly": "Weekly reports"
+      "weekly": "Weekly reports",
+      "quran": "Quran progress"
     },
     "greeting": {
       "morning": "Good morning, {name}",
@@ -915,6 +916,63 @@
     "to": "To",
     "period": "1 week: {from} to {to}",
     "summary": "Summary",
+    "quranProgress": {
+      "title": "Quran progress",
+      "subtitle": "Listen, record, check — your teacher steps in when needed.",
+      "place": "Surah {surah}, Ayah {ayah}",
+      "placeHint": {
+        "female": "Where {name} has reached this week",
+        "male": "Where {name} has reached this week"
+      },
+      "practice": "How practice works",
+      "practiceHint": "The child repeats until it feels easy",
+      "steps": {
+        "listen": {
+          "title": "Listen",
+          "hint": "to the reciter"
+        },
+        "record": {
+          "title": "Record",
+          "hint": "their recitation"
+        },
+        "check": {
+          "title": "AI check",
+          "hint": "letters and madd"
+        },
+        "repeat": {
+          "title": "Repeat",
+          "hint": "or practise more"
+        }
+      },
+      "teacherReviews": "If needed: the teacher reviews",
+      "progressUpdates": "then progress updates",
+      "pending": "Pending review",
+      "pendingHint": "Recordings the AI couldn't confirm",
+      "memorized": "Memorized surahs",
+      "memorizedCount": {
+        "female": {
+          "one": "{count} surah {name} knows by heart",
+          "two": "{count} surahs {name} knows by heart",
+          "few": "{count} surahs {name} knows by heart",
+          "many": "{count} surahs {name} knows by heart",
+          "other": "{count} surahs {name} knows by heart"
+        },
+        "male": {
+          "one": "{count} surah {name} knows by heart",
+          "two": "{count} surahs {name} knows by heart",
+          "few": "{count} surahs {name} knows by heart",
+          "many": "{count} surahs {name} knows by heart",
+          "other": "{count} surahs {name} knows by heart"
+        }
+      },
+      "noneYet": "None yet",
+      "emptyTitle": "No memorized surahs yet",
+      "emptyBody": {
+        "female": "When {name} memorizes a surah and her teacher confirms it, it will show up here.",
+        "male": "When {name} memorizes a surah and his teacher confirms it, it will show up here."
+      },
+      "loadFailed": "We could not load the Quran progress."
+    },
     "progress": "Progress",
     "progressHint": "Compared with last week",
     "rhythm": {

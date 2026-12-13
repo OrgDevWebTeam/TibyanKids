@@ -136,6 +136,8 @@ export const routes: RouteObject[] = [
                       // FE-12, section 4: the child's weekly report. The week shown stays in
                       // memory, not in the address.
                       { path: "weekly", lazy: () => import("@/pages/dashboard/weekly-page") },
+                      // SCR-P05, section 5: the child's Quran progress.
+                      { path: "quran", lazy: () => import("@/pages/dashboard/quran-page") },
                     ],
                   },
                   { path: "profile", lazy: () => import("@/pages/dashboard/profile-page") },
