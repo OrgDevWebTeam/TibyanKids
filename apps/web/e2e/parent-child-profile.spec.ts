@@ -286,6 +286,37 @@ test("Add Child offers every avatar and sends the one chosen", async ({ page }) 
   await expect(page.locator("aside img[src*='boy-11']")).toHaveCount(1);
 });
 
+test("Add Child offers only the avatars of the chosen gender", async ({ page }) => {
+  const calls = await mockParent(page);
+  await openDashboard(page);
+  await page.locator("aside").getByRole("link", { name: "Add child" }).click();
+  const field = page.getByRole("group", { name: "Photo" });
+  const gender = page.getByRole("group", { name: "Gender" });
+  await field.getByRole("radio", { name: "Boy avatar 2" }).check();
+
+  // A girl: only the girls' avatars, and the boy's avatar is let go.
+  await gender.getByText("Female").click();
+  await expect(field.getByRole("radio", { name: /^Girl avatar/ })).toHaveCount(5);
+  await expect(field.getByRole("radio", { name: /^Boy avatar/ })).toHaveCount(0);
+  await expect(field.getByRole("radio", { checked: true })).toHaveCount(0);
+
+  // A boy: only the boys' avatars, and one of them is kept when the gender is picked again.
+  await gender.getByText("Male", { exact: true }).click();
+  await expect(field.getByRole("radio", { name: /^Boy avatar/ })).toHaveCount(5);
+  await expect(field.getByRole("radio", { name: /^Girl avatar/ })).toHaveCount(0);
+  await field.getByRole("radio", { name: "Boy avatar 3" }).check();
+  await gender.getByText("Male", { exact: true }).click();
+  await expect(field.getByRole("radio", { name: "Boy avatar 3" })).toBeChecked();
+
+  await page.locator("#child-name").fill("Omar");
+  await page.locator("#child-birth").fill("2019-03-01");
+  await page.getByRole("button", { name: "Add child" }).click();
+  await expect(page).toHaveURL(/\/en\/dashboard$/);
+  expect(calls.added).toEqual([
+    expect.objectContaining({ name: "Omar", gender: "male", avatarId: "boy-18" }),
+  ]);
+});
+
 test("without the family's consent, Add Child offers only the avatars", async ({ page }) => {
   await mockParent(page, { consent: "withdrawn" });
   await openDashboard(page);
