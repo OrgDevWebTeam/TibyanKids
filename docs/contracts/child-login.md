@@ -20,8 +20,8 @@ All under `/api/v1`.
 
 ## The screens
 
-- **The parent's:** draw the QR from `code`. It works **once, for 5 minutes**. Ask for a new one every
-  5 minutes while the screen is open, or after it was used. A new code ends the one before it.
+- **The parent's:** draw the QR from `code`. It works **once, for 1 hour**. Ask for a new one when
+  `expiresAt` has passed, or after it was used. A new code ends the one before it.
 - **What the QR holds:** a link to the web app with the code after a `#`, for example
   `https://<web app>/child-login#<code>`. What comes after `#` is never sent to a server, so the code
   stays out of logs.
@@ -54,8 +54,9 @@ closed to children until it is added to the list in `childAccess.js`.
 
 These were made so the work could go on. Mohammad can change any of them.
 
-1. **5 minutes for the QR, 60 minutes for the login.** The login's time is a setting
-   (`CHILD_SESSION_MINUTES`, 5 to 1440).
+1. **1 hour for the QR** (it was 5 minutes until 2026-12-13), **and 60 minutes for the login.** The
+   login's time is a setting (`CHILD_SESSION_MINUTES`, 5 to 1440). A photo of the QR works for that hour
+   too, so the parent can end it early with `DELETE /children/:id/child-login`.
 2. **The login ends early** when the parent signs the child out, changes or resets the password, or
    withdraws consent, and when the child is archived.
 3. **The child has no account of their own.** In the audit log their actions carry the parent's id and

@@ -1,5 +1,6 @@
 import { describe, it, before, after } from "node:test";
 import assert from "node:assert/strict";
+import User from "../../src/Models/User.js";
 import { startTestApp, stopTestApp, api } from "../helpers/api.js";
 
 // Small limits for this file only, set before the app is loaded
@@ -16,6 +17,8 @@ describe("rate limits (SEC-008)", () => {
     await startTestApp();
     // The first of the three requests allowed on register
     await post("/auth/register", { ...account, name: "Parent", policyVersion: "v1" });
+    // Directly, because the verification route shares the limit of register
+    await User.updateOne({ email: account.email }, { emailVerifiedAt: new Date() });
   });
   after(stopTestApp);
 

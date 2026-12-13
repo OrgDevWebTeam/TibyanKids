@@ -1,6 +1,6 @@
 import { recordAudit } from "../utils/audit.js";
 
-/** FR-AUTH-001: an unverified parent cannot start a child's journey. */
+/** FR-AUTH-001: an account with an unverified email can do nothing but verify it. Part of authenticate. */
 export default async function requireVerifiedEmail(req, res, next) {
   if (req.user.emailVerified) {
     return next();
@@ -17,7 +17,9 @@ export default async function requireVerifiedEmail(req, res, next) {
     console.error("Failed to record audit event:", error.message);
   }
 
-  return res
-    .status(403)
-    .json({ status: "fail", message: "Verify your email address before continuing" });
+  return res.status(403).json({
+    status: "fail",
+    error: "email_not_verified",
+    message: "Verify your email address before continuing",
+  });
 }

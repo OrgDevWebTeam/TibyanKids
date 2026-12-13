@@ -74,8 +74,8 @@ const schema = z
       .string()
       .default("UTC")
       .refine(isTimeZone, "must be a time zone name such as Asia/Amman"),
-    // The first day of the week, 0 = Sunday ... 6 = Saturday. The planner reviews mistakes on it.
-    WEEK_STARTS_ON: z.coerce.number().int().min(0).max(6).default(0),
+    // The first day of the week, 0 = Sunday, 1 = Monday ... 6 = Saturday. The planner reviews mistakes on it.
+    WEEK_STARTS_ON: z.coerce.number().int().min(0).max(6).default(1),
     // The length of a weekly lesson with a teacher, in minutes (BE-08). Lessons start on a multiple
     // of it, so two lessons of one teacher can never overlap.
     BOOKING_MINUTES: z.coerce.number().int().min(15).max(120).multipleOf(15).default(30),

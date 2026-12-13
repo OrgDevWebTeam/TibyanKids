@@ -20,7 +20,7 @@ import {
 } from "../controllers/authController.js";
 import { forgotPassword, resetPassword } from "../controllers/passwordResetController.js";
 import { childLogin } from "../controllers/childLoginController.js";
-import authenticate from "../middlewares/authenticate.js";
+import authenticate, { authenticateUnverified } from "../middlewares/authenticate.js";
 import { authLimiter, loginLimiter, emailChangeLimiter } from "../middlewares/rateLimiter.js";
 
 const router = Router();
@@ -30,15 +30,15 @@ router.post("/login", loginLimiter, validate(loginSchema), login);
 router.post(
   "/verify-email-code",
   authLimiter,
-  authenticate,
+  authenticateUnverified,
   validate(verifyEmailCodeSchema),
   verifyEmailCode,
 );
-router.post("/resend-verification", authLimiter, authenticate, resendVerification);
+router.post("/resend-verification", authLimiter, authenticateUnverified, resendVerification);
 router.patch(
   "/email",
   authLimiter,
-  authenticate,
+  authenticateUnverified,
   emailChangeLimiter,
   validate(changeEmailSchema),
   changeEmail,

@@ -4,6 +4,7 @@ import Child from "../Models/Child.js";
 import User from "../Models/User.js";
 import { recordAudit } from "../utils/audit.js";
 import { childMayCall } from "../utils/childAccess.js";
+import requireVerifiedEmail from "./requireVerifiedEmail.js";
 
 // A child's own login: it must still be good, and may only do what is on the child's list
 async function authenticateChild(req, res, next, { payload, user }) {
@@ -41,7 +42,7 @@ async function authenticateChild(req, res, next, { payload, user }) {
     .json({ status: "fail", message: "You do not have permission to perform this action" });
 }
 
-export default async function authenticate(req, res, next) {
+async function checkToken(req, res, next, { allowUnverified }) {
   const header = req.headers.authorization;
 
   if (!header || !header.startsWith("Bearer ")) {
@@ -79,5 +80,15 @@ export default async function authenticate(req, res, next) {
     role: user.role,
     emailVerified: Boolean(user.emailVerifiedAt),
   };
-  next();
+  return allowUnverified ? next() : requireVerifiedEmail(req, res, next);
+}
+
+/** A signed-in account with a verified email. Every private route uses this one. */
+export default function authenticate(req, res, next) {
+  return checkToken(req, res, next, { allowUnverified: false });
+}
+
+/** Only for verifying the email: the code, a new code, and correcting the address (authRoutes.js). */
+export function authenticateUnverified(req, res, next) {
+  return checkToken(req, res, next, { allowUnverified: true });
 }

@@ -1,7 +1,7 @@
 // The one-time code behind the QR that signs a child in on their own device
 import { createHash, randomBytes } from "node:crypto";
 
-export const CHILD_LOGIN_MINUTES = 5;
+export const CHILD_LOGIN_MINUTES = 60;
 
 // A plain hash is enough: the code is 32 random bytes, so it cannot be found by trying
 export const hashLoginCode = (code) => createHash("sha256").update(String(code)).digest("hex");

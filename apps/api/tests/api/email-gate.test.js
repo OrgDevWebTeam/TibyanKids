@@ -2,6 +2,7 @@ import { describe, it, before, after } from "node:test";
 import assert from "node:assert/strict";
 import mongoose from "mongoose";
 import AuditEvent from "../../src/Models/AuditEvent.js";
+import Child from "../../src/Models/Child.js";
 import { startTestApp, stopTestApp, api, registerParent, verifyEmailFor } from "../helpers/api.js";
 
 const childBody = () => ({
@@ -22,9 +23,8 @@ describe("verified email gate (FR-AUTH-001)", () => {
     const res = await api("/children", { method: "POST", token: p.token, body: childBody() });
     assert.equal(res.status, 403);
 
-    const list = await api("/children", { token: p.token });
-    assert.equal(list.status, 200);
-    assert.equal(list.json.count, 0);
+    assert.equal(res.json.error, "email_not_verified");
+    assert.equal(await Child.countDocuments({ familyId: p.familyId }), 0);
   });
 
   it("an unverified parent cannot give consent", async () => {
