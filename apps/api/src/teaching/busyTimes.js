@@ -3,21 +3,18 @@
 import Booking from "../Models/Booking.js";
 import GroupEnrollment from "../Models/GroupEnrollment.js";
 import GroupSession from "../Models/GroupSession.js";
-import { addDays, dayOf, startOfDay } from "../summaries/days.js";
+import { addDays, dayOf } from "../summaries/days.js";
 import { weekdayOf } from "../planner/planDay.js";
-
-const MINUTE_MS = 60 * 1000;
+import { isSkipped, lessonTimes } from "./lessonRoom.js";
 
 /** True when a lesson of this weekly booking shares at least one minute with [startsAt, endsAt). */
 export function lessonOverlaps(booking, { startsAt, endsAt }) {
   // A lesson ends by midnight, so only the days the time itself touches matter
   const last = dayOf(endsAt, booking.timeZone);
   for (let day = dayOf(startsAt, booking.timeZone); day <= last; day = addDays(day, 1)) {
-    if (weekdayOf(day) !== booking.weekday) continue;
-    const from = startOfDay(day, booking.timeZone).getTime() + booking.start * MINUTE_MS;
-    if (from < endsAt.getTime() && startsAt.getTime() < from + booking.minutes * MINUTE_MS) {
-      return true;
-    }
+    if (weekdayOf(day) !== booking.weekday || isSkipped(booking, day)) continue;
+    const lesson = lessonTimes(booking, day);
+    if (lesson.startsAt < endsAt && startsAt < lesson.closesAt) return true;
   }
   return false;
 }

@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { TOPIC_MAX_LENGTH } from "../Models/Booking.js";
 import { MAX_WINDOWS } from "../Models/TeacherAvailability.js";
 import { PROFILE_LIMITS, SUBJECTS } from "../Models/TeacherProfile.js";
 import { GROUP_LIMITS } from "../Models/GroupSession.js";
@@ -23,6 +24,9 @@ const weekday = whole("Weekday", 0, 6);
 
 // A calendar day, "YYYY-MM-DD" (impossible dates such as 2026-02-30 are refused)
 const day = (label) => z.iso.date({ error: `${label} must look like 2026-12-01` });
+
+// The date in /lessons/:date/cancel
+export const lessonDateSchema = day("Date");
 
 // Free text with a length limit, trimmed ("" is allowed: the field is left empty)
 const limited = (label, max) =>
@@ -57,7 +61,13 @@ export const availabilitySchema = z
   .strict();
 
 export const createBookingSchema = z
-  .object({ teacherId: objectId("Teacher id"), weekday, start: clock("Start") })
+  .object({
+    teacherId: objectId("Teacher id"),
+    weekday,
+    start: clock("Start"),
+    // null, or left out: the teacher decides
+    topic: filled("Topic", TOPIC_MAX_LENGTH).nullable().default(null),
+  })
   .strict();
 
 // ?status=open|closed (default open), text only (BE-10)
@@ -170,6 +180,11 @@ export const meetingLinkSchema = z
       .regex(MEETING_URL, "The link must look like https://meet.google.com/abc-defg-hij")
       .nullable(),
   })
+  .strict();
+
+// PUT /teacher/bookings/:bookingId/lessons/:date/topic: null removes it
+export const lessonTopicSchema = z
+  .object({ topic: filled("Topic", TOPIC_MAX_LENGTH).nullable() })
   .strict();
 
 // POST /teacher/group-sessions

@@ -21,6 +21,7 @@ import {
 import { apiLimiter, messageLimiter, uploadLimiter } from "../middlewares/rateLimiter.js";
 import audioUpload from "../middlewares/audioUpload.js";
 import { createRecitationAttempt } from "../controllers/recitationController.js";
+import { getChildRewards } from "../controllers/rewardController.js";
 import { getGrowth } from "../controllers/growthController.js";
 import {
   recitationAttemptSchema,
@@ -67,6 +68,7 @@ import {
 } from "../controllers/weeklyInsightController.js";
 
 import { getLearnerProfile } from "../controllers/learnerController.js";
+import { getQuranProgress } from "../controllers/quranProgressController.js";
 import { getToday } from "../controllers/plannerController.js";
 import {
   listArabicItems,
@@ -81,8 +83,8 @@ import {
   getChildTeacherProfile,
   listChildBookings,
   createBooking,
-  cancelBooking,
 } from "../controllers/bookingController.js";
+import { cancelBooking, cancelLesson } from "../controllers/lessonCancelController.js";
 import { createBookingSchema } from "../validations/teacherValidation.js";
 import {
   listChildGroupSessions,
@@ -114,6 +116,8 @@ router.patch("/:id/archive", archiveChild);
 router.delete("/:id", validate(deleteChildSchema), deleteChild);
 // The Growth Map of one child (API-004)
 router.get("/:id/growth", getGrowth);
+// XP, level and streak (FR-GAM-001)
+router.get("/:id/rewards", getChildRewards);
 // The family loop: tasks, a parent's observation, the child's reflection (FR-FAM-001 to FR-FAM-003, API-005)
 router.get("/:id/tasks", listChildTasks);
 router.post("/:id/tasks/:assignmentId/observe", validate(observeTaskSchema), observeChildTask);
@@ -147,6 +151,8 @@ router.post("/:id/child-login", createChildLogin);
 router.delete("/:id/child-login", endChildLogins);
 // Where the child stands: levels, last ayah, repeated mistakes (BE-03)
 router.get("/:id/profile", getLearnerProfile);
+// The parent's Quran progress tab: surahs, current ayah, teacher reviews (SCR-P05)
+router.get("/:id/quran-progress", getQuranProgress);
 // The child's plan for today, each item with the rule that chose it (BE-04)
 router.get("/:id/today", getToday);
 // The child's teachers and weekly lessons (BE-08)
@@ -170,7 +176,9 @@ router.patch(
 router.get("/:id/teachers/:teacherId/messages/:messageId/voice", playParentVoice);
 router.get("/:id/bookings", listChildBookings);
 router.post("/:id/bookings", validate(createBookingSchema), createBooking);
+// The weekly lesson for good, or only the lesson of one date; until 24 hours before
 router.patch("/:id/bookings/:bookingId/cancel", cancelBooking);
+router.patch("/:id/bookings/:bookingId/lessons/:date/cancel", cancelLesson);
 // The Google Meet link of a lesson, around its time only (BE-09)
 router.post("/:id/bookings/:bookingId/room", parentRoom);
 // Group sessions of the child's teachers (FE-08)

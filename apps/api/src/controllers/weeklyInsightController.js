@@ -10,6 +10,7 @@ import {
 } from "../validations/summaryValidation.js";
 import { weekOf, previousWeek } from "../summaries/weeks.js";
 import { addDays } from "../summaries/days.js";
+import { contentDetails, getLearningTime } from "../summaries/learningTime.js";
 
 const DEFAULT_HISTORY_WEEKS = 12;
 
@@ -122,6 +123,29 @@ function view(report, child) {
   };
 }
 
+/**
+ * What is worked out when the report is opened, so reports from before it have it too: the learning
+ * time, and the length and subject of each recommended activity.
+ */
+async function withTimes(report, child) {
+  const [learningTime, details] = await Promise.all([
+    getLearningTime(report),
+    contentDetails(report.recommendedActions.map((action) => action.contentId)),
+  ]);
+  return {
+    ...view(report, child),
+    learningTime,
+    recommendedActions: report.recommendedActions.map((action) => {
+      const content = details.get(String(action.contentId));
+      return {
+        ...action,
+        minutes: content?.estimatedMinutes ?? null,
+        domain: content?.domain ?? null,
+      };
+    }),
+  };
+}
+
 export async function getWeeklyInsight(req, res) {
   const child = await findMyChild(req);
 
@@ -158,7 +182,7 @@ export async function getWeeklyInsight(req, res) {
 
   res.status(200).json({
     status: "success",
-    insight: report ? view(report, child) : null,
+    insight: report ? await withTimes(report, child) : null,
   });
 }
 

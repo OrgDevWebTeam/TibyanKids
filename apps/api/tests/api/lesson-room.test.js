@@ -235,9 +235,10 @@ describe("lesson rooms (BE-09)", () => {
 
   it("closes for good when the lesson is cancelled or the assignment ends", async () => {
     const first = await lesson();
-    await api(`/children/${child.id}/bookings/${first.booking.id}/cancel`, {
+    // The teacher, because a parent cannot cancel a lesson that is on now
+    await api(`/teacher/bookings/${first.booking.id}/cancel`, {
       method: "PATCH",
-      token: parent.token,
+      token: teacher.token,
     });
     assert.equal((await parentRoom(first.booking.id)).status, 404);
     assert.equal((await teacherRoom(first.booking.id)).status, 404);

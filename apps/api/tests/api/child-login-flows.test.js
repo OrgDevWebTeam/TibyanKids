@@ -156,6 +156,7 @@ describe("the app with a child's own login", () => {
       }));
     }
     assert.equal(session.status, "completed");
+    assert.equal((await get("/rewards")).rewards.xp.total, 20);
 
     // Saved under the right child and family, and the AI service is told neither
     const attempts = await QuranAttempt.find().lean();

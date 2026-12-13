@@ -79,4 +79,4 @@ These are unique indexes, so even a bug in the code cannot create a duplicate.
 
 ## Not in the diagram yet
 
-The CRS data dictionary also lists `TeacherReview`, `TeacherSession`, `RewardEvent` and `WeeklyInsight`. They are not built, so they have no collection (see `data-dictionary.md`).
+The CRS data dictionary also lists `TeacherReview`, `TeacherSession` and `WeeklyInsight`. They are not built, so they have no collection (see `data-dictionary.md`). `RewardEvent` was added later (2026-12-13) and is not drawn yet: it holds `familyId` and `childId`, and points at nothing else.

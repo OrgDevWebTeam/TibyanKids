@@ -4,16 +4,12 @@ import mongoose from "mongoose";
 import AppError from "../utils/AppError.js";
 import AuditEvent from "../Models/AuditEvent.js";
 import Booking from "../Models/Booking.js";
-import Child from "../Models/Child.js";
-import Family from "../Models/Family.js";
-import Notification from "../Models/Notification.js";
 import LearnerProfile from "../Models/LearnerProfile.js";
 import TeacherAvailability from "../Models/TeacherAvailability.js";
 import TeacherAssignment from "../Models/TeacherAssignment.js";
 import TeacherProfile from "../Models/TeacherProfile.js";
 import User from "../Models/User.js";
 import config from "../config/env.js";
-import { recordAudit } from "../utils/audit.js";
 import { inTransaction } from "../utils/inTransaction.js";
 import { findAssignedChild, reachableChildren, teacherView } from "../teaching/assignedChild.js";
 import { fitsIn, showWindow, toClock, toMinute } from "../teaching/weeklyTime.js";
@@ -22,6 +18,7 @@ import { pastLessonsQuerySchema } from "../validations/teacherValidation.js";
 import { addDays, dayOf, startOfDay } from "../summaries/days.js";
 import { pastLessons } from "../teaching/pastLessons.js";
 import { showProfile } from "../teaching/teacherProfile.js";
+import { lessonWindow, topicOf } from "../teaching/lessonRoom.js";
 import { linkIsTaken } from "../teaching/meetingLink.js";
 
 // Past lessons: the default range, and the longest one a single request may ask for
@@ -38,9 +35,30 @@ export const showBooking = (booking) => ({
   minutes: booking.minutes,
   timeZone: booking.timeZone,
   status: booking.status,
+  // What the parent asked for when booking. null: left to the teacher
+  topic: booking.topic ?? null,
   // Only whether there is a link: a family gets the link itself from the room route
   hasMeetingLink: Boolean(booking.meetingUrl),
+  ...comingLessons(booking),
 });
+
+/** The next lesson that will happen, and the coming dates with a topic or cancelled on their own. */
+function comingLessons(booking) {
+  if (booking.status !== "active") return { nextLesson: null, topics: [], cancelledDates: [] };
+  const { date, startsAt, closesAt } = lessonWindow(booking);
+  const today = dayOf(new Date(), booking.timeZone);
+  return {
+    nextLesson: { date, startsAt, endsAt: closesAt, topic: topicOf(booking, date) },
+    topics: (booking.topics ?? [])
+      .filter((item) => item.date >= today)
+      .map((item) => ({ date: item.date, topic: item.topic }))
+      .sort((a, b) => a.date.localeCompare(b.date)),
+    cancelledDates: (booking.skipped ?? [])
+      .map((skip) => skip.date)
+      .filter((day) => day >= today)
+      .sort(),
+  };
+}
 
 export async function getAvailability(req, res) {
   const availability = await TeacherAvailability.findOne({ teacherId: req.user._id }).lean();
@@ -145,59 +163,6 @@ export async function listMyBookings(req, res) {
 }
 
 /**
- * PATCH /teacher/bookings/:bookingId/cancel: the teacher cancels one of their own weekly lessons,
- * for example before changing their hours (setAvailability refuses hours that leave a lesson out).
- * The cancel, the parent's notification and the audit event happen together or not at all.
- */
-export async function cancelMyBooking(req, res) {
-  if (!mongoose.isValidObjectId(req.params.bookingId)) throw new AppError(404, "Booking not found");
-
-  const booking = await inTransaction(async (session) => {
-    // Only the teacher's own active lesson: anything else is "not found"
-    const cancelled = await Booking.findOneAndUpdate(
-      { _id: { $eq: String(req.params.bookingId) }, teacherId: req.user._id, status: "active" },
-      { $set: { status: "cancelled", cancelledAt: new Date(), cancelReason: "teacher" } },
-      { returnDocument: "after", session },
-    );
-    if (!cancelled) return null;
-
-    const child = await Child.findById(cancelled.childId).select("name").session(session).lean();
-    const family = await Family.findById(cancelled.familyId)
-      .select("parentId")
-      .session(session)
-      .lean();
-    if (family) {
-      await Notification.create(
-        [
-          {
-            userId: family.parentId,
-            familyId: cancelled.familyId,
-            childId: cancelled.childId,
-            type: "lesson_cancelled",
-            bookingId: cancelled._id,
-            title: {
-              en: `${child?.name ?? "Your child"}: the teacher cancelled a weekly lesson.`,
-              ar: `${child?.name ?? "طفلك"}: ألغى المعلم درسًا أسبوعيًا.`,
-            },
-          },
-        ],
-        { session },
-      );
-    }
-    await recordAudit({
-      actor: req.user,
-      action: "booking.cancelled",
-      target: { type: "Booking", id: cancelled._id },
-      session,
-    });
-    return cancelled;
-  });
-
-  if (!booking) throw new AppError(404, "Booking not found");
-  res.status(200).json({ status: "success", booking: showBooking(booking) });
-}
-
-/**
  * PUT /teacher/bookings/:bookingId/meeting-link: the Google Meet link of one of the teacher's weekly
  * lessons, or null to remove it. Every lesson needs a link of its own.
  */
@@ -268,6 +233,7 @@ export async function listPastLessons(req, res) {
       startsAt: lesson.startsAt,
       opensAt: lesson.opensAt,
       endsAt: lesson.endsAt,
+      topic: topicOf(booking, lesson.date),
       child: teacherView(children.get(String(booking.childId))),
     })),
   );
