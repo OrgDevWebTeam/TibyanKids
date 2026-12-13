@@ -247,7 +247,9 @@ function Report({ report, childId }: { report: WeeklyInsight; childId: string })
               hint={dayCounts(locale, t, report.dailyActivity)}
             >
               <WeekDays days={report.dailyActivity} />
-              {report.averageMinutes !== null && (
+              {/* "A gentle rhythm…" is a conclusion, so a week with limited evidence has none
+                  (CRS FR-PAR-002: "states limited evidence instead of inventing conclusions"). */}
+              {report.averageMinutes !== null && report.evidenceStatus !== "limited" && (
                 <p className="text-sm leading-5 font-medium text-ink-muted">
                   {plural(locale, report.averageMinutes, t.rhythm)}
                 </p>

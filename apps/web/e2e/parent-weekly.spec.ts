@@ -452,3 +452,13 @@ test("says the minutes in Arabic", async ({ page }) => {
   await expect(page.getByText("إيقاع لطيف — نحو 18 دقيقة يوميًا. أيام الراحة صحية.")).toBeVisible();
   await expect(page.getByText("5 دقائق · العربية")).toBeVisible();
 });
+
+test("a week with limited evidence draws no rhythm from its minutes", async ({ page }) => {
+  await mockParent(page, {
+    [LAST_WEEK.from]: report({ ...WITH_MINUTES, evidenceStatus: "limited" }),
+  });
+  await openWeekly(page);
+
+  await expect(page.getByRole("heading", { name: "Consistency" })).toBeVisible();
+  await expect(page.getByText(/A gentle rhythm/)).toHaveCount(0);
+});
