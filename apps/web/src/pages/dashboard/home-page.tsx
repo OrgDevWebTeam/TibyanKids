@@ -16,11 +16,12 @@ import { useSession } from "@/lib/session/session-store";
 import { useSelectedChild } from "./dashboard-context";
 import { HOME_CARD as CARD, HOME_LINK, HomeCardHeader as CardHeader } from "./home-card";
 import { InsightCard, useWeekInsight } from "./insight-card";
+import { StatusCard } from "./status-card";
 
-// P01, the dashboard home (Figma "Parent Dashboard", section 1): the greeting, then Today's
-// priorities: Today's tasks (answered today, and open ones with the one-tap observation) and
-// Pending observations (still open from an earlier day), and beside them This week's insight
-// (BE-12). Status at a glance, teacher messages, Quran progress and the growth map come with their
+// P01, the dashboard home (Figma "Parent Dashboard", section 1): the greeting, Status at a glance
+// (#176), then Today's priorities: Today's tasks (answered today, and open ones with the one-tap
+// observation) and Pending observations (still open from an earlier day), and beside them This
+// week's insight (BE-12). Teacher messages, Quran progress and the growth map come with their
 // APIs.
 
 /** Keeps a name in its own direction inside a sentence of the other language. */
@@ -85,6 +86,8 @@ function Home({ child }: { child: ChildDetails }) {
           </span>
         )}
       </header>
+
+      <StatusCard childId={child.id} />
 
       <section aria-labelledby="priorities" className="flex flex-col gap-6">
         <div className="flex flex-col">

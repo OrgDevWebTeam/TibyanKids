@@ -1,3 +1,4 @@
+import { type CSSProperties } from "react";
 import { type GrowthDomain, type NextGoal } from "./growth-api";
 
 // The domain cards of Child Growth (FE-10, Figma "Parent Dashboard", section 3), in the design's
@@ -31,6 +32,26 @@ export const GROWTH_COLOURS: Record<GrowthCard, { light: Colours; dark: Colours 
     dark: { text: "#ffbbe8", tint: "#60224b", fill: "#ff8ad8" },
   },
 };
+
+// A domain's colours follow the page's theme: domainColours() gives an element both sets, and
+// DOMAIN picks the theme's set as --growth-fill, --growth-text and --growth-tint.
+const DOMAIN_LIGHT =
+  "[--growth-fill:var(--growth-fill-light)] [--growth-text:var(--growth-text-light)] [--growth-tint:var(--growth-tint-light)]";
+const DOMAIN_DARK =
+  "in-data-[theme=dark]:[--growth-fill:var(--growth-fill-dark)] in-data-[theme=dark]:[--growth-text:var(--growth-text-dark)] in-data-[theme=dark]:[--growth-tint:var(--growth-tint-dark)]";
+export const DOMAIN = `${DOMAIN_LIGHT} ${DOMAIN_DARK}`;
+
+export function domainColours(name: GrowthCard): CSSProperties {
+  const { light, dark } = GROWTH_COLOURS[name];
+  return {
+    ["--growth-text-light" as string]: light.text,
+    ["--growth-tint-light" as string]: light.tint,
+    ["--growth-fill-light" as string]: light.fill,
+    ["--growth-text-dark" as string]: dark.text,
+    ["--growth-tint-dark" as string]: dark.tint,
+    ["--growth-fill-dark" as string]: dark.fill,
+  };
+}
 
 export type GrowthChip = "notAssessed" | "emerging" | "growing" | "strong";
 

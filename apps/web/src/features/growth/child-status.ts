@@ -1,0 +1,88 @@
+import { type GrowthCard, GROWTH_CARDS } from "./growth-cards";
+import { type Locale } from "@/i18n/config";
+import { formatNumber } from "@/i18n/format";
+import { type ApiResult, apiRequest } from "@/lib/api/client";
+
+// The child's status at a glance for the dashboard home (Figma "Parent Dashboard", section 1,
+// "Status at a glance"): GET /api/v1/children/:id/status (#176). The last 7 days in the family's
+// time zone: how many had any learning, whether they held enough evidence, and per domain a
+// percentage and its change from the week before. Quran has no percentage (it has its own tab), so
+// the card shows the four domains of Child Growth. Only what the card uses.
+
+export type DomainTrend = "improved" | "declined" | "steady";
+
+export type StatusBar = {
+  domain: GrowthCard;
+  /** 0 to 100, or null when the last 7 days held no evidence for the domain. */
+  percentage: number | null;
+  /** Points up or down from the 7 days before, or null when either side has no evidence. */
+  change: number | null;
+  trend: DomainTrend | null;
+};
+
+export type ChildStatus = {
+  activeDays: number;
+  totalDays: number;
+  /** "limited" when the 7 days held too little to say how the child is doing. */
+  evidenceStatus: "sufficient" | "limited";
+  bars: StatusBar[];
+};
+
+type ApiDomain = {
+  domain: string;
+  percentage?: number | null;
+  change?: number | null;
+  trend?: DomainTrend | null;
+};
+
+type ApiStatus = Omit<ChildStatus, "bars"> & { domains: ApiDomain[] };
+
+/** The four domains in the design's order; one the API leaves out has no evidence. */
+export function statusBars(domains: ApiDomain[]): StatusBar[] {
+  return GROWTH_CARDS.map((domain) => {
+    const found = domains.find((item) => item.domain === domain);
+    return {
+      domain,
+      percentage: clampPercentage(found?.percentage),
+      change: found?.change ?? null,
+      trend: found?.trend ?? null,
+    };
+  });
+}
+
+function clampPercentage(value: number | null | undefined): number | null {
+  if (value === null || value === undefined || !Number.isFinite(value)) return null;
+  return Math.min(100, Math.max(0, Math.round(value)));
+}
+
+/** The design's change chip: "+8%" or "−8%" (a real minus sign); steady and unknown have none. */
+export function changeText(
+  locale: Locale,
+  bar: Pick<StatusBar, "change" | "trend">,
+): string | null {
+  if (bar.change === null || bar.trend === null || bar.trend === "steady") return null;
+  const points = formatNumber(locale, Math.abs(bar.change));
+  return `${bar.trend === "improved" ? "+" : "−"}${points}%`;
+}
+
+/** The child's status for the last 7 days (GET /api/v1/children/:id/status). */
+export async function getChildStatus(
+  token: string,
+  childId: string,
+): Promise<ApiResult<ChildStatus>> {
+  const result = await apiRequest<ApiStatus>(
+    `/api/v1/children/${encodeURIComponent(childId)}/status`,
+    { token },
+  );
+  if (!result.ok) return result;
+  const { activeDays, totalDays, evidenceStatus, domains } = result.data;
+  return {
+    ok: true,
+    data: {
+      activeDays: Math.min(activeDays, totalDays),
+      totalDays,
+      evidenceStatus,
+      bars: statusBars(domains ?? []),
+    },
+  };
+}

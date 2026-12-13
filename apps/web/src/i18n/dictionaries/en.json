@@ -525,6 +525,14 @@
       "nextGoals": "Next goals",
       "review": "Review this week · 4 min"
     },
+    "status": {
+      "label": "Status at a glance",
+      "loading": "Getting this week’s status…",
+      "onTrack": "On track this week",
+      "notOnTrack": "Not on track this week",
+      "activeDays": "{active} of {total} days active",
+      "steady": "Steady"
+    },
     "deleteProfile": {
       "heading": "Delete profile",
       "body": "Permanently removes {child}’s progress, reports and Quran recordings. This can’t be undone.",
