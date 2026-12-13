@@ -20,6 +20,8 @@ export type WeeklyInsight = {
   summary: Words | null;
   /** The week's seven days, Monday first, and whether the child learned on each; null in older reports. */
   dailyActivity: DayActivity[] | null;
+  /** Each domain's percentage and its change from the week before (#175); null in older reports. */
+  subjectPercentages: SubjectPercentage[] | null;
   progress: Words[];
   consistency: Words[];
   reinforcement: Words[];
@@ -31,6 +33,13 @@ export type WeeklyInsight = {
 
 export type DayActivity = { date: string; active: boolean };
 
+export type SubjectPercentage = {
+  domain: string;
+  percentage: number | null;
+  change: number | null;
+  trend: "improved" | "declined" | "steady" | null;
+};
+
 /** One week of the history: whether it has a report, and how much evidence it had. */
 export type InsightWeek = {
   from: string;
@@ -41,11 +50,12 @@ export type InsightWeek = {
 
 type ApiInsight = Omit<
   WeeklyInsight,
-  "recommendedActions" | "summaryTitle" | "summary" | "dailyActivity"
+  "recommendedActions" | "summaryTitle" | "summary" | "dailyActivity" | "subjectPercentages"
 > & {
   summaryTitle?: Words | null;
   summary?: Words | null;
   dailyActivity?: DayActivity[] | null;
+  subjectPercentages?: (SubjectPercentage & { previousPercentage?: number | null })[] | null;
   recommendedActions: (Words & { contentId: string; reasonRule?: string; rulesVersion?: string })[];
 };
 
@@ -78,6 +88,14 @@ export async function getWeeklyInsight(
       summaryTitle: insight.summaryTitle ?? null,
       summary: insight.summary ?? null,
       dailyActivity: insight.dailyActivity?.map(({ date, active }) => ({ date, active })) ?? null,
+      subjectPercentages: insight.subjectPercentages?.length
+        ? insight.subjectPercentages.map(({ domain, percentage, change, trend }) => ({
+            domain,
+            percentage: percentage ?? null,
+            change: change ?? null,
+            trend: trend ?? null,
+          }))
+        : null,
       progress,
       consistency,
       reinforcement,

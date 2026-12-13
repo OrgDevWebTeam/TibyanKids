@@ -1,16 +1,11 @@
 import { Skeleton } from "@tibyan/ui";
 import { useEffect, useState } from "react";
 import { CircleCheckIcon } from "@/features/dashboard/dashboard-icons";
-import {
-  changeText,
-  type ChildStatus,
-  getChildStatus,
-  type StatusBar,
-} from "@/features/growth/child-status";
-import { DOMAIN, domainColours } from "@/features/growth/growth-cards";
+import { type ChildStatus, getChildStatus } from "@/features/growth/child-status";
 import { formatTemplate } from "@/i18n/format";
 import { useI18n } from "@/i18n/locale-data";
 import { getSession } from "@/lib/session/session-store";
+import { CHIP, DomainBars } from "./domain-bars";
 import { HOME_CARD } from "./home-card";
 
 // Status at a glance on the dashboard home (Figma "Parent Dashboard", section 1, and "States ·
@@ -38,10 +33,6 @@ function useChildStatus(childId: string): State {
   }, [childId]);
   return state;
 }
-
-// Tag text: Badge, 14/14 ExtraBold.
-const CHIP =
-  "inline-flex items-center gap-1 rounded-full px-3 py-1 text-caption leading-none font-extrabold";
 
 export function StatusCard({ childId }: { childId: string }) {
   const { dict, locale } = useI18n();
@@ -93,84 +84,9 @@ export function StatusCard({ childId }: { childId: string }) {
               </span>
             </div>
           </div>
-          <ul className="flex w-full flex-col gap-4 lg:w-[420px] lg:shrink-0">
-            {state.data.bars.map((bar) => (
-              <DomainBar key={bar.domain} bar={bar} />
-            ))}
-          </ul>
+          <DomainBars bars={state.data.bars} className="w-full lg:w-[420px] lg:shrink-0" />
         </>
       )}
     </section>
-  );
-}
-
-function DomainBar({ bar }: { bar: StatusBar }) {
-  const { dict, locale } = useI18n();
-  const name = dict.growth.domains[bar.domain];
-  const change = changeText(locale, bar);
-  return (
-    <li style={domainColours(bar.domain)} className={`flex flex-col gap-2 ${DOMAIN}`}>
-      <div className="flex items-center justify-between gap-3">
-        <span className="leading-6 font-bold text-ink">{name}</span>
-        {bar.trend === "steady" && (
-          <span className={`${CHIP} bg-success-tint text-success`}>
-            {dict.dashboard.status.steady}
-          </span>
-        )}
-        {change && (
-          <span className={`${CHIP} bg-[var(--growth-tint)] text-[var(--growth-text)]`}>
-            <TrendGlyph down={bar.trend === "declined"} />
-            <span dir="ltr">{change}</span>
-          </span>
-        )}
-      </div>
-      <div
-        role="meter"
-        aria-label={name}
-        aria-valuemin={0}
-        aria-valuemax={100}
-        aria-valuenow={bar.percentage ?? 0}
-        aria-valuetext={
-          bar.percentage === null ? dict.growth.chips.notAssessed : `${bar.percentage}%`
-        }
-        className="h-2 overflow-hidden rounded-full bg-line"
-      >
-        {bar.percentage !== null && (
-          <div
-            className="h-full rounded-full bg-[var(--growth-fill)]"
-            style={{ width: `${bar.percentage}%` }}
-          />
-        )}
-      </div>
-    </li>
-  );
-}
-
-/** Lucide trending-up / trending-down, mirrored in Arabic so it points along the reading. */
-function TrendGlyph({ down }: { down: boolean }) {
-  return (
-    <svg
-      viewBox="0 0 24 24"
-      fill="none"
-      stroke="currentColor"
-      strokeWidth={2}
-      strokeLinecap="round"
-      strokeLinejoin="round"
-      aria-hidden="true"
-      focusable="false"
-      className="size-4 shrink-0 rtl:-scale-x-100"
-    >
-      {down ? (
-        <>
-          <path d="M16 17h6v-6" />
-          <path d="m22 17-8.5-8.5-5 5L2 7" />
-        </>
-      ) : (
-        <>
-          <path d="M16 7h6v6" />
-          <path d="m22 7-8.5 8.5-5-5L2 17" />
-        </>
-      )}
-    </svg>
   );
 }

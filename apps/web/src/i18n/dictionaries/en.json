@@ -916,6 +916,7 @@
     "period": "1 week: {from} to {to}",
     "summary": "Summary",
     "progress": "Progress",
+    "progressHint": "Compared with last week",
     "consistency": "Consistency",
     "reinforcement": "Needs reinforcement",
     "reinforcementHint": "Small, playful practice works best",

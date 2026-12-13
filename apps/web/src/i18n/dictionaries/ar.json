@@ -916,6 +916,7 @@
     "period": "أسبوع واحد: من {from} إلى {to}",
     "summary": "الخلاصة",
     "progress": "التقدّم",
+    "progressHint": "مقارنةً بالأسبوع الماضي",
     "consistency": "الانتظام",
     "reinforcement": "يحتاج إلى تعزيز",
     "reinforcementHint": "التدريب القصير الممتع هو الأنسب",

@@ -96,7 +96,42 @@ describe("getWeeklyInsight", () => {
       summaryTitle: null,
       summary: null,
       dailyActivity: null,
+      subjectPercentages: null,
     });
+  });
+
+  it("keeps each domain's percentage and change", async () => {
+    answer({
+      status: "success",
+      insight: {
+        id: "w3",
+        from: "2026-11-23",
+        to: "2026-11-29",
+        evidenceStatus: "sufficient",
+        subjectPercentages: [
+          { domain: "faith", percentage: 80, previousPercentage: 75, change: 5, trend: "improved" },
+          {
+            domain: "character",
+            percentage: 72,
+            previousPercentage: 80,
+            change: -8,
+            trend: "declined",
+          },
+          { domain: "arabic", percentage: null, previousPercentage: 40, change: null, trend: null },
+        ],
+        progress: [],
+        consistency: [],
+        reinforcement: [],
+        recommendedActions: [],
+        message: null,
+      },
+    });
+    const result = await getWeeklyInsight("t", "c");
+    expect(result.ok && result.data?.subjectPercentages).toEqual([
+      { domain: "faith", percentage: 80, change: 5, trend: "improved" },
+      { domain: "character", percentage: 72, change: -8, trend: "declined" },
+      { domain: "arabic", percentage: null, change: null, trend: null },
+    ]);
   });
 
   it("asks for a chosen week, and gives null when it has no report", async () => {

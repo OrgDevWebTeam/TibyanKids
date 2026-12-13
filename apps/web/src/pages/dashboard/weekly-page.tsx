@@ -18,6 +18,7 @@ import {
   SparklesIcon,
   TargetIcon,
 } from "@/features/dashboard/dashboard-icons";
+import { statusBars } from "@/features/growth/child-status";
 import { type Words } from "@/features/notifications/notifications-api";
 import {
   type AddTaskResult,
@@ -34,6 +35,7 @@ import { useI18n } from "@/i18n/locale-data";
 import { type ApiResult } from "@/lib/api/client";
 import { getSession } from "@/lib/session/session-store";
 import { useSelectedChild } from "./dashboard-context";
+import { DomainBars } from "./domain-bars";
 
 // Weekly report (FE-12, BE-12): Figma "Parent Dashboard", section 4 "Weekly Reports", and section
 // 10 "States · Weekly report not ready". The chosen child's report for one finished week
@@ -44,9 +46,10 @@ import { useSelectedChild } from "./dashboard-context";
 // The API takes whole weeks only, so "From" lists the last 12 weeks (…/weekly/history) and "To"
 // follows it. The Summary card has the week in a few words and a sentence about the child (#163),
 // Consistency the week's seven days (#169), and each recommended activity can be added to the
-// family tasks (#163). The API has no domain meters or "+8%", no minutes a day and no activity
-// details ("5 min · Arabic"), so those parts of the design come with it; until then the cards show
-// the API's lines, and a card without lines is not shown.
+// family tasks (#163). Progress has a bar per domain with its change from the week before (#175);
+// an older report without them shows the API's lines. The API has no minutes a day and no activity
+// details ("5 min · Arabic"), so those parts of the design come with it; a card without lines is
+// not shown.
 
 /** The design's cards: card/radius, the surface, Elevation/1. */
 const SHELL =
@@ -213,9 +216,15 @@ function Report({ report, childId }: { report: WeeklyInsight; childId: string })
 
       <div className="grid items-start gap-6 lg:grid-cols-2">
         <div className="flex flex-col gap-6">
-          <ReportCard icon={ChartColumnIcon} title={t.progress}>
-            <Lines lines={report.progress} />
-          </ReportCard>
+          {report.subjectPercentages ? (
+            <ReportCard icon={ChartColumnIcon} title={t.progress} hint={t.progressHint}>
+              <DomainBars bars={statusBars(report.subjectPercentages)} />
+            </ReportCard>
+          ) : (
+            <ReportCard icon={ChartColumnIcon} title={t.progress}>
+              <Lines lines={report.progress} />
+            </ReportCard>
+          )}
           {report.reinforcement.length > 0 && (
             <ReportCard icon={TargetIcon} title={t.reinforcement} hint={t.reinforcementHint}>
               <ul className="flex flex-col gap-3">

@@ -28,7 +28,8 @@ export type ChildStatus = {
   bars: StatusBar[];
 };
 
-type ApiDomain = {
+/** A domain as the API sends it, in the status and in the weekly report's subjectPercentages. */
+export type ApiDomain = {
   domain: string;
   percentage?: number | null;
   change?: number | null;

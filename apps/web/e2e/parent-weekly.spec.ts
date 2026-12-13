@@ -372,3 +372,48 @@ test("counts the active and rest days in Arabic", async ({ page }) => {
   await expect(page.getByText("5 أيام نشطة · يوما راحة")).toBeVisible();
   await expect(page.getByRole("button", { name: "أضيفوها للمهام العائلية" })).toHaveCount(2);
 });
+
+/** A report from #175: a percentage per domain and its change from the week before. */
+const WITH_BARS = {
+  ...FULL,
+  subjectPercentages: [
+    { domain: "character", percentage: 72, previousPercentage: 64, change: 8, trend: "improved" },
+    { domain: "arabic", percentage: 64, previousPercentage: 72, change: -8, trend: "declined" },
+    { domain: "future_skills", percentage: 58, previousPercentage: 58, change: 0, trend: "steady" },
+    { domain: "faith", percentage: null, previousPercentage: null, change: null, trend: null },
+  ],
+};
+
+test("draws a bar per domain with its change from last week", async ({ page }) => {
+  await mockParent(page, { [LAST_WEEK.from]: report(WITH_BARS) });
+  await openWeekly(page);
+
+  const progress = page.getByRole("region", { name: "Progress" });
+  await expect(progress.getByText("Compared with last week")).toBeVisible();
+  const bars = progress.getByRole("meter");
+  await expect(bars).toHaveCount(4);
+  await expect(progress.getByRole("meter", { name: "Manners" })).toHaveAttribute(
+    "aria-valuenow",
+    "72",
+  );
+  await expect(progress.getByText("+8%")).toBeVisible();
+  await expect(progress.getByText("−8%")).toBeVisible();
+  await expect(progress.getByText("Steady")).toBeVisible();
+  await expect(progress.getByRole("meter", { name: "Faith" })).toHaveAttribute(
+    "aria-valuetext",
+    "Not assessed yet",
+  );
+  // The bars take the place of the API's lines.
+  await expect(page.getByText("Completed activities: 6")).toHaveCount(0);
+});
+
+test("draws the domain bars in Arabic", async ({ page }) => {
+  await mockParent(page, { [LAST_WEEK.from]: report(WITH_BARS) });
+  await openDashboard(page, "ar");
+  await page.getByRole("link", { name: "التقارير الأسبوعية" }).click();
+
+  const progress = page.getByRole("region", { name: "التقدّم" });
+  await expect(progress.getByText("مقارنةً بالأسبوع الماضي")).toBeVisible();
+  await expect(progress.getByRole("meter")).toHaveCount(4);
+  await expect(progress.getByText("ثابت")).toBeVisible();
+});
