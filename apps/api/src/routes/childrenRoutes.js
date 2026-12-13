@@ -22,6 +22,7 @@ import audioUpload from "../middlewares/audioUpload.js";
 import { createRecitationAttempt } from "../controllers/recitationController.js";
 import { getChildRewards } from "../controllers/rewardController.js";
 import { getGrowth } from "../controllers/growthController.js";
+import { getChildStatus } from "../controllers/childStatusController.js";
 import {
   recitationAttemptSchema,
   startSessionSchema,
@@ -115,6 +116,8 @@ router.patch("/:id/archive", archiveChild);
 router.delete("/:id", validate(deleteChildSchema), deleteChild);
 // The Growth Map of one child (API-004)
 router.get("/:id/growth", getGrowth);
+// Child status at a glance for the parent dashboard
+router.get("/:id/status", getChildStatus);
 // XP, level and streak (FR-GAM-001)
 router.get("/:id/rewards", getChildRewards);
 // The family loop: tasks, a parent's observation, the child's reflection (FR-FAM-001 to FR-FAM-003, API-005)

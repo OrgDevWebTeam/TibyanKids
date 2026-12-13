@@ -16,6 +16,7 @@ import {
 } from "../helpers/api.js";
 
 import Child from "../../src/Models/Child.js";
+import Competency from "../../src/Models/Competency.js";
 import EvidenceEvent from "../../src/Models/EvidenceEvent.js";
 import Progress from "../../src/Models/Progress.js";
 import QuranAttempt from "../../src/Models/QuranAttempt.js";
@@ -426,6 +427,188 @@ describe("weekly insights and history (BE-12)", () => {
         assert.ok(line.en);
         assert.match(line.ar, /[\u0600-\u06FF]/);
       }
+    });
+  });
+
+  describe("weekly subject percentages", () => {
+    const createCompetency = (domain, active = true) =>
+      Competency.create({
+        domain,
+        code: randomUUID(),
+        name: { en: "Test skill", ar: "مهارة تجريبية" },
+        active,
+      });
+
+    const addEvidence = (c, competency, offset, result = "met") =>
+      EvidenceEvent.collection.insertOne({
+        ...ids(c),
+        competencyId: competency._id,
+        domain: competency.domain,
+        sourceType: "activity",
+        sourceId: oid(),
+        result,
+        weight: 1,
+        occurredAt: at(offset),
+      });
+
+    const subject = (report, domain) => report.subjectPercentages.find((s) => s.domain === domain);
+
+    it("returns four subjects and excludes Quran", async () => {
+      await lesson(child, at(0));
+
+      const report = await make();
+
+      assert.deepEqual(
+        report.subjectPercentages.map((s) => s.domain),
+        ["character", "arabic", "future_skills", "faith"],
+      );
+
+      for (const s of report.subjectPercentages) {
+        assert.equal(s.percentage, null);
+        assert.equal(s.previousPercentage, null);
+        assert.equal(s.change, null);
+        assert.equal(s.trend, null);
+      }
+    });
+
+    it("calculates weekly improvement", async () => {
+      const competency = await createCompetency("character");
+
+      await addEvidence(child, competency, -1);
+      await addEvidence(child, competency, 0);
+      await addEvidence(child, competency, 1);
+
+      const report = await make();
+      const s = subject(report, "character");
+
+      assert.equal(s.previousPercentage, 40);
+      assert.equal(s.percentage, 80);
+      assert.equal(s.change, 40);
+      assert.equal(s.trend, "improved");
+    });
+
+    it("calculates weekly decline", async () => {
+      const competency = await createCompetency("arabic");
+
+      for (let i = 1; i <= 5; i++) {
+        await addEvidence(child, competency, -i);
+      }
+
+      await addEvidence(child, competency, 0, "not_met");
+
+      const report = await make();
+      const s = subject(report, "arabic");
+
+      assert.equal(s.previousPercentage, 100);
+      assert.equal(s.percentage, 83);
+      assert.equal(s.change, -17);
+      assert.equal(s.trend, "declined");
+    });
+
+    it("returns steady when the percentage does not change", async () => {
+      const competency = await createCompetency("faith");
+
+      for (let i = 1; i <= 5; i++) {
+        await addEvidence(child, competency, -i);
+      }
+
+      await addEvidence(child, competency, 0);
+
+      const report = await make();
+      const s = subject(report, "faith");
+
+      assert.equal(s.percentage, 100);
+      assert.equal(s.previousPercentage, 100);
+      assert.equal(s.change, 0);
+      assert.equal(s.trend, "steady");
+    });
+
+    it("does not invent a previous percentage for new evidence", async () => {
+      const competency = await createCompetency("future_skills");
+
+      await addEvidence(child, competency, 0);
+
+      const report = await make();
+      const s = subject(report, "future_skills");
+
+      assert.equal(s.percentage, 40);
+      assert.equal(s.previousPercentage, null);
+      assert.equal(s.change, null);
+      assert.equal(s.trend, null);
+    });
+
+    it("excludes evidence after the reporting week", async () => {
+      const competency = await createCompetency("character");
+
+      await addEvidence(child, competency, 0);
+      await addEvidence(child, competency, 7);
+      await addEvidence(child, competency, 8);
+
+      const report = await make();
+
+      assert.equal(subject(report, "character").percentage, 40);
+    });
+
+    it("excludes evidence belonging to other children", async () => {
+      const competency = await createCompetency("arabic");
+      const otherChild = await activeChild(other);
+      const sibling = await activeChild(parent);
+
+      await addEvidence(child, competency, 0);
+      await addEvidence(otherChild, competency, 0);
+      await addEvidence(sibling, competency, 0);
+
+      const report = await make();
+
+      assert.equal(subject(report, "arabic").percentage, 40);
+    });
+
+    it("excludes inactive competencies", async () => {
+      const competency = await createCompetency("faith", false);
+
+      await addEvidence(child, competency, 0);
+
+      const report = await make();
+
+      assert.equal(subject(report, "faith").percentage, null);
+    });
+
+    it("preserves saved percentages and exposes them through the API", async () => {
+      const competency = await createCompetency("character");
+
+      await addEvidence(child, competency, 0);
+
+      const report = await make();
+
+      assert.equal(subject(report, "character").percentage, 40);
+
+      await addEvidence(child, competency, 1);
+      await addEvidence(child, competency, 2);
+
+      const saved = await make();
+
+      assert.equal(subject(saved, "character").percentage, 40);
+
+      const res = await weekly(child._id, `?from=${FROM}&to=${TO}`);
+
+      assert.equal(res.status, 200);
+      assert.equal(subject(res.json.insight, "character").percentage, 40);
+    });
+
+    it("returns null percentages for legacy reports", async () => {
+      await lesson(child, at(0));
+
+      const report = await make();
+
+      await WeeklyInsight.collection.updateOne(
+        { _id: report._id },
+        { $unset: { subjectPercentages: "" } },
+      );
+
+      const res = await weekly(child._id, `?from=${FROM}&to=${TO}`);
+
+      assert.equal(res.status, 200);
+      assert.equal(res.json.insight.subjectPercentages, null);
     });
   });
 
