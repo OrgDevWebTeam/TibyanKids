@@ -2,7 +2,6 @@ import { Router } from "express";
 import authenticate from "../middlewares/authenticate.js";
 import authorize from "../middlewares/authorize.js";
 import loadFamily from "../middlewares/loadFamily.js";
-import requireVerifiedEmail from "../middlewares/requireVerifiedEmail.js";
 import validate from "../middlewares/validate.js";
 import {
   createChildSchema,
@@ -107,7 +106,7 @@ router.use(apiLimiter);
 // A child's own login gets no further than the list in src/utils/childAccess.js
 router.use(authenticate, authorize("parent", "child"), loadFamily);
 
-router.post("/", requireVerifiedEmail, validate(createChildSchema), createChild);
+router.post("/", validate(createChildSchema), createChild);
 router.get("/", listChildren);
 router.get("/:id", getChild);
 router.patch("/:id", validate(updateChildSchema), updateChild);

@@ -53,7 +53,7 @@ describe("child login by QR", () => {
     const qr = await makeQr(family);
     assert.equal(qr.status, 201);
     const minutes = (new Date(qr.json.expiresAt) - Date.now()) / 60_000;
-    assert.ok(minutes > 4.5 && minutes <= 5);
+    assert.ok(minutes > 59.5 && minutes <= 60);
 
     const res = await scan(qr.json.code);
     assert.equal(res.status, 200);

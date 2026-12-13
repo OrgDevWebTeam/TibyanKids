@@ -27,6 +27,17 @@ export async function logIn(email: string, password: string): Promise<ApiResult<
   return result.ok ? { ok: true, data: toSignedIn(result.data) } : result;
 }
 
+/**
+ * The account behind a refused log in whose password was right but whose email is not verified yet
+ * (403 `email_not_verified`). Its token only checks the emailed code, sends a new one or changes
+ * the address, until the email is verified.
+ */
+export function unverifiedAccount(result: ApiResult<unknown>): SignedInAccount | undefined {
+  if (result.ok || result.error.code !== "email_not_verified") return undefined;
+  const { token, user } = (result.error.body ?? {}) as Partial<AuthResponse>;
+  return token && user ? toSignedIn({ token, user }) : undefined;
+}
+
 /** What a new parent sends to register. */
 export type NewParent = {
   name: string;
@@ -59,7 +70,7 @@ export function toEmailCodeCheck(result: ApiResult<unknown>): EmailCodeCheck {
   return typeof body?.message === "string" && /too many/i.test(body.message) ? "locked" : "expired";
 }
 
-/** Checks the code emailed at sign-up, as the new, signed-in parent (POST /auth/verify-email-code). */
+/** Checks the emailed code, with the unverified account's token (POST /auth/verify-email-code). */
 export async function verifyEmailCode(token: string, code: string): Promise<EmailCodeCheck> {
   const result = await apiRequest<unknown>("/api/v1/auth/verify-email-code", {
     method: "POST",
@@ -77,7 +88,7 @@ export function toEmailCodeResend(result: ApiResult<unknown>): EmailCodeResend {
   return result.error.status === 409 ? "verified" : "failed";
 }
 
-/** Emails the signed-in parent a new code; the old one stops working (POST /auth/resend-verification). */
+/** Emails the unverified account a new code; the old one stops working (POST /auth/resend-verification). */
 export async function resendEmailCode(token: string): Promise<EmailCodeResend> {
   const result = await apiRequest<unknown>("/api/v1/auth/resend-verification", {
     method: "POST",
@@ -111,7 +122,7 @@ export async function changeEmail(token: string, email: string): Promise<EmailCh
 
 /**
  * Creates a parent account and its family (POST /api/v1/auth/register). The API then emails a
- * four-digit code to verify the address; until then, the parent cannot add a child.
+ * four-digit code to verify the address; until then, the account cannot be used.
  */
 export async function register(parent: NewParent): Promise<ApiResult<SignedInAccount>> {
   const result = await apiRequest<AuthResponse>("/api/v1/auth/register", {

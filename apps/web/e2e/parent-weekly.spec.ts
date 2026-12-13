@@ -294,15 +294,15 @@ const SUMMARISED = {
     en: "Layla maintained a regular learning routine across most of the week.",
     ar: "أظهر سجل تعلم Layla انتظامًا في المشاركة خلال معظم أيام الأسبوع.",
   },
-  // Sunday first, as the API counts the week.
+  // Monday first, as the API counts the week.
   dailyActivity: [
-    "2026-11-29",
     "2026-11-30",
     "2026-12-01",
     "2026-12-02",
     "2026-12-03",
     "2026-12-04",
     "2026-12-05",
+    "2026-12-06",
   ].map((date, index) => ({ date, active: index !== 3 && index !== 5 })),
   recommendedActions: [
     ...FULL.recommendedActions,
@@ -349,8 +349,8 @@ test("shows the week in a few words and its days, and adds an activity to the fa
   await expect(page.getByText("5 active days · 2 rest days")).toBeVisible();
   const days = page.getByRole("listitem").filter({ hasText: /(Sun|Mon|Tue|Wed|Thu|Fri|Sat), / });
   await expect(days).toHaveCount(7);
-  await expect(days.nth(0)).toContainText("Sun, active");
-  await expect(days.nth(3)).toContainText("Wed, rest day");
+  await expect(days.nth(0)).toContainText("Mon, active");
+  await expect(days.nth(3)).toContainText("Thu, rest day");
   // The days stand for the API's "Active learning days" line.
   await expect(page.getByText("Active learning days: 5 of 7")).toHaveCount(0);
 

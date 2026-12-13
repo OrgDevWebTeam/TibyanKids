@@ -194,12 +194,12 @@ function ChoiceChip({
   );
 }
 
-/** The month's days as weeks from Sunday, with empty places before the 1st and after the last. */
+/** The month's days as weeks from Monday, with empty places before the 1st and after the last. */
 function monthWeeks(month: CalendarDay): (CalendarDay | undefined)[][] {
   const first = { ...month, day: 1 };
   const length = daysBetween(first, { year: month.year, month: month.month + 1, day: 1 });
   const cells: (CalendarDay | undefined)[] = [
-    ...Array.from({ length: weekdayOf(first) }, () => undefined),
+    ...Array.from({ length: (weekdayOf(first) + 6) % 7 }, () => undefined),
     ...Array.from({ length }, (_, index) => addDays(first, index)),
   ];
   while (cells.length % 7 !== 0) cells.push(undefined);
@@ -414,7 +414,7 @@ function Calendar({
   const tp = t.pick;
   const atFirstMonth = daysBetween(firstOfMonth(now.today), month) <= 0;
   const weekdays = Array.from({ length: 7 }, (_, index) =>
-    addDays({ year: 2026, month: 11, day: 1 }, index),
+    addDays({ year: 2026, month: 11, day: 2 }, index),
   );
   const narrow = new Intl.DateTimeFormat(locale, { timeZone: "UTC", weekday: "narrow" });
   const long = new Intl.DateTimeFormat(locale, { timeZone: "UTC", weekday: "long" });

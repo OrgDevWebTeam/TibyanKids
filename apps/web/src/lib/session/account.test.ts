@@ -1,10 +1,34 @@
 import { describe, expect, it } from "vitest";
 import { type ApiError } from "@/lib/api/client";
-import { toEmailChange, toEmailCodeCheck, toEmailCodeResend } from "./account";
+import { toEmailChange, toEmailCodeCheck, toEmailCodeResend, unverifiedAccount } from "./account";
 
 const failure = (error: ApiError) => ({ ok: false as const, error });
 const refused = (body: Record<string, unknown>) =>
   failure({ kind: "invalid", status: 400, body: { status: "fail", ...body } });
+
+describe("unverifiedAccount", () => {
+  const body = {
+    status: "fail",
+    error: "email_not_verified",
+    token: "t",
+    user: { id: "u1", name: "Amina", role: "parent" },
+  };
+
+  it("gives the account of a log in that waits for the emailed code", () => {
+    const result = failure({ kind: "forbidden", status: 403, code: body.error, body });
+    expect(unverifiedAccount(result)).toEqual({
+      token: "t",
+      account: { userId: "u1", roles: ["parent"], familyId: null },
+      name: "Amina",
+    });
+  });
+
+  it("gives nothing for any other answer", () => {
+    expect(unverifiedAccount(failure({ kind: "unauthorized", status: 401 }))).toBeUndefined();
+    expect(unverifiedAccount(failure({ kind: "forbidden", status: 403, body }))).toBeUndefined();
+    expect(unverifiedAccount({ ok: true, data: body })).toBeUndefined();
+  });
+});
 
 describe("toEmailCodeCheck", () => {
   it("reports a matching code, and an email verified already", () => {

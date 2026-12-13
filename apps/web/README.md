@@ -25,9 +25,9 @@ pnpm --filter @tibyan/web dev
 
 Parents sign up at `/en/sign-up` and log in at `/en/sign-in` (G03, G06). The session lives in
 memory only, so a reload signs out; without a session, private pages send the visitor to log in.
-`/en/dev/session` signs in a test parent in one click.
+`/en/dev/session` signs in a test parent; the first time, it asks for the code the API prints.
 
-A new parent must verify their email before adding a child (FR-AUTH-001). In development the API
+A new parent must verify their email before they can sign in (FR-AUTH-001). In development the API
 prints the 4-digit code in its console; send it as `{ "code": "1234" }` to
 `POST /api/v1/auth/verify-email-code` with the new account's token. A parent who typed the wrong email
 can change it before verifying with `PATCH /api/v1/auth/email`.
@@ -89,7 +89,7 @@ There is no mock: a screen that needs data is added once its API exists.
 | -------------------------- | ------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------- |
 | G06, G03 log in, sign up   | `POST /api/v1/auth/login`, `POST /api/v1/auth/register` | Password recovery (G07): its API does not exist yet. The verification code (G04) is `POST /api/v1/auth/verify-email-code` |
 | G08 profile picker and PIN | `GET /api/v1/children`                                  | Setting the PIN: the API has `PUT /api/v1/children/:id/pin` (BE-06). The parent card, with KAN-60                         |
-| O01 add a child            | `POST /api/v1/children`                                 | The nickname and the profile picture permission. The API refuses a parent whose email is not verified yet                 |
+| O01 add a child            | `POST /api/v1/children`                                 | The nickname and the profile picture permission. An account whose email is not verified cannot sign in                    |
 | P01 dashboard home         | `GET /api/v1/children`, `GET .../missions`              | The weekly summary, insight, teacher messages, Quran progress and growth map                                              |
 | P03 family tasks           | `GET .../missions`, `POST .../missions/:id/observe`     | The time of day and the parent tip of each task                                                                           |
 | Child profile              | `GET /api/v1/children`, `PATCH /api/v1/children/:id`    | The sign-in QR code, child PIN, profile picture, nickname and deleting the profile                                        |

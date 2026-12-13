@@ -78,11 +78,22 @@ export async function login(req, res) {
     return res.status(401).json({ status: "fail", message: "Invalid email or password" });
   }
 
-  res.status(200).json({
-    status: "success",
+  const account = {
     token: signToken(user),
     user: { id: user._id, name: user.name, email: user.email, role: user.role },
-  });
+  };
+  // Only after the right password, so this never tells a stranger who has an account. Until the
+  // email is verified the token opens nothing but the verification routes (authenticate.js): a
+  // parent who closed the page before typing the code can still ask for a new one.
+  if (!user.emailVerifiedAt) {
+    return res.status(403).json({
+      status: "fail",
+      error: "email_not_verified",
+      message: "Verify your email address to sign in",
+      ...account,
+    });
+  }
+  res.status(200).json({ status: "success", ...account });
 }
 
 // Why a code was refused, for a code that was not tried. Wrong codes have their own answer.

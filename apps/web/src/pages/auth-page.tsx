@@ -72,6 +72,7 @@ import {
   logIn,
   register,
   type SignedInAccount,
+  unverifiedAccount,
 } from "@/lib/session/account";
 import { homeOf } from "@/lib/session/area-access";
 import { getSession, signIn } from "@/lib/session/session-store";
@@ -206,6 +207,8 @@ type LoginFormProps = PasswordHandlers & {
   onRememberChange: (remember: boolean) => void;
   onChangeAccount: () => void;
   onSignedIn: (signedIn: SignedInAccount, email: string, button: HTMLElement | null) => void;
+  /** The password is right, but the email still waits for its code; `sent` says a new one is on its way. */
+  onUnverified: (account: SignedInAccount, email: string, sent: boolean) => void;
 };
 
 /** Log in with email and password, or with the password only for a saved account. */
@@ -217,6 +220,7 @@ function LoginForm({
   onRememberChange,
   onChangeAccount,
   onSignedIn,
+  onUnverified,
   onPasswordFocus,
   onPasswordBlur,
 }: LoginFormProps) {
@@ -252,6 +256,12 @@ function LoginForm({
     setState("loading");
     const address = email.trim();
     const result = await logIn(address, password);
+    const unverified = unverifiedAccount(result);
+    if (unverified) {
+      // The code from sign-up has most likely expired (10 minutes), so ask for a new one.
+      const sent = await resendEmailCode(unverified.token);
+      return onUnverified(unverified, address, sent === "sent");
+    }
     if (!result.ok) {
       setState("idle");
       setProblem(result.error.kind === "unauthorized" ? t.wrongCredentials : t.serverError);
@@ -446,8 +456,8 @@ function SignupDetailsForm({
   );
 }
 
-/** The account made by step 2, waiting for its emailed code. */
-type PendingAccount = { token: string; email: string; name: string };
+/** An account waiting for its emailed code: new from step 2, or logging in before it was verified. */
+type PendingAccount = { token: string; email: string; name: string; signedIn: SignedInAccount };
 
 type SignupFormProps = DraftProps &
   PasswordHandlers & {
@@ -488,12 +498,15 @@ function SignupAccountForm({
 
   const errors: Record<SignupField, AuthFieldError | undefined> = {
     email: emailError(email),
-    password: newPasswordError(password),
-    confirm: confirmError(confirm, password),
-    policy: policy ? undefined : "policyRequired",
+    // Once the account exists only its email can change, so only the email is checked.
+    password: account ? undefined : newPasswordError(password),
+    confirm: account ? undefined : confirmError(confirm, password),
+    policy: account || policy ? undefined : "policyRequired",
   };
   const errorText = (field: SignupField, live = false) =>
     display.shows(field, live) && errors[field] ? t.errors[errors[field]!] : undefined;
+  // After a log in there is no sign-up draft to show: only the email.
+  const emailOnly = Boolean(account) && !password;
   // The meter rates a password that meets the rules; while a capital or a symbol is missing, the
   // field's own message says what to add instead.
   const missingKind =
@@ -565,80 +578,86 @@ function SignupAccountForm({
         error={errorText("email")}
         ok={display.isTouched("email") && !errors.email ? t.emailOk : undefined}
       />
-      <AuthField
-        id="signup-password"
-        label={t.password}
-        type="password"
-        value={password}
-        onChange={(value) => {
-          onDraft({ password: value });
-          display.touch("password");
-          onPasswordFocus();
-        }}
-        onFocus={onPasswordFocus}
-        onBlur={(event) => {
-          display.blur("password");
-          onPasswordBlur(event);
-        }}
-        placeholder={t.passwordPlaceholder}
-        autoComplete="new-password"
-        error={errorText("password")}
-        showLabel={t.showPassword}
-        hideLabel={t.hidePassword}
-        extraDescriptionId="signup-strength"
-        disabled={Boolean(account)}
-      >
-        <div id="signup-strength" className="auth-strength" data-level={strength}>
-          {strength > 0 && (
-            <>
-              <span className="auth-bars" aria-hidden="true">
-                <i />
-                <i />
-                <i />
-              </span>
-              <span>
-                {fill(t.strength, { level: t.strengthLevels[String(strength) as "1" | "2" | "3"] })}
-                {strength < 3 && ` · ${t.strengthTip}`}
-              </span>
-            </>
-          )}
-        </div>
-      </AuthField>
-      <AuthField
-        id="signup-confirm"
-        label={t.confirm}
-        type="password"
-        value={confirm}
-        onChange={(value) => {
-          onDraft({ confirm: value });
-          display.touch("confirm");
-          onPasswordFocus();
-        }}
-        onFocus={onPasswordFocus}
-        onBlur={(event) => {
-          display.blur("confirm");
-          onPasswordBlur(event);
-        }}
-        placeholder={t.confirmPlaceholder}
-        autoComplete="new-password"
-        error={errorText("confirm", true)}
-        ok={display.isTouched("confirm") && !errors.confirm ? t.confirmOk : undefined}
-        showLabel={t.showPassword}
-        hideLabel={t.hidePassword}
-        disabled={Boolean(account)}
-      />
-      <AuthCheckbox
-        id="signup-policy"
-        checked={policy}
-        onChange={(checked) => {
-          onDraft({ policy: checked });
-          display.touch("policy");
-        }}
-        error={errorText("policy", true) ?? ""}
-        disabled={Boolean(account)}
-      >
-        {t.policy}
-      </AuthCheckbox>
+      {!emailOnly && (
+        <>
+          <AuthField
+            id="signup-password"
+            label={t.password}
+            type="password"
+            value={password}
+            onChange={(value) => {
+              onDraft({ password: value });
+              display.touch("password");
+              onPasswordFocus();
+            }}
+            onFocus={onPasswordFocus}
+            onBlur={(event) => {
+              display.blur("password");
+              onPasswordBlur(event);
+            }}
+            placeholder={t.passwordPlaceholder}
+            autoComplete="new-password"
+            error={errorText("password")}
+            showLabel={t.showPassword}
+            hideLabel={t.hidePassword}
+            extraDescriptionId="signup-strength"
+            disabled={Boolean(account)}
+          >
+            <div id="signup-strength" className="auth-strength" data-level={strength}>
+              {strength > 0 && (
+                <>
+                  <span className="auth-bars" aria-hidden="true">
+                    <i />
+                    <i />
+                    <i />
+                  </span>
+                  <span>
+                    {fill(t.strength, {
+                      level: t.strengthLevels[String(strength) as "1" | "2" | "3"],
+                    })}
+                    {strength < 3 && ` · ${t.strengthTip}`}
+                  </span>
+                </>
+              )}
+            </div>
+          </AuthField>
+          <AuthField
+            id="signup-confirm"
+            label={t.confirm}
+            type="password"
+            value={confirm}
+            onChange={(value) => {
+              onDraft({ confirm: value });
+              display.touch("confirm");
+              onPasswordFocus();
+            }}
+            onFocus={onPasswordFocus}
+            onBlur={(event) => {
+              display.blur("confirm");
+              onPasswordBlur(event);
+            }}
+            placeholder={t.confirmPlaceholder}
+            autoComplete="new-password"
+            error={errorText("confirm", true)}
+            ok={display.isTouched("confirm") && !errors.confirm ? t.confirmOk : undefined}
+            showLabel={t.showPassword}
+            hideLabel={t.hidePassword}
+            disabled={Boolean(account)}
+          />
+          <AuthCheckbox
+            id="signup-policy"
+            checked={policy}
+            onChange={(checked) => {
+              onDraft({ policy: checked });
+              display.touch("policy");
+            }}
+            error={errorText("policy", true) ?? ""}
+            disabled={Boolean(account)}
+          >
+            {t.policy}
+          </AuthCheckbox>
+        </>
+      )}
       <p className="sr-only" role="alert">
         {fixAlert}
       </p>
@@ -1090,6 +1109,8 @@ export function Component() {
     if (view === "success") return;
     setView(group === "signup" ? "signup" : accounts.length > 0 ? "accounts" : "form");
     setSelected(undefined);
+    // The other side starts afresh; logging in asks for the code again if it is still needed.
+    setPending(undefined);
     const timer = window.setTimeout(
       () =>
         burstAround(
@@ -1187,20 +1208,27 @@ export function Component() {
     celebrate("login", keepSignedIn(signedIn, email, remember), button);
   }
 
-  // Sign up: the account exists once step 2 is sent; the welcome waits for the emailed code.
-  function handleRegistered(signedIn: SignedInAccount, email: string) {
-    const name = keepSignedIn(signedIn, email, true);
-    setPending({ token: signedIn.token, email, name });
-    setCodeUnsent(false);
+  /** Asks for the emailed code. Nobody is signed in until it is checked. */
+  function waitForCode(signedIn: SignedInAccount, email: string, sent: boolean) {
+    const name = signedIn.name?.trim() || nameFromEmail(email);
+    changeDraft({ email });
+    setPending({ token: signedIn.token, email, name, signedIn });
+    setCodeUnsent(!sent);
     setView("signup-code");
   }
 
-  // "Change email", sent: the account keeps its token, the device remembers the new address.
+  // The code was right: now the account is signed in, and remembered as the parent chose.
+  function handleVerified(button: HTMLElement | null) {
+    if (!pending) return;
+    const name = keepSignedIn(pending.signedIn, pending.email, isSignup || remember);
+    celebrate(group, name, button);
+  }
+
+  // "Change email", sent: the account keeps its token, the device forgets the old address.
   function handleEmailChanged(email: string, sent: boolean) {
     if (!pending) return;
     if (email !== pending.email) {
       forgetAccount(pending.email);
-      saveAccount(email, pending.name);
       setAccounts(savedAccounts());
       setPending({ ...pending, email });
     }
@@ -1276,13 +1304,16 @@ export function Component() {
     );
   } else if (view === "signup-account") {
     panel = (
-      <ViewFrame title={t.signupTitle} sub={t.signupStep2}>
+      <ViewFrame
+        title={isSignup ? t.signupTitle : t.changeEmail}
+        sub={isSignup ? t.signupStep2 : undefined}
+      >
         <SignupAccountForm
           t={t}
           draft={draft}
           onDraft={changeDraft}
           account={pending}
-          onRegistered={handleRegistered}
+          onRegistered={(signedIn, email) => waitForCode(signedIn, email, true)}
           onEmailChanged={handleEmailChanged}
           onBack={() => setView(pending ? "signup-code" : "signup")}
           {...passwordHandlers}
@@ -1296,7 +1327,7 @@ export function Component() {
         email={pending.email}
         token={pending.token}
         resendNow={codeUnsent}
-        onVerified={(button) => celebrate("signup", pending.name, button)}
+        onVerified={handleVerified}
         onChangeEmail={() => setView("signup-account")}
         onAnnounce={setAnnouncement}
       />
@@ -1332,6 +1363,7 @@ export function Component() {
           onRememberChange={changeRemember}
           onChangeAccount={() => setView("accounts")}
           onSignedIn={handleLoggedIn}
+          onUnverified={waitForCode}
           {...passwordHandlers}
         />
       </ViewFrame>

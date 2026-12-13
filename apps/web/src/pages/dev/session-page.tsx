@@ -4,7 +4,14 @@ import { useNavigate } from "react-router";
 import { PageTitle } from "@/components/page-title";
 import { type Locale } from "@/i18n/config";
 import { useI18n } from "@/i18n/locale-data";
-import { logIn, register, type SignedInAccount } from "@/lib/session/account";
+import {
+  logIn,
+  register,
+  resendEmailCode,
+  type SignedInAccount,
+  unverifiedAccount,
+  verifyEmailCode,
+} from "@/lib/session/account";
 import { homeOf } from "@/lib/session/area-access";
 import { getSession, signIn, signOut, useSession } from "@/lib/session/session-store";
 import { type ApiResult } from "@/lib/api/client";
@@ -35,6 +42,10 @@ const TEXT: Record<
     idLabel: string;
     idHint: string;
     start: string;
+    codeLabel: string;
+    codeHint: string;
+    codeRefused: string;
+    verify: string;
   }
 > = {
   en: {
@@ -49,6 +60,10 @@ const TEXT: Record<
     idLabel: "Test parent ID",
     idHint: "Letters, digits and dashes. The same ID always opens the same family.",
     start: "Start session",
+    codeLabel: "Email code",
+    codeHint: "A new account needs its 4-digit code once. The API prints it in its console.",
+    codeRefused: "The API refused this code. Start again for a new one.",
+    verify: "Verify and start",
   },
   ar: {
     pageTitle: "جلسة تجريبية",
@@ -62,22 +77,40 @@ const TEXT: Record<
     idLabel: "معرّف ولي الأمر التجريبي",
     idHint: "حروف إنجليزية وأرقام وشرطات. المعرّف نفسه يفتح العائلة نفسها دائمًا.",
     start: "ابدأ الجلسة",
+    codeLabel: "رمز البريد",
+    codeHint: "يحتاج الحساب الجديد إلى رمزه المكوّن من 4 أرقام مرة واحدة. يطبعه الـ API في نافذته.",
+    codeRefused: "رفض الـ API هذا الرمز. ابدأ من جديد لتحصل على رمز آخر.",
+    verify: "تحقّق وابدأ",
   },
 };
 
 const API_COMMAND = "pnpm --filter @tibyan/api dev";
 
-/** Logs the test parent in, and registers it first if the account does not exist yet. */
-async function startTestSession(subject: string): Promise<ApiResult<SignedInAccount>> {
+type TestSession = { account: SignedInAccount; needsCode: boolean };
+
+/**
+ * Logs the test parent in, and registers it first if the account does not exist yet. An account
+ * whose email is not verified needs the code the API prints before it can be used.
+ */
+async function startTestSession(subject: string): Promise<ApiResult<TestSession>> {
   const email = `${subject}@${TEST_EMAIL_DOMAIN}`;
   const loggedIn = await logIn(email, TEST_PASSWORD);
-  if (loggedIn.ok || loggedIn.error.kind !== "unauthorized") return loggedIn;
-  return register({
+  if (loggedIn.ok) return { ok: true, data: { account: loggedIn.data, needsCode: false } };
+  const unverified = unverifiedAccount(loggedIn);
+  if (unverified) {
+    await resendEmailCode(unverified.token);
+    return { ok: true, data: { account: unverified, needsCode: true } };
+  }
+  if (loggedIn.error.kind !== "unauthorized") return loggedIn;
+  const registered = await register({
     name: subject,
     email,
     password: TEST_PASSWORD,
     policyVersion: TEST_POLICY_VERSION,
   });
+  return registered.ok
+    ? { ok: true, data: { account: registered.data, needsCode: true } }
+    : registered;
 }
 
 export function Component() {
@@ -86,8 +119,10 @@ export function Component() {
   const navigate = useNavigate();
   const session = useSession();
   const [subject, setSubject] = useState("dev-parent-1");
-  const [problem, setProblem] = useState<"noApi" | "refused">();
+  const [problem, setProblem] = useState<"noApi" | "refused" | "codeRefused">();
   const [isWorking, setIsWorking] = useState(false);
+  const [waiting, setWaiting] = useState<SignedInAccount>();
+  const [code, setCode] = useState("");
 
   async function handleStart() {
     setIsWorking(true);
@@ -99,7 +134,24 @@ export function Component() {
       setProblem(noAnswer ? "noApi" : "refused");
       return;
     }
-    signIn(result.data.token, result.data.account);
+    if (result.data.needsCode) return setWaiting(result.data.account);
+    open(result.data.account);
+  }
+
+  async function handleCode(account: SignedInAccount) {
+    setIsWorking(true);
+    setProblem(undefined);
+    const checked = await verifyEmailCode(account.token, code.trim());
+    setIsWorking(false);
+    setCode("");
+    if (checked === "verified") return open(account);
+    setProblem("codeRefused");
+    setWaiting(undefined);
+  }
+
+  function open({ token, account }: SignedInAccount) {
+    setWaiting(undefined);
+    signIn(token, account);
     // A test teacher or admin (made by docs/tools) opens their own pages.
     const home = homeOf(getSession());
     void navigate(`/${locale}/${home === "dashboard" ? "profiles" : home}`);
@@ -136,19 +188,32 @@ export function Component() {
           className="flex max-w-md flex-col gap-4"
           onSubmit={(event) => {
             event.preventDefault();
-            void handleStart();
+            void (waiting ? handleCode(waiting) : handleStart());
           }}
         >
-          <TextField
-            id="dev-subject"
-            label={text.idLabel}
-            hint={text.idHint}
-            dir="ltr"
-            value={subject}
-            onChange={(event) => setSubject(event.target.value)}
-          />
+          {waiting && (
+            <TextField
+              id="dev-code"
+              label={text.codeLabel}
+              hint={text.codeHint}
+              dir="ltr"
+              inputMode="numeric"
+              value={code}
+              onChange={(event) => setCode(event.target.value)}
+            />
+          )}
+          {!waiting && (
+            <TextField
+              id="dev-subject"
+              label={text.idLabel}
+              hint={text.idHint}
+              dir="ltr"
+              value={subject}
+              onChange={(event) => setSubject(event.target.value)}
+            />
+          )}
           <Button type="submit" loading={isWorking} className="self-start">
-            {text.start}
+            {waiting ? text.verify : text.start}
           </Button>
         </form>
       )}

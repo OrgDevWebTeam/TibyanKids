@@ -62,7 +62,7 @@ The "Gate" column is the matching number in `docs/SECURITY-GATES.md`. "none" mea
 
 - Passwords are stored only as bcrypt hashes (`src/controllers/authController.js`, cost 10) and are never returned (`select: false` on `passwordHash`).
 - Email verification codes are stored only as keyed hashes, with an expiry and a limit of 5 attempts.
-- Password reset codes are stored the same way, with a key of their own. The code behind a child's QR is 32 random bytes, stored as a SHA-256 hash for 5 minutes. Added after the review.
+- Password reset codes are stored the same way, with a key of their own. The code behind a child's QR is 32 random bytes, stored as a SHA-256 hash for 1 hour. Added after the review.
 - Profile pictures in a bucket are encrypted with AES-256-GCM before they leave the API (`child-photo.md`). Added after the review.
 - Tokens are HS256 JWTs signed with a secret of at least 32 characters (`src/utils/token.js`, `src/config/env.js`).
 - Recordings, when storing is turned on, are encrypted with AES-256-GCM before they are written, under random names, with the key kept apart from the files and the database (`src/utils/audioCipher.js`, `audio-storage.md`). Added after the review.

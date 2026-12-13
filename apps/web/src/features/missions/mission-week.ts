@@ -8,11 +8,10 @@ import { type FamilyMission } from "./missions-api";
 
 /**
  * The first day of a family's week. The API counts its weeks (`?week=`, #167) from the day its
- * WEEK_STARTS_ON names, Sunday by default, so the page does too: the week the parent picks holds
- * exactly the missions the API sends. The design starts on Monday (open question for Ola); change
- * this with WEEK_STARTS_ON.
+ * WEEK_STARTS_ON names, Monday by default as in the design, so the page does too: the week the
+ * parent picks holds exactly the missions the API sends. Change this with WEEK_STARTS_ON.
  */
-export const WEEK_STARTS_ON = 0;
+export const WEEK_STARTS_ON = 1;
 
 /** Midnight of the day `days` after `date`, on the device's calendar. */
 function addDays(date: Date, days: number): Date {

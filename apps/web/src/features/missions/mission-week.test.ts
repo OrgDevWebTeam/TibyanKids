@@ -16,44 +16,44 @@ const mission = (overrides: Partial<FamilyMission>): FamilyMission => ({
 });
 
 describe("weekStart", () => {
-  it("starts the week on Sunday, as the API does by default", () => {
-    expect(dayKey(weekStart(NOW))).toBe("2026-11-22");
-    expect(dayKey(weekStart(new Date(2026, 10, 22, 0, 5)))).toBe("2026-11-22");
-    expect(dayKey(weekStart(new Date(2026, 10, 28, 23, 55)))).toBe("2026-11-22");
+  it("starts the week on Monday, as the API does by default", () => {
+    expect(dayKey(weekStart(NOW))).toBe("2026-11-23");
+    expect(dayKey(weekStart(new Date(2026, 10, 23, 0, 5)))).toBe("2026-11-23");
+    expect(dayKey(weekStart(new Date(2026, 10, 29, 23, 55)))).toBe("2026-11-23");
   });
 
   it("moves by whole weeks, across months and years", () => {
-    expect(dayKey(weekStart(NOW, -1))).toBe("2026-11-15");
-    expect(dayKey(weekStart(NOW, 2))).toBe("2026-12-06");
-    expect(dayKey(weekStart(new Date(2027, 0, 2), -1))).toBe("2026-12-20");
+    expect(dayKey(weekStart(NOW, -1))).toBe("2026-11-16");
+    expect(dayKey(weekStart(NOW, 2))).toBe("2026-12-07");
+    expect(dayKey(weekStart(new Date(2027, 0, 2), -1))).toBe("2026-12-21");
   });
 });
 
 describe("weekDays", () => {
   it("gives the seven days from the first", () => {
     expect(weekDays(weekStart(NOW)).map(dayKey)).toEqual([
-      "2026-11-22",
       "2026-11-23",
       "2026-11-24",
       "2026-11-25",
       "2026-11-26",
       "2026-11-27",
       "2026-11-28",
+      "2026-11-29",
     ]);
   });
 });
 
 describe("weekLabel", () => {
   it("names the week by its number and its days, as the design does", () => {
-    expect(weekLabel("en", "Week {week} · {range}", weekStart(NOW))).toBe("Week 48 · 22–28 Nov");
+    expect(weekLabel("en", "Week {week} · {range}", weekStart(NOW))).toBe("Week 48 · 23–29 Nov");
     expect(weekLabel("ar", "الأسبوع {week} · {range}", weekStart(NOW))).toBe(
-      "الأسبوع 48 · 22–28 نوفمبر",
+      "الأسبوع 48 · 23–29 نوفمبر",
     );
   });
 
   it("names both months when the week crosses one", () => {
     expect(weekLabel("en", "Week {week} · {range}", weekStart(NOW, 1))).toBe(
-      "Week 49 · 29 Nov – 5 Dec",
+      "Week 49 · 30 Nov – 6 Dec",
     );
   });
 });
@@ -73,16 +73,16 @@ describe("weekProgress", () => {
     const days = weekProgress(missions, weekStart(NOW), NOW);
 
     expect(days.map((day) => day.state)).toEqual([
-      "none",
       "done",
       "partial",
       "today",
       "none",
       "none",
       "none",
+      "none",
     ]);
+    expect(days[1]).toMatchObject({ done: 1, total: 2 });
     expect(days[2]).toMatchObject({ done: 1, total: 2 });
-    expect(days[3]).toMatchObject({ done: 1, total: 2 });
   });
 
   it("has no today in another week", () => {
