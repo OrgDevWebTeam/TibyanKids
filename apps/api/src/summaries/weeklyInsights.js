@@ -12,6 +12,7 @@ import { DOMAINS } from "../constants/index.js";
 import { addDays, dayOf } from "./days.js";
 import { weekOf, weekRange, previousWeek } from "./weeks.js";
 import { selectWeeklyRecommendation } from "./weeklyRecommendations.js";
+import { getWeeklyPercentages } from "./weeklyPercentages.js";
 
 export const EVIDENCE_THRESHOLD = {
   minItems: 3,
@@ -213,6 +214,8 @@ export async function generateWeeklyInsight(
   if (!stillActive) return null;
 
   const report = buildWeeklyInsight(evidence);
+
+  report.subjectPercentages = await getWeeklyPercentages(child, period.from, timeZone);
 
   report.recommendedActions = await selectWeeklyRecommendation(child, {
     now,

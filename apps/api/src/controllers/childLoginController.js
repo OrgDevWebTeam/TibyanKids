@@ -1,5 +1,5 @@
 // A child signs in on their own device by scanning a QR on the parent's screen. The QR holds a code
-// that works once, for 5 minutes. The login it gives is the child's own: it reaches only this child
+// that works once, for 1 hour. The login it gives is the child's own: it reaches only this child
 // and only the child's screens (src/utils/childAccess.js).
 import AppError from "../utils/AppError.js";
 import Child from "../Models/Child.js";

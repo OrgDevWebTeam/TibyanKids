@@ -145,3 +145,40 @@ export function summarizeDomain(competencies, states) {
 
   return { ...base, status: "assessed", level, confidence, evidenceCount };
 }
+export function calculateCompetencyPercentage(events) {
+  if (events.length === 0) return null;
+
+  const recent = [...events]
+    .sort((a, b) => new Date(b.occurredAt) - new Date(a.occurredAt))
+    .slice(0, GROWTH_RULES.RECENT_EVIDENCE_LIMIT);
+
+  const totalWeight = recent.reduce((sum, event) => sum + event.weight, 0);
+
+  const weightedScore = recent.reduce(
+    (sum, event) => sum + event.weight * GROWTH_RULES.RESULT_SCORE[event.result],
+    0,
+  );
+
+  const average = totalWeight > 0 ? weightedScore / totalWeight : 0;
+
+  const caps = GROWTH_RULES.MAX_LEVEL_BY_EVIDENCE_COUNT;
+  const cap = caps[Math.min(recent.length, caps.length - 1)];
+
+  return Math.min(average * 5, cap) * 20;
+}
+
+export function calculateDomainPercentage(competencyEvents) {
+  let weightedPercentage = 0;
+  let evidenceCount = 0;
+
+  for (const events of competencyEvents) {
+    const percentage = calculateCompetencyPercentage(events);
+
+    if (percentage === null) continue;
+
+    weightedPercentage += percentage * events.length;
+    evidenceCount += events.length;
+  }
+
+  return evidenceCount > 0 ? weightedPercentage / evidenceCount : null;
+}

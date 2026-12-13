@@ -1,6 +1,6 @@
 import { z } from "zod";
 import { LANGUAGES, USER_NAME_MAX_LENGTH } from "../constants/index.js";
-import { countryCode, oneOf, text } from "./helpers.js";
+import { countryCode, oneOf, text, timeZoneName } from "./helpers.js";
 
 // Deleting the family (BE-13): the parent's password, so an open session cannot delete it.
 // Not trimmed: a password is compared exactly as typed.
@@ -22,6 +22,7 @@ export const familyAccountSchema = z
       .optional(),
     country: countryCode("Country").optional(),
     locale: oneOf("Language", LANGUAGES).optional(),
+    timeZone: timeZoneName("Time zone").optional(),
   })
   .strict()
   .refine(notEmpty, "Send at least one field");

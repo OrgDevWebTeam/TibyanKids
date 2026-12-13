@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { isTimeZone } from "../summaries/days.js";
 
 export const text = (label) =>
   z.string({
@@ -20,6 +21,17 @@ export const whole = (label, min, max) =>
     .int(`${label} must be a whole number`)
     .min(min, `${label} must be between ${min} and ${max}`)
     .max(max, `${label} must be between ${min} and ${max}`);
+
+// A time zone by its IANA name, such as Asia/Amman: what a browser gives with
+// Intl.DateTimeFormat().resolvedOptions().timeZone. An offset such as "+03:00" is refused, because it
+// does not know when the clocks change.
+export const timeZoneName = (label) =>
+  text(label)
+    .max(64, `${label} must be at most 64 characters`)
+    .refine(
+      (value) => (value === "UTC" || /^[A-Za-z_]+\//.test(value)) && isTimeZone(value),
+      `${label} must be a time zone name, for example Asia/Amman`,
+    );
 
 // A country is a two-letter ISO 3166-1 code, for example JO. Capitals are fixed for the caller, so
 // "jo" and " JO " are both saved as "JO". Free text such as "Jordan" is refused. The format is

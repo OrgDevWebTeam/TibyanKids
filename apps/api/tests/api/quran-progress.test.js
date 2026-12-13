@@ -1,0 +1,256 @@
+// The parent's Quran progress tab (SCR-P05, docs/contracts/quran-progress.md)
+import { describe, it, before, after, beforeEach } from "node:test";
+import assert from "node:assert/strict";
+import { randomUUID } from "node:crypto";
+import {
+  startTestApp,
+  stopTestApp,
+  api,
+  registerParent,
+  createChild,
+  makeStaff,
+} from "../helpers/api.js";
+import Child from "../../src/Models/Child.js";
+import QuranAttempt from "../../src/Models/QuranAttempt.js";
+import QuranSession from "../../src/Models/QuranSession.js";
+import TeacherNote from "../../src/Models/TeacherNote.js";
+import { makeSessionNotes } from "../../src/notes/sessionNotes.js";
+
+const MINUTE = 60 * 1000;
+
+describe("Quran progress", () => {
+  let admin;
+  let teacher;
+  let parent;
+  let child;
+  let clock;
+
+  before(async () => {
+    await startTestApp();
+    await TeacherNote.init();
+    admin = await makeStaff("platform_admin");
+  });
+  after(stopTestApp);
+
+  beforeEach(async () => {
+    clock = Date.now() - 24 * 60 * MINUTE;
+    teacher = await makeStaff("teacher");
+    parent = await registerParent();
+    child = await activeChild(parent);
+    await api("/admin/teacher-assignments", {
+      method: "POST",
+      token: admin.token,
+      body: { teacherId: teacher.id, childId: String(child._id) },
+    });
+  });
+
+  async function activeChild(owner) {
+    const made = await createChild(owner.token);
+    await api("/consents", {
+      method: "POST",
+      token: owner.token,
+      body: { childId: made.id, status: "granted", policyVersion: "v1" },
+    });
+    return Child.findById(made.id);
+  }
+
+  const read = (who = parent, c = child) =>
+    api(`/children/${c._id}/quran-progress`, { token: who?.token });
+  const progress = async () => (await read()).json.progress;
+  const surah = async (number) => (await progress()).surahs.find((s) => s.surah === number);
+
+  // One minute later each time, so the order is always clear
+  async function recite(number, ayah, decision = "accepted", c = child) {
+    clock += MINUTE;
+    const createdAt = new Date(clock);
+    const { insertedId } = await QuranAttempt.collection.insertOne({
+      familyId: c.familyId,
+      childId: c._id,
+      clientAttemptId: randomUUID(),
+      surah: number,
+      ayah,
+      level: "beginner",
+      result: { decision, findings: [] },
+      teacherDecision: null,
+      createdAt,
+    });
+    return { attemptId: insertedId, ayah, decision, at: createdAt };
+  }
+  async function session(number, currentAyah, status, tries = []) {
+    clock += MINUTE;
+    await QuranSession.collection.insertOne({
+      familyId: child.familyId,
+      childId: child._id,
+      surah: number,
+      status,
+      currentAyah,
+      startedAt: tries[0]?.at ?? new Date(clock),
+      deadlineAt: new Date(clock + 10 * MINUTE),
+      endedAt: status === "active" ? null : new Date(clock),
+      tries,
+      notesMadeAt: null,
+      createdAt: new Date(clock),
+    });
+    await makeSessionNotes({ percent: 100 });
+  }
+  async function decide(attemptId, body) {
+    const note = await TeacherNote.findOne({ attemptId, status: "open" });
+    const res = await api(`/teacher/notes/${note._id}/decision`, {
+      method: "POST",
+      token: teacher.token,
+      body,
+    });
+    assert.equal(res.status, 200, JSON.stringify(res.json));
+  }
+
+  it("is empty for a child who has not started", async () => {
+    const res = await read();
+    assert.equal(res.status, 200);
+    const { current, surahsMemorized, waitingForTeacher, surahs, reviews } = res.json.progress;
+    assert.deepEqual([current, surahsMemorized, waitingForTeacher, reviews], [null, 0, 0, []]);
+    assert.deepEqual(surahs.map((s) => s.ayat).sort(), [3, 4, 5, 6, 7]);
+    for (const s of surahs) {
+      assert.deepEqual([s.status, s.percent, s.tries, s.memorizedAt], ["not_started", 0, 0, null]);
+      assert.ok(s.name.en && s.name.ar);
+    }
+  });
+
+  it("shows the current surah and ayah, with the percent of the surah", async () => {
+    const tries = [await recite(112, 1), await recite(112, 2, "error"), await recite(112, 2)];
+    await session(112, 3, "active", tries);
+    const { current, surahsMemorized } = await progress();
+    assert.equal(surahsMemorized, 0);
+    assert.ok(current.name.ar);
+    delete current.name;
+    assert.deepEqual(current, { surah: 112, ayah: 3, ayat: 4, ayatMemorized: 2, percent: 50 });
+    const view = await surah(112);
+    assert.deepEqual([view.status, view.tries], ["in_progress", 3]);
+  });
+
+  it("calls a surah memorized when every ayah was right, and keeps it after a mistake", async () => {
+    await recite(108, 1);
+    await recite(108, 2);
+    assert.equal((await surah(108)).percent, 66);
+    const last = await recite(108, 3);
+    await recite(108, 3);
+    await recite(108, 1, "error");
+    const view = await surah(108);
+    assert.deepEqual([view.status, view.percent, view.ayatMemorized], ["memorized", 100, 3]);
+    assert.equal(view.memorizedAt, last.at.toISOString());
+    assert.equal((await progress()).surahsMemorized, 1);
+  });
+
+  it("counts an uncertain ayah only after the teacher says it is right", async () => {
+    const tries = [
+      await recite(108, 1),
+      await recite(108, 2, "uncertain"),
+      await recite(108, 3, "uncertain"),
+    ];
+    await session(108, 3, "completed", tries);
+    let now = await progress();
+    // The accepted ayah is in the quality sample (100%), and is not waiting for the parent
+    assert.equal(await TeacherNote.countDocuments({ childId: child._id, status: "open" }), 3);
+    assert.equal(now.waitingForTeacher, 2);
+    assert.equal(now.current.percent, 33);
+    assert.equal((await surah(108)).waitingForTeacher, 2);
+
+    await decide(tries[1].attemptId, { decision: "correct" });
+    await decide(tries[2].attemptId, {
+      decision: "needs_practice",
+      errors: [{ wordIndex: 1, code: "ERR_TAJ_GHONNA_OMIT" }],
+    });
+    now = await progress();
+    assert.equal(now.waitingForTeacher, 0);
+    assert.equal(now.current.percent, 66);
+    const [second, first] = now.reviews;
+    assert.deepEqual([first.surah, first.ayah, first.decision], [108, 2, "correct"]);
+    assert.deepEqual([second.ayah, second.decision], [3, "needs_practice"]);
+    assert.deepEqual(second.errors, [{ wordIndex: 1, code: "ERR_TAJ_GHONNA_OMIT" }]);
+    assert.ok(second.reviewedAt && second.name.en);
+
+    // The teacher wins over the AI, also for an ayah it accepted
+    await decide(tries[0].attemptId, { decision: "needs_practice" });
+    assert.equal((await progress()).current.percent, 33);
+  });
+
+  it("does not count a recording the teacher could not hear, but shows the review", async () => {
+    const tries = [await recite(114, 1, "uncertain")];
+    await session(114, 2, "incomplete", tries);
+    await decide(tries[0].attemptId, { decision: "poor_audio" });
+    const { reviews, waitingForTeacher } = await progress();
+    assert.deepEqual([reviews[0].decision, waitingForTeacher], ["poor_audio", 0]);
+    assert.equal((await surah(114)).tries, 0);
+  });
+
+  it("leaves out the note of a session that ran out of time", async () => {
+    await session(112, 2, "incomplete", [await recite(112, 1, "error")]);
+    const note = await TeacherNote.findOne({ childId: child._id, source: "incomplete_session" });
+    assert.ok(note);
+    await api(`/teacher/notes/${note._id}/decision`, {
+      method: "POST",
+      token: teacher.token,
+      body: { decision: "noted" },
+    });
+    const { reviews, waitingForTeacher } = await progress();
+    assert.deepEqual([reviews, waitingForTeacher], [[], 0]);
+  });
+
+  it("follows the newest: an attempt after the last session, then the next session", async () => {
+    await session(112, 2, "incomplete", [await recite(112, 1)]);
+    const place = async () => {
+      const { current } = await progress();
+      return [current.surah, current.ayah];
+    };
+    assert.deepEqual(await place(), [112, 2]);
+    await recite(113, 1);
+    assert.deepEqual(await place(), [113, 2]);
+    await recite(113, 2, "error");
+    assert.deepEqual(await place(), [113, 2]);
+    await recite(113, 5);
+    assert.deepEqual(await place(), [113, 5]); // the last ayah
+    await session(1, 1, "active");
+    assert.deepEqual(await place(), [1, 1]);
+  });
+
+  it("gives at most 20 reviews, newest first", async () => {
+    const day = (n) => new Date(Date.UTC(2026, 10, n));
+    await TeacherNote.collection.insertMany(
+      Array.from({ length: 22 }, (_, i) => ({
+        familyId: child.familyId,
+        childId: child._id,
+        sessionId: new Child()._id,
+        source: "uncertain_ayah",
+        surah: 112,
+        ayah: 1,
+        attemptId: new Child()._id,
+        status: "closed",
+        decision: "correct",
+        errors: [],
+        decidedAt: day(i + 1),
+      })),
+    );
+    const { reviews } = await progress();
+    assert.equal(reviews.length, 20);
+    assert.equal(reviews[0].reviewedAt, day(22).toISOString());
+  });
+
+  it("is only for the child's own parent, and never mixes children", async () => {
+    const other = await registerParent();
+    const sibling = await activeChild(parent);
+    await recite(112, 1, "accepted", sibling);
+    assert.equal((await progress()).current, null);
+    assert.equal((await read(other)).status, 404);
+    assert.equal((await read(teacher)).status, 403);
+    assert.equal((await read(admin)).status, 403);
+    assert.equal((await read(null)).status, 401);
+    assert.equal((await api("/children/nope/quran-progress", { token: parent.token })).status, 400);
+  });
+
+  it("gives no ids of recordings, sessions or the teacher", async () => {
+    const tries = [await recite(108, 1, "uncertain")];
+    await session(108, 2, "incomplete", tries);
+    await decide(tries[0].attemptId, { decision: "correct" });
+    const text = JSON.stringify(await progress());
+    assert.ok(!/[0-9a-f]{24}/.test(text), text);
+  });
+});

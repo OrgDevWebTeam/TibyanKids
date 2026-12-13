@@ -2,7 +2,7 @@ import { test, expect, type Page } from "@playwright/test";
 
 // Family Tasks' week switcher (#167) with synthetic data: the API answers are mocked, so this
 // week, last week and an empty week can be shown without a real child. The clock is fixed on
-// Wednesday 25 Nov 2026 in Amman, so this week (from Sunday, as the API counts) is 22–28 Nov.
+// Wednesday 25 Nov 2026 in Amman, so this week (from Monday, as the API counts) is 23–29 Nov.
 // Calls the test does not answer get a 404, which every page shows as an error of its own.
 
 test.use({ timezoneId: "Asia/Amman" });
@@ -80,7 +80,7 @@ async function mockParent(page: Page) {
       if (route.request().resourceType() === "fetch") weeks.push(week);
       let tasks: unknown[] = [];
       if (week === null) tasks = THIS_WEEK;
-      else if (week === "2026-11-15") tasks = LAST_WEEK;
+      else if (week === "2026-11-16") tasks = LAST_WEEK;
       return route.fulfill({ json: { status: "success", count: tasks.length, tasks } });
     }
     return route.fulfill({ status: 404, json: { message: "Not found" } });
@@ -114,7 +114,7 @@ test("shows this week's days, goes back a week at a time and stops at this week"
   const main = page.getByRole("main");
   // The week the switcher names, read out when it changes.
   const label = main.locator("header [aria-live]");
-  await expect(label).toHaveText("Week 48 · 22–28 Nov");
+  await expect(label).toHaveText("Week 48 · 23–29 Nov");
   const previous = main.getByRole("button", { name: "Previous week" });
   const next = main.getByRole("button", { name: "Next week" });
   await expect(next).toBeDisabled();
@@ -122,37 +122,37 @@ test("shows this week's days, goes back a week at a time and stops at this week"
   // This week: each day says how its missions went.
   const card = main.getByRole("region", { name: "This week" });
   await expect(card.getByRole("listitem")).toHaveText([
-    "–SSunday: no tasks",
     "MMonday: all done",
     "1/2TTuesday: 1 of 2 done",
     "1/2WWednesday: 1 of 2 done",
     "–TThursday: no tasks",
     "–FFriday: no tasks",
     "–SSaturday: no tasks",
+    "–SSunday: no tasks",
   ]);
   await expect(main.getByText("Share your snack with someone at home")).toBeVisible();
 
   // Last week: its own missions, asked by its first day.
   await previous.click();
-  await expect(label).toHaveText("Week 47 · 15–21 Nov");
+  await expect(label).toHaveText("Week 47 · 16–22 Nov");
   await expect(main.getByText("Help carry the shopping bags")).toBeVisible();
   await expect(main.getByText("Tidy the toys after playing")).toBeVisible();
   await expect(main.getByText("Share your snack with someone at home")).toHaveCount(0);
-  await expect(main.getByRole("region", { name: "Week 47 · 15–21 Nov" })).toBeVisible();
+  await expect(main.getByRole("region", { name: "Week 47 · 16–22 Nov" })).toBeVisible();
   await expect(next).toBeEnabled();
 
   // A week without missions.
   await previous.click();
-  await expect(label).toHaveText("Week 46 · 8–14 Nov");
+  await expect(label).toHaveText("Week 46 · 9–15 Nov");
   await expect(main.getByRole("heading", { name: "No family tasks this week" })).toBeVisible();
 
   // Back to this week, where Next stops.
   await next.click();
   await next.click();
-  await expect(label).toHaveText("Week 48 · 22–28 Nov");
+  await expect(label).toHaveText("Week 48 · 23–29 Nov");
   await expect(next).toBeDisabled();
   // Development mode may ask twice, so only which weeks were asked counts.
-  expect(new Set(weeks)).toEqual(new Set([null, "2026-11-15", "2026-11-08"]));
+  expect(new Set(weeks)).toEqual(new Set([null, "2026-11-16", "2026-11-09"]));
 });
 
 test("names the week in Arabic", async ({ page }) => {
@@ -161,8 +161,8 @@ test("names the week in Arabic", async ({ page }) => {
 
   const main = page.getByRole("main");
   const label = main.locator("header [aria-live]");
-  await expect(label).toHaveText("الأسبوع 48 · 22–28 نوفمبر");
+  await expect(label).toHaveText("الأسبوع 48 · 23–29 نوفمبر");
   await expect(main.getByRole("region", { name: "هذا الأسبوع" })).toBeVisible();
   await main.getByRole("button", { name: "الأسبوع السابق" }).click();
-  await expect(label).toHaveText("الأسبوع 47 · 15–21 نوفمبر");
+  await expect(label).toHaveText("الأسبوع 47 · 16–22 نوفمبر");
 });

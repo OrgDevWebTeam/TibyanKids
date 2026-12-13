@@ -1,3 +1,4 @@
+import { rewardJustNow } from "../rewards/rewardService.js";
 import { invalidInput } from "../middlewares/validate.js";
 import {
   completeStory,
@@ -101,5 +102,6 @@ export async function completeChildStory(req, res) {
       completedAt: progress.completedAt,
     },
     task,
+    reward: await rewardJustNow(child),
   });
 }

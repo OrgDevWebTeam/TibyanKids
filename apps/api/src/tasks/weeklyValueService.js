@@ -1,0 +1,47 @@
+import WeeklyValue from "../Models/WeeklyValue.js";
+import TaskAssignment from "../Models/TaskAssignment.js";
+import config from "../config/env.js";
+import { dayOf } from "../summaries/days.js";
+import { weekOf, weekRange } from "../summaries/weeks.js";
+
+export async function getWeeklyValue(child, week) {
+  const now = new Date();
+
+  const period = weekOf(week ?? dayOf(now, config.familyTimeZone));
+
+  const value = await WeeklyValue.findOne({
+    week: period.from,
+  }).lean();
+
+  if (!value) return null;
+
+  const range = weekRange(period.from);
+
+  const assignments = await TaskAssignment.find({
+    childId: child._id,
+    familyId: child.familyId,
+    taskId: { $in: value.taskIds },
+    assignedAt: {
+      $gte: range.from,
+      $lt: range.to,
+      $lte: now,
+    },
+  })
+    .select("taskId completedAt")
+    .lean();
+
+  const assigned = new Set(assignments.map((item) => String(item.taskId)));
+
+  const completed = new Set(
+    assignments
+      .filter((item) => item.completedAt && item.completedAt < range.to && item.completedAt <= now)
+      .map((item) => String(item.taskId)),
+  );
+
+  return {
+    week: period.from,
+    name: value.name,
+    totalTasks: assigned.size,
+    completedTasks: completed.size,
+  };
+}

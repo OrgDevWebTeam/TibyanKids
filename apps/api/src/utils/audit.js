@@ -11,6 +11,7 @@ export const AUDIT_ACTIONS = Object.freeze([
   "account.password_reset",
   "content.created",
   "content.updated",
+  "weekly_value.updated",
   "content.version_created",
   "content.published",
   "content.archived",

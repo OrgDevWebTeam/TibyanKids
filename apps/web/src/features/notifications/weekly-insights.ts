@@ -18,7 +18,7 @@ export type WeeklyInsight = {
   /** The week in a few words ("A Week of Consistent Learning") and a sentence about the child. */
   summaryTitle: Words | null;
   summary: Words | null;
-  /** The week's seven days, Sunday first, and whether the child learned on each; null in older reports. */
+  /** The week's seven days, Monday first, and whether the child learned on each; null in older reports. */
   dailyActivity: DayActivity[] | null;
   progress: Words[];
   consistency: Words[];

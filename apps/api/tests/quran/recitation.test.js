@@ -52,7 +52,12 @@ const fakeAiClient = {
 };
 
 async function makeParent(email) {
-  const parent = await User.create({ email, passwordHash: "not-used", role: "parent" });
+  const parent = await User.create({
+    email,
+    passwordHash: "not-used",
+    role: "parent",
+    emailVerifiedAt: new Date(),
+  });
   const family = await Family.create({ name: `${email} family`, parentId: parent._id });
   return { token: signToken(parent), parent, family };
 }

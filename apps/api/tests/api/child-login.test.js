@@ -53,7 +53,7 @@ describe("child login by QR", () => {
     const qr = await makeQr(family);
     assert.equal(qr.status, 201);
     const minutes = (new Date(qr.json.expiresAt) - Date.now()) / 60_000;
-    assert.ok(minutes > 4.5 && minutes <= 5);
+    assert.ok(minutes > 59.5 && minutes <= 60);
 
     const res = await scan(qr.json.code);
     assert.equal(res.status, 200);
@@ -159,6 +159,7 @@ describe("child login by QR", () => {
       ["POST", `/children/${id}/bookings`, {}],
       ["POST", `/children/${id}/group-sessions/${SOME_ID}/enroll`],
       ["GET", `/children/${id}/summaries`],
+      ["GET", `/children/${id}/quran-progress`],
       ["GET", `/children/${id}/insights/weekly`],
       ["GET", "/families/me"],
       ["GET", "/families/me/export"],
@@ -187,6 +188,7 @@ describe("child login by QR", () => {
     const open = [
       "GET /:id",
       "GET /:id/growth",
+      "GET /:id/rewards",
       "GET /:id/tasks",
       "POST /:id/tasks/:assignmentId/reflect",
       "POST /:id/stories/:storyId/complete",

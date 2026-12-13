@@ -257,7 +257,10 @@ describe("the teacher side (BE-08)", () => {
     });
 
     it("the parent cancels a lesson, and the time is free again", async () => {
-      const { booking } = (await book({})).json;
+      // Two days away, so it is in time whatever day the tests run (24 hours, lesson-cancel.test.js)
+      const weekday = (new Date().getUTCDay() + 2) % 7;
+      await setHours([{ weekday, start: "15:00", end: "18:00" }]);
+      const { booking } = (await book({ weekday })).json;
       const cancel = (owner) =>
         api(`/children/${child.id}/bookings/${booking.id}/cancel`, {
           method: "PATCH",
@@ -273,7 +276,7 @@ describe("the teacher side (BE-08)", () => {
       assert.equal(through.status, 404);
       assert.equal((await cancel(parent)).status, 200);
       assert.equal((await cancel(parent)).status, 404);
-      assert.equal((await book({})).status, 201);
+      assert.equal((await book({ weekday })).status, 201);
     });
   });
 

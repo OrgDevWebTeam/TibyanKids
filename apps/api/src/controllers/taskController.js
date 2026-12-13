@@ -1,6 +1,8 @@
+import { getWeeklyValue } from "../tasks/weeklyValueService.js";
 import Child from "../Models/Child.js";
 import TaskAssignment from "../Models/TaskAssignment.js";
 import { invalidInput } from "../middlewares/validate.js";
+import { rewardJustNow } from "../rewards/rewardService.js";
 import { listTasks, observeTask, reflectOnTask } from "../tasks/taskService.js";
 import AppError from "../utils/AppError.js";
 import { auditIfOtherFamily } from "../utils/auditCrossFamily.js";
@@ -53,12 +55,21 @@ async function childOfAssignment(req) {
 }
 
 async function sendTasks(res, child, week) {
-  const tasks = await listTasks(child, { week });
-  res.json({ status: "success", count: tasks.length, tasks });
+  const [tasks, weeklyValue] = await Promise.all([
+    listTasks(child, { week }),
+    getWeeklyValue(child, week),
+  ]);
+
+  res.json({
+    status: "success",
+    count: tasks.length,
+    tasks,
+    weeklyValue,
+  });
 }
 
 // 201 for a new observation, 200 when the same clientObservationId was already saved
-function sendObservation(res, { observation, evidence, duplicate }) {
+async function sendObservation(res, child, { observation, evidence, duplicate }) {
   res.status(duplicate ? 200 : 201).json({
     status: "success",
     duplicate,
@@ -70,6 +81,7 @@ function sendObservation(res, { observation, evidence, duplicate }) {
       createdAt: observation.createdAt,
     },
     evidenceRecorded: evidence.length,
+    reward: await rewardJustNow(child),
   });
 }
 
@@ -113,7 +125,7 @@ export async function listChildTasks(req, res) {
 
 export async function observeChildTask(req, res) {
   const child = await childOfUrl(req);
-  sendObservation(res, await observeTask(observationInput(req, child)));
+  await sendObservation(res, child, await observeTask(observationInput(req, child)));
 }
 
 export async function reflectChildTask(req, res) {
@@ -131,7 +143,7 @@ export async function listFamilyTasks(req, res) {
 
 export async function observeTaskById(req, res) {
   const child = await childOfAssignment(req);
-  sendObservation(res, await observeTask(observationInput(req, child)));
+  await sendObservation(res, child, await observeTask(observationInput(req, child)));
 }
 
 export async function reflectTaskById(req, res) {

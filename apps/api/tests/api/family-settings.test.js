@@ -38,6 +38,7 @@ describe("the parent's settings", () => {
         emailVerified: true,
         country: null,
         locale: "ar",
+        timeZone: null,
         passwordChangedAt: null,
         notifications: SWITCHES,
       });
@@ -67,6 +68,31 @@ describe("the parent's settings", () => {
       const third = await save({ locale: "ar" }, parent);
       assert.deepEqual(third.json.account, { ...second.json.account, locale: "ar" });
       assert.deepEqual(await accountOf(parent), third.json.account);
+    });
+
+    it("saves the time zone by its name, and keeps the rest", async () => {
+      const parent = await registerParent();
+      const first = (await save({ locale: "en", timeZone: "Europe/London" }, parent)).json.account;
+      assert.deepEqual([first.locale, first.timeZone], ["en", "Europe/London"]);
+      for (const timeZone of ["America/Argentina/Buenos_Aires", "UTC"]) {
+        const res = await save({ timeZone }, parent);
+        assert.deepEqual(res.json.account, { ...first, timeZone });
+      }
+      const bad = [
+        "",
+        "Amman",
+        "+03:00",
+        "GMT+3",
+        "Asia/Nowhere",
+        " Asia/Amman",
+        null,
+        3,
+        { $ne: 1 },
+      ];
+      for (const timeZone of [...bad, `Asia/${"x".repeat(80)}`]) {
+        assert.equal((await save({ timeZone }, parent)).status, 400, JSON.stringify(timeZone));
+      }
+      assert.equal((await accountOf(parent)).timeZone, "UTC");
     });
 
     it("saves the user and the family together, or neither", async (t) => {

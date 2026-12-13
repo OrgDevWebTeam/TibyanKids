@@ -9,6 +9,40 @@ const lineSchema = new mongoose.Schema(
   { _id: false },
 );
 
+const subjectPercentageSchema = new mongoose.Schema(
+  {
+    domain: {
+      type: String,
+      enum: ["character", "arabic", "future_skills", "faith"],
+      required: true,
+    },
+    percentage: {
+      type: Number,
+      min: 0,
+      max: 100,
+      default: null,
+    },
+    previousPercentage: {
+      type: Number,
+      min: 0,
+      max: 100,
+      default: null,
+    },
+    change: {
+      type: Number,
+      min: -100,
+      max: 100,
+      default: null,
+    },
+    trend: {
+      type: String,
+      enum: ["improved", "declined", "steady", null],
+      default: null,
+    },
+  },
+  { _id: false },
+);
+
 const weeklyInsightSchema = new mongoose.Schema(
   {
     familyId: {
@@ -43,6 +77,11 @@ const weeklyInsightSchema = new mongoose.Schema(
       type: String,
       required: true,
       immutable: true,
+    },
+
+    subjectPercentages: {
+      type: [subjectPercentageSchema],
+      default: undefined,
     },
 
     evidenceStatus: {

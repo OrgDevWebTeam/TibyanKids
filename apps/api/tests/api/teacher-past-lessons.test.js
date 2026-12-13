@@ -151,6 +151,16 @@ describe("the teacher's past lessons", () => {
     assert.deepEqual(before.joined, { teacher: false, child: false });
   });
 
+  it("leaves out a lesson that was cancelled on its own", async () => {
+    const date = addDays(yesterday, -7);
+    const skip = { date, by: "teacher", at: new Date() };
+    await Booking.collection.updateOne({ _id: oid(booking.id) }, { $set: { skipped: [skip] } });
+    assert.deepEqual(
+      (await past()).json.lessons.map((lesson) => lesson.date),
+      [yesterday, addDays(yesterday, -14)],
+    );
+  });
+
   it("keeps the lessons of a cancelled booking that happened before the cancel", async () => {
     const cancel = await api(`/teacher/bookings/${booking.id}/cancel`, {
       method: "PATCH",

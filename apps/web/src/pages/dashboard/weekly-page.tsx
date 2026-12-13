@@ -327,7 +327,7 @@ function dayCounts(
 }
 
 /**
- * The week's days, Sunday first: a 36px circle each, a check on success/tint when the child
+ * The week's days, Monday first: a 36px circle each, a check on success/tint when the child
  * learned that day, a dash on secondary for a rest day, and the day's short name below.
  */
 function WeekDays({ days }: { days: DayActivity[] }) {

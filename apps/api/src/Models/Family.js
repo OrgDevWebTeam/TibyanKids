@@ -1,5 +1,6 @@
 import mongoose from "mongoose";
 import { LANGUAGES } from "../constants/index.js";
+import { isTimeZone } from "../summaries/days.js";
 
 const familySchema = new mongoose.Schema(
   {
@@ -13,6 +14,17 @@ const familySchema = new mongoose.Schema(
     },
 
     locale: { type: String, enum: LANGUAGES, default: "ar" },
+
+    // Where the family lives, such as "Europe/London". null: never chosen (src/utils/familyZone.js)
+    timeZone: {
+      type: String,
+      maxlength: 64,
+      default: null,
+      validate: {
+        validator: (value) => value === null || isTimeZone(value),
+        message: "Unknown time zone",
+      },
+    },
 
     status: { type: String, enum: ["active", "suspended"], default: "active" },
   },
