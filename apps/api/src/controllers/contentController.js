@@ -1,6 +1,7 @@
 import mongoose from "mongoose";
 import Competency from "../Models/Competency.js";
 import Content from "../Models/Content.js";
+import User from "../Models/User.js";
 import { eligibleForChild } from "../tasks/contentLinking.js";
 import AppError from "../utils/AppError.js";
 import { recordAudit } from "../utils/audit.js";
@@ -57,13 +58,37 @@ function readContent(user, keyParts, load) {
   return publishedContentCache.getOrLoad(JSON.stringify(keyParts), load);
 }
 
+// What the content team gets: the content, with the name of the person who edited it last.
+// updatedBy is null when nobody is known (older content, or an account that no longer exists).
+async function teamView(contents) {
+  const editorIds = contents.map((content) => content.updatedBy).filter(Boolean);
+  const editors = await User.find({ _id: { $in: editorIds } })
+    .select("name")
+    .lean();
+  const byId = new Map(editors.map((editor) => [String(editor._id), editor]));
+
+  return contents.map((content) => {
+    const editor = byId.get(String(content.updatedBy));
+    return {
+      ...content.toJSON(),
+      updatedBy: editor ? { id: editor._id, name: editor.name } : null,
+    };
+  });
+}
+
+const teamViewOne = async (content) => (await teamView([content]))[0];
+
+// Families and teachers read published content, but never who on the team edited it
+const HIDDEN_FROM_READERS = "-updatedBy";
+
 export async function listContent(req, res) {
   const { page, limit, status, childId, ...filters } = listContentQuery.parse(req.query);
   const child = await childForRequest(req, childId);
 
   const filter = { ...filters };
+  const isTeam = CAN_SEE_ALL.includes(req.user.role);
 
-  if (CAN_SEE_ALL.includes(req.user.role)) {
+  if (isTeam) {
     if (status) filter.status = status;
   } else {
     filter.status = "published";
@@ -80,6 +105,7 @@ export async function listContent(req, res) {
   const { items, total } = await readContent(req.user, ["list", filter, page, limit], async () => {
     const [found, count] = await Promise.all([
       Content.find(filter)
+        .select(isTeam ? "" : HIDDEN_FROM_READERS)
         .sort({ createdAt: -1 })
         .skip((page - 1) * limit)
         .limit(limit),
@@ -93,26 +119,26 @@ export async function listContent(req, res) {
     total,
     page,
     pages: Math.ceil(total / limit),
-    items,
+    items: isTeam ? await teamView(items) : items,
   });
 }
 
 export async function getContent(req, res) {
   const { childId } = contentChildQuery.parse(req.query);
   const child = await childForRequest(req, childId);
+  const isTeam = CAN_SEE_ALL.includes(req.user.role);
   const content = await readContent(req.user, ["one", req.params.id], () =>
-    Content.findById(req.params.id),
+    Content.findById(req.params.id).select(isTeam ? "" : HIDDEN_FROM_READERS),
   );
 
-  const visible =
-    content && (content.status === "published" || CAN_SEE_ALL.includes(req.user.role));
+  const visible = content && (content.status === "published" || isTeam);
 
   // For a child, the same answer as content that does not exist
   if (!visible || (child && !eligibleForChild(content, child))) {
     throw new AppError(404, "Content not found");
   }
 
-  res.json({ status: "success", content });
+  res.json({ status: "success", content: isTeam ? await teamViewOne(content) : content });
 }
 
 export async function createContent(req, res) {
@@ -121,9 +147,12 @@ export async function createContent(req, res) {
   }
 
   const content = await inTransaction(async (session) => {
-    const [created] = await Content.create([{ ...req.body, createdBy: req.user._id }], {
-      session,
-    });
+    const [created] = await Content.create(
+      [{ ...req.body, createdBy: req.user._id, updatedBy: req.user._id }],
+      {
+        session,
+      },
+    );
     await recordAudit({
       actor: req.user,
       action: "content.created",
@@ -133,7 +162,7 @@ export async function createContent(req, res) {
     return created;
   });
 
-  res.status(201).json({ status: "success", content });
+  res.status(201).json({ status: "success", content: await teamViewOne(content) });
 }
 
 export async function updateContent(req, res) {
@@ -153,6 +182,7 @@ export async function updateContent(req, res) {
     }
 
     found.set(req.body);
+    found.updatedBy = req.user._id;
     await found.save({ session });
 
     // Only the names of the changed fields are logged, never their content
@@ -166,7 +196,7 @@ export async function updateContent(req, res) {
     return found;
   });
 
-  res.json({ status: "success", content });
+  res.json({ status: "success", content: await teamViewOne(content) });
 }
 
 // Published content is never edited. A new draft version is made from it instead (FR-CMS-001).
@@ -211,6 +241,7 @@ export async function createContentVersion(req, res) {
           rootId,
           previousVersion: source._id,
           createdBy: req.user._id,
+          updatedBy: req.user._id,
         },
       ],
       { session },
@@ -225,7 +256,7 @@ export async function createContentVersion(req, res) {
     return created;
   });
 
-  res.status(201).json({ status: "success", content });
+  res.status(201).json({ status: "success", content: await teamViewOne(content) });
 }
 
 export async function listContentVersions(req, res) {
@@ -238,7 +269,12 @@ export async function listContentVersions(req, res) {
   const rootId = content.rootId ?? content._id;
   const versions = await Content.find(lineageFilter(rootId)).sort({ version: 1 });
 
-  res.json({ status: "success", rootId, count: versions.length, versions });
+  res.json({
+    status: "success",
+    rootId,
+    count: versions.length,
+    versions: await teamView(versions),
+  });
 }
 
 export async function submitForReview(req, res) {
@@ -256,7 +292,7 @@ export async function submitForReview(req, res) {
   content.reviewRequired = true;
   await content.save();
 
-  res.json({ status: "success", content });
+  res.json({ status: "success", content: await teamViewOne(content) });
 }
 
 export async function approveContent(req, res) {
@@ -290,7 +326,7 @@ export async function approveContent(req, res) {
   content.approvedAt = new Date();
   await content.save();
 
-  res.json({ status: "success", content });
+  res.json({ status: "success", content: await teamViewOne(content) });
 }
 
 export async function publishContent(req, res) {
@@ -352,5 +388,5 @@ export async function publishContent(req, res) {
   // After the transaction: what readers may see has changed
   publishedContentCache.clear();
 
-  res.json({ status: "success", content });
+  res.json({ status: "success", content: await teamViewOne(content) });
 }

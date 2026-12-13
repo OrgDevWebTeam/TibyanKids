@@ -66,6 +66,9 @@ const contentSchema = new mongoose.Schema(
       required: true,
       immutable: true,
     },
+
+    // Who last edited it. Only the content team may see it. Content from before this field has none.
+    updatedBy: { type: mongoose.Schema.Types.ObjectId, ref: "User" },
   },
   { timestamps: true },
 );
