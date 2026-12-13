@@ -917,6 +917,21 @@
     "summary": "Summary",
     "progress": "Progress",
     "progressHint": "Compared with last week",
+    "rhythm": {
+      "one": "A gentle rhythm — about {count} minute a day. Rest days are healthy.",
+      "two": "A gentle rhythm — about {count} minutes a day. Rest days are healthy.",
+      "few": "A gentle rhythm — about {count} minutes a day. Rest days are healthy.",
+      "many": "A gentle rhythm — about {count} minutes a day. Rest days are healthy.",
+      "other": "A gentle rhythm — about {count} minutes a day. Rest days are healthy."
+    },
+    "actionMinutes": {
+      "one": "{count} min",
+      "two": "{count} min",
+      "few": "{count} min",
+      "many": "{count} min",
+      "other": "{count} min"
+    },
+    "quran": "Quran",
     "consistency": "Consistency",
     "reinforcement": "Needs reinforcement",
     "reinforcementHint": "Small, playful practice works best",

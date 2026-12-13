@@ -25,13 +25,23 @@ export type WeeklyInsight = {
   progress: Words[];
   consistency: Words[];
   reinforcement: Words[];
-  /** Something to do together, with the activity it points to. */
-  recommendedActions: (Words & { contentId: string })[];
+  /** About how many minutes a day, over the days with learning (#173); null when there were none. */
+  averageMinutes: number | null;
+  /** Something to do together, with the activity it points to, its minutes and its domain. */
+  recommendedActions: RecommendedAction[];
   /** The "limited evidence" note, or null. */
   message: Words | null;
 };
 
 export type DayActivity = { date: string; active: boolean };
+
+export type RecommendedAction = Words & {
+  contentId: string;
+  /** The activity's minutes, or null when the API does not know them. */
+  minutes: number | null;
+  /** faith, quran, arabic, character or future_skills, or null. */
+  domain: string | null;
+};
 
 export type SubjectPercentage = {
   domain: string;
@@ -50,14 +60,33 @@ export type InsightWeek = {
 
 type ApiInsight = Omit<
   WeeklyInsight,
-  "recommendedActions" | "summaryTitle" | "summary" | "dailyActivity" | "subjectPercentages"
+  | "recommendedActions"
+  | "summaryTitle"
+  | "summary"
+  | "dailyActivity"
+  | "subjectPercentages"
+  | "averageMinutes"
 > & {
   summaryTitle?: Words | null;
   summary?: Words | null;
   dailyActivity?: DayActivity[] | null;
   subjectPercentages?: (SubjectPercentage & { previousPercentage?: number | null })[] | null;
-  recommendedActions: (Words & { contentId: string; reasonRule?: string; rulesVersion?: string })[];
+  learningTime?: { averageMinutes?: number | null; learningDays?: number | null } | null;
+  recommendedActions: (Words & {
+    contentId: string;
+    minutes?: number | null;
+    domain?: string | null;
+    reasonRule?: string;
+    rulesVersion?: string;
+  })[];
 };
+
+/** A whole number of minutes above 0, or null. */
+function minutesOrNull(value: number | null | undefined): number | null {
+  if (value === null || value === undefined || !Number.isFinite(value)) return null;
+  const minutes = Math.round(value);
+  return minutes > 0 ? minutes : null;
+}
 
 const base = (childId: string) => `/api/v1/children/${encodeURIComponent(childId)}/insights/weekly`;
 
@@ -99,11 +128,18 @@ export async function getWeeklyInsight(
       progress,
       consistency,
       reinforcement,
-      recommendedActions: insight.recommendedActions.map(({ en, ar, contentId }) => ({
-        en,
-        ar,
-        contentId,
-      })),
+      averageMinutes: insight.learningTime?.learningDays
+        ? minutesOrNull(insight.learningTime.averageMinutes)
+        : null,
+      recommendedActions: insight.recommendedActions.map(
+        ({ en, ar, contentId, minutes, domain }) => ({
+          en,
+          ar,
+          contentId,
+          minutes: minutesOrNull(minutes),
+          domain: domain ?? null,
+        }),
+      ),
       message,
     },
   };

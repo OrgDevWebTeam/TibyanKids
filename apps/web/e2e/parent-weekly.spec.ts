@@ -417,3 +417,38 @@ test("draws the domain bars in Arabic", async ({ page }) => {
   await expect(progress.getByRole("meter")).toHaveCount(4);
   await expect(progress.getByText("ثابت")).toBeVisible();
 });
+
+/** A report from #173: about how many minutes a day, and each activity's minutes and domain. */
+const WITH_MINUTES = {
+  ...SUMMARISED,
+  learningTime: { totalMinutes: 90, learningDays: 5, averageMinutes: 18, days: [] },
+  recommendedActions: SUMMARISED.recommendedActions.map((action, index) =>
+    index === 0
+      ? { ...action, minutes: 5, domain: "arabic" }
+      : { ...action, minutes: null, domain: null },
+  ),
+};
+
+test("says about how many minutes a day, and each activity's minutes and domain", async ({
+  page,
+}) => {
+  await mockParent(page, { [LAST_WEEK.from]: report(WITH_MINUTES) });
+  await openWeekly(page);
+
+  await expect(
+    page.getByText("A gentle rhythm — about 18 minutes a day. Rest days are healthy."),
+  ).toBeVisible();
+  const actions = page.getByRole("region", { name: "Recommended actions" }).getByRole("listitem");
+  await expect(actions.first().getByText("5 min · Arabic")).toBeVisible();
+  // An activity without minutes or domain has no line for them.
+  await expect(actions.nth(1).getByText(/min ·|·/)).toHaveCount(0);
+});
+
+test("says the minutes in Arabic", async ({ page }) => {
+  await mockParent(page, { [LAST_WEEK.from]: report(WITH_MINUTES) });
+  await openDashboard(page, "ar");
+  await page.getByRole("link", { name: "التقارير الأسبوعية" }).click();
+
+  await expect(page.getByText("إيقاع لطيف — نحو 18 دقيقة يوميًا. أيام الراحة صحية.")).toBeVisible();
+  await expect(page.getByText("5 دقائق · العربية")).toBeVisible();
+});

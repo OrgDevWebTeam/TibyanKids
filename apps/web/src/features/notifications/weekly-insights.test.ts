@@ -51,8 +51,58 @@ describe("getWeeklyInsight", () => {
         en: "Suggested family activity: Plant a seed",
         ar: "نشاط أسري مقترح: Plant a seed",
         contentId: "c1",
+        minutes: null,
+        domain: null,
       },
     ]);
+    expect(result.ok && result.data?.averageMinutes).toBeNull();
+  });
+
+  it("keeps the minutes a day and each activity's minutes and domain", async () => {
+    answer({
+      status: "success",
+      insight: {
+        id: "w4",
+        from: "2026-11-23",
+        to: "2026-11-29",
+        evidenceStatus: "sufficient",
+        learningTime: { totalMinutes: 90, learningDays: 5, averageMinutes: 18, days: [] },
+        progress: [],
+        consistency: [],
+        reinforcement: [],
+        recommendedActions: [
+          { en: "Letters", ar: "الحروف", contentId: "c1", minutes: 5, domain: "arabic" },
+          { en: "Gone", ar: "محذوف", contentId: "c2", minutes: null, domain: null },
+        ],
+        message: null,
+      },
+    });
+    const result = await getWeeklyInsight("t", "c");
+    expect(result.ok && result.data?.averageMinutes).toBe(18);
+    expect(result.ok && result.data?.recommendedActions).toEqual([
+      { en: "Letters", ar: "الحروف", contentId: "c1", minutes: 5, domain: "arabic" },
+      { en: "Gone", ar: "محذوف", contentId: "c2", minutes: null, domain: null },
+    ]);
+  });
+
+  it("gives no minutes a day for a week without learning", async () => {
+    answer({
+      status: "success",
+      insight: {
+        id: "w5",
+        from: "2026-11-23",
+        to: "2026-11-29",
+        evidenceStatus: "limited",
+        learningTime: { totalMinutes: 0, learningDays: 0, averageMinutes: 0, days: [] },
+        progress: [],
+        consistency: [],
+        reinforcement: [],
+        recommendedActions: [],
+        message: null,
+      },
+    });
+    const result = await getWeeklyInsight("t", "c");
+    expect(result.ok && result.data?.averageMinutes).toBeNull();
   });
 
   it("keeps the summary and the days, and gives null for what an older report lacks", async () => {

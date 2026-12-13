@@ -24,6 +24,7 @@ import {
   type AddTaskResult,
   type DayActivity,
   type InsightWeek,
+  type RecommendedAction as RecommendedActionData,
   type WeeklyInsight,
   addRecommendedTask,
   formatDay,
@@ -47,9 +48,9 @@ import { DomainBars } from "./domain-bars";
 // follows it. The Summary card has the week in a few words and a sentence about the child (#163),
 // Consistency the week's seven days (#169), and each recommended activity can be added to the
 // family tasks (#163). Progress has a bar per domain with its change from the week before (#175);
-// an older report without them shows the API's lines. The API has no minutes a day and no activity
-// details ("5 min · Arabic"), so those parts of the design come with it; a card without lines is
-// not shown.
+// an older report without them shows the API's lines. Consistency says about how many minutes a
+// day, and each activity its minutes and domain ("5 min · Arabic"), from #173. A card without lines
+// is not shown.
 
 /** The design's cards: card/radius, the surface, Elevation/1. */
 const SHELL =
@@ -246,6 +247,11 @@ function Report({ report, childId }: { report: WeeklyInsight; childId: string })
               hint={dayCounts(locale, t, report.dailyActivity)}
             >
               <WeekDays days={report.dailyActivity} />
+              {report.averageMinutes !== null && (
+                <p className="text-sm leading-5 font-medium text-ink-muted">
+                  {plural(locale, report.averageMinutes, t.rhythm)}
+                </p>
+              )}
             </ReportCard>
           ) : (
             <ReportCard icon={CalendarIcon} title={t.consistency}>
@@ -262,6 +268,7 @@ function Report({ report, childId }: { report: WeeklyInsight; childId: string })
                     insightId={report.id}
                     contentId={action.contentId}
                     text={text(action)}
+                    details={actionDetails(locale, dict, action)}
                   />
                 ))}
               </ul>
@@ -335,6 +342,29 @@ function dayCounts(
   return `${plural(locale, active, t.activeDays)} · ${plural(locale, days.length - active, t.restDays)}`;
 }
 
+type Dictionary = ReturnType<typeof useI18n>["dict"];
+
+/** An activity's minutes and domain, as the design writes them: "5 min · Arabic" ("5 دقائق · العربية"). */
+function actionDetails(
+  locale: ReturnType<typeof useI18n>["locale"],
+  dict: Dictionary,
+  action: RecommendedActionData,
+): string {
+  const parts: string[] = [];
+  if (action.minutes !== null)
+    parts.push(plural(locale, action.minutes, dict.weekly.actionMinutes));
+  const domain = domainName(dict, action.domain);
+  if (domain) parts.push(domain);
+  return parts.join(" · ");
+}
+
+function domainName(dict: Dictionary, domain: string | null): string | undefined {
+  if (domain === "quran") return dict.weekly.quran;
+  if (domain && domain in dict.growth.domains)
+    return dict.growth.domains[domain as keyof Dictionary["growth"]["domains"]];
+  return undefined;
+}
+
 /**
  * The week's days, Monday first: a 36px circle each, a check on success/tint when the child
  * learned that day, a dash on secondary for a rest day, and the day's short name below.
@@ -380,11 +410,14 @@ function RecommendedAction({
   insightId,
   contentId,
   text,
+  details,
 }: {
   childId: string;
   insightId: string;
   contentId: string;
   text: string;
+  /** "5 min · Arabic", or empty when the API gives neither. */
+  details: string;
 }) {
   const { dict } = useI18n();
   const t = dict.weekly;
@@ -400,7 +433,10 @@ function RecommendedAction({
 
   return (
     <li className="flex flex-col items-start gap-6 rounded-2xl bg-background p-4">
-      <p className="leading-6 font-bold text-ink">{text}</p>
+      <div className="flex flex-col gap-1">
+        <p className="leading-6 font-bold text-ink">{text}</p>
+        {details && <p className="text-sm leading-5 font-medium text-ink-muted">{details}</p>}
+      </div>
       {!done && state !== "gone" && (
         <Button variant="secondary" loading={state === "busy"} onClick={() => void add()}>
           {t.addTask}
