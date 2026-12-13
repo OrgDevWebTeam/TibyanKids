@@ -17,6 +17,7 @@ function view(report) {
     from: report.from,
     to: report.to,
     evidenceStatus: report.evidenceStatus,
+    subjectPercentages: report.subjectPercentages ?? null,
     progress: report.progress,
     consistency: report.consistency,
     reinforcement: report.reinforcement,

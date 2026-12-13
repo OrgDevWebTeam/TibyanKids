@@ -1,22 +1,29 @@
 import { describe, it, before, after, beforeEach } from "node:test";
 import assert from "node:assert/strict";
 import mongoose from "mongoose";
+import { randomUUID } from "node:crypto";
 
 import { startTestApp, stopTestApp, api, registerParent, createChild } from "../helpers/api.js";
 
 import Child from "../../src/Models/Child.js";
+import Competency from "../../src/Models/Competency.js";
 import Progress from "../../src/Models/Progress.js";
 import EvidenceEvent from "../../src/Models/EvidenceEvent.js";
 import QuranAttempt from "../../src/Models/QuranAttempt.js";
 import { DOMAINS } from "../../src/constants/index.js";
 import config from "../../src/config/env.js";
-import { dayOf } from "../../src/summaries/days.js";
-import { weekOf, weekRange } from "../../src/summaries/weeks.js";
+import { addDays, dayOf, startOfDay } from "../../src/summaries/days.js";
 
 describe("parent dashboard child status", () => {
   let parent;
   let other;
   let child;
+
+  const oid = () => new mongoose.Types.ObjectId();
+
+  const today = () => dayOf(new Date(), config.familyTimeZone);
+
+  const at = (offset) => startOfDay(addDays(today(), offset), config.familyTimeZone);
 
   before(async () => {
     await startTestApp();
@@ -54,25 +61,43 @@ describe("parent dashboard child status", () => {
     Progress.collection.insertOne({
       childId: child._id,
       familyId: child.familyId,
-      contentId: new mongoose.Types.ObjectId(),
+      contentId: oid(),
       status: "completed",
       completedAt,
     });
 
-  it("returns the current week and all five domains", async () => {
+  const competency = (domain, active = true) =>
+    Competency.create({
+      domain,
+      code: randomUUID(),
+      name: { en: "Test skill", ar: "مهارة تجريبية" },
+      active,
+    });
+
+  const evidence = (skill, occurredAt, result = "met") =>
+    EvidenceEvent.collection.insertOne({
+      childId: child._id,
+      familyId: child.familyId,
+      competencyId: skill._id,
+      domain: skill.domain,
+      sourceType: "activity",
+      sourceId: oid(),
+      result,
+      weight: 1,
+      occurredAt,
+    });
+
+  const subject = (res, domain) => res.json.domains.find((item) => item.domain === domain);
+
+  it("returns the rolling seven days and all five domains", async () => {
     const res = await getStatus();
 
     assert.equal(res.status, 200);
     assert.equal(res.json.status, "success");
     assert.equal(res.json.childId, String(child._id));
     assert.equal(res.json.totalDays, 7);
-
-    const period = weekOf(dayOf(new Date(), config.familyTimeZone));
-
-    assert.equal(res.json.from, period.from);
-    assert.equal(res.json.to, period.to);
-
-    assert.equal(res.json.domains.length, 5);
+    assert.equal(res.json.from, addDays(today(), -6));
+    assert.equal(res.json.to, today());
 
     assert.deepEqual(
       res.json.domains.map((domain) => domain.domain),
@@ -88,7 +113,7 @@ describe("parent dashboard child status", () => {
     assert.equal(res.json.evidenceStatus, "limited");
   });
 
-  it("returns null levels for unassessed domains", async () => {
+  it("returns null for unassessed domains", async () => {
     const res = await getStatus();
 
     assert.equal(res.status, 200);
@@ -97,53 +122,147 @@ describe("parent dashboard child status", () => {
       assert.equal(domain.status, "not_assessed");
       assert.equal(domain.level, null);
       assert.equal(domain.confidence, null);
+
+      if (domain.domain !== "quran") {
+        assert.equal(domain.percentage, null);
+        assert.equal(domain.change, null);
+        assert.equal(domain.trend, null);
+      }
     }
   });
 
-  it("counts multiple activities on the same day only once", async () => {
-    const now = new Date();
-
-    await lesson(now);
-    await lesson(now);
-    await lesson(now);
+  it("counts multiple activities on one day only once", async () => {
+    await lesson(at(0));
+    await lesson(at(0));
+    await lesson(at(0));
 
     const res = await getStatus();
 
-    assert.equal(res.status, 200);
     assert.equal(res.json.activeDays, 1);
   });
 
-  it("counts activity on different days separately", async () => {
-    const period = weekOf(dayOf(new Date(), config.familyTimeZone));
-
-    const range = weekRange(period.from, config.familyTimeZone);
-
-    await lesson(range.from);
-    await lesson(new Date(range.to.getTime() - 1));
+  it("counts different active days separately", async () => {
+    await lesson(at(-6));
+    await lesson(at(0));
 
     const res = await getStatus();
 
-    assert.equal(res.status, 200);
     assert.equal(res.json.activeDays, 2);
   });
 
-  it("excludes activity from the previous week", async () => {
-    const period = weekOf(dayOf(new Date(), config.familyTimeZone));
-
-    const range = weekRange(period.from, config.familyTimeZone);
-
-    await lesson(new Date(range.from.getTime() - 1));
+  it("excludes activity older than seven days", async () => {
+    await lesson(at(-7));
 
     const res = await getStatus();
 
-    assert.equal(res.status, 200);
     assert.equal(res.json.activeDays, 0);
+  });
+
+  it("excludes future activity", async () => {
+    await lesson(at(1));
+
+    const res = await getStatus();
+
+    assert.equal(res.json.activeDays, 0);
+  });
+
+  it("calculates subject percentage and improvement", async () => {
+    const skill = await competency("character");
+
+    await evidence(skill, at(-7));
+    await evidence(skill, at(-3));
+    await evidence(skill, at(0));
+
+    const res = await getStatus();
+    const s = subject(res, "character");
+
+    assert.equal(res.status, 200);
+    assert.equal(s.percentage, 80);
+    assert.equal(s.previousPercentage, 40);
+    assert.equal(s.change, 40);
+    assert.equal(s.trend, "improved");
+  });
+
+  it("calculates subject decline", async () => {
+    const skill = await competency("arabic");
+
+    for (let i = 7; i <= 11; i++) {
+      await evidence(skill, at(-i));
+    }
+
+    await evidence(skill, at(0), "not_met");
+
+    const res = await getStatus();
+    const s = subject(res, "arabic");
+
+    assert.equal(s.previousPercentage, 100);
+    assert.equal(s.percentage, 83);
+    assert.equal(s.change, -17);
+    assert.equal(s.trend, "declined");
+  });
+
+  it("returns steady for unchanged percentages", async () => {
+    const skill = await competency("faith");
+
+    for (let i = 7; i <= 11; i++) {
+      await evidence(skill, at(-i));
+    }
+
+    await evidence(skill, at(0));
+
+    const res = await getStatus();
+    const s = subject(res, "faith");
+
+    assert.equal(s.percentage, 100);
+    assert.equal(s.change, 0);
+    assert.equal(s.trend, "steady");
+  });
+
+  it("returns no change when previous evidence is missing", async () => {
+    const skill = await competency("future_skills");
+
+    await evidence(skill, at(0));
+
+    const res = await getStatus();
+    const s = subject(res, "future_skills");
+
+    assert.equal(s.percentage, 40);
+    assert.equal(s.previousPercentage, null);
+    assert.equal(s.change, null);
+    assert.equal(s.trend, null);
+  });
+
+  it("excludes future evidence from percentages", async () => {
+    const skill = await competency("character");
+
+    await evidence(skill, at(0));
+    await evidence(skill, at(1));
+
+    const res = await getStatus();
+
+    assert.equal(subject(res, "character").percentage, 40);
+  });
+
+  it("excludes inactive competencies from percentages", async () => {
+    const skill = await competency("faith", false);
+
+    await evidence(skill, at(0));
+
+    const res = await getStatus();
+
+    assert.equal(subject(res, "faith").percentage, null);
   });
 
   it("rejects access from another family", async () => {
     const res = await getStatus(child._id, other.token);
 
     assert.equal(res.status, 404);
+  });
+
+  it("requires authentication", async () => {
+    const res = await api(`/children/${child._id}/status`);
+
+    assert.equal(res.status, 401);
   });
 
   it("rejects a child without active consent", async () => {
@@ -163,7 +282,7 @@ describe("parent dashboard child status", () => {
   });
 
   it("returns 404 for a nonexistent child", async () => {
-    const res = await getStatus(new mongoose.Types.ObjectId());
+    const res = await getStatus(oid());
 
     assert.equal(res.status, 404);
   });
