@@ -21,6 +21,7 @@ import {
 import { apiLimiter, messageLimiter, uploadLimiter } from "../middlewares/rateLimiter.js";
 import audioUpload from "../middlewares/audioUpload.js";
 import { createRecitationAttempt } from "../controllers/recitationController.js";
+import { getChildRewards } from "../controllers/rewardController.js";
 import { getGrowth } from "../controllers/growthController.js";
 import {
   recitationAttemptSchema,
@@ -114,6 +115,8 @@ router.patch("/:id/archive", archiveChild);
 router.delete("/:id", validate(deleteChildSchema), deleteChild);
 // The Growth Map of one child (API-004)
 router.get("/:id/growth", getGrowth);
+// XP, level and streak (FR-GAM-001)
+router.get("/:id/rewards", getChildRewards);
 // The family loop: tasks, a parent's observation, the child's reflection (FR-FAM-001 to FR-FAM-003, API-005)
 router.get("/:id/tasks", listChildTasks);
 router.post("/:id/tasks/:assignmentId/observe", validate(observeTaskSchema), observeChildTask);

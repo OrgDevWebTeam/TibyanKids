@@ -32,7 +32,7 @@ All under `/api/v1`.
 
 Only this child, and only:
 
-- their profile and picture, today's plan, growth and tasks (with the child's own answer)
+- their profile and picture, today's plan, growth, rewards and tasks (with the child's own answer)
 - stories, recitation, Quran sessions, Arabic and placement
 - their weekly lessons and group sessions, with Join
 

@@ -24,6 +24,7 @@ import ParentObservation from "../Models/ParentObservation.js";
 import Progress from "../Models/Progress.js";
 import QuranAttempt from "../Models/QuranAttempt.js";
 import QuranSession from "../Models/QuranSession.js";
+import RewardEvent from "../Models/RewardEvent.js";
 import TaskAssignment from "../Models/TaskAssignment.js";
 import TeacherAssignment from "../Models/TeacherAssignment.js";
 import TeacherMessage from "../Models/TeacherMessage.js";
@@ -52,6 +53,7 @@ export const CHILD_DATA = Object.freeze([
   { Model: ChildReflection, hide: [], onDelete: "delete" },
   { Model: EvidenceEvent, hide: [], onDelete: "delete" },
   { Model: GrowthState, hide: [], onDelete: "delete" },
+  { Model: RewardEvent, hide: [], onDelete: "delete" },
 
   // Plans, summaries and the parent's inbox. A notification may have no child: the family
   // deletion also removes the parent's notifications by userId.

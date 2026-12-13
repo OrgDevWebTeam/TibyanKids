@@ -187,6 +187,7 @@ describe("child login by QR", () => {
     const open = [
       "GET /:id",
       "GET /:id/growth",
+      "GET /:id/rewards",
       "GET /:id/tasks",
       "POST /:id/tasks/:assignmentId/reflect",
       "POST /:id/stories/:storyId/complete",

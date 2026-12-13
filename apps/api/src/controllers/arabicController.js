@@ -6,6 +6,7 @@ import ArabicAttempt from "../Models/ArabicAttempt.js";
 import ConsentRecord from "../Models/ConsentRecord.js";
 import { invalidInput } from "../middlewares/validate.js";
 import { findMyChild } from "../utils/findMyChild.js";
+import { rewardJustNow } from "../rewards/rewardService.js";
 import { ARABIC, ARABIC_STAGES, findItem, itemsForApp } from "../arabic/arabicItems.js";
 import { arabicItemsQuery } from "../validations/arabicValidation.js";
 
@@ -102,7 +103,8 @@ export async function completeLetter(req, res) {
     clientAttemptId: String(req.body.clientAttemptId),
     correct: true,
   });
-  res.status(201).json({ status: "success", attempt: show(attempt) });
+  const reward = await rewardJustNow(child);
+  res.status(201).json({ status: "success", attempt: show(attempt), reward });
 }
 
 /** A meaning chosen. The answer is checked here and never sent to the app before. */
@@ -123,7 +125,8 @@ export async function answerMeaning(req, res) {
     choice,
     correct: choice === item.answer,
   });
-  res.status(201).json({ status: "success", attempt: show(attempt) });
+  const reward = await rewardJustNow(child);
+  res.status(201).json({ status: "success", attempt: show(attempt), reward });
 }
 
 /** A word read aloud: checked by the AI word check (FR-ARB-002). The audio is never stored. */
@@ -177,6 +180,7 @@ export async function readWord(req, res) {
     messageKey: wordMessageKey(outcome),
     // How many times the child read this word. When to move on waits for approval (M3).
     tries: await triesOn(child._id, "words", item.code),
+    reward: await rewardJustNow(child),
   });
 }
 

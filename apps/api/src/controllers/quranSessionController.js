@@ -6,6 +6,7 @@ import ConsentRecord from "../Models/ConsentRecord.js";
 import QuranAttempt from "../Models/QuranAttempt.js";
 import QuranSession from "../Models/QuranSession.js";
 import { findMyChild } from "../utils/findMyChild.js";
+import { rewardJustNow } from "../rewards/rewardService.js";
 import { endTimedOutSession } from "../quran/quranSessions.js";
 import {
   afterAttempt,
@@ -173,5 +174,10 @@ export async function countAttempt(req, res) {
   if (!updated) {
     throw new AppError(409, "The session changed meanwhile. Read it again and retry.");
   }
-  res.status(200).json({ status: "success", decision, session: showSession(updated) });
+  res.status(200).json({
+    status: "success",
+    decision,
+    session: showSession(updated),
+    ...(updated.status === "completed" ? { reward: await rewardJustNow(child) } : {}),
+  });
 }
