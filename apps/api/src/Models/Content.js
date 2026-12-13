@@ -72,6 +72,10 @@ const contentSchema = new mongoose.Schema(
 
     reviewRequired: { type: Boolean, default: false },
 
+    // The reviewer chosen for it. Any other reviewer can still decide, so content never waits for
+    // someone who is away. reviewedBy is who really approved it.
+    assignedReviewer: { type: mongoose.Schema.Types.ObjectId, ref: "User" },
+
     reviewedBy: { type: mongoose.Schema.Types.ObjectId, ref: "User" },
 
     approvedAt: { type: Date },

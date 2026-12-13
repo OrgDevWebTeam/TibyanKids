@@ -17,6 +17,7 @@ export const AUDIT_ACTIONS = Object.freeze([
   "content.submitted",
   "content.approved",
   "content.rejected",
+  "content.reviewer_changed",
   "content.published",
   "content.archived",
   // Someone reported content that is wrong or not suitable, and the team closed the report (SEC-013)

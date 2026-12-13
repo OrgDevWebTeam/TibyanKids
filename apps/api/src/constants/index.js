@@ -16,6 +16,9 @@ export const CONTENT_STATUSES = [
 // Content in these domains always needs a reviewer's approval (the PM's decision, 2026-12-13)
 export const REVIEWED_DOMAINS = ["quran", "faith"];
 
+// Who can review content, and so who can be chosen as its reviewer
+export const REVIEWER_ROLES = ["reviewer", "platform_admin"];
+
 // What a reviewer writes when they reject content: one note for each thing to fix
 export const REVIEW_NOTES_MAX = 10;
 export const REVIEW_NOTE_MAX_LENGTH = 500;

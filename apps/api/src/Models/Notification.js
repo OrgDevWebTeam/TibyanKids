@@ -8,6 +8,11 @@ export const NOTIFICATION_TYPES = [
   "lesson_starting",
   "teacher_message",
   "parent_message",
+  // For the author of a piece of content
+  "content_rejected",
+  "content_approved",
+  "content_published",
+  "content_reported",
 ];
 // A message in a user's inbox in the app (BE-11). Only its recipient can read it.
 const notificationSchema = new mongoose.Schema(
@@ -49,6 +54,9 @@ const notificationSchema = new mongoose.Schema(
 
     // For a message: the teacher of the conversation, which is about childId
     teacherId: { type: mongoose.Schema.Types.ObjectId, ref: "User", immutable: true },
+
+    // For the author of content: the content it is about
+    contentId: { type: mongoose.Schema.Types.ObjectId, ref: "Content", immutable: true },
 
     // For lesson_starting: which lesson on which day, so each person is reminded once
     reminderKey: { type: String, maxlength: 80, immutable: true },

@@ -3,6 +3,8 @@ import Competency from "../Models/Competency.js";
 import Content, { alwaysNeedsReview } from "../Models/Content.js";
 import User from "../Models/User.js";
 import { eligibleForChild } from "../tasks/contentLinking.js";
+import { REVIEWER_ROLES } from "../constants/index.js";
+import { tellAuthor } from "../content/contentNotices.js";
 import AppError from "../utils/AppError.js";
 import { recordAudit } from "../utils/audit.js";
 import { findChildInFamily } from "../utils/findChildInFamily.js";
@@ -58,10 +60,15 @@ function readContent(user, keyParts, load) {
   return publishedContentCache.getOrLoad(JSON.stringify(keyParts), load);
 }
 
-// What the content team gets: the content, with the names of who edited it last and who rejected it.
+// What the content team gets: the content, with the names of who edited it last, who should
+// review it and who rejected it.
 // A person is null when nobody is known (older content, or an account that no longer exists).
 async function teamView(contents) {
-  const ids = contents.flatMap((content) => [content.updatedBy, content.rejection?.by]);
+  const ids = contents.flatMap((content) => [
+    content.updatedBy,
+    content.assignedReviewer,
+    content.rejection?.by,
+  ]);
   const users = await User.find({ _id: { $in: ids.filter(Boolean) } })
     .select("name")
     .lean();
@@ -76,6 +83,7 @@ async function teamView(contents) {
     return {
       ...content.toJSON(),
       updatedBy: person(content.updatedBy),
+      assignedReviewer: person(content.assignedReviewer),
       rejection: content.rejection ? { notes: [...notes], by: person(by), at } : null,
     };
   });
@@ -83,8 +91,8 @@ async function teamView(contents) {
 
 const teamViewOne = async (content) => (await teamView([content]))[0];
 
-// Families and teachers read published content, but never who on the team edited or rejected it
-const HIDDEN_FROM_READERS = "-updatedBy -rejection";
+// Families and teachers read published content, but never who on the team worked on it
+const HIDDEN_FROM_READERS = "-updatedBy -assignedReviewer -rejection";
 
 // The author can still change these. Rejected content is fixed, then sent to review again.
 const EDITABLE = ["draft", "rejected"];
@@ -317,6 +325,58 @@ export async function submitForReview(req, res) {
   res.json({ status: "success", content: await teamViewOne(content) });
 }
 
+/** GET /content/reviewers: who can be chosen as a reviewer, by name. Never their email. */
+export async function listReviewers(req, res) {
+  const users = await User.find({ role: { $in: REVIEWER_ROLES }, status: "active" })
+    .select("name role")
+    .sort({ name: 1 })
+    .lean();
+
+  res.json({
+    status: "success",
+    reviewers: users.map((user) => ({ id: user._id, name: user.name, role: user.role })),
+  });
+}
+
+/** PATCH /content/:id/reviewer: chooses or changes the reviewer, until the content is approved. */
+export async function assignReviewer(req, res) {
+  const { reviewerId } = req.body;
+
+  const content = await inTransaction(async (session) => {
+    const found = await findForChange(req.params.id, session);
+
+    if (![...EDITABLE, "in_review"].includes(found.status)) {
+      throw new AppError(409, "The reviewer can only be changed before the content is approved");
+    }
+
+    if (reviewerId) {
+      const reviewer = await User.exists({
+        _id: { $eq: String(reviewerId) },
+        role: { $in: REVIEWER_ROLES },
+        status: "active",
+      }).session(session);
+      if (!reviewer) throw new AppError(400, "This person cannot review content");
+      if (found.createdBy.equals(reviewerId)) {
+        throw new AppError(409, "The author cannot review their own content");
+      }
+    }
+
+    found.assignedReviewer = reviewerId ?? undefined;
+    // Not an edit of the content: "saved 2 minutes ago" must not change
+    await found.save({ session, timestamps: false });
+
+    await recordAudit({
+      actor: req.user,
+      action: "content.reviewer_changed",
+      target: { type: "Content", id: found._id },
+      session,
+    });
+    return found;
+  });
+
+  res.json({ status: "success", content: await teamViewOne(content) });
+}
+
 export async function approveContent(req, res) {
   const content = await inTransaction(async (session) => {
     const found = await findForChange(req.params.id, session);
@@ -337,6 +397,12 @@ export async function approveContent(req, res) {
       actor: req.user,
       action: "content.approved",
       target: { type: "Content", id: found._id },
+      session,
+    });
+    await tellAuthor({
+      content: found,
+      type: "content_approved",
+      actorId: req.user._id,
       session,
     });
     return found;
@@ -382,6 +448,13 @@ export async function rejectContent(req, res) {
       actor: req.user,
       action: "content.rejected",
       target: { type: "Content", id: found._id },
+      session,
+    });
+    await tellAuthor({
+      content: found,
+      type: "content_rejected",
+      actorId: req.user._id,
+      details: { notes: req.body.notes.length },
       session,
     });
     return found;
@@ -445,6 +518,12 @@ export async function publishContent(req, res) {
         actor: req.user,
         action: "content.published",
         target: { type: "Content", id: content._id },
+        session,
+      });
+      await tellAuthor({
+        content,
+        type: "content_published",
+        actorId: req.user._id,
         session,
       });
     });

@@ -75,6 +75,7 @@ Table "Content" {
   "previousVersion" ObjectId
   "createdBy" ObjectId
   "updatedBy" ObjectId
+  "assignedReviewer" ObjectId
   "reviewedBy" ObjectId
   "rejection" Object [note: 'why a reviewer sent it back: notes, by, at']
   "competencies" ObjectId [note: 'a list of Competency ids']
@@ -208,6 +209,7 @@ Ref: "TeacherAssignment"."childId" > "Child"."_id"
 Ref: "AuditEvent"."actorId" > "User"."_id"
 Ref: "Content"."createdBy" > "User"."_id"
 Ref: "Content"."updatedBy" > "User"."_id"
+Ref: "Content"."assignedReviewer" > "User"."_id"
 Ref: "Content"."reviewedBy" > "User"."_id"
 Ref: "Content"."previousVersion" > "Content"."_id"
 Ref: "Content"."competencies" <> "Competency"."_id"

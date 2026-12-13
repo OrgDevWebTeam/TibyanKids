@@ -66,6 +66,11 @@ export const rejectContentSchema = z
   })
   .strict();
 
+// Choosing the reviewer. null takes the choice away.
+export const assignReviewerSchema = z
+  .object({ reviewerId: objectId("Reviewer id").nullable() })
+  .strict();
+
 export const listContentQuery = z.object({
   // A parent asks for what suits one of their children (API-006)
   childId: objectId("childId").optional(),

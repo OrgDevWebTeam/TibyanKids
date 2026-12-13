@@ -2,6 +2,7 @@
 import mongoose from "mongoose";
 import Content from "../Models/Content.js";
 import ContentReport from "../Models/ContentReport.js";
+import { tellAuthor } from "../content/contentNotices.js";
 import AppError from "../utils/AppError.js";
 import { recordAudit } from "../utils/audit.js";
 import { inTransaction } from "../utils/inTransaction.js";
@@ -31,7 +32,9 @@ const view = (report, content) => ({
 /** POST /content/:id/reports: a parent, a teacher or the content team reports one piece. */
 export async function reportContent(req, res) {
   if (!mongoose.isValidObjectId(req.params.id)) throw new AppError(404, "Content not found");
-  const content = await Content.findById(String(req.params.id)).select("status").lean();
+  const content = await Content.findById(String(req.params.id))
+    .select("status title createdBy")
+    .lean();
   if (!content || !(SEEN.includes(content.status) || CAN_SEE_ALL.includes(req.user.role))) {
     throw new AppError(404, "Content not found");
   }
@@ -55,6 +58,12 @@ export async function reportContent(req, res) {
         actor: req.user,
         action: "content.reported",
         target: { type: "Content", id: content._id },
+        session,
+      });
+      await tellAuthor({
+        content,
+        type: "content_reported",
+        actorId: req.user._id,
         session,
       });
       return made;

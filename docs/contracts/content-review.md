@@ -1,8 +1,8 @@
-# Content review contract (v1.0)
+# Content review contract (v1.1)
 
 - Owners: Mousa (the API), Osama (the screens), Ola (the design).
-- Status: Qussai agreed to the `approved` and `rejected` statuses on 2026-12-13. The shape of
-  `rejection` is proposed, for Qussai to agree.
+- Status: Qussai agreed to the `approved` and `rejected` statuses on 2026-12-13. `rejection`,
+  the chosen reviewer and the notifications are proposed, for Qussai to agree.
 - Code: `apps/api/src/controllers/contentController.js`, `apps/api/src/Models/Content.js`.
 
 A content admin sends content to review. A reviewer approves it, or rejects it with notes. The
@@ -51,12 +51,37 @@ The content team gets `rejection` with every content item. It is `null` when the
 
 `by` is `null` when the account no longer exists.
 
+## The chosen reviewer
+
+| Route                         | Who                           | Body                             | Answer                                |
+| ----------------------------- | ----------------------------- | -------------------------------- | ------------------------------------- |
+| `GET /content/reviewers`      | the content team              | none                             | `{ reviewers: [{ id, name, role }] }` |
+| `PATCH /content/:id/reviewer` | Content Admin, Platform Admin | `{ reviewerId: string \| null }` | `{ content }`                         |
+
+Every content item has `assignedReviewer`: `{ id, name }`, or `null`. It can change while the content
+is `draft`, `rejected` or `in_review`. A `reviewerId` of `null` takes the choice away.
+
+`assignedReviewer` is who was chosen. `reviewedBy` is who really approved it.
+
+## The author's notifications
+
+They come from `GET /notifications` like all the others, with the `contentId` to open.
+
+| `type`              | When                      | `title.en`                                               |
+| ------------------- | ------------------------- | -------------------------------------------------------- |
+| `content_rejected`  | a reviewer sent it back   | Changes requested on "Honesty challenge" (notes: 2)      |
+| `content_approved`  | a reviewer approved it    | "Honesty challenge" was approved and is ready to publish |
+| `content_published` | someone else published it | "Honesty challenge" is live                              |
+| `content_reported`  | someone reported it       | New report on "Honesty challenge"                        |
+
 ## Errors
 
 | Status | When                                                                         |
 | ------ | ---------------------------------------------------------------------------- |
 | 400    | no notes, an empty note, more than 10, or a note over 500 characters         |
 | 403    | the wrong role, or approving content you created                             |
+| 400    | `reviewerId` is not an active reviewer or Platform Admin                     |
+| 409    | choosing the author as the reviewer, or after the approval                   |
 | 404    | no such content                                                              |
 | 409    | the status does not allow it, or it needs an approval before it is published |
 
@@ -70,3 +95,10 @@ The content team gets `rejection` with every content item. It is `null` when the
 3. **Approved content can still be sent back** until it is published. It loses its approval.
 4. **Parents, teachers and children never get `rejection`,** or any content that is not published.
 5. **The audit log records who submitted, approved and rejected, and when,** never the notes.
+6. **Any reviewer can decide,** not only the chosen one, so content never waits for someone who is
+   away.
+7. **Choosing a reviewer is not an edit.** It does not change `updatedBy` or `updatedAt`.
+8. **Nobody is told what they did themselves.** An author who publishes their own content gets no
+   notification.
+9. **A notification never has the reviewer's notes or the report's text,** and never says who
+   reported. The app reads them from the content and the reports.

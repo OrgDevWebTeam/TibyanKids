@@ -8,6 +8,7 @@ import authorize from "../middlewares/authorize.js";
 import loadFamily from "../middlewares/loadFamily.js";
 import validate from "../middlewares/validate.js";
 import {
+  assignReviewerSchema,
   createContentSchema,
   rejectContentSchema,
   updateContentSchema,
@@ -20,6 +21,8 @@ import {
   submitForReview,
   approveContent,
   rejectContent,
+  assignReviewer,
+  listReviewers,
   publishContent,
   createContentVersion,
   listContentVersions,
@@ -30,13 +33,14 @@ import {
   listReports,
   decideReport,
 } from "../controllers/contentReportController.js";
+import { REVIEWER_ROLES } from "../constants/index.js";
 import { apiLimiter } from "../middlewares/rateLimiter.js";
 
 const router = Router();
 router.use(apiLimiter);
 
 const staff = authorize("content_admin", "platform_admin");
-const reviewers = authorize("reviewer", "platform_admin");
+const reviewers = authorize(...REVIEWER_ROLES);
 const staffAndReviewers = authorize("content_admin", "platform_admin", "reviewer");
 
 router.use(authenticate);
@@ -59,6 +63,8 @@ router.post(
   validate(reportContentSchema),
   reportContent,
 );
+// Who can be chosen as the reviewer. Before "/:id" as well.
+router.get("/reviewers", staffAndReviewers, listReviewers);
 router.get("/:id/versions", staffAndReviewers, listContentVersions);
 router.get("/weekly-value", staff, getAdminWeeklyValue);
 
@@ -68,6 +74,7 @@ router.get("/:id", familyWhenAskingForAChild, getContent);
 router.post("/", staff, validate(createContentSchema), createContent);
 router.patch("/:id", staff, validate(updateContentSchema), updateContent);
 router.patch("/:id/submit-review", staff, submitForReview);
+router.patch("/:id/reviewer", staff, validate(assignReviewerSchema), assignReviewer);
 router.patch("/:id/approve", reviewers, approveContent);
 router.patch("/:id/reject", reviewers, validate(rejectContentSchema), rejectContent);
 router.patch("/:id/publish", staff, publishContent);
