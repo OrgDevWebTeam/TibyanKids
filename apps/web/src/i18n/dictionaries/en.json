@@ -579,6 +579,7 @@
     "every": "Every {weekday}",
     "forChild": "For {child}",
     "join": "Join this session",
+    "joinFailed": "We couldn’t open the session link. Please try again in a moment.",
     "cancel": "Cancel session",
     "cancelFree": "Free cancellation up to 24 hours before.",
     "cancelClosed": "Cancellation closes 24 hours before the session.",
