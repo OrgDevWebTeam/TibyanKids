@@ -7,7 +7,11 @@ import authenticate from "../middlewares/authenticate.js";
 import authorize from "../middlewares/authorize.js";
 import loadFamily from "../middlewares/loadFamily.js";
 import validate from "../middlewares/validate.js";
-import { createContentSchema, updateContentSchema } from "../validations/contentValidation.js";
+import {
+  createContentSchema,
+  rejectContentSchema,
+  updateContentSchema,
+} from "../validations/contentValidation.js";
 import {
   listContent,
   getContent,
@@ -15,6 +19,7 @@ import {
   updateContent,
   submitForReview,
   approveContent,
+  rejectContent,
   publishContent,
   createContentVersion,
   listContentVersions,
@@ -64,6 +69,7 @@ router.post("/", staff, validate(createContentSchema), createContent);
 router.patch("/:id", staff, validate(updateContentSchema), updateContent);
 router.patch("/:id/submit-review", staff, submitForReview);
 router.patch("/:id/approve", reviewers, approveContent);
+router.patch("/:id/reject", reviewers, validate(rejectContentSchema), rejectContent);
 router.patch("/:id/publish", staff, publishContent);
 router.post("/:id/new-version", staff, createContentVersion);
 

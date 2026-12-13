@@ -20,7 +20,7 @@ describe("content versions and audit trail (FR-CMS-001)", () => {
         type: "lesson",
         ageBand: "6-8",
         language: "ar",
-        domain: "quran",
+        domain: "arabic",
         level: 1,
         estimatedMinutes: 10,
         competencies: [competencyId],
@@ -41,7 +41,7 @@ describe("content versions and audit trail (FR-CMS-001)", () => {
     reviewer = await makeStaff("reviewer");
     parent = await registerParent();
     const competency = await Competency.create({
-      domain: "quran",
+      domain: "arabic",
       code: "T-1",
       name: { ar: "كفاءة", en: "Test competency" },
     });
@@ -130,7 +130,7 @@ describe("content versions and audit trail (FR-CMS-001)", () => {
       assert.equal((await events("content.published", second._id)).length, 1);
 
       // A parent sees only the live version
-      const list = await api("/content?domain=quran&limit=100", { token: parent.token });
+      const list = await api("/content?domain=arabic&limit=100", { token: parent.token });
       const ids = list.json.items.map((item) => item._id);
       assert.ok(ids.includes(second._id));
       assert.ok(!ids.includes(first._id));

@@ -1,9 +1,15 @@
 import { z } from "zod";
-import { AGE_BANDS, DOMAINS, LANGUAGES } from "../constants/index.js";
+import {
+  AGE_BANDS,
+  CONTENT_STATUSES,
+  DOMAINS,
+  LANGUAGES,
+  REVIEW_NOTES_MAX,
+  REVIEW_NOTE_MAX_LENGTH,
+} from "../constants/index.js";
 import { text, objectId, oneOf, whole } from "./helpers.js";
 
 const TYPES = ["lesson", "story", "activity", "quran_task", "task"];
-const STATUSES = ["draft", "in_review", "published", "archived"];
 
 const contentFields = {
   title: text("Title").trim().min(1, "Title is required").max(200, "Title is too long"),
@@ -41,6 +47,25 @@ export const updateContentSchema = z
     message: "Provide at least one field to update",
   });
 
+// A reviewer rejects content: one note for each thing to fix, so the author knows what to change
+export const rejectContentSchema = z
+  .object({
+    notes: z
+      .array(
+        text("Note")
+          .trim()
+          .min(1, "A note cannot be empty")
+          .max(
+            REVIEW_NOTE_MAX_LENGTH,
+            `A note must be at most ${REVIEW_NOTE_MAX_LENGTH} characters`,
+          ),
+        { error: "Notes must be a list" },
+      )
+      .min(1, "Write at least one note")
+      .max(REVIEW_NOTES_MAX, `At most ${REVIEW_NOTES_MAX} notes`),
+  })
+  .strict();
+
 export const listContentQuery = z.object({
   // A parent asks for what suits one of their children (API-006)
   childId: objectId("childId").optional(),
@@ -48,7 +73,7 @@ export const listContentQuery = z.object({
   ageBand: oneOf("Age band", AGE_BANDS).optional(),
   language: oneOf("Language", LANGUAGES).optional(),
   domain: oneOf("Domain", DOMAINS).optional(),
-  status: oneOf("Status", STATUSES).optional(),
+  status: oneOf("Status", CONTENT_STATUSES).optional(),
   page: z.coerce.number({ error: "Page must be a number" }).int().min(1).default(1),
   limit: z.coerce
     .number({ error: "Limit must be a number" })

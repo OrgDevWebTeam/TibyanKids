@@ -1,5 +1,35 @@
 import mongoose from "mongoose";
-import { AGE_BANDS, DOMAINS, LANGUAGES } from "../constants/index.js";
+import {
+  AGE_BANDS,
+  CONTENT_STATUSES,
+  DOMAINS,
+  LANGUAGES,
+  REVIEWED_DOMAINS,
+  REVIEW_NOTES_MAX,
+  REVIEW_NOTE_MAX_LENGTH,
+} from "../constants/index.js";
+
+// Quran tasks and Family Loop tasks always need a reviewer's approval before publishing
+// (safety doc 2.3: tasks come from a reviewed table; ADR-0008), and so does everything about the
+// Quran or faith. The author cannot switch it off.
+export const alwaysNeedsReview = ({ type, domain }) =>
+  type === "quran_task" || type === "task" || REVIEWED_DOMAINS.includes(domain);
+
+// Why a reviewer sent the content back. Only the content team may see it.
+const rejectionSchema = new mongoose.Schema(
+  {
+    notes: {
+      type: [{ type: String, trim: true, maxlength: REVIEW_NOTE_MAX_LENGTH }],
+      validate: {
+        validator: (notes) => notes.length >= 1 && notes.length <= REVIEW_NOTES_MAX,
+        message: `A rejection needs 1 to ${REVIEW_NOTES_MAX} notes`,
+      },
+    },
+    by: { type: mongoose.Schema.Types.ObjectId, ref: "User", required: true },
+    at: { type: Date, required: true },
+  },
+  { _id: false },
+);
 
 const contentSchema = new mongoose.Schema(
   {
@@ -36,7 +66,7 @@ const contentSchema = new mongoose.Schema(
 
     status: {
       type: String,
-      enum: ["draft", "in_review", "published", "archived"],
+      enum: CONTENT_STATUSES,
       default: "draft",
     },
 
@@ -45,6 +75,10 @@ const contentSchema = new mongoose.Schema(
     reviewedBy: { type: mongoose.Schema.Types.ObjectId, ref: "User" },
 
     approvedAt: { type: Date },
+
+    // The last rejection. It stays while the content is fixed and reviewed again, so the reviewer
+    // sees what was asked for, and goes away when the content is approved.
+    rejection: { type: rejectionSchema },
 
     version: { type: Number, default: 1, min: 1 },
 
@@ -78,9 +112,7 @@ contentSchema.pre("validate", function () {
   if (this.isNew && !this.rootId) {
     this.rootId = this._id;
   }
-  // Quran tasks and Family Loop tasks always need a reviewer's approval before publishing
-  // (safety doc 2.3: tasks come from a reviewed table; ADR-0008).
-  if (this.type === "quran_task" || this.type === "task") {
+  if (alwaysNeedsReview(this)) {
     this.reviewRequired = true;
   }
   if (this.status === "published") {

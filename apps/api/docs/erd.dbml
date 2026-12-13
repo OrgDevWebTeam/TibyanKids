@@ -69,13 +69,14 @@ Table "Content" {
   "language" String
   "domain" String
   "level" Number
-  "status" String [note: 'draft, in_review, published, archived']
+  "status" String [note: 'draft, in_review, approved, rejected, published, archived']
   "version" Number
   "rootId" ObjectId [note: 'the first version of this content']
   "previousVersion" ObjectId
   "createdBy" ObjectId
   "updatedBy" ObjectId
   "reviewedBy" ObjectId
+  "rejection" Object [note: 'why a reviewer sent it back: notes, by, at']
   "competencies" ObjectId [note: 'a list of Competency ids']
 }
 

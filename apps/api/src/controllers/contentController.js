@@ -1,6 +1,6 @@
 import mongoose from "mongoose";
 import Competency from "../Models/Competency.js";
-import Content from "../Models/Content.js";
+import Content, { alwaysNeedsReview } from "../Models/Content.js";
 import User from "../Models/User.js";
 import { eligibleForChild } from "../tasks/contentLinking.js";
 import AppError from "../utils/AppError.js";
@@ -58,28 +58,36 @@ function readContent(user, keyParts, load) {
   return publishedContentCache.getOrLoad(JSON.stringify(keyParts), load);
 }
 
-// What the content team gets: the content, with the name of the person who edited it last.
-// updatedBy is null when nobody is known (older content, or an account that no longer exists).
+// What the content team gets: the content, with the names of who edited it last and who rejected it.
+// A person is null when nobody is known (older content, or an account that no longer exists).
 async function teamView(contents) {
-  const editorIds = contents.map((content) => content.updatedBy).filter(Boolean);
-  const editors = await User.find({ _id: { $in: editorIds } })
+  const ids = contents.flatMap((content) => [content.updatedBy, content.rejection?.by]);
+  const users = await User.find({ _id: { $in: ids.filter(Boolean) } })
     .select("name")
     .lean();
-  const byId = new Map(editors.map((editor) => [String(editor._id), editor]));
+  const byId = new Map(users.map((user) => [String(user._id), user]));
+  const person = (id) => {
+    const user = byId.get(String(id));
+    return user ? { id: user._id, name: user.name } : null;
+  };
 
   return contents.map((content) => {
-    const editor = byId.get(String(content.updatedBy));
+    const { notes, by, at } = content.rejection ?? {};
     return {
       ...content.toJSON(),
-      updatedBy: editor ? { id: editor._id, name: editor.name } : null,
+      updatedBy: person(content.updatedBy),
+      rejection: content.rejection ? { notes: [...notes], by: person(by), at } : null,
     };
   });
 }
 
 const teamViewOne = async (content) => (await teamView([content]))[0];
 
-// Families and teachers read published content, but never who on the team edited it
-const HIDDEN_FROM_READERS = "-updatedBy";
+// Families and teachers read published content, but never who on the team edited or rejected it
+const HIDDEN_FROM_READERS = "-updatedBy -rejection";
+
+// The author can still change these. Rejected content is fixed, then sent to review again.
+const EDITABLE = ["draft", "rejected"];
 
 export async function listContent(req, res) {
   const { page, limit, status, childId, ...filters } = listContentQuery.parse(req.query);
@@ -177,8 +185,8 @@ export async function updateContent(req, res) {
       throw new AppError(404, "Content not found");
     }
 
-    if (found.status !== "draft") {
-      throw new AppError(409, "Only draft content can be updated");
+    if (!EDITABLE.includes(found.status)) {
+      throw new AppError(409, "Only draft or rejected content can be updated");
     }
 
     found.set(req.body);
@@ -215,7 +223,7 @@ export async function createContentVersion(req, res) {
     const rootId = source.rootId ?? source._id;
     const open = await Content.exists({
       ...lineageFilter(rootId),
-      status: { $in: ["draft", "in_review"] },
+      status: { $in: ["draft", "in_review", "approved", "rejected"] },
     }).session(session);
 
     if (open) {
@@ -277,41 +285,69 @@ export async function listContentVersions(req, res) {
   });
 }
 
+// The content, or a 404. Read inside the transaction, so two people cannot decide at the same moment.
+async function findForChange(id, session) {
+  const content = await Content.findById(id).session(session);
+  if (!content) throw new AppError(404, "Content not found");
+  return content;
+}
+
+// Sends a draft to review, or rejected content again after it was fixed
 export async function submitForReview(req, res) {
-  const content = await Content.findById(req.params.id);
+  const content = await inTransaction(async (session) => {
+    const found = await findForChange(req.params.id, session);
 
-  if (!content) {
-    throw new AppError(404, "Content not found");
-  }
+    if (!EDITABLE.includes(found.status)) {
+      throw new AppError(409, "Only draft or rejected content can be submitted for review");
+    }
 
-  if (content.status !== "draft") {
-    throw new AppError(409, "Only draft content can be submitted for review");
-  }
+    found.status = "in_review";
+    found.reviewRequired = true;
+    await found.save({ session });
 
-  content.status = "in_review";
-  content.reviewRequired = true;
-  await content.save();
+    await recordAudit({
+      actor: req.user,
+      action: "content.submitted",
+      target: { type: "Content", id: found._id },
+      session,
+    });
+    return found;
+  });
 
   res.json({ status: "success", content: await teamViewOne(content) });
 }
 
 export async function approveContent(req, res) {
-  const content = await Content.findById(req.params.id);
+  const content = await inTransaction(async (session) => {
+    const found = await findForChange(req.params.id, session);
+
+    if (found.status !== "in_review") {
+      throw new AppError(409, "Only content that is in review can be approved");
+    }
+    // Not approved here: the denied attempt is written below, outside this transaction
+    if (found.createdBy.equals(req.user._id)) return null;
+
+    found.status = "approved";
+    found.reviewedBy = req.user._id;
+    found.approvedAt = new Date();
+    found.rejection = undefined;
+    await found.save({ session });
+
+    await recordAudit({
+      actor: req.user,
+      action: "content.approved",
+      target: { type: "Content", id: found._id },
+      session,
+    });
+    return found;
+  });
 
   if (!content) {
-    throw new AppError(404, "Content not found");
-  }
-
-  if (content.status !== "in_review") {
-    throw new AppError(409, "Only content that is in review can be approved");
-  }
-
-  if (content.createdBy.equals(req.user._id)) {
     try {
       await recordAudit({
         actor: req.user,
         action: "access.denied",
-        target: { type: "Content", id: content._id },
+        target: { type: "Content", id: req.params.id },
         result: "denied",
         meta: { reason: "Self-approval" },
       });
@@ -322,9 +358,34 @@ export async function approveContent(req, res) {
     throw new AppError(403, "You cannot approve content you created");
   }
 
-  content.reviewedBy = req.user._id;
-  content.approvedAt = new Date();
-  await content.save();
+  res.json({ status: "success", content: await teamViewOne(content) });
+}
+
+// Sends content back to its author with notes. Approved content can be sent back too, until it is
+// published: that takes the approval away.
+export async function rejectContent(req, res) {
+  const content = await inTransaction(async (session) => {
+    const found = await findForChange(req.params.id, session);
+
+    if (!["in_review", "approved"].includes(found.status)) {
+      throw new AppError(409, "Only content that is in review or approved can be rejected");
+    }
+
+    found.status = "rejected";
+    found.reviewedBy = undefined;
+    found.approvedAt = undefined;
+    found.rejection = { notes: req.body.notes, by: req.user._id, at: new Date() };
+    await found.save({ session });
+
+    // The notes are free text, so they are never copied to the audit log
+    await recordAudit({
+      actor: req.user,
+      action: "content.rejected",
+      target: { type: "Content", id: found._id },
+      session,
+    });
+    return found;
+  });
 
   res.json({ status: "success", content: await teamViewOne(content) });
 }
@@ -341,15 +402,21 @@ export async function publishContent(req, res) {
         throw new AppError(404, "Content not found");
       }
 
-      if (!["draft", "in_review"].includes(content.status)) {
-        throw new AppError(409, "Only draft or in-review content can be published");
+      if (content.status === "rejected") {
+        throw new AppError(409, "Rejected content must be fixed and approved before publishing");
+      }
+      // "in_review" is here for content approved before the "approved" status existed. Without an
+      // approval it is refused below.
+      if (!["draft", "in_review", "approved"].includes(content.status)) {
+        throw new AppError(409, "Only draft or approved content can be published");
       }
 
       if (content.competencies.length === 0) {
         throw new AppError(409, "Content needs at least one competency before publishing");
       }
 
-      if (content.reviewRequired && (!content.reviewedBy || !content.approvedAt)) {
+      const needsReview = content.reviewRequired || alwaysNeedsReview(content);
+      if (needsReview && (!content.reviewedBy || !content.approvedAt)) {
         throw new AppError(409, "Content must be approved by a reviewer before publishing");
       }
 
