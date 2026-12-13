@@ -1,4 +1,4 @@
-import { AlertBanner, Button, CloseIcon } from "@tibyan/ui";
+import { AlertBanner, Button, CloseIcon, TextField } from "@tibyan/ui";
 import { type ReactNode, useId, useState } from "react";
 import { type Locale } from "@/i18n/config";
 import { useI18n, type Dictionary } from "@/i18n/locale-data";
@@ -17,7 +17,7 @@ import {
   zoneLabel,
 } from "./session-format";
 import { CheckSmallIcon, ChevronBackIcon, InfoIcon } from "./session-icons";
-import { type Booking, type WeeklySlot } from "./sessions-api";
+import { type Booking, type NewBooking, TOPIC_MAX_LENGTH } from "./sessions-api";
 import {
   addDays,
   type CalendarDay,
@@ -35,10 +35,7 @@ import {
 /** A child the session can be for. */
 export type BookableChild = { id: string; name: string };
 
-export type BookFn = (
-  childId: string,
-  slot: WeeklySlot & { teacherId: string },
-) => Promise<ApiResult<Booking>>;
+export type BookFn = (childId: string, slot: NewBooking) => Promise<ApiResult<Booking>>;
 
 type T = Dictionary["sessions"];
 
@@ -48,10 +45,11 @@ function bookingError(t: T, result: ApiResult<Booking>): string | undefined {
   return result.error.kind === "conflict" ? t.confirm.taken : t.confirm.failed;
 }
 
-const slotFor = (teacherId: string, slot: DaySlot) => ({
+const slotFor = (teacherId: string, slot: DaySlot, topic: string | null): NewBooking => ({
   teacherId,
   weekday: slot.weekday,
   start: toClock(slot.start),
+  topic,
 });
 
 /** "Thu 3 Dec · 5:00–5:30 PM, then every Thursday" */
@@ -84,9 +82,13 @@ type ConfirmProps = {
 };
 
 /**
- * Confirm your booking (560px pop-up): the summary on bg/sunken (radius/lg, 16px padding, 12px
- * between rows), the joining note, then Book and Back. The API keeps no subject for a lesson, so
- * the Subject row is left out; and it books the same time every week, so When says so.
+ * Confirm your booking (560px pop-up, Figma "Parent Dashboard", 14 · Sessions: Confirm booking ·
+ * Teacher chooses title, and Title written): the summary on bg/sunken (radius/lg, 16px padding, 12px
+ * between rows), the Session title field (Optional) with "Let the teacher choose the title" under
+ * it, the joining note, then Book and Back. While the box is ticked the field is off and Title says
+ * "Teacher will choose"; untick it to write the title, which Title shows as it is typed. An empty
+ * title leaves it to the teacher too. The API keeps no subject for a lesson, so the Subject row
+ * ("Quran · one-to-one") is left out; and it books the same time every week, so When says so.
  */
 export function ConfirmBookingDialog({
   teacher,
@@ -99,15 +101,20 @@ export function ConfirmBookingDialog({
   const { dict, locale } = useI18n();
   const t = dict.sessions;
   const titleId = useId();
+  const topicId = useId();
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string>();
+  // The teacher chooses until the parent unticks the box and writes a title.
+  const [teacherChooses, setTeacherChooses] = useState(true);
+  const [topic, setTopic] = useState("");
+  const written = teacherChooses ? "" : topic.trim();
   const open = Boolean(teacher && slot && child);
 
   async function book() {
     if (!teacher || !slot || !child) return;
     setBusy(true);
     setError(undefined);
-    const result = await onBook(child.id, slotFor(teacher.id, slot));
+    const result = await onBook(child.id, slotFor(teacher.id, slot, written || null));
     setBusy(false);
     if (result.ok) onClose(true);
     else setError(bookingError(t, result));
@@ -115,6 +122,8 @@ export function ConfirmBookingDialog({
 
   function close() {
     setError(undefined);
+    setTeacherChooses(true);
+    setTopic("");
     onClose(false);
   }
 
@@ -129,6 +138,9 @@ export function ConfirmBookingDialog({
             <SummaryRow label={t.confirm.teacher}>
               <bdi>{teacher.name ?? t.teacherFallback}</bdi>
             </SummaryRow>
+            <SummaryRow label={t.confirm.titleRow}>
+              {written ? <bdi>{written}</bdi> : t.teacherChooses}
+            </SummaryRow>
             <SummaryRow label={t.confirm.for}>
               <bdi>{child.name}</bdi>
             </SummaryRow>
@@ -137,6 +149,36 @@ export function ConfirmBookingDialog({
               {fill(t.confirm.whereValue, { child: isolate(child.name) })}
             </SummaryRow>
           </dl>
+          <div className="flex flex-col gap-3">
+            <TextField
+              id={topicId}
+              label={t.confirm.topicLabel}
+              note={t.confirm.optional}
+              hint={
+                teacherChooses
+                  ? fill(t.confirm.topicHintTeacher, { child: isolate(child.name) })
+                  : t.confirm.topicHint
+              }
+              placeholder={t.confirm.topicPlaceholder}
+              value={topic}
+              maxLength={TOPIC_MAX_LENGTH}
+              disabled={teacherChooses || busy}
+              onChange={(event) => setTopic(event.target.value)}
+            />
+            <label className="flex min-h-11 cursor-pointer items-center gap-3 leading-6 font-bold text-ink">
+              <span className="relative grid size-6 shrink-0">
+                <input
+                  type="checkbox"
+                  checked={teacherChooses}
+                  disabled={busy}
+                  onChange={(event) => setTeacherChooses(event.target.checked)}
+                  className="peer size-6 cursor-pointer appearance-none rounded-lg border-2 border-control bg-surface checked:border-primary checked:bg-primary hover:border-control-hover focus-visible:outline-3 focus-visible:outline-offset-2 focus-visible:outline-focus"
+                />
+                <CheckSmallIcon className="pointer-events-none absolute inset-0 m-auto size-4 text-on-primary opacity-0 peer-checked:opacity-100" />
+              </span>
+              {t.confirm.letTeacherChoose}
+            </label>
+          </div>
           <p className="flex gap-2 text-sm leading-[22px] font-medium text-ink-muted rtl:leading-6">
             <InfoIcon className="mt-0.5 size-5 shrink-0 text-primary" />
             {fill(t.confirm.note, { child: isolate(child.name) })}
@@ -277,9 +319,10 @@ function PickTime({
     if (chosen === undefined || !child) return;
     setBusy(true);
     setError(undefined);
+    // Pick another time has no Session title in the design: the teacher chooses.
     const result = await onBook(
       child.id,
-      slotFor(teacher.id, { day, weekday: weekdayOf(day), start: chosen }),
+      slotFor(teacher.id, { day, weekday: weekdayOf(day), start: chosen }, null),
     );
     setBusy(false);
     if (result.ok) onClose(true);

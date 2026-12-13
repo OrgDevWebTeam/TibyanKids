@@ -598,7 +598,7 @@
     },
     "yourSessions": "Your one-to-one sessions",
     "noSessions": "No one-to-one sessions yet. Book one with a teacher and it shows here.",
-    "every": "Every {weekday}",
+    "teacherChooses": "Teacher will choose",
     "forChild": "For {child}",
     "join": "Join this session",
     "joinFailed": "We couldn’t open the session link. Please try again in a moment.",
@@ -668,6 +668,7 @@
     "confirm": {
       "title": "Confirm your booking",
       "teacher": "Teacher",
+      "titleRow": "Title",
       "for": "For",
       "when": "When",
       "whenWeekly": "{day} · {time}, then every {weekday}",
@@ -678,7 +679,13 @@
       "booking": "Booking…",
       "back": "Back",
       "taken": "This time was just taken. Please pick another time.",
-      "failed": "We could not book this session. Please try again."
+      "failed": "We could not book this session. Please try again.",
+      "topicLabel": "Session title",
+      "optional": "Optional",
+      "topicPlaceholder": "e.g. Revise Surah Al-Fil",
+      "topicHint": "Tell the teacher what to focus on. Leave it empty and the teacher sets it.",
+      "topicHintTeacher": "The teacher sets the title from {child}’s level and learning gaps.",
+      "letTeacherChoose": "Let the teacher choose the title"
     },
     "pick": {
       "title": "Pick another time",
@@ -909,6 +916,63 @@
       }
     }
   },
+  "quranProgress": {
+    "title": "Quran progress",
+    "subtitle": "Listen, record, check — your teacher steps in when needed.",
+    "place": "Surah {surah}, Ayah {ayah}",
+    "placeHint": {
+      "female": "Where {name} has reached this week",
+      "male": "Where {name} has reached this week"
+    },
+    "practice": "How practice works",
+    "practiceHint": "The child repeats until it feels easy",
+    "steps": {
+      "listen": {
+        "title": "Listen",
+        "hint": "to the reciter"
+      },
+      "record": {
+        "title": "Record",
+        "hint": "their recitation"
+      },
+      "check": {
+        "title": "AI check",
+        "hint": "letters and madd"
+      },
+      "repeat": {
+        "title": "Repeat",
+        "hint": "or practise more"
+      }
+    },
+    "teacherReviews": "If needed: the teacher reviews",
+    "progressUpdates": "then progress updates",
+    "pending": "Pending review",
+    "pendingHint": "Recordings the AI couldn't confirm",
+    "memorized": "Memorized surahs",
+    "memorizedCount": {
+      "female": {
+        "one": "{count} surah {name} knows by heart",
+        "two": "{count} surahs {name} knows by heart",
+        "few": "{count} surahs {name} knows by heart",
+        "many": "{count} surahs {name} knows by heart",
+        "other": "{count} surahs {name} knows by heart"
+      },
+      "male": {
+        "one": "{count} surah {name} knows by heart",
+        "two": "{count} surahs {name} knows by heart",
+        "few": "{count} surahs {name} knows by heart",
+        "many": "{count} surahs {name} knows by heart",
+        "other": "{count} surahs {name} knows by heart"
+      }
+    },
+    "noneYet": "None yet",
+    "emptyTitle": "No memorized surahs yet",
+    "emptyBody": {
+      "female": "When {name} memorizes a surah and her teacher confirms it, it will show up here.",
+      "male": "When {name} memorizes a surah and his teacher confirms it, it will show up here."
+    },
+    "loadFailed": "We could not load the Quran progress."
+  },
   "weekly": {
     "title": "Weekly report",
     "subtitle": "Insight, not statistics · about 4 minutes",
@@ -916,63 +980,6 @@
     "to": "To",
     "period": "1 week: {from} to {to}",
     "summary": "Summary",
-    "quranProgress": {
-      "title": "Quran progress",
-      "subtitle": "Listen, record, check — your teacher steps in when needed.",
-      "place": "Surah {surah}, Ayah {ayah}",
-      "placeHint": {
-        "female": "Where {name} has reached this week",
-        "male": "Where {name} has reached this week"
-      },
-      "practice": "How practice works",
-      "practiceHint": "The child repeats until it feels easy",
-      "steps": {
-        "listen": {
-          "title": "Listen",
-          "hint": "to the reciter"
-        },
-        "record": {
-          "title": "Record",
-          "hint": "their recitation"
-        },
-        "check": {
-          "title": "AI check",
-          "hint": "letters and madd"
-        },
-        "repeat": {
-          "title": "Repeat",
-          "hint": "or practise more"
-        }
-      },
-      "teacherReviews": "If needed: the teacher reviews",
-      "progressUpdates": "then progress updates",
-      "pending": "Pending review",
-      "pendingHint": "Recordings the AI couldn't confirm",
-      "memorized": "Memorized surahs",
-      "memorizedCount": {
-        "female": {
-          "one": "{count} surah {name} knows by heart",
-          "two": "{count} surahs {name} knows by heart",
-          "few": "{count} surahs {name} knows by heart",
-          "many": "{count} surahs {name} knows by heart",
-          "other": "{count} surahs {name} knows by heart"
-        },
-        "male": {
-          "one": "{count} surah {name} knows by heart",
-          "two": "{count} surahs {name} knows by heart",
-          "few": "{count} surahs {name} knows by heart",
-          "many": "{count} surahs {name} knows by heart",
-          "other": "{count} surahs {name} knows by heart"
-        }
-      },
-      "noneYet": "None yet",
-      "emptyTitle": "No memorized surahs yet",
-      "emptyBody": {
-        "female": "When {name} memorizes a surah and her teacher confirms it, it will show up here.",
-        "male": "When {name} memorizes a surah and his teacher confirms it, it will show up here."
-      },
-      "loadFailed": "We could not load the Quran progress."
-    },
     "progress": "Progress",
     "progressHint": "Compared with last week",
     "rhythm": {

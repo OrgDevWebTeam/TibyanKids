@@ -93,20 +93,59 @@ export const JOIN_OPENS_MINUTES = 15;
 export const canJoin = (lesson: Pick<UpcomingLesson, "booking" | "until">) =>
   lesson.booking.hasMeetingLink === true && lesson.until <= JOIN_OPENS_MINUTES;
 
+/** "2026-12-16" → its calendar day. */
+function dayOfDate(date: string): CalendarDay | undefined {
+  const [year, month, day] = date.split("-").map(Number);
+  return year && month && day ? { year, month, day } : undefined;
+}
+
+const MINUTE_MS = 60_000;
+
+/** The minutes from `now` until `instant`, rounded down: under 0 once it has started. */
+export const minutesTo = (instant: string, now: Date) =>
+  Math.floor((Date.parse(instant) - now.getTime()) / MINUTE_MS);
+
+/**
+ * When the lesson falls next. The API's `nextLesson` is used when there is one, so a lesson
+ * cancelled for one date shows the date after it (docs/contracts/lessons.md); without it, the
+ * next day is worked out from the weekday and the hour.
+ */
+function nextOf(booking: Booking, now: Date): Omit<UpcomingLesson, "booking"> {
+  const next = booking.nextLesson;
+  const day = next && dayOfDate(next.date);
+  if (next && day) return { day, until: minutesTo(next.startsAt, now) };
+  const zoned = zonedNow(now, booking.timeZone);
+  const computed = nextLessonDay(booking, zoned);
+  const start = toMinute(booking.start);
+  return {
+    day: computed,
+    until: minutesUntil({ day: computed, weekday: booking.weekday, start }, zoned),
+  };
+}
+
 /** The lessons by the next date they fall on, soonest first. */
 export function upcomingFirst(bookings: Booking[], now: Date): UpcomingLesson[] {
   return bookings
-    .map((booking) => {
-      const zoned = zonedNow(now, booking.timeZone);
-      const day = nextLessonDay(booking, zoned);
-      const until = minutesUntil(
-        { day, weekday: booking.weekday, start: toMinute(booking.start) },
-        zoned,
-      );
-      return { booking, day, until };
-    })
+    .map((booking) => ({ booking, ...nextOf(booking, now) }))
     .sort((a, b) => a.until - b.until);
 }
+
+/**
+ * The moment Cancel closes for each lesson (24 hours before it starts), the soonest still to come,
+ * so the page can look again right then (Dev note · Cancel session availability).
+ */
+export function nextCancelClose(bookings: Booking[], now: Date): Date | undefined {
+  const closes = bookings
+    .map((booking) => booking.nextLesson?.startsAt)
+    .filter((startsAt): startsAt is string => Boolean(startsAt))
+    .map((startsAt) => Date.parse(startsAt) - CANCEL_CLOSES_MINUTES * MINUTE_MS)
+    .filter((close) => close > now.getTime())
+    .sort((a, b) => a - b);
+  return closes[0] === undefined ? undefined : new Date(closes[0]);
+}
+
+/** The lesson's topic: the teacher's for that date, else the parent's; null leaves it to them. */
+export const topicOf = (booking: Booking) => booking.nextLesson?.topic ?? booking.topic ?? null;
 
 /** The teachers by their soonest free time; those with none come last, by name. */
 export function soonestFirst(
@@ -133,6 +172,14 @@ export function withBooking(family: FamilySessions, booking: Booking): FamilySes
     teachers: family.teachers.map((teacher) =>
       teacher.id === booking.teacherId ? { ...teacher, taken: [...teacher.taken, taken] } : teacher,
     ),
+  };
+}
+
+/** The family's sessions after one lesson is cancelled: the weekly lesson, with its next lesson. */
+export function withLesson(family: FamilySessions, booking: Booking): FamilySessions {
+  return {
+    ...family,
+    bookings: family.bookings.map((item) => (item.id === booking.id ? booking : item)),
   };
 }
 
