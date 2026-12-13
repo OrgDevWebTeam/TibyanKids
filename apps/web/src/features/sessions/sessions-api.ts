@@ -38,7 +38,15 @@ export type Booking = {
   end: string;
   minutes: number;
   timeZone: string;
+  /**
+   * Whether the teacher has saved the lesson's Google Meet link; the link itself comes from
+   * `openRoom`. The family's lessons always say; the teacher's pages do not use it.
+   */
+  hasMeetingLink?: boolean;
 };
+
+/** A lesson's Google Meet room, given only from 15 minutes before it until it ends. */
+export type Room = { url: string; opensAt: string; startsAt: string; closesAt: string };
 
 type ApiTeacher = Omit<Teacher, "name"> & { name: string | null };
 
@@ -50,8 +58,12 @@ function toTeacher({ name, ...teacher }: ApiTeacher): Teacher {
 
 function toBooking(booking: Booking): Booking {
   const { id, teacherId, childId, weekday, start, end, minutes, timeZone } = booking;
-  return { id, teacherId, childId, weekday, start, end, minutes, timeZone };
+  const hasMeetingLink = booking.hasMeetingLink === true;
+  return { id, teacherId, childId, weekday, start, end, minutes, timeZone, hasMeetingLink };
 }
+
+// The only links Join opens: a Google Meet meeting, as the API accepts them from the teacher.
+const MEET_LINK = /^https:\/\/meet\.google\.com\/[a-z]{3}-[a-z]{4}-[a-z]{3}$/;
 
 /** The child's teachers and their weekly hours (GET /api/v1/children/:id/teachers). */
 export async function listTeachers(
@@ -109,4 +121,24 @@ export async function cancelBooking(
     { method: "PATCH", token },
   );
   return result.ok ? { ok: true, data: toBooking(result.data.booking) } : result;
+}
+
+/**
+ * The lesson's Google Meet room (POST /api/v1/children/:id/bookings/:bookingId/room), for Join. The
+ * API answers 409 `room_closed` before the 15 minutes and `no_link` while the teacher has saved
+ * none, and writes the join down. A link that is not a Google Meet one is refused here as well.
+ */
+export async function openRoom(
+  token: string,
+  childId: string,
+  bookingId: string,
+): Promise<ApiResult<Room>> {
+  const result = await apiRequest<{ room: Room }>(
+    `${childPath(childId)}/bookings/${encodeURIComponent(bookingId)}/room`,
+    { method: "POST", token },
+  );
+  if (!result.ok) return result;
+  const { url, opensAt, startsAt, closesAt } = result.data.room;
+  if (!MEET_LINK.test(url)) return { ok: false, error: { kind: "server" } };
+  return { ok: true, data: { url, opensAt, startsAt, closesAt } };
 }

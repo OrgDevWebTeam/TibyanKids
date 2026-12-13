@@ -178,4 +178,118 @@ describe("growth map endpoint (API-004, FR-GRW-001, FR-GRW-003)", () => {
     assert.equal(oldQuran.status, "not_assessed");
     assert.equal(oldQuran.level, null);
   });
+
+  it("returns six completed months for the monthly view", async () => {
+    const res = await api(`/children/${child._id}/growth?period=month`, { token: owner.token });
+
+    assert.equal(res.status, 200);
+    assert.equal(res.json.period, "month");
+    assert.equal(res.json.history.length, 6);
+
+    for (const month of res.json.history) {
+      assert.match(month.from, /^\d{4}-\d{2}-01$/);
+      assert.equal(month.from.slice(0, 7), month.to.slice(0, 7));
+    }
+
+    assert.equal(res.json.from, res.json.history[0].from);
+    assert.equal(res.json.to, res.json.history.at(-1).to);
+  });
+
+  it("returns twelve monthly points for the yearly view", async () => {
+    const res = await api(`/children/${child._id}/growth?period=year`, { token: owner.token });
+
+    assert.equal(res.status, 200);
+    assert.equal(res.json.period, "year");
+    assert.equal(res.json.history.length, 12);
+  });
+
+  it("supports custom weekly date ranges", async () => {
+    const res = await api(
+      `/children/${child._id}/growth?period=week&from=2025-01-01&to=2025-01-17`,
+      { token: owner.token },
+    );
+
+    assert.equal(res.status, 200);
+    assert.equal(res.json.from, "2025-01-01");
+    assert.equal(res.json.to, "2025-01-17");
+
+    assert.deepEqual(
+      res.json.history.map(({ from, to }) => ({ from, to })),
+      [
+        { from: "2025-01-01", to: "2025-01-07" },
+        { from: "2025-01-08", to: "2025-01-14" },
+        { from: "2025-01-15", to: "2025-01-17" },
+      ],
+    );
+  });
+
+  it("supports custom monthly ranges with partial months", async () => {
+    const res = await api(
+      `/children/${child._id}/growth?period=month&from=2025-01-15&to=2025-03-10`,
+      { token: owner.token },
+    );
+
+    assert.equal(res.status, 200);
+
+    assert.deepEqual(
+      res.json.history.map(({ from, to }) => ({ from, to })),
+      [
+        { from: "2025-01-15", to: "2025-01-31" },
+        { from: "2025-02-01", to: "2025-02-28" },
+        { from: "2025-03-01", to: "2025-03-10" },
+      ],
+    );
+  });
+
+  it("rejects invalid growth history filters", async () => {
+    const queries = [
+      "period=day",
+      "from=2025-01-01",
+      "to=2025-01-01",
+      "from=2025-03-01&to=2025-01-01",
+      "from=2025-02-30&to=2025-03-01",
+      "from=2024-01-01&to=2025-12-31",
+      "from=2099-01-01&to=2099-01-31",
+      "unknown=true",
+    ];
+
+    for (const query of queries) {
+      const res = await api(`/children/${child._id}/growth?${query}`, { token: owner.token });
+
+      assert.equal(res.status, 400, query);
+    }
+  });
+
+  it("returns a bilingual narrative when historical evidence is insufficient", async () => {
+    const res = await api(
+      `/children/${child._id}/growth?period=month&from=2025-01-01&to=2025-03-31`,
+      { token: owner.token },
+    );
+
+    assert.equal(res.status, 200);
+    assert.deepEqual(res.json.narrative, {
+      en: "Not enough evidence to identify a growth trend.",
+      ar: "لا توجد أدلة كافية لتحديد اتجاه النمو.",
+    });
+  });
+
+  it("reports improvement when historical growth levels increase", async () => {
+    const initial = new Date("2025-01-10T12:00:00Z");
+    const later = new Date("2025-02-10T12:00:00Z");
+
+    await evidence(q1, { occurredAt: initial });
+    await evidence(q1, { occurredAt: later });
+    await evidence(q1, { occurredAt: later });
+
+    const res = await api(
+      `/children/${child._id}/growth?period=month&from=2025-01-01&to=2025-02-28`,
+      { token: owner.token },
+    );
+
+    assert.equal(res.status, 200);
+    assert.deepEqual(res.json.narrative, {
+      en: "Growth improved during the selected period.",
+      ar: "شهد النمو تحسنًا خلال الفترة المحددة.",
+    });
+  });
 });

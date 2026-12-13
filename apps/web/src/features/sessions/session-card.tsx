@@ -62,6 +62,11 @@ type SessionCardProps = {
   /** Cancel session works until 24 hours before the lesson (Within 24h: disabled). */
   canCancel: boolean;
   onCancel: (booking: Booking) => void;
+  /** Join opens the lesson's Google Meet link (`canJoin`); otherwise it stays locked. */
+  canJoin: boolean;
+  /** The link is on its way: Join shows it is busy. */
+  joining: boolean;
+  onJoin: (booking: Booking) => void;
   /** Cancelled on this visit: the card says so and offers Book again instead. */
   bookAgain?: ReactNode;
 };
@@ -76,9 +81,10 @@ const DANGER_GHOST =
  * (Join locked, Within 24h). Once cancelled, a Cancelled tag and Book again (Cancelled). 16px
  * padding, radius/xl, border/subtle; on phones the buttons go under the rest, full width.
  *
- * The API keeps no subject or title for a lesson, so the subject tag is left out and the title
- * says when the lesson repeats. Join stays locked: the video room (BE-09) is not part of this page
- * yet.
+ * Join opens the lesson's Google Meet link in a new tab, from 15 minutes before the lesson until it
+ * ends, once the teacher has saved the link; before that it is locked (Join locked). The API keeps
+ * no subject or title for a lesson, so the subject tag is left out and the title says when the
+ * lesson repeats.
  */
 export function SessionCard({
   t,
@@ -89,6 +95,9 @@ export function SessionCard({
   childName,
   canCancel,
   onCancel,
+  canJoin,
+  joining,
+  onJoin,
   bookAgain,
 }: SessionCardProps) {
   const ruleId = useId();
@@ -127,8 +136,13 @@ export function SessionCard({
       <div className="flex shrink-0 flex-col gap-2 lg:w-[194px]">
         {bookAgain ?? (
           <>
-            <Button aria-disabled="true" disabled className="w-full">
-              <VideoIcon />
+            <Button
+              disabled={!canJoin}
+              loading={joining}
+              onClick={() => onJoin(booking)}
+              className="w-full"
+            >
+              {!joining && <VideoIcon />}
               {t.join}
             </Button>
             <div className="flex flex-col items-center gap-1 text-center">

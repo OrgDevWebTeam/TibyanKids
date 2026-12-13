@@ -5,7 +5,7 @@ import { LoadFailed } from "@/components/load-failed";
 import { PageTitle } from "@/components/page-title";
 import { ChildWorldBar } from "./child-world-bar";
 import { BookOpenIcon, PlayIcon, SparklesIcon } from "@/features/dashboard/dashboard-icons";
-import { PLANET_COLOR, missionPlanet } from "./home/home-world";
+import { type HomePlanet, PLANET_COLOR, missionPlanet } from "./home/home-world";
 import { SpaceHome } from "./home/space-home";
 import { type Pet, chosenPet } from "@/features/pet/pet-choice";
 import { type PlacementTrack, listPlacements } from "@/features/placement/placement-api";
@@ -32,7 +32,8 @@ import { getSession } from "@/lib/session/session-store";
 // missions say "Soon". The streak, XP, level and pet meals come with their APIs. A new child first
 // chooses a pet (section 4). A subject's placement test (section 2, "Welcome + placement
 // assessment") comes the first time the child starts that subject (Mohammad, 11/12): the Quran test
-// before the first Quran session. The plan needs the parent's consent (403).
+// before the first Quran session. The plan needs the parent's consent (403). Tapping the planet the
+// rocket is parked by opens it, as its mission would (the design has no frame for this tap).
 
 type TodayData =
   | {
@@ -79,7 +80,8 @@ const SHEET =
 
 export function Component() {
   const data = useLoaderData<TodayData>();
-  const { dict } = useI18n();
+  const { dict, locale } = useI18n();
+  const navigate = useNavigate();
   const t = dict.today;
 
   if ("error" in data) {
@@ -113,6 +115,9 @@ export function Component() {
         childName={data.childName}
         pet={data.pet}
         count={data.rows.length}
+        openPlanet={(planet) =>
+          planetStart(planet, data.rows, locale, data.unplaced, (path) => void navigate(path))
+        }
         missions={
           data.rows.length === 0 ? (
             <p className="leading-6 font-medium text-[#a99bdb]">{t.emptyBody}</p>
@@ -168,17 +173,7 @@ function missionStart(
 ) {
   if (row.kind === "ayah") {
     if (!(row.surah in PROTOTYPE_SURAHS)) return undefined;
-    const surahNumber = row.surah;
-    return () => {
-      openQuran(surahNumber);
-      // The first Quran session starts with the Quran placement test.
-      if (unplaced.includes("quran")) {
-        placeBefore("quran", "quran");
-        go(`/${locale}/placement`);
-      } else {
-        go(`/${locale}/quran`);
-      }
-    };
+    return quranStart(row.surah, locale, unplaced, go);
   }
   if (row.type !== "story") return undefined;
   const contentId = row.contentId;
@@ -186,6 +181,47 @@ function missionStart(
     openStory(contentId);
     go(`/${locale}/lesson`);
   };
+}
+
+/** The Quran session of a surah; the first one starts with the Quran placement test. */
+function quranStart(
+  surah: number,
+  locale: Locale,
+  unplaced: PlacementTrack[],
+  go: (path: string) => void,
+) {
+  return () => {
+    openQuran(surah);
+    if (unplaced.includes("quran")) {
+      placeBefore("quran", "quran");
+      go(`/${locale}/placement`);
+    } else {
+      go(`/${locale}/quran`);
+    }
+  };
+}
+
+/** The surah the Quran planet opens on without a Quran mission today: the design's Al-Ikhlas. */
+const DEFAULT_SURAH = 112;
+
+/**
+ * What opens a planet tapped on the map: its first mission of today that has a screen. The Quran
+ * planet always opens (a running session goes on, else the design's surah); the other planets
+ * have nothing to open without a mission.
+ */
+function planetStart(
+  planet: HomePlanet,
+  rows: PlanRow[],
+  locale: Locale,
+  unplaced: PlacementTrack[],
+  go: (path: string) => void,
+) {
+  for (const row of rows) {
+    if (missionPlanet(row) !== planet) continue;
+    const start = missionStart(row, locale, unplaced, go);
+    if (start) return start;
+  }
+  return planet === "quran" ? quranStart(DEFAULT_SURAH, locale, unplaced, go) : undefined;
 }
 
 /**

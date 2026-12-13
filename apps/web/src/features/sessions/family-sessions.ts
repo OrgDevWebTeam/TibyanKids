@@ -80,6 +80,19 @@ export const CANCEL_CLOSES_MINUTES = 24 * 60;
 export const canCancel = (lesson: Pick<UpcomingLesson, "until">) =>
   lesson.until >= CANCEL_CLOSES_MINUTES;
 
+/**
+ * Join opens the lesson's Google Meet link from 15 minutes before it starts (Figma "Parent
+ * Dashboard", 14 · Sessions, How joining works; the API's `OPENS_EARLY_MINUTES`).
+ */
+export const JOIN_OPENS_MINUTES = 15;
+
+/**
+ * Whether Join can open the lesson now: the teacher has saved its link, and it starts in 15 minutes
+ * or less. Its next day is today only until it ends, so a lesson under way can be joined too.
+ */
+export const canJoin = (lesson: Pick<UpcomingLesson, "booking" | "until">) =>
+  lesson.booking.hasMeetingLink === true && lesson.until <= JOIN_OPENS_MINUTES;
+
 /** The lessons by the next date they fall on, soonest first. */
 export function upcomingFirst(bookings: Booking[], now: Date): UpcomingLesson[] {
   return bookings

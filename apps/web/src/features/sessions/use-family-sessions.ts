@@ -8,6 +8,8 @@ import {
   createBooking,
   listBookings,
   listTeachers,
+  openRoom,
+  type Room,
   type WeeklySlot,
 } from "./sessions-api";
 
@@ -15,7 +17,8 @@ export type FamilySessionsState =
   { status: "loading" } | { status: "failed" } | { status: "ready"; family: FamilySessions };
 
 /**
- * Every child's teachers and weekly lessons (FE-09), loaded together, with booking and cancelling.
+ * Every child's teachers and weekly lessons (FE-09), loaded together, with booking, cancelling and
+ * joining.
  * Only children whose consent is recorded (`active`) can have lessons, so only they are asked.
  */
 export function useFamilySessions(kids: { id: string; status: string }[]) {
@@ -91,5 +94,23 @@ export function useFamilySessions(kids: { id: string; status: string }[]) {
     return result;
   }, []);
 
-  return { state, reload, book, cancel };
+  /**
+   * The lesson's Google Meet room, for Join. When it is not open after all (409: not time yet, or
+   * the teacher took the link away) or the lesson is gone (404), the lessons load again so Join
+   * shows how things are now.
+   */
+  const join = useCallback(
+    async (booking: Booking): Promise<ApiResult<Room>> => {
+      const session = getSession();
+      if (session.status !== "signed-in") return { ok: false, error: { kind: "unauthorized" } };
+      const result = await openRoom(session.token, booking.childId, booking.id);
+      if (!result.ok && (result.error.kind === "conflict" || result.error.kind === "not-found")) {
+        void reload(true);
+      }
+      return result;
+    },
+    [reload],
+  );
+
+  return { state, reload, book, cancel, join };
 }

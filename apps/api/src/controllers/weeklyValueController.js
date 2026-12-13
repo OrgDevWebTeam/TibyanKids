@@ -1,0 +1,78 @@
+import mongoose from "mongoose";
+import Content from "../Models/Content.js";
+import WeeklyValue from "../Models/WeeklyValue.js";
+import { weekOf } from "../summaries/weeks.js";
+import { weeklyValueQuery } from "../validations/weeklyValueValidation.js";
+import AppError from "../utils/AppError.js";
+import { recordAudit } from "../utils/audit.js";
+
+export async function getAdminWeeklyValue(req, res) {
+  const { week } = weeklyValueQuery.parse(req.query);
+
+  const value = await WeeklyValue.findOne({
+    week: weekOf(week).from,
+  }).lean();
+
+  res.json({
+    status: "success",
+    weeklyValue: value ?? null,
+  });
+}
+
+export async function setAdminWeeklyValue(req, res) {
+  const { week, name, taskIds } = req.body;
+
+  const session = await mongoose.startSession();
+  let value;
+
+  try {
+    await session.withTransaction(async () => {
+      const validTasks = await Content.countDocuments({
+        _id: { $in: taskIds },
+        type: "task",
+        status: "published",
+        reviewRequired: true,
+        reviewedBy: { $exists: true, $ne: null },
+        approvedAt: { $exists: true, $ne: null },
+      }).session(session);
+
+      if (validTasks !== taskIds.length) {
+        throw new AppError(400, "All weekly value tasks must be approved and published");
+      }
+
+      value = await WeeklyValue.findOneAndUpdate(
+        { week: weekOf(week).from },
+        {
+          $set: {
+            name,
+            taskIds,
+            updatedBy: req.user._id,
+          },
+        },
+        {
+          upsert: true,
+          returnDocument: "after",
+          runValidators: true,
+          session,
+        },
+      );
+
+      await recordAudit({
+        actor: req.user,
+        action: "weekly_value.updated",
+        target: {
+          type: "WeeklyValue",
+          id: value._id,
+        },
+        session,
+      });
+    });
+  } finally {
+    await session.endSession();
+  }
+
+  res.json({
+    status: "success",
+    weeklyValue: value,
+  });
+}

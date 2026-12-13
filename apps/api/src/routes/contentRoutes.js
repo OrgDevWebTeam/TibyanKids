@@ -1,3 +1,7 @@
+import { getAdminWeeklyValue, setAdminWeeklyValue } from "../controllers/weeklyValueController.js";
+
+import { weeklyValueSchema } from "../validations/weeklyValueValidation.js";
+
 import { Router } from "express";
 import authenticate from "../middlewares/authenticate.js";
 import authorize from "../middlewares/authorize.js";
@@ -51,6 +55,9 @@ router.post(
   reportContent,
 );
 router.get("/:id/versions", staffAndReviewers, listContentVersions);
+router.get("/weekly-value", staff, getAdminWeeklyValue);
+
+router.put("/weekly-value", staff, validate(weeklyValueSchema), setAdminWeeklyValue);
 router.get("/:id", familyWhenAskingForAChild, getContent);
 
 router.post("/", staff, validate(createContentSchema), createContent);
