@@ -1,14 +1,22 @@
 import mongoose from "mongoose";
 import Competency from "../Models/Competency.js";
-import Content, { alwaysNeedsReview } from "../Models/Content.js";
+import AuditEvent from "../Models/AuditEvent.js";
+import Content from "../Models/Content.js";
 import User from "../Models/User.js";
 import { eligibleForChild } from "../tasks/contentLinking.js";
-import { REVIEWER_ROLES } from "../constants/index.js";
+import { CONTENT_HISTORY_ACTIONS, historyView } from "../content/contentHistory.js";
 import { tellAuthor } from "../content/contentNotices.js";
+import { contentProblems } from "../content/contentProblems.js";
+import { REVIEWER_ROLES } from "../content/reviewRules.js";
+import { invalidInput } from "../middlewares/validate.js";
 import AppError from "../utils/AppError.js";
 import { recordAudit } from "../utils/audit.js";
 import { findChildInFamily } from "../utils/findChildInFamily.js";
-import { contentChildQuery, listContentQuery } from "../validations/contentValidation.js";
+import {
+  contentChildQuery,
+  contentHistoryQuery,
+  listContentQuery,
+} from "../validations/contentValidation.js";
 import { publishedContentCache } from "../utils/readCaches.js";
 
 const CAN_SEE_ALL = ["content_admin", "platform_admin", "reviewer"];
@@ -91,8 +99,9 @@ async function teamView(contents) {
 
 const teamViewOne = async (content) => (await teamView([content]))[0];
 
-// Families and teachers read published content, but never who on the team worked on it
-const HIDDEN_FROM_READERS = "-updatedBy -assignedReviewer -rejection";
+// Families and teachers read published content, but never who on the team worked on it. The task has
+// a day, and nothing holds it back until that day yet, so it is hidden too.
+const HIDDEN_FROM_READERS = "-updatedBy -assignedReviewer -rejection -taskText -taskDate";
 
 // The author can still change these. Rejected content is fixed, then sent to review again.
 const EDITABLE = ["draft", "rejected"];
@@ -197,7 +206,16 @@ export async function updateContent(req, res) {
       throw new AppError(409, "Only draft or rejected content can be updated");
     }
 
-    found.set(req.body);
+    // The main domain is always one of the pillars. Changing only the domain replaces it there.
+    const domain = req.body.domain ?? found.domain;
+    const pillars = req.body.pillars ?? [
+      ...new Set(found.pillars.map((pillar) => (pillar === found.domain ? domain : pillar))),
+    ];
+    if (!pillars.includes(domain)) {
+      throw new AppError(400, "The pillars must include the main domain");
+    }
+
+    found.set({ ...req.body, pillars });
     found.updatedBy = req.user._id;
     await found.save({ session });
 
@@ -251,6 +269,11 @@ export async function createContentVersion(req, res) {
           level: source.level,
           estimatedMinutes: source.estimatedMinutes,
           competencies: source.competencies,
+          pillars: source.pillars,
+          outcomes: source.outcomes,
+          challenge: source.challenge,
+          taskText: source.taskText,
+          taskDate: source.taskDate,
           reviewRequired: source.reviewRequired,
           status: "draft",
           version: source.version + 1,
@@ -300,14 +323,77 @@ async function findForChange(id, session) {
   return content;
 }
 
+// The 409 answer with everything that is missing, for submitting and for publishing
+const notReady = (res, problems) =>
+  res.status(409).json({ status: "fail", message: "The content is not ready yet", problems });
+
+/** GET /content/:id/problems: what is missing, to show before anyone presses submit or publish. */
+export async function getContentProblems(req, res) {
+  const content = await Content.findById(req.params.id);
+  if (!content) throw new AppError(404, "Content not found");
+
+  // Nothing is missing from content that is, or was, published
+  const done = ["published", "archived"].includes(content.status);
+  res.json({
+    status: "success",
+    submit: done ? [] : contentProblems(content, "submit"),
+    publish: done ? [] : contentProblems(content, "publish"),
+  });
+}
+
+const HISTORY_PAGE_SIZE = 50;
+
+/**
+ * GET /content/:id/history: what the team did to this content, in all its versions, the newest first.
+ * `before` (an event id) gives the next page. What families reported is not here: the team never
+ * sees who reported.
+ */
+export async function listContentHistory(req, res) {
+  const query = contentHistoryQuery.safeParse(req.query);
+  if (!query.success) return invalidInput(res, query.error.issues);
+
+  const content = await Content.findById(req.params.id);
+  if (!content) throw new AppError(404, "Content not found");
+
+  const versions = await Content.find(lineageFilter(content.rootId ?? content._id))
+    .select("version")
+    .lean();
+  const filter = {
+    targetType: "Content",
+    targetId: { $in: versions.map((version) => version._id) },
+    action: { $in: CONTENT_HISTORY_ACTIONS },
+    result: "success",
+  };
+  const { before } = query.data;
+  if (before) filter._id = { $lt: new mongoose.Types.ObjectId(String(before)) };
+
+  const found = await AuditEvent.find(filter)
+    .sort({ _id: -1 })
+    .limit(HISTORY_PAGE_SIZE + 1)
+    .lean();
+  const page = found.slice(0, HISTORY_PAGE_SIZE);
+  const actors = await User.find({ _id: { $in: page.map((event) => event.actorId) } })
+    .select("name")
+    .lean();
+
+  res.json({
+    status: "success",
+    events: historyView({ events: page, versions, actors }),
+    next: found.length > HISTORY_PAGE_SIZE ? page.at(-1)._id : null,
+  });
+}
+
 // Sends a draft to review, or rejected content again after it was fixed
 export async function submitForReview(req, res) {
+  let problems = [];
   const content = await inTransaction(async (session) => {
     const found = await findForChange(req.params.id, session);
 
     if (!EDITABLE.includes(found.status)) {
       throw new AppError(409, "Only draft or rejected content can be submitted for review");
     }
+    problems = contentProblems(found, "submit");
+    if (problems.length > 0) return null;
 
     found.status = "in_review";
     found.reviewRequired = true;
@@ -322,6 +408,7 @@ export async function submitForReview(req, res) {
     return found;
   });
 
+  if (!content) return notReady(res, problems);
   res.json({ status: "success", content: await teamViewOne(content) });
 }
 
@@ -466,6 +553,7 @@ export async function rejectContent(req, res) {
 export async function publishContent(req, res) {
   const session = await mongoose.startSession();
   let content;
+  let problems = [];
 
   try {
     await session.withTransaction(async () => {
@@ -484,14 +572,8 @@ export async function publishContent(req, res) {
         throw new AppError(409, "Only draft or approved content can be published");
       }
 
-      if (content.competencies.length === 0) {
-        throw new AppError(409, "Content needs at least one competency before publishing");
-      }
-
-      const needsReview = content.reviewRequired || alwaysNeedsReview(content);
-      if (needsReview && (!content.reviewedBy || !content.approvedAt)) {
-        throw new AppError(409, "Content must be approved by a reviewer before publishing");
-      }
+      problems = contentProblems(content, "publish");
+      if (problems.length > 0) return;
 
       // Only one version is live: older published versions of the same content are archived
       const older = await Content.find({
@@ -530,6 +612,8 @@ export async function publishContent(req, res) {
   } finally {
     await session.endSession();
   }
+
+  if (problems.length > 0) return notReady(res, problems);
 
   // After the transaction: what readers may see has changed
   publishedContentCache.clear();

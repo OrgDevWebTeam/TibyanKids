@@ -1,8 +1,8 @@
-# Content review contract (v1.1)
+# Content review contract (v1.2)
 
 - Owners: Mousa (the API), Osama (the screens), Ola (the design).
 - Status: Qussai agreed to the `approved` and `rejected` statuses on 2026-12-13. `rejection`,
-  the chosen reviewer and the notifications are proposed, for Qussai to agree.
+  the chosen reviewer, the notifications, the problems and the history are proposed, for Qussai to agree.
 - Code: `apps/api/src/controllers/contentController.js`, `apps/api/src/Models/Content.js`.
 
 A content admin sends content to review. A reviewer approves it, or rejects it with notes. The
@@ -74,6 +74,62 @@ They come from `GET /notifications` like all the others, with the `contentId` to
 | `content_published` | someone else published it | "Honesty challenge" is live                              |
 | `content_reported`  | someone reported it       | New report on "Honesty challenge"                        |
 
+## What stops it
+
+`GET /content/:id/problems` (the content team) answers with everything that is missing before the
+content can be submitted, and before it can be published. An empty list means it can go on.
+
+```json
+{
+  "submit": [
+    {
+      "code": "competency_missing",
+      "field": "competencies",
+      "message": "Add at least one competency"
+    }
+  ],
+  "publish": [
+    {
+      "code": "competency_missing",
+      "field": "competencies",
+      "message": "Add at least one competency"
+    },
+    { "code": "approval_missing", "field": null, "message": "A reviewer must approve it first" }
+  ]
+}
+```
+
+When submitting or publishing is refused for these reasons, the 409 has the same list as `problems`.
+Show your own text for each `code`. More codes will come, so show `message` for one you do not know.
+
+## The history
+
+`GET /content/:id/history?before=` (the content team) is what the team did to the content, in all its
+versions, the newest first, 50 at a time. `next` is the `before` of the next page, or `null`.
+
+```json
+{
+  "events": [
+    {
+      "id": "693d4c1ab7e4d3a1c0f9e8d7",
+      "action": "content.updated",
+      "at": "2026-12-13T10:42:00.000Z",
+      "version": 1,
+      "by": { "id": "665f1c2ab7e4d3a1c0f9e8d7", "name": "Huda K." },
+      "role": "content_admin",
+      "fields": ["title", "level"]
+    }
+  ],
+  "next": null
+}
+```
+
+- `action` is `content.created`, `content.updated`, `content.version_created`, `content.submitted`,
+  `content.approved`, `content.rejected`, `content.reviewer_changed`, `content.published`,
+  `content.archived` or `content.report_decided`.
+- `fields` is the names of the changed fields, for `content.updated`. It is empty for the others.
+- `by` is `null` when the account no longer exists.
+
 ## Errors
 
 | Status | When                                                                         |
@@ -102,3 +158,7 @@ They come from `GET /notifications` like all the others, with the `contentId` to
    notification.
 9. **A notification never has the reviewer's notes or the report's text,** and never says who
    reported. The app reads them from the content and the reports.
+10. **Content needs a competency before it is submitted,** not only before it is published, as the
+    design says.
+11. **The history leaves out reports by families and teachers,** because the team never sees who
+    reported. It comes from the audit log, so nobody can change it.

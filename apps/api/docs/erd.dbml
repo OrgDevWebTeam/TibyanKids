@@ -68,6 +68,11 @@ Table "Content" {
   "ageBand" String
   "language" String
   "domain" String
+  "pillars" String [note: 'a list of domains, always with the main one']
+  "outcomes" String [note: 'a list of short sentences']
+  "challenge" Object [note: 'type, question']
+  "taskText" String
+  "taskDate" String [note: 'YYYY-MM-DD']
   "level" Number
   "status" String [note: 'draft, in_review, approved, rejected, published, archived']
   "version" Number

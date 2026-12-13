@@ -23,6 +23,8 @@ import {
   rejectContent,
   assignReviewer,
   listReviewers,
+  getContentProblems,
+  listContentHistory,
   publishContent,
   createContentVersion,
   listContentVersions,
@@ -33,7 +35,7 @@ import {
   listReports,
   decideReport,
 } from "../controllers/contentReportController.js";
-import { REVIEWER_ROLES } from "../constants/index.js";
+import { REVIEWER_ROLES } from "../content/reviewRules.js";
 import { apiLimiter } from "../middlewares/rateLimiter.js";
 
 const router = Router();
@@ -65,10 +67,12 @@ router.post(
 );
 // Who can be chosen as the reviewer. Before "/:id" as well.
 router.get("/reviewers", staffAndReviewers, listReviewers);
-router.get("/:id/versions", staffAndReviewers, listContentVersions);
 router.get("/weekly-value", staff, getAdminWeeklyValue);
 
 router.put("/weekly-value", staff, validate(weeklyValueSchema), setAdminWeeklyValue);
+router.get("/:id/problems", staffAndReviewers, getContentProblems);
+router.get("/:id/history", staffAndReviewers, listContentHistory);
+router.get("/:id/versions", staffAndReviewers, listContentVersions);
 router.get("/:id", familyWhenAskingForAChild, getContent);
 
 router.post("/", staff, validate(createContentSchema), createContent);

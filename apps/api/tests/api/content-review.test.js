@@ -157,6 +157,7 @@ describe("content review: approve, reject with notes, fix and send again", () =>
         domain: "character",
         level: 1,
         estimatedMinutes: 5,
+        competencies: [competencyId],
       },
     });
     const id = made.json.content._id;

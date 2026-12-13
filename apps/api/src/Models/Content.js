@@ -1,19 +1,12 @@
 import mongoose from "mongoose";
+import { AGE_BANDS, DOMAINS, LANGUAGES } from "../constants/index.js";
 import {
-  AGE_BANDS,
+  alwaysNeedsReview,
   CONTENT_STATUSES,
-  DOMAINS,
-  LANGUAGES,
-  REVIEWED_DOMAINS,
   REVIEW_NOTES_MAX,
   REVIEW_NOTE_MAX_LENGTH,
-} from "../constants/index.js";
-
-// Quran tasks and Family Loop tasks always need a reviewer's approval before publishing
-// (safety doc 2.3: tasks come from a reviewed table; ADR-0008), and so does everything about the
-// Quran or faith. The author cannot switch it off.
-export const alwaysNeedsReview = ({ type, domain }) =>
-  type === "quran_task" || type === "task" || REVIEWED_DOMAINS.includes(domain);
+} from "../content/reviewRules.js";
+import { CHALLENGE_TYPE, EDITOR_LIMITS } from "../content/editorLimits.js";
 
 // Why a reviewer sent the content back. Only the content team may see it.
 const rejectionSchema = new mongoose.Schema(
@@ -27,6 +20,20 @@ const rejectionSchema = new mongoose.Schema(
     },
     by: { type: mongoose.Schema.Types.ObjectId, ref: "User", required: true },
     at: { type: Date, required: true },
+  },
+  { _id: false },
+);
+
+// The question a child decides on, and its kind (the content editor)
+const challengeSchema = new mongoose.Schema(
+  {
+    type: { type: String, required: true, match: CHALLENGE_TYPE },
+    question: {
+      type: String,
+      required: true,
+      trim: true,
+      maxlength: EDITOR_LIMITS.questionLength,
+    },
   },
   { _id: false },
 );
@@ -63,6 +70,36 @@ const contentSchema = new mongoose.Schema(
     estimatedMinutes: { type: Number, min: 1, required: true },
 
     competencies: [{ type: mongoose.Schema.Types.ObjectId, ref: "Competency" }],
+
+    // Everything it teaches. `domain` is the main one, and is always in the list. Content from
+    // before this field has only its domain.
+    pillars: {
+      type: [{ type: String, enum: DOMAINS }],
+      default() {
+        return this.domain ? [this.domain] : [];
+      },
+    },
+
+    // What the child should understand at the end, one short sentence each
+    outcomes: {
+      type: [{ type: String, trim: true, maxlength: EDITOR_LIMITS.outcomeLength }],
+      validate: {
+        validator: (outcomes) => outcomes.length <= EDITOR_LIMITS.outcomes,
+        message: `At most ${EDITOR_LIMITS.outcomes} outcomes`,
+      },
+    },
+
+    challenge: { type: challengeSchema, default: null },
+
+    // The task to do at home, and its day (YYYY-MM-DD, with no time: it starts in each child's own
+    // time zone). Only the content team gets them until the day is enforced.
+    taskText: {
+      type: String,
+      trim: true,
+      maxlength: EDITOR_LIMITS.taskTextLength,
+      default: null,
+    },
+    taskDate: { type: String, match: /^\d{4}-\d{2}-\d{2}$/, default: null },
 
     status: {
       type: String,
@@ -115,6 +152,9 @@ contentSchema.pre("validate", function () {
   // A first version is the root of its own lineage
   if (this.isNew && !this.rootId) {
     this.rootId = this._id;
+  }
+  if (this.domain && !this.pillars.includes(this.domain)) {
+    this.invalidate("pillars", "The pillars must include the main domain");
   }
   if (alwaysNeedsReview(this)) {
     this.reviewRequired = true;

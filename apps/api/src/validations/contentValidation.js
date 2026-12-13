@@ -1,12 +1,11 @@
 import { z } from "zod";
+import { AGE_BANDS, DOMAINS, LANGUAGES } from "../constants/index.js";
 import {
-  AGE_BANDS,
   CONTENT_STATUSES,
-  DOMAINS,
-  LANGUAGES,
   REVIEW_NOTES_MAX,
   REVIEW_NOTE_MAX_LENGTH,
-} from "../constants/index.js";
+} from "../content/reviewRules.js";
+import { CHALLENGE_TYPE, EDITOR_LIMITS } from "../content/editorLimits.js";
 import { text, objectId, oneOf, whole } from "./helpers.js";
 
 const TYPES = ["lesson", "story", "activity", "quran_task", "task"];
@@ -23,6 +22,47 @@ const contentFields = {
   competencies: z
     .array(objectId("Competency id"), { error: "Competencies must be a list" })
     .max(20, "At most 20 competencies"),
+  pillars: z
+    .array(oneOf("Pillar", DOMAINS), { error: "Pillars must be a list" })
+    .min(1, "Choose at least one pillar")
+    .refine((pillars) => new Set(pillars).size === pillars.length, {
+      message: "Each pillar can appear only once",
+    }),
+  outcomes: z
+    .array(
+      text("Outcome")
+        .trim()
+        .min(1, "An outcome cannot be empty")
+        .max(
+          EDITOR_LIMITS.outcomeLength,
+          `An outcome must be at most ${EDITOR_LIMITS.outcomeLength} characters`,
+        ),
+      { error: "Outcomes must be a list" },
+    )
+    .max(EDITOR_LIMITS.outcomes, `At most ${EDITOR_LIMITS.outcomes} outcomes`),
+  // null empties the challenge, the task text or the date
+  challenge: z
+    .object({
+      type: text("Challenge type").regex(CHALLENGE_TYPE, "Challenge type is not valid"),
+      question: text("Question")
+        .trim()
+        .min(1, "The question cannot be empty")
+        .max(
+          EDITOR_LIMITS.questionLength,
+          `The question must be at most ${EDITOR_LIMITS.questionLength} characters`,
+        ),
+    })
+    .strict()
+    .nullable(),
+  taskText: text("Task text")
+    .trim()
+    .min(1, "The task text cannot be empty")
+    .max(
+      EDITOR_LIMITS.taskTextLength,
+      `The task text must be at most ${EDITOR_LIMITS.taskTextLength} characters`,
+    )
+    .nullable(),
+  taskDate: z.iso.date({ error: "Task date must be a real day, like 2026-12-14" }).nullable(),
   reviewRequired: z.boolean({ error: "Review required must be true or false" }),
 };
 
@@ -37,7 +77,11 @@ export const createContentSchema = z
     level: contentFields.level,
     estimatedMinutes: contentFields.estimatedMinutes,
   })
-  .strict();
+  .strict()
+  .refine(({ domain, pillars }) => !pillars || pillars.includes(domain), {
+    message: "The pillars must include the main domain",
+    path: ["pillars"],
+  });
 
 export const updateContentSchema = z
   .object(contentFields)
@@ -65,6 +109,9 @@ export const rejectContentSchema = z
       .max(REVIEW_NOTES_MAX, `At most ${REVIEW_NOTES_MAX} notes`),
   })
   .strict();
+
+// GET /content/:id/history
+export const contentHistoryQuery = z.object({ before: objectId("before").optional() }).strict();
 
 // Choosing the reviewer. null takes the choice away.
 export const assignReviewerSchema = z

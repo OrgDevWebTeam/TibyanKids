@@ -1,27 +1,6 @@
 export const DOMAINS = ["faith", "quran", "arabic", "character", "future_skills"];
 export const AGE_BANDS = ["6-8", "9-11", "12-14"];
 export const LANGUAGES = ["ar", "en"];
-
-// The life of a piece of content. A reviewer approves or rejects what is in review. Rejected content
-// is fixed and sent again. Approved content waits to be published.
-export const CONTENT_STATUSES = [
-  "draft",
-  "in_review",
-  "approved",
-  "rejected",
-  "published",
-  "archived",
-];
-
-// Content in these domains always needs a reviewer's approval (the PM's decision, 2026-12-13)
-export const REVIEWED_DOMAINS = ["quran", "faith"];
-
-// Who can review content, and so who can be chosen as its reviewer
-export const REVIEWER_ROLES = ["reviewer", "platform_admin"];
-
-// What a reviewer writes when they reject content: one note for each thing to fix
-export const REVIEW_NOTES_MAX = 10;
-export const REVIEW_NOTE_MAX_LENGTH = 500;
 export const ROLES = [
   "child",
   "parent",
