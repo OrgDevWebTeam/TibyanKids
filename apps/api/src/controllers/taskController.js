@@ -1,3 +1,4 @@
+import { getWeeklyValue } from "../tasks/weeklyValueService.js";
 import Child from "../Models/Child.js";
 import TaskAssignment from "../Models/TaskAssignment.js";
 import { invalidInput } from "../middlewares/validate.js";
@@ -53,8 +54,17 @@ async function childOfAssignment(req) {
 }
 
 async function sendTasks(res, child, week) {
-  const tasks = await listTasks(child, { week });
-  res.json({ status: "success", count: tasks.length, tasks });
+  const [tasks, weeklyValue] = await Promise.all([
+    listTasks(child, { week }),
+    getWeeklyValue(child, week),
+  ]);
+
+  res.json({
+    status: "success",
+    count: tasks.length,
+    tasks,
+    weeklyValue,
+  });
 }
 
 // 201 for a new observation, 200 when the same clientObservationId was already saved
