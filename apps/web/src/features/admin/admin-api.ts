@@ -9,13 +9,21 @@ import {
 // The platform admin's audit log (FE-14, FR-ADM-002): GET /api/v1/admin/audit-events and its CSV
 // export. Platform admins only; the API refuses everyone else (403). Events are append-only.
 
-/** Every action the API records (apps/api/src/utils/audit.js), in the filter's order. */
+/**
+ * Every action the API records (apps/api/src/utils/audit.js), in the filter's order.
+ * `account.password_changed` comes with the parent settings (Mousa's `feature/backend`).
+ */
 export const AUDIT_ACTIONS = [
   "role.changed",
   "user.suspended",
   "account.email_changed",
+  "account.password_changed",
   "child.data_accessed",
   "child.pin_locked",
+  "child.quran_level_confirmed",
+  "child.deleted",
+  "family.data_exported",
+  "family.deleted",
   "consent.granted",
   "consent.withdrawn",
   "content.created",
@@ -27,6 +35,7 @@ export const AUDIT_ACTIONS = [
   "teacher.unassigned",
   "note.decided",
   "lesson.joined",
+  "booking.cancelled",
   "audit.exported",
   "access.denied",
 ] as const;

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { toRecitationCheck } from "./quran-api";
+import { recitationLevel, toRecitationCheck } from "./quran-api";
 
 describe("toRecitationCheck", () => {
   it("reads a checked attempt", () => {
@@ -37,5 +37,22 @@ describe("toRecitationCheck", () => {
   it("keeps any other failure", () => {
     const failure = { ok: false as const, error: { kind: "forbidden" as const, status: 403 } };
     expect(toRecitationCheck(failure)).toBe(failure);
+  });
+});
+
+describe("recitationLevel", () => {
+  it("follows the API's level-up rule: 0–1 beginner, 2–3 intermediate, 4–5 advanced", () => {
+    expect([0, 1, 2, 3, 4, 5].map(recitationLevel)).toEqual([
+      "beginner",
+      "beginner",
+      "intermediate",
+      "intermediate",
+      "advanced",
+      "advanced",
+    ]);
+  });
+
+  it("treats a child without a Quran level yet as a beginner", () => {
+    expect(recitationLevel(undefined)).toBe("beginner");
   });
 });

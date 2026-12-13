@@ -7,11 +7,85 @@ import { chooseNextGoal, summarizeDomain } from "../growth/growthRules.js";
 import AppError from "../utils/AppError.js";
 import { auditIfOtherFamily } from "../utils/auditCrossFamily.js";
 import { getGrowthHistory } from "../growth/growthHistory.js";
+import { growthQuerySchema } from "../validations/growthValidation.js";
+import config from "../config/env.js";
+import { dayOf } from "../summaries/days.js";
 
 // API-004 / FR-GRW-003: the Growth Map of one child, for the child's parent.
 // All five domains are always listed. A domain with no evidence says "not_assessed" and has no
 // level, which is not the same as a low level (FR-GRW-001).
+function buildGrowthNarrative(history) {
+  const first = history[0];
+  const last = history.at(-1);
+
+  const insufficient = {
+    en: "Not enough evidence to identify a growth trend.",
+    ar: "لا توجد أدلة كافية لتحديد اتجاه النمو.",
+  };
+
+  if (!first || !last || history.length < 2) {
+    return insufficient;
+  }
+
+  const changes = [];
+
+  for (const domain of last.domains) {
+    const previous = first.domains.find((item) => item.domain === domain.domain);
+
+    if (!previous || !Number.isFinite(previous.level) || !Number.isFinite(domain.level)) {
+      continue;
+    }
+
+    changes.push(domain.level - previous.level);
+  }
+
+  if (changes.length === 0) {
+    return insufficient;
+  }
+
+  const improved = changes.some((change) => change > 0);
+  const declined = changes.some((change) => change < 0);
+
+  if (improved && declined) {
+    return {
+      en: "Growth varied across learning domains during this period.",
+      ar: "تفاوت النمو بين مجالات التعلم خلال هذه الفترة.",
+    };
+  }
+
+  if (improved) {
+    return {
+      en: "Growth improved during the selected period.",
+      ar: "شهد النمو تحسنًا خلال الفترة المحددة.",
+    };
+  }
+
+  if (declined) {
+    return {
+      en: "Some growth levels decreased during the selected period.",
+      ar: "انخفضت بعض مستويات النمو خلال الفترة المحددة.",
+    };
+  }
+
+  return {
+    en: "Growth levels remained steady during the selected period.",
+    ar: "حافظت مستويات النمو على استقرارها خلال الفترة المحددة.",
+  };
+}
 export async function getGrowth(req, res) {
+  const parsed = growthQuerySchema.safeParse(req.query);
+
+  if (!parsed.success) {
+    throw new AppError(400, parsed.error.issues[0].message);
+  }
+
+  const options = parsed.data;
+  const now = new Date();
+  const today = dayOf(now, config.familyTimeZone);
+
+  if (options.to && options.to > today) {
+    throw new AppError(400, "Date range cannot include future dates");
+  }
   const child = await Child.findOwned(req.params.id, req.family._id).where("status").ne("archived");
 
   if (!child) {
@@ -57,12 +131,16 @@ export async function getGrowth(req, res) {
     };
   });
 
-  const history = await getGrowthHistory(child, competencies);
+  const history = await getGrowthHistory(child, competencies, now, options);
   res.json({
     status: "success",
     childId: child._id,
     domains,
+    period: options.period,
+    from: history[0]?.from ?? null,
+    to: history.at(-1)?.to ?? null,
     history,
+    narrative: buildGrowthNarrative(history),
     recentEvidence: recent.map((e) => ({
       competencyId: e.competencyId,
       domain: e.domain,

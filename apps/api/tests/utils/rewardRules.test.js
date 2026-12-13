@@ -1,0 +1,72 @@
+import { describe, it } from "node:test";
+import assert from "node:assert/strict";
+import {
+  REWARD_RULES,
+  REWARD_SOURCES,
+  levelFor,
+  rewardsView,
+  streakFor,
+} from "../../src/rewards/rewardRules.js";
+
+const on = (...days) => new Map(days.map((day) => [day, 10]));
+
+describe("the reward rules (FR-GAM-001, FR-GAM-002)", () => {
+  it("rewards learning and effort only", () => {
+    assert.deepEqual(REWARD_SOURCES, [
+      "quran_session",
+      "activity",
+      "family_task",
+      "placement",
+      "arabic_item",
+      "practice",
+    ]);
+    assert.equal(REWARD_RULES.POINTS.practice, 0);
+  });
+
+  it("starts at level 1 and goes up every 100 XP", () => {
+    const at = (points) => levelFor(new Map([["2026-12-01", points]]));
+    assert.deepEqual(levelFor(new Map()), { total: 0, number: 1, xp: 0, xpNeeded: 100 });
+    assert.deepEqual([at(99).number, at(99).xp], [1, 99]);
+    assert.deepEqual([at(100).number, at(100).xp], [2, 0]);
+  });
+
+  it("counts at most 100 XP of each day", () => {
+    const days = new Map([
+      ["2026-12-01", 500],
+      ["2026-12-02", 40],
+    ]);
+    assert.equal(levelFor(days).total, 140);
+    const view = rewardsView(days, "2026-12-01");
+    assert.deepEqual(view.xp, { total: 140, today: 100, dailyLimit: 100 });
+  });
+
+  it("counts days in a row, and today never breaks them", () => {
+    const days = on("2026-12-30", "2026-12-31", "2027-01-01"); // over the end of a year
+    const streak = (today) => streakFor(days, today);
+    assert.deepEqual(streak("2027-01-01"), { current: 3, longest: 3, activeToday: true });
+    assert.deepEqual(streak("2027-01-02"), { current: 3, longest: 3, activeToday: false });
+    assert.deepEqual(streak("2027-01-03"), { current: 0, longest: 3, activeToday: false });
+  });
+
+  it("starts again after a missed day and remembers the longest", () => {
+    const days = on("2026-12-01", "2026-12-02", "2026-12-03", "2026-12-05");
+    assert.deepEqual(streakFor(days, "2026-12-05"), {
+      current: 1,
+      longest: 3,
+      activeToday: true,
+    });
+    assert.deepEqual(streakFor(new Map(), "2026-12-05"), {
+      current: 0,
+      longest: 0,
+      activeToday: false,
+    });
+  });
+
+  it("shows the last 7 days, also a day with practice and no XP", () => {
+    const { week } = rewardsView(new Map([["2026-12-04", 0]]), "2026-12-05");
+    assert.equal(week.length, 7);
+    assert.equal(week[0].date, "2026-11-29");
+    assert.deepEqual(week[5], { date: "2026-12-04", active: true, xp: 0 });
+    assert.deepEqual(week[6], { date: "2026-12-05", active: false, xp: 0 });
+  });
+});

@@ -4,6 +4,8 @@ import {
   type FamilySessions,
   mergeFamily,
   soonestFirst,
+  canCancel,
+  canJoin,
   upcomingFirst,
   withBooking,
   withoutBooking,
@@ -31,6 +33,7 @@ const booking = (id: string, overrides: Partial<Booking> = {}): Booking => ({
   end: "16:30",
   minutes: 30,
   timeZone: "Asia/Amman",
+  hasMeetingLink: true,
   ...overrides,
 });
 
@@ -91,6 +94,28 @@ describe("upcomingFirst", () => {
       ["saturday", 5],
       ["thursday-over", 10],
     ]);
+    // 20 minutes to the first; Saturday and next Thursday at 16:00 are 70 minutes short of two
+    // and seven days.
+    expect(lessons.map((item) => item.until)).toEqual([20, 2 * 1440 - 70, 7 * 1440 - 70]);
+    expect(lessons.map(canCancel)).toEqual([false, true, true]);
+  });
+});
+
+describe("canJoin", () => {
+  // Thursday 17:10 in Amman: what each lesson's Join says.
+  const join = (overrides: Partial<Booking>) =>
+    canJoin(upcomingFirst([booking("b1", { weekday: 4, ...overrides })], NOW)[0]!);
+
+  it("opens from 15 minutes before the lesson until it ends", () => {
+    expect(join({ start: "17:25", end: "17:55" })).toBe(true);
+    expect(join({ start: "17:00", end: "17:30" })).toBe(true);
+    expect(join({ start: "16:45", end: "17:15" })).toBe(true);
+  });
+
+  it("stays locked earlier, after the lesson, and while the teacher has saved no link", () => {
+    expect(join({ start: "17:26", end: "17:56" })).toBe(false);
+    expect(join({ start: "16:40", end: "17:10" })).toBe(false);
+    expect(join({ start: "17:00", end: "17:30", hasMeetingLink: false })).toBe(false);
   });
 });
 

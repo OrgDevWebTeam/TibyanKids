@@ -178,6 +178,30 @@ describe("weekly insights and history (BE-12)", () => {
       assert.equal(String(notifications[0].weeklyInsightId), String(report._id));
     });
 
+    it("saves the report without a notice when the parent turned the weekly report off", async () => {
+      const quiet = await registerParent();
+      const theirs = await activeChild(quiet);
+      const turn = (weeklyReport) =>
+        api("/families/me/notifications", {
+          method: "PATCH",
+          token: quiet.token,
+          body: { weeklyReport },
+        });
+      assert.equal((await turn(false)).status, 200);
+      await lesson(theirs, at(0));
+      await lesson(child, at(0));
+
+      assert.ok(await make(theirs));
+      assert.ok(await make());
+      assert.equal((await weekly(theirs._id, "", quiet.token)).status, 200);
+      // The other parent still gets theirs
+      const notices = await Notification.find({ type: "weekly_insight" }).lean();
+      assert.deepEqual(
+        notices.map((notice) => String(notice.userId)),
+        [parent.userId],
+      );
+    });
+
     it("does not duplicate weekly notifications", async () => {
       await lesson(child, at(0));
 
@@ -588,7 +612,198 @@ describe("weekly insights and history (BE-12)", () => {
     });
   });
 
+  describe("weekly summary and family task assignment", () => {
+    const addTask = (report, contentId, token = parent.token) =>
+      api(`/children/${child._id}/insights/weekly/${report._id}/tasks/${contentId}`, {
+        method: "POST",
+        token,
+      });
+
+    async function setupRecommendation() {
+      const task = await familyTask();
+      await lesson(child, at(0));
+      const report = await make();
+      assert.equal(report.recommendedActions.length, 1);
+      return { task, report };
+    }
+
+    it("returns a personalized bilingual narrative and title", async () => {
+      await evidence(child, at(0));
+      await evidence(child, at(0));
+      await evidence(child, at(1));
+      await lesson(child, at(0));
+      await make();
+
+      const res = await weekly();
+
+      assert.equal(res.status, 200);
+      assert.equal(res.json.insight.summaryTitle.en, "Learning Through Activities");
+      assert.ok(res.json.insight.summary.en.includes(child.name));
+      assert.match(res.json.insight.summary.en, /completed learning activities/);
+      assert.match(res.json.insight.summary.ar, /[\u0600-\u06FF]/);
+      assert.match(res.json.insight.summaryTitle.ar, /[\u0600-\u06FF]/);
+      assert.doesNotMatch(
+        res.json.insight.summary.en,
+        /Completed activities:|Active learning days:|Quran attempts:/,
+      );
+    });
+
+    it("returns a cautious summary for limited evidence", async () => {
+      await lesson(child, at(0));
+      await make();
+
+      const res = await weekly();
+
+      assert.equal(res.status, 200);
+      assert.match(res.json.insight.summary.en, /more evidence is needed/);
+      assert.match(res.json.insight.summary.ar, /[\u0600-\u06FF]/);
+    });
+
+    it("adds the recommended activity to family tasks", async () => {
+      const { task, report } = await setupRecommendation();
+
+      const res = await addTask(report, task._id);
+
+      assert.equal(res.status, 201);
+      assert.equal(res.json.duplicate, false);
+
+      const assignment = await TaskAssignment.findById(res.json.assignmentId);
+
+      assert.ok(assignment);
+      assert.equal(String(assignment.taskId), String(task._id));
+      assert.equal(String(assignment.childId), String(child._id));
+      assert.equal(String(assignment.sourceWeeklyInsightId), String(report._id));
+
+      const tasks = await api(`/children/${child._id}/tasks`, {
+        token: parent.token,
+      });
+
+      assert.equal(tasks.status, 200);
+    });
+
+    it("does not create duplicate assignments", async () => {
+      const { task, report } = await setupRecommendation();
+
+      const first = await addTask(report, task._id);
+      const second = await addTask(report, task._id);
+
+      assert.equal(first.status, 201);
+      assert.equal(second.status, 200);
+      assert.equal(second.json.duplicate, true);
+      assert.equal(first.json.assignmentId, second.json.assignmentId);
+
+      assert.equal(await TaskAssignment.countDocuments({ childId: child._id }), 1);
+    });
+
+    it("prevents another family from adding a recommendation", async () => {
+      const { task, report } = await setupRecommendation();
+
+      const res = await addTask(report, task._id, other.token);
+
+      assert.equal(res.status, 404);
+      assert.equal(await TaskAssignment.countDocuments({}), 0);
+    });
+
+    it("rejects content that was not recommended", async () => {
+      const { report } = await setupRecommendation();
+
+      const res = await addTask(report, oid());
+
+      assert.equal(res.status, 404);
+      assert.equal(await TaskAssignment.countDocuments({}), 0);
+    });
+
+    it("rejects a recommendation that is no longer published", async () => {
+      const { task, report } = await setupRecommendation();
+
+      await Content.updateOne({ _id: task._id }, { $set: { status: "draft" } });
+
+      const res = await addTask(report, task._id);
+
+      assert.equal(res.status, 409);
+      assert.equal(await TaskAssignment.countDocuments({}), 0);
+    });
+
+    it("rejects malformed content IDs", async () => {
+      const { report } = await setupRecommendation();
+
+      const res = await addTask(report, "invalid-id");
+
+      assert.equal(res.status, 400);
+    });
+  });
+
   describe("weekly insight API", () => {
+    it("returns all seven days with their activity status", async () => {
+      await lesson(child, at(0));
+      await lesson(child, at(0));
+      await evidence(child, at(2));
+      await recite(child, at(6));
+
+      await make();
+
+      const res = await weekly();
+
+      assert.equal(res.status, 200);
+      assert.deepEqual(
+        res.json.insight.dailyActivity,
+        Array.from({ length: 7 }, (_, index) => ({
+          date: addDays(FROM, index),
+          active: [0, 2, 6].includes(index),
+        })),
+      );
+
+      assert.equal(res.json.insight.consistency[0].en, "Active learning days: 3 of 7");
+    });
+
+    it("excludes poor audio and activity outside the week", async () => {
+      await lesson(child, at(1));
+      await lesson(child, at(-1));
+      await lesson(child, at(7));
+
+      await recite(child, at(3), {
+        teacherDecision: "poor_audio",
+      });
+
+      await make();
+
+      const res = await weekly();
+
+      assert.equal(res.status, 200);
+      assert.deepEqual(
+        res.json.insight.dailyActivity.filter((day) => day.active).map((day) => day.date),
+        [addDays(FROM, 1)],
+      );
+    });
+
+    it("returns null daily activity for legacy reports", async () => {
+      await lesson(child, at(0));
+
+      const report = await make();
+
+      await WeeklyInsight.collection.updateOne(
+        { _id: report._id },
+        { $unset: { dailyActivity: "" } },
+      );
+
+      const res = await weekly();
+
+      assert.equal(res.status, 200);
+      assert.equal(res.json.insight.dailyActivity, null);
+    });
+
+    it("uses the report time zone for daily activity", async () => {
+      await lesson(child, new Date(`${FROM}T22:30:00Z`));
+
+      await make(child, { timeZone: "Asia/Amman" });
+
+      const res = await weekly();
+
+      assert.equal(res.status, 200);
+      assert.equal(res.json.insight.dailyActivity[0].active, false);
+      assert.equal(res.json.insight.dailyActivity[1].active, true);
+    });
+
     it("returns the parent's own weekly report", async () => {
       await lesson(child, at(0));
       await make();

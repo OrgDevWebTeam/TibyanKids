@@ -7,6 +7,7 @@ import ConsentRecord from "../Models/ConsentRecord.js";
 import AppError from "../utils/AppError.js";
 import { findMyChild } from "../utils/findMyChild.js";
 import { recordAssessmentEvidence } from "../growth/growthService.js";
+import { rewardJustNow } from "../rewards/rewardService.js";
 import { refreshLearnerProfile } from "../learner/learnerProfile.js";
 import {
   PLACEMENT_TRACKS,
@@ -181,5 +182,6 @@ export async function answerPlacement(req, res) {
   res.status(200).json({
     status: "success",
     placement: { ...doneView(finished), right, total: items.length },
+    reward: await rewardJustNow(child),
   });
 }

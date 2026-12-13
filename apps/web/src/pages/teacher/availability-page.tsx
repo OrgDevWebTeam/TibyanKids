@@ -30,6 +30,7 @@ import {
 import {
   type Availability,
   type TeacherBooking,
+  cancelLesson,
   getAvailability,
   listBookings,
   saveAvailability,
@@ -55,7 +56,8 @@ import { getSession } from "@/lib/session/session-store";
 // warning). The teacher taps or drags across the week's hours, then saves them as their weekly
 // hours (PUT /teacher/availability). The API keeps the same hours every week, so the grid shows
 // this week's dates and the week arrows wait. An hour with a weekly lesson is locked: removing it
-// would cancel the lesson, which the API cannot do yet, so its warning keeps the hour.
+// cancels the lesson (PATCH /teacher/bookings/:id/cancel, after its warning), and then the hour is
+// off until the teacher saves.
 
 type Data = { availability: ApiResult<Availability>; bookings: ApiResult<TeacherBooking[]> };
 
@@ -98,7 +100,13 @@ function AvailabilityEditor({
   const [windows, setWindows] = useState<TeachingWindow[]>(availability.windows);
   const saved = useMemo(() => cellsOf(windows), [windows]);
   const [edited, setEdited] = useState<Set<Cell>>(() => cellsOf(availability.windows));
-  const booked = useMemo(() => bookedCells(bookings), [bookings]);
+  // Lessons cancelled here stay out until the list is read again.
+  const [cancelledIds, setCancelledIds] = useState<ReadonlySet<string>>(new Set());
+  const booked = useMemo(
+    () => bookedCells(bookings.filter((lesson) => !cancelledIds.has(lesson.id))),
+    [bookings, cancelledIds],
+  );
+  const [cancelled, setCancelled] = useState<TeacherBooking>();
   const [busy, setBusy] = useState(false);
   const [problem, setProblem] = useState<"failed" | "lessons-outside">();
   const [savedAt, setSavedAt] = useState<Date>();
@@ -172,12 +180,30 @@ function AvailabilityEditor({
     if (result.status === "lessons-outside") void revalidator.revalidate();
   }
 
+  /** The lesson is cancelled: its hours go off (until saved) and the list is read again. */
+  function lessonCancelled(lesson: TeacherBooking) {
+    const cells = [...booked].filter(([, item]) => item.id === lesson.id).map(([cell]) => cell);
+    setWarning(undefined);
+    setCancelledIds((current) => new Set([...current, lesson.id]));
+    setEdited((current) => {
+      const next = new Set(current);
+      for (const cell of cells) next.delete(cell);
+      return next;
+    });
+    setSavedAt(undefined);
+    setProblem(undefined);
+    setToast(false);
+    setCancelled(lesson);
+    void revalidator.revalidate();
+  }
+
   function discard() {
     setEdited(new Set([...saved, ...booked.keys()]));
     setProblem(undefined);
   }
 
   const closeToast = useCallback(() => setToast(false), []);
+  const closeCancelled = useCallback(() => setCancelled(undefined), []);
   /** "7 Dec" ("7 ديسمبر"), as the design's column headers write a day. */
   const dayMonth = (day: CalendarDay) => {
     const tile = dateTile(locale, day);
@@ -218,6 +244,15 @@ function AvailabilityEditor({
           body={t.savedBody}
           closeLabel={t.close}
           onClose={closeToast}
+        />
+      )}
+      {/* After Remove and cancel session (no frame of its own): the same toast as Saved. */}
+      {cancelled && (
+        <SuccessToast
+          title={t.cancelledTitle}
+          body={fill(t.cancelledBody, { child: isolate(cancelled.child?.name ?? "") })}
+          closeLabel={t.close}
+          onClose={closeCancelled}
         />
       )}
       <TeacherPageHeader title={t.title} subtitle={t.subtitle}>
@@ -395,19 +430,34 @@ function AvailabilityEditor({
         </div>
       </section>
 
-      <BookedHourDialog booking={warning} onClose={() => setWarning(undefined)} />
+      <BookedHourDialog
+        key={warning?.id}
+        booking={warning}
+        onClose={() => setWarning(undefined)}
+        onCancelled={lessonCancelled}
+      />
     </>
   );
 }
 
 /**
- * Modal · Booked hour: removing an hour with a weekly lesson would cancel the lesson. The teacher
- * cannot cancel a lesson through the API yet, so "Remove and cancel session" waits for it and the
- * hour stays.
+ * Modal · Booked hour: removing an hour with a weekly lesson cancels the lesson, and the API tells
+ * the parent. Keep this hour closes it. If cancelling fails, the lesson stays and the dialog says
+ * so (the design has no frame for it); a lesson that is no longer on counts as cancelled.
  */
-function BookedHourDialog({ booking, onClose }: { booking?: TeacherBooking; onClose: () => void }) {
+function BookedHourDialog({
+  booking,
+  onClose,
+  onCancelled,
+}: {
+  booking?: TeacherBooking;
+  onClose: () => void;
+  onCancelled: (booking: TeacherBooking) => void;
+}) {
   const { dict, locale } = useI18n();
   const t = dict.teacher.availability;
+  const [busy, setBusy] = useState(false);
+  const [failed, setFailed] = useState(false);
   let body = "";
   if (booking) {
     const day = nextLessonDay(booking, zonedNow(new Date(), booking.timeZone));
@@ -417,22 +467,46 @@ function BookedHourDialog({ booking, onClose }: { booking?: TeacherBooking; onCl
       time: formatTime(locale, toMinute(booking.start)),
     });
   }
+
+  async function remove() {
+    const session = getSession();
+    if (!booking || session.status !== "signed-in" || busy) return;
+    setBusy(true);
+    setFailed(false);
+    const result = await cancelLesson(session.token, booking.id);
+    setBusy(false);
+    if (result.ok || result.error.kind === "not-found") onCancelled(booking);
+    else setFailed(true);
+  }
+
   return (
     <Dialog
       open={Boolean(booking)}
-      onClose={onClose}
+      onClose={busy ? () => undefined : onClose}
       title={t.bookedTitle}
       closeLabel={t.close}
       actions={
         <>
-          <Button variant="ghost" aria-disabled="true">
+          <Button
+            variant="ghost"
+            onClick={() => void remove()}
+            disabled={busy}
+            aria-busy={busy || undefined}
+          >
             {t.removeAndCancel}
           </Button>
-          <Button onClick={onClose}>{t.keepHour}</Button>
+          <Button onClick={onClose} disabled={busy}>
+            {t.keepHour}
+          </Button>
         </>
       }
     >
       <p>{body}</p>
+      {failed && (
+        <div className="mt-4">
+          <AlertBanner tone="danger">{t.cancelFailed}</AlertBanner>
+        </div>
+      )}
     </Dialog>
   );
 }

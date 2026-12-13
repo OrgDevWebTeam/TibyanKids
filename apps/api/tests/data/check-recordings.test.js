@@ -7,6 +7,7 @@ import path from "node:path";
 import mongoose from "mongoose";
 import { checkRecordings } from "../../scripts/check-recordings.js";
 import AudioRecording from "../../src/Models/AudioRecording.js";
+import TeacherMessage from "../../src/Models/TeacherMessage.js";
 import { createAudioCipher } from "../../src/utils/audioCipher.js";
 import { createAudioStorage } from "../../src/utils/audioStorage.js";
 import { createLocalObjectStore } from "../../src/utils/localObjectStore.js";
@@ -64,6 +65,16 @@ describe("checking recordings after a restore (NFR-BACKUP001)", () => {
       expired: 1,
       filesWithoutRecord: 1,
     });
+  });
+
+  it("counts the voice messages too", async () => {
+    const storageKey = await storage.save(Buffer.from("voice"));
+    await TeacherMessage.collection.insertOne({
+      voice: { storageKey, expiresAt: new Date(Date.now() + DAY_MS) },
+    });
+    await TeacherMessage.collection.insertOne({ text: "no voice" });
+    const counts = await checkRecordings(storage);
+    assert.deepEqual([counts.records, counts.readable, counts.filesWithoutRecord], [1, 1, 0]);
   });
 
   it("cannot unlock anything with another key", async () => {

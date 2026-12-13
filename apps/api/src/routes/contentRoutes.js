@@ -1,3 +1,7 @@
+import { getAdminWeeklyValue, setAdminWeeklyValue } from "../controllers/weeklyValueController.js";
+
+import { weeklyValueSchema } from "../validations/weeklyValueValidation.js";
+
 import { Router } from "express";
 import authenticate from "../middlewares/authenticate.js";
 import authorize from "../middlewares/authorize.js";
@@ -15,6 +19,12 @@ import {
   createContentVersion,
   listContentVersions,
 } from "../controllers/contentController.js";
+import { reportContentSchema, decideReportSchema } from "../validations/reportValidation.js";
+import {
+  reportContent,
+  listReports,
+  decideReport,
+} from "../controllers/contentReportController.js";
 import { apiLimiter } from "../middlewares/rateLimiter.js";
 
 const router = Router();
@@ -26,15 +36,28 @@ const staffAndReviewers = authorize("content_admin", "platform_admin", "reviewer
 
 router.use(authenticate);
 
+// A child's login always asks with its own id (src/utils/childAccess.js).
 // A parent who asks for what suits one of their children (?childId=) needs their family loaded.
 // Everyone else reads content exactly as before.
 const familyWhenAskingForAChild = (req, res, next) =>
-  req.user.role === "parent" && req.query.childId !== undefined
+  ["parent", "child"].includes(req.user.role) && req.query.childId !== undefined
     ? loadFamily(req, res, next)
     : next();
 
 router.get("/", familyWhenAskingForAChild, listContent);
+// Content that is wrong or not suitable (SEC-013). Before "/:id", so "reports" is not read as an id.
+router.get("/reports", staffAndReviewers, listReports);
+router.patch("/reports/:reportId", staffAndReviewers, validate(decideReportSchema), decideReport);
+router.post(
+  "/:id/reports",
+  authorize("parent", "teacher", "content_admin", "reviewer", "platform_admin"),
+  validate(reportContentSchema),
+  reportContent,
+);
 router.get("/:id/versions", staffAndReviewers, listContentVersions);
+router.get("/weekly-value", staff, getAdminWeeklyValue);
+
+router.put("/weekly-value", staff, validate(weeklyValueSchema), setAdminWeeklyValue);
 router.get("/:id", familyWhenAskingForAChild, getContent);
 
 router.post("/", staff, validate(createContentSchema), createContent);

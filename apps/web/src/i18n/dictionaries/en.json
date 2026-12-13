@@ -217,14 +217,31 @@
     "intro": "About a minute. You can edit everything later.",
     "details": "Child details",
     "photo": {
-      "heading": "Profile picture",
-      "intro": "Optional. Only the parent account can add or change your child’s photo.",
-      "title": "Child’s photo",
+      "heading": "Photo",
+      "optional": "Optional",
       "empty": "JPG or PNG, up to 5 MB. Only you can add or change it.",
       "added": "Photo added. Only you can change or remove it.",
+      "pickAny": "Upload a photo or pick any avatar — girls’ and boys’ avatars are all here.",
+      "avatarChosen": "Avatar chosen. Tap another to switch, or upload a photo.",
+      "avatarsOnly": "Photo upload is off because the privacy policy wasn’t accepted. Pick an avatar instead.",
+      "or": "or",
+      "avatarGirl": "Girl avatar {n}",
+      "avatarBoy": "Boy avatar {n}",
       "upload": "Upload photo",
+      "add": "Add photo",
       "change": "Change photo",
-      "wrongFile": "Choose a JPG or PNG photo up to 5 MB."
+      "save": "Save photo",
+      "wrongFile": "Choose a JPG or PNG photo up to 5 MB.",
+      "saveFailed": "We could not save the photo. Please try again.",
+      "notSaved": "We could not save the photo. You can add it from your child’s profile.",
+      "remove": "Remove picture",
+      "close": "Close",
+      "removeTitle": "Remove {child}’s picture?",
+      "removeBody": "Their profile will show their first initial instead. You can add a new picture any time.",
+      "removeBodyHer": "Her profile will show her first initial instead. You can add a new picture any time.",
+      "removeBodyHim": "His profile will show his first initial instead. You can add a new picture any time.",
+      "keep": "Keep picture",
+      "removeFailed": "We could not remove the picture. Please try again."
     },
     "nameLabel": "Name",
     "nicknameLabel": "Nickname (optional)",
@@ -403,7 +420,7 @@
       "quran": "Quran",
       "arabic": "Arabic",
       "character": "Manners",
-      "future_skills": "Future skills"
+      "future_skills": "Stories"
     },
     "loop": {
       "title": "How a family task works",
@@ -423,6 +440,16 @@
     "todayHeading": "Today's tasks",
     "pendingTitle": "Pending observations",
     "pendingSub": "From yesterday — still counts toward growth",
+    "week": {
+      "label": "Week {week} · {range}",
+      "previous": "Previous week",
+      "next": "Next week",
+      "title": "This week",
+      "done": "{day}: all done",
+      "partial": "{day}: {done} of {total} done",
+      "none": "{day}: no tasks",
+      "emptyTitle": "No family tasks this week"
+    },
     "observationsHelp": {
       "title": "Your taps shape the next journey",
       "body": "You observe — no need to test or grade. “Not yet” is fine: the next mission adapts to {child}."
@@ -478,6 +505,27 @@
     "allTasks": "All tasks",
     "allCaughtUp": "Nothing is waiting for you right now.",
     "gathering": "Gathering this week’s insight…",
+    "insight": {
+      "title": "This week’s insight",
+      "ready": "Weekly review ready · 4 min",
+      "fullReport": "Full report",
+      "nextGoals": "Next goals",
+      "review": "Review this week · 4 min"
+    },
+    "deleteProfile": {
+      "heading": "Delete profile",
+      "body": "Permanently removes {child}’s progress, reports and Quran recordings. This can’t be undone.",
+      "title": "Delete {child}’s profile?",
+      "lead": "This permanently removes:",
+      "growth": "Growth history and weekly reports",
+      "tasks": "Family task observations",
+      "quran": "Quran recordings and teacher feedback",
+      "typeName": "Type {name} to confirm",
+      "understand": "I understand this can’t be undone",
+      "keep": "Keep profile",
+      "confirm": "Delete forever",
+      "failed": "We could not delete this profile. Please try again."
+    },
     "empty": {
       "title": "Let’s add your first child",
       "body": "Their dashboard appears here: today’s priorities, growth and Quran progress.",
@@ -492,8 +540,6 @@
       "edit": "Edit profile information",
       "editing": "Editing",
       "saved": "Changes saved",
-      "picture": "Profile picture",
-      "noPhoto": "Initial shown · no photo yet",
       "name": "Name",
       "nickname": "Nickname",
       "dateOfBirth": "Date of birth",
@@ -533,7 +579,12 @@
     "every": "Every {weekday}",
     "forChild": "For {child}",
     "join": "Join this session",
+    "joinFailed": "We couldn’t open the session link. Please try again in a moment.",
     "cancel": "Cancel session",
+    "cancelFree": "Free cancellation up to 24 hours before.",
+    "cancelClosed": "Cancellation closes 24 hours before the session.",
+    "cancelledTag": "Cancelled",
+    "bookAgain": "Book again",
     "teacherFallback": "Teacher",
     "oneToOne": {
       "title": "One-to-one sessions",
@@ -545,12 +596,20 @@
     },
     "cancelDialog": {
       "title": "Cancel this session?",
-      "body": "{child}’s weekly session with {teacher} on {weekday} at {time} will stop. You can book another time whenever you like.",
-      "keep": "Keep it",
+      "teacher": "Teacher",
+      "child": "For",
+      "when": "When",
+      "whenValue": "{day} · {time}",
+      "note": "Sessions can be cancelled up to 24 hours before they start. We’ll let {teacher} and {child} know, and the time opens up again.",
       "confirm": "Cancel session",
-      "cancelling": "Cancelling…",
-      "failed": "We could not cancel this session. Please try again.",
-      "done": "Session cancelled"
+      "keep": "Keep session",
+      "failedTitle": "We couldn’t cancel this session",
+      "failedBody": "Something went wrong on our side. Your session is still booked. Please try again.",
+      "tryAgain": "Try again",
+      "close": "Close",
+      "doneTitle": "Session cancelled",
+      "doneBody": "We let {teacher} and {child} know. {when} is free again.",
+      "doneWhen": "{day}, {time}"
     },
     "booked": "Session booked",
     "book": {
@@ -573,7 +632,16 @@
       "back": "Back to teachers",
       "pickAnother": "Pick another time",
       "availability": "Availability this week",
-      "availabilityNote": "For reference only. To book, tap Book or Pick another time."
+      "availabilityNote": "For reference only. To book, tap Book or Pick another time.",
+      "background": "Background",
+      "experience": "Teaching experience",
+      "qualifications": "Qualifications",
+      "present": "Present",
+      "nationality": "Nationality: {country}"
+    },
+    "subjects": {
+      "quran": "Quran",
+      "arabic": "Arabic"
     },
     "confirm": {
       "title": "Confirm your booking",
@@ -769,7 +837,7 @@
     "domains": {
       "character": "Manners",
       "arabic": "Arabic",
-      "future_skills": "Future skills",
+      "future_skills": "Stories",
       "faith": "Faith"
     },
     "chips": {
@@ -833,7 +901,31 @@
     "actions": "Recommended actions",
     "pendingTitle": "This week’s report is on its way",
     "pendingBody": "We need a few more days of activity to write a useful insight",
-    "loadFailed": "We could not load the weekly report."
+    "loadFailed": "We could not load the weekly report.",
+    "activeDays": {
+      "zero": "{count} active days",
+      "one": "{count} active day",
+      "two": "{count} active days",
+      "few": "{count} active days",
+      "many": "{count} active days",
+      "other": "{count} active days"
+    },
+    "restDays": {
+      "zero": "{count} rest days",
+      "one": "{count} rest day",
+      "two": "{count} rest days",
+      "few": "{count} rest days",
+      "many": "{count} rest days",
+      "other": "{count} rest days"
+    },
+    "days": ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"],
+    "dayActive": "active",
+    "dayRest": "rest day",
+    "addTask": "Add to family tasks",
+    "taskAdded": "Added to family tasks",
+    "taskAlready": "Already in family tasks",
+    "taskGone": "This activity is no longer available.",
+    "taskFailed": "We couldn’t add it to family tasks. Try again."
   },
   "notifications": {
     "title": "Notifications",
@@ -862,33 +954,34 @@
   },
   "quran": {
     "planet": "Quran planet",
-    "position": "{surah} · Ayah {ayah} of {total}",
-    "complete": "{surah} · Session complete",
+    "plate": "Quran planet · {surah}",
     "timeLeft": "Time left",
     "aboutChecker": "About the recitation checker",
     "noticeTitle": "A note before you start",
     "understand": "I understand",
-    "tapToRecord": "Tap to record",
-    "tapToStop": "Tap to stop",
-    "startAgain": "Start again",
+    "listen": "Listen to the Ayah",
+    "listeningCaption": "Listening…",
+    "record": "Record the Ayah",
+    "stop": "Stop",
+    "listenFirst": "First, listen to the ayah",
+    "listenCarefully": "Listen carefully…",
+    "yourTurn": "Your turn! Tap the mic and recite",
+    "recordingTitle": "I’m listening… recite at your own pace",
     "recording": "Recording · {time}",
     "micOff": "Ask a parent to turn on the microphone",
     "checking": "Checking your recitation…",
-    "correct": "Masha’Allah! Beautiful recitation",
-    "nextIn": "Next ayah in {count}…",
+    "correctTitle": "Masha’Allah! That sounded right",
+    "correctBody": "The AI teacher thinks your recitation is correct. You can move on.",
+    "incorrectTitle": "Almost there! Let’s fix one word",
+    "incorrectBody": "Listen to the highlighted word, then try again. You can do it!",
+    "unclearTitle": "We couldn’t hear you clearly",
+    "unclearBody": "Move a little closer to the device, then record the ayah again.",
+    "reminderTitle": "1 minute left",
+    "reminderBody": "Finish reciting this ayah. You’ve got this!",
+    "teacherWillListen": "Blessed effort! Your teacher will listen to this one",
     "nextAyah": "Next ayah",
-    "incorrect": "Almost! Let’s practise the word in yellow.",
-    "recordAgain": "Record again",
-    "notClear": "I couldn’t hear you clearly. Find a quiet spot and read a little louder.",
-    "waitingTeacher": "Waiting for the teacher",
-    "teacherWillListen": "Your teacher will listen to this one",
-    "oneMinute": "1 minute left. Let’s finish this ayah!",
-    "greatWork": "Great work today!",
-    "ayatCompleted": "Ayahs completed",
-    "needPractice": "Need practice",
-    "sentToTeacher": "Sent to teacher",
-    "backToSpace": "Back to space",
-    "sendFailed": "We couldn’t send your recording. Try again."
+    "sendFailed": "We couldn’t send your recording. Try again.",
+    "leaveTitle": "Do you want to leave the Quran planet?"
   },
   "teacher": {
     "pagesLabel": "Teacher pages",
@@ -911,6 +1004,78 @@
       "other": "{count} recordings waiting"
     },
     "zone": "{city} ({offset})",
+    "profile": {
+      "title": "Your profile",
+      "subtitle": "This is what parents see before they book a session with you.",
+      "edit": "Edit profile",
+      "nationality": "Nationality: {country}",
+      "teaches": "Teaches",
+      "subjects": {
+        "arabic": "Arabic",
+        "quran": "Quran"
+      },
+      "experience": "Experience",
+      "qualifications": "Qualifications",
+      "present": "Present",
+      "years": {
+        "zero": "{count} yrs",
+        "one": "{count} yr",
+        "two": "{count} yrs",
+        "few": "{count} yrs",
+        "many": "{count} yrs",
+        "other": "{count} yrs"
+      },
+      "months": {
+        "zero": "{count} mos",
+        "one": "{count} mo",
+        "two": "{count} mos",
+        "few": "{count} mos",
+        "many": "{count} mos",
+        "other": "{count} mos"
+      },
+      "length": "{years} {months}",
+      "emptyExperienceTitle": "No experience added yet",
+      "emptyExperienceBody": "Add the schools and places where you have taught. Parents read this before they book.",
+      "emptyQualificationsTitle": "No qualifications added yet",
+      "emptyQualificationsBody": "Add your ijazah, degree or teaching certificates, and the subject each one covers.",
+      "editTitle": "Edit profile",
+      "editSubtitle": "Changes appear on your profile after you save.",
+      "cancel": "Cancel",
+      "saveChanges": "Save changes",
+      "details": "Profile details",
+      "nationalityLabel": "Nationality",
+      "notSet": "Not set",
+      "subjectsLabel": "Teaching subjects",
+      "subjectsHelp": "Choose one subject or both.",
+      "addExperience": "Add experience",
+      "editExperience": "Edit experience",
+      "addQualification": "Add qualification",
+      "editQualification": "Edit qualification",
+      "editEntry": "Edit this entry",
+      "removeEntry": "Remove this entry",
+      "editQualificationLabel": "Edit this qualification",
+      "removeQualification": "Remove this qualification",
+      "jobTitle": "Job title",
+      "startDate": "Start date",
+      "endDate": "End date",
+      "monthHint": "Month and year.",
+      "stillHere": "I still teach here",
+      "place": "Place",
+      "qualificationName": "Qualification or certificate",
+      "institution": "Institution",
+      "save": "Save",
+      "problems": {
+        "required": "Fill this in.",
+        "chooseMonth": "Choose the month and year.",
+        "tooLong": "Use 100 letters or fewer.",
+        "endBeforeStart": "The end date can’t be before the start date."
+      },
+      "finishItem": "Save or cancel the open form first, then save your changes.",
+      "saveFailed": "We couldn’t save your profile. Check your connection and try again.",
+      "savedTitle": "Profile saved",
+      "savedBody": "Parents now see your latest details.",
+      "close": "Close"
+    },
     "availability": {
       "title": "Availability",
       "subtitle": "Choose the hours when parents can book one-to-one sessions with you.",
@@ -949,6 +1114,9 @@
       "bookedBody": "{child}’s parent booked {day}, {time}. If you remove this hour, the session is cancelled and the parent is told.",
       "keepHour": "Keep this hour",
       "removeAndCancel": "Remove and cancel session",
+      "cancelledTitle": "Session cancelled",
+      "cancelledBody": "We told {child}’s parent. Save your hours to remove this hour.",
+      "cancelFailed": "We couldn’t cancel this session. The hour is still booked. Please try again.",
       "close": "Close"
     },
     "sessions": {
@@ -959,6 +1127,7 @@
       "past": "Past",
       "today": "Today · {day}",
       "tomorrow": "Tomorrow · {day}",
+      "yesterday": "Yesterday · {day}",
       "count": {
         "zero": "{count} sessions",
         "one": "1 session",
@@ -979,6 +1148,8 @@
       "emptyTitle": "No reserved sessions yet",
       "emptyBody": "When a parent books one of your available hours, the session shows up here.",
       "emptyAction": "Set your availability",
+      "pastEmptyTitle": "No past sessions yet",
+      "pastEmptyBody": "Sessions you have had in the last 4 weeks show up here.",
       "back": "Back to reserved sessions",
       "detailTitle": "Session details",
       "summary": "Session summary",
@@ -1034,6 +1205,30 @@
       "sentBody": "{child}’s parent will see it in Quran progress.",
       "yourDecision": "Your review: {decision}",
       "gone": "This recording is no longer waiting for you."
+    },
+    "settings": {
+      "title": "Settings",
+      "language": "Language",
+      "languageHint": "The language of your dashboard.",
+      "languages": {
+        "en": "English",
+        "ar": "العربية"
+      },
+      "languageFailed": "We couldn’t change the language. Check your connection and try again.",
+      "theme": "Theme",
+      "themeHint": "Light or dark colours.",
+      "themes": {
+        "light": "Light",
+        "dark": "Dark"
+      },
+      "timeZone": "Time zone",
+      "timeZoneHint": "Your availability and sessions use this time zone. Times show in 12-hour format.",
+      "account": "Account",
+      "signedInAs": "Logged in as {name}",
+      "logOut": "Log out",
+      "logOutTitle": "Log out?",
+      "logOutBody": "You’ll need your email and password to log in again. Your profile, availability and sessions stay saved.",
+      "close": "Close"
     }
   },
   "consent": {
@@ -1107,14 +1302,52 @@
     "fullName": "Full name",
     "email": "Email",
     "language": "Website language",
-    "languageName": "English",
     "theme": "Theme",
     "themes": {
       "light": "Light",
-      "dark": "Dark"
+      "dark": "Dark",
+      "system": "System"
     },
     "logOutTitle": "Log out of Tibyan Kids",
-    "logOutBody": "Your children’s spaces stay safe and locked."
+    "logOutBody": "Your children’s spaces stay safe and locked.",
+    "memberSince": "member since {date}",
+    "country": "Country",
+    "optional": "Optional",
+    "languages": {
+      "en": "English",
+      "ar": "العربية"
+    },
+    "cancel": "Cancel",
+    "save": "Save changes",
+    "saveFailed": "We could not save your changes. Please try again.",
+    "security": "Safety and security",
+    "password": "Password",
+    "passwordChanged": "Last changed {when}",
+    "change": "Change",
+    "changePassword": "Change password",
+    "notifications": "Notifications",
+    "notificationLabels": {
+      "dailyReminder": "Daily family-task reminder",
+      "weeklyReport": "Weekly report is ready",
+      "teacherNotes": "Teacher feedback",
+      "productNews": "Product news"
+    },
+    "notificationsSaved": "Notification settings saved.",
+    "notificationsFailed": "We could not save this setting. Please try again.",
+    "passwordDialog": {
+      "title": "Change password",
+      "lead": "You stay signed in here. Other devices will need to sign in again.",
+      "current": "Current password",
+      "new": "New password",
+      "newHint": "At least 8 characters, with a capital letter and a symbol.",
+      "confirm": "Confirm new password",
+      "wrong": "That is not your current password.",
+      "same": "Choose a password different from your current one.",
+      "tooMany": "Too many tries. Please wait a few minutes and try again.",
+      "failed": "We could not change your password. Please try again.",
+      "submit": "Change password",
+      "done": "Your password was changed."
+    }
   },
   "privacyPolicy": {
     "back": "Back to your profile",
@@ -1237,8 +1470,13 @@
         "role.changed": "Role change",
         "user.suspended": "Account suspended",
         "account.email_changed": "Email changed",
+        "account.password_changed": "Password changed",
         "child.data_accessed": "Child data access",
         "child.pin_locked": "Child PIN locked",
+        "child.quran_level_confirmed": "Quran level confirmed",
+        "child.deleted": "Child deleted",
+        "family.data_exported": "Family data export",
+        "family.deleted": "Family deleted",
         "consent.granted": "Consent given",
         "consent.withdrawn": "Consent withdrawn",
         "content.created": "Content created",
@@ -1250,6 +1488,7 @@
         "teacher.unassigned": "Teacher unassigned",
         "note.decided": "Teacher decision",
         "lesson.joined": "Lesson joined",
+        "booking.cancelled": "Lesson cancelled",
         "audit.exported": "Audit export",
         "access.denied": "Access denied"
       },
@@ -1263,7 +1502,8 @@
         "Child": "Child",
         "User": "User",
         "Content": "Content",
-        "Booking": "Booking"
+        "Booking": "Booking",
+        "Family": "Family"
       },
       "system": "System",
       "columns": {

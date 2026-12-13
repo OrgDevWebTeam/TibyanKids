@@ -136,7 +136,7 @@ export const routes: RouteObject[] = [
               area("child", [
                 // C01: the child's day, in the Child World's dark scene (`bare`).
                 { path: "today", handle: { bare: true }, lazy: () => import("@/pages/today-page") },
-                // FE-05: the placement test, one track after the other. Bare as well.
+                // FE-05: a subject's placement test, before the child first opens it. Bare as well.
                 {
                   path: "placement",
                   handle: { bare: true },
@@ -165,8 +165,13 @@ export const routes: RouteObject[] = [
                     loader: ({ params }) => redirect(`/${params.locale}/teacher/sessions`),
                     Component: LoadingPage,
                   },
+                  { path: "profile", lazy: () => import("@/pages/teacher/profile-page") },
                   { path: "availability", lazy: () => import("@/pages/teacher/availability-page") },
                   { path: "sessions", lazy: () => import("@/pages/teacher/sessions-page") },
+                  {
+                    path: "sessions/past",
+                    lazy: () => import("@/pages/teacher/past-sessions-page"),
+                  },
                   // The session and the recording shown stay in the history entry, not in the
                   // address.
                   {
@@ -175,6 +180,7 @@ export const routes: RouteObject[] = [
                   },
                   { path: "reviews", lazy: () => import("@/pages/teacher/reviews-page") },
                   { path: "reviews/recording", lazy: () => import("@/pages/teacher/review-page") },
+                  { path: "settings", lazy: () => import("@/pages/teacher/settings-page") },
                 ],
               },
 

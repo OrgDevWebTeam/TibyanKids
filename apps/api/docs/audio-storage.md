@@ -76,6 +76,14 @@ Reviewed against SEC-003 (encryption) and SEC-006 (purpose, retention, deletion)
 | A-19 | Someone listens without it being written down                      | The audit event is written before the audio is sent. If it fails, the answer is 500 and nothing is sent                                                       | `tests/api/recordings.test.js`                                                 | None                                                                                 |
 | A-20 | The AI service keeps a copy                                        | It decodes in a temporary folder that is removed (`services/ai/app/audio.py`)                                                                                 | Code reading only                                                              | To be confirmed by the AI team (S-6)                                                 |
 
+## Voice messages
+
+A voice message between a teacher and a parent (`docs/contracts/teacher-messages.md`) uses this same
+store, key and retention time. It is a field of `TeacherMessage` (`voice`), not an `AudioRecording`.
+The hourly cleanup deletes its file on its date, for a child who is no longer active, and never takes
+it for a lost file. The message stays, without its sound. With `AUDIO_RETENTION_DAYS=0` a voice
+message is refused (503). It is played with the normal login, not with a link.
+
 ## Backups (NFR-BACKUP001)
 
 The text of NFR-BACKUP001 is not in this repository. This section follows gate 12 in `docs/SECURITY-GATES.md` ("a backup can be restored") and must be checked against the requirement.

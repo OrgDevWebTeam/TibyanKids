@@ -5,7 +5,6 @@ import { PageTitle } from "@/components/page-title";
 import { ChildWorldBar } from "./child-world-bar";
 import { CheckIcon } from "@/features/dashboard/dashboard-icons";
 import { PETS, PET_ART, type Pet, choosePet, chosenPet } from "@/features/pet/pet-choice";
-import "@/features/pet/pet.css";
 import "@/features/story/child-world.css";
 import { RotatePrompt } from "@/features/story/rotate-prompt";
 import { SpaceBackground } from "@/features/story/space-background";
@@ -14,7 +13,7 @@ import { getSession } from "@/lib/session/session-store";
 
 // "Choose your space buddy!" (Figma "Child World · 6–8", section 4 · Pet), in Phone landscape
 // (844×390), Tablet (1024×768) and Desktop (1440×1024), English and Arabic. The first time the
-// child reaches their day (after the placement test), they pick one of four pets; the choice is
+// child reaches their day, they pick one of four pets; the choice is
 // kept on this device until the API has a field for it (`pet-choice`). Nothing is selected at
 // first (the frames show the cat selected as a sample), so the button waits for a choice. The nav
 // bar is the Child World's (`ChildWorldBar`): the XP, bell and language switch come with their
@@ -75,7 +74,7 @@ export function Component() {
       <ChildWorldBar />
       {/* The frame's Content: the words, the pets and the button, in the middle of the screen
           under the nav bar (on a phone, 56px from the top). */}
-      <main className="cw-pet flex flex-1 flex-col items-center justify-center gap-2 px-4 pb-3 phone-landscape:-mt-4 phone-landscape:px-12 tablet:gap-6 tablet:px-8 tablet:pb-8 desktop:px-12">
+      <main className="flex flex-1 flex-col items-center justify-center gap-2 px-4 pb-3 phone-landscape:-mt-4 phone-landscape:px-12 tablet:gap-6 tablet:px-8 tablet:pb-8 desktop:px-12">
         <div className="flex flex-col items-center gap-1 text-center tablet:gap-2 tablet:p-7">
           <h1
             id={headingId}
@@ -101,7 +100,8 @@ export function Component() {
         <div
           role="radiogroup"
           aria-labelledby={headingId}
-          className="flex flex-wrap justify-center gap-3 p-1 tablet:flex-nowrap tablet:gap-4 tablet:p-7 desktop:gap-6"
+          // Four in a row, or two and two where four do not fit (a small phone): the page scrolls.
+          className="flex flex-wrap justify-center gap-3 p-1 max-[691px]:max-w-[320px] tablet:flex-nowrap tablet:gap-4 tablet:p-7 desktop:gap-6"
         >
           {PETS.map((option) => {
             const selected = option === pet;
@@ -156,7 +156,7 @@ export function Component() {
           variant="fun"
           disabled={!pet}
           onClick={choose}
-          className="cw-pet-choose w-[280px] phone-landscape:min-h-12 tablet:w-[378px]"
+          className="w-[280px] phone-landscape:min-h-12 tablet:w-[378px]"
         >
           {pet ? t.choose[pet] : t.pickOne}
         </Button>

@@ -355,6 +355,16 @@ export const CircleXIcon = ({ className }: IconProps) => (
   </Icon>
 );
 
+export const TrashIcon = ({ className }: IconProps) => (
+  <Icon className={className}>
+    <path d="M3 6h18" />
+    <path d="M19 6v14c0 1-1 2-2 2H7c-1 0-2-1-2-2V6" />
+    <path d="M8 6V4c0-1 1-2 2-2h4c1 0 2 1 2 2v2" />
+    <path d="M10 11v6" />
+    <path d="M14 11v6" />
+  </Icon>
+);
+
 // Platform Admin (FE-14): the console's sidebar, the audit log's export, search and empty state.
 
 export const LayoutDashboardIcon = ({ className }: IconProps) => (
@@ -440,5 +450,28 @@ export const UserPlusIcon = ({ className }: IconProps) => (
     <circle cx="9" cy="7" r="4" />
     <path d="M19 8v6" />
     <path d="M22 11h-6" />
+  </Icon>
+);
+
+// Lucide "headphones": the Quran planet's "First, listen to the ayah" (section 12).
+export const HeadphonesIcon = ({ className }: IconProps) => (
+  <Icon className={className}>
+    <path d="M3 14h3a2 2 0 0 1 2 2v3a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-7a9 9 0 0 1 18 0v7a2 2 0 0 1-2 2h-1a2 2 0 0 1-2-2v-3a2 2 0 0 1 2-2h3" />
+  </Icon>
+);
+
+// Lucide "volume-2": "Listen carefully…" while the ayah plays (not mirrored in RTL).
+export const Volume2Icon = ({ className }: IconProps) => (
+  <Icon className={className}>
+    <path d="M11 4.702a.705.705 0 0 0-1.203-.498L6.413 7.587A1.4 1.4 0 0 1 5.416 8H3a1 1 0 0 0-1 1v6a1 1 0 0 0 1 1h2.416a1.4 1.4 0 0 1 .997.413l3.383 3.384A.705.705 0 0 0 11 19.298z" />
+    <path d="M16 9a5 5 0 0 1 0 6" />
+    <path d="M19.364 18.364a9 9 0 0 0 0-12.728" />
+  </Icon>
+);
+
+// Lucide "square": Stop, while the child records.
+export const StopIcon = ({ className }: IconProps) => (
+  <Icon className={className}>
+    <rect width="18" height="18" x="3" y="3" rx="2" />
   </Icon>
 );

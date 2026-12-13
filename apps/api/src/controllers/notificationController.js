@@ -20,6 +20,9 @@ const view = (n) => ({
   summaryId: n.summaryId,
   weeklyInsightId: n.weeklyInsightId,
   sessionId: n.sessionId,
+  bookingId: n.bookingId,
+  groupSessionId: n.groupSessionId,
+  teacherId: n.teacherId,
   read: Boolean(n.readAt),
   createdAt: n.createdAt,
 });

@@ -15,6 +15,7 @@ import {
   startPlacement,
 } from "@/features/placement/placement-api";
 import { LevelReveal } from "@/features/placement/level-reveal";
+import { chosenPlacement, clearPlacement } from "@/features/placement/placement-choice";
 import { PlacementWelcome } from "./placement-welcome";
 import "@/features/story/child-world.css";
 import { SpaceBackground } from "@/features/story/space-background";
@@ -26,8 +27,9 @@ import { clearActiveChild, getSession } from "@/lib/session/session-store";
 // C-area placement test (FE-05, BE-05): Figma "Child World · 6–8", section 3 "assessment":
 // "Placement · Question (Learning Quiz layout)" for Arabic (letter tiles), "Placement · Quran"
 // (word choices) and "Level reveal · Animated" (`LevelReveal`), each in Phone landscape, Tablet
-// and Desktop. One test per track (Quran, then Arabic) that is not done
-// yet. Before the first test, the "2.Welcome" screen (`PlacementWelcome`), whose Start opens it. The API never sends the right answers, so a choice is not marked right or wrong: "Check
+// and Desktop. The test of one track, the first time the child opens its subject (`placement-choice`,
+// Mohammad 11/12), then the subject itself. Before the child's first test, the "2.Welcome" screen
+// (`PlacementWelcome`), whose Start opens it. The API never sends the right answers, so a choice is not marked right or wrong: "Check
 // answer" moves to the next question, and the last one sends every answer and shows the level.
 // The questions are the API's (sample questions for now), in the interface language. The listen
 // button, the verse box, the header's planet art, XP and the moon art of the design come with
@@ -46,15 +48,21 @@ export async function loader({ params }: LoaderFunctionArgs): Promise<PlacementD
   const child = session.activeChild;
   if (!child) return redirect(`/${params.locale}/profiles`);
 
+  // No subject chosen in this tab (a reload): the child's day.
+  const chosen = chosenPlacement();
+  if (!chosen) return redirect(`/${params.locale}/today`);
   const tracks = await listPlacements(session.token, child.id);
   if (!tracks.ok) return { childId: child.id, placement: tracks };
-  const left = tracks.data.filter((track) => track.status !== "completed");
-  // Every track is placed: the child's day.
-  if (left.length === 0) return redirect(`/${params.locale}/today`);
+  const track = tracks.data.find((item) => item.track === chosen.track);
+  // The track is placed (or not offered for this age): on to the subject.
+  if (!track || track.status === "completed") {
+    clearPlacement();
+    return redirect(`/${params.locale}/${chosen.then}`);
+  }
   return {
     childId: child.id,
-    placement: await startPlacement(session.token, child.id, left[0]!.track),
-    welcome: left.length === tracks.data.length,
+    placement: await startPlacement(session.token, child.id, chosen.track),
+    welcome: tracks.data.every((item) => item.status !== "completed"),
   };
 }
 
@@ -144,7 +152,7 @@ function Quiz({ childId, test }: { childId: string; test: OpenPlacement }) {
   }
 
   if (result) {
-    // The button goes back to the loader: the next track's test, or the child's day.
+    // The button goes back to the loader, which opens the subject the child chose.
     return (
       <LevelReveal
         level={result.level}

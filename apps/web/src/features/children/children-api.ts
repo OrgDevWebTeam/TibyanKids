@@ -1,4 +1,4 @@
-import { type ApiResult, apiRequest } from "@/lib/api/client";
+import { type ApiResult, apiDownload, apiRequest } from "@/lib/api/client";
 
 /** A child profile as the screens use it. */
 export type ChildProfile = {
@@ -16,12 +16,36 @@ export type NewChild = {
   dateOfBirth: string;
   nickname?: string;
   gender?: Gender;
+  avatarId?: AvatarId;
   homeLanguage?: HomeLanguage;
   interests?: string[];
 };
 
 /** The API's genders (optional on a child). */
 export type Gender = "male" | "female";
+
+/**
+ * The ready-made avatars (#168, `CHILD_AVATAR_IDS`), in the design's order: Figma's "Avatar image"
+ * component, Girl 34, 38, 17, 40, 33, then Boy 11, 12, 18, 20, 19.
+ */
+export const AVATAR_IDS = [
+  "girl-34",
+  "girl-38",
+  "girl-17",
+  "girl-40",
+  "girl-33",
+  "boy-11",
+  "boy-12",
+  "boy-18",
+  "boy-20",
+  "boy-19",
+] as const;
+
+export type AvatarId = (typeof AVATAR_IDS)[number];
+
+export function isAvatarId(value: unknown): value is AvatarId {
+  return AVATAR_IDS.some((id) => id === value);
+}
 
 /** A child as the API returns it; only the fields the screens use. */
 type ApiChild = { id: string; name: string; hasPin?: boolean };
@@ -83,6 +107,10 @@ export type ChildDetails = {
   hasPin: boolean;
   /** A child is `pending_consent` until the parent's consent is recorded (#136). */
   status: "pending_consent" | "active" | "archived";
+  /** The ready-made avatar the parent chose, or null (#168). */
+  avatarId: AvatarId | null;
+  /** Whether the API keeps a photo of the child (#166); missing when the API does not say. */
+  hasPhoto?: boolean;
 };
 
 type ApiChildDetails = {
@@ -90,6 +118,8 @@ type ApiChildDetails = {
   name: string;
   nickname?: string;
   gender?: Gender;
+  avatarId?: string | null;
+  hasPhoto?: boolean;
   dateOfBirth: string;
   ageBand?: AgeBand;
   homeLanguage?: HomeLanguage;
@@ -119,6 +149,9 @@ function toChildDetails(child: ApiChildDetails): ChildDetails {
     ...(child.quranLevel === undefined ? {} : { quranLevel: child.quranLevel }),
     hasPin: child.hasPin === true,
     status: child.status,
+    // An id this app has no picture for shows the initial, as no avatar does.
+    avatarId: isAvatarId(child.avatarId) ? child.avatarId : null,
+    ...(typeof child.hasPhoto === "boolean" ? { hasPhoto: child.hasPhoto } : {}),
   };
 }
 
@@ -135,6 +168,7 @@ export type ChildChanges = Partial<
     | "name"
     | "nickname"
     | "gender"
+    | "avatarId"
     | "dateOfBirth"
     | "homeLanguage"
     | "interests"
@@ -156,6 +190,55 @@ export async function updateChild(
     { method: "PATCH", token, body: changes },
   );
   return result.ok ? { ok: true, data: toChildDetails(result.data.child) } : result;
+}
+
+/**
+ * Deletes a child and everything kept about them, for good (DELETE /children/:id, BE-13). The API
+ * asks for the child's name again, so a slip of the finger deletes nothing.
+ */
+export async function deleteChild(
+  token: string,
+  child: Pick<ChildDetails, "id" | "name">,
+): Promise<ApiResult<void>> {
+  const result = await apiRequest<unknown>(`/api/v1/children/${encodeURIComponent(child.id)}`, {
+    method: "DELETE",
+    token,
+    body: { confirmName: child.name.trim() },
+  });
+  return result.ok ? { ok: true, data: undefined } : result;
+}
+
+const photoPath = (childId: string) => `/api/v1/children/${encodeURIComponent(childId)}/photo`;
+
+/** The child's photo, or null when they have none (GET /children/:id/photo). */
+export async function getChildPhoto(
+  token: string,
+  childId: string,
+): Promise<ApiResult<Blob | null>> {
+  const result = await apiDownload(photoPath(childId), token);
+  if (result.ok) return { ok: true, data: result.data.blob };
+  return result.error.kind === "not-found" ? { ok: true, data: null } : result;
+}
+
+/**
+ * Saves or replaces the child's photo (PUT /children/:id/photo). Only an active child, one with
+ * the parent's consent, can have one (403).
+ */
+export async function saveChildPhoto(
+  token: string,
+  childId: string,
+  photo: Blob,
+): Promise<ApiResult<void>> {
+  const body = new FormData();
+  body.append("photo", photo);
+  const result = await apiRequest<unknown>(photoPath(childId), { method: "PUT", token, body });
+  return result.ok ? { ok: true, data: undefined } : result;
+}
+
+/** Removes the child's photo (DELETE /children/:id/photo, 204); the profile shows the initial. */
+export async function deleteChildPhoto(token: string, childId: string): Promise<ApiResult<void>> {
+  const result = await apiRequest<unknown>(photoPath(childId), { method: "DELETE", token });
+  return result.ok ? { ok: true, data: undefined } : result;
 }
 
 /** What G08 shows for the API's answer to a PIN check. */

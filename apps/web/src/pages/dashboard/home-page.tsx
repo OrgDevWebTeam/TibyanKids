@@ -1,10 +1,9 @@
 import { AlertBanner, Button } from "@tibyan/ui";
-import { type ReactNode } from "react";
 import { Link } from "react-router";
 import { PageTitle } from "@/components/page-title";
 import { fill } from "@/features/auth/auth-rules";
 import { type ChildDetails } from "@/features/children/children-api";
-import { EyeIcon, ListChecksIcon } from "@/features/dashboard/dashboard-icons";
+import { CalendarIcon, EyeIcon, ListChecksIcon } from "@/features/dashboard/dashboard-icons";
 import { DashboardLoading } from "@/features/dashboard/dashboard-loading";
 import { dayPart } from "@/features/dashboard/dashboard-rules";
 import { dayProgress, pendingFromEarlier, todaysMissions } from "@/features/missions/mission-day";
@@ -15,18 +14,17 @@ import { formatDate, formatNumber, formatTemplate } from "@/i18n/format";
 import { useI18n } from "@/i18n/locale-data";
 import { useSession } from "@/lib/session/session-store";
 import { useSelectedChild } from "./dashboard-context";
+import { HOME_CARD as CARD, HOME_LINK, HomeCardHeader as CardHeader } from "./home-card";
+import { InsightCard, useWeekInsight } from "./insight-card";
 
 // P01, the dashboard home (Figma "Parent Dashboard", section 1): the greeting, then Today's
 // priorities: Today's tasks (answered today, and open ones with the one-tap observation) and
-// Pending observations (still open from an earlier day). The weekly review, status at a glance,
-// insight, teacher messages, Quran progress and growth map come with their APIs.
+// Pending observations (still open from an earlier day), and beside them This week's insight
+// (BE-12). Status at a glance, teacher messages, Quran progress and the growth map come with their
+// APIs.
 
 /** Keeps a name in its own direction inside a sentence of the other language. */
 const isolate = (text: string) => `⁨${text}⁩`;
-
-// Card: card/radius (28px), border/subtle, 24px padding, 16px gap, Elevation/1.
-const CARD =
-  "flex flex-col gap-4 rounded-card border border-line bg-surface p-6 shadow-[0_1px_3px_color-mix(in_srgb,var(--tibyan-shadow)_10%,transparent)]";
 
 export function Component() {
   const child = useSelectedChild();
@@ -42,6 +40,7 @@ function Home({ child }: { child: ChildDetails }) {
   const now = new Date();
   const part = dayPart(now);
   const { state, announcement, reload, observe } = useChildMissions(child.id, tasks.saved);
+  const week = useWeekInsight(child.id);
   const missions = state.status === "ready" ? state.missions : [];
   const today = todaysMissions(missions, now);
   const pending = pendingFromEarlier(missions, now);
@@ -70,13 +69,21 @@ function Home({ child }: { child: ChildDetails }) {
   return (
     <>
       <PageTitle title={dict.screens.dashboard} />
-      <header className="flex flex-col gap-1">
-        <h1 className="text-[2rem] leading-10 font-bold text-ink">
-          {name ? fill(t.greeting[part], { name: isolate(name) }) : t.greetingNoName[part]}
-        </h1>
-        <p className="leading-6 font-medium text-ink-muted">
-          {fill(t.intro, { child: isolate(child.name) })}
-        </p>
+      <header className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
+        <div className="flex min-w-0 flex-col gap-1">
+          <h1 className="text-[2rem] leading-10 font-bold text-ink">
+            {name ? fill(t.greeting[part], { name: isolate(name) }) : t.greetingNoName[part]}
+          </h1>
+          <p className="leading-6 font-medium text-ink-muted">
+            {fill(t.intro, { child: isolate(child.name) })}
+          </p>
+        </div>
+        {week.status === "ready" && week.insight && (
+          <span className="inline-flex items-center gap-1 rounded-full bg-secondary px-3 py-1 text-caption leading-none font-extrabold text-on-secondary">
+            <CalendarIcon className="size-4 shrink-0" />
+            {t.insight.ready}
+          </span>
+        )}
       </header>
 
       <section aria-labelledby="priorities" className="flex flex-col gap-6">
@@ -108,8 +115,8 @@ function Home({ child }: { child: ChildDetails }) {
           </AlertBanner>
         )}
 
-        {/* Priorities grid: two columns; this column holds the family's tasks. */}
-        <div className="grid gap-6 lg:grid-cols-2">
+        {/* Priorities grid: two columns, the family's tasks and then the week. */}
+        <div className="grid items-start gap-6 lg:grid-cols-2">
           <div className="flex flex-col gap-6">
             <article aria-labelledby="today-tasks" className={CARD}>
               <CardHeader
@@ -118,10 +125,7 @@ function Home({ child }: { child: ChildDetails }) {
                 title={t.todayTasks}
                 sub={t.todayTasksSub}
                 end={
-                  <Link
-                    to={`/${locale}/dashboard/tasks`}
-                    className="inline-flex min-h-11 items-center rounded-sm px-1 leading-6 font-bold text-link underline decoration-2 underline-offset-[3px] focus-visible:outline-3 focus-visible:outline-offset-2 focus-visible:outline-focus"
-                  >
+                  <Link to={`/${locale}/dashboard/tasks`} className={HOME_LINK}>
                     {t.allTasks}
                   </Link>
                 }
@@ -169,38 +173,9 @@ function Home({ child }: { child: ChildDetails }) {
               </article>
             )}
           </div>
+          <InsightCard week={week} />
         </div>
       </section>
     </>
-  );
-}
-
-/** A card's header: the icon bubble, the title (H5) and its line, and an optional end item. */
-function CardHeader({
-  id,
-  icon,
-  title,
-  sub,
-  end,
-}: {
-  id: string;
-  icon: ReactNode;
-  title: string;
-  sub: string;
-  end?: ReactNode;
-}) {
-  return (
-    <div className="flex items-start gap-3">
-      <span className="grid size-10 shrink-0 place-items-center rounded-full bg-secondary text-link">
-        {icon}
-      </span>
-      <div className="flex min-w-0 flex-1 flex-col">
-        <h3 id={id} className="text-lg leading-6 font-bold text-ink">
-          {title}
-        </h3>
-        <p className="text-caption text-ink-muted">{sub}</p>
-      </div>
-      {end}
-    </div>
   );
 }

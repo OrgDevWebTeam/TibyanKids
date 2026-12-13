@@ -77,7 +77,10 @@ export function Component() {
           <div className="flex items-center gap-3">
             <Avatar name={name} size="sidebar" />
             <div className="flex min-w-0 flex-col">
-              <bdi id="session-child" className="truncate text-xl leading-7 font-bold text-ink">
+              <bdi
+                id="session-child"
+                className="max-w-full self-start truncate text-xl leading-7 font-bold text-ink"
+              >
                 {name}
               </bdi>
               <span className="text-sm leading-[22px] font-medium text-ink-muted">{t.kind}</span>

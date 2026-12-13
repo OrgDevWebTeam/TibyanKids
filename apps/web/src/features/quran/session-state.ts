@@ -1,24 +1,26 @@
 import { type AiDecision, type AiFinding } from "@tibyan/contracts/ai";
 import { type QuranSession } from "./quran-api";
 
-// The Quran session screen (FE-01, FE-15): Figma "Child World · 6–8", section 16, "Quran planet ·
-// Ayah session". Each state of the design is one screen here:
-//   01 notice        the AI notice, before the child's first recording
-//   02 ayah          the ayah, "Tap to record"
-//   04 recording     "Recording · 0:04", "Tap to stop", "Start again"
-//   04b mic-off      "Ask a parent to turn on the microphone"
-//   05 checking      "Checking your recitation…"
-//   06 correct       "Masha'Allah!", next ayah in 3…
-//   07 incorrect     the word to practise in yellow, "Record again"
-//   08 record-again  "I couldn't hear you clearly…", "Record again"
-//   09 not-sure      "Your teacher will listen to this one", "Next ayah"
-//   10              "1 minute left": a warning over any screen (not a screen of its own)
-//   11 ended         the summary
-// 03 "Listening to the Sheikh" (and "Listen to the word" in 07) plays the reference recitation,
-// which is not licensed for families yet and the product has no sounds: not built.
+// The Quran session screen (FE-01, FE-15): Figma "Child World · 6–8", section 12, "Quran planet"
+// in the cockpit. Each state of the design is one screen here:
+//   1  notice        the AI notice, before the child's first recording
+//   2  listen-first  "First, listen to the ayah": Record unlocks once the ayah was heard
+//   3                "Listening…": listen-first while the reference recitation plays
+//   4  ayah          "Your turn! Tap the mic and recite"
+//   5  recording     "I'm listening… recite at your own pace", Stop
+//      mic-off       "Ask a parent to turn on the microphone" (kept from section 16)
+//      checking      "Checking your recitation…" (kept from section 16)
+//   6  correct       "Masha'Allah! That sounded right", Next ayah
+//   7  incorrect     the word to practise in yellow
+//   9  record-again  "We couldn't hear you clearly"
+//      not-sure      "…Your teacher will listen to this one", Next ayah (kept from section 16)
+//   10               "1 minute left": the pet's message over the screen (not a screen of its own)
+//   11 ended         the celebration
+// The recitation plays only when the API serves it (its licence); without it an ayah opens on 4.
 
 export type SessionScreen =
   | "notice"
+  | "listen-first"
   | "ayah"
   | "recording"
   | "mic-off"
@@ -38,10 +40,13 @@ export type SessionState = {
   findings: AiFinding[];
   /** The last recording could not be sent or counted: the child can record it again. */
   failed: boolean;
+  /** The reference recitation plays: each ayah opens on "First, listen to the ayah". */
+  listenFirst: boolean;
 };
 
 export type SessionAction =
   | { type: "notice-accepted" }
+  | { type: "listened" }
   | { type: "record-started" }
   | { type: "mic-denied" }
   | { type: "record-cancelled" }
@@ -57,15 +62,25 @@ export type SessionAction =
   | { type: "next" }
   | { type: "ended"; session?: QuranSession };
 
-export function startSession(session: QuranSession, noticeSeen: boolean): SessionState {
+export function startSession(
+  session: QuranSession,
+  noticeSeen: boolean,
+  listenFirst = false,
+): SessionState {
+  const opening: SessionScreen = listenFirst ? "listen-first" : "ayah";
   return {
-    screen: session.status !== "active" ? "ended" : noticeSeen ? "ayah" : "notice",
+    screen: session.status !== "active" ? "ended" : noticeSeen ? opening : "notice",
     session,
     ayah: session.currentAyah,
     findings: [],
     failed: false,
+    listenFirst,
   };
 }
+
+/** Where a new ayah opens: on listening first when the recitation plays. */
+const ayahOpening = (state: SessionState): SessionScreen =>
+  state.listenFirst ? "listen-first" : "ayah";
 
 /** The screens on which the child can start a recording. */
 const CAN_RECORD: SessionScreen[] = ["ayah", "incorrect", "record-again"];
@@ -80,7 +95,9 @@ export function sessionReducer(state: SessionState, action: SessionAction): Sess
   if (state.screen === "ended") return state;
   switch (action.type) {
     case "notice-accepted":
-      return state.screen === "notice" ? { ...state, screen: "ayah" } : state;
+      return state.screen === "notice" ? { ...state, screen: ayahOpening(state) } : state;
+    case "listened":
+      return state.screen === "listen-first" ? { ...state, screen: "ayah" } : state;
     case "record-started":
       return CAN_RECORD.includes(state.screen) || state.screen === "mic-off"
         ? { ...state, screen: "recording", failed: false }
@@ -108,7 +125,7 @@ export function sessionReducer(state: SessionState, action: SessionAction): Sess
     case "next":
       if (state.screen !== "correct" && state.screen !== "not-sure") return state;
       return state.session.status === "active"
-        ? { ...state, screen: "ayah", ayah: state.session.currentAyah, findings: [] }
+        ? { ...state, screen: ayahOpening(state), ayah: state.session.currentAyah, findings: [] }
         : { ...state, screen: "ended" };
     case "ended":
       return { ...state, screen: "ended", session: action.session ?? state.session };
@@ -122,17 +139,6 @@ export function ayahWords(text: string, findings: AiFinding[]) {
     .split(/\s+/)
     .filter(Boolean)
     .map((word, index) => ({ word, practise: marked.has(index + 1) }));
-}
-
-/** The tiles of the summary (state 11). XP has no API, so its tile is not shown. */
-export function sessionSummary(session: QuranSession) {
-  return {
-    // "accepted" and "uncertain" both move on, so every ayah before the current one is done.
-    completed: session.status === "completed" ? session.ayatInSurah : session.currentAyah - 1,
-    needPractice: new Set(session.tries.filter((t) => t.decision === "error").map((t) => t.ayah))
-      .size,
-    forTeacher: session.forTeacher.length,
-  };
 }
 
 /** "9:48" for 588 seconds. */

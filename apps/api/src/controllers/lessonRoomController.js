@@ -1,45 +1,60 @@
-// The video room of a weekly lesson (BE-09): POST /children/:id/bookings/:bookingId/room for the
-// parent's account (the child joins through it) and POST /teacher/bookings/:bookingId/room for the
-// teacher. Nobody else gets a token for the room.
+// The Google Meet link of a lesson, given out only around its time: POST
+// /children/:id/bookings/:bookingId/room for the family's side and
+// POST /teacher/bookings/:bookingId/room for the teacher. Families get the link nowhere else: not in
+// a list, a notification or an email.
 import mongoose from "mongoose";
 import AppError from "../utils/AppError.js";
 import Booking from "../Models/Booking.js";
 import ConsentRecord from "../Models/ConsentRecord.js";
 import TeacherAssignment from "../Models/TeacherAssignment.js";
 import User from "../Models/User.js";
-import config from "../config/env.js";
 import { recordAudit } from "../utils/audit.js";
 import { findMyChild } from "../utils/findMyChild.js";
 import { findAssignedChild } from "../teaching/assignedChild.js";
-import { lessonWindow, roomToken } from "../teaching/lessonRoom.js";
+import { OPENS_EARLY_MINUTES, lessonWindow } from "../teaching/lessonRoom.js";
 
 const bookingId = (req) => {
   if (!mongoose.isValidObjectId(req.params.bookingId)) throw new AppError(404, "Booking not found");
   return String(req.params.bookingId);
 };
 
-/** Gives the token, or 409 with the opening time when the lesson is not now. Audited. */
-async function giveRoom(req, res, booking, person) {
-  if (!config.jitsi) throw new AppError(503, "Video lessons are not set up yet");
-
-  const window = lessonWindow(booking);
+/**
+ * Gives the link, or 409: `room_closed` with the opening time when it is not time yet, or `no_link`
+ * when the teacher has not saved one. `window` is null when the session is over. Audited.
+ */
+export async function giveRoom(req, res, { window, meetingUrl, target }) {
+  if (!window) throw new AppError(409, "This session is over");
   if (!window.open) {
     return res.status(409).json({
       status: "fail",
       error: "room_closed",
-      message: "The room opens 10 minutes before the lesson",
+      message: `The link is ready ${OPENS_EARLY_MINUTES} minutes before the lesson`,
       opensAt: window.opensAt,
     });
   }
+  if (!meetingUrl) {
+    return res.status(409).json({
+      status: "fail",
+      error: "no_link",
+      message: "The teacher has not added the meeting link yet",
+    });
+  }
 
-  // Joining a lesson with a child is sensitive access: no token without its audit event
-  await recordAudit({
-    actor: req.user,
-    action: "lesson.joined",
+  // Joining a lesson with a child is sensitive access: no link without its audit event
+  await recordAudit({ actor: req.user, action: "lesson.joined", target });
+  const { opensAt, startsAt, closesAt } = window;
+  res.status(200).json({
+    status: "success",
+    room: { provider: "google_meet", url: meetingUrl, opensAt, startsAt, closesAt },
+  });
+}
+
+const bookingRoom = (req, res, booking) =>
+  giveRoom(req, res, {
+    window: lessonWindow(booking),
+    meetingUrl: booking.meetingUrl,
     target: { type: "Booking", id: booking._id },
   });
-  res.status(200).json({ status: "success", room: roomToken({ booking, window, user: person }) });
-}
 
 export async function parentRoom(req, res) {
   const child = await findMyChild(req);
@@ -60,11 +75,7 @@ export async function parentRoom(req, res) {
     (await User.exists({ _id: booking.teacherId, role: "teacher", status: "active" }));
   if (!live) throw new AppError(404, "Booking not found");
 
-  return giveRoom(req, res, booking, {
-    id: child._id,
-    name: child.nickname || child.name,
-    moderator: false,
-  });
+  return bookingRoom(req, res, booking);
 }
 
 export async function teacherRoom(req, res) {
@@ -80,10 +91,5 @@ export async function teacherRoom(req, res) {
     throw new AppError(404, "Booking not found");
   }
 
-  const teacher = await User.findById(req.user._id).select("name").lean();
-  return giveRoom(req, res, booking, {
-    id: req.user._id,
-    name: teacher?.name || "Teacher",
-    moderator: true,
-  });
+  return bookingRoom(req, res, booking);
 }

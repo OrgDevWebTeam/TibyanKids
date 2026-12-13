@@ -1,0 +1,192 @@
+# Lessons contract: Google Meet, topics, cancelling, reminders and group sessions (v1.1)
+
+- Owners: Mousa (the API), Osama (the screens, FE-08), Ola (the design).
+- Status: proposed on 2026-12-12, for Qussai to agree. v1.1 (2026-12-13) adds the family's time
+  zone, the lesson's topic,
+  cancelling one lesson and the 24-hour rule.
+- Code: `lessonRoomController.js`, `lessonCancelController.js`, `lessonTopicController.js`, `groupSessionController.js` in `apps/api/src/controllers`, and
+  `lessonRoom.js`, `lessonReminders.js` in `apps/api/src/teaching`.
+
+Lessons use **Google Meet**. Jitsi is removed. All routes are under `/api/v1`.
+
+## How a lesson gets its link
+
+1. The teacher makes a meeting in Google Meet and copies its link.
+2. The teacher saves the link once on the weekly lesson. It is used every week.
+3. From 15 minutes before the lesson until it ends, the parent and the teacher can open it.
+
+The API never talks to Google, so no Google account or key is needed on the server.
+
+| Route                                         | Who           | Body                     | Answer        |
+| --------------------------------------------- | ------------- | ------------------------ | ------------- |
+| `PUT /teacher/bookings/:id/meeting-link`      | teacher       | `{ url }` (null removes) | `{ booking }` |
+| `POST /teacher/bookings/:id/room`             | teacher       | none                     | `{ room }`    |
+| `POST /children/:id/bookings/:bookingId/room` | parent, child | none                     | `{ room }`    |
+
+```json
+{
+  "status": "success",
+  "room": {
+    "provider": "google_meet",
+    "url": "https://meet.google.com/abc-defg-hij",
+    "opensAt": "2026-12-16T12:45:00.000Z",
+    "startsAt": "2026-12-16T13:00:00.000Z",
+    "closesAt": "2026-12-16T13:30:00.000Z"
+  }
+}
+```
+
+- `url` must look exactly like `https://meet.google.com/abc-defg-hij`, with nothing after it.
+- Every booking now has `hasMeetingLink`. Only the teacher's own list also has `meetingUrl`.
+- Open the link only when the person presses Join: each `POST .../room` is written down as "joined",
+  and the teacher's past lessons read it.
+
+| 409 on `.../room`                      | Show                                     |
+| -------------------------------------- | ---------------------------------------- |
+| `error: "room_closed"`, with `opensAt` | "The lesson opens at ..."                |
+| `error: "no_link"`                     | "The teacher has not added the link yet" |
+
+`PUT .../meeting-link` answers 409 when the link is already used for another lesson.
+
+## Cancelling
+
+A lesson repeats every week. It can be cancelled for one date, or for good.
+
+| Route                                                          | Who     | What                                    |
+| -------------------------------------------------------------- | ------- | --------------------------------------- |
+| `PATCH /children/:id/bookings/:bookingId/lessons/:date/cancel` | parent  | one lesson, `date` such as `2026-12-16` |
+| `PATCH /teacher/bookings/:bookingId/lessons/:date/cancel`      | teacher | one lesson                              |
+| `PATCH /children/:id/bookings/:bookingId/cancel`               | parent  | the weekly lesson, for good             |
+| `PATCH /teacher/bookings/:bookingId/cancel`                    | teacher | the weekly lesson, for good             |
+
+No body. Each answers `{ booking }`, and every booking now also has:
+
+```json
+{
+  "nextLesson": {
+    "date": "2026-12-23",
+    "startsAt": "2026-12-23T13:00:00.000Z",
+    "endsAt": "2026-12-23T13:30:00.000Z",
+    "topic": "Surah Al-Ikhlas"
+  },
+  "topics": [{ "date": "2026-12-23", "topic": "Surah Al-Ikhlas" }],
+  "cancelledDates": ["2026-12-16"]
+}
+```
+
+- **Show `nextLesson` instead of working out the day in the app,** or a cancelled lesson still shows.
+- `topics` and `cancelledDates` have today and the coming dates only. `nextLesson` is `null` for an ended lesson.
+- **The 24-hour rule:** a parent can cancel until 24 hours before the lesson starts. Ending the weekly
+  lesson follows the next lesson that is still on. The teacher has no limit before the start.
+- The other side gets a `lesson_cancelled` notification with the day, and `bookingId`.
+- A cancelled lesson sends no reminder, gives no link and is not in the teacher's past lessons.
+
+| Status | When                                                                                      |
+| ------ | ----------------------------------------------------------------------------------------- |
+| 400    | not a date, no lesson on that day, or more than 56 days ahead                             |
+| 404    | not this family's or this teacher's lesson                                                |
+| 409    | `error: "too_late"` with `cancelBefore` (parents only), already cancelled, or has started |
+
+## Times and time zones
+
+A weekly lesson stays at the **teacher's** hour. `weekday`, `start`, `end`, `windows`, `taken` and every
+`date` are in the teacher's time zone (`timeZone` beside them). The family reads instants instead, in
+UTC (`startsAt`, `endsAt`), and the app shows them in `familyTimeZone`.
+
+| Answer                                          | What a family uses                                          |
+| ----------------------------------------------- | ----------------------------------------------------------- |
+| `GET /children/:id/teachers`                    | `familyTimeZone`, and `freeSlots` of each teacher           |
+| `GET /children/:id/teachers/:teacherId/profile` | `familyTimeZone`, and `teacher.nextFreeSlot.startsAt`       |
+| `GET /children/:id/bookings`                    | `familyTimeZone`, and `nextLesson.startsAt` of each booking |
+
+```json
+{ "weekday": 1, "start": "22:00", "date": "2026-12-14", "startsAt": "2026-12-14T19:00:00.000Z" }
+```
+
+- `freeSlots` is every time this child can still book, once, with its next date, soonest first.
+- **To book:** show `startsAt` in `familyTimeZone`, then send that slot's `weekday` and `start` as they came.
+- **To cancel or name one lesson:** send `nextLesson.date` as it came. For the family it can be another day.
+- The parent sets the time zone with `PATCH /families/me` (`parent-settings.md`). Until then
+  `familyTimeZone` is the platform's, `FAMILY_TIME_ZONE`.
+- When the clocks change in one country only, the family's hour moves and the teacher's does not.
+
+## The topic of a lesson
+
+**The parent, when booking:** `POST /children/:id/bookings` also takes an optional `topic`, 1 to 100
+characters. `null`, or no `topic`, leaves it to the teacher. Every booking has it back as `topic`, for
+the family and for the teacher. It is for every week, and cannot be changed after booking.
+
+**The teacher, for one date:** `PUT /teacher/bookings/:bookingId/lessons/:date/topic` with
+`{ "topic": "Surah Al-Ikhlas" }`. It answers `{ lesson: { date, topic }, booking }`.
+
+- It comes before the parent's topic, on that date only. The booking's `topic` stays as it was.
+- 1 to 100 characters. `null` removes it, and the lesson has the parent's topic again.
+- It can be written up to 56 days ahead, and up to 28 days after the lesson.
+- **Show `nextLesson.topic`:** the teacher's topic, else the parent's, else `null` (the teacher decides).
+- The teacher's past lessons have `topic` too.
+- 400: a bad topic, or no lesson on that day. 404: not this teacher's lesson. 409: the lesson is cancelled.
+
+## The reminder
+
+15 minutes before a lesson or a group session, the parent and the teacher each get one notification
+in `GET /notifications`:
+
+- `type: "lesson_starting"`, with `bookingId` or `groupSessionId`, and `childId` for a family.
+- If the teacher has not added the link, their text asks for it.
+- The link is never in the notification.
+
+There is no push or email yet: the app shows it the next time it reads the notifications.
+
+## Group sessions
+
+A teacher plans a session once (not weekly). A parent gives their child a seat.
+
+| Route                                                 | Who           | Body                                                                           |
+| ----------------------------------------------------- | ------------- | ------------------------------------------------------------------------------ |
+| `GET /teacher/group-sessions`                         | teacher       | none                                                                           |
+| `POST /teacher/group-sessions`                        | teacher       | `title`, `subject`, `startsAt`, `minutes`, `seats`, `description?`, `ageBand?` |
+| `PUT /teacher/group-sessions/:sessionId/meeting-link` | teacher       | `{ url }`                                                                      |
+| `PATCH /teacher/group-sessions/:sessionId/cancel`     | teacher       | none                                                                           |
+| `POST /teacher/group-sessions/:sessionId/room`        | teacher       | none                                                                           |
+| `GET /children/:id/group-sessions`                    | parent, child | none                                                                           |
+| `POST /children/:id/group-sessions/:sessionId/enroll` | parent        | none                                                                           |
+| `PATCH /children/:id/group-sessions/:sessionId/leave` | parent        | none                                                                           |
+| `POST /children/:id/group-sessions/:sessionId/room`   | parent, child | none                                                                           |
+
+| Field         | Rule                                                                                 |
+| ------------- | ------------------------------------------------------------------------------------ |
+| `title`       | 1 to 100 characters                                                                  |
+| `description` | up to 300 characters                                                                 |
+| `subject`     | `quran` or `arabic`                                                                  |
+| `ageBand`     | `6-8`, `9-11`, `12-14`, or `null` for every age                                      |
+| `startsAt`    | a date and time **with its zone** (`2026-12-20T16:00:00+03:00`), up to 90 days ahead |
+| `minutes`     | 15 to 120                                                                            |
+| `seats`       | 2 to 12                                                                              |
+
+A session in an answer also has `id`, `endsAt`, `seatsLeft`, `hasMeetingLink` and `status`. The
+teacher also gets `meetingUrl` and `children` (names). A family also gets `teacher` and `enrolled`,
+and **never** who the other children are.
+
+409 means: the time is taken, the session is full or has started, or the child already has a seat.
+
+## Decisions
+
+These were made so the work could go on. Mohammad can change any of them.
+
+1. **The teacher makes the link,** not the system. Making links automatically needs a paid Google
+   Workspace account and access to teachers' calendars.
+2. **A lesson opens 15 minutes early** (it was 10), so it opens when the reminder arrives.
+3. **Only children assigned to the teacher can join a group session** (security gate 2).
+4. **One link for one lesson.** Two families must never meet in the same room by mistake.
+5. **A weekly lesson can still be booked over a group session.** The other way round is refused (409).
+   A session happens once, so it does not block a weekly time for good.
+6. **A teacher can cancel at any time before the lesson,** for example when ill. The 24 hours are for
+   parents.
+7. **A cancelled lesson cannot be put back,** and its time is not offered to another family.
+8. **The parent can ask for a topic when booking, and the teacher can set another for a date.** The
+   family cannot change the teacher's topic, and is not
+   notified about it.
+9. **Leaving a group session has no 24-hour rule yet.**
+10. **The teacher does not see the family's time zone.**
+11. **Anyone who has a Meet link can try to join.** Google does not know our accounts, so the teacher
+    must keep "Host must join first" and admitting people by hand turned on.

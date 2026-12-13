@@ -1,0 +1,126 @@
+// A forgotten password (FR-AUTH-002): ask for a code by email, then use it to set a new password.
+// Both routes are open to anyone, so neither may tell whether an email has an account here.
+import bcrypt from "bcrypt";
+import User from "../Models/User.js";
+import { recordAudit } from "../utils/audit.js";
+import { inTransaction } from "../utils/inTransaction.js";
+import { mailer } from "../utils/mailer.js";
+import {
+  MAX_RESET_ATTEMPTS,
+  MAX_RESET_CODES,
+  RESET_CODE_MINUTES,
+  createResetCode,
+  resetCodeMatches,
+} from "../utils/resetCode.js";
+
+const MINUTE_MS = 60 * 1000;
+
+// Staff accounts are not reset by email alone: whoever runs the platform does that (SEC-012)
+const RESETTABLE_ROLES = ["parent", "teacher"];
+
+const accountOf = (email) => ({
+  email: { $eq: String(email) },
+  role: { $in: RESETTABLE_ROLES },
+  status: "active",
+});
+
+/** Makes and sends a code, when this email has an account that may ask for one now. */
+async function sendResetCode(email) {
+  const account = await User.findOne(accountOf(email)).select("_id").lean();
+  if (!account) return;
+
+  const { code, hash } = createResetCode(account._id);
+  const now = new Date();
+  // The limit is part of the same step that saves the code, so requests sent at the same moment
+  // cannot pass it together. The list keeps the last 5 times: the first one must be an hour old.
+  const user = await User.findOneAndUpdate(
+    {
+      ...accountOf(email),
+      _id: account._id,
+      $or: [
+        { [`passwordResetSentAt.${MAX_RESET_CODES - 1}`]: { $exists: false } },
+        { "passwordResetSentAt.0": { $lte: new Date(now.getTime() - 60 * MINUTE_MS) } },
+      ],
+    },
+    {
+      $set: {
+        passwordResetHash: hash,
+        passwordResetExpiresAt: new Date(now.getTime() + RESET_CODE_MINUTES * MINUTE_MS),
+        passwordResetAttempts: 0,
+      },
+      $push: { passwordResetSentAt: { $each: [now], $slice: -MAX_RESET_CODES } },
+    },
+    { returnDocument: "after" },
+  );
+  if (user) await mailer.sendPasswordResetEmail({ to: user.email, code });
+}
+
+/**
+ * POST /auth/forgot-password. The answer is always the same and goes out before the work starts, so
+ * neither its text nor its time says whether the email has an account.
+ */
+export async function forgotPassword(req, res) {
+  res.status(200).json({
+    status: "success",
+    message: "If this email has an account, a code was sent to it",
+  });
+  try {
+    await sendResetCode(req.body.email);
+  } catch (error) {
+    // Never the address: it is personal data
+    console.error("Failed to send a password reset code:", error.message);
+  }
+}
+
+/**
+ * POST /auth/reset-password. Signs out every device, and the person then signs in with the new
+ * password. Wrong, expired, used up and unknown all get the same answer.
+ */
+export async function resetPassword(req, res) {
+  const { email, code, newPassword } = req.body;
+  const refuse = () =>
+    res.status(400).json({
+      status: "fail",
+      message: "This code is wrong or has expired. Check it or ask for a new one",
+    });
+
+  // Counted before the code is checked, in one step, as in verifyEmailCode
+  const user = await User.findOneAndUpdate(
+    {
+      ...accountOf(email),
+      passwordResetHash: { $exists: true },
+      passwordResetExpiresAt: { $gt: new Date() },
+      passwordResetAttempts: { $lt: MAX_RESET_ATTEMPTS },
+    },
+    { $inc: { passwordResetAttempts: 1 } },
+    { returnDocument: "after" },
+  ).select("+passwordResetHash");
+  if (!user || !resetCodeMatches(user._id, code, user.passwordResetHash)) return refuse();
+
+  const passwordHash = await bcrypt.hash(newPassword, 10);
+  const changed = await inTransaction(async (session) => {
+    // Only the code that was checked: a used or replaced one finds nothing
+    const updated = await User.findOneAndUpdate(
+      { _id: user._id, status: "active", passwordResetHash: user.passwordResetHash },
+      {
+        $set: { passwordHash, passwordChangedAt: new Date() },
+        $inc: { tokenVersion: 1 },
+        $unset: { passwordResetHash: "", passwordResetExpiresAt: "", passwordResetAttempts: "" },
+      },
+      { returnDocument: "after", runValidators: true, session },
+    );
+    if (!updated) return false;
+    await recordAudit({
+      actor: user,
+      action: "account.password_reset",
+      target: { type: "User", id: user._id },
+      session,
+    });
+    return true;
+  });
+  if (!changed) return refuse();
+
+  res
+    .status(200)
+    .json({ status: "success", message: "Password changed. Sign in with the new one" });
+}

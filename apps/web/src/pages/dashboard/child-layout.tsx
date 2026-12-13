@@ -1,5 +1,6 @@
 import { buttonClasses } from "@tibyan/ui";
 import { Link, NavLink, Outlet } from "react-router";
+import { childPicture } from "@/features/children/avatars";
 import { BAND_KEYS, childAge } from "@/features/children/child-profile";
 import { Avatar } from "@/features/dashboard/parent-frame";
 import { plural } from "@/i18n/format";
@@ -27,15 +28,21 @@ export function Component() {
     <>
       <section aria-label={child.name} className="flex flex-col gap-4">
         <div className="flex items-center gap-4">
-          <Avatar name={child.name} size="header" />
+          <Avatar
+            name={child.name}
+            size="header"
+            photo={childPicture(context.photos.urls.get(child.id), child.avatarId)}
+          />
           <div className="flex min-w-0 flex-1 flex-col">
-            <bdi className="truncate text-2xl leading-8 font-bold text-ink">{child.name}</bdi>
+            <bdi className="max-w-full self-start truncate text-2xl leading-8 font-bold text-ink">
+              {child.name}
+            </bdi>
             <span className="text-sm leading-[22px] font-medium text-ink-muted">{details}</span>
           </div>
           <Link
             to={`/${locale}/profiles`}
             state={{ childId: child.id }}
-            className={`${buttonClasses("secondary")} hidden shrink-0 sm:inline-flex`}
+            className={`${buttonClasses("secondary")} shrink-0 max-sm:hidden`}
           >
             {t.enterChildInterface}
           </Link>

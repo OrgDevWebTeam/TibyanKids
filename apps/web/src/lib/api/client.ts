@@ -38,6 +38,11 @@ export type ApiRequestOptions = {
 // Empty means same origin: the Vite dev server proxies /api to the API.
 const API_BASE_URL = String(import.meta.env.VITE_API_BASE_URL ?? "");
 
+/** The full address of an API path, for what the browser loads itself (an <audio> source). */
+export function apiUrl(path: string): string {
+  return `${API_BASE_URL}${path}`;
+}
+
 const KIND_BY_STATUS: Partial<Record<number, ApiErrorKind>> = {
   400: "invalid",
   401: "unauthorized",

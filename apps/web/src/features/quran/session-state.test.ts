@@ -8,7 +8,6 @@ import {
   rememberNotice,
   type SessionAction,
   sessionReducer,
-  sessionSummary,
   startSession,
 } from "./session-state";
 
@@ -44,9 +43,39 @@ describe("startSession", () => {
     expect(run([{ type: "notice-accepted" }], SESSION, false).screen).toBe("ayah");
   });
 
-  it("opens on the ayah once the notice was seen, or on the summary of a finished session", () => {
+  it("opens on the ayah once the notice was seen, or on the celebration of a finished session", () => {
     expect(startSession(SESSION, true)).toMatchObject({ screen: "ayah", ayah: 1 });
     expect(startSession({ ...SESSION, status: "completed" }, true).screen).toBe("ended");
+  });
+});
+
+describe("listening first", () => {
+  it("opens each ayah on listening when the recitation plays, and unlocks Record once heard", () => {
+    const first = startSession(SESSION, false, true);
+    const listen = sessionReducer(first, { type: "notice-accepted" });
+    expect(listen.screen).toBe("listen-first");
+    expect(sessionReducer(listen, { type: "record-started" }).screen).toBe("listen-first");
+    expect(sessionReducer(listen, { type: "listened" }).screen).toBe("ayah");
+    expect(startSession(SESSION, true, true).screen).toBe("listen-first");
+  });
+
+  it("opens the next ayah on listening too", () => {
+    const moved = { ...SESSION, currentAyah: 2 };
+    const correct = [
+      { type: "listened" },
+      ...RECORDED,
+      { type: "checked", decision: "accepted", findings: [], session: moved },
+    ] satisfies SessionAction[];
+    const state = correct.reduce(sessionReducer, startSession(SESSION, true, true));
+    expect(sessionReducer(state, { type: "next" })).toMatchObject({
+      screen: "listen-first",
+      ayah: 2,
+    });
+  });
+
+  it("ignores a recitation ending on any other screen", () => {
+    expect(run([{ type: "listened" }]).screen).toBe("ayah");
+    expect(run([{ type: "record-started" }, { type: "listened" }]).screen).toBe("recording");
   });
 });
 
@@ -125,23 +154,6 @@ describe("ayahWords", () => {
       { word: "baa", practise: true },
       { word: "taa", practise: false },
     ]);
-  });
-});
-
-describe("sessionSummary", () => {
-  it("counts the ayat done, the ayat to practise and those sent to the teacher", () => {
-    const tries = [
-      { ayah: 1, decision: "error" as const },
-      { ayah: 1, decision: "error" as const },
-      { ayah: 1, decision: "accepted" as const },
-      { ayah: 2, decision: "uncertain" as const },
-    ];
-    expect(sessionSummary({ ...SESSION, currentAyah: 3, tries, forTeacher: [2] })).toEqual({
-      completed: 2,
-      needPractice: 1,
-      forTeacher: 1,
-    });
-    expect(sessionSummary({ ...SESSION, status: "completed", currentAyah: 4 }).completed).toBe(4);
   });
 });
 
