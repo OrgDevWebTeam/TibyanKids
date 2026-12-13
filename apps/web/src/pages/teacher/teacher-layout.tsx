@@ -48,7 +48,7 @@ export function Component() {
   const navigation = useNavigation();
   const isLoading = navigation.state === "loading";
   // Reserved sessions has its own loading frame (section 5); the other pages a plain placeholder.
-  const loadingSessions = navigation.location?.pathname.endsWith("/teacher/sessions") ?? false;
+  const loadingSessions = /\/teacher\/sessions(\/past)?$/.exec(navigation.location?.pathname ?? "");
   const name = session.status === "signed-in" ? session.name : undefined;
   const { dict } = useI18n();
 
@@ -99,7 +99,7 @@ export function Component() {
         >
           {isLoading ? (
             loadingSessions ? (
-              <SessionsLoading />
+              <SessionsLoading tab={loadingSessions[1] ? "past" : "upcoming"} />
             ) : (
               <Skeleton className="h-64 w-full" />
             )

@@ -3,6 +3,7 @@ import { type ApiResult, apiRequest } from "@/lib/api/client";
 // The teacher profile (FE-08, Mousa's contract `docs/contracts/teacher-profile.md`, v1.0, proposed
 // 2026-12-11): the teacher fills it in, and a parent reads it before booking, with the soonest time
 // their child could book. One PUT saves the whole profile, lists included. The photo comes later.
+// It lives here, not in a feature, because the teacher's pages and the parent's booking both use it.
 
 export type ProfileSubject = { subject: "quran" | "arabic"; description: string };
 
@@ -34,7 +35,8 @@ export type ProfileFields = {
 
 export type TeacherProfile = ProfileFields & {
   id: string;
-  name: string;
+  /** null when the teacher's account has no name. */
+  name: string | null;
   timeZone: string;
   /** The last save, or null before the first one. */
   updatedAt: string | null;

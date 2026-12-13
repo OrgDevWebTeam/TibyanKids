@@ -1,0 +1,216 @@
+import { test, expect, type Page } from "@playwright/test";
+
+// The teacher's own profile (FE-08, Figma "tibyan v2", 1 · Profile): View, Edit with the item
+// forms, Empty sections and Saved, on Mousa's teacher-profile contract. Synthetic data: the API
+// answers are mocked, and calls the test does not answer get a 404.
+
+const PROFILE = {
+  id: "64b000000000000000000001",
+  name: "Mariam",
+  timeZone: "Asia/Amman",
+  city: "",
+  country: null,
+  nationality: "JO",
+  languages: [],
+  subjects: [
+    { subject: "arabic", description: "" },
+    { subject: "quran", description: "Kept from before" },
+  ],
+  bio: "",
+  experiences: [
+    {
+      title: "Reading circles",
+      place: "Test school",
+      from: "2016-09",
+      to: "2018-06",
+      current: false,
+    },
+    {
+      title: "Arabic teacher",
+      place: "Test centre",
+      from: "2018-09",
+      to: "2023-12",
+      current: false,
+    },
+  ],
+  qualifications: [
+    { name: "Test licence", institution: "Test institute" },
+    { name: "Test diploma", institution: "Test college" },
+  ],
+  updatedAt: "2026-12-11T10:00:00.000Z",
+};
+
+type Profile =
+  | typeof PROFILE
+  | (Omit<typeof PROFILE, "experiences" | "qualifications"> & {
+      experiences: unknown[];
+      qualifications: unknown[];
+    });
+
+/** The teacher's API: the profile, and what Save changes sends (or a failure). */
+async function mockTeacher(page: Page, profile: Profile = PROFILE, saveStatus = 200) {
+  const saved: unknown[] = [];
+  await page.route("**/api/v1/**", async (route) => {
+    const request = route.request();
+    const { pathname: path } = new URL(request.url());
+    const ok = (body: object = {}) => route.fulfill({ json: { status: "success", ...body } });
+
+    if (path === "/api/v1/auth/login") {
+      return ok({
+        token: "e2e-teacher-token",
+        user: { id: PROFILE.id, role: "teacher", name: "Mariam" },
+      });
+    }
+    if (path === "/api/v1/teacher/profile" && request.method() === "GET") {
+      return ok({ profile });
+    }
+    if (path === "/api/v1/teacher/profile" && request.method() === "PUT") {
+      const body = request.postDataJSON() as object;
+      saved.push(body);
+      if (saveStatus !== 200) return route.fulfill({ status: saveStatus, json: { message: "No" } });
+      return ok({ profile: { ...profile, ...body, updatedAt: "2026-12-12T10:00:00.000Z" } });
+    }
+    return route.fulfill({ status: 404, json: { message: "Not found" } });
+  });
+  return saved;
+}
+
+/** Signs the synthetic teacher in, then opens Profile from the sidebar. */
+async function openProfile(page: Page, locale: "en" | "ar" = "en") {
+  await page.goto(`/${locale}/dev/session`);
+  await page.getByRole("textbox").fill("e2e-teacher");
+  await page
+    .getByRole("button", { name: locale === "en" ? "Start session" : "ابدأ الجلسة" })
+    .click();
+  await page.waitForURL(/\/(en|ar)\/teacher\//);
+  await page
+    .getByRole("navigation", { name: locale === "en" ? "Teacher pages" : "صفحات المعلّم" })
+    .first()
+    .getByRole("link", { name: locale === "en" ? "Profile" : "الملف الشخصي" })
+    .click();
+  await page.waitForURL(/\/teacher\/profile$/);
+}
+
+test.describe("Teacher's own profile", () => {
+  test("shows what parents read, most recent post first", async ({ page }) => {
+    await mockTeacher(page);
+    await openProfile(page);
+
+    await expect(page.getByRole("heading", { level: 1, name: "Your profile" })).toBeVisible();
+    await expect(page.getByRole("heading", { level: 2, name: "Mariam" })).toBeVisible();
+    await expect(page.getByText("Nationality: Jordan")).toBeVisible();
+    await expect(page.getByText("Teaches")).toBeVisible();
+
+    const posts = page.getByRole("region", { name: "Experience" }).getByRole("listitem");
+    await expect(posts).toHaveCount(2);
+    await expect(posts.nth(0)).toContainText("Arabic teacher");
+    await expect(posts.nth(0)).toContainText("Sep 2018 – Dec 2023 · 5 yrs 4 mos");
+    await expect(posts.nth(1)).toContainText("Sep 2016 – Jun 2018 · 1 yr 10 mos");
+    const papers = page.getByRole("region", { name: "Qualifications" });
+    await expect(papers.getByText("Test licence")).toBeVisible();
+    await expect(papers.getByText("Test institute")).toBeVisible();
+  });
+
+  test("edits the details and the lists, then saves the whole profile", async ({ page }) => {
+    const saved = await mockTeacher(page);
+    await openProfile(page);
+    await page.getByRole("button", { name: "Edit profile" }).click();
+    await expect(page.getByRole("heading", { level: 1, name: "Edit profile" })).toBeVisible();
+
+    await page.getByLabel("Nationality").selectOption("SA");
+    await page.getByRole("button", { name: "Quran", pressed: true }).click();
+    await expect(page.getByRole("button", { name: "Quran", pressed: false })).toBeVisible();
+
+    // A new post: the form says what is missing before it adds anything.
+    await page.getByRole("button", { name: "Add experience" }).click();
+    const form = page.getByRole("form", { name: "Add experience" });
+    await expect(form.getByLabel("Job title")).toBeFocused();
+    await form.getByRole("button", { name: "Save" }).click();
+    await expect(form.getByText("Fill this in.")).toHaveCount(2);
+    await expect(form.getByText("Choose the month and year.")).toHaveCount(2);
+    await form.getByLabel("Job title").fill("Quran teacher");
+    await form.getByLabel("Start date").fill("2024-01");
+    await form.getByLabel("I still teach here").check();
+    await expect(form.getByLabel("End date")).toBeDisabled();
+    await form.getByLabel("Place").fill("Online");
+    await form.getByRole("button", { name: "Save" }).click();
+    await expect(form).toHaveCount(0);
+
+    const posts = page.getByRole("region", { name: "Experience" }).getByRole("listitem");
+    await expect(posts).toHaveCount(3);
+    await expect(posts.nth(0)).toContainText("Quran teacher");
+    await expect(posts.nth(0)).toContainText("Jan 2024 – Present");
+
+    // Edit a qualification in place, then remove the other one.
+    const papers = page.getByRole("region", { name: "Qualifications" });
+    await papers.getByRole("button", { name: /^Edit this qualification: .*Test licence/ }).click();
+    const paper = page.getByRole("form", { name: "Edit qualification" });
+    await paper.getByLabel("Institution").fill("Test academy");
+    await paper.getByRole("button", { name: "Save" }).click();
+    await papers
+      .getByRole("button", { name: /^Remove this qualification: .*Test diploma/ })
+      .click();
+    await expect(papers.getByRole("listitem")).toHaveCount(1);
+
+    await page.getByRole("button", { name: "Save changes" }).click();
+    await expect(page.getByRole("status").filter({ hasText: "Profile saved" })).toBeVisible();
+    await expect(page.getByRole("heading", { level: 1, name: "Your profile" })).toBeVisible();
+    await expect(page.getByText("Nationality: Saudi Arabia")).toBeVisible();
+
+    expect(saved).toEqual([
+      {
+        city: "",
+        country: null,
+        nationality: "SA",
+        languages: [],
+        subjects: [{ subject: "arabic", description: "" }],
+        bio: "",
+        experiences: [
+          { title: "Quran teacher", place: "Online", from: "2024-01", to: null, current: true },
+          PROFILE.experiences[1],
+          PROFILE.experiences[0],
+        ],
+        qualifications: [{ name: "Test licence", institution: "Test academy" }],
+      },
+    ]);
+  });
+
+  test("keeps the changes on the page when saving fails", async ({ page }) => {
+    await mockTeacher(page, PROFILE, 500);
+    await openProfile(page);
+    await page.getByRole("button", { name: "Edit profile" }).click();
+    await page.getByLabel("Nationality").selectOption("EG");
+    await page.getByRole("button", { name: "Save changes" }).click();
+
+    await expect(page.getByText("We couldn’t save your profile.", { exact: false })).toBeVisible();
+    await expect(page.getByRole("heading", { level: 1, name: "Edit profile" })).toBeVisible();
+    await expect(page.getByLabel("Nationality")).toHaveValue("EG");
+  });
+
+  test("invites a new teacher to add their first post", async ({ page }) => {
+    await mockTeacher(page, {
+      ...PROFILE,
+      nationality: null,
+      subjects: [],
+      experiences: [],
+      qualifications: [],
+    });
+    await openProfile(page);
+
+    await expect(page.getByRole("heading", { name: "No experience added yet" })).toBeVisible();
+    await expect(page.getByRole("heading", { name: "No qualifications added yet" })).toBeVisible();
+    await page.getByRole("button", { name: "Add experience" }).click();
+    await expect(page.getByRole("heading", { level: 1, name: "Edit profile" })).toBeVisible();
+    await expect(page.getByRole("form", { name: "Add experience" })).toBeVisible();
+  });
+
+  test("reads right to left in Arabic", async ({ page }) => {
+    await mockTeacher(page);
+    await openProfile(page, "ar");
+
+    await expect(page.locator("html")).toHaveAttribute("dir", "rtl");
+    await expect(page.getByRole("heading", { level: 1, name: "ملفك الشخصي" })).toBeVisible();
+    await expect(page.getByText("الجنسية: الأردن")).toBeVisible();
+    await expect(page.getByText("سبتمبر 2018 – ديسمبر 2023 · 5 سنوات و4 أشهر")).toBeVisible();
+  });
+});

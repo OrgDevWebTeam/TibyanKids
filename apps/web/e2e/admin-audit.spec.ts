@@ -134,6 +134,30 @@ test("says when no events match and clears the filters", async ({ page }) => {
   await expect(page.getByText("Showing 1–2 of 2")).toBeVisible();
 });
 
+test("filters by the newer actions, such as a lesson the teacher cancelled", async ({ page }) => {
+  const cancelled = {
+    _id: "aud00000000000000000a003",
+    actorId: "user0000000000000000b003",
+    actorRole: "teacher",
+    action: "booking.cancelled",
+    result: "success",
+    targetType: "Booking",
+    targetId: "book0000000000000000d001",
+    createdAt: "2026-12-06T09:00:00.000Z",
+  };
+  const asked = await mockAudit(page, (url) =>
+    url.searchParams.get("action") === "booking.cancelled" ? list(1, [cancelled]) : list(2),
+  );
+  await signInAsAdmin(page);
+
+  const type = page.getByLabel("Event type");
+  await expect(type.locator("option", { hasText: "Password changed" })).toHaveCount(1);
+  await type.selectOption("booking.cancelled");
+  await expect(page.getByRole("row")).toHaveCount(2);
+  await expect(page.getByRole("table").getByText("Lesson cancelled")).toBeVisible();
+  expect(asked.at(-1)?.searchParams.get("action")).toBe("booking.cancelled");
+});
+
 test("offers to try again when the log does not load", async ({ page }) => {
   let calls = 0;
   await mockAudit(page, () => (++calls === 1 ? { status: 500 } : list(2)));

@@ -7,20 +7,27 @@ import { fill, zoneName } from "@/features/sessions/session-format";
 import { useI18n } from "@/i18n/locale-data";
 
 // Reserved sessions' frame and its states (Figma "tibyan v2", Teacher sections 3 and 5): the
-// title, the Upcoming and Past tabs, then the list, its loading placeholder or its error.
+// title, the Upcoming and Past tabs (two pages), then the list, its loading placeholder or its
+// error.
 
 /** The family time zone: every lesson has the same one. */
 export const FAMILY_TIME_ZONE = "Asia/Amman";
+
+/** Which list of Reserved sessions a page shows. */
+export type SessionsTab = "upcoming" | "past";
 
 /** The page title and the tabs. Upcoming shows its count once the list is read. */
 export function SessionsHeader({
   timeZone = FAMILY_TIME_ZONE,
   count,
+  tab = "upcoming",
 }: {
   timeZone?: string;
   count?: number;
+  tab?: SessionsTab;
 }) {
   const { dict, locale } = useI18n();
+  const base = `/${locale}/teacher/sessions`;
   const t = dict.teacher.sessions;
   const zone = zoneName(locale, dict.teacher.zone, timeZone, new Date());
   return (
@@ -30,12 +37,14 @@ export function SessionsHeader({
       <nav aria-label={t.tabsLabel} className="border-b border-line">
         <ul className="-mb-px flex gap-2 overflow-x-auto">
           <li>
-            <TabLink current>
+            <TabLink current={tab === "upcoming"} to={base}>
               {count === undefined ? t.upcomingTab : fill(t.upcoming, { count: String(count) })}
             </TabLink>
           </li>
           <li>
-            <TabLink current={false}>{t.past}</TabLink>
+            <TabLink current={tab === "past"} to={`${base}/past`}>
+              {t.past}
+            </TabLink>
           </li>
         </ul>
       </nav>
@@ -47,11 +56,11 @@ export function SessionsHeader({
  * Reserved sessions · Loading: four day groups of one row each, and the next session's card,
  * as bg/raised bars that shimmer (TD/Session row skeleton, TD/Side panel skeleton).
  */
-export function SessionsLoading() {
+export function SessionsLoading({ tab = "upcoming" }: { tab?: SessionsTab }) {
   const { dict } = useI18n();
   return (
     <>
-      <SessionsHeader />
+      <SessionsHeader tab={tab} />
       <p role="status" className="sr-only">
         {dict.teacher.sessions.loading}
       </p>
