@@ -45,6 +45,8 @@ services/ai/models/*
 *.mp3
 *.flac
 *.ogg
+# Except the synthetic test tones that stand in for the reference recitation (no Quran audio)
+!apps/api/test-audio/reference-recitation/*.mp3
 
 *.log
 
