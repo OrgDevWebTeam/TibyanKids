@@ -114,7 +114,6 @@ async function openProfile(page: Page) {
   await page.goto("/en/dev/session");
   await page.getByRole("textbox").fill("e2e-parent");
   await page.getByRole("button", { name: "Start session" }).click();
-  await page.getByRole("link", { name: "Parent dashboard" }).click();
   await expect(page).toHaveURL(/\/en\/dashboard$/, { timeout: 20000 });
   await page.getByRole("link", { name: "Parent profile" }).first().click();
   await expect(page).toHaveURL(/\/en\/dashboard\/parent-profile$/, { timeout: 20000 });

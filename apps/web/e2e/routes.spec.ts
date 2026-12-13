@@ -1,7 +1,7 @@
 import { test, expect } from "@playwright/test";
 
 // The area() loader in router.tsx sends visitors without a session away.
-for (const path of ["dashboard", "profiles", "today"]) {
+for (const path of ["dashboard", "child-pin", "today"]) {
   test(`/en/${path} is not shown without a session`, async ({ page }) => {
     await page.goto(`/en/${path}`);
     await expect(page).toHaveURL((url) => !url.pathname.endsWith(`/${path}`));

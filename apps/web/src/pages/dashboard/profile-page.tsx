@@ -195,7 +195,7 @@ function ProfileHeader({ child }: { child: ChildDetails }) {
         )}
       </div>
       <Link
-        to={`/${locale}/profiles`}
+        to={`/${locale}/child-pin`}
         state={{ childId: child.id }}
         className={`${buttonClasses("primary")} max-sm:w-full`}
       >

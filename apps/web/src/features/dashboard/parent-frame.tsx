@@ -557,7 +557,7 @@ export function ParentSidebar({ kids, selectedId, onSelect, onShowQr }: SidebarP
                     </li>
                     <li>
                       <Link
-                        to={`/${locale}/profiles`}
+                        to={`/${locale}/child-pin`}
                         state={{ childId: child.id }}
                         className={`${CHILD_MENU_ITEM} text-ink ${ROW_STATES}`}
                       >

@@ -154,7 +154,7 @@ export function Component() {
     signIn(token, account);
     // A test teacher or admin (made by docs/tools) opens their own pages.
     const home = homeOf(getSession());
-    void navigate(`/${locale}/${home === "dashboard" ? "profiles" : home}`);
+    void navigate(`/${locale}/${home}`);
   }
 
   return (

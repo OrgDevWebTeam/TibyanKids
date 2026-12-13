@@ -140,9 +140,6 @@ async function openDashboard(page: Page, locale: "en" | "ar" = "en") {
   await page.goto(`/${locale}/dev/session`);
   await page.getByRole("textbox").fill("e2e-parent");
   await page.getByRole("button", { name: START[locale] }).click();
-  await page
-    .getByRole("link", { name: locale === "en" ? "Parent dashboard" : "لوحة الأهل" })
-    .click();
   await expect(page).toHaveURL(new RegExp(`/${locale}/dashboard$`));
 }
 

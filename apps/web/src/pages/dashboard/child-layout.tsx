@@ -40,7 +40,7 @@ export function Component() {
             <span className="text-sm leading-[22px] font-medium text-ink-muted">{details}</span>
           </div>
           <Link
-            to={`/${locale}/profiles`}
+            to={`/${locale}/child-pin`}
             state={{ childId: child.id }}
             className={`${buttonClasses("secondary")} shrink-0 max-sm:hidden`}
           >

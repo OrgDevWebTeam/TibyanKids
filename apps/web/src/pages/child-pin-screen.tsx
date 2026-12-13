@@ -21,10 +21,9 @@ import "@/features/children/child-pin.css";
 // The child's PIN (FR-AUTH-002, FE-06): Figma "Child World · 6–8", section 1. The child types
 // the four digits; the API checks them and the browser never keeps them. Enter PIN, Typing,
 // Error ("Oops! Try again", red dots) and Success ("Welcome back", green dots, then the child's
-// world). It covers the whole screen over the profile picker. Not in the design: the way back to
-// the picker (a parent's link under the pad), and the messages for a locked profile, a profile
-// with no PIN and a check that failed, which use the error pill. The avatar is the child's
-// initial until the avatar art and photos come.
+// world). The logo leads back to the parent's dashboard. Not in the design: the messages for a
+// locked profile, a profile with no PIN and a check that failed, which use the error pill. The
+// avatar is the child's initial until the avatar art and photos come.
 
 type Status = "typing" | "checking" | "success" | Exclude<PinCheck, "accepted">;
 
@@ -48,13 +47,13 @@ const MESSAGE: Record<Problem, "oops" | "locked" | "noPin" | "checkFailed"> = {
 
 type ChildPinScreenProps = {
   child: ChildProfile;
-  /** Back to the profile picker. */
-  onCancel: () => void;
+  /** Where the logo leads: the parent's dashboard. */
+  homePath: string;
   /** After Success: the child's world opens. */
   onAccepted: () => void;
 };
 
-export function ChildPinScreen({ child, onCancel, onAccepted }: ChildPinScreenProps) {
+export function ChildPinScreen({ child, homePath, onAccepted }: ChildPinScreenProps) {
   const { dict, locale } = useI18n();
   const t = dict.profiles;
   const [digits, setDigits] = useState("");
@@ -145,10 +144,9 @@ export function ChildPinScreen({ child, onCancel, onAccepted }: ChildPinScreenPr
       {/* Over the page, as the nav bar is over the frame's Content (z-10: over the main's top
           padding too, so the language switch can be clicked). */}
       <header className="absolute inset-x-0 top-0 z-10 flex items-center justify-between gap-4 px-4 py-4 sm:px-8">
-        {/* Back to the profile picker, as "Choose another profile": the child is not in yet. */}
+        {/* Back to the dashboard: the child is not in yet. */}
         <Link
-          to={`/${locale}/profiles`}
-          onClick={onCancel}
+          to={homePath}
           className="inline-flex min-h-11 items-center rounded-control focus-visible:outline-3 focus-visible:outline-offset-2 focus-visible:outline-focus"
         >
           <img src={logo.src} alt={dict.meta.title} className="h-8 w-auto" />
@@ -264,16 +262,6 @@ export function ChildPinScreen({ child, onCancel, onAccepted }: ChildPinScreenPr
             </div>
           )}
         </div>
-
-        {!success && (
-          <button
-            type="button"
-            onClick={onCancel}
-            className="min-h-11 rounded-full px-4 font-bold text-[var(--cw-pin-muted)] underline decoration-2 underline-offset-4 hover:text-[var(--cw-pin-ink)] focus-visible:outline-3 focus-visible:outline-offset-2 focus-visible:outline-focus"
-          >
-            {t.chooseAnother}
-          </button>
-        )}
       </main>
     </div>
   );

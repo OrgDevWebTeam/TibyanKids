@@ -10,6 +10,7 @@ function allPaths(list: RouteObject[]): string[] {
 
 describe("route table", () => {
   it.each([
+    ["/en/child-pin", "child-pin"],
     ["/en/profiles", "profiles"],
     ["/ar/onboarding/child", "onboarding/child"],
     ["/ar/today", "today"],

@@ -93,7 +93,7 @@ async function openAbout(page: Page, locale: "en" | "ar" = "en") {
   await page
     .getByRole("button", { name: locale === "en" ? "Start session" : "ابدأ الجلسة" })
     .click();
-  await page.waitForURL(/\/(en|ar)\/(dashboard|profiles)/);
+  await page.waitForURL(/\/(en|ar)\/dashboard/);
   await page.evaluate((path) => {
     history.pushState({}, "", path);
     dispatchEvent(new PopStateEvent("popstate"));

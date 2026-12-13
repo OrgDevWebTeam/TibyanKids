@@ -81,7 +81,7 @@ export async function loader({ params }: LoaderFunctionArgs): Promise<QuranData 
   const session = getSession();
   if (session.status !== "signed-in") return redirect(`/${params.locale}/sign-in`);
   const child = session.activeChild;
-  if (!child) return redirect(`/${params.locale}/profiles`);
+  if (!child) return redirect(`/${params.locale}/dashboard`);
   const today = `/${params.locale}/today`;
 
   const surah = chosenSurah();

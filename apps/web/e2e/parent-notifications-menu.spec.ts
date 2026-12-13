@@ -99,9 +99,7 @@ async function openBell(page: Page, locale: "en" | "ar") {
   await page.goto(`/${locale}/dev/session`);
   await page.getByRole("textbox").fill("e2e-parent");
   await page.getByRole("button", { name: START[locale] }).click();
-  await page
-    .getByRole("link", { name: locale === "en" ? "Parent dashboard" : "لوحة الأهل" })
-    .click();
+  // A parent lands on the dashboard: there is no profile picker.
   await expect(page).toHaveURL(new RegExp(`/${locale}/dashboard$`));
 
   const bell = page.getByRole("button", {

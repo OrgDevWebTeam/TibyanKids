@@ -53,7 +53,11 @@ async function openSpaceHome(page: Page, locale: "en" | "ar", start: string) {
   await page.goto(`/${locale}/dev/session`);
   await page.getByRole("textbox").fill("e2e-parent");
   await page.getByRole("button", { name: start }).click();
-  await page.getByRole("button", { name: /Layla/ }).click();
+  // The dashboard's "Enter child interface" opens Layla's PIN screen.
+  await page
+    .getByRole("link", { name: /Enter child interface|الدخول لواجهة الطفل/ })
+    .first()
+    .click();
   for (const key of ["1", "2", "3", "4"]) {
     await page.getByRole("button", { name: key, exact: true }).click();
   }
@@ -91,7 +95,7 @@ test.describe("Child log out", () => {
     await expect(goodbye).toBeVisible();
 
     // The PIN screen of the same child, and the way back goes past her world.
-    await expect(page).toHaveURL(/\/en\/profiles$/);
+    await expect(page).toHaveURL(/\/en\/child-pin$/);
     await expect(page.getByRole("heading", { level: 1, name: "Hi, Layla!" })).toBeVisible();
   });
 
@@ -128,7 +132,7 @@ test.describe("Child log out", () => {
     const dialog = page.getByRole("dialog", { name: "هل أنت متأكد أنك تريد تسجيل الخروج؟" });
     await dialog.getByRole("button", { name: "تسجيل الخروج" }).click();
     await expect(page.getByRole("dialog", { name: /نراك قريبًا/ })).toBeVisible();
-    await expect(page).toHaveURL(/\/ar\/profiles$/);
+    await expect(page).toHaveURL(/\/ar\/child-pin$/);
     await expect(page.getByRole("heading", { level: 1, name: /مرحبًا يا/ })).toBeVisible();
   });
 });

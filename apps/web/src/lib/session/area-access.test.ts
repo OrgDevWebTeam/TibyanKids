@@ -30,7 +30,7 @@ describe("areaRedirect", () => {
   });
 
   it("opens the child area only with an active child", () => {
-    expect(areaRedirect("child", parent)).toBe("profiles");
+    expect(areaRedirect("child", parent)).toBe("dashboard");
     expect(areaRedirect("child", childMode)).toBeNull();
   });
 

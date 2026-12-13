@@ -73,15 +73,21 @@ export const routes: RouteObject[] = [
                 children: [{ path: "sign-in" }, { path: "sign-up" }],
               },
 
-              // G08: the profile picker. Private. Adding a child (O01) is part of the dashboard now;
-              // its old address forwards there. The other onboarding steps (O02–O04) come once
-              // their APIs exist.
+              // The child's PIN, between the dashboard and the child's world. Private, and bare like
+              // the Child World. tibyan v2 has no profile picker: parents land on the dashboard, and
+              // the picker's old address forwards there. Adding a child (O01) is part of the
+              // dashboard too; its old address forwards there. The other onboarding steps (O02–O04)
+              // come once their APIs exist.
               area("family", [
                 {
+                  path: "child-pin",
+                  handle: { bare: true },
+                  lazy: () => import("@/pages/child-pin-page"),
+                },
+                {
                   path: "profiles",
-                  // Between sign-in and the dashboard, so it keeps the mode the parent chose.
-                  handle: { followsTheme: true },
-                  lazy: () => import("@/pages/profiles-page"),
+                  loader: ({ params }) => redirect(`/${params.locale}/dashboard`),
+                  Component: LoadingPage,
                 },
                 {
                   path: "onboarding/child",

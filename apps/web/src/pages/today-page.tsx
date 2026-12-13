@@ -51,7 +51,7 @@ export async function loader({ params }: LoaderFunctionArgs): Promise<TodayData 
   const session = getSession();
   if (session.status !== "signed-in") return redirect(`/${params.locale}/sign-in`);
   const child = session.activeChild;
-  if (!child) return redirect(`/${params.locale}/profiles`);
+  if (!child) return redirect(`/${params.locale}/dashboard`);
 
   const [plan, ayat, placements] = await Promise.all([
     getToday(session.token, child.id),
