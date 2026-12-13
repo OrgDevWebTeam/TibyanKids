@@ -40,7 +40,7 @@ const SIGNED_OUT: Session = { status: "signed-out" };
 const STORAGE_KEY = "tibyan.session.v1";
 // Set at the first sign-in of a parent or staff member, and kept after signing out: this device
 // opens the sign-in page, not the landing page, next time (`entry.ts`).
-const RETURNING_KEY = "tibyan.returning.v1";
+const RETURNING_NAME = "tibyan.returning.v1";
 
 type Keep = "device" | "tab";
 
@@ -121,7 +121,7 @@ restoreSession();
 
 /** True when a parent or staff member has signed in on this device before. */
 export function isReturningDevice(): boolean {
-  return storage("device")?.getItem(RETURNING_KEY) === "1";
+  return storage("device")?.getItem(RETURNING_NAME) === "1";
 }
 
 function update(next: Session) {
@@ -135,7 +135,7 @@ function update(next: Session) {
     }
   }
   if (next.status === "signed-in" && !next.childLogin) {
-    storage("device")?.setItem(RETURNING_KEY, "1");
+    storage("device")?.setItem(RETURNING_NAME, "1");
   }
   for (const listener of listeners) listener();
 }
