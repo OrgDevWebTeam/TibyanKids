@@ -14,8 +14,10 @@ export type ObservationAnswer = {
 /**
  * A child's missions and the parent's observations (P03, FR-FAM-002), for Family Tasks and the
  * dashboard's Today's tasks. `savedText` is announced to screen readers after an answer is saved.
+ * Without `week` these are the latest missions; with it (any day of the week, YYYY-MM-DD), that
+ * week's.
  */
-export function useChildMissions(childId: string, savedText: string) {
+export function useChildMissions(childId: string, savedText: string, week?: string) {
   const [state, setState] = useState<MissionsState>({ status: "loading" });
   const [announcement, setAnnouncement] = useState("");
 
@@ -23,9 +25,9 @@ export function useChildMissions(childId: string, savedText: string) {
     const session = getSession();
     if (session.status !== "signed-in") return;
     setState({ status: "loading" });
-    const result = await listMissions(session.token, childId);
+    const result = await listMissions(session.token, childId, week);
     setState(result.ok ? { status: "ready", missions: result.data } : { status: "failed" });
-  }, [childId]);
+  }, [childId, week]);
 
   useEffect(() => {
     void reload();

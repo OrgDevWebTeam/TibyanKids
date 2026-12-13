@@ -1,9 +1,28 @@
 import jwt from "jsonwebtoken";
 import config from "../config/env.js";
 
+// The token carries the user's tokenVersion, so authenticate can refuse it after a password change
 export function signToken(user) {
-  return jwt.sign({ userId: user._id }, config.jwtSecret, {
+  return jwt.sign({ userId: user._id, tokenVersion: user.tokenVersion ?? 0 }, config.jwtSecret, {
     algorithm: "HS256",
     expiresIn: config.jwtExpiresIn,
   });
+}
+
+/**
+ * The login of a child (src/controllers/childLoginController.js). It hangs on the parent's account:
+ * it ends with a new parent password, and when the parent signs the child out.
+ */
+export function signChildToken(parent, child) {
+  const token = jwt.sign(
+    {
+      userId: parent._id,
+      tokenVersion: parent.tokenVersion ?? 0,
+      childId: child._id,
+      childVersion: child.loginVersion ?? 0,
+    },
+    config.jwtSecret,
+    { algorithm: "HS256", expiresIn: config.childSessionMinutes * 60 },
+  );
+  return { token, expiresAt: new Date(jwt.decode(token).exp * 1000) };
 }

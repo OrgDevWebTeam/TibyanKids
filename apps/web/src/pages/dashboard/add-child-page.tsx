@@ -11,7 +11,8 @@ import {
   toNewChild,
   validateChildForm,
 } from "@/features/children/child-profile";
-import { createChild } from "@/features/children/children-api";
+import { avatarChoices, avatarsFor } from "@/features/children/avatars";
+import { type AvatarId, createChild } from "@/features/children/children-api";
 import { ChildPhotoField } from "@/features/dashboard/child-photo-field";
 import { ArrowBackIcon } from "@/features/dashboard/dashboard-icons";
 import { GenderField } from "@/features/children/gender-field";
@@ -20,9 +21,11 @@ import { getSession } from "@/lib/session/session-store";
 import { useDashboard } from "./dashboard-context";
 
 // Add Child (Figma "Parent Dashboard", section 6; O01): the profile picture, which only the parent
-// adds; the name and nickname; the date of birth and gender. Children need no email or phone
-// number (privacy rules). The name, date of birth, nickname and gender are sent
-// (POST /api/v1/children). The photo is not sent yet (PUT /children/:id/photo is still to wire).
+// adds, a photo or one of the ready-made avatars (all of them: the gender is not known yet); the
+// name and nickname; the date of birth and gender. Children need no email or phone number (privacy
+// rules). The details are sent first, with the avatar (POST /api/v1/children). A photo follows once
+// the family's consent is recorded for the new child (PUT /children/:id/photo): a family that did
+// not accept has only the avatars ("Consent rejected · avatars only", in the design).
 
 const FOCUS_RING =
   "focus-visible:outline-3 focus-visible:outline-offset-2 focus-visible:outline-focus";
@@ -30,7 +33,12 @@ const FOCUS_RING =
 export function Component() {
   const { dict, locale } = useI18n();
   const t = dict.addChild;
-  const { kids, selectChild } = useDashboard();
+  const { kids, selectChild, consent, photos } = useDashboard();
+  // A photo or an avatar: choosing one drops the other.
+  const [photo, setPhoto] = useState<File>();
+  const [avatar, setAvatar] = useState<AvatarId | null>(null);
+  const consentKnown = consent.state.status === "ready";
+  const canAddPhoto = consent.state.status === "ready" && consent.state.choice.state === "accepted";
   const navigate = useNavigate();
   const revalidator = useRevalidator();
   const [values, setValues] = useState<ChildFormValues>(EMPTY_CHILD_FORM);
@@ -63,9 +71,13 @@ export function Component() {
     const session = getSession();
     if (session.status !== "signed-in") return;
     setState("saving");
-    const result = await createChild(session.token, toNewChild(values));
+    const result = await createChild(session.token, {
+      ...toNewChild(values),
+      ...(avatar ? { avatarId: avatar } : {}),
+    });
     if (!result.ok) return setState("failed");
 
+    if (photo && canAddPhoto) photos.saveWhenActive(result.data.id, photo);
     // The new child joins the sidebar, chosen, and the dashboard opens on them.
     await revalidator.revalidate();
     selectChild(result.data.id);
@@ -102,17 +114,26 @@ export function Component() {
         </h2>
         {state === "failed" && <AlertBanner tone="danger">{t.saveFailed}</AlertBanner>}
 
-        <section aria-labelledby="child-photo" className="flex flex-col gap-4">
-          <div className="flex flex-col gap-1">
-            <h3 id="child-photo" className="leading-6 font-bold text-ink">
-              {t.photo.heading}
-            </h3>
-            <p className="text-caption text-ink-muted">{t.photo.intro}</p>
-          </div>
-          <ChildPhotoField text={t.photo} />
-        </section>
-
-        <hr className="border-line" />
+        {consentKnown && (
+          <>
+            <ChildPhotoField
+              text={t.photo}
+              mode="add"
+              canUpload={canAddPhoto}
+              onChoose={(file) => {
+                setPhoto(file);
+                setAvatar(null);
+              }}
+              avatars={avatarChoices(avatarsFor(), t.photo)}
+              avatar={avatar}
+              onAvatar={(choice) => {
+                setAvatar(choice);
+                setPhoto(undefined);
+              }}
+            />
+            <hr className="border-line" />
+          </>
+        )}
 
         <div className="grid gap-4 sm:grid-cols-2">
           <TextField

@@ -23,11 +23,13 @@ type FieldTextProps = {
   hint?: string;
   /** Validation message. Its presence marks the control invalid. */
   error?: string;
+  /** A short word at the end of the label's line, such as "Optional". */
+  note?: string;
 };
 
 /** IDs of the hint and error, for `aria-describedby`, so screen readers read them with the control. */
-function describedBy({ id, hint, error }: FieldTextProps): string | undefined {
-  const ids = [hint && `${id}-hint`, error && `${id}-error`].filter(Boolean);
+function describedBy({ id, hint, error, note }: FieldTextProps): string | undefined {
+  const ids = [note && `${id}-note`, hint && `${id}-hint`, error && `${id}-error`].filter(Boolean);
   return ids.length > 0 ? ids.join(" ") : undefined;
 }
 
@@ -36,19 +38,32 @@ function FieldShell({
   label,
   hint,
   error,
+  note,
   required,
   children,
 }: FieldTextProps & { required?: boolean; children: ReactNode }) {
+  const labelElement = (
+    <label htmlFor={id} className="leading-6 font-bold text-ink">
+      {label}
+      {required && (
+        <span aria-hidden="true" className="text-danger">
+          {" *"}
+        </span>
+      )}
+    </label>
+  );
   return (
     <div className="flex flex-col gap-2">
-      <label htmlFor={id} className="leading-6 font-bold text-ink">
-        {label}
-        {required && (
-          <span aria-hidden="true" className="text-danger">
-            {" *"}
+      {note ? (
+        <div className="flex items-baseline justify-between gap-2">
+          {labelElement}
+          <span id={`${id}-note`} className="text-caption font-medium text-ink-muted">
+            {note}
           </span>
-        )}
-      </label>
+        </div>
+      ) : (
+        labelElement
+      )}
       {children}
       {hint && (
         <p id={`${id}-hint`} className="text-caption text-ink-muted">
@@ -80,19 +95,20 @@ export function TextField({
   label,
   hint,
   error,
+  note,
   required,
   dir = "auto",
   className,
   ...rest
 }: TextFieldProps) {
   return (
-    <FieldShell id={id} label={label} hint={hint} error={error} required={required}>
+    <FieldShell id={id} label={label} hint={hint} error={error} note={note} required={required}>
       <input
         id={id}
         dir={dir}
         required={required}
         aria-invalid={error ? true : undefined}
-        aria-describedby={describedBy({ id, label, hint, error })}
+        aria-describedby={describedBy({ id, label, hint, error, note })}
         className={cx(CONTROL_CLASSES, className)}
         {...rest}
       />
@@ -111,18 +127,19 @@ export function SelectField({
   label,
   hint,
   error,
+  note,
   required,
   options,
   className,
   ...rest
 }: SelectFieldProps) {
   return (
-    <FieldShell id={id} label={label} hint={hint} error={error} required={required}>
+    <FieldShell id={id} label={label} hint={hint} error={error} note={note} required={required}>
       <select
         id={id}
         required={required}
         aria-invalid={error ? true : undefined}
-        aria-describedby={describedBy({ id, label, hint, error })}
+        aria-describedby={describedBy({ id, label, hint, error, note })}
         className={cx(CONTROL_CLASSES, className)}
         {...rest}
       >

@@ -10,22 +10,18 @@ import {
 } from "@/features/dashboard/dashboard-icons";
 import { GROWTH_CARDS, GROWTH_COLOURS, growthChip } from "@/features/growth/growth-cards";
 import { type GrowthMap, type GrowthWeek, getGrowth } from "@/features/growth/growth-api";
-import {
-  TOP_LEVEL,
-  lastLevelled,
-  lineRuns,
-  weekNumber,
-  weeklyLevels,
-} from "@/features/growth/growth-history";
+import { TOP_LEVEL, lastLevelled, lineRuns, weeklyLevels } from "@/features/growth/growth-history";
 import { formatDay } from "@/features/notifications/weekly-insights";
 import { formatNumber, plural } from "@/i18n/format";
 import { useI18n } from "@/i18n/locale-data";
+import { weekNumber } from "@/i18n/weeks";
 import { type ApiResult } from "@/lib/api/client";
 import { getSession } from "@/lib/session/session-store";
 import { useSelectedChild } from "./dashboard-context";
 
 // Child Growth (FE-10, Figma "Parent Dashboard", section 3): one card per growth domain (Manners,
-// Arabic, Future skills, Faith), from the Growth Map (GET /children/:id/growth). With the map's
+// Arabic, Stories, Faith), from the Growth Map (GET /children/:id/growth). Stories is the API's
+// future_skills: the Story planet took that planet's place, and Ola renamed it (12/12). With the map's
 // history (BE-18: the last 8 completed weeks), the "Growth history" chart draws one line per
 // domain and each card gets its weekly bars; a week without evidence is a gap or a stub, never a
 // low level (FR-GRW-001). Quran has its own tab in the design (Quran progress).

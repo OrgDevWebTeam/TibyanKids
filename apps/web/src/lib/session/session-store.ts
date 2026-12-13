@@ -56,6 +56,19 @@ export function signOut() {
   update(SIGNED_OUT);
 }
 
+/**
+ * Keeps the session after the parent changes their account: the new token a password change
+ * answers with (every older token stops working), or the name they saved.
+ */
+export function updateSession(changes: { token?: string; name?: string }) {
+  if (current.status !== "signed-in") return;
+  update({
+    ...current,
+    ...(changes.token ? { token: changes.token } : {}),
+    ...(changes.name ? { name: changes.name } : {}),
+  });
+}
+
 /** Starts child mode. Replacing the child drops everything held for the previous one. */
 export function setActiveChild(child: ActiveChild) {
   if (current.status !== "signed-in") return;

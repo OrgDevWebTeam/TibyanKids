@@ -60,13 +60,18 @@ function toFamilyMission(item: ApiMission): FamilyMission {
   };
 }
 
-/** A child's missions, newest first (GET /api/v1/children/:id/tasks). */
+/**
+ * A child's missions, newest first (GET /api/v1/children/:id/tasks): the last 50, or with `week`
+ * (any day of it, YYYY-MM-DD) every mission given that week (#167).
+ */
 export async function listMissions(
   token: string,
   childId: string,
+  week?: string,
 ): Promise<ApiResult<FamilyMission[]>> {
+  const query = week ? `?week=${encodeURIComponent(week)}` : "";
   const result = await apiRequest<{ tasks: ApiMission[] }>(
-    `/api/v1/children/${encodeURIComponent(childId)}/tasks`,
+    `/api/v1/children/${encodeURIComponent(childId)}/tasks${query}`,
     { token },
   );
   return result.ok

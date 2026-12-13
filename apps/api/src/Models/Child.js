@@ -1,6 +1,7 @@
 import mongoose from "mongoose";
 import {
   CHILD_NAME_MAX_LENGTH,
+  CHILD_AVATAR_IDS,
   CHILD_NICKNAME_MAX_LENGTH,
   GENDERS,
   LANGUAGES,
@@ -36,6 +37,12 @@ const childSchema = new mongoose.Schema(
 
     gender: { type: String, enum: GENDERS },
 
+    avatarId: {
+      type: String,
+      enum: CHILD_AVATAR_IDS,
+      default: null,
+    },
+
     country: { type: String, trim: true, maxlength: 60 },
 
     homeLanguage: { type: String, enum: LANGUAGES, default: "ar" },
@@ -62,7 +69,7 @@ const childSchema = new mongoose.Schema(
 
     preferredSchedule: { type: String, trim: true },
 
-    // The file name of the profile picture in the upload folder, not the picture itself.
+    // The file name of the profile picture in the photo store, not the picture itself.
     // select: false leaves it out of queries unless they ask for it.
     photoKey: { type: String, trim: true, maxlength: 100, select: false },
 
@@ -77,6 +84,14 @@ const childSchema = new mongoose.Schema(
 
     pinLockedUntil: { type: Date, select: false },
 
+    // The QR that signs the child in on their own device (src/utils/childLogin.js): the hash of its
+    // code, and until when it works
+    loginCodeHash: { type: String, select: false },
+    loginCodeExpiresAt: { type: Date, select: false },
+
+    // Goes up when the parent signs the child out, so the child's older logins are refused
+    loginVersion: { type: Number, min: 0, default: 0, select: false },
+
     status: {
       type: String,
       enum: ["pending_consent", "active", "archived"],
@@ -89,10 +104,14 @@ const childSchema = new mongoose.Schema(
       virtuals: true,
       // The PIN fields never reach a response, even when a query loaded them. hasPin says enough.
       transform: (_doc, ret) => {
+        delete ret.photoKey;
         delete ret.pinHash;
         delete ret.pinSetAt;
         delete ret.pinFailedAttempts;
         delete ret.pinLockedUntil;
+        delete ret.loginCodeHash;
+        delete ret.loginCodeExpiresAt;
+        delete ret.loginVersion;
         return ret;
       },
     },
@@ -103,6 +122,11 @@ const childSchema = new mongoose.Schema(
 // What the profile picker needs to know: whether a PIN must be typed
 childSchema.virtual("hasPin").get(function () {
   return Boolean(this.pinSetAt);
+});
+
+// Whether the child has an uploaded profile picture.
+childSchema.virtual("hasPhoto").get(function () {
+  return this.status === "active" && Boolean(this.photoKey);
 });
 
 childSchema.virtual("ageBand").get(function () {
@@ -122,6 +146,10 @@ childSchema.statics.findOwned = function (childId, familyId) {
 };
 
 childSchema.index({ familyId: 1, status: 1 });
+childSchema.index(
+  { loginCodeHash: 1 },
+  { unique: true, partialFilterExpression: { loginCodeHash: { $exists: true } } },
+);
 
 const Child = mongoose.model("Child", childSchema);
 export default Child;

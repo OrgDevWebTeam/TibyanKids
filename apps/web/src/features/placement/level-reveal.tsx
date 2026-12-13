@@ -30,7 +30,7 @@ type LevelRevealProps = {
   level: number;
   track: PlacementTrack;
   heading: RefObject<HTMLHeadingElement | null>;
-  /** Where the button goes: the next track's test, or the child's day. */
+  /** Where the button goes: back to the placement page, which opens the chosen subject. */
   next: string;
 };
 

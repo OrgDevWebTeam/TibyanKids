@@ -1,5 +1,11 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { formatDay, getWeeklyInsight, listInsightWeeks } from "./weekly-insights";
+import {
+  addRecommendedTask,
+  formatDay,
+  formatWeek,
+  getWeeklyInsight,
+  listInsightWeeks,
+} from "./weekly-insights";
 
 afterEach(() => {
   vi.unstubAllGlobals();
@@ -49,6 +55,50 @@ describe("getWeeklyInsight", () => {
     ]);
   });
 
+  it("keeps the summary and the days, and gives null for what an older report lacks", async () => {
+    answer({
+      status: "success",
+      insight: {
+        id: "w2",
+        from: "2026-11-29",
+        to: "2026-12-05",
+        evidenceStatus: "sufficient",
+        summaryTitle: { en: "A Week of Varied Learning", ar: "أسبوع من التعلم المتنوع" },
+        summary: { en: "Layla explored.", ar: "تنوعت تجربة ليلى." },
+        dailyActivity: [{ date: "2026-11-29", active: true, minutes: 9 }],
+        progress: [],
+        consistency: [],
+        reinforcement: [],
+        recommendedActions: [],
+        message: null,
+      },
+    });
+    const result = await getWeeklyInsight("t", "c");
+    expect(result.ok && result.data?.summaryTitle?.en).toBe("A Week of Varied Learning");
+    expect(result.ok && result.data?.dailyActivity).toEqual([{ date: "2026-11-29", active: true }]);
+
+    answer({
+      status: "success",
+      insight: {
+        id: "w0",
+        from: "2026-11-22",
+        to: "2026-11-28",
+        evidenceStatus: "limited",
+        progress: [],
+        consistency: [],
+        reinforcement: [],
+        recommendedActions: [],
+        message: null,
+      },
+    });
+    const older = await getWeeklyInsight("t", "c");
+    expect(older.ok && older.data).toMatchObject({
+      summaryTitle: null,
+      summary: null,
+      dailyActivity: null,
+    });
+  });
+
   it("asks for a chosen week, and gives null when it has no report", async () => {
     const fetchMock = answer({ status: "success", insight: null });
 
@@ -79,5 +129,40 @@ describe("formatDay", () => {
   it("writes the day first, the same day in every time zone", () => {
     expect(formatDay("en", "2026-11-23")).toBe("23 Nov 2026");
     expect(formatDay("ar", "2026-11-29")).toBe("29 نوفمبر 2026");
+  });
+});
+
+describe("formatWeek", () => {
+  it("writes the week's first and last day, without the year", () => {
+    const week = { from: "2026-11-16", to: "2026-11-22" };
+    expect(formatWeek("en", week)).toBe("16 Nov–22 Nov");
+    expect(formatWeek("ar", week)).toBe("16 نوفمبر–22 نوفمبر");
+  });
+});
+
+describe("addRecommendedTask", () => {
+  it("posts the report's activity and reads what the API answered", async () => {
+    const fetchMock = answer({ status: "success", assignmentId: "a1", duplicate: false });
+    expect(await addRecommendedTask("t", "c 1", "w1", "k1")).toBe("added");
+    const [url, init] = fetchMock.mock.calls[0] as [string, RequestInit];
+    expect(url).toBe("/api/v1/children/c%201/insights/weekly/w1/tasks/k1");
+    expect(init.method).toBe("POST");
+
+    answer({ status: "success", assignmentId: "a1", duplicate: true });
+    expect(await addRecommendedTask("t", "c", "w1", "k1")).toBe("already-added");
+  });
+
+  it("tells a withdrawn activity from a failure", async () => {
+    vi.stubGlobal(
+      "fetch",
+      vi.fn().mockResolvedValue(new Response(JSON.stringify({ message: "Gone" }), { status: 409 })),
+    );
+    expect(await addRecommendedTask("t", "c", "w1", "k1")).toBe("gone");
+
+    vi.stubGlobal(
+      "fetch",
+      vi.fn().mockResolvedValue(new Response(JSON.stringify({ message: "No" }), { status: 500 })),
+    );
+    expect(await addRecommendedTask("t", "c", "w1", "k1")).toBe("failed");
   });
 });

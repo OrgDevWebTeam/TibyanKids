@@ -1,12 +1,12 @@
 import type { AiDecision, AiFinding } from "@tibyan/contracts/ai";
-import { type ApiResult, apiRequest } from "@/lib/api/client";
+import { type ApiResult, apiRequest, apiUrl } from "@/lib/api/client";
 
 // The Quran session (BE-01, BE-02, FE-01): the child recites a surah of the prototype ayah by
 // ayah, for 10 minutes at most. Each recording is uploaded and checked (an AI model that may make
 // mistakes, FE-15), then counted in the session: "accepted" or "uncertain" moves on ("uncertain"
 // goes to the teacher), "error" stays on the same ayah. 403 until the parent's consent is recorded.
-// The reference recitation is not played: it is not licensed for families yet, and the product
-// has no sounds (Osama, 25/11).
+// The reference recitation plays only when the API serves it: the API's REFERENCE_AUDIO_DIR stays
+// unset until its licence is confirmed in writing (docs/ai/model-register.md).
 
 /** The surahs of the prototype and their number of ayat (apps/api recitationValidation.js). */
 export const PROTOTYPE_SURAHS = { 1: 7, 108: 3, 112: 4, 113: 5, 114: 6 } as const;
@@ -45,6 +45,18 @@ export type RecitationCheck =
 
 /** The level the checker is strict at; the app sends it until the session engine decides it. */
 export type RecitationLevel = "beginner" | "intermediate" | "advanced";
+
+/**
+ * The checker's level for a child's Quran level (0–5), as the API counts it for the level-up
+ * (apps/api/src/quran/levelUp.js, recitationLevelFor): 0–1 beginner, 2–3 intermediate, 4–5
+ * advanced. A child without a level yet is a beginner. Sending "beginner" for every child kept
+ * the pronunciation check (policy v1) off and children from level 2 up from ever levelling up.
+ */
+export function recitationLevel(quranLevel: number | undefined): RecitationLevel {
+  if (quranLevel === undefined || quranLevel <= 1) return "beginner";
+  if (quranLevel <= 3) return "intermediate";
+  return "advanced";
+}
 
 const childPath = (childId: string) => `/api/v1/children/${encodeURIComponent(childId)}`;
 
@@ -179,4 +191,22 @@ export async function countAttempt(
     { method: "POST", token, body: { attemptId } },
   );
   return result.ok ? { ok: true, data: toSession(result.data.session) } : result;
+}
+
+/**
+ * Where the reference recitation of one ayah plays from (GET /api/v1/quran/ayat/:surah/:ayah), or
+ * null while the API serves none (REFERENCE_AUDIO_DIR is not set until the licence is confirmed).
+ */
+export async function getReferenceAudio(
+  token: string,
+  surah: number,
+  ayah: number,
+): Promise<ApiResult<string | null>> {
+  const result = await apiRequest<{ ayah: { audioUrl?: string | null } }>(
+    `/api/v1/quran/ayat/${surah}/${ayah}`,
+    { token },
+  );
+  if (!result.ok) return result;
+  const path = result.data.ayah.audioUrl;
+  return { ok: true, data: path ? apiUrl(path) : null };
 }

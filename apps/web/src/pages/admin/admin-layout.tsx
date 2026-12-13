@@ -58,6 +58,7 @@ export function Component() {
         label={dict.admin.menuLabel}
         open={menuOpen}
         onClose={() => setMenuOpen(false)}
+        homePath="admin"
         theme={theme}
         onThemeChange={changeTheme}
       >

@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { type ApiError } from "@/lib/api/client";
-import { toDecideResult, toNote, toSaveResult } from "./teacher-api";
+import { toDecideResult, toNote, toPastLesson, toSaveResult, toSettings } from "./teacher-api";
 
 const failure = (error: ApiError) => ({ ok: false as const, error });
 
@@ -117,5 +117,40 @@ describe("toNote", () => {
       decidedAt: "2026-12-03T14:00:00.000Z",
       child: { nickname: "Lulu" },
     });
+  });
+});
+
+describe("toPastLesson", () => {
+  const lesson = {
+    bookingId: "b1",
+    date: "2026-12-02",
+    start: "17:00",
+    end: "17:30",
+    startsAt: "2026-12-02T14:00:00.000Z",
+    endsAt: "2026-12-02T14:30:00.000Z",
+    joined: { teacher: true, child: false },
+  };
+
+  it("keeps the day, the hours and the child's few fields", () => {
+    expect(toPastLesson({ ...lesson, child: { id: "c1", name: "Layla", nickname: null } })).toEqual(
+      {
+        bookingId: "b1",
+        date: "2026-12-02",
+        start: "17:00",
+        end: "17:30",
+        child: { id: "c1", name: "Layla" },
+      },
+    );
+  });
+
+  it("leaves the child out when the API has none", () => {
+    expect(toPastLesson({ ...lesson, child: null })).not.toHaveProperty("child");
+  });
+});
+
+describe("toSettings", () => {
+  it("keeps the language and the time zone only", () => {
+    const settings = { locale: "en" as const, timeZone: "Asia/Amman", theme: "dark" };
+    expect(toSettings(settings)).toEqual({ locale: "en", timeZone: "Asia/Amman" });
   });
 });

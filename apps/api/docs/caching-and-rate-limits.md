@@ -6,18 +6,20 @@ How the API limits requests (SEC-008) and what it keeps in memory.
 
 All limits are counted over 15 minutes. A request over the limit gets `429` with a JSON message.
 
-| Limiter              | Routes                                                                                   | Default    | Counted per | What is counted      | Setting             |
-| -------------------- | ---------------------------------------------------------------------------------------- | ---------- | ----------- | -------------------- | ------------------- |
-| `authLimiter`        | `POST /auth/register`, `/verify-email-code`, `/resend-verification`, `PATCH /auth/email` | 20         | IP          | Every request        | `AUTH_RATE_LIMIT`   |
-| `emailChangeLimiter` | `PATCH /auth/email`                                                                      | 5 per hour | Account     | Every request        | None                |
-| `loginLimiter`       | `POST /auth/login`, `DELETE /families/me` (wrong passwords)                              | 20         | IP          | Only failed attempts | `AUTH_RATE_LIMIT`   |
-| `apiLimiter`         | All other route groups, which share one count                                            | 300        | IP          | Every request        | `API_RATE_LIMIT`    |
-| `uploadLimiter`      | Recitation and picture uploads, one shared count, on top of `apiLimiter`                 | 60         | Account     | Every request        | `UPLOAD_RATE_LIMIT` |
+| Limiter              | Routes                                                                                                                          | Default    | Counted per | What is counted      | Setting             |
+| -------------------- | ------------------------------------------------------------------------------------------------------------------------------- | ---------- | ----------- | -------------------- | ------------------- |
+| `authLimiter`        | `POST /auth/register`, `/verify-email-code`, `/resend-verification`, `/forgot-password`, `/reset-password`, `PATCH /auth/email` | 20         | IP          | Every request        | `AUTH_RATE_LIMIT`   |
+| `emailChangeLimiter` | `PATCH /auth/email`                                                                                                             | 5 per hour | Account     | Every request        | None                |
+| `loginLimiter`       | `POST /auth/login`, `POST /auth/child-login` (wrong codes), `DELETE /families/me` and `PATCH /auth/password` (wrong passwords)  | 20         | IP          | Only failed attempts | `AUTH_RATE_LIMIT`   |
+| `apiLimiter`         | All other route groups, which share one count                                                                                   | 300        | IP          | Every request        | `API_RATE_LIMIT`    |
+| `uploadLimiter`      | Recitation and picture uploads, one shared count, on top of `apiLimiter`                                                        | 60         | Account     | Every request        | `UPLOAD_RATE_LIMIT` |
+| `messageLimiter`     | Sending a message between a parent and a teacher, text or voice, on top of `apiLimiter`                                         | 30         | Account     | Every request        | None                |
 
 `GET /api/v1/health` has no limit. The limiters are in `src/middlewares/rateLimiter.js`.
 
 - A new route under `/auth` must be given a limiter in `src/routes/authRoutes.js`. `src/app.js` does not add one.
 - After the failed login limit is reached, the right password is refused too, until the window ends.
+- A password reset code has limits of its own, per account: 5 codes an hour and 5 tries a code (`src/utils/resetCode.js`).
 - The login limit is per IP only. Guessing one account's password from many addresses is not limited per account.
 
 ## Browser and proxy caches

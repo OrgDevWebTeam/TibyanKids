@@ -51,6 +51,12 @@ describe("SelectField", () => {
     );
     expect(markup.match(/<option/g)).toHaveLength(2);
   });
+
+  it("shows a note on the label's line and reads it with the control", () => {
+    const markup = html(<SelectField id="country" label="Country" note="Optional" options={[]} />);
+    expect(markup).toContain('<span id="country-note"');
+    expect(markup).toContain('aria-describedby="country-note"');
+  });
 });
 
 describe("StatusBadge", () => {

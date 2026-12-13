@@ -1,5 +1,6 @@
 import { type PinKey, pressPinKey } from "@tibyan/ui";
 import { type ReactNode, useEffect, useRef, useState } from "react";
+import { Link } from "react-router";
 import greenUrl from "@/assets/dashboard/planet-green.webp";
 import roseUrl from "@/assets/dashboard/planet-rose.webp";
 import saturnUrl from "@/assets/dashboard/planet-saturn.webp";
@@ -144,7 +145,14 @@ export function ChildPinScreen({ child, onCancel, onAccepted }: ChildPinScreenPr
       {/* Over the page, as the nav bar is over the frame's Content (z-10: over the main's top
           padding too, so the language switch can be clicked). */}
       <header className="absolute inset-x-0 top-0 z-10 flex items-center justify-between gap-4 px-4 py-4 sm:px-8">
-        <img src={logo.src} alt={dict.meta.title} className="h-8 w-auto" />
+        {/* Back to the profile picker, as "Choose another profile": the child is not in yet. */}
+        <Link
+          to={`/${locale}/profiles`}
+          onClick={onCancel}
+          className="inline-flex min-h-11 items-center rounded-control focus-visible:outline-3 focus-visible:outline-offset-2 focus-visible:outline-focus"
+        >
+          <img src={logo.src} alt={dict.meta.title} className="h-8 w-auto" />
+        </Link>
         <div className="cw-pin-glass rounded-full px-2 text-sm">
           <LanguageSwitcher current={locale} label={dict.languageSwitcher.label} />
         </div>

@@ -59,3 +59,28 @@ function setTheme(next: Theme): void {
 export function useTheme(): [Theme, (theme: Theme) => void] {
   return [useSyncExternalStore(subscribe, readTheme), setTheme];
 }
+
+/** What the parent chose on their profile: a mode, or "system" to follow the device. */
+export type ThemeChoice = Theme | "system";
+
+/** The mode chosen in this visit or remembered, or "system" when the device decides. */
+export function readThemeChoice(): ThemeChoice {
+  return chosenTheme ?? savedTheme() ?? "system";
+}
+
+/** Chooses a mode, or forgets the choice so the device's setting decides again. */
+export function setThemeChoice(choice: ThemeChoice): void {
+  if (choice !== "system") return setTheme(choice);
+  chosenTheme = undefined;
+  try {
+    localStorage.removeItem(STORAGE_KEY);
+  } catch {
+    // Storage is blocked: nothing was remembered.
+  }
+  for (const listener of listeners) listener();
+}
+
+/** The parent's choice and a way to change it (Parent profile's Theme). */
+export function useThemeChoice(): [ThemeChoice, (choice: ThemeChoice) => void] {
+  return [useSyncExternalStore(subscribe, readThemeChoice), setThemeChoice];
+}

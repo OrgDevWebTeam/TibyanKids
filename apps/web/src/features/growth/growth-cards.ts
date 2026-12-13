@@ -1,4 +1,4 @@
-import { type GrowthDomain } from "./growth-api";
+import { type GrowthDomain, type NextGoal } from "./growth-api";
 
 // The domain cards of Child Growth (FE-10, Figma "Parent Dashboard", section 3), in the design's
 // order. Quran has its own tab (Quran progress), so it is not one of them. Pure, so it is easy to
@@ -43,4 +43,9 @@ export function growthChip(domain?: Pick<GrowthDomain, "status" | "level">): Gro
   if (domain.level <= 1) return "emerging";
   if (domain.level <= 3) return "growing";
   return "strong";
+}
+
+/** The dashboard home's "Next goals": the first two the Growth Map gives (the design shows two). */
+export function nextGoals(domains: Pick<GrowthDomain, "nextGoal">[]): NextGoal[] {
+  return domains.flatMap(({ nextGoal }) => (nextGoal ? [nextGoal] : [])).slice(0, 2);
 }

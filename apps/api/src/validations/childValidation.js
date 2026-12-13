@@ -1,6 +1,7 @@
 import { z } from "zod";
 import {
   CHILD_NAME_MAX_LENGTH,
+  CHILD_AVATAR_IDS,
   CHILD_NICKNAME_MAX_LENGTH,
   GENDERS,
   LANGUAGES,
@@ -46,6 +47,7 @@ const childFields = {
   gender: z.enum(GENDERS, {
     error: `Gender must be one of: ${GENDERS.join(", ")}`,
   }),
+  avatarId: z.enum(CHILD_AVATAR_IDS).nullable(),
   country: countryCode("Country"),
   homeLanguage: z.enum(LANGUAGES, {
     error: `Home language must be one of: ${LANGUAGES.join(", ")}`,

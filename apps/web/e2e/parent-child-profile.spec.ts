@@ -1,0 +1,353 @@
+import { test, expect, type Page } from "@playwright/test";
+
+// The parent's dashboard home and Child Profile with synthetic data: the week's insight (BE-12),
+// the child's photo or ready-made avatar (#168) and deleting a child (BE-13). The API answers are
+// mocked, so no real child or picture is needed. Calls the test does not answer get a 404.
+
+const PARENT = {
+  token: "e2e-parent-token",
+  user: { id: "e2e-parent-0001", role: "parent", name: "Amina" },
+  family: { id: "f00000000000000000000001" },
+};
+
+const child = (id: string, name: string, dateOfBirth: string) => ({
+  id,
+  name,
+  gender: "female",
+  dateOfBirth: `${dateOfBirth}T00:00:00.000Z`,
+  ageBand: "6-8",
+  status: "active",
+  hasPin: true,
+});
+const LAYLA = child("c00000000000000000000001", "Layla", "2019-05-01");
+const YUSUF = child("c00000000000000000000002", "Yusuf", "2018-02-01");
+
+/** A 1×1 PNG. */
+const PNG = Buffer.from(
+  "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==",
+  "base64",
+);
+
+const INSIGHT = {
+  id: "w00000000000000000000001",
+  from: "2026-11-30",
+  to: "2026-12-06",
+  evidenceStatus: "sufficient",
+  progress: [{ en: "Completed activities: 6", ar: "الأنشطة المكتملة: 6" }],
+  consistency: [],
+  reinforcement: [],
+  recommendedActions: [],
+  message: null,
+};
+
+/** The parent's API, with two children and their photos; it keeps what was changed. */
+async function mockParent(
+  page: Page,
+  { deleteStatus = 200, withPhoto = false, consent = "granted" as "granted" | "withdrawn" } = {},
+) {
+  const calls = {
+    deleted: [] as unknown[],
+    photos: 0,
+    removed: 0,
+    changes: [] as unknown[],
+    added: [] as unknown[],
+  };
+  const photos = new Set<string>(withPhoto ? [LAYLA.id] : []);
+  // Without consent, the children wait for it.
+  const status = consent === "granted" ? "active" : "pending_consent";
+  let kids: Record<string, unknown>[] = [LAYLA, YUSUF].map((kid) => ({ ...kid, status }));
+  await page.route("**/api/v1/**", async (route) => {
+    const request = route.request();
+    const { pathname: path } = new URL(request.url());
+    const method = request.method();
+    const ok = (body: object = {}) => route.fulfill({ json: { status: "success", ...body } });
+    const missing = () => route.fulfill({ status: 404, json: { message: "Not found" } });
+
+    if (path === "/api/v1/auth/login") return ok(PARENT);
+    if (path === "/api/v1/children" && method === "POST") {
+      const body = request.postDataJSON() as { name: string; avatarId?: string };
+      calls.added.push(body);
+      const added = {
+        ...child("c00000000000000000000003", body.name, "2019-03-01"),
+        gender: undefined,
+        avatarId: body.avatarId ?? null,
+        status,
+      };
+      kids = [...kids, added];
+      return ok({ child: added });
+    }
+    if (path === "/api/v1/children") return ok({ children: kids });
+    if (path.startsWith("/api/v1/consents/"))
+      return ok({ consents: [{ status: consent, createdAt: "2026-11-01T09:00:00.000Z" }] });
+
+    const [, id = "", rest = ""] = /^\/api\/v1\/children\/(\w+)(\/.*)?$/.exec(path) ?? [];
+    if (rest === "/insights/weekly") return ok({ insight: INSIGHT });
+    if (rest === "/growth") {
+      const name = { en: "Asks before borrowing", ar: "يستأذن قبل الاستعارة" };
+      return ok({
+        domains: [{ domain: "character", nextGoal: { id: "g1", code: "c", name } }],
+        recentEvidence: [],
+      });
+    }
+    if (rest === "/photo" && method === "PUT") {
+      calls.photos += 1;
+      photos.add(id);
+      return ok();
+    }
+    if (rest === "/photo" && method === "DELETE") {
+      calls.removed += 1;
+      photos.delete(id);
+      return route.fulfill({ status: 204 });
+    }
+    if (rest === "/photo") {
+      return photos.has(id) ? route.fulfill({ contentType: "image/png", body: PNG }) : missing();
+    }
+    if (id && !rest && method === "PATCH") {
+      const changes = request.postDataJSON() as Record<string, unknown>;
+      calls.changes.push(changes);
+      kids = kids.map((kid) => (kid.id === id ? { ...kid, ...changes } : kid));
+      return ok({ child: kids.find((kid) => kid.id === id) });
+    }
+    if (id && !rest && method === "DELETE") {
+      calls.deleted.push({ id, body: request.postDataJSON() as unknown });
+      if (deleteStatus !== 200) return route.fulfill({ status: deleteStatus, json: {} });
+      kids = kids.filter((kid) => kid.id !== id);
+      return ok();
+    }
+    return missing();
+  });
+  return calls;
+}
+
+/** Signs the synthetic parent in, then opens the parent dashboard on Layla, the youngest. */
+async function openDashboard(page: Page) {
+  await page.goto("/en/dev/session");
+  await page.getByRole("textbox").fill("e2e-parent");
+  await page.getByRole("button", { name: "Start session" }).click();
+  await page.getByRole("link", { name: "Parent dashboard" }).click();
+  await expect(page).toHaveURL(/\/en\/dashboard$/);
+}
+
+async function openProfile(page: Page) {
+  await openDashboard(page);
+  await page.getByRole("link", { name: "View child profile" }).click();
+  await expect(page.getByRole("heading", { level: 1, name: "Layla" })).toBeVisible();
+}
+
+test("shows this week's insight and the next goals on the dashboard", async ({ page }) => {
+  await mockParent(page);
+  await openDashboard(page);
+
+  const card = page.getByRole("article", { name: "This week’s insight" });
+  await expect(card.getByText("30 Nov–6 Dec")).toBeVisible();
+  await expect(card.getByText("Completed activities: 6")).toBeVisible();
+  await expect(card.getByText("Asks before borrowing")).toBeVisible();
+  await expect(page.getByText("Weekly review ready · 4 min")).toBeVisible();
+
+  await card.getByRole("link", { name: "Review this week · 4 min" }).click();
+  await expect(page).toHaveURL(/\/en\/dashboard\/weekly$/);
+});
+
+test("the account menu opens the parent's own profile", async ({ page }) => {
+  await mockParent(page);
+  await openDashboard(page);
+
+  const menu = page.getByRole("button", { name: "Account menu" });
+  await menu.click();
+  await page.getByRole("banner").getByRole("link", { name: "Parent profile" }).click();
+  await expect(page).toHaveURL(/\/en\/dashboard\/parent-profile$/);
+  await expect(menu).toHaveAttribute("aria-expanded", "false");
+});
+
+test("saves the child's photo and shows it everywhere", async ({ page }) => {
+  const calls = await mockParent(page);
+  await openProfile(page);
+
+  await page.getByRole("button", { name: "Add photo" }).last().click();
+  const dialog = page.getByRole("dialog", { name: "Add photo" });
+  const save = dialog.getByRole("button", { name: "Save photo" });
+  await expect(save).toBeDisabled();
+
+  const input = dialog.locator("input[type=file]");
+  await input.setInputFiles({ name: "a.png", mimeType: "image/png", buffer: Buffer.from("no") });
+  await expect(dialog.getByRole("alert")).toContainText("Choose a JPG or PNG photo");
+  await expect(save).toBeDisabled();
+
+  await input.setInputFiles({ name: "photo.png", mimeType: "image/png", buffer: PNG });
+  await save.click();
+  await expect(dialog).toBeHidden();
+  expect(calls.photos).toBe(1);
+  await expect(page.getByRole("button", { name: "Change photo" })).toHaveCount(2);
+  // The header's photo and the sidebar's.
+  await expect(page.locator("main img[src^='blob:']")).toHaveCount(1);
+  await expect(page.locator("aside img[src^='blob:']")).toHaveCount(1);
+});
+
+test("removes the child's photo only after asking", async ({ page }) => {
+  const calls = await mockParent(page, { withPhoto: true });
+  await openProfile(page);
+  await expect(page.locator("main img[src^='blob:']")).toHaveCount(1);
+
+  await page.getByRole("button", { name: "Change photo" }).last().click();
+  const dialog = page.getByRole("dialog");
+  await dialog.getByRole("button", { name: "Remove picture" }).click();
+  await expect(
+    dialog.getByRole("heading", { name: /^Remove .*Layla.*’s picture\?$/ }),
+  ).toBeVisible();
+  await expect(dialog).toContainText("Her profile will show her first initial instead.");
+
+  // Keep picture goes back to the photo, and nothing is removed.
+  await dialog.getByRole("button", { name: "Keep picture" }).click();
+  await expect(dialog.getByRole("button", { name: "Save photo" })).toBeVisible();
+  expect(calls.removed).toBe(0);
+
+  await dialog.getByRole("button", { name: "Remove picture" }).click();
+  await dialog.getByRole("button", { name: "Remove picture" }).click();
+  await expect(dialog).toBeHidden();
+  expect(calls.removed).toBe(1);
+  await expect(page.locator("main img[src^='blob:']")).toHaveCount(0);
+  await expect(page.locator("aside img[src^='blob:']")).toHaveCount(0);
+  await expect(page.getByRole("button", { name: "Add photo" })).toHaveCount(2);
+});
+
+test("an avatar replaces the photo, and a new photo the avatar", async ({ page }) => {
+  const calls = await mockParent(page, { withPhoto: true });
+  await openProfile(page);
+  await expect(page.locator("main img[src^='blob:']")).toHaveCount(1);
+
+  await page.getByRole("button", { name: "Change photo" }).last().click();
+  const dialog = page.getByRole("dialog", { name: "Change photo" });
+  // Layla is a girl: only the girls' avatars.
+  await expect(dialog.getByRole("radio", { name: /^Girl avatar \d$/ })).toHaveCount(5);
+  await expect(dialog.getByRole("radio", { name: /^Boy avatar/ })).toHaveCount(0);
+  const save = dialog.getByRole("button", { name: "Save photo" });
+  await expect(save).toBeDisabled();
+
+  await dialog.getByRole("radio", { name: "Girl avatar 2" }).check();
+  await expect(dialog).toContainText("Avatar chosen. Tap another to switch, or upload a photo.");
+  await save.click();
+  await expect(dialog).toBeHidden();
+  expect(calls.changes).toEqual([{ avatarId: "girl-38" }]);
+  // Whatever was saved last stays: the photo is deleted.
+  expect(calls.removed).toBe(1);
+  await expect(page.locator("main img[src^='blob:']")).toHaveCount(0);
+  await expect(page.locator("main img[src*='girl-38']")).toHaveCount(1);
+  await expect(page.locator("aside img[src*='girl-38']")).toHaveCount(1);
+
+  await page.getByRole("button", { name: "Change photo" }).last().click();
+  await expect(dialog.getByRole("radio", { name: "Girl avatar 2" })).toBeChecked();
+  await dialog
+    .locator("input[type=file]")
+    .setInputFiles({ name: "photo.png", mimeType: "image/png", buffer: PNG });
+  await expect(dialog.getByRole("radio", { name: "Girl avatar 2" })).not.toBeChecked();
+  await save.click();
+  await expect(dialog).toBeHidden();
+  expect(calls.photos).toBe(1);
+  expect(calls.changes).toEqual([{ avatarId: "girl-38" }, { avatarId: null }]);
+  await expect(page.locator("main img[src^='blob:']")).toHaveCount(1);
+  await expect(page.locator("main img[src*='girl-38']")).toHaveCount(0);
+});
+
+test("removing the picture also clears the avatar", async ({ page }) => {
+  const calls = await mockParent(page);
+  await openProfile(page);
+  await page.getByRole("button", { name: "Add photo" }).last().click();
+  const dialog = page.getByRole("dialog", { name: "Add photo" });
+  await dialog.getByRole("radio", { name: "Girl avatar 3" }).check();
+  await dialog.getByRole("button", { name: "Save photo" }).click();
+  await expect(dialog).toBeHidden();
+  await expect(page.locator("main img[src*='girl-17']")).toHaveCount(1);
+
+  await page.getByRole("button", { name: "Change photo" }).last().click();
+  const changing = page.getByRole("dialog");
+  await changing.getByRole("button", { name: "Remove picture" }).click();
+  await changing.getByRole("button", { name: "Remove picture" }).click();
+  await expect(changing).toBeHidden();
+  expect(calls.changes).toEqual([{ avatarId: "girl-17" }, { avatarId: null }]);
+  await expect(page.locator("main img")).toHaveCount(0);
+  await expect(page.getByRole("button", { name: "Add photo" })).toHaveCount(2);
+});
+
+test("Add Child offers every avatar and sends the one chosen", async ({ page }) => {
+  const calls = await mockParent(page);
+  await openDashboard(page);
+  await page.locator("aside").getByRole("link", { name: "Add child" }).click();
+  const field = page.getByRole("group", { name: "Photo" });
+  await expect(field).toContainText("Upload a photo or pick any avatar");
+  await expect(field.getByRole("button", { name: "Upload photo" })).toBeVisible();
+  await expect(field.getByRole("radio", { name: /^Girl avatar/ })).toHaveCount(5);
+  await expect(field.getByRole("radio", { name: /^Boy avatar/ })).toHaveCount(5);
+
+  await field.getByRole("radio", { name: "Boy avatar 1" }).check();
+  await page.locator("#child-name").fill("Omar");
+  await page.locator("#child-birth").fill("2019-03-01");
+  await page.getByRole("button", { name: "Add child" }).click();
+  await expect(page).toHaveURL(/\/en\/dashboard$/);
+  expect(calls.added).toEqual([expect.objectContaining({ name: "Omar", avatarId: "boy-11" })]);
+  await expect(page.locator("aside img[src*='boy-11']")).toHaveCount(1);
+});
+
+test("without the family's consent, Add Child offers only the avatars", async ({ page }) => {
+  await mockParent(page, { consent: "withdrawn" });
+  await openDashboard(page);
+  await page.locator("aside").getByRole("link", { name: "Add child" }).click();
+  const field = page.getByRole("group", { name: "Photo" });
+  await expect(field).toContainText(
+    "Photo upload is off because the privacy policy wasn’t accepted. Pick an avatar instead.",
+  );
+  await expect(field.getByRole("button", { name: "Upload photo" })).toHaveCount(0);
+  await expect(field.getByRole("radio")).toHaveCount(10);
+});
+
+test("closes the photo with its x", async ({ page }) => {
+  await mockParent(page);
+  await openProfile(page);
+  await page.getByRole("button", { name: "Add photo" }).last().click();
+  const dialog = page.getByRole("dialog", { name: "Add photo" });
+  // No photo yet: nothing to remove.
+  await expect(dialog.getByRole("button", { name: "Remove picture" })).toHaveCount(0);
+  await dialog.getByRole("button", { name: "Close" }).click();
+  await expect(dialog).toBeHidden();
+});
+
+test("deletes a child only after their name and the tick", async ({ page }) => {
+  const calls = await mockParent(page);
+  await openProfile(page);
+
+  await page.getByRole("button", { name: "Delete profile" }).click();
+  const dialog = page.getByRole("dialog");
+  const confirm = dialog.getByRole("button", { name: "Delete forever" });
+  await expect(confirm).toBeDisabled();
+
+  const name = dialog.getByRole("textbox");
+  await name.fill("Yusuf");
+  await dialog.getByRole("checkbox", { name: "I understand this can’t be undone" }).check();
+  await expect(confirm).toBeDisabled();
+  await name.fill("LAYLA");
+  await confirm.click();
+
+  await expect(page).toHaveURL(/\/en\/dashboard$/);
+  await expect(page.getByRole("complementary").getByText("Yusuf")).toBeVisible();
+  await expect(page.getByText("Layla")).toHaveCount(0);
+  expect(calls.deleted).toEqual([{ id: LAYLA.id, body: { confirmName: "Layla" } }]);
+});
+
+test("keeps the profile when the parent changes their mind, or the API fails", async ({ page }) => {
+  const calls = await mockParent(page, { deleteStatus: 503 });
+  await openProfile(page);
+
+  const open = page.getByRole("button", { name: "Delete profile" });
+  const dialog = page.getByRole("dialog");
+  await open.click();
+  await dialog.getByRole("button", { name: "Keep profile" }).click();
+  await expect(dialog).toBeHidden();
+  await expect(open).toBeFocused();
+  expect(calls.deleted).toEqual([]);
+
+  await open.click();
+  await dialog.getByRole("textbox").fill("layla");
+  await dialog.getByRole("checkbox").check();
+  await dialog.getByRole("button", { name: "Delete forever" }).click();
+  await expect(dialog.getByText("We could not delete this profile")).toBeVisible();
+  await expect(page.getByRole("heading", { level: 1, name: "Layla" })).toBeAttached();
+});

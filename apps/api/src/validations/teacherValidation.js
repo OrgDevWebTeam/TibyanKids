@@ -1,12 +1,17 @@
 import { z } from "zod";
+import { TOPIC_MAX_LENGTH } from "../Models/Booking.js";
 import { MAX_WINDOWS } from "../Models/TeacherAvailability.js";
+import { PROFILE_LIMITS, SUBJECTS } from "../Models/TeacherProfile.js";
+import { GROUP_LIMITS } from "../Models/GroupSession.js";
+import { MEETING_URL } from "../teaching/meetingUrl.js";
 import {
   MAX_TEACHER_ERRORS,
   NOTE_DECISIONS,
   NOTE_SOURCES,
   TEACHER_ERROR_CODES,
 } from "../notes/noteRules.js";
-import { objectId, oneOf, text, whole } from "./helpers.js";
+import { AGE_BANDS, LANGUAGES, USER_NAME_MAX_LENGTH } from "../constants/index.js";
+import { countryCode, objectId, oneOf, text, whole } from "./helpers.js";
 
 // "HH:MM" on the hour or the quarter hour. "24:00" is allowed as the end of a day.
 const clock = (label) =>
@@ -16,6 +21,21 @@ const clock = (label) =>
   );
 
 const weekday = whole("Weekday", 0, 6);
+
+// A calendar day, "YYYY-MM-DD" (impossible dates such as 2026-02-30 are refused)
+const day = (label) => z.iso.date({ error: `${label} must look like 2026-12-01` });
+
+// The date in /lessons/:date/cancel
+export const lessonDateSchema = day("Date");
+
+// Free text with a length limit, trimmed ("" is allowed: the field is left empty)
+const limited = (label, max) =>
+  text(label).trim().max(max, `${label} must be at most ${max} characters`);
+// A required short text
+const filled = (label, max) => limited(label, max).min(1, `${label} is required`);
+// A month, "YYYY-MM"
+const month = (label) =>
+  text(label).regex(/^\d{4}-(0[1-9]|1[0-2])$/, `${label} must look like 2020-09`);
 
 export const createAssignmentSchema = z
   .object({ teacherId: objectId("Teacher id"), childId: objectId("Child id") })
@@ -41,7 +61,13 @@ export const availabilitySchema = z
   .strict();
 
 export const createBookingSchema = z
-  .object({ teacherId: objectId("Teacher id"), weekday, start: clock("Start") })
+  .object({
+    teacherId: objectId("Teacher id"),
+    weekday,
+    start: clock("Start"),
+    // null, or left out: the teacher decides
+    topic: filled("Topic", TOPIC_MAX_LENGTH).nullable().default(null),
+  })
   .strict();
 
 // ?status=open|closed (default open), text only (BE-10)
@@ -73,5 +99,105 @@ export const levelUpConfirmationSchema = z
   .object({
     currentLevel: whole("Current level", 0, 4),
     confirm: z.literal(true),
+  })
+  .strict();
+
+// GET /teacher/lessons/past: an optional range of days. The controller fills in the default
+// (the last 28 days) and checks the order and the length.
+export const pastLessonsQuerySchema = z
+  .object({ from: day("from").optional(), to: day("to").optional() })
+  .strict();
+
+// Arabic and/or Quran, each once
+const subjects = (label) =>
+  z
+    .array(oneOf(label, SUBJECTS))
+    .refine((list) => new Set(list).size === list.length, "Each subject only once");
+
+// PUT /teacher/profile: the whole profile. A field left out is saved empty (except the name, which
+// is required), so the profile is always exactly what the teacher's screen sent.
+export const teacherProfileSchema = z
+  .object({
+    name: filled("Name", USER_NAME_MAX_LENGTH),
+    nationality: countryCode("Nationality").nullable().default(null),
+    yearsOfExperience: whole("Years of experience", 0, PROFILE_LIMITS.maxYearsOfExperience)
+      .nullable()
+      .default(null),
+    subjects: subjects("Subject").default([]),
+    experiences: z
+      .array(
+        z
+          .object({
+            title: filled("Title", PROFILE_LIMITS.itemText),
+            organization: filled("School or organisation", PROFILE_LIMITS.itemText),
+            location: limited("Location", PROFILE_LIMITS.itemText).default(""),
+            from: month("From"),
+            to: month("To").nullable().default(null),
+            current: z.boolean().default(false),
+            taught: limited("What you taught", PROFILE_LIMITS.taught).default(""),
+          })
+          .strict()
+          .refine(
+            (item) => (item.current ? item.to === null : item.to !== null && item.to >= item.from),
+            "An experience ends after it starts, or is marked as current",
+          ),
+      )
+      .max(PROFILE_LIMITS.experiences, `At most ${PROFILE_LIMITS.experiences} experiences`)
+      .default([]),
+    qualifications: z
+      .array(
+        z
+          .object({
+            name: filled("Certificate", PROFILE_LIMITS.itemText),
+            institution: filled("Institution", PROFILE_LIMITS.itemText),
+            year: whole("Year", PROFILE_LIMITS.earliestYear, 9999).refine(
+              (year) => year <= new Date().getUTCFullYear(),
+              "Year cannot be in the future",
+            ),
+            subjects: subjects("Subject").min(1, "Choose at least one subject"),
+          })
+          .strict(),
+      )
+      .max(PROFILE_LIMITS.qualifications, `At most ${PROFILE_LIMITS.qualifications} qualifications`)
+      .default([]),
+  })
+  .strict();
+
+// PATCH /teacher/settings: only the settings sent change. The time zone is shown but cannot be
+// changed yet (one time zone for the platform), so it is refused here like any unknown field.
+export const teacherSettingsSchema = z
+  .object({
+    locale: oneOf("Language", LANGUAGES).optional(),
+  })
+  .strict()
+  .refine((settings) => Object.keys(settings).length > 0, "Send at least one setting");
+
+// PUT .../meeting-link. null removes the link.
+export const meetingLinkSchema = z
+  .object({
+    url: text("Link")
+      .trim()
+      .regex(MEETING_URL, "The link must look like https://meet.google.com/abc-defg-hij")
+      .nullable(),
+  })
+  .strict();
+
+// PUT /teacher/bookings/:bookingId/lessons/:date/topic: null removes it
+export const lessonTopicSchema = z
+  .object({ topic: filled("Topic", TOPIC_MAX_LENGTH).nullable() })
+  .strict();
+
+// POST /teacher/group-sessions
+export const groupSessionSchema = z
+  .object({
+    title: filled("Title", GROUP_LIMITS.title),
+    description: limited("Description", GROUP_LIMITS.description).default(""),
+    subject: oneOf("Subject", SUBJECTS),
+    ageBand: oneOf("Age band", AGE_BANDS).nullable().default(null),
+    startsAt: z.iso
+      .datetime({ offset: true, error: "Start must look like 2026-12-20T16:00:00+03:00" })
+      .transform((value) => new Date(value)),
+    minutes: whole("Length", GROUP_LIMITS.minMinutes, GROUP_LIMITS.maxMinutes),
+    seats: whole("Seats", GROUP_LIMITS.minSeats, GROUP_LIMITS.maxSeats),
   })
   .strict();

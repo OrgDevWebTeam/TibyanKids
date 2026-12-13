@@ -1,5 +1,5 @@
 import { AlertBanner, Button } from "@tibyan/ui";
-import { type ReactNode, useEffect, useId, useRef, useState } from "react";
+import { useId, useState } from "react";
 import { Link } from "react-router";
 import { type ApiResult } from "@/lib/api/client";
 import {
@@ -17,6 +17,7 @@ import {
 import { FOCUS_RING } from "@/features/dashboard/parent-frame";
 import { formatDate } from "@/i18n/format";
 import { useI18n } from "@/i18n/locale-data";
+import { DashboardDialog } from "./dashboard-dialog";
 
 // The family's consent (Figma "tibyan v2", section 15 "Privacy and consent"): one choice for all
 // the children, asked in a pop-up on the parent's first visit and kept in the parent profile.
@@ -135,52 +136,6 @@ function failureText(t: { failed: string; verifyEmail: string }, result: ApiResu
   return result.error.kind === "forbidden" ? t.verifyEmail : t.failed;
 }
 
-type ConsentDialogProps = {
-  open: boolean;
-  labelledBy: string;
-  width: string;
-  /** Escape closes the dialog only when it may be closed; the first-visit pop-up may not. */
-  onEscape?: () => void;
-  children: ReactNode;
-};
-
-/**
- * The section's pop-ups: the surface, card radius, a subtle border and Elevation/4, over the 60%
- * scrim, 24px padding and 16px between blocks. A native modal <dialog>: the browser keeps focus
- * inside and makes the page behind inert. On phones it sits at the bottom, the full width.
- */
-function ConsentDialog({ open, labelledBy, width, onEscape, children }: ConsentDialogProps) {
-  const ref = useRef<HTMLDialogElement>(null);
-
-  useEffect(() => {
-    const dialog = ref.current;
-    if (!dialog) return;
-    if (open && !dialog.open) dialog.showModal();
-    if (!open && dialog.open) dialog.close();
-  }, [open]);
-
-  return (
-    <dialog
-      ref={ref}
-      aria-labelledby={labelledBy}
-      onCancel={(event) => {
-        event.preventDefault();
-        onEscape?.();
-      }}
-      className={[
-        "m-auto max-h-[calc(100dvh-2rem)] w-[calc(100%-2rem)] rounded-card border border-line bg-surface p-0 text-ink",
-        "max-sm:mb-0 max-sm:w-full max-sm:max-w-none max-sm:rounded-b-none",
-        "shadow-[0_24px_48px_-8px_color-mix(in_srgb,var(--tibyan-shadow)_18%,transparent),0_4px_12px_color-mix(in_srgb,var(--tibyan-shadow)_10%,transparent)]",
-        "backdrop:bg-[color-mix(in_srgb,var(--tibyan-overlay)_60%,transparent)]",
-        "motion-safe:open:animate-dialog-in motion-reduce:open:animate-fade-in",
-        width,
-      ].join(" ")}
-    >
-      {open && <div className="flex flex-col gap-4 p-6">{children}</div>}
-    </dialog>
-  );
-}
-
 /**
  * The consent pop-up (row 0): on the parent's first visit, and from "Review and accept". The parent
  * must choose: there is no close button, and Escape does nothing. Reject is Secondary and Accept
@@ -210,7 +165,7 @@ export function ChoicePopup({
   }
 
   return (
-    <ConsentDialog open={open} labelledBy={titleId} width="sm:max-w-[600px]">
+    <DashboardDialog open={open} labelledBy={titleId} width="sm:max-w-[600px]">
       <ShieldBubble size="dialog" />
       <div className="flex flex-col gap-1">
         <h2 id={titleId} className="text-2xl leading-8 font-bold text-ink rtl:leading-9">
@@ -229,7 +184,7 @@ export function ChoicePopup({
           {t.accept}
         </Button>
       </div>
-    </ConsentDialog>
+    </DashboardDialog>
   );
 }
 
@@ -270,7 +225,7 @@ export function WithdrawDialog({
   }
 
   return (
-    <ConsentDialog
+    <DashboardDialog
       open={open}
       labelledBy={titleId}
       width="sm:max-w-[520px]"
@@ -304,6 +259,6 @@ export function WithdrawDialog({
           {t.withdraw}
         </Button>
       </div>
-    </ConsentDialog>
+    </DashboardDialog>
   );
 }

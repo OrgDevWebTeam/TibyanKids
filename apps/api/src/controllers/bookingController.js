@@ -1,5 +1,4 @@
 // A parent books a weekly lesson for their child with one of the child's teachers (BE-08).
-import mongoose from "mongoose";
 import AppError from "../utils/AppError.js";
 import Booking from "../Models/Booking.js";
 import ConsentRecord from "../Models/ConsentRecord.js";
@@ -10,8 +9,11 @@ import config from "../config/env.js";
 import { findMyChild } from "../utils/findMyChild.js";
 import { fitsIn, showWindow, toClock, toMinute } from "../teaching/weeklyTime.js";
 import { showBooking } from "./teacherController.js";
+import { showProfile } from "../teaching/teacherProfile.js";
+import { freeSlots, nextFreeSlot } from "../teaching/nextFreeSlot.js";
+import { familyZone } from "../utils/familyZone.js";
 
-async function myActiveChild(req) {
+export async function myActiveChild(req) {
   const child = await findMyChild(req);
   if (!child) throw new AppError(404, "Child not found");
   if (child.status !== "active" || !(await ConsentRecord.hasActiveConsent(child._id))) {
@@ -21,7 +23,7 @@ async function myActiveChild(req) {
 }
 
 /** The child's active assignments whose teachers are active, with the teachers' names. */
-async function activeTeachers(childId) {
+export async function activeTeachers(childId) {
   const assignments = await TeacherAssignment.find({ childId, status: "active" }).lean();
   const teachers = await User.find({
     _id: { $in: assignments.map((a) => a.teacherId) },
@@ -37,27 +39,89 @@ async function activeTeachers(childId) {
 }
 
 /**
- * The child's teachers, each with their weekly hours and the times already taken. Taken times
- * say nothing about who booked them.
+ * The child's teachers, each with their weekly hours, the times already taken and the times this
+ * child can still book. Taken times say nothing about who booked them. Hours are in the teacher's
+ * time zone; `startsAt` of a free slot is an instant, to show in the family's (`familyTimeZone`).
  */
 export async function listChildTeachers(req, res) {
   const child = await myActiveChild(req);
   const teachers = [];
+  // A child has one lesson at a time, so their lessons with other teachers are not free either
+  const own = await Booking.find({ childId: child._id, status: "active" })
+    .select("weekday start")
+    .lean();
   for (const { teacher } of await activeTeachers(child._id)) {
     const availability = await TeacherAvailability.findOne({ teacherId: teacher._id }).lean();
     const taken = await Booking.find({ teacherId: teacher._id, status: "active" })
       .select("weekday start")
       .sort({ weekday: 1, start: 1 })
       .lean();
+    const timeZone = availability?.timeZone ?? config.familyTimeZone;
     teachers.push({
       id: teacher._id,
       name: teacher.name ?? null,
-      timeZone: availability?.timeZone ?? config.familyTimeZone,
+      timeZone,
       windows: (availability?.windows ?? []).map(showWindow),
       taken: taken.map(({ weekday, start }) => ({ weekday, start: toClock(start) })),
+      freeSlots: freeSlots({
+        windows: availability?.windows ?? [],
+        timeZone,
+        taken: [...taken, ...own],
+        minutes: config.bookingMinutes,
+      }),
     });
   }
-  res.status(200).json({ status: "success", bookingMinutes: config.bookingMinutes, teachers });
+  res.status(200).json({
+    status: "success",
+    bookingMinutes: config.bookingMinutes,
+    familyTimeZone: familyZone(req.family),
+    teachers,
+  });
+}
+
+/**
+ * GET /children/:id/teachers/:teacherId/profile: the profile of one of the child's assigned
+ * teachers, with the soonest free slot, for the parent to read before booking. Any other teacher is "not found". The id is
+ * only compared with the assigned teachers' ids, never put in a query.
+ */
+export async function getChildTeacherProfile(req, res) {
+  const child = await myActiveChild(req);
+  const teacherId = String(req.params.teacherId);
+  const found = (await activeTeachers(child._id)).find(
+    ({ teacher }) => String(teacher._id) === teacherId,
+  );
+  if (!found) throw new AppError(404, "Teacher not found");
+
+  const [profile, availability, taken] = await Promise.all([
+    showProfile(found.teacher),
+    TeacherAvailability.findOne({ teacherId: found.teacher._id }).lean(),
+    // Both sides: the teacher's lessons and the child's (a child has one lesson at a time)
+    Booking.find({
+      status: "active",
+      $or: [{ teacherId: found.teacher._id }, { childId: child._id }],
+    })
+      .select("weekday start")
+      .lean(),
+  ]);
+
+  // "Monday 16:00" means that time in the teacher's time zone, so the slot says which one
+  const timeZone = availability?.timeZone ?? config.familyTimeZone;
+  const slot = nextFreeSlot({
+    windows: availability?.windows ?? [],
+    timeZone,
+    taken,
+    minutes: config.bookingMinutes,
+  });
+
+  res.status(200).json({
+    status: "success",
+    familyTimeZone: familyZone(req.family),
+    teacher: {
+      ...profile,
+      // The soonest time this child could book with this teacher, or null
+      nextFreeSlot: slot && { ...slot, timeZone },
+    },
+  });
 }
 
 export async function listChildBookings(req, res) {
@@ -65,7 +129,11 @@ export async function listChildBookings(req, res) {
   const bookings = await Booking.find({ childId: child._id, status: "active" })
     .sort({ weekday: 1, start: 1 })
     .lean();
-  res.status(200).json({ status: "success", bookings: bookings.map(showBooking) });
+  res.status(200).json({
+    status: "success",
+    familyTimeZone: familyZone(req.family),
+    bookings: bookings.map(showBooking),
+  });
 }
 
 export async function createBooking(req, res) {
@@ -100,6 +168,7 @@ export async function createBooking(req, res) {
       assignmentId: match.assignment._id,
       ...slot,
       timeZone: availability.timeZone,
+      topic: req.body.topic === null ? null : String(req.body.topic),
       bookedBy: req.user._id,
     });
   } catch (error) {
@@ -117,18 +186,4 @@ export async function createBooking(req, res) {
   }
 
   res.status(201).json({ status: "success", booking: showBooking(booking) });
-}
-
-export async function cancelBooking(req, res) {
-  const child = await findMyChild(req);
-  if (!child) throw new AppError(404, "Child not found");
-  if (!mongoose.isValidObjectId(req.params.bookingId)) throw new AppError(404, "Booking not found");
-
-  const booking = await Booking.findOneAndUpdate(
-    { _id: { $eq: String(req.params.bookingId) }, childId: child._id, status: "active" },
-    { $set: { status: "cancelled", cancelledAt: new Date(), cancelReason: "parent" } },
-    { returnDocument: "after" },
-  );
-  if (!booking) throw new AppError(404, "Booking not found");
-  res.status(200).json({ status: "success", booking: showBooking(booking) });
 }
