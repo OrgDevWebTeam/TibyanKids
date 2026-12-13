@@ -10,7 +10,8 @@ import { findMyChild } from "../utils/findMyChild.js";
 import { fitsIn, showWindow, toClock, toMinute } from "../teaching/weeklyTime.js";
 import { showBooking } from "./teacherController.js";
 import { showProfile } from "../teaching/teacherProfile.js";
-import { nextFreeSlot } from "../teaching/nextFreeSlot.js";
+import { freeSlots, nextFreeSlot } from "../teaching/nextFreeSlot.js";
+import { familyZone } from "../utils/familyZone.js";
 
 export async function myActiveChild(req) {
   const child = await findMyChild(req);
@@ -38,27 +39,44 @@ export async function activeTeachers(childId) {
 }
 
 /**
- * The child's teachers, each with their weekly hours and the times already taken. Taken times
- * say nothing about who booked them.
+ * The child's teachers, each with their weekly hours, the times already taken and the times this
+ * child can still book. Taken times say nothing about who booked them. Hours are in the teacher's
+ * time zone; `startsAt` of a free slot is an instant, to show in the family's (`familyTimeZone`).
  */
 export async function listChildTeachers(req, res) {
   const child = await myActiveChild(req);
   const teachers = [];
+  // A child has one lesson at a time, so their lessons with other teachers are not free either
+  const own = await Booking.find({ childId: child._id, status: "active" })
+    .select("weekday start")
+    .lean();
   for (const { teacher } of await activeTeachers(child._id)) {
     const availability = await TeacherAvailability.findOne({ teacherId: teacher._id }).lean();
     const taken = await Booking.find({ teacherId: teacher._id, status: "active" })
       .select("weekday start")
       .sort({ weekday: 1, start: 1 })
       .lean();
+    const timeZone = availability?.timeZone ?? config.familyTimeZone;
     teachers.push({
       id: teacher._id,
       name: teacher.name ?? null,
-      timeZone: availability?.timeZone ?? config.familyTimeZone,
+      timeZone,
       windows: (availability?.windows ?? []).map(showWindow),
       taken: taken.map(({ weekday, start }) => ({ weekday, start: toClock(start) })),
+      freeSlots: freeSlots({
+        windows: availability?.windows ?? [],
+        timeZone,
+        taken: [...taken, ...own],
+        minutes: config.bookingMinutes,
+      }),
     });
   }
-  res.status(200).json({ status: "success", bookingMinutes: config.bookingMinutes, teachers });
+  res.status(200).json({
+    status: "success",
+    bookingMinutes: config.bookingMinutes,
+    familyTimeZone: familyZone(req.family),
+    teachers,
+  });
 }
 
 /**
@@ -97,6 +115,7 @@ export async function getChildTeacherProfile(req, res) {
 
   res.status(200).json({
     status: "success",
+    familyTimeZone: familyZone(req.family),
     teacher: {
       ...profile,
       // The soonest time this child could book with this teacher, or null
@@ -110,7 +129,11 @@ export async function listChildBookings(req, res) {
   const bookings = await Booking.find({ childId: child._id, status: "active" })
     .sort({ weekday: 1, start: 1 })
     .lean();
-  res.status(200).json({ status: "success", bookings: bookings.map(showBooking) });
+  res.status(200).json({
+    status: "success",
+    familyTimeZone: familyZone(req.family),
+    bookings: bookings.map(showBooking),
+  });
 }
 
 export async function createBooking(req, res) {

@@ -2,7 +2,7 @@
 // Amman is UTC+3 all year.
 import { describe, it } from "node:test";
 import assert from "node:assert/strict";
-import { nextFreeSlot } from "../../src/teaching/nextFreeSlot.js";
+import { freeSlots, nextFreeSlot } from "../../src/teaching/nextFreeSlot.js";
 
 // Monday 15:00-17:00 and Wednesday 10:00-11:00 in Amman, 30-minute lessons
 const MONDAY = { weekday: 1, start: 15 * 60, end: 17 * 60 };
@@ -59,5 +59,29 @@ describe("the next free slot", () => {
     assert.equal(nextFreeSlot({ ...base, windows: [], now: FRIDAY }), null);
     const everything = [...takenOn(1, 900, 930, 960, 990), ...takenOn(3, 600, 630)];
     assert.equal(nextFreeSlot({ ...base, taken: everything, now: FRIDAY }), null);
+  });
+});
+
+describe("every free slot", () => {
+  it("comes once, soonest first, without the taken ones", () => {
+    const slots = freeSlots({ ...base, taken: takenOn(1, 930), now: FRIDAY });
+    assert.deepEqual(slots.map(when), [
+      "2026-12-14 15:00",
+      "2026-12-14 16:00",
+      "2026-12-14 16:30",
+      "2026-12-16 10:00",
+      "2026-12-16 10:30",
+    ]);
+  });
+
+  it("gives today's slots that have started their date next week", () => {
+    // Monday 16:10 in Amman
+    const now = new Date("2026-12-14T13:10:00Z");
+    assert.deepEqual(freeSlots({ ...base, windows: [MONDAY], now }).map(when), [
+      "2026-12-14 16:30",
+      "2026-12-21 15:00",
+      "2026-12-21 15:30",
+      "2026-12-21 16:00",
+    ]);
   });
 });

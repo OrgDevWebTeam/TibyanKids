@@ -1,7 +1,7 @@
-# Parent settings contract (v1.0)
+# Parent settings contract (v1.1)
 
 - Owners: Mousa (the API), Osama (the parent settings screen, FE-08), Ola (the design).
-- Status: proposed on 2026-12-12, for Qussai to agree.
+- Status: proposed on 2026-12-12, for Qussai to agree. v1.1 (2026-12-13) adds `timeZone`.
 - Code: `apps/api/src/controllers/familySettingsController.js`, `changePassword` in
   `authController.js`, and the schemas in `familyValidation.js` and `authValidation.js`.
 
@@ -13,7 +13,7 @@ signed-in user.
 | Route                              | Body                                                                                                 | Answer (200)                            |
 | ---------------------------------- | ---------------------------------------------------------------------------------------------------- | --------------------------------------- |
 | `GET /families/me`                 | none                                                                                                 | `{ account }`                           |
-| `PATCH /families/me`               | `name?`, `country?`, `locale?` (at least one)                                                        | `{ account }`                           |
+| `PATCH /families/me`               | `name?`, `country?`, `locale?`, `timeZone?` (at least one)                                           | `{ account }`                           |
 | `PATCH /families/me/notifications` | `dailyReminder?`, `weeklyReport?`, `teacherNotes?`, `productNews?` (at least one, `true` or `false`) | `{ account }`                           |
 | `PATCH /auth/password`             | `currentPassword`, `newPassword`                                                                     | `{ message, token, passwordChangedAt }` |
 
@@ -29,6 +29,7 @@ Both `/families/me` changes save **only the fields sent** and answer with the wh
     "emailVerified": true,
     "country": "JO",
     "locale": "ar",
+    "timeZone": "Asia/Amman",
     "joinedAt": "2026-12-01T09:00:00.000Z",
     "passwordChangedAt": null,
     "notifications": {
@@ -41,13 +42,23 @@ Both `/families/me` changes save **only the fields sent** and answer with the wh
 }
 ```
 
-| Field               | Notes                                                    |
-| ------------------- | -------------------------------------------------------- |
-| `name`              | 1 to 80 characters                                       |
-| `country`           | a two-letter code (ISO 3166-1), or `null` if never given |
-| `locale`            | the site language, `ar` or `en`; starts as `ar`          |
-| `joinedAt`          | read only                                                |
-| `passwordChangedAt` | read only; `null` = never changed since sign-up          |
+| Field               | Notes                                                           |
+| ------------------- | --------------------------------------------------------------- |
+| `name`              | 1 to 80 characters                                              |
+| `country`           | a two-letter code (ISO 3166-1), or `null` if never given        |
+| `locale`            | the site language, `ar` or `en`; starts as `ar`                 |
+| `timeZone`          | an IANA name such as `Europe/London`, or `null` if never chosen |
+| `joinedAt`          | read only                                                       |
+| `passwordChangedAt` | read only; `null` = never changed since sign-up                 |
+
+## The time zone
+
+- It is for **lesson times**: see "Times and time zones" in `lessons.md`.
+- The browser knows it: `Intl.DateTimeFormat().resolvedOptions().timeZone`. When `timeZone` is `null`,
+  the app can save that one, and the parent can change it in the settings.
+- An offset such as `+03:00` is refused (400): it does not know when the clocks change.
+- **Not yet:** the days in daily plans, summaries, weekly reports, the growth map and streaks. They
+  still start at midnight in the platform's time zone (`FAMILY_TIME_ZONE`).
 
 ## Changing the password
 

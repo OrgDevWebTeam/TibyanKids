@@ -1,7 +1,8 @@
 # Lessons contract: Google Meet, topics, cancelling, reminders and group sessions (v1.1)
 
 - Owners: Mousa (the API), Osama (the screens, FE-08), Ola (the design).
-- Status: proposed on 2026-12-12, for Qussai to agree. v1.1 (2026-12-13) adds the lesson's topic,
+- Status: proposed on 2026-12-12, for Qussai to agree. v1.1 (2026-12-13) adds the family's time
+  zone, the lesson's topic,
   cancelling one lesson and the 24-hour rule.
 - Code: `lessonRoomController.js`, `lessonCancelController.js`, `lessonTopicController.js`, `groupSessionController.js` in `apps/api/src/controllers`, and
   `lessonRoom.js`, `lessonReminders.js` in `apps/api/src/teaching`.
@@ -86,6 +87,29 @@ No body. Each answers `{ booking }`, and every booking now also has:
 | 404    | not this family's or this teacher's lesson                                                |
 | 409    | `error: "too_late"` with `cancelBefore` (parents only), already cancelled, or has started |
 
+## Times and time zones
+
+A weekly lesson stays at the **teacher's** hour. `weekday`, `start`, `end`, `windows`, `taken` and every
+`date` are in the teacher's time zone (`timeZone` beside them). The family reads instants instead, in
+UTC (`startsAt`, `endsAt`), and the app shows them in `familyTimeZone`.
+
+| Answer                                          | What a family uses                                          |
+| ----------------------------------------------- | ----------------------------------------------------------- |
+| `GET /children/:id/teachers`                    | `familyTimeZone`, and `freeSlots` of each teacher           |
+| `GET /children/:id/teachers/:teacherId/profile` | `familyTimeZone`, and `teacher.nextFreeSlot.startsAt`       |
+| `GET /children/:id/bookings`                    | `familyTimeZone`, and `nextLesson.startsAt` of each booking |
+
+```json
+{ "weekday": 1, "start": "22:00", "date": "2026-12-14", "startsAt": "2026-12-14T19:00:00.000Z" }
+```
+
+- `freeSlots` is every time this child can still book, once, with its next date, soonest first.
+- **To book:** show `startsAt` in `familyTimeZone`, then send that slot's `weekday` and `start` as they came.
+- **To cancel or name one lesson:** send `nextLesson.date` as it came. For the family it can be another day.
+- The parent sets the time zone with `PATCH /families/me` (`parent-settings.md`). Until then
+  `familyTimeZone` is the platform's, `FAMILY_TIME_ZONE`.
+- When the clocks change in one country only, the family's hour moves and the teacher's does not.
+
 ## The topic of a lesson
 
 **The parent, when booking:** `POST /children/:id/bookings` also takes an optional `topic`, 1 to 100
@@ -163,5 +187,6 @@ These were made so the work could go on. Mohammad can change any of them.
    family cannot change the teacher's topic, and is not
    notified about it.
 9. **Leaving a group session has no 24-hour rule yet.**
-10. **Anyone who has a Meet link can try to join.** Google does not know our accounts, so the teacher
+10. **The teacher does not see the family's time zone.**
+11. **Anyone who has a Meet link can try to join.** Google does not know our accounts, so the teacher
     must keep "Host must join first" and admitting people by hand turned on.

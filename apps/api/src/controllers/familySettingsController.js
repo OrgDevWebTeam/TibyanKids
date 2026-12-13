@@ -18,6 +18,7 @@ async function showAccount({ userId, familyId }) {
     emailVerified: Boolean(user.emailVerifiedAt),
     country: user.country ?? null,
     locale: family.locale,
+    timeZone: family.timeZone ?? null,
     joinedAt: user.createdAt,
     passwordChangedAt: user.passwordChangedAt,
     notifications: Object.fromEntries(SWITCHES.map((name) => [name, notifications[name]])),
@@ -31,21 +32,25 @@ export async function getMyAccount(req, res) {
   res.status(200).json({ status: "success", account: await showAccount(mine(req)) });
 }
 
-/** PATCH /families/me: the name, country and site language. Only the fields sent change. */
+/** PATCH /families/me: the name, country, site language and time zone. Only the fields sent change. */
 export async function saveMyAccount(req, res) {
-  const { name, country, locale } = req.body;
+  const { name, country, locale, timeZone } = req.body;
   const changes = {};
   if (name !== undefined) changes.name = name;
   if (country !== undefined) changes.country = country;
 
-  // The language is on the family and the rest on the user: both are saved, or neither
+  const familyChanges = {};
+  if (locale !== undefined) familyChanges.locale = locale;
+  if (timeZone !== undefined) familyChanges.timeZone = timeZone;
+
+  // The language and time zone are on the family and the rest on the user: both are saved, or neither
   await inTransaction(async (session) => {
     const options = { runValidators: true, session };
     if (Object.keys(changes).length > 0) {
       await User.updateOne({ _id: req.user._id }, { $set: changes }, options);
     }
-    if (locale !== undefined) {
-      await Family.updateOne({ _id: req.family._id }, { $set: { locale } }, options);
+    if (Object.keys(familyChanges).length > 0) {
+      await Family.updateOne({ _id: req.family._id }, { $set: familyChanges }, options);
     }
   });
   res.status(200).json({ status: "success", account: await showAccount(mine(req)) });

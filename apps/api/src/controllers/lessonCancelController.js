@@ -8,11 +8,13 @@ import Child from "../Models/Child.js";
 import Family from "../Models/Family.js";
 import Notification from "../Models/Notification.js";
 import { recordAudit } from "../utils/audit.js";
+import { dayOf } from "../summaries/days.js";
+import { familyZone } from "../utils/familyZone.js";
 import { findMyChild } from "../utils/findMyChild.js";
 import { inTransaction } from "../utils/inTransaction.js";
 import { assignedChildFor } from "../teaching/assignedChild.js";
 import { lessonOn } from "../teaching/lessonDate.js";
-import { lessonWindow } from "../teaching/lessonRoom.js";
+import { lessonTimes, lessonWindow } from "../teaching/lessonRoom.js";
 import { showBooking } from "./teacherController.js";
 
 // A parent may cancel until this long before the lesson (Figma "Parent Dashboard", 14 · Sessions)
@@ -39,10 +41,14 @@ const longDay = (date) => {
 
 /** Tells the parent that the teacher cancelled. `date` is missing for the weekly lesson. */
 async function tellParent(booking, date, session) {
-  const family = await Family.findById(booking.familyId).select("parentId").session(session).lean();
+  const family = await Family.findById(booking.familyId)
+    .select("parentId timeZone")
+    .session(session)
+    .lean();
   if (!family) return;
   const child = await Child.findById(booking.childId).select("name").session(session).lean();
-  const day = date && longDay(date);
+  // `date` is the teacher's day. Where the family lives it can be the day before or after.
+  const day = date && longDay(dayOf(lessonTimes(booking, date).startsAt, familyZone(family)));
   await tell(booking, family.parentId, session, {
     en: `${child?.name ?? "Your child"}: the teacher cancelled ${day ? `the lesson on ${day.en}` : "a weekly lesson"}.`,
     ar: `${child?.name ?? "طفلك"}: ألغى المعلم ${day ? `درس ${day.ar}` : "درسًا أسبوعيًا"}.`,
