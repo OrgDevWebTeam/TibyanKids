@@ -967,7 +967,28 @@
     "unreadLabel": "unread",
     "older": "Show older",
     "loadFailed": "We could not load your notifications.",
-    "viewAll": "View all notifications",
+    "menuMarkAll": "Mark all as read",
+    "seeMore": "See more",
+    "ago": {
+      "now": "Just now",
+      "minutes": {
+        "zero": "{count} min ago",
+        "one": "{count} min ago",
+        "two": "{count} min ago",
+        "few": "{count} min ago",
+        "many": "{count} min ago",
+        "other": "{count} min ago"
+      },
+      "hours": {
+        "zero": "{count} h ago",
+        "one": "{count} h ago",
+        "two": "{count} h ago",
+        "few": "{count} h ago",
+        "many": "{count} h ago",
+        "other": "{count} h ago"
+      },
+      "yesterday": "Yesterday"
+    },
     "childEmpty": "When something new happens, you will see it here.",
     "teacherEmpty": "Messages from parents and lesson reminders will show up here."
   },

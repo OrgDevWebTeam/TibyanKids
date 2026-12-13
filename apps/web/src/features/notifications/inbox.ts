@@ -22,6 +22,27 @@ export function groupByDay(
   return groups;
 }
 
+/**
+ * How old a notice is in the bell's dropdown (tibyan v2, "10 · Notifications"): "10 min ago",
+ * "1 h ago", "Yesterday", then its date ("2 Dec"). Under a minute (or a clock ahead of ours) is
+ * "now"; hours count only on the same day, so last night's notice is "Yesterday".
+ */
+export type NoticeAge =
+  { unit: "now" | "yesterday" | "date" } | { unit: "minutes" | "hours"; count: number };
+
+const MINUTE_MS = 60 * 1000;
+
+export function noticeAge(createdAt: Date, now: Date): NoticeAge {
+  const minutes = Math.floor((now.getTime() - createdAt.getTime()) / MINUTE_MS);
+  if (minutes < 1) return { unit: "now" };
+  if (minutes < 60) return { unit: "minutes", count: minutes };
+  if (localDay(createdAt) === localDay(now)) {
+    return { unit: "hours", count: Math.floor(minutes / 60) };
+  }
+  const yesterday = new Date(now.getFullYear(), now.getMonth(), now.getDate() - 1);
+  return localDay(createdAt) === localDay(yesterday) ? { unit: "yesterday" } : { unit: "date" };
+}
+
 /** The page after more notifications were loaded, without one twice (a page can overlap). */
 export function appendPage(
   shown: ParentNotification[],

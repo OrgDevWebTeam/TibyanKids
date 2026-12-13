@@ -4,7 +4,6 @@ import { Link } from "react-router";
 import { BellIcon } from "@/features/dashboard/dashboard-icons";
 import { useI18n } from "@/i18n/locale-data";
 import { getSession } from "@/lib/session/session-store";
-import { groupByDay } from "@/features/notifications/inbox";
 import {
   type ParentNotification,
   listNotifications,
@@ -13,13 +12,18 @@ import {
 import { NotificationRow } from "./notification-row";
 
 // The bell's dropdown in the top bar (parent and teacher): the newest notices, opened in place.
-// The Notifications page stays the history, reached from "View all". tibyan v2 draws the inbox as
-// a page only, so the panel takes the account menu's look (card radius, Elevation/3) and the
-// page's rows (PD/Notification item). Opening a notice marks it read.
+// tibyan v2 "10 · Notifications" (content admin, "Notifications dropdown" 215:164058): 420px,
+// 20px radius, border/subtle, Elevation/3, 16/8/12/8 padding; the head (H4 and "Mark all as
+// read"), the rows 8px apart with their age ("10 min ago"), and "See more" to the Notifications
+// page (the history). It sits right under the top bar (the 48px bell, 12px, the bar's 1px border)
+// and reaches 16px past the bell. Opening a notice marks it read.
 
 const FOCUS_RING =
   "focus-visible:outline-3 focus-visible:outline-offset-2 focus-visible:outline-focus";
-const LINK = `rounded-sm px-1 text-sm leading-[22px] font-bold text-link underline decoration-2 underline-offset-[3px] hover:bg-background active:bg-secondary disabled:opacity-60 ${FOCUS_RING}`;
+/** Link (LinkButton): Latin/Link 16/24 bold, underlined 2px at 3px, radius/sm, 4px sides. */
+const LINK = `inline-flex min-h-6 items-center rounded-sm px-1 text-base leading-6 font-bold text-link underline decoration-2 underline-offset-[3px] hover:bg-background active:bg-secondary disabled:opacity-60 ${FOCUS_RING}`;
+
+const MENU_ROWS = 4;
 
 type State =
   { status: "idle" | "loading" | "failed" } | { status: "ready"; items: ParentNotification[] };
@@ -127,7 +131,11 @@ export function NotificationsMenu({
   }
 
   const items = state.status === "ready" ? state.items : [];
-  const today = new Set(groupByDay(items, new Date()).today.map((item) => item.id));
+  // The design shows the newest four and "See more"; an area without the history page (the
+  // teacher's, not built yet) keeps them all, scrolling.
+  const rows = historyPath ? items.slice(0, MENU_ROWS) : items;
+  // The rows' ages count from when the list was drawn; every opening reads the inbox again.
+  const now = new Date();
 
   return (
     <div ref={wrapper} className="lg:relative">
@@ -156,15 +164,15 @@ export function NotificationsMenu({
         id={panelId}
         hidden={!open}
         aria-labelledby={titleId}
-        className="fixed inset-x-4 top-[72px] z-40 flex max-h-[calc(100dvh-88px)] flex-col gap-2 rounded-card border border-line bg-surface p-2 shadow-[0_12px_24px_-4px_color-mix(in_srgb,var(--tibyan-shadow)_18%,transparent),0_2px_6px_color-mix(in_srgb,var(--tibyan-shadow)_10%,transparent)] lg:absolute lg:inset-x-auto lg:end-0 lg:top-full lg:mt-2 lg:max-h-[min(560px,calc(100dvh-96px))] lg:w-[400px]"
+        className="fixed inset-x-4 top-[72px] z-40 flex max-h-[calc(100dvh-88px)] flex-col gap-1 rounded-[20px] border border-line bg-surface px-2 pt-4 pb-3 shadow-[0_12px_24px_-4px_color-mix(in_srgb,var(--tibyan-shadow)_18%,transparent),0_2px_6px_color-mix(in_srgb,var(--tibyan-shadow)_10%,transparent)] lg:absolute lg:inset-x-auto lg:-end-4 lg:top-full lg:mt-[13px] lg:max-h-[calc(100dvh-96px)] lg:w-[420px]"
       >
-        <div className="flex items-center justify-between gap-3 px-2 pt-1">
-          <h2 id={titleId} className="text-lg leading-7 font-bold text-ink">
+        <div className="flex items-center justify-between gap-3 px-3 pb-2">
+          <h2 id={titleId} className="text-xl leading-7 font-bold text-ink rtl:leading-8">
             {t.title}
           </h2>
           {items.some((item) => !item.read) && (
             <button type="button" disabled={busy} onClick={() => void markAll()} className={LINK}>
-              {t.markAll}
+              {t.menuMarkAll}
             </button>
           )}
         </div>
@@ -201,28 +209,22 @@ export function NotificationsMenu({
           </div>
         )}
 
-        {items.length > 0 && (
-          <ul className="-mx-1 flex min-h-0 flex-col gap-1 overflow-y-auto px-1">
-            {items.map((item) => (
+        {rows.length > 0 && (
+          <ul className="-mx-1 flex min-h-0 flex-col gap-2 overflow-y-auto px-1">
+            {rows.map((item) => (
               <li key={item.id}>
-                <NotificationRow
-                  item={item}
-                  today={today.has(item.id)}
-                  onOpen={() => void openItem(item)}
-                />
+                <NotificationRow item={item} now={now} onOpen={() => void openItem(item)} />
               </li>
             ))}
           </ul>
         )}
 
         {historyPath && (
-          <Link
-            to={`/${locale}/${historyPath}`}
-            onClick={() => setOpen(false)}
-            className={`flex min-h-11 items-center justify-center rounded-control border-t border-line leading-6 font-bold text-link hover:bg-background active:bg-secondary ${FOCUS_RING}`}
-          >
-            {t.viewAll}
-          </Link>
+          <div className="flex justify-center pt-2">
+            <Link to={`/${locale}/${historyPath}`} onClick={() => setOpen(false)} className={LINK}>
+              {t.seeMore}
+            </Link>
+          </div>
         )}
       </section>
     </div>

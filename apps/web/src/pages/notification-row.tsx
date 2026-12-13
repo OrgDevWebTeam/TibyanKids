@@ -5,8 +5,10 @@ import {
   InboxIcon,
   ListChecksIcon,
 } from "@/features/dashboard/dashboard-icons";
-import { formatDate } from "@/i18n/format";
-import { useI18n } from "@/i18n/locale-data";
+import { type Locale } from "@/i18n/config";
+import { formatDate, plural } from "@/i18n/format";
+import { type Dictionary, useI18n } from "@/i18n/locale-data";
+import { noticeAge } from "@/features/notifications/inbox";
 import {
   type DailySummary,
   type ParentNotification,
@@ -14,11 +16,33 @@ import {
 
 type RowProps = {
   item: ParentNotification;
-  /** Today's show the time, older ones the day. */
-  today: boolean;
+  /** On the page: today's show the time, older ones the day. */
+  today?: boolean;
+  /** In the bell's dropdown: the notice's age at this time ("10 min ago"), and its lighter tint. */
+  now?: Date;
   summary?: DailySummary;
   onOpen: () => void;
 };
+
+/** The dropdown's age (tibyan v2 "10 · Notifications"): "10 min ago", "Yesterday", "2 Dec". */
+function ageText(locale: Locale, t: Dictionary["notifications"], created: Date, now: Date) {
+  const age = noticeAge(created, now);
+  switch (age.unit) {
+    case "now":
+      return t.ago.now;
+    case "minutes":
+      return plural(locale, age.count, t.ago.minutes);
+    case "hours":
+      return plural(locale, age.count, t.ago.hours);
+    case "yesterday":
+      return t.ago.yesterday;
+    case "date":
+      // The design's "2 Dec" and "2 ديسمبر".
+      return locale === "en"
+        ? new Intl.DateTimeFormat("en-GB", { day: "numeric", month: "short" }).format(created)
+        : formatDate(locale, created, { day: "numeric", month: "long" });
+  }
+}
 
 /** The design's icon for each kind of notice. */
 function KindIcon({ type }: { type: ParentNotification["type"] }) {
@@ -41,15 +65,23 @@ function KindIcon({ type }: { type: ParentNotification["type"] }) {
 /**
  * PD/Notification item: 16px radius, 14px by 16px, 12px gaps. Unread: a brand tint at 8%, a bold
  * title and an 8px brand dot. The icon bubble takes the domain colour (Quran) or the brand. The
- * same row on the Notifications page (the history) and in the bell's dropdown.
+ * same row on the Notifications page (the history) and in the bell's dropdown, where the design
+ * gives the age instead of the time and a 5% tint.
  */
-export function NotificationRow({ item, today, summary, onOpen }: RowProps) {
+export function NotificationRow({ item, today = false, now, summary, onOpen }: RowProps) {
   const { dict, locale } = useI18n();
   const t = dict.notifications;
   const created = new Date(item.createdAt);
-  const time = today
-    ? formatDate(locale, created, { timeStyle: "short" })
-    : formatDate(locale, created, { day: "numeric", month: "short" });
+  const time = now
+    ? ageText(locale, t, created, now)
+    : today
+      ? formatDate(locale, created, { timeStyle: "short" })
+      : formatDate(locale, created, { day: "numeric", month: "short" });
+  const unreadTint = now
+    ? "bg-[rgb(91_46_255/0.05)] hover:bg-[rgb(91_46_255/0.11)]"
+    : "bg-[rgb(91_46_255/0.08)] hover:bg-[rgb(91_46_255/0.14)]";
+  // The dropdown's row keeps 72px even with a one-line title.
+  const minHeight = now ? "min-h-18" : "";
   const quran = item.type === "quran_session_incomplete";
   // Lessons and messages say it all in their title.
   const description =
@@ -68,10 +100,8 @@ export function NotificationRow({ item, today, summary, onOpen }: RowProps) {
       type="button"
       onClick={onOpen}
       aria-label={item.read ? undefined : `${item.title[locale]}, ${t.unreadLabel}`}
-      className={`flex w-full items-start gap-3 rounded-2xl px-4 py-3.5 text-start focus-visible:outline-3 focus-visible:outline-offset-2 focus-visible:outline-focus ${
-        item.read
-          ? "hover:bg-surface-muted"
-          : "bg-[rgb(91_46_255/0.08)] hover:bg-[rgb(91_46_255/0.14)]"
+      className={`flex w-full items-start gap-3 rounded-2xl px-4 py-3.5 text-start ${minHeight} focus-visible:outline-3 focus-visible:outline-offset-2 focus-visible:outline-focus ${
+        item.read ? "hover:bg-surface-muted" : unreadTint
       }`}
     >
       <span
