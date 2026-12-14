@@ -2,6 +2,7 @@ import { buttonClasses } from "@tibyan/ui";
 import { Link, NavLink, Outlet } from "react-router";
 import { childPicture } from "@/features/children/avatars";
 import { BAND_KEYS, childAge } from "@/features/children/child-profile";
+import { childPage } from "@/features/dashboard/child-address";
 import { Avatar } from "@/features/dashboard/parent-frame";
 import { plural } from "@/i18n/format";
 import { useI18n } from "@/i18n/locale-data";
@@ -22,7 +23,8 @@ export function Component() {
   const details = [age === undefined ? undefined : plural(locale, age, t.age), band]
     .filter(Boolean)
     .join(" · ");
-  const base = `/${locale}/dashboard`;
+  // Each tab keeps the child in the address.
+  const tab = (page: string) => childPage(locale, page, child.id);
 
   return (
     <>
@@ -51,11 +53,11 @@ export function Component() {
             with a 1px baseline, all over the tabs' 1px baseline. */}
         <nav aria-label={t.tabsLabel} className="border-b border-line">
           <ul className="-mb-px flex gap-1 overflow-x-auto">
-            <Tab to={base} end label={t.tabs.home} />
-            <Tab to={`${base}/growth`} label={t.tabs.growth} />
-            <Tab to={`${base}/tasks`} label={t.tabs.tasks} />
-            <Tab to={`${base}/weekly`} label={t.tabs.weekly} />
-            <Tab to={`${base}/quran`} label={t.tabs.quran} />
+            <Tab to={tab("")} end label={t.tabs.home} />
+            <Tab to={tab("growth")} label={t.tabs.growth} />
+            <Tab to={tab("tasks")} label={t.tabs.tasks} />
+            <Tab to={tab("weekly")} label={t.tabs.weekly} />
+            <Tab to={tab("quran")} label={t.tabs.quran} />
           </ul>
         </nav>
       </section>

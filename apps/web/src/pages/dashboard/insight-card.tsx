@@ -1,6 +1,7 @@
 import { buttonClasses, Skeleton } from "@tibyan/ui";
 import { useEffect, useState } from "react";
 import { Link } from "react-router";
+import { childPage } from "@/features/dashboard/child-address";
 import { SparklesIcon, TargetIcon } from "@/features/dashboard/dashboard-icons";
 import { getGrowth, type NextGoal } from "@/features/growth/growth-api";
 import { nextGoals } from "@/features/growth/growth-cards";
@@ -12,6 +13,7 @@ import {
 } from "@/features/notifications/weekly-insights";
 import { useI18n } from "@/i18n/locale-data";
 import { getSession } from "@/lib/session/session-store";
+import { useSelectedChild } from "./dashboard-context";
 import { HOME_CARD, HOME_LINK, HomeCardHeader } from "./home-card";
 
 // This week's insight on the dashboard home (Figma "Parent Dashboard", section 1: Weekly report
@@ -51,7 +53,7 @@ export function InsightCard({ week }: { week: WeekInsight }) {
   const { dict, locale } = useI18n();
   const t = dict.dashboard.insight;
   const report = dict.weekly;
-  const weekly = `/${locale}/dashboard/weekly`;
+  const weekly = childPage(locale, "weekly", useSelectedChild().id);
   const insight = week.status === "ready" ? week.insight : null;
 
   return (

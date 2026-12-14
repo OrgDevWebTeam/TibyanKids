@@ -3,6 +3,7 @@ import { Link } from "react-router";
 import { PageTitle } from "@/components/page-title";
 import { fill } from "@/features/auth/auth-rules";
 import { type ChildDetails } from "@/features/children/children-api";
+import { childPage } from "@/features/dashboard/child-address";
 import { CalendarIcon, EyeIcon, ListChecksIcon } from "@/features/dashboard/dashboard-icons";
 import { DashboardLoading } from "@/features/dashboard/dashboard-loading";
 import { dayPart } from "@/features/dashboard/dashboard-rules";
@@ -128,7 +129,7 @@ function Home({ child }: { child: ChildDetails }) {
                 title={t.todayTasks}
                 sub={t.todayTasksSub}
                 end={
-                  <Link to={`/${locale}/dashboard/tasks`} className={HOME_LINK}>
+                  <Link to={childPage(locale, "tasks", child.id)} className={HOME_LINK}>
                     {t.allTasks}
                   </Link>
                 }

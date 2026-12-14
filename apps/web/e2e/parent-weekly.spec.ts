@@ -140,13 +140,13 @@ async function openDashboard(page: Page, locale: "en" | "ar" = "en") {
   await page.goto(`/${locale}/dev/session`);
   await page.getByRole("textbox").fill("e2e-parent");
   await page.getByRole("button", { name: START[locale] }).click();
-  await expect(page).toHaveURL(new RegExp(`/${locale}/dashboard$`));
+  await expect(page).toHaveURL(new RegExp(`/${locale}/dashboard\\?child=${LAYLA}$`));
 }
 
 async function openWeekly(page: Page) {
   await openDashboard(page);
   await page.getByRole("link", { name: "Weekly reports" }).click();
-  await expect(page).toHaveURL(/\/en\/dashboard\/weekly$/);
+  await expect(page).toHaveURL(new RegExp(`/en/dashboard/weekly\\?child=${LAYLA}$`));
   await expect(page.getByRole("heading", { name: "Weekly report", exact: true })).toBeVisible();
 }
 
@@ -263,7 +263,7 @@ test("the report's notice in the inbox opens the Weekly reports tab", async ({ p
 
   await expect(page.getByText("Open it to read the week’s report.")).toBeVisible();
   await page.getByRole("button", { name: /Weekly report available/ }).click();
-  await expect(page).toHaveURL(/\/en\/dashboard\/weekly$/);
+  await expect(page).toHaveURL(new RegExp(`/en/dashboard/weekly\\?child=${LAYLA}$`));
   await expect(page.getByText("Completed activities: 6")).toBeVisible();
 });
 

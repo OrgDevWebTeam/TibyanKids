@@ -8,7 +8,9 @@ import {
   useNavigate,
   useNavigation,
   useRevalidator,
+  useSearchParams,
   type LoaderFunctionArgs,
+  type ShouldRevalidateFunctionArgs,
 } from "react-router";
 import { LoadFailed } from "@/components/load-failed";
 import { childPicture } from "@/features/children/avatars";
@@ -20,6 +22,7 @@ import {
   listNotifications,
 } from "@/features/notifications/notifications-api";
 import { childAge, sortByAge } from "@/features/children/child-profile";
+import { CHILD_PARAM, childPage, onlyChildChanged } from "@/features/dashboard/child-address";
 import { DashboardPlanets, planetPageFor } from "@/features/dashboard/dashboard-planets";
 import { EmptyDashboard } from "@/features/dashboard/empty-dashboard";
 import {
@@ -42,8 +45,9 @@ import { type DashboardContext } from "./dashboard-context";
 
 // The parent dashboard's frame (Figma "Parent Dashboard"): top bar, the children in the sidebar,
 // then the page. Its pages get the children, the chosen child and the family's consent through the
-// outlet context. Until the parent chooses, the consent pop-up ("tibyan v2", section 15) covers
-// the page, except the privacy policy opened from it, whose Back returns to it.
+// outlet context. The chosen child's id is in the address (`?child=`). Until the parent chooses,
+// the consent pop-up ("tibyan v2", section 15) covers the page, except the privacy policy opened
+// from it, whose Back returns to it.
 
 /** The frame's pages that are about the family, not a child. */
 const FAMILY_PAGES = ["/dashboard/add-child", "/dashboard/parent-profile", "/dashboard/privacy"];
@@ -70,6 +74,15 @@ export async function loader({ params }: LoaderFunctionArgs): Promise<LayoutData
   return { children: { ok: true, data: sortByAge(result.data) }, unread };
 }
 
+/** Choosing another child changes only `?child=`: the children and the bell are not read again. */
+export function shouldRevalidate({
+  currentUrl,
+  nextUrl,
+  defaultShouldRevalidate,
+}: ShouldRevalidateFunctionArgs) {
+  return onlyChildChanged(currentUrl, nextUrl) ? false : defaultShouldRevalidate;
+}
+
 export function Component() {
   const data = useLoaderData<LayoutData>();
   const session = useSession();
@@ -78,9 +91,15 @@ export function Component() {
 
   const { locale, dict } = useI18n();
   const kids = data.children.ok ? data.children.data : [];
-  // The dashboard opens on the youngest child (PD/Sidebar: the first child is chosen).
-  const [selectedId, setSelectedId] = useState(kids[0]?.id);
-  const child = kids.find((item) => item.id === selectedId) ?? kids[0];
+  // The child named in the address. A page whose address names none (a link to the family's
+  // pages, a Back link) keeps the child chosen last; the dashboard opens on the youngest
+  // (PD/Sidebar: the first child is chosen).
+  const [params, setParams] = useSearchParams();
+  const named = params.get(CHILD_PARAM);
+  const [lastId, setLastId] = useState(kids[0]?.id);
+  const child =
+    kids.find((item) => item.id === named) ?? kids.find((item) => item.id === lastId) ?? kids[0];
+  if (child && child.id !== lastId) setLastId(child.id);
   const photos = useChildPhotos(kids);
   const today = new Date();
   const sidebarKids = kids.map((kid) => {
@@ -112,6 +131,20 @@ export function Component() {
     consent.state.status === "ready" && consent.state.choice.state === "unanswered";
   const choosing = (unanswered || reviewing) && !(reading && fromChoice);
 
+  // The address always names the chosen child, so a reload or a copied link opens on them.
+  const childrenRead = data.children.ok;
+  useEffect(() => {
+    if (!childrenRead || (child?.id ?? null) === named) return;
+    setParams(
+      (current) => {
+        if (child) current.set(CHILD_PARAM, child.id);
+        else current.delete(CHILD_PARAM);
+        return current;
+      },
+      { replace: true, state, preventScrollReset: true },
+    );
+  }, [childrenRead, child, named, setParams, state]);
+
   // A new page closes the phone menu.
   useEffect(() => setMenuOpen(false), [pathname]);
 
@@ -127,14 +160,21 @@ export function Component() {
   // A weekly report's notice opens that child's Weekly reports tab, as on the history page.
   function openNotice(item: ParentNotification) {
     if (item.type !== "weekly_insight" || !item.childId) return false;
-    setSelectedId(item.childId);
-    void navigate(`/${locale}/dashboard/weekly`);
+    void navigate(childPage(locale, "weekly", item.childId));
     return true;
   }
 
+  // Another child: the same page with that child in the address, so Back returns to the one
+  // before.
   function choose(childId: string) {
-    setSelectedId(childId);
     setMenuOpen(false);
+    setParams(
+      (current) => {
+        current.set(CHILD_PARAM, childId);
+        return current;
+      },
+      { state, preventScrollReset: true },
+    );
   }
 
   const sidebar = data.children.ok && (
@@ -208,7 +248,6 @@ export function Component() {
                   {
                     kids,
                     child,
-                    selectChild: setSelectedId,
                     consent,
                     reviewChoice: () => setReviewing(true),
                     photos,

@@ -115,9 +115,9 @@ async function openQuran(page: Page, locale: "en" | "ar" = "en") {
   await page.goto(`/${locale}/dev/session`);
   await page.getByRole("textbox").fill("e2e-parent");
   await page.getByRole("button", { name: START[locale] }).click();
-  await expect(page).toHaveURL(new RegExp(`/${locale}/dashboard$`));
+  await expect(page).toHaveURL(new RegExp(`/${locale}/dashboard\\?child=${LAYLA}$`));
   await page.getByRole("link", { name: TAB[locale] }).click();
-  await expect(page).toHaveURL(new RegExp(`/${locale}/dashboard/quran$`));
+  await expect(page).toHaveURL(new RegExp(`/${locale}/dashboard/quran\\?child=${LAYLA}$`));
   await expect(page.getByRole("heading", { name: TAB[locale], exact: true })).toBeVisible();
 }
 

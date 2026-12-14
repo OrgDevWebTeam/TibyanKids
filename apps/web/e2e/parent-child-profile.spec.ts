@@ -124,7 +124,7 @@ async function openDashboard(page: Page) {
   await page.goto("/en/dev/session");
   await page.getByRole("textbox").fill("e2e-parent");
   await page.getByRole("button", { name: "Start session" }).click();
-  await expect(page).toHaveURL(/\/en\/dashboard$/);
+  await expect(page).toHaveURL(/\/en\/dashboard\?child=c00000000000000000000001$/);
 }
 
 async function openProfile(page: Page) {
@@ -144,7 +144,7 @@ test("shows this week's insight and the next goals on the dashboard", async ({ p
   await expect(page.getByText("Weekly review ready · 4 min")).toBeVisible();
 
   await card.getByRole("link", { name: "Review this week · 4 min" }).click();
-  await expect(page).toHaveURL(/\/en\/dashboard\/weekly$/);
+  await expect(page).toHaveURL(/\/en\/dashboard\/weekly\?child=c00000000000000000000001$/);
 });
 
 test("the account menu opens the parent's own profile", async ({ page }) => {
@@ -154,7 +154,7 @@ test("the account menu opens the parent's own profile", async ({ page }) => {
   const menu = page.getByRole("button", { name: "Account menu" });
   await menu.click();
   await page.getByRole("banner").getByRole("link", { name: "Parent profile" }).click();
-  await expect(page).toHaveURL(/\/en\/dashboard\/parent-profile$/);
+  await expect(page).toHaveURL(/\/en\/dashboard\/parent-profile\?child=c00000000000000000000001$/);
   await expect(menu).toHaveAttribute("aria-expanded", "false");
 });
 
@@ -281,7 +281,7 @@ test("Add Child offers every avatar and sends the one chosen", async ({ page }) 
   await page.locator("#child-name").fill("Omar");
   await page.locator("#child-birth").fill("2019-03-01");
   await page.getByRole("button", { name: "Add child" }).click();
-  await expect(page).toHaveURL(/\/en\/dashboard$/);
+  await expect(page).toHaveURL(/\/en\/dashboard\?child=c00000000000000000000003$/);
   expect(calls.added).toEqual([expect.objectContaining({ name: "Omar", avatarId: "boy-11" })]);
   await expect(page.locator("aside img[src*='boy-11']")).toHaveCount(1);
 });
@@ -311,7 +311,7 @@ test("Add Child offers only the avatars of the chosen gender", async ({ page }) 
   await page.locator("#child-name").fill("Omar");
   await page.locator("#child-birth").fill("2019-03-01");
   await page.getByRole("button", { name: "Add child" }).click();
-  await expect(page).toHaveURL(/\/en\/dashboard$/);
+  await expect(page).toHaveURL(/\/en\/dashboard\?child=c00000000000000000000003$/);
   expect(calls.added).toEqual([
     expect.objectContaining({ name: "Omar", gender: "male", avatarId: "boy-18" }),
   ]);
@@ -356,7 +356,7 @@ test("deletes a child only after their name and the tick", async ({ page }) => {
   await name.fill("LAYLA");
   await confirm.click();
 
-  await expect(page).toHaveURL(/\/en\/dashboard$/);
+  await expect(page).toHaveURL(/\/en\/dashboard\?child=c00000000000000000000002$/);
   await expect(page.getByRole("complementary").getByText("Yusuf")).toBeVisible();
   await expect(page.getByText("Layla")).toHaveCount(0);
   expect(calls.deleted).toEqual([{ id: LAYLA.id, body: { confirmName: "Layla" } }]);
@@ -380,4 +380,33 @@ test("keeps the profile when the parent changes their mind, or the API fails", a
   await dialog.getByRole("button", { name: "Delete forever" }).click();
   await expect(dialog.getByText("We could not delete this profile")).toBeVisible();
   await expect(page.getByRole("heading", { level: 1, name: "Layla" })).toBeAttached();
+});
+
+test("names the chosen child in the address, so a reload and Back keep them", async ({ page }) => {
+  await mockParent(page);
+  await openDashboard(page);
+  await expect(page.getByRole("region", { name: "Layla" })).toBeVisible();
+
+  await page.getByRole("complementary").getByRole("button", { name: /Yusuf/ }).click();
+  await expect(page).toHaveURL(new RegExp(`/en/dashboard\\?child=${YUSUF.id}$`));
+  await expect(page.getByRole("region", { name: "Yusuf" })).toBeVisible();
+
+  // The tabs keep the child.
+  await page.getByRole("link", { name: "Child growth" }).click();
+  await expect(page).toHaveURL(new RegExp(`/en/dashboard/growth\\?child=${YUSUF.id}$`));
+  await page.reload();
+  await expect(page.getByRole("region", { name: "Yusuf" })).toBeVisible();
+
+  await page.goBack();
+  await page.goBack();
+  await expect(page).toHaveURL(new RegExp(`/en/dashboard\\?child=${LAYLA.id}$`));
+  await expect(page.getByRole("region", { name: "Layla" })).toBeVisible();
+});
+
+test("an unknown child in the address opens the youngest", async ({ page }) => {
+  await mockParent(page);
+  await openDashboard(page);
+  await page.goto("/en/dashboard?child=c00000000000000000000099");
+  await expect(page).toHaveURL(new RegExp(`/en/dashboard\\?child=${LAYLA.id}$`));
+  await expect(page.getByRole("region", { name: "Layla" })).toBeVisible();
 });

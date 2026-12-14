@@ -114,9 +114,11 @@ async function openProfile(page: Page) {
   await page.goto("/en/dev/session");
   await page.getByRole("textbox").fill("e2e-parent");
   await page.getByRole("button", { name: "Start session" }).click();
-  await expect(page).toHaveURL(/\/en\/dashboard$/, { timeout: 20000 });
+  await expect(page).toHaveURL(new RegExp(`/en/dashboard\\?child=${LAYLA}$`), { timeout: 20000 });
   await page.getByRole("link", { name: "Parent profile" }).first().click();
-  await expect(page).toHaveURL(/\/en\/dashboard\/parent-profile$/, { timeout: 20000 });
+  await expect(page).toHaveURL(new RegExp(`/en/dashboard/parent-profile\\?child=${LAYLA}$`), {
+    timeout: 20000,
+  });
 }
 
 test("edits the details, changes the password and saves each notification", async ({ page }) => {
@@ -218,7 +220,7 @@ test("switches the site language and opens the profile in Arabic", async ({ page
   await info.getByRole("radio", { name: "العربية" }).check();
   await info.getByRole("button", { name: "Save changes" }).click();
 
-  await expect(page).toHaveURL(/\/ar\/dashboard\/parent-profile$/);
+  await expect(page).toHaveURL(new RegExp(`/ar/dashboard/parent-profile\\?child=${LAYLA}$`));
   await expect(page.getByRole("heading", { level: 1 })).toHaveText("ملف الوالدين");
   expect(calls.patches).toEqual([{ path: "/api/v1/families/me", body: { locale: "ar" } }]);
   const security = page.getByRole("region", { name: "الأمان والحماية" });

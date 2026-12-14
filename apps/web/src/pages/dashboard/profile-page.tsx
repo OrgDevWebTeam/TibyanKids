@@ -13,6 +13,7 @@ import {
   toChildForm,
   validateChildForm,
 } from "@/features/children/child-profile";
+import { childPage } from "@/features/dashboard/child-address";
 import { PhotoEditBadge } from "@/features/dashboard/child-photo-field";
 import { ArrowBackIcon, PencilIcon } from "@/features/dashboard/dashboard-icons";
 import { GenderField } from "@/features/children/gender-field";
@@ -71,7 +72,7 @@ function Profile({ child }: { child: ChildDetails }) {
     <>
       <PageTitle title={dict.screens.childProfile} />
       <Link
-        to={`/${locale}/dashboard`}
+        to={childPage(locale, "", child.id)}
         className={`-mx-1 inline-flex items-center gap-2 self-start rounded-control px-1 leading-6 font-bold text-link underline decoration-2 underline-offset-4 hover:bg-background active:bg-secondary ${FOCUS_RING}`}
       >
         <ArrowBackIcon />

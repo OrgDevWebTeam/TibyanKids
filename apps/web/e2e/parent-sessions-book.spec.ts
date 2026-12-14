@@ -141,7 +141,7 @@ test.describe("Booking with a session title", () => {
     await expect(field).toHaveAttribute("maxlength", "100");
 
     await dialog.getByRole("button", { name: "Book", exact: true }).click();
-    await page.waitForURL(/\/en\/dashboard\/sessions$/);
+    await page.waitForURL(new RegExp(`/en/dashboard/sessions\\?child=${LAYLA}$`));
     expect(booked).toHaveLength(1);
     expect(booked[0]).toMatchObject({
       teacherId: TEACHER,
@@ -161,7 +161,7 @@ test.describe("Booking with a session title", () => {
     await expect(dialog).toContainText(/Title\s*Teacher will choose/);
 
     await dialog.getByRole("button", { name: "Book", exact: true }).click();
-    await page.waitForURL(/\/en\/dashboard\/sessions$/);
+    await page.waitForURL(new RegExp(`/en/dashboard/sessions\\?child=${LAYLA}$`));
     expect(booked[0]).toMatchObject({ topic: null });
   });
 

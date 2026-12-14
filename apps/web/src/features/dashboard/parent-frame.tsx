@@ -6,6 +6,7 @@ import { useI18n } from "@/i18n/locale-data";
 import { localizedPath } from "@/i18n/paths";
 import { rememberLocale } from "@/i18n/preferred-locale";
 import { signOut } from "@/lib/session/session-store";
+import { childPage } from "./child-address";
 import {
   BellIcon,
   CalendarIcon,
@@ -532,7 +533,7 @@ export function ParentSidebar({ kids, selectedId, onSelect, onShowQr }: SidebarP
                     </li>
                     <li>
                       <NavLink
-                        to={`/${locale}/dashboard/profile`}
+                        to={childPage(locale, "profile", child.id)}
                         className={({ isActive }) =>
                           [
                             "relative",

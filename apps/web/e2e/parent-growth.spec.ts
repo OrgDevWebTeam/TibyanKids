@@ -122,9 +122,13 @@ async function openGrowth(page: Page, locale: "en" | "ar" = "en") {
   await page.goto(`/${locale}/dev/session`);
   await page.getByRole("textbox").fill("e2e-parent");
   await page.getByRole("button", { name: TEXT[locale].start }).click();
-  await expect(page).toHaveURL(new RegExp(`/${locale}/dashboard$`), { timeout: 20000 });
+  await expect(page).toHaveURL(new RegExp(`/${locale}/dashboard\\?child=${LAYLA}$`), {
+    timeout: 20000,
+  });
   await page.getByRole("link", { name: TEXT[locale].tab }).click();
-  await expect(page).toHaveURL(new RegExp(`/${locale}/dashboard/growth$`), { timeout: 20000 });
+  await expect(page).toHaveURL(new RegExp(`/${locale}/dashboard/growth\\?child=${LAYLA}$`), {
+    timeout: 20000,
+  });
 }
 
 test("draws 8 weeks of growth, one line per domain, with a gap where a week has no evidence", async ({

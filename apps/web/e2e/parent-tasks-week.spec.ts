@@ -99,9 +99,13 @@ async function openTasks(page: Page, locale: "en" | "ar" = "en") {
   await page.goto(`/${locale}/dev/session`);
   await page.getByRole("textbox").fill("e2e-parent");
   await page.getByRole("button", { name: TEXT[locale].start }).click();
-  await expect(page).toHaveURL(new RegExp(`/${locale}/dashboard$`), { timeout: 20000 });
+  await expect(page).toHaveURL(new RegExp(`/${locale}/dashboard\\?child=${LAYLA}$`), {
+    timeout: 20000,
+  });
   await page.getByRole("link", { name: TEXT[locale].tab }).click();
-  await expect(page).toHaveURL(new RegExp(`/${locale}/dashboard/tasks$`), { timeout: 20000 });
+  await expect(page).toHaveURL(new RegExp(`/${locale}/dashboard/tasks\\?child=${LAYLA}$`), {
+    timeout: 20000,
+  });
 }
 
 test("shows this week's days, goes back a week at a time and stops at this week", async ({

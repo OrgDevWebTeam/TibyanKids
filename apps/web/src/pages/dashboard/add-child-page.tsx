@@ -13,6 +13,7 @@ import {
 } from "@/features/children/child-profile";
 import { avatarChoices, avatarsFor } from "@/features/children/avatars";
 import { type AvatarId, createChild } from "@/features/children/children-api";
+import { childPage } from "@/features/dashboard/child-address";
 import { ChildPhotoField } from "@/features/dashboard/child-photo-field";
 import { ArrowBackIcon } from "@/features/dashboard/dashboard-icons";
 import { GenderField } from "@/features/children/gender-field";
@@ -34,7 +35,7 @@ const FOCUS_RING =
 export function Component() {
   const { dict, locale } = useI18n();
   const t = dict.addChild;
-  const { kids, selectChild, consent, photos } = useDashboard();
+  const { kids, consent, photos } = useDashboard();
   // A photo or an avatar: choosing one drops the other.
   const [photo, setPhoto] = useState<File>();
   const [avatar, setAvatar] = useState<AvatarId | null>(null);
@@ -82,8 +83,7 @@ export function Component() {
     if (photo && canAddPhoto) photos.saveWhenActive(result.data.id, photo);
     // The new child joins the sidebar, chosen, and the dashboard opens on them.
     await revalidator.revalidate();
-    selectChild(result.data.id);
-    void navigate(`/${locale}/dashboard`);
+    void navigate(childPage(locale, "", result.data.id));
   }
 
   return (
