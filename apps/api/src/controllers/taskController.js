@@ -3,7 +3,7 @@ import Child from "../Models/Child.js";
 import TaskAssignment from "../Models/TaskAssignment.js";
 import { invalidInput } from "../middlewares/validate.js";
 import { rewardJustNow } from "../rewards/rewardService.js";
-import { listTasks, observeTask, reflectOnTask } from "../tasks/taskService.js";
+import { listTasks, observeTask, reflectOnTask, addTaskNote } from "../tasks/taskService.js";
 import AppError from "../utils/AppError.js";
 import { auditIfOtherFamily } from "../utils/auditCrossFamily.js";
 import { findMyChild } from "../utils/findMyChild.js";
@@ -149,4 +149,33 @@ export async function observeTaskById(req, res) {
 export async function reflectTaskById(req, res) {
   const child = await childOfAssignment(req);
   sendReflection(res, await reflectOnTask(reflectionInput(req, child)));
+}
+
+async function sendAdditionalNote(req, res, child) {
+  const observation = await addTaskNote({
+    child,
+    assignmentId: req.params.assignmentId,
+    userId: req.user._id,
+    note: req.body.note,
+  });
+
+  res.json({
+    status: "success",
+    observation: {
+      id: observation._id,
+      assignmentId: observation.assignmentId,
+      status: observation.status,
+      note: observation.note ?? null,
+      additionalNote: observation.additionalNote,
+      additionalNoteAt: observation.additionalNoteAt,
+    },
+  });
+}
+
+export async function addChildTaskNote(req, res) {
+  await sendAdditionalNote(req, res, await childOfUrl(req));
+}
+
+export async function addTaskNoteById(req, res) {
+  await sendAdditionalNote(req, res, await childOfAssignment(req));
 }

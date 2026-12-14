@@ -37,8 +37,9 @@ import {
   listChildTasks,
   observeChildTask,
   reflectChildTask,
+  addChildTaskNote,
 } from "../controllers/taskController.js";
-import { observeTaskSchema, reflectTaskSchema } from "../validations/taskValidation.js";
+
 import { completeChildStory } from "../controllers/storyController.js";
 import { completeStorySchema } from "../validations/storyValidation.js";
 import photoUpload from "../middlewares/photoUpload.js";
@@ -66,6 +67,12 @@ import {
   listWeeklyInsightHistory,
   addWeeklyRecommendation,
 } from "../controllers/weeklyInsightController.js";
+
+import {
+  observeTaskSchema,
+  reflectTaskSchema,
+  additionalNoteSchema,
+} from "../validations/taskValidation.js";
 
 import { getLearnerProfile } from "../controllers/learnerController.js";
 import { getQuranProgress } from "../controllers/quranProgressController.js";
@@ -105,6 +112,7 @@ const router = Router();
 router.use(apiLimiter);
 
 // A child's own login gets no further than the list in src/utils/childAccess.js
+
 router.use(authenticate, authorize("parent", "child"), loadFamily);
 
 router.post("/", validate(createChildSchema), createChild);
@@ -123,6 +131,12 @@ router.get("/:id/rewards", getChildRewards);
 // The family loop: tasks, a parent's observation, the child's reflection (FR-FAM-001 to FR-FAM-003, API-005)
 router.get("/:id/tasks", listChildTasks);
 router.post("/:id/tasks/:assignmentId/observe", validate(observeTaskSchema), observeChildTask);
+router.patch(
+  "/:id/tasks/:assignmentId/observation",
+  authorize("parent"),
+  validate(additionalNoteSchema),
+  addChildTaskNote,
+);
 router.post("/:id/tasks/:assignmentId/reflect", validate(reflectTaskSchema), reflectChildTask);
 // A child finishes a story and receives its task (FR-STORY-002)
 router.post("/:id/stories/:storyId/complete", validate(completeStorySchema), completeChildStory);
