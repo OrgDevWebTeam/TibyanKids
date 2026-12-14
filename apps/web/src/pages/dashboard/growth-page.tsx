@@ -1,18 +1,25 @@
 import { Button, Skeleton, TextField } from "@tibyan/ui";
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { PageTitle } from "@/components/page-title";
 import {
   BookOpenIcon,
   CalendarIcon,
   HeartIcon,
   SparklesIcon,
+  SproutIcon,
   ZapIcon,
 } from "@/features/dashboard/dashboard-icons";
 import { DOMAIN, domainColours, GROWTH_CARDS, growthChip } from "@/features/growth/growth-cards";
-import { type GrowthMap, type GrowthWeek, getGrowth } from "@/features/growth/growth-api";
+import {
+  GROWTH_PERIODS,
+  type GrowthMap,
+  type GrowthPeriod,
+  type GrowthWeek,
+  getGrowth,
+} from "@/features/growth/growth-api";
 import { TOP_LEVEL, lastLevelled, lineRuns, weeklyLevels } from "@/features/growth/growth-history";
 import { formatDay } from "@/features/notifications/weekly-insights";
-import { formatNumber, plural } from "@/i18n/format";
+import { formatDate, formatNumber, plural } from "@/i18n/format";
 import { useI18n } from "@/i18n/locale-data";
 import { weekNumber } from "@/i18n/weeks";
 import { type ApiResult } from "@/lib/api/client";
@@ -25,9 +32,10 @@ import { useSelectedChild } from "./dashboard-context";
 // history (BE-18: the last 8 completed weeks), the "Growth history" chart draws one line per
 // domain and each card gets its weekly bars; a week without evidence is a gap or a stub, never a
 // low level (FR-GRW-001). Quran has its own tab in the design (Quran progress).
-// The API gives weeks only, always the last 8, so "Month" and "Year" wait for it, "From" and "To"
-// only show the span, and the design's one-line comment under the chart ("Steady climb since
-// Week 44…") has no text from the API yet.
+// Week, Month and Year (#174) ask the API for that period: the last 8 completed weeks, or one
+// point a month for the last 6 or 12 completed months. Only the history changes: the cards' chips
+// and goals are today's map. "From" and "To" show the span (the API takes a range, the design has
+// no date picker), and the green line under the chart is the API's narrative.
 
 const SHADOW = "shadow-[0_1px_3px_color-mix(in_srgb,var(--tibyan-shadow)_10%,transparent)]";
 const CARD = `flex flex-col gap-4 rounded-card border border-[#eeebf7] bg-surface p-6 in-data-[theme=dark]:border-line ${SHADOW}`;
@@ -54,15 +62,33 @@ function ChildGrowth({ childId }: { childId: string }) {
   const t = dict.growth;
   const child = useSelectedChild();
   const [growth, setGrowth] = useState<ApiResult<GrowthMap>>();
+  const [period, setPeriod] = useState<GrowthPeriod>("week");
+  const [busy, setBusy] = useState(false);
+  // Only the latest request may land: a quick Week → Month → Year ends on Year.
+  const request = useRef(0);
 
-  const load = useCallback(async () => {
-    const session = getSession();
-    if (session.status !== "signed-in") return;
-    setGrowth(undefined);
-    setGrowth(await getGrowth(session.token, childId));
-  }, [childId]);
+  const load = useCallback(
+    async (wanted: GrowthPeriod, keep = false) => {
+      const session = getSession();
+      if (session.status !== "signed-in") return;
+      const mine = ++request.current;
+      if (keep) setBusy(true);
+      else setGrowth(undefined);
+      const result = await getGrowth(session.token, childId, wanted);
+      if (mine !== request.current) return;
+      setBusy(false);
+      setGrowth(result);
+    },
+    [childId],
+  );
 
-  useEffect(() => void load(), [load]);
+  useEffect(() => void load("week"), [load]);
+
+  const choose = (next: GrowthPeriod) => {
+    if (next === period) return;
+    setPeriod(next);
+    void load(next, true);
+  };
 
   const forms = { female: t.subtitleHer, male: t.subtitleHim } as const;
   const subtitle = (child.gender ? forms[child.gender] : t.subtitle).replace("{name}", child.name);
@@ -76,7 +102,7 @@ function ChildGrowth({ childId }: { childId: string }) {
           <h2 className="text-[32px] leading-10 font-bold text-ink">{t.title}</h2>
           <p className="leading-6 font-medium text-ink-muted">{subtitle}</p>
         </div>
-        {history.length > 0 && <TimeSpan />}
+        {history.length > 0 && <TimeSpan period={period} busy={busy} onChoose={choose} />}
       </div>
 
       {!growth ? (
@@ -91,13 +117,20 @@ function ChildGrowth({ childId }: { childId: string }) {
       ) : !growth.ok ? (
         <div role="alert" className={`${CARD} items-start`}>
           <p className="font-bold text-ink">{t.loadFailed}</p>
-          <Button variant="secondary" onClick={() => void load()}>
+          <Button variant="secondary" onClick={() => void load(period)}>
             {dict.common.retry}
           </Button>
         </div>
       ) : (
         <>
-          {history.length > 0 && <GrowthHistory history={history} />}
+          {history.length > 0 && (
+            <GrowthHistory
+              history={history}
+              period={growth.data.period}
+              narrative={growth.data.narrative?.[locale] ?? null}
+              busy={busy}
+            />
+          )}
           <ul className="grid gap-6 sm:grid-cols-2 xl:grid-cols-4">
             {GROWTH_CARDS.map((name) => {
               const domain = growth.data.domains.find((item) => item.domain === name);
@@ -137,8 +170,16 @@ function ChildGrowth({ childId }: { childId: string }) {
   );
 }
 
-/** Week, Month, Year: the API keeps weeks only, so Week is the one span for now. */
-function TimeSpan() {
+/** Week, Month, Year: which history the chart shows. */
+function TimeSpan({
+  period,
+  busy,
+  onChoose,
+}: {
+  period: GrowthPeriod;
+  busy: boolean;
+  onChoose: (period: GrowthPeriod) => void;
+}) {
   const { dict } = useI18n();
   const h = dict.growth.history;
   const item = "rounded-full p-4 text-base leading-6 font-bold";
@@ -146,39 +187,65 @@ function TimeSpan() {
     <div
       role="group"
       aria-label={h.span.label}
+      aria-busy={busy}
       className="flex gap-1 rounded-full bg-raised px-4 py-2"
     >
-      <button
-        type="button"
-        aria-pressed="true"
-        className={`${item} bg-surface text-primary-active ${SHADOW}`}
-      >
-        {h.span.week}
-      </button>
-      {[h.span.month, h.span.year].map((label) => (
-        <button
-          key={label}
-          type="button"
-          aria-pressed="false"
-          aria-label={h.soon.replace("{span}", label)}
-          disabled
-          className={`${item} cursor-not-allowed text-ink-muted`}
-        >
-          {label}
-        </button>
-      ))}
+      {GROWTH_PERIODS.map((value) => {
+        const chosen = value === period;
+        return (
+          <button
+            key={value}
+            type="button"
+            aria-pressed={chosen}
+            onClick={() => onChoose(value)}
+            className={
+              chosen
+                ? `${item} bg-surface text-primary-active ${SHADOW}`
+                : `${item} text-ink-muted hover:text-ink`
+            }
+          >
+            {h.span[value]}
+          </button>
+        );
+      })}
     </div>
   );
 }
 
-function GrowthHistory({ history }: { history: GrowthWeek[] }) {
+function GrowthHistory({
+  history,
+  period,
+  narrative,
+  busy,
+}: {
+  history: GrowthWeek[];
+  period: GrowthPeriod;
+  narrative: string | null;
+  busy: boolean;
+}) {
   const { dict, locale } = useI18n();
   const t = dict.growth;
   const h = t.history;
   const first = history[0];
   const last = history.at(-1);
+  // Week has a point a week; Month and Year a point a month.
+  const monthly = period !== "week";
+  const month = (day: string, options: Intl.DateTimeFormatOptions) =>
+    locale === "en"
+      ? new Intl.DateTimeFormat("en-GB", { timeZone: "UTC", ...options }).format(
+          new Date(`${day}T00:00:00Z`),
+        )
+      : formatDate(locale, new Date(`${day}T00:00:00Z`), { timeZone: "UTC", ...options });
   const weekName = (week: GrowthWeek) =>
-    h.week.replace("{week}", formatNumber(locale, weekNumber(week.from)));
+    monthly
+      ? month(week.from, { month: locale === "en" ? "short" : "long" })
+      : h.week.replace("{week}", formatNumber(locale, weekNumber(week.from)));
+  const rowName = (week: GrowthWeek) =>
+    monthly
+      ? month(week.from, { month: "long", year: "numeric" })
+      : h.table.weekRow
+          .replace("{week}", weekName(week))
+          .replace("{day}", formatDay(locale, week.from));
   const levels = GROWTH_CARDS.map((name) => ({ name, levels: weeklyLevels(history, name) }));
   // Where week i sits along the chart, from 0 to 1, oldest on the reading side.
   const along = (index: number) => (history.length > 1 ? index / (history.length - 1) : 0);
@@ -186,13 +253,19 @@ function GrowthHistory({ history }: { history: GrowthWeek[] }) {
   if (!first || !last) return null;
 
   return (
-    <section aria-labelledby="growth-history-title" className={CARD}>
+    <section
+      aria-labelledby="growth-history-title"
+      aria-busy={busy}
+      className={`${CARD} transition-opacity ${busy ? "opacity-60" : ""}`}
+    >
       <div className="flex flex-wrap items-start justify-between gap-x-6 gap-y-3">
         <div className="flex flex-col gap-1">
           <h3 id="growth-history-title" className="text-lg leading-6 font-bold text-ink">
             {h.title}
           </h3>
-          <p className="text-sm leading-5 font-medium text-ink-muted">{h.subtitle}</p>
+          <p className="text-sm leading-5 font-medium text-ink-muted">
+            {monthly ? h.subtitle.month : h.subtitle.week}
+          </p>
         </div>
         <ul aria-hidden="true" className="flex flex-wrap gap-x-4 gap-y-2">
           {GROWTH_CARDS.map((name) => (
@@ -218,7 +291,7 @@ function GrowthHistory({ history }: { history: GrowthWeek[] }) {
         </div>
       </div>
       <p className="text-sm leading-5 font-medium text-ink-muted">
-        {plural(locale, history.length, h.range)
+        {plural(locale, history.length, monthly ? h.rangeMonths : h.range)
           .replace("{from}", formatDay(locale, first.from))
           .replace("{to}", formatDay(locale, last.to))}
       </p>
@@ -283,19 +356,31 @@ function GrowthHistory({ history }: { history: GrowthWeek[] }) {
           })}
         </div>
         <ol className="mt-2 flex justify-between">
-          {history.map((week) => (
-            <li key={week.from} className="text-sm leading-5 font-medium text-ink-muted">
+          {history.map((week, index) => (
+            <li
+              key={week.from}
+              className={`text-sm leading-5 font-medium text-ink-muted ${
+                history.length > 8 && index % 2 === 1 ? "max-sm:invisible" : ""
+              }`}
+            >
               {weekName(week)}
             </li>
           ))}
         </ol>
       </div>
 
+      {narrative && (
+        <p className="flex items-start gap-2 rounded-lg bg-success-tint p-3 text-sm leading-[22px] font-medium text-success">
+          <SproutIcon className="size-5 shrink-0" />
+          <span>{narrative}</span>
+        </p>
+      )}
+
       <table className="sr-only">
-        <caption>{h.table.caption}</caption>
+        <caption>{monthly ? h.table.captionMonth : h.table.caption}</caption>
         <thead>
           <tr>
-            <th scope="col">{h.table.week}</th>
+            <th scope="col">{monthly ? h.table.month : h.table.week}</th>
             {GROWTH_CARDS.map((name) => (
               <th key={name} scope="col">
                 {t.domains[name]}
@@ -306,11 +391,7 @@ function GrowthHistory({ history }: { history: GrowthWeek[] }) {
         <tbody>
           {history.map((week, index) => (
             <tr key={week.from}>
-              <th scope="row">
-                {h.table.weekRow
-                  .replace("{week}", weekName(week))
-                  .replace("{day}", formatDay(locale, week.from))}
-              </th>
+              <th scope="row">{rowName(week)}</th>
               {levels.map(({ name, levels: weeks }) => {
                 const level = weeks[index] ?? null;
                 return (

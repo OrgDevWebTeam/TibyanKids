@@ -889,7 +889,10 @@
     "subtitle": "كيف ينمو {name} مع الوقت — لا مجرد ما فعله.",
     "history": {
       "title": "سجلّ النمو",
-      "subtitle": "نقطة لكل أسبوع، من الأدلة حتى الآن",
+      "subtitle": {
+        "week": "نقطة لكل أسبوع، من الأدلة حتى الآن",
+        "month": "نقطة لكل شهر، من الأدلة حتى الآن"
+      },
       "from": "من",
       "to": "إلى",
       "range": {
@@ -900,6 +903,14 @@
         "many": "{count} أسبوعًا: من {from} إلى {to}",
         "other": "{count} أسبوع: من {from} إلى {to}"
       },
+      "rangeMonths": {
+        "zero": "{count} شهر: من {from} إلى {to}",
+        "one": "شهر واحد: من {from} إلى {to}",
+        "two": "شهران: من {from} إلى {to}",
+        "few": "{count} أشهر: من {from} إلى {to}",
+        "many": "{count} شهرًا: من {from} إلى {to}",
+        "other": "{count} شهر: من {from} إلى {to}"
+      },
       "week": "أ{week}",
       "span": {
         "label": "المدة",
@@ -907,10 +918,11 @@
         "month": "شهر",
         "year": "سنة"
       },
-      "soon": "{span}، قريبًا",
       "table": {
         "caption": "سجلّ النمو أسبوعًا بأسبوع",
+        "captionMonth": "سجلّ النمو شهرًا بشهر",
         "week": "الأسبوع",
+        "month": "الشهر",
         "level": "{stage}، المستوى {level} من 5",
         "weekRow": "{week} · {day}"
       }

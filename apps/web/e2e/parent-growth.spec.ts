@@ -59,6 +59,46 @@ const HISTORY = MONDAYS.map((from, week) => ({
   ],
 }));
 
+// The last 6 completed months (period=month), one point a month, from 1 Jun to 30 Nov 2026.
+const MONTH_STARTS = [
+  "2026-06-01",
+  "2026-07-01",
+  "2026-08-01",
+  "2026-09-01",
+  "2026-10-01",
+  "2026-11-01",
+];
+const MONTH_ENDS = [
+  "2026-06-30",
+  "2026-07-31",
+  "2026-08-31",
+  "2026-09-30",
+  "2026-10-31",
+  "2026-11-30",
+];
+const MONTHS = MONTH_STARTS.map((from, index) => ({
+  from,
+  to: MONTH_ENDS[index],
+  domains: [
+    domain("faith", index < 2 ? null : 2),
+    domain("quran", null),
+    domain("arabic", index < 3 ? null : 1),
+    domain("character", Math.min(index, 4)),
+    domain("future_skills", 1),
+  ],
+}));
+
+const NARRATIVE = {
+  week: {
+    en: "Growth improved during the selected period.",
+    ar: "شهد النمو تحسنًا خلال الفترة المحددة.",
+  },
+  month: {
+    en: "Growth levels remained steady during the selected period.",
+    ar: "حافظت مستويات النمو على استقرارها خلال الفترة المحددة.",
+  },
+};
+
 const GROWTH = {
   status: "success",
   childId: LAYLA,
@@ -72,8 +112,21 @@ const GROWTH = {
   recentEvidence: [],
 };
 
-/** The parent's API: one child (Layla) with consent, and her Growth Map. */
-async function mockParent(page: Page, growth: unknown) {
+/** Layla's Growth Map with the history of the period the page asks for (#174). */
+const byPeriod = (period: string | null) =>
+  period === "month" || period === "year"
+    ? { ...GROWTH, period, history: MONTHS, narrative: NARRATIVE.month }
+    : { ...GROWTH, period: "week", history: HISTORY, narrative: NARRATIVE.week };
+
+/**
+ * The parent's API: one child (Layla) with consent, and her Growth Map. A function answers each
+ * growth request from its period; the periods asked for are kept in `asked`.
+ */
+async function mockParent(
+  page: Page,
+  growth: unknown | ((period: string | null) => unknown),
+  asked: (string | null)[] = [],
+) {
   await page.route("**/api/v1/**", async (route) => {
     const path = new URL(route.request().url()).pathname;
     if (path === "/api/v1/auth/login")
@@ -104,7 +157,11 @@ async function mockParent(page: Page, growth: unknown) {
         },
       });
     }
-    if (path === `/api/v1/children/${LAYLA}/growth`) return route.fulfill({ json: growth });
+    if (path === `/api/v1/children/${LAYLA}/growth`) {
+      const period = new URL(route.request().url()).searchParams.get("period");
+      asked.push(period);
+      return route.fulfill({ json: typeof growth === "function" ? growth(period) : growth });
+    }
     return route.fulfill({ status: 404, json: { message: "Not found" } });
   });
 }
@@ -134,7 +191,7 @@ async function openGrowth(page: Page, locale: "en" | "ar" = "en") {
 test("draws 8 weeks of growth, one line per domain, with a gap where a week has no evidence", async ({
   page,
 }) => {
-  await mockParent(page, { ...GROWTH, history: HISTORY });
+  await mockParent(page, byPeriod);
   await openGrowth(page);
 
   const history = page.getByRole("region", { name: "Growth history" });
@@ -182,11 +239,59 @@ test("draws 8 weeks of growth, one line per domain, with a gap where a week has 
   await expect(bars.nth(0)).toHaveAttribute("data-level", "none");
   await expect(bars.nth(7)).toHaveAttribute("data-level", "3");
 
-  // The API keeps weeks only: Week is on, Month and Year wait for it.
+  // The API's line about the period, in the design's green row under the chart.
+  await expect(history.getByText(NARRATIVE.week.en)).toBeVisible();
+
   const span = page.getByRole("group", { name: "Time span" });
   await expect(span.getByRole("button", { name: "Week" })).toHaveAttribute("aria-pressed", "true");
-  await expect(span.getByRole("button", { name: "Month, coming soon" })).toBeDisabled();
-  await expect(span.getByRole("button", { name: "Year, coming soon" })).toBeDisabled();
+});
+
+test("Month and Year ask the API for that period and draw a point a month", async ({ page }) => {
+  const asked: (string | null)[] = [];
+  await mockParent(page, byPeriod, asked);
+  await openGrowth(page);
+
+  const history = page.getByRole("region", { name: "Growth history" });
+  await expect(history.getByText("8 weeks: 12 Oct 2026 to 6 Dec 2026")).toBeVisible();
+
+  const span = page.getByRole("group", { name: "Time span" });
+  await span.getByRole("button", { name: "Month" }).click();
+  await expect(span.getByRole("button", { name: "Month" })).toHaveAttribute("aria-pressed", "true");
+  await expect(span.getByRole("button", { name: "Week" })).toHaveAttribute("aria-pressed", "false");
+
+  await expect(history.getByText("6 months: 1 Jun 2026 to 30 Nov 2026")).toBeVisible();
+  await expect(history.getByText("One point a month, from the evidence so far")).toBeVisible();
+  await expect(history.getByLabel("From")).toHaveValue("1 Jun 2026");
+  await expect(history.getByLabel("To")).toHaveValue("30 Nov 2026");
+  await expect(page.getByTestId("growth-chart").locator("li")).toHaveText([
+    "Jun",
+    "Jul",
+    "Aug",
+    "Sept",
+    "Oct",
+    "Nov",
+  ]);
+  await expect(history.getByText(NARRATIVE.month.en)).toBeVisible();
+  const table = page.getByRole("table", { name: "Growth history, month by month" });
+  // June: Manners at level 0, Arabic and Faith with no evidence yet.
+  await expect(table.getByRole("row", { name: "June 2026" }).getByRole("cell")).toHaveText([
+    "Emerging, level 0 of 5",
+    "Not assessed yet",
+    "Emerging, level 1 of 5",
+    "Not assessed yet",
+  ]);
+
+  // Each card's bars follow the period: 6 months.
+  const manners = page
+    .getByRole("listitem")
+    .filter({ has: page.getByRole("heading", { name: "Manners" }) });
+  await expect(manners.getByTestId("weekly-bars").locator("span")).toHaveCount(6);
+
+  await span.getByRole("button", { name: "Year" }).click();
+  await expect(span.getByRole("button", { name: "Year" })).toHaveAttribute("aria-pressed", "true");
+  // The dashboard and the tab ask for weeks first; every request names its period.
+  await expect.poll(() => asked.slice(-2)).toEqual(["month", "year"]);
+  expect(asked).not.toContain(null);
 });
 
 test("without a history, the page keeps the domain cards only", async ({ page }) => {
@@ -201,7 +306,7 @@ test("without a history, the page keeps the domain cards only", async ({ page })
 
 test("in the dark theme each domain takes the design's dark colours", async ({ page }) => {
   await page.emulateMedia({ colorScheme: "dark" });
-  await mockParent(page, { ...GROWTH, history: HISTORY });
+  await mockParent(page, byPeriod);
   await openGrowth(page);
 
   const manners = page
@@ -217,7 +322,7 @@ test("in the dark theme each domain takes the design's dark colours", async ({ p
 });
 
 test("in Arabic the chart runs from the right, oldest week first", async ({ page }) => {
-  await mockParent(page, { ...GROWTH, history: HISTORY });
+  await mockParent(page, byPeriod);
   await openGrowth(page, "ar");
 
   const history = page.getByRole("region", { name: "سجلّ النمو" });
@@ -227,5 +332,10 @@ test("in Arabic the chart runs from the right, oldest week first", async ({ page
   const oldest = await labels.first().boundingBox();
   const newest = await labels.last().boundingBox();
   expect(oldest && newest && oldest.x > newest.x).toBe(true);
-  await expect(page.getByRole("button", { name: "شهر، قريبًا" })).toBeDisabled();
+  await expect(history.getByText(NARRATIVE.week.ar)).toBeVisible();
+
+  await page.getByRole("button", { name: "شهر" }).click();
+  await expect(history.getByText("6 أشهر: من 1 يونيو 2026 إلى 30 نوفمبر 2026")).toBeVisible();
+  await expect(labels.first()).toHaveText("يونيو");
+  await expect(history.getByText(NARRATIVE.month.ar)).toBeVisible();
 });

@@ -889,7 +889,10 @@
     "subtitle": "How {name} is growing over time — not just what they did.",
     "history": {
       "title": "Growth history",
-      "subtitle": "One point a week, from the evidence so far",
+      "subtitle": {
+        "week": "One point a week, from the evidence so far",
+        "month": "One point a month, from the evidence so far"
+      },
       "from": "From",
       "to": "To",
       "range": {
@@ -900,6 +903,14 @@
         "many": "{count} weeks: {from} to {to}",
         "other": "{count} weeks: {from} to {to}"
       },
+      "rangeMonths": {
+        "zero": "{count} months: {from} to {to}",
+        "one": "{count} month: {from} to {to}",
+        "two": "{count} months: {from} to {to}",
+        "few": "{count} months: {from} to {to}",
+        "many": "{count} months: {from} to {to}",
+        "other": "{count} months: {from} to {to}"
+      },
       "week": "W{week}",
       "span": {
         "label": "Time span",
@@ -907,10 +918,11 @@
         "month": "Month",
         "year": "Year"
       },
-      "soon": "{span}, coming soon",
       "table": {
         "caption": "Growth history, week by week",
+        "captionMonth": "Growth history, month by month",
         "week": "Week",
+        "month": "Month",
         "level": "{stage}, level {level} of 5",
         "weekRow": "{week} · {day}"
       }

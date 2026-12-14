@@ -34,28 +34,56 @@ export type GrowthEvidence = {
 export type GrowthWeekDomain = Pick<GrowthDomain, "domain" | "status" | "level" | "evidenceCount">;
 
 /**
- * One completed week of the growth history (BE-18): what the evidence up to that week's end said.
- * `from` and `to` are calendar days ("2026-12-07"), in the family's time zone.
+ * One point of the growth history (BE-18, #174): what the evidence up to the end of that completed
+ * week or month said. `from` and `to` are calendar days ("2026-12-07"), in the family's time zone.
  */
 export type GrowthWeek = { from: string; to: string; domains: GrowthWeekDomain[] };
+
+/**
+ * How far back the history goes (#174): "week" is the last 8 completed weeks, "month" the last 6
+ * completed months and "year" the last 12, one point a month.
+ */
+export type GrowthPeriod = "week" | "month" | "year";
+
+export const GROWTH_PERIODS: readonly GrowthPeriod[] = ["week", "month", "year"];
 
 export type GrowthMap = {
   domains: GrowthDomain[];
   recentEvidence: GrowthEvidence[];
-  /** The last 8 completed weeks, oldest first. Empty while the API has no history. */
+  /** The chosen period's points, oldest first. Empty while the API has no history. */
   history: GrowthWeek[];
+  /** The period the history covers: an older API without periods gives weeks. */
+  period: GrowthPeriod;
+  /** One line about the history in both languages, from the API; null when it sends none. */
+  narrative: { ar: string; en: string } | null;
 };
 
 type ApiGrowth = {
   domains: (GrowthDomain & { competencies?: unknown })[];
   recentEvidence: (GrowthEvidence & { result?: unknown; competencyId?: string })[];
   history?: { from: string; to: string; domains: (GrowthWeekDomain & Record<string, unknown>)[] }[];
+  period?: string;
+  narrative?: { ar?: unknown; en?: unknown } | null;
 };
 
-/** The child's Growth Map (GET /api/v1/children/:id/growth). */
-export async function getGrowth(token: string, childId: string): Promise<ApiResult<GrowthMap>> {
+const isPeriod = (value: unknown): value is GrowthPeriod =>
+  GROWTH_PERIODS.includes(value as GrowthPeriod);
+
+/** The API's line about the history, when it has a text in both languages. */
+function toNarrative(value: ApiGrowth["narrative"]): GrowthMap["narrative"] {
+  const ar = typeof value?.ar === "string" ? value.ar.trim() : "";
+  const en = typeof value?.en === "string" ? value.en.trim() : "";
+  return ar && en ? { ar, en } : null;
+}
+
+/** The child's Growth Map with the history of one period (GET /api/v1/children/:id/growth). */
+export async function getGrowth(
+  token: string,
+  childId: string,
+  period: GrowthPeriod = "week",
+): Promise<ApiResult<GrowthMap>> {
   const result = await apiRequest<ApiGrowth>(
-    `/api/v1/children/${encodeURIComponent(childId)}/growth`,
+    `/api/v1/children/${encodeURIComponent(childId)}/growth?period=${period}`,
     { token },
   );
   if (!result.ok) return result;
@@ -98,6 +126,8 @@ export async function getGrowth(token: string, childId: string): Promise<ApiResu
           evidenceCount,
         })),
       })),
+      period: isPeriod(result.data.period) ? result.data.period : "week",
+      narrative: toNarrative(result.data.narrative),
     },
   };
 }
