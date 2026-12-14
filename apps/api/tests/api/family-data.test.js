@@ -23,6 +23,7 @@ import ConsentRecord from "../../src/Models/ConsentRecord.js";
 import DailySummary from "../../src/Models/DailySummary.js";
 import Family from "../../src/Models/Family.js";
 import Notification from "../../src/Models/Notification.js";
+import TeacherNote from "../../src/Models/TeacherNote.js";
 import User from "../../src/Models/User.js";
 import WeeklyInsight from "../../src/Models/WeeklyInsight.js";
 import { CHILD_DATA } from "../../src/privacy/childData.js";
@@ -70,6 +71,13 @@ describe("family data: export and deletion (BE-13)", () => {
       to: "2026-12-05",
       evidenceStatus: "limited",
     });
+    await TeacherNote.collection.insertOne({
+      childId,
+      sessionId: oid(),
+      source: "uncertain_ayah",
+      ayah: 1,
+      comment: `A comment about ${child.id}`,
+    });
     await ConsentRecord.collection.insertOne({ childId, status: "granted" });
     await Notification.collection.insertOne({ userId: oid(parent.userId), childId: null });
 
@@ -109,6 +117,11 @@ describe("family data: export and deletion (BE-13)", () => {
       assert.equal(body.data.AudioRecording.length, 1);
       assert.equal(body.data.WeeklyInsight.length, 1);
       assert.equal(body.data.WeeklyInsight[0].childId, child.id);
+      // The parent may have what a teacher wrote about their child
+      assert.deepEqual(
+        body.data.TeacherNote.map((note) => note.comment),
+        [`A comment about ${child.id}`],
+      );
       assert.equal(body.notifications.length, 1);
 
       for (const secret of [
@@ -168,6 +181,7 @@ describe("family data: export and deletion (BE-13)", () => {
       assert.equal(await Child.countDocuments({ _id: childId }), 0);
       assert.equal(await DailySummary.countDocuments({ childId }), 0);
       assert.equal(await WeeklyInsight.countDocuments({ childId }), 0);
+      assert.equal(await TeacherNote.countDocuments({ childId }), 0);
       assert.equal(await AudioRecording.countDocuments({ childId }), 0);
       assert.equal(await fileExists(storageKey), false);
       assert.equal(await ConsentRecord.countDocuments({ childId }), 1);
@@ -217,6 +231,7 @@ describe("family data: export and deletion (BE-13)", () => {
       assert.equal(await Family.countDocuments({ _id: oid(parent.familyId) }), 0);
       assert.equal(await Child.countDocuments({ familyId: oid(parent.familyId) }), 0);
       assert.equal(await DailySummary.countDocuments({ childId }), 0);
+      assert.equal(await TeacherNote.countDocuments({ childId }), 0);
       assert.equal(await fileExists(storageKey), false);
       assert.equal(await Notification.countDocuments({ userId: oid(parent.userId) }), 0);
       assert.equal(await ConsentRecord.countDocuments({ childId }), 1);
@@ -231,6 +246,7 @@ describe("family data: export and deletion (BE-13)", () => {
       // The other family is untouched
       assert.equal(await Child.countDocuments({ _id: other.childId }), 1);
       assert.equal(await DailySummary.countDocuments({ childId: other.childId }), 1);
+      assert.equal(await TeacherNote.countDocuments({ childId: other.childId }), 1);
       assert.equal(await WeeklyInsight.countDocuments({ childId: other.childId }), 1);
       assert.equal(await fileExists(other.storageKey), true);
     });

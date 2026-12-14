@@ -65,8 +65,9 @@ most one unread notice. The parent's `teacherNotes` switch turns theirs off.
 These were made so the work could go on. Mohammad can change any of them.
 
 1. **Voice follows the rules of recitations:** encrypted, deleted after `AUDIO_RETENTION_DAYS`, and
-   at once when consent is withdrawn. That setting is 0 until Mohammad decides it, so **voice answers
-   503 until then**. Text works now.
+   at once when consent is withdrawn. That setting stays at 0, because children's recordings are
+   never saved (Mohammad, 2026-12-14). So **voice answers 503**, and text works. Whether the voice of
+   a parent or a teacher may be kept is still open: it would need a setting of its own.
 2. **The parent answers, not the child.** A child writing to an adult needs its own decision.
 3. **A message cannot be edited or deleted,** so both sides can trust what was said. It goes with the
    child's data, and it is in the family's export.

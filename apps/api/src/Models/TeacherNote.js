@@ -1,10 +1,16 @@
 import mongoose from "mongoose";
-import { NOTE_DECISIONS, NOTE_SOURCES, TEACHER_ERROR_CODES } from "../notes/noteRules.js";
+import {
+  NOTE_DECISIONS,
+  NOTE_SOURCES,
+  TEACHER_COMMENT_MAX,
+  TEACHER_ERROR_CODES,
+} from "../notes/noteRules.js";
 
 // Something a teacher checks after a Quran session (BE-10, FR-QUR-006; the CRS "TeacherReview"):
 // an ayah the model was not sure about, a session that ran out of time, or an accepted ayah from
 // the review sample. Made by src/notes/sessionNotes.js; a teacher decides and closes it.
-// Codes and numbers only: no audio, transcript or free text.
+// No audio and no transcript. The only free text is the teacher's comment: it is about a child, so it
+// never goes to the audit log, a notification or the training export.
 const teacherNoteSchema = new mongoose.Schema(
   {
     familyId: {
@@ -57,6 +63,8 @@ const teacherNoteSchema = new mongoose.Schema(
         { _id: false },
       ),
     ],
+    // What the teacher wrote for the parent, saved once with the decision. null when they wrote nothing.
+    comment: { type: String, trim: true, maxlength: TEACHER_COMMENT_MAX, default: null },
     decidedBy: { type: mongoose.Schema.Types.ObjectId, ref: "User", default: null },
     decidedAt: { type: Date, default: null },
   },

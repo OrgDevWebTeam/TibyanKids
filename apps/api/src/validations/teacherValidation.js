@@ -8,6 +8,7 @@ import {
   MAX_TEACHER_ERRORS,
   NOTE_DECISIONS,
   NOTE_SOURCES,
+  TEACHER_COMMENT_MAX,
   TEACHER_ERROR_CODES,
 } from "../notes/noteRules.js";
 import { AGE_BANDS, LANGUAGES, USER_NAME_MAX_LENGTH } from "../constants/index.js";
@@ -91,6 +92,11 @@ export const noteDecisionSchema = z
         { error: "Errors must be a list" },
       )
       .max(MAX_TEACHER_ERRORS, `At most ${MAX_TEACHER_ERRORS} errors`)
+      .optional(),
+    // For the parent to read. An empty box is the same as no comment.
+    comment: text("Comment")
+      .trim()
+      .max(TEACHER_COMMENT_MAX, `Comment must be at most ${TEACHER_COMMENT_MAX} characters`)
       .optional(),
   })
   .strict();

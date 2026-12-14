@@ -1,7 +1,7 @@
 # Audio Storage: Design, Threat Review and Backups (SEC-003, SEC-006, NFR-BACKUP001)
 
 Date: 2026-12-02
-Status: built and tested, **off by default**. Nothing is stored until `AUDIO_RETENTION_DAYS` is set above 0, which waits for the PM's decisions below. Purpose, retention class and deletion pathway are in `audio-retention.md`.
+Status: built and tested, **off by default**. It stays off: the PM decided on 2026-12-14 that children's recordings are not saved, so `AUDIO_RETENTION_DAYS` stays at 0. Purpose, retention class and deletion pathway are in `audio-retention.md`.
 
 ## What is stored
 
@@ -115,14 +115,13 @@ The script only reads, and prints counts, never names (`tests/data/check-recordi
 
 - **Not tried against a real R2 bucket** or in a real browser. `tests/utils/s3ObjectStore.test.js` has a part that runs against a test bucket when `TEST_S3_BUCKET` is set. iPhones and iPads may need the audio in parts (range requests), which `GET /recordings` does not support: the web app should download it first and then play it.
 - **The key cannot be rotated** (S-19). A new key makes every older recording unreadable. Until rotation is built, change the key only by turning storing off and waiting until the old recordings expire.
-- **Teacher listening is off by default.** With `TEACHER_RECORDING_ACCESS=on`, a teacher assigned to the child now can get a link from one of their session notes (`POST /teacher/notes/:noteId/recording-link`) to decide it (FR-QUR-006). It stays off until the PM decides who may listen (`audio-retention.md`, open question 2).
+- **Teacher listening is off by default.** With `TEACHER_RECORDING_ACCESS=on`, a teacher assigned to the child now can get a link from one of their session notes (`POST /teacher/notes/:noteId/recording-link`) to decide it (FR-QUR-006). It stays off: with nothing saved there is nothing to hear (`audio-retention.md`).
 - **Size and checksum.** Each recording keeps its size (`bytes`) and the SHA-256 of the audio (`sha256`). On listening the audio is checked against it: a recording that does not match is not sent (404) and an error is logged.
 - **The web app** does not use these routes yet.
 
 ## Open questions for the product manager
 
-1. **How many days** is a recording kept (OD-04), and is that the same for every purpose?
-2. **Who may listen:** only the parent, or also an assigned teacher?
-3. **Separate consent:** does storing a child's voice need its own permission, separate from the general consent?
+Questions 1 to 3 (how many days, who may listen, separate consent) were answered on 2026-12-14: children's recordings are not saved. The next two matter only if that changes.
+
 4. **Cloudflare R2:** is it confirmed, in which jurisdiction (EU?), and who creates the bucket and the token?
 5. **NFR-BACKUP001:** what does it require exactly (how often, how long backups are kept, how fast a restore must be)?

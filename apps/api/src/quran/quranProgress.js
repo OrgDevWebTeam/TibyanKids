@@ -46,6 +46,32 @@ export function surahsView(attempts, waitingNotes) {
   });
 }
 
+const MAX_WAITING = 20;
+
+/**
+ * The recitations a teacher has not decided yet, the newest first. The parent learns why each one
+ * waits, but not which mistakes the AI suspects: nobody has confirmed them.
+ */
+export function waitingView(waitingNotes, attempts) {
+  const byId = new Map(attempts.map((attempt) => [String(attempt._id), attempt]));
+  return waitingNotes
+    .map((note) => {
+      const attempt = byId.get(String(note.attemptId));
+      return {
+        attemptId: note.attemptId,
+        surah: note.surah,
+        name: surahName(note.surah),
+        ayah: note.ayah,
+        recordedAt: attempt?.createdAt ?? note.createdAt,
+        // The AI service was down or failed, or it listened and was not sure
+        reason: attempt?.aiFailure ? "not_checked" : "ai_unsure",
+        status: "waiting",
+      };
+    })
+    .sort((a, b) => b.recordedAt - a.recordedAt)
+    .slice(0, MAX_WAITING);
+}
+
 /**
  * The surah and ayah the child is on: the last session says it, or the last attempt when it was made
  * after that session. null for a child who has not started.
@@ -64,8 +90,27 @@ export function currentPlace(session, attempt) {
   return session ? { surah: session.surah, ayah: session.currentAyah } : null;
 }
 
+/** What teachers decided, who they are and what they wrote for the parent. */
+export function reviewsView(reviews, teachers) {
+  const byId = new Map(teachers.map((teacher) => [String(teacher._id), teacher]));
+  return reviews.map((note) => {
+    const teacher = byId.get(String(note.decidedBy));
+    return {
+      surah: note.surah,
+      name: surahName(note.surah),
+      ayah: note.ayah,
+      decision: note.decision,
+      errors: (note.errors ?? []).map(({ wordIndex, code }) => ({ wordIndex, code })),
+      comment: note.comment ?? null,
+      // null when the account no longer exists. The review stays.
+      teacher: teacher ? { id: teacher._id, name: teacher.name ?? null } : null,
+      reviewedAt: note.decidedAt,
+    };
+  });
+}
+
 /** The whole answer. `attempts` without the ones a teacher could not judge (poor_audio). */
-export function progressView({ attempts, session, waitingNotes, reviews }) {
+export function progressView({ attempts, session, waitingNotes, reviews, teachers }) {
   const surahs = surahsView(attempts, waitingNotes);
   const latest = attempts.reduce(
     (last, attempt) => (!last || attempt.createdAt > last.createdAt ? attempt : last),
@@ -87,14 +132,8 @@ export function progressView({ attempts, session, waitingNotes, reviews }) {
       : null,
     surahsMemorized: surahs.filter((item) => item.status === "memorized").length,
     waitingForTeacher: waitingNotes.length,
+    waiting: waitingView(waitingNotes, attempts),
     surahs,
-    reviews: reviews.map((note) => ({
-      surah: note.surah,
-      name: surahName(note.surah),
-      ayah: note.ayah,
-      decision: note.decision,
-      errors: (note.errors ?? []).map(({ wordIndex, code }) => ({ wordIndex, code })),
-      reviewedAt: note.decidedAt,
-    })),
+    reviews: reviewsView(reviews, teachers),
   };
 }

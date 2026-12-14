@@ -16,6 +16,9 @@ export const NOTE_DECISIONS = ["correct", "needs_practice", "poor_audio", "noted
 export const TEACHER_ERROR_CODES = AI_ERROR_CODES.filter((code) => !code.startsWith("ERR_TECH_"));
 export const MAX_TEACHER_ERRORS = 20;
 
+// What a teacher can write to the parent with a decision (FR-QUR-006)
+export const TEACHER_COMMENT_MAX = 500;
+
 /** The decisions a teacher can give a note of this source. */
 export const decisionsFor = (source) =>
   source === "incomplete_session" ? ["noted"] : ["correct", "needs_practice", "poor_audio"];
