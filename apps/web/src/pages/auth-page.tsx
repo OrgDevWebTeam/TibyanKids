@@ -31,6 +31,7 @@ import {
   POLICY_VERSION,
 } from "@/features/auth/auth-rules";
 import { countryOptions } from "@/features/auth/countries";
+import { markNewAccount } from "@/features/consent/new-account";
 import { type GreetingKind, playGreeting, stopGreeting } from "@/features/auth/greeting";
 import { type GuideLine, type GuidePose, GuideScene } from "@/features/auth/guide-scene";
 import {
@@ -1218,9 +1219,11 @@ export function Component() {
     setView("signup-code");
   }
 
-  // The code was right: now the account is signed in, and remembered as the parent chose.
+  // The code was right: now the account is signed in, and remembered as the parent chose. It is
+  // new, so the dashboard asks for the family's consent once.
   function handleVerified(button: HTMLElement | null) {
     if (!pending) return;
+    markNewAccount(pending.signedIn.account.userId);
     const name = keepSignedIn(pending.signedIn, pending.email, isSignup || remember);
     celebrate(group, name, button);
   }

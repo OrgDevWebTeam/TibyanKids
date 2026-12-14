@@ -43,7 +43,11 @@ const INSIGHT = {
 /** The parent's API, with two children and their photos; it keeps what was changed. */
 async function mockParent(
   page: Page,
-  { deleteStatus = 200, withPhoto = false, consent = "granted" as "granted" | "withdrawn" } = {},
+  {
+    deleteStatus = 200,
+    withPhoto = false,
+    consent = "granted" as "granted" | "withdrawn" | "none",
+  } = {},
 ) {
   const calls = {
     deleted: [] as unknown[],
@@ -78,7 +82,10 @@ async function mockParent(
     }
     if (path === "/api/v1/children") return ok({ children: kids });
     if (path.startsWith("/api/v1/consents/"))
-      return ok({ consents: [{ status: consent, createdAt: "2026-11-01T09:00:00.000Z" }] });
+      return ok({
+        consents:
+          consent === "none" ? [] : [{ status: consent, createdAt: "2026-11-01T09:00:00.000Z" }],
+      });
 
     const [, id = "", rest = ""] = /^\/api\/v1\/children\/(\w+)(\/.*)?$/.exec(path) ?? [];
     if (rest === "/insights/weekly") return ok({ insight: INSIGHT });
@@ -409,4 +416,18 @@ test("an unknown child in the address opens the youngest", async ({ page }) => {
   await page.goto("/en/dashboard?child=c00000000000000000000099");
   await expect(page).toHaveURL(new RegExp(`/en/dashboard\\?child=${LAYLA.id}$`));
   await expect(page.getByRole("region", { name: "Layla" })).toBeVisible();
+});
+
+test("a family that has not chosen is not asked again, and can choose from its profile", async ({
+  page,
+}) => {
+  await mockParent(page, { consent: "none" });
+  await openDashboard(page);
+  await expect(page.getByRole("region", { name: "Layla" })).toBeVisible();
+  const choice = page.getByRole("dialog", { name: "Welcome! One choice before you start" });
+  await expect(choice).toHaveCount(0);
+
+  await page.getByRole("complementary").getByRole("link", { name: "Parent profile" }).click();
+  await page.getByRole("button", { name: "Review and accept" }).click();
+  await expect(choice).toBeVisible();
 });

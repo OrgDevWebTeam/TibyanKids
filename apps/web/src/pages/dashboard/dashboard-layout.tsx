@@ -16,6 +16,7 @@ import { LoadFailed } from "@/components/load-failed";
 import { childPicture } from "@/features/children/avatars";
 import { useChildPhotos } from "@/features/children/child-photos";
 import { type ChildDetails, listChildDetails } from "@/features/children/children-api";
+import { forgetNewAccount, isNewAccount } from "@/features/consent/new-account";
 import { useFamilyConsent } from "@/features/consent/use-family-consent";
 import {
   type ParentNotification,
@@ -45,9 +46,10 @@ import { type DashboardContext } from "./dashboard-context";
 
 // The parent dashboard's frame (Figma "Parent Dashboard"): top bar, the children in the sidebar,
 // then the page. Its pages get the children, the chosen child and the family's consent through the
-// outlet context. The chosen child's id is in the address (`?child=`). Until the parent chooses,
-// the consent pop-up ("tibyan v2", section 15) covers the page, except the privacy policy opened
-// from it, whose Back returns to it.
+// outlet context. The chosen child's id is in the address (`?child=`). On the first visit after
+// the account is created, the consent pop-up ("tibyan v2", section 15) covers the page until the
+// parent chooses, except the privacy policy opened from it, whose Back returns to it. Later it
+// opens only from "Review and accept" (Osama, 14/12).
 
 /** The frame's pages that are about the family, not a child. */
 const FAMILY_PAGES = ["/dashboard/add-child", "/dashboard/parent-profile", "/dashboard/privacy"];
@@ -129,7 +131,9 @@ export function Component() {
   const fromChoice = (state as { fromChoice?: boolean } | null)?.fromChoice === true;
   const unanswered =
     consent.state.status === "ready" && consent.state.choice.state === "unanswered";
-  const choosing = (unanswered || reviewing) && !(reading && fromChoice);
+  // Only a new account is asked without pressing "Review and accept".
+  const newAccount = session.status === "signed-in" && isNewAccount(session.account.userId);
+  const choosing = ((unanswered && newAccount) || reviewing) && !(reading && fromChoice);
 
   // The address always names the chosen child, so a reload or a copied link opens on them.
   const childrenRead = data.children.ok;
@@ -261,11 +265,15 @@ export function Component() {
         open={choosing}
         onAccept={async () => {
           const result = await consent.accept();
-          if (result.ok) setReviewing(false);
+          if (result.ok) {
+            forgetNewAccount();
+            setReviewing(false);
+          }
           return result;
         }}
         onReject={() => {
           consent.reject();
+          forgetNewAccount();
           setReviewing(false);
         }}
       />

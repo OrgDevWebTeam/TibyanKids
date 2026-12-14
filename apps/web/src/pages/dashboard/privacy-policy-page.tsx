@@ -88,7 +88,8 @@ function ConsentBar() {
   const { consent, reviewChoice } = useDashboard();
   const [withdrawing, setWithdrawing] = useState(false);
   const { state } = consent;
-  if (state.status !== "ready" || state.choice.state === "unanswered") return null;
+  // Not answered yet counts as not accepted (the pop-up opens by itself only for a new account).
+  if (state.status !== "ready") return null;
 
   const view: ConsentView =
     state.choice.state === "accepted"

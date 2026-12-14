@@ -156,10 +156,8 @@ function ConsentCard() {
 
   if (state.status === "loading") return <Skeleton className="h-[557px] w-full rounded-card" />;
   if (state.status === "failed") return <LoadFailed />;
-  // Unanswered, the pop-up is open over the page; the card waits for the choice.
-  if (state.choice.state === "unanswered")
-    return <Skeleton className="h-[557px] w-full rounded-card" />;
-
+  // Not answered yet counts as not accepted: the pop-up opens by itself only for a new account, so
+  // the card offers "Review and accept".
   const view: ConsentView =
     state.choice.state === "accepted"
       ? { accepted: true, ...(state.choice.since ? { since: state.choice.since } : {}) }
