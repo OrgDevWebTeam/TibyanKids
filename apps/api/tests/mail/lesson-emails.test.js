@@ -55,11 +55,13 @@ describe("the email after a booking", () => {
 
 describe("the email before a lesson", () => {
   const meetingUrl = "https://meet.google.com/abc-defg-hij";
+  // What is written after these words, to the end of the line
+  const after = (text, words) => text.split(`${words}: `)[1]?.split("\n")[0];
 
   it("has the link on the button, and not where a locked phone shows it", () => {
     const { subject, text, html } = lessonStartingEmail({ ...lesson, meetingUrl });
-    assert.match(text, new RegExp(`Join the session: ${meetingUrl}`));
-    assert.match(text, new RegExp(`انضم إلى الجلسة: ${meetingUrl}`));
+    assert.equal(after(text, "Join the session"), meetingUrl);
+    assert.equal(after(text, "انضم إلى الجلسة"), meetingUrl);
     assert.ok(!subject.includes("meet.google"));
     assert.ok(!html.slice(0, html.indexOf("<table")).includes("meet.google"));
     // The sessions page is not offered beside it

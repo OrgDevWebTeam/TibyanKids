@@ -339,7 +339,8 @@ describe("lesson rooms (BE-09)", () => {
         await saveLink(booking.id, LINK);
         await sendLessonReminders(at("09:54:30"));
         assert.equal(emails().length, 1);
-        assert.ok(emails()[0].email.text.includes(LINK));
+        const [, rest] = emails()[0].email.text.split("Join the session: ");
+        assert.equal(rest?.split("\n")[0], LINK);
       });
 
       it("goes without a link 5 minutes before, and not again when the link comes", async () => {
