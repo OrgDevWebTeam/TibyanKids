@@ -28,6 +28,7 @@ import {
   publishContent,
   createContentVersion,
   listContentVersions,
+  archiveContent,
 } from "../controllers/contentController.js";
 import { reportContentSchema, decideReportSchema } from "../validations/reportValidation.js";
 import {
@@ -37,6 +38,10 @@ import {
 } from "../controllers/contentReportController.js";
 import { REVIEWER_ROLES } from "../content/reviewRules.js";
 import { apiLimiter } from "../middlewares/rateLimiter.js";
+
+import contentMediaUpload from "../middlewares/contentMediaUpload.js";
+import { uploadContentMedia, getContentMedia } from "../controllers/contentMediaController.js";
+import { uploadLimiter } from "../middlewares/rateLimiter.js";
 
 const router = Router();
 router.use(apiLimiter);
@@ -73,6 +78,7 @@ router.put("/weekly-value", staff, validate(weeklyValueSchema), setAdminWeeklyVa
 router.get("/:id/problems", staffAndReviewers, getContentProblems);
 router.get("/:id/history", staffAndReviewers, listContentHistory);
 router.get("/:id/versions", staffAndReviewers, listContentVersions);
+router.get("/:id/media", familyWhenAskingForAChild, getContentMedia);
 router.get("/:id", familyWhenAskingForAChild, getContent);
 
 router.post("/", staff, validate(createContentSchema), createContent);
@@ -83,5 +89,7 @@ router.patch("/:id/approve", reviewers, approveContent);
 router.patch("/:id/reject", reviewers, validate(rejectContentSchema), rejectContent);
 router.patch("/:id/publish", staff, publishContent);
 router.post("/:id/new-version", staff, createContentVersion);
+router.delete("/:id", staff, archiveContent);
+router.put("/:id/media", staff, uploadLimiter, contentMediaUpload, uploadContentMedia);
 
 export default router;

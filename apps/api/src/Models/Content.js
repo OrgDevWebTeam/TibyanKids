@@ -1,4 +1,5 @@
 import mongoose from "mongoose";
+import { contentMaterialSchema } from "../validations/contentMaterialValidation.js";
 import { AGE_BANDS, DOMAINS, LANGUAGES } from "../constants/index.js";
 import {
   alwaysNeedsReview,
@@ -49,6 +50,14 @@ const contentSchema = new mongoose.Schema(
     },
 
     description: { type: String, trim: true },
+    material: {
+      type: mongoose.Schema.Types.Mixed,
+      default: undefined,
+      validate: {
+        validator: (value) => value === undefined || contentMaterialSchema.safeParse(value).success,
+        message: "Invalid content material",
+      },
+    },
 
     ageBand: { type: String, enum: AGE_BANDS, required: true },
 
