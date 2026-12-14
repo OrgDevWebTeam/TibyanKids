@@ -13,6 +13,8 @@ export const NOTIFICATION_TYPES = [
   "content_approved",
   "content_published",
   "content_reported",
+  // For the reviewer chosen for it
+  "content_review_requested",
 ];
 // A message in a user's inbox in the app (BE-11). Only its recipient can read it.
 const notificationSchema = new mongoose.Schema(
@@ -55,7 +57,7 @@ const notificationSchema = new mongoose.Schema(
     // For a message: the teacher of the conversation, which is about childId
     teacherId: { type: mongoose.Schema.Types.ObjectId, ref: "User", immutable: true },
 
-    // For the author of content: the content it is about
+    // For the author or the reviewer of content: the content it is about
     contentId: { type: mongoose.Schema.Types.ObjectId, ref: "Content", immutable: true },
 
     // For lesson_starting: which lesson on which day, so each person is reminded once

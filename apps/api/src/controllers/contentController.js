@@ -5,7 +5,7 @@ import Content from "../Models/Content.js";
 import User from "../Models/User.js";
 import { eligibleForChild } from "../tasks/contentLinking.js";
 import { CONTENT_HISTORY_ACTIONS, historyView } from "../content/contentHistory.js";
-import { tellAuthor } from "../content/contentNotices.js";
+import { tellAuthor, tellReviewer } from "../content/contentNotices.js";
 import { contentProblems } from "../content/contentProblems.js";
 import { REVIEWER_ROLES } from "../content/reviewRules.js";
 import { invalidInput } from "../middlewares/validate.js";
@@ -405,6 +405,7 @@ export async function submitForReview(req, res) {
       target: { type: "Content", id: found._id },
       session,
     });
+    await tellReviewer({ content: found, actorId: req.user._id, session });
     return found;
   });
 
@@ -448,6 +449,7 @@ export async function assignReviewer(req, res) {
       }
     }
 
+    const isNewReviewer = !found.assignedReviewer?.equals(reviewerId);
     found.assignedReviewer = reviewerId ?? undefined;
     // Not an edit of the content: "saved 2 minutes ago" must not change
     await found.save({ session, timestamps: false });
@@ -458,6 +460,10 @@ export async function assignReviewer(req, res) {
       target: { type: "Content", id: found._id },
       session,
     });
+    // Before it is submitted there is nothing to review yet: submitting tells them
+    if (found.status === "in_review" && isNewReviewer) {
+      await tellReviewer({ content: found, actorId: req.user._id, session });
+    }
     return found;
   });
 

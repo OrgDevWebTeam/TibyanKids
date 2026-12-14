@@ -1,4 +1,4 @@
-# Content review contract (v1.2)
+# Content review contract (v1.3)
 
 - Owners: Mousa (the API), Osama (the screens), Ola (the design).
 - Status: Qussai agreed to the `approved` and `rejected` statuses on 2026-12-13. `rejection`,
@@ -73,6 +73,12 @@ They come from `GET /notifications` like all the others, with the `contentId` to
 | `content_approved`  | a reviewer approved it    | "Honesty challenge" was approved and is ready to publish |
 | `content_published` | someone else published it | "Honesty challenge" is live                              |
 | `content_reported`  | someone reported it       | New report on "Honesty challenge"                        |
+
+## The reviewer's notification
+
+`content_review_requested` ("Honesty challenge" is waiting for your review) is for the chosen
+reviewer, with the `contentId` too. They get it each time the content is submitted, and when they
+are chosen while it is already in review. With no chosen reviewer, nobody gets it.
 
 ## What stops it
 

@@ -147,6 +147,50 @@ describe("the chosen reviewer, and what the author is told", () => {
     });
   });
 
+  describe("the chosen reviewer", () => {
+    const requests = async (contentId, user) =>
+      (await inbox(contentId, user)).map((notice) => [notice.type, notice.title.en]);
+    const WAITING = ["content_review_requested", '"Honesty challenge" is waiting for your review'];
+
+    it("is told each time the content is sent to review, and not before", async () => {
+      const { _id } = await create();
+      await ok(choose(_id, reviewer.id));
+      assert.deepEqual(await requests(_id, reviewer), []);
+
+      await ok(act(_id, "submit-review", author));
+      assert.deepEqual(await requests(_id, reviewer), [WAITING]);
+      const [notice] = await inbox(_id, reviewer);
+      assert.match(notice.title.ar, /بانتظار مراجعتك/);
+
+      await ok(act(_id, "reject", reviewer, { notes: ["Shorten it"] }));
+      await ok(act(_id, "submit-review", author));
+      assert.deepEqual(await requests(_id, reviewer), [WAITING, WAITING]);
+      assert.deepEqual(await requests(_id, secondReviewer), []);
+    });
+
+    it("is told when chosen during the review, only once", async () => {
+      const { _id } = await create();
+      await ok(act(_id, "submit-review", author));
+      await ok(choose(_id, secondReviewer.id));
+      await ok(choose(_id, secondReviewer.id));
+      await ok(choose(_id, null));
+      assert.deepEqual(await requests(_id, secondReviewer), [WAITING]);
+      assert.deepEqual(await requests(_id, reviewer), []);
+    });
+
+    it("is not told when they chose themselves, or when the content is not ready", async () => {
+      const { _id } = await create();
+      await ok(act(_id, "submit-review", author));
+      await ok(choose(_id, platformAdmin.id, platformAdmin));
+      assert.deepEqual(await requests(_id, platformAdmin), []);
+
+      const unfinished = await create({ competencies: [] });
+      await ok(choose(unfinished._id, reviewer.id));
+      assert.equal((await act(unfinished._id, "submit-review", author)).status, 409);
+      assert.deepEqual(await requests(unfinished._id, reviewer), []);
+    });
+  });
+
   describe("the author", () => {
     it("is told when changes are requested, when it is approved and when it is live", async () => {
       const { _id } = await create();

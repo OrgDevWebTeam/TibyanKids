@@ -1,6 +1,7 @@
-// Tells the author of a piece of content what happened to it: approved, sent back, published or
-// reported. Each notice is one sentence and the content's id. The details (the reviewer's notes, the
-// report) are read from the content, so nothing private is copied into the inbox.
+// Tells the author of a piece of content what happened to it (approved, sent back, published or
+// reported), and the chosen reviewer that it waits for them. Each notice is one sentence and the
+// content's id. The details (the reviewer's notes, the report) are read from the content, so nothing
+// private is copied into the inbox.
 import Notification from "../Models/Notification.js";
 
 // A content title can be 200 characters, as long as a whole notification
@@ -24,16 +25,19 @@ const SENTENCES = {
     en: `New report on "${title}"`,
     ar: `بلاغ جديد على "${title}"`,
   }),
+  content_review_requested: (title) => ({
+    en: `"${title}" is waiting for your review`,
+    ar: `"${title}" بانتظار مراجعتك`,
+  }),
 };
 
-/** One notice for the author, saved with the change itself. Nobody is told what they did themselves. */
-export async function tellAuthor({ content, type, actorId, details, session }) {
-  // Content imported without an author has nobody to tell. That must never stop a report.
-  if (!content.createdBy || content.createdBy.equals(actorId)) return;
+// One notice, saved with the change itself. Nobody is told what they did themselves.
+async function tell({ userId, content, type, actorId, details, session }) {
+  if (!userId || userId.equals(actorId)) return;
   await Notification.create(
     [
       {
-        userId: content.createdBy,
+        userId,
         type,
         contentId: content._id,
         title: SENTENCES[type](shorten(content.title), details ?? {}),
@@ -42,3 +46,16 @@ export async function tellAuthor({ content, type, actorId, details, session }) {
     { session },
   );
 }
+
+/** Content imported without an author has nobody to tell. That must never stop a report. */
+export const tellAuthor = (notice) => tell({ ...notice, userId: notice.content.createdBy });
+
+/** The chosen reviewer, once the content is in review. With nobody chosen, nobody is told. */
+export const tellReviewer = ({ content, actorId, session }) =>
+  tell({
+    userId: content.assignedReviewer,
+    content,
+    type: "content_review_requested",
+    actorId,
+    session,
+  });
