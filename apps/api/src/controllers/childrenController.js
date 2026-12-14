@@ -1,3 +1,4 @@
+import { journeyWeeks } from "../summaries/journeyWeek.js";
 import Child from "../Models/Child.js";
 import { findMyChild } from "../utils/findMyChild.js";
 import { discardChildPhoto } from "../utils/childPhotos.js";
@@ -25,10 +26,14 @@ export async function listChildren(req, res) {
     .select("+photoKey")
     .sort({ createdAt: -1 });
 
+  const weeks = await journeyWeeks(children);
   res.status(200).json({
     status: "success",
     count: children.length,
-    children,
+    children: children.map((child) => ({
+      ...child.toJSON(),
+      journeyWeek: weeks.get(String(child._id)),
+    })),
   });
 }
 
@@ -39,7 +44,11 @@ export async function getChild(req, res) {
     return res.status(404).json({ status: "fail", message: "Child not found" });
   }
 
-  res.status(200).json({ status: "success", child });
+  const weeks = await journeyWeeks([child]);
+  res.status(200).json({
+    status: "success",
+    child: { ...child.toJSON(), journeyWeek: weeks.get(String(child._id)) },
+  });
 }
 
 export async function updateChild(req, res) {

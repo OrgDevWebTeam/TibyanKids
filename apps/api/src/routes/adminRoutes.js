@@ -11,6 +11,7 @@ import {
 } from "../controllers/teacherAssignmentController.js";
 import { createAssignmentSchema } from "../validations/teacherValidation.js";
 import { getAiStats } from "../controllers/aiStatsController.js";
+import { listAdminObservations } from "../controllers/adminObservationController.js";
 
 const router = Router();
 router.use(apiLimiter);
@@ -19,6 +20,7 @@ router.use(apiLimiter);
 router.use(authenticate, authorize("platform_admin"));
 
 router.get("/ai-stats", getAiStats);
+router.get("/observations", listAdminObservations);
 
 // Read-only: there is no route that creates, changes or deletes an audit event.
 router.get("/audit-events", listAuditEvents);
