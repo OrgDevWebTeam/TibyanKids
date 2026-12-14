@@ -1118,7 +1118,32 @@
       "female": "When {name} memorizes a surah and her teacher confirms it, it will show up here.",
       "male": "When {name} memorizes a surah and his teacher confirms it, it will show up here."
     },
-    "loadFailed": "We could not load the Quran progress."
+    "loadFailed": "We could not load the Quran progress.",
+    "teacherReviewsNamed": "If needed: {name} reviews",
+    "ayahToday": "Ayah {ayah} · today",
+    "ayahYesterday": "Ayah {ayah} · recorded yesterday",
+    "ayahOn": "Ayah {ayah} · recorded {date}",
+    "unsureAbout": "AI unsure about {about} → sent to the teacher",
+    "unsure": "AI unsure → sent to the teacher",
+    "notChecked": "AI check was off → sent to the teacher",
+    "withTeacher": "With teacher",
+    "polish": {
+      "one": "A few letters to polish — {count} more try",
+      "two": "A few letters to polish — {count} more tries",
+      "few": "A few letters to polish — {count} more tries",
+      "many": "A few letters to polish — {count} more tries",
+      "other": "A few letters to polish — {count} more tries"
+    },
+    "practiseMore": "Practise more",
+    "play": "Play the recording of ayah {ayah}",
+    "noRecording": "Recordings are not kept yet",
+    "reviewed": "Reviewed ayah {ayah} · {ago}",
+    "teacher": "The teacher",
+    "noReview": "No review yet",
+    "noReviewBody": "When the teacher reviews a recitation, their note shows here.",
+    "noVoice": "No voice note yet",
+    "notStarted": "Your child has not started the Quran journey yet.",
+    "notStartedHint": "Every journey begins with one ayah."
   },
   "weekly": {
     "title": "Weekly report",

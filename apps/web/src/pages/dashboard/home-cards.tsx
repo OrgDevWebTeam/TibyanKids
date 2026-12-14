@@ -163,7 +163,7 @@ function useLatestMessage(childId: string) {
  * The parent's one reply to the message (PD/Session card's Reply composer, Ola 14/12): "Reply"
  * opens it in the card; once sent, the card shows "Your reply" and no box again.
  */
-function ReplyComposer({
+export function ReplyComposer({
   childId,
   teacherId,
   name,
@@ -256,7 +256,7 @@ function ReplyComposer({
 const REPLY_LIMIT = 1000;
 
 /** "Your reply" with when it was sent, the reply, and that each note takes one reply. */
-function SentReply({ reply }: { reply: TeacherMessage }) {
+export function SentReply({ reply }: { reply: TeacherMessage }) {
   const { dict, locale } = useI18n();
   const t = dict.dashboard.teacherCard;
   // "Mon 14 Dec, 8:30 AM" / "الاثنين 14 ديسمبر، 8:30 ص", as the design writes it.
@@ -342,7 +342,7 @@ export function TeacherMessageCard({ childId }: { childId: string }) {
 }
 
 // The voice's bars: drawn, not measured.
-const BARS = [10, 18, 8, 22, 14, 26, 12, 20, 9, 24, 16, 11, 22, 8, 18, 13, 24, 10, 16, 8];
+export const BARS = [10, 18, 8, 22, 14, 26, 12, 20, 9, 24, 16, 11, 22, 8, 18, 13, 24, 10, 16, 8];
 
 const clock = (seconds: number) =>
   `${Math.floor(seconds / 60)}:${String(Math.floor(seconds % 60)).padStart(2, "0")}`;

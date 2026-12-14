@@ -2,6 +2,7 @@ import blueUrl from "@/assets/dashboard/planet-blue.webp";
 import coralUrl from "@/assets/dashboard/planet-coral.webp";
 import greenUrl from "@/assets/dashboard/planet-green.webp";
 import lilacUrl from "@/assets/dashboard/planet-lilac.webp";
+import moonUrl from "@/assets/dashboard/planet-moon.webp";
 import roseUrl from "@/assets/dashboard/planet-rose.webp";
 import saturnUrl from "@/assets/dashboard/planet-saturn.webp";
 import violetUrl from "@/assets/dashboard/planet-violet.webp";
@@ -117,10 +118,20 @@ const PLANETS: Record<PlanetPage, Planet[]> = {
     },
     { src: coralUrl, size: 150, className: PHONE_TOP, turn: "[--spin:110s]" },
   ],
-  // Section 5, Quran Progress: saturn on desktop, at the top past the far edge. Its phone frames
-  // were not checked for a planet, so phones have none for now.
+  // Section 5, Quran Progress (checked 15/12): violet on desktop, at the top past the far edge
+  // (`decor/planet · violet`, 260px); lilac on phones by the child's name (`decor/planet · crater`,
+  // 150px; the saturn lies outside the frame). And the grey moon at the bottom by the sidebar
+  // (`decor/planet · moon`, 320×334, its moon.png from the file at 2x): 148px in, 120px of it above
+  // the frame's bottom edge.
   quran: [
-    { src: saturnUrl, size: 260, className: DESKTOP_TOP, turn: "[--spin:130s] [--turn:reverse]" },
+    { src: violetUrl, size: 260, className: DESKTOP_TOP, turn: "[--spin:120s] [--turn:reverse]" },
+    {
+      src: moonUrl,
+      size: 320,
+      className: "start-37 -bottom-53.5 hidden h-83.5 w-80 lg:block",
+      turn: "[--spin:120s]",
+    },
+    { src: lilacUrl, size: 150, className: PHONE_TOP, turn: "[--spin:110s]" },
   ],
   // Section 4, Weekly Reports: saturn on desktop (by To) and on phones (by the child's name), at the
   // top past the far edge.

@@ -30,11 +30,37 @@ const surahs = (statuses: Record<keyof typeof names, Status>) =>
     status: statuses[surah],
   }));
 
+const TEACHER = { id: "t00000000000000000000001", name: "Maryam" };
+const HOUR = 60 * 60 * 1000;
+// Recorded today and yesterday, from the test's own clock.
+const today = new Date().toISOString();
+const yesterday = new Date(Date.now() - 24 * HOUR).toISOString();
+
 /** Part of the way: two surahs memorized, on Al-Ikhlas ayah 3, two recordings waiting. */
 const ON_THE_WAY = {
   current: { surah: 112, name: names[112], ayah: 3, ayat: 4, ayatMemorized: 2, percent: 50 },
   surahsMemorized: 2,
   waitingForTeacher: 2,
+  waiting: [
+    {
+      attemptId: "a1",
+      surah: 112,
+      name: names[112],
+      ayah: 4,
+      recordedAt: yesterday,
+      reason: "ai_unsure",
+      status: "waiting",
+    },
+    {
+      attemptId: "a2",
+      surah: 112,
+      name: names[112],
+      ayah: 3,
+      recordedAt: today,
+      reason: "not_checked",
+      status: "waiting",
+    },
+  ],
   surahs: surahs({
     1: "not_started",
     108: "memorized",
@@ -42,7 +68,18 @@ const ON_THE_WAY = {
     113: "not_started",
     114: "memorized",
   }),
-  reviews: [],
+  reviews: [
+    {
+      surah: 112,
+      name: names[112],
+      ayah: 2,
+      decision: "needs_practice",
+      errors: [],
+      comment: "Clear and confident. Hold the long vowel for two counts.",
+      teacher: TEACHER,
+      reviewedAt: new Date(Date.now() - 2 * HOUR).toISOString(),
+    },
+  ],
 };
 
 /** Started, nothing memorized yet. */
@@ -91,6 +128,15 @@ async function mockParent(page: Page, progress: Answer | (() => Answer)) {
         json: {
           status: "success",
           consents: [{ status: "granted", createdAt: "2026-11-01T09:00:00.000Z" }],
+        },
+      });
+    }
+    if (path === `/api/v1/children/${LAYLA}/teachers`) {
+      return route.fulfill({
+        json: {
+          status: "success",
+          bookingMinutes: 30,
+          teachers: [{ ...TEACHER, timeZone: "Asia/Amman", windows: [], taken: [] }],
         },
       });
     }
@@ -150,12 +196,29 @@ test("shows where the child is, how practice works, what waits and what is memor
     "AI checkletters and madd",
     "Repeator practise more",
   ]);
-  await expect(practice.getByText("If needed: the teacher reviews")).toBeVisible();
+  await expect(practice.getByText("If needed: Maryam reviews")).toBeVisible();
   await expect(practice.getByText("then progress updates")).toBeVisible();
 
   const pending = page.getByRole("region", { name: "Pending review" });
   await expect(pending.getByText("Recordings the AI couldn't confirm")).toBeVisible();
   await expect(pending.getByText("2", { exact: true })).toBeVisible();
+  await expect(pending.getByRole("listitem")).toHaveText([
+    /Ayah 4 · recorded yesterday\s*AI unsure → sent to the teacher\s*With teacher/,
+    /Ayah 3 · today\s*AI check was off → sent to the teacher\s*With teacher/,
+  ]);
+  // No recording is kept yet, so play is off.
+  await expect(
+    pending.getByRole("button", { name: "Play the recording of ayah 4" }),
+  ).toBeDisabled();
+
+  const teacher = page.getByRole("region", { name: "Maryam" });
+  await expect(teacher.getByText("Reviewed ayah 2 · 2 hours ago")).toBeVisible();
+  await expect(
+    teacher.getByText("“Clear and confident. Hold the long vowel for two counts.”"),
+  ).toBeVisible();
+  await expect(teacher.getByRole("button", { name: "No voice note yet" })).toBeDisabled();
+  await teacher.getByRole("button", { name: "Reply" }).click();
+  await expect(teacher.getByRole("textbox", { name: "Your reply to Maryam" })).toBeFocused();
 
   const memorized = page.getByRole("region", { name: "Memorized surahs" });
   await expect(memorized.getByText("2 surahs Layla knows by heart")).toBeVisible();
@@ -177,13 +240,24 @@ test("a child with nothing memorized yet sees the empty card", async ({ page }) 
     ),
   ).toBeVisible();
   await expect(memorized.getByRole("listitem")).toHaveCount(0);
+
+  // The teacher's card shows before any review, so the parent knows what it is for.
+  const teacher = page.getByRole("region", { name: "Maryam" });
+  await expect(teacher.getByText("No review yet")).toBeVisible();
+  await expect(
+    teacher.getByText("When the teacher reviews a recitation, their note shows here."),
+  ).toBeVisible();
 });
 
-test("a child who has not started has no place card", async ({ page }) => {
+test("a child who has not started sees the Not started card alone", async ({ page }) => {
   await mockParent(page, answer({ ...NOTHING_YET, current: null }));
   await openQuran(page);
 
-  await expect(page.getByRole("region", { name: "How practice works" })).toBeVisible();
+  await expect(
+    page.getByRole("heading", { name: "Your child has not started the Quran journey yet." }),
+  ).toBeVisible();
+  await expect(page.getByText("Every journey begins with one ayah.")).toBeVisible();
+  await expect(page.getByRole("region", { name: "How practice works" })).toHaveCount(0);
   await expect(page.getByRole("meter")).toHaveCount(0);
 });
 
@@ -208,7 +282,11 @@ test("reads right to left in Arabic, with the child's gender", async ({ page }) 
   await expect(page.locator("html")).toHaveAttribute("dir", "rtl");
   await expect(page.getByRole("heading", { name: "سورة الإخلاص، الآية 3" })).toBeVisible();
   await expect(page.getByText("وصلت Layla إلى هنا هذا الأسبوع")).toBeVisible();
-  await expect(page.getByText("عند الحاجة: تراجع المعلّمة")).toBeVisible();
+  await expect(page.getByText("عند الحاجة: تراجع Maryam")).toBeVisible();
+  const pending = page.getByRole("region", { name: "بانتظار المراجعة" });
+  await expect(pending.getByText("الآية 4 · سُجّلت أمس")).toBeVisible();
+  await expect(pending.getByText("لدى المعلّمة")).toHaveCount(2);
+  await expect(page.getByRole("button", { name: "الرد" })).toBeVisible();
   const memorized = page.getByRole("region", { name: "السور المحفوظة" });
   await expect(memorized.getByText("سورتان تحفظهما Layla")).toBeVisible();
   await expect(memorized.getByRole("listitem")).toHaveText(["الكوثر", "الناس"]);
