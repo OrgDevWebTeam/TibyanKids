@@ -68,13 +68,21 @@ Table "Content" {
   "ageBand" String
   "language" String
   "domain" String
+  "pillars" String [note: 'a list of domains, always with the main one']
+  "outcomes" String [note: 'a list of short sentences']
+  "challenge" Object [note: 'type, question']
+  "taskText" String
+  "taskDate" String [note: 'YYYY-MM-DD']
   "level" Number
-  "status" String [note: 'draft, in_review, published, archived']
+  "status" String [note: 'draft, in_review, approved, rejected, published, archived']
   "version" Number
   "rootId" ObjectId [note: 'the first version of this content']
   "previousVersion" ObjectId
   "createdBy" ObjectId
+  "updatedBy" ObjectId
+  "assignedReviewer" ObjectId
   "reviewedBy" ObjectId
+  "rejection" Object [note: 'why a reviewer sent it back: notes, by, at']
   "competencies" ObjectId [note: 'a list of Competency ids']
 }
 
@@ -205,6 +213,8 @@ Ref: "TeacherAssignment"."assignedBy" > "User"."_id"
 Ref: "TeacherAssignment"."childId" > "Child"."_id"
 Ref: "AuditEvent"."actorId" > "User"."_id"
 Ref: "Content"."createdBy" > "User"."_id"
+Ref: "Content"."updatedBy" > "User"."_id"
+Ref: "Content"."assignedReviewer" > "User"."_id"
 Ref: "Content"."reviewedBy" > "User"."_id"
 Ref: "Content"."previousVersion" > "Content"."_id"
 Ref: "Content"."competencies" <> "Competency"."_id"

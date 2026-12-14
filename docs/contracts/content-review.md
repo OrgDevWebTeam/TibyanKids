@@ -1,0 +1,170 @@
+# Content review contract (v1.3)
+
+- Owners: Mousa (the API), Osama (the screens), Ola (the design).
+- Status: Qussai agreed to the `approved` and `rejected` statuses on 2026-12-13. `rejection`,
+  the chosen reviewer, the notifications, the problems and the history are proposed, for Qussai to agree.
+- Code: `apps/api/src/controllers/contentController.js`, `apps/api/src/Models/Content.js`.
+
+A content admin sends content to review. A reviewer approves it, or rejects it with notes. The
+author fixes rejected content and sends it again.
+
+## Statuses
+
+| `status`    | Meaning                           | What can happen next                           |
+| ----------- | --------------------------------- | ---------------------------------------------- |
+| `draft`     | Being written                     | edit, submit, publish (if no review is needed) |
+| `in_review` | Waiting for a reviewer            | approve, reject                                |
+| `approved`  | Approved, waiting to be published | publish, reject                                |
+| `rejected`  | Sent back with notes              | edit, submit again                             |
+| `published` | Children can see it               | a new version                                  |
+| `archived`  | Replaced by a newer version       | nothing                                        |
+
+## Routes
+
+All under `/api/v1`. They answer `{ content }`.
+
+| Route                              | Who           | Body                  | From                    |
+| ---------------------------------- | ------------- | --------------------- | ----------------------- |
+| `PATCH /content/:id/submit-review` | Content Admin | none                  | `draft`, `rejected`     |
+| `PATCH /content/:id/approve`       | Reviewer      | none                  | `in_review`             |
+| `PATCH /content/:id/reject`        | Reviewer      | `{ notes: string[] }` | `in_review`, `approved` |
+| `PATCH /content/:id/publish`       | Content Admin | none                  | `draft`, `approved`     |
+
+A Platform Admin can use all four. `GET /content?status=` takes every status above.
+
+`notes` has 1 to 10 notes, one for each thing to fix, each up to 500 characters.
+
+## The rejection
+
+The content team gets `rejection` with every content item. It is `null` when there is none.
+
+```json
+{
+  "status": "rejected",
+  "rejection": {
+    "notes": ["Shorten the title", "The question is not clear"],
+    "by": { "id": "665f1c2ab7e4d3a1c0f9e8d7", "name": "Sh. Yusuf" },
+    "at": "2026-12-13T10:42:00.000Z"
+  }
+}
+```
+
+`by` is `null` when the account no longer exists.
+
+## The chosen reviewer
+
+| Route                         | Who                           | Body                             | Answer                                |
+| ----------------------------- | ----------------------------- | -------------------------------- | ------------------------------------- |
+| `GET /content/reviewers`      | the content team              | none                             | `{ reviewers: [{ id, name, role }] }` |
+| `PATCH /content/:id/reviewer` | Content Admin, Platform Admin | `{ reviewerId: string \| null }` | `{ content }`                         |
+
+Every content item has `assignedReviewer`: `{ id, name }`, or `null`. It can change while the content
+is `draft`, `rejected` or `in_review`. A `reviewerId` of `null` takes the choice away.
+
+`assignedReviewer` is who was chosen. `reviewedBy` is who really approved it.
+
+## The author's notifications
+
+They come from `GET /notifications` like all the others, with the `contentId` to open.
+
+| `type`              | When                      | `title.en`                                               |
+| ------------------- | ------------------------- | -------------------------------------------------------- |
+| `content_rejected`  | a reviewer sent it back   | Changes requested on "Honesty challenge" (notes: 2)      |
+| `content_approved`  | a reviewer approved it    | "Honesty challenge" was approved and is ready to publish |
+| `content_published` | someone else published it | "Honesty challenge" is live                              |
+| `content_reported`  | someone reported it       | New report on "Honesty challenge"                        |
+
+## The reviewer's notification
+
+`content_review_requested` ("Honesty challenge" is waiting for your review) is for the chosen
+reviewer, with the `contentId` too. They get it each time the content is submitted, and when they
+are chosen while it is already in review. With no chosen reviewer, nobody gets it.
+
+## What stops it
+
+`GET /content/:id/problems` (the content team) answers with everything that is missing before the
+content can be submitted, and before it can be published. An empty list means it can go on.
+
+```json
+{
+  "submit": [
+    {
+      "code": "competency_missing",
+      "field": "competencies",
+      "message": "Add at least one competency"
+    }
+  ],
+  "publish": [
+    {
+      "code": "competency_missing",
+      "field": "competencies",
+      "message": "Add at least one competency"
+    },
+    { "code": "approval_missing", "field": null, "message": "A reviewer must approve it first" }
+  ]
+}
+```
+
+When submitting or publishing is refused for these reasons, the 409 has the same list as `problems`.
+Show your own text for each `code`. More codes will come, so show `message` for one you do not know.
+
+## The history
+
+`GET /content/:id/history?before=` (the content team) is what the team did to the content, in all its
+versions, the newest first, 50 at a time. `next` is the `before` of the next page, or `null`.
+
+```json
+{
+  "events": [
+    {
+      "id": "693d4c1ab7e4d3a1c0f9e8d7",
+      "action": "content.updated",
+      "at": "2026-12-13T10:42:00.000Z",
+      "version": 1,
+      "by": { "id": "665f1c2ab7e4d3a1c0f9e8d7", "name": "Huda K." },
+      "role": "content_admin",
+      "fields": ["title", "level"]
+    }
+  ],
+  "next": null
+}
+```
+
+- `action` is `content.created`, `content.updated`, `content.version_created`, `content.submitted`,
+  `content.approved`, `content.rejected`, `content.reviewer_changed`, `content.published`,
+  `content.archived` or `content.report_decided`.
+- `fields` is the names of the changed fields, for `content.updated`. It is empty for the others.
+- `by` is `null` when the account no longer exists.
+
+## Errors
+
+| Status | When                                                                         |
+| ------ | ---------------------------------------------------------------------------- |
+| 400    | no notes, an empty note, more than 10, or a note over 500 characters         |
+| 403    | the wrong role, or approving content you created                             |
+| 400    | `reviewerId` is not an active reviewer or Platform Admin                     |
+| 409    | choosing the author as the reviewer, or after the approval                   |
+| 404    | no such content                                                              |
+| 409    | the status does not allow it, or it needs an approval before it is published |
+
+## Decisions
+
+1. **Quran and faith content always needs a review** (Mohammad, 2026-12-13), and so do Quran tasks
+   and family tasks. The API sets `reviewRequired` to `true`, whatever the request says. Content that
+   was already published stays published.
+2. **The notes stay while the content is reviewed again,** so the reviewer sees what was asked for.
+   An approval removes them.
+3. **Approved content can still be sent back** until it is published. It loses its approval.
+4. **Parents, teachers and children never get `rejection`,** or any content that is not published.
+5. **The audit log records who submitted, approved and rejected, and when,** never the notes.
+6. **Any reviewer can decide,** not only the chosen one, so content never waits for someone who is
+   away.
+7. **Choosing a reviewer is not an edit.** It does not change `updatedBy` or `updatedAt`.
+8. **Nobody is told what they did themselves.** An author who publishes their own content gets no
+   notification.
+9. **A notification never has the reviewer's notes or the report's text,** and never says who
+   reported. The app reads them from the content and the reports.
+10. **Content needs a competency before it is submitted,** not only before it is published, as the
+    design says.
+11. **The history leaves out reports by families and teachers,** because the team never sees who
+    reported. It comes from the audit log, so nobody can change it.

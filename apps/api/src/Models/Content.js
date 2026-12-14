@@ -1,5 +1,42 @@
 import mongoose from "mongoose";
 import { AGE_BANDS, DOMAINS, LANGUAGES } from "../constants/index.js";
+import {
+  alwaysNeedsReview,
+  CONTENT_STATUSES,
+  REVIEW_NOTES_MAX,
+  REVIEW_NOTE_MAX_LENGTH,
+} from "../content/reviewRules.js";
+import { CHALLENGE_TYPE, EDITOR_LIMITS } from "../content/editorLimits.js";
+
+// Why a reviewer sent the content back. Only the content team may see it.
+const rejectionSchema = new mongoose.Schema(
+  {
+    notes: {
+      type: [{ type: String, trim: true, maxlength: REVIEW_NOTE_MAX_LENGTH }],
+      validate: {
+        validator: (notes) => notes.length >= 1 && notes.length <= REVIEW_NOTES_MAX,
+        message: `A rejection needs 1 to ${REVIEW_NOTES_MAX} notes`,
+      },
+    },
+    by: { type: mongoose.Schema.Types.ObjectId, ref: "User", required: true },
+    at: { type: Date, required: true },
+  },
+  { _id: false },
+);
+
+// The question a child decides on, and its kind (the content editor)
+const challengeSchema = new mongoose.Schema(
+  {
+    type: { type: String, required: true, match: CHALLENGE_TYPE },
+    question: {
+      type: String,
+      required: true,
+      trim: true,
+      maxlength: EDITOR_LIMITS.questionLength,
+    },
+  },
+  { _id: false },
+);
 
 const contentSchema = new mongoose.Schema(
   {
@@ -34,17 +71,55 @@ const contentSchema = new mongoose.Schema(
 
     competencies: [{ type: mongoose.Schema.Types.ObjectId, ref: "Competency" }],
 
+    // Everything it teaches. `domain` is the main one, and is always in the list. Content from
+    // before this field has only its domain.
+    pillars: {
+      type: [{ type: String, enum: DOMAINS }],
+      default() {
+        return this.domain ? [this.domain] : [];
+      },
+    },
+
+    // What the child should understand at the end, one short sentence each
+    outcomes: {
+      type: [{ type: String, trim: true, maxlength: EDITOR_LIMITS.outcomeLength }],
+      validate: {
+        validator: (outcomes) => outcomes.length <= EDITOR_LIMITS.outcomes,
+        message: `At most ${EDITOR_LIMITS.outcomes} outcomes`,
+      },
+    },
+
+    challenge: { type: challengeSchema, default: null },
+
+    // The task to do at home, and its day (YYYY-MM-DD, with no time: it starts in each child's own
+    // time zone). Only the content team gets them until the day is enforced.
+    taskText: {
+      type: String,
+      trim: true,
+      maxlength: EDITOR_LIMITS.taskTextLength,
+      default: null,
+    },
+    taskDate: { type: String, match: /^\d{4}-\d{2}-\d{2}$/, default: null },
+
     status: {
       type: String,
-      enum: ["draft", "in_review", "published", "archived"],
+      enum: CONTENT_STATUSES,
       default: "draft",
     },
 
     reviewRequired: { type: Boolean, default: false },
 
+    // The reviewer chosen for it. Any other reviewer can still decide, so content never waits for
+    // someone who is away. reviewedBy is who really approved it.
+    assignedReviewer: { type: mongoose.Schema.Types.ObjectId, ref: "User" },
+
     reviewedBy: { type: mongoose.Schema.Types.ObjectId, ref: "User" },
 
     approvedAt: { type: Date },
+
+    // The last rejection. It stays while the content is fixed and reviewed again, so the reviewer
+    // sees what was asked for, and goes away when the content is approved.
+    rejection: { type: rejectionSchema },
 
     version: { type: Number, default: 1, min: 1 },
 
@@ -66,6 +141,9 @@ const contentSchema = new mongoose.Schema(
       required: true,
       immutable: true,
     },
+
+    // Who last edited it. Only the content team may see it. Content from before this field has none.
+    updatedBy: { type: mongoose.Schema.Types.ObjectId, ref: "User" },
   },
   { timestamps: true },
 );
@@ -75,9 +153,10 @@ contentSchema.pre("validate", function () {
   if (this.isNew && !this.rootId) {
     this.rootId = this._id;
   }
-  // Quran tasks and Family Loop tasks always need a reviewer's approval before publishing
-  // (safety doc 2.3: tasks come from a reviewed table; ADR-0008).
-  if (this.type === "quran_task" || this.type === "task") {
+  if (this.domain && !this.pillars.includes(this.domain)) {
+    this.invalidate("pillars", "The pillars must include the main domain");
+  }
+  if (alwaysNeedsReview(this)) {
     this.reviewRequired = true;
   }
   if (this.status === "published") {

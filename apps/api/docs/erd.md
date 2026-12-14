@@ -28,7 +28,7 @@ The four diagrams below show the same tables in more detail. A lighter table is 
 
 - **Versions.** Every version of a piece of content has the same `rootId` (the first version). `previousVersion` points at the one it was made from. `(rootId, version)` is unique.
 - **Competencies.** A piece of content lists the competencies it trains. This is a many-to-many link stored as an array of ids.
-- **Review.** Family tasks (type `task`) and Quran tasks always need a `reviewedBy` and an `approvedAt` before they can be published, and the reviewer cannot be the creator.
+- **Review.** Family tasks (type `task`), Quran tasks and everything with a `quran` or `faith` domain or pillar always need a `reviewedBy` and an `approvedAt` before they can be published, and the reviewer cannot be the creator. A reviewer can also reject content with notes (`rejection`); the author fixes it and sends it again.
 - **Story packages.** A `StoryTask` links one story to its family task and holds the learning outcomes, the vocabulary and a decision challenge. `storyId` is unique: one package per story. One task can serve several stories. The challenge stores no correct answer. See `story-tasks.md`.
 
 ## 3. Learning and growth

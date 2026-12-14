@@ -174,6 +174,11 @@ describe("child login by QR", () => {
       ["GET", "/teacher/children"],
       ["GET", "/admin/audit"],
       ["POST", `/content/${SOME_ID}/reports`, { reason: "other" }],
+      ["PATCH", `/content/${SOME_ID}/reject`, { notes: ["No"] }],
+      ["PATCH", `/content/${SOME_ID}/reviewer`, { reviewerId: null }],
+      ["GET", "/content/reviewers"],
+      ["GET", `/content/${SOME_ID}/problems`],
+      ["GET", `/content/${SOME_ID}/history`],
     ]) {
       const res = await api(path, { method, token, body });
       assert.equal(res.status, 403, `${method} ${path} gave ${res.status}`);

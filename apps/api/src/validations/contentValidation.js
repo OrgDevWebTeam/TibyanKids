@@ -1,9 +1,14 @@
 import { z } from "zod";
 import { AGE_BANDS, DOMAINS, LANGUAGES } from "../constants/index.js";
+import {
+  CONTENT_STATUSES,
+  REVIEW_NOTES_MAX,
+  REVIEW_NOTE_MAX_LENGTH,
+} from "../content/reviewRules.js";
+import { CHALLENGE_TYPE, EDITOR_LIMITS } from "../content/editorLimits.js";
 import { text, objectId, oneOf, whole } from "./helpers.js";
 
 const TYPES = ["lesson", "story", "activity", "quran_task", "task"];
-const STATUSES = ["draft", "in_review", "published", "archived"];
 
 const contentFields = {
   title: text("Title").trim().min(1, "Title is required").max(200, "Title is too long"),
@@ -17,6 +22,47 @@ const contentFields = {
   competencies: z
     .array(objectId("Competency id"), { error: "Competencies must be a list" })
     .max(20, "At most 20 competencies"),
+  pillars: z
+    .array(oneOf("Pillar", DOMAINS), { error: "Pillars must be a list" })
+    .min(1, "Choose at least one pillar")
+    .refine((pillars) => new Set(pillars).size === pillars.length, {
+      message: "Each pillar can appear only once",
+    }),
+  outcomes: z
+    .array(
+      text("Outcome")
+        .trim()
+        .min(1, "An outcome cannot be empty")
+        .max(
+          EDITOR_LIMITS.outcomeLength,
+          `An outcome must be at most ${EDITOR_LIMITS.outcomeLength} characters`,
+        ),
+      { error: "Outcomes must be a list" },
+    )
+    .max(EDITOR_LIMITS.outcomes, `At most ${EDITOR_LIMITS.outcomes} outcomes`),
+  // null empties the challenge, the task text or the date
+  challenge: z
+    .object({
+      type: text("Challenge type").regex(CHALLENGE_TYPE, "Challenge type is not valid"),
+      question: text("Question")
+        .trim()
+        .min(1, "The question cannot be empty")
+        .max(
+          EDITOR_LIMITS.questionLength,
+          `The question must be at most ${EDITOR_LIMITS.questionLength} characters`,
+        ),
+    })
+    .strict()
+    .nullable(),
+  taskText: text("Task text")
+    .trim()
+    .min(1, "The task text cannot be empty")
+    .max(
+      EDITOR_LIMITS.taskTextLength,
+      `The task text must be at most ${EDITOR_LIMITS.taskTextLength} characters`,
+    )
+    .nullable(),
+  taskDate: z.iso.date({ error: "Task date must be a real day, like 2026-12-14" }).nullable(),
   reviewRequired: z.boolean({ error: "Review required must be true or false" }),
 };
 
@@ -31,7 +77,11 @@ export const createContentSchema = z
     level: contentFields.level,
     estimatedMinutes: contentFields.estimatedMinutes,
   })
-  .strict();
+  .strict()
+  .refine(({ domain, pillars }) => !pillars || pillars.includes(domain), {
+    message: "The pillars must include the main domain",
+    path: ["pillars"],
+  });
 
 export const updateContentSchema = z
   .object(contentFields)
@@ -41,6 +91,33 @@ export const updateContentSchema = z
     message: "Provide at least one field to update",
   });
 
+// A reviewer rejects content: one note for each thing to fix, so the author knows what to change
+export const rejectContentSchema = z
+  .object({
+    notes: z
+      .array(
+        text("Note")
+          .trim()
+          .min(1, "A note cannot be empty")
+          .max(
+            REVIEW_NOTE_MAX_LENGTH,
+            `A note must be at most ${REVIEW_NOTE_MAX_LENGTH} characters`,
+          ),
+        { error: "Notes must be a list" },
+      )
+      .min(1, "Write at least one note")
+      .max(REVIEW_NOTES_MAX, `At most ${REVIEW_NOTES_MAX} notes`),
+  })
+  .strict();
+
+// GET /content/:id/history
+export const contentHistoryQuery = z.object({ before: objectId("before").optional() }).strict();
+
+// Choosing the reviewer. null takes the choice away.
+export const assignReviewerSchema = z
+  .object({ reviewerId: objectId("Reviewer id").nullable() })
+  .strict();
+
 export const listContentQuery = z.object({
   // A parent asks for what suits one of their children (API-006)
   childId: objectId("childId").optional(),
@@ -48,7 +125,7 @@ export const listContentQuery = z.object({
   ageBand: oneOf("Age band", AGE_BANDS).optional(),
   language: oneOf("Language", LANGUAGES).optional(),
   domain: oneOf("Domain", DOMAINS).optional(),
-  status: oneOf("Status", STATUSES).optional(),
+  status: oneOf("Status", CONTENT_STATUSES).optional(),
   page: z.coerce.number({ error: "Page must be a number" }).int().min(1).default(1),
   limit: z.coerce
     .number({ error: "Limit must be a number" })
