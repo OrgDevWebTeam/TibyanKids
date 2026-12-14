@@ -18,3 +18,7 @@ a4e1c7a0abe54a9858030cd19fde16f38655dd38:apps/api/tests/helpers/api.js:generic-a
 162b736d41c306f435e4fd1bbcc2b77842ac68cf:apps/web/src/features/pet/pet-choice.ts:generic-api-key:43
 # False positive: PETS_STORAGE_KEY is a browser storage key name, not a secret
 162b736d41c306f435e4fd1bbcc2b77842ac68cf:apps/web/src/features/pet/pet-choice.ts:generic-api-key:43
+
+# The localStorage name that marks a returning device ("tibyan.returning.v1") in the kept-session
+# commit of feat/web-kids-app (#182), not a credential. The constant is renamed in a later commit.
+d090f3b4fd2e9249beade3824fa23e20cb2ff543:apps/web/src/lib/session/session-store.ts:generic-api-key:43
