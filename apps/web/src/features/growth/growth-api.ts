@@ -47,6 +47,24 @@ export type GrowthPeriod = "week" | "month" | "year";
 
 export const GROWTH_PERIODS: readonly GrowthPeriod[] = ["week", "month", "year"];
 
+/** A text in both languages. */
+type Words = { ar: string; en: string };
+
+/** Where a value is heading this week. */
+export type StoryTrend = "rising" | "steady" | "falling";
+
+/**
+ * This week's story decisions (the dashboard's "From the growth map"): one line about them, and the
+ * value they show with its domain and trend ("Manners · Generosity rising"). Not in the API yet:
+ * null until it sends `stories` (asked of Mousa, 14/12).
+ */
+export type StoryDecisions = {
+  line: Words;
+  domain: GrowthDomainName;
+  value: Words;
+  trend: StoryTrend;
+};
+
 export type GrowthMap = {
   domains: GrowthDomain[];
   recentEvidence: GrowthEvidence[];
@@ -55,25 +73,48 @@ export type GrowthMap = {
   /** The period the history covers: an older API without periods gives weeks. */
   period: GrowthPeriod;
   /** One line about the history in both languages, from the API; null when it sends none. */
-  narrative: { ar: string; en: string } | null;
+  narrative: Words | null;
+  /** This week's story decisions; null when the API sends none. */
+  stories: StoryDecisions | null;
 };
+
+type ApiWords = { ar?: unknown; en?: unknown } | null;
 
 type ApiGrowth = {
   domains: (GrowthDomain & { competencies?: unknown })[];
   recentEvidence: (GrowthEvidence & { result?: unknown; competencyId?: string })[];
   history?: { from: string; to: string; domains: (GrowthWeekDomain & Record<string, unknown>)[] }[];
   period?: string;
-  narrative?: { ar?: unknown; en?: unknown } | null;
+  narrative?: ApiWords;
+  stories?: { line?: ApiWords; domain?: unknown; value?: ApiWords; trend?: unknown } | null;
 };
 
 const isPeriod = (value: unknown): value is GrowthPeriod =>
   GROWTH_PERIODS.includes(value as GrowthPeriod);
 
-/** The API's line about the history, when it has a text in both languages. */
-function toNarrative(value: ApiGrowth["narrative"]): GrowthMap["narrative"] {
+const DOMAIN_NAMES: readonly GrowthDomainName[] = [
+  "faith",
+  "quran",
+  "arabic",
+  "character",
+  "future_skills",
+];
+const TRENDS: readonly StoryTrend[] = ["rising", "steady", "falling"];
+
+/** A text from the API, when it has it in both languages. */
+function toWords(value: ApiWords | undefined): Words | null {
   const ar = typeof value?.ar === "string" ? value.ar.trim() : "";
   const en = typeof value?.en === "string" ? value.en.trim() : "";
   return ar && en ? { ar, en } : null;
+}
+
+/** The week's story decisions, when the API sends all of their parts. */
+export function toStories(value: ApiGrowth["stories"]): StoryDecisions | null {
+  const line = toWords(value?.line);
+  const storyValue = toWords(value?.value);
+  const domain = DOMAIN_NAMES.find((name) => name === value?.domain);
+  const trend = TRENDS.find((name) => name === value?.trend);
+  return line && storyValue && domain && trend ? { line, domain, value: storyValue, trend } : null;
 }
 
 /** The child's Growth Map with the history of one period (GET /api/v1/children/:id/growth). */
@@ -127,7 +168,8 @@ export async function getGrowth(
         })),
       })),
       period: isPeriod(result.data.period) ? result.data.period : "week",
-      narrative: toNarrative(result.data.narrative),
+      narrative: toWords(result.data.narrative),
+      stories: toStories(result.data.stories),
     },
   };
 }

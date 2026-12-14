@@ -28,7 +28,7 @@ import { DashboardPlanets, planetPageFor } from "@/features/dashboard/dashboard-
 import { EmptyDashboard } from "@/features/dashboard/empty-dashboard";
 import {
   ParentSidebar,
-  BELL_LOOK,
+  FAMILY_BELL_LOOK,
   ParentTopBar,
   type SidebarChild,
   SidebarDrawer,
@@ -149,8 +149,8 @@ export function Component() {
     );
   }, [childrenRead, child, named, setParams, state]);
 
-  // A new page closes the phone menu.
-  useEffect(() => setMenuOpen(false), [pathname]);
+  // A new page, or another child on the same page, closes the phone menu.
+  useEffect(() => setMenuOpen(false), [pathname, named]);
 
   const [qrChild, setQrChild] = useState<SidebarChild | null>(null);
 
@@ -205,7 +205,7 @@ export function Component() {
             unread={data.unread}
             historyPath="dashboard/notifications"
             onOpenItem={openNotice}
-            buttonClassName={BELL_LOOK}
+            buttonClassName={FAMILY_BELL_LOOK}
           />
         }
         theme={theme}
@@ -213,6 +213,7 @@ export function Component() {
         onOpenMenu={() => setMenuOpen(true)}
         menuId={menuId}
         profilePath="dashboard/parent-profile"
+        familyPhone
       />
       <SidebarDrawer
         id={menuId}
@@ -255,6 +256,8 @@ export function Component() {
                     consent,
                     reviewChoice: () => setReviewing(true),
                     photos,
+                    openChildren: () => setMenuOpen(true),
+                    menuId,
                   } satisfies DashboardContext
                 }
               />

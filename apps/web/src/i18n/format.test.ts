@@ -3,6 +3,7 @@ import {
   ARABIC_NUMBERING,
   formatDate,
   formatNumber,
+  formatAgo,
   formatSince,
   formatTemplate,
   plural,
@@ -100,5 +101,21 @@ describe("formatSince", () => {
 
   it("counts a date after now as today", () => {
     expect(formatSince("en", new Date("2026-12-13T10:00:00Z"), now)).toBe("today");
+  });
+});
+
+describe("formatAgo", () => {
+  const now = new Date("2026-12-12T10:00:00Z");
+  const ago = (minutes: number) => new Date(now.getTime() - minutes * 60 * 1000);
+
+  it("counts minutes, then hours within a day, then days", () => {
+    expect(formatAgo("en", ago(0), now)).toBe("now");
+    expect(formatAgo("en", ago(5), now)).toBe("5 minutes ago");
+    expect(formatAgo("en", ago(125), now)).toBe("2 hours ago");
+    expect(formatAgo("en", ago(26 * 60), now)).toBe("yesterday");
+  });
+
+  it("writes Arabic as the design does", () => {
+    expect(formatAgo("ar", ago(125), now)).toBe("قبل ساعتين");
   });
 });

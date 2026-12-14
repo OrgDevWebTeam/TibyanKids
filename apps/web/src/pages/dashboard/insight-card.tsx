@@ -3,7 +3,7 @@ import { useEffect, useState } from "react";
 import { Link } from "react-router";
 import { childPage } from "@/features/dashboard/child-address";
 import { SparklesIcon, TargetIcon } from "@/features/dashboard/dashboard-icons";
-import { getGrowth, type NextGoal } from "@/features/growth/growth-api";
+import { getGrowth, type NextGoal, type StoryDecisions } from "@/features/growth/growth-api";
 import { nextGoals } from "@/features/growth/growth-cards";
 import { type Words } from "@/features/notifications/notifications-api";
 import {
@@ -24,9 +24,18 @@ import { HOME_CARD, HOME_LINK, HomeCardHeader } from "./home-card";
 export type WeekInsight =
   | { status: "loading" }
   | { status: "failed" }
-  | { status: "ready"; insight: WeeklyInsight | null; goals: NextGoal[] };
+  | {
+      status: "ready";
+      insight: WeeklyInsight | null;
+      goals: NextGoal[];
+      /** The week's story decisions from the Growth Map ("From the growth map"), or null. */
+      stories: StoryDecisions | null;
+    };
 
-/** The week's report and the goals for a child. Without the goals, the report still shows. */
+/**
+ * The week's report, the goals and the story decisions for a child. Without the Growth Map, the
+ * report still shows.
+ */
 export function useWeekInsight(childId: string): WeekInsight {
   const [week, setWeek] = useState<WeekInsight>({ status: "loading" });
   useEffect(() => {
@@ -40,7 +49,8 @@ export function useWeekInsight(childId: string): WeekInsight {
       if (!live) return;
       if (!insight.ok) return setWeek({ status: "failed" });
       const goals = growth.ok ? nextGoals(growth.data.domains) : [];
-      setWeek({ status: "ready", insight: insight.data, goals });
+      const stories = growth.ok ? growth.data.stories : null;
+      setWeek({ status: "ready", insight: insight.data, goals, stories });
     });
     return () => {
       live = false;

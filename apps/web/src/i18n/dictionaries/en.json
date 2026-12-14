@@ -453,6 +453,23 @@
     "todayHeading": "Today's tasks",
     "pendingTitle": "Pending observations",
     "pendingSub": "From yesterday — still counts toward growth",
+    "pendingSubOn": "From {day} — still counts toward growth",
+    "moreFrom": {
+      "zero": "{count} more from {day}",
+      "one": "{count} more from {day}",
+      "two": "{count} more from {day}",
+      "few": "{count} more from {day}",
+      "many": "{count} more from {day}",
+      "other": "{count} more from {day}"
+    },
+    "moreEarlier": {
+      "zero": "{count} more from earlier days",
+      "one": "{count} more from earlier days",
+      "two": "{count} more from earlier days",
+      "few": "{count} more from earlier days",
+      "many": "{count} more from earlier days",
+      "other": "{count} more from earlier days"
+    },
     "week": {
       "label": "Week {week} · {range}",
       "previous": "Previous week",
@@ -480,6 +497,9 @@
       "other": "Age {count}"
     },
     "selected": "selected",
+    "childMenu": "Menu for {name}",
+    "chooseChild": "Choose a child",
+    "journeyWeek": "Week {week} of the journey",
     "qrCode": "QR code",
     "viewProfile": "View child profile",
     "enterChildInterface": "Enter child interface",
@@ -488,7 +508,7 @@
     "parentPages": {
       "sessions": "Sessions",
       "notifications": "Notifications",
-      "contentReview": "Content review",
+      "report": "Report",
       "subscription": "Subscription",
       "parentProfile": "Parent profile"
     },
@@ -516,7 +536,54 @@
     "progress": "{done} of {total} done · one tap each",
     "todayTasks": "Today's tasks",
     "todayTasksSub": "Real-life missions, spread through the day",
+    "todayTasksCount": {
+      "zero": "{count} real-life missions, seen all day",
+      "one": "One real-life mission, seen all day",
+      "two": "{count} real-life missions, seen all day",
+      "few": "{count} real-life missions, seen all day",
+      "many": "{count} real-life missions, seen all day",
+      "other": "{count} real-life missions, seen all day"
+    },
     "allTasks": "All tasks",
+    "quranCard": {
+      "open": "Open",
+      "waiting": {
+        "zero": "{count} recordings waiting for teacher review",
+        "one": "{count} recording waiting for teacher review",
+        "two": "{count} recordings waiting for teacher review",
+        "few": "{count} recordings waiting for teacher review",
+        "many": "{count} recordings waiting for teacher review",
+        "other": "{count} recordings waiting for teacher review"
+      }
+    },
+    "teacherCard": {
+      "new": "New",
+      "roles": {
+        "quran": "Quran teacher",
+        "arabic": "Arabic teacher"
+      },
+      "play": "Play the voice message",
+      "pause": "Pause the voice message",
+      "voiceFailed": "The voice message can’t be played right now.",
+      "reply": "Reply",
+      "replyTo": "Your reply to {name}",
+      "optional": "Optional",
+      "placeholder": "Thank the teacher or ask a question",
+      "once": "You can reply once to this note. Replying is not required.",
+      "send": "Send reply",
+      "yourReply": "Your reply",
+      "sent": "Sent · you can reply once to each note",
+      "sendFailed": "Your reply could not be sent. Please try again."
+    },
+    "growthCard": {
+      "title": "From the growth map",
+      "sub": "Based on story decisions",
+      "trends": {
+        "rising": "{domain} · {value} rising",
+        "steady": "{domain} · {value} steady",
+        "falling": "{domain} · {value} needs practice"
+      }
+    },
     "allCaughtUp": "Nothing is waiting for you right now.",
     "gathering": "Gathering this week’s insight…",
     "insight": {

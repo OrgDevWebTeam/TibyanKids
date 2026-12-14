@@ -31,7 +31,7 @@ import { type Theme } from "@/lib/theme";
 
 // The frame of every dashboard page (Figma "Parent Dashboard", section 0: PD/Top bar and
 // PD/Sidebar, and "tibyan v2"), in the design's sizes. The sidebar's Sessions, Notifications and
-// Parent profile lead to their pages. The bell and the sidebar's Content review and Subscription
+// Parent profile lead to their pages. The bell and the sidebar's Report and Subscription
 // are drawn as designed but lead nowhere yet: their pages come with their APIs, and so do the QR
 // code and the child interface. The design system has no glass tokens yet, so the glass uses
 // surface and sheen.
@@ -107,8 +107,12 @@ export function Avatar({
   );
 }
 
-/** Language switch: the globe and the other language, in a pill. */
-function LanguagePill({ look = "glass" }: { look?: PillStyle }) {
+/**
+ * Language switch: the globe and the other language, in a pill. `compact` is the family's phone top
+ * bar: the globe alone in a light 32px circle (as the profile's), in a 40px target, the language's
+ * name for assistive tech.
+ */
+function LanguagePill({ look = "glass", compact }: { look?: PillStyle; compact?: boolean }) {
   const { dict, locale } = useI18n();
   const { pathname, search } = useLocation();
   const other = LOCALES.find((item) => item !== locale) ?? locale;
@@ -121,11 +125,21 @@ function LanguagePill({ look = "glass" }: { look?: PillStyle }) {
         // The same page in the other language: keep the scroll position.
         preventScrollReset
         onClick={() => rememberLocale(other)}
-        className={`inline-flex h-12 items-center gap-2 rounded-full px-4 leading-6 font-bold text-ink ${PILL[look]} ${FOCUS_RING}`}
+        className={
+          compact
+            ? `grid size-10 shrink-0 place-items-center rounded-full text-primary ${FOCUS_RING}`
+            : `inline-flex h-12 items-center gap-2 rounded-full px-4 leading-6 font-bold text-ink ${PILL[look]} ${FOCUS_RING}`
+        }
       >
         {/* The globe first in the page's direction; the name in its own language. */}
-        <GlobeIcon className="size-5 shrink-0 text-primary" />
-        <span lang={other} dir={textDirection(other)}>
+        {compact ? (
+          <span className={`grid size-8 place-items-center rounded-full ${COMPACT_GLOBE}`}>
+            <GlobeIcon className="size-5 shrink-0" />
+          </span>
+        ) : (
+          <GlobeIcon className="size-5 shrink-0 text-primary" />
+        )}
+        <span lang={other} dir={textDirection(other)} className={compact ? "sr-only" : undefined}>
           {LOCALE_NAMES[other]}
         </span>
       </Link>
@@ -158,6 +172,18 @@ function ThemeToggle({ theme, onThemeChange, look = "glass" }: ThemeProps & { lo
  */
 export const BELL_LOOK = `grid size-10 shrink-0 place-items-center rounded-full text-primary lg:size-12 ${GLASS} ${FOCUS_RING}`;
 
+/** The family's phone top bar (Dashboard · Mobile): the menu and the bell bare, no circle. */
+const BARE_ON_PHONE = `grid size-10 shrink-0 place-items-center rounded-full text-primary ${ROW_STATES} ${FOCUS_RING}`;
+
+/** The globe's light circle in the family's phone top bar, as the profile's. */
+const COMPACT_GLOBE = "bg-secondary";
+
+/** The family's bell: bare on phones, the glass circle on desktop. */
+const GLASS_ON_DESKTOP =
+  "lg:border lg:border-[color-mix(in_srgb,var(--tibyan-sheen)_60%,transparent)] lg:bg-surface/70 lg:shadow-[0_2px_8px_color-mix(in_srgb,var(--tibyan-shadow)_12%,transparent)] lg:backdrop-blur-md lg:hover:bg-background lg:active:bg-secondary";
+
+export const FAMILY_BELL_LOOK = `${BARE_ON_PHONE} lg:size-12 ${GLASS_ON_DESKTOP}`;
+
 function QuietBell() {
   const { dict } = useI18n();
   return (
@@ -187,12 +213,17 @@ type TopBarProps = ThemeProps & {
   areaLabel?: string;
   /** The staff role's chip before the profile (Platform Admin: "Role: Platform Admin"). */
   roleLabel?: string;
+  /**
+   * The family's phone top bar (Dashboard · Mobile): the globe in a light circle, and the menu
+   * bare. The page gives the bell FAMILY_BELL_LOOK.
+   */
+  familyPhone?: boolean;
 };
 
 /**
  * PD/Top bar. Desktop: 72px, the logo (back to the dashboard home), the language switch, the
- * theme toggle, notifications and the profile menu. Phone: 64px, the menu button, the logo,
- * notifications and the profile.
+ * theme toggle, notifications and the profile menu. Phone: 64px, the menu button, the logo, the
+ * language, notifications and the profile.
  */
 export function ParentTopBar({
   parentName,
@@ -205,6 +236,7 @@ export function ParentTopBar({
   profilePath,
   areaLabel,
   roleLabel,
+  familyPhone,
 }: TopBarProps) {
   const { dict, locale } = useI18n();
   const logo = LOGOS[theme][locale];
@@ -218,7 +250,7 @@ export function ParentTopBar({
           aria-haspopup="dialog"
           aria-controls={menuId}
           onClick={onOpenMenu}
-          className={`grid size-10 shrink-0 place-items-center rounded-full text-primary lg:hidden ${GLASS} ${FOCUS_RING}`}
+          className={`lg:hidden ${familyPhone ? BARE_ON_PHONE : `grid size-10 shrink-0 place-items-center rounded-full text-primary ${GLASS} ${FOCUS_RING}`}`}
         >
           <MenuIcon className="size-4" />
         </button>
@@ -242,6 +274,13 @@ export function ParentTopBar({
           <LanguagePill />
           <ThemeToggle theme={theme} onThemeChange={onThemeChange} />
         </div>
+        {/* The family's phone top bar has the globe too (Dashboard · Mobile); the theme stays in
+            the menu. */}
+        {familyPhone && (
+          <div className="lg:hidden">
+            <LanguagePill compact />
+          </div>
+        )}
         {bell ?? <QuietBell />}
         {roleLabel && (
           <span className="hidden h-10 items-center gap-2 rounded-full bg-secondary px-4 text-sm leading-5 font-bold text-on-secondary lg:inline-flex">
@@ -250,14 +289,23 @@ export function ParentTopBar({
           </span>
         )}
         <span aria-hidden="true" className="mx-2 hidden h-8 w-px bg-line lg:block" />
-        <AccountMenu name={parentName} profilePath={profilePath} />
+        <AccountMenu name={parentName} profilePath={profilePath} bareOnPhone={familyPhone} />
       </div>
     </header>
   );
 }
 
 /** The account's menu: its own profile, where the area has one, then Log out. */
-function AccountMenu({ name, profilePath }: { name?: string; profilePath?: string }) {
+function AccountMenu({
+  name,
+  profilePath,
+  bareOnPhone,
+}: {
+  name?: string;
+  profilePath?: string;
+  /** The family's phone top bar: the avatar alone, no glass ring (Dashboard · Mobile). */
+  bareOnPhone?: boolean;
+}) {
   const { dict, locale } = useI18n();
   const t = dict.dashboard;
   const navigate = useNavigate();
@@ -309,7 +357,7 @@ function AccountMenu({ name, profilePath }: { name?: string; profilePath?: strin
         aria-expanded={open}
         aria-controls={menuId}
         onClick={() => setOpen((value) => !value)}
-        className={`inline-flex h-10 items-center gap-2 rounded-full p-1 lg:h-12 lg:pe-4 ${GLASS} ${FOCUS_RING}`}
+        className={`inline-flex h-10 items-center gap-2 rounded-full p-1 lg:h-12 lg:pe-4 ${bareOnPhone ? GLASS_ON_DESKTOP : GLASS} ${FOCUS_RING}`}
       >
         {name ? (
           <Avatar name={name} size="top" letters={2} />
@@ -382,7 +430,7 @@ type SidebarProps = {
 const PARENT_PAGES = [
   { key: "sessions", Icon: CalendarIcon },
   { key: "notifications", Icon: BellIcon },
-  { key: "contentReview", Icon: CircleAlertIcon },
+  { key: "report", Icon: CircleAlertIcon },
   { key: "subscription", Icon: CreditCardIcon },
   { key: "parentProfile", Icon: UserIcon },
 ] as const;
@@ -397,7 +445,7 @@ const PARENT_PAGE_PATHS: Partial<Record<(typeof PARENT_PAGES)[number]["key"], st
 const PARENT_PAGE_ROW = `flex min-h-14 w-full items-center gap-3 rounded-control px-3 py-2 text-start ${FOCUS_RING}`;
 
 /**
- * Sessions, Notifications, Content review, Subscription and Parent profile (PD/Sidebar items:
+ * Sessions, Notifications, Report, Subscription and Parent profile (PD/Sidebar items:
  * 56px, radius/md, 8px by 12px, 12px between the icon and Body). Sessions, Notifications and
  * Parent profile lead to their pages; the current page is a secondary pill with a 3px primary bar
  * at its start, a bold label and a brand icon (Item · Sessions, State Current). The others are
@@ -458,11 +506,14 @@ function ParentPages() {
 /**
  * PD/Sidebar's content: the children youngest first, the chosen child's menu open under its card,
  * "Add child" (only that, before the family has a child), a divider, then the family's pages.
+ * A child's photo and name open that child's dashboard (Osama, 14/12); the arrow opens and folds
+ * the menu, and on another child chooses them on the same page.
  */
 export function ParentSidebar({ kids, selectedId, onSelect, onShowQr }: SidebarProps) {
   const { dict, locale } = useI18n();
   const t = dict.dashboard;
-  // The chosen child's menu: open when a child is chosen; pressing that child again folds it.
+  // The chosen child's menu: open on arrival (the design's Child menu open); then only the arrow
+  // opens and folds it (Osama, 14/12). Choosing a child by their name leaves it folded.
   const [menuOpen, setMenuOpen] = useState(true);
 
   function press(childId: string) {
@@ -488,33 +539,46 @@ export function ParentSidebar({ kids, selectedId, onSelect, onShowQr }: SidebarP
             const selected = child.id === selectedId;
             return (
               <li key={child.id} className="flex flex-col gap-1">
-                <button
-                  type="button"
-                  aria-current={selected ? "true" : undefined}
-                  aria-expanded={selected ? menuOpen : false}
-                  onClick={() => press(child.id)}
+                <div
                   className={[
-                    "flex h-15 w-full items-center gap-3 rounded-2xl border-[1.5px] px-3 py-2 text-start",
+                    "flex h-15 w-full items-center gap-1 rounded-2xl border-[1.5px] p-1",
                     selected ? "border-primary bg-secondary" : `border-transparent ${ROW_STATES}`,
-                    FOCUS_RING,
                   ].join(" ")}
                 >
-                  <Avatar name={child.name} size="sidebar" photo={child.photo} />
-                  <span className="flex min-w-0 flex-1 flex-col">
-                    <bdi
-                      className={`max-w-full self-start truncate leading-6 font-bold ${selected ? "text-link" : "text-ink"}`}
-                    >
-                      {child.name}
-                    </bdi>
-                    <span className="text-caption text-ink-muted">
-                      {child.details}
-                      {selected && ` · ${t.selected}`}
+                  <Link
+                    to={childPage(locale, "", child.id)}
+                    aria-current={selected ? "true" : undefined}
+                    // The name only opens the child's dashboard: their menu opens from the arrow.
+                    onClick={() => {
+                      if (!selected) setMenuOpen(false);
+                    }}
+                    className={`flex h-full min-w-0 flex-1 items-center gap-3 rounded-xl px-2 text-start ${FOCUS_RING}`}
+                  >
+                    <Avatar name={child.name} size="sidebar" photo={child.photo} />
+                    <span className="flex min-w-0 flex-1 flex-col">
+                      <bdi
+                        className={`max-w-full self-start truncate leading-6 font-bold ${selected ? "text-link" : "text-ink"}`}
+                      >
+                        {child.name}
+                      </bdi>
+                      <span className="text-caption text-ink-muted">
+                        {child.details}
+                        {selected && ` · ${t.selected}`}
+                      </span>
                     </span>
-                  </span>
-                  <ChevronDownIcon
-                    className={`size-4 shrink-0 text-ink-muted transition-transform motion-reduce:transition-none ${selected && menuOpen ? "rotate-180" : ""}`}
-                  />
-                </button>
+                  </Link>
+                  <button
+                    type="button"
+                    aria-label={t.childMenu.replace("{name}", child.name)}
+                    aria-expanded={selected ? menuOpen : false}
+                    onClick={() => press(child.id)}
+                    className={`grid size-10 shrink-0 place-items-center rounded-xl text-ink-muted ${FOCUS_RING}`}
+                  >
+                    <ChevronDownIcon
+                      className={`size-4 transition-transform motion-reduce:transition-none ${selected && menuOpen ? "rotate-180" : ""}`}
+                    />
+                  </button>
+                </div>
                 {selected && menuOpen && (
                   <ul className="flex flex-col gap-1 rounded-2xl border border-line bg-background p-1">
                     {/* QR code ("tibyan v2", Child menu) opens the child's sign-in QR

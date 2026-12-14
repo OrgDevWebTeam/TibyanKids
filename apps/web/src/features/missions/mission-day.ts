@@ -28,6 +28,32 @@ export function pendingFromEarlier(missions: FamilyMission[], now: Date): Family
   );
 }
 
+const dayOf = (iso: string) => new Date(iso).toDateString();
+
+/**
+ * The dashboard's Pending observations: the open missions of the latest earlier day, and the others
+ * behind "1 more from Saturday". `restDay` is the day of the others when they share one.
+ */
+export function splitPending(pending: FamilyMission[]): {
+  latest: FamilyMission[];
+  rest: FamilyMission[];
+  restDay?: Date;
+} {
+  const newest = pending.reduce<FamilyMission | undefined>(
+    (last, mission) => (!last || mission.assignedAt > last.assignedAt ? mission : last),
+    undefined,
+  );
+  if (!newest) return { latest: [], rest: [] };
+  const day = dayOf(newest.assignedAt);
+  const latest = pending.filter((mission) => dayOf(mission.assignedAt) === day);
+  const rest = pending.filter((mission) => dayOf(mission.assignedAt) !== day);
+  const restDays = new Set(rest.map((mission) => dayOf(mission.assignedAt)));
+  const [first] = rest;
+  return restDays.size === 1 && first
+    ? { latest, rest, restDay: new Date(first.assignedAt) }
+    : { latest, rest };
+}
+
 /** How many of today's missions the parent has answered. */
 export function dayProgress(today: FamilyMission[]): { done: number; total: number } {
   return {
