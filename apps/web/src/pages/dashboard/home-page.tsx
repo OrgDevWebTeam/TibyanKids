@@ -12,6 +12,7 @@ import {
   dayProgress,
   pendingFromEarlier,
   splitPending,
+  stillOpen,
   todaysMissions,
 } from "@/features/missions/mission-day";
 import { type FamilyMission } from "@/features/missions/missions-api";
@@ -175,7 +176,7 @@ function Home({ child }: { child: ChildDetails }) {
                   sub={tasks.pendingSubOn.replace("{day}", weekday(latestDay))}
                   end={
                     <span className="inline-flex min-w-6 items-center justify-center rounded-full bg-secondary px-2 py-1 text-caption leading-none font-extrabold text-on-secondary">
-                      {formatNumber(locale, pending.length)}
+                      {formatNumber(locale, stillOpen(pending))}
                     </span>
                   }
                 />

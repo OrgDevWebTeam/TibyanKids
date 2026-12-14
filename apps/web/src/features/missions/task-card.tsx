@@ -94,7 +94,7 @@ const CHOICE_GLYPHS: Record<Observation, (props: GlyphProps) => ReactNode> = {
 const CHIP =
   "inline-flex items-center gap-1 rounded-full px-3 py-1 text-caption leading-none font-extrabold";
 
-/** The status tag: Open now (zap), Done (check, success) or Ended. */
+/** The status tag: Open (zap), Done (check, success) or Ended. */
 function StatusChip({
   t,
   status,
@@ -141,7 +141,7 @@ function Choice({
 }) {
   const Icon = CHOICE_GLYPHS[value];
   return (
-    <label className="relative inline-flex">
+    <label className="relative inline-flex max-sm:w-full">
       <input
         type="radio"
         name={name}
@@ -152,10 +152,11 @@ function Choice({
         className="peer sr-only"
       />
       {/* Option: 44px, 1px border/default; on hover ghostHover and border/strong; pressed, a 2px
-          selected border on secondaryPressed; chosen, the selected border and a check. */}
+          selected border on secondaryPressed; chosen, the selected border (no check in the Family
+          Tasks frames). Full width on phones. */}
       <span
         className={[
-          "inline-flex min-h-11 items-center gap-2 rounded-full border px-4 leading-6 font-bold",
+          "inline-flex min-h-11 items-center gap-2 rounded-full border px-4 leading-6 font-bold max-sm:w-full",
           "transition-colors peer-focus-visible:outline-3 peer-focus-visible:outline-offset-2",
           "peer-focus-visible:outline-focus",
           checked
@@ -166,9 +167,8 @@ function Choice({
           disabled || checked ? "" : "hover:border-control hover:bg-background",
         ].join(" ")}
       >
-        <Icon className={`size-5 ${checked ? "" : "text-ink-muted"}`} />
+        <Icon className="size-5 text-link" />
         {label}
-        {checked && <CheckGlyph />}
       </span>
     </label>
   );
@@ -227,7 +227,7 @@ type ObservationFieldsProps = {
   id: string;
   isOpen: boolean;
   observation: ReturnType<typeof useObservation>;
-  /** One tap saves (the dashboard's rows); otherwise "Confirm mission" does. */
+  /** One tap saves (the dashboard's rows); otherwise "Confirm task" does. */
   saveOnTap?: boolean;
 };
 
@@ -254,7 +254,7 @@ function ObservationFields({
           <span className="leading-6 font-bold text-ink">{t.howDidItGo}</span>
           {isOpen && <span className="text-caption text-ink-muted">{t.oneTap}</span>}
         </legend>
-        <div className="clear-both flex flex-wrap gap-2">
+        <div className="clear-both flex flex-wrap gap-2 max-sm:flex-col">
           {OBSERVATIONS.map((value) => (
             <Choice
               key={value}
@@ -357,26 +357,18 @@ export function TaskCard({ t, locale, mission, onObserve, headingLevel = 3 }: Ta
           : "border border-line shadow-[0_1px_3px_color-mix(in_srgb,var(--tibyan-shadow)_10%,transparent)]",
       ].join(" ")}
     >
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        {mission.estimatedMinutes ? (
-          <span className={`${CHIP} gap-2 bg-secondary/60 text-ink-muted`}>
-            <ClockGlyph />
-            {formatTemplate(locale, t.minutes, { minutes: mission.estimatedMinutes })}
-          </span>
-        ) : (
-          <span />
-        )}
+      {/* The title with the status beside it; no time chip, as in the design (Osama, 14/12). The
+          task's own words may be in another language than the page, so they keep theirs. */}
+      <div className="flex items-start justify-between gap-3">
+        <Heading
+          id={`${id}-title`}
+          dir="auto"
+          className="min-w-0 text-start text-lg leading-6 font-bold text-ink"
+        >
+          {mission.title}
+        </Heading>
         <StatusChip t={t} status={mission.status} />
       </div>
-
-      {/* The task's own words may be in another language than the page, so they keep theirs. */}
-      <Heading
-        id={`${id}-title`}
-        dir="auto"
-        className="text-start text-lg leading-6 font-bold text-ink"
-      >
-        {mission.title}
-      </Heading>
       {mission.description && (
         <div className="flex gap-2 rounded-2xl bg-secondary/60 p-3">
           <SparklesGlyph className="mt-1 size-4 text-link" />
@@ -428,13 +420,26 @@ type TaskRowProps = ObserveProps & {
   /** The line under the title: the domain, and for a done task the answer, or the day. */
   meta: string;
   headingLevel?: 3 | 4;
+  /**
+   * Family Tasks' Pending observations: a clock by the title, then the observation, with no frame,
+   * status or tip.
+   */
+  plain?: boolean;
 };
 
 /**
  * A task on the dashboard home (Today's tasks and Pending observations): a short row when done,
  * and the open task with its tip and the one-tap observation (no confirm button in the design).
  */
-export function TaskRow({ t, locale, mission, onObserve, meta, headingLevel = 4 }: TaskRowProps) {
+export function TaskRow({
+  t,
+  locale,
+  mission,
+  onObserve,
+  meta,
+  headingLevel = 4,
+  plain,
+}: TaskRowProps) {
   const id = useId();
   const Heading = `h${headingLevel}` as const;
   const observation = useObservation({ mission, onObserve });
@@ -448,6 +453,25 @@ export function TaskRow({ t, locale, mission, onObserve, meta, headingLevel = 4 
       <span className="text-caption text-ink-muted">{meta}</span>
     </div>
   );
+
+  if (plain && isOpen) {
+    return (
+      <article aria-labelledby={`${id}-title`} className="flex flex-col gap-3">
+        <div className="flex items-start gap-2">
+          <ClockGlyph className="mt-0.5 size-5 text-link" />
+          {title}
+        </div>
+        <ObservationFields
+          t={t}
+          locale={locale}
+          id={id}
+          isOpen
+          observation={observation}
+          saveOnTap
+        />
+      </article>
+    );
+  }
 
   if (!isOpen) {
     return (

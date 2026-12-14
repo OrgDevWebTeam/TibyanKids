@@ -393,11 +393,10 @@
     "title": "المهام العائلية",
     "subtitle": "مهام من الحياة مرتبطة بقيمة — وليست واجبًا منزليًا.",
     "status": {
-      "pending": "متاحة الآن",
+      "pending": "متاحة",
       "completed": "تمّت",
       "expired": "انتهت"
     },
-    "minutes": "{minutes} د تقريبًا",
     "howDidItGo": "كيف جرت المهمة؟",
     "oneTap": "بلمسة واحدة",
     "choices": {
@@ -406,7 +405,7 @@
       "not_observed": "ليس بعد"
     },
     "chooseFirst": "اختر كيف سارت أولًا.",
-    "addNote": "أضيفوا ملاحظة (اختياري)",
+    "addNote": "أضيفوا ملاحظة",
     "noteLabel": "ملاحظة لهذه المهمة",
     "optional": "اختياري",
     "notePlaceholder": "ماذا لاحظتم؟ تكفي كلمات قليلة.",
@@ -444,13 +443,21 @@
     },
     "dayProgress": {
       "zero": "لم تتمّ أي مهمة من {total} اليوم",
-      "one": "تمّت مهمة واحدة من {total} اليوم",
+      "one": "تمّت مهمة من {total} اليوم",
       "two": "تمّت مهمتان من {total} اليوم",
       "few": "تمّت {done} مهام من {total} اليوم",
       "many": "تمّت {done} مهمة من {total} اليوم",
       "other": "تمّت {done} مهمة من {total} اليوم"
     },
     "todayHeading": "مهام اليوم",
+    "dayTotal": {
+      "zero": "{count} مهمة",
+      "one": "مهمة واحدة",
+      "two": "مهمتين",
+      "few": "{count} مهام",
+      "many": "{count} مهمة",
+      "other": "{count} مهمة"
+    },
     "pendingTitle": "ملاحظات معلّقة",
     "pendingSub": "من الأمس — ما زالت تُحتسب في النمو",
     "pendingSubOn": "من يوم {day} — ما زالت تُحتسب في النمو",
@@ -479,6 +486,17 @@
       "partial": "{day}: تمّت {done} من {total}",
       "none": "{day}: لا مهام",
       "emptyTitle": "لا مهام عائلية في هذا الأسبوع"
+    },
+    "value": {
+      "title": "قيمة الأسبوع: {value}",
+      "missions": {
+        "zero": "{done} من {count} مهمة {value}",
+        "one": "{done} من مهمة واحدة {value}",
+        "two": "{done} من مهمتين {value}",
+        "few": "{done} من {count} مهام {value}",
+        "many": "{done} من {count} مهمة {value}",
+        "other": "{done} من {count} مهمة {value}"
+      }
     },
     "observationsHelp": {
       "title": "لمساتكم تُشكّل الرحلة القادمة",

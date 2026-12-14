@@ -1,5 +1,11 @@
 import { describe, expect, it } from "vitest";
-import { dayProgress, pendingFromEarlier, splitPending, todaysMissions } from "./mission-day";
+import {
+  dayProgress,
+  pendingFromEarlier,
+  splitPending,
+  stillOpen,
+  todaysMissions,
+} from "./mission-day";
 import { type FamilyMission } from "./missions-api";
 
 const NOW = new Date(2026, 10, 25, 15, 0);
@@ -15,7 +21,7 @@ const mission = (overrides: Partial<FamilyMission>): FamilyMission => ({
 });
 
 describe("todaysMissions", () => {
-  it("keeps missions given today or answered today", () => {
+  it("keeps missions given today only, not an earlier one answered today (Osama)", () => {
     const given = mission({ id: "given" });
     const answered = mission({
       id: "answered",
@@ -29,21 +35,29 @@ describe("todaysMissions", () => {
       assignedAt: at(22),
       completedAt: at(23),
     });
-    expect(todaysMissions([given, answered, old], NOW).map((m) => m.id)).toEqual([
-      "given",
-      "answered",
-    ]);
+    expect(todaysMissions([given, answered, old], NOW).map((m) => m.id)).toEqual(["given"]);
   });
 });
 
 describe("pendingFromEarlier", () => {
-  it("keeps open missions from an earlier day only", () => {
+  it("keeps open missions from an earlier day, and one answered today, but counts the open", () => {
     const yesterday = mission({ id: "yesterday", assignedAt: at(24) });
     const today = mission({ id: "today" });
-    const done = mission({ id: "done", status: "completed", assignedAt: at(24) });
-    expect(pendingFromEarlier([yesterday, today, done], NOW).map((m) => m.id)).toEqual([
-      "yesterday",
-    ]);
+    const done = mission({
+      id: "done",
+      status: "completed",
+      assignedAt: at(24),
+      completedAt: at(24, 20),
+    });
+    const justAnswered = mission({
+      id: "just",
+      status: "completed",
+      assignedAt: at(24),
+      completedAt: at(25, 8),
+    });
+    const pending = pendingFromEarlier([yesterday, today, done, justAnswered], NOW);
+    expect(pending.map((m) => m.id)).toEqual(["yesterday", "just"]);
+    expect(stillOpen(pending)).toBe(1);
   });
 });
 

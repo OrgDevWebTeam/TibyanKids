@@ -14,7 +14,14 @@ import {
   TargetIcon,
 } from "@/features/dashboard/dashboard-icons";
 import { FOCUS_RING } from "@/features/dashboard/parent-frame";
-import { dayProgress, pendingFromEarlier, todaysMissions } from "@/features/missions/mission-day";
+import { DOMAIN, domainColours } from "@/features/growth/growth-cards";
+import {
+  dayProgress,
+  pendingFromEarlier,
+  splitPending,
+  stillOpen,
+  todaysMissions,
+} from "@/features/missions/mission-day";
 import {
   dayKey,
   type WeekDay,
@@ -22,18 +29,20 @@ import {
   weekProgress,
   weekStart,
 } from "@/features/missions/mission-week";
-import { type FamilyMission } from "@/features/missions/missions-api";
+import { type FamilyMission, type WeeklyValue } from "@/features/missions/missions-api";
 import { TaskCard, TaskRow } from "@/features/missions/task-card";
 import { useChildMissions } from "@/features/missions/use-child-missions";
-import { formatDate, formatNumber, formatTemplate } from "@/i18n/format";
+import { formatDate, formatNumber, plural } from "@/i18n/format";
 import { useI18n } from "@/i18n/locale-data";
 import { useSelectedChild } from "./dashboard-context";
+import { HOME_LINK } from "./home-card";
 
 // Family Tasks (Figma "Parent Dashboard", section 2), with the parent's observation (P03,
 // FR-FAM-002): how a family task works, then today's timeline (today's progress, observations
 // still open from earlier days, today's tasks) with the rail beside it ("This week" and "How
 // observations help"). Missions are open all day, two a day (Ola). The week switcher goes back a
-// week at a time (#167); another week lists its own missions. This week's value comes with its API.
+// week at a time (#167); another week lists its own missions. This week's value (#178) heads the
+// rail on this week only (Osama, 14/12).
 
 // Card: card/radius, border/subtle, 24px padding, Elevation/1.
 const CARD =
@@ -49,6 +58,7 @@ function ChildTasks({ childId, childName }: { childId: string; childName: string
   const t = dict.familyTasks;
   // 0 is this week, -1 last week, and so on: the switcher never goes past this week.
   const [offset, setOffset] = useState(0);
+  const [showRest, setShowRest] = useState(false);
   const current = offset === 0;
   const now = new Date();
   const start = weekStart(now, offset);
@@ -62,13 +72,26 @@ function ChildTasks({ childId, childName }: { childId: string; childName: string
   const missions = state.status === "ready" ? state.missions : [];
   const today = current ? todaysMissions(missions, now) : [];
   const pending = current ? pendingFromEarlier(missions, now) : [];
+  // Pending observations: the latest earlier day's, the others behind "1 more from Saturday", as on
+  // the dashboard home (Ola, 14/12).
+  const { latest, rest, restDay } = splitPending(pending);
+  const [first] = latest;
+  const latestDay = first ? new Date(first.assignedAt) : undefined;
+  const yesterday = new Date(now);
+  yesterday.setDate(now.getDate() - 1);
+  const weekday = (date: Date) => formatDate(locale, date, { weekday: "long" });
+  const pendingSub =
+    !latestDay || latestDay.toDateString() === yesterday.toDateString()
+      ? t.pendingSub
+      : fill(t.pendingSubOn, { day: weekday(latestDay) });
+  const weeklyValue = current && state.status === "ready" ? state.weeklyValue : undefined;
   const label = weekLabel(locale, t.week.label, start);
   const progress = dayProgress(today);
-  const progressText = formatTemplate(
-    locale,
-    t.dayProgress[new Intl.PluralRules(locale).select(progress.done)],
-    progress,
-  );
+  // "1 of 2 missions done today"; in Arabic the total has its own form ("تمّت مهمة من مهمتين اليوم").
+  const progressText = fill(t.dayProgress[new Intl.PluralRules(locale).select(progress.done)], {
+    done: formatNumber(locale, progress.done),
+    total: plural(locale, progress.total, t.dayTotal),
+  });
 
   const pendingMeta = (mission: FamilyMission) =>
     [
@@ -151,8 +174,9 @@ function ChildTasks({ childId, childName }: { childId: string; childName: string
           )}
 
           {today.length > 0 && (
-            // Day progress: how many of today's missions are answered, with a meter.
-            <div className={`flex flex-col gap-3 ${CARD}`}>
+            // Day progress: how many of today's missions are answered, with a success meter on a
+            // light track, straight on the page (no card in the design).
+            <div className="flex flex-col gap-3">
               <p className="text-lg leading-6 font-bold text-ink">{progressText}</p>
               <div
                 role="meter"
@@ -160,10 +184,10 @@ function ChildTasks({ childId, childName }: { childId: string; childName: string
                 aria-valuemin={0}
                 aria-valuemax={progress.total}
                 aria-valuenow={progress.done}
-                className="h-2 overflow-hidden rounded-full bg-secondary"
+                className="h-2 overflow-hidden rounded-full bg-line"
               >
                 <div
-                  className="h-full rounded-full bg-primary"
+                  className="h-full rounded-full bg-success"
                   style={{ width: `${(progress.done / progress.total) * 100}%` }}
                 />
               </div>
@@ -183,13 +207,13 @@ function ChildTasks({ childId, childName }: { childId: string; childName: string
                   <h2 id="pending-observations" className="text-lg leading-6 font-bold text-ink">
                     {t.pendingTitle}
                   </h2>
-                  <p className="text-caption text-ink-muted">{t.pendingSub}</p>
+                  <p className="text-caption text-ink-muted">{pendingSub}</p>
                 </div>
-                <span className="inline-flex min-w-6 items-center justify-center rounded-full bg-secondary px-2 py-1 text-caption leading-none font-extrabold text-on-secondary">
-                  {formatNumber(locale, pending.length)}
+                <span className="inline-flex min-w-6 items-center justify-center rounded-full bg-warning-tint px-2 py-1 text-caption leading-none font-extrabold text-warning">
+                  {formatNumber(locale, stillOpen(pending))}
                 </span>
               </div>
-              {pending.map((mission) => (
+              {(showRest ? pending : latest).map((mission) => (
                 <TaskRow
                   key={mission.id}
                   t={t}
@@ -198,29 +222,48 @@ function ChildTasks({ childId, childName }: { childId: string; childName: string
                   meta={pendingMeta(mission)}
                   headingLevel={3}
                   onObserve={observe}
+                  plain
                 />
               ))}
+              {!showRest && rest.length > 0 && (
+                <div className="border-t border-line pt-4">
+                  <button
+                    type="button"
+                    aria-expanded={false}
+                    onClick={() => setShowRest(true)}
+                    className={HOME_LINK}
+                  >
+                    {restDay
+                      ? plural(locale, rest.length, t.moreFrom).replace("{day}", weekday(restDay))
+                      : plural(locale, rest.length, t.moreEarlier)}
+                  </button>
+                </div>
+              )}
             </section>
           )}
 
           {today.length > 0 && (
             <section aria-labelledby="tasks-today" className="flex flex-col gap-4">
-              <h2 id="tasks-today" className="sr-only">
+              <h2 id="tasks-today" className="leading-6 font-bold text-ink-muted">
                 {t.todayHeading}
               </h2>
-              {today.map((mission) => (
-                <TaskCard
-                  key={mission.id}
-                  t={t}
-                  locale={locale}
-                  mission={mission}
-                  onObserve={observe}
-                />
-              ))}
+              {/* In the day's order, as in the design: the morning's first. */}
+              {[...today]
+                .sort((one, other) => one.assignedAt.localeCompare(other.assignedAt))
+                .map((mission) => (
+                  <TaskCard
+                    key={mission.id}
+                    t={t}
+                    locale={locale}
+                    mission={mission}
+                    onObserve={observe}
+                  />
+                ))}
             </section>
           )}
         </div>
         <div className="flex flex-col gap-6">
+          {weeklyValue && <ValueCard value={weeklyValue} />}
           {state.status === "ready" && (
             <WeekCard
               title={current ? t.week.title : label}
@@ -277,8 +320,48 @@ function WeekSwitcher({
 }
 
 /**
+ * The rail's "This week's value" (#178): a heart, the value, and how many of its missions were done
+ * in a Manners (coral) chip. The design's line under the name is not in the API yet.
+ */
+function ValueCard({ value }: { value: WeeklyValue }) {
+  const { dict, locale } = useI18n();
+  const t = dict.familyTasks.value;
+  const name = value.name[locale];
+  // "3 of 5 generosity missions"; in Arabic "3 من 5 مهام للكرم" (لـ + الكرم is written للكرم).
+  const forValue =
+    locale === "ar"
+      ? name.startsWith("ال")
+        ? `لل${name.slice(2)}`
+        : `لـ${name}`
+      : name.toLocaleLowerCase("en");
+  const chip = plural(locale, value.total, t.missions)
+    .replace("{done}", formatNumber(locale, value.done))
+    .replace("{value}", forValue);
+
+  return (
+    <section
+      aria-labelledby="week-value"
+      className={`flex flex-col gap-4 ${CARD} ${DOMAIN}`}
+      style={domainColours("character")}
+    >
+      <span className="grid size-12 shrink-0 place-items-center rounded-full bg-secondary text-link">
+        <HeartIcon />
+      </span>
+      <h2 id="week-value" className="text-lg leading-6 font-bold text-ink">
+        {fill(t.title, { value: name })}
+      </h2>
+      <span className="inline-flex items-center gap-1.5 self-start rounded-full bg-[var(--growth-tint)] px-3 py-1 text-caption leading-none font-extrabold text-[var(--growth-text)]">
+        <HeartIcon className="size-4 shrink-0" />
+        {chip}
+      </span>
+    </section>
+  );
+}
+
+/**
  * The rail's "This week" (Figma: a card, 24px padding, 16px gap, H6 heading): the week's days in
- * 36px circles 8px apart, each over its initial in Caption (12px between). Today is ringed in
+ * 36px circles, each over its initial in Caption (12px between), in seven equal columns so they
+ * fit the 340px rail and a 360px phone (fixed 8px gaps ran 10px out of the card). Today is ringed in
  * primary with how many of its missions are answered, a day all answered has a success check, and
  * a day without missions a dash. A day partly answered (not drawn in the design) shows its count.
  */
@@ -291,7 +374,7 @@ function WeekCard({ title, days }: { title: string; days: WeekDay[] }) {
       <h2 id="week-days" className="leading-[22px] font-bold text-ink">
         {title}
       </h2>
-      <ol className="flex gap-2">
+      <ol className="grid grid-cols-7 gap-1">
         {days.map((day) => {
           const name = formatDate(locale, day.date, { weekday: "long" });
           const count = `${formatNumber(locale, day.done)}/${formatNumber(locale, day.total)}`;
@@ -376,18 +459,28 @@ function ValueLoop() {
   ];
 
   return (
-    <section aria-labelledby="value-loop" className={`flex flex-col gap-4 ${CARD}`}>
+    <section aria-labelledby="value-loop" className={`@container flex flex-col gap-4 ${CARD}`}>
       <h2 id="value-loop" className="leading-6 font-bold text-ink">
         {t.title}
       </h2>
-      <ol className="flex flex-wrap items-center gap-x-3 gap-y-4">
+      {/* A card 768px wide or more: the steps across it, a chevron halfway between each two.
+          Narrower (phones, tablets, a narrow window): a list, one step under the other, without
+          chevrons, so no step runs out of the card. */}
+      <ol className="flex flex-col gap-4 @3xl:flex-row @3xl:items-center">
         {steps.map((step, index) => (
-          <li key={step.label} className="flex items-center gap-2">
-            {index > 0 && <ChevronForwardIcon className="size-5 shrink-0 text-ink-muted" />}
+          <li
+            key={step.label}
+            className={`flex min-w-0 items-center gap-2 ${index > 0 ? "@3xl:flex-1" : ""}`}
+          >
+            {index > 0 && (
+              <span aria-hidden="true" className="hidden flex-1 justify-center @3xl:flex">
+                <ChevronForwardIcon className="size-5 shrink-0 text-primary" />
+              </span>
+            )}
             <span className="grid size-10 shrink-0 place-items-center rounded-full bg-secondary text-link">
               {step.icon}
             </span>
-            <span className="leading-6 font-bold text-ink">{step.label}</span>
+            <span className="min-w-0 leading-6 font-bold text-ink">{step.label}</span>
           </li>
         ))}
       </ol>

@@ -113,7 +113,8 @@ export function ConsentStatus({ view, short = false }: { view: ConsentView; shor
       : t.featuresOff;
   const help = view.accepted ? t.featuresOn : short ? t.featuresOffShort : t.featuresOffHelp;
   return (
-    <div className="flex min-w-0 flex-1 items-start gap-2">
+    // At least 14rem, so a button beside it goes under it rather than squeezing it.
+    <div className="flex min-w-0 flex-1 basis-56 items-start gap-2">
       {view.accepted ? (
         <CircleCheckIcon className="size-5 shrink-0 text-success" />
       ) : (

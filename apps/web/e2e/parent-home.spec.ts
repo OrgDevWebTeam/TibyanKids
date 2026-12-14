@@ -208,7 +208,7 @@ test("shows today's count, the latest pending day, and the rest in the same card
   await openDashboard(page);
 
   const today = page.getByRole("article", { name: "Today's tasks" });
-  await expect(today.getByText("2 real-life missions, seen all day")).toBeVisible();
+  await expect(today.getByText("2 real-life tasks, seen all day")).toBeVisible();
 
   const pending = page.getByRole("article", { name: "Pending observations" });
   await expect(pending.getByText("Help set the table for dinner")).toBeVisible();

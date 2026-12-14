@@ -31,6 +31,22 @@ export type FamilyMission = {
   observation?: { status: Observation; note?: string };
 };
 
+/** The week's value (#178): its name and how many of its missions were given and done. */
+export type WeeklyValue = {
+  name: { ar: string; en: string };
+  total: number;
+  done: number;
+};
+
+type ApiWeeklyValue = {
+  name: { ar: string; en: string };
+  totalTasks: number;
+  completedTasks: number;
+} | null;
+
+/** A week's missions and its value, if the week has one. */
+export type MissionsWeek = { missions: FamilyMission[]; weeklyValue?: WeeklyValue };
+
 type ApiMission = {
   id: string;
   status: MissionStatus;
@@ -68,9 +84,9 @@ export async function listMissions(
   token: string,
   childId: string,
   week?: string,
-): Promise<ApiResult<FamilyMission[]>> {
+): Promise<ApiResult<MissionsWeek>> {
   const query = week ? `?week=${encodeURIComponent(week)}` : "";
-  const result = await apiRequest<{ tasks: ApiMission[] }>(
+  const result = await apiRequest<{ tasks: ApiMission[]; weeklyValue?: ApiWeeklyValue }>(
     `/api/v1/children/${encodeURIComponent(childId)}/tasks${query}`,
     { token },
   );
@@ -78,9 +94,17 @@ export async function listMissions(
     ? {
         ok: true,
         // A mission whose content was removed has no title, so it cannot be shown.
-        data: result.data.tasks.filter((item) => item.task).map(toFamilyMission),
+        data: {
+          missions: result.data.tasks.filter((item) => item.task).map(toFamilyMission),
+          weeklyValue: toWeeklyValue(result.data.weeklyValue),
+        },
       }
     : result;
+}
+
+function toWeeklyValue(value: ApiWeeklyValue | undefined): WeeklyValue | undefined {
+  if (!value?.name.en || !value.name.ar) return undefined;
+  return { name: value.name, total: value.totalTasks, done: value.completedTasks };
 }
 
 export type NewObservation = {

@@ -75,9 +75,9 @@ describe("plural", () => {
   });
 
   it("uses one and other in English", () => {
-    const missionsEn: PluralForms = { one: "1 mission", other: "{count} missions" };
-    expect(plural("en", 1, missionsEn)).toBe("1 mission");
-    expect(plural("en", 2, missionsEn)).toBe("2 missions");
+    const tasksEn: PluralForms = { one: "1 task", other: "{count} tasks" };
+    expect(plural("en", 1, tasksEn)).toBe("1 task");
+    expect(plural("en", 2, tasksEn)).toBe("2 tasks");
   });
 });
 

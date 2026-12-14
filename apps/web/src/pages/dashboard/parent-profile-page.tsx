@@ -102,7 +102,9 @@ export function Component() {
         </AlertBanner>
       )}
 
-      <div className="grid items-start gap-6 lg:grid-cols-[minmax(0,1fr)_420px]">
+      {/* Two columns from 1280px: at 1024 the first one was left about 256px wide, and the consent
+          card's title broke a word a line. */}
+      <div className="grid items-start gap-6 xl:grid-cols-[minmax(0,1fr)_420px]">
         <div className="flex min-w-0 flex-col gap-6">
           <PersonalInfoCard account={account} keep={family.keep} />
           <ConsentCard />
@@ -120,7 +122,8 @@ export function Component() {
               >
                 <LogOutIcon className="size-5 rtl:-scale-x-100" />
               </span>
-              <div className="flex min-w-0 flex-1 flex-col gap-1">
+              {/* At least 12rem, so the button goes under it rather than squeezing it. */}
+              <div className="flex min-w-0 flex-1 basis-48 flex-col gap-1">
                 <h2 id="parent-log-out" className="leading-6 font-bold text-ink">
                   {p.logOutTitle}
                 </h2>

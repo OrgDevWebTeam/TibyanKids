@@ -58,10 +58,10 @@
       "akhlaq": {
         "subject": "Character (Akhlaq)",
         "name": "Coral Sunrise",
-        "desc": "Kindness, honesty, gratitude and respect, practised through real-life missions.",
+        "desc": "Kindness, honesty, gratitude and respect, practised through real-life tasks.",
         "b1": "Everyday manners and kindness",
         "b2": "Stories of the Prophets and Companions",
-        "b3": "Missions to try at home with family"
+        "b3": "Tasks to try at home with family"
       },
       "faith": {
         "subject": "Faith (Iman)",
@@ -260,17 +260,17 @@
   "today": {
     "emptyTitle": "Nothing is planned for today",
     "emptyBody": "You can still pick something you enjoy.",
-    "missionsTitle": "Today's missions",
+    "missionsTitle": "Today's tasks",
     "missionCount": {
-      "zero": "{count} missions — do them any time today",
-      "one": "{count} mission — do it any time today",
-      "two": "{count} missions — do them any time today",
-      "few": "{count} missions — do them any time today",
-      "many": "{count} missions — do them any time today",
-      "other": "{count} missions — do them any time today"
+      "zero": "{count} tasks — do them any time today",
+      "one": "{count} task — do it any time today",
+      "two": "{count} tasks — do them any time today",
+      "few": "{count} tasks — do them any time today",
+      "many": "{count} tasks — do them any time today",
+      "other": "{count} tasks — do them any time today"
     },
-    "quranMission": "Quran mission",
-    "reviewMission": "Review mission",
+    "quranMission": "Quran task",
+    "reviewMission": "Review task",
     "ayahLine": "{surah} · ayah {ayah}",
     "types": {
       "lesson": "Lesson",
@@ -328,7 +328,7 @@
       "story": "Story",
       "decision": "Decision",
       "activity": "Activity",
-      "mission": "Real-life mission"
+      "mission": "Real-life task"
     },
     "stepStatus": {
       "done": "{step}, done",
@@ -338,7 +338,7 @@
     "next": "Next",
     "check": "Check",
     "saveFailed": "We couldn't save that. Try again.",
-    "missionAtHome": "Mission at home",
+    "missionAtHome": "Task at home",
     "askGrownUp": "Ask a grown-up to check",
     "didIt": "I did it!",
     "later": "Do it later",
@@ -348,7 +348,7 @@
       "planet": "Manners planet",
       "plate": "Manners planet · {title}",
       "home": "Home",
-      "progress": "Mission progress",
+      "progress": "Task progress",
       "hi": "Hi {name}!",
       "letsStart": "Let’s start learning on the Manners planet!",
       "welcomeBack": "Welcome back, {name}!",
@@ -365,7 +365,7 @@
   },
   "spaceHome": {
     "greeting": "Hi {name}",
-    "missions": "Missions",
+    "missions": "Tasks",
     "planetsLabel": "Planets",
     "planets": {
       "arabic": "Arabic",
@@ -391,13 +391,12 @@
   },
   "familyTasks": {
     "title": "Family tasks",
-    "subtitle": "Real-life missions linked to a value — never homework.",
+    "subtitle": "Real-life tasks linked to a value — never homework.",
     "status": {
-      "pending": "Open now",
+      "pending": "Open",
       "completed": "Done",
       "expired": "Ended"
     },
-    "minutes": "About {minutes} min",
     "howDidItGo": "How did it go?",
     "oneTap": "One tap",
     "choices": {
@@ -406,14 +405,14 @@
       "not_observed": "Not yet"
     },
     "chooseFirst": "Choose how it went first.",
-    "addNote": "Add a note (optional)",
+    "addNote": "Add a note",
     "noteLabel": "Note for this task",
     "optional": "Optional",
     "notePlaceholder": "What did you notice? A few words are enough.",
     "noteCount": "{count} / {max}",
     "noteTooLong": "Use {max} characters or fewer.",
     "yourNote": "Your note",
-    "confirm": "Confirm mission",
+    "confirm": "Confirm task",
     "saving": "Saving…",
     "saved": "Saved. Thank you!",
     "saveFailed": "We couldn't save it. Your answer is still here, try again.",
@@ -440,17 +439,25 @@
       "story": "Watch a story",
       "decision": "Decision challenge",
       "concept": "Learn the concept",
-      "mission": "Real-life mission"
+      "mission": "Real-life task"
     },
     "dayProgress": {
-      "zero": "{done} of {total} missions done today",
-      "one": "{done} of {total} missions done today",
-      "two": "{done} of {total} missions done today",
-      "few": "{done} of {total} missions done today",
-      "many": "{done} of {total} missions done today",
-      "other": "{done} of {total} missions done today"
+      "zero": "{done} of {total} tasks done today",
+      "one": "{done} of {total} tasks done today",
+      "two": "{done} of {total} tasks done today",
+      "few": "{done} of {total} tasks done today",
+      "many": "{done} of {total} tasks done today",
+      "other": "{done} of {total} tasks done today"
     },
     "todayHeading": "Today's tasks",
+    "dayTotal": {
+      "zero": "{count}",
+      "one": "{count}",
+      "two": "{count}",
+      "few": "{count}",
+      "many": "{count}",
+      "other": "{count}"
+    },
     "pendingTitle": "Pending observations",
     "pendingSub": "From yesterday — still counts toward growth",
     "pendingSubOn": "From {day} — still counts toward growth",
@@ -480,9 +487,20 @@
       "none": "{day}: no tasks",
       "emptyTitle": "No family tasks this week"
     },
+    "value": {
+      "title": "This week's value: {value}",
+      "missions": {
+        "zero": "{done} of {count} {value} tasks",
+        "one": "{done} of {count} {value} task",
+        "two": "{done} of {count} {value} tasks",
+        "few": "{done} of {count} {value} tasks",
+        "many": "{done} of {count} {value} tasks",
+        "other": "{done} of {count} {value} tasks"
+      }
+    },
     "observationsHelp": {
       "title": "Your taps shape the next journey",
-      "body": "You observe — no need to test or grade. “Not yet” is fine: the next mission adapts to {child}."
+      "body": "You observe — no need to test or grade. “Not yet” is fine: the next task adapts to {child}."
     }
   },
   "dashboard": {
@@ -535,14 +553,14 @@
     "priorities": "Today's priorities",
     "progress": "{done} of {total} done · one tap each",
     "todayTasks": "Today's tasks",
-    "todayTasksSub": "Real-life missions, spread through the day",
+    "todayTasksSub": "Real-life tasks, spread through the day",
     "todayTasksCount": {
-      "zero": "{count} real-life missions, seen all day",
-      "one": "One real-life mission, seen all day",
-      "two": "{count} real-life missions, seen all day",
-      "few": "{count} real-life missions, seen all day",
-      "many": "{count} real-life missions, seen all day",
-      "other": "{count} real-life missions, seen all day"
+      "zero": "{count} real-life tasks, seen all day",
+      "one": "One real-life task, seen all day",
+      "two": "{count} real-life tasks, seen all day",
+      "few": "{count} real-life tasks, seen all day",
+      "many": "{count} real-life tasks, seen all day",
+      "other": "{count} real-life tasks, seen all day"
     },
     "allTasks": "All tasks",
     "quranCard": {
@@ -1150,7 +1168,7 @@
       "past": "Past"
     },
     "emptyTitle": "No notifications yet",
-    "emptyBody": "Teacher notes, weekly reports and new missions will show up here.",
+    "emptyBody": "Teacher notes, weekly reports and new tasks will show up here.",
     "dailySummary": "What your child did that day.",
     "weeklyInsight": "Open it to read the week’s report.",
     "quranIncomplete": "The 10 minutes ended before the surah was finished. Next time it starts where it stopped.",

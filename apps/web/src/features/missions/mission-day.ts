@@ -12,21 +12,28 @@ function sameDay(iso: string, now: Date): boolean {
   );
 }
 
-/** Given today, or answered today. */
+/** Given today. A task from an earlier day counts for its own day, even answered today (Osama). */
 export function todaysMissions(missions: FamilyMission[], now: Date): FamilyMission[] {
+  return missions.filter((mission) => sameDay(mission.assignedAt, now));
+}
+
+/**
+ * From an earlier day and still open: the parent can answer, and it still counts toward growth.
+ * One answered today stays too, with its answer, so the parent sees it was saved; the count of
+ * open ones (`stillOpen`) leaves it out.
+ */
+export function pendingFromEarlier(missions: FamilyMission[], now: Date): FamilyMission[] {
   return missions.filter(
     (mission) =>
-      sameDay(mission.assignedAt, now) ||
-      (mission.completedAt !== undefined && sameDay(mission.completedAt, now)),
+      !sameDay(mission.assignedAt, now) &&
+      (mission.status === "pending" ||
+        (mission.completedAt !== undefined && sameDay(mission.completedAt, now))),
   );
 }
 
-/** Still open from an earlier day: the parent can answer, and it still counts toward growth. */
-export function pendingFromEarlier(missions: FamilyMission[], now: Date): FamilyMission[] {
-  return missions.filter(
-    (mission) => mission.status === "pending" && !sameDay(mission.assignedAt, now),
-  );
-}
+/** How many of these are still open. */
+export const stillOpen = (missions: FamilyMission[]) =>
+  missions.filter((mission) => mission.status === "pending").length;
 
 const dayOf = (iso: string) => new Date(iso).toDateString();
 
