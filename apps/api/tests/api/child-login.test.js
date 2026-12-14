@@ -175,6 +175,8 @@ describe("child login by QR", () => {
       ["GET", "/admin/audit"],
       ["GET", "/admin/users"],
       ["GET", `/admin/users/${SOME_ID}`],
+      ["POST", "/admin/users", { name: "A", email: "a@test.com", role: "teacher", password: "x" }],
+      ["PATCH", `/admin/users/${SOME_ID}/role`, { role: "teacher", password: "x" }],
       ["POST", `/admin/users/${SOME_ID}/suspend`, { reason: "other", password: "x" }],
       ["POST", `/admin/users/${SOME_ID}/reactivate`, { password: "x" }],
       ["POST", `/content/${SOME_ID}/reports`, { reason: "other" }],

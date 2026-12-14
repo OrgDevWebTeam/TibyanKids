@@ -208,6 +208,10 @@ describe("admin users (FR-ADM-001)", () => {
     });
 
     it("stops after 10 wrong passwords, also for the right one", async () => {
+      // A mistake in the form is not a wrong password
+      for (let i = 0; i < 11; i += 1) {
+        assert.equal((await suspend(teacher.id, { reason: "no" })).status, 400);
+      }
       for (let i = 0; i < 10; i += 1) {
         assert.equal((await suspend(teacher.id, { password: "wrong" })).status, 403);
       }

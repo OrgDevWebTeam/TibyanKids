@@ -12,12 +12,19 @@ import {
 } from "../controllers/teacherAssignmentController.js";
 import { createAssignmentSchema } from "../validations/teacherValidation.js";
 import {
+  changeRole,
+  createUser,
   getUser,
   listUsers,
   reactivateUser,
   suspendUser,
 } from "../controllers/adminUserController.js";
-import { reactivateSchema, suspendSchema } from "../validations/adminUserValidation.js";
+import {
+  changeRoleSchema,
+  createUserSchema,
+  reactivateSchema,
+  suspendSchema,
+} from "../validations/adminUserValidation.js";
 import { getAiStats } from "../controllers/aiStatsController.js";
 
 const router = Router();
@@ -30,7 +37,15 @@ router.get("/ai-stats", getAiStats);
 
 // The accounts (FR-ADM-001). Each change asks for the admin's password again and is audited.
 router.get("/users", listUsers);
+router.post("/users", reauthLimiter, validate(createUserSchema), confirmPassword, createUser);
 router.get("/users/:id", getUser);
+router.patch(
+  "/users/:id/role",
+  reauthLimiter,
+  validate(changeRoleSchema),
+  confirmPassword,
+  changeRole,
+);
 router.post(
   "/users/:id/suspend",
   reauthLimiter,

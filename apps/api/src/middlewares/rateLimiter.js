@@ -41,12 +41,14 @@ export const uploadLimiter = rateLimit({
   message: { status: "fail", message: "Too many recordings, please try again later" },
 });
 
-// "Confirm it's you": only refused requests count, per account, so nobody can guess the password of
-// an admin whose session was left open. Use it after authenticate.
+// "Confirm it's you": only wrong passwords count (403, confirmPassword.js) and not a mistake in the
+// form, per account, so nobody can guess the password of an admin whose session was left open. Use
+// it after authenticate.
 export const reauthLimiter = rateLimit({
   windowMs: 15 * 60 * 1000,
   limit: 10,
   skipSuccessfulRequests: true,
+  requestWasSuccessful: (_req, res) => res.statusCode !== 403,
   keyGenerator: (req) => String(req.user._id),
   standardHeaders: true,
   legacyHeaders: false,

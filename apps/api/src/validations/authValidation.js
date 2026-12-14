@@ -2,7 +2,7 @@ import { z } from "zod";
 import { USER_NAME_MAX_LENGTH } from "../constants/index.js";
 import { countryCode, text } from "./helpers.js";
 
-const email = text("Email")
+export const email = text("Email")
   .trim()
   .toLowerCase()
   .email("Email is not valid")
@@ -18,11 +18,13 @@ const newPassword = (label) =>
     .regex(/\p{Lu}/u, `${label} must contain at least one capital letter`)
     .regex(/[^\p{L}\p{M}\p{N}\s]/u, `${label} must contain at least one special character`);
 
+export const userName = text("Name")
+  .trim()
+  .min(1, "Name is required")
+  .max(USER_NAME_MAX_LENGTH, `Name must be at most ${USER_NAME_MAX_LENGTH} characters`);
+
 export const registerSchema = z.object({
-  name: text("Name")
-    .trim()
-    .min(1, "Name is required")
-    .max(USER_NAME_MAX_LENGTH, `Name must be at most ${USER_NAME_MAX_LENGTH} characters`),
+  name: userName,
   email,
   password: newPassword("Password"),
   country: countryCode("Country").optional(),
