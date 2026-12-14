@@ -29,6 +29,11 @@ const FULL = {
     {
       en: "Recitation results requiring clarification: 1",
       ar: "نتائج التلاوة غير المؤكدة: 1",
+      // The line under it, once the API sends it (asked of Maya).
+      detail: {
+        en: "Layla mixed them up in 4 of 10 words",
+        ar: "خلطت ليلى بينهما في 4 من 10 كلمات",
+      },
     },
   ],
   recommendedActions: [
@@ -160,7 +165,7 @@ test("shows the last finished week's report, card by card", async ({ page }) => 
   );
   // The last finished week, without from and to: the API picks it.
   expect(asked[0]).toBe("");
-  await expect(page.getByLabel("From")).toHaveValue(LAST_WEEK.from);
+  await expect(page.getByLabel("From")).toHaveValue("30 Nov 2026");
   await expect(page.getByLabel("To")).toHaveValue("6 Dec 2026");
   await expect(page.getByText("1 week: 30 Nov 2026 to 6 Dec 2026")).toBeVisible();
 
@@ -169,13 +174,15 @@ test("shows the last finished week's report, card by card", async ({ page }) => 
   await expect(page.getByText("Active learning days: 5 of 7")).toBeVisible();
   await expect(page.getByRole("heading", { name: "Needs reinforcement" })).toBeVisible();
   await expect(page.getByText("Recitation results requiring clarification: 1")).toBeVisible();
+  await expect(page.getByText("Layla mixed them up in 4 of 10 words")).toBeVisible();
+  await expect(page.getByText(/Pick one — .Layla.’s next journey adapts/)).toBeVisible();
   await expect(page.getByRole("heading", { name: "Recommended actions" })).toBeVisible();
   await expect(page.getByText("Suggested family activity: Plant a seed together")).toBeVisible();
   // Enough evidence: no "limited evidence" summary.
   await expect(page.getByText("Summary", { exact: true })).toHaveCount(0);
 });
 
-test("an earlier week with limited evidence says so and hides the empty cards", async ({
+test("an earlier week with limited evidence says so and keeps its empty cards", async ({
   page,
 }) => {
   const asked = await mockParent(page, {
@@ -185,7 +192,8 @@ test("an earlier week with limited evidence says so and hides the empty cards", 
   await openWeekly(page);
   await expect(page.getByText("Completed activities: 6")).toBeVisible();
 
-  await page.getByLabel("From").selectOption(WEEK_BEFORE.from);
+  // Any day of a week stands for the whole week.
+  await page.getByTestId("weekly-from-picker").fill("2026-11-26");
 
   await expect(page.getByText("Summary", { exact: true })).toBeVisible();
   await expect(
@@ -194,11 +202,18 @@ test("an earlier week with limited evidence says so and hides the empty cards", 
   expect(asked.at(-1)).toBe(`?from=${WEEK_BEFORE.from}&to=${WEEK_BEFORE.to}`);
   await expect(page.getByLabel("To")).toHaveValue("29 Nov 2026");
   await expect(page.getByText("Completed activities: 1")).toBeVisible();
-  await expect(page.getByRole("heading", { name: "Needs reinforcement" })).toHaveCount(0);
-  await expect(page.getByRole("heading", { name: "Recommended actions" })).toHaveCount(0);
+  // Every card stays, empty (Osama, 15/12).
+  await expect(page.getByRole("heading", { name: "Needs reinforcement" })).toBeVisible();
+  await expect(page.getByText("Nothing needs reinforcement yet.")).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Recommended actions" })).toBeVisible();
+  await expect(
+    page.getByText("Ideas to do together appear once the week has some activity."),
+  ).toBeVisible();
 });
 
-test("a week without a report shows that it is on its way", async ({ page }) => {
+test("a week without a report shows every card, empty, and says it is on its way", async ({
+  page,
+}) => {
   await mockParent(page, {});
   await openWeekly(page);
 
@@ -208,7 +223,13 @@ test("a week without a report shows that it is on its way", async ({ page }) => 
   await expect(
     page.getByText("We need a few more days of activity to write a useful insight"),
   ).toBeVisible();
-  await expect(page.getByRole("heading", { name: "Progress" })).toHaveCount(0);
+  // The cards are there, empty, until the report comes (Osama, 15/12).
+  await expect(page.getByRole("heading", { name: "Progress" })).toBeVisible();
+  await expect(page.getByText("0 active days · 7 rest days")).toBeVisible();
+  await expect(page.getByText("Nothing needs reinforcement yet.")).toBeVisible();
+  await expect(
+    page.getByText("Ideas to do together appear once the week has some activity."),
+  ).toBeVisible();
 });
 
 test("a failed load can be tried again", async ({ page }) => {
