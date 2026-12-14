@@ -13,6 +13,7 @@ import {
 } from "../helpers/api.js";
 import AuditEvent from "../../src/Models/AuditEvent.js";
 import Child from "../../src/Models/Child.js";
+import Notification from "../../src/Models/Notification.js";
 import LearnerProfile from "../../src/Models/LearnerProfile.js";
 import QuranAttempt from "../../src/Models/QuranAttempt.js";
 import QuranSession from "../../src/Models/QuranSession.js";
@@ -171,6 +172,117 @@ describe("teacher notes (BE-10)", () => {
     assert.deepEqual(one.json.note.findings, [
       { wordIndex: 2, category: "tajweed", code: "ERR_TAJ_GHUNNAH" },
     ]);
+  });
+
+  it("the teacher can write a comment with the decision, once, and it is copied nowhere else", async () => {
+    await endedSession([
+      [1, "uncertain"],
+      [2, "uncertain"],
+      [3, "uncertain"],
+    ]);
+    await makeSessionNotes({ percent: 0 });
+    const [first, second, third] = (await notes()).json.notes;
+    const send = (id, body, who = teacher) =>
+      api(`/teacher/notes/${id}/decision`, { method: "POST", token: who.token, body });
+
+    // Refused: nothing is saved, and the note stays open
+    const tooLong = { decision: "correct", comment: "x".repeat(501) };
+    assert.equal((await send(first.id, tooLong)).status, 400);
+    assert.equal((await send(first.id, { decision: "correct", comment: 5 })).status, 400);
+    const body = { decision: "needs_practice", comment: "  Private words for the parent  " };
+    assert.equal((await send(first.id, body, otherTeacher)).status, 404);
+    assert.equal((await send(first.id, body, parent)).status, 403);
+    assert.equal((await notes()).json.notes.length, 3);
+
+    const res = await send(first.id, body);
+    assert.equal(res.status, 200);
+    assert.equal(res.json.note.comment, "Private words for the parent");
+    // It cannot be changed afterwards
+    assert.equal((await send(first.id, { ...body, comment: "Other words" })).status, 409);
+    const read = await api(`/teacher/notes/${first.id}`, { token: teacher.token });
+    assert.equal(read.json.note.comment, "Private words for the parent");
+
+    // Left out, or an empty box
+    assert.equal((await send(second.id, { decision: "correct" })).json.note.comment, null);
+    const empty = await send(third.id, { decision: "correct", comment: "  " });
+    assert.equal(empty.json.note.comment, null);
+
+    const events = await AuditEvent.find({}).lean();
+    assert.ok(events.some((event) => event.action === "note.decided"));
+    assert.ok(!JSON.stringify(events).includes("Private words"));
+    assert.ok(!JSON.stringify(await Notification.find({}).lean()).includes("Private words"));
+    assert.ok(!JSON.stringify(await QuranAttempt.find({}).lean()).includes("Private words"));
+  });
+
+  it("takes a comment of exactly 500 letters, in Arabic too", async () => {
+    await endedSession([[1, "uncertain"]]);
+    await makeSessionNotes({ percent: 0 });
+    const [note] = (await notes()).json.notes;
+    const comment = "ق".repeat(500);
+    const res = await api(`/teacher/notes/${note.id}/decision`, {
+      method: "POST",
+      token: teacher.token,
+      body: { decision: "poor_audio", comment },
+    });
+    assert.equal(res.status, 200);
+    assert.equal((await TeacherNote.findById(note.id)).comment, comment);
+  });
+
+  it("keeps one comment when two teachers of the child answer at the same moment", async () => {
+    await assign(otherTeacher, child);
+    await endedSession([[1, "uncertain"]]);
+    await makeSessionNotes({ percent: 0 });
+    const [note] = (await notes()).json.notes;
+    const answers = await Promise.all(
+      [teacher, otherTeacher].map((who) =>
+        api(`/teacher/notes/${note.id}/decision`, {
+          method: "POST",
+          token: who.token,
+          body: { decision: "correct", comment: `From ${who.id}` },
+        }),
+      ),
+    );
+    assert.deepEqual(answers.map((res) => res.status).sort(), [200, 409]);
+    const saved = await TeacherNote.findById(note.id);
+    assert.equal(saved.comment, `From ${saved.decidedBy}`);
+  });
+
+  it("a teacher who no longer has the child can neither read nor write a comment", async () => {
+    await endedSession([
+      [1, "uncertain"],
+      [2, "uncertain"],
+    ]);
+    await makeSessionNotes({ percent: 0 });
+    const [first, second] = (await notes()).json.notes;
+    const send = (id) =>
+      api(`/teacher/notes/${id}/decision`, {
+        method: "POST",
+        token: teacher.token,
+        body: { decision: "correct", comment: "Well done" },
+      });
+    assert.equal((await send(first.id)).status, 200);
+
+    await TeacherAssignment.updateMany(
+      { teacherId: teacher.id },
+      { status: "ended", endedAt: new Date() },
+    );
+    assert.equal((await send(second.id)).status, 404);
+    const read = await api(`/teacher/notes/${first.id}`, { token: teacher.token });
+    assert.equal(read.status, 404);
+    assert.equal((await TeacherNote.findById(second.id)).comment, null);
+  });
+
+  it("a session that ran out of time takes no comment, because the parent never sees it", async () => {
+    await endedSession([], { status: "incomplete", currentAyah: 1 });
+    await makeSessionNotes({ percent: 0 });
+    const [note] = (await notes()).json.notes;
+    const res = await api(`/teacher/notes/${note.id}/decision`, {
+      method: "POST",
+      token: teacher.token,
+      body: { decision: "noted", comment: "Hello" },
+    });
+    assert.equal(res.status, 400);
+    assert.equal((await decide(note.id, "noted")).status, 200);
   });
 
   it("deciding closes the note once, is audited, and overrides the model", async () => {

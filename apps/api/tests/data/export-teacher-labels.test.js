@@ -76,6 +76,8 @@ describe("exporting teacher labels (AI-08)", () => {
       attemptId: await saveAttempt("accepted"),
       aiDecision: "accepted",
       decision: "needs_practice",
+      // Written for the parent, about a child: it must not reach the file
+      comment: "Private words",
       // A saved subdocument can carry an _id: it must not reach the file
       errors: [
         { _id: id(), wordIndex: 5, code: "ERR_MEM_OMISSION" },
@@ -139,6 +141,8 @@ describe("exporting teacher labels (AI-08)", () => {
       assert.equal(text.includes(String(secret)), false);
     }
     assert.equal(text.includes("_id"), false);
+    assert.equal(text.includes("Private words"), false);
+    assert.equal(text.includes("comment"), false);
     assert.deepEqual(
       rows.map((r) => [r.ayah, r.decision, r.audioUsable, r.errors, r.errorCodes]),
       [

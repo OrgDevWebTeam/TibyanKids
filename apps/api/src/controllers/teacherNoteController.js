@@ -29,6 +29,7 @@ const show = (note) => ({
   status: note.status,
   decision: note.decision,
   errors: (note.errors ?? []).map(({ wordIndex, code }) => ({ wordIndex, code })),
+  comment: note.comment ?? null,
   // What the teacher may answer for this note
   decisions: decisionsFor(note.source),
   decidedAt: note.decidedAt,
@@ -122,6 +123,14 @@ export async function decideNote(req, res) {
   }
   const unique = [...new Map(errors.map((e) => [`${e.wordIndex}:${e.code}`, e])).values()];
 
+  const comment = req.body.comment ? String(req.body.comment) : null;
+  // The parent sees the reviews of recitations only, so nobody would read it
+  if (comment && !note.attemptId) {
+    return invalidInput(res, [
+      { path: ["comment"], message: "Only for the review of a recitation" },
+    ]);
+  }
+
   const now = new Date();
   const closed = await TeacherNote.findOneAndUpdate(
     { _id: note._id, status: "open" },
@@ -130,6 +139,7 @@ export async function decideNote(req, res) {
         status: "closed",
         decision,
         errors: unique,
+        comment,
         decidedBy: req.user._id,
         decidedAt: now,
       },

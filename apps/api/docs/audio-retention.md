@@ -1,7 +1,7 @@
 # Audio Recordings: Purpose, Retention and Deletion (SEC-006)
 
 Date: 2026-12-07 (first written 2026-11-22)
-Status: proposed. The code can now store recordings, but storing is **off by default**. The retention time and who may listen wait for the PM. How the storage works, its threat review and its backups are in `audio-storage.md`.
+Status: **decided by the PM (Mohammad) on 2026-12-14: children's recordings are not saved.** `AUDIO_RETENTION_DAYS` stays at `0` everywhere. The code can store recordings, but that part stays off. How the storage works, its threat review and its backups are in `audio-storage.md`.
 
 SEC-006: "Audio recitations shall have an explicit purpose, a retention class and a deletion pathway."
 
@@ -31,7 +31,7 @@ It depends on `AUDIO_RETENTION_DAYS`:
 | `0` (the default) | **Not retained**                         | Steps 1 to 5 only. The recording exists only for the length of the request.                                                    |
 | 1 to 365          | **Retained for a fixed time, encrypted** | Kept until `expiresAt`, set when it is saved and never extended. A later change of the setting applies to new recordings only. |
 
-The number of days is not decided (OD-04, open question 1). Until it is, the setting stays at `0` in every environment that holds real family data.
+The decision is `0` (OD-04, the PM, 2026-12-14): class **Not retained**, in every environment that holds real family data.
 
 ## Deletion pathway
 
@@ -51,16 +51,20 @@ The file is deleted before its record, so a failure never leaves a file that not
 
 1. With the days at `0`, the API keeps no recording: uploads stay in memory and `QuranAttempt` gets no audio field.
 2. A stored recording is always encrypted before it is written, under a name the API made, and its key is kept apart from the files and the database.
-3. The child's parent can listen, through a short-lived link, and every listening is audited. An assigned teacher can listen too only when `TEACHER_RECORDING_ACCESS=on` (off by default), from one of their session notes, audited with the reason `recitation recording, teacher review`. Turning it on needs open question 2 answered first.
+3. The child's parent can listen, through a short-lived link, and every listening is audited. An assigned teacher can listen too only when `TEACHER_RECORDING_ACCESS=on` (off by default), from one of their session notes, audited with the reason `recitation recording, teacher review`. Neither applies while recordings are not saved.
 4. The AI service removes its temporary file when decoding ends, including when decoding fails or times out.
 5. No log, error report or analytics event contains audio, a file name, or a child or family id next to an attempt.
 6. The AI service is reachable only from the API (finding S-13 in `security-review.md`).
 
+## Decided
+
+1. How many days is a recording kept (OD-04)? **None: children's recordings are not saved** (Mohammad, 2026-12-14). So nobody can listen later, and storing needs no consent of its own.
+
 ## Open decisions
 
-1. How many days is a recording kept (OD-04)?
-2. Who may listen: only the parent, or also an assigned teacher?
-3. Does storing a child's voice need its own consent, separate from the general consent?
+1. How does a teacher decide an ayah the AI was not sure about, with no recording to hear (FR-QUR-006)? Proposed: the child recites it again in the next lesson.
+2. May the voice of a parent or a teacher be kept (voice messages and comments)? It uses the same setting today, so it is off too.
+3. The consent text in the web app still says that recordings are collected, that a teacher may listen, and that live sessions are recorded. It must match the decision.
 4. Does the AI team confirm that the AI service keeps no copy of a recording (for example in a cache, a crash dump or a request log)?
 
 ## BE-15 close-out (2026-12-07)
@@ -80,6 +84,6 @@ Test run on 2026-12-07 (the six files above): 58 tests, 58 passed, 0 failed.
 (`AUDIO_RETENTION_DAYS` is `0`), so there is nothing to check. It is run in backup drill B
 (`docs/SECURITY-GATES.md`) once storing is on somewhere.
 
-Still open, outside the code: S-18 (the days and who may listen, PM), S-20 (the bucket settings,
-gate 13), S-19 (key rotation) and S-23 (a real bucket and iOS playback). Until S-18 is decided,
-`AUDIO_RETENTION_DAYS` stays at `0` wherever real families are.
+S-18 was decided on 2026-12-14: nothing is saved. Open only if that ever changes: S-20 (the bucket settings,
+gate 13), S-19 (key rotation) and S-23 (a real bucket and iOS playback). `AUDIO_RETENTION_DAYS`
+stays at `0` wherever real families are.

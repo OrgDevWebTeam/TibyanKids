@@ -14,6 +14,7 @@ import Child from "../../src/Models/Child.js";
 import QuranAttempt from "../../src/Models/QuranAttempt.js";
 import QuranSession from "../../src/Models/QuranSession.js";
 import TeacherNote from "../../src/Models/TeacherNote.js";
+import User from "../../src/Models/User.js";
 import { makeSessionNotes } from "../../src/notes/sessionNotes.js";
 
 const MINUTE = 60 * 1000;
@@ -106,8 +107,10 @@ describe("Quran progress", () => {
   it("is empty for a child who has not started", async () => {
     const res = await read();
     assert.equal(res.status, 200);
-    const { current, surahsMemorized, waitingForTeacher, surahs, reviews } = res.json.progress;
+    const { current, surahsMemorized, waitingForTeacher, waiting, surahs, reviews } =
+      res.json.progress;
     assert.deepEqual([current, surahsMemorized, waitingForTeacher, reviews], [null, 0, 0, []]);
+    assert.deepEqual(waiting, []);
     assert.deepEqual(surahs.map((s) => s.ayat).sort(), [3, 4, 5, 6, 7]);
     for (const s of surahs) {
       assert.deepEqual([s.status, s.percent, s.tries, s.memorizedAt], ["not_started", 0, 0, null]);
@@ -171,6 +174,70 @@ describe("Quran progress", () => {
     // The teacher wins over the AI, also for an ayah it accepted
     await decide(tries[0].attemptId, { decision: "needs_practice" });
     assert.equal((await progress()).current.percent, 33);
+  });
+
+  it("lists what waits for the teacher, the newest first, until it is decided", async () => {
+    const tries = [
+      await recite(108, 1),
+      await recite(108, 2, "uncertain"),
+      await recite(108, 3, "uncertain"),
+    ];
+    // What the AI suspects, and an ayah it never checked
+    await QuranAttempt.collection.updateOne(
+      { _id: tries[1].attemptId },
+      {
+        $set: {
+          "result.findings": [{ wordIndex: 1, category: "tajweed", code: "ERR_TAJ_GHONNA_OMIT" }],
+        },
+      },
+    );
+    await QuranAttempt.collection.updateOne(
+      { _id: tries[2].attemptId },
+      { $set: { aiFailure: "timeout" } },
+    );
+    await session(108, 3, "completed", tries);
+
+    const { waiting } = await progress();
+    const item = ({ attemptId, ayah, at }, reason) => ({
+      attemptId: String(attemptId),
+      surah: 108,
+      name: waiting[0].name,
+      ayah,
+      recordedAt: at.toISOString(),
+      reason,
+      status: "waiting",
+    });
+    assert.ok(waiting[0].name.ar && waiting[0].name.en);
+    // Without the accepted ayah of the quality sample
+    assert.deepEqual(waiting, [item(tries[2], "not_checked"), item(tries[1], "ai_unsure")]);
+    assert.ok(!JSON.stringify(waiting).includes("ERR_"));
+
+    await decide(tries[2].attemptId, { decision: "correct" });
+    const now = await progress();
+    assert.deepEqual(
+      now.waiting.map((w) => w.ayah),
+      [2],
+    );
+    assert.equal(now.waitingForTeacher, 1);
+  });
+
+  it("lists at most 20 waiting recitations, and still counts them all", async () => {
+    await TeacherNote.collection.insertMany(
+      Array.from({ length: 22 }, (_, i) => ({
+        familyId: child.familyId,
+        childId: child._id,
+        sessionId: new Child()._id,
+        source: "uncertain_ayah",
+        surah: 112,
+        ayah: 1,
+        attemptId: new Child()._id,
+        status: "open",
+        createdAt: new Date(Date.UTC(2026, 10, i + 1)),
+      })),
+    );
+    const { waiting, waitingForTeacher } = await progress();
+    assert.deepEqual([waiting.length, waitingForTeacher], [20, 22]);
+    assert.equal(waiting[0].recordedAt, "2026-11-22T00:00:00.000Z");
   });
 
   it("does not count a recording the teacher could not hear, but shows the review", async () => {
@@ -246,11 +313,69 @@ describe("Quran progress", () => {
     assert.equal((await api("/children/nope/quran-progress", { token: parent.token })).status, 400);
   });
 
-  it("gives no ids of recordings, sessions or the teacher", async () => {
+  it("never mixes the waiting list or comments with a sibling or another family", async () => {
+    const tries = [await recite(108, 1, "uncertain"), await recite(108, 2, "uncertain")];
+    await session(108, 2, "completed", tries);
+    await decide(tries[0].attemptId, { decision: "correct", comment: "Private words" });
+
+    const sibling = await activeChild(parent);
+    const other = await registerParent();
+    const otherChild = await activeChild(other);
+    for (const [who, c] of [
+      [parent, sibling],
+      [other, otherChild],
+    ]) {
+      const { waiting, waitingForTeacher, reviews } = (await read(who, c)).json.progress;
+      assert.deepEqual([waiting, waitingForTeacher, reviews], [[], 0, []]);
+    }
+    const refused = await read(other);
+    assert.equal(refused.status, 404);
+    assert.ok(!JSON.stringify(refused.json).includes("Private words"));
+
+    const { waiting, reviews } = await progress();
+    assert.deepEqual([waiting.length, reviews[0].comment], [1, "Private words"]);
+  });
+
+  it("shows who reviewed and what they wrote, but not their email", async () => {
+    await User.updateOne({ _id: teacher.id }, { name: "Teacher Maryam" });
+    const tries = [await recite(108, 1, "uncertain"), await recite(108, 2, "uncertain")];
+    await session(108, 2, "completed", tries);
+    await decide(tries[0].attemptId, { decision: "correct" });
+    await decide(tries[1].attemptId, {
+      decision: "needs_practice",
+      comment: "Great effort. Repeat the second word slowly.",
+    });
+
+    const { reviews } = await progress();
+    const maryam = { id: teacher.id, name: "Teacher Maryam" };
+    assert.deepEqual(
+      reviews.map((r) => [r.ayah, r.comment, r.teacher]),
+      [
+        [2, "Great effort. Repeat the second word slowly.", maryam],
+        [1, null, maryam],
+      ],
+    );
+    const { email } = await User.findById(teacher.id).lean();
+    assert.ok(!JSON.stringify(reviews).includes(email));
+  });
+
+  it("keeps the review of a teacher whose account no longer exists", async () => {
     const tries = [await recite(108, 1, "uncertain")];
+    await session(108, 2, "completed", tries);
+    await decide(tries[0].attemptId, { decision: "correct", comment: "Well done" });
+    // A review from before comments existed has no such field
+    await TeacherNote.collection.updateMany({ childId: child._id }, { $unset: { comment: 1 } });
+    await User.deleteOne({ _id: teacher.id });
+
+    const [review] = (await progress()).reviews;
+    assert.deepEqual([review.decision, review.comment, review.teacher], ["correct", null, null]);
+  });
+
+  it("gives no ids of sessions or notes: only the waiting attempts and the teacher", async () => {
+    const tries = [await recite(108, 1, "uncertain"), await recite(108, 2, "uncertain")];
     await session(108, 2, "incomplete", tries);
     await decide(tries[0].attemptId, { decision: "correct" });
-    const text = JSON.stringify(await progress());
-    assert.ok(!/[0-9a-f]{24}/.test(text), text);
+    const ids = JSON.stringify(await progress()).match(/[0-9a-f]{24}/g);
+    assert.deepEqual(ids.sort(), [String(tries[1].attemptId), teacher.id].sort());
   });
 });
