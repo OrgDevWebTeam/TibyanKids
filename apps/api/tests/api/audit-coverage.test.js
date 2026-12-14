@@ -99,7 +99,7 @@ describe("audit coverage (SEC-007)", () => {
   // SEC-007 categories that cannot be tested yet: nothing in the code writes them.
   it.todo("role changes write a role.changed event (no route changes roles yet)");
   it.todo("sensitive child-data access writes a child.data_accessed event");
-  it.todo("administrative actions such as suspending a user write an event");
+  // Suspending and reactivating an account are covered in admin-users.test.js
   // Content events (created, updated, version created, published, archived) are covered in
   // content-versioning.test.js, which creates staff users directly.
 });

@@ -5,6 +5,7 @@ export const AUDIT_ACTIONS = Object.freeze([
   "consent.withdrawn",
   "role.changed",
   "user.suspended",
+  "user.reactivated",
   "account.email_changed",
   "account.password_changed",
   // With the code sent by email, without the old password

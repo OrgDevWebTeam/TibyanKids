@@ -118,7 +118,8 @@ Reviewed in detail in `docs/audit-review.md`. Checked again against the code for
 | `content.created`, `updated`, `version_created`, `published`, `archived` | Yes            | `contentController`                                                                              |
 | `access.denied`                                                          | Yes            | Another family's child or task, missing role, self-approval                                      |
 | `audit.exported`                                                         | Yes            | `adminController`                                                                                |
-| `role.changed`, `user.suspended`                                         | No             | No route changes a role or suspends a user yet                                                   |
+| `user.suspended`, `user.reactivated`                                     | Yes            | Written by `adminUserController` in the same transaction as the change                           |
+| `role.changed`                                                           | No             | No route changes a role yet                                                                      |
 | `child.data_accessed`                                                    | No             | Not decided which reads count as sensitive access (open question 8 in `authorization-matrix.md`) |
 
 Tests: `tests/api/audit-coverage.test.js`. Three placeholders in it are marked `todo` for the events above that are not written.

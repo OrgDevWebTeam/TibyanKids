@@ -2,14 +2,22 @@ import { Router } from "express";
 import authenticate from "../middlewares/authenticate.js";
 import authorize from "../middlewares/authorize.js";
 import { listAuditEvents, exportAuditEvents } from "../controllers/adminController.js";
-import { apiLimiter } from "../middlewares/rateLimiter.js";
+import { apiLimiter, reauthLimiter } from "../middlewares/rateLimiter.js";
 import validate from "../middlewares/validate.js";
+import confirmPassword from "../middlewares/confirmPassword.js";
 import {
   createAssignment,
   endAssignment,
   listAssignments,
 } from "../controllers/teacherAssignmentController.js";
 import { createAssignmentSchema } from "../validations/teacherValidation.js";
+import {
+  getUser,
+  listUsers,
+  reactivateUser,
+  suspendUser,
+} from "../controllers/adminUserController.js";
+import { reactivateSchema, suspendSchema } from "../validations/adminUserValidation.js";
 import { getAiStats } from "../controllers/aiStatsController.js";
 
 const router = Router();
@@ -19,6 +27,24 @@ router.use(apiLimiter);
 router.use(authenticate, authorize("platform_admin"));
 
 router.get("/ai-stats", getAiStats);
+
+// The accounts (FR-ADM-001). Each change asks for the admin's password again and is audited.
+router.get("/users", listUsers);
+router.get("/users/:id", getUser);
+router.post(
+  "/users/:id/suspend",
+  reauthLimiter,
+  validate(suspendSchema),
+  confirmPassword,
+  suspendUser,
+);
+router.post(
+  "/users/:id/reactivate",
+  reauthLimiter,
+  validate(reactivateSchema),
+  confirmPassword,
+  reactivateUser,
+);
 
 // Read-only: there is no route that creates, changes or deletes an audit event.
 router.get("/audit-events", listAuditEvents);
