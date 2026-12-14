@@ -431,3 +431,11 @@ test("a family that has not chosen is not asked again, and can choose from its p
   await page.getByRole("button", { name: "Review and accept" }).click();
   await expect(choice).toBeVisible();
 });
+
+test("the missing page's Back to home opens the dashboard when signed in", async ({ page }) => {
+  await mockParent(page);
+  await openDashboard(page);
+  await page.goto("/en/does/not/exist");
+  await page.getByRole("link", { name: "Back to home" }).click();
+  await expect(page).toHaveURL(new RegExp(`/en/dashboard\\?child=${LAYLA.id}$`));
+});
