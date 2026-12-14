@@ -25,7 +25,8 @@ type Planet = {
   turn: `[--spin:${number}s]` | `[--spin:${number}s] [--turn:reverse]`;
 };
 
-export type PlanetPage = "home" | "empty" | "tasks" | "addChild" | "sessions" | "quran" | "weekly";
+export type PlanetPage =
+  "home" | "empty" | "tasks" | "growth" | "addChild" | "sessions" | "quran" | "weekly";
 
 // Where the top planet sits in every frame: on desktop about 200px down and 108px past the far edge,
 // on phones 42px down (89px in the frame, which has the phone's 47px status bar above the page) and
@@ -82,6 +83,24 @@ const PLANETS: Record<PlanetPage, Planet[]> = {
     { src: saturnUrl, size: 260, className: DESKTOP_TOP, turn: "[--spin:130s] [--turn:reverse]" },
     { src: blueUrl, size: 150, className: PHONE_TOP, turn: "[--spin:110s]" },
   ],
+  // Section 3, Child Growth. Desktop: green (260px) by Week / Month / Year, 72px past the far edge,
+  // and saturn (340px) by the Manners card, 184px in and 16px below the frame. Phone: lilac by the
+  // child's header (the orange planet lies outside the frame).
+  growth: [
+    {
+      src: greenUrl,
+      size: 260,
+      className: "-end-18 top-50 hidden size-65 lg:block",
+      turn: "[--spin:100s] [--turn:reverse]",
+    },
+    {
+      src: saturnUrl,
+      size: 340,
+      className: "start-46 -bottom-4 hidden size-85 lg:block",
+      turn: "[--spin:130s]",
+    },
+    { src: lilacUrl, size: 150, className: PHONE_TOP, turn: "[--spin:110s]" },
+  ],
   // Section 6, Add Child: coral on desktop (blue lies outside), green on phones (lilac lies outside).
   addChild: [
     { src: coralUrl, size: 260, className: DESKTOP_TOP, turn: "[--spin:120s]" },
@@ -116,6 +135,7 @@ export function planetPageFor(pathname: string): PlanetPage | undefined {
   const path = pathname.replace(/\/$/, "");
   if (path.endsWith("/dashboard")) return "home";
   if (path.endsWith("/dashboard/tasks")) return "tasks";
+  if (path.endsWith("/dashboard/growth")) return "growth";
   if (path.endsWith("/dashboard/add-child")) return "addChild";
   if (path.includes("/dashboard/sessions")) return "sessions";
   if (path.endsWith("/dashboard/quran")) return "quran";
