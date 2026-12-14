@@ -2,6 +2,7 @@ import { z } from "zod";
 import { databaseUrlProblem } from "./envRules.js";
 import path from "node:path";
 import { audioSettingProblems } from "./audioRules.js";
+import { mailSettingProblems } from "./mailRules.js";
 import { photoSettingProblems } from "./photoRules.js";
 import { isTimeZone } from "../summaries/days.js";
 
@@ -21,6 +22,9 @@ const schema = z
     // How long a child stays signed in on their own device after scanning the QR
     CHILD_SESSION_MINUTES: z.coerce.number().int().min(5).max(1440).default(60),
     CLIENT_ORIGIN: z.string().url().default("http://localhost:5173"),
+    // Email with Resend (BE-20): the API key, a secret, and the address emails are sent from
+    RESEND_API_KEY: z.string().startsWith("re_", "must start with re_").optional(),
+    MAIL_FROM: z.email("must be an email address").optional(),
     // The internal AI service (services/ai). Never exposed to browsers.
     AI_SERVICE_URL: z.string().url().default("http://127.0.0.1:8000"),
     // After this the ayah is marked uncertain and the session goes on (NFR-PERF: 20 s at most)
@@ -124,6 +128,7 @@ const schema = z
     for (const { setting, message } of [
       ...audioSettingProblems(env),
       ...photoSettingProblems(env),
+      ...mailSettingProblems(env),
     ]) {
       ctx.addIssue({ code: "custom", path: [setting], message });
     }
@@ -149,6 +154,8 @@ const config = Object.freeze({
   jwtExpiresIn: env.JWT_EXPIRES_IN,
   childSessionMinutes: env.CHILD_SESSION_MINUTES,
   clientOrigin: env.CLIENT_ORIGIN,
+  resendApiKey: env.RESEND_API_KEY,
+  mailFrom: env.MAIL_FROM,
   aiServiceUrl: env.AI_SERVICE_URL,
   aiTimeoutMs: env.AI_TIMEOUT_MS,
   apiRateLimit: env.API_RATE_LIMIT,

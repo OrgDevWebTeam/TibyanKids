@@ -22,12 +22,15 @@ This file explains where secrets live, how they are kept out of source control, 
 | `AUDIO_TOKEN_SECRET`                         | Signs the short-lived links to a recording. Must differ from `JWT_SECRET`                                                                                                                | `src/utils/childRecordings.js` |
 | `PHOTO_ENCRYPTION_KEY`                       | Key that encrypts the children's profile pictures (64 hex characters). Must differ from `AUDIO_ENCRYPTION_KEY`. **Back it up apart from the bucket**: without it every picture is lost   | `src/utils/childPhotos.js`     |
 | `AWS_ACCESS_KEY_ID`, `AWS_SECRET_ACCESS_KEY` | Access to the recordings and the photos bucket (for R2, a token with Object Read and Write on those two buckets only). Read by the AWS SDK                                               | `src/utils/s3ObjectStore.js`   |
+| `RESEND_API_KEY`                             | Key that sends email from our domain with Resend. Anyone who has it can send email as us. Permission: sending only. One key for each environment                                         | `src/config/env.js`            |
+
+`MAIL_FROM`, the address emails are sent from, is not a secret, but it stays out of the repository too, because the repository is public.
 
 Non-secret settings are kept in the same file for convenience: `REFERENCE_AUDIO_DIR` (the reference recitation, unset until its licence is confirmed), `FAMILY_TIME_ZONE` (the day of the daily summary and the daily plan, default `UTC`), `WEEK_STARTS_ON` (the first day of the week, default 0 = Sunday), `REVIEW_SAMPLE_PERCENT` (the share of accepted ayat a teacher checks too, default 10), `TEACHER_RECORDING_ACCESS` (`on` lets an assigned teacher listen to a recording to decide a note, default `off`), `BOOKING_MINUTES` (the length of a weekly lesson with a teacher, default 30), `CHILD_SESSION_MINUTES` (how long a child stays signed in after scanning the QR, default 60), `NODE_ENV`, `PORT`, `CLIENT_ORIGIN`, `JWT_EXPIRES_IN`, `AI_SERVICE_URL`, `AI_TIMEOUT_MS`, `API_RATE_LIMIT` (other requests per IP per 15 minutes, default 300), `AUTH_RATE_LIMIT` (register and verification requests, and separately failed logins, per IP per 15 minutes, default 20), `UPLOAD_RATE_LIMIT` (recitation and picture uploads per signed-in account per 15 minutes, default 60), `UPLOAD_DIR` (the folder for profile pictures, default `uploads`), `PHOTO_STORE`, `PHOTO_S3_BUCKET`, `PHOTO_S3_REGION` and `PHOTO_S3_ENDPOINT` (where profile pictures are kept, see `child-photo.md`), `CACHE_TTL_SECONDS` (how long curriculum and published content are kept in memory, default 60, 0 = off), `TRUST_PROXY` (how many proxies sit in front of the API, default 0; set it to the real number behind a load balancer), the recording settings `AUDIO_RETENTION_DAYS`, `AUDIO_LINK_SECONDS`, `AUDIO_STORE`, `AUDIO_DIR`, `AUDIO_S3_BUCKET`, `AUDIO_S3_REGION` and `AUDIO_S3_ENDPOINT` (see `audio-storage.md`), and the `DATABASE` connection string with the `<PASSWORD>` placeholder.
 
 The AI service (`services/ai`) has no secret: it runs on our own machine and only the API can reach it.
 
-Future secrets (for example the key of an email service) must be added to `.env.example` as names only, and listed in the table above.
+Future secrets must be added to `.env.example` as names only, and listed in the table above.
 
 ## JWT_SECRET rules
 
@@ -69,7 +72,7 @@ Future secrets (for example the key of an email service) must be added to `.env.
 
 If a secret is shared by mistake (chat, screenshot, commit, log):
 
-1. Replace it: for the database password, change it in MongoDB Atlas (Database Access, edit the user's password). For `JWT_SECRET`, generate a new random value.
+1. Replace it: for the database password, change it in MongoDB Atlas (Database Access, edit the user's password). For `JWT_SECRET`, generate a new random value. For `RESEND_API_KEY`, create a new key in Resend and delete the old one.
 2. Update `apps/api/.env` on every machine that uses it.
 3. Tell the team.
 4. If it was committed to git, treat it as exposed even after the file is deleted, because it stays in the git history.
@@ -85,7 +88,8 @@ Secrets should also be rotated when a team member who knew them leaves the proje
 ## Logs
 
 - Never log secrets, tokens, passwords or full request bodies.
-- One development-only exception: with no email provider yet, the placeholder mailer (`src/utils/mailer.js`) prints the email verification and password reset codes to the console when `NODE_ENV` is `development`. Tests turn it off with `MAIL_LOG=off`. In staging and production the mailer refuses to run and never logs the code. The code is also single-use, allows 5 attempts and expires after 10 minutes.
+- One development-only exception: with no `RESEND_API_KEY`, or for an address that belongs to nobody (such as `@example.com`), `src/utils/mailer.js` prints the email, with its code, to the console when `NODE_ENV` is `development`. Tests turn it off with `MAIL_LOG=off`. Staging and production never print a code. The code is also single-use, allows 5 attempts and expires after 10 minutes (15 for a password).
+- When Resend refuses an email, only its status and a one-word reason are logged (`src/utils/resend.js`), never the address or the code.
 - Audit entries only accept `meta` keys from `ALLOWED_META_KEYS`, and only short text values, for this reason (see `authorization-review.md`).
 
 ## Checks before every commit

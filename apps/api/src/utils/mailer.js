@@ -1,26 +1,78 @@
 import config from "../config/env.js";
+import { passwordResetEmail, verificationEmail } from "../mail/codeEmails.js";
+import { lessonBookedEmail, lessonStartingEmail } from "../mail/lessonEmails.js";
+import { RESET_CODE_MINUTES } from "./resetCode.js";
+import { sendWithResend } from "./resend.js";
+import { CODE_LIFETIME_MINUTES } from "./verificationCode.js";
 
-/** Emails "sent" in development and tests. Staging and production never use it. */
+/** Emails "sent" in development and tests, instead of real ones. */
 export const outbox = [];
 
-/** Development only: no email provider exists yet (BE-20), so the code is kept and printed here. */
-function send({ to, code, text }) {
-  if (config.nodeEnv !== "development") throw new Error("No email provider is configured yet");
-  outbox.push({ to, code });
+// Addresses that belong to nobody, kept for examples and tests (RFC 2606). Real email to them
+// bounces, and many bounces make mailboxes distrust our domain.
+const NOBODYS = /[@.](?:example\.(?:com|net|org)|example|test|invalid|localhost)$/i;
+
+/**
+ * Sends a real email when the Resend key is set. In development, without the key or to an address
+ * that belongs to nobody, the email is kept and its code printed here instead.
+ */
+async function send({ to, code, email, idempotencyKey }) {
+  const nobodys = NOBODYS.test(to);
+  if (config.resendApiKey && !nobodys) {
+    await sendWithResend(
+      { to, ...email, idempotencyKey },
+      { apiKey: config.resendApiKey, from: config.mailFrom },
+    );
+    return;
+  }
+  if (config.nodeEnv !== "development") {
+    throw new Error(nobodys ? "This address belongs to nobody" : "No email provider is configured");
+  }
+  outbox.push({ to, code, email });
   if (process.env.MAIL_LOG !== "off") {
     // eslint-disable-next-line no-console
-    console.log(`[dev mail] to ${to}: ${text} ${code}`);
+    console.log(`[dev mail] to ${to}: ${email.subject}${code ? `. Code: ${code}` : ""}`);
   }
 }
 
-// All mail goes through this object, so a real provider can replace it in one place,
-// and tests can replace a single method.
+// The parent's sessions page in the web app
+const sessionsUrl = (language) =>
+  new URL(`/${language}/dashboard/sessions`, config.clientOrigin).href;
+
+// All mail goes through this object, so the provider is in one place, and tests can replace a
+// single method. The code is in the text only, never in the subject: a phone shows that when locked.
 export const mailer = {
   async sendVerificationEmail({ to, code }) {
-    send({ to, code, text: "your verification code is" });
+    await send({
+      to,
+      code,
+      email: verificationEmail({ code, minutes: CODE_LIFETIME_MINUTES }),
+    });
   },
 
   async sendPasswordResetEmail({ to, code }) {
-    send({ to, code, text: "your code to set a new password is" });
+    await send({
+      to,
+      code,
+      email: passwordResetEmail({ code, minutes: RESET_CODE_MINUTES }),
+    });
+  },
+
+  /** Once for each booking, even if it is asked twice. `lesson` is what lessonBookedEmail takes. */
+  async sendLessonBookedEmail({ to, bookingId, ...lesson }) {
+    await send({
+      to,
+      email: lessonBookedEmail({ ...lesson, sessionsUrl }),
+      idempotencyKey: `lesson-booked/${bookingId}`,
+    });
+  },
+
+  /** Once for each reminder, even if two servers send it. `lesson` is as lessonStartingEmail takes it. */
+  async sendLessonStartingEmail({ to, reminderKey, ...lesson }) {
+    await send({
+      to,
+      email: lessonStartingEmail({ ...lesson, sessionsUrl }),
+      idempotencyKey: `lesson-starting/${reminderKey}`,
+    });
   },
 };

@@ -15,6 +15,7 @@ import GroupEnrollment from "../../src/Models/GroupEnrollment.js";
 import GroupSession from "../../src/Models/GroupSession.js";
 import Notification from "../../src/Models/Notification.js";
 import TeacherAssignment from "../../src/Models/TeacherAssignment.js";
+import User from "../../src/Models/User.js";
 import { sendLessonReminders } from "../../src/teaching/lessonReminders.js";
 
 const MINUTE = 60 * 1000;
@@ -253,6 +254,24 @@ describe("group sessions (FE-08)", () => {
     assert.equal(await sendLessonReminders(new Date(now.getTime() - 6 * MINUTE)), 0);
     assert.equal(await sendLessonReminders(now), 3);
     assert.equal(await sendLessonReminders(now), 0);
+
+    // No link yet, so the emails wait until 5 minutes before; then one to each parent
+    const { outbox } = await import("../../src/utils/mailer.js");
+    const emails = () => outbox.filter(({ email }) => /starts soon/.test(email?.subject));
+    assert.equal(emails().length, 0);
+    const late = new Date(now.getTime() + 5 * MINUTE);
+    await sendLessonReminders(late);
+    await sendLessonReminders(late);
+    const parents = await User.find({
+      _id: { $in: [families[0].parent.userId, families[1].parent.userId] },
+    });
+    assert.deepEqual(
+      emails()
+        .map(({ to }) => to)
+        .sort(),
+      parents.map((user) => user.email).sort(),
+    );
+    assert.ok(emails()[0].email.text.includes(session.title));
   });
 
   it("gives the seat back when the assignment ends", async () => {

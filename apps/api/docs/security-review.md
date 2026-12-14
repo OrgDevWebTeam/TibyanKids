@@ -76,7 +76,7 @@ The "Gate" column is the matching number in `docs/SECURITY-GATES.md`. "none" mea
 - CI has a **Secret scan** job (gitleaks over the history) and a **Dependency audit** job (`pnpm audit --prod --audit-level=high`) in `.github/workflows/ci.yml`.
 - The container runs as the non-root user `node`, and `.dockerignore` excludes `.env` files (`apps/api/Dockerfile`, `.dockerignore`). The AI service's containers do not (S-10).
 - A scan of the full git history for secret patterns found nothing real (see Tool results below).
-- The development mailer prints the verification code to the console. It is development only: staging and production refuse the placeholder mailer.
+- Without a Resend key, the mailer prints the code to the console. It is development only: staging and production do not start without the key.
 - There is no managed secret store, because no host is chosen. Production secrets will go into the GitHub Environments and the host's secret facility (`docs/DEPLOYMENT.md`). **Outside the code.**
 
 ### SEC-005: data minimization
@@ -169,14 +169,14 @@ After the review: the recitation upload also has its own limit of 60 per 15 minu
 
 **Outside processors and services**
 
-| Service                                                   | Used for                                      | State                                                                                                        |
-| --------------------------------------------------------- | --------------------------------------------- | ------------------------------------------------------------------------------------------------------------ |
-| MongoDB Atlas                                             | The database (child and family data)          | Chosen (ADR-0003). Region, tier and encryption at rest still to confirm                                      |
-| Hosting platform                                          | Running the API, web app and AI service       | Not chosen                                                                                                   |
-| Email provider                                            | Verification emails                           | Not chosen. A placeholder mailer is used                                                                     |
-| GitHub and the GitHub container registry                  | Code, CI, images                              | In use. No child data                                                                                        |
-| AI models (`tarteel-ai/whisper-base-ar-quran` and others) | Scoring recitations                           | Run locally inside the AI service. No child data leaves it                                                   |
-| Cloudflare R2 (expected, not confirmed)                   | Encrypted recordings, only when storing is on | Not confirmed. Jurisdiction, bucket settings and token to decide (S-20). It never receives unencrypted audio |
+| Service                                                   | Used for                                                                               | State                                                                                                                                                                                   |
+| --------------------------------------------------------- | -------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| MongoDB Atlas                                             | The database (child and family data)                                                   | Chosen (ADR-0003). Region, tier and encryption at rest still to confirm                                                                                                                 |
+| Hosting platform                                          | Running the API, web app and AI service                                                | Not chosen                                                                                                                                                                              |
+| Email provider (Resend, Ireland `eu-west-1`)              | Verification and password emails, emails after a lesson is booked and before it starts | Chosen by the PM on 2026-12-14. It gets the address and the email. A lesson's emails have the teacher, the time, the topic and, before the start, the Meet link, never the child's name |
+| GitHub and the GitHub container registry                  | Code, CI, images                                                                       | In use. No child data                                                                                                                                                                   |
+| AI models (`tarteel-ai/whisper-base-ar-quran` and others) | Scoring recitations                                                                    | Run locally inside the AI service. No child data leaves it                                                                                                                              |
+| Cloudflare R2 (expected, not confirmed)                   | Encrypted recordings, only when storing is on                                          | Not confirmed. Jurisdiction, bucket settings and token to decide (S-20). It never receives unencrypted audio                                                                            |
 
 ## Tool results (Step 3)
 

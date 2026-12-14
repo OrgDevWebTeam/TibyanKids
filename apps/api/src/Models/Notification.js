@@ -63,6 +63,9 @@ const notificationSchema = new mongoose.Schema(
     // For lesson_starting: which lesson on which day, so each person is reminded once
     reminderKey: { type: String, maxlength: 80, immutable: true },
 
+    // For lesson_starting, to a parent: when the same reminder was sent by email. null: not yet
+    emailedAt: { type: Date, default: null },
+
     readAt: { type: Date, default: null },
   },
   { timestamps: { createdAt: true, updatedAt: false } },

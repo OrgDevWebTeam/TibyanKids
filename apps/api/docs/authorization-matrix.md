@@ -81,7 +81,7 @@ Rows marked (derived) are not in the CRS CRUD matrix. They are inferred from the
 6. Which roles may read audit logs? The matrix says Platform Admin only. Please confirm.
 7. Who creates staff accounts (content admin, reviewer, platform admin), and through which screen or process? (FR-ADM-001)
 8. Should reads of a child's data by teachers or admins be written to the audit log (`child.data_accessed`)?
-9. Which email provider sends the verification email (CRS 9.1, OPS-009)? Until one is chosen, nobody can verify in staging or production, so nobody can create a child there.
+9. Answered on 2026-12-14: email goes through Resend (CRS 9.1, OPS-009).
 10. FR-AUTH-001 lists "email/phone". Is phone or SSO verification needed in the prototype, or is email enough?
 11. The CRS says an unverified parent cannot create an _active_ child. We block creating a child and giving consent. Is that the intended reading, or should unverified parents be allowed to create a pending child?
 12. The verification code lasts 10 minutes and allows 5 attempts (the suggested limits). Are these final?
