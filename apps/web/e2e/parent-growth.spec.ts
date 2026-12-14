@@ -196,8 +196,8 @@ test("draws 8 weeks of growth, one line per domain, with a gap where a week has 
 
   const history = page.getByRole("region", { name: "Growth history" });
   await expect(history).toBeVisible();
-  await expect(history.getByLabel("From")).toHaveValue("12 Oct 2026");
-  await expect(history.getByLabel("To")).toHaveValue("6 Dec 2026");
+  await expect(history.getByLabel("From")).toHaveValue("12 Oct 2026 · Day one");
+  await expect(history.getByLabel("To")).toHaveValue("6 Dec 2026 · Today");
   await expect(history.getByText("8 weeks: 12 Oct 2026 to 6 Dec 2026")).toBeVisible();
 
   // The axis names each week by its number in the year, oldest first.
@@ -260,9 +260,9 @@ test("Month and Year ask the API for that period and draw a point a month", asyn
   await expect(span.getByRole("button", { name: "Week" })).toHaveAttribute("aria-pressed", "false");
 
   await expect(history.getByText("6 months: 1 Jun 2026 to 30 Nov 2026")).toBeVisible();
-  await expect(history.getByText("One point a month, from the evidence so far")).toBeVisible();
-  await expect(history.getByLabel("From")).toHaveValue("1 Jun 2026");
-  await expect(history.getByLabel("To")).toHaveValue("30 Nov 2026");
+  await expect(history.getByText("One report from day one to today")).toBeVisible();
+  await expect(history.getByLabel("From")).toHaveValue("1 Jun 2026 · Day one");
+  await expect(history.getByLabel("To")).toHaveValue("30 Nov 2026 · Today");
   await expect(page.getByTestId("growth-chart").locator("li")).toHaveText([
     "Jun",
     "Jul",
@@ -302,6 +302,46 @@ test("without a history, the page keeps the domain cards only", async ({ page })
   await expect(page.getByRole("region", { name: "Growth history" })).toHaveCount(0);
   await expect(page.getByRole("group", { name: "Time span" })).toHaveCount(0);
   await expect(page.getByTestId("weekly-bars")).toHaveCount(0);
+});
+
+test("once the API sends them, a card shows the domain's summary and its evidence by source", async ({
+  page,
+}) => {
+  const growth = {
+    ...GROWTH,
+    domains: GROWTH.domains.map((item) =>
+      item.domain === "character"
+        ? {
+            ...item,
+            summary: {
+              en: "Honesty and generosity show up in daily choices.",
+              ar: "الصدق والكرم يظهران في الاختيارات اليومية.",
+            },
+            evidenceBySource: { observation: 14, activity: 9, assessment: 0 },
+          }
+        : item,
+    ),
+  };
+  await mockParent(page, growth);
+  await openGrowth(page);
+
+  const card = (name: string) =>
+    page.getByRole("listitem").filter({ has: page.getByRole("heading", { name }) });
+  await expect(
+    card("Manners").getByText("Honesty and generosity show up in daily choices."),
+  ).toBeVisible();
+  await expect(card("Manners").getByText("14 observations · 9 activities")).toBeVisible();
+  // Without them, a card keeps its goal line and the total.
+  await expect(
+    card("Faith").getByText("Lessons and family tasks will show what comes next."),
+  ).toBeVisible();
+  await expect(card("Faith").getByText("3 pieces of evidence")).toBeVisible();
+
+  await page.goto(`/ar/dashboard/growth?child=${LAYLA}`);
+  await expect(
+    card("الآداب").getByText("الصدق والكرم يظهران في الاختيارات اليومية."),
+  ).toBeVisible();
+  await expect(card("الآداب").getByText("14 ملاحظةً · 9 أنشطة")).toBeVisible();
 });
 
 test("in the dark theme each domain takes the design's dark colours", async ({ page }) => {

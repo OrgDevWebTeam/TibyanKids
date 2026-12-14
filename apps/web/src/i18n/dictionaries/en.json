@@ -987,6 +987,32 @@
     },
     "nextGoal": "Next goal: {goal}",
     "noGoal": "Lessons and family tasks will show what comes next.",
+    "sources": {
+      "observation": {
+        "zero": "{count} observations",
+        "one": "{count} observation",
+        "two": "{count} observations",
+        "few": "{count} observations",
+        "many": "{count} observations",
+        "other": "{count} observations"
+      },
+      "activity": {
+        "zero": "{count} activities",
+        "one": "{count} activity",
+        "two": "{count} activities",
+        "few": "{count} activities",
+        "many": "{count} activities",
+        "other": "{count} activities"
+      },
+      "assessment": {
+        "zero": "{count} assessments",
+        "one": "{count} assessment",
+        "two": "{count} assessments",
+        "few": "{count} assessments",
+        "many": "{count} assessments",
+        "other": "{count} assessments"
+      }
+    },
     "evidence": {
       "zero": "No evidence yet",
       "one": "{count} piece of evidence",
@@ -999,12 +1025,11 @@
     "subtitle": "How {name} is growing over time — not just what they did.",
     "history": {
       "title": "Growth history",
-      "subtitle": {
-        "week": "One point a week, from the evidence so far",
-        "month": "One point a month, from the evidence so far"
-      },
+      "subtitle": "One report from day one to today",
       "from": "From",
       "to": "To",
+      "fromValue": "{day} · Day one",
+      "toValue": "{day} · Today",
       "range": {
         "zero": "{count} weeks: {from} to {to}",
         "one": "{count} week: {from} to {to}",

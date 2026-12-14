@@ -1,16 +1,16 @@
-import { Button, Skeleton, TextField } from "@tibyan/ui";
+import { Button, LanguagesIcon, Skeleton, TextField } from "@tibyan/ui";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { PageTitle } from "@/components/page-title";
 import {
-  BookOpenIcon,
   CalendarIcon,
   HeartIcon,
+  RocketIcon,
   SparklesIcon,
   SproutIcon,
-  ZapIcon,
 } from "@/features/dashboard/dashboard-icons";
 import { DOMAIN, domainColours, GROWTH_CARDS, growthChip } from "@/features/growth/growth-cards";
 import {
+  EVIDENCE_SOURCES,
   GROWTH_PERIODS,
   type GrowthMap,
   type GrowthPeriod,
@@ -35,15 +35,16 @@ import { useSelectedChild } from "./dashboard-context";
 // Week, Month and Year (#174) ask the API for that period: the last 8 completed weeks, or one
 // point a month for the last 6 or 12 completed months. Only the history changes: the cards' chips
 // and goals are today's map. "From" and "To" show the span (the API takes a range, the design has
-// no date picker), and the green line under the chart is the API's narrative.
+// no date picker) with the design's "Day one" and "Today", and its "One report from day one to
+// today" above them, as drawn (Osama, 14/12). The green line under the chart is the API's narrative.
 
 const SHADOW = "shadow-[0_1px_3px_color-mix(in_srgb,var(--tibyan-shadow)_10%,transparent)]";
 const CARD = `flex flex-col gap-4 rounded-card border border-[#eeebf7] bg-surface p-6 in-data-[theme=dark]:border-line ${SHADOW}`;
 
 const ICONS = {
   character: HeartIcon,
-  arabic: BookOpenIcon,
-  future_skills: ZapIcon,
+  arabic: LanguagesIcon,
+  future_skills: RocketIcon,
   faith: SparklesIcon,
 } as const;
 
@@ -142,7 +143,7 @@ function ChildGrowth({ childId }: { childId: string }) {
                   <div className="flex flex-wrap items-center gap-3">
                     <span
                       aria-hidden="true"
-                      className="grid size-10 shrink-0 place-items-center rounded-xl bg-[var(--growth-tint)] text-[var(--growth-text)] in-data-[theme=dark]:text-[var(--growth-fill)]"
+                      className="grid size-11 shrink-0 place-items-center rounded-full bg-[var(--growth-tint)] text-[var(--growth-text)] in-data-[theme=dark]:text-[var(--growth-fill)]"
                     >
                       <Icon className="size-5" />
                     </span>
@@ -152,13 +153,24 @@ function ChildGrowth({ childId }: { childId: string }) {
                     </span>
                   </div>
                   {history.length > 0 && <WeeklyBars levels={weeklyLevels(history, name)} />}
+                  {/* The design's lines, once the API sends them; until then the goal and total. */}
                   <p className="text-sm leading-[22px] font-medium text-ink">
-                    {domain?.nextGoal
-                      ? t.nextGoal.replace("{goal}", domain.nextGoal.name[locale])
-                      : t.noGoal}
+                    {domain?.summary
+                      ? domain.summary[locale]
+                      : domain?.nextGoal
+                        ? t.nextGoal.replace("{goal}", domain.nextGoal.name[locale])
+                        : t.noGoal}
                   </p>
                   <p className="text-sm leading-5 font-medium text-ink-muted">
-                    {plural(locale, domain?.evidenceCount ?? 0, t.evidence)}
+                    {domain?.evidenceBySource
+                      ? EVIDENCE_SOURCES.flatMap((source) => {
+                          const count = domain.evidenceBySource?.[source];
+                          return count ? [plural(locale, count, t.sources[source])] : [];
+                        }).join(" · ")
+                      : domain?.evidenceCount
+                        ? plural(locale, domain.evidenceCount, t.evidence)
+                        : // Intl's English rules never pick "zero", so none is said in words here.
+                          t.evidence.zero}
                   </p>
                 </li>
               );
@@ -263,9 +275,7 @@ function GrowthHistory({
           <h3 id="growth-history-title" className="text-lg leading-6 font-bold text-ink">
             {h.title}
           </h3>
-          <p className="text-sm leading-5 font-medium text-ink-muted">
-            {monthly ? h.subtitle.month : h.subtitle.week}
-          </p>
+          <p className="text-sm leading-5 font-medium text-ink-muted">{h.subtitle}</p>
         </div>
         <ul aria-hidden="true" className="flex flex-wrap gap-x-4 gap-y-2">
           {GROWTH_CARDS.map((name) => (
@@ -284,10 +294,18 @@ function GrowthHistory({
 
       <div className="flex flex-col gap-4 sm:flex-row">
         <div className="flex-1">
-          <DateField id="growth-from" label={h.from} value={formatDay(locale, first.from)} />
+          <DateField
+            id="growth-from"
+            label={h.from}
+            value={h.fromValue.replace("{day}", formatDay(locale, first.from))}
+          />
         </div>
         <div className="flex-1">
-          <DateField id="growth-to" label={h.to} value={formatDay(locale, last.to)} />
+          <DateField
+            id="growth-to"
+            label={h.to}
+            value={h.toValue.replace("{day}", formatDay(locale, last.to))}
+          />
         </div>
       </div>
       <p className="text-sm leading-5 font-medium text-ink-muted">
