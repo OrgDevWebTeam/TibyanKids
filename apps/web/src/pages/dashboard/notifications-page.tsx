@@ -2,13 +2,9 @@ import { Button, Skeleton } from "@tibyan/ui";
 import { useCallback, useEffect, useState } from "react";
 import { useNavigate, useRevalidator } from "react-router";
 import { PageTitle } from "@/components/page-title";
-import {
-  BellIcon,
-  BookOpenIcon,
-  ChartColumnIcon,
-  ListChecksIcon,
-} from "@/features/dashboard/dashboard-icons";
+import { BellIcon } from "@/features/dashboard/dashboard-icons";
 import { appendPage, groupByDay } from "@/features/notifications/inbox";
+import { NotificationRow } from "../notification-row";
 import {
   type DailySummary,
   type ParentNotification,
@@ -16,7 +12,7 @@ import {
   listSummaries,
   markRead,
 } from "@/features/notifications/notifications-api";
-import { formatDate, plural } from "@/i18n/format";
+import { plural } from "@/i18n/format";
 import { useI18n } from "@/i18n/locale-data";
 import { getSession } from "@/lib/session/session-store";
 import { useDashboard } from "./dashboard-context";
@@ -149,7 +145,7 @@ export function Component() {
             type="button"
             disabled={busy}
             onClick={() => void markAll()}
-            className="min-h-11 rounded-control leading-6 font-bold text-link underline decoration-2 underline-offset-[3px] focus-visible:outline-3 focus-visible:outline-offset-2 focus-visible:outline-focus disabled:opacity-60"
+            className="-mx-1 min-h-11 rounded-control px-1 leading-6 font-bold text-link underline decoration-2 underline-offset-[3px] hover:bg-background focus-visible:outline-3 focus-visible:outline-offset-2 focus-visible:outline-focus active:bg-secondary disabled:opacity-60"
           >
             {t.markAll}
           </button>
@@ -225,77 +221,5 @@ export function Component() {
         </div>
       )}
     </>
-  );
-}
-
-type RowProps = {
-  item: ParentNotification;
-  today: boolean;
-  summary?: DailySummary;
-  onOpen: () => void;
-};
-
-/**
- * PD/Notification item: 16px radius, 14px by 16px, 12px gaps. Unread: a brand tint at 8%, a bold
- * title and an 8px brand dot. The icon bubble takes the domain colour (Quran) or the brand.
- */
-function NotificationRow({ item, today, summary, onOpen }: RowProps) {
-  const { dict, locale } = useI18n();
-  const t = dict.notifications;
-  const created = new Date(item.createdAt);
-  const time = today
-    ? formatDate(locale, created, { timeStyle: "short" })
-    : formatDate(locale, created, { day: "numeric", month: "short" });
-  const quran = item.type === "quran_session_incomplete";
-  const weekly = item.type === "weekly_insight";
-  const description = quran
-    ? t.quranIncomplete
-    : weekly
-      ? t.weeklyInsight
-      : summary
-        ? summary.lines.map((line) => line[locale]).join(" · ")
-        : t.dailySummary;
-
-  return (
-    <button
-      type="button"
-      onClick={onOpen}
-      aria-label={item.read ? undefined : `${item.title[locale]}, ${t.unreadLabel}`}
-      className={`flex w-full items-start gap-3 rounded-2xl px-4 py-3.5 text-start focus-visible:outline-3 focus-visible:outline-offset-2 focus-visible:outline-focus ${
-        item.read ? "hover:bg-surface-muted" : "bg-[rgb(91_46_255/0.08)]"
-      }`}
-    >
-      <span
-        aria-hidden="true"
-        className={`grid size-10 shrink-0 place-items-center rounded-full ${
-          quran ? "bg-[#e3faf0] text-[#1f9968]" : "bg-[rgb(91_46_255/0.12)] text-primary"
-        }`}
-      >
-        {quran ? (
-          <BookOpenIcon className="size-5" />
-        ) : weekly ? (
-          <ChartColumnIcon className="size-5" />
-        ) : (
-          <ListChecksIcon className="size-5" />
-        )}
-      </span>
-      <span className="flex min-w-0 flex-1 flex-col gap-0.5">
-        <span className="flex items-baseline gap-2">
-          <bdi
-            className={`min-w-0 flex-1 leading-6 text-ink ${item.read ? "font-medium" : "font-bold"}`}
-          >
-            {item.title[locale]}
-          </bdi>
-          <span className="shrink-0 text-sm leading-5 font-medium text-ink-muted">{time}</span>
-          {!item.read && (
-            <span
-              aria-hidden="true"
-              className="size-2 shrink-0 self-center rounded-full bg-primary"
-            />
-          )}
-        </span>
-        <span className="text-sm leading-[22px] font-medium text-ink-muted">{description}</span>
-      </span>
-    </button>
   );
 }

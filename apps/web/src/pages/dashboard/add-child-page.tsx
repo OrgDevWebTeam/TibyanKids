@@ -21,7 +21,8 @@ import { getSession } from "@/lib/session/session-store";
 import { useDashboard } from "./dashboard-context";
 
 // Add Child (Figma "Parent Dashboard", section 6; O01): the profile picture, which only the parent
-// adds, a photo or one of the ready-made avatars (all of them: the gender is not known yet); the
+// adds, a photo or one of the ready-made avatars (all of them until a gender is chosen, then only
+// the ones that match it, as when editing; an avatar of the other gender is let go); the
 // name and nickname; the date of birth and gender. Children need no email or phone number (privacy
 // rules). The details are sent first, with the avatar (POST /api/v1/children). A photo follows once
 // the family's consent is recorded for the new child (PUT /children/:id/photo): a family that did
@@ -46,6 +47,7 @@ export function Component() {
   const [state, setState] = useState<"idle" | "saving" | "failed">("idle");
   const form = useRef<HTMLFormElement>(null);
   const range = dateOfBirthRange(new Date());
+  const offered = avatarsFor(values.gender || undefined);
 
   const errorText = (field: keyof ChildFormValues) => {
     const error = errors[field];
@@ -124,7 +126,7 @@ export function Component() {
                 setPhoto(file);
                 setAvatar(null);
               }}
-              avatars={avatarChoices(avatarsFor(), t.photo)}
+              avatars={avatarChoices(offered, t.photo)}
               avatar={avatar}
               onAvatar={(choice) => {
                 setAvatar(choice);
@@ -173,7 +175,11 @@ export function Component() {
             label={t.genderLabel}
             names={t.genders}
             value={values.gender}
-            onChange={(gender) => change("gender", gender)}
+            onChange={(gender) => {
+              change("gender", gender);
+              // An avatar of the other gender is no longer offered, so it is no longer chosen.
+              if (avatar && !avatarsFor(gender).includes(avatar)) setAvatar(null);
+            }}
           />
         </div>
 

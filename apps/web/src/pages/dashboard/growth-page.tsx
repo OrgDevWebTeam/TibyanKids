@@ -1,5 +1,5 @@
 import { Button, Skeleton, TextField } from "@tibyan/ui";
-import { type CSSProperties, useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { PageTitle } from "@/components/page-title";
 import {
   BookOpenIcon,
@@ -8,7 +8,7 @@ import {
   SparklesIcon,
   ZapIcon,
 } from "@/features/dashboard/dashboard-icons";
-import { GROWTH_CARDS, GROWTH_COLOURS, growthChip } from "@/features/growth/growth-cards";
+import { DOMAIN, domainColours, GROWTH_CARDS, growthChip } from "@/features/growth/growth-cards";
 import { type GrowthMap, type GrowthWeek, getGrowth } from "@/features/growth/growth-api";
 import { TOP_LEVEL, lastLevelled, lineRuns, weeklyLevels } from "@/features/growth/growth-history";
 import { formatDay } from "@/features/notifications/weekly-insights";
@@ -31,13 +31,6 @@ import { useSelectedChild } from "./dashboard-context";
 
 const SHADOW = "shadow-[0_1px_3px_color-mix(in_srgb,var(--tibyan-shadow)_10%,transparent)]";
 const CARD = `flex flex-col gap-4 rounded-card border border-[#eeebf7] bg-surface p-6 in-data-[theme=dark]:border-line ${SHADOW}`;
-
-// A domain's colours follow the page's theme; domainColours() gives both sets to an element.
-const DOMAIN_LIGHT =
-  "[--growth-fill:var(--growth-fill-light)] [--growth-text:var(--growth-text-light)] [--growth-tint:var(--growth-tint-light)]";
-const DOMAIN_DARK =
-  "in-data-[theme=dark]:[--growth-fill:var(--growth-fill-dark)] in-data-[theme=dark]:[--growth-text:var(--growth-text-dark)] in-data-[theme=dark]:[--growth-tint:var(--growth-tint-dark)]";
-const DOMAIN = `${DOMAIN_LIGHT} ${DOMAIN_DARK}`;
 
 const ICONS = {
   character: HeartIcon,
@@ -142,18 +135,6 @@ function ChildGrowth({ childId }: { childId: string }) {
       )}
     </>
   );
-}
-
-function domainColours(name: (typeof GROWTH_CARDS)[number]): CSSProperties {
-  const { light, dark } = GROWTH_COLOURS[name];
-  return {
-    ["--growth-text-light" as string]: light.text,
-    ["--growth-tint-light" as string]: light.tint,
-    ["--growth-fill-light" as string]: light.fill,
-    ["--growth-text-dark" as string]: dark.text,
-    ["--growth-tint-dark" as string]: dark.tint,
-    ["--growth-fill-dark" as string]: dark.fill,
-  };
 }
 
 /** Week, Month, Year: the API keeps weeks only, so Week is the one span for now. */

@@ -6,6 +6,7 @@ import {
   type UpcomingLesson,
   canCancel,
   canJoin,
+  nextCancelClose,
   upcomingFirst,
 } from "@/features/sessions/family-sessions";
 import { SessionCard } from "@/features/sessions/session-card";
@@ -38,9 +39,31 @@ export function Component() {
   const { state, reload, cancel, join } = useFamilySessions(kids);
   const [now, setNow] = useState(() => new Date());
   useEffect(() => {
-    const timer = window.setInterval(() => setNow(new Date()), CLOCK_MS);
-    return () => window.clearInterval(timer);
+    const tick = () => setNow(new Date());
+    const timer = window.setInterval(tick, CLOCK_MS);
+    // Back on the tab, the clock is read again at once (Dev note · Cancel session availability).
+    const onVisible = () => {
+      if (document.visibilityState === "visible") tick();
+    };
+    window.addEventListener("focus", tick);
+    document.addEventListener("visibilitychange", onVisible);
+    return () => {
+      window.clearInterval(timer);
+      window.removeEventListener("focus", tick);
+      document.removeEventListener("visibilitychange", onVisible);
+    };
   }, []);
+  // Cancel turns off right at 24 hours before a lesson, not up to CLOCK_MS later.
+  const bookings = state.status === "ready" ? state.family.bookings : undefined;
+  const cancelCloses = bookings && nextCancelClose(bookings, now)?.getTime();
+  useEffect(() => {
+    if (cancelCloses === undefined) return;
+    const timer = window.setTimeout(
+      () => setNow(new Date()),
+      Math.max(0, cancelCloses - Date.now()) + 50,
+    );
+    return () => window.clearTimeout(timer);
+  }, [cancelCloses]);
   // The lesson whose link is on its way, and whether the last Join failed.
   const [joiningId, setJoiningId] = useState<string>();
   const [joinFailed, setJoinFailed] = useState(false);
@@ -204,7 +227,7 @@ export function Component() {
             <ul className="flex flex-col gap-4">
               {lessons.map((lesson) => (
                 <SessionCard
-                  key={lesson.booking.id}
+                  key={`${lesson.booking.id}-${lesson.booking.nextLesson?.date ?? ""}-${lesson.cancelled}`}
                   t={t}
                   locale={locale}
                   booking={lesson.booking}

@@ -2,8 +2,9 @@ import { Button } from "@tibyan/ui";
 import { type ReactNode, useId } from "react";
 import { type Locale } from "@/i18n/config";
 import { type Dictionary } from "@/i18n/locale-data";
+import { topicOf } from "./family-sessions";
 import { type Booking } from "./sessions-api";
-import { dateTile, fill, formatTimeRange, initials, isolate, weekdayName } from "./session-format";
+import { dateTile, fill, formatTimeRange, initials, isolate } from "./session-format";
 import { CircleXIcon, ClockIcon, UserIcon, VideoIcon } from "./session-icons";
 import { type CalendarDay } from "./weekly-time";
 
@@ -82,9 +83,13 @@ const DANGER_GHOST =
  * padding, radius/xl, border/subtle; on phones the buttons go under the rest, full width.
  *
  * Join opens the lesson's Google Meet link in a new tab, from 15 minutes before the lesson until it
- * ends, once the teacher has saved the link; before that it is locked (Join locked). The API keeps
- * no subject or title for a lesson, so the subject tag is left out and the title says when the
- * lesson repeats.
+ * ends, once the teacher has saved the link; before that it is locked (Join locked). The title is
+ * the lesson's topic ("Surah Al-Fil · recitation"), or "Teacher will choose" while it is left to the
+ * teacher (Confirm booking's Title). The API keeps no subject for a lesson, so the subject tag is
+ * left out.
+ *
+ * Cancel is a real disabled button from 24 hours before the lesson, with its rule right under it
+ * (Dev note · Cancel session availability).
  */
 export function SessionCard({
   t,
@@ -101,13 +106,15 @@ export function SessionCard({
   bookAgain,
 }: SessionCardProps) {
   const ruleId = useId();
-  const title = fill(t.every, { weekday: weekdayName(locale, day) });
+  const title = topicOf(booking) ?? t.teacherChooses;
   return (
     <li className="flex flex-col gap-3 rounded-button border border-line bg-surface p-4 lg:flex-row lg:items-center lg:gap-4">
       <div className="flex min-w-0 flex-1 gap-4">
         <DateTile locale={locale} day={day} />
         <div className="flex min-w-0 flex-1 flex-col gap-1">
-          <h3 className="leading-[22px] font-bold text-ink">{title}</h3>
+          <h3 className="leading-[22px] font-bold text-ink">
+            <bdi>{title}</bdi>
+          </h3>
           <div className="flex flex-col">
             <div className="flex items-center gap-2 py-1">
               <TeacherInitials name={teacherName} size="small" />
@@ -145,7 +152,7 @@ export function SessionCard({
               {!joining && <VideoIcon />}
               {t.join}
             </Button>
-            <div className="flex flex-col items-center gap-1 text-center">
+            <div className="flex flex-col items-center text-center">
               <button
                 type="button"
                 disabled={!canCancel}

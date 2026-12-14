@@ -39,14 +39,16 @@ export const FOCUS_RING =
   "focus-visible:outline-3 focus-visible:outline-offset-2 focus-visible:outline-focus";
 
 // color/glass/fill, border and shadow: the pills of the top bar.
+// Every pill of the top bar can be pressed: the ghost states (action/ghostHover, then ghostPressed).
 const GLASS =
-  "border border-[color-mix(in_srgb,var(--tibyan-sheen)_60%,transparent)] bg-surface/70 shadow-[0_2px_8px_color-mix(in_srgb,var(--tibyan-shadow)_12%,transparent)] backdrop-blur-md";
+  "border border-[color-mix(in_srgb,var(--tibyan-sheen)_60%,transparent)] bg-surface/70 shadow-[0_2px_8px_color-mix(in_srgb,var(--tibyan-shadow)_12%,transparent)] backdrop-blur-md hover:bg-background active:bg-secondary";
 
 /** The states of a row one can press (sidebar, menus): action/ghostHover, then action/ghostPressed. */
 export const ROW_STATES = "hover:bg-background active:bg-secondary";
 
 // The phone menu's pills: a 1.5px border/default on the surface.
-const OUTLINE = "border-[1.5px] border-[var(--tibyan-border)] bg-surface";
+const OUTLINE =
+  "border-[1.5px] border-[var(--tibyan-border)] bg-surface hover:bg-background active:bg-secondary";
 
 /** A row of the chosen child's menu (Child menu): 44px, radius/md, 12px, a 20px icon, Body Small. */
 const CHILD_MENU_ITEM = `flex h-11 w-full items-center gap-3 rounded-control px-3 text-start text-sm leading-[22px] font-medium ${FOCUS_RING}`;
@@ -150,57 +152,34 @@ function ThemeToggle({ theme, onThemeChange, look = "glass" }: ThemeProps & { lo
 }
 
 /**
- * Notifications: a glass circle with the bell (40px on phones, 48px on desktop) that opens the
- * inbox (FE-11). The design's coral dot (10px, action/fun) shows while something is unread.
+ * Notifications: a glass circle with the bell (40px on phones, 48px on desktop). The area's page
+ * gives the bell its dropdown; an area without an inbox (the admin's) draws it and it does nothing.
  */
-function NotificationsButton({ unread = 0, path }: { unread?: number; path: string | null }) {
-  const { dict, locale } = useI18n();
-  const label = dict.dashboard.parentPages.notifications;
-  // A bell whose inbox has no API yet (the teacher's) is drawn as designed and does nothing.
-  if (path === null) {
-    return (
-      <button
-        type="button"
-        aria-disabled="true"
-        aria-label={label}
-        className={`relative grid size-10 shrink-0 place-items-center rounded-full text-primary lg:size-12 ${GLASS} ${FOCUS_RING}`}
-      >
-        <BellIcon />
-      </button>
-    );
-  }
+export const BELL_LOOK = `grid size-10 shrink-0 place-items-center rounded-full text-primary lg:size-12 ${GLASS} ${FOCUS_RING}`;
+
+function QuietBell() {
+  const { dict } = useI18n();
   return (
-    <Link
-      to={`/${locale}/${path}`}
-      aria-label={
-        unread > 0
-          ? `${label}, ${dict.dashboard.unreadNotifications.replace("{count}", String(unread))}`
-          : label
-      }
-      className={`relative grid size-10 shrink-0 place-items-center rounded-full text-primary lg:size-12 ${GLASS} ${FOCUS_RING}`}
+    <button
+      type="button"
+      aria-disabled="true"
+      aria-label={dict.dashboard.parentPages.notifications}
+      className={`relative ${BELL_LOOK}`}
     >
       <BellIcon />
-      {unread > 0 && (
-        <span
-          aria-hidden="true"
-          className="absolute end-2 top-2 size-2.5 rounded-full bg-fun ring-2 ring-surface"
-        />
-      )}
-    </Link>
+    </button>
   );
 }
 
 type TopBarProps = ThemeProps & {
   parentName?: string;
-  /** How many notifications are unread, for the bell's dot. */
-  unread?: number;
   /** Opens the sidebar on phones. */
   onOpenMenu: () => void;
   menuId: string;
   /** Where the logo leads, under the language: the area's home. */
   homePath?: string;
-  /** The inbox the bell opens, or null while the area's inbox has no API. */
-  notificationsPath?: string | null;
+  /** The bell with its dropdown (BELL_LOOK); missing where the area has no inbox. */
+  bell?: ReactNode;
   /** The account's own page, opened from its name in the menu; missing while the area has none. */
   profilePath?: string;
   /** The console's name after the logo (Platform Admin: "Child World · Admin console"). */
@@ -216,13 +195,12 @@ type TopBarProps = ThemeProps & {
  */
 export function ParentTopBar({
   parentName,
-  unread,
+  bell,
   theme,
   onThemeChange,
   onOpenMenu,
   menuId,
   homePath = "dashboard",
-  notificationsPath = "dashboard/notifications",
   profilePath,
   areaLabel,
   roleLabel,
@@ -263,7 +241,7 @@ export function ParentTopBar({
           <LanguagePill />
           <ThemeToggle theme={theme} onThemeChange={onThemeChange} />
         </div>
-        <NotificationsButton unread={unread} path={notificationsPath} />
+        {bell ?? <QuietBell />}
         {roleLabel && (
           <span className="hidden h-10 items-center gap-2 rounded-full bg-secondary px-4 text-sm leading-5 font-bold text-on-secondary lg:inline-flex">
             <ShieldCheckIcon className="size-4 shrink-0 text-primary" />
@@ -395,6 +373,8 @@ type SidebarProps = {
   kids: SidebarChild[];
   selectedId?: string;
   onSelect: (childId: string) => void;
+  /** Child menu → QR code: the page shows the child's sign-in QR. */
+  onShowQr?: (child: SidebarChild) => void;
 };
 
 /** The family's own pages under the children, with their design icons (secondary, 24px). */
@@ -478,9 +458,20 @@ function ParentPages() {
  * PD/Sidebar's content: the children youngest first, the chosen child's menu open under its card,
  * "Add child" (only that, before the family has a child), a divider, then the family's pages.
  */
-export function ParentSidebar({ kids, selectedId, onSelect }: SidebarProps) {
+export function ParentSidebar({ kids, selectedId, onSelect, onShowQr }: SidebarProps) {
   const { dict, locale } = useI18n();
   const t = dict.dashboard;
+  // The chosen child's menu: open when a child is chosen; pressing that child again folds it.
+  const [menuOpen, setMenuOpen] = useState(true);
+
+  function press(childId: string) {
+    if (childId === selectedId) {
+      setMenuOpen((open) => !open);
+      return;
+    }
+    onSelect(childId);
+    setMenuOpen(true);
+  }
 
   return (
     <div className="flex flex-col gap-1">
@@ -499,7 +490,8 @@ export function ParentSidebar({ kids, selectedId, onSelect }: SidebarProps) {
                 <button
                   type="button"
                   aria-current={selected ? "true" : undefined}
-                  onClick={() => onSelect(child.id)}
+                  aria-expanded={selected ? menuOpen : false}
+                  onClick={() => press(child.id)}
                   className={[
                     "flex h-15 w-full items-center gap-3 rounded-2xl border-[1.5px] px-3 py-2 text-start",
                     selected ? "border-primary bg-secondary" : `border-transparent ${ROW_STATES}`,
@@ -519,19 +511,20 @@ export function ParentSidebar({ kids, selectedId, onSelect }: SidebarProps) {
                     </span>
                   </span>
                   <ChevronDownIcon
-                    className={`size-4 shrink-0 text-ink-muted ${selected ? "rotate-180" : ""}`}
+                    className={`size-4 shrink-0 text-ink-muted transition-transform motion-reduce:transition-none ${selected && menuOpen ? "rotate-180" : ""}`}
                   />
                 </button>
-                {selected && (
+                {selected && menuOpen && (
                   <ul className="flex flex-col gap-1 rounded-2xl border border-line bg-background p-1">
-                    {/* QR code ("tibyan v2", Child menu): drawn as designed, unavailable until the
-                        sign-in QR API exists. Enter child interface opens the child's PIN screen
-                        (FE-06) on the profile picker. */}
+                    {/* QR code ("tibyan v2", Child menu) opens the child's sign-in QR
+                        (docs/contracts/child-login.md). Enter child interface opens the child's
+                        PIN screen (FE-06) on the profile picker. */}
                     <li>
                       <button
                         type="button"
-                        aria-disabled="true"
-                        className={`${CHILD_MENU_ITEM} text-ink`}
+                        aria-haspopup="dialog"
+                        onClick={() => onShowQr?.(child)}
+                        className={`${CHILD_MENU_ITEM} text-ink ${ROW_STATES}`}
                       >
                         <QrCodeIcon className="size-5 shrink-0 text-ink-muted" />
                         {t.qrCode}
@@ -564,7 +557,7 @@ export function ParentSidebar({ kids, selectedId, onSelect }: SidebarProps) {
                     </li>
                     <li>
                       <Link
-                        to={`/${locale}/profiles`}
+                        to={`/${locale}/child-pin`}
                         state={{ childId: child.id }}
                         className={`${CHILD_MENU_ITEM} text-ink ${ROW_STATES}`}
                       >

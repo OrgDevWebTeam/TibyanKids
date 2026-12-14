@@ -1,0 +1,72 @@
+import { useEffect, useId, useRef, useState } from "react";
+import { BellIcon } from "@/features/dashboard/dashboard-icons";
+import { useI18n } from "@/i18n/locale-data";
+import { FOCUS_RING, GLASS } from "./child-menu";
+
+/**
+ * The bell of the Child World bar ("Home nav bar": XP, notifications and language): a glass circle
+ * the size of the child's chip that opens a small dropdown in the menu's glass. There is no child
+ * inbox in the API yet (a child's login may not read /notifications, and the parent's would not
+ * be the child's), so it says nothing is new; the live session notice comes with its API.
+ */
+export function ChildBell() {
+  const { dict } = useI18n();
+  const t = dict.notifications;
+  const [open, setOpen] = useState(false);
+  const panelId = useId();
+  const wrapper = useRef<HTMLDivElement>(null);
+  const button = useRef<HTMLButtonElement>(null);
+
+  // Escape or a tap outside closes it; Escape puts focus back on the bell.
+  useEffect(() => {
+    if (!open) return;
+    function onPointer(event: PointerEvent) {
+      if (!wrapper.current?.contains(event.target as Node)) setOpen(false);
+    }
+    function onKey(event: KeyboardEvent) {
+      if (event.key !== "Escape") return;
+      setOpen(false);
+      button.current?.focus();
+    }
+    document.addEventListener("pointerdown", onPointer);
+    document.addEventListener("keydown", onKey);
+    return () => {
+      document.removeEventListener("pointerdown", onPointer);
+      document.removeEventListener("keydown", onKey);
+    };
+  }, [open]);
+
+  return (
+    <div ref={wrapper} className="relative">
+      <button
+        ref={button}
+        type="button"
+        aria-expanded={open}
+        aria-controls={panelId}
+        aria-label={dict.dashboard.parentPages.notifications}
+        onClick={() => setOpen((value) => !value)}
+        className={`grid size-11 place-items-center rounded-full tablet:size-12 desktop:size-14 ${FOCUS_RING}`}
+      >
+        <span
+          className={`grid size-10 place-items-center rounded-full backdrop-blur-[17.5px] hover:bg-[rgb(255_255_255/0.1)] tablet:size-12 desktop:size-14 ${GLASS}`}
+        >
+          <BellIcon className="size-5 desktop:size-6" />
+        </span>
+      </button>
+      <div
+        id={panelId}
+        hidden={!open}
+        className={`absolute end-0 top-full mt-2 flex w-[260px] flex-col items-center gap-2 rounded-[20px] px-4 py-5 text-center backdrop-blur-md motion-safe:animate-fade-in ${GLASS}`}
+      >
+        <span
+          aria-hidden="true"
+          className="grid size-12 place-items-center rounded-full bg-[rgb(255_255_255/0.08)]"
+        >
+          <BellIcon className="size-6" />
+        </span>
+        <p className="leading-6 font-bold">{t.emptyTitle}</p>
+        <p className="text-sm leading-[22px] text-[#cfc8f2]">{t.childEmpty}</p>
+      </div>
+    </div>
+  );
+}

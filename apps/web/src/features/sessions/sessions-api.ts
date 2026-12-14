@@ -28,6 +28,12 @@ export type Teacher = {
 /** A child's teachers, and how long every lesson lasts. */
 export type ChildTeachers = { bookingMinutes: number; teachers: Teacher[] };
 
+/** The next lesson of a weekly lesson. `startsAt` and `endsAt` are instants. */
+export type NextLesson = { date: string; startsAt: string; endsAt: string; topic: string | null };
+
+/** The longest topic the API takes. */
+export const TOPIC_MAX_LENGTH = 100;
+
 /** A weekly lesson that is still on. */
 export type Booking = {
   id: string;
@@ -43,6 +49,14 @@ export type Booking = {
    * `openRoom`. The family's lessons always say; the teacher's pages do not use it.
    */
   hasMeetingLink?: boolean;
+  /** What the parent asked for when booking; null leaves it to the teacher. The family's only. */
+  topic?: string | null;
+  /**
+   * The next lesson that will happen (docs/contracts/lessons.md): its date in the teacher's time
+   * zone, as the cancel route takes it, its start and end, and its topic (the teacher's for that
+   * date, else the parent's, else null). Null once the weekly lesson has ended. The family's only.
+   */
+  nextLesson?: NextLesson | null;
 };
 
 /** A lesson's Google Meet room, given only from 15 minutes before it until it ends. */
@@ -56,10 +70,33 @@ function toTeacher({ name, ...teacher }: ApiTeacher): Teacher {
   return name ? { ...teacher, name } : teacher;
 }
 
+const text = (value: unknown) => (typeof value === "string" && value.trim() ? value : null);
+
+function toNextLesson(value: unknown): NextLesson | null {
+  if (!value || typeof value !== "object") return null;
+  const { date, startsAt, endsAt, topic } = value as Record<string, unknown>;
+  if (typeof date !== "string" || typeof startsAt !== "string" || typeof endsAt !== "string") {
+    return null;
+  }
+  return { date, startsAt, endsAt, topic: text(topic) };
+}
+
 function toBooking(booking: Booking): Booking {
   const { id, teacherId, childId, weekday, start, end, minutes, timeZone } = booking;
   const hasMeetingLink = booking.hasMeetingLink === true;
-  return { id, teacherId, childId, weekday, start, end, minutes, timeZone, hasMeetingLink };
+  return {
+    id,
+    teacherId,
+    childId,
+    weekday,
+    start,
+    end,
+    minutes,
+    timeZone,
+    hasMeetingLink,
+    topic: text(booking.topic),
+    nextLesson: toNextLesson(booking.nextLesson),
+  };
 }
 
 // The only links Join opens: a Google Meet meeting, as the API accepts them from the teacher.
@@ -93,31 +130,44 @@ export async function listBookings(token: string, childId: string): Promise<ApiR
   return result.ok ? { ok: true, data: result.data.bookings.map(toBooking) } : result;
 }
 
+/** What a parent books: the teacher, the weekly time, and the topic (null: the teacher decides). */
+export type NewBooking = WeeklySlot & { teacherId: string; topic: string | null };
+
 /**
  * Books a weekly lesson (POST /api/v1/children/:id/bookings). The API answers 409 when the time is
  * taken or the teacher no longer teaches then, and 404 when the teacher is no longer the child's.
+ * The topic is for every week and cannot be changed afterwards; blank sends null.
  */
 export async function createBooking(
   token: string,
   childId: string,
-  slot: WeeklySlot & { teacherId: string },
+  slot: NewBooking,
 ): Promise<ApiResult<Booking>> {
+  const topic = slot.topic?.trim() ? slot.topic.trim().slice(0, TOPIC_MAX_LENGTH) : null;
   const result = await apiRequest<{ booking: Booking }>(`${childPath(childId)}/bookings`, {
     method: "POST",
     token,
-    body: { teacherId: slot.teacherId, weekday: slot.weekday, start: slot.start },
+    body: { teacherId: slot.teacherId, weekday: slot.weekday, start: slot.start, topic },
   });
   return result.ok ? { ok: true, data: toBooking(result.data.booking) } : result;
 }
 
-/** Cancels a weekly lesson (PATCH /api/v1/children/:id/bookings/:bookingId/cancel). */
-export async function cancelBooking(
+/**
+ * Cancels one lesson of a weekly lesson, on `date` as `nextLesson` gives it (PATCH
+ * /api/v1/children/:id/bookings/:bookingId/lessons/:date/cancel). The weekly lesson goes on, and the
+ * answer has its next lesson. A parent can cancel until 24 hours before the start: after that the
+ * API answers 409 `too_late`; also 409 when it is already cancelled or has started.
+ *
+ * Ending the weekly lesson for good (PATCH .../bookings/:bookingId/cancel) is not in the design.
+ */
+export async function cancelLesson(
   token: string,
   childId: string,
   bookingId: string,
+  date: string,
 ): Promise<ApiResult<Booking>> {
   const result = await apiRequest<{ booking: Booking }>(
-    `${childPath(childId)}/bookings/${encodeURIComponent(bookingId)}/cancel`,
+    `${childPath(childId)}/bookings/${encodeURIComponent(bookingId)}/lessons/${encodeURIComponent(date)}/cancel`,
     { method: "PATCH", token },
   );
   return result.ok ? { ok: true, data: toBooking(result.data.booking) } : result;

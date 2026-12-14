@@ -15,7 +15,7 @@ type LanguageSwitcherProps = {
  * system's website header, it shows the other language in its own script with the languages icon.
  */
 export function LanguageSwitcher({ current, label }: LanguageSwitcherProps) {
-  const { pathname, search } = useLocation();
+  const { pathname, search, state } = useLocation();
   const others = LOCALES.filter((locale) => locale !== current);
 
   return (
@@ -25,6 +25,9 @@ export function LanguageSwitcher({ current, label }: LanguageSwitcherProps) {
           <li key={locale}>
             <Link
               to={localizedPath(pathname, locale) + search}
+              // What the page keeps in its history entry (the child of the PIN screen, the
+              // teacher shown) comes along, as it is the same page.
+              state={state}
               hrefLang={locale}
               lang={locale}
               dir={textDirection(locale)}

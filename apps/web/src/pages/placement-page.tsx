@@ -16,6 +16,7 @@ import {
 } from "@/features/placement/placement-api";
 import { LevelReveal } from "@/features/placement/level-reveal";
 import { chosenPlacement, clearPlacement } from "@/features/placement/placement-choice";
+import { type ChildPinState } from "./child-pin-page";
 import { PlacementWelcome } from "./placement-welcome";
 import "@/features/story/child-world.css";
 import { SpaceBackground } from "@/features/story/space-background";
@@ -46,7 +47,7 @@ export async function loader({ params }: LoaderFunctionArgs): Promise<PlacementD
   const session = getSession();
   if (session.status !== "signed-in") return redirect(`/${params.locale}/sign-in`);
   const child = session.activeChild;
-  if (!child) return redirect(`/${params.locale}/profiles`);
+  if (!child) return redirect(`/${params.locale}/dashboard`);
 
   // No subject chosen in this tab (a reload): the child's day.
   const chosen = chosenPlacement();
@@ -127,9 +128,11 @@ function Quiz({ childId, test }: { childId: string; test: OpenPlacement }) {
   // Each new question (and the result) is announced from its heading.
   useEffect(() => heading.current?.focus(), [index, result]);
 
+  // Leaving child mode opens the child's PIN screen, as Log Out does.
   function exit() {
     clearActiveChild();
-    void navigate(`/${locale}/profiles`);
+    const state: ChildPinState = { childId };
+    void navigate(`/${locale}/child-pin`, { state });
   }
 
   async function next() {

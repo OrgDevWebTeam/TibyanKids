@@ -18,7 +18,7 @@ import {
   Volume2Icon,
 } from "@/features/dashboard/dashboard-icons";
 import { PET_SHIP_ART, type Pet, chosenPet } from "@/features/pet/pet-choice";
-import { listChildDetails } from "@/features/children/children-api";
+import { getChildDetails } from "@/features/children/children-api";
 import {
   type Ayah,
   type QuranSession,
@@ -81,7 +81,7 @@ export async function loader({ params }: LoaderFunctionArgs): Promise<QuranData 
   const session = getSession();
   if (session.status !== "signed-in") return redirect(`/${params.locale}/sign-in`);
   const child = session.activeChild;
-  if (!child) return redirect(`/${params.locale}/profiles`);
+  if (!child) return redirect(`/${params.locale}/dashboard`);
   const today = `/${params.locale}/today`;
 
   const surah = chosenSurah();
@@ -96,14 +96,15 @@ export async function loader({ params }: LoaderFunctionArgs): Promise<QuranData 
   }
   if (!started.ok) return { error: started.error };
 
-  const [all, children] = await Promise.all([
+  // GET /children/:id, not the family's list: a child signed in with a QR may read only their own.
+  const [all, details] = await Promise.all([
     listAyat(session.token),
-    listChildDetails(session.token),
+    getChildDetails(session.token, child.id),
   ]);
   if (!all.ok) return { error: all.error };
-  // The checker's level comes from the child's Quran level: never a guess, so no list, no session.
-  if (!children.ok) return { error: children.error };
-  const quranLevel = children.data.find(({ id }) => id === child.id)?.quranLevel;
+  // The checker's level comes from the child's Quran level: never a guess, so no child, no session.
+  if (!details.ok) return { error: details.error };
+  const quranLevel = details.data.quranLevel;
   const ayat = all.data.filter((ayah) => ayah.surah === started.data.surah);
   // Without its recitation an ayah is still recited: a failed answer only turns Listen off.
   const audio = await Promise.all(

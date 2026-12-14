@@ -1,16 +1,22 @@
 import { useCallback, useEffect, useState } from "react";
 import { type ApiResult } from "@/lib/api/client";
 import { getSession } from "@/lib/session/session-store";
-import { type FamilySessions, mergeFamily, withBooking, withoutBooking } from "./family-sessions";
+import {
+  type FamilySessions,
+  mergeFamily,
+  withBooking,
+  withLesson,
+  withoutBooking,
+} from "./family-sessions";
 import {
   type Booking,
-  cancelBooking,
+  cancelLesson,
   createBooking,
   listBookings,
   listTeachers,
   openRoom,
+  type NewBooking,
   type Room,
-  type WeeklySlot,
 } from "./sessions-api";
 
 export type FamilySessionsState =
@@ -56,10 +62,7 @@ export function useFamilySessions(kids: { id: string; status: string }[]) {
   }, [reload]);
 
   const book = useCallback(
-    async (
-      childId: string,
-      slot: WeeklySlot & { teacherId: string },
-    ): Promise<ApiResult<Booking>> => {
+    async (childId: string, slot: NewBooking): Promise<ApiResult<Booking>> => {
       const session = getSession();
       if (session.status !== "signed-in") return { ok: false, error: { kind: "unauthorized" } };
       const result = await createBooking(session.token, childId, slot);
@@ -79,20 +82,38 @@ export function useFamilySessions(kids: { id: string; status: string }[]) {
     [reload],
   );
 
-  const cancel = useCallback(async (booking: Booking): Promise<ApiResult<Booking>> => {
-    const session = getSession();
-    if (session.status !== "signed-in") return { ok: false, error: { kind: "unauthorized" } };
-    const result = await cancelBooking(session.token, booking.childId, booking.id);
-    // A lesson that is already gone (404) is gone from the list too.
-    if (result.ok || result.error.kind === "not-found") {
-      setState((current) =>
-        current.status === "ready"
-          ? { status: "ready", family: withoutBooking(current.family, booking) }
-          : current,
-      );
-    }
-    return result;
-  }, []);
+  /**
+   * Cancels the lesson's next date only (the design's "Cancel this session?"): the weekly lesson
+   * goes on, with the date after it. A weekly lesson that is gone (404) leaves the list; when it
+   * cannot be cancelled after all (409: too late, already cancelled or started) the lessons load
+   * again, so Cancel shows how things are now.
+   */
+  const cancel = useCallback(
+    async (booking: Booking): Promise<ApiResult<Booking>> => {
+      const session = getSession();
+      if (session.status !== "signed-in") return { ok: false, error: { kind: "unauthorized" } };
+      const date = booking.nextLesson?.date;
+      if (!date) return { ok: false, error: { kind: "conflict" } };
+      const result = await cancelLesson(session.token, booking.childId, booking.id, date);
+      if (result.ok) {
+        setState((current) =>
+          current.status === "ready"
+            ? { status: "ready", family: withLesson(current.family, result.data) }
+            : current,
+        );
+      } else if (result.error.kind === "not-found") {
+        setState((current) =>
+          current.status === "ready"
+            ? { status: "ready", family: withoutBooking(current.family, booking) }
+            : current,
+        );
+      } else if (result.error.kind === "conflict") {
+        void reload(true);
+      }
+      return result;
+    },
+    [reload],
+  );
 
   /**
    * The lesson's Google Meet room, for Join. When it is not open after all (409: not time yet, or

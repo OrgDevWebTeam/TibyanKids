@@ -25,7 +25,7 @@ type Planet = {
   turn: `[--spin:${number}s]` | `[--spin:${number}s] [--turn:reverse]`;
 };
 
-export type PlanetPage = "home" | "empty" | "tasks" | "addChild" | "sessions";
+export type PlanetPage = "home" | "empty" | "tasks" | "addChild" | "sessions" | "quran";
 
 // Where the top planet sits in every frame: on desktop about 200px down and 108px past the far edge,
 // on phones 42px down (89px in the frame, which has the phone's 47px status bar above the page) and
@@ -98,6 +98,11 @@ const PLANETS: Record<PlanetPage, Planet[]> = {
     },
     { src: coralUrl, size: 150, className: PHONE_TOP, turn: "[--spin:110s]" },
   ],
+  // Section 5, Quran Progress: saturn on desktop, at the top past the far edge. Its phone frames
+  // were not checked for a planet, so phones have none for now.
+  quran: [
+    { src: saturnUrl, size: 260, className: DESKTOP_TOP, turn: "[--spin:130s] [--turn:reverse]" },
+  ],
 };
 
 /** The page whose planets an address shows, if that page's planets are in the repository. */
@@ -107,6 +112,7 @@ export function planetPageFor(pathname: string): PlanetPage | undefined {
   if (path.endsWith("/dashboard/tasks")) return "tasks";
   if (path.endsWith("/dashboard/add-child")) return "addChild";
   if (path.includes("/dashboard/sessions")) return "sessions";
+  if (path.endsWith("/dashboard/quran")) return "quran";
   return undefined;
 }
 

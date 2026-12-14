@@ -112,10 +112,9 @@ async function mockParent(page: Page, growth: unknown) {
 const TEXT = {
   en: {
     start: "Start session",
-    dashboard: "Parent dashboard",
     tab: "Child growth",
   },
-  ar: { start: "ابدأ الجلسة", dashboard: "لوحة الأهل", tab: "نموّ الطفل" },
+  ar: { start: "ابدأ الجلسة", tab: "نموّ الطفل" },
 } as const;
 
 /** Signs the synthetic parent in, then opens Child growth. */
@@ -123,7 +122,6 @@ async function openGrowth(page: Page, locale: "en" | "ar" = "en") {
   await page.goto(`/${locale}/dev/session`);
   await page.getByRole("textbox").fill("e2e-parent");
   await page.getByRole("button", { name: TEXT[locale].start }).click();
-  await page.getByRole("link", { name: TEXT[locale].dashboard }).click();
   await expect(page).toHaveURL(new RegExp(`/${locale}/dashboard$`), { timeout: 20000 });
   await page.getByRole("link", { name: TEXT[locale].tab }).click();
   await expect(page).toHaveURL(new RegExp(`/${locale}/dashboard/growth$`), { timeout: 20000 });

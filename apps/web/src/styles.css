@@ -44,3 +44,17 @@ body {
   font-weight: 500;
   line-height: var(--leading-ui);
 }
+
+/*
+ * The hand over everything that can be pressed. Tailwind 4 gives buttons the arrow, so without this
+ * only links showed the hand. Not over a control that is off (`disabled`, `aria-disabled`).
+ */
+@layer base {
+  button:not(:disabled, [aria-disabled="true"]),
+  [role="button"]:not([aria-disabled="true"]),
+  summary,
+  select:not(:disabled),
+  label:has(input:is([type="checkbox"], [type="radio"]):not(:disabled)) {
+    cursor: pointer;
+  }
+}

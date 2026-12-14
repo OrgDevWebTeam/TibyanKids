@@ -3,7 +3,10 @@ import { useNavigate } from "react-router";
 import { useI18n } from "@/i18n/locale-data";
 import { clearActiveChild, useSession } from "@/lib/session/session-store";
 
-/** X05 — the way out of child mode, on every page of the child area. It returns to G08. */
+/**
+ * X05 — the way out of child mode, on every page of the child area. It opens the child's PIN
+ * screen, as the child's Log Out does.
+ */
 export function ChildModeBar() {
   const { dict, locale } = useI18n();
   const session = useSession();
@@ -12,7 +15,7 @@ export function ChildModeBar() {
 
   function handleExit() {
     clearActiveChild();
-    void navigate(`/${locale}/profiles`);
+    void navigate(`/${locale}/child-pin`, { state: { childId: child?.id } });
   }
 
   return (

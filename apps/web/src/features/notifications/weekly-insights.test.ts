@@ -51,8 +51,58 @@ describe("getWeeklyInsight", () => {
         en: "Suggested family activity: Plant a seed",
         ar: "نشاط أسري مقترح: Plant a seed",
         contentId: "c1",
+        minutes: null,
+        domain: null,
       },
     ]);
+    expect(result.ok && result.data?.averageMinutes).toBeNull();
+  });
+
+  it("keeps the minutes a day and each activity's minutes and domain", async () => {
+    answer({
+      status: "success",
+      insight: {
+        id: "w4",
+        from: "2026-11-23",
+        to: "2026-11-29",
+        evidenceStatus: "sufficient",
+        learningTime: { totalMinutes: 90, learningDays: 5, averageMinutes: 18, days: [] },
+        progress: [],
+        consistency: [],
+        reinforcement: [],
+        recommendedActions: [
+          { en: "Letters", ar: "الحروف", contentId: "c1", minutes: 5, domain: "arabic" },
+          { en: "Gone", ar: "محذوف", contentId: "c2", minutes: null, domain: null },
+        ],
+        message: null,
+      },
+    });
+    const result = await getWeeklyInsight("t", "c");
+    expect(result.ok && result.data?.averageMinutes).toBe(18);
+    expect(result.ok && result.data?.recommendedActions).toEqual([
+      { en: "Letters", ar: "الحروف", contentId: "c1", minutes: 5, domain: "arabic" },
+      { en: "Gone", ar: "محذوف", contentId: "c2", minutes: null, domain: null },
+    ]);
+  });
+
+  it("gives no minutes a day for a week without learning", async () => {
+    answer({
+      status: "success",
+      insight: {
+        id: "w5",
+        from: "2026-11-23",
+        to: "2026-11-29",
+        evidenceStatus: "limited",
+        learningTime: { totalMinutes: 0, learningDays: 0, averageMinutes: 0, days: [] },
+        progress: [],
+        consistency: [],
+        reinforcement: [],
+        recommendedActions: [],
+        message: null,
+      },
+    });
+    const result = await getWeeklyInsight("t", "c");
+    expect(result.ok && result.data?.averageMinutes).toBeNull();
   });
 
   it("keeps the summary and the days, and gives null for what an older report lacks", async () => {
@@ -96,7 +146,42 @@ describe("getWeeklyInsight", () => {
       summaryTitle: null,
       summary: null,
       dailyActivity: null,
+      subjectPercentages: null,
     });
+  });
+
+  it("keeps each domain's percentage and change", async () => {
+    answer({
+      status: "success",
+      insight: {
+        id: "w3",
+        from: "2026-11-23",
+        to: "2026-11-29",
+        evidenceStatus: "sufficient",
+        subjectPercentages: [
+          { domain: "faith", percentage: 80, previousPercentage: 75, change: 5, trend: "improved" },
+          {
+            domain: "character",
+            percentage: 72,
+            previousPercentage: 80,
+            change: -8,
+            trend: "declined",
+          },
+          { domain: "arabic", percentage: null, previousPercentage: 40, change: null, trend: null },
+        ],
+        progress: [],
+        consistency: [],
+        reinforcement: [],
+        recommendedActions: [],
+        message: null,
+      },
+    });
+    const result = await getWeeklyInsight("t", "c");
+    expect(result.ok && result.data?.subjectPercentages).toEqual([
+      { domain: "faith", percentage: 80, change: 5, trend: "improved" },
+      { domain: "character", percentage: 72, change: -8, trend: "declined" },
+      { domain: "arabic", percentage: null, change: null, trend: null },
+    ]);
   });
 
   it("asks for a chosen week, and gives null when it has no report", async () => {

@@ -161,6 +161,18 @@ export async function listChildDetails(token: string): Promise<ApiResult<ChildDe
   return result.ok ? { ok: true, data: result.data.children.map(toChildDetails) } : result;
 }
 
+/** One child with the same fields (GET /api/v1/children/:id). A child's own login may read it too. */
+export async function getChildDetails(
+  token: string,
+  childId: string,
+): Promise<ApiResult<ChildDetails>> {
+  const result = await apiRequest<{ child: ApiChildDetails }>(
+    `/api/v1/children/${encodeURIComponent(childId)}`,
+    { token },
+  );
+  return result.ok ? { ok: true, data: toChildDetails(result.data.child) } : result;
+}
+
 /** What the parent can change on the child profile and in onboarding (PATCH /children/:id). */
 export type ChildChanges = Partial<
   Pick<

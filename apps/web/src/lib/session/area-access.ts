@@ -4,7 +4,7 @@ import { type Session } from "./session-store";
 export type Area = "family" | "child" | "teacher" | "admin";
 
 /** Where a page of the app sends a visitor instead of an area's pages. */
-export type AreaTarget = "sign-in" | "profiles" | "dashboard" | "teacher" | "admin";
+export type AreaTarget = "sign-in" | "dashboard" | "teacher" | "admin" | "today";
 
 const hasRole = (session: Session, role: "teacher" | "platform_admin") =>
   session.status === "signed-in" && session.account.roles.includes(role);
@@ -25,12 +25,15 @@ export function homeOf(session: Session): "dashboard" | "teacher" | "admin" {
 export function areaRedirect(area: Area, session: Session): AreaTarget | null {
   // A visitor without a session logs in first (G06).
   if (session.status !== "signed-in") return "sign-in";
+  // A child signed in with the parent's QR sees only their own day, never the family's pages.
+  if (session.childLogin) return area === "child" ? null : "today";
   const home = homeOf(session);
   // Staff pages are for their role; staff have no family, so theirs are the only ones.
   if (area === "admin") return home === "admin" ? null : home;
   if (area === "teacher") return hasRole(session, "teacher") ? null : home;
   if (home !== "dashboard" && !session.account.roles.includes("parent")) return home;
-  // The child area opens only after a correct PIN on the profile picker (G08).
-  if (area === "child" && !session.activeChild) return "profiles";
+  // The child area opens only after the child's correct PIN, which the dashboard's "Enter child
+  // interface" asks for; without it, the parent's dashboard.
+  if (area === "child" && !session.activeChild) return "dashboard";
   return null;
 }

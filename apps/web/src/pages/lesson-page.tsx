@@ -42,7 +42,7 @@ export async function loader({ params }: LoaderFunctionArgs): Promise<StoryData 
   // The child area's own check runs beside this loader, not before it.
   if (session.status !== "signed-in") return redirect(`/${params.locale}/sign-in`);
   const child = session.activeChild;
-  if (!child) return redirect(`/${params.locale}/profiles`);
+  if (!child) return redirect(`/${params.locale}/dashboard`);
   const storyId = chosenStory();
   if (!storyId) return redirect(`/${params.locale}/today`);
 

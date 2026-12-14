@@ -1,27 +1,67 @@
 import { test, expect, type Page } from "@playwright/test";
 
 // Cancelling a one-to-one session (Figma "Parent Dashboard", 14 · Sessions: Cancel session hover,
-// pop-up, failed, Session cancelled and Cancel disabled within 24 h). Synthetic data: the API
-// answers are mocked and the clock is fixed, so one lesson is under 24 hours away and one is not.
+// pop-up, failed, Session cancelled and Cancel disabled within 24 h; Dev note · Cancel session
+// availability). Cancel stops the next lesson only (docs/contracts/lessons.md): the weekly lesson
+// goes on from the week after. Synthetic data: the API answers are mocked and the clock is fixed,
+// so one lesson is under 24 hours away and one is not.
 
 const LAYLA = "c00000000000000000000001";
 const TEACHER = "64b000000000000000000001";
 // Thursday 3 December 2026, 17:10 in Amman (UTC+3).
 const NOW = new Date(Date.UTC(2026, 11, 3, 14, 10));
 
-const lesson = (id: string, weekday: number, start: string, end: string) => ({
-  id,
-  teacherId: TEACHER,
-  childId: LAYLA,
-  weekday,
-  start,
-  end,
-  minutes: 30,
-  timeZone: "Asia/Amman",
-});
-// Today at 18:00, in 50 minutes; and Saturday at 16:00, two days less 70 minutes away.
-const SOON = lesson("b00000000000000000000001", 4, "18:00", "18:30");
-const LATER = lesson("b00000000000000000000002", 6, "16:00", "16:30");
+/** A weekly lesson whose next lesson is on `date`, `start` (UTC) for 30 minutes. */
+const lesson = (
+  id: string,
+  weekday: number,
+  clock: { start: string; end: string },
+  next: { date: string; start: string },
+  topic: string | null,
+) => {
+  const startsAt = `${next.date}T${next.start}:00.000Z`;
+  const endsAt = new Date(Date.parse(startsAt) + 30 * 60_000).toISOString();
+  return {
+    id,
+    teacherId: TEACHER,
+    childId: LAYLA,
+    weekday,
+    ...clock,
+    minutes: 30,
+    timeZone: "Asia/Amman",
+    topic,
+    nextLesson: { date: next.date, startsAt, endsAt, topic },
+    topics: [],
+    cancelledDates: [],
+  };
+};
+// Today at 18:00, in 50 minutes, left to the teacher; and Saturday at 16:00, two days less 70
+// minutes away, with the parent's topic.
+const SOON = lesson(
+  "b00000000000000000000001",
+  4,
+  { start: "18:00", end: "18:30" },
+  { date: "2026-12-03", start: "15:00" },
+  null,
+);
+const LATER = lesson(
+  "b00000000000000000000002",
+  6,
+  { start: "16:00", end: "16:30" },
+  { date: "2026-12-05", start: "13:00" },
+  "Surah Al-Fil · recitation",
+);
+// Saturday's lesson once the 5th is cancelled: the 12th comes next.
+const LATER_NEXT = {
+  ...LATER,
+  nextLesson: {
+    ...LATER.nextLesson,
+    date: "2026-12-12",
+    startsAt: "2026-12-12T13:00:00.000Z",
+    endsAt: "2026-12-12T13:30:00.000Z",
+  },
+  cancelledDates: ["2026-12-05"],
+};
 
 /** The parent's API: Layla, her teacher Mariam, two weekly lessons; cancelling fails first. */
 async function mockParent(page: Page) {
@@ -65,7 +105,7 @@ async function mockParent(page: Page) {
     if (path.endsWith("/cancel") && request.method() === "PATCH") {
       cancels.push(path);
       if (cancels.length === 1) return route.fulfill({ status: 500, json: { message: "No" } });
-      return ok({ booking: LATER });
+      return ok({ booking: LATER_NEXT });
     }
     return route.fulfill({ status: 404, json: { message: "Not found" } });
   });
@@ -73,14 +113,15 @@ async function mockParent(page: Page) {
 }
 
 /** Signs the synthetic parent in and opens Sessions. */
-async function openSessions(page: Page, locale: "en" | "ar" = "en") {
-  await page.clock.setFixedTime(NOW);
+/** `fixed` stops the clock at NOW; a test that runs the clock itself leaves it. */
+async function openSessions(page: Page, locale: "en" | "ar" = "en", fixed = true) {
+  if (fixed) await page.clock.setFixedTime(NOW);
   await page.goto(`/${locale}/dev/session`);
   await page.getByRole("textbox").fill("e2e-parent");
   await page
     .getByRole("button", { name: locale === "en" ? "Start session" : "ابدأ الجلسة" })
     .click();
-  await page.waitForURL(/\/(en|ar)\/(dashboard|profiles)/);
+  await page.waitForURL(/\/(en|ar)\/dashboard/);
   await page.evaluate((path) => {
     history.pushState({}, "", path);
     dispatchEvent(new PopStateEvent("popstate"));
@@ -98,6 +139,9 @@ test.describe("Cancelling a session", () => {
     await expect(cards).toHaveCount(2);
     const soon = cards.nth(0);
     const later = cards.nth(1);
+    // The title is the topic, or the teacher's to choose.
+    await expect(soon.getByRole("heading", { name: "Teacher will choose" })).toBeVisible();
+    await expect(later.getByRole("heading", { name: "Surah Al-Fil · recitation" })).toBeVisible();
     await expect(soon.getByRole("button", { name: "Cancel session" })).toBeDisabled();
     await expect(soon).toContainText("Cancellation closes 24 hours before the session.");
     await expect(later).toContainText("Free cancellation up to 24 hours before.");
@@ -123,6 +167,10 @@ test.describe("Cancelling a session", () => {
     await dialog.getByRole("button", { name: "Try again" }).click();
     await expect(dialog).toBeHidden();
     expect(cancels).toHaveLength(2);
+    // Only Saturday 5 December is cancelled, not the weekly lesson.
+    expect(cancels[1]).toBe(
+      `/api/v1/children/${LAYLA}/bookings/${LATER.id}/lessons/2026-12-05/cancel`,
+    );
 
     const done = page.getByRole("status").filter({ hasText: "Session cancelled" });
     await expect(done).toContainText("is free again.");
@@ -133,6 +181,30 @@ test.describe("Cancelling a session", () => {
       "/en/dashboard/sessions/book",
     );
     await expect(later.getByRole("button", { name: "Cancel session" })).toHaveCount(0);
+    // The weekly lesson goes on: Saturday 12 December, which can still be cancelled.
+    await expect(cards).toHaveCount(3);
+    const next = cards.nth(2);
+    await expect(next.getByRole("heading", { name: "Surah Al-Fil · recitation" })).toBeVisible();
+    await expect(next.getByRole("button", { name: "Cancel session" })).toBeEnabled();
+    await next.getByRole("button", { name: "Cancel session" }).click();
+    await expect(dialog).toContainText("Sat 12 Dec · 4:00–4:30 PM");
+  });
+
+  test("turns Cancel off right at 24 hours before, without a reload", async ({ page }) => {
+    await mockParent(page);
+    // Friday 4 December, 12:59:30 UTC: Saturday's lesson starts in 24 hours and 30 seconds.
+    await page.clock.install({ time: new Date(Date.UTC(2026, 11, 4, 12, 59, 30)) });
+    await openSessions(page, "en", false);
+
+    const later = page
+      .getByRole("region", { name: "Your one-to-one sessions" })
+      .getByRole("listitem")
+      .filter({ hasText: "Surah Al-Fil" });
+    const cancel = later.getByRole("button", { name: "Cancel session" });
+    await expect(cancel).toBeEnabled();
+    await page.clock.runFor(31_000);
+    await expect(cancel).toBeDisabled();
+    await expect(later).toContainText("Cancellation closes 24 hours before the session.");
   });
 
   test("reads right to left in Arabic", async ({ page }) => {

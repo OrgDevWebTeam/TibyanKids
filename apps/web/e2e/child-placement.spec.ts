@@ -33,21 +33,18 @@ async function mockFamily(page: Page, quranPlaced: boolean) {
         family: { id: "f00000000000000000000001" },
       });
     }
-    if (path === "/api/v1/children") {
-      return ok({
-        children: [
-          {
-            id: LAYLA,
-            name: "Layla",
-            gender: "female",
-            dateOfBirth: "2019-05-01T00:00:00.000Z",
-            ageBand: "6-8",
-            status: "active",
-            hasPin: true,
-          },
-        ],
-      });
-    }
+    const layla = {
+      id: LAYLA,
+      name: "Layla",
+      gender: "female",
+      dateOfBirth: "2019-05-01T00:00:00.000Z",
+      ageBand: "6-8",
+      status: "active",
+      hasPin: true,
+    };
+    if (path === "/api/v1/children") return ok({ children: [layla] });
+    // The Quran planet reads the child on its own (a QR child cannot read the family's list).
+    if (path === base) return ok({ child: layla });
     if (path === `/api/v1/consents/${LAYLA}`) {
       return ok({ consents: [{ status: "granted", createdAt: "2026-11-01T09:00:00.000Z" }] });
     }
@@ -126,7 +123,8 @@ async function openMissions(page: Page) {
   await page.goto("/en/dev/session");
   await page.getByRole("textbox").fill("e2e-parent");
   await page.getByRole("button", { name: "Start session" }).click();
-  await page.getByRole("button", { name: /Layla/ }).click();
+  // The dashboard's "Enter child interface" opens Layla's PIN screen.
+  await page.getByRole("link", { name: "Enter child interface" }).first().click();
   for (const key of ["1", "2", "3", "4"]) {
     await page.getByRole("button", { name: key, exact: true }).click();
   }

@@ -148,7 +148,11 @@ async function openSpaceHome(page: Page, locale: "en" | "ar") {
   await page.goto(`/${locale}/dev/session`);
   await page.getByRole("textbox").fill("e2e-parent");
   await page.getByRole("button", { name: TEXT[locale].start }).click();
-  await page.getByRole("button", { name: /Layla/ }).click();
+  // The dashboard's "Enter child interface" opens Layla's PIN screen.
+  await page
+    .getByRole("link", { name: /Enter child interface|الدخول لواجهة الطفل/ })
+    .first()
+    .click();
   for (const key of ["1", "2", "3", "4"]) {
     await page.getByRole("button", { name: key, exact: true }).click();
   }

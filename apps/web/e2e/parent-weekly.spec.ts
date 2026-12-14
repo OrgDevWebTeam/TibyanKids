@@ -140,9 +140,6 @@ async function openDashboard(page: Page, locale: "en" | "ar" = "en") {
   await page.goto(`/${locale}/dev/session`);
   await page.getByRole("textbox").fill("e2e-parent");
   await page.getByRole("button", { name: START[locale] }).click();
-  await page
-    .getByRole("link", { name: locale === "en" ? "Parent dashboard" : "لوحة الأهل" })
-    .click();
   await expect(page).toHaveURL(new RegExp(`/${locale}/dashboard$`));
 }
 
@@ -374,4 +371,94 @@ test("counts the active and rest days in Arabic", async ({ page }) => {
 
   await expect(page.getByText("5 أيام نشطة · يوما راحة")).toBeVisible();
   await expect(page.getByRole("button", { name: "أضيفوها للمهام العائلية" })).toHaveCount(2);
+});
+
+/** A report from #175: a percentage per domain and its change from the week before. */
+const WITH_BARS = {
+  ...FULL,
+  subjectPercentages: [
+    { domain: "character", percentage: 72, previousPercentage: 64, change: 8, trend: "improved" },
+    { domain: "arabic", percentage: 64, previousPercentage: 72, change: -8, trend: "declined" },
+    { domain: "future_skills", percentage: 58, previousPercentage: 58, change: 0, trend: "steady" },
+    { domain: "faith", percentage: null, previousPercentage: null, change: null, trend: null },
+  ],
+};
+
+test("draws a bar per domain with its change from last week", async ({ page }) => {
+  await mockParent(page, { [LAST_WEEK.from]: report(WITH_BARS) });
+  await openWeekly(page);
+
+  const progress = page.getByRole("region", { name: "Progress" });
+  await expect(progress.getByText("Compared with last week")).toBeVisible();
+  const bars = progress.getByRole("meter");
+  await expect(bars).toHaveCount(4);
+  await expect(progress.getByRole("meter", { name: "Manners" })).toHaveAttribute(
+    "aria-valuenow",
+    "72",
+  );
+  await expect(progress.getByText("+8%")).toBeVisible();
+  await expect(progress.getByText("−8%")).toBeVisible();
+  await expect(progress.getByText("Steady")).toBeVisible();
+  await expect(progress.getByRole("meter", { name: "Faith" })).toHaveAttribute(
+    "aria-valuetext",
+    "Not assessed yet",
+  );
+  // The bars take the place of the API's lines.
+  await expect(page.getByText("Completed activities: 6")).toHaveCount(0);
+});
+
+test("draws the domain bars in Arabic", async ({ page }) => {
+  await mockParent(page, { [LAST_WEEK.from]: report(WITH_BARS) });
+  await openDashboard(page, "ar");
+  await page.getByRole("link", { name: "التقارير الأسبوعية" }).click();
+
+  const progress = page.getByRole("region", { name: "التقدّم" });
+  await expect(progress.getByText("مقارنةً بالأسبوع الماضي")).toBeVisible();
+  await expect(progress.getByRole("meter")).toHaveCount(4);
+  await expect(progress.getByText("ثابت")).toBeVisible();
+});
+
+/** A report from #173: about how many minutes a day, and each activity's minutes and domain. */
+const WITH_MINUTES = {
+  ...SUMMARISED,
+  learningTime: { totalMinutes: 90, learningDays: 5, averageMinutes: 18, days: [] },
+  recommendedActions: SUMMARISED.recommendedActions.map((action, index) =>
+    index === 0
+      ? { ...action, minutes: 5, domain: "arabic" }
+      : { ...action, minutes: null, domain: null },
+  ),
+};
+
+test("says about how many minutes a day, and each activity's minutes and domain", async ({
+  page,
+}) => {
+  await mockParent(page, { [LAST_WEEK.from]: report(WITH_MINUTES) });
+  await openWeekly(page);
+
+  await expect(
+    page.getByText("A gentle rhythm — about 18 minutes a day. Rest days are healthy."),
+  ).toBeVisible();
+  const actions = page.getByRole("region", { name: "Recommended actions" }).getByRole("listitem");
+  await expect(actions.first().getByText("5 min · Arabic")).toBeVisible();
+  // An activity without minutes or domain has no line for them.
+  await expect(actions.nth(1).getByText(/min ·|·/)).toHaveCount(0);
+});
+
+test("says the minutes in Arabic", async ({ page }) => {
+  await mockParent(page, { [LAST_WEEK.from]: report(WITH_MINUTES) });
+  await openDashboard(page, "ar");
+  await page.getByRole("link", { name: "التقارير الأسبوعية" }).click();
+
+  await expect(page.getByText("إيقاع لطيف — نحو 18 دقيقة يوميًا. أيام الراحة صحية.")).toBeVisible();
+  await expect(page.getByText("5 دقائق · العربية")).toBeVisible();
+});
+
+test("a week with limited evidence draws no rhythm from its minutes", async ({ page }) => {
+  await mockParent(page, {
+    [LAST_WEEK.from]: report({ ...WITH_MINUTES, evidenceStatus: "limited" }),
+  });
+  await openWeekly(page);
+
+  await expect(page.getByRole("heading", { name: "Consistency" })).toBeVisible();
+  await expect(page.getByText(/A gentle rhythm/)).toHaveCount(0);
 });

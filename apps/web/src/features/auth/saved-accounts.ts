@@ -2,7 +2,7 @@ import { nameFromEmail } from "./auth-rules";
 
 /**
  * An account remembered on this device so a parent can pick it at sign-in. Only the email and a
- * display name: never a password or a token, which stay in memory (session-store).
+ * display name: never a password. The session and its token are kept by session-store.
  */
 export type SavedAccount = { email: string; name: string };
 

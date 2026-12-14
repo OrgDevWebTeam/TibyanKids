@@ -6,8 +6,11 @@ import {
   soonestFirst,
   canCancel,
   canJoin,
+  nextCancelClose,
+  topicOf,
   upcomingFirst,
   withBooking,
+  withLesson,
   withoutBooking,
 } from "./family-sessions";
 import { type Booking, type ChildTeachers, type Teacher } from "./sessions-api";
@@ -153,5 +156,55 @@ describe("withBooking and withoutBooking", () => {
     const cancelled = withoutBooking(booked, booking("b1"));
     expect(cancelled.bookings).toEqual([]);
     expect(cancelled.teachers[0]?.taken).toEqual([]);
+  });
+});
+
+describe("the API's next lesson", () => {
+  // Friday 4 December 16:00 in Amman is 13:00 UTC; it is cancelled, so the 11th comes next.
+  const next = (date: string, startsAt: string, topic: string | null = null) => ({
+    nextLesson: { date, startsAt, endsAt: startsAt.replace(":00:00", ":30:00"), topic },
+  });
+
+  it("is the date and the start a lesson shows, so a cancelled date is skipped", () => {
+    const [lesson] = upcomingFirst(
+      [booking("b1", next("2026-12-11", "2026-12-11T13:00:00.000Z"))],
+      NOW,
+    );
+    expect(lesson?.day).toEqual({ year: 2026, month: 12, day: 11 });
+    // 7 days, 22 hours and 50 minutes ahead.
+    expect(lesson?.until).toBe(7 * 1440 + 22 * 60 + 50);
+  });
+
+  it("closes cancelling exactly 24 hours before the start", () => {
+    const at = (iso: string) => upcomingFirst([booking("b1", next("2026-12-04", iso))], NOW)[0]!;
+    expect(canCancel(at("2026-12-04T14:10:00.000Z"))).toBe(true);
+    expect(canCancel(at("2026-12-04T14:09:30.000Z"))).toBe(false);
+  });
+
+  it("gives the soonest moment cancelling closes that is still to come", () => {
+    const bookings = [
+      booking("b1", next("2026-12-05", "2026-12-05T13:00:00.000Z")),
+      booking("b2", next("2026-12-04", "2026-12-04T15:00:00.000Z")),
+      // Already within 24 hours: it closed before now.
+      booking("b3", next("2026-12-03", "2026-12-03T15:00:00.000Z")),
+    ];
+    expect(nextCancelClose(bookings, NOW)?.toISOString()).toBe("2026-12-03T15:00:00.000Z");
+    expect(nextCancelClose([bookings[2]!], NOW)).toBeUndefined();
+  });
+
+  it("takes the topic of the date, else the parent's, else none", () => {
+    expect(topicOf(booking("b1", { topic: "Letters", ...next("2026-12-04", "x", "Al-Fil") }))).toBe(
+      "Al-Fil",
+    );
+    expect(topicOf(booking("b1", { topic: "Letters", ...next("2026-12-04", "x") }))).toBe(
+      "Letters",
+    );
+    expect(topicOf(booking("b1"))).toBeNull();
+  });
+
+  it("puts the weekly lesson back with its new next lesson", () => {
+    const family: FamilySessions = { bookingMinutes: 30, teachers: [], bookings: [booking("b1")] };
+    const moved = booking("b1", next("2026-12-11", "2026-12-11T13:00:00.000Z"));
+    expect(withLesson(family, moved).bookings).toEqual([moved]);
   });
 });

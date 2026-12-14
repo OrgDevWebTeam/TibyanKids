@@ -1,7 +1,8 @@
-import { useLayoutEffect } from "react";
+import { useEffect, useLayoutEffect } from "react";
 import { Outlet, ScrollRestoration, useMatches } from "react-router";
 import { applyLocale } from "@/i18n/config";
 import { useI18n } from "@/i18n/locale-data";
+import { markEntered } from "@/lib/session/entry";
 import { useTheme } from "@/lib/theme";
 import { OfflineBanner } from "./offline-banner";
 import { RouteAnnouncer } from "./route-announcer";
@@ -23,6 +24,9 @@ export function LocaleLayout() {
   const ownMeta = handles.some((handle) => handle?.ownMeta === true);
   const [chosenTheme] = useTheme();
   const theme = handles.some((handle) => handle?.followsTheme === true) ? chosenTheme : "light";
+
+  // From here on, pages open from inside the site (`entry.ts`).
+  useEffect(() => markEntered(), []);
 
   // Runs before the browser paints, so a language switch never shows the old direction.
   useLayoutEffect(() => applyLocale(locale), [locale]);

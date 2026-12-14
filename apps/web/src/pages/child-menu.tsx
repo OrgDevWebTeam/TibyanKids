@@ -4,12 +4,13 @@ import { useNavigate } from "react-router";
 import { CloseIcon, LogOutIcon } from "@/features/dashboard/dashboard-icons";
 import { useI18n } from "@/i18n/locale-data";
 import { type ActiveChild, clearActiveChild } from "@/lib/session/session-store";
-import { type ProfilesState } from "./profiles-page";
+import { type ChildPinState } from "./child-pin-page";
 
 // Glass/Child: world/glass/fill (white at 3%) with a 1px world/glass/border (16%), the same in
 // every flow's nav bar.
-const GLASS = "border border-[rgb(255_255_255/0.16)] bg-[rgb(255_255_255/0.03)] text-[#f3f0ff]";
-const FOCUS_RING =
+export const GLASS =
+  "border border-[rgb(255_255_255/0.16)] bg-[rgb(255_255_255/0.03)] text-[#f3f0ff]";
+export const FOCUS_RING =
   "focus-visible:outline-3 focus-visible:outline-offset-2 focus-visible:outline-focus";
 
 /** How long the goodbye shows before the child's PIN screen opens. */
@@ -71,8 +72,8 @@ export function ChildMenu({ child }: { child: ActiveChild }) {
     if (!leaving) return;
     title.current?.focus();
     const timer = window.setTimeout(() => {
-      const state: ProfilesState = { childId: child.id };
-      void navigate(`/${locale}/profiles`, { replace: true, state });
+      const state: ChildPinState = { childId: child.id };
+      void navigate(`/${locale}/child-pin`, { replace: true, state });
     }, GOODBYE_MS);
     return () => window.clearTimeout(timer);
   }, [leaving, child.id, locale, navigate]);
