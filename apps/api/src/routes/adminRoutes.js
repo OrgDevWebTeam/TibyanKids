@@ -9,6 +9,7 @@ import {
   endAssignment,
   listAssignments,
 } from "../controllers/teacherAssignmentController.js";
+import { getDashboard } from "../controllers/adminDashboardController.js";
 import { createAssignmentSchema } from "../validations/teacherValidation.js";
 import { getAiStats } from "../controllers/aiStatsController.js";
 
@@ -23,6 +24,9 @@ router.get("/ai-stats", getAiStats);
 // Read-only: there is no route that creates, changes or deletes an audit event.
 router.get("/audit-events", listAuditEvents);
 router.get("/audit-events/export", exportAuditEvents);
+
+// The numbers on the admin's first page
+router.get("/dashboard", getDashboard);
 
 // Which teacher teaches which child (BE-08). Each change is audited.
 router.get("/teacher-assignments", listAssignments);
