@@ -6,6 +6,10 @@ export const NOTIFICATION_TYPES = [
   "weekly_insight",
   "lesson_cancelled",
   "lesson_starting",
+  // For the teacher (src/teaching/teacherNotices.js)
+  "lesson_booked",
+  "lesson_tomorrow",
+  "recitation_to_review",
   "teacher_message",
   "parent_message",
   // For the author of a piece of content
@@ -60,7 +64,8 @@ const notificationSchema = new mongoose.Schema(
     // For the author or the reviewer of content: the content it is about
     contentId: { type: mongoose.Schema.Types.ObjectId, ref: "Content", immutable: true },
 
-    // For lesson_starting: which lesson on which day, so each person is reminded once
+    // What this notice is about, so each person is told once: the lesson and its day for
+    // lesson_starting and lesson_tomorrow, the Quran session for recitation_to_review
     reminderKey: { type: String, maxlength: 80, immutable: true },
 
     readAt: { type: Date, default: null },

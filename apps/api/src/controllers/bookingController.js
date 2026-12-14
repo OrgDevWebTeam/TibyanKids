@@ -9,9 +9,10 @@ import config from "../config/env.js";
 import { findMyChild } from "../utils/findMyChild.js";
 import { fitsIn, showWindow, toClock, toMinute } from "../teaching/weeklyTime.js";
 import { showBooking } from "./teacherController.js";
-import { showProfile } from "../teaching/teacherProfile.js";
+import { profileSummaries, showProfile } from "../teaching/teacherProfile.js";
 import { freeSlots, nextFreeSlot } from "../teaching/nextFreeSlot.js";
 import { familyZone } from "../utils/familyZone.js";
+import { tellNewBooking } from "../teaching/teacherNotices.js";
 
 export async function myActiveChild(req) {
   const child = await findMyChild(req);
@@ -39,9 +40,10 @@ export async function activeTeachers(childId) {
 }
 
 /**
- * The child's teachers, each with their weekly hours, the times already taken and the times this
- * child can still book. Taken times say nothing about who booked them. Hours are in the teacher's
- * time zone; `startsAt` of a free slot is an instant, to show in the family's (`familyTimeZone`).
+ * The child's teachers, each with the details of their card, their weekly hours, the times already
+ * taken and the times this child can still book. Taken times say nothing about who booked them.
+ * Hours are in the teacher's time zone; `startsAt` of a free slot is an instant, to show in the
+ * family's (`familyTimeZone`).
  */
 export async function listChildTeachers(req, res) {
   const child = await myActiveChild(req);
@@ -50,7 +52,9 @@ export async function listChildTeachers(req, res) {
   const own = await Booking.find({ childId: child._id, status: "active" })
     .select("weekday start")
     .lean();
-  for (const { teacher } of await activeTeachers(child._id)) {
+  const assigned = await activeTeachers(child._id);
+  const summaryOf = await profileSummaries(assigned.map(({ teacher }) => teacher._id));
+  for (const { teacher } of assigned) {
     const availability = await TeacherAvailability.findOne({ teacherId: teacher._id }).lean();
     const taken = await Booking.find({ teacherId: teacher._id, status: "active" })
       .select("weekday start")
@@ -60,6 +64,7 @@ export async function listChildTeachers(req, res) {
     teachers.push({
       id: teacher._id,
       name: teacher.name ?? null,
+      ...summaryOf(teacher._id),
       timeZone,
       windows: (availability?.windows ?? []).map(showWindow),
       taken: taken.map(({ weekday, start }) => ({ weekday, start: toClock(start) })),
@@ -183,6 +188,13 @@ export async function createBooking(req, res) {
       { $set: { status: "cancelled", cancelledAt: new Date(), cancelReason: "assignment_ended" } },
     );
     throw new AppError(404, "This child has no such teacher");
+  }
+
+  try {
+    await tellNewBooking(booking, child);
+  } catch (error) {
+    // The lesson is booked all the same
+    console.error(`Notice for booking ${booking._id} failed: ${error.message}`);
   }
 
   res.status(201).json({ status: "success", booking: showBooking(booking) });
