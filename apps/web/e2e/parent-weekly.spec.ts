@@ -127,6 +127,17 @@ async function mockParent(
       const { status, body } = typeof answer === "function" ? answer() : answer;
       return route.fulfill({ status, json: body });
     }
+    if (path === `/api/v1/children/${LAYLA}/status`) {
+      return route.fulfill({
+        json: {
+          status: "success",
+          activeDays: 4,
+          totalDays: 7,
+          evidenceStatus: "limited",
+          domains: [],
+        },
+      });
+    }
     if (await extra(route, url)) return;
     return route.fulfill({ status: 404, json: { message: "Not found" } });
   });
@@ -211,9 +222,7 @@ test("an earlier week with limited evidence says so and keeps its empty cards", 
   ).toBeVisible();
 });
 
-test("a week without a report shows every card, empty, and says it is on its way", async ({
-  page,
-}) => {
+test("a week without a report says it is on its way, with the days gathered", async ({ page }) => {
   await mockParent(page, {});
   await openWeekly(page);
 
@@ -223,13 +232,10 @@ test("a week without a report shows every card, empty, and says it is on its way
   await expect(
     page.getByText("We need a few more days of activity to write a useful insight"),
   ).toBeVisible();
-  // The cards are there, empty, until the report comes (Osama, 15/12).
-  await expect(page.getByRole("heading", { name: "Progress" })).toBeVisible();
-  await expect(page.getByText("0 active days · 7 rest days")).toBeVisible();
-  await expect(page.getByText("Nothing needs reinforcement yet.")).toBeVisible();
-  await expect(
-    page.getByText("Ideas to do together appear once the week has some activity."),
-  ).toBeVisible();
+  // "States · Weekly report not ready": the card alone, no report cards (Osama, 15/12).
+  await expect(page.getByText("4 of 7 days gathered")).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Progress" })).toHaveCount(0);
+  await expect(page.getByText("Nothing needs reinforcement yet.")).toHaveCount(0);
 });
 
 test("a failed load can be tried again", async ({ page }) => {

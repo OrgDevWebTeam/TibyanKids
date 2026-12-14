@@ -224,7 +224,8 @@ export function Component() {
       >
         {sidebar}
       </SidebarDrawer>
-      <div className="flex flex-1">
+      {/* Above the planets, so they show only between the cards (Osama, 15/12). */}
+      <div className="relative z-10 flex flex-1">
         {/* PD/Sidebar: 264px, full height, border/subtle at its end. */}
         {sidebar && !reading && (
           <aside className="hidden w-66 shrink-0 border-e border-line bg-surface px-4 py-6 lg:block">

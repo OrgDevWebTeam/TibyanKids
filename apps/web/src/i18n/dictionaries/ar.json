@@ -241,7 +241,7 @@
       "removeFailed": "تعذّرت إزالة الصورة. حاول مرة أخرى."
     },
     "nameLabel": "الاسم",
-    "nicknameLabel": "اسم الدلع (اختياري)",
+    "nicknameLabel": "اسم الدلع",
     "nicknameHint": "الاسم الذي نناديه به في القصص",
     "dateOfBirthLabel": "تاريخ الميلاد",
     "genderLabel": "الجنس",
@@ -1178,7 +1178,8 @@
     "actions": "إجراءات مقترحة",
     "actionsHint": "اختاروا واحدًا — تتكيّف رحلة {name} القادمة",
     "pendingTitle": "تقرير هذا الأسبوع في الطريق",
-    "pendingBody": "نحتاج أيامًا أخرى من النشاط لكتابة خلاصة مفيدة",
+    "pendingBody": "نحتاج أيامًا أخرى من النشاط لكتابة خلاصة",
+    "daysGathered": "جُمعت {active} من {total} أيام",
     "loadFailed": "تعذّر تحميل التقرير الأسبوعي.",
     "activeDays": {
       "zero": "لا أيام نشطة",

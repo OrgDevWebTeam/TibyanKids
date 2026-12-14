@@ -1,3 +1,4 @@
+import moonUrl from "@/assets/dashboard/planet-moon.webp";
 import { Button, Skeleton, TextField } from "@tibyan/ui";
 import {
   type ComponentType,
@@ -32,12 +33,13 @@ import {
   listInsightWeeks,
 } from "@/features/notifications/weekly-insights";
 import { isolate } from "@/features/sessions/session-format";
-import { plural } from "@/i18n/format";
+import { formatTemplate, plural } from "@/i18n/format";
 import { useI18n } from "@/i18n/locale-data";
 import { type ApiResult } from "@/lib/api/client";
 import { getSession } from "@/lib/session/session-store";
 import { useSelectedChild } from "./dashboard-context";
 import { DomainBars } from "./domain-bars";
+import { useChildStatus } from "./status-card";
 
 // Weekly report (FE-12, BE-12): Figma "Parent Dashboard", section 4 "Weekly Reports", and section
 // 10 "States · Weekly report not ready". The chosen child's report for one finished week
@@ -182,9 +184,10 @@ function WeeklyReport({ childId, childName }: { childId: string; childName: stri
               {dict.common.retry}
             </Button>
           </div>
+        ) : !report.data ? (
+          // A week without a report (yet): "States · Weekly report not ready" (Osama, 15/12).
+          <ReportPending childId={childId} />
         ) : (
-          // A week without a report (yet) shows every card too, empty (Osama, 15/12), with the
-          // design's "on its way" words in the Summary card, instead of a page of its own.
           <Report
             key={report.data?.id ?? shown?.from ?? "empty"}
             report={report.data}
@@ -416,6 +419,47 @@ function Report({
 }
 
 /** A card's empty line, until the API has something for it. */
+/**
+ * "Report pending" (Figma `251:15727`): 640px wide and centred, space/8 inside, space/3 between; the
+ * grey planet (140px), the heading and its line, and one dot per day of the last 7 with the active
+ * ones filled ("4 of 7 days gathered"), from the child's status. The dots wait for the status and
+ * stay out if it fails.
+ */
+function ReportPending({ childId }: { childId: string }) {
+  const { dict, locale } = useI18n();
+  const t = dict.weekly;
+  const status = useChildStatus(childId);
+  return (
+    <section
+      className={`${SHELL} ${EDGE} mx-auto w-full max-w-[640px] items-center gap-3 p-8 text-center`}
+    >
+      <img src={moonUrl} alt="" width={140} height={140} className="size-35" />
+      <div className="flex flex-col gap-1">
+        <h3 className="text-2xl leading-8 font-bold text-ink">{t.pendingTitle}</h3>
+        <p className="leading-6 font-medium text-ink-muted">{t.pendingBody}</p>
+      </div>
+      {status.status === "ready" && (
+        <div className="flex flex-col items-center gap-2">
+          <span aria-hidden="true" className="flex gap-2">
+            {Array.from({ length: status.data.totalDays }, (_, day) => (
+              <span
+                key={day}
+                className={`size-3 rounded-full ${day < status.data.activeDays ? "bg-success-fill" : "bg-line"}`}
+              />
+            ))}
+          </span>
+          <span className="text-caption font-medium text-ink-muted">
+            {formatTemplate(locale, t.daysGathered, {
+              active: status.data.activeDays,
+              total: status.data.totalDays,
+            })}
+          </span>
+        </div>
+      )}
+    </section>
+  );
+}
+
 function Empty({ children }: { children: ReactNode }) {
   return (
     <p className="rounded-2xl bg-raised p-3 leading-6 font-medium text-ink-muted">{children}</p>

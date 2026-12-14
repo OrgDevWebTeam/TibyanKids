@@ -137,12 +137,14 @@ export function Component() {
           </>
         )}
 
-        <div className="grid gap-4 sm:grid-cols-2">
+        {/* One field a row, as in the design; it marks no field required (no asterisk), so the
+            required ones only say so to assistive tech. */}
+        <div className="flex flex-col gap-4">
           <TextField
             id="child-name"
             label={t.nameLabel}
             error={errorText("name")}
-            required
+            aria-required="true"
             autoComplete="off"
             value={values.name}
             onChange={(event) => change("name", event.target.value)}
@@ -150,22 +152,20 @@ export function Component() {
           <TextField
             id="child-nickname"
             label={t.nicknameLabel}
+            note={t.photo.optional}
             hint={t.nicknameHint}
             error={errorText("nickname")}
             autoComplete="off"
             value={values.nickname}
             onChange={(event) => change("nickname", event.target.value)}
           />
-        </div>
-
-        <div className="grid gap-4 sm:grid-cols-2">
           <TextField
             id="child-birth"
             type="date"
             dir="ltr"
             label={t.dateOfBirthLabel}
             error={errorText("dateOfBirth")}
-            required
+            aria-required="true"
             min={range.min}
             max={range.max}
             value={values.dateOfBirth}
@@ -183,8 +183,8 @@ export function Component() {
           />
         </div>
 
-        <hr className="border-line" />
-        <div className="flex justify-end">
+        {/* The width of the card on phones; at the end of the row on wider screens. */}
+        <div className="flex flex-col lg:items-end">
           <Button type="submit" loading={state === "saving"}>
             {t.submit}
           </Button>

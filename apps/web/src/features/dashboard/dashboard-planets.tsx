@@ -159,8 +159,8 @@ const SPIN =
 
 export function DashboardPlanets({ page }: { page: PlanetPage }) {
   return (
-    // Over the page but under the sticky top bar (z-30).
-    <div aria-hidden="true" className="pointer-events-none absolute inset-0 z-20">
+    // Behind the cards (the page sits above it, at z-10) and under the sticky top bar (z-30).
+    <div aria-hidden="true" className="pointer-events-none absolute inset-0 z-0">
       {PLANETS[page].map((planet) => (
         <img
           key={`${planet.src}-${planet.size}`}

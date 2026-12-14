@@ -241,7 +241,7 @@
       "removeFailed": "We could not remove the picture. Please try again."
     },
     "nameLabel": "Name",
-    "nicknameLabel": "Nickname (optional)",
+    "nicknameLabel": "Nickname",
     "nicknameHint": "What we’ll call them in stories",
     "dateOfBirthLabel": "Date of birth",
     "genderLabel": "Gender",
@@ -1179,6 +1179,7 @@
     "actionsHint": "Pick one — {name}’s next journey adapts",
     "pendingTitle": "This week’s report is on its way",
     "pendingBody": "We need a few more days of activity to write a useful insight",
+    "daysGathered": "{active} of {total} days gathered",
     "loadFailed": "We could not load the weekly report.",
     "activeDays": {
       "zero": "{count} active days",

@@ -17,7 +17,8 @@ import { HOME_CARD } from "./home-card";
 
 type State = { status: "loading" } | { status: "failed" } | { status: "ready"; data: ChildStatus };
 
-function useChildStatus(childId: string): State {
+/** The child's last 7 days from GET /children/:id/status; the weekly report's pending card too. */
+export function useChildStatus(childId: string): State {
   const [state, setState] = useState<State>({ status: "loading" });
   useEffect(() => {
     const session = getSession();
