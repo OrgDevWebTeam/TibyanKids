@@ -38,9 +38,11 @@ export async function exportFamilyData(req, res) {
   // The parent's own notifications, about no child: the loop above only finds those of a child
   const notifications = await Notification.find({ userId: req.user._id, childId: null }).lean();
 
-  // What the parent reported about content (SEC-013)
-  const contentReports = await ContentReport.find({ reporterId: req.user._id })
-    .select("contentId reason details status createdAt")
+  // Include the parent's general reports as well as reports about specific content.
+  const contentReports = await ContentReport.find({
+    $or: [{ reporterId: req.user._id }, { familyId: req.family._id }],
+  })
+    .select("contentId reason details reference type subject description problem status createdAt")
     .lean();
 
   // Before sending: if this fails, nothing leaves without being written down (SEC-007)
@@ -97,6 +99,11 @@ export async function deleteFamily(req, res) {
     await ContentReport.updateMany(
       { reporterId: user._id },
       { $unset: { reporterId: "" }, $set: { details: "" } },
+      { session },
+    );
+    await ContentReport.updateMany(
+      { familyId: req.family._id },
+      { $unset: { familyId: "", problem: "", subject: "", description: "" } },
       { session },
     );
     await Family.deleteOne({ _id: req.family._id }, { session });
