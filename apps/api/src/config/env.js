@@ -64,9 +64,9 @@ const schema = z
     AUDIO_S3_REGION: z.string().min(1).optional(),
     // Only for a provider other than AWS, or an S3 server on this computer
     AUDIO_S3_ENDPOINT: z.string().url().optional(),
-    // The folder with the reference recitation of the 25 ayat (001001.mp3 ...). Leave it empty
-    // until the recitation's licence is confirmed (docs/ai/model-register.md): without it the API
-    // serves the text and the word timings, and no audio.
+    // The folder with the reference recitation of the 25 ayat (001001.mp3 ...), the registered files
+    // of docs/ai/model-register.md §4. Without it the API serves the text and the word timings,
+    // and no audio.
     REFERENCE_AUDIO_DIR: z.string().min(1).optional(),
     // "Today" for families: the day of the daily summary (BE-11) and of the daily plan (BE-04)
     // is a day in this time zone, for example Asia/Amman

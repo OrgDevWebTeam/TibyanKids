@@ -1,7 +1,8 @@
 # AI model and data licence register (OPS-009)
 
 - Owners: Ismail (AI 2) + Qussai (AI 1). Approves licences: Mohammad.
-- Version: v1.3, 2026-12-08 (decision policy v1, AI-05: no model or revision change). v1.2 was
+- Version: v1.4, 2026-12-15 (the reference recitation's licence is confirmed: it plays to
+  families, credited under the ayah). v1.3 was 2026-12-08 (decision policy v1, AI-05). v1.2 was
   2026-12-01 (the words-stage endpoint uses the pinned revision). v1.1 was 2026-11-23 (the Arabic
   words stage, ADR-0010).
 - Requirement: OPS-009 "Register of every open-source model and its licence". Also AP-06 (no
@@ -105,11 +106,11 @@ text (normalising for comparison) is internal and is not a change to the text sh
 
 ## 4. Reference recitation and timings
 
-| Item                                | Source                                                                                                                                                                         | Licence / status                                                                                                                                                                                        |
-| ----------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Reference recitation of the 25 ayat | Sheikh Mahmoud Khalil Al-Husary, verse-by-verse mp3 files from VerseByVerseQuran.com / EveryAyah (tags: `artist=Al Husary`, `album=VerseByVerseQuran.Com`, split with mp3splt) | 🔶 **Use assumed permitted, written confirmation pending** (L0). Neither site states a licence (checked 2026-11-15). Until confirmed: internal development and measurement only, not played to families |
-| `reference_word_timings.json`       | Tibyan Kids (forced alignment with `scripts/align_word_timings.py`, reviewed by ear)                                                                                           | Tibyan Kids' own data                                                                                                                                                                                   |
-| `safe_messages_v1_1.json`           | Tibyan Kids (Ismail)                                                                                                                                                           | Tibyan Kids' own text                                                                                                                                                                                   |
+| Item                                | Source                                                                                                                                                                         | Licence / status                                                                                                                                                   |
+| ----------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| Reference recitation of the 25 ayat | Sheikh Mahmoud Khalil Al-Husary, verse-by-verse mp3 files from VerseByVerseQuran.com / EveryAyah (tags: `artist=Al Husary`, `album=VerseByVerseQuran.Com`, split with mp3splt) | **Use confirmed** (L0, 2026-12-14). Played to families on the Quran planet (Listen, the lit words, the word to practise), with the reciter credited under the ayah |
+| `reference_word_timings.json`       | Tibyan Kids (forced alignment with `scripts/align_word_timings.py`, reviewed by ear)                                                                                           | Tibyan Kids' own data                                                                                                                                              |
+| `safe_messages_v1_1.json`           | Tibyan Kids (Ismail)                                                                                                                                                           | Tibyan Kids' own text                                                                                                                                              |
 
 The recordings are never in the repository (it is public). They are identified by their SHA-256,
 so anyone can check that `datasets/reference-recitation/` holds the registered files:
@@ -156,7 +157,7 @@ The licences above put these duties on the product, not only on the AI service:
 | Follow Islamic law in use, changes and distribution                                                  | QML 1.0                 | Religious reviewer (O-04)      |
 | Fix a licence violation within 30 days                                                               | QML 1.0                 | Mohammad (risk register)       |
 | Quran text shown exactly as Tanzil publishes it, credited "Tanzil Project" with a link to tanzil.net | Tanzil terms, CC BY 3.0 | Osama (credits / about screen) |
-| Credit the reciter (wording once permission is confirmed)                                            | L0                      | Mohammad                       |
+| Credit the reciter: "Recitation: Sheikh Mahmoud Khalil Al-Husary" under the ayah on the Quran planet | L0                      | Mohammad                       |
 | Keep the MIT and Apache-2.0 licence texts of shipped components available                            | MIT, Apache-2.0         | Qussai (with the release)      |
 
 ## 6. Change log
@@ -167,3 +168,4 @@ The licences above put these duties on the product, not only on the AI service:
 | 2026-11-23 | The Arabic words stage (ADR-0010): `faster-whisper-large-v3`, its libraries, and the NVIDIA runtime libraries (open for Mohammad) | Qussai          |
 | 2026-11-23 | torch moved to the CUDA 12.6 build; the separate `nvidia-*-cu12` packages are no longer installed                                 | Qussai          |
 | 2026-12-08 | Decision policy v1 (AI-05, ADR-0011): muaalem's sure pronunciation findings send an accepted ayah to the teacher                  | Qussai          |
+| 2026-12-15 | The reference recitation's licence is confirmed (2026-12-14): it plays to families, and the reciter is credited under the ayah    | Qussai          |

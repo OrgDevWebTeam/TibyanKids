@@ -1,5 +1,5 @@
 import { type AiDecision, type AiFinding } from "@tibyan/contracts/ai";
-import { type QuranSession } from "./quran-api";
+import { type QuranSession, type WordTiming } from "./quran-api";
 
 // The Quran session screen (FE-01, FE-15): Figma "Child World · 6–8", section 12, "Quran planet"
 // in the cockpit. Each state of the design is one screen here:
@@ -16,7 +16,8 @@ import { type QuranSession } from "./quran-api";
 //      not-sure      "…Your teacher will listen to this one", Next ayah (kept from section 16)
 //   10               "1 minute left": the pet's message over the screen (not a screen of its own)
 //   11 ended         the celebration
-// The recitation plays only when the API serves it (its licence); without it an ayah opens on 4.
+// The recitation plays only when the API serves it; without it an ayah opens on 4. While it plays,
+// the word being said lights up; on 7 the word to practise plays once, and again when tapped.
 
 export type SessionScreen =
   | "notice"
@@ -139,6 +140,17 @@ export function ayahWords(text: string, findings: AiFinding[]) {
     .split(/\s+/)
     .filter(Boolean)
     .map((word, index) => ({ word, practise: marked.has(index + 1) }));
+}
+
+/** The index (from 0) of the word being said at `ms` into the recitation, or -1 between words. */
+export function wordAt(words: WordTiming[], ms: number): number {
+  return words.findIndex(({ startMs, endMs }) => ms >= startMs && ms < endMs);
+}
+
+/** The index (from 0) of the first word to practise, or -1 when there is none. */
+export function firstPractised(findings: AiFinding[]): number {
+  const indexes = findings.map((finding) => finding.wordIndex).filter((index) => index >= 1);
+  return indexes.length ? Math.min(...indexes) - 1 : -1;
 }
 
 /** "9:48" for 588 seconds. */

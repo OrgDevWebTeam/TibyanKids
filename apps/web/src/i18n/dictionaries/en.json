@@ -1104,6 +1104,8 @@
     "reminderTitle": "1 minute left",
     "reminderBody": "Finish reciting this ayah. You’ve got this!",
     "teacherWillListen": "Blessed effort! Your teacher will listen to this one",
+    "reciterCredit": "Recitation: Sheikh Mahmoud Khalil Al-Husary",
+    "hearWord": "Hear the word {word}",
     "nextAyah": "Next ayah",
     "sendFailed": "We couldn’t send your recording. Try again.",
     "leaveTitle": "Do you want to leave the Quran planet?"

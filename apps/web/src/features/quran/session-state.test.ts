@@ -4,11 +4,13 @@ import { type QuranSession } from "./quran-api";
 import {
   ayahWords,
   clock,
+  firstPractised,
   noticeSeen,
   rememberNotice,
   type SessionAction,
   sessionReducer,
   startSession,
+  wordAt,
 } from "./session-state";
 
 const SESSION: QuranSession = {
@@ -183,5 +185,34 @@ describe("the AI notice", () => {
     rememberNotice("c1");
     expect(noticeSeen("c1")).toBe(true);
     expect(noticeSeen("c2")).toBe(false);
+  });
+});
+
+describe("the word being said", () => {
+  const words = [
+    { startMs: 0, endMs: 520 },
+    { startMs: 520, endMs: 1240 },
+    { startMs: 1500, endMs: 2400 },
+  ];
+
+  it("is the word whose time holds the moment", () => {
+    expect([0, 519, 520, 2399].map((ms) => wordAt(words, ms))).toEqual([0, 0, 1, 2]);
+  });
+
+  it("is none between words and after the last one", () => {
+    expect(wordAt(words, 1300)).toBe(-1);
+    expect(wordAt(words, 2400)).toBe(-1);
+  });
+});
+
+describe("the word to practise", () => {
+  const finding = (wordIndex: number) => ({ wordIndex }) as AiFinding;
+
+  it("is the first marked word, counted from 0", () => {
+    expect(firstPractised([finding(3), finding(2)])).toBe(1);
+  });
+
+  it("is none without findings", () => {
+    expect(firstPractised([])).toBe(-1);
   });
 });

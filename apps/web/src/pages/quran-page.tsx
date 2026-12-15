@@ -22,6 +22,7 @@ import { getChildDetails } from "@/features/children/children-api";
 import {
   type Ayah,
   type QuranSession,
+  type Recitation,
   type RecitationLevel,
   countAttempt,
   getCurrentQuranSession,
@@ -36,10 +37,12 @@ import {
   type SessionScreen,
   ayahWords,
   clock,
+  firstPractised,
   noticeSeen,
   rememberNotice,
   sessionReducer,
   startSession,
+  wordAt,
 } from "@/features/quran/session-state";
 import { useRecorder } from "@/features/quran/use-recorder";
 import "@/features/story/child-world.css";
@@ -59,9 +62,11 @@ import "./quran-planet.css";
 // is going on in its bubble. The child recites a surah of the prototype ayah by ayah, for 10
 // minutes at most; each recording is checked by an AI model that may make mistakes, and the AI
 // notice comes before the first one. The screens and their order are in session-state.ts.
-// "Listen to the Ayah" plays the reference recitation only when the API serves it (its licence is
-// not confirmed yet, so REFERENCE_AUDIO_DIR stays unset); without it Listen is off and the ayah
-// opens on "Your turn". The design's XP, stars and "Send to teacher for review" have no API.
+// "Listen to the Ayah" plays the reference recitation (Sheikh Al-Husary, credited under the ayah)
+// when the API serves it; without it Listen is off and the ayah opens on "Your turn". While it
+// plays, the word being said lights up. When the checker finds a word to practise, that word of
+// the recitation plays once, and again each time the child taps it. The design's XP, stars and
+// "Send to teacher for review" have no API.
 
 type QuranData =
   | {
@@ -73,7 +78,7 @@ type QuranData =
       session: QuranSession;
       ayat: Ayah[];
       /** Each ayah's reference recitation, by its number: null when the API serves none. */
-      audio: Record<number, string | null>;
+      audio: Record<number, Recitation | null>;
     }
   | { error: ApiError };
 
@@ -181,14 +186,19 @@ function Session({
   );
   const [aboutOpen, setAboutOpen] = useState(false);
   const [playback, setPlayback] = useState<Playback>("idle");
+  /** The word being said while the recitation plays (from 0), or -1. */
+  const [lit, setLit] = useState(-1);
   const player = useRef<HTMLAudioElement>(null);
+  /** Where one word's playing stops, in milliseconds; null while the whole ayah plays. */
+  const wordEnd = useRef<number | null>(null);
   const leave = useRef<HTMLDialogElement>(null);
   const secondsLeft = useCountdown(state.session, state.screen === "ended");
   const sending = useRef(false);
 
   const ayah = ayat.find((item) => item.ayah === state.ayah);
   const surahName = ayah ? (locale === "ar" ? ayah.surahNameAr : ayah.surahNameEn) : "";
-  const source = audio[state.ayah] ?? null;
+  const recitation = audio[state.ayah] ?? null;
+  const source = recitation?.url ?? null;
   const showNotice = state.screen === "notice" || aboutOpen;
 
   const send = useCallback(
@@ -240,11 +250,58 @@ function Session({
 
   const recorder = useRecorder((recording) => void send(recording));
 
-  function stopListening() {
+  const stopListening = useCallback(() => {
     player.current?.pause();
     if (player.current) player.current.currentTime = 0;
+    wordEnd.current = null;
+    setLit(-1);
     setPlayback("idle");
-  }
+  }, []);
+
+  // While the recitation plays: light the word being said, and stop at the end of a single word.
+  useEffect(() => {
+    const element = player.current;
+    if (playback !== "playing" || !element || !recitation) return;
+    let frame = 0;
+    const tick = () => {
+      const ms = element.currentTime * 1000;
+      if (wordEnd.current !== null && ms >= wordEnd.current) {
+        stopListening();
+        return;
+      }
+      setLit(wordAt(recitation.words, ms));
+      frame = requestAnimationFrame(tick);
+    };
+    frame = requestAnimationFrame(tick);
+    return () => cancelAnimationFrame(frame);
+  }, [playback, recitation, stopListening]);
+
+  /** Plays one word of the recitation (from 0): the word to practise. */
+  const playWord = useCallback(
+    async (index: number) => {
+      const element = player.current;
+      const word = recitation?.words[index];
+      if (!element || !word) return;
+      stopListening();
+      setPlayback("loading");
+      try {
+        await seek(element, word.startMs / 1000);
+        wordEnd.current = word.endMs;
+        await element.play();
+        setPlayback("playing");
+      } catch {
+        // The file could not play: the word stays marked in yellow.
+        stopListening();
+      }
+    },
+    [recitation, stopListening],
+  );
+
+  // A word to practise plays once by itself when the result shows.
+  const { screen, findings } = state;
+  useEffect(() => {
+    if (screen === "incorrect") void playWord(firstPractised(findings));
+  }, [screen, findings, playWord]);
 
   function listen() {
     const element = player.current;
@@ -253,6 +310,11 @@ function Session({
       element.pause();
       setPlayback("paused");
       return;
+    }
+    // The whole ayah, from the start unless it was paused in the middle.
+    if (wordEnd.current !== null) {
+      wordEnd.current = null;
+      element.currentTime = 0;
     }
     setPlayback("loading");
     element.play().then(
@@ -339,7 +401,10 @@ function Session({
               <AyahText
                 text={ayah?.text ?? ""}
                 practise={state.screen === "incorrect" ? state.findings : []}
+                lit={listening ? lit : -1}
+                onPractise={source ? (index) => void playWord(index) : undefined}
               />
+              {source && <p className="qp-credit">{t.reciterCredit}</p>}
             </div>
             {answered && (
               <div className="qp-after">
@@ -420,11 +485,11 @@ function Session({
             src={source}
             preload="none"
             onEnded={() => {
-              setPlayback("idle");
+              stopListening();
               dispatch({ type: "listened" });
             }}
             onError={() => {
-              setPlayback("idle");
+              stopListening();
               dispatch({ type: "listened" });
             }}
           />
@@ -461,16 +526,64 @@ function useCountdown(session: QuranSession, stopped: boolean) {
   return left;
 }
 
-function AyahText({ text, practise }: { text: string; practise: AiFinding[] }) {
+/**
+ * Moves the recitation to `seconds`. A file that is not loaded yet (preload="none") is loaded
+ * first, because some browsers ignore a move before they know the file's length.
+ */
+function seek(element: HTMLAudioElement, seconds: number): Promise<void> {
+  if (element.readyState >= HTMLMediaElement.HAVE_METADATA) {
+    element.currentTime = seconds;
+    return Promise.resolve();
+  }
+  return new Promise((resolve, reject) => {
+    element.addEventListener(
+      "loadedmetadata",
+      () => {
+        element.currentTime = seconds;
+        resolve();
+      },
+      { once: true },
+    );
+    element.addEventListener("error", () => reject(new Error("The recitation did not load")), {
+      once: true,
+    });
+    element.load();
+  });
+}
+
+type AyahTextProps = {
+  text: string;
+  practise: AiFinding[];
+  /** The word being said in the recitation (from 0), or -1 while it does not play. */
+  lit: number;
+  /** Plays a word to practise; without it the word is only marked. */
+  onPractise?: (index: number) => void;
+};
+
+function AyahText({ text, practise, lit, onPractise }: AyahTextProps) {
+  const { dict } = useI18n();
   const words = ayahWords(text, practise);
   return (
     // The text the API serves (docs/data), never typed here. Amiri Quran is the design's font;
     // it is not in the app, so the browser's Arabic font shows until it is added.
-    <p lang="ar" dir="rtl" className="qp-ayah">
+    <p lang="ar" dir="rtl" className={lit >= 0 ? "qp-ayah is-playing" : "qp-ayah"}>
       {words.map(({ word, practise: mark }, index) => (
         <span key={index}>
           {index > 0 ? " " : null}
-          {mark ? <mark className="qp-practise">{word}</mark> : word}
+          {mark && onPractise ? (
+            <button
+              type="button"
+              className={index === lit ? "qp-practise is-lit" : "qp-practise"}
+              aria-label={dict.quran.hearWord.replace("{word}", word)}
+              onClick={() => onPractise(index)}
+            >
+              {word}
+            </button>
+          ) : mark ? (
+            <mark className="qp-practise">{word}</mark>
+          ) : (
+            <span className={index === lit ? "qp-word is-lit" : "qp-word"}>{word}</span>
+          )}
         </span>
       ))}
     </p>
