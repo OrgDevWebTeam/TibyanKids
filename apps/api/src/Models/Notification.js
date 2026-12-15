@@ -68,6 +68,9 @@ const notificationSchema = new mongoose.Schema(
     // lesson_starting and lesson_tomorrow, the Quran session for recitation_to_review
     reminderKey: { type: String, maxlength: 80, immutable: true },
 
+    // For lesson_starting, to a parent: when the same reminder was sent by email. null: not yet
+    emailedAt: { type: Date, default: null },
+
     readAt: { type: Date, default: null },
   },
   { timestamps: { createdAt: true, updatedAt: false } },

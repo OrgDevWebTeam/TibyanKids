@@ -48,6 +48,16 @@ The API never talks to Google, so no Google account or key is needed on the serv
 
 `PUT .../meeting-link` answers 409 when the link is already used for another lesson.
 
+## The email after a booking
+
+After `POST /children/:id/bookings` the parent gets one email, in Arabic and English: the teacher, the
+day and time of the first lesson in the family's time zone, the length, the topic, and a button to
+`/<locale>/dashboard/sessions` on `CLIENT_ORIGIN`.
+
+- It is sent after the answer, so the parent never waits for it. If it fails, the lesson stays booked.
+- One email for each booking, not for each week. It has no Meet link: the teacher has not added it yet.
+- It does not name the child. The topic is sent as the parent typed it.
+
 ## Cancelling
 
 A lesson repeats every week. It can be cancelled for one date, or for good.
@@ -136,7 +146,19 @@ in `GET /notifications`:
 - If the teacher has not added the link, their text asks for it.
 - The link is never in the notification.
 
-There is no push or email yet: the app shows it the next time it reads the notifications.
+There is no push: the app shows it the next time it reads the notifications.
+
+**The parent also gets an email,** for a lesson and for a group session: the teacher, the day, the
+time in the family's time zone, the length, the topic and a button with the Google Meet link.
+
+- It goes once, 15 minutes before. One that fails is tried again every minute until the start.
+- With no link yet, it waits for the teacher to add one. 5 minutes before the start it goes without
+  the link, and its button opens `/<locale>/dashboard/sessions`.
+- It does not name the child, and asks the parent not to send the link to anyone.
+- **Someone who joins from the email is not written down as joined:** Google Meet opens directly, so
+  `POST .../room` is never called. In the teacher's past lessons "did not join" can be wrong.
+- The PM asked for the link itself (2026-12-14). A button to the app would keep the access check and
+  the record of who joined.
 
 ## What else the teacher is told
 
