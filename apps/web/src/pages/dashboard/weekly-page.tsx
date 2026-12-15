@@ -1,5 +1,5 @@
 import moonUrl from "@/assets/dashboard/planet-moon.webp";
-import { Button, Skeleton, TextField } from "@tibyan/ui";
+import { Button, Skeleton } from "@tibyan/ui";
 import {
   type ComponentType,
   type ReactNode,
@@ -40,6 +40,7 @@ import { getSession } from "@/lib/session/session-store";
 import { useDashboard, useSelectedChild } from "./dashboard-context";
 import { DomainBars } from "./domain-bars";
 import { useChildStatus } from "./status-card";
+import { DateField, DateRangePicker } from "./date-range-picker";
 
 // Weekly report (FE-12, BE-12): Figma "Parent Dashboard", section 4 "Weekly Reports", and section
 // 10 "States · Weekly report not ready". The chosen child's report for one finished week
@@ -111,6 +112,14 @@ function WeeklyReport({ childId, childName }: { childId: string; childName: stri
     };
   }, [childId]);
 
+  const [picking, setPicking] = useState(false);
+  const fields = useRef<HTMLDivElement>(null);
+  // Closing gives focus back to From.
+  const closePicker = useCallback(() => {
+    setPicking(false);
+    document.getElementById("weekly-from")?.focus();
+  }, []);
+
   // The week picked shows at once in From and To, before its report comes.
   const shown: Period | undefined =
     period ?? (report?.ok && report.data ? report.data : undefined) ?? weeks[0];
@@ -124,31 +133,44 @@ function WeeklyReport({ childId, childName }: { childId: string; childName: stri
           <p className="leading-6 font-medium text-ink-muted">{t.subtitle}</p>
         </div>
         {shown && weeks.length > 0 && (
-          <div className="flex w-full flex-col gap-2 sm:w-auto">
+          <div ref={fields} className="relative flex w-full flex-col gap-2 sm:w-auto">
             <div className="flex gap-4">
               <div className="flex-1 sm:w-[198px] sm:flex-none">
                 <DateField
                   id="weekly-from"
                   label={t.from}
                   value={formatDay(locale, shown.from)}
-                  picker={{
-                    value: shown.from,
-                    min: weeks.at(-1)!.from,
-                    max: weeks[0]!.to,
-                    // Any day picked stands for its whole week: the API makes reports by week.
-                    onPick: (day) => {
-                      const week = weeks.find((item) => item.from <= day && day <= item.to);
-                      // Another day of the same week asks nothing again.
-                      if (week && week.from !== shown.from)
-                        setPeriod({ from: week.from, to: week.to });
-                    },
-                  }}
+                  open={picking}
+                  onOpen={() => setPicking(true)}
                 />
               </div>
               <div className="flex-1 sm:w-[198px] sm:flex-none">
-                <DateField id="weekly-to" label={t.to} value={formatDay(locale, shown.to)} />
+                <DateField
+                  id="weekly-to"
+                  label={t.to}
+                  value={formatDay(locale, shown.to)}
+                  open={picking}
+                  onOpen={() => setPicking(true)}
+                />
               </div>
             </div>
+            {picking && (
+              <DateRangePicker
+                label={dict.datePicker.pick}
+                value={shown}
+                min={weeks.at(-1)!.from}
+                max={weeks[0]!.to}
+                // Any day picked stands for its whole week: the API makes reports by week.
+                weekOf={(day) => weeks.find((item) => item.from <= day && day <= item.to)}
+                boundary={fields}
+                onClose={closePicker}
+                onApply={(week) => {
+                  closePicker();
+                  // The same week asks nothing again.
+                  if (week.from !== shown.from) setPeriod({ from: week.from, to: week.to });
+                }}
+              />
+            )}
             <p className="text-sm leading-5 font-medium text-ink-muted">
               {t.period
                 .replace("{from}", formatDay(locale, shown.from))
@@ -198,71 +220,6 @@ function WeeklyReport({ childId, childName }: { childId: string; childName: stri
         )}
       </div>
     </>
-  );
-}
-
-/**
- * The design's date field, as on Child growth: 64px tall, a calendar icon and a violet outline.
- * With `picker`, clicking it (or Enter, Space or Arrow down) opens the browser's own date picker.
- */
-function DateField({
-  id,
-  label,
-  value,
-  picker,
-}: {
-  id: string;
-  label: string;
-  value: string;
-  picker?: { value: string; min: string; max: string; onPick: (day: string) => void };
-}) {
-  const input = useRef<HTMLInputElement>(null);
-  const open = () => {
-    try {
-      input.current?.showPicker();
-    } catch {
-      // A browser without showPicker(): the field just shows the week.
-    }
-  };
-  return (
-    <div className="relative">
-      <TextField
-        id={id}
-        label={label}
-        value={value}
-        readOnly
-        className={`h-16 border-[#9c8eff]! ps-11! in-data-[theme=dark]:border-[#7c5cff]! ${picker ? "cursor-pointer" : ""}`}
-        aria-haspopup={picker ? "dialog" : undefined}
-        onClick={picker ? open : undefined}
-        onKeyDown={
-          picker
-            ? (event) => {
-                if (event.key === "Enter" || event.key === " " || event.key === "ArrowDown") {
-                  event.preventDefault();
-                  open();
-                }
-              }
-            : undefined
-        }
-      />
-      <CalendarIcon className="pointer-events-none absolute start-4 bottom-[22px] size-5 text-primary" />
-      {picker && (
-        <input
-          ref={input}
-          type="date"
-          tabIndex={-1}
-          aria-hidden="true"
-          data-testid={`${id}-picker`}
-          className="pointer-events-none absolute inset-x-0 bottom-0 h-16 w-full opacity-0"
-          value={picker.value}
-          min={picker.min}
-          max={picker.max}
-          onChange={(event) => {
-            if (event.target.value) picker.onPick(event.target.value);
-          }}
-        />
-      )}
-    </div>
   );
 }
 

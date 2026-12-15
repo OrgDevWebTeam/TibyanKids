@@ -203,8 +203,20 @@ test("an earlier week with limited evidence says so and keeps its empty cards", 
   await openWeekly(page);
   await expect(page.getByText("Completed activities: 6")).toBeVisible();
 
-  // Any day of a week stands for the whole week.
-  await page.getByTestId("weekly-from-picker").fill("2026-11-26");
+  // The design's date picker: any day of a week stands for the whole week.
+  await page.getByLabel("From").click();
+  const picker = page.getByRole("dialog", { name: "Pick dates" });
+  await expect(picker.getByText("November 2026")).toBeVisible();
+  // A day of a week without a report cannot be picked.
+  await expect(picker.getByRole("button", { name: "2 Nov 2026", exact: true })).toBeDisabled();
+  await picker.getByRole("button", { name: "26 Nov 2026", exact: true }).click();
+  await expect(picker.getByText("1 week: 23 Nov 2026 to 29 Nov 2026")).toBeVisible();
+  await expect(picker.getByRole("button", { name: "23 Nov 2026", exact: true })).toHaveAttribute(
+    "aria-pressed",
+    "true",
+  );
+  await picker.getByRole("button", { name: "Apply" }).click();
+  await expect(picker).toHaveCount(0);
 
   await expect(page.getByText("Summary", { exact: true })).toBeVisible();
   await expect(
@@ -220,6 +232,28 @@ test("an earlier week with limited evidence says so and keeps its empty cards", 
   await expect(
     page.getByText("Ideas to do together appear once the week has some activity."),
   ).toBeVisible();
+});
+
+test("the date picker closes with Escape or Cancel and keeps the week", async ({ page }) => {
+  const asked = await mockParent(page, { [LAST_WEEK.from]: report(FULL) });
+  await openWeekly(page);
+  await expect(page.getByText("Completed activities: 6")).toBeVisible();
+  const calls = asked.length;
+
+  const from = page.getByLabel("From");
+  await from.press("Enter");
+  const picker = page.getByRole("dialog", { name: "Pick dates" });
+  await expect(picker).toBeVisible();
+  await expect(picker.getByRole("button", { name: "30 Nov 2026", exact: true })).toBeFocused();
+  await page.keyboard.press("Escape");
+  await expect(picker).toHaveCount(0);
+  await expect(from).toBeFocused();
+
+  await from.click();
+  await picker.getByRole("button", { name: "Cancel" }).click();
+  await expect(picker).toHaveCount(0);
+  await expect(page.getByLabel("To")).toHaveValue("6 Dec 2026");
+  expect(asked).toHaveLength(calls);
 });
 
 test("a week without a report says it is on its way, with the days gathered", async ({ page }) => {

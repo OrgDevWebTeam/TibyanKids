@@ -321,7 +321,7 @@ function WeekSwitcher({
 
 /**
  * The rail's "This week's value" (#178): a heart, the value, and how many of its missions were done
- * in a Manners (coral) chip. The design's line under the name is not in the API yet.
+ * in a Manners (coral) chip, with the line under the name when the API sends one.
  */
 function ValueCard({ value }: { value: WeeklyValue }) {
   const { dict, locale } = useI18n();
@@ -350,6 +350,9 @@ function ValueCard({ value }: { value: WeeklyValue }) {
       <h2 id="week-value" className="text-lg leading-6 font-bold text-ink">
         {fill(t.title, { value: name })}
       </h2>
+      {value.description && (
+        <p className="text-sm leading-5 font-medium text-ink-muted">{value.description[locale]}</p>
+      )}
       <span className="inline-flex items-center gap-1.5 self-start rounded-full bg-[var(--growth-tint)] px-3 py-1 text-caption leading-none font-extrabold text-[var(--growth-text)]">
         <HeartIcon className="size-4 shrink-0" />
         {chip}

@@ -1957,5 +1957,30 @@
         "confirm": "إزالة"
       }
     }
+  },
+  "datePicker": {
+    "start": "البداية",
+    "end": "النهاية",
+    "cancel": "إلغاء",
+    "apply": "تطبيق",
+    "previous": "الشهر السابق",
+    "next": "الشهر التالي",
+    "pick": "اختيار التاريخ",
+    "weeks": {
+      "zero": "{count} أسبوع: من {from} إلى {to}",
+      "one": "أسبوع واحد: من {from} إلى {to}",
+      "two": "أسبوعان: من {from} إلى {to}",
+      "few": "{count} أسابيع: من {from} إلى {to}",
+      "many": "{count} أسبوعًا: من {from} إلى {to}",
+      "other": "{count} أسبوع: من {from} إلى {to}"
+    },
+    "days": {
+      "zero": "{count} يوم: من {from} إلى {to}",
+      "one": "يوم واحد: من {from} إلى {to}",
+      "two": "يومان: من {from} إلى {to}",
+      "few": "{count} أيام: من {from} إلى {to}",
+      "many": "{count} يومًا: من {from} إلى {to}",
+      "other": "{count} يوم: من {from} إلى {to}"
+    }
   }
 }

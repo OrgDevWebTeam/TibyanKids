@@ -84,7 +84,8 @@ export type StoryTrend = "rising" | "steady" | "falling";
 export type StoryDecisions = {
   line: Words;
   domain: GrowthDomainName;
-  value: Words;
+  /** Null when the stories show more than one skill (the API names one only). */
+  value: Words | null;
   trend: StoryTrend;
 };
 
@@ -113,7 +114,7 @@ type ApiGrowth = {
   history?: { from: string; to: string; domains: (GrowthWeekDomain & Record<string, unknown>)[] }[];
   period?: string;
   narrative?: ApiWords;
-  stories?: { line?: ApiWords; domain?: unknown; value?: ApiWords; trend?: unknown } | null;
+  stories?: { line?: ApiWords; domain?: unknown; value?: ApiWords | null; trend?: unknown } | null;
 };
 
 const isPeriod = (value: unknown): value is GrowthPeriod =>
@@ -150,13 +151,13 @@ export function toEvidenceBySource(
   return Object.keys(counts).length > 0 ? counts : null;
 }
 
-/** The week's story decisions, when the API sends all of their parts. */
+/** The week's story decisions, when the API sends their line, domain and trend. */
 export function toStories(value: ApiGrowth["stories"]): StoryDecisions | null {
   const line = toWords(value?.line);
   const storyValue = toWords(value?.value);
   const domain = DOMAIN_NAMES.find((name) => name === value?.domain);
   const trend = TRENDS.find((name) => name === value?.trend);
-  return line && storyValue && domain && trend ? { line, domain, value: storyValue, trend } : null;
+  return line && domain && trend ? { line, domain, value: storyValue, trend } : null;
 }
 
 /** The child's Growth Map with the history of one period (GET /api/v1/children/:id/growth). */
@@ -164,9 +165,12 @@ export async function getGrowth(
   token: string,
   childId: string,
   period: GrowthPeriod = "week",
+  /** Days picked in From and To; without them, the API's last completed weeks or months. */
+  range?: { from: string; to: string },
 ): Promise<ApiResult<GrowthMap>> {
+  const span = range ? `&from=${range.from}&to=${range.to}` : "";
   const result = await apiRequest<ApiGrowth>(
-    `/api/v1/children/${encodeURIComponent(childId)}/growth?period=${period}`,
+    `/api/v1/children/${encodeURIComponent(childId)}/growth?period=${period}${span}`,
     { token },
   );
   if (!result.ok) return result;

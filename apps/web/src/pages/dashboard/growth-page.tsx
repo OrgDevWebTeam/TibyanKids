@@ -1,8 +1,7 @@
-import { Button, LanguagesIcon, Skeleton, TextField } from "@tibyan/ui";
+import { Button, LanguagesIcon, Skeleton } from "@tibyan/ui";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { PageTitle } from "@/components/page-title";
 import {
-  CalendarIcon,
   HeartIcon,
   RocketIcon,
   SparklesIcon,
@@ -18,6 +17,7 @@ import {
   getGrowth,
 } from "@/features/growth/growth-api";
 import { TOP_LEVEL, lastLevelled, lineRuns, weeklyLevels } from "@/features/growth/growth-history";
+import { DateField, type DayRange, DateRangePicker } from "./date-range-picker";
 import { formatDay } from "@/features/notifications/weekly-insights";
 import { formatDate, formatNumber, plural } from "@/i18n/format";
 import { useI18n } from "@/i18n/locale-data";
@@ -34,9 +34,10 @@ import { useSelectedChild } from "./dashboard-context";
 // low level (FR-GRW-001). Quran has its own tab in the design (Quran progress).
 // Week, Month and Year (#174) ask the API for that period: the last 8 completed weeks, or one
 // point a month for the last 6 or 12 completed months. Only the history changes: the cards' chips
-// and goals are today's map. "From" and "To" show the span (the API takes a range, the design has
-// no date picker) with the design's "Day one" and "Today", and its "One report from day one to
-// today" above them, as drawn (Osama, 14/12). The green line under the chart is the API's narrative.
+// and goals are today's map. "From" and "To" show the span with the design's "Day one" and "Today",
+// and open its date picker ("Picking dates"): the days picked go to the API as from and to, in
+// points of the chosen period. "One report from day one to today" sits above them, as drawn
+// (Osama, 14/12). The green line under the chart is the API's narrative.
 
 const SHADOW = "shadow-[0_1px_3px_color-mix(in_srgb,var(--tibyan-shadow)_10%,transparent)]";
 const CARD = `flex flex-col gap-4 rounded-card border border-[#eeebf7] bg-surface p-6 in-data-[theme=dark]:border-line ${SHADOW}`;
@@ -64,18 +65,20 @@ function ChildGrowth({ childId }: { childId: string }) {
   const child = useSelectedChild();
   const [growth, setGrowth] = useState<ApiResult<GrowthMap>>();
   const [period, setPeriod] = useState<GrowthPeriod>("week");
+  // Days picked in From and To; until then the API's last completed weeks or months.
+  const [range, setRange] = useState<DayRange>();
   const [busy, setBusy] = useState(false);
   // Only the latest request may land: a quick Week → Month → Year ends on Year.
   const request = useRef(0);
 
   const load = useCallback(
-    async (wanted: GrowthPeriod, keep = false) => {
+    async (wanted: GrowthPeriod, keep = false, span?: DayRange) => {
       const session = getSession();
       if (session.status !== "signed-in") return;
       const mine = ++request.current;
       if (keep) setBusy(true);
       else setGrowth(undefined);
-      const result = await getGrowth(session.token, childId, wanted);
+      const result = await getGrowth(session.token, childId, wanted, span);
       if (mine !== request.current) return;
       setBusy(false);
       setGrowth(result);
@@ -88,7 +91,7 @@ function ChildGrowth({ childId }: { childId: string }) {
   const choose = (next: GrowthPeriod) => {
     if (next === period) return;
     setPeriod(next);
-    void load(next, true);
+    void load(next, true, range);
   };
 
   const forms = { female: t.subtitleHer, male: t.subtitleHim } as const;
@@ -118,7 +121,7 @@ function ChildGrowth({ childId }: { childId: string }) {
       ) : !growth.ok ? (
         <div role="alert" className={`${CARD} items-start`}>
           <p className="font-bold text-ink">{t.loadFailed}</p>
-          <Button variant="secondary" onClick={() => void load(period)}>
+          <Button variant="secondary" onClick={() => void load(period, false, range)}>
             {dict.common.retry}
           </Button>
         </div>
@@ -130,6 +133,11 @@ function ChildGrowth({ childId }: { childId: string }) {
               period={growth.data.period}
               narrative={growth.data.narrative?.[locale] ?? null}
               busy={busy}
+              picked={range !== undefined}
+              onPick={(next) => {
+                setRange(next);
+                void load(period, true, next);
+              }}
             />
           )}
           <ul className="grid gap-6 sm:grid-cols-2 xl:grid-cols-4">
@@ -229,11 +237,16 @@ function GrowthHistory({
   period,
   narrative,
   busy,
+  picked,
+  onPick,
 }: {
   history: GrowthWeek[];
   period: GrowthPeriod;
   narrative: string | null;
   busy: boolean;
+  /** Whether From and To hold days the parent picked (no "Day one" and "Today" then). */
+  picked: boolean;
+  onPick: (range: DayRange) => void;
 }) {
   const { dict, locale } = useI18n();
   const t = dict.growth;
@@ -242,6 +255,14 @@ function GrowthHistory({
   const last = history.at(-1);
   // Week has a point a week; Month and Year a point a month.
   const monthly = period !== "week";
+  // The field the picker opened from: it hangs under that one on desktop.
+  const [picking, setPicking] = useState<"start" | "end">();
+  const fields = useRef<HTMLDivElement>(null);
+  const closePicker = useCallback(() => {
+    setPicking(undefined);
+    document.getElementById("growth-from")?.focus();
+  }, []);
+  const today = new Date().toLocaleDateString("en-CA");
   const month = (day: string, options: Intl.DateTimeFormatOptions) =>
     locale === "en"
       ? new Intl.DateTimeFormat("en-GB", { timeZone: "UTC", ...options }).format(
@@ -292,21 +313,52 @@ function GrowthHistory({
         </ul>
       </div>
 
-      <div className="flex flex-col gap-4 sm:flex-row">
-        <div className="flex-1">
-          <DateField
-            id="growth-from"
-            label={h.from}
-            value={h.fromValue.replace("{day}", formatDay(locale, first.from))}
-          />
+      <div ref={fields} className="relative flex flex-col gap-2">
+        <div className="flex flex-col gap-4 sm:flex-row">
+          <div className="flex-1">
+            <DateField
+              id="growth-from"
+              label={h.from}
+              value={
+                picked
+                  ? formatDay(locale, first.from)
+                  : h.fromValue.replace("{day}", formatDay(locale, first.from))
+              }
+              open={picking !== undefined}
+              onOpen={() => setPicking("start")}
+            />
+          </div>
+          <div className="flex-1">
+            <DateField
+              id="growth-to"
+              label={h.to}
+              value={
+                picked
+                  ? formatDay(locale, last.to)
+                  : h.toValue.replace("{day}", formatDay(locale, last.to))
+              }
+              open={picking !== undefined}
+              onOpen={() => setPicking("end")}
+            />
+          </div>
         </div>
-        <div className="flex-1">
-          <DateField
-            id="growth-to"
-            label={h.to}
-            value={h.toValue.replace("{day}", formatDay(locale, last.to))}
+        {picking && (
+          <DateRangePicker
+            label={dict.datePicker.pick}
+            value={{ from: first.from, to: last.to < today ? last.to : today }}
+            // The API takes a range of up to 366 days, ending today at the latest.
+            min="2020-01-01"
+            max={today}
+            maxDays={366}
+            align={picking}
+            boundary={fields}
+            onClose={closePicker}
+            onApply={(next) => {
+              closePicker();
+              onPick(next);
+            }}
           />
-        </div>
+        )}
       </div>
       <p className="text-sm leading-5 font-medium text-ink-muted">
         {plural(locale, history.length, monthly ? h.rangeMonths : h.range)
@@ -427,22 +479,6 @@ function GrowthHistory({
         </tbody>
       </table>
     </section>
-  );
-}
-
-/** The design's date field: 64px tall, with a calendar icon and a violet outline. */
-function DateField({ id, label, value }: { id: string; label: string; value: string }) {
-  return (
-    <div className="relative">
-      <TextField
-        id={id}
-        label={label}
-        value={value}
-        readOnly
-        className="h-16 border-[#9c8eff]! ps-11! in-data-[theme=dark]:border-[#7c5cff]!"
-      />
-      <CalendarIcon className="pointer-events-none absolute start-4 bottom-[22px] size-5 text-primary" />
-    </div>
   );
 }
 

@@ -158,8 +158,12 @@ async function mockParent(
       });
     }
     if (path === `/api/v1/children/${LAYLA}/growth`) {
-      const period = new URL(route.request().url()).searchParams.get("period");
-      asked.push(period);
+      const params = new URL(route.request().url()).searchParams;
+      const period = params.get("period");
+      // Days picked in From and To go with the period.
+      asked.push(
+        params.has("from") ? `${period} ${params.get("from")} ${params.get("to")}` : period,
+      );
       return route.fulfill({ json: typeof growth === "function" ? growth(period) : growth });
     }
     return route.fulfill({ status: 404, json: { message: "Not found" } });
@@ -244,6 +248,31 @@ test("draws 8 weeks of growth, one line per domain, with a gap where a week has 
 
   const span = page.getByRole("group", { name: "Time span" });
   await expect(span.getByRole("button", { name: "Week" })).toHaveAttribute("aria-pressed", "true");
+});
+
+test("From and To open the date picker, and the days picked go to the API", async ({ page }) => {
+  const asked: (string | null)[] = [];
+  await mockParent(page, byPeriod, asked);
+  await openGrowth(page);
+  const history = page.getByRole("region", { name: "Growth history" });
+  await expect(history.getByLabel("From")).toHaveValue("12 Oct 2026 · Day one");
+
+  await history.getByLabel("From").click();
+  const picker = page.getByRole("dialog", { name: "Pick dates" });
+  await expect(picker.getByText("October 2026")).toBeVisible();
+  await picker.getByRole("button", { name: "Next month" }).click();
+  await expect(picker.getByText("November 2026")).toBeVisible();
+  // Start, then end; Apply waits for the end.
+  await picker.getByRole("button", { name: "2 Nov 2026", exact: true }).click();
+  await expect(picker.getByRole("button", { name: "Apply" })).toBeDisabled();
+  await picker.getByRole("button", { name: "29 Nov 2026", exact: true }).click();
+  await expect(picker.getByText("4 weeks: 2 Nov 2026 to 29 Nov 2026")).toBeVisible();
+  await picker.getByRole("button", { name: "Apply" }).click();
+
+  await expect(picker).toHaveCount(0);
+  await expect.poll(() => asked.at(-1)).toBe("week 2026-11-02 2026-11-29");
+  // Picked days have no "Day one" and "Today".
+  await expect(history.getByLabel("From")).toHaveValue("12 Oct 2026");
 });
 
 test("Month and Year ask the API for that period and draw a point a month", async ({ page }) => {

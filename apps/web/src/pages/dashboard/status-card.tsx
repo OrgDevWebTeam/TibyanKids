@@ -13,7 +13,7 @@ import { HOME_CARD } from "./home-card";
 // the last 7 with the active ones filled, and a bar per growth domain with its change from the
 // week before. The API's "sufficient" evidence is the design's "On track this week", "limited" is
 // "Not on track this week". The design's sentence about the child ("Layla is growing steadily…")
-// has no text from the API, so the card leaves it out.
+// is the API's `summary` when it sends one.
 
 type State = { status: "loading" } | { status: "failed" } | { status: "ready"; data: ChildStatus };
 
@@ -67,6 +67,12 @@ export function StatusCard({ childId }: { childId: string }) {
                 <CircleCheckIcon className="size-4 shrink-0" />
                 {t.notOnTrack}
               </span>
+            )}
+            {/* The design's sentence about the child (H5 on phones), when the API sends it. */}
+            {state.data.summary && (
+              <p className="text-[17px] leading-6 font-bold text-ink lg:text-xl lg:leading-7">
+                {state.data.summary[locale]}
+              </p>
             )}
             <div className="flex flex-wrap items-center gap-2">
               <span aria-hidden="true" className="flex gap-2">

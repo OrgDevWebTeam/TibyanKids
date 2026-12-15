@@ -1957,5 +1957,30 @@
         "confirm": "Remove"
       }
     }
+  },
+  "datePicker": {
+    "start": "Start",
+    "end": "End",
+    "cancel": "Cancel",
+    "apply": "Apply",
+    "previous": "Previous month",
+    "next": "Next month",
+    "pick": "Pick dates",
+    "weeks": {
+      "zero": "{count} weeks: {from} to {to}",
+      "one": "{count} week: {from} to {to}",
+      "two": "{count} weeks: {from} to {to}",
+      "few": "{count} weeks: {from} to {to}",
+      "many": "{count} weeks: {from} to {to}",
+      "other": "{count} weeks: {from} to {to}"
+    },
+    "days": {
+      "zero": "{count} days: {from} to {to}",
+      "one": "{count} day: {from} to {to}",
+      "two": "{count} days: {from} to {to}",
+      "few": "{count} days: {from} to {to}",
+      "many": "{count} days: {from} to {to}",
+      "other": "{count} days: {from} to {to}"
+    }
   }
 }

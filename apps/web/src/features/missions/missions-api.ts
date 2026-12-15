@@ -34,12 +34,15 @@ export type FamilyMission = {
 /** The week's value (#178): its name and how many of its missions were given and done. */
 export type WeeklyValue = {
   name: { ar: string; en: string };
+  /** The design's line under the name (Maya); null without it. */
+  description: { ar: string; en: string } | null;
   total: number;
   done: number;
 };
 
 type ApiWeeklyValue = {
   name: { ar: string; en: string };
+  description?: { ar?: string; en?: string } | null;
   totalTasks: number;
   completedTasks: number;
 } | null;
@@ -104,7 +107,14 @@ export async function listMissions(
 
 function toWeeklyValue(value: ApiWeeklyValue | undefined): WeeklyValue | undefined {
   if (!value?.name.en || !value.name.ar) return undefined;
-  return { name: value.name, total: value.totalTasks, done: value.completedTasks };
+  const ar = value.description?.ar?.trim();
+  const en = value.description?.en?.trim();
+  return {
+    name: value.name,
+    description: ar && en ? { ar, en } : null,
+    total: value.totalTasks,
+    done: value.completedTasks,
+  };
 }
 
 export type NewObservation = {

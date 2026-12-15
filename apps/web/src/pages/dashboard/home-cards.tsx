@@ -443,9 +443,12 @@ export function GrowthMapCard({ stories }: { stories: StoryDecisions }) {
   const tint = coloured
     ? "bg-[var(--growth-tint)] text-[var(--growth-text)]"
     : "bg-secondary text-on-secondary";
-  const chip = t.trends[stories.trend]
-    .replace("{domain}", dict.familyTasks.domains[stories.domain])
-    .replace("{value}", stories.value[locale]);
+  // The chip names the value; without one (more than one skill) the line stands alone.
+  const chip =
+    stories.value &&
+    t.trends[stories.trend]
+      .replace("{domain}", dict.familyTasks.domains[stories.domain])
+      .replace("{value}", stories.value[locale]);
 
   return (
     <article
@@ -461,7 +464,7 @@ export function GrowthMapCard({ stories }: { stories: StoryDecisions }) {
         bubble={tint}
       />
       <p className="leading-6 font-medium text-ink rtl:leading-7">{stories.line[locale]}</p>
-      <span className={`${CHIP} ${tint}`}>{chip}</span>
+      {chip && <span className={`${CHIP} ${tint}`}>{chip}</span>}
     </article>
   );
 }
