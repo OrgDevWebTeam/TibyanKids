@@ -31,6 +31,8 @@ export type PlacementResult = {
   level: number;
   right: number;
   total: number;
+  /** The XP just earned (docs/contracts/rewards.md): 0 for nothing new, or when it is not known. */
+  xp: number;
 };
 
 /** One answer: the question's code and the chosen choice's id. */
@@ -71,11 +73,16 @@ export async function answerPlacement(
   placementId: string,
   answers: PlacementAnswer[],
 ): Promise<ApiResult<PlacementResult>> {
-  const result = await apiRequest<{ placement: PlacementResult }>(
-    `${placementPath(childId)}/${encodeURIComponent(placementId)}/answers`,
-    { method: "POST", token, body: { answers } },
-  );
+  const result = await apiRequest<{
+    placement: Omit<PlacementResult, "xp">;
+    reward?: { xp: number } | null;
+  }>(`${placementPath(childId)}/${encodeURIComponent(placementId)}/answers`, {
+    method: "POST",
+    token,
+    body: { answers },
+  });
   if (!result.ok) return result;
   const { track, score, level, right, total } = result.data.placement;
-  return { ok: true, data: { track, score, level, right, total } };
+  const xp = result.data.reward?.xp ?? 0;
+  return { ok: true, data: { track, score, level, right, total, xp } };
 }

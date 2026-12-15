@@ -113,7 +113,10 @@ async function mockFamily(
     for (const track of ["quran", "arabic"] as const) {
       if (path !== `${base}/placement/${track}/answers`) continue;
       done[track] = true;
-      return ok({ placement: { track, score: 100, level: 2, right: 1, total: 1 } });
+      return ok({
+        placement: { track, score: 100, level: 2, right: 1, total: 1 },
+        reward: { xp: 10 },
+      });
     }
     if (path === `${base}/quran-sessions` && request.method() === "POST") {
       return ok({ session });
@@ -142,8 +145,13 @@ async function enterWorld(page: Page) {
 
 /** Answers the open test's one question, then leaves its level screen. */
 async function takeTest(page: Page) {
+  // The open question counts in the bar, as in the design.
+  await expect(page.getByRole("progressbar")).toHaveAttribute("aria-valuenow", "1");
   await page.getByText("Sun", { exact: true }).click();
   await page.getByRole("button", { name: "Check answer" }).click();
+  // The XP the API gave for the test, counted up to the full number.
+  await expect(page.getByText("+10 XP")).toBeAttached();
+  await expect(page.getByText("+10", { exact: true })).toBeVisible();
   await page.getByRole("link", { name: "Let’s go to my world" }).click();
 }
 

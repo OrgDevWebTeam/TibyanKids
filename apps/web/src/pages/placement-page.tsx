@@ -15,6 +15,7 @@ import {
   startPlacement,
 } from "@/features/placement/placement-api";
 import { LevelReveal } from "@/features/placement/level-reveal";
+import { QuestPlanet } from "@/features/placement/quest-planet";
 import { skipPlacement, tracksToPlace } from "@/features/placement/placement-needed";
 import { chosenPet } from "@/features/pet/pet-choice";
 import { ChildLessonDock } from "./child-lesson-bubble";
@@ -35,8 +36,7 @@ import { clearActiveChild, getSession } from "@/lib/session/session-store";
 // (`PlacementWelcome`), whose Start opens it. The API never sends the right answers, so a choice is not marked right or wrong: "Check
 // answer" moves to the next question, and the last one sends every answer and shows the level.
 // The questions are the API's (sample questions for now), in the interface language. The listen
-// button, the verse box, the header's planet art, XP and the moon art of the design come with
-// their content.
+// button and the verse box of the design come with their content.
 
 type PlacementData = {
   childId: string;
@@ -164,6 +164,7 @@ function Quiz({ childId, test }: { childId: string; test: OpenPlacement }) {
     return (
       <LevelReveal
         level={result.level}
+        xp={result.xp}
         track={test.track}
         heading={heading}
         next={`/${locale}/placement`}
@@ -171,12 +172,13 @@ function Quiz({ childId, test }: { childId: string; test: OpenPlacement }) {
     );
   }
 
-  const progress = Math.round((index / total) * 100);
+  // The open question counts, as in the frames: "2 / 5" is "Fill 40%".
+  const progress = Math.round(((index + 1) / total) * 100);
   const select = (id: string) => setChoice(id);
 
   return (
     <div className="flex min-h-dvh flex-col gap-3 p-4 phone-landscape:px-12 tablet:gap-6 tablet:px-10 tablet:pt-6 tablet:pb-10 desktop:px-16 desktop:pt-8">
-      {/* Quest header: Close (X) and Quest progress, in glass. */}
+      {/* Quest header: Close (X) and Quest progress, in glass, then the subject's planet. */}
       <header className="flex items-center gap-3 tablet:gap-4">
         <button
           type="button"
@@ -205,7 +207,7 @@ function Quiz({ childId, test }: { childId: string; test: OpenPlacement }) {
             aria-labelledby="quiz-progress"
             aria-valuemin={0}
             aria-valuemax={total}
-            aria-valuenow={index}
+            aria-valuenow={index + 1}
             className="h-1.5 overflow-hidden rounded-[3px] bg-[rgb(255_255_255/0.16)] tablet:h-2 tablet:rounded"
           >
             <span
@@ -214,6 +216,7 @@ function Quiz({ childId, test }: { childId: string; test: OpenPlacement }) {
             />
           </div>
         </div>
+        <QuestPlanet track={test.track} />
       </header>
 
       {/* Quiz body: the assessment panel (glass, no guide character), centred in the space under

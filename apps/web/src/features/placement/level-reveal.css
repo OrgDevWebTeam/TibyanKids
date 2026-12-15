@@ -139,6 +139,17 @@
   }
 }
 
+/* XP reward: fades in just before its count (the steps are in level-reveal.tsx). */
+.cw-reveal-xp {
+  animation: cw-reveal-xp 300ms ease-out 4000ms both;
+}
+
+@keyframes cw-reveal-xp {
+  from {
+    opacity: 0;
+  }
+}
+
 /* The words, then the button. The button cannot be pressed before it shows. */
 .cw-reveal-copy {
   animation: cw-reveal-rise 400ms ease-out 4300ms both;
@@ -177,6 +188,7 @@
 
   .cw-reveal-glow,
   .cw-reveal-number,
+  .cw-reveal-xp,
   .cw-reveal-copy,
   .cw-reveal-action {
     animation: none;

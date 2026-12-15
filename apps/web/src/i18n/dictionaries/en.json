@@ -1035,6 +1035,7 @@
     "check": "Check answer",
     "didIt": "You did it! Here’s your level",
     "level": "Level {level}, {track}",
+    "xp": "+{xp} XP",
     "enterWorld": "Let’s go to my world",
     "sendFailed": "We could not send your answers. Please try again.",
     "tracks": {
