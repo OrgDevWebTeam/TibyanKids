@@ -15,7 +15,7 @@ import {
   startPlacement,
 } from "@/features/placement/placement-api";
 import { LevelReveal } from "@/features/placement/level-reveal";
-import { chosenPlacement, clearPlacement } from "@/features/placement/placement-choice";
+import { skipPlacement, tracksToPlace } from "@/features/placement/placement-needed";
 import { chosenPet } from "@/features/pet/pet-choice";
 import { ChildLessonDock } from "./child-lesson-bubble";
 import { type ChildPinState } from "./child-pin-page";
@@ -30,8 +30,8 @@ import { clearActiveChild, getSession } from "@/lib/session/session-store";
 // C-area placement test (FE-05, BE-05): Figma "Child World · 6–8", section 3 "assessment":
 // "Placement · Question (Learning Quiz layout)" for Arabic (letter tiles), "Placement · Quran"
 // (word choices) and "Level reveal · Animated" (`LevelReveal`), each in Phone landscape, Tablet
-// and Desktop. The test of one track, the first time the child opens its subject (`placement-choice`,
-// Mohammad 11/12), then the subject itself. Before the child's first test, the "2.Welcome" screen
+// and Desktop. One test per track that is not done yet (Quran, then Arabic), before the child
+// chooses a pet and sees the planets (`placement-needed`). Before the child's first test, the "2.Welcome" screen
 // (`PlacementWelcome`), whose Start opens it. The API never sends the right answers, so a choice is not marked right or wrong: "Check
 // answer" moves to the next question, and the last one sends every answer and shows the level.
 // The questions are the API's (sample questions for now), in the interface language. The listen
@@ -51,29 +51,24 @@ export async function loader({ params }: LoaderFunctionArgs): Promise<PlacementD
   const child = session.activeChild;
   if (!child) return redirect(`/${params.locale}/dashboard`);
 
-  // No subject chosen in this tab (a reload): the child's day.
-  const chosen = chosenPlacement();
-  if (!chosen) return redirect(`/${params.locale}/today`);
   const tracks = await listPlacements(session.token, child.id);
   if (!tracks.ok) return { childId: child.id, placement: tracks };
-  const track = tracks.data.find((item) => item.track === chosen.track);
-  // The track is placed (or not offered for this age): on to the subject.
-  if (!track || track.status === "completed") {
-    clearPlacement();
-    return redirect(`/${params.locale}/${chosen.then}`);
+  for (const track of tracksToPlace(child.id, tracks.data)) {
+    const placement = await startPlacement(session.token, child.id, track);
+    // 409: no test any more (the teacher confirmed the Quran level, or it was placed on another
+    // device). 404: no test for this age yet. On to the next one, rather than an error.
+    if (!placement.ok && (placement.error.status === 409 || placement.error.status === 404)) {
+      skipPlacement(child.id, track);
+      continue;
+    }
+    return {
+      childId: child.id,
+      placement,
+      welcome: tracks.data.every((item) => item.status !== "completed"),
+    };
   }
-  const placement = await startPlacement(session.token, child.id, chosen.track);
-  // 409: the subject needs no test any more (the teacher confirmed the Quran level, or it was
-  // placed on another device), so the child goes on to it rather than to an error.
-  if (!placement.ok && placement.error.status === 409) {
-    clearPlacement();
-    return redirect(`/${params.locale}/${chosen.then}`);
-  }
-  return {
-    childId: child.id,
-    placement,
-    welcome: tracks.data.every((item) => item.status !== "completed"),
-  };
+  // Nothing left to place: the child's day, which asks for a pet first.
+  return redirect(`/${params.locale}/today`);
 }
 
 export function Component() {
@@ -165,7 +160,7 @@ function Quiz({ childId, test }: { childId: string; test: OpenPlacement }) {
   }
 
   if (result) {
-    // The button goes back to the loader, which opens the subject the child chose.
+    // The button goes back to the loader, which opens the next test or the child's day.
     return (
       <LevelReveal
         level={result.level}

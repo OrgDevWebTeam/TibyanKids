@@ -162,7 +162,7 @@ async function mockFamily(
   return state;
 }
 
-async function openSpaceHome(page: Page, locale: "en" | "ar", now: Date) {
+async function openSpaceHome(page: Page, locale: "en" | "ar", now: Date, first = "today") {
   await page.clock.install({ time: now });
   await page.goto(`/${locale}/dev/session`);
   await page.getByRole("textbox").fill("e2e-parent");
@@ -176,7 +176,7 @@ async function openSpaceHome(page: Page, locale: "en" | "ar", now: Date) {
   for (const key of ["1", "2", "3", "4"]) {
     await page.getByRole("button", { name: key, exact: true }).click();
   }
-  await expect(page).toHaveURL(new RegExp(`/${locale}/today$`), { timeout: 20000 });
+  await expect(page).toHaveURL(new RegExp(`/${locale}/${first}$`), { timeout: 20000 });
 }
 
 const bubble = (page: Page) =>
@@ -290,9 +290,8 @@ test.describe("inside a planet", () => {
 
   test("the placement test", async ({ page }) => {
     await mockFamily(page, { placed: false });
-    await openSpaceHome(page, "en", minutesBefore(17));
-    await openMission(page, "Quran task");
-    await expect(page).toHaveURL(/\/en\/placement$/);
+    // A child with no placement yet starts with the test.
+    await openSpaceHome(page, "en", minutesBefore(17), "placement");
     await page.clock.fastForward("02:30");
     await closes(page);
     await page.getByRole("button", { name: "Start", exact: true }).click();
