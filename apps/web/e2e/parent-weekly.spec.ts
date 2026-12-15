@@ -322,8 +322,10 @@ test("the report's notice in the inbox opens the Weekly reports tab", async ({ p
   await openDashboard(page);
   await page.getByRole("link", { name: "Notifications" }).first().click();
 
-  await expect(page.getByText("Open it to read the week’s report.")).toBeVisible();
-  await page.getByRole("button", { name: /Weekly report available/ }).click();
+  await expect(
+    page.getByText("The week of 30 Nov to 6 Dec. Open it to read the report."),
+  ).toBeVisible();
+  await page.getByRole("button", { name: /Layla’s weekly report is ready/ }).click();
   await expect(page).toHaveURL(new RegExp(`/en/dashboard/weekly\\?child=${LAYLA}$`));
   await expect(page.getByText("Completed activities: 6")).toBeVisible();
 });

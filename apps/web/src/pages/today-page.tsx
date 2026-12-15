@@ -3,7 +3,9 @@ import { type CSSProperties } from "react";
 import { redirect, useLoaderData, useNavigate, type LoaderFunctionArgs } from "react-router";
 import { LoadFailed } from "@/components/load-failed";
 import { PageTitle } from "@/components/page-title";
+import { ChildLessonBubble } from "./child-lesson-bubble";
 import { ChildWorldBar } from "./child-world-bar";
+import { useChildLesson } from "./use-child-lesson";
 import { BookOpenIcon, PlayIcon, SparklesIcon } from "@/features/dashboard/dashboard-icons";
 import { type HomePlanet, PLANET_COLOR, missionPlanet } from "./home/home-world";
 import { SpaceHome } from "./home/space-home";
@@ -82,6 +84,7 @@ export function Component() {
   const data = useLoaderData<TodayData>();
   const { dict, locale } = useI18n();
   const navigate = useNavigate();
+  const reminder = useChildLesson();
   const t = dict.today;
 
   if ("error" in data) {
@@ -89,7 +92,7 @@ export function Component() {
       <div className="child-world" data-theme="dark">
         <SpaceBackground />
         <PageTitle title={dict.screens.today} />
-        <ChildWorldBar />
+        <ChildWorldBar reminder={reminder} />
         <main className="flex flex-col items-center px-4 pt-4 pb-10 sm:pt-10">
           {data.error.kind === "forbidden" ? (
             <section className={`${SHEET} text-center`}>
@@ -114,6 +117,7 @@ export function Component() {
         childId={data.childId}
         childName={data.childName}
         pet={data.pet}
+        reminder={reminder?.speaking && <ChildLessonBubble reminder={reminder} />}
         count={data.rows.length}
         openPlanet={(planet) =>
           planetStart(planet, data.rows, locale, data.unplaced, (path) => void navigate(path))
@@ -132,7 +136,7 @@ export function Component() {
       />
       {/* The bar is drawn over the sky. */}
       <div className="relative z-10">
-        <ChildWorldBar />
+        <ChildWorldBar reminder={reminder} />
       </div>
       <RotatePrompt />
     </div>

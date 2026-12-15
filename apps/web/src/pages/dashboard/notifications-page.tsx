@@ -2,7 +2,6 @@ import { Button, Skeleton } from "@tibyan/ui";
 import { useCallback, useEffect, useState } from "react";
 import { useNavigate, useRevalidator } from "react-router";
 import { PageTitle } from "@/components/page-title";
-import { childPage } from "@/features/dashboard/child-address";
 import { BellIcon } from "@/features/dashboard/dashboard-icons";
 import { appendPage, groupByDay } from "@/features/notifications/inbox";
 import { NotificationRow } from "../notification-row";
@@ -16,14 +15,16 @@ import {
 import { plural } from "@/i18n/format";
 import { useI18n } from "@/i18n/locale-data";
 import { getSession } from "@/lib/session/session-store";
+import { useDashboard } from "./dashboard-context";
+import { LessonNoticeRow } from "./lesson-notice-row";
+import { noticePage } from "./notice-page";
 
 // Notifications (FE-11, BE-11): Figma "Parent Dashboard", section 13, "Notifications" and
 // "Notifications · Empty". The parent's inbox, newest first, in "Today" and "Past": each child's
 // daily summary (its 3 lines, facts only) and a Quran session that ran out of time. Opening one
 // marks it read (the unread row's tint and dot go). "Mark all as read" marks the loaded ones: the
-// API has no call for all of them. Older pages load on demand. A weekly report's notice (BE-12)
-// opens the child's Weekly reports tab. The design's teacher notes and session links come with
-// their APIs.
+// API has no call for all of them. Older pages load on demand. A notice opens its
+// page for that child: the dashboard, the weekly report, Quran progress or the sessions.
 
 const CARD =
   "rounded-card border border-[#eeebf7] bg-surface p-4 shadow-[0_1px_3px_color-mix(in_srgb,var(--tibyan-shadow)_10%,transparent)] dark:border-line sm:p-6";
@@ -56,6 +57,7 @@ export function Component() {
   const t = dict.notifications;
   const revalidator = useRevalidator();
   const navigate = useNavigate();
+  const { kids, lessonNotices } = useDashboard();
   const [state, setState] = useState<State>({ status: "loading" });
   const [busy, setBusy] = useState(false);
 
@@ -79,12 +81,14 @@ export function Component() {
 
   async function open(item: ParentNotification) {
     const session = getSession();
-    if (item.type === "weekly_insight" && item.childId) {
-      void navigate(childPage(locale, "weekly", item.childId));
-    }
+    const page = noticePage(locale, item, kids);
+    if (page) void navigate(page);
     if (item.read || session.status !== "signed-in") return;
     const result = await markRead(session.token, item.id);
-    if (!result.ok) return;
+    if (result.ok) showRead(item);
+  }
+
+  function showRead(item: ParentNotification) {
     setState((current) =>
       current.status === "ready"
         ? {
@@ -96,6 +100,21 @@ export function Component() {
     );
     // The bell's dot in the top bar.
     void revalidator.revalidate();
+  }
+
+  /** A lesson about to start has its own row, with Join. */
+  function lessonRow(item: ParentNotification) {
+    const lesson = lessonNotices.lessons.get(item.id);
+    const kid = kids.find(({ id }) => id === item.childId);
+    return lesson && kid ? (
+      <LessonNoticeRow
+        item={item}
+        lesson={lesson}
+        childName={kid.name}
+        now={lessonNotices.now}
+        onRead={() => showRead(item)}
+      />
+    ) : undefined;
   }
 
   async function markAll() {
@@ -194,12 +213,15 @@ export function Component() {
                 <ul className="flex flex-col gap-1">
                   {groups[group].map((item) => (
                     <li key={item.id}>
-                      <NotificationRow
-                        item={item}
-                        today={group === "today"}
-                        summary={item.summaryId ? ready.summaries.get(item.summaryId) : undefined}
-                        onOpen={() => void open(item)}
-                      />
+                      {lessonRow(item) ?? (
+                        <NotificationRow
+                          item={item}
+                          today={group === "today"}
+                          summary={item.summaryId ? ready.summaries.get(item.summaryId) : undefined}
+                          childName={kids.find((kid) => kid.id === item.childId)?.name}
+                          onOpen={() => void open(item)}
+                        />
+                      )}
                     </li>
                   ))}
                 </ul>

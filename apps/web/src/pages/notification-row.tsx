@@ -9,6 +9,7 @@ import { type Locale } from "@/i18n/config";
 import { formatDate, plural } from "@/i18n/format";
 import { type Dictionary, useI18n } from "@/i18n/locale-data";
 import { noticeAge } from "@/features/notifications/inbox";
+import { parentNotice } from "@/features/notifications/parent-notice";
 import {
   type DailySummary,
   type ParentNotification,
@@ -21,6 +22,8 @@ type RowProps = {
   /** In the bell's dropdown: the notice's age at this time ("10 min ago"), and its lighter tint. */
   now?: Date;
   summary?: DailySummary;
+  /** The parent's notices: the child it is about, named in the title. */
+  childName?: string;
   onOpen: () => void;
 };
 
@@ -53,6 +56,8 @@ function KindIcon({ type }: { type: ParentNotification["type"] }) {
       return <ChartColumnIcon className="size-5" />;
     case "lesson_starting":
     case "lesson_cancelled":
+    case "lesson_booked":
+    case "lesson_tomorrow":
       return <CalendarIcon className="size-5" />;
     case "teacher_message":
     case "parent_message":
@@ -68,7 +73,14 @@ function KindIcon({ type }: { type: ParentNotification["type"] }) {
  * same row on the Notifications page (the history) and in the bell's dropdown, where the design
  * gives the age instead of the time and a 5% tint.
  */
-export function NotificationRow({ item, today = false, now, summary, onOpen }: RowProps) {
+export function NotificationRow({
+  item,
+  today = false,
+  now,
+  summary,
+  childName,
+  onOpen,
+}: RowProps) {
   const { dict, locale } = useI18n();
   const t = dict.notifications;
   const created = new Date(item.createdAt);
@@ -83,23 +95,16 @@ export function NotificationRow({ item, today = false, now, summary, onOpen }: R
   // The dropdown's row keeps 72px even with a one-line title.
   const minHeight = now ? "min-h-18" : "";
   const quran = item.type === "quran_session_incomplete";
-  // Lessons and messages say it all in their title.
-  const description =
-    item.type === "quran_session_incomplete"
-      ? t.quranIncomplete
-      : item.type === "weekly_insight"
-        ? t.weeklyInsight
-        : item.type === "daily_summary"
-          ? summary
-            ? summary.lines.map((line) => line[locale]).join(" · ")
-            : t.dailySummary
-          : undefined;
+  // The teacher's notices, and one about a child no longer in the list, keep the API's title.
+  const notice = childName ? parentNotice(item, childName, locale, t, summary) : undefined;
+  const title = notice?.title ?? item.title[locale];
+  const description = notice?.details;
 
   return (
     <button
       type="button"
       onClick={onOpen}
-      aria-label={item.read ? undefined : `${item.title[locale]}, ${t.unreadLabel}`}
+      aria-label={item.read ? undefined : `${title}, ${t.unreadLabel}`}
       className={`flex w-full items-start gap-3 rounded-2xl px-4 py-3.5 text-start ${minHeight} focus-visible:outline-3 focus-visible:outline-offset-2 focus-visible:outline-focus ${
         item.read ? "hover:bg-surface-muted" : unreadTint
       }`}
@@ -114,10 +119,12 @@ export function NotificationRow({ item, today = false, now, summary, onOpen }: R
       </span>
       <span className="flex min-w-0 flex-1 flex-col gap-0.5">
         <span className="flex items-baseline gap-2">
+          {/* The page's direction: a Latin name first in an Arabic title must not turn it around. */}
           <bdi
+            dir={locale === "ar" ? "rtl" : "ltr"}
             className={`min-w-0 flex-1 leading-6 text-ink ${item.read ? "font-medium" : "font-bold"}`}
           >
-            {item.title[locale]}
+            {title}
           </bdi>
           <span className="shrink-0 text-sm leading-5 font-medium text-ink-muted">{time}</span>
           {!item.read && (

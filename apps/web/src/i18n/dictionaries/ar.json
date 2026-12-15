@@ -364,6 +364,26 @@
       "nextPlanet": "انتقل إلى الكوكب التالي"
     }
   },
+  "childLesson": {
+    "startsIn": {
+      "zero": "حصّتك بعد {count} دقيقة",
+      "one": "حصّتك بعد دقيقة",
+      "two": "حصّتك بعد دقيقتين",
+      "few": "حصّتك بعد {count} دقائق",
+      "many": "حصّتك بعد {count} دقيقة",
+      "other": "حصّتك بعد {count} دقيقة"
+    },
+    "soon": "حصّتك تبدأ قريبًا",
+    "now": "حان وقت الحصة!",
+    "withTeacher": "مع {teacher}.",
+    "ready": "معلّمك يستعدّ للحصة.",
+    "waiting": "{teacher} بانتظارك.",
+    "waitingTeacher": "معلّمك بانتظارك.",
+    "noLink": "رابط الحصة لم يصل بعد.",
+    "today": "اليوم: {topic}",
+    "join": "ادخل عبر Google Meet",
+    "failed": "لم نتمكّن من فتح الحصة. حاول بعد قليل."
+  },
   "spaceHome": {
     "greeting": "أهلًا {name}",
     "missions": "المهام",
@@ -681,6 +701,12 @@
     "tabs": {
       "upcoming": "القادمة",
       "past": "الجلسات السابقة"
+    },
+    "past": {
+      "range": "آخر 4 أسابيع، الأحدث أولًا.",
+      "empty": "لا توجد جلسات سابقة في آخر 4 أسابيع.",
+      "untitled": "جلسة فردية",
+      "joined": "بمشاركة {child}"
     },
     "yourSessions": "جلساتك الفردية",
     "noSessions": "لا توجد جلسات فردية بعد. احجز جلسة مع معلّم وستظهر هنا.",
@@ -1228,6 +1254,35 @@
     "dailySummary": "ما فعله طفلكم في ذلك اليوم.",
     "weeklyInsight": "افتحه لقراءة تقرير الأسبوع.",
     "quranIncomplete": "انتهت الدقائق العشر قبل إكمال السورة. في المرة القادمة تبدأ من حيث توقّفت.",
+    "actions": {
+      "daily_summary": "{name}: ملخّص اليوم جاهز",
+      "weekly_insight": "{name}: التقرير الأسبوعي جاهز",
+      "quran_session_incomplete": "{name}: جلسة القرآن تكتمل في المرة القادمة",
+      "lesson_starting": "{name}: تذكير بالدرس",
+      "lesson_cancelled": "{name}: أُلغي الدرس",
+      "teacher_message": "{name}: رسالة جديدة من المعلّم"
+    },
+    "details": {
+      "dailySummaryOn": "ما فعله طفلكم في {date}.",
+      "weeklyInsightOf": "أسبوع {from} إلى {to}. افتحه لقراءة التقرير.",
+      "lessonStarting": "افتحه لعرض الجلسات."
+    },
+    "lesson": {
+      "startsIn": {
+        "zero": "{name}: الدرس يبدأ بعد {count} دقيقة",
+        "one": "{name}: الدرس يبدأ بعد دقيقة",
+        "two": "{name}: الدرس يبدأ بعد دقيقتين",
+        "few": "{name}: الدرس يبدأ بعد {count} دقائق",
+        "many": "{name}: الدرس يبدأ بعد {count} دقيقة",
+        "other": "{name}: الدرس يبدأ بعد {count} دقيقة"
+      },
+      "started": "{name}: الدرس بدأ",
+      "now": "الآن",
+      "topicWith": "{topic} مع {teacher}",
+      "lessonWith": "درس مع {teacher}",
+      "linkReady": "رابط Google Meet جاهز.",
+      "noLink": "لم يُضِف المعلّم رابط Google Meet بعد."
+    },
     "unreadLabel": "غير مقروء",
     "older": "عرض الأقدم",
     "loadFailed": "تعذّر تحميل الإشعارات.",

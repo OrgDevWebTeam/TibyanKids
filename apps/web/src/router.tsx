@@ -154,6 +154,10 @@ export const routes: RouteObject[] = [
                   // FE-09, section 14: the family's sessions, and booking a one-to-one session.
                   // The teacher shown in About stays in the history entry, not in the address.
                   { path: "sessions", lazy: () => import("@/pages/dashboard/sessions-page") },
+                  {
+                    path: "sessions/past",
+                    lazy: () => import("@/pages/dashboard/past-sessions-page"),
+                  },
                   // FE-11, section 13: the parent's inbox and the daily summaries.
                   {
                     path: "notifications",

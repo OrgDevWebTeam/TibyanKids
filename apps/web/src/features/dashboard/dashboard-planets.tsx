@@ -179,13 +179,22 @@ const PLANETS: Record<PlanetPage, Planet[]> = {
       turn: "[--spin:100s]",
     },
   ],
-  // Section 14, Sessions: violet (320px) on desktop, by the header past the far edge (the yellow
-  // planet lies outside); orange (150px) on phones (the blue one lies outside).
+  // Section 14, Sessions (checked 15/12 on Upcoming `666:74589` and Past sessions `673:79892`).
+  // Desktop: yellow at the top past the far edge (`673:79894`, 260px, placed as on Parent Profile)
+  // and violet by the sidebar (`673:79893`, 320px), 147px in and about 1010px down the page, half
+  // behind the cards; on a shorter page, at its bottom as on the other pages. Phone: coral by the
+  // top bar.
   sessions: [
+    {
+      src: yellowUrl,
+      size: 218,
+      className: "-end-22 top-66.5 hidden h-33.75 w-54.5 lg:block",
+      turn: "[--spin:130s]",
+    },
     {
       src: violetUrl,
       size: 320,
-      className: "-end-30 top-40 hidden size-80 lg:block",
+      className: "start-37 top-[min(63rem,calc(100%-11.25rem))] hidden size-80 lg:block",
       turn: "[--spin:120s] [--turn:reverse]",
     },
     { src: coralUrl, size: 150, className: PHONE_TOP, turn: "[--spin:110s]" },

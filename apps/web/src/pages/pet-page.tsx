@@ -3,6 +3,7 @@ import { useId, useLayoutEffect, useRef, useState } from "react";
 import { redirect, useLoaderData, useNavigate, type LoaderFunctionArgs } from "react-router";
 import { PageTitle } from "@/components/page-title";
 import { ChildWorldBar } from "./child-world-bar";
+import { useChildLesson } from "./use-child-lesson";
 import { CheckIcon } from "@/features/dashboard/dashboard-icons";
 import { PETS, PET_ART, type Pet, choosePet, chosenPet } from "@/features/pet/pet-choice";
 import "@/features/story/child-world.css";
@@ -54,6 +55,7 @@ export function Component() {
   const { dict, locale } = useI18n();
   const t = dict.pet;
   const navigate = useNavigate();
+  const reminder = useChildLesson();
   const [pet, setPet] = useState<Pet | undefined>(data.chosen);
   const heading = useRef<HTMLHeadingElement>(null);
   const headingId = useId();
@@ -71,7 +73,7 @@ export function Component() {
     <div className="child-world flex min-h-dvh flex-col" data-theme="dark">
       <SpaceBackground />
       <PageTitle title={t.title} />
-      <ChildWorldBar />
+      <ChildWorldBar reminder={reminder} />
       {/* The frame's Content: the words, the pets and the button, in the middle of the screen
           under the nav bar (on a phone, 56px from the top). */}
       <main className="flex flex-1 flex-col items-center justify-center gap-2 px-4 pb-3 phone-landscape:-mt-4 phone-landscape:px-12 tablet:gap-6 tablet:px-8 tablet:pb-8 desktop:px-12">

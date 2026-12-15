@@ -16,6 +16,8 @@ import {
 } from "@/features/placement/placement-api";
 import { LevelReveal } from "@/features/placement/level-reveal";
 import { chosenPlacement, clearPlacement } from "@/features/placement/placement-choice";
+import { chosenPet } from "@/features/pet/pet-choice";
+import { ChildLessonDock } from "./child-lesson-bubble";
 import { type ChildPinState } from "./child-pin-page";
 import { PlacementWelcome } from "./placement-welcome";
 import "@/features/story/child-world.css";
@@ -88,6 +90,7 @@ export function Component() {
           <LoadFailed />
         </main>
       )}
+      {data && <ChildLessonDock pet={chosenPet(data.childId) ?? "cat"} />}
     </div>
   );
 }

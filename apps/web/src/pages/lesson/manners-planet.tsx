@@ -23,6 +23,8 @@ import { SpaceBackground } from "@/features/story/space-background";
 import { type Challenge, type StoryJourney } from "@/features/story/story-api";
 import { CheckGlyph, HouseGlyph, UsersGlyph } from "@/features/story/story-icons";
 import { type Lesson } from "@/features/story/use-journey";
+import { ChildLessonBubble, ChildLessonStatus } from "@/pages/child-lesson-bubble";
+import { useChildLesson } from "@/pages/use-child-lesson";
 
 // The Manners planet (Figma "Child World · 6–8", section "13· Manners planet · first visit ·
 // default · question · welcome back · leave · celebration (6–8)"): a manners story's journey in
@@ -57,6 +59,7 @@ export function MannersPlanet({ childId, childName, pet, journey, lesson }: Mann
   const firstOpening = useRef(opening);
   const leave = useRef<HTMLDialogElement>(null);
   const greetingId = useId();
+  const reminder = useChildLesson();
 
   useEffect(() => {
     if (opening !== "greeting") return;
@@ -139,6 +142,12 @@ export function MannersPlanet({ childId, childName, pet, journey, lesson }: Mann
           <p className="mp-bubble-text">{m.letsStart}</p>
           <span aria-hidden="true" className="mp-bubble-tail" />
         </section>
+      )}
+
+      <ChildLessonStatus reminder={reminder} />
+      {/* A lesson about to start: the pet says it once it is in its place. */}
+      {docked && opening !== "greeting" && reminder?.speaking && (
+        <ChildLessonBubble reminder={reminder} className="cw-lesson-cockpit" />
       )}
 
       <LeaveDialog dialogRef={leave} pet={pet} childName={childName} />

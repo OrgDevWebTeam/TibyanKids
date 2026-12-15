@@ -18,34 +18,57 @@ const PARENT = {
 
 const LAYLA = "c00000000000000000000001";
 
-const notice = (id: string, en: string, ar: string, createdAt: string, read: boolean) => ({
-  id,
-  type: "teacher_message",
-  title: { en, ar },
-  childId: LAYLA,
-  read,
-  createdAt,
-});
+const notice = (
+  id: string,
+  type: string,
+  en: string,
+  ar: string,
+  createdAt: string,
+  read: boolean,
+) => ({ id, type, title: { en, ar }, childId: LAYLA, read, createdAt });
 
 const INBOX = {
   status: "success",
   unread: 2,
   next: null,
   notifications: [
-    notice("n1", "Ms. Huda sent a note", "أرسلت أ. هدى ملاحظة", "2026-12-13T06:20:00.000Z", false),
+    notice(
+      "n1",
+      "lesson_cancelled",
+      "Layla: the teacher cancelled a weekly lesson.",
+      "Layla: ألغى المعلم درسًا أسبوعيًا.",
+      "2026-12-13T06:20:00.000Z",
+      false,
+    ),
     notice(
       "n2",
-      "Lesson moved to Sunday",
-      "نُقل الدرس إلى الأحد",
+      "quran_session_incomplete",
+      "Layla: thank you for the effort today!",
+      "Layla: شكرًا على جهدك اليوم!",
       "2026-12-13T05:25:00.000Z",
       false,
     ),
-    notice("n3", "Ms. Huda replied", "ردّت أ. هدى", "2026-12-12T17:00:00.000Z", true),
-    notice("n4", "Welcome to Tibyan Kids", "أهلًا في تبيان", "2026-12-02T07:00:00.000Z", true),
+    notice(
+      "n3",
+      "daily_summary",
+      "Layla's day: 2026-12-11",
+      "يوم Layla: 2026-12-11",
+      "2026-12-12T17:00:00.000Z",
+      true,
+    ),
+    notice(
+      "n4",
+      "teacher_message",
+      "New message from Layla's teacher",
+      "رسالة جديدة من معلم Layla",
+      "2026-12-02T07:00:00.000Z",
+      true,
+    ),
     notice(
       "n5",
-      "Your first lesson is booked",
-      "حُجز درسكم الأول",
+      "lesson_starting",
+      "Layla's lesson starts soon. Open it to join.",
+      "درس Layla سيبدأ قريبًا. افتحه للانضمام.",
       "2026-11-28T07:00:00.000Z",
       true,
     ),
@@ -121,7 +144,7 @@ test("the bell's dropdown shows the newest notices with their age", async ({ pag
     await expect(menu.getByText(age, { exact: true })).toBeVisible();
   }
   await expect(menu.getByRole("listitem")).toHaveCount(4);
-  await expect(menu.getByText("Your first lesson is booked")).toHaveCount(0);
+  await expect(menu.getByText("Layla’s lesson reminder")).toHaveCount(0);
 
   // 420px wide, under the 72px top bar, reaching 16px past the bell.
   const box = await menu.boundingBox();
@@ -137,7 +160,7 @@ test("the bell's dropdown shows the newest notices with their age", async ({ pag
   await menu.getByRole("link", { name: "See more" }).click();
   await expect(page).toHaveURL(new RegExp(`/en/dashboard/notifications\\?child=${LAYLA}$`));
   await expect(menu).toBeHidden();
-  await expect(page.getByRole("main").getByText("Your first lesson is booked")).toBeVisible();
+  await expect(page.getByRole("main").getByText("Layla’s lesson reminder")).toBeVisible();
 });
 
 test("the dropdown reads right to left in Arabic", async ({ page }) => {
@@ -149,9 +172,24 @@ test("the dropdown reads right to left in Arabic", async ({ page }) => {
     await expect(menu.getByText(age, { exact: true })).toBeVisible();
   }
   await expect(menu.getByRole("link", { name: "عرض المزيد" })).toBeVisible();
+  // The child's name is in Latin letters here, and the title still reads right to left.
+  const title = menu.getByText("Layla: أُلغي الدرس", { exact: true });
+  await expect(title).toHaveCSS("direction", "rtl");
 
   // The mirror of English: 16px past the bell on its left.
   const box = await menu.boundingBox();
   const bellBox = await bell.boundingBox();
   expect(box?.x).toBeCloseTo((bellBox?.x ?? 0) - 16, 0);
+});
+
+test("a notice says what happened after the child's name, and opens its page", async ({ page }) => {
+  const { menu } = await openBell(page, "en");
+
+  const cancelled = menu.getByRole("button", { name: "Layla’s lesson was cancelled, unread" });
+  await expect(cancelled).toContainText("The teacher cancelled a weekly lesson.");
+  await expect(menu.getByText("What your child did on 11 Dec.")).toBeVisible();
+
+  await cancelled.click();
+  await expect(page).toHaveURL(new RegExp(`/en/dashboard/sessions\\?child=${LAYLA}$`));
+  await expect(menu).toBeHidden();
 });

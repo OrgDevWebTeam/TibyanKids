@@ -364,6 +364,26 @@
       "nextPlanet": "Go to the next planet"
     }
   },
+  "childLesson": {
+    "startsIn": {
+      "zero": "Your class starts in {count} minutes",
+      "one": "Your class starts in {count} minute",
+      "two": "Your class starts in {count} minutes",
+      "few": "Your class starts in {count} minutes",
+      "many": "Your class starts in {count} minutes",
+      "other": "Your class starts in {count} minutes"
+    },
+    "soon": "Your class starts soon",
+    "now": "Class time!",
+    "withTeacher": "With {teacher}.",
+    "ready": "Your teacher is getting ready.",
+    "waiting": "{teacher} is waiting for you.",
+    "waitingTeacher": "Your teacher is waiting for you.",
+    "noLink": "The class link is not here yet.",
+    "today": "Today: {topic}",
+    "join": "Join on Google Meet",
+    "failed": "We couldn’t open your class. Try again in a moment."
+  },
   "spaceHome": {
     "greeting": "Hi {name}",
     "missions": "Tasks",
@@ -681,6 +701,12 @@
     "tabs": {
       "upcoming": "Upcoming",
       "past": "Past sessions"
+    },
+    "past": {
+      "range": "The last 4 weeks, newest first.",
+      "empty": "No past sessions in the last 4 weeks.",
+      "untitled": "One-to-one session",
+      "joined": "{child} joined"
     },
     "yourSessions": "Your one-to-one sessions",
     "noSessions": "No one-to-one sessions yet. Book one with a teacher and it shows here.",
@@ -1228,6 +1254,35 @@
     "dailySummary": "What your child did that day.",
     "weeklyInsight": "Open it to read the week’s report.",
     "quranIncomplete": "The 10 minutes ended before the surah was finished. Next time it starts where it stopped.",
+    "actions": {
+      "daily_summary": "{name}’s day summary is ready",
+      "weekly_insight": "{name}’s weekly report is ready",
+      "quran_session_incomplete": "{name}’s Quran session continues next time",
+      "lesson_starting": "{name}’s lesson reminder",
+      "lesson_cancelled": "{name}’s lesson was cancelled",
+      "teacher_message": "{name}’s teacher sent a message"
+    },
+    "details": {
+      "dailySummaryOn": "What your child did on {date}.",
+      "weeklyInsightOf": "The week of {from} to {to}. Open it to read the report.",
+      "lessonStarting": "Open it to see the sessions."
+    },
+    "lesson": {
+      "startsIn": {
+        "zero": "{name}’s lesson starts in {count} minutes",
+        "one": "{name}’s lesson starts in {count} minute",
+        "two": "{name}’s lesson starts in {count} minutes",
+        "few": "{name}’s lesson starts in {count} minutes",
+        "many": "{name}’s lesson starts in {count} minutes",
+        "other": "{name}’s lesson starts in {count} minutes"
+      },
+      "started": "{name}’s lesson has started",
+      "now": "Now",
+      "topicWith": "{topic} with {teacher}",
+      "lessonWith": "Lesson with {teacher}",
+      "linkReady": "The Google Meet link is ready.",
+      "noLink": "The teacher has not added the Google Meet link yet."
+    },
     "unreadLabel": "unread",
     "older": "Show older",
     "loadFailed": "We could not load your notifications.",

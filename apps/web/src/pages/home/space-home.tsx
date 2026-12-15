@@ -98,6 +98,8 @@ type SpaceHomeProps = {
   count: number;
   /** Today's missions, the body of the missions pop-up (its heading comes from here). */
   missions: ReactNode;
+  /** What the pet says in place of its greeting: the lesson about to start. */
+  reminder?: ReactNode;
   /**
    * What opens a planet when the child taps the one the rocket is parked by: undefined for a
    * planet with no screen yet. The design has no frame for this tap (noted for Ola).
@@ -113,6 +115,7 @@ export function SpaceHome({
   pet,
   count,
   missions,
+  reminder,
   openPlanet,
 }: SpaceHomeProps) {
   const { dict, locale } = useI18n();
@@ -351,12 +354,13 @@ export function SpaceHome({
         {pet ? (
           <div className="cw-home-pet">
             <img
-              src={firstVisit ? PET_SHIP_ART[pet].waving : PET_SHIP_ART[pet].quiet}
+              src={firstVisit || reminder ? PET_SHIP_ART[pet].waving : PET_SHIP_ART[pet].quiet}
               alt=""
               width={256}
               height={256}
             />
-            {firstVisit && (
+            {reminder}
+            {firstVisit && !reminder && (
               <p className="cw-home-bubble">
                 <bdi className="cw-home-bubble-body">{t.greeting.replace("{name}", childName)}</bdi>
                 <span aria-hidden="true" className="cw-home-bubble-tail" />

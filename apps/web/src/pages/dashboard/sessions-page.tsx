@@ -9,6 +9,7 @@ import {
   nextCancelClose,
   upcomingFirst,
 } from "@/features/sessions/family-sessions";
+import { openMeet } from "@/features/sessions/open-meet";
 import { SessionCard } from "@/features/sessions/session-card";
 import { fill, formatTime, isolate, shortDay } from "@/features/sessions/session-format";
 import { VideoIcon } from "@/features/sessions/session-icons";
@@ -16,28 +17,33 @@ import { useFamilySessions } from "@/features/sessions/use-family-sessions";
 import { toMinute } from "@/features/sessions/weekly-time";
 import { useI18n } from "@/i18n/locale-data";
 import { CancelSession } from "./cancel-session";
+import { SESSIONS_CARD, SessionsHeader } from "./sessions-header";
 import { useDashboard } from "./dashboard-context";
 
 // Sessions (Figma "Parent Dashboard", section 14: Overview (Upcoming), FE-09): the family's
 // one-to-one sessions, every child's together, with the way to book one and how joining works.
-// Join opens the lesson's Google Meet link (docs/contracts/lessons.md). Group sessions and their
-// seats, Past sessions and the session link notification come with their APIs: until then the
-// group sessions card is left out and the Past sessions tab is drawn as designed but unavailable.
+// Join opens the lesson's Google Meet link (docs/contracts/lessons.md). The notice that a lesson
+// starts is in the bell (lesson-notice-row.tsx). Past sessions are
+// their own page (past-sessions-page.tsx). Group sessions and their seats are not here yet.
 
 // Join unlocks 15 minutes before a lesson and locks when it ends: the page looks at the clock
 // this often, so it does without a reload.
 const CLOCK_MS = 30_000;
 
-// Card: radius/2xl, border/subtle, 24px padding (16px on phones), 16px gap, Elevation/1.
-const SESSIONS_CARD =
-  "flex flex-col gap-4 rounded-card border border-line bg-surface p-4 lg:p-6 shadow-[0_1px_3px_color-mix(in_srgb,var(--tibyan-shadow)_10%,transparent)]";
-
 export function Component() {
   const { dict, locale } = useI18n();
   const t = dict.sessions;
-  const { kids } = useDashboard();
+  const { kids, lessonNotices } = useDashboard();
   const { state, reload, cancel, join } = useFamilySessions(kids);
   const [now, setNow] = useState(() => new Date());
+  // A new notice can be the teacher's cancelling: the lessons are read again.
+  const unread = lessonNotices.inbox?.unread;
+  const knownUnread = useRef(unread);
+  useEffect(() => {
+    const before = knownUnread.current;
+    knownUnread.current = unread;
+    if (before !== undefined && unread !== undefined && unread > before) void reload(true);
+  }, [unread, reload]);
   useEffect(() => {
     const tick = () => setNow(new Date());
     const timer = window.setInterval(tick, CLOCK_MS);
@@ -92,23 +98,9 @@ export function Component() {
   async function openLesson(booking: UpcomingLesson["booking"]) {
     setJoinFailed(false);
     setJoiningId(booking.id);
-    // The tab opens in the tap itself, so the browser does not block it as a pop-up; the link goes
-    // in once the API gives it. A new tab keeps this page, and its session, where it is.
-    const tab = window.open("", "_blank");
-    const result = await join(booking);
+    const opened = await openMeet(() => join(booking));
     setJoiningId(undefined);
-    if (!result.ok) {
-      tab?.close();
-      setJoinFailed(true);
-      return;
-    }
-    if (!tab) {
-      window.open(result.data.url, "_blank", "noopener,noreferrer");
-      return;
-    }
-    // Google Meet gets no way back to this page.
-    tab.opener = null;
-    tab.location.replace(result.data.url);
+    if (!opened) setJoinFailed(true);
   }
 
   const lastCancelled = cancelled[0];
@@ -127,60 +119,25 @@ export function Component() {
   return (
     <>
       <PageTitle title={t.title} />
-      {/* Header row: the heading (H2 title, Body subtitle, 4px apart) and the main action. */}
-      <header className="flex flex-col gap-6 lg:flex-row lg:items-center">
-        <div className="flex min-w-0 flex-1 flex-col gap-1">
-          <h1 className="text-[2rem] leading-10 font-bold text-ink">{t.title}</h1>
-          <p className="leading-6 font-medium text-ink-muted">{t.subtitle}</p>
-        </div>
-        <Link
-          to={`/${locale}/dashboard/sessions/book`}
-          className={`${buttonClasses("primary", "md", true)} shrink-0 lg:w-auto`}
-        >
-          {t.bookOneToOne}
-        </Link>
-      </header>
+      <SessionsHeader tab="upcoming">
+        {/* Alert · Session cancelled (success), between the header and the tabs. The design's "View
+            receipt" link is left out: sessions have no receipt yet. */}
+        {lastCancelled && (
+          <AlertBanner tone="success" title={t.cancelDialog.doneTitle}>
+            {fill(t.cancelDialog.doneBody, {
+              teacher: isolate(teacherName(lastCancelled.booking.teacherId)),
+              child: isolate(childName(lastCancelled.booking.childId)),
+              when: fill(t.cancelDialog.doneWhen, {
+                day: shortDay(locale, lastCancelled.day),
+                time: formatTime(locale, toMinute(lastCancelled.booking.start)),
+              }),
+            })}
+          </AlertBanner>
+        )}
 
-      {/* Alert · Session cancelled (success), between the header and the tabs. The design's "View
-          receipt" link is left out: sessions have no receipt yet. */}
-      {lastCancelled && (
-        <AlertBanner tone="success" title={t.cancelDialog.doneTitle}>
-          {fill(t.cancelDialog.doneBody, {
-            teacher: isolate(teacherName(lastCancelled.booking.teacherId)),
-            child: isolate(childName(lastCancelled.booking.childId)),
-            when: fill(t.cancelDialog.doneWhen, {
-              day: shortDay(locale, lastCancelled.day),
-              time: formatTime(locale, toMinute(lastCancelled.booking.start)),
-            }),
-          })}
-        </AlertBanner>
-      )}
-
-      {/* A Join that failed (not in the design: the text is ours). */}
-      {joinFailed && <AlertBanner tone="danger">{t.joinFailed}</AlertBanner>}
-
-      {/* Tabs: Upcoming (this page) and Past sessions, which comes with its API. */}
-      <nav aria-label={t.tabsLabel} className="border-b border-line">
-        <ul className="-mb-px flex gap-2 overflow-x-auto">
-          <li>
-            <span
-              aria-current="page"
-              className="flex min-h-11 items-center border-b-3 border-primary px-4 py-3 leading-5 font-bold text-link"
-            >
-              {t.tabs.upcoming}
-            </span>
-          </li>
-          <li>
-            <button
-              type="button"
-              aria-disabled="true"
-              className="flex min-h-11 items-center rounded-t-sm border-b border-line px-4 py-3 leading-6 font-medium text-ink-muted focus-visible:outline-3 focus-visible:outline-offset-2 focus-visible:outline-focus"
-            >
-              {t.tabs.past}
-            </button>
-          </li>
-        </ul>
-      </nav>
+        {/* A Join that failed (not in the design: the text is ours). */}
+        {joinFailed && <AlertBanner tone="danger">{t.joinFailed}</AlertBanner>}
+      </SessionsHeader>
 
       <p className="sr-only" role="status">
         {announcement}

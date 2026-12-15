@@ -3,6 +3,7 @@ import { type ChildDetails } from "@/features/children/children-api";
 import { type ChildPhotos } from "@/features/children/child-photos";
 import { type useFamilyConsent } from "@/features/consent/use-family-consent";
 import { type PlanetPage } from "@/features/dashboard/dashboard-planets";
+import { type LiveLesson } from "./live-lesson";
 
 /**
  * What the dashboard frame gives its pages: the family's children (youngest first) and the one
@@ -18,6 +19,13 @@ export type DashboardContext = {
   reviewChoice: () => void;
   photos: ChildPhotos;
   openChildren: () => void;
+  /** The lessons about to start or under way, by their notice's id, at the time `now`. */
+  lessonNotices: {
+    lessons: ReadonlyMap<string, LiveLesson>;
+    now: Date;
+    /** What the last look at the inbox counted; undefined before the first one. */
+    inbox?: { unread: number } | undefined;
+  };
   menuId: string;
   /** A state of the page with its own planets in the design (undefined: the page's own). */
   setPlanets: (page: PlanetPage | undefined) => void;

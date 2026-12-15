@@ -174,6 +174,81 @@ export async function cancelLesson(
 }
 
 /**
+ * One weekly lesson that is on, from the child's list, and the family's time zone to show its
+ * instants in; "not-found" when it has ended.
+ */
+export async function readLesson(
+  token: string,
+  childId: string,
+  bookingId: string,
+): Promise<ApiResult<{ booking: Booking; familyTimeZone: string }>> {
+  const result = await apiRequest<{ bookings: Booking[]; familyTimeZone?: string }>(
+    `${childPath(childId)}/bookings`,
+    { token },
+  );
+  if (!result.ok) return result;
+  const found = result.data.bookings.find((booking) => booking.id === bookingId);
+  if (!found) return { ok: false, error: { kind: "not-found" } };
+  const booking = toBooking(found);
+  return {
+    ok: true,
+    data: { booking, familyTimeZone: result.data.familyTimeZone ?? booking.timeZone },
+  };
+}
+
+/** One session a child already had: a weekly lesson, or a group session with its subject. */
+export type PastSession = {
+  id: string;
+  kind: "weekly" | "group";
+  childId: string;
+  startsAt: string;
+  endsAt: string;
+  title: string | null;
+  subject: "quran" | "arabic" | null;
+  teacherName?: string;
+};
+
+type ApiPastSession = Pick<PastSession, "kind" | "startsAt" | "endsAt" | "title" | "subject"> & {
+  bookingId?: string;
+  groupSessionId?: string;
+  teacher: { name: string | null };
+};
+
+/**
+ * The sessions a child had in the last 28 days, newest first, and the family's time zone to show
+ * them in (GET /api/v1/children/:id/sessions/past). The teacher's note, the recording and the
+ * parent's reply of the design have no API yet.
+ */
+export async function listPastSessions(
+  token: string,
+  childId: string,
+): Promise<ApiResult<{ sessions: PastSession[]; familyTimeZone: string }>> {
+  const result = await apiRequest<{ familyTimeZone: string; sessions: ApiPastSession[] }>(
+    `${childPath(childId)}/sessions/past`,
+    { token },
+  );
+  if (!result.ok) return result;
+  return {
+    ok: true,
+    data: {
+      familyTimeZone: result.data.familyTimeZone,
+      sessions: result.data.sessions.map(
+        ({ kind, startsAt, endsAt, title, subject, teacher, ...ids }) => ({
+          id: `${ids.bookingId ?? ids.groupSessionId ?? ""}-${startsAt}`,
+          kind,
+          childId,
+          startsAt,
+          endsAt,
+          title: text(title),
+          subject,
+          ...(teacher.name ? { teacherName: teacher.name } : {}),
+        }),
+      ),
+    },
+  };
+}
+
+/**
  * The lesson's Google Meet room (POST /api/v1/children/:id/bookings/:bookingId/room), for Join. The
  * API answers 409 `room_closed` before the 15 minutes and `no_link` while the teacher has saved
  * none, and writes the join down. A link that is not a Google Meet one is refused here as well.
