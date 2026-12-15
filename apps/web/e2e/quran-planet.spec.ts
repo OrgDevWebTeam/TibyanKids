@@ -74,12 +74,13 @@ function silentWav(seconds: number): Buffer {
 
 /**
  * The family's API: Layla, her running session of Al-Ikhlas, and a checker that marks words 2 and 4
- * every time. Like the API, the session moves on after the third wrong try and sends the ayah to the
- * teacher.
+ * every time, or with `unclear`, cannot hear any recording. Like the API, the session moves on after
+ * the third wrong or unclear try and sends the ayah to the teacher.
  */
-async function mockFamily(page: Page) {
+async function mockFamily(page: Page, { unclear = false } = {}) {
   const audio = silentWav(3);
   let wrongTries = 0;
+  const unclearTries: { ayah: number }[] = [];
   await page.route("**/api/v1/**", async (route) => {
     const path = new URL(route.request().url()).pathname;
     const ok = (body: object) => route.fulfill({ json: { status: "success", ...body } });
@@ -103,6 +104,17 @@ async function mockFamily(page: Page) {
     // The recitation, and the pet's welcome with Layla's name
     if (path === AUDIO_PATH || path === `/api/v1/children/${LAYLA}/name-clip`) {
       return route.fulfill({ body: audio, headers: { "Content-Type": "audio/wav" } });
+    }
+    if (path === `/api/v1/children/${LAYLA}/recitation-attempts` && unclear) {
+      // The session counts it only when the upload names it
+      if (!route.request().postData()?.includes(SESSION_ID)) {
+        return ok({ status: "record_again", reason: "too_quiet" });
+      }
+      unclearTries.push({ ayah: 1 });
+      const counted = { ...SESSION, unclearTries: [...unclearTries] };
+      const session =
+        unclearTries.length < 3 ? counted : { ...counted, currentAyah: 2, forTeacher: [1] };
+      return route.fulfill({ json: { status: "record_again", reason: "too_quiet", session } });
     }
     if (path === `/api/v1/children/${LAYLA}/recitation-attempts`) {
       return route.fulfill({
@@ -271,6 +283,27 @@ test.describe("Quran planet", () => {
     await expect(page.getByRole("button", { name: "Next ayah" })).toBeVisible();
     await expect(page.locator(".qp-practise")).toHaveCount(0);
   });
+});
+
+test("moves on after the third unclear recording, and says before it that it is the last", async ({
+  page,
+}) => {
+  test.slow();
+  await mockFamily(page, { unclear: true });
+  await prepareDevice(page, true);
+  await openQuranPlanet(page);
+  await expect(page.getByText("Your turn!", { exact: true })).toBeVisible({ timeout: PET_TALKS });
+
+  for (const lastTry of [false, true]) {
+    await page.getByRole("button", { name: "Record the Ayah" }).click();
+    await page.getByRole("button", { name: "Stop" }).click();
+    await expect(page.getByText("We couldn't hear a clear voice.", { exact: true })).toBeVisible();
+    await expect(page.getByText("You have one more try!")).toHaveCount(lastTry ? 1 : 0);
+  }
+  await page.getByRole("button", { name: "Record the Ayah" }).click();
+  await page.getByRole("button", { name: "Stop" }).click();
+  await expect(page.getByText("That's okay!", { exact: true })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Next ayah" })).toBeVisible();
 });
 
 /** Like a browser that blocks sound until the first tap on the page. */

@@ -31,17 +31,22 @@ export type QuranSession = {
   currentAyah: number;
   /** 0 once the session is over. */
   secondsLeft: number;
-  /** Ayat the teacher will check because the checker was not sure. */
+  /** Ayat the teacher will check: the checker was not sure, or the tries ran out. */
   forTeacher: number[];
   /** Every counted recording of the session, oldest first. */
   tries: { ayah: number; decision: AiDecision }[];
+  /** Every recording the checker could not hear clearly, oldest first. They count as tries. */
+  unclearTries: { ayah: number }[];
 };
 
 /** What the checker said about one recording. */
 export type RecitationCheck =
   | { kind: "checked"; attemptId: string; decision: AiDecision; findings: AiFinding[] }
-  /** Too quiet, too short, too noisy or too long: not an attempt, record again. */
-  | { kind: "record-again"; reason: string };
+  /**
+   * Too quiet, too short, too noisy or too long: not an attempt, record again. `session` when the
+   * session counted it as a try (it may have moved on).
+   */
+  | { kind: "record-again"; reason: string; session?: QuranSession };
 
 /** The level the checker is strict at; the app sends it until the session engine decides it. */
 export type RecitationLevel = "beginner" | "intermediate" | "advanced";
@@ -63,7 +68,18 @@ const childPath = (childId: string) => `/api/v1/children/${encodeURIComponent(ch
 export function toSession(session: QuranSession): QuranSession {
   const { id, surah, ayatInSurah, status, currentAyah, secondsLeft, forTeacher } = session;
   const tries = (session.tries ?? []).map(({ ayah, decision }) => ({ ayah, decision }));
-  return { id, surah, ayatInSurah, status, currentAyah, secondsLeft, forTeacher, tries };
+  const unclearTries = (session.unclearTries ?? []).map(({ ayah }) => ({ ayah }));
+  return {
+    id,
+    surah,
+    ayatInSurah,
+    status,
+    currentAyah,
+    secondsLeft,
+    forTeacher,
+    tries,
+    unclearTries,
+  };
 }
 
 /** The 25 ayat of the prototype (GET /api/v1/quran/ayat). */
@@ -115,12 +131,14 @@ export async function getCurrentQuranSession(
 type UploadedAttempt = {
   status: string;
   reason?: string;
+  session?: QuranSession;
   attempt?: { _id: string; result: { decision: AiDecision; findings: AiFinding[] } };
 };
 
 /**
  * Uploads one recording of the ayah to be checked (POST /children/:id/recitation-attempts).
- * `clientAttemptId` is made once per recording, so sending it again is the same attempt.
+ * `clientAttemptId` is made once per recording, so sending it again is the same attempt. With
+ * `sessionId`, a recording that cannot be checked counts as a try in that session.
  */
 export async function uploadRecitation(
   token: string,
@@ -131,10 +149,12 @@ export async function uploadRecitation(
     surah: number;
     ayah: number;
     level: RecitationLevel;
+    sessionId?: string;
   },
 ): Promise<ApiResult<RecitationCheck>> {
   const form = new FormData();
   form.set("clientAttemptId", recording.clientAttemptId);
+  if (recording.sessionId) form.set("sessionId", recording.sessionId);
   form.set("surah", String(recording.surah));
   form.set("ayah", String(recording.ayah));
   form.set("level", recording.level);
@@ -152,22 +172,29 @@ export async function uploadRecitation(
   return toRecitationCheck(result);
 }
 
+/** "Record again", with the session when it counted the recording. */
+function recordAgain(reason: unknown, session: unknown): ApiResult<RecitationCheck> {
+  const counted =
+    session && typeof session === "object" ? toSession(session as QuranSession) : null;
+  return {
+    ok: true,
+    data: {
+      kind: "record-again",
+      reason: typeof reason === "string" ? reason : "",
+      ...(counted ? { session: counted } : {}),
+    },
+  };
+}
+
 /** Reads the upload's answer: checked, or record again (200 or 422 with `record_again`). */
 export function toRecitationCheck(result: ApiResult<UploadedAttempt>): ApiResult<RecitationCheck> {
   if (!result.ok) {
     const { body } = result.error;
-    if (body?.status === "record_again") {
-      return {
-        ok: true,
-        data: { kind: "record-again", reason: typeof body.reason === "string" ? body.reason : "" },
-      };
-    }
+    if (body?.status === "record_again") return recordAgain(body.reason, body.session);
     return result;
   }
-  const { status, reason, attempt } = result.data;
-  if (status === "record_again" || !attempt) {
-    return { ok: true, data: { kind: "record-again", reason: reason ?? "" } };
-  }
+  const { status, reason, attempt, session } = result.data;
+  if (status === "record_again" || !attempt) return recordAgain(reason, session);
   return {
     ok: true,
     data: {

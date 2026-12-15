@@ -37,9 +37,11 @@ export type TeacherBooking = Booking & { child?: TeacherChild };
 
 /**
  * Why a note was made: an ayah the checker was not sure about, an ayah the child moved on from after
- * three wrong tries, a sample or a session cut short.
+ * three wrong or unclear tries (with a wrong one, or every one unclear), a sample or a session cut
+ * short.
  */
-export type NoteSource = "uncertain_ayah" | "retry_limit" | "review_sample" | "incomplete_session";
+export type NoteSource =
+  "uncertain_ayah" | "retry_limit" | "unclear_audio" | "review_sample" | "incomplete_session";
 
 /** The notes with a recording the child and the parent wait on: the teacher's "Waiting" list. */
 export const WAITING_SOURCES: NoteSource[] = ["uncertain_ayah", "retry_limit"];

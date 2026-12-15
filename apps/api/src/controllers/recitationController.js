@@ -7,7 +7,8 @@
 //   4. The AI service checks the recording (src/ai/aiClient.js)
 //   5. Then one of:
 //      - unreadable audio, or a quality-gate rejection: the child records again, nothing is saved
-//        (not an attempt, VAL-014)
+//        (not an attempt, VAL-014). With a sessionId, the session counts it as an unclear try
+//        (the retry limit) and the answer carries the session
 //      - a result, or the fallback "uncertain" result when the AI failed: saved and returned.
 //        The child is never stuck because the AI is down or slow (FR-QUR-006)
 import mongoose from "mongoose";
@@ -17,6 +18,7 @@ import { invalidInput } from "../middlewares/validate.js";
 import { findMyChild } from "../utils/findMyChild.js";
 import { keepRecording } from "../utils/childRecordings.js";
 import { refreshLearnerProfile } from "../learner/learnerProfile.js";
+import { countUnclearTry } from "./quranSessionController.js";
 
 // The attempt a child already saved under this id. The id comes from the request, so it is turned
 // into text and compared as a value only, never read as a query operator.
@@ -24,6 +26,16 @@ const attemptOf = (childId, clientAttemptId) => ({
   childId,
   clientAttemptId: { $eq: String(clientAttemptId) },
 });
+
+/** The "record again" answer, with the session when it counted this unclear recording. */
+async function recordAgain(res, httpStatus, child, body, reason) {
+  const session = body.sessionId
+    ? await countUnclearTry(child._id, body.sessionId, body, reason)
+    : null;
+  return res
+    .status(httpStatus)
+    .json({ status: "record_again", reason, ...(session ? { session } : {}) });
+}
 
 // True when a saved attempt is for the same ayah and level as this upload
 function sameRecording(attempt, { surah, ayah, level }) {
@@ -69,12 +81,12 @@ export async function createRecitationAttempt(req, res) {
     audio: { buffer: file.buffer, mimeType: file.mimetype },
   });
 
-  // 5. Record again: not an attempt, nothing saved
+  // 5. Record again: not an attempt, nothing saved but the unclear try in the session
   if (outcome.kind === "record_again") {
-    return res.status(422).json({ status: "record_again", reason: outcome.code });
+    return recordAgain(res, 422, child, req.body, outcome.code);
   }
   if (outcome.result.quality !== "ok") {
-    return res.status(200).json({ status: "record_again", reason: outcome.result.quality });
+    return recordAgain(res, 200, child, req.body, outcome.result.quality);
   }
 
   if (outcome.kind === "fallback") {

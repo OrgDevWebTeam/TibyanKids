@@ -261,11 +261,13 @@ function Session({
         surah: state.session.surah,
         ayah: state.ayah,
         level,
+        // An unclear recording counts as a try in the session
+        sessionId: state.session.id,
       });
       if (!checked.ok) {
         dispatch({ type: "failed" });
       } else if (checked.data.kind === "record-again") {
-        dispatch({ type: "record-again" });
+        dispatch({ type: "record-again", session: checked.data.session });
       } else {
         const counted = await countAttempt(
           token.token,
@@ -425,7 +427,7 @@ function Session({
       say(linesFor(screen, { failed, tapToListen }), tapToListen ? undefined : listenByItself);
       return;
     }
-    say(linesFor(screen, { failed }));
+    say(linesFor(screen, { failed, lastTry }));
   }, [welcoming, screen, failed, findings, lastTry, tapToListen, say, sayWords, listenByItself]);
 
   /** The child acts: the pet stops talking, and a welcome cut short is over. */

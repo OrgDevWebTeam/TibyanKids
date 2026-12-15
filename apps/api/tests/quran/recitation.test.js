@@ -21,6 +21,7 @@ const { default: Family } = await import("../../src/Models/Family.js");
 const { default: Child } = await import("../../src/Models/Child.js");
 const { default: ConsentRecord } = await import("../../src/Models/ConsentRecord.js");
 const { default: QuranAttempt } = await import("../../src/Models/QuranAttempt.js");
+const { default: QuranSession } = await import("../../src/Models/QuranSession.js");
 const { PROTOTYPE_AYAT } = await import("../../src/validations/recitationValidation.js");
 
 let server;
@@ -80,6 +81,19 @@ async function makeChild({ family, parent }, { consent = true } = {}) {
     });
   }
   return child;
+}
+
+/** A running Quran session of Al-Fatiha for the child, on ayah 1. */
+function runningSession(child) {
+  const startedAt = new Date();
+  return QuranSession.create({
+    familyId: child.familyId,
+    childId: child._id,
+    surah: 1,
+    currentAyah: 1,
+    startedAt,
+    deadlineAt: new Date(startedAt.getTime() + 10 * 60 * 1000),
+  });
 }
 
 function upload(token, childId, fields = {}, audio = Buffer.from("fake audio")) {
@@ -236,6 +250,61 @@ describe("recitation attempts", () => {
     assert.equal(response.status, 422);
     assert.deepEqual(await response.json(), { status: "record_again", reason: "DECODE_FAILED" });
     assert.equal(await QuranAttempt.countDocuments(), 0);
+  });
+
+  it("counts an unclear recording in the running session it names", async () => {
+    const owner = await makeParent("a@test.dev");
+    const child = await makeChild(owner);
+    const session = await runningSession(child);
+    nextOutcome = { kind: "result", result: aiResult({ quality: "too_quiet" }) };
+
+    const response = await upload(owner.token, child._id, { sessionId: String(session._id) });
+
+    assert.equal(response.status, 200);
+    const body = await response.json();
+    assert.equal(body.status, "record_again");
+    assert.equal(body.session.currentAyah, 1);
+    assert.deepEqual(
+      body.session.unclearTries.map(({ ayah, reason }) => ({ ayah, reason })),
+      [{ ayah: 1, reason: "too_quiet" }],
+    );
+    assert.equal(await QuranAttempt.countDocuments(), 0);
+  });
+
+  it("moves the session on after the third unclear try, and sends the ayah to the teacher", async () => {
+    const owner = await makeParent("a@test.dev");
+    const child = await makeChild(owner);
+    const sessionId = String((await runningSession(child))._id);
+    nextOutcome = { kind: "result", result: aiResult({ quality: "too_noisy" }) };
+    await upload(owner.token, child._id, { sessionId, clientAttemptId: "u1" });
+    await upload(owner.token, child._id, { sessionId, clientAttemptId: "u2" });
+    nextOutcome = { kind: "record_again", code: "DECODE_FAILED" };
+
+    const response = await upload(owner.token, child._id, { sessionId, clientAttemptId: "u3" });
+
+    assert.equal(response.status, 422);
+    const { session } = await response.json();
+    assert.equal(session.currentAyah, 2);
+    assert.deepEqual(session.forTeacher, [1]);
+    assert.equal(session.unclearTries.length, 3);
+  });
+
+  it("counts the same unclear recording once, and none for another ayah", async () => {
+    const owner = await makeParent("a@test.dev");
+    const child = await makeChild(owner);
+    const sessionId = String((await runningSession(child))._id);
+    nextOutcome = { kind: "result", result: aiResult({ quality: "too_short" }) };
+
+    await upload(owner.token, child._id, { sessionId });
+    const again = await (await upload(owner.token, child._id, { sessionId })).json();
+    const other = await (
+      await upload(owner.token, child._id, { sessionId, clientAttemptId: "rec-2", ayah: "2" })
+    ).json();
+
+    assert.equal(again.session, undefined);
+    assert.equal(other.session, undefined);
+    assert.equal(other.status, "record_again");
+    assert.equal((await QuranSession.findById(sessionId)).unclearTries.length, 1);
   });
 
   it("does not let a parent upload for another family's child", async () => {

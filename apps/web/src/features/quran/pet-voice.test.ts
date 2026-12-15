@@ -61,6 +61,14 @@ describe("the pet's lines", () => {
     ]);
   });
 
+  it("says after an unclear recording, before the last try, that it is the last", () => {
+    expect(linesFor("record-again", { failed: false })).toEqual(["record-again"]);
+    expect(linesFor("record-again", { failed: false, lastTry: true })).toEqual([
+      "record-again",
+      "one-more-try",
+    ]);
+  });
+
   it("says before the last try that it is the last", () => {
     expect(linesFor("incorrect", { failed: false, words: [0], lastTry: true })).toEqual([
       "almost-there",

@@ -13,10 +13,10 @@ import { type QuranSession, type WordTiming } from "./quran-api";
 //      checking      "Checking your recitation…" (kept from section 16)
 //   6  correct       "Masha'Allah! That sounded right", Next ayah
 //   7  incorrect     the word to practise in yellow
-//   9  record-again  "We couldn't hear you clearly"
+//   9  record-again  "We couldn't hear you clearly": a try, like a wrong one
 //      not-sure      "…Your teacher will listen to this one", Next ayah (kept from section 16)
-//      moved-on      the third wrong try of the ayah: "That's okay! Your teacher will help us with
-//                    this ayah", Next ayah (FEEDBACK_RETRY_LIMIT_MOVE_ON; the API moved on)
+//      moved-on      the third wrong or unclear try of the ayah: "That's okay! Your teacher will help
+//                    us with this ayah", Next ayah (FEEDBACK_RETRY_LIMIT_MOVE_ON; the API moved on)
 //   10               "1 minute left": the pet's message over the screen (not a screen of its own)
 //   11 ended         the celebration
 // The recitation plays only when the API serves it; without it an ayah opens on 4. While it plays,
@@ -56,7 +56,8 @@ export type SessionAction =
   | { type: "mic-denied" }
   | { type: "record-cancelled" }
   | { type: "record-stopped" }
-  | { type: "record-again" }
+  /** `session` when the session counted the unclear recording as a try. */
+  | { type: "record-again"; session?: QuranSession }
   | {
       type: "checked";
       decision: AiDecision;
@@ -125,8 +126,13 @@ export function sessionReducer(state: SessionState, action: SessionAction): Sess
       return state.screen === "recording" ? { ...state, screen: "ayah" } : state;
     case "record-stopped":
       return state.screen === "recording" ? { ...state, screen: "checking" } : state;
-    case "record-again":
-      return state.screen === "checking" ? { ...state, screen: "record-again" } : state;
+    case "record-again": {
+      if (state.screen !== "checking") return state;
+      const session = action.session ?? state.session;
+      // The last unclear try: the session moved on, and the ayah went to the teacher
+      const gone = session.status !== "active" || session.currentAyah !== state.ayah;
+      return { ...state, screen: gone ? "moved-on" : "record-again", session };
+    }
     case "checked": {
       if (state.screen !== "checking") return state;
       // The result is shown for the ayah just recited, even though the session moved on.
@@ -171,13 +177,14 @@ export function practisedWords(findings: AiFinding[]): number[] {
   return [...new Set(indexes)].sort((a, b) => a - b).map((index) => index - 1);
 }
 
-/** Wrong tries of one ayah in a session before the child moves on: the API's RETRY_LIMIT. */
+/** Wrong and unclear tries of an ayah before the session moves on: the API's RETRY_LIMIT. */
 export const RETRY_LIMIT = 3;
 
 /** True when the child's next try of this ayah is the last before the session moves on. */
 export function lastTryNext(session: QuranSession, ayah: number): boolean {
   const wrong = session.tries.filter((t) => t.ayah === ayah && t.decision === "error").length;
-  return wrong === RETRY_LIMIT - 1;
+  const unclear = session.unclearTries.filter((t) => t.ayah === ayah).length;
+  return wrong + unclear === RETRY_LIMIT - 1;
 }
 
 /** "9:48" for 588 seconds. */

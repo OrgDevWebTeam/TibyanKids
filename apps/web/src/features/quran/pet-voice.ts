@@ -55,7 +55,7 @@ export type LineContext = {
   tapToListen?: boolean;
   /** "incorrect": the words to practise, by index from 0. */
   words?: number[];
-  /** "incorrect": the child's next try of the ayah is the last. */
+  /** "incorrect" and "record-again": the child's next try of the ayah is the last. */
   lastTry?: boolean;
 };
 
@@ -86,6 +86,8 @@ export function linesFor(screen: SessionScreen, context: LineContext): string[] 
         ...(context.words ?? []).map(wordLine),
         ...tryAgainLines(context.lastTry ?? false),
       ];
+    case "record-again":
+      return context.lastTry ? ["record-again", "one-more-try"] : ["record-again"];
     case "ended":
       return ["finished"];
     case "recording":
