@@ -18,6 +18,18 @@ type CodeState =
 type Listener = (childId: string, code: ChildLoginCode) => void;
 const listeners = new Set<Listener>();
 
+// One request at a time for a child: of two sent together, the API may keep the code of either, so
+// the QR could hold the one that no longer works.
+const asking = new Map<string, ReturnType<typeof createChildLogin>>();
+
+function askForCode(token: string, childId: string) {
+  const sent = asking.get(childId);
+  if (sent) return sent;
+  const request = createChildLogin(token, childId).finally(() => asking.delete(childId));
+  asking.set(childId, request);
+  return request;
+}
+
 /** Asks for a code while `active`, and for the next one when its hour is over. */
 export function useChildLoginCode(childId: string, active: boolean) {
   const { locale } = useI18n();
@@ -31,7 +43,7 @@ export function useChildLoginCode(childId: string, active: boolean) {
     if (session.status !== "signed-in") return;
     const request = ++latest.current;
     setState({ status: "loading" });
-    const result = await createChildLogin(session.token, childId);
+    const result = await askForCode(session.token, childId);
     if (request !== latest.current) return;
     if (!result.ok) return setState({ status: "failed" });
     for (const listener of listeners) listener(childId, result.data);

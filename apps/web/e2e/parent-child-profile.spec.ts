@@ -349,7 +349,9 @@ test("shows the sign-in QR, the same one as the pop-up", async ({ page }) => {
   await expect(drawn).toBeVisible();
   await expect(card).toContainText("This code changes regularly for security.");
   const before = await drawn.getAttribute("d");
+  // One code only: a second request would end the code the card shows.
   const made = calls.codes;
+  expect(made).toBe(1);
 
   // The pop-up makes a new code, which ends the card's: the card shows the new one too.
   await page.getByRole("button", { name: "QR code", exact: true }).click();
