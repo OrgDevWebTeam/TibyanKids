@@ -124,6 +124,15 @@ export function longDay(locale: Locale, day: CalendarDay): string {
   return `${part({ weekday: "long" })} ${part({ day: "numeric" })} ${part({ month: "long" })} ${part({ year: "numeric" })}`;
 }
 
+/** "Thursday, 3 December" ("الخميس 3 ديسمبر"), the teacher dashboard's day. */
+export function dayAndMonth(locale: Locale, day: CalendarDay): string {
+  const date = dayAsDate(day);
+  const part = (options: Intl.DateTimeFormatOptions) =>
+    formatDate(locale, date, { ...UTC, ...options });
+  const weekday = part({ weekday: "long" });
+  return `${weekday}${locale === "ar" ? "" : ","} ${part({ day: "numeric" })} ${part({ month: "long" })}`;
+}
+
 /** "Amman (GMT+3)", as the teacher's pages write a time zone: `template` places the two parts. */
 export function zoneName(locale: Locale, template: string, timeZone: string, now: Date): string {
   const city =

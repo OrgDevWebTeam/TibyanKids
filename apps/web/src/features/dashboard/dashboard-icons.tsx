@@ -430,6 +430,12 @@ export const SearchIcon = ({ className }: IconProps) => (
   </Icon>
 );
 
+export const MessageCircleIcon = ({ className }: IconProps) => (
+  <Icon className={className}>
+    <path d="M2.992 16.342a2 2 0 0 1 .094 1.167l-1.065 3.29a1 1 0 0 0 1.236 1.168l3.413-.998a2 2 0 0 1 1.099.092 10 10 0 1 0-4.777-4.719" />
+  </Icon>
+);
+
 export const InboxIcon = ({ className }: IconProps) => (
   <Icon className={className}>
     <path d="M22 12h-6l-2 3h-4l-2-3H2" />

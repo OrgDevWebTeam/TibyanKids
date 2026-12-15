@@ -55,6 +55,7 @@ import { saveLessonTopic } from "../controllers/lessonTopicController.js";
 import { teacherRoom } from "../controllers/lessonRoomController.js";
 
 import { getLevelUp, confirmLevelUp } from "../controllers/levelUpController.js";
+import { getTeacherDashboard } from "../controllers/teacherDashboardController.js";
 
 const router = Router();
 router.use(apiLimiter);
@@ -62,6 +63,9 @@ router.use(apiLimiter);
 // Teachers only. A refused request is audited by authorize. Children are reached only through an
 // active assignment (src/teaching/assignedChild.js, security gate 2).
 router.use(authenticate, authorize("teacher"));
+
+// The teacher's home: today's and this week's lessons, what waits for them and the tile numbers
+router.get("/dashboard", getTeacherDashboard);
 
 // The teacher's weekly hours (BE-08)
 router.get("/availability", getAvailability);

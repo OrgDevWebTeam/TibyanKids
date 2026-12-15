@@ -192,11 +192,12 @@ async function playVoice(req, res, thread) {
 }
 
 /**
- * GET /teacher/messages: what parents wrote, for the teacher's home. The newest message of each
- * child's parent, with how many are unread. Only the conversations the teacher can open now.
+ * What parents wrote to a teacher: the newest message of each child's parent, newest first, with
+ * how many are unread, at most `limit` of them. Only the conversations the teacher can open now.
+ * Used by GET /teacher/messages and the teacher's dashboard.
  */
-export async function listParentReplies(req, res) {
-  const assignments = await TeacherAssignment.find({ teacherId: req.user._id, status: "active" })
+export async function parentReplies(teacherId, limit = MAX_REPLIES) {
+  const assignments = await TeacherAssignment.find({ teacherId, status: "active" })
     .select("childId")
     .lean();
   const children = new Map();
@@ -207,7 +208,7 @@ export async function listParentReplies(req, res) {
   const replies = await TeacherMessage.aggregate([
     {
       $match: {
-        teacherId: req.user._id,
+        teacherId,
         childId: { $in: [...children.values()].map((child) => child._id) },
         from: "parent",
       },
@@ -222,15 +223,19 @@ export async function listParentReplies(req, res) {
     },
     { $sort: { "newest._id": -1 } },
   ]);
-  res.status(200).json({
-    status: "success",
+  return {
     unread: replies.reduce((sum, reply) => sum + reply.unread, 0),
-    replies: replies.slice(0, MAX_REPLIES).map(({ _id, newest, unread }) => ({
+    replies: replies.slice(0, limit).map(({ _id, newest, unread }) => ({
       child: teacherView(children.get(String(_id))),
       unread,
       message: view(newest),
     })),
-  });
+  };
+}
+
+/** GET /teacher/messages: what parents wrote, for the teacher's home. */
+export async function listParentReplies(req, res) {
+  res.status(200).json({ status: "success", ...(await parentReplies(req.user._id)) });
 }
 
 const on = (side, action) => async (req, res) => action(req, res, await side(req));

@@ -39,7 +39,9 @@ export type PlanetPage =
   | "sessions"
   | "quran"
   | "weekly"
-  | "weeklyPending";
+  | "weeklyPending"
+  /** The teacher's home (Teacher dashboard, 13 · Dashboard). */
+  | "teacherHome";
 
 // Where the top planet sits in every frame: on desktop about 200px down and 108px past the far edge,
 // on phones 42px down (89px in the frame, which has the phone's 47px status bar above the page) and
@@ -48,6 +50,28 @@ const DESKTOP_TOP = "-end-27 top-51 hidden size-65 lg:block";
 const PHONE_TOP = "-end-12.5 top-10.5 size-37.5 lg:hidden";
 
 const PLANETS: Record<PlanetPage, Planet[]> = {
+  // Teacher dashboard, 13 · Dashboard. Desktop: saturn at the bottom, past the far edge. Phone:
+  // lilac beside the last tile, and coral half past the far edge.
+  teacherHome: [
+    {
+      src: saturnUrl,
+      size: 200,
+      className: "-end-14 bottom-27 hidden size-50 lg:block",
+      turn: "[--spin:130s] [--turn:reverse]",
+    },
+    {
+      src: lilacUrl,
+      size: 60,
+      className: "start-58 top-[720px] size-15 lg:hidden",
+      turn: "[--spin:100s]",
+    },
+    {
+      src: coralUrl,
+      size: 80,
+      className: "-end-7 top-[690px] size-20 lg:hidden",
+      turn: "[--spin:110s] [--turn:reverse]",
+    },
+  ],
   // Section 1, Dashboard. Desktop: saturn at the top, past the far edge, and lilac at the bottom by
   // the sidebar. Phone: violet by the child's header, past the far edge (the frame's coral planet
   // lies outside the frame, so it does not show).

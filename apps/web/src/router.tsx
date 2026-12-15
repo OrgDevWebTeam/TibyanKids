@@ -197,9 +197,10 @@ export const routes: RouteObject[] = [
                 children: [
                   {
                     index: true,
-                    loader: ({ params }) => redirect(`/${params.locale}/teacher/sessions`),
+                    loader: ({ params }) => redirect(`/${params.locale}/teacher/dashboard`),
                     Component: LoadingPage,
                   },
+                  { path: "dashboard", lazy: () => import("@/pages/teacher/dashboard-page") },
                   { path: "profile", lazy: () => import("@/pages/teacher/profile-page") },
                   { path: "availability", lazy: () => import("@/pages/teacher/availability-page") },
                   { path: "sessions", lazy: () => import("@/pages/teacher/sessions-page") },
