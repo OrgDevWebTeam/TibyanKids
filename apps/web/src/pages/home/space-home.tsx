@@ -29,12 +29,14 @@ import {
   MAPS,
   type MapSize,
   fitMap,
+  loopLength,
   mainLine,
   orbitOf,
   parkPoint,
   placeOf,
   planetPoint,
   standardEasing,
+  tripEasing,
   tripMs,
   tripPath,
 } from "./journey";
@@ -53,7 +55,7 @@ import "./space-home.css";
 // and parks at the bottom point, its nose along the way (3.74s to the next planet, 0.9s more for
 // each one on the way, as the 9b prototype plays it; with reduced motion it fades there). The map
 // follows the rocket. The planet the rocket is by shows "Selected" (dashed ring, glow, filled
-// tag); Arabic and Quran grow then, as the frames draw them. The others rest as "Not started":
+// tag), from the moment the rocket reaches its orbit; Arabic and Quran grow then, as the frames draw them. The others rest as "Not started":
 // the In progress and Completed states need the planets' progress, which has no API yet. The
 // rocket's planet and the first visit's greeting are kept on this device (home-world). The XP,
 // level, bell, streak and pet meals of the frames come with their APIs.
@@ -125,6 +127,8 @@ export function SpaceHome({
   const map = useJourneyMap();
   const [home, setHome] = useState<HomePlanet>(() => homePlanet(childId));
   const [trip, setTrip] = useState<Trip>();
+  // The rocket is on the new planet's orbit: it lights up already.
+  const [orbiting, setOrbiting] = useState(false);
   const [firstVisit] = useState(() => takeFirstVisit(childId));
   const scroller = useRef<HTMLDivElement>(null);
   const rocket = useRef<HTMLImageElement>(null);
@@ -152,6 +156,7 @@ export function SpaceHome({
 
   function land(planet: HomePlanet) {
     setTrip(undefined);
+    setOrbiting(false);
     setHome(planet);
     setHomePlanet(childId, planet);
   }
@@ -178,6 +183,7 @@ export function SpaceHome({
       return;
     }
     const length = path.getTotalLength();
+    const orbitStart = length - loopLength(map, trip.to);
     const travel = tripMs(trip.from, trip.to) - SETTLE_MS;
     const margin = 120 * map.k;
     let frame = 0;
@@ -187,7 +193,8 @@ export function SpaceHome({
       begin ??= now;
       const time = now - begin;
       const progress = Math.min(1, time / travel);
-      const at = length * standardEasing(progress);
+      const at = length * tripEasing(progress);
+      if (at >= orbitStart) setOrbiting(true);
       const point = path.getPointAtLength(at);
       if (progress < 1) {
         const ahead = path.getPointAtLength(Math.min(length, at + 1));
@@ -269,7 +276,7 @@ export function SpaceHome({
             <ul aria-label={t.planetsLabel} className="contents">
               {HOME_PLANETS.map((planet, index) => {
                 const point = planetPoint(map, index);
-                const here = home === planet && !trip;
+                const here = trip ? orbiting && index === trip.to : home === planet;
                 const grows = GROWS.has(planet);
                 const ring = grows ? 192 : 156;
                 return (

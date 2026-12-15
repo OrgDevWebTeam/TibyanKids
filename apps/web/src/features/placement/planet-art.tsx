@@ -1,8 +1,8 @@
 import type { CSSProperties } from "react";
 import greenUrl from "@/assets/dashboard/planet-green.webp";
 import roseUrl from "@/assets/dashboard/planet-rose.webp";
-import saturnUrl from "@/assets/dashboard/planet-saturn.webp";
-import violetUrl from "@/assets/dashboard/planet-violet.webp";
+import yellowUrl from "@/assets/child/planet-yellow.webp";
+import violetUrl from "@/assets/dashboard/planet-blue.webp";
 import planet6Url from "@/assets/child/planet6.webp";
 
 // Figma "Child World · 6–8", component "CW/Planet group art": the Brand assets "planet Group1–5"
@@ -90,7 +90,7 @@ const ART: Record<PlanetName, Art> = {
   arabic: {
     width: 240,
     height: 272,
-    image: { src: saturnUrl, x: 0, y: 31.3 },
+    image: { src: yellowUrl, x: 0, y: 31.3 },
     glow: { x: 17.33, y: 48.64, color: "#e5a300" },
     words: {
       size: 54.92,

@@ -455,7 +455,7 @@ test("draws a bar per domain with its change from last week", async ({ page }) =
   await expect(progress.getByText("Compared with last week")).toBeVisible();
   const bars = progress.getByRole("meter");
   await expect(bars).toHaveCount(4);
-  await expect(progress.getByRole("meter", { name: "Manners" })).toHaveAttribute(
+  await expect(progress.getByRole("meter", { name: "Character" })).toHaveAttribute(
     "aria-valuenow",
     "72",
   );

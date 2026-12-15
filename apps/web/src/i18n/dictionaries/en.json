@@ -89,7 +89,7 @@
       "range": "Ages {range}",
       "changes": "What changes at this stage",
       "explorer": {
-        "name": "Little Explorer",
+        "name": "Explorer",
         "text": "Bright, playful and picture-led. Short lessons, big star rewards and plenty of encouragement for every small win.",
         "b1": "Letters and sounds through songs and games",
         "b2": "Short surahs with gentle repetition",
@@ -97,7 +97,7 @@
         "aria": "App preview for ages {range}: big planets, star rewards and a meter showing how many meals their pet has had today."
       },
       "navigator": {
-        "name": "Star Navigator",
+        "name": "Discoverer",
         "text": "More reading and more independence. Streaks, constellation maps and team challenges add a sense of strategy.",
         "b1": "Reading fluency and new vocabulary",
         "b2": "Steady memorisation with tajweed basics",
@@ -105,7 +105,7 @@
         "aria": "App preview for ages {range}: a constellation map of lessons, a daily streak and a team league table."
       },
       "captain": {
-        "name": "Space Captain",
+        "name": "Builder",
         "text": "Feels like a premium app, never babyish. A calmer design, deeper content and progress shown as goals and charts.",
         "b1": "Writing, grammar and expressive speaking",
         "b2": "Deeper understanding of meanings",
@@ -304,6 +304,28 @@
     "rotateBody": "Turn your phone sideways to play.",
     "close": "Close"
   },
+  "parentGate": {
+    "title": "Return to Dashboard",
+    "menuHint": "Grown-ups · parent password",
+    "body": "Grown-ups only. Enter the parent dashboard password to leave the child space.",
+    "label": "Parent password",
+    "placeholder": "Enter the password",
+    "hint": "The password you use to sign in to the dashboard.",
+    "wrong": {
+      "one": "That password isn’t right. {count} try left.",
+      "two": "That password isn’t right. {count} tries left.",
+      "few": "That password isn’t right. {count} tries left.",
+      "other": "That password isn’t right. {count} tries left."
+    },
+    "failed": "We couldn’t check the password. Please try again.",
+    "tooMany": "Too many tries",
+    "tryAgainIn": "For safety, try again in {time}.",
+    "unlocked": "Unlocked!",
+    "taking": "Taking you to the parent dashboard…",
+    "opening": "Opening…",
+    "cancel": "Cancel",
+    "confirm": "Confirm"
+  },
   "childLogin": {
     "qrTitle": "Sign-in QR code",
     "qrLabel": "QR code that signs {name} in on their own device",
@@ -346,17 +368,17 @@
     "complete": "Lesson complete!",
     "backToSpace": "Back to space",
     "manners": {
-      "planet": "Manners planet",
-      "plate": "Manners planet · {title}",
+      "planet": "Character planet",
+      "plate": "Character planet · {title}",
       "home": "Home",
       "progress": "Task progress",
       "hi": "Hi {name}!",
-      "letsStart": "Let’s start learning on the Manners planet!",
+      "letsStart": "Let’s start learning on the Character planet!",
       "welcomeBack": "Welcome back, {name}!",
       "stoppedAt": "You stopped at step {step}. Shall we carry on?",
       "continue": "Continue",
       "startOver": "Start over",
-      "leaveTitle": "Do you want to leave the Manners planet?",
+      "leaveTitle": "Do you want to leave the Character planet?",
       "leaveBody": "Don’t worry, {name}, I saved your progress. Come back any time!",
       "stay": "Stay here",
       "goHome": "Go home",
@@ -390,7 +412,7 @@
     "planetsLabel": "Planets",
     "planets": {
       "arabic": "Arabic",
-      "manners": "Manners",
+      "manners": "Character",
       "faith": "Faith",
       "quran": "Quran",
       "story": "Story"
@@ -452,8 +474,8 @@
       "faith": "Faith",
       "quran": "Quran",
       "arabic": "Arabic",
-      "character": "Manners",
-      "future_skills": "Stories"
+      "character": "Character",
+      "future_skills": "Future Skills"
     },
     "loop": {
       "title": "How a family task works",
@@ -1001,9 +1023,9 @@
     "subtitleHer": "How {name} is growing over time — not just what she did.",
     "subtitleHim": "How {name} is growing over time — not just what he did.",
     "domains": {
-      "character": "Manners",
+      "character": "Character",
       "arabic": "Arabic",
-      "future_skills": "Stories",
+      "future_skills": "Future Skills",
       "faith": "Faith"
     },
     "chips": {

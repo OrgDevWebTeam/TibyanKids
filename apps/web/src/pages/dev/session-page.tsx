@@ -151,7 +151,8 @@ export function Component() {
 
   function open({ token, account }: SignedInAccount) {
     setWaiting(undefined);
-    signIn(token, account);
+    // The email too, as the sign-in page keeps it: the parent gate checks the password with it.
+    signIn(token, account, undefined, `${subject.trim()}@${TEST_EMAIL_DOMAIN}`);
     // A test teacher or admin (made by docs/tools) opens their own pages.
     const home = homeOf(getSession());
     void navigate(`/${locale}/${home}`);

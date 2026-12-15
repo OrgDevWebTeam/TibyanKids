@@ -4,6 +4,7 @@ import greenUrl from "@/assets/dashboard/planet-green.webp";
 import lilacUrl from "@/assets/dashboard/planet-lilac.webp";
 import moonUrl from "@/assets/dashboard/planet-moon.webp";
 import orangeUrl from "@/assets/child/planet6.webp";
+import yellowSquareUrl from "@/assets/child/planet-yellow.webp";
 import pinkUrl from "@/assets/dashboard/planet-pink.webp";
 import roseUrl from "@/assets/dashboard/planet-rose.webp";
 import saturnUrl from "@/assets/dashboard/planet-saturn.webp";
@@ -98,8 +99,8 @@ const PLANETS: Record<PlanetPage, Planet[]> = {
     { src: blueUrl, size: 150, className: PHONE_TOP, turn: "[--spin:110s]" },
   ],
   // Section 3, Child Growth. Desktop: green (260px) by Week / Month / Year, 72px past the far edge,
-  // and saturn (340px) by the Manners card, 184px in and 16px below the frame. Phone: lilac by the
-  // child's header (the orange planet lies outside the frame).
+  // and yellow (340px, `244:6638`) by the Character card, 184px in and 16px below the frame. Phone:
+  // lilac by the child's header (the orange planet lies outside the frame).
   growth: [
     {
       src: greenUrl,
@@ -108,7 +109,7 @@ const PLANETS: Record<PlanetPage, Planet[]> = {
       turn: "[--spin:100s] [--turn:reverse]",
     },
     {
-      src: saturnUrl,
+      src: yellowSquareUrl,
       size: 340,
       className: "start-46 -bottom-4 hidden size-85 lg:block",
       turn: "[--spin:130s]",
@@ -214,11 +215,16 @@ const PLANETS: Record<PlanetPage, Planet[]> = {
     },
     { src: lilacUrl, size: 150, className: PHONE_TOP, turn: "[--spin:110s]" },
   ],
-  // Section 4, Weekly Reports: saturn on desktop (by To) and on phones (by the child's name), at the
-  // top past the far edge.
+  // Section 4, Weekly Reports, at the top past the far edge: blue on desktop by To (`245:8155`; the
+  // rose one lies outside the frame), yellow on phones by the child's name (`245:8157`).
   weekly: [
-    { src: saturnUrl, size: 260, className: DESKTOP_TOP, turn: "[--spin:130s] [--turn:reverse]" },
-    { src: saturnUrl, size: 150, className: PHONE_TOP, turn: "[--spin:130s] [--turn:reverse]" },
+    { src: blueUrl, size: 260, className: DESKTOP_TOP, turn: "[--spin:130s] [--turn:reverse]" },
+    {
+      src: yellowSquareUrl,
+      size: 150,
+      className: PHONE_TOP,
+      turn: "[--spin:130s] [--turn:reverse]",
+    },
   ],
   // Section 10, "States · Weekly report not ready" (a week without a report). Desktop: lilac at the
   // top past the far edge (`251:16990`, 260px) and orange at the bottom by the sidebar (`251:16991`,

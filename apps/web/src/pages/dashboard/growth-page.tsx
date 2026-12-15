@@ -26,9 +26,9 @@ import { type ApiResult } from "@/lib/api/client";
 import { getSession } from "@/lib/session/session-store";
 import { useSelectedChild } from "./dashboard-context";
 
-// Child Growth (FE-10, Figma "Parent Dashboard", section 3): one card per growth domain (Manners,
-// Arabic, Stories, Faith), from the Growth Map (GET /children/:id/growth). Stories is the API's
-// future_skills: the Story planet took that planet's place, and Ola renamed it (12/12). With the map's
+// Child Growth (FE-10, Figma "Parent Dashboard", section 3): one card per growth domain (Character,
+// Arabic, Future Skills, Faith), from the Growth Map (GET /children/:id/growth). The names are the
+// CRS's (FR-GRW-001), not the design's "Manners" and "Stories" (Osama, 15/12). With the map's
 // history (BE-18: the last 8 completed weeks), the "Growth history" chart draws one line per
 // domain and each card gets its weekly bars; a week without evidence is a gap or a stub, never a
 // low level (FR-GRW-001). Quran has its own tab in the design (Quran progress).

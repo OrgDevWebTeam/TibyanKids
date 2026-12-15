@@ -175,9 +175,9 @@ test.describe("Manners planet", () => {
     await openSpaceHome(page, "en");
     await openStory(page, "en", "Kindness");
 
-    await expect(page.getByText("Manners planet · Kindness")).toBeVisible();
+    await expect(page.getByText("Character planet · Kindness")).toBeVisible();
     await expect(page.getByRole("heading", { level: 1, name: "Hi Layla!" })).toBeVisible();
-    await expect(page.getByText("Let’s start learning on the Manners planet!")).toBeVisible();
+    await expect(page.getByText("Let’s start learning on the Character planet!")).toBeVisible();
     await expect(page.getByText("Story, coming up")).toBeAttached();
     // The pet says hi in the middle of the screen.
     const pet = await page.locator(".mp-cockpit > .mp-pet").boundingBox();
@@ -230,7 +230,7 @@ test.describe("Manners planet", () => {
     await expect(page.getByRole("heading", { level: 1, name: PROMPT })).toBeVisible();
 
     await page.getByRole("button", { name: "Home" }).click();
-    const leave = page.getByRole("dialog", { name: "Do you want to leave the Manners planet?" });
+    const leave = page.getByRole("dialog", { name: "Do you want to leave the Character planet?" });
     await expect(leave).toBeVisible();
     await expect(
       leave.getByText("Don’t worry, Layla, I saved your progress. Come back any time!"),
