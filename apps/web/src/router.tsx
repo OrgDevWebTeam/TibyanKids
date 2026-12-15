@@ -147,6 +147,8 @@ export const routes: RouteObject[] = [
                     path: "parent-profile",
                     lazy: () => import("@/pages/dashboard/parent-profile-page"),
                   },
+                  // Section 9: reporting a problem.
+                  { path: "report", lazy: () => import("@/pages/dashboard/report-page") },
                   { path: "privacy", lazy: () => import("@/pages/dashboard/privacy-policy-page") },
                   { path: "add-child", lazy: () => import("@/pages/dashboard/add-child-page") },
                   // FE-09, section 14: the family's sessions, and booking a one-to-one session.

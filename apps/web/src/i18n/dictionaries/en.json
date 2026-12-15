@@ -1701,6 +1701,60 @@
       }
     }
   },
+  "report": {
+    "title": "Report",
+    "type": "Problem type",
+    "typePlaceholder": "Choose a problem type",
+    "types": {
+      "technical": "Technical issue",
+      "content": "Content issue",
+      "other": "Other"
+    },
+    "problem": "Tell us what the problem is",
+    "problemPlaceholder": "Describe the problem in a few words",
+    "subject": "Subject",
+    "subjectPlaceholder": "A short title, e.g. Rude word in episode 3",
+    "description": "Description",
+    "descriptionPlaceholder": "What happened, and where? Add the page or time if you can.",
+    "privacy": "Only your role (parent) is shared with the review team. Your name is never shown.",
+    "cancel": "Cancel",
+    "send": "Send report",
+    "sending": "Loading…",
+    "missingTitle": "Some details are missing",
+    "missingBody": "Fill in the fields marked below so the right person can check it.",
+    "errors": {
+      "type": "Choose a problem type",
+      "problem": "Tell us what the problem is.",
+      "subject": "Add a subject.",
+      "description": "Describe the problem."
+    },
+    "failedTitle": "Your report wasn’t sent",
+    "failedBody": "Check your connection and try again. Nothing you typed was lost.",
+    "how": {
+      "title": "How reporting works",
+      "steps": [
+        {
+          "title": "Tell us what happened",
+          "body": "Pick the problem type and describe it in a few words."
+        },
+        {
+          "title": "It goes to our review team",
+          "body": "Tap Send report and it reaches them straight away. They read every report with care."
+        },
+        {
+          "title": "Your name stays private",
+          "body": "The team only sees that it came from a parent. Your name is never shown to anyone."
+        }
+      ],
+      "thanks": "Thank you for helping us make Tibyan the best place it can be for every family."
+    },
+    "sent": {
+      "title": "Thanks, we got your report",
+      "body": "A Review Admin will check it within 2 working days. You’ll get a notification when it’s resolved.",
+      "reference": "Reference",
+      "done": "Done"
+    }
+  },
   "admin": {
     "area": "Child World · Admin console",
     "role": "Role: Platform Admin",
