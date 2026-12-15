@@ -139,7 +139,7 @@ async function prepareDevice(page: Page, greeted: boolean) {
 }
 
 const TEXT = {
-  en: { start: "Start session", missions: "Missions", startStory: "Start" },
+  en: { start: "Start session", missions: "Tasks", startStory: "Start" },
   ar: { start: "ابدأ الجلسة", missions: "المهام", startStory: "ابدأ" },
 } as const;
 

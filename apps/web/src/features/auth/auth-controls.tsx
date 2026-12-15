@@ -7,7 +7,6 @@ import {
   EyeOffIcon,
   MailIcon,
   OkIcon,
-  UserIcon,
 } from "./icons";
 
 type AuthFieldProps = {
@@ -36,8 +35,8 @@ type AuthFieldProps = {
 };
 
 /**
- * A sign-in field from the design file: a label, an icon at the start (not for passwords, which
- * have the show/hide button at the end), and one message under it. A text field with a positive
+ * A sign-in field from the design file: a label, a mail icon at the start of an email (a password
+ * has the show/hide button at the end instead, and a name has neither), and one message under it. A text field with a positive
  * note turns green (State=Success). Email and password are always typed left to right; a name
  * follows the language it is typed in.
  */
@@ -64,7 +63,7 @@ export function AuthField({
   const isName = type === "text";
   const messageId = `${id}-msg`;
   const message = error ?? ok;
-  const LeadIcon = isName ? UserIcon : MailIcon;
+  const isEmail = type === "email";
 
   return (
     <div
@@ -74,8 +73,8 @@ export function AuthField({
       data-password-field={isPassword ? "true" : undefined}
     >
       <label htmlFor={id}>{label}</label>
-      <div className="auth-control">
-        {!isPassword && <LeadIcon className="auth-icon auth-lead" />}
+      <div className="auth-control" data-icon={isEmail ? "true" : undefined}>
+        {isEmail && <MailIcon className="auth-icon auth-lead" />}
         <input
           id={id}
           type={isPassword ? (shown ? "text" : "password") : type}
@@ -124,7 +123,7 @@ export function AuthField({
 type AuthSelectProps = {
   id: string;
   label: string;
-  /** Written after the label in regular weight, as "(Optional)" in the design. */
+  /** Written at the end of the label's line, in regular weight, as "Optional" in the design. */
   labelNote?: string;
   value: string;
   onChange: (value: string) => void;
@@ -155,7 +154,7 @@ export function AuthSelect({
     <div className="auth-field">
       <label htmlFor={id}>
         {label}
-        {labelNote && <span className="auth-label-note"> {labelNote}</span>}
+        {labelNote && <span className="auth-label-note">{labelNote}</span>}
       </label>
       <div className="auth-control" data-icon={icon ? "true" : undefined}>
         {icon}

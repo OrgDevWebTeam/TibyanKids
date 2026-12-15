@@ -8,9 +8,7 @@ import {
   ClockIcon,
   EyeIcon,
   HandIcon,
-  RotateCcwIcon,
   ShieldCheckIcon,
-  SparklesIcon,
   TargetIcon,
   UserIcon,
 } from "@/features/dashboard/dashboard-icons";
@@ -20,7 +18,8 @@ import { useI18n } from "@/i18n/locale-data";
 import { DashboardDialog } from "./dashboard-dialog";
 
 // The family's consent (Figma "tibyan v2", section 15 "Privacy and consent"): one choice for all
-// the children, asked in a pop-up on the parent's first visit and kept in the parent profile.
+// the children, asked in a pop-up on the parent's first visit. Once given, the parent cannot withdraw
+// it (team lead, 15/12).
 
 /** The policy summary's five points, each with its 20px brand icon. */
 const POINTS = [
@@ -31,14 +30,14 @@ const POINTS = [
   { key: "choice", Icon: HandIcon },
 ] as const;
 
-/** Where the privacy policy is, for links from the pop-up, the card and the policy's own pages. */
-export const policyPath = (locale: string) => `/${locale}/dashboard/privacy`;
+/** Where the privacy policy is. */
+const policyPath = (locale: string) => `/${locale}/dashboard/privacy`;
 
 /**
  * Policy summary: 12px apart, each point a brand icon, 12px, then a Label Small title over Body
- * Small text, 2px apart. Once the parent has chosen, "Your choice" says the choice can change.
+ * Small text, 2px apart.
  */
-export function ConsentPoints({ answered = false }: { answered?: boolean }) {
+function ConsentPoints() {
   const { dict } = useI18n();
   const t = dict.consent;
   return (
@@ -51,7 +50,7 @@ export function ConsentPoints({ answered = false }: { answered?: boolean }) {
               {t.points[key].title}
             </span>
             <span className="text-sm leading-[22px] font-medium text-ink-muted rtl:leading-6">
-              {answered && key === "choice" ? t.choiceAnswered : t.points[key].text}
+              {t.points[key].text}
             </span>
           </div>
         </li>
@@ -61,13 +60,13 @@ export function ConsentPoints({ answered = false }: { answered?: boolean }) {
 }
 
 /** "Read the full privacy policy": the design's Link style (bold, underlined, text/link). */
-export function PolicyLink({ fromChoice = false }: { fromChoice?: boolean }) {
+function PolicyLink() {
   const { dict, locale } = useI18n();
   return (
     <Link
       to={policyPath(locale)}
       // Opened from the first-visit pop-up, the policy has no consent bar and goes back to it.
-      state={fromChoice ? { fromChoice: true } : undefined}
+      state={{ fromChoice: true }}
       className={`-mx-1 self-start rounded-sm px-1 leading-6 font-bold text-link underline decoration-2 underline-offset-4 hover:bg-background active:bg-secondary ${FOCUS_RING}`}
     >
       {dict.consent.readPolicy}
@@ -75,27 +74,26 @@ export function PolicyLink({ fromChoice = false }: { fromChoice?: boolean }) {
   );
 }
 
-/** The shield in its 12% primary bubble: 56px in the pop-ups, 40px on the card. */
-export function ShieldBubble({ size }: { size: "dialog" | "card" }) {
+/** The shield in its 12% primary bubble, 56px. */
+function ShieldBubble() {
   return (
     <span
       aria-hidden="true"
-      className={`grid shrink-0 place-items-center rounded-full bg-primary/12 text-primary ${size === "dialog" ? "size-14" : "size-10"}`}
+      className="grid size-14 shrink-0 place-items-center rounded-full bg-primary/12 text-primary"
     >
-      <ShieldCheckIcon className={size === "dialog" ? "size-6" : "size-5"} />
+      <ShieldCheckIcon className="size-6" />
     </span>
   );
 }
 
-/** The family's choice as the card and the policy's bar show it. */
+/** The family's choice as the policy's bar shows it. */
 export type ConsentView = { accepted: true; since?: string } | { accepted: false };
 
 /**
  * Consent status: a 20px icon, 8px, then the status (Label Small) over its help (Body Small).
- * Accepted shows its date; a family that accepted without children has no date yet. Not accepted,
- * the policy's bar says it in fewer words than the card.
+ * Accepted shows its date; a family that accepted without children has no date yet.
  */
-export function ConsentStatus({ view, short = false }: { view: ConsentView; short?: boolean }) {
+export function ConsentStatus({ view }: { view: ConsentView }) {
   const { dict, locale } = useI18n();
   const t = dict.consent;
   // "2 Dec 2026" ("2 ديسمبر 2026"), day first in both languages as the design writes it.
@@ -108,12 +106,11 @@ export function ConsentStatus({ view, short = false }: { view: ConsentView; shor
           `${part(view.since, { day: "numeric" })} ${part(view.since, { month: "short" })} ${part(view.since, { year: "numeric" })}`,
         )
       : t.accepted
-    : short
-      ? t.notAccepted
-      : t.featuresOff;
-  const help = view.accepted ? t.featuresOn : short ? t.featuresOffShort : t.featuresOffHelp;
+    : t.notAccepted;
+  const help = view.accepted ? t.featuresOn : t.featuresOffShort;
   return (
-    <div className="flex min-w-0 flex-1 items-start gap-2">
+    // At least 14rem, so a button beside it goes under it rather than squeezing it.
+    <div className="flex min-w-0 flex-1 basis-56 items-start gap-2">
       {view.accepted ? (
         <CircleCheckIcon className="size-5 shrink-0 text-success" />
       ) : (
@@ -166,7 +163,7 @@ export function ChoicePopup({
 
   return (
     <DashboardDialog open={open} labelledBy={titleId} width="sm:max-w-[600px]">
-      <ShieldBubble size="dialog" />
+      <ShieldBubble />
       <div className="flex flex-col gap-1">
         <h2 id={titleId} className="text-2xl leading-8 font-bold text-ink rtl:leading-9">
           {t.popupTitle}
@@ -174,7 +171,7 @@ export function ChoicePopup({
         <p className="leading-6 font-medium text-ink-muted rtl:leading-7">{t.popupLead}</p>
       </div>
       <ConsentPoints />
-      <PolicyLink fromChoice />
+      <PolicyLink />
       {error && <AlertBanner tone="danger">{error}</AlertBanner>}
       <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
         <Button variant="secondary" onClick={onReject} disabled={saving}>
@@ -182,81 +179,6 @@ export function ChoicePopup({
         </Button>
         <Button onClick={() => void accept()} loading={saving}>
           {t.accept}
-        </Button>
-      </div>
-    </DashboardDialog>
-  );
-}
-
-const WITHDRAW_POINTS = [
-  { key: "stops", Icon: UserIcon },
-  { key: "sessions", Icon: CircleXIcon },
-  { key: "learning", Icon: SparklesIcon },
-  { key: "again", Icon: RotateCcwIcon },
-] as const;
-
-/**
- * Withdraw confirmation (row 3): what happens next, then Cancel and Withdraw consent, both
- * Secondary. The design lets the parent keep what was collected; the API deletes the children's
- * photos and recordings when consent is withdrawn, so the dialog says so instead of asking.
- */
-export function WithdrawDialog({
-  open,
-  onClose,
-  onWithdraw,
-}: {
-  open: boolean;
-  onClose: () => void;
-  onWithdraw: () => Promise<ApiResult<void>>;
-}) {
-  const { dict } = useI18n();
-  const t = dict.consent;
-  const titleId = useId();
-  const [saving, setSaving] = useState(false);
-  const [error, setError] = useState<string>();
-
-  async function withdraw() {
-    setSaving(true);
-    setError(undefined);
-    const result = await onWithdraw();
-    setSaving(false);
-    if (result.ok) return onClose();
-    setError(failureText(t, result));
-  }
-
-  return (
-    <DashboardDialog
-      open={open}
-      labelledBy={titleId}
-      width="sm:max-w-[520px]"
-      onEscape={saving ? undefined : onClose}
-    >
-      <ShieldBubble size="dialog" />
-      <div className="flex flex-col gap-1">
-        <h2 id={titleId} className="text-2xl leading-8 font-bold text-ink rtl:leading-9">
-          {t.withdrawTitle}
-        </h2>
-        <p className="leading-6 font-medium text-ink-muted rtl:leading-7">{t.withdrawLead}</p>
-      </div>
-      <ul className="flex flex-col gap-2">
-        {WITHDRAW_POINTS.map(({ key, Icon }) => (
-          <li
-            key={key}
-            className="flex items-start gap-2 leading-6 font-medium text-ink rtl:leading-7"
-          >
-            <Icon className="mt-1 size-4 shrink-0 text-primary rtl:mt-1.5" />
-            {t.withdrawPoints[key]}
-          </li>
-        ))}
-      </ul>
-      <p className="text-sm leading-5 font-bold text-ink rtl:leading-[22px]">{t.withdrawDeletes}</p>
-      {error && <AlertBanner tone="danger">{error}</AlertBanner>}
-      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-        <Button variant="secondary" onClick={onClose} disabled={saving}>
-          {t.cancel}
-        </Button>
-        <Button variant="secondary" onClick={() => void withdraw()} loading={saving}>
-          {t.withdraw}
         </Button>
       </div>
     </DashboardDialog>

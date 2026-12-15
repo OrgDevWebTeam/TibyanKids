@@ -1,9 +1,17 @@
 import { useCallback, useEffect, useState } from "react";
 import { getSession } from "@/lib/session/session-store";
-import { type FamilyMission, listMissions, observeMission, type Observation } from "./missions-api";
+import {
+  type FamilyMission,
+  listMissions,
+  observeMission,
+  type Observation,
+  type WeeklyValue,
+} from "./missions-api";
 
 export type MissionsState =
-  { status: "loading" } | { status: "failed" } | { status: "ready"; missions: FamilyMission[] };
+  | { status: "loading" }
+  | { status: "failed" }
+  | { status: "ready"; missions: FamilyMission[]; weeklyValue?: WeeklyValue };
 
 export type ObservationAnswer = {
   status: Observation;
@@ -26,7 +34,7 @@ export function useChildMissions(childId: string, savedText: string, week?: stri
     if (session.status !== "signed-in") return;
     setState({ status: "loading" });
     const result = await listMissions(session.token, childId, week);
-    setState(result.ok ? { status: "ready", missions: result.data } : { status: "failed" });
+    setState(result.ok ? { status: "ready", ...result.data } : { status: "failed" });
   }, [childId, week]);
 
   useEffect(() => {
@@ -44,7 +52,7 @@ export function useChildMissions(childId: string, savedText: string, week?: stri
       setState((current) =>
         current.status === "ready"
           ? {
-              status: "ready",
+              ...current,
               missions: current.missions.map((item) =>
                 item.id === mission.id
                   ? {

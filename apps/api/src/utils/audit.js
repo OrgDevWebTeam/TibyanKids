@@ -4,7 +4,10 @@ export const AUDIT_ACTIONS = Object.freeze([
   "consent.granted",
   "consent.withdrawn",
   "role.changed",
+  // A platform admin made an account for a teacher or a staff member
+  "user.created",
   "user.suspended",
+  "user.reactivated",
   "account.email_changed",
   "account.password_changed",
   // With the code sent by email, without the old password

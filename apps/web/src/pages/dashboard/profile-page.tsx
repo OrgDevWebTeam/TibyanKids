@@ -1,7 +1,7 @@
 import { AlertBanner, Button, buttonClasses, TextField } from "@tibyan/ui";
 import { type FormEvent, type ReactNode, useRef, useState } from "react";
 import { flushSync } from "react-dom";
-import { Link, useRevalidator } from "react-router";
+import { Link, useLocation, useRevalidator } from "react-router";
 import { PageTitle } from "@/components/page-title";
 import { childPicture } from "@/features/children/avatars";
 import { dateOfBirthRange, parseDate } from "@/features/children/child-form";
@@ -13,6 +13,7 @@ import {
   toChildForm,
   validateChildForm,
 } from "@/features/children/child-profile";
+import { childPage } from "@/features/dashboard/child-address";
 import { PhotoEditBadge } from "@/features/dashboard/child-photo-field";
 import { ArrowBackIcon, PencilIcon } from "@/features/dashboard/dashboard-icons";
 import { GenderField } from "@/features/children/gender-field";
@@ -22,13 +23,14 @@ import { useI18n } from "@/i18n/locale-data";
 import { getSession } from "@/lib/session/session-store";
 import { ChangePhoto } from "./change-photo";
 import { ChildPinCard } from "./child-pin-card";
+import { ChildQrCard } from "./child-qr-card";
 import { useDashboard, useSelectedChild } from "./dashboard-context";
 import { DeleteProfile } from "./delete-profile";
 
 // Child Profile (Figma "Parent Dashboard", section 7): the child's photo (only with the parent's
 // consent), the details, which the parent can change (PATCH /api/v1/children/:id), the nickname and
-// gender included, the child PIN (FE-06) and Delete profile (BE-13). The sign-in QR code comes with
-// its API.
+// gender included, the sign-in QR code, the child PIN (FE-06) and Remove child (BE-13). Add Child
+// opens this page on the new child with the PIN ready to be typed (Osama, 15/12).
 
 // card/radius, border/subtle and Elevation/1.
 const CARD =
@@ -48,6 +50,8 @@ function Profile({ child }: { child: ChildDetails }) {
   const revalidator = useRevalidator();
   const [editing, setEditing] = useState(false);
   const [saved, setSaved] = useState(false);
+  const { state } = useLocation();
+  const setPinFor = (state as { setPinFor?: string } | null)?.setPinFor;
   const heading = useRef<HTMLHeadingElement>(null);
   const editButton = useRef<HTMLButtonElement>(null);
 
@@ -71,7 +75,7 @@ function Profile({ child }: { child: ChildDetails }) {
     <>
       <PageTitle title={dict.screens.childProfile} />
       <Link
-        to={`/${locale}/dashboard`}
+        to={childPage(locale, "", child.id)}
         className={`-mx-1 inline-flex items-center gap-2 self-start rounded-control px-1 leading-6 font-bold text-link underline decoration-2 underline-offset-4 hover:bg-background active:bg-secondary ${FOCUS_RING}`}
       >
         <ArrowBackIcon />
@@ -80,10 +84,13 @@ function Profile({ child }: { child: ChildDetails }) {
 
       <ProfileHeader child={child} />
 
-      {/* The design's two columns: the details, and a 400px column with the child's PIN and Delete
-          profile. The sign-in QR code above them comes with its API. */}
+      {/* The design's two columns: the details, and a 400px column with the sign-in QR code, the
+          child's PIN and Remove child. */}
       <div className="grid items-start gap-6 lg:grid-cols-[minmax(0,1fr)_400px]">
-        <section aria-labelledby="profile-info" className={`flex flex-col gap-5 ${CARD}`}>
+        <section
+          aria-labelledby="profile-info"
+          className={`flex flex-col gap-5 ${CARD} ${editing ? "border-primary" : ""}`}
+        >
           <div className="flex min-h-11 items-center justify-between gap-3">
             <h2
               id="profile-info"
@@ -124,11 +131,10 @@ function Profile({ child }: { child: ChildDetails }) {
               <Detail label={p.name}>
                 <bdi>{child.name}</bdi>
               </Detail>
-              {child.nickname && (
-                <Detail label={p.nickname}>
-                  <bdi>{child.nickname}</bdi>
-                </Detail>
-              )}
+              {/* Always there: empty until the parent adds one (Osama, 15/12). */}
+              <Detail label={p.nickname}>
+                <bdi>{child.nickname}</bdi>
+              </Detail>
               <Detail label={p.dateOfBirth}>
                 {born ? formatDate(locale, born, { dateStyle: "long", timeZone: "UTC" }) : ""}
               </Detail>
@@ -139,9 +145,11 @@ function Profile({ child }: { child: ChildDetails }) {
           )}
         </section>
         <div className="flex flex-col gap-6">
+          <ChildQrCard child={child} />
           <ChildPinCard
             childId={child.id}
             hasPin={child.hasPin}
+            startEditing={setPinFor === child.id}
             onSaved={() => void revalidator.revalidate()}
           />
           <DeleteProfile child={child} />
@@ -153,8 +161,8 @@ function Profile({ child }: { child: ChildDetails }) {
 
 /**
  * Profile header: the 80px picture (the photo, else the avatar, else the initial) with its edit
- * badge, the name, "Add photo" and the way into the child's interface. Changing it needs the
- * parent's consent, so without it the picture only shows.
+ * badge, the nickname (the name when there is none) and the way into the child's interface. Changing
+ * the picture needs the parent's consent, so without it the picture only shows.
  */
 function ProfileHeader({ child }: { child: ChildDetails }) {
   const { dict, locale } = useI18n();
@@ -180,20 +188,9 @@ function ProfileHeader({ child }: { child: ChildDetails }) {
       ) : (
         avatar
       )}
-      <div className="flex min-w-0 flex-1 basis-40 flex-col items-start gap-1">
-        <h1 className="max-w-full truncate text-[2rem] leading-10 font-bold text-ink">
-          <bdi>{child.name}</bdi>
-        </h1>
-        {child.status === "active" && (
-          <button
-            type="button"
-            onClick={() => setChanging(true)}
-            className={`-mx-1 rounded-sm px-1 leading-6 font-bold text-link underline decoration-2 underline-offset-4 hover:bg-background active:bg-secondary ${FOCUS_RING}`}
-          >
-            {changeText}
-          </button>
-        )}
-      </div>
+      <h1 className="min-w-0 flex-1 basis-40 truncate text-[2rem] leading-10 font-bold text-ink max-sm:basis-full">
+        <bdi>{child.nickname || child.name}</bdi>
+      </h1>
       <Link
         to={`/${locale}/child-pin`}
         state={{ childId: child.id }}
@@ -211,7 +208,7 @@ function Detail({ label, children }: { label: string; children: ReactNode }) {
   return (
     <div className="flex flex-col gap-1 py-4">
       <dt className="text-caption text-ink-muted">{label}</dt>
-      <dd className="leading-6 font-bold text-ink">{children}</dd>
+      <dd className="min-h-6 leading-6 font-bold text-ink">{children}</dd>
     </div>
   );
 }
@@ -272,7 +269,7 @@ function ProfileForm({ child, onDone }: FormProps) {
       <TextField
         id="profile-name"
         label={p.name}
-        required
+        aria-required="true"
         autoComplete="off"
         value={values.name}
         error={errorText("name")}
@@ -291,7 +288,7 @@ function ProfileForm({ child, onDone }: FormProps) {
         label={p.dateOfBirth}
         type="date"
         dir="ltr"
-        required
+        aria-required="true"
         min={range.min}
         max={range.max}
         value={values.dateOfBirth}

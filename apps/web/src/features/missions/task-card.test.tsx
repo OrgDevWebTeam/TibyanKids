@@ -26,7 +26,9 @@ describe("TaskCard", () => {
       expect(markup).toContain(`value="${value}"`);
     }
     expect(markup).toContain(t.confirm);
-    expect(markup).toContain("About 10 min");
+    // No time chip: the design shows the title and the status only (Osama, 14/12).
+    expect(markup).not.toContain("10 min");
+    expect(markup).toContain(t.status.pending);
   });
 
   it("shows a done task's answer and note, without a confirm button", () => {

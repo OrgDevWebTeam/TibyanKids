@@ -43,6 +43,9 @@ const userSchema = new mongoose.Schema(
     passwordResetAttempts: { type: Number, min: 0, select: false },
     passwordResetSentAt: { type: [Date], default: undefined, select: false },
 
+    // Set while a staff account made by an admin waits for its first password, then removed
+    invitedAt: { type: Date, select: false },
+
     // When the password was last changed. null = never, since sign-up.
     passwordChangedAt: { type: Date, default: null },
 
@@ -78,6 +81,7 @@ const userSchema = new mongoose.Schema(
         delete ret.passwordResetExpiresAt;
         delete ret.passwordResetAttempts;
         delete ret.passwordResetSentAt;
+        delete ret.invitedAt;
         delete ret.tokenVersion;
         delete ret.__v;
         return ret;

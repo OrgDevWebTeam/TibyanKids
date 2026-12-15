@@ -3,6 +3,7 @@ import { LoadFailed } from "@/components/load-failed";
 import { PageTitle } from "@/components/page-title";
 import { ChildPinScreen } from "./child-pin-screen";
 import { listChildren, type ChildProfile } from "@/features/children/children-api";
+import { childPage } from "@/features/dashboard/child-address";
 import { useI18n } from "@/i18n/locale-data";
 import { type ApiResult } from "@/lib/api/client";
 import { clearActiveChild, getSession, setActiveChild } from "@/lib/session/session-store";
@@ -53,7 +54,11 @@ export function Component() {
   return (
     <>
       <PageTitle title={dict.screens.childPin} />
-      <ChildPinScreen child={child} homePath={dashboard} onAccepted={() => open(child)} />
+      <ChildPinScreen
+        child={child}
+        homePath={childPage(locale, "", child.id)}
+        onAccepted={() => open(child)}
+      />
     </>
   );
 }

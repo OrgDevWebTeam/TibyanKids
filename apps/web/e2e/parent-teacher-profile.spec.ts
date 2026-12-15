@@ -93,7 +93,8 @@ async function openAbout(page: Page, locale: "en" | "ar" = "en") {
   await page
     .getByRole("button", { name: locale === "en" ? "Start session" : "ابدأ الجلسة" })
     .click();
-  await page.waitForURL(/\/(en|ar)\/dashboard/);
+  // The home names the chosen child in the address first; then the test can move on.
+  await page.waitForURL(/\/(en|ar)\/dashboard\?child=/);
   await page.evaluate((path) => {
     history.pushState({}, "", path);
     dispatchEvent(new PopStateEvent("popstate"));

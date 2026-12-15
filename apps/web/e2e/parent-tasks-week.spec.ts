@@ -34,7 +34,17 @@ const THIS_WEEK = [
   mission("a3", "Thank someone who helped you", "2026-11-24T06:00:00.000Z", true),
   mission("a2", "Water the plants together", "2026-11-23T11:00:00.000Z", true),
   mission("a1", "Say good morning to the family", "2026-11-23T06:00:00.000Z", true),
+  // Last Saturday's, still open: behind "1 more from Saturday" under Pending observations.
+  mission("a0", "Read a short story together", "2026-11-21T11:00:00.000Z", false),
 ];
+
+// This week's value (#178), sent with this week's missions only.
+const WEEKLY_VALUE = {
+  week: "2026-11-23",
+  name: { en: "Generosity", ar: "الكرم" },
+  totalTasks: 5,
+  completedTasks: 3,
+};
 
 const LAST_WEEK = [
   mission("b2", "Tidy the toys after playing", "2026-11-18T11:00:00.000Z", false),
@@ -81,7 +91,10 @@ async function mockParent(page: Page) {
       let tasks: unknown[] = [];
       if (week === null) tasks = THIS_WEEK;
       else if (week === "2026-11-16") tasks = LAST_WEEK;
-      return route.fulfill({ json: { status: "success", count: tasks.length, tasks } });
+      const weeklyValue = week === null ? WEEKLY_VALUE : null;
+      return route.fulfill({
+        json: { status: "success", count: tasks.length, tasks, weeklyValue },
+      });
     }
     return route.fulfill({ status: 404, json: { message: "Not found" } });
   });
@@ -99,9 +112,13 @@ async function openTasks(page: Page, locale: "en" | "ar" = "en") {
   await page.goto(`/${locale}/dev/session`);
   await page.getByRole("textbox").fill("e2e-parent");
   await page.getByRole("button", { name: TEXT[locale].start }).click();
-  await expect(page).toHaveURL(new RegExp(`/${locale}/dashboard$`), { timeout: 20000 });
+  await expect(page).toHaveURL(new RegExp(`/${locale}/dashboard\\?child=${LAYLA}$`), {
+    timeout: 20000,
+  });
   await page.getByRole("link", { name: TEXT[locale].tab }).click();
-  await expect(page).toHaveURL(new RegExp(`/${locale}/dashboard/tasks$`), { timeout: 20000 });
+  await expect(page).toHaveURL(new RegExp(`/${locale}/dashboard/tasks\\?child=${LAYLA}$`), {
+    timeout: 20000,
+  });
 }
 
 test("shows this week's days, goes back a week at a time and stops at this week", async ({
@@ -164,4 +181,43 @@ test("names the week in Arabic", async ({ page }) => {
   await expect(main.getByRole("region", { name: "هذا الأسبوع" })).toBeVisible();
   await main.getByRole("button", { name: "الأسبوع السابق" }).click();
   await expect(label).toHaveText("الأسبوع 47 · 16–22 نوفمبر");
+});
+
+test("shows this week's value, today's progress and the latest pending day, the rest on request", async ({
+  page,
+}) => {
+  await mockParent(page);
+  await openTasks(page);
+
+  const main = page.getByRole("main");
+  const value = main.getByRole("region", { name: "This week's value: Generosity" });
+  await expect(value).toContainText("3 of 5 generosity tasks");
+  await expect(main.getByText("1 of 2 tasks done today")).toBeVisible();
+  await expect(main.getByRole("heading", { name: "Today's tasks" })).toBeVisible();
+  // No time chip on the cards (Osama, 14/12).
+  await expect(main.getByText("10 min")).toHaveCount(0);
+
+  const pending = main.getByRole("region", { name: "Pending observations" });
+  await expect(pending).toContainText("From yesterday — still counts toward growth");
+  await expect(pending.getByText("Help set the table for dinner")).toBeVisible();
+  await expect(pending.getByText("Read a short story together")).toHaveCount(0);
+  await pending.getByRole("button", { name: "1 more from Saturday" }).click();
+  await expect(pending.getByText("Read a short story together")).toBeVisible();
+  await expect(pending.getByRole("button", { name: "1 more from Saturday" })).toHaveCount(0);
+
+  // The value is this week's only (Osama, 14/12).
+  await main.getByRole("button", { name: "Previous week" }).click();
+  await expect(main.getByText("Help carry the shopping bags")).toBeVisible();
+  await expect(main.getByRole("region", { name: /This week's value/ })).toHaveCount(0);
+});
+
+test("reads today's progress and the value in Arabic", async ({ page }) => {
+  await mockParent(page);
+  await openTasks(page, "ar");
+
+  const main = page.getByRole("main");
+  await expect(main.getByText("تمّت مهمة من مهمتين اليوم")).toBeVisible();
+  const value = main.getByRole("region", { name: "قيمة الأسبوع: الكرم" });
+  await expect(value).toContainText("3 من 5 مهام للكرم");
+  await expect(main.getByRole("button", { name: "ملاحظة أخرى من السبت" })).toBeVisible();
 });

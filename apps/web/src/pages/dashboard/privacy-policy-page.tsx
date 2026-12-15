@@ -1,11 +1,11 @@
 import { Button } from "@tibyan/ui";
-import { Fragment, useState } from "react";
+import { Fragment } from "react";
 import { Link, useLocation, useNavigate } from "react-router";
 import { PageTitle } from "@/components/page-title";
 import { ArrowBackIcon } from "@/features/dashboard/dashboard-icons";
 import { FOCUS_RING } from "@/features/dashboard/parent-frame";
 import { useI18n } from "@/i18n/locale-data";
-import { ConsentStatus, type ConsentView, WithdrawDialog } from "./consent-parts";
+import { ConsentStatus, type ConsentView } from "./consent-parts";
 import { useDashboard } from "./dashboard-context";
 
 // The privacy policy (Figma "tibyan v2", section 15, "Privacy Policy" frames): a reading page
@@ -78,17 +78,17 @@ export function Component() {
 
 /**
  * Consent bar: fixed at the bottom, the surface, 16px by 32px, a subtle border above, with the
- * family's status and its one action, 24px apart in an 880px row. Withdrawing asks first;
- * accepting opens the pop-up on the parent profile, as from "Review and accept".
+ * family's status, 24px apart from Accept in an 880px row. Accepting opens the pop-up on the parent
+ * profile. Accepted, there is nothing to press: a parent cannot withdraw (team lead, 15/12).
  */
 function ConsentBar() {
   const { dict, locale } = useI18n();
   const t = dict.consent;
   const navigate = useNavigate();
   const { consent, reviewChoice } = useDashboard();
-  const [withdrawing, setWithdrawing] = useState(false);
   const { state } = consent;
-  if (state.status !== "ready" || state.choice.state === "unanswered") return null;
+  // Not answered yet counts as not accepted (the pop-up opens by itself only for a new account).
+  if (state.status !== "ready") return null;
 
   const view: ConsentView =
     state.choice.state === "accepted"
@@ -103,20 +103,9 @@ function ConsentBar() {
   return (
     <div className="sticky bottom-0 z-20 mt-auto border-t border-line bg-surface px-4 py-4 lg:px-8">
       <div className="mx-auto flex max-w-[880px] flex-wrap items-center gap-x-6 gap-y-4">
-        <ConsentStatus view={view} short />
-        {view.accepted ? (
-          <Button variant="secondary" onClick={() => setWithdrawing(true)}>
-            {t.withdraw}
-          </Button>
-        ) : (
-          <Button onClick={review}>{t.accept}</Button>
-        )}
+        <ConsentStatus view={view} />
+        {!view.accepted && <Button onClick={review}>{t.accept}</Button>}
       </div>
-      <WithdrawDialog
-        open={withdrawing}
-        onClose={() => setWithdrawing(false)}
-        onWithdraw={consent.withdraw}
-      />
     </div>
   );
 }

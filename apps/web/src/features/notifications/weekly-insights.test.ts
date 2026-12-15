@@ -85,6 +85,33 @@ describe("getWeeklyInsight", () => {
     ]);
   });
 
+  it("keeps a reinforcement's detail line only when it is there in both languages", async () => {
+    answer({
+      status: "success",
+      insight: {
+        id: "w6",
+        from: "2026-11-23",
+        to: "2026-11-29",
+        evidenceStatus: "sufficient",
+        progress: [],
+        consistency: [],
+        reinforcement: [
+          { en: "One", ar: "واحد", detail: { en: "4 of 10 words", ar: "4 من 10 كلمات" } },
+          { en: "Two", ar: "اثنان", detail: { en: "Only English" } },
+          { en: "Three", ar: "ثلاثة" },
+        ],
+        recommendedActions: [],
+        message: null,
+      },
+    });
+    const result = await getWeeklyInsight("t", "c");
+    expect(result.ok && result.data?.reinforcement).toEqual([
+      { en: "One", ar: "واحد", detail: { en: "4 of 10 words", ar: "4 من 10 كلمات" } },
+      { en: "Two", ar: "اثنان", detail: null },
+      { en: "Three", ar: "ثلاثة", detail: null },
+    ]);
+  });
+
   it("gives no minutes a day for a week without learning", async () => {
     answer({
       status: "success",

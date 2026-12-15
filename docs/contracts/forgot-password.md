@@ -38,5 +38,6 @@ printed in the API's console instead.
 ## Decisions
 
 1. **A code, not a link,** like the email verification, so both screens look the same.
-2. **Staff accounts cannot reset by email.** Whoever controls a staff mailbox would control the
-   platform, and staff have no second step at login yet (SEC-012).
+2. **Staff accounts cannot reset by email,** except for their first password, after an admin made the
+   account (`admin-users.md`). Whoever controls a staff mailbox would control the platform, and staff
+   have no second step at login yet (SEC-012).
