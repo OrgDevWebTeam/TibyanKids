@@ -1,9 +1,12 @@
 import { Button } from "@tibyan/ui";
 import { type ReactNode, useEffect, useId, useRef, useState } from "react";
 import { useNavigate } from "react-router";
+import { childPicture } from "@/features/children/avatars";
+import { useChildPhotos } from "@/features/children/child-photos";
 import { CloseIcon, LockIcon, LogOutIcon } from "@/features/dashboard/dashboard-icons";
 import { useI18n } from "@/i18n/locale-data";
 import { type ActiveChild, clearActiveChild, getSession } from "@/lib/session/session-store";
+import { type ChildSummary } from "./child-summary";
 import { type ChildPinState } from "./child-pin-page";
 import { ParentGateDialog } from "./parent-gate-dialog";
 
@@ -16,6 +19,11 @@ export const FOCUS_RING =
 
 /** How long the goodbye shows before the child's PIN screen opens. */
 const GOODBYE_MS = 2000;
+
+/** "Level 3": in Arabic the design writes the number as a word, which the dictionary has up to 10. */
+function levelText(level: number, words: Record<string, string>, other: string): string {
+  return words[String(level)] ?? other.replace("{n}", String(level));
+}
 
 /** The text with the child's name in its `{name}` slot; bdi keeps the name's own direction. */
 function withName(text: string, name: string): ReactNode {
@@ -35,13 +43,16 @@ function withName(text: string, name: string): ReactNode {
  * with Log Out, which asks first, says "See you soon" for two seconds and goes to the child's PIN
  * screen. The parent stays signed in, as the PIN is theirs to keep. Above it, "Return to Dashboard"
  * (Figma "Parent Dashboard", section 16) asks for the parent's password first. A child signed in
- * with a QR has no parent on this device, so no way to a dashboard. The level under the name and
- * the live session notification come with their APIs.
+ * with a QR has no parent on this device, so no way to a dashboard. The level
+ * under the name shows when the API gave it.
  */
-export function ChildMenu({ child }: { child: ActiveChild }) {
+export function ChildMenu({ child, summary }: { child: ActiveChild; summary: ChildSummary }) {
   const { dict, locale } = useI18n();
   const t = dict.childMode;
   const navigate = useNavigate();
+  const { details, rewards } = summary;
+  const photos = useChildPhotos(details ? [details] : []);
+  const picture = childPicture(photos.urls.get(child.id), details?.avatarId);
   const [open, setOpen] = useState(false);
   const [leaving, setLeaving] = useState(false);
   const [gate, setGate] = useState(false);
@@ -134,13 +145,24 @@ export function ChildMenu({ child }: { child: ActiveChild }) {
         >
           <span
             aria-hidden="true"
-            className="grid size-8 place-items-center rounded-full bg-[#2a1f5c] font-extrabold tablet:size-[38px] tablet:rounded-2xl desktop:size-11"
+            className="grid size-8 shrink-0 place-items-center overflow-hidden rounded-full bg-[#2a1f5c] font-extrabold tablet:size-[38px] desktop:size-11"
           >
-            {child.displayName.trim().charAt(0)}
+            {picture ? (
+              <img src={picture} alt="" className="size-full object-cover" />
+            ) : (
+              child.displayName.trim().charAt(0)
+            )}
           </span>
-          <bdi className="text-[15px] leading-5 font-bold tablet:text-lg tablet:leading-6">
-            {child.displayName}
-          </bdi>
+          <span className="flex flex-col items-start">
+            <bdi className="text-[15px] leading-5 font-bold tablet:text-lg tablet:leading-6">
+              {child.displayName}
+            </bdi>
+            {rewards && (
+              <span className="text-[13px] leading-[18px] font-bold text-[#a99bdb] tablet:text-sm tablet:leading-5">
+                {levelText(rewards.level, t.levels, t.level)}
+              </span>
+            )}
+          </span>
         </span>
       </button>
 

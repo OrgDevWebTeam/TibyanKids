@@ -2,19 +2,15 @@ import {
   type CSSProperties,
   type ReactNode,
   useEffect,
-  useId,
   useLayoutEffect,
   useRef,
   useState,
   useSyncExternalStore,
 } from "react";
 import rocketUrl from "@/assets/home/rocket.webp";
-import satelliteUrl from "@/assets/home/satellite.webp";
-import { CloseIcon, ListChecksIcon } from "@/features/dashboard/dashboard-icons";
-import { PET_SHIP_ART, type Pet } from "@/features/pet/pet-choice";
+import { type Pet } from "@/features/pet/pet-choice";
 import { PlanetArt } from "@/features/placement/planet-art";
 import "@/features/placement/welcome.css";
-import { plural } from "@/i18n/format";
 import { useI18n } from "@/i18n/locale-data";
 import {
   HOME_PLANETS,
@@ -22,8 +18,8 @@ import {
   PLANET_COLOR,
   homePlanet,
   setHomePlanet,
-  takeFirstVisit,
 } from "./home-world";
+import { HomeBottom, HomeSky, MissionsPopup } from "./home-parts";
 import {
   FRAME_HEIGHT,
   MAPS,
@@ -42,7 +38,7 @@ import {
 } from "./journey";
 import "./space-home.css";
 
-// The Space home (Figma "Child World · 6–8", sections "9· Space home · Journey map" and "9b· …
+// The Space home of ages 6–8 (Figma "Child World · 6–8", sections "9· Space home · Journey map" and "9b· …
 // tap a planet → rocket travels on the main line, orbits once, parks"), in Phone landscape
 // (844×390), Tablet (1024×768) and Desktop (1440×1024), English and Arabic: the five planets on a
 // map that scrolls sideways (journey.ts), each with its dashed orbit line, the main journey line
@@ -57,8 +53,8 @@ import "./space-home.css";
 // follows the rocket. The planet the rocket is by shows "Selected" (dashed ring, glow, filled
 // tag), from the moment the rocket reaches its orbit; Arabic and Quran grow then, as the frames draw them. The others rest as "Not started":
 // the In progress and Completed states need the planets' progress, which has no API yet. The
-// rocket's planet and the first visit's greeting are kept on this device (home-world). The XP,
-// level, bell, streak and pet meals of the frames come with their APIs.
+// rocket's planet and the first visit's greeting are kept on this device (home-world). The pet meals
+// of the frames come with their API.
 
 /** The planets the frames draw bigger when the rocket is there (153.6px instead of 124.8). */
 const GROWS: ReadonlySet<HomePlanet> = new Set(["arabic", "quran"]);
@@ -96,6 +92,8 @@ type SpaceHomeProps = {
   childId: string;
   childName: string;
   pet?: Pet;
+  /** Days in a row; missing when the API did not say. */
+  streak?: number;
   /** How many missions today has (the missions button's count). */
   count: number;
   /** Today's missions, the body of the missions pop-up (its heading comes from here). */
@@ -115,6 +113,7 @@ export function SpaceHome({
   childId,
   childName,
   pet,
+  streak,
   count,
   missions,
   reminder,
@@ -129,7 +128,6 @@ export function SpaceHome({
   const [trip, setTrip] = useState<Trip>();
   // The rocket is on the new planet's orbit: it lights up already.
   const [orbiting, setOrbiting] = useState(false);
-  const [firstVisit] = useState(() => takeFirstVisit(childId));
   const scroller = useRef<HTMLDivElement>(null);
   const rocket = useRef<HTMLImageElement>(null);
   const route = useRef<SVGPathElement>(null);
@@ -226,8 +224,7 @@ export function SpaceHome({
   return (
     <main className="absolute inset-0">
       <h1 className="sr-only">{dict.screens.today}</h1>
-      <div aria-hidden="true" className="cw-home-glow" />
-      <img src={satelliteUrl} alt="" className="cw-home-satellite" />
+      <HomeSky />
       <div
         ref={scroller}
         className="cw-journey"
@@ -357,123 +354,19 @@ export function SpaceHome({
         </div>
       </div>
 
-      <div className="cw-home-bottom">
-        {pet ? (
-          <div className="cw-home-pet">
-            <img
-              src={firstVisit || reminder ? PET_SHIP_ART[pet].waving : PET_SHIP_ART[pet].quiet}
-              alt=""
-              width={256}
-              height={256}
-            />
-            {reminder}
-            {firstVisit && !reminder && (
-              <p className="cw-home-bubble">
-                <bdi className="cw-home-bubble-body">{t.greeting.replace("{name}", childName)}</bdi>
-                <span aria-hidden="true" className="cw-home-bubble-tail" />
-              </p>
-            )}
-          </div>
-        ) : (
-          <span />
-        )}
-        <MissionsButton count={count} onOpen={() => popup.current?.showModal()} />
-      </div>
+      <HomeBottom
+        childId={childId}
+        childName={childName}
+        pet={pet}
+        streak={streak}
+        count={count}
+        reminder={reminder}
+        onMissions={() => popup.current?.showModal()}
+      />
 
       <MissionsPopup ref={popup} count={count}>
         {missions}
       </MissionsPopup>
     </main>
-  );
-}
-
-const GLASS =
-  "border border-[rgb(255_255_255/0.16)] bg-[rgb(255_255_255/0.03)] backdrop-blur-md text-[#f3f0ff]";
-const FOCUS_RING =
-  "focus-visible:outline-3 focus-visible:outline-offset-2 focus-visible:outline-focus";
-
-/**
- * "Missions": a glass pill (56 / 52 / 40px, in a 44px tap target on phones) with list-checks,
- * the word and the count on coral.
- */
-function MissionsButton({ count, onOpen }: { count: number; onOpen: () => void }) {
-  const { dict } = useI18n();
-  const t = dict.spaceHome;
-  return (
-    <button
-      type="button"
-      onClick={onOpen}
-      className={`grid h-11 place-items-center rounded-full tablet:h-[52px] desktop:h-14 ${FOCUS_RING}`}
-    >
-      <span
-        className={`flex h-10 items-center gap-1.5 rounded-full ps-2.5 pe-3.5 text-[15px] leading-[22px] font-bold tablet:h-[52px] tablet:gap-2.5 tablet:ps-3.5 tablet:pe-[18px] tablet:text-base desktop:h-14 ${GLASS}`}
-      >
-        <ListChecksIcon className="size-5 shrink-0 rtl:-scale-x-100 tablet:size-6" />
-        {t.missions}
-        <span className="rounded-full bg-[#ff7a59] px-2 text-[13px] leading-[18px] text-[#1a0d05] tablet:px-2.5 tablet:py-0.5 tablet:text-sm tablet:leading-5">
-          {count}
-        </span>
-      </span>
-    </button>
-  );
-}
-
-type MissionsPopupProps = {
-  ref: React.Ref<HTMLDialogElement>;
-  count: number;
-  children: ReactNode;
-};
-
-/**
- * "Today's missions" (Figma section "6 · Mission flow", step 1, "Mission pop-up · centred
- * modal"), opened from the missions button: Glass/Child · Surface in the middle of the screen over
- * the scrim (#08051A at 60%), 404 / 420 / 480px wide, fading and scaling in (0.96 → 1, 240ms). The
- * title, how many missions there are, ✕, and the day's missions. Closed by ✕, Escape or a tap on
- * the scrim.
- */
-function MissionsPopup({ ref, count, children }: MissionsPopupProps) {
-  const { dict, locale } = useI18n();
-  const t = dict.today;
-  const titleId = useId();
-  return (
-    // A tap on the scrim lands on the dialog itself, outside its content.
-    // eslint-disable-next-line jsx-a11y/click-events-have-key-events, jsx-a11y/no-noninteractive-element-interactions
-    <dialog
-      ref={ref}
-      aria-labelledby={titleId}
-      onClick={(event) => {
-        if (event.target === event.currentTarget) event.currentTarget.close();
-      }}
-      className="cw-home-popup m-auto max-h-[calc(100dvh-16px)] w-[min(404px,calc(100%-32px))] flex-col gap-3 overflow-y-auto rounded-[32px] border border-[rgb(255_255_255/0.16)] bg-[rgb(30_22_69/0.96)] p-5 text-[#f3f0ff] backdrop-blur-xl backdrop:bg-[rgb(8_5_26/0.6)] open:flex tablet:w-[420px] tablet:gap-4 tablet:rounded-[36px] tablet:p-7 desktop:w-[480px]"
-    >
-      <div className="flex items-center justify-between gap-2">
-        <div className="min-w-0">
-          <h2
-            id={titleId}
-            className={`text-lg font-bold tablet:text-[32px] ${
-              locale === "ar" ? "leading-7 tablet:leading-12" : "leading-6 tablet:leading-10"
-            }`}
-          >
-            {t.missionsTitle}
-          </h2>
-          <p
-            className={`text-[13px] font-medium text-[#a99bdb] tablet:text-base ${
-              locale === "ar" ? "leading-5 tablet:leading-7" : "leading-[18px] tablet:leading-6"
-            }`}
-          >
-            {count === 0 ? t.emptyTitle : plural(locale, count, t.missionCount)}
-          </p>
-        </div>
-        <button
-          type="button"
-          aria-label={dict.childMode.close}
-          onClick={(event) => event.currentTarget.closest("dialog")?.close()}
-          className={`grid size-11 shrink-0 place-items-center rounded-full tablet:size-[52px] ${GLASS} ${FOCUS_RING}`}
-        >
-          <CloseIcon className="size-[22px] tablet:size-6" />
-        </button>
-      </div>
-      {children}
-    </dialog>
   );
 }

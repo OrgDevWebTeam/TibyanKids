@@ -294,6 +294,19 @@
   "childMode": {
     "exit": "Exit child mode",
     "menu": "{name}’s menu",
+    "level": "Level {n}",
+    "levels": {
+      "1": "Level 1",
+      "2": "Level 2",
+      "3": "Level 3",
+      "4": "Level 4",
+      "5": "Level 5",
+      "6": "Level 6",
+      "7": "Level 7",
+      "8": "Level 8",
+      "9": "Level 9",
+      "10": "Level 10"
+    },
     "logOut": "Log Out",
     "logOutTitle": "Are you sure you want to log out?",
     "logOutBody": "You’ll need your PIN to come back in. See you soon, {name}!",
@@ -409,6 +422,18 @@
   "spaceHome": {
     "greeting": "Hi {name}",
     "missions": "Tasks",
+    "streak": "My streak",
+    "streakDays": {
+      "zero": "{count} days",
+      "one": "{count} day",
+      "two": "{count} days",
+      "few": "{count} days",
+      "many": "{count} days",
+      "other": "{count} days"
+    },
+    "xp": "{n} XP",
+    "continue": "Continue",
+    "planetTitle": "{name} planet",
     "planetsLabel": "Planets",
     "planets": {
       "arabic": "Arabic",

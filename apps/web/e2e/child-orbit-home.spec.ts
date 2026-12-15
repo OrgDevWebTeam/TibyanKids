@@ -1,0 +1,121 @@
+import { test, expect, type Page } from "@playwright/test";
+
+// The Space home of ages 9–11 (Figma "Child World · 6–8", section "5· home space 9-11") and the bar
+// above it, with synthetic data: the API answers are mocked. Calls the test does not answer get a 404.
+
+const LAYLA = "c00000000000000000000001";
+
+/** The family's API: Layla with a PIN and consent, and one Future skills story today. */
+async function mockFamily(page: Page, ageBand: string) {
+  const child = {
+    id: LAYLA,
+    name: "Layla",
+    gender: "female",
+    dateOfBirth: "2016-05-01T00:00:00.000Z",
+    ageBand,
+    avatarId: "girl-17",
+    hasPhoto: false,
+    status: "active",
+    hasPin: true,
+  };
+  const answers: Record<string, object> = {
+    "/api/v1/auth/login": {
+      token: "e2e-parent-token",
+      user: { id: "e2e-parent-0001", role: "parent", name: "Amina" },
+      family: { id: "f00000000000000000000001" },
+    },
+    "/api/v1/children": { children: [child] },
+    [`/api/v1/children/${LAYLA}`]: { child },
+    [`/api/v1/children/${LAYLA}/rewards`]: {
+      rewards: {
+        xp: { total: 1240, today: 0, dailyLimit: 150 },
+        level: { number: 3 },
+        streak: { current: 5, best: 5 },
+        badges: [],
+      },
+    },
+    [`/api/v1/consents/${LAYLA}`]: {
+      consents: [{ status: "granted", createdAt: "2026-11-01T09:00:00.000Z" }],
+    },
+    [`/api/v1/children/${LAYLA}/pin/verify`]: { ok: true },
+    [`/api/v1/children/${LAYLA}/placement`]: { tracks: [] },
+    "/api/v1/quran/ayat": { ayat: [] },
+    [`/api/v1/children/${LAYLA}/today`]: {
+      plan: { date: "2026-12-11", timeZone: "Asia/Amman", items: [] },
+    },
+  };
+  await page.route("**/api/v1/**", async (route) => {
+    const answer = answers[new URL(route.request().url()).pathname];
+    if (answer) return route.fulfill({ json: { status: "success", ...answer } });
+    return route.fulfill({ status: 404, json: { message: "Not found" } });
+  });
+  // Layla's pet is the cat on this device, so her day opens on the Space home.
+  await page.addInitScript((id) => {
+    localStorage.setItem("tibyan.pets.v1", JSON.stringify({ [id]: "cat" }));
+  }, LAYLA);
+}
+
+/** Signs the synthetic parent in and opens Layla's world with her PIN. */
+async function openSpaceHome(page: Page, locale: "en" | "ar", start: string) {
+  await page.goto(`/${locale}/dev/session`);
+  await page.getByRole("textbox").fill("e2e-parent");
+  await page.getByRole("button", { name: start }).click();
+  await page
+    .getByRole("link", { name: /Enter child interface|الدخول لواجهة الطفل/ })
+    .first()
+    .click();
+  for (const key of ["1", "2", "3", "4"]) {
+    await page.getByRole("button", { name: key, exact: true }).click();
+  }
+  await expect(page).toHaveURL(new RegExp(`/${locale}/today$`), { timeout: 20000 });
+}
+
+test.describe("Space home, ages 9–11", () => {
+  test.use({ viewport: { width: 1440, height: 1024 } });
+
+  test("flies the rocket to a planet, then offers what the planet has", async ({ page }) => {
+    await mockFamily(page, "9-11");
+    await openSpaceHome(page, "en", "Start session");
+    await expect(page.locator(".cw-orbit-stage")).toBeVisible();
+
+    // The planets drift, so the test presses them with the keyboard.
+    const quran = page.getByRole("button", { name: "Quran", exact: true });
+    await quran.press("Enter");
+    await expect(page.locator(".cw-orbit-flying")).toBeVisible();
+    const open = page.getByRole("button", { name: "Continue", exact: true });
+    await expect(open).toBeFocused();
+    await expect(quran).toHaveAttribute("aria-expanded", "true");
+
+    // Escape lets go of the planet; a planet with no mission has nothing to open.
+    await page.keyboard.press("Escape");
+    await expect(open).toBeHidden();
+    await expect(quran).toBeFocused();
+    await page.getByRole("button", { name: "Arabic", exact: true }).press("Enter");
+    await expect(page.locator(".cw-orbit-continue")).toContainText("Arabic planet");
+    await expect(open).toBeHidden();
+
+    await quran.press("Enter");
+    await open.click();
+    await expect(page).toHaveURL(/\/en\/quran/);
+  });
+
+  test("shows the level, XP and streak, and switches the language", async ({ page }) => {
+    await mockFamily(page, "9-11");
+    await openSpaceHome(page, "en", "Start session");
+    await expect(page.getByRole("button", { name: "Layla’s menu" })).toContainText("Level 3");
+    await expect(page.getByText("1,240 XP")).toBeVisible();
+    await expect(page.getByText("5 days")).toBeVisible();
+
+    await page.getByRole("link", { name: "العربية", exact: true }).click();
+    await expect(page).toHaveURL(/\/ar\/today$/);
+    await expect(page.getByText("المستوى الثالث")).toBeVisible();
+    await expect(page.getByText("5 أيام")).toBeVisible();
+  });
+
+  test("keeps the journey map for ages 6–8", async ({ page }) => {
+    await mockFamily(page, "6-8");
+    await openSpaceHome(page, "en", "Start session");
+    await expect(page.getByText("5 days")).toBeVisible();
+    await expect(page.locator(".cw-orbit-stage")).toHaveCount(0);
+  });
+});

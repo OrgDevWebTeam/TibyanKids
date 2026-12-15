@@ -2,6 +2,7 @@ import { Button } from "@tibyan/ui";
 import { useId, useLayoutEffect, useRef, useState } from "react";
 import { redirect, useLoaderData, useNavigate, type LoaderFunctionArgs } from "react-router";
 import { PageTitle } from "@/components/page-title";
+import { type ChildSummary, loadChildSummary } from "./child-summary";
 import { ChildWorldBar } from "./child-world-bar";
 import { useChildLesson } from "./use-child-lesson";
 import { CheckIcon } from "@/features/dashboard/dashboard-icons";
@@ -17,19 +18,22 @@ import { getSession } from "@/lib/session/session-store";
 // child reaches their day, they pick one of four pets; the choice is
 // kept on this device until the API has a field for it (`pet-choice`). Nothing is selected at
 // first (the frames show the cat selected as a sample), so the button waits for a choice. The nav
-// bar is the Child World's (`ChildWorldBar`): the XP, bell and language switch come with their
-// APIs. The design has no portrait layout, on purpose (Ola, 09/12: a game does not work upright):
+// bar is the Child World's (`ChildWorldBar`). The design has no portrait layout, on purpose (Ola, 09/12: a game does not work upright):
 // a phone held upright gets the rotate prompt, as on the Welcome and the home, and behind it the
 // cards go two by two.
 
-type PetData = { childId: string; chosen?: Pet };
+type PetData = { childId: string; chosen?: Pet; summary: ChildSummary };
 
-export function loader({ params }: LoaderFunctionArgs): PetData | Response {
+export async function loader({ params }: LoaderFunctionArgs): Promise<PetData | Response> {
   const session = getSession();
   if (session.status !== "signed-in") return redirect(`/${params.locale}/sign-in`);
   const child = session.activeChild;
   if (!child) return redirect(`/${params.locale}/dashboard`);
-  return { childId: child.id, chosen: chosenPet(child.id) };
+  return {
+    childId: child.id,
+    chosen: chosenPet(child.id),
+    summary: await loadChildSummary(session.token, child.id),
+  };
 }
 
 // Glass/Child · Surface (white at 3%, a 16% border), and the selected card: action/secondary with
@@ -73,7 +77,7 @@ export function Component() {
     <div className="child-world flex min-h-dvh flex-col" data-theme="dark">
       <SpaceBackground />
       <PageTitle title={t.title} />
-      <ChildWorldBar reminder={reminder} />
+      <ChildWorldBar reminder={reminder} summary={data.summary} />
       {/* The frame's Content: the words, the pets and the button, in the middle of the screen
           under the nav bar (on a phone, 56px from the top). */}
       <main className="flex flex-1 flex-col items-center justify-center gap-2 px-4 pb-3 phone-landscape:-mt-4 phone-landscape:px-12 tablet:gap-6 tablet:px-8 tablet:pb-8 desktop:px-12">
