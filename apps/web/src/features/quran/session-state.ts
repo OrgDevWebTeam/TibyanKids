@@ -14,6 +14,8 @@ import { type QuranSession, type WordTiming } from "./quran-api";
 //   7  incorrect     the word to practise in yellow
 //   9  record-again  "We couldn't hear you clearly"
 //      not-sure      "…Your teacher will listen to this one", Next ayah (kept from section 16)
+//      moved-on      the third wrong try of the ayah: "That's okay! Your teacher will help us with
+//                    this ayah", Next ayah (FEEDBACK_RETRY_LIMIT_MOVE_ON; the API moved on)
 //   10               "1 minute left": the pet's message over the screen (not a screen of its own)
 //   11 ended         the celebration
 // The recitation plays only when the API serves it; without it an ayah opens on 4. While it plays,
@@ -30,6 +32,7 @@ export type SessionScreen =
   | "incorrect"
   | "record-again"
   | "not-sure"
+  | "moved-on"
   | "ended";
 
 export type SessionState = {
@@ -83,6 +86,18 @@ export function startSession(
 const ayahOpening = (state: SessionState): SessionScreen =>
   state.listenFirst ? "listen-first" : "ayah";
 
+/** The screens with "Next ayah". */
+export const CAN_GO_ON: SessionScreen[] = ["correct", "not-sure", "moved-on"];
+
+/**
+ * A wrong try after which the API moved on anyway: the retry limit (three wrong tries), so the ayah
+ * went to the teacher.
+ */
+const movedOn = (
+  ayah: number,
+  { decision, session }: { decision: AiDecision; session: QuranSession },
+) => decision === "error" && session.forTeacher.includes(ayah);
+
 /** The screens on which the child can start a recording. */
 const CAN_RECORD: SessionScreen[] = ["ayah", "incorrect", "record-again"];
 
@@ -111,20 +126,22 @@ export function sessionReducer(state: SessionState, action: SessionAction): Sess
       return state.screen === "recording" ? { ...state, screen: "checking" } : state;
     case "record-again":
       return state.screen === "checking" ? { ...state, screen: "record-again" } : state;
-    case "checked":
+    case "checked": {
+      if (state.screen !== "checking") return state;
       // The result is shown for the ayah just recited, even though the session moved on.
-      return state.screen === "checking"
-        ? {
-            ...state,
-            screen: AFTER_CHECK[action.decision],
-            session: action.session,
-            findings: action.decision === "error" ? action.findings : [],
-          }
-        : state;
+      const screen = movedOn(state.ayah, action) ? "moved-on" : AFTER_CHECK[action.decision];
+      return {
+        ...state,
+        screen,
+        session: action.session,
+        // Only "incorrect" marks the words to practise.
+        findings: screen === "incorrect" ? action.findings : [],
+      };
+    }
     case "failed":
       return state.screen === "checking" ? { ...state, screen: "ayah", failed: true } : state;
     case "next":
-      if (state.screen !== "correct" && state.screen !== "not-sure") return state;
+      if (!CAN_GO_ON.includes(state.screen)) return state;
       return state.session.status === "active"
         ? { ...state, screen: ayahOpening(state), ayah: state.session.currentAyah, findings: [] }
         : { ...state, screen: "ended" };

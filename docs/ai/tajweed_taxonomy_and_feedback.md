@@ -2,8 +2,9 @@
 
 - **Project:** Tibyan Kids
 - **Owner:** Ismail (AI 2: data, tajweed and evaluation)
-- **Version:** v1.5, 2026-11-29 (§3: pointer to the Arabic words stage messages; §5.9 to §5.11).
-  v1.4 was 2026-11-23 (§4.2: the teacher's review labels, from the practice-flow doc)
+- **Version:** v1.6, 2026-12-15 (§4.1: the attempt limit is approved and in force, 3 wrong tries).
+  v1.5 was 2026-11-29 (§3: pointer to the Arabic words stage messages; §5.9 to §5.11). v1.4 was
+  2026-11-23 (§4.2: the teacher's review labels, from the practice-flow doc)
 - **Scope:** the five prototype surahs (Al-Fatiha, Al-Ikhlas, Al-Falaq, An-Nas, Al-Kawthar)
 - **Based on:** CRS v3.0 (§5.3 and §5.4, FR-QUR-003..008, VAL-006, VAL-013, VAL-014) and
   Architecture v3.0 (§8.3 and §8.4)
@@ -100,7 +101,8 @@ Mapping rules:
 ## 2. Level rules (what stops the child?)
 
 Follows CRS §5.4. **Stopping** means the word is highlighted and replayed from the reference, and
-the child does not move on until the reading is correct (FR-QUR-005).
+the child does not move on until the reading is correct (FR-QUR-005), for 3 wrong tries at most
+(§4.1).
 
 - **Beginner:**
   - **Stops on:** `ERR_MEM_OMISSION` and `ERR_MEM_SUBSTITUTION`.
@@ -156,22 +158,22 @@ Writing rules:
 6. 🔶 The messages are spoken by Adeeb, the agent (`docs/ai/genai_and_safety_boundaries.md` §1.1),
    but do not use the name. A message that needs a person names the child's teacher, never Adeeb.
 
-| Key                               | English text                                                                                  | Used for                                                                |
-| :-------------------------------- | :-------------------------------------------------------------------------------------------- | :---------------------------------------------------------------------- |
-| `FEEDBACK_CORRECT_EXCELLENT`      | Masha'Allah! Beautiful recitation. Let's keep going.                                          | `decision = accepted`                                                   |
-| `FEEDBACK_LISTEN_AND_REPEAT_WORD` | Good try! Let's listen to the colored word together, then say it again.                       | `ERR_PRON_LETTER_SUB`                                                   |
-| `FEEDBACK_CHECK_HARAKA`           | Good try! Let's listen to the vowel sound on the colored letter once more.                    | `ERR_PRON_HARAKA`                                                       |
-| `FEEDBACK_WORD_MISSED`            | Let's listen to the colored word, we skipped it. Then we'll read the verse again.             | `ERR_MEM_OMISSION`                                                      |
-| `FEEDBACK_WORD_DIFFERENT`         | Let's listen to the verse once more exactly as it is, then read it together.                  | `ERR_MEM_SUBSTITUTION`, `ERR_MEM_INSERTION`                             |
-| `FEEDBACK_MADD_REMINDER`          | Let's stretch the sound of the colored letter a little. Let's hear it together.               | `ERR_TAJ_MADD_SHORT`                                                    |
-| `FEEDBACK_GHUNNA_REMINDER`        | Let's add the soft nasal 'ghunna' sound on the colored letter.                                | `ERR_TAJ_GHONNA_OMIT`                                                   |
-| `FEEDBACK_QALQALA_REMINDER`       | Let's give the colored letter its little bounce, called qalqala.                              | `ERR_TAJ_QALQALA_OMIT`                                                  |
-| `FEEDBACK_AUDIO_UNCLEAR`          | We couldn't hear a clear voice. Let's move closer to the microphone and record again, calmly. | `quality` is not `ok` (not counted as an attempt)                       |
-| `FEEDBACK_AUDIO_TOO_LONG`         | That recording is too long. Let's read just this verse, then press stop.                      | `quality = too_long` (not counted as an attempt; wording in review)     |
-| `FEEDBACK_TEACHER_REVIEW`         | Blessed effort! Your teacher will listen to your recitation.                                  | `decision = uncertain` (the ayah goes to the teacher)                   |
-| `FEEDBACK_RETRY_LIMIT_MOVE_ON`    | That's okay! Your teacher will help us with this verse. Let's move on to the next verse.      | Escalation after repeated attempts (only if the CRS change is approved) |
-| `FEEDBACK_ANALYSIS_DELAYED`       | We're still listening to your recitation. We can go on to the next verse.                     | API fallback: `model = none`, AI down or timed out (Architecture §8.5)  |
-| `FEEDBACK_SESSION_TIMEOUT`        | Thank you for your effort today! We'll continue tomorrow from where we stopped.               | Session `INCOMPLETE` after 10 minutes (FR-QUR-007)                      |
+| Key                               | English text                                                                                  | Used for                                                               |
+| :-------------------------------- | :-------------------------------------------------------------------------------------------- | :--------------------------------------------------------------------- |
+| `FEEDBACK_CORRECT_EXCELLENT`      | Masha'Allah! Beautiful recitation. Let's keep going.                                          | `decision = accepted`                                                  |
+| `FEEDBACK_LISTEN_AND_REPEAT_WORD` | Good try! Let's listen to the colored word together, then say it again.                       | `ERR_PRON_LETTER_SUB`                                                  |
+| `FEEDBACK_CHECK_HARAKA`           | Good try! Let's listen to the vowel sound on the colored letter once more.                    | `ERR_PRON_HARAKA`                                                      |
+| `FEEDBACK_WORD_MISSED`            | Let's listen to the colored word, we skipped it. Then we'll read the verse again.             | `ERR_MEM_OMISSION`                                                     |
+| `FEEDBACK_WORD_DIFFERENT`         | Let's listen to the verse once more exactly as it is, then read it together.                  | `ERR_MEM_SUBSTITUTION`, `ERR_MEM_INSERTION`                            |
+| `FEEDBACK_MADD_REMINDER`          | Let's stretch the sound of the colored letter a little. Let's hear it together.               | `ERR_TAJ_MADD_SHORT`                                                   |
+| `FEEDBACK_GHUNNA_REMINDER`        | Let's add the soft nasal 'ghunna' sound on the colored letter.                                | `ERR_TAJ_GHONNA_OMIT`                                                  |
+| `FEEDBACK_QALQALA_REMINDER`       | Let's give the colored letter its little bounce, called qalqala.                              | `ERR_TAJ_QALQALA_OMIT`                                                 |
+| `FEEDBACK_AUDIO_UNCLEAR`          | We couldn't hear a clear voice. Let's move closer to the microphone and record again, calmly. | `quality` is not `ok` (not counted as an attempt)                      |
+| `FEEDBACK_AUDIO_TOO_LONG`         | That recording is too long. Let's read just this verse, then press stop.                      | `quality = too_long` (not counted as an attempt; wording in review)    |
+| `FEEDBACK_TEACHER_REVIEW`         | Blessed effort! Your teacher will listen to your recitation.                                  | `decision = uncertain` (the ayah goes to the teacher)                  |
+| `FEEDBACK_RETRY_LIMIT_MOVE_ON`    | That's okay! Your teacher will help us with this verse. Let's move on to the next verse.      | The third wrong try of an ayah in a session (§4.1)                     |
+| `FEEDBACK_ANALYSIS_DELAYED`       | We're still listening to your recitation. We can go on to the next verse.                     | API fallback: `model = none`, AI down or timed out (Architecture §8.5) |
+| `FEEDBACK_SESSION_TIMEOUT`        | Thank you for your effort today! We'll continue tomorrow from where we stopped.               | Session `INCOMPLETE` after 10 minutes (FR-QUR-007)                     |
 
 Every message will later need an audio file id, in Arabic and in English, in the script library.
 
@@ -199,16 +201,20 @@ stage has its own wording, confirmed by Ismail, most of it in a male and a femal
 5. **Quality-gate rejection:** not counted as an attempt; the child is asked to record again
    (`FEEDBACK_AUDIO_UNCLEAR`).
 
-### 4.1 Pending rule: attempt limit 🔶
+### 4.1 Attempt limit (in force since 2026-12-15)
 
-**Current rule (in force):** the child does not move on until the reading is correct (FR-QUR-005).
-This stays in force.
+The change request to FR-QUR-005 is approved: after **3 wrong tries** (`decision = error`) of the
+same ayah in one session, the child moves on with `FEEDBACK_RETRY_LIMIT_MOVE_ON`, so the child is
+never stuck. Before that, a wrong try stays on the ayah as before.
 
-**Proposed change request for Mohammad and Ahmad:** if the child repeats the word `N` times without
-success, the ayah is marked `uncertain` for the teacher and the child moves on with
-`FEEDBACK_RETRY_LIMIT_MOVE_ON`, so the child is never stuck. The value of `N` (proposed: 2) is set
-on approval. The session engine in the API (Ahmad) counts the attempts, not the result contract.
-Not switched on before the CRS and Ahmad's state machine change.
+- Only `error` results count. "Record again" (quality gate) is not an attempt, and `uncertain`
+  moves on anyway. The count starts again in each session.
+- The ayah goes to the teacher as a note of its own kind, `retry_limit`, with the last wrong try
+  and the model's real decision (`error`), not as `uncertain`. The teacher's label on it shows when
+  the model rejected a correct reading (`falseRejects` in the label export).
+- The ayah does not count as done: only an accepted reading, or the teacher's `correct`, does.
+- The session engine in the API counts the tries (`RETRY_LIMIT` in
+  `apps/api/src/quran/sessionRules.js`), not the result contract.
 
 ### 4.2 The teacher's review labels
 
@@ -230,7 +236,7 @@ An `uncertain` ayah, or a tajweed case the teacher should see, goes to the teach
 
 | #    | Item                                                                                                                                                                                                                                                       | Who decides                                 |
 | :--- | :--------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | :------------------------------------------ |
-| 5.1  | The attempt-limit change request (§4.1)                                                                                                                                                                                                                    | Mohammad + Ahmad                            |
+| 5.1  | The attempt-limit change request (§4.1): approved, 3 wrong tries                                                                                                                                                                                           | Mohammad + Ahmad (decided)                  |
 | 5.2  | Approving `ERR_PRON_MADD_ASLI_SHORT` and the example مَٰلِكِ → مَلِكِ                                                                                                                                                                                      | Qualified religious reviewer (O-04 / OD-07) |
 | 5.3  | The expected madd lengths (muaalem settings), suited to children's tolerance                                                                                                                                                                               | Ismail + Qussai + religious reviewer        |
 | 5.4  | The targeted rules per lesson (§2.1)                                                                                                                                                                                                                       | Ismail + religious reviewer                 |

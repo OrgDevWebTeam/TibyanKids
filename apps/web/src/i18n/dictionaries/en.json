@@ -1104,6 +1104,8 @@
     "reminderTitle": "1 minute left",
     "reminderBody": "Finish reciting this ayah. You’ve got this!",
     "teacherWillListen": "Blessed effort! Your teacher will listen to this one",
+    "movedOnTitle": "That’s okay! Your teacher will help us with this ayah",
+    "movedOnBody": "Let’s move on to the next ayah.",
     "reciterCredit": "Recitation: Sheikh Mahmoud Khalil Al-Husary",
     "hearWord": "Hear the word {word}",
     "nextAyah": "Next ayah",
@@ -1304,6 +1306,7 @@
       "sentToday": "Sent today, {time}",
       "sentOn": "Sent {day}, {time}",
       "aiNotSure": "AI not sure",
+      "threeTries": "3 wrong tries",
       "decisions": {
         "correct": "Correct, well done",
         "needs_practice": "Needs more practice",

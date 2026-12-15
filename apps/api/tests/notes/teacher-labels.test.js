@@ -162,7 +162,7 @@ describe("teacher labels (AI-08)", () => {
     assert.equal(skip({ decision: "noted" }), "no_attempt");
     assert.equal(skip({}, null), "no_saved_attempt");
     assert.equal(skip({ decision: "maybe" }), "unknown_value");
-    assert.equal(skip({ aiDecision: "error" }), "unknown_value");
+    assert.equal(skip({ aiDecision: "maybe" }), "unknown_value");
   });
 
   it("poor_audio keeps its row, marked as not usable", () => {
@@ -272,6 +272,7 @@ describe("confusion summary for the evaluation report (AI-07)", () => {
         { wordIndex: 2, code: "ERR_TAJ_QALQALA_OMIT" },
       ],
     }),
+    row({ source: "retry_limit", aiDecision: "error", decision: "correct" }),
     row({ source: "review_sample", aiDecision: "accepted", decision: "poor_audio" }),
     row({ decision: "poor_audio" }),
   ];
@@ -279,13 +280,15 @@ describe("confusion summary for the evaluation report (AI-07)", () => {
   it("counts model decision x teacher decision per model and version, without poor_audio", () => {
     const { byModel } = confusionSummary(rows);
     const summary = byModel[`${MODEL}@${VERSION}`];
-    assert.equal(summary.rows, 5);
+    assert.equal(summary.rows, 6);
     assert.deepEqual(summary.matrix, {
       accepted: { correct: 1, needs_practice: 1 },
       uncertain: { correct: 2, needs_practice: 1 },
+      error: { correct: 1, needs_practice: 0 },
     });
     assert.equal(summary.falseAccepts, 1);
     assert.equal(summary.unneededReviews, 2);
+    assert.equal(summary.falseRejects, 1);
     assert.deepEqual(summary.needsPracticeByCategory, {
       memorization: 1,
       pronunciation: 1,
@@ -295,7 +298,12 @@ describe("confusion summary for the evaluation report (AI-07)", () => {
   });
 
   it("counts poor_audio apart, and how many the model had accepted (quality-gate misses)", () => {
-    assert.deepEqual(confusionSummary(rows).poorAudio, { total: 2, aiAccepted: 1, aiUncertain: 1 });
+    assert.deepEqual(confusionSummary(rows).poorAudio, {
+      total: 2,
+      aiAccepted: 1,
+      aiUncertain: 1,
+      aiError: 0,
+    });
   });
 
   it("keeps each model version apart", () => {
@@ -310,7 +318,7 @@ describe("confusion summary for the evaluation report (AI-07)", () => {
   it("no rows give an empty summary", () => {
     assert.deepEqual(confusionSummary([]), {
       byModel: {},
-      poorAudio: { total: 0, aiAccepted: 0, aiUncertain: 0 },
+      poorAudio: { total: 0, aiAccepted: 0, aiUncertain: 0, aiError: 0 },
     });
   });
 });

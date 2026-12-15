@@ -68,9 +68,14 @@ function silentWav(seconds: number): Buffer {
   return wav;
 }
 
-/** The family's API: Layla, her running session of Al-Ikhlas, and a checker that marks word 2. */
+/**
+ * The family's API: Layla, her running session of Al-Ikhlas, and a checker that marks word 2 every
+ * time. Like the API, the session moves on after the third wrong try and sends the ayah to the
+ * teacher.
+ */
 async function mockFamily(page: Page) {
   const audio = silentWav(3);
+  let wrongTries = 0;
   await page.route("**/api/v1/**", async (route) => {
     const path = new URL(route.request().url()).pathname;
     const ok = (body: object) => route.fulfill({ json: { status: "success", ...body } });
@@ -110,7 +115,10 @@ async function mockFamily(page: Page) {
       });
     }
     if (path === `/api/v1/children/${LAYLA}/quran-sessions/${SESSION_ID}/attempts`) {
-      return ok({ session: SESSION });
+      wrongTries += 1;
+      return ok({
+        session: wrongTries < 3 ? SESSION : { ...SESSION, currentAyah: 2, forTeacher: [1] },
+      });
     }
     return route.fulfill({ status: 404, json: { message: "Not found" } });
   });
@@ -183,5 +191,33 @@ test.describe("Quran planet", () => {
     await word.click();
     await expect(word).toHaveClass(/is-lit/);
     await expect(word).not.toHaveClass(/is-lit/, { timeout: 5000 });
+  });
+
+  test("moves on after the third wrong try, and tells the child the teacher will help", async ({
+    page,
+  }) => {
+    await mockFamily(page);
+    await prepareDevice(page);
+    await openQuranPlanet(page);
+    await page.getByRole("button", { name: "I understand" }).click();
+    await page.getByRole("button", { name: "Listen to the Ayah" }).click();
+    await expect(page.getByText("Your turn! Tap the mic and recite")).toBeVisible({
+      timeout: 5000,
+    });
+
+    for (let i = 0; i < 2; i += 1) {
+      await page.getByRole("button", { name: "Record the Ayah" }).click();
+      await page.getByRole("button", { name: "Stop" }).click();
+      await expect(page.getByText("Almost there! Let’s fix one word")).toBeVisible();
+      await expect(page.getByRole("button", { name: "Next ayah" })).toHaveCount(0);
+    }
+    await page.getByRole("button", { name: "Record the Ayah" }).click();
+    await page.getByRole("button", { name: "Stop" }).click();
+    await expect(
+      page.getByText("That’s okay! Your teacher will help us with this ayah"),
+    ).toBeVisible();
+    await expect(page.getByText("Let’s move on to the next ayah.")).toBeVisible();
+    await expect(page.getByRole("button", { name: "Next ayah" })).toBeVisible();
+    await expect(page.locator(".qp-practise")).toHaveCount(0);
   });
 });

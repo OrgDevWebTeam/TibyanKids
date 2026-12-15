@@ -1104,6 +1104,8 @@
     "reminderTitle": "بقيت دقيقة واحدة",
     "reminderBody": "أكمل تلاوة هذه الآية، تستطيع!",
     "teacherWillListen": "جهد مبارك! سيستمع المعلّم إلى هذه التلاوة",
+    "movedOnTitle": "لا بأس! سيساعدنا معلمك في هذه الآية",
+    "movedOnBody": "هيا ننتقل إلى الآية التالية.",
     "reciterCredit": "تلاوة: الشيخ محمود خليل الحصري",
     "hearWord": "استمع إلى كلمة {word}",
     "nextAyah": "الآية التالية",
@@ -1304,6 +1306,7 @@
       "sentToday": "أُرسلت اليوم، {time}",
       "sentOn": "أُرسلت {day}، {time}",
       "aiNotSure": "الذكاء الاصطناعي غير متأكد",
+      "threeTries": "٣ محاولات خاطئة",
       "decisions": {
         "correct": "صحيحة، أحسنت",
         "needs_practice": "تحتاج إلى تدريب أكثر",

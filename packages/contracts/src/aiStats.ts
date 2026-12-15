@@ -35,6 +35,7 @@ export const AI_STATS_FAILURES = [
 /** Where a teacher note came from (NOTE_SOURCES in apps/api/src/notes/noteRules.js). */
 export const AI_STATS_NOTE_SOURCES = [
   "uncertain_ayah",
+  "retry_limit",
   "incomplete_session",
   "review_sample",
 ] as const;
@@ -126,6 +127,7 @@ export const aiStatsEscalationsSchema = z
     openedBySource: z
       .object({
         uncertain_ayah: count,
+        retry_limit: count,
         incomplete_session: count,
         review_sample: count,
       })

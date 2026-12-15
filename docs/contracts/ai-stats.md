@@ -82,7 +82,7 @@ The response is checked with `aiStatsSchema` before it is sent. The API may cach
 | Field             | Rule                                                                                                     |
 | ----------------- | -------------------------------------------------------------------------------------------------------- |
 | `opened`          | `TeacherNote` with `createdAt` in the window                                                             |
-| `openedBySource`  | Those by `source`: `uncertain_ayah`, `incomplete_session`, `review_sample`                               |
+| `openedBySource`  | Those by `source`: `uncertain_ayah`, `retry_limit`, `incomplete_session`, `review_sample`                |
 | `decided`         | Notes with `decidedAt` in the window, whenever they were opened                                          |
 | `openNow`         | Notes with `status: "open"` at the time of the request, from any date: the teachers' queue               |
 | `hoursToDecision` | `p50` and `p95` of `decidedAt − createdAt` over the `decided` notes, in hours, 1 decimal. `null` under 5 |

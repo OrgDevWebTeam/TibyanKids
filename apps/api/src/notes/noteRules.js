@@ -1,13 +1,23 @@
 // Which teacher notes an ended Quran session gets (BE-10). Pure functions, like the session rules.
 //
 //   uncertain_ayah      every ayah the model was not sure about goes to the teacher (FR-QUR-006)
+//   retry_limit         an ayah the child moved on from after RETRY_LIMIT wrong tries: the teacher
+//                       listens to the last one (tajweed_taxonomy_and_feedback.md §4.1)
 //   incomplete_session  the session ran out of time: the teacher sees where it stopped (FR-QUR-007)
 //   review_sample       a share of the accepted ayat, so teachers also check what the model was
 //                       sure about (AP-04: a model result is always preliminary)
 import { createHmac } from "node:crypto";
 import { AI_ERROR_CODES } from "@tibyan/contracts";
+import { retryLimitAyat } from "../quran/sessionRules.js";
 
-export const NOTE_SOURCES = ["uncertain_ayah", "incomplete_session", "review_sample"];
+export const NOTE_SOURCES = [
+  "uncertain_ayah",
+  "retry_limit",
+  "incomplete_session",
+  "review_sample",
+];
+/** The notes where the teacher listens to a recording the child and the parent wait on. */
+export const WAITING_SOURCES = ["uncertain_ayah", "retry_limit"];
 // The labels of the teacher review screen (SCR-T02, tajweed_taxonomy_and_feedback.md §4.2, and
 // teacher_annotation_guide.md §2), and "noted" for a session that ran out of time
 export const NOTE_DECISIONS = ["correct", "needs_practice", "poor_audio", "noted"];
@@ -66,6 +76,15 @@ export function notesFor(session, { percent, key }) {
       ayah,
       attemptId: t.attemptId,
       aiDecision: "uncertain",
+    });
+  }
+  for (const ayah of retryLimitAyat(session.tries)) {
+    notes.push({
+      ...base,
+      source: "retry_limit",
+      ayah,
+      attemptId: lastTry.get(ayah).attemptId,
+      aiDecision: "error",
     });
   }
   for (const [ayah, t] of lastTry) {

@@ -338,6 +338,7 @@ describe("admin AI statistics (AI-06)", () => {
 
     assert.deepEqual(stats.escalations.openedBySource, {
       uncertain_ayah: 1,
+      retry_limit: 0,
       incomplete_session: 0,
       review_sample: 1,
     });

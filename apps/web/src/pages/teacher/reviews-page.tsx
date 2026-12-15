@@ -14,7 +14,13 @@ import { Avatar, FOCUS_RING } from "@/features/dashboard/parent-frame";
 import { type Ayah, listAyat } from "@/features/quran/quran-api";
 import { fill, happenedAt, isolate } from "@/features/sessions/session-format";
 import { surahName } from "@/features/teacher/review-format";
-import { type NoteList, type TeacherNote, listNotes } from "@/features/teacher/teacher-api";
+import {
+  type NoteList,
+  type TeacherNote,
+  WAITING_SOURCES,
+  listNotes,
+  waitingCount,
+} from "@/features/teacher/teacher-api";
 import {
   SuccessToast,
   TEACHER_CARD,
@@ -26,7 +32,8 @@ import { type ApiResult } from "@/lib/api/client";
 import { getSession } from "@/lib/session/session-store";
 
 // Quran reviews (Figma "Teacher Dashboard", section 7: Waiting list, Review sent, Empty). The
-// recitations the checker was not sure about, oldest first, and the ones already reviewed. The
+// recitations the checker was not sure about, or the child moved on from after three wrong tries,
+// oldest first, and the ones already reviewed. The
 // design shows these only; a session cut short and the review sample are left for the designer.
 
 type Tab = "waiting" | "reviewed";
@@ -47,7 +54,7 @@ export async function loader({ request }: LoaderFunctionArgs): Promise<Data> {
   const [notes, ayat] = await Promise.all([
     listNotes(session.token, {
       status: tab === "waiting" ? "open" : "closed",
-      source: "uncertain_ayah",
+      source: WAITING_SOURCES,
     }),
     listAyat(session.token),
   ]);
@@ -64,7 +71,7 @@ export function Component() {
   const [toast, setToast] = useState(sentFor !== undefined);
   const closeToast = useCallback(() => setToast(false), []);
 
-  const waiting = notes.ok ? (notes.data.open.uncertain_ayah ?? 0) : 0;
+  const waiting = notes.ok ? waitingCount(notes.data.open) : 0;
   const list = notes.ok ? notes.data.notes : [];
   // The newest review first; the oldest recording first while it waits.
   const shown = tab === "reviewed" ? [...list].reverse() : list;
@@ -133,7 +140,10 @@ function ReviewRow({ note, ayat }: { note: TeacherNote; ayat: Ayah[] }) {
   const name = note.child?.name ?? "";
   const chip =
     note.status === "open"
-      ? { text: t.aiNotSure, style: "bg-warning-tint text-warning" }
+      ? {
+          text: note.source === "retry_limit" ? t.threeTries : t.aiNotSure,
+          style: "bg-warning-tint text-warning",
+        }
       : note.decision === "correct"
         ? { text: t.decisions.correct, style: "bg-success-tint text-success" }
         : { text: t.decisions[note.decision ?? "noted"], style: "bg-warning-tint text-warning" };

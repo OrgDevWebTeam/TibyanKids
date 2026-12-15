@@ -36,6 +36,7 @@ import { chosenSurah } from "@/features/quran/quran-choice";
 import {
   type SessionScreen,
   ayahWords,
+  CAN_GO_ON,
   clock,
   firstPractised,
   noticeSeen,
@@ -161,6 +162,7 @@ const CAN_LISTEN: SessionScreen[] = [
   "incorrect",
   "record-again",
   "not-sure",
+  "moved-on",
 ];
 /** The screens on which Record starts a recording. */
 const CAN_RECORD: SessionScreen[] = ["ayah", "mic-off", "incorrect", "record-again"];
@@ -360,7 +362,7 @@ function Session({
   const warn = secondsLeft > 0 && secondsLeft <= 60;
   const recording = state.screen === "recording";
   const listening = playback === "playing" || playback === "loading";
-  const answered = state.screen === "correct" || state.screen === "not-sure";
+  const answered = CAN_GO_ON.includes(state.screen);
 
   return (
     <>
@@ -670,6 +672,8 @@ function PetMessage({ screen, failed, listening, reminder, seconds }: PetMessage
       return <Bubble lead={sparkles} title={t.unclearTitle} body={t.unclearBody} />;
     case "not-sure":
       return <Bubble lead={sparkles} title={t.teacherWillListen} />;
+    case "moved-on":
+      return <Bubble lead={sparkles} title={t.movedOnTitle} body={t.movedOnBody} />;
     default:
       return null;
   }

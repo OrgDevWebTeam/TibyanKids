@@ -1,6 +1,13 @@
 import { describe, expect, it } from "vitest";
 import { type ApiError } from "@/lib/api/client";
-import { toDecideResult, toNote, toPastLesson, toSaveResult, toSettings } from "./teacher-api";
+import {
+  toDecideResult,
+  toNote,
+  toPastLesson,
+  toSaveResult,
+  toSettings,
+  waitingCount,
+} from "./teacher-api";
 
 const failure = (error: ApiError) => ({ ok: false as const, error });
 
@@ -152,5 +159,14 @@ describe("toSettings", () => {
   it("keeps the language and the time zone only", () => {
     const settings = { locale: "en" as const, timeZone: "Asia/Amman", theme: "dark" };
     expect(toSettings(settings)).toEqual({ locale: "en", timeZone: "Asia/Amman" });
+  });
+});
+
+describe("waitingCount", () => {
+  it("counts the recordings the teacher listens to, not samples or sessions cut short", () => {
+    expect(
+      waitingCount({ uncertain_ayah: 2, retry_limit: 1, review_sample: 4, incomplete_session: 1 }),
+    ).toBe(3);
+    expect(waitingCount({})).toBe(0);
   });
 });

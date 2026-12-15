@@ -125,6 +125,16 @@ describe("sessionReducer", () => {
     expect(sessionReducer(unsure, { type: "next" }).ayah).toBe(2);
   });
 
+  it("moves on after the third wrong try, when the API sent the ayah to the teacher", () => {
+    const moved = { ...SESSION, currentAyah: 2, forTeacher: [1] };
+    const state = run([
+      ...RECORDED,
+      { type: "checked", decision: "error", findings: [FINDING], session: moved },
+    ]);
+    expect(state).toMatchObject({ screen: "moved-on", ayah: 1, findings: [] });
+    expect(sessionReducer(state, { type: "next" })).toMatchObject({ screen: "ayah", ayah: 2 });
+  });
+
   it("asks to record again when the recording was not clear", () => {
     const unclear = run([...RECORDED, { type: "record-again" }]);
     expect(unclear.screen).toBe("record-again");
