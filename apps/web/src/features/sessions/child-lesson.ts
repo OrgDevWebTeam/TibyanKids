@@ -1,9 +1,10 @@
 import { JOIN_OPENS_MINUTES } from "./family-sessions";
-import { type Booking, type NextLesson } from "./sessions-api";
+import { type RoomLesson } from "./room-lesson";
+import { type NextLesson } from "./sessions-api";
 
 /** A child's booked lesson that starts in 15 minutes or less, or is under way. */
 export type ChildLesson = {
-  booking: Booking;
+  booking: RoomLesson;
   next: NextLesson;
   /** Whole minutes until it starts, rounded up; 0 once it has started. */
   minutesLeft: number;
@@ -15,7 +16,7 @@ const MINUTE_MS = 60_000;
  * The child's lesson to remind them of now: from 15 minutes before it starts, as the API's reminder
  * and its room, until it ends. Cancelled dates are never `nextLesson`, so they give no reminder.
  */
-export function childLessonNow(bookings: Booking[], now: Date): ChildLesson | undefined {
+export function childLessonNow(bookings: RoomLesson[], now: Date): ChildLesson | undefined {
   return bookings
     .flatMap((booking) => {
       const next = booking.nextLesson;

@@ -1,7 +1,7 @@
-import { type Booking } from "@/features/sessions/sessions-api";
+import { type RoomLesson } from "@/features/sessions/room-lesson";
 
 /** A booked lesson about to start or under way, behind its "lesson starting" notice. */
-export type LiveLesson = { booking: Booking; familyTimeZone: string; teacherName?: string };
+export type LiveLesson = { booking: RoomLesson; familyTimeZone: string; teacherName?: string };
 
 const MINUTE_MS = 60_000;
 /** The reminder comes 15 minutes before the lesson, give or take the API's clock. */

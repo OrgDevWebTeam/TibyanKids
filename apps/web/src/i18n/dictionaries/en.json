@@ -742,6 +742,58 @@
     "cancelledTag": "Cancelled",
     "bookAgain": "Book again",
     "teacherFallback": "Teacher",
+    "group": {
+      "title": "Upcoming group sessions",
+      "subtitle": "Sessions that suit your children's ages come first. Book a seat for one child or more.",
+      "empty": "No group sessions right now. When a teacher plans one for your child’s age, it shows here.",
+      "allAges": "Open to all children",
+      "ages": {
+        "6-8": "Ages 6–8",
+        "9-11": "Ages 9–11",
+        "12-14": "Ages 12–14"
+      },
+      "book": "Book your seat",
+      "full": "Session is full",
+      "who": "Who is this seat for?",
+      "seats": {
+        "zero": "{count} seats",
+        "one": "{count} seat",
+        "two": "{count} seats",
+        "few": "{count} seats",
+        "many": "{count} seats",
+        "other": "{count} seats"
+      },
+      "allChildren": "All children",
+      "hint": "Pick one child, several, or all. Each child gets a seat.",
+      "left": {
+        "zero": "Only {count} seats are left.",
+        "one": "Only {count} seat is left.",
+        "two": "Only {count} seats are left.",
+        "few": "Only {count} seats are left.",
+        "many": "Only {count} seats are left.",
+        "other": "Only {count} seats are left."
+      },
+      "back": "Cancel",
+      "confirm": {
+        "zero": "Confirm {count} seats",
+        "one": "Confirm {count} seat",
+        "two": "Confirm {count} seats",
+        "few": "Confirm {count} seats",
+        "many": "Confirm {count} seats",
+        "other": "Confirm {count} seats"
+      },
+      "booked": {
+        "zero": "Booked · {count} seats",
+        "one": "Booked · {count} seat",
+        "two": "Booked · {count} seats",
+        "few": "Booked · {count} seats",
+        "many": "Booked · {count} seats",
+        "other": "Booked · {count} seats"
+      },
+      "failed": "We couldn’t book every seat. The session may be full, or a child has another session then.",
+      "cancelNote": "Group sessions can be cancelled up to 24 hours before they start. Your seats in {title} open up for other children.",
+      "cancelled": "Your seats in {title} are free again."
+    },
     "oneToOne": {
       "title": "One-to-one sessions",
       "body": "Browse all teachers, read about them, then book a day and an hour for one child."

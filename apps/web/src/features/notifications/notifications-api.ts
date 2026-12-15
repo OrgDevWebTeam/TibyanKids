@@ -29,6 +29,8 @@ export type ParentNotification = {
   summaryId?: string;
   /** A weekly lesson's notice: its booking. */
   bookingId?: string;
+  /** A group session's notice: the session. */
+  groupSessionId?: string;
   read: boolean;
   /** ISO time. */
   createdAt: string;
@@ -50,14 +52,18 @@ export type DailySummary = {
   lines: Words[];
 };
 
-type ApiNotification = Omit<ParentNotification, "childId" | "summaryId" | "bookingId"> & {
+type ApiNotification = Omit<
+  ParentNotification,
+  "childId" | "summaryId" | "bookingId" | "groupSessionId"
+> & {
   childId?: string | null;
   summaryId?: string | null;
   bookingId?: string | null;
+  groupSessionId?: string | null;
 };
 
 function toNotification(item: ApiNotification): ParentNotification {
-  const { id, type, title, childId, summaryId, bookingId, read, createdAt } = item;
+  const { id, type, title, childId, summaryId, bookingId, groupSessionId, read, createdAt } = item;
   return {
     id,
     type,
@@ -65,6 +71,7 @@ function toNotification(item: ApiNotification): ParentNotification {
     ...(childId ? { childId } : {}),
     ...(summaryId ? { summaryId } : {}),
     ...(bookingId ? { bookingId } : {}),
+    ...(groupSessionId ? { groupSessionId } : {}),
     read,
     createdAt,
   };

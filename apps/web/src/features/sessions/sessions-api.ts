@@ -26,7 +26,12 @@ export type Teacher = {
 };
 
 /** A child's teachers, and how long every lesson lasts. */
-export type ChildTeachers = { bookingMinutes: number; teachers: Teacher[] };
+export type ChildTeachers = {
+  bookingMinutes: number;
+  teachers: Teacher[];
+  /** The time zone the family's instants are shown in. */
+  familyTimeZone?: string;
+};
 
 /** The next lesson of a weekly lesson. `startsAt` and `endsAt` are instants. */
 export type NextLesson = { date: string; startsAt: string; endsAt: string; topic: string | null };
@@ -107,16 +112,18 @@ export async function listTeachers(
   token: string,
   childId: string,
 ): Promise<ApiResult<ChildTeachers>> {
-  const result = await apiRequest<{ bookingMinutes: number; teachers: ApiTeacher[] }>(
-    `${childPath(childId)}/teachers`,
-    { token },
-  );
+  const result = await apiRequest<{
+    bookingMinutes: number;
+    teachers: ApiTeacher[];
+    familyTimeZone?: string;
+  }>(`${childPath(childId)}/teachers`, { token });
   return result.ok
     ? {
         ok: true,
         data: {
           bookingMinutes: result.data.bookingMinutes,
           teachers: result.data.teachers.map(toTeacher),
+          ...(result.data.familyTimeZone ? { familyTimeZone: result.data.familyTimeZone } : {}),
         },
       }
     : result;
@@ -253,15 +260,16 @@ export async function listPastSessions(
  * API answers 409 `room_closed` before the 15 minutes and `no_link` while the teacher has saved
  * none, and writes the join down. A link that is not a Google Meet one is refused here as well.
  */
-export async function openRoom(
+export const openRoom = (
   token: string,
   childId: string,
   bookingId: string,
-): Promise<ApiResult<Room>> {
-  const result = await apiRequest<{ room: Room }>(
-    `${childPath(childId)}/bookings/${encodeURIComponent(bookingId)}/room`,
-    { method: "POST", token },
-  );
+): Promise<ApiResult<Room>> =>
+  openRoomAt(token, `${childPath(childId)}/bookings/${encodeURIComponent(bookingId)}/room`);
+
+/** Asks one of the API's room routes for its link. */
+export async function openRoomAt(token: string, path: string): Promise<ApiResult<Room>> {
+  const result = await apiRequest<{ room: Room }>(path, { method: "POST", token });
   if (!result.ok) return result;
   const { url, opensAt, startsAt, closesAt } = result.data.room;
   if (!MEET_LINK.test(url)) return { ok: false, error: { kind: "server" } };

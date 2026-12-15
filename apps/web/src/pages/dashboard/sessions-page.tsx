@@ -9,22 +9,32 @@ import {
   nextCancelClose,
   upcomingFirst,
 } from "@/features/sessions/family-sessions";
+import { type FamilyGroupSession } from "@/features/sessions/group-sessions";
 import { openMeet } from "@/features/sessions/open-meet";
 import { SessionCard } from "@/features/sessions/session-card";
-import { fill, formatTime, isolate, shortDay } from "@/features/sessions/session-format";
+import {
+  fill,
+  formatTime,
+  formatTimeRange,
+  isolate,
+  shortDay,
+} from "@/features/sessions/session-format";
 import { VideoIcon } from "@/features/sessions/session-icons";
 import { useFamilySessions } from "@/features/sessions/use-family-sessions";
+import { useGroupSessions } from "@/features/sessions/use-group-sessions";
 import { toMinute } from "@/features/sessions/weekly-time";
 import { useI18n } from "@/i18n/locale-data";
 import { CancelSession } from "./cancel-session";
+import { GroupSessionsSection } from "./group-sessions-section";
 import { SESSIONS_CARD, SessionsHeader } from "./sessions-header";
 import { useDashboard } from "./dashboard-context";
 
 // Sessions (Figma "Parent Dashboard", section 14: Overview (Upcoming), FE-09): the family's
-// one-to-one sessions, every child's together, with the way to book one and how joining works.
+// group sessions and one-to-one sessions, every child's together, with the way to book one and how
+// joining works.
 // Join opens the lesson's Google Meet link (docs/contracts/lessons.md). The notice that a lesson
 // starts is in the bell (lesson-notice-row.tsx). Past sessions are
-// their own page (past-sessions-page.tsx). Group sessions and their seats are not here yet.
+// their own page (past-sessions-page.tsx).
 
 // Join unlocks 15 minutes before a lesson and locks when it ends: the page looks at the clock
 // this often, so it does without a reload.
@@ -35,6 +45,8 @@ export function Component() {
   const t = dict.sessions;
   const { kids, lessonNotices } = useDashboard();
   const { state, reload, cancel, join } = useFamilySessions(kids);
+  const groups = useGroupSessions(kids);
+  const reloadGroups = groups.reload;
   const [now, setNow] = useState(() => new Date());
   // A new notice can be the teacher's cancelling: the lessons are read again.
   const unread = lessonNotices.inbox?.unread;
@@ -42,8 +54,11 @@ export function Component() {
   useEffect(() => {
     const before = knownUnread.current;
     knownUnread.current = unread;
-    if (before !== undefined && unread !== undefined && unread > before) void reload(true);
-  }, [unread, reload]);
+    if (before !== undefined && unread !== undefined && unread > before) {
+      void reload(true);
+      void reloadGroups(true);
+    }
+  }, [unread, reload, reloadGroups]);
   useEffect(() => {
     const tick = () => setNow(new Date());
     const timer = window.setInterval(tick, CLOCK_MS);
@@ -76,6 +91,7 @@ export function Component() {
   const [cancelling, setCancelling] = useState<UpcomingLesson>();
   // Cancelled on this visit: the card stays, marked Cancelled with Book again, under the alert.
   const [cancelled, setCancelled] = useState<UpcomingLesson[]>([]);
+  const [cancelledGroup, setCancelledGroup] = useState<FamilyGroupSession>();
   // Booking ends here (Book a one-to-one session sends `booked`): screen readers hear it.
   const booked = (useLocation().state as { booked?: boolean } | null)?.booked === true;
   const announcement = booked ? t.booked : "";
@@ -101,6 +117,20 @@ export function Component() {
     const opened = await openMeet(() => join(booking));
     setJoiningId(undefined);
     if (!opened) setJoinFailed(true);
+  }
+
+  function cancelDetails({ booking, day }: UpcomingLesson) {
+    const teacher = teacherName(booking.teacherId);
+    const child = childName(booking.childId);
+    return {
+      teacherName: teacher,
+      forWhom: child,
+      when: fill(t.cancelDialog.whenValue, {
+        day: shortDay(locale, day),
+        time: formatTimeRange(locale, booking.start, booking.end),
+      }),
+      note: fill(t.cancelDialog.note, { teacher: isolate(teacher), child: isolate(child) }),
+    };
   }
 
   const lastCancelled = cancelled[0];
@@ -135,6 +165,12 @@ export function Component() {
           </AlertBanner>
         )}
 
+        {cancelledGroup && (
+          <AlertBanner tone="success" title={t.cancelDialog.doneTitle}>
+            {fill(t.group.cancelled, { title: isolate(cancelledGroup.title) })}
+          </AlertBanner>
+        )}
+
         {/* A Join that failed (not in the design: the text is ours). */}
         {joinFailed && <AlertBanner tone="danger">{t.joinFailed}</AlertBanner>}
       </SessionsHeader>
@@ -146,71 +182,86 @@ export function Component() {
       {/* Content: the sessions, and the 400px rail beside them from 1280px (under them before);
           24px apart, 16px on phones. */}
       <div className="grid gap-4 lg:gap-6 xl:grid-cols-[minmax(0,1fr)_400px] xl:items-start">
-        <section aria-labelledby="one-to-one-sessions" className={SESSIONS_CARD}>
-          <h2
-            ref={listHeading}
-            id="one-to-one-sessions"
-            tabIndex={-1}
-            className="leading-[22px] font-bold text-ink focus:outline-none"
-          >
-            {t.yourSessions}
-          </h2>
-
-          {state.status === "loading" && (
-            <div aria-busy="true" className="flex flex-col gap-4">
-              <Skeleton className="h-[168px] w-full" />
-              <Skeleton className="h-[168px] w-full" />
-            </div>
-          )}
-
-          {state.status === "failed" && (
-            <AlertBanner
-              tone="danger"
-              action={
-                <Button variant="secondary" onClick={() => void reload()}>
-                  {dict.common.retry}
-                </Button>
-              }
+        <div className="flex flex-col gap-4 lg:gap-6">
+          <GroupSessionsSection
+            groups={groups}
+            kids={kids}
+            timeZone={state.status === "ready" ? state.family.familyTimeZone : undefined}
+            failed={state.status === "failed"}
+            onRetry={() => {
+              void reload();
+              void reloadGroups();
+            }}
+            now={now}
+            onJoined={(opened) => setJoinFailed(!opened)}
+            onCancelled={setCancelledGroup}
+          />
+          <section aria-labelledby="one-to-one-sessions" className={SESSIONS_CARD}>
+            <h2
+              ref={listHeading}
+              id="one-to-one-sessions"
+              tabIndex={-1}
+              className="leading-[22px] font-bold text-ink focus:outline-none"
             >
-              {dict.common.loadFailed}
-            </AlertBanner>
-          )}
+              {t.yourSessions}
+            </h2>
 
-          {state.status === "ready" && lessons.length === 0 && (
-            <p className="text-sm leading-[22px] font-medium text-ink-muted">{t.noSessions}</p>
-          )}
+            {state.status === "loading" && (
+              <div aria-busy="true" className="flex flex-col gap-4">
+                <Skeleton className="h-[168px] w-full" />
+                <Skeleton className="h-[168px] w-full" />
+              </div>
+            )}
 
-          {state.status === "ready" && lessons.length > 0 && (
-            <ul className="flex flex-col gap-4">
-              {lessons.map((lesson) => (
-                <SessionCard
-                  key={`${lesson.booking.id}-${lesson.booking.nextLesson?.date ?? ""}-${lesson.cancelled}`}
-                  t={t}
-                  locale={locale}
-                  booking={lesson.booking}
-                  day={lesson.day}
-                  teacherName={teacherName(lesson.booking.teacherId)}
-                  childName={childName(lesson.booking.childId)}
-                  canCancel={canCancel(lesson)}
-                  onCancel={() => setCancelling(lesson)}
-                  canJoin={!lesson.cancelled && canJoin(lesson)}
-                  joining={joiningId === lesson.booking.id}
-                  onJoin={(booking) => void openLesson(booking)}
-                  bookAgain={
-                    lesson.cancelled ? (
-                      <Link
-                        to={`/${locale}/dashboard/sessions/book`}
-                        className={buttonClasses("secondary", "md", true)}
-                      >
-                        {t.bookAgain}
-                      </Link>
-                    ) : undefined
-                  }
-                />
-              ))}
-            </ul>
-          )}
-        </section>
+            {state.status === "failed" && (
+              <AlertBanner
+                tone="danger"
+                action={
+                  <Button variant="secondary" onClick={() => void reload()}>
+                    {dict.common.retry}
+                  </Button>
+                }
+              >
+                {dict.common.loadFailed}
+              </AlertBanner>
+            )}
+
+            {state.status === "ready" && lessons.length === 0 && (
+              <p className="text-sm leading-[22px] font-medium text-ink-muted">{t.noSessions}</p>
+            )}
+
+            {state.status === "ready" && lessons.length > 0 && (
+              <ul className="flex flex-col gap-4">
+                {lessons.map((lesson) => (
+                  <SessionCard
+                    key={`${lesson.booking.id}-${lesson.booking.nextLesson?.date ?? ""}-${lesson.cancelled}`}
+                    t={t}
+                    locale={locale}
+                    booking={lesson.booking}
+                    day={lesson.day}
+                    teacherName={teacherName(lesson.booking.teacherId)}
+                    childName={childName(lesson.booking.childId)}
+                    canCancel={canCancel(lesson)}
+                    onCancel={() => setCancelling(lesson)}
+                    canJoin={!lesson.cancelled && canJoin(lesson)}
+                    joining={joiningId === lesson.booking.id}
+                    onJoin={(booking) => void openLesson(booking)}
+                    bookAgain={
+                      lesson.cancelled ? (
+                        <Link
+                          to={`/${locale}/dashboard/sessions/book`}
+                          className={buttonClasses("secondary", "md", true)}
+                        >
+                          {t.bookAgain}
+                        </Link>
+                      ) : undefined
+                    }
+                  />
+                ))}
+              </ul>
+            )}
+          </section>
+        </div>
 
         <div className="flex flex-col gap-4 lg:gap-6">
           <section aria-labelledby="book-one-to-one" className={SESSIONS_CARD}>
@@ -249,10 +300,10 @@ export function Component() {
       </div>
 
       <CancelSession
-        lesson={cancelling}
-        teacherName={teacherName(cancelling?.booking.teacherId)}
-        childName={cancelling ? childName(cancelling.booking.childId) : ""}
-        onCancel={cancel}
+        details={cancelling && cancelDetails(cancelling)}
+        onCancel={() =>
+          cancelling ? cancel(cancelling.booking) : Promise.resolve({ ok: true, data: undefined })
+        }
         onClose={(done) => {
           const lesson = cancelling;
           setCancelling(undefined);

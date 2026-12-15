@@ -3,11 +3,13 @@ import {
   type ParentNotification,
   listNotifications,
 } from "@/features/notifications/notifications-api";
+import { listGroupSessions } from "@/features/sessions/group-sessions-api";
+import { groupAsLesson } from "@/features/sessions/room-lesson";
 import { listTeachers, readLesson } from "@/features/sessions/sessions-api";
 import { getSession } from "@/lib/session/session-store";
 import { type LiveLesson, isLive } from "./live-lesson";
 
-// The reminder of a booked lesson (Figma "Parent Dashboard", 14 · Sessions, "Session link
+// The reminder of a booked lesson or group session (Figma "Parent Dashboard", 14 · Sessions, "Session link
 // notification (pop-up)"): the API writes it 15 minutes before the lesson, for booked lessons only,
 // and does not push it, so the dashboard asks for the inbox while it is on screen. The notice has no
 // link: the teacher saves it on the lesson, and Join asks for it.
@@ -35,12 +37,31 @@ export function useLessonNotices(kids: { id: string; status: string }[]) {
     const ids = childIds.split(",");
     let current = true;
 
+    /** The group session a child has a seat in, and the time zone, which comes with the teachers. */
+    async function groupLesson(token: string, childId: string, id: string, before?: LiveLesson) {
+      const [sessions, teachers] = await Promise.all([
+        listGroupSessions(token, childId),
+        before ? undefined : listTeachers(token, childId),
+      ]);
+      if (!sessions.ok) return before;
+      const session = sessions.data.find((item) => item.id === id && item.enrolled);
+      const zone = before?.familyTimeZone ?? (teachers?.ok && teachers.data.familyTimeZone);
+      if (!session || !zone) return undefined;
+      return {
+        booking: groupAsLesson(session, childId),
+        familyTimeZone: zone,
+        ...(session.teacherName ? { teacherName: session.teacherName } : {}),
+      };
+    }
+
     async function lessonOf(token: string, item: ParentNotification) {
       const before = known.current.get(item.id);
       // Only the link can still change: until the teacher saves it, the lesson is read again.
       if (before?.booking.hasMeetingLink) return before;
-      const { childId, bookingId } = item;
-      if (!childId || !bookingId || !ids.includes(childId)) return undefined;
+      const { childId, bookingId, groupSessionId } = item;
+      if (!childId || !ids.includes(childId)) return undefined;
+      if (groupSessionId) return groupLesson(token, childId, groupSessionId, before);
+      if (!bookingId) return undefined;
       const lesson = await readLesson(token, childId, bookingId);
       if (!lesson.ok) return before;
       let teacherName = before?.teacherName;

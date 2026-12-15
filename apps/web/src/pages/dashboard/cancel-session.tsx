@@ -1,19 +1,23 @@
 import { AlertBanner, Button } from "@tibyan/ui";
 import { useId, useState } from "react";
 import { InfoIcon, RotateCcwIcon } from "@/features/dashboard/dashboard-icons";
-import { type UpcomingLesson } from "@/features/sessions/family-sessions";
-import { fill, formatTimeRange, isolate, shortDay } from "@/features/sessions/session-format";
-import { type Booking } from "@/features/sessions/sessions-api";
 import { useI18n } from "@/i18n/locale-data";
 import { type ApiResult } from "@/lib/api/client";
 import { DANGER_BUTTON, DashboardDialog } from "./dashboard-dialog";
 
-type Props = {
-  /** The lesson to cancel; none keeps the dialog closed. */
-  lesson?: UpcomingLesson;
+/** What the dialog says of the session. */
+export type CancelDetails = {
   teacherName: string;
-  childName: string;
-  onCancel: (booking: Booking) => Promise<ApiResult<Booking>>;
+  /** Who it is for: a child, or the children with a seat. */
+  forWhom: string;
+  when: string;
+  note: string;
+};
+
+type Props = {
+  /** The session to cancel; none keeps the dialog closed. */
+  details?: CancelDetails;
+  onCancel: () => Promise<ApiResult<unknown>>;
   /** `cancelled` is true once the API has cancelled it. */
   onClose: (cancelled: boolean) => void;
 };
@@ -22,25 +26,22 @@ type Props = {
  * Cancel this session? (Figma "Parent Dashboard", 14 · Sessions: Cancel session pop-up and Cancel
  * session failed): 560px, radius/2xl, 24px padding, 20px between its parts; the summary on
  * bg/sunken (Teacher, For, When), the 24-hour note, then Cancel session (danger) and Keep session
- * (ghost). When cancelling fails, the error alert and Try again and Close. PATCH
- * .../bookings/:id/cancel stops the weekly lesson.
+ * (ghost). When cancelling fails, the error alert and Try again and Close.
  */
-export function CancelSession({ lesson, teacherName, childName, onCancel, onClose }: Props) {
+export function CancelSession({ details, onCancel, onClose }: Props) {
   const titleId = useId();
   const [busy, setBusy] = useState(false);
   return (
     <DashboardDialog
-      open={lesson !== undefined}
+      open={details !== undefined}
       labelledBy={titleId}
       width="sm:max-w-[560px]"
       onEscape={busy ? undefined : () => onClose(false)}
     >
-      {lesson && (
+      {details && (
         <CancelForm
-          lesson={lesson}
+          details={details}
           titleId={titleId}
-          teacherName={teacherName}
-          childName={childName}
           busy={busy}
           onBusy={setBusy}
           onCancel={onCancel}
@@ -51,44 +52,27 @@ export function CancelSession({ lesson, teacherName, childName, onCancel, onClos
   );
 }
 
-type CancelFormProps = Required<Omit<Props, "lesson">> & {
-  lesson: UpcomingLesson;
+type CancelFormProps = Required<Props> & {
   titleId: string;
   busy: boolean;
   onBusy: (busy: boolean) => void;
 };
 
 /** In its own component, so it starts afresh every time the dialog opens. */
-function CancelForm({
-  lesson,
-  titleId,
-  teacherName,
-  childName,
-  busy,
-  onBusy,
-  onCancel,
-  onClose,
-}: CancelFormProps) {
-  const { dict, locale } = useI18n();
+function CancelForm({ details, titleId, busy, onBusy, onCancel, onClose }: CancelFormProps) {
+  const { dict } = useI18n();
   const t = dict.sessions.cancelDialog;
   const [failed, setFailed] = useState(false);
-  const { booking, day } = lesson;
   const rows = [
-    { label: t.teacher, value: teacherName },
-    { label: t.child, value: childName },
-    {
-      label: t.when,
-      value: fill(t.whenValue, {
-        day: shortDay(locale, day),
-        time: formatTimeRange(locale, booking.start, booking.end),
-      }),
-    },
+    { label: t.teacher, value: details.teacherName },
+    { label: t.child, value: details.forWhom },
+    { label: t.when, value: details.when },
   ];
 
   async function confirm() {
     onBusy(true);
     setFailed(false);
-    const result = await onCancel(booking);
+    const result = await onCancel();
     onBusy(false);
     // Not found: already cancelled, on another device.
     if (result.ok || result.error.kind === "not-found") onClose(true);
@@ -117,7 +101,7 @@ function CancelForm({
       </dl>
       <p className="flex gap-2 text-sm leading-[22px] font-medium text-ink-muted rtl:leading-6">
         <InfoIcon className="mt-0.5 size-5 shrink-0 text-primary" />
-        {fill(t.note, { teacher: isolate(teacherName), child: isolate(childName) })}
+        {details.note}
       </p>
       <div className="flex flex-col gap-2 sm:flex-row">
         <button

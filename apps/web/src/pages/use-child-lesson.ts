@@ -1,15 +1,12 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { type ChildLesson, childLessonNow } from "@/features/sessions/child-lesson";
 import { openMeet } from "@/features/sessions/open-meet";
-import {
-  type Booking,
-  listBookings,
-  listTeachers,
-  openRoom,
-} from "@/features/sessions/sessions-api";
+import { listGroupSessions } from "@/features/sessions/group-sessions-api";
+import { type RoomLesson, groupAsLesson, openLessonRoom } from "@/features/sessions/room-lesson";
+import { listBookings, listTeachers } from "@/features/sessions/sessions-api";
 import { getSession } from "@/lib/session/session-store";
 
-// The child's reminder of a booked lesson, 15 minutes before it (Osama, 15/12). A child's login may
+// The child's reminder of a booked lesson or group session, 15 minutes before it (Osama, 15/12). A child's login may
 // not read /notifications, but it may read its own lessons and ask for their room, so the reminder
 // comes from the lessons: they are read every minute while the page is on screen.
 
@@ -33,9 +30,11 @@ export type ChildLessonReminder = {
 };
 
 export function useChildLesson(): ChildLessonReminder | undefined {
-  const [bookings, setBookings] = useState<Booking[]>([]);
+  const [bookings, setBookings] = useState<RoomLesson[]>([]);
+  const [groups, setGroups] = useState<RoomLesson[]>([]);
   const [now, setNow] = useState(() => new Date());
   const [teachers, setTeachers] = useState<ReadonlyMap<string, string>>(new Map());
+  const [groupTeachers, setGroupTeachers] = useState<ReadonlyMap<string, string>>(new Map());
   const [closedKey, setClosedKey] = useState<string>();
   const [joining, setJoining] = useState(false);
   const [failed, setFailed] = useState(false);
@@ -44,9 +43,25 @@ export function useChildLesson(): ChildLessonReminder | undefined {
     const session = getSession();
     if (session.status !== "signed-in" || !session.activeChild) return;
     if (document.visibilityState === "hidden") return;
-    const result = await listBookings(session.token, session.activeChild.id);
+    const childId = session.activeChild.id;
+    const [weekly, group] = await Promise.all([
+      listBookings(session.token, childId),
+      listGroupSessions(session.token, childId),
+    ]);
     // A failed read keeps the lessons already known.
-    if (result.ok) setBookings(result.data);
+    if (weekly.ok) setBookings(weekly.data);
+    if (group.ok) {
+      const mine = group.data.filter((item) => item.enrolled);
+      setGroups(mine.map((item) => groupAsLesson(item, childId)));
+      // The group's teacher comes with it: a child's own login may not read the teachers.
+      setGroupTeachers(
+        new Map(
+          mine.flatMap((item) =>
+            item.teacherName ? [[item.teacherId, item.teacherName] as const] : [],
+          ),
+        ),
+      );
+    }
     setNow(new Date());
   }, []);
 
@@ -63,7 +78,7 @@ export function useChildLesson(): ChildLessonReminder | undefined {
     };
   }, [read]);
 
-  const lesson = childLessonNow(bookings, now);
+  const lesson = childLessonNow([...bookings, ...groups], now);
   const teacherId = lesson?.booking.teacherId;
   const asked = useRef(new Set<string>());
   useEffect(() => {
@@ -83,7 +98,7 @@ export function useChildLesson(): ChildLessonReminder | undefined {
 
   if (!lesson) return undefined;
   const { booking, next, minutesLeft } = lesson;
-  const teacherName = teachers.get(booking.teacherId);
+  const teacherName = teachers.get(booking.teacherId) ?? groupTeachers.get(booking.teacherId);
   // Closed early, the pet says it once more when the link is there and when the lesson starts.
   const day = `${booking.id}:${next.date}`;
   const key = `${day}:${booking.hasMeetingLink ? "link" : ""}:${minutesLeft > 0 ? "soon" : "on"}`;
@@ -98,7 +113,7 @@ export function useChildLesson(): ChildLessonReminder | undefined {
     if (session.status !== "signed-in") return;
     setFailed(false);
     setJoining(true);
-    const opened = await openMeet(() => openRoom(session.token, booking.childId, booking.id));
+    const opened = await openMeet(() => openLessonRoom(session.token, booking));
     setJoining(false);
     if (opened) return closeAs(day);
     setFailed(true);
