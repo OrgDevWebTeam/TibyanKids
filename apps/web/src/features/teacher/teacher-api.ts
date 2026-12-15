@@ -46,9 +46,21 @@ export type NoteSource =
 /** The notes with a recording the child and the parent wait on: the teacher's "Waiting" list. */
 export const WAITING_SOURCES: NoteSource[] = ["uncertain_ayah", "retry_limit"];
 
+/**
+ * The notes with no recording to judge, which the teacher only marks "noted": every recording of an
+ * ayah was unclear, or a session ran out of time. The "To note" list.
+ */
+export const NOTED_ONLY_SOURCES: NoteSource[] = ["unclear_audio", "incomplete_session"];
+
+/** How many notes of these kinds are open, from the open notes of each kind. */
+const openCount = (open: NoteList["open"], sources: NoteSource[]) =>
+  sources.reduce((sum, source) => sum + (open[source] ?? 0), 0);
+
 /** How many notes wait on the teacher, from the open notes of each kind. */
-export const waitingCount = (open: NoteList["open"]) =>
-  WAITING_SOURCES.reduce((sum, source) => sum + (open[source] ?? 0), 0);
+export const waitingCount = (open: NoteList["open"]) => openCount(open, WAITING_SOURCES);
+
+/** How many notes are there only to mark "noted". */
+export const toNoteCount = (open: NoteList["open"]) => openCount(open, NOTED_ONLY_SOURCES);
 export type NoteDecision = "correct" | "needs_practice" | "poor_audio" | "noted";
 
 /** Something the teacher checks after a child's Quran session. */
