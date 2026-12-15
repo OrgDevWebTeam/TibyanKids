@@ -331,6 +331,81 @@ describe("weekly insights and history (BE-12)", () => {
       assert.equal(await make(), null);
     });
 
+    it("explains unresolved uncertainty without disclosing findings or drawing a learning conclusion", async () => {
+      await recite(child, at(0), {
+        result: { decision: "uncertain", findings: [{ code: "private-finding" }] },
+        teacherNote: "private-note",
+      });
+      for (const teacherDecision of ["accepted", "error", "poor_audio"]) {
+        await recite(child, at(1), { result: { decision: "uncertain" }, teacherDecision });
+      }
+      await recite(child, at(7), { result: { decision: "uncertain" } });
+      await make();
+
+      const { insight } = (await weekly()).json;
+      assert.equal(insight.evidenceStatus, "limited");
+      assert.deepEqual(insight.reinforcement, [
+        {
+          en: "Recitation results requiring clarification: 1",
+          ar: "نتائج التلاوة غير المؤكدة: 1",
+          detail: {
+            en: "These results were uncertain when the report was prepared. No teacher decision had been recorded.",
+            ar: "كانت هذه النتائج غير مؤكدة عند إعداد التقرير، ولم يكن قد سُجّل قرار من المعلّم بشأنها.",
+          },
+        },
+      ]);
+      assert.doesNotMatch(JSON.stringify(insight), /private-finding|private-note/);
+    });
+
+    it("keeps legacy reinforcement titles and returns null without inferring a detail", async () => {
+      await lesson(child, at(0));
+      const report = await make();
+      const title = { en: "Review", ar: "مراجعة" };
+      await WeeklyInsight.collection.updateOne(
+        { _id: report._id },
+        { $set: { reinforcement: [title] } },
+      );
+      assert.deepEqual((await weekly()).json.insight.reinforcement, [{ ...title, detail: null }]);
+    });
+
+    it("returns only active linked competencies in task order and protects the enriched report", async () => {
+      const names = [
+        { en: "Sharing", ar: "المشاركة" },
+        { en: "Cooperation", ar: "التعاون" },
+        { en: "Respect", ar: "الاحترام" },
+      ];
+      const skills = await Competency.create(
+        names.map((name, index) => ({
+          domain: "character",
+          code: randomUUID(),
+          name,
+          active: index !== 1,
+        })),
+      );
+      const task = await familyTask({
+        domain: "character",
+        competencies: [skills[2]._id, oid(), skills[1]._id, skills[0]._id],
+      });
+      await recite(child, at(0), { result: { decision: "uncertain" } });
+      await make();
+
+      const [action] = (await weekly()).json.insight.recommendedActions;
+      assert.equal(action.contentId, String(task._id));
+      assert.equal(action.domain, task.domain);
+      assert.equal(action.minutes, task.estimatedMinutes);
+      assert.deepEqual(action.competencies, [
+        { code: skills[2].code, name: names[2] },
+        { code: skills[0].code, name: names[0] },
+      ]);
+      const denied = await weekly(child._id, "", other.token);
+      assert.equal(denied.status, 404);
+      assert.equal(denied.json.insight, undefined);
+
+      await Competency.updateOne({ _id: skills[2]._id }, { active: false });
+      await Competency.deleteOne({ _id: skills[0]._id });
+      assert.deepEqual((await weekly()).json.insight.recommendedActions[0].competencies, []);
+    });
+
     it("respects teacher decisions over uncertain AI results", async () => {
       await recite(child, at(0), {
         result: { decision: "uncertain" },
