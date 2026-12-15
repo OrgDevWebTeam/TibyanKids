@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { type Locale } from "@/i18n/config";
 import LINES from "./pet-lines.json";
 import { type SessionScreen } from "./session-state";
@@ -47,15 +47,47 @@ export function bubbleParts(text: string): { title: string; body?: string } {
   return { title: text.slice(0, end + 1), body: text.slice(end + 2) };
 }
 
-/** What the pet says when a screen opens. */
-export function linesFor(screen: SessionScreen, failed: boolean): string[] {
+/** What the screen's lines depend on, besides the screen. */
+export type LineContext = {
+  /** The last recording could not be sent. */
+  failed: boolean;
+  /** The recitation could not play by itself: the child taps Listen. */
+  tapToListen?: boolean;
+  /** "incorrect": the words to practise, by index from 0. */
+  words?: number[];
+  /** "incorrect" and "record-again": the child's next try of the ayah is the last. */
+  lastTry?: boolean;
+};
+
+/** The line naming a word to practise (by index from 0): "The second word needs practice." */
+export const wordLine = (index: number) => `word-${index + 1}`;
+
+/** After the words to practise: try again, and before the last try, that it is the last. */
+export function tryAgainLines(lastTry: boolean): string[] {
+  return lastTry ? ["one-more-try", "incorrect-after"] : ["incorrect-after"];
+}
+
+/**
+ * What the pet says when a screen opens. On "listen-first" the recitation then plays by itself,
+ * unless the browser blocked that: then the pet asks the child to tap Listen. On "incorrect" it
+ * names each word to practise; the page plays each word after its line.
+ */
+export function linesFor(screen: SessionScreen, context: LineContext): string[] {
   switch (screen) {
     case "notice":
       return ["notice-intro", "notice-text", "notice-done"];
+    case "listen-first":
+      return [context.tapToListen ? "listen-first" : "listen-auto"];
     case "ayah":
-      return [failed ? "send-failed" : "your-turn"];
+      return [context.failed ? "send-failed" : "your-turn"];
     case "incorrect":
-      return ["incorrect-before", "incorrect-after"];
+      return [
+        "almost-there",
+        ...(context.words ?? []).map(wordLine),
+        ...tryAgainLines(context.lastTry ?? false),
+      ];
+    case "record-again":
+      return context.lastTry ? ["record-again", "one-more-try"] : ["record-again"];
     case "ended":
       return ["finished"];
     case "recording":
@@ -68,6 +100,7 @@ export function linesFor(screen: SessionScreen, failed: boolean): string[] {
 /**
  * Says lines one after the other. `then` runs once they are said, also when the voice is muted or a
  * clip is missing or blocked, so whatever follows (the word to practise) never waits on the voice.
+ * `speaking` is true from say() until its lines are said or hush() cuts them.
  */
 export function usePetVoice(
   version: VoiceVersion,
@@ -85,9 +118,11 @@ export function usePetVoice(
   quiet.current = muted;
   // Each new say() or hush() moves this on, so the lines of an older one stop following.
   const turn = useRef(0);
+  const [speaking, setSpeaking] = useState(false);
 
   const hush = useCallback(() => {
     turn.current += 1;
+    setSpeaking(false);
     playing.current?.pause();
     playing.current = null;
     if (ownUrl.current) URL.revokeObjectURL(ownUrl.current);
@@ -97,11 +132,13 @@ export function usePetVoice(
   const say = useCallback(
     (keys: string[], then?: () => void) => {
       hush();
+      setSpeaking(true);
       const mine = turn.current;
       const sayFrom = (index: number) => {
         if (mine !== turn.current) return;
         const key = keys[index];
         if (key === undefined) {
+          setSpeaking(false);
           then?.();
           return;
         }
@@ -136,5 +173,5 @@ export function usePetVoice(
   // Leaving the planet stops the voice.
   useEffect(() => hush, [hush]);
 
-  return { say, hush };
+  return { say, hush, speaking };
 }

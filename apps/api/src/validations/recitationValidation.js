@@ -28,6 +28,8 @@ export const recitationAttemptSchema = z
     ayah: number("ayah"),
     // Until the session engine decides it, the app sends the level (decides what stops the child)
     level: oneOf("level", RECITATION_LEVELS),
+    // The running Quran session: an unclear recording counts in it (the retry limit)
+    sessionId: text("sessionId").trim().max(64, "sessionId is too long").optional(),
   })
   .refine((fields) => isPrototypeAyah(fields.surah, fields.ayah), {
     message: "Not one of the prototype ayat",

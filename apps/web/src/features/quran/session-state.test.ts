@@ -4,8 +4,9 @@ import { type QuranSession } from "./quran-api";
 import {
   ayahWords,
   clock,
-  firstPractised,
+  lastTryNext,
   noticeSeen,
+  practisedWords,
   rememberNotice,
   type SessionAction,
   sessionReducer,
@@ -22,6 +23,7 @@ const SESSION: QuranSession = {
   secondsLeft: 600,
   forTeacher: [],
   tries: [],
+  unclearTries: [],
 };
 
 const FINDING: AiFinding = {
@@ -141,6 +143,19 @@ describe("sessionReducer", () => {
     expect(sessionReducer(unclear, { type: "record-started" }).screen).toBe("recording");
   });
 
+  it("keeps the session that counted the unclear recording", () => {
+    const counted = { ...SESSION, unclearTries: [{ ayah: 1 }] };
+    const unclear = run([...RECORDED, { type: "record-again", session: counted }]);
+    expect(unclear).toMatchObject({ screen: "record-again", session: counted });
+  });
+
+  it("moves on after the last unclear try, with the ayah for the teacher", () => {
+    const movedOn = { ...SESSION, currentAyah: 2, forTeacher: [1] };
+    const unclear = run([...RECORDED, { type: "record-again", session: movedOn }]);
+    expect(unclear).toMatchObject({ screen: "moved-on", ayah: 1 });
+    expect(sessionReducer(unclear, { type: "next" })).toMatchObject({ screen: "ayah", ayah: 2 });
+  });
+
   it("goes back to the ayah when the recording could not be sent", () => {
     expect(run([...RECORDED, { type: "failed" }])).toMatchObject({ screen: "ayah", failed: true });
   });
@@ -215,14 +230,38 @@ describe("the word being said", () => {
   });
 });
 
-describe("the word to practise", () => {
+describe("the words to practise", () => {
   const finding = (wordIndex: number) => ({ wordIndex }) as AiFinding;
 
-  it("is the first marked word, counted from 0", () => {
-    expect(firstPractised([finding(3), finding(2)])).toBe(1);
+  it("are the marked words in the ayah's order, each once, counted from 0", () => {
+    expect(practisedWords([finding(4), finding(2), finding(4)])).toEqual([1, 3]);
   });
 
-  it("is none without findings", () => {
-    expect(firstPractised([])).toBe(-1);
+  it("leave out a finding about no word in particular", () => {
+    expect(practisedWords([finding(0), finding(3)])).toEqual([2]);
+  });
+
+  it("are none without findings", () => {
+    expect(practisedWords([])).toEqual([]);
+  });
+});
+
+describe("lastTryNext", () => {
+  const wrong = (ayah: number) => ({ ayah, decision: "error" as const });
+
+  it("is true after the second wrong try of the ayah", () => {
+    expect(lastTryNext({ ...SESSION, tries: [wrong(1), wrong(1)] }, 1)).toBe(true);
+  });
+
+  it("counts unclear tries with the wrong ones", () => {
+    const session = { ...SESSION, tries: [wrong(1)], unclearTries: [{ ayah: 1 }, { ayah: 2 }] };
+    expect(lastTryNext(session, 1)).toBe(true);
+    expect(lastTryNext(session, 2)).toBe(false);
+  });
+
+  it("is false after the first, and counts only this ayah's wrong tries", () => {
+    expect(lastTryNext({ ...SESSION, tries: [wrong(1)] }, 1)).toBe(false);
+    const others = [wrong(2), wrong(1), { ayah: 1, decision: "uncertain" as const }];
+    expect(lastTryNext({ ...SESSION, tries: others }, 1)).toBe(false);
   });
 });

@@ -415,20 +415,24 @@ export async function buildAiStats(range) {
       )
       .lean(),
 
+    // Only the notes about the model: an unclear_audio note has no model result in it
     TeacherNote.find({
       createdAt: dateFilter,
+      source: { $in: AI_STATS_NOTE_SOURCES },
     })
       .select("source createdAt -_id")
       .lean(),
 
     TeacherNote.find({
       decidedAt: dateFilter,
+      source: { $in: AI_STATS_NOTE_SOURCES },
     })
       .select("source decision createdAt decidedAt -_id")
       .lean(),
 
     TeacherNote.countDocuments({
       status: "open",
+      source: { $in: AI_STATS_NOTE_SOURCES },
     }),
   ]);
 

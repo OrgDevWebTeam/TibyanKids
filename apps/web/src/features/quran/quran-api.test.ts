@@ -34,6 +34,36 @@ describe("toRecitationCheck", () => {
     expect(check).toEqual({ ok: true, data: { kind: "record-again", reason: "too_short" } });
   });
 
+  it("keeps the session that counted an unclear recording", () => {
+    const session = {
+      id: "s1",
+      surah: 112,
+      ayatInSurah: 4,
+      status: "active" as const,
+      currentAyah: 2,
+      secondsLeft: 500,
+      forTeacher: [1],
+      tries: [],
+      unclearTries: [{ ayah: 1, reason: "too_quiet", at: "2026-12-15T10:00:00Z" }],
+    };
+    const check = toRecitationCheck({
+      ok: false,
+      error: {
+        kind: "invalid",
+        status: 422,
+        body: { status: "record_again", reason: "DECODE_FAILED", session },
+      },
+    });
+    expect(check).toEqual({
+      ok: true,
+      data: {
+        kind: "record-again",
+        reason: "DECODE_FAILED",
+        session: { ...session, unclearTries: [{ ayah: 1 }] },
+      },
+    });
+  });
+
   it("keeps any other failure", () => {
     const failure = { ok: false as const, error: { kind: "forbidden" as const, status: 403 } };
     expect(toRecitationCheck(failure)).toBe(failure);

@@ -6,6 +6,7 @@ import {
   toPastLesson,
   toSaveResult,
   toSettings,
+  toNoteCount,
   waitingCount,
 } from "./teacher-api";
 
@@ -168,5 +169,13 @@ describe("waitingCount", () => {
       waitingCount({ uncertain_ayah: 2, retry_limit: 1, review_sample: 4, incomplete_session: 1 }),
     ).toBe(3);
     expect(waitingCount({})).toBe(0);
+  });
+});
+
+describe("toNoteCount", () => {
+  it("counts the notes with nothing to listen to: unclear audio and sessions cut short", () => {
+    const open = { uncertain_ayah: 2, unclear_audio: 1, review_sample: 4, incomplete_session: 2 };
+    expect(toNoteCount(open)).toBe(3);
+    expect(toNoteCount({})).toBe(0);
   });
 });

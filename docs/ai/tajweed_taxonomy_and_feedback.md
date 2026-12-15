@@ -201,20 +201,34 @@ stage has its own wording, confirmed by Ismail, most of it in a male and a femal
 4. **The AI is down, slow, or switched off:** the attempt is saved, the ayah is marked `uncertain`,
    and the session continues (Architecture §8.4). When switched off, every ayah goes to the
    teacher's notes.
-5. **Quality-gate rejection:** not counted as an attempt; the child is asked to record again
-   (`FEEDBACK_AUDIO_UNCLEAR`).
+5. **Quality-gate rejection:** not saved as an attempt; the child is asked to record again
+   (`FEEDBACK_AUDIO_UNCLEAR`). It counts as one of the 3 tries of §4.1.
 
 ### 4.1 Attempt limit (in force since 2026-12-15)
 
-The change request to FR-QUR-005 is approved: after **3 wrong tries** (`decision = error`) of the
-same ayah in one session, the child moves on with `FEEDBACK_RETRY_LIMIT_MOVE_ON`, so the child is
-never stuck. Before that, a wrong try stays on the ayah as before.
+The change request to FR-QUR-005 is approved: after **3 tries** of the same ayah in one session
+that were wrong (`decision = error`) or unclear ("record again"), the child moves on with
+`FEEDBACK_RETRY_LIMIT_MOVE_ON`, so the child is never stuck. Before that, the child stays on the
+ayah as before.
 
-- Only `error` results count. "Record again" (quality gate) is not an attempt, and `uncertain`
-  moves on anyway. The count starts again in each session.
-- The ayah goes to the teacher as a note of its own kind, `retry_limit`, with the last wrong try
-  and the model's real decision (`error`), not as `uncertain`. The teacher's label on it shows when
-  the model rejected a correct reading (`falseRejects` in the label export).
+Changed on 2026-12-15 (awaiting Ismail's sign-off): unclear recordings now count too. Before, only
+wrong tries counted, so a child in a noisy room or with a weak microphone could be asked to record
+again without end.
+
+- Wrong tries and unclear tries share the one limit: 2 unclear and 1 wrong, or any other mix, move
+  on. An unclear try is every "record again" answer: a quality-gate rejection (too quiet, noisy,
+  short or long) and audio the AI service could not read. It is still not saved as an attempt; the
+  session keeps only its ayah, reason and time (`unclearTries`). `uncertain` moves on anyway. The
+  count starts again in each session.
+- Before the last try, the pet tells the child "You have one more try!".
+- With at least one wrong try, the ayah goes to the teacher as a note of its own kind,
+  `retry_limit`, with the last wrong try and the model's real decision (`error`), not as
+  `uncertain`. The teacher's label on it shows when the model rejected a correct reading
+  (`falseRejects` in the label export).
+- When all 3 tries were unclear there is no recording to judge, so the ayah goes to the teacher as
+  an `unclear_audio` note with no recording. The teacher can only mark it `noted` (as for a session
+  that ran out of time); the microphone or the room may be the problem. It is not in the parent's
+  waiting recitations or the AI statistics.
 - The ayah does not count as done: only an accepted reading, or the teacher's `correct`, does.
 - The session engine in the API counts the tries (`RETRY_LIMIT` in
   `apps/api/src/quran/sessionRules.js`), not the result contract.

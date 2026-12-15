@@ -1,4 +1,5 @@
-// The Quran session of a child (BE-02): start or resume, read, and count saved attempts in it.
+// The Quran session of a child (BE-02): start or resume, read, and count saved attempts and unclear
+// recordings in it.
 // The rules are in src/quran/sessionRules.js; this file reads and saves.
 import mongoose from "mongoose";
 import AppError from "../utils/AppError.js";
@@ -16,6 +17,9 @@ import {
   isTimeUp,
   retryLimitAyat,
   startingAyah,
+  UNCLEAR,
+  unclearAudioAyat,
+  unclearTryCounts,
 } from "../quran/sessionRules.js";
 
 const PROBLEMS = {
@@ -48,12 +52,18 @@ export function showSession(session, now = new Date()) {
       decision,
       at,
     })),
+    unclearTries: (session.unclearTries ?? []).map(({ ayah, reason, at }) => ({
+      ayah,
+      reason,
+      at,
+    })),
     // The ayat the teacher checks: the checker was not sure (FR-QUR-006), or the child moved on
-    // after RETRY_LIMIT wrong tries
+    // after RETRY_LIMIT wrong or unclear tries
     forTeacher: [
       ...new Set([
         ...session.tries.filter((t) => t.decision === "uncertain").map((t) => t.ayah),
-        ...retryLimitAyat(session.tries),
+        ...retryLimitAyat(session),
+        ...unclearAudioAyat(session),
       ]),
     ],
   };
@@ -185,4 +195,46 @@ export async function countAttempt(req, res) {
     session: showSession(updated),
     ...(updated.status === "completed" ? { reward: await rewardJustNow(child) } : {}),
   });
+}
+
+/**
+ * Counts an unclear recording of the child's running session (sessionId from the upload), and gives
+ * back the session as the app sees it. null when it does not count: no such session, it has ended
+ * or its time is over, the recording is of another ayah, or it was counted already. The upload
+ * still answers "record again" then.
+ */
+export async function countUnclearTry(childId, sessionId, recording, reason) {
+  if (!mongoose.isValidObjectId(sessionId)) return null;
+  const session = await QuranSession.findOne({ _id: { $eq: String(sessionId) }, childId });
+  const now = new Date();
+  if (!session || !unclearTryCounts(session, recording, now)) return null;
+
+  const next = afterAttempt(session, UNCLEAR);
+  // Only from the state the rules were applied to, as in countAttempt
+  const updated = await QuranSession.findOneAndUpdate(
+    {
+      _id: session._id,
+      status: "active",
+      currentAyah: session.currentAyah,
+      deadlineAt: { $gt: now },
+      "unclearTries.clientAttemptId": { $ne: recording.clientAttemptId },
+    },
+    {
+      $push: {
+        unclearTries: {
+          ayah: session.currentAyah,
+          reason,
+          clientAttemptId: recording.clientAttemptId,
+          at: now,
+        },
+      },
+      $set: {
+        status: next.status,
+        currentAyah: next.currentAyah,
+        ...(next.status === "completed" ? { endedAt: now } : {}),
+      },
+    },
+    { returnDocument: "after", runValidators: true },
+  );
+  return updated ? showSession(updated, now) : null;
 }
