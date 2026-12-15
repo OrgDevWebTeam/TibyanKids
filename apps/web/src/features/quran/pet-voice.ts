@@ -47,20 +47,45 @@ export function bubbleParts(text: string): { title: string; body?: string } {
   return { title: text.slice(0, end + 1), body: text.slice(end + 2) };
 }
 
+/** What the screen's lines depend on, besides the screen. */
+export type LineContext = {
+  /** The last recording could not be sent. */
+  failed: boolean;
+  /** The recitation could not play by itself: the child taps Listen. */
+  tapToListen?: boolean;
+  /** "incorrect": the words to practise, by index from 0. */
+  words?: number[];
+  /** "incorrect": the child's next try of the ayah is the last. */
+  lastTry?: boolean;
+};
+
+/** The line naming a word to practise (by index from 0): "The second word needs practice." */
+export const wordLine = (index: number) => `word-${index + 1}`;
+
+/** After the words to practise: try again, and before the last try, that it is the last. */
+export function tryAgainLines(lastTry: boolean): string[] {
+  return lastTry ? ["one-more-try", "incorrect-after"] : ["incorrect-after"];
+}
+
 /**
- * What the pet says when a screen opens. On "listen-first" the recitation then plays by itself, unless
- * the browser blocked that (`tapToListen`): then the pet asks the child to tap Listen.
+ * What the pet says when a screen opens. On "listen-first" the recitation then plays by itself,
+ * unless the browser blocked that: then the pet asks the child to tap Listen. On "incorrect" it
+ * names each word to practise; the page plays each word after its line.
  */
-export function linesFor(screen: SessionScreen, failed: boolean, tapToListen = false): string[] {
+export function linesFor(screen: SessionScreen, context: LineContext): string[] {
   switch (screen) {
     case "notice":
       return ["notice-intro", "notice-text", "notice-done"];
     case "listen-first":
-      return [tapToListen ? "listen-first" : "listen-auto"];
+      return [context.tapToListen ? "listen-first" : "listen-auto"];
     case "ayah":
-      return [failed ? "send-failed" : "your-turn"];
+      return [context.failed ? "send-failed" : "your-turn"];
     case "incorrect":
-      return ["incorrect-before", "incorrect-after"];
+      return [
+        "almost-there",
+        ...(context.words ?? []).map(wordLine),
+        ...tryAgainLines(context.lastTry ?? false),
+      ];
     case "ended":
       return ["finished"];
     case "recording":

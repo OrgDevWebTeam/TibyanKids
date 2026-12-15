@@ -22,9 +22,11 @@ describe("the pet's lines", () => {
   it("has every line the screens say, in English and in Arabic for a boy and a girl", () => {
     const keys = new Set(LINES.lines.map((line) => line.key));
     const said = SCREENS.flatMap((screen) => [
-      ...linesFor(screen, false),
-      ...linesFor(screen, true),
-      ...linesFor(screen, false, true),
+      ...linesFor(screen, { failed: false }),
+      ...linesFor(screen, { failed: true }),
+      ...linesFor(screen, { failed: false, tapToListen: true }),
+      // The longest ayah of the prototype has 9 words; there are lines for 10.
+      ...linesFor(screen, { failed: false, words: [0, 1, 2, 3, 4, 5, 6, 7, 8, 9], lastTry: true }),
     ]);
     const shown = [
       "listening",
@@ -40,17 +42,37 @@ describe("the pet's lines", () => {
   });
 
   it("says nothing while the child records", () => {
-    expect(linesFor("recording", false)).toEqual([]);
+    expect(linesFor("recording", { failed: false })).toEqual([]);
   });
 
   it("asks for a tap on Listen only when the recitation could not play by itself", () => {
-    expect(linesFor("listen-first", false)).toEqual(["listen-auto"]);
-    expect(linesFor("listen-first", false, true)).toEqual(["listen-first"]);
+    expect(linesFor("listen-first", { failed: false })).toEqual(["listen-auto"]);
+    expect(linesFor("listen-first", { failed: false, tapToListen: true })).toEqual([
+      "listen-first",
+    ]);
+  });
+
+  it("names each word to practise, then asks for another try", () => {
+    expect(linesFor("incorrect", { failed: false, words: [1, 3] })).toEqual([
+      "almost-there",
+      "word-2",
+      "word-4",
+      "incorrect-after",
+    ]);
+  });
+
+  it("says before the last try that it is the last", () => {
+    expect(linesFor("incorrect", { failed: false, words: [0], lastTry: true })).toEqual([
+      "almost-there",
+      "word-1",
+      "one-more-try",
+      "incorrect-after",
+    ]);
   });
 
   it("tells a failed sending apart from the child's turn", () => {
-    expect(linesFor("ayah", false)).toEqual(["your-turn"]);
-    expect(linesFor("ayah", true)).toEqual(["send-failed"]);
+    expect(linesFor("ayah", { failed: false })).toEqual(["your-turn"]);
+    expect(linesFor("ayah", { failed: true })).toEqual(["send-failed"]);
   });
 });
 
@@ -65,9 +87,10 @@ describe("voiceVersion", () => {
 
 describe("lineText", () => {
   it("shows the Arabic without the vowel marks, to a boy or to a girl", () => {
-    expect(lineText("ar-m", "incorrect-before")).toBe("اقتربت! استمع إلى الكلمة الصفراء.");
-    expect(lineText("ar-f", "incorrect-before")).toBe("اقتربت! استمعي إلى الكلمة الصفراء.");
-    expect(lineText("en", "incorrect-before")).toBe("Almost there! Listen to the yellow word.");
+    expect(lineText("ar-m", "incorrect-after")).toBe("الآن اضغط على الميكروفون، وحاول مرة أخرى.");
+    expect(lineText("ar-f", "incorrect-after")).toBe("الآن اضغطي على الميكروفون، وحاولي مرة أخرى.");
+    expect(lineText("en", "word-2")).toBe("The second word needs practice.");
+    expect(lineText("ar-m", "word-2")).toBe("الكلمة الثانية تحتاج إلى تدريب.");
   });
 
   it("is empty for a line that does not exist", () => {
@@ -82,9 +105,9 @@ describe("lineText", () => {
 
 describe("bubbleParts", () => {
   it("puts the first sentence in the title and the rest in the body", () => {
-    expect(bubbleParts("Almost there! Listen to the yellow word.")).toEqual({
+    expect(bubbleParts("Almost there! The second word needs practice.")).toEqual({
       title: "Almost there!",
-      body: "Listen to the yellow word.",
+      body: "The second word needs practice.",
     });
     expect(bubbleParts("Listen carefully…")).toEqual({ title: "Listen carefully…" });
   });

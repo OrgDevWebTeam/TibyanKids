@@ -41,20 +41,24 @@ import {
   ayahWords,
   CAN_GO_ON,
   clock,
-  firstPractised,
+  lastTryNext,
   noticeSeen,
+  practisedWords,
   rememberNotice,
   sessionReducer,
   startSession,
   wordAt,
 } from "@/features/quran/session-state";
 import {
+  type LineContext,
   type VoiceVersion,
   bubbleParts,
   lineText,
   linesFor,
+  tryAgainLines,
   usePetVoice,
   welcomeLines,
+  wordLine,
   voiceVersion,
 } from "@/features/quran/pet-voice";
 import { useRecorder } from "@/features/quran/use-recorder";
@@ -77,13 +81,14 @@ import "./quran-planet.css";
 // notice comes before the first one. The screens and their order are in session-state.ts.
 // "Listen to the Ayah" plays the reference recitation (Sheikh Al-Husary, credited under the ayah)
 // when the API serves it; without it Listen is off and the ayah opens on "Your turn". Each ayah's
-// recitation plays by itself once the pet has said "First, listen to the ayah". While it
-// plays, the word being said lights up. When the checker finds a word to practise, that word of
-// the recitation plays once, and again each time the child taps it. The pet speaks (pet-voice.ts):
-// it welcomes the child, reads the AI notice, and says on each screen what to tap next, in English
-// or in Arabic to a boy or a girl; its bubble shows the same words, and Listen and Record wait
-// while it speaks (muting it ends that). The design's XP, stars and "Send to teacher for review"
-// have no API.
+// recitation plays by itself once the pet has said "First, listen to the ayah". While it plays, the
+// word being said lights up. When the checker finds words to practise, the pet names each by its
+// place ("The second word needs practice.") and that word of the recitation plays once, and again
+// each time the child taps it; before the last try, the pet says it is the last. The pet speaks
+// (pet-voice.ts): it welcomes the child, reads the AI notice, and says on each screen what to tap
+// next, in English or in Arabic to a boy or a girl; its bubble shows the same words, and Listen and
+// Record wait while it speaks (muting it ends that). The design's XP, stars and "Send to teacher
+// for review" have no API.
 
 type QuranData =
   | {
@@ -393,21 +398,35 @@ function Session({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
-  // What the pet says when a screen opens. A word to practise plays between its two lines.
+  /** Names each word to practise and plays it from the recitation, then says `after`. */
+  const sayWords = useCallback(
+    (words: number[], after: string[]) => {
+      const [word, ...rest] = words;
+      if (word === undefined) {
+        say(after);
+        return;
+      }
+      say([wordLine(word)], () => void playWord(word, () => sayWords(rest, after)));
+    },
+    [say, playWord],
+  );
+
+  // What the pet says when a screen opens.
   const { screen, findings, failed } = state;
+  const lastTry = lastTryNext(state.session, state.ayah);
   useEffect(() => {
     if (welcoming) return;
     if (screen === "incorrect") {
-      const word = firstPractised(findings);
-      say(["incorrect-before"], () => void playWord(word, () => say(["incorrect-after"])));
+      const words = practisedWords(findings);
+      say(["almost-there"], () => sayWords(words, tryAgainLines(lastTry)));
       return;
     }
     if (screen === "listen-first") {
-      say(linesFor(screen, failed, tapToListen), tapToListen ? undefined : listenByItself);
+      say(linesFor(screen, { failed, tapToListen }), tapToListen ? undefined : listenByItself);
       return;
     }
-    say(linesFor(screen, failed));
-  }, [welcoming, screen, failed, findings, tapToListen, say, playWord, listenByItself]);
+    say(linesFor(screen, { failed }));
+  }, [welcoming, screen, failed, findings, lastTry, tapToListen, say, sayWords, listenByItself]);
 
   /** The child acts: the pet stops talking, and a welcome cut short is over. */
   function quiet() {
@@ -606,8 +625,12 @@ function Session({
             welcome={welcoming ? welcome : undefined}
             name={childName}
             screen={state.screen}
-            failed={state.failed}
-            tapToListen={tapToListen}
+            context={{
+              failed: state.failed,
+              tapToListen,
+              words: practisedWords(state.findings),
+              lastTry,
+            }}
             listening={listening}
             reminder={reminding}
             seconds={recorder.seconds}
@@ -763,9 +786,8 @@ type PetMessageProps = {
   /** The child's name, for the welcome with it. */
   name: string;
   screen: SessionScreen;
-  failed: boolean;
-  /** The recitation could not play by itself: the bubble asks for a tap on Listen. */
-  tapToListen: boolean;
+  /** What the screen's lines depend on: the bubble shows what the pet says. */
+  context: LineContext;
   listening: boolean;
   reminder: boolean;
   seconds: number;
@@ -777,8 +799,7 @@ function PetMessage({
   welcome,
   name,
   screen,
-  failed,
-  tapToListen,
+  context,
   listening,
   reminder,
   seconds,
@@ -804,12 +825,14 @@ function PetMessage({
   if (welcome) return <Bubble lead={sparkles} {...words(welcome)} />;
   if (reminder) return <Bubble lead={sparkles} {...words(["one-minute"])} />;
 
-  const said = words(linesFor(screen, failed, tapToListen));
+  const said = words(linesFor(screen, context));
   switch (screen) {
     case "listen-first":
       return <Bubble lead={<HeadphonesIcon className="qp-say-glyph" />} {...said} />;
     case "ayah":
-      return <Bubble lead={failed ? sparkles : <MicIcon className="qp-say-glyph" />} {...said} />;
+      return (
+        <Bubble lead={context.failed ? sparkles : <MicIcon className="qp-say-glyph" />} {...said} />
+      );
     case "mic-off":
       return <Bubble lead={<MicIcon className="qp-say-glyph" />} {...said} />;
     case "checking":

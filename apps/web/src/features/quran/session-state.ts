@@ -165,10 +165,19 @@ export function wordAt(words: WordTiming[], ms: number): number {
   return words.findIndex(({ startMs, endMs }) => ms >= startMs && ms < endMs);
 }
 
-/** The index (from 0) of the first word to practise, or -1 when there is none. */
-export function firstPractised(findings: AiFinding[]): number {
+/** The words to practise, by index from 0, in the order of the ayah and each once. */
+export function practisedWords(findings: AiFinding[]): number[] {
   const indexes = findings.map((finding) => finding.wordIndex).filter((index) => index >= 1);
-  return indexes.length ? Math.min(...indexes) - 1 : -1;
+  return [...new Set(indexes)].sort((a, b) => a - b).map((index) => index - 1);
+}
+
+/** Wrong tries of one ayah in a session before the child moves on: the API's RETRY_LIMIT. */
+export const RETRY_LIMIT = 3;
+
+/** True when the child's next try of this ayah is the last before the session moves on. */
+export function lastTryNext(session: QuranSession, ayah: number): boolean {
+  const wrong = session.tries.filter((t) => t.ayah === ayah && t.decision === "error").length;
+  return wrong === RETRY_LIMIT - 1;
 }
 
 /** "9:48" for 588 seconds. */

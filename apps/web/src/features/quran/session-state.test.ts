@@ -4,8 +4,9 @@ import { type QuranSession } from "./quran-api";
 import {
   ayahWords,
   clock,
-  firstPractised,
+  lastTryNext,
   noticeSeen,
+  practisedWords,
   rememberNotice,
   type SessionAction,
   sessionReducer,
@@ -215,14 +216,32 @@ describe("the word being said", () => {
   });
 });
 
-describe("the word to practise", () => {
+describe("the words to practise", () => {
   const finding = (wordIndex: number) => ({ wordIndex }) as AiFinding;
 
-  it("is the first marked word, counted from 0", () => {
-    expect(firstPractised([finding(3), finding(2)])).toBe(1);
+  it("are the marked words in the ayah's order, each once, counted from 0", () => {
+    expect(practisedWords([finding(4), finding(2), finding(4)])).toEqual([1, 3]);
   });
 
-  it("is none without findings", () => {
-    expect(firstPractised([])).toBe(-1);
+  it("leave out a finding about no word in particular", () => {
+    expect(practisedWords([finding(0), finding(3)])).toEqual([2]);
+  });
+
+  it("are none without findings", () => {
+    expect(practisedWords([])).toEqual([]);
+  });
+});
+
+describe("lastTryNext", () => {
+  const wrong = (ayah: number) => ({ ayah, decision: "error" as const });
+
+  it("is true after the second wrong try of the ayah", () => {
+    expect(lastTryNext({ ...SESSION, tries: [wrong(1), wrong(1)] }, 1)).toBe(true);
+  });
+
+  it("is false after the first, and counts only this ayah's wrong tries", () => {
+    expect(lastTryNext({ ...SESSION, tries: [wrong(1)] }, 1)).toBe(false);
+    const others = [wrong(2), wrong(1), { ayah: 1, decision: "uncertain" as const }];
+    expect(lastTryNext({ ...SESSION, tries: others }, 1)).toBe(false);
   });
 });

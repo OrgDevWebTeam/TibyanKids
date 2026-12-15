@@ -3,8 +3,8 @@ import { test, expect, type Page } from "@playwright/test";
 // The Quran planet with synthetic data: the API answers are mocked, and the reference recitation is
 // a silent sound made here (the real recordings are never in the repository). Checks that Listen and
 // Record wait while the pet speaks, that the recitation then plays by itself with the word being said
-// lit up, and that the word the checker marked plays by itself, and again when tapped. The microphone
-// is Chromium's fake one.
+// lit up, and that the pet names each word the checker marked, which then plays by itself, and
+// again when tapped. The microphone is Chromium's fake one.
 
 const PARENT = {
   token: "e2e-parent-token",
@@ -73,8 +73,8 @@ function silentWav(seconds: number): Buffer {
 }
 
 /**
- * The family's API: Layla, her running session of Al-Ikhlas, and a checker that marks word 2 every
- * time. Like the API, the session moves on after the third wrong try and sends the ayah to the
+ * The family's API: Layla, her running session of Al-Ikhlas, and a checker that marks words 2 and 4
+ * every time. Like the API, the session moves on after the third wrong try and sends the ayah to the
  * teacher.
  */
 async function mockFamily(page: Page) {
@@ -113,7 +113,10 @@ async function mockFamily(page: Page) {
             _id: "a00000000000000000000001",
             result: {
               decision: "error",
-              findings: [{ code: "word_wrong", wordIndex: 2, confidence: 0.9 }],
+              findings: [
+                { code: "word_wrong", wordIndex: 4, confidence: 0.9 },
+                { code: "word_wrong", wordIndex: 2, confidence: 0.9 },
+              ],
             },
           },
         },
@@ -121,8 +124,12 @@ async function mockFamily(page: Page) {
     }
     if (path === `/api/v1/children/${LAYLA}/quran-sessions/${SESSION_ID}/attempts`) {
       wrongTries += 1;
+      const tries = Array.from({ length: wrongTries }, () => ({ ayah: 1, decision: "error" }));
       return ok({
-        session: wrongTries < 3 ? SESSION : { ...SESSION, currentAyah: 2, forTeacher: [1] },
+        session:
+          wrongTries < 3
+            ? { ...SESSION, tries }
+            : { ...SESSION, tries, currentAyah: 2, forTeacher: [1] },
       });
     }
     return route.fulfill({ status: 404, json: { message: "Not found" } });
@@ -166,7 +173,9 @@ test.use({
 });
 
 test.describe("Quran planet", () => {
-  test("lights the word being said, and plays the word to practise", async ({ page }) => {
+  test("lights the word being said, and plays the words to practise", async ({ page }) => {
+    // With the pet's clips in the app, it talks between the steps.
+    test.slow();
     await mockFamily(page);
     await prepareDevice(page);
     await openQuranPlanet(page);
@@ -186,21 +195,29 @@ test.describe("Quran planet", () => {
     });
     await expect(lit).toHaveCount(0);
 
-    // A recording the checker marks: word 2 turns yellow and plays once by itself.
+    // A recording the checker marks: the pet names words 2 and 4, and each plays by itself.
     await page.getByRole("button", { name: "Record the Ayah" }).click();
     await expect(page.getByText("I’m listening… recite at your own pace")).toBeVisible();
     await page.getByRole("button", { name: "Stop" }).click();
     await expect(page.getByText("Almost there!", { exact: true })).toBeVisible();
-    const word = page.getByRole("button", { name: `Hear the word ${WORDS[1].text}` });
-    await expect(word).toHaveClass(/is-lit/);
-    // It stops at the word's end.
-    await expect(word).not.toHaveClass(/is-lit/, { timeout: 5000 });
-    await expect(page.locator(".qp-ayah.is-playing")).toHaveCount(0);
+    await expect(
+      page.getByText(
+        "The second word needs practice. The fourth word needs practice. " +
+          "Now tap the microphone and try again.",
+        { exact: true },
+      ),
+    ).toBeVisible();
+    const second = page.getByRole("button", { name: `Hear the word ${WORDS[1].text}` });
+    const fourth = page.getByRole("button", { name: `Hear the word ${WORDS[3].text}` });
+    await expect(second).toHaveClass(/is-lit/, { timeout: PET_TALKS });
+    await expect(fourth).toHaveClass(/is-lit/, { timeout: PET_TALKS });
+    // Each stops at the word's end.
+    await expect(page.locator(".qp-ayah.is-playing")).toHaveCount(0, { timeout: 5000 });
 
-    // A tap plays it again.
-    await word.click();
-    await expect(word).toHaveClass(/is-lit/);
-    await expect(word).not.toHaveClass(/is-lit/, { timeout: 5000 });
+    // A tap plays a word again.
+    await second.click();
+    await expect(second).toHaveClass(/is-lit/);
+    await expect(second).not.toHaveClass(/is-lit/, { timeout: 5000 });
   });
 
   test("keeps Listen and Record off while the pet speaks, then plays the ayah", async ({
@@ -227,6 +244,7 @@ test.describe("Quran planet", () => {
   test("moves on after the third wrong try, and tells the child the teacher will help", async ({
     page,
   }) => {
+    test.slow();
     await mockFamily(page);
     await prepareDevice(page);
     await openQuranPlanet(page);
@@ -236,10 +254,12 @@ test.describe("Quran planet", () => {
       timeout: PET_TALKS,
     });
 
-    for (let i = 0; i < 2; i += 1) {
+    // Record waits while the pet names the words and they play.
+    for (const lastTry of [false, true]) {
       await page.getByRole("button", { name: "Record the Ayah" }).click();
       await page.getByRole("button", { name: "Stop" }).click();
       await expect(page.getByText("Almost there!", { exact: true })).toBeVisible();
+      await expect(page.getByText("You have one more try!")).toHaveCount(lastTry ? 1 : 0);
       await expect(page.getByRole("button", { name: "Next ayah" })).toHaveCount(0);
     }
     await page.getByRole("button", { name: "Record the Ayah" }).click();
