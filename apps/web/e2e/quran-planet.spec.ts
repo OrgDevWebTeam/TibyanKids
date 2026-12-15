@@ -1,9 +1,10 @@
 import { test, expect, type Page } from "@playwright/test";
 
 // The Quran planet with synthetic data: the API answers are mocked, and the reference recitation is
-// a silent sound made here (the real recordings are never in the repository). Checks that the word
-// being said lights up while the recitation plays, and that the word the checker marked plays by
-// itself, and again when tapped. The microphone is Chromium's fake one.
+// a silent sound made here (the real recordings are never in the repository). Checks that Listen and
+// Record wait while the pet speaks, that the recitation then plays by itself with the word being said
+// lit up, and that the word the checker marked plays by itself, and again when tapped. The microphone
+// is Chromium's fake one.
 
 const PARENT = {
   token: "e2e-parent-token",
@@ -46,6 +47,9 @@ const SESSION = {
   forTeacher: [],
   tries: [],
 };
+
+/** How long the pet may talk before the recitation plays, when its clips are in the app. */
+const PET_TALKS = 20000;
 
 /** A silent mono WAV of `seconds`, 8 kHz, 16-bit. */
 function silentWav(seconds: number): Buffer {
@@ -125,13 +129,17 @@ async function mockFamily(page: Page) {
   });
 }
 
-/** Layla's pet is the cat on this device. */
-async function prepareDevice(page: Page) {
-  await page.addInitScript((child) => {
-    if (sessionStorage.getItem("e2e-prepared")) return;
-    sessionStorage.setItem("e2e-prepared", "1");
-    localStorage.setItem("tibyan.pets.v1", JSON.stringify({ [child]: "cat" }));
-  }, LAYLA);
+/** Layla's pet is the cat on this device; with `noticeSeen`, she has read the AI notice here. */
+async function prepareDevice(page: Page, noticeSeen = false) {
+  await page.addInitScript(
+    ([child, seen]) => {
+      if (sessionStorage.getItem("e2e-prepared")) return;
+      sessionStorage.setItem("e2e-prepared", "1");
+      localStorage.setItem("tibyan.pets.v1", JSON.stringify({ [child]: "cat" }));
+      if (seen) localStorage.setItem("tibyan.quran.noticeSeen", JSON.stringify([child]));
+    },
+    [LAYLA, noticeSeen] as const,
+  );
 }
 
 /** Signs the synthetic parent in, opens Layla's world with her PIN, then her Quran session. */
@@ -167,12 +175,11 @@ test.describe("Quran planet", () => {
     await expect(page.getByText("Welcome, Layla!", { exact: true })).toBeVisible();
     await page.getByRole("button", { name: "I understand" }).click();
     await expect(page.getByText("Recitation: Sheikh Mahmoud Khalil Al-Husary")).toBeVisible();
-    await expect(page.getByText("First, listen to the ayah.")).toBeVisible();
 
-    // The recitation plays: the words light up one after the other, then the child's turn comes.
-    await page.getByRole("button", { name: "Listen to the Ayah" }).click();
+    // The recitation plays by itself: the words light up one after the other, then the child's
+    // turn comes. With the pet's clips in the app, its lines come first.
     const lit = page.locator(".qp-ayah .is-lit");
-    await expect(lit).toHaveText(WORDS[0].text);
+    await expect(lit).toHaveText(WORDS[0].text, { timeout: PET_TALKS });
     await expect(lit).toHaveText(WORDS[2].text, { timeout: 5000 });
     await expect(page.getByText("Your turn!", { exact: true })).toBeVisible({
       timeout: 5000,
@@ -196,6 +203,27 @@ test.describe("Quran planet", () => {
     await expect(word).not.toHaveClass(/is-lit/, { timeout: 5000 });
   });
 
+  test("keeps Listen and Record off while the pet speaks, then plays the ayah", async ({
+    page,
+  }) => {
+    await mockFamily(page);
+    await prepareDevice(page, true);
+    await openQuranPlanet(page);
+
+    // The welcome with Layla's name is a 3 s clip here: the buttons wait for it.
+    await expect(page.getByText("Welcome, Layla!", { exact: true })).toBeVisible();
+    await expect(page.getByRole("button", { name: "Listen to the Ayah" })).toBeDisabled();
+    await expect(page.getByRole("button", { name: "Record the Ayah" })).toBeDisabled();
+
+    // Then the recitation plays by itself, and Record unlocks once it is over.
+    await expect(page.locator(".qp-ayah .is-lit")).toHaveText(WORDS[0].text, {
+      timeout: PET_TALKS,
+    });
+    await expect(page.getByText("Your turn!", { exact: true })).toBeVisible({ timeout: 5000 });
+    await expect(page.getByRole("button", { name: "Record the Ayah" })).toBeEnabled();
+    await expect(page.getByRole("button", { name: "Listen to the Ayah" })).toBeEnabled();
+  });
+
   test("moves on after the third wrong try, and tells the child the teacher will help", async ({
     page,
   }) => {
@@ -203,9 +231,9 @@ test.describe("Quran planet", () => {
     await prepareDevice(page);
     await openQuranPlanet(page);
     await page.getByRole("button", { name: "I understand" }).click();
-    await page.getByRole("button", { name: "Listen to the Ayah" }).click();
+    // The welcome ends, then the recitation plays by itself.
     await expect(page.getByText("Your turn!", { exact: true })).toBeVisible({
-      timeout: 5000,
+      timeout: PET_TALKS,
     });
 
     for (let i = 0; i < 2; i += 1) {
@@ -223,4 +251,32 @@ test.describe("Quran planet", () => {
     await expect(page.getByRole("button", { name: "Next ayah" })).toBeVisible();
     await expect(page.locator(".qp-practise")).toHaveCount(0);
   });
+});
+
+/** Like a browser that blocks sound until the first tap on the page. */
+async function blockSoundBeforeATap(page: Page) {
+  await page.addInitScript(() => {
+    let tapped = false;
+    window.addEventListener("pointerdown", () => (tapped = true), { capture: true });
+    const play = HTMLMediaElement.prototype.play;
+    HTMLMediaElement.prototype.play = function (this: HTMLMediaElement) {
+      if (tapped) return play.call(this);
+      return Promise.reject(new DOMException("No tap yet", "NotAllowedError"));
+    };
+  });
+}
+
+test("asks the child to tap Listen when the browser blocks sound before a tap", async ({
+  page,
+}) => {
+  await mockFamily(page);
+  await prepareDevice(page, true);
+  await openQuranPlanet(page);
+  await blockSoundBeforeATap(page);
+  await page.reload();
+
+  await expect(page.getByText("Tap the listen button.", { exact: true })).toBeVisible();
+  await expect(page.locator(".qp-ayah .is-lit")).toHaveCount(0);
+  await page.getByRole("button", { name: "Listen to the Ayah" }).click();
+  await expect(page.locator(".qp-ayah .is-lit")).toHaveText(WORDS[0].text);
 });

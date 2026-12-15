@@ -4,7 +4,8 @@ import { type QuranSession, type WordTiming } from "./quran-api";
 // The Quran session screen (FE-01, FE-15): Figma "Child World · 6–8", section 12, "Quran planet"
 // in the cockpit. Each state of the design is one screen here:
 //   1  notice        the AI notice, before the child's first recording
-//   2  listen-first  "First, listen to the ayah": Record unlocks once the ayah was heard
+//   2  listen-first  "First, listen to the ayah": it plays by itself after the pet's line (a tap on
+//                    Listen when the browser blocks that); Record unlocks once the ayah was heard
 //   3                "Listening…": listen-first while the reference recitation plays
 //   4  ayah          "Your turn! Tap the mic and recite"
 //   5  recording     "I'm listening… recite at your own pace", Stop

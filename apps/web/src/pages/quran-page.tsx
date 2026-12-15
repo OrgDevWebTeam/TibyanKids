@@ -76,12 +76,14 @@ import "./quran-planet.css";
 // minutes at most; each recording is checked by an AI model that may make mistakes, and the AI
 // notice comes before the first one. The screens and their order are in session-state.ts.
 // "Listen to the Ayah" plays the reference recitation (Sheikh Al-Husary, credited under the ayah)
-// when the API serves it; without it Listen is off and the ayah opens on "Your turn". While it
+// when the API serves it; without it Listen is off and the ayah opens on "Your turn". Each ayah's
+// recitation plays by itself once the pet has said "First, listen to the ayah". While it
 // plays, the word being said lights up. When the checker finds a word to practise, that word of
 // the recitation plays once, and again each time the child taps it. The pet speaks (pet-voice.ts):
 // it welcomes the child, reads the AI notice, and says on each screen what to tap next, in English
-// or in Arabic to a boy or a girl; its bubble shows the same words. The design's XP, stars and
-// "Send to teacher for review" have no API.
+// or in Arabic to a boy or a girl; its bubble shows the same words, and Listen and Record wait
+// while it speaks (muting it ends that). The design's XP, stars and "Send to teacher for review"
+// have no API.
 
 type QuranData =
   | {
@@ -223,9 +225,18 @@ function Session({
   const sending = useRef(false);
   const version = voiceVersion(locale, gender);
   const [muted, setMuted] = useState(mutedChoice);
-  const { say, hush } = usePetVoice(version, muted, nameClip ? { "welcome-name": nameClip } : {});
+  const { say, hush, speaking } = usePetVoice(
+    version,
+    muted,
+    nameClip ? { "welcome-name": nameClip } : {},
+  );
   /** The pet welcomes the child first, unless the session is already over. */
   const [welcoming, setWelcoming] = useState(state.screen !== "ended");
+  /** The browser blocked the recitation playing by itself: the child taps Listen instead. */
+  const [tapToListen, setTapToListen] = useState(false);
+  /** The screen, for what runs after the pet's lines: it may have changed since they started. */
+  const screenNow = useRef(state.screen);
+  screenNow.current = state.screen;
 
   const ayah = ayat.find((item) => item.ayah === state.ayah);
   const surahName = ayah ? (locale === "ar" ? ayah.surahNameAr : ayah.surahNameEn) : "";
@@ -338,6 +349,42 @@ function Session({
     [recitation, stopListening, hush],
   );
 
+  /**
+   * Plays the whole ayah, from the start unless it was paused in the middle. A file that cannot
+   * play lets the child recite without it; a recitation the browser would not start by itself
+   * (`auto`, no tap on this page yet) waits for a tap on Listen.
+   */
+  const playAyah = useCallback((auto: boolean) => {
+    // The player is there only when the ayah has a recitation.
+    const element = player.current;
+    if (!element) {
+      if (auto) dispatch({ type: "listened" });
+      return;
+    }
+    if (wordEnd.current !== null) {
+      wordEnd.current = null;
+      element.currentTime = 0;
+    }
+    setPlayback("loading");
+    element.play().then(
+      () => setPlayback("playing"),
+      (error: unknown) => {
+        setPlayback("idle");
+        if (auto && error instanceof DOMException && error.name === "NotAllowedError") {
+          setTapToListen(true);
+        } else {
+          dispatch({ type: "listened" });
+        }
+      },
+    );
+  }, []);
+
+  /** After the pet's line on "First, listen to the ayah": the recitation plays by itself. */
+  const listenByItself = useCallback(() => {
+    if (screenNow.current !== "listen-first" || player.current?.paused === false) return;
+    playAyah(true);
+  }, [playAyah]);
+
   // The welcome, once.
   const welcome = welcomeLines(first.surah, nameClip !== null);
   useEffect(() => {
@@ -355,8 +402,12 @@ function Session({
       say(["incorrect-before"], () => void playWord(word, () => say(["incorrect-after"])));
       return;
     }
+    if (screen === "listen-first") {
+      say(linesFor(screen, failed, tapToListen), tapToListen ? undefined : listenByItself);
+      return;
+    }
     say(linesFor(screen, failed));
-  }, [welcoming, screen, failed, findings, say, playWord]);
+  }, [welcoming, screen, failed, findings, tapToListen, say, playWord, listenByItself]);
 
   /** The child acts: the pet stops talking, and a welcome cut short is over. */
   function quiet() {
@@ -369,6 +420,8 @@ function Session({
     if (next) quiet();
     setMuted(next);
     setMutedChoice(next);
+    // Muting cut the pet's "First, listen to the ayah": the recitation still plays by itself.
+    if (next && !tapToListen) listenByItself();
   }
 
   function listen() {
@@ -380,20 +433,7 @@ function Session({
       setPlayback("paused");
       return;
     }
-    // The whole ayah, from the start unless it was paused in the middle.
-    if (wordEnd.current !== null) {
-      wordEnd.current = null;
-      element.currentTime = 0;
-    }
-    setPlayback("loading");
-    element.play().then(
-      () => setPlayback("playing"),
-      () => {
-        // The file could not play: the ayah is recited without it.
-        setPlayback("idle");
-        dispatch({ type: "listened" });
-      },
-    );
+    playAyah(false);
   }
 
   async function record() {
@@ -420,9 +460,10 @@ function Session({
 
   // "1 minute left", said once when it shows.
   const reminding = secondsLeft > 0 && secondsLeft <= 60 && REMINDED.includes(state.screen);
+  // It cuts "First, listen to the ayah", so the recitation plays after it.
   useEffect(() => {
-    if (reminding) say(["one-minute"]);
-  }, [reminding, say]);
+    if (reminding) say(["one-minute"], listenByItself);
+  }, [reminding, say, listenByItself]);
 
   function acceptNotice() {
     rememberNotice(childId);
@@ -500,8 +541,10 @@ function Session({
               <div className="qp-after">
                 <Button
                   onClick={() => {
-                    // A new ayah starts from silence.
+                    // A new ayah starts from silence, and the child has tapped, so its
+                    // recitation can play by itself again.
                     stopListening();
+                    setTapToListen(false);
                     dispatch({ type: "next" });
                   }}
                 >
@@ -536,7 +579,8 @@ function Session({
               }
               active={listening}
               pressed={listening}
-              disabled={!source || !CAN_LISTEN.includes(state.screen)}
+              // The child waits while the pet speaks; muting it ends that.
+              disabled={!source || speaking || !CAN_LISTEN.includes(state.screen)}
               onClick={listen}
             />
             <AyahControl
@@ -549,7 +593,7 @@ function Session({
                 )
               }
               active={recording}
-              disabled={!recording && (listening || !CAN_RECORD.includes(state.screen))}
+              disabled={!recording && (listening || speaking || !CAN_RECORD.includes(state.screen))}
               onClick={() => void (recording ? stop() : record())}
             />
           </div>
@@ -563,6 +607,7 @@ function Session({
             name={childName}
             screen={state.screen}
             failed={state.failed}
+            tapToListen={tapToListen}
             listening={listening}
             reminder={reminding}
             seconds={recorder.seconds}
@@ -719,6 +764,8 @@ type PetMessageProps = {
   name: string;
   screen: SessionScreen;
   failed: boolean;
+  /** The recitation could not play by itself: the bubble asks for a tap on Listen. */
+  tapToListen: boolean;
   listening: boolean;
   reminder: boolean;
   seconds: number;
@@ -731,6 +778,7 @@ function PetMessage({
   name,
   screen,
   failed,
+  tapToListen,
   listening,
   reminder,
   seconds,
@@ -756,7 +804,7 @@ function PetMessage({
   if (welcome) return <Bubble lead={sparkles} {...words(welcome)} />;
   if (reminder) return <Bubble lead={sparkles} {...words(["one-minute"])} />;
 
-  const said = words(linesFor(screen, failed));
+  const said = words(linesFor(screen, failed, tapToListen));
   switch (screen) {
     case "listen-first":
       return <Bubble lead={<HeadphonesIcon className="qp-say-glyph" />} {...said} />;

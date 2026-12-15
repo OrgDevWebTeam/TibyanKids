@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { type Locale } from "@/i18n/config";
 import LINES from "./pet-lines.json";
 import { type SessionScreen } from "./session-state";
@@ -47,11 +47,16 @@ export function bubbleParts(text: string): { title: string; body?: string } {
   return { title: text.slice(0, end + 1), body: text.slice(end + 2) };
 }
 
-/** What the pet says when a screen opens. */
-export function linesFor(screen: SessionScreen, failed: boolean): string[] {
+/**
+ * What the pet says when a screen opens. On "listen-first" the recitation then plays by itself, unless
+ * the browser blocked that (`tapToListen`): then the pet asks the child to tap Listen.
+ */
+export function linesFor(screen: SessionScreen, failed: boolean, tapToListen = false): string[] {
   switch (screen) {
     case "notice":
       return ["notice-intro", "notice-text", "notice-done"];
+    case "listen-first":
+      return [tapToListen ? "listen-first" : "listen-auto"];
     case "ayah":
       return [failed ? "send-failed" : "your-turn"];
     case "incorrect":
@@ -68,6 +73,7 @@ export function linesFor(screen: SessionScreen, failed: boolean): string[] {
 /**
  * Says lines one after the other. `then` runs once they are said, also when the voice is muted or a
  * clip is missing or blocked, so whatever follows (the word to practise) never waits on the voice.
+ * `speaking` is true from say() until its lines are said or hush() cuts them.
  */
 export function usePetVoice(
   version: VoiceVersion,
@@ -85,9 +91,11 @@ export function usePetVoice(
   quiet.current = muted;
   // Each new say() or hush() moves this on, so the lines of an older one stop following.
   const turn = useRef(0);
+  const [speaking, setSpeaking] = useState(false);
 
   const hush = useCallback(() => {
     turn.current += 1;
+    setSpeaking(false);
     playing.current?.pause();
     playing.current = null;
     if (ownUrl.current) URL.revokeObjectURL(ownUrl.current);
@@ -97,11 +105,13 @@ export function usePetVoice(
   const say = useCallback(
     (keys: string[], then?: () => void) => {
       hush();
+      setSpeaking(true);
       const mine = turn.current;
       const sayFrom = (index: number) => {
         if (mine !== turn.current) return;
         const key = keys[index];
         if (key === undefined) {
+          setSpeaking(false);
           then?.();
           return;
         }
@@ -136,5 +146,5 @@ export function usePetVoice(
   // Leaving the planet stops the voice.
   useEffect(() => hush, [hush]);
 
-  return { say, hush };
+  return { say, hush, speaking };
 }

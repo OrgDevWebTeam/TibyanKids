@@ -24,6 +24,7 @@ describe("the pet's lines", () => {
     const said = SCREENS.flatMap((screen) => [
       ...linesFor(screen, false),
       ...linesFor(screen, true),
+      ...linesFor(screen, false, true),
     ]);
     const shown = [
       "listening",
@@ -40,6 +41,11 @@ describe("the pet's lines", () => {
 
   it("says nothing while the child records", () => {
     expect(linesFor("recording", false)).toEqual([]);
+  });
+
+  it("asks for a tap on Listen only when the recitation could not play by itself", () => {
+    expect(linesFor("listen-first", false)).toEqual(["listen-auto"]);
+    expect(linesFor("listen-first", false, true)).toEqual(["listen-first"]);
   });
 
   it("tells a failed sending apart from the child's turn", () => {
