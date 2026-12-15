@@ -44,7 +44,7 @@ import { DashboardDialog } from "./dashboard-dialog";
 // password, so that pop-up follows Delete profile's (noted for Ola).
 
 export const CARD = "rounded-card border border-line bg-surface p-6";
-// Elevation/1: the details, security, notifications and consent cards.
+// Elevation/1: the details, security and notifications cards.
 export const RAISED =
   "shadow-[0_2px_6px_color-mix(in_srgb,var(--tibyan-shadow)_10%,transparent),0_1px_2px_color-mix(in_srgb,var(--tibyan-shadow)_10%,transparent)]";
 
@@ -78,13 +78,20 @@ export function PersonalInfoCard({ account, keep }: CardProps) {
   const session = useSession();
   const [theme] = useThemeChoice();
   const [editing, setEditing] = useState(false);
+  const [saved, setSaved] = useState(false);
   const editButton = useRef<HTMLButtonElement>(null);
   const signedIn = session.status === "signed-in" ? session : undefined;
   const name = account?.name ?? signedIn?.name;
   const email = account?.email ?? signedIn?.email;
 
-  function stopEditing() {
+  function startEditing() {
+    setSaved(false);
+    setEditing(true);
+  }
+
+  function stopEditing(didSave: boolean) {
     setEditing(false);
+    setSaved(didSave);
     // Back on the pencil, which comes back once the details show again.
     requestAnimationFrame(() => editButton.current?.focus());
   }
@@ -101,20 +108,26 @@ export function PersonalInfoCard({ account, keep }: CardProps) {
             type="button"
             aria-label={p.edit}
             aria-disabled={account ? undefined : "true"}
-            onClick={() => account && setEditing(true)}
+            onClick={() => account && startEditing()}
             className={`grid size-11 place-items-center rounded-full text-link hover:bg-secondary aria-disabled:cursor-not-allowed aria-disabled:text-ink-disabled ${FOCUS_RING}`}
           >
             <PencilIcon className="size-6" />
           </button>
         )}
       </div>
+      {/* As on Child Profile. */}
+      {saved && (
+        <div className="pb-4">
+          <AlertBanner tone="success">{dict.dashboard.profile.saved}</AlertBanner>
+        </div>
+      )}
       {editing && account ? (
         <AccountForm
           account={account}
-          onCancel={stopEditing}
-          onSaved={(saved) => {
-            keep(saved);
-            stopEditing();
+          onCancel={() => stopEditing(false)}
+          onSaved={(answer, changed) => {
+            keep(answer);
+            stopEditing(changed);
           }}
         />
       ) : (
@@ -155,7 +168,8 @@ function Detail({ label, children }: { label: string; children: ReactNode }) {
 type AccountFormProps = {
   account: FamilyAccount;
   onCancel: () => void;
-  onSaved: (account: FamilyAccount) => void;
+  /** `changed` is false when Save was pressed with nothing new. */
+  onSaved: (account: FamilyAccount, changed: boolean) => void;
 };
 
 /**
@@ -194,7 +208,8 @@ function AccountForm({ account, onCancel, onSaved }: AccountFormProps) {
     if (session.status !== "signed-in") return;
     const changes = accountChanges(account, { name, country, locale: language });
     let saved = account;
-    if (Object.keys(changes).length > 0) {
+    const accountChanged = Object.keys(changes).length > 0;
+    if (accountChanged) {
       setSaving(true);
       setFailed(false);
       const result = await updateFamilyAccount(session.token, changes);
@@ -204,7 +219,7 @@ function AccountForm({ account, onCancel, onSaved }: AccountFormProps) {
       if (changes.name) updateSession({ name: saved.name });
     }
     setThemeChoice(theme);
-    onSaved(saved);
+    onSaved(saved, accountChanged || theme !== savedTheme);
     if (changes.locale) {
       rememberLocale(changes.locale);
       void navigate(localizedPath(pathname, changes.locale));

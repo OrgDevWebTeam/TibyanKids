@@ -24,12 +24,12 @@ type Account = {
   notifications: Record<string, boolean>;
 };
 
-/** What the parent's API was sent: each PATCH body, and the token of every call after login. */
-type Calls = { patches: { path: string; body: unknown }[]; tokens: string[] };
+/** What the parent's API was sent: each PATCH body, each account DELETE body, and the token of every call after login. */
+type Calls = { patches: { path: string; body: unknown }[]; deletes: unknown[]; tokens: string[] };
 
 /** The parent's API: one child with consent, the account and its three changes. */
 async function mockParent(page: Page, failWeeklyReport = false) {
-  const calls: Calls = { patches: [], tokens: [] };
+  const calls: Calls = { patches: [], deletes: [], tokens: [] };
   const account: Account = {
     name: "Amina Al-Hassan",
     email: "amina@example.com",
@@ -79,6 +79,15 @@ async function mockParent(page: Page, failWeeklyReport = false) {
       });
     }
     if (path === "/api/v1/families/me") {
+      if (request.method() === "DELETE") {
+        const body = request.postDataJSON() as { password: string };
+        calls.deletes.push(body);
+        if (body.password === "Limited#1")
+          return route.fulfill({ status: 429, json: { message: "Too many failed logins" } });
+        if (body.password !== "Current#Pass1")
+          return route.fulfill({ status: 403, json: { message: "The password is incorrect" } });
+        return route.fulfill({ json: { status: "success", message: "Account deleted" } });
+      }
       if (request.method() === "PATCH") Object.assign(account, request.postDataJSON());
       return answer();
     }
@@ -160,6 +169,7 @@ test("edits the details, changes the password and saves each notification", asyn
   expect(calls.patches).toEqual([
     { path: "/api/v1/families/me", body: { name: "Amina H", country: "AE" } },
   ]);
+  await expect(info.getByRole("status")).toHaveText("Changes saved");
   // The dashboard's frame carries the mode.
   await expect(page.locator('[data-theme="dark"]').first()).toBeAttached();
   await expect(info.getByRole("button", { name: "Edit profile information" })).toBeFocused();
@@ -223,6 +233,95 @@ test("switches the site language and opens the profile in Arabic", async ({ page
   await expect(page).toHaveURL(new RegExp(`/ar/dashboard/parent-profile\\?child=${LAYLA}$`));
   await expect(page.getByRole("heading", { level: 1 })).toHaveText("ملف الوالدين");
   expect(calls.patches).toEqual([{ path: "/api/v1/families/me", body: { locale: "ar" } }]);
+  await expect(page.getByRole("status").filter({ hasText: "تم حفظ التغييرات" })).toBeVisible();
   const security = page.getByRole("region", { name: "الأمان والحماية" });
   await expect(security.getByText("آخر تغيير قبل 3 أشهر")).toBeVisible();
+});
+
+test("says nothing was saved when nothing changed, and clears the message on the next edit", async ({
+  page,
+}) => {
+  const calls = await mockParent(page);
+  await openProfile(page);
+
+  const info = page.getByRole("region", { name: "Personal information" });
+  const edit = info.getByRole("button", { name: "Edit profile information" });
+  await edit.click();
+  await info.getByRole("button", { name: "Save changes" }).click();
+  await expect(edit).toBeVisible();
+  await expect(info.getByRole("status")).toHaveCount(0);
+  expect(calls.patches).toEqual([]);
+
+  // The theme is this device's only, and still counts as a change.
+  await edit.click();
+  await info.locator("label", { hasText: "Dark" }).click();
+  await info.getByRole("button", { name: "Save changes" }).click();
+  await expect(info.getByRole("status")).toHaveText("Changes saved");
+  await edit.click();
+  await expect(info.getByRole("status")).toHaveCount(0);
+});
+
+test("has no consent card, and the policy page cannot withdraw consent", async ({ page }) => {
+  await mockParent(page);
+  await openProfile(page);
+  await expect(page.getByRole("region", { name: "Personal information" })).toBeVisible();
+  await expect(page.getByText("Privacy and consent")).toHaveCount(0);
+  await expect(page.getByRole("button", { name: "Review and accept" })).toHaveCount(0);
+
+  await page.goto("/en/dashboard/privacy");
+  await expect(page.getByText("Picture and voice features are on.")).toBeVisible();
+  await expect(page.getByRole("button", { name: /Withdraw|Accept/ })).toHaveCount(0);
+});
+
+test("deletes the account after the password and the tick", async ({ page }) => {
+  const calls = await mockParent(page);
+  await openProfile(page);
+  // This device remembers the account for the sign-in page.
+  await page.evaluate(() =>
+    localStorage.setItem(
+      "tibyan.accounts.v1",
+      JSON.stringify([
+        { email: "amina@example.com", name: "Amina" },
+        { email: "other@example.com", name: "Other" },
+      ]),
+    ),
+  );
+
+  const zone = page.getByRole("region", { name: "Delete account" });
+  await zone.getByRole("button", { name: "Delete account" }).click();
+  const dialog = page.getByRole("dialog", { name: "Delete your account?" });
+  const confirm = dialog.getByRole("button", { name: "Delete account" });
+  const password = dialog.getByLabel("Enter your password to confirm");
+  await expect(confirm).toBeDisabled();
+  await password.fill("Not#Mine1");
+  await expect(confirm).toBeDisabled();
+  await dialog.getByRole("checkbox").check();
+  await confirm.click();
+  await expect(dialog.getByText("That is not your password.")).toBeVisible();
+  await expect(password).toBeFocused();
+
+  await password.fill("Limited#1");
+  await confirm.click();
+  await expect(dialog.getByText("Too many tries.")).toBeVisible();
+
+  // Closed and opened again, it starts empty.
+  await dialog.getByRole("button", { name: "Keep account" }).click();
+  await expect(dialog).toBeHidden();
+  await zone.getByRole("button", { name: "Delete account" }).click();
+  await expect(password).toHaveValue("");
+  await password.fill("Current#Pass1");
+  await dialog.getByRole("checkbox").check();
+  await confirm.click();
+
+  await expect(page).toHaveURL(/\/en\/sign-in$/);
+  expect(calls.deletes).toEqual([
+    { password: "Not#Mine1" },
+    { password: "Limited#1" },
+    { password: "Current#Pass1" },
+  ]);
+  const kept = await page.evaluate(() => [
+    localStorage.getItem("tibyan.session.v1"),
+    localStorage.getItem("tibyan.accounts.v1"),
+  ]);
+  expect(kept).toEqual([null, JSON.stringify([{ email: "other@example.com", name: "Other" }])]);
 });

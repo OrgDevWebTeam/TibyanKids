@@ -35,6 +35,7 @@ export type PlanetPage =
   | "growth"
   | "addChild"
   | "profile"
+  | "parentProfile"
   | "sessions"
   | "quran"
   | "weekly"
@@ -133,6 +134,26 @@ const PLANETS: Record<PlanetPage, Planet[]> = {
     },
     { src: roseUrl, size: 150, className: PHONE_TOP, turn: "[--spin:100s]" },
   ],
+  // Section 8, Parent Profile. Desktop: yellow at the top past the far edge (`894:225582`, 260px; the
+  // landing page's picture is cut to the planet, 218px of the layer's 260px, so it sits that much
+  // further in) and violet at the bottom by the sidebar (`894:225581`, 320px: 147px in and 120px
+  // below the frame). Phone: orange by the top bar (`894:226464`, 150px, the file's planet6.png; the
+  // blue planet lies outside the frame).
+  parentProfile: [
+    {
+      src: yellowUrl,
+      size: 218,
+      className: "-end-22 top-66.5 hidden h-33.75 w-54.5 lg:block",
+      turn: "[--spin:130s]",
+    },
+    {
+      src: violetUrl,
+      size: 320,
+      className: "start-37 -bottom-30 hidden size-80 lg:block",
+      turn: "[--spin:120s] [--turn:reverse]",
+    },
+    { src: orangeUrl, size: 150, className: PHONE_TOP, turn: "[--spin:110s]" },
+  ],
   // Section 14, Sessions: violet (320px) on desktop, by the header past the far edge (the yellow
   // planet lies outside); orange (150px) on phones (the blue one lies outside).
   sessions: [
@@ -195,6 +216,7 @@ export function planetPageFor(pathname: string): PlanetPage | undefined {
   if (path.endsWith("/dashboard/growth")) return "growth";
   if (path.endsWith("/dashboard/add-child")) return "addChild";
   if (path.endsWith("/dashboard/profile")) return "profile";
+  if (path.endsWith("/dashboard/parent-profile")) return "parentProfile";
   if (path.includes("/dashboard/sessions")) return "sessions";
   if (path.endsWith("/dashboard/quran")) return "quran";
   if (path.endsWith("/dashboard/weekly")) return "weekly";

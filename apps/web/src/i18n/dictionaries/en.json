@@ -1556,37 +1556,20 @@
       },
       "choice": {
         "title": "Your choice",
-        "text": "If you reject, your children can’t add a photo or record their Quran recitation. They learn with an avatar and tap answers, and live sessions can’t be booked. You can change this any time in your profile."
+        "text": "If you reject, your children can’t add a photo or record their Quran recitation. They learn with an avatar and tap answers, and live sessions can’t be booked. You can accept later from your profile."
       }
     },
-    "choiceAnswered": "One choice for all your children. You can change it at any time, as easily as you gave it.",
     "readPolicy": "Read the full privacy policy",
     "reject": "Reject the policy",
     "accept": "Accept the policy",
-    "title": "Privacy and consent",
-    "subtitle": "How the app uses your children’s photos and voices",
     "accepted": "Accepted",
     "notAccepted": "Not accepted",
     "acceptedOn": "Accepted on {date}",
     "featuresOn": "Picture and voice features are on.",
-    "featuresOff": "Picture and voice features are off",
-    "featuresOffHelp": "Your children can’t add a photo or record their recitation. They learn with the default avatar and tap answers, and live sessions can’t be booked.",
     "featuresOffShort": "Picture and voice features are off.",
-    "withdraw": "Withdraw consent",
-    "review": "Review and accept",
-    "withdrawTitle": "Withdraw consent?",
-    "withdrawLead": "Here is what happens next:",
-    "withdrawPoints": {
-      "stops": "The app stops using your children’s photos and stops recording their voices.",
-      "sessions": "Any booked live sessions are cancelled.",
-      "learning": "Your children keep learning with the default avatar and tap answers.",
-      "again": "You can accept again at any time."
-    },
-    "withdrawDeletes": "What we already collected is deleted now: your children’s photos and voice recordings.",
-    "cancel": "Cancel",
     "failed": "We could not save your choice. Please try again.",
     "verifyEmail": "Confirm your email address first, then try again.",
-    "loadFailed": "We could not load your choice. Please try again."
+    "review": "Review and accept"
   },
   "parentProfile": {
     "title": "Parent profile",
@@ -1650,6 +1633,22 @@
       "failed": "We could not change your password. Please try again.",
       "submit": "Change password",
       "done": "Your password was changed."
+    },
+    "deleteAccount": {
+      "heading": "Delete account",
+      "body": "Permanently deletes your account and everything about your children. This can’t be undone.",
+      "title": "Delete your account?",
+      "lead": "Deleting your account permanently deletes:",
+      "children": "Your children’s profiles, photos and progress",
+      "reports": "Weekly reports and family task observations",
+      "quran": "Quran recordings and teacher feedback",
+      "account": "Your own details and sign-in",
+      "password": "Enter your password to confirm",
+      "understand": "I understand this can’t be undone",
+      "keep": "Keep account",
+      "wrong": "That is not your password.",
+      "tooMany": "Too many tries. Please wait a few minutes and try again.",
+      "failed": "We could not delete your account. Please try again."
     }
   },
   "privacyPolicy": {
@@ -1690,12 +1689,8 @@
       "rights": {
         "heading": "Your rights",
         "lead": "You can, at any time:",
-        "items": [
-          "See what we have collected about your child.",
-          "Ask us to delete it.",
-          "Withdraw your consent from your profile, in one tap."
-        ],
-        "end": "Withdrawing does not delete your child’s progress. The app keeps working with the default avatar and tap answers. If you withdraw or reject consent, any booked live sessions are cancelled, and new sessions can’t be booked until you accept."
+        "items": ["See what we have collected about your child.", "Ask us to delete it."],
+        "end": "If you reject the policy, your child can still learn with the default avatar and tap answers, but live sessions can’t be booked until you accept. You can accept later from your profile."
       },
       "where": {
         "heading": "Your rights where you live",

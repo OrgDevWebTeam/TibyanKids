@@ -1,31 +1,23 @@
-import { AlertBanner, Button, Skeleton, buttonClasses } from "@tibyan/ui";
-import { useState } from "react";
+import { AlertBanner, Button } from "@tibyan/ui";
 import { useNavigate } from "react-router";
-import { LoadFailed } from "@/components/load-failed";
 import { PageTitle } from "@/components/page-title";
 import { useFamilyAccount } from "@/features/account/family-account";
 import { fill } from "@/features/auth/auth-rules";
-import { CircleCheckIcon, CircleXIcon, LogOutIcon } from "@/features/dashboard/dashboard-icons";
+import { LogOutIcon } from "@/features/dashboard/dashboard-icons";
 import { FOCUS_RING, initials } from "@/features/dashboard/parent-frame";
 import { formatDate, plural } from "@/i18n/format";
 import { useI18n } from "@/i18n/locale-data";
 import { signOut, useSession } from "@/lib/session/session-store";
-import {
-  ConsentPoints,
-  ConsentStatus,
-  type ConsentView,
-  PolicyLink,
-  ShieldBubble,
-  WithdrawDialog,
-} from "./consent-parts";
+import { ConsentStatus } from "./consent-parts";
 import { useDashboard } from "./dashboard-context";
+import { DeleteAccount } from "./delete-account";
 import { CARD, NotificationsCard, PersonalInfoCard, RAISED, SecurityCard } from "./parent-settings";
 
-// Parent Profile (Figma "Parent Dashboard", section 8, and "tibyan v2", section 15 for the
-// consent card): the parent's header, Personal information (with its edit form), the family's
-// consent, Safety and security, Notifications and logging out. The account comes from
-// GET /families/me (docs/contracts/parent-settings.md); until it does, the header and details
-// show what sign-in gave.
+// Parent Profile (Figma "Parent Dashboard", section 8): the parent's header, Personal information
+// (with its edit form), Safety and security, Notifications, logging out and deleting the account.
+// The consent card of "tibyan v2" (section 15) is not here: a parent cannot withdraw consent (team
+// lead, 15/12); only a family that has not accepted sees a way to do it. The account comes from GET /families/me (docs/contracts/parent-settings.md); until
+// it does, the header and details show what sign-in gave.
 
 export function Component() {
   const { dict, locale } = useI18n();
@@ -102,12 +94,11 @@ export function Component() {
         </AlertBanner>
       )}
 
-      {/* Two columns from 1280px: at 1024 the first one was left about 256px wide, and the consent
-          card's title broke a word a line. */}
+      {/* Two columns from 1280px: at 1024 the first one was left about 256px wide. */}
       <div className="grid items-start gap-6 xl:grid-cols-[minmax(0,1fr)_420px]">
         <div className="flex min-w-0 flex-col gap-6">
           <PersonalInfoCard account={account} keep={family.keep} />
-          <ConsentCard />
+          <AcceptPolicyCard />
         </div>
 
         <div className="flex min-w-0 flex-col gap-6">
@@ -139,6 +130,7 @@ export function Component() {
               </button>
             </div>
           </section>
+          <DeleteAccount email={account?.email ?? email} />
         </div>
       </div>
     </>
@@ -146,85 +138,23 @@ export function Component() {
 }
 
 /**
- * Privacy and consent (PP/Privacy and consent): the header with its status tag, the policy summary,
- * the link to the policy, a divider, then the status and the one action: Withdraw consent when
- * accepted, Review and accept (the pop-up again) when not.
+ * Only for a family that has not accepted the policy (rejected, or not answered): the status and
+ * "Review and accept", which opens the pop-up again (Osama, 15/12). Accepted, there is no card.
  */
-function ConsentCard() {
+function AcceptPolicyCard() {
   const { dict } = useI18n();
-  const t = dict.consent;
   const { consent, reviewChoice } = useDashboard();
-  const [withdrawing, setWithdrawing] = useState(false);
-  const { state } = consent;
-
-  if (state.status === "loading") return <Skeleton className="h-[557px] w-full rounded-card" />;
-  if (state.status === "failed") return <LoadFailed />;
-  // Not answered yet counts as not accepted: the pop-up opens by itself only for a new account, so
-  // the card offers "Review and accept".
-  const view: ConsentView =
-    state.choice.state === "accepted"
-      ? { accepted: true, ...(state.choice.since ? { since: state.choice.since } : {}) }
-      : { accepted: false };
+  if (consent.state.status !== "ready" || consent.state.choice.state === "accepted") return null;
 
   return (
-    <section aria-labelledby="consent-title" className={`flex flex-col gap-4 ${CARD} ${RAISED}`}>
-      <div className="flex items-start gap-3">
-        <ShieldBubble size="card" />
-        <div className="flex min-w-0 flex-1 flex-col gap-1">
-          <h2 id="consent-title" className="text-lg leading-6 font-bold text-ink rtl:leading-7">
-            {t.title}
-          </h2>
-          <p className="text-sm leading-[22px] font-medium text-ink-muted rtl:leading-6">
-            {t.subtitle}
-          </p>
-        </div>
-        <ConsentTag accepted={view.accepted} />
-      </div>
-      <ConsentPoints answered />
-      <PolicyLink />
-      <hr className="border-line" />
-      <div className="flex flex-wrap items-center gap-4">
-        <ConsentStatus view={view} />
-        {view.accepted ? (
-          <button
-            type="button"
-            className={`${buttonClasses("secondary")} shrink-0`}
-            onClick={() => setWithdrawing(true)}
-          >
-            {t.withdraw}
-          </button>
-        ) : (
-          <button
-            type="button"
-            className={`${buttonClasses("secondary")} shrink-0`}
-            onClick={reviewChoice}
-          >
-            {t.review}
-          </button>
-        )}
-      </div>
-      <WithdrawDialog
-        open={withdrawing}
-        onClose={() => setWithdrawing(false)}
-        onWithdraw={consent.withdraw}
-      />
+    <section
+      aria-label={dict.privacyPolicy.title}
+      className={`flex flex-wrap items-center gap-4 ${CARD} ${RAISED}`}
+    >
+      <ConsentStatus view={{ accepted: false }} />
+      <Button variant="secondary" className="shrink-0" onClick={reviewChoice}>
+        {dict.consent.review}
+      </Button>
     </section>
-  );
-}
-
-/** The status tag: success tint when accepted, bg/sunken when not (Badge, 14px, 800). */
-export function ConsentTag({ accepted }: { accepted: boolean }) {
-  const { dict } = useI18n();
-  const t = dict.consent;
-  return accepted ? (
-    <span className="inline-flex shrink-0 items-center gap-1 rounded-sm bg-success-tint px-2 py-1 text-caption leading-none font-extrabold text-success">
-      <CircleCheckIcon className="size-4" />
-      {t.accepted}
-    </span>
-  ) : (
-    <span className="inline-flex shrink-0 items-center gap-1 rounded-sm bg-surface-muted px-2 py-1 text-caption leading-none font-extrabold text-ink-muted">
-      <CircleXIcon className="size-4" />
-      {t.notAccepted}
-    </span>
   );
 }
