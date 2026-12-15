@@ -1,0 +1,59 @@
+# Admin dashboard contract (v1.0)
+
+- Owners: Mousa (the API), Osama (the screen), Ola (the design: "Platform admin", section 2).
+- Status: proposed on 2026-12-15, for Qussai to agree.
+- Code: `apps/api/src/controllers/adminDashboardController.js`.
+
+`GET /api/v1/admin/dashboard?days=7`, platform admins only. `days` is the page's "Period": `7` (the
+default), `30` or `90`. Anything else is a 400.
+
+```json
+{
+  "days": 7,
+  "needAttention": { "total": 17, "pending": 12, "suspended": 5 },
+  "reports": { "open": 4, "new": 3, "newBefore": 3 },
+  "highRisk": {
+    "last24Hours": 6,
+    "dayBefore": 4,
+    "recent": [
+      {
+        "id": "665f1c2ab7e4d20012a3b4c5",
+        "action": "role.changed",
+        "result": "success",
+        "by": "Huda",
+        "account": { "id": "665f1c2ab7e4d20012a3b4c6", "name": "Omar" },
+        "fromRole": "teacher",
+        "toRole": "content_admin",
+        "reason": null,
+        "at": "2026-12-15T09:00:00.000Z"
+      }
+    ]
+  },
+  "people": [{ "role": "child", "total": 40, "new": 6 }]
+}
+```
+
+| On the screen            | Field                                                                                     |
+| ------------------------ | ----------------------------------------------------------------------------------------- |
+| Need attention           | `needAttention`: accounts whose email is not verified (`pending`) and suspended ones, now |
+| Pending reports          | `reports.open`, now. `new` and `newBefore`: made in the period, and in the one before     |
+| High-risk, 24h           | `highRisk.last24Hours`, and the 24 hours before in `dayBefore`                            |
+| Recent high-risk actions | `highRisk.recent`: the latest 5, from any date                                            |
+| Users by role            | `people`: always 6 rows, in the design's order. `new`: made in the period                 |
+| Recent audit events      | `GET /admin/audit-events?limit=4`, which exists                                           |
+| How the AI is doing      | `GET /admin/ai-stats` (`ai-stats.md`), which exists                                       |
+
+- `people` counts accounts that can sign in, and children with consent.
+- High-risk actions: `role.changed`, `user.created`, `user.suspended`, `user.reactivated` and
+  `audit.exported`.
+- `by` and `account.name` are `null` when the account was deleted. `account` is `null` for an export.
+- The percentages on the cards are for the screen to work out. With 0 before, show no percentage.
+
+## Not here, and in the design
+
+1. **"Active users".** Nothing saves when a person was last active, so `people` counts accounts. Saving
+   the day of the last visit is new personal data: to decide with Mohammad.
+2. **"Open support flags".** Support flags do not exist.
+3. **A trend for "Need attention".** Yesterday's number is not saved.
+4. **Opening a child's data** in the high-risk list. It is written for every recording that is played,
+   so it would hide the rest. It is in the audit log.
