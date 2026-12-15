@@ -5,7 +5,7 @@
   zone, the lesson's topic,
   cancelling one lesson and the 24-hour rule.
 - Code: `lessonRoomController.js`, `lessonCancelController.js`, `lessonTopicController.js`, `groupSessionController.js` in `apps/api/src/controllers`, and
-  `lessonRoom.js`, `lessonReminders.js` in `apps/api/src/teaching`.
+  `lessonRoom.js`, `lessonReminders.js`, `teacherNotices.js` in `apps/api/src/teaching`.
 
 Lessons use **Google Meet**. Jitsi is removed. All routes are under `/api/v1`.
 
@@ -47,6 +47,16 @@ The API never talks to Google, so no Google account or key is needed on the serv
 | `error: "no_link"`                     | "The teacher has not added the link yet" |
 
 `PUT .../meeting-link` answers 409 when the link is already used for another lesson.
+
+## The email after a booking
+
+After `POST /children/:id/bookings` the parent gets one email, in Arabic and English: the teacher, the
+day and time of the first lesson in the family's time zone, the length, the topic, and a button to
+`/<locale>/dashboard/sessions` on `CLIENT_ORIGIN`.
+
+- It is sent after the answer, so the parent never waits for it. If it fails, the lesson stays booked.
+- One email for each booking, not for each week. It has no Meet link: the teacher has not added it yet.
+- It does not name the child. The topic is sent as the parent typed it.
 
 ## Cancelling
 
@@ -104,6 +114,7 @@ UTC (`startsAt`, `endsAt`), and the app shows them in `familyTimeZone`.
 ```
 
 - `freeSlots` is every time this child can still book, once, with its next date, soonest first.
+- Each teacher also has `nationality`, `yearsOfExperience` and `subjects` (`teacher-profile.md`).
 - **To book:** show `startsAt` in `familyTimeZone`, then send that slot's `weekday` and `start` as they came.
 - **To cancel or name one lesson:** send `nextLesson.date` as it came. For the family it can be another day.
 - The parent sets the time zone with `PATCH /families/me` (`parent-settings.md`). Until then
@@ -135,7 +146,71 @@ in `GET /notifications`:
 - If the teacher has not added the link, their text asks for it.
 - The link is never in the notification.
 
-There is no push or email yet: the app shows it the next time it reads the notifications.
+There is no push: the app shows it the next time it reads the notifications.
+
+**The parent also gets an email,** for a lesson and for a group session: the teacher, the day, the
+time in the family's time zone, the length, the topic and a button with the Google Meet link.
+
+- It goes once, 15 minutes before. One that fails is tried again every minute until the start.
+- With no link yet, it waits for the teacher to add one. 5 minutes before the start it goes without
+  the link, and its button opens `/<locale>/dashboard/sessions`.
+- It does not name the child, and asks the parent not to send the link to anyone.
+- **Someone who joins from the email is not written down as joined:** Google Meet opens directly, so
+  `POST .../room` is never called. In the teacher's past lessons "did not join" can be wrong.
+- The PM asked for the link itself (2026-12-14). A button to the app would keep the access check and
+  the record of who joined.
+
+## What else the teacher is told
+
+Also in `GET /notifications`, each with a ready `title` in English and Arabic:
+
+| `type`                 | When                                                                                                             | What it opens                   |
+| ---------------------- | ---------------------------------------------------------------------------------------------------------------- | ------------------------------- |
+| `lesson_booked`        | a parent booked a weekly lesson                                                                                  | `bookingId`                     |
+| `lesson_tomorrow`      | once for each lesson, from 24 hours before it, while it is still tomorrow for the teacher                        | `bookingId` or `groupSessionId` |
+| `recitation_to_review` | a recitation of the child waits in `GET /teacher/notes`. One unread notice for each child, up to 5 minutes later | `childId`                       |
+
+- The first two say "Add the Meet link" while the lesson has none.
+- A group session nobody joined, a cancelled lesson and a child without consent give no notice.
+
+## Mark all as read (everybody)
+
+`PATCH /notifications/read` with `{ "lastNotificationId": "..." }`, the newest notification on the
+screen. It marks that one and the older ones, so one that arrives at the same moment stays unread.
+The answer is `{ "status": "success", "read": 4, "unread": 0 }`.
+
+## The parent's past sessions
+
+`GET /children/:id/sessions/past?from=&to=`: what this child already had, weekly lessons and group
+sessions together, newest first. The days are the family's (`YYYY-MM-DD`): the last 28 days when left
+out, 90 at most.
+
+```json
+{
+  "familyTimeZone": "Asia/Amman",
+  "from": "2026-11-17",
+  "to": "2026-12-15",
+  "sessions": [
+    {
+      "kind": "weekly",
+      "bookingId": "665f1c2ab7e4d20012a3b4c5",
+      "date": "2026-12-09",
+      "startsAt": "2026-12-09T13:00:00.000Z",
+      "endsAt": "2026-12-09T13:30:00.000Z",
+      "title": "Short surahs",
+      "subject": null,
+      "joined": { "teacher": true, "child": true },
+      "teacher": { "id": "665f1c2ab7e4d20012a3b4c6", "name": "Mariam" }
+    }
+  ]
+}
+```
+
+- `kind: "group"` has `groupSessionId` in place of `bookingId` and `date`, always a `title` and a
+  `subject`, and `joined: null` (it is not worked out for a group).
+- `title` is the lesson's topic, or `null`. A weekly lesson has no `subject` yet.
+- A cancelled lesson is not in the list. The lessons of a teacher who no longer has the child are.
+- The teacher's note and the recording of each session are in the design, and not in the API yet.
 
 ## Group sessions
 

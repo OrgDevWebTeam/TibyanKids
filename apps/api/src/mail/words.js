@@ -1,0 +1,28 @@
+// Dates, times and counts as they are written in emails, in both languages. Digits are 0-9 in
+// Arabic too, as in the app.
+const LOCALES = { ar: "ar-u-nu-latn", en: "en" };
+
+/** "30 دقيقة" or "30 minutes". Arabic counts 3 to 10 with the plural, 11 and more with the singular. */
+export const minutesText = (language, count) =>
+  language === "ar" ? `${count} ${count <= 10 ? "دقائق" : "دقيقة"}` : `${count} minutes`;
+
+const format = (language, timeZone, options) =>
+  new Intl.DateTimeFormat(LOCALES[language], { timeZone, ...options });
+
+/** "Wednesday, December 16, 2026" */
+export const dayText = (language, date, timeZone) =>
+  format(language, timeZone, {
+    weekday: "long",
+    day: "numeric",
+    month: "long",
+    year: "numeric",
+  }).format(date);
+
+/** "4:00 PM (Jordan Time)": the zone is named, because a family can live in another one. */
+export function timeText(language, date, timeZone) {
+  const time = format(language, timeZone, { hour: "numeric", minute: "2-digit", hour12: true });
+  const zone = format(language, timeZone, { timeZoneName: "longGeneric" })
+    .formatToParts(date)
+    .find((part) => part.type === "timeZoneName").value;
+  return `${time.format(date)} (${zone})`;
+}

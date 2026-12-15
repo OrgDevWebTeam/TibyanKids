@@ -17,6 +17,8 @@ import Family from "../../src/Models/Family.js";
 import TeacherAssignment from "../../src/Models/TeacherAssignment.js";
 import TeacherAvailability from "../../src/Models/TeacherAvailability.js";
 import User from "../../src/Models/User.js";
+// Loaded after the test helper, because the mailer reads the settings the helper sets.
+const { mailer, outbox } = await import("../../src/utils/mailer.js");
 
 describe("the teacher side (BE-08)", () => {
   let admin;
@@ -213,6 +215,63 @@ describe("the teacher side (BE-08)", () => {
       assert.equal(list.json.bookings.length, 1);
     });
 
+    // The email goes out after the answer, so the test waits for it
+    const until = async (done) => {
+      for (let i = 0; i < 100 && !done(); i += 1) await new Promise((r) => setTimeout(r, 20));
+      assert.ok(done(), "nothing happened in time");
+    };
+
+    it("emails the parent the details, in the family's time zone, without the child's name", async () => {
+      await assign();
+      await setHours(MONDAY_AFTERNOON);
+      await User.updateOne({ _id: teacher.id }, { $set: { name: "Maryam" } });
+      await User.updateOne({ _id: parent.userId }, { $set: { name: "Parent" } });
+      await Family.updateOne({ _id: parent.familyId }, { $set: { timeZone: "America/New_York" } });
+      const { name: childName } = child;
+      outbox.length = 0;
+
+      const res = await book({ topic: "Surah Al-Fil" });
+      assert.equal(res.status, 201);
+      await until(() => outbox.length > 0);
+      assert.equal(outbox.length, 1, "the parent only");
+      const [{ to, email }] = outbox;
+      assert.equal(to, (await User.findById(parent.userId)).email);
+
+      const first = new Date(res.json.booking.nextLesson.startsAt);
+      const time = new Intl.DateTimeFormat("en", {
+        timeZone: "America/New_York",
+        hour: "numeric",
+        minute: "2-digit",
+        hour12: true,
+      }).format(first);
+      for (const text of ["Maryam", "Surah Al-Fil", "30 minutes", `${time} (Eastern Time)`]) {
+        assert.ok(email.text.includes(text), text);
+        assert.ok(email.html.includes(text), text);
+      }
+      assert.ok(!`${email.subject}${email.text}${email.html}`.includes(childName));
+    });
+
+    it("sends no email when nothing is booked, and keeps the booking when the email fails", async (t) => {
+      await assign();
+      await setHours(MONDAY_AFTERNOON);
+      outbox.length = 0;
+      assert.equal((await book({ start: "09:00" })).status, 409);
+
+      const log = t.mock.method(console, "error", () => {});
+      t.mock.method(mailer, "sendLessonBookedEmail", async () => {
+        throw new Error("Resend took too long");
+      });
+      const res = await book({});
+      assert.equal(res.status, 201);
+      await until(() => log.mock.callCount() > 0);
+      assert.equal(
+        log.mock.calls[0].arguments[0],
+        `Email for booking ${res.json.booking.id} failed: Resend took too long`,
+      );
+      assert.equal(await Booking.countDocuments({ status: "active" }), 1);
+      assert.equal(outbox.length, 0);
+    });
+
     it("shows the child's teachers with their hours and taken times, not who took them", async () => {
       const sibling = await activeChild(parent);
       await assign(teacher.id, sibling.id);
@@ -294,7 +353,10 @@ describe("the teacher side (BE-08)", () => {
       assert.deepEqual(Object.keys(list.json.children[0]).sort(), [
         "ageBand",
         "arabicLevel",
+        "current",
         "id",
+        "lastReview",
+        "messagesSent",
         "name",
         "nickname",
         "quranLevel",

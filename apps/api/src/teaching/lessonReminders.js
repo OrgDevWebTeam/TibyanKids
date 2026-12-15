@@ -1,6 +1,7 @@
 // Tells the parent and the teacher 15 minutes before a weekly lesson or a group session (FR-NOT-001).
 // It runs every minute. The link is never in the notification: the app asks for it when the person
-// joins, so access is checked again and written down. An email waits for a mail provider (BE-20).
+// joins, so access is checked again and written down. The parent also gets an email, with the link
+// (reminderEmails.js).
 import Booking from "../Models/Booking.js";
 import ConsentRecord from "../Models/ConsentRecord.js";
 import Family from "../Models/Family.js";
@@ -9,7 +10,8 @@ import GroupSession from "../Models/GroupSession.js";
 import Notification from "../Models/Notification.js";
 import User from "../Models/User.js";
 import { assignedChildFor } from "./assignedChild.js";
-import { OPENS_EARLY_MINUTES, lessonWindow, sessionWindow } from "./lessonRoom.js";
+import { OPENS_EARLY_MINUTES, lessonWindow, sessionWindow, topicOf } from "./lessonRoom.js";
+import { sendReminderEmails } from "./reminderEmails.js";
 
 const MINUTE_MS = 60 * 1000;
 
@@ -31,11 +33,12 @@ async function familyOf({ teacherId, childId, assignmentId }) {
   const found = await assignedChildFor(teacherId, childId);
   if (!found || !found.assignment._id.equals(assignmentId)) return null;
   if (!(await ConsentRecord.hasActiveConsent(childId))) return null;
-  const family = await Family.findById(found.child.familyId).select("parentId").lean();
-  return family && { child: found.child, parentId: family.parentId };
+  const family = await Family.findById(found.child.familyId).select("parentId timeZone").lean();
+  return family && { child: found.child, parentId: family.parentId, family };
 }
 
-const teacherIsActive = (id) => User.exists({ _id: id, role: "teacher", status: "active" });
+const activeTeacher = (id) =>
+  User.findOne({ _id: id, role: "teacher", status: "active" }).select("name").lean();
 
 // What the teacher still has to do before the lesson
 const addLink = (meetingUrl) =>
@@ -46,8 +49,9 @@ const parentTitle = (child) => ({
   ar: `درس ${child.name} سيبدأ قريبًا. افتحه للانضمام.`,
 });
 
-async function remindBooking(booking, window) {
-  if (!(await teacherIsActive(booking.teacherId))) return 0;
+async function remindBooking(booking, window, emails) {
+  const owner = await activeTeacher(booking.teacherId);
+  if (!owner) return 0;
   const found = await familyOf(booking);
   if (!found) return 0;
 
@@ -63,6 +67,18 @@ async function remindBooking(booking, window) {
     userId: found.parentId,
     title: parentTitle(found.child),
   });
+  emails.push({
+    parentId: found.parentId,
+    family: found.family,
+    reminderKey: about.reminderKey,
+    lesson: {
+      teacherName: owner.name,
+      startsAt: window.startsAt,
+      minutes: booking.minutes,
+      topic: topicOf(booking, window.date),
+      meetingUrl: booking.meetingUrl,
+    },
+  });
   const teacher = await remind({
     ...about,
     userId: booking.teacherId,
@@ -74,8 +90,9 @@ async function remindBooking(booking, window) {
   return parent + teacher;
 }
 
-async function remindGroup(session) {
-  if (!(await teacherIsActive(session.teacherId))) return 0;
+async function remindGroup(session, _window, emails) {
+  const owner = await activeTeacher(session.teacherId);
+  if (!owner) return 0;
   const seats = await GroupEnrollment.find({ sessionId: session._id, status: "active" }).lean();
   // Nobody is coming: nobody to remind
   if (seats.length === 0) return 0;
@@ -84,14 +101,27 @@ async function remindGroup(session) {
   for (const seat of seats) {
     const found = await familyOf({ ...seat, teacherId: session.teacherId });
     if (!found) continue;
+    // Two children of one family can be in the same session: one reminder for each
+    const reminderKey = `${session._id}:${seat.childId}`;
     sent += await remind({
       userId: found.parentId,
       familyId: seat.familyId,
       childId: seat.childId,
       groupSessionId: session._id,
-      // Two children of one family can be in the same session: one reminder for each
-      reminderKey: `${session._id}:${seat.childId}`,
+      reminderKey,
       title: parentTitle(found.child),
+    });
+    emails.push({
+      parentId: found.parentId,
+      family: found.family,
+      reminderKey,
+      lesson: {
+        teacherName: owner.name,
+        startsAt: session.startsAt,
+        minutes: session.minutes,
+        topic: session.title,
+        meetingUrl: session.meetingUrl,
+      },
     });
   }
   const link = addLink(session.meetingUrl);
@@ -107,7 +137,10 @@ async function remindGroup(session) {
   return sent;
 }
 
-/** Sends every reminder that is due and was not sent yet. Gives back how many were sent. */
+/**
+ * Sends every reminder that is due and was not sent yet: first all of them in the app, then the
+ * emails, so a slow email holds nobody's reminder. Gives back how many were sent in the app.
+ */
 export async function sendLessonReminders(now = new Date()) {
   const soon = new Date(now.getTime() + OPENS_EARLY_MINUTES * MINUTE_MS);
   // A time zone can be a day ahead of UTC or behind it, so the days around today are enough
@@ -121,6 +154,7 @@ export async function sendLessonReminders(now = new Date()) {
     startsAt: { $gt: now, $lte: soon },
   }).lean();
 
+  const emails = [];
   let sent = 0;
   for (const [lesson, window, send] of [
     ...bookings.map((booking) => [booking, lessonWindow(booking, now), remindBooking]),
@@ -128,12 +162,13 @@ export async function sendLessonReminders(now = new Date()) {
   ]) {
     if (!isDue(window, now)) continue;
     try {
-      sent += await send(lesson, window);
+      sent += await send(lesson, window, emails);
     } catch (error) {
       // Ids only in the log
       console.error(`Reminder for lesson ${lesson._id} failed: ${error.message}`);
     }
   }
+  await sendReminderEmails(emails, now);
   return sent;
 }
 

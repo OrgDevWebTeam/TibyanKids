@@ -23,13 +23,14 @@ When a host is chosen:
 3. Add that host's credentials as **environment secrets** in each GitHub Environment
    (`staging`, `production`), never as repository secrets, so staging cannot see production's.
 4. Set each environment's variables (see `apps/api/.env.example`): `NODE_ENV`, `PORT`, `DATABASE`
-   (with the `<PASSWORD>` placeholder), `DATABASE_PASSWORD`, `JWT_SECRET` (at least 32 characters)
-   and `CLIENT_ORIGIN`. The API refuses to start if any of them is missing or invalid.
+   (with the `<PASSWORD>` placeholder), `DATABASE_PASSWORD`, `JWT_SECRET` (at least 32 characters),
+   `CLIENT_ORIGIN`, `RESEND_API_KEY` and `MAIL_FROM`. The API refuses to start if any of them is
+   missing or invalid.
 5. There are no migrations to run. The API uses mongoose, which creates collections and indexes
    from the models when it connects.
-6. Choose an email provider (CRS 9.1, OPS-009), replace the placeholder mailer in
-   `apps/api/src/utils/mailer.js`, and add the provider's key as an environment secret. Without
-   one, no parent can verify their email, so no parent can create a child (FR-AUTH-001).
+6. Email goes through Resend (CRS 9.1, OPS-009, BE-20). Add `RESEND_API_KEY` as an environment
+   secret, one key for each environment, and set `MAIL_FROM` to an address on the verified domain.
+   Without email, no parent can verify their address, so no parent can create a child (FR-AUTH-001).
 
 ## Environments
 

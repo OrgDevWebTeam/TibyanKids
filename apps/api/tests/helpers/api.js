@@ -9,6 +9,9 @@ process.env.DATABASE = "mongodb://x:<PASSWORD>@localhost/x";
 process.env.DATABASE_PASSWORD = "x";
 process.env.JWT_SECRET = randomBytes(32).toString("hex");
 process.env.MAIL_LOG = "off";
+// No test may send a real email, even on a computer that has the key
+delete process.env.RESEND_API_KEY;
+delete process.env.MAIL_FROM;
 process.env.AUTH_RATE_LIMIT = "1000";
 // Tests write to the database directly, so the read cache is off unless a test turns it on
 process.env.CACHE_TTL_SECONDS = "0";

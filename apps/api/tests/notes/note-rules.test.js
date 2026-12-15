@@ -32,6 +32,22 @@ describe("teacher note rules (BE-10)", () => {
     assert.deepEqual(pick(notes), [["uncertain_ayah", 2, "b"]]);
   });
 
+  it("an ayah moved on from after three wrong tries gets a note with its last try", () => {
+    const notes = notesFor(
+      session([
+        t(1, "error", "a"),
+        t(1, "error", "b"),
+        t(1, "error", "c"),
+        t(2, "error"),
+        t(2, "accepted"),
+      ]),
+      { percent: 0, key: KEY },
+    );
+    assert.deepEqual(pick(notes), [["retry_limit", 1, "c"]]);
+    assert.equal(notes[0].aiDecision, "error");
+    assert.deepEqual(decisionsFor("retry_limit"), ["correct", "needs_practice", "poor_audio"]);
+  });
+
   it("a session that ran out of time gets a note where it stopped", () => {
     const notes = notesFor(session([t(1, "error")], { status: "incomplete", currentAyah: 1 }), {
       percent: 0,

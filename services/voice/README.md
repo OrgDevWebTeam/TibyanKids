@@ -1,0 +1,46 @@
+# Voice service
+
+Says the Quran planet pet's welcome with a child's name ("Welcome, Layla!", "أَهْلًا يَا لَيْلَى!").
+Internal only, like the AI service: the API calls it, browsers never do. Owner: Qussai.
+
+## Why a service of its own
+
+Chatterbox needs torch 2.6 and transformers 5, and the AI service's quran-muaalem needs
+transformers 4. They cannot share one Python environment, so the voice runs here.
+
+## What it does
+
+`POST /v1/welcome` (form: `name`, `language` = `ar` or `en`) answers with a WAV clip.
+
+1. The line is built from `WELCOME` in `app/welcome.py`. It is the same text as `welcome-name` in
+   `apps/web/src/features/quran/pet-lines.json`, and a test checks that.
+2. In Arabic, ichkil adds the vowel marks to the whole line. Without them the voice misreads names
+   and often babbles.
+3. Chatterbox says it with its built-in voice (no copied voice). A take that runs much longer than
+   the line needs is a repeat or babble, so up to 3 takes are made and the first that is not too
+   long is kept (otherwise the shortest).
+
+The API (`apps/api/src/utils/childNameClips.js`) decides when to ask: when a parent adds or renames
+a child, and when the Quran planet asks for a clip that is missing. It asks only in the letters of
+the name (an Arabic name gets no English clip), and keeps the clip encrypted in the photo store.
+
+Only the name crosses to this service: no child id or family id. Nothing is saved here.
+
+## Run it
+
+Laptops (mock mode, one second of silence): `docker compose up voice`.
+
+GPU machine:
+
+```bash
+python scripts/download_model.py   # Chatterbox and ichkil, at their pinned revisions (about 3 GB)
+docker compose -f docker-compose.yml -f docker-compose.gpu.yml up --build voice
+```
+
+Then set `VOICE_SERVICE_URL=http://127.0.0.1:8100` (and `PHOTO_ENCRYPTION_KEY`) for the API.
+
+A clip takes about 5 to 10 seconds on an RTX 3080. Licences: `docs/ai/model-register.md`.
+
+## Tests
+
+`pip install -r requirements-dev.txt` then `pytest` (mock mode, no model).

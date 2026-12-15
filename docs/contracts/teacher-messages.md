@@ -1,7 +1,7 @@
-# Teacher messages contract (v1.0)
+# Teacher messages contract (v1.1)
 
 - Owners: Mousa (the API), Osama (the screens, FE-08), Ola (the design).
-- Status: proposed on 2026-12-12, for Qussai to agree.
+- Status: proposed on 2026-12-12, for Qussai to agree. v1.1 (2026-12-15) adds `GET /teacher/messages`.
 - Code: `apps/api/src/controllers/messageController.js`, `apps/api/src/Models/TeacherMessage.js`.
 
 A teacher and the parent of a child assigned to them write to each other about that child. There is
@@ -42,6 +42,29 @@ All under `/api/v1`. The base is:
 - `readAt` is when the other side saw it. Send `lastMessageId` = the newest message on the screen.
 - A voice is up to 5 MB: WebM, Ogg, MP4, MP3, AAC or WAV.
 - The voice needs the login, so an `<audio src>` does not work alone: fetch it, then play the blob.
+
+## The replies on the teacher's home
+
+`GET /teacher/messages`: the newest message of each child's parent, the newest first, at most 20.
+
+```json
+{
+  "status": "success",
+  "unread": 3,
+  "replies": [
+    {
+      "child": { "id": "665f1c2ab7e4d20012a3b4c5", "name": "Layla" },
+      "unread": 2,
+      "message": { "from": "parent", "text": "Thank you", "readAt": null }
+    }
+  ]
+}
+```
+
+- `child` has the same fields as in `GET /teacher/children` without `current`, `lastReview` and
+  `messagesSent`. `message` is a whole message, as above.
+- `unread` at the top counts every conversation. A read message stays in the list.
+- Opening this list marks nothing as read: use `PATCH <base>/read` in the conversation.
 
 ## Notifications
 

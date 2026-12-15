@@ -10,7 +10,8 @@ import Notification from "../Models/Notification.js";
 import TeacherMessage from "../Models/TeacherMessage.js";
 import User from "../Models/User.js";
 import config from "../config/env.js";
-import { findAssignedChild } from "../teaching/assignedChild.js";
+import TeacherAssignment from "../Models/TeacherAssignment.js";
+import { findAssignedChild, reachableChildren, teacherView } from "../teaching/assignedChild.js";
 import { audioExpiryFor } from "../utils/audioExpiry.js";
 import { audioTypeOf } from "../utils/audioType.js";
 import { audioStorage, keepsRecordings, sha256Of } from "../utils/childRecordings.js";
@@ -18,6 +19,7 @@ import { discardVoice } from "../utils/recordingRemoval.js";
 import { activeTeachers, myActiveChild } from "./bookingController.js";
 
 const PAGE_SIZE = 30;
+const MAX_REPLIES = 20;
 
 /** The parent's side: their own child with consent, and a teacher assigned to that child now. */
 async function parentSide(req) {
@@ -187,6 +189,48 @@ async function playVoice(req, res, thread) {
   if (!audio || sha256Of(audio) !== message.voice.sha256) throw notFound();
   res.set("Content-Type", message.voice.contentType);
   res.send(audio);
+}
+
+/**
+ * GET /teacher/messages: what parents wrote, for the teacher's home. The newest message of each
+ * child's parent, with how many are unread. Only the conversations the teacher can open now.
+ */
+export async function listParentReplies(req, res) {
+  const assignments = await TeacherAssignment.find({ teacherId: req.user._id, status: "active" })
+    .select("childId")
+    .lean();
+  const children = new Map();
+  for (const child of await reachableChildren(assignments)) {
+    if (await ConsentRecord.hasActiveConsent(child._id)) children.set(String(child._id), child);
+  }
+
+  const replies = await TeacherMessage.aggregate([
+    {
+      $match: {
+        teacherId: req.user._id,
+        childId: { $in: [...children.values()].map((child) => child._id) },
+        from: "parent",
+      },
+    },
+    { $sort: { _id: -1 } },
+    {
+      $group: {
+        _id: "$childId",
+        newest: { $first: "$$ROOT" },
+        unread: { $sum: { $cond: [{ $eq: [{ $ifNull: ["$readAt", null] }, null] }, 1, 0] } },
+      },
+    },
+    { $sort: { "newest._id": -1 } },
+  ]);
+  res.status(200).json({
+    status: "success",
+    unread: replies.reduce((sum, reply) => sum + reply.unread, 0),
+    replies: replies.slice(0, MAX_REPLIES).map(({ _id, newest, unread }) => ({
+      child: teacherView(children.get(String(_id))),
+      unread,
+      message: view(newest),
+    })),
+  });
 }
 
 const on = (side, action) => async (req, res) => action(req, res, await side(req));

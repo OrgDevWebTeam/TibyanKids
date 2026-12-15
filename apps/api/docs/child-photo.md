@@ -4,6 +4,8 @@ A parent can give each of their children one profile picture, see it and delete 
 
 A child's photo is sensitive personal data, so it follows the same family and consent rules as the rest of the child's data.
 
+A teacher's picture is prepared and stored in the same way, in the same place (`src/utils/profilePhotos.js`). Its routes are in `docs/contracts/teacher-profile.md`.
+
 ## Routes
 
 All routes need a signed-in parent. The child must belong to the parent's family.

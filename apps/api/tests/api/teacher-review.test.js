@@ -183,6 +183,11 @@ describe("teacher review (SCR-T02)", () => {
       ["incomplete_session"],
     );
 
+    // Several kinds at once, with commas
+    const waiting = await queue("?source=uncertain_ayah,incomplete_session");
+    assert.equal(waiting.json.notes.length, 5);
+    assert.equal((await queue("?source=uncertain_ayah,x")).status, 400);
+
     const one = await queue(`?childId=${second._id}`);
     assert.deepEqual(
       one.json.notes.map((n) => n.ayah),

@@ -12,7 +12,7 @@ import {
 import { BELL_LOOK, ParentTopBar, SidebarDrawer } from "@/features/dashboard/parent-frame";
 import { NotificationsMenu } from "@/pages/notifications-menu";
 import { SessionsLoading } from "@/pages/teacher/sessions-states";
-import { listNotes } from "@/features/teacher/teacher-api";
+import { WAITING_SOURCES, listNotes, waitingCount } from "@/features/teacher/teacher-api";
 import { listNotifications } from "@/features/notifications/notifications-api";
 import { TeacherSidebar } from "@/features/dashboard/teacher-frame";
 import { useI18n } from "@/i18n/locale-data";
@@ -38,11 +38,11 @@ export async function loader({ params }: LoaderFunctionArgs): Promise<LayoutData
   if (session.status !== "signed-in") return redirect(`/${params.locale}/sign-in`);
 
   const [result, inbox] = await Promise.all([
-    listNotes(session.token, { status: "open", source: "uncertain_ayah" }),
+    listNotes(session.token, { status: "open", source: WAITING_SOURCES }),
     listNotifications(session.token),
   ]);
   return {
-    waiting: result.ok ? (result.data.open.uncertain_ayah ?? 0) : 0,
+    waiting: result.ok ? waitingCount(result.data.open) : 0,
     unread: inbox.ok ? inbox.data.unread : 0,
   };
 }
