@@ -57,14 +57,20 @@ export type LineContext = {
   words?: number[];
   /** "incorrect" and "record-again": the child's next try of the ayah is the last. */
   lastTry?: boolean;
+  /** "incorrect": a word missed its qalqala (the advanced level, policy v2). */
+  qalqala?: boolean;
 };
+
+/** The code of a missing qalqala: the pet adds its reminder (FEEDBACK_QALQALA_REMINDER). */
+export const QALQALA = "ERR_TAJ_QALQALA_OMIT";
 
 /** The line naming a word to practise (by index from 0): "The second word needs practice." */
 export const wordLine = (index: number) => `word-${index + 1}`;
 
 /** After the words to practise: try again, and before the last try, that it is the last. */
-export function tryAgainLines(lastTry: boolean): string[] {
-  return lastTry ? ["one-more-try", "incorrect-after"] : ["incorrect-after"];
+export function tryAgainLines(lastTry: boolean, qalqala = false): string[] {
+  const reminder = qalqala ? ["qalqala-reminder"] : [];
+  return [...reminder, ...(lastTry ? ["one-more-try", "incorrect-after"] : ["incorrect-after"])];
 }
 
 /**
@@ -84,7 +90,7 @@ export function linesFor(screen: SessionScreen, context: LineContext): string[] 
       return [
         "almost-there",
         ...(context.words ?? []).map(wordLine),
-        ...tryAgainLines(context.lastTry ?? false),
+        ...tryAgainLines(context.lastTry ?? false, context.qalqala ?? false),
       ];
     case "record-again":
     case "read-again":

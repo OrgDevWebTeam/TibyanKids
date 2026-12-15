@@ -45,6 +45,17 @@ describe("teacher note rules (BE-10)", () => {
     assert.equal(notes[0].aiDecision, "uncertain");
   });
 
+  it("an accepted ayah with a finding for the teacher gets an uncertain_ayah note, never a sample", () => {
+    const flagged = { ...t(1, "accepted", "a"), teacherCheck: true };
+    const notes = notesFor(session([flagged, t(2, "accepted")]), { percent: 100, key: KEY });
+    assert.deepEqual(pick(notes), [
+      ["uncertain_ayah", 1, "a"],
+      ["review_sample", 2, "2-accepted"],
+    ]);
+    // As before policy v2, when the same try was "uncertain"
+    assert.equal(notes[0].aiDecision, "uncertain");
+  });
+
   it("an ayah the AI failed on goes to the teacher at once", () => {
     const notes = notesFor(session([t(1, "uncertain", "a", true), t(2, "accepted")]), {
       percent: 0,

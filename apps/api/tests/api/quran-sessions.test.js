@@ -44,7 +44,7 @@ describe("Quran sessions (BE-02)", () => {
     surah,
     ayah,
     decision,
-    { owner = child, createdAt = new Date(), aiFailure = null } = {},
+    { owner = child, createdAt = new Date(), aiFailure = null, findings = [] } = {},
   ) {
     const { insertedId } = await QuranAttempt.collection.insertOne({
       familyId: owner.familyId,
@@ -53,7 +53,7 @@ describe("Quran sessions (BE-02)", () => {
       surah,
       ayah,
       level: "beginner",
-      result: { decision, findings: [] },
+      result: { decision, findings },
       aiFailure,
       createdAt,
     });
@@ -130,6 +130,18 @@ describe("Quran sessions (BE-02)", () => {
     assert.equal(failed.json.session.currentAyah, 2);
     assert.deepEqual(failed.json.session.forTeacher, [1]);
     assert.equal(failed.json.session.tries[1].aiFailed, true);
+  });
+
+  it("moves on after an accepted try, and sends it to the teacher when the AI asks", async () => {
+    const { session } = (await start()).json;
+    const teacher = {
+      wordIndex: 2,
+      code: "ERR_PRON_HARAKA",
+      messageKey: "FEEDBACK_TEACHER_REVIEW",
+    };
+    const res = await count(session.id, await saved(112, 1, "accepted", { findings: [teacher] }));
+    assert.equal(res.json.session.currentAyah, 2);
+    assert.deepEqual(res.json.session.forTeacher, [1]);
   });
 
   it("moves on after the third wrong try of an ayah, and sends it to the teacher", async () => {

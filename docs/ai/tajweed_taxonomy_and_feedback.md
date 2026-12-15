@@ -108,11 +108,22 @@ the child does not move on until the reading is correct (FR-QUR-005), for 3 wron
   - **Stops on:** `ERR_MEM_OMISSION` and `ERR_MEM_SUBSTITUTION`.
   - **Reminder only, no stop:** pronunciation and tajweed errors.
 - **Intermediate:**
-  - **Stops on:** memorization errors and pronunciation errors (`ERR_PRON_*`).
-  - **Reminder only, no stop:** tajweed errors.
+  - **Stops on:** memorization errors.
+  - **To the teacher, not the child:** a sure pronunciation finding (`ERR_PRON_*`): the ayah is
+    accepted and the teacher listens to it.
 - **Advanced:**
-  - **Stops on:** memorization and pronunciation errors, and only the tajweed rules **targeted in
-    the lesson** (`ERR_TAJ_*`).
+  - **Stops on:** memorization errors, a sure missing qalqala (`ERR_TAJ_QALQALA_OMIT`, with
+    `FEEDBACK_QALQALA_REMINDER`), and the other tajweed rules **targeted in the lesson**.
+  - **To the teacher, not the child:** a sure pronunciation finding, as at intermediate.
+
+Changed on 2026-12-15 (policy v2, awaiting Ismail's sign-off). Before, intermediate and advanced
+also stopped on pronunciation errors. Measured on the 149 dev recordings, quran-muaalem's sure
+pronunciation findings (`ERR_PRON_HARAKA`, `ERR_PRON_LETTER_SUB`) matched the teacher about 1 time in
+3, so most would tell a child a correct word was wrong. A sure missing qalqala matched 94% of the
+time (16 of 17 words at 0.9) and catches about half of them. Ghunna was never caught, by the
+model's sounds or by its sound qualities (sifat), and madd was never right, so neither stops a
+child. With v2 the share of correct readings called wrong is 6% at beginner and intermediate and
+8% at advanced.
 
 Notes:
 

@@ -7,7 +7,7 @@ import time
 
 from app.adapters import arabic_words, muaalem, whisper_quran
 from app.audio import AudioError, check_quality, decode_audio
-from app.policy import check_pronunciation, decide
+from app.policy import check_muaalem, decide
 from app.reference import add_word_segments, get_ayah, get_word_timings
 from app.schemas import AnalysisResult
 
@@ -145,7 +145,7 @@ def check_recording(audio_bytes, surah, ayah, level, log_entry):
     timings = get_word_timings(surah, ayah)
     decision, findings = decide(add_word_segments(whisper_findings, timings), level)
     muaalem_timed = add_word_segments(muaalem_findings, timings)
-    decision, findings = check_pronunciation(decision, findings, muaalem_timed, level)
+    decision, findings = check_muaalem(decision, findings, muaalem_timed, level)
 
     log_entry["decision"] = decision
     log_entry["findings"] = logged_findings(findings)

@@ -15,6 +15,7 @@ import {
   ayatInSurah,
   deadlineFrom,
   isTimeUp,
+  needsTeacherCheck,
   startingAyah,
   teacherAyat,
   UNCLEAR,
@@ -146,7 +147,7 @@ export async function countAttempt(req, res) {
     _id: { $eq: String(req.body.attemptId) },
     childId: child._id,
   })
-    .select("childId surah ayah result.decision aiFailure createdAt")
+    .select("childId surah ayah result.decision result.findings aiFailure createdAt")
     .lean();
   if (!attempt) throw new AppError(404, "Attempt not found");
 
@@ -158,6 +159,7 @@ export async function countAttempt(req, res) {
 
   const decision = attempt.result.decision;
   const aiFailed = Boolean(attempt.aiFailure);
+  const teacherCheck = needsTeacherCheck(attempt.result);
   const next = afterAttempt(session, decision, aiFailed);
   const now = new Date();
   // Only from the state the rules were applied to: two attempts at the same moment cannot both
@@ -171,7 +173,16 @@ export async function countAttempt(req, res) {
       "tries.attemptId": { $ne: attempt._id },
     },
     {
-      $push: { tries: { attemptId: attempt._id, ayah: attempt.ayah, decision, aiFailed, at: now } },
+      $push: {
+        tries: {
+          attemptId: attempt._id,
+          ayah: attempt.ayah,
+          decision,
+          aiFailed,
+          teacherCheck,
+          at: now,
+        },
+      },
       $set: {
         status: next.status,
         currentAyah: next.currentAyah,

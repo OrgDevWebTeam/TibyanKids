@@ -27,7 +27,12 @@ describe("the pet's lines", () => {
       ...linesFor(screen, { failed: true }),
       ...linesFor(screen, { failed: false, tapToListen: true }),
       // The longest ayah of the prototype has 9 words; there are lines for 10.
-      ...linesFor(screen, { failed: false, words: [0, 1, 2, 3, 4, 5, 6, 7, 8, 9], lastTry: true }),
+      ...linesFor(screen, {
+        failed: false,
+        words: [0, 1, 2, 3, 4, 5, 6, 7, 8, 9],
+        lastTry: true,
+        qalqala: true,
+      }),
     ]);
     const shown = [
       "listening",
@@ -75,6 +80,15 @@ describe("the pet's lines", () => {
     expect(linesFor("read-again", { failed: false, lastTry: true })).toEqual([
       "read-again",
       "one-more-try",
+    ]);
+  });
+
+  it("adds the qalqala reminder after the words, before trying again", () => {
+    expect(linesFor("incorrect", { failed: false, words: [2], qalqala: true })).toEqual([
+      "almost-there",
+      "word-3",
+      "qalqala-reminder",
+      "incorrect-after",
     ]);
   });
 

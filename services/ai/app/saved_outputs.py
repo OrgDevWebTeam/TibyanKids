@@ -7,7 +7,7 @@ from app import evaluation
 from app.adapters import muaalem, whisper_quran
 from app.combine import combine_findings
 from app.evaluation import GUARD, LEVELS
-from app.policy import check_pronunciation, decide
+from app.policy import check_muaalem, decide
 from app.reference import add_word_segments, get_word_timings
 from app.schemas import Finding
 
@@ -128,7 +128,7 @@ def decisions_at_every_level(findings, timings, threshold, muaalem_findings):
             decisions[level] = ("uncertain", [])
             continue
         decision, found = decide(add_word_segments(findings, timings), level, threshold=threshold)
-        decisions[level] = check_pronunciation(decision, found, muaalem_timed, level, threshold)
+        decisions[level] = check_muaalem(decision, found, muaalem_timed, level, threshold)
     return decisions
 
 

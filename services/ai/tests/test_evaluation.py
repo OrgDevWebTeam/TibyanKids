@@ -91,10 +91,11 @@ def test_an_unknown_error_code_in_a_label_is_refused():
 
 def test_what_stops_the_child_follows_the_level():
     """What stops the child follows the level."""
-    word_codes = {1: ["ERR_PRON_HARAKA"], 2: [], 3: ["ERR_TAJ_MADD_SHORT"]}
+    word_codes = {1: ["ERR_PRON_HARAKA"], 2: [], 3: ["ERR_TAJ_MADD_SHORT"], 4: ["ERR_TAJ_QALQALA_OMIT"]}
 
     assert evaluation.gold_stopping_words(word_codes, "beginner") == {}
-    assert evaluation.gold_stopping_words(word_codes, "intermediate") == {1: ["pronunciation"]}
+    assert evaluation.gold_stopping_words(word_codes, "intermediate") == {}
+    assert evaluation.gold_stopping_words(word_codes, "advanced") == {4: ["tajweed"]}
 
 
 def test_a_code_not_yet_approved_never_stops_the_child():
@@ -156,14 +157,14 @@ def test_false_accepts_are_split_by_the_category_of_the_gold_error():
     """False accepts are split by the category of the gold error."""
     cases = [
         {"recording": recording("R1"), "gold": {1: ["ERR_MEM_OMISSION"]}, "output": output("accepted")},
-        {"recording": recording("R2"), "gold": {1: ["ERR_PRON_HARAKA"]}, "output": output("error")},
+        {"recording": recording("R2"), "gold": {1: ["ERR_TAJ_QALQALA_OMIT"]}, "output": output("error")},
     ]
 
-    by_category = evaluation.false_accepts_by_category(cases, "combined", "intermediate")
+    by_category = evaluation.false_accepts_by_category(cases, "combined", "advanced")
 
     assert by_category == {
         "memorization": {"goldStop": 1, "falseAcceptRate": 1.0},
-        "pronunciation": {"goldStop": 1, "falseAcceptRate": 0.0},
+        "tajweed": {"goldStop": 1, "falseAcceptRate": 0.0},
     }
 
 

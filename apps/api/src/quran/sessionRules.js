@@ -5,7 +5,8 @@
 //     │
 //     └──(10 minutes are over)──▶ incomplete ──(next start of the same surah)──▶ resumes there
 //
-// accepted              → the next ayah
+// accepted              → the next ayah. With a finding the AI marked for the teacher
+//                          (FEEDBACK_TEACHER_REVIEW), it also goes to the teacher (teacherCheck)
 // error                 → the same ayah again (FR-QUR-005)
 // uncertain             → the same ayah again: the model listened and was not sure, so the child
 //                          reads it once more (tajweed_taxonomy_and_feedback.md §4 rule 1)
@@ -85,12 +86,21 @@ const triesUsed = (session, ayah) =>
   (session.tries ?? []).filter((t) => t.ayah === ayah && triesAgain(t.decision, t.aiFailed))
     .length + (session.unclearTries ?? []).filter((t) => t.ayah === ayah).length;
 
+/** The message of a finding the AI marked for the teacher, not for the child. */
+export const TEACHER_CHECK = "FEEDBACK_TEACHER_REVIEW";
+
+/** True when an accepted result still asks the teacher to listen (policy v2). */
+export const needsTeacherCheck = (result) =>
+  result.decision === "accepted" &&
+  (result.findings ?? []).some((f) => f.messageKey === TEACHER_CHECK);
+
 /** True when the child has left this ayah: a later ayah, or the session is completed. */
 const movedOnFrom = (session, ayah) => ayah < session.currentAyah || session.status === "completed";
 
 /**
  * The ayat the teacher gets, by note kind (tajweed_taxonomy_and_feedback.md §4, §4.1):
- *   uncertain     the last try with a recording was unsure (at the limit, or the AI failed)
+ *   uncertain     the last try with a recording was unsure (at the limit, or the AI failed), or
+ *                 accepted with a finding for the teacher (teacherCheck)
  *   retryLimit    the last try with a recording was wrong, at the limit
  *   unclearAudio  the limit with no recording at all: every try was unclear
  * Nothing while the child is still on the ayah, and nothing when a later try was accepted.
@@ -103,7 +113,9 @@ export function teacherAyat(session) {
   const retryLimit = [];
   for (const [ayah, t] of lastRecorded) {
     if (!movedOnFrom(session, ayah)) continue;
-    if (t.decision === "uncertain") uncertain.push(ayah);
+    if (t.decision === "uncertain" || (t.decision === "accepted" && t.teacherCheck)) {
+      uncertain.push(ayah);
+    }
     if (t.decision === "error" && triesUsed(session, ayah) >= RETRY_LIMIT) retryLimit.push(ayah);
   }
   const unclearAudio = [...new Set((session.unclearTries ?? []).map((t) => t.ayah))].filter(

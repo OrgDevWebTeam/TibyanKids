@@ -55,6 +55,7 @@ import {
   bubbleParts,
   lineText,
   linesFor,
+  QALQALA,
   tryAgainLines,
   usePetVoice,
   welcomeLines,
@@ -417,11 +418,12 @@ function Session({
   // What the pet says when a screen opens.
   const { screen, findings, failed } = state;
   const lastTry = lastTryNext(state.session, state.ayah);
+  const qalqala = findings.some((finding) => finding.code === QALQALA);
   useEffect(() => {
     if (welcoming) return;
     if (screen === "incorrect") {
       const words = practisedWords(findings);
-      say(["almost-there"], () => sayWords(words, tryAgainLines(lastTry)));
+      say(["almost-there"], () => sayWords(words, tryAgainLines(lastTry, qalqala)));
       return;
     }
     if (screen === "listen-first") {
@@ -429,7 +431,18 @@ function Session({
       return;
     }
     say(linesFor(screen, { failed, lastTry }));
-  }, [welcoming, screen, failed, findings, lastTry, tapToListen, say, sayWords, listenByItself]);
+  }, [
+    welcoming,
+    screen,
+    failed,
+    findings,
+    lastTry,
+    qalqala,
+    tapToListen,
+    say,
+    sayWords,
+    listenByItself,
+  ]);
 
   /** The child acts: the pet stops talking, and a welcome cut short is over. */
   function quiet() {
@@ -633,6 +646,7 @@ function Session({
               tapToListen,
               words: practisedWords(state.findings),
               lastTry,
+              qalqala,
             }}
             listening={listening}
             reminder={reminding}

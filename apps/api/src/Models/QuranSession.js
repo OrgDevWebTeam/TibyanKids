@@ -12,6 +12,9 @@ const trySchema = new mongoose.Schema(
     decision: { type: String, enum: AI_DECISIONS, required: true },
     // The AI gave no answer (down, slow or off): its "uncertain" moved the child on (sessionRules.js)
     aiFailed: { type: Boolean, default: false },
+    // Accepted, but the AI marked a finding for the teacher (policy v2: a sure quran-muaalem
+    // pronunciation finding at intermediate or advanced). The ayah goes to the teacher
+    teacherCheck: { type: Boolean, default: false },
     at: { type: Date, required: true },
   },
   { _id: false },

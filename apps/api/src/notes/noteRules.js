@@ -1,7 +1,10 @@
 // Which teacher notes an ended Quran session gets (BE-10). Pure functions, like the session rules.
 //
 //   uncertain_ayah      an ayah the child moved on from after an unsure try: the last of
-//                       RETRY_LIMIT tries, or the AI failed (FR-QUR-006). The teacher listens to it
+//                       RETRY_LIMIT tries, or the AI failed (FR-QUR-006). Also an accepted try with
+//                       a finding the AI marked for the teacher (policy v2), kept with aiDecision
+//                       "uncertain" as before v2, so the teacher labels stay comparable. The teacher
+//                       listens to it
 //   retry_limit         an ayah the child moved on from after RETRY_LIMIT tries, the last one with a
 //                       recording wrong: the teacher listens to it (tajweed_taxonomy_and_feedback.md
 //                       §4.1). Kept apart from uncertain_ayah: a "correct" here is a false reject
@@ -98,7 +101,8 @@ export function notesFor(session, { percent, key }) {
     notes.push({ ...base, source: "unclear_audio", ayah, attemptId: null });
   }
   for (const [ayah, t] of lastTry) {
-    if (t.decision === "accepted" && inReviewSample(t.attemptId, percent, key)) {
+    // Not one already sent for the teacher check: the sample stays a random one (AP-04)
+    if (t.decision === "accepted" && !t.teacherCheck && inReviewSample(t.attemptId, percent, key)) {
       notes.push({
         ...base,
         source: "review_sample",

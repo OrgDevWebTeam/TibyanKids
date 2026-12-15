@@ -75,11 +75,11 @@ def test_a_wrong_word_is_an_error_with_the_segment_of_that_word(monkeypatch):
 
 def test_the_level_decides_what_stops_the_child(monkeypatch):
     """The level decides what stops the child."""
-    whisper = fake_model("whisper-quran", [make_finding(3, "ERR_PRON_HARAKA", 0.99, 0, 0)])
+    whisper = fake_model("whisper-quran", [make_finding(3, "ERR_TAJ_QALQALA_OMIT", 0.99, 0, 0)])
     use_models(monkeypatch, whisper_model=whisper)
 
-    assert pipeline.analyze_recording(b"audio", 1, 1, "beginner", ATTEMPT).decision == "accepted"
-    assert pipeline.analyze_recording(b"audio", 1, 1, "intermediate", ATTEMPT).decision == "error"
+    assert pipeline.analyze_recording(b"audio", 1, 1, "intermediate", ATTEMPT).decision == "accepted"
+    assert pipeline.analyze_recording(b"audio", 1, 1, "advanced", ATTEMPT).decision == "error"
 
 
 def test_a_muaalem_memorization_finding_is_only_logged(monkeypatch, caplog):
@@ -95,12 +95,13 @@ def test_a_muaalem_memorization_finding_is_only_logged(monkeypatch, caplog):
 
 
 def test_a_sure_muaalem_pronunciation_error_sends_the_ayah_to_the_teacher(monkeypatch):
-    """whisper-quran accepts, muaalem is sure of a pronunciation error at intermediate: uncertain (AI-05)."""
+    """whisper-quran accepts, muaalem is sure of a pronunciation error at intermediate: accepted, the
+    finding marked for the teacher (policy v2)."""
     use_models(monkeypatch, fake_model("quran-muaalem", [make_finding(2, "ERR_PRON_HARAKA", 0.99, 0, 0)]))
 
     result = pipeline.analyze_recording(b"audio", 1, 1, "intermediate", ATTEMPT)
 
-    assert result.decision == "uncertain"
+    assert result.decision == "accepted"
     assert [(f.wordIndex, f.code, f.wordStartMs, f.wordEndMs) for f in result.findings] == [
         (2, "ERR_PRON_HARAKA", 520, 1240)
     ]

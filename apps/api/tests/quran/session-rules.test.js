@@ -7,6 +7,7 @@ import {
   ayatInSurah,
   deadlineFrom,
   isTimeUp,
+  needsTeacherCheck,
   RETRY_LIMIT,
   startingAyah,
   SESSION_MINUTES,
@@ -124,6 +125,24 @@ describe("the Quran session rules (BE-02)", () => {
       retryLimit: [1],
       unclearAudio: [5],
     });
+  });
+
+  it("gives the teacher an accepted ayah the AI marked a finding of for the teacher", () => {
+    const flagged = { ayah: 1, decision: "accepted", teacherCheck: true };
+    const plain = { ayah: 2, decision: "accepted", teacherCheck: false };
+    const s = session({ currentAyah: 3, tries: [flagged, plain] });
+    assert.deepEqual(teacherAyat(s), { uncertain: [1], retryLimit: [], unclearAudio: [] });
+    // It moved on, so it is not one of the tries
+    assert.deepEqual(afterAttempt(session(), "accepted"), { status: "active", currentAyah: 3 });
+  });
+
+  it("knows an accepted result that asks the teacher to listen", () => {
+    const forTeacher = { messageKey: "FEEDBACK_TEACHER_REVIEW" };
+    const forChild = { messageKey: "FEEDBACK_MADD_REMINDER" };
+    assert.ok(needsTeacherCheck({ decision: "accepted", findings: [forChild, forTeacher] }));
+    assert.ok(!needsTeacherCheck({ decision: "accepted", findings: [forChild] }));
+    assert.ok(!needsTeacherCheck({ decision: "accepted" }));
+    assert.ok(!needsTeacherCheck({ decision: "uncertain", findings: [forTeacher] }));
   });
 
   it("gives the teacher nothing for the ayah the child is still trying", () => {
