@@ -11,6 +11,7 @@ import {
 } from "../controllers/teacherAssignmentController.js";
 import { createAssignmentSchema } from "../validations/teacherValidation.js";
 import { getAiStats } from "../controllers/aiStatsController.js";
+import { listChildren } from "../controllers/adminChildrenController.js";
 
 const router = Router();
 router.use(apiLimiter);
@@ -28,5 +29,8 @@ router.get("/audit-events/export", exportAuditEvents);
 router.get("/teacher-assignments", listAssignments);
 router.post("/teacher-assignments", validate(createAssignmentSchema), createAssignment);
 router.patch("/teacher-assignments/:id/end", endAssignment);
+
+// The list to pick a child from for an assignment: a search is required, each one is audited
+router.get("/children", listChildren);
 
 export default router;

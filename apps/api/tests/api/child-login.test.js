@@ -177,6 +177,7 @@ describe("child login by QR", () => {
       ["PATCH", `/content/${SOME_ID}/reject`, { notes: ["No"] }],
       ["PATCH", `/content/${SOME_ID}/reviewer`, { reviewerId: null }],
       ["GET", "/content/reviewers"],
+      ["GET", "/admin/children?search=sara"],
       ["GET", `/content/${SOME_ID}/problems`],
       ["GET", `/content/${SOME_ID}/history`],
     ]) {
