@@ -8,10 +8,13 @@ import User from "../Models/User.js";
 import config from "../config/env.js";
 import { findMyChild } from "../utils/findMyChild.js";
 import { fitsIn, showWindow, toClock, toMinute } from "../teaching/weeklyTime.js";
+import { PARENT_NOTICE_HOURS } from "./lessonCancelController.js";
 import { showBooking } from "./teacherController.js";
 import { showProfile } from "../teaching/teacherProfile.js";
 import { freeSlots, nextFreeSlot } from "../teaching/nextFreeSlot.js";
 import { familyZone } from "../utils/familyZone.js";
+import { mailer } from "../utils/mailer.js";
+import { lessonWindow } from "../teaching/lessonRoom.js";
 
 export async function myActiveChild(req) {
   const child = await findMyChild(req);
@@ -186,4 +189,22 @@ export async function createBooking(req, res) {
   }
 
   res.status(201).json({ status: "success", booking: showBooking(booking) });
+
+  // After the answer: the lesson is booked whatever happens to the email, and the parent never waits
+  try {
+    const parent = await User.findById(req.user._id).select("email").lean();
+    await mailer.sendLessonBookedEmail({
+      to: parent.email,
+      bookingId: booking._id,
+      teacherName: match.teacher.name,
+      startsAt: lessonWindow(booking).startsAt,
+      minutes: booking.minutes,
+      topic: booking.topic,
+      timeZone: familyZone(req.family),
+      cancelHours: PARENT_NOTICE_HOURS,
+    });
+  } catch (error) {
+    // The id only: an address is personal data
+    console.error(`Email for booking ${booking._id} failed: ${error.message}`);
+  }
 }
