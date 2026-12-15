@@ -5,7 +5,7 @@
   numbers it was measured against are the B.8 starting targets and wait for Mohammad's approval.
   Updated 2026-12-15: the threshold stays 0.95 (measured again, a lower one calls more correct
   readings wrong), but an `uncertain` ayah now asks the child to read it again, up to the 3 tries,
-  instead of moving on at once (taxonomy §4 rule 1, awaiting Ismail's sign-off).
+  instead of moving on at once (taxonomy §4 rule 1, approved by Ismail).
 - Decides: OD-02, "the main model and the first confidence threshold", due in week 4.
 - Context: Two recitation models run on every ayah: `quran-muaalem` listens to sounds (letters,
   vowels, tajweed) and `whisper-quran` writes down words (skipped, different or extra words). Until

@@ -193,8 +193,8 @@ stage has its own wording, confirmed by Ismail, most of it in a male and a femal
    **reads the ayah once more**: the pet says "Let's read it once more!" and marks no word, because
    the model is not sure of any. It is one of the 3 tries of §4.1, so the child still moves on after
    the third and is never stuck (FR-QUR-006, VAL-006); the ayah then goes to the teacher.
-   - Changed on 2026-12-15 (awaiting Ismail's sign-off, with the new line in Arabic for a boy and a
-     girl). Before, the child moved on at once and the ayah went to the teacher. Tested with the real
+   - Changed on 2026-12-15, approved by Ismail the same day, with the new line in Arabic for a boy and a
+     girl. Before, the child moved on at once and the ayah went to the teacher. Tested with the real
      models, nearly every try was `uncertain`, so a child who stopped halfway or made a mistake was
      moved on without hearing it, and never tried again.
    - The current value is **0.95**, chosen in week 4 on the dev children (OD-02). It is fixed in week
