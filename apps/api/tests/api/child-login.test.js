@@ -174,6 +174,7 @@ describe("child login by QR", () => {
       ["GET", `/tasks?childId=${id}`],
       ["PATCH", "/auth/password", { currentPassword: "Password123!", newPassword: "Other456?" }],
       ["PATCH", "/auth/email", { email: "child@test.com" }],
+      ["GET", "/admin/dashboard"],
       ["GET", "/curriculum/competencies"],
       ["GET", "/teacher/children"],
       ["GET", "/teacher/messages"],
