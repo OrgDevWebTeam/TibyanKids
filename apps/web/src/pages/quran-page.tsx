@@ -351,15 +351,21 @@ function Session({
     say(linesFor(screen, failed));
   }, [welcoming, screen, failed, findings, say, playWord]);
 
+  /** The child acts: the pet stops talking, and a welcome cut short is over. */
+  function quiet() {
+    hush();
+    setWelcoming(false);
+  }
+
   function toggleMuted() {
     const next = !muted;
-    if (next) hush();
+    if (next) quiet();
     setMuted(next);
     setMutedChoice(next);
   }
 
   function listen() {
-    hush();
+    quiet();
     const element = player.current;
     if (!element || !source) return;
     if (playback === "playing" || playback === "loading") {
@@ -385,7 +391,7 @@ function Session({
 
   async function record() {
     // Nothing but the child on the recording.
-    hush();
+    quiet();
     stopListening();
     const started = await recorder.start();
     dispatch({ type: started === "recording" ? "record-started" : "mic-denied" });
