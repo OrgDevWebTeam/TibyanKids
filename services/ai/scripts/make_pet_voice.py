@@ -16,9 +16,13 @@ VERSIONS = (("en", "en", "en"), ("ar-m", "ar", "ar_m"), ("ar-f", "ar", "ar_f"))
 
 
 def read_lines(only):
-    """The spoken lines of pet-lines.json, or only those whose key starts with `only`."""
+    """The spoken lines of pet-lines.json, or only those whose key starts with `only`.
+
+    Lines with {name} are left out: the voice service says them for each child.
+    """
     lines = json.loads(LINES_FILE.read_text(encoding="utf-8"))["lines"]
-    return [line for line in lines if line.get("spoken", True) and line["key"].startswith(only)]
+    spoken = [line for line in lines if line.get("spoken", True) and "{name}" not in line["en"]]
+    return [line for line in spoken if line["key"].startswith(only)]
 
 
 def to_mp3(wav_path, mp3_path):

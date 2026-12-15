@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import LINES from "./pet-lines.json";
-import { bubbleParts, lineText, linesFor, voiceVersion } from "./pet-voice";
+import { bubbleParts, lineText, linesFor, voiceVersion, welcomeLines } from "./pet-voice";
 import { type SessionScreen } from "./session-state";
 
 const SCREENS: SessionScreen[] = [
@@ -25,7 +25,13 @@ describe("the pet's lines", () => {
       ...linesFor(screen, false),
       ...linesFor(screen, true),
     ]);
-    const shown = ["listening", "recording", "one-minute", "welcome-1", "welcome-114"];
+    const shown = [
+      "listening",
+      "recording",
+      "one-minute",
+      ...welcomeLines(1, true),
+      ...welcomeLines(114, true),
+    ];
     for (const key of [...said, ...shown]) expect(keys).toContain(key);
     for (const line of LINES.lines) {
       expect([line.en, line.ar_m, line.ar_f].every((text) => text.length > 0)).toBe(true);
@@ -61,6 +67,11 @@ describe("lineText", () => {
   it("is empty for a line that does not exist", () => {
     expect(lineText("en", "nothing")).toBe("");
   });
+
+  it("puts the child's name in the welcome", () => {
+    expect(lineText("en", "welcome-name", "Layla")).toBe("Welcome, Layla!");
+    expect(lineText("ar-f", "welcome-name", "ليلى")).toBe("أهلا يا ليلى!");
+  });
 });
 
 describe("bubbleParts", () => {
@@ -70,5 +81,12 @@ describe("bubbleParts", () => {
       body: "Listen to the yellow word.",
     });
     expect(bubbleParts("Listen carefully…")).toEqual({ title: "Listen carefully…" });
+  });
+});
+
+describe("welcomeLines", () => {
+  it("starts with the child's name only when their clip came", () => {
+    expect(welcomeLines(112, true)).toEqual(["welcome-name", "welcome-112"]);
+    expect(welcomeLines(112, false)).toEqual(["welcome-112"]);
   });
 });

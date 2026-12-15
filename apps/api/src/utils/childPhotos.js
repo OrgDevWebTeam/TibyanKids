@@ -5,8 +5,9 @@ import { createLocalObjectStore } from "./localObjectStore.js";
 import { createPhotoStorage } from "./photoStorage.js";
 import { createS3ObjectStore } from "./s3ObjectStore.js";
 
-// Where the app keeps children's profile pictures: a bucket of their own (PHOTO_STORE=s3), or the
-// folder UPLOAD_DIR on this server. With a key they are encrypted in the same way as recordings.
+// Where the app keeps children's profile pictures, and their name clips (childNameClips.js): a
+// bucket of their own (PHOTO_STORE=s3), or the folder UPLOAD_DIR on this server. With a key they are
+// encrypted in the same way as recordings.
 export const childPhotos = createPhotoStorage({
   store:
     config.photoStore === "s3"

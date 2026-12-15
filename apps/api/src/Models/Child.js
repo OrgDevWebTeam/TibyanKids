@@ -73,6 +73,20 @@ const childSchema = new mongoose.Schema(
     // select: false leaves it out of queries unless they ask for it.
     photoKey: { type: String, trim: true, maxlength: 100, select: false },
 
+    // The pet's welcome with the child's name ("Welcome, Layla!"), one clip per language, made by
+    // the voice service (src/utils/childNameClips.js). key: the encrypted file in the photo store.
+    nameClips: {
+      type: [
+        {
+          _id: false,
+          language: { type: String, enum: ["ar", "en"], required: true },
+          key: { type: String, maxlength: 100, required: true },
+        },
+      ],
+      default: undefined,
+      select: false,
+    },
+
     // The child's PIN for opening their profile on a shared device (FR-AUTH-002). Only a bcrypt
     // hash is kept, and it never leaves the API. pinSetAt is not secret: it gives hasPin.
     pinHash: { type: String, select: false },
@@ -105,6 +119,7 @@ const childSchema = new mongoose.Schema(
       // The PIN fields never reach a response, even when a query loaded them. hasPin says enough.
       transform: (_doc, ret) => {
         delete ret.photoKey;
+        delete ret.nameClips;
         delete ret.pinHash;
         delete ret.pinSetAt;
         delete ret.pinFailedAttempts;

@@ -8,6 +8,7 @@ import { type SessionScreen } from "./session-state";
 // the vowel marks. The clips (<version>-<key>.mp3, made by services/ai/scripts/make_pet_voice.py)
 // are not in the repository (the public repo keeps no audio), so a clip that is missing is skipped:
 // the bubble alone says it. The pet is quiet while the recitation plays and while the child records.
+// "welcome-name" is the one clip made for each child, with their name (the API's name clip).
 
 export type VoiceVersion = "en" | "ar-m" | "ar-f";
 type Line = { key: string; en: string; ar_m: string; ar_f: string };
@@ -27,11 +28,16 @@ export function voiceVersion(locale: Locale, gender: "male" | "female" | undefin
 }
 
 /** The words of a line in this version, without the vowel marks the voice model needs. */
-export function lineText(version: VoiceVersion, key: string): string {
+export function lineText(version: VoiceVersion, key: string, name = ""): string {
   const line = BY_KEY.get(key);
   if (!line) return "";
   const text = version === "en" ? line.en : version === "ar-f" ? line.ar_f : line.ar_m;
-  return text.replace(/[ً-ْٰ]/g, "");
+  return text.replace(/[\u064B-\u0652\u0670]/g, "").replace("{name}", name);
+}
+
+/** The welcome: with the child's name first when their clip came. */
+export function welcomeLines(surah: number, hasNameClip: boolean): string[] {
+  return hasNameClip ? ["welcome-name", `welcome-${surah}`] : [`welcome-${surah}`];
 }
 
 /** A bubble's title and body: the first sentence, and the rest. */
@@ -63,8 +69,17 @@ export function linesFor(screen: SessionScreen, failed: boolean): string[] {
  * Says lines one after the other. `then` runs once they are said, also when the voice is muted or a
  * clip is missing or blocked, so whatever follows (the word to practise) never waits on the voice.
  */
-export function usePetVoice(version: VoiceVersion, muted: boolean) {
+export function usePetVoice(
+  version: VoiceVersion,
+  muted: boolean,
+  /** Clips of this child only, by key: the name clip. Read when a line starts, like `muted`. */
+  own: Record<string, Blob> = {},
+) {
   const playing = useRef<HTMLAudioElement | null>(null);
+  const ownClips = useRef(own);
+  ownClips.current = own;
+  /** The address made for an own clip while it plays, given back when it ends. */
+  const ownUrl = useRef<string | null>(null);
   // Read when a line starts, so muting does not make a new say() (and say the screen again).
   const quiet = useRef(muted);
   quiet.current = muted;
@@ -75,6 +90,8 @@ export function usePetVoice(version: VoiceVersion, muted: boolean) {
     turn.current += 1;
     playing.current?.pause();
     playing.current = null;
+    if (ownUrl.current) URL.revokeObjectURL(ownUrl.current);
+    ownUrl.current = null;
   }, []);
 
   const say = useCallback(
@@ -83,23 +100,33 @@ export function usePetVoice(version: VoiceVersion, muted: boolean) {
       const mine = turn.current;
       const sayFrom = (index: number) => {
         if (mine !== turn.current) return;
-        if (index >= keys.length) {
+        const key = keys[index];
+        if (key === undefined) {
           then?.();
           return;
         }
+        const blob = ownClips.current[key];
+        if (blob && !quiet.current) ownUrl.current = URL.createObjectURL(blob);
         const clip = quiet.current
           ? undefined
-          : CLIPS[`../../assets/quran-voice/${version}-${keys[index]}.mp3`];
+          : blob
+            ? ownUrl.current
+            : CLIPS[`../../assets/quran-voice/${version}-${key}.mp3`];
         if (!clip) {
           sayFrom(index + 1);
           return;
         }
+        const next = () => {
+          if (blob && ownUrl.current) URL.revokeObjectURL(ownUrl.current);
+          if (blob) ownUrl.current = null;
+          sayFrom(index + 1);
+        };
         const audio = new Audio(clip);
         playing.current = audio;
-        audio.onended = () => sayFrom(index + 1);
-        audio.onerror = () => sayFrom(index + 1);
+        audio.onended = next;
+        audio.onerror = next;
         // Blocked (no tap on this page yet): the bubble carries the line.
-        audio.play().catch(() => sayFrom(index + 1));
+        audio.play().catch(next);
       };
       sayFrom(0);
     },

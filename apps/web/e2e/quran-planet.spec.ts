@@ -96,7 +96,8 @@ async function mockFamily(page: Page) {
     if (path === "/api/v1/quran/ayat/112/1") {
       return ok({ ayah: { ...AYAH, words: WORDS, audioUrl: AUDIO_PATH } });
     }
-    if (path === AUDIO_PATH) {
+    // The recitation, and the pet's welcome with Layla's name
+    if (path === AUDIO_PATH || path === `/api/v1/children/${LAYLA}/name-clip`) {
       return route.fulfill({ body: audio, headers: { "Content-Type": "audio/wav" } });
     }
     if (path === `/api/v1/children/${LAYLA}/recitation-attempts`) {
@@ -162,6 +163,8 @@ test.describe("Quran planet", () => {
     await prepareDevice(page);
     await openQuranPlanet(page);
 
+    // The pet welcomes Layla by her name first
+    await expect(page.getByText("Welcome, Layla!", { exact: true })).toBeVisible();
     await page.getByRole("button", { name: "I understand" }).click();
     await expect(page.getByText("Recitation: Sheikh Mahmoud Khalil Al-Husary")).toBeVisible();
     await expect(page.getByText("First, listen to the ayah.")).toBeVisible();

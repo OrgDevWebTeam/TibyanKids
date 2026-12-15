@@ -3,16 +3,18 @@ import AudioRecording from "../Models/AudioRecording.js";
 import Child from "../Models/Child.js";
 import TeacherMessage from "../Models/TeacherMessage.js";
 import { removeChildPhoto } from "../utils/childPhotos.js";
+import { removeNameClips } from "../utils/childNameClips.js";
 import { discardChildRecordings } from "../utils/recordingRemoval.js";
 import { CHILD_DATA } from "./childData.js";
 
 /**
- * Removes a child's photo, recording and voice message files. Files cannot be part of a transaction, so call this
+ * Removes a child's photo, name clip, recording and voice message files. Files cannot be part of a transaction, so call this
  * before deleteChildData. Throws if the photo cannot be removed. Returns false if a recording file
  * is still there: each file is removed before its record, so a record left means its file is too.
  */
 export async function removeChildFiles(childId) {
   await removeChildPhoto(childId);
+  await removeNameClips(childId);
   await discardChildRecordings(childId);
   const left = await Promise.all([
     AudioRecording.exists({ childId }),

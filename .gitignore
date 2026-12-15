@@ -39,6 +39,9 @@ datasets/
 # AI model files: 2.9 GB, never in git. Filled by services/ai/scripts/download_models.py
 services/ai/models/*
 !services/ai/models/README.md
+# Voice model files (about 3 GB). Filled by services/voice/scripts/download_model.py
+services/voice/models/*
+!services/voice/models/README.md
 *.wav
 *.webm
 *.m4a

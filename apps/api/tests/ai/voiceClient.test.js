@@ -1,0 +1,41 @@
+// The voice service client (src/voice/voiceClient.js) with a fake fetch. Owner: Qussai.
+import { describe, it } from "node:test";
+import assert from "node:assert/strict";
+import { createVoiceClient } from "../../src/voice/voiceClient.js";
+
+// A fake fetch that answers with this status, type and body, and remembers what it was sent
+function answering(status, type, body) {
+  const calls = [];
+  const fetchFn = async (url, options) => {
+    calls.push({ url, options });
+    return new Response(body, { status, headers: { "content-type": type } });
+  };
+  return { fetchFn, calls };
+}
+
+const client = (fetchFn) =>
+  createVoiceClient({ baseUrl: "http://voice:8100", timeoutMs: 1000, fetchFn });
+
+describe("voice client", () => {
+  it("sends the name and the language, and gives back the clip", async () => {
+    const { fetchFn, calls } = answering(200, "audio/wav", "RIFF");
+    const audio = await client(fetchFn).welcome("ليلى", "ar");
+
+    assert.equal(audio.toString(), "RIFF");
+    assert.equal(calls[0].url, "http://voice:8100/v1/welcome");
+    assert.equal(calls[0].options.body.get("name"), "ليلى");
+    assert.equal(calls[0].options.body.get("language"), "ar");
+  });
+
+  it("gives null when the service fails, answers something else, or is down", async () => {
+    assert.equal(
+      await client(answering(500, "application/json", "{}").fetchFn).welcome("A", "en"),
+      null,
+    );
+    assert.equal(await client(answering(200, "text/html", "<p>").fetchFn).welcome("A", "en"), null);
+    const down = async () => {
+      throw new TypeError("fetch failed");
+    };
+    assert.equal(await client(down).welcome("A", "en"), null);
+  });
+});

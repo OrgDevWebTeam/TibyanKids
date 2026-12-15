@@ -25,6 +25,11 @@ const schema = z
     AI_SERVICE_URL: z.string().url().default("http://127.0.0.1:8000"),
     // After this the ayah is marked uncertain and the session goes on (NFR-PERF: 20 s at most)
     AI_TIMEOUT_MS: z.coerce.number().int().positive().max(20000).default(20000),
+    // The internal voice service (services/voice) that says each child's welcome with their name.
+    // Unset: no name clips, and the pet welcomes the child without the name.
+    VOICE_SERVICE_URL: z.string().url().optional(),
+    // A clip is made in the background, so it may take long (a busy GPU, a model still loading)
+    VOICE_TIMEOUT_MS: z.coerce.number().int().positive().max(600000).default(120000),
     // All other requests per IP per 15 minutes (SEC-008)
     API_RATE_LIMIT: z.coerce.number().int().positive().default(300),
     AUTH_RATE_LIMIT: z.coerce.number().int().positive().default(20),
@@ -123,6 +128,8 @@ const config = Object.freeze({
   clientOrigin: env.CLIENT_ORIGIN,
   aiServiceUrl: env.AI_SERVICE_URL,
   aiTimeoutMs: env.AI_TIMEOUT_MS,
+  voiceServiceUrl: env.VOICE_SERVICE_URL,
+  voiceTimeoutMs: env.VOICE_TIMEOUT_MS,
   apiRateLimit: env.API_RATE_LIMIT,
   authRateLimit: env.AUTH_RATE_LIMIT,
   uploadRateLimit: env.UPLOAD_RATE_LIMIT,

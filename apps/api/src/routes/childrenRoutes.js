@@ -48,6 +48,7 @@ import {
   deleteChildPhoto,
 } from "../controllers/childPhotoController.js";
 import { createRecordingLink } from "../controllers/recordingController.js";
+import { getNameClip } from "../controllers/childNameClipController.js";
 import { createChildLogin, endChildLogins } from "../controllers/childLoginController.js";
 import { setChildPin, removeChildPin, verifyChildPin } from "../controllers/childPinController.js";
 import {
@@ -144,6 +145,8 @@ router.post("/:id/recitation-attempts/:attemptId/recording-link", createRecordin
 router.get("/:id/photo", getChildPhoto);
 router.put("/:id/photo", uploadLimiter, photoUpload, saveChildPhoto);
 router.delete("/:id/photo", deleteChildPhoto);
+// The pet's welcome with the child's name, in Arabic or English (the Quran planet)
+router.get("/:id/name-clip", getNameClip);
 // The child's PIN for the profile picker (FR-AUTH-002)
 router.put("/:id/pin", validate(childPinSchema), setChildPin);
 router.delete("/:id/pin", removeChildPin);

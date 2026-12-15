@@ -1,0 +1,5 @@
+.venv
+__pycache__
+.pytest_cache
+# The model files are never in an image: the GPU image mounts them (docker-compose.gpu.yml)
+models

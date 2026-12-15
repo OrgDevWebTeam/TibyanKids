@@ -1,6 +1,12 @@
 {
-  "_about": "The Quran planet pet's spoken lines (stage 3). en for every child; ar_m and ar_f by the child's gender. The Arabic is fully vowelled for the voice model; the app shows it without the marks. notice-text is the licensor's AI notice, word for word (docs/SECURITY-GATES.md). Made into clips by services/ai/scripts/make_pet_voice.py; the chosen takes go in apps/web/src/assets/quran-voice/ (not in git). Lines with \"spoken\": false are shown only: the pet is quiet while the recitation plays or the child records.",
+  "_about": "The Quran planet pet's spoken lines (stage 3). en for every child; ar_m and ar_f by the child's gender. The Arabic is fully vowelled for the voice model; the app shows it without the marks. notice-text is the licensor's AI notice, word for word (docs/SECURITY-GATES.md). Made into clips by services/ai/scripts/make_pet_voice.py, except \"welcome-name\": the voice service (services/voice) makes it for each child, with their name in place of {name}; the chosen takes go in apps/web/src/assets/quran-voice/ (not in git). Lines with \"spoken\": false are shown only: the pet is quiet while the recitation plays or the child records.",
   "lines": [
+    {
+      "key": "welcome-name",
+      "en": "Welcome, {name}!",
+      "ar_m": "أَهْلًا يَا {name}!",
+      "ar_f": "أَهْلًا يَا {name}!"
+    },
     {
       "key": "welcome-1",
       "en": "Let's recite Surah Al-Fatiha together!",

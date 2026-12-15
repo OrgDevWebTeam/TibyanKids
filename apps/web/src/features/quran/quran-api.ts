@@ -1,5 +1,5 @@
 import type { AiDecision, AiFinding } from "@tibyan/contracts/ai";
-import { type ApiResult, apiRequest, apiUrl } from "@/lib/api/client";
+import { type ApiResult, apiDownload, apiRequest, apiUrl } from "@/lib/api/client";
 
 // The Quran session (BE-01, BE-02, FE-01): the child recites a surah of the prototype ayah by
 // ayah, for 10 minutes at most. Each recording is uploaded and checked (an AI model that may make
@@ -213,6 +213,23 @@ export async function getReferenceAudio(
   }>(`/api/v1/quran/ayat/${surah}/${ayah}`, { token });
   if (!result.ok) return result;
   return { ok: true, data: toRecitation(result.data.ayah) };
+}
+
+/**
+ * The pet's welcome with the child's name (GET /children/:id/name-clip), or null when there is none
+ * yet: the API then makes it for the next visit. Any failure is null too: the welcome goes on
+ * without the name.
+ */
+export async function getNameClip(
+  token: string,
+  childId: string,
+  language: "ar" | "en",
+): Promise<Blob | null> {
+  const result = await apiDownload(
+    `/api/v1/children/${childId}/name-clip?language=${language}`,
+    token,
+  );
+  return result.ok ? result.data.blob : null;
 }
 
 /** The recitation in the API's answer, or null without audio or word timings. */

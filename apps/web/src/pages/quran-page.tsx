@@ -28,6 +28,7 @@ import {
   type RecitationLevel,
   countAttempt,
   getCurrentQuranSession,
+  getNameClip,
   getReferenceAudio,
   listAyat,
   recitationLevel,
@@ -53,6 +54,7 @@ import {
   lineText,
   linesFor,
   usePetVoice,
+  welcomeLines,
   voiceVersion,
 } from "@/features/quran/pet-voice";
 import { useRecorder } from "@/features/quran/use-recorder";
@@ -94,6 +96,8 @@ type QuranData =
       ayat: Ayah[];
       /** Each ayah's reference recitation, by its number: null when the API serves none. */
       audio: Record<number, Recitation | null>;
+      /** The pet's welcome with the child's name, in the page's language; null without one. */
+      nameClip: Blob | null;
     }
   | { error: ApiError };
 
@@ -117,9 +121,10 @@ export async function loader({ params }: LoaderFunctionArgs): Promise<QuranData 
   if (!started.ok) return { error: started.error };
 
   // GET /children/:id, not the family's list: a child signed in with a QR may read only their own.
-  const [all, details] = await Promise.all([
+  const [all, details, nameClip] = await Promise.all([
     listAyat(session.token),
     getChildDetails(session.token, child.id),
+    getNameClip(session.token, child.id, params.locale === "ar" ? "ar" : "en"),
   ]);
   if (!all.ok) return { error: all.error };
   // The checker's level comes from the child's Quran level: never a guess, so no child, no session.
@@ -142,6 +147,7 @@ export async function loader({ params }: LoaderFunctionArgs): Promise<QuranData 
     session: started.data,
     ayat,
     audio: Object.fromEntries(audio),
+    nameClip,
   };
 }
 
@@ -193,6 +199,7 @@ function Session({
   session: first,
   ayat,
   audio,
+  nameClip,
 }: Exclude<QuranData, { error: ApiError }>) {
   const { dict, locale } = useI18n();
   const t = dict.quran;
@@ -216,7 +223,7 @@ function Session({
   const sending = useRef(false);
   const version = voiceVersion(locale, gender);
   const [muted, setMuted] = useState(mutedChoice);
-  const { say, hush } = usePetVoice(version, muted);
+  const { say, hush } = usePetVoice(version, muted, nameClip ? { "welcome-name": nameClip } : {});
   /** The pet welcomes the child first, unless the session is already over. */
   const [welcoming, setWelcoming] = useState(state.screen !== "ended");
 
@@ -332,9 +339,9 @@ function Session({
   );
 
   // The welcome, once.
-  const surah = first.surah;
+  const welcome = welcomeLines(first.surah, nameClip !== null);
   useEffect(() => {
-    if (welcoming) say([`welcome-${surah}`], () => setWelcoming(false));
+    if (welcoming) say(welcome, () => setWelcoming(false));
     // Only when the page opens: a later change of `say` must not welcome again.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
@@ -552,7 +559,8 @@ function Session({
         <div role="status" className="qp-say">
           <PetMessage
             version={version}
-            welcome={welcoming ? `welcome-${surah}` : undefined}
+            welcome={welcoming ? welcome : undefined}
+            name={childName}
             screen={state.screen}
             failed={state.failed}
             listening={listening}
@@ -705,8 +713,10 @@ function AyahControl({ caption, icon, active, pressed, disabled, onClick }: Ayah
 
 type PetMessageProps = {
   version: VoiceVersion;
-  /** The welcome line while the pet says it. */
-  welcome?: string;
+  /** The welcome lines while the pet says them. */
+  welcome?: string[];
+  /** The child's name, for the welcome with it. */
+  name: string;
   screen: SessionScreen;
   failed: boolean;
   listening: boolean;
@@ -718,6 +728,7 @@ type PetMessageProps = {
 function PetMessage({
   version,
   welcome,
+  name,
   screen,
   failed,
   listening,
@@ -727,7 +738,7 @@ function PetMessage({
   const { dict } = useI18n();
   const sparkles = <SparklesIcon className="qp-say-glyph" />;
   const words = (keys: string[]) =>
-    bubbleParts(keys.map((key) => lineText(version, key)).join(" "));
+    bubbleParts(keys.map((key) => lineText(version, key, name)).join(" "));
 
   if (screen === "recording") {
     return (
@@ -742,7 +753,7 @@ function PetMessage({
   if (screen === "listen-first" && listening) {
     return <Bubble lead={<Volume2Icon className="qp-say-glyph" />} {...words(["listening"])} />;
   }
-  if (welcome) return <Bubble lead={sparkles} {...words([welcome])} />;
+  if (welcome) return <Bubble lead={sparkles} {...words(welcome)} />;
   if (reminder) return <Bubble lead={sparkles} {...words(["one-minute"])} />;
 
   const said = words(linesFor(screen, failed));
