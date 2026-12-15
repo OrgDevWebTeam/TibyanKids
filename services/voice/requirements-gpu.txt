@@ -2,7 +2,7 @@
 # chatterbox-tts 0.1.7 needs torch 2.6 and transformers 5.2: that is why this is not the AI service
 # (quran-muaalem needs transformers 4). torch for CUDA 12.4, the newest build of torch 2.6.
 --extra-index-url https://download.pytorch.org/whl/cu124
-torch==2.6.0
+torch==2.13.0
 torchaudio==2.6.0
 chatterbox-tts==0.1.7
 # Adds the vowel marks to an Arabic name, so the voice reads it right (MIT, ONNX, CPU)
