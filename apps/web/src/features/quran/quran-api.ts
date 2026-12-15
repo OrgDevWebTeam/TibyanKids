@@ -1,12 +1,12 @@
 import type { AiDecision, AiFinding } from "@tibyan/contracts/ai";
-import { type ApiResult, apiRequest, apiUrl } from "@/lib/api/client";
+import { type ApiResult, apiDownload, apiRequest, apiUrl } from "@/lib/api/client";
 
 // The Quran session (BE-01, BE-02, FE-01): the child recites a surah of the prototype ayah by
 // ayah, for 10 minutes at most. Each recording is uploaded and checked (an AI model that may make
 // mistakes, FE-15), then counted in the session: "accepted" or "uncertain" moves on ("uncertain"
 // goes to the teacher), "error" stays on the same ayah. 403 until the parent's consent is recorded.
-// The reference recitation plays only when the API serves it: the API's REFERENCE_AUDIO_DIR stays
-// unset until its licence is confirmed in writing (docs/ai/model-register.md).
+// The reference recitation (Sheikh Al-Husary, licence confirmed, docs/ai/model-register.md) plays
+// when the API serves it, that is when its REFERENCE_AUDIO_DIR is set.
 
 /** The surahs of the prototype and their number of ayat (apps/api recitationValidation.js). */
 export const PROTOTYPE_SURAHS = { 1: 7, 108: 3, 112: 4, 113: 5, 114: 6 } as const;
@@ -193,20 +193,53 @@ export async function countAttempt(
   return result.ok ? { ok: true, data: toSession(result.data.session) } : result;
 }
 
+/** When one word of the ayah is said in the reference recitation, in milliseconds. */
+export type WordTiming = { startMs: number; endMs: number };
+
+/** The reference recitation of one ayah: where it plays from, and its words in order. */
+export type Recitation = { url: string; words: WordTiming[] };
+
 /**
- * Where the reference recitation of one ayah plays from (GET /api/v1/quran/ayat/:surah/:ayah), or
- * null while the API serves none (REFERENCE_AUDIO_DIR is not set until the licence is confirmed).
+ * The reference recitation of one ayah (GET /api/v1/quran/ayat/:surah/:ayah), or null while the API
+ * serves none (its REFERENCE_AUDIO_DIR is not set).
  */
 export async function getReferenceAudio(
   token: string,
   surah: number,
   ayah: number,
-): Promise<ApiResult<string | null>> {
-  const result = await apiRequest<{ ayah: { audioUrl?: string | null } }>(
-    `/api/v1/quran/ayat/${surah}/${ayah}`,
-    { token },
-  );
+): Promise<ApiResult<Recitation | null>> {
+  const result = await apiRequest<{
+    ayah: { audioUrl?: string | null; words?: WordTiming[] };
+  }>(`/api/v1/quran/ayat/${surah}/${ayah}`, { token });
   if (!result.ok) return result;
-  const path = result.data.ayah.audioUrl;
-  return { ok: true, data: path ? apiUrl(path) : null };
+  return { ok: true, data: toRecitation(result.data.ayah) };
+}
+
+/**
+ * The pet's welcome with the child's name (GET /children/:id/name-clip), or null when there is none
+ * yet: the API then makes it for the next visit. Any failure is null too: the welcome goes on
+ * without the name.
+ */
+export async function getNameClip(
+  token: string,
+  childId: string,
+  language: "ar" | "en",
+): Promise<Blob | null> {
+  const result = await apiDownload(
+    `/api/v1/children/${childId}/name-clip?language=${language}`,
+    token,
+  );
+  return result.ok ? result.data.blob : null;
+}
+
+/** The recitation in the API's answer, or null without audio or word timings. */
+export function toRecitation(ayah: {
+  audioUrl?: string | null;
+  words?: WordTiming[];
+}): Recitation | null {
+  if (!ayah.audioUrl || !ayah.words?.length) return null;
+  return {
+    url: apiUrl(ayah.audioUrl),
+    words: ayah.words.map(({ startMs, endMs }) => ({ startMs, endMs })),
+  };
 }

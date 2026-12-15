@@ -209,6 +209,7 @@ describe("child login by QR", () => {
       "GET /:id/quran-sessions/current",
       "POST /:id/quran-sessions/:sessionId/attempts",
       "GET /:id/photo",
+      "GET /:id/name-clip",
       "GET /:id/profile",
       "GET /:id/today",
       "GET /:id/bookings",

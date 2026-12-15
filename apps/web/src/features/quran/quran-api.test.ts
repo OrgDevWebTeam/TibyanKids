@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { recitationLevel, toRecitationCheck } from "./quran-api";
+import { recitationLevel, toRecitation, toRecitationCheck } from "./quran-api";
 
 describe("toRecitationCheck", () => {
   it("reads a checked attempt", () => {
@@ -54,5 +54,20 @@ describe("recitationLevel", () => {
 
   it("treats a child without a Quran level yet as a beginner", () => {
     expect(recitationLevel(undefined)).toBe("beginner");
+  });
+});
+
+describe("toRecitation", () => {
+  const words = [{ position: 1, text: "قُلْ", startMs: 0, endMs: 400 }];
+
+  it("keeps the audio's address and each word's timing", () => {
+    expect(toRecitation({ audioUrl: "/api/v1/quran/ayat/112/1/audio", words })).toEqual({
+      url: "/api/v1/quran/ayat/112/1/audio",
+      words: [{ startMs: 0, endMs: 400 }],
+    });
+  });
+
+  it("is null while the API serves no audio", () => {
+    expect(toRecitation({ audioUrl: null, words })).toBeNull();
   });
 });

@@ -7,6 +7,8 @@ import {
   ayatInSurah,
   deadlineFrom,
   isTimeUp,
+  retryLimitAyat,
+  RETRY_LIMIT,
   startingAyah,
   SESSION_MINUTES,
 } from "../../src/quran/sessionRules.js";
@@ -50,6 +52,25 @@ describe("the Quran session rules (BE-02)", () => {
     assert.equal(afterAttempt(last, "accepted").status, "completed");
     assert.equal(afterAttempt(last, "uncertain").status, "completed");
     assert.equal(afterAttempt(last, "error").status, "active");
+  });
+
+  it("moves on after the third wrong try of the same ayah in the session", () => {
+    assert.equal(RETRY_LIMIT, 3);
+    const wrong = (ayah) => ({ ayah, decision: "error" });
+    const twice = session({ tries: [wrong(2), wrong(2)] });
+    assert.deepEqual(afterAttempt(twice, "error"), { status: "active", currentAyah: 3 });
+    // Wrong tries of another ayah, and uncertain ones, do not count
+    const others = session({ tries: [wrong(1), wrong(1), { ayah: 2, decision: "uncertain" }] });
+    assert.deepEqual(afterAttempt(others, "error"), { status: "active", currentAyah: 2 });
+    // The last ayah: the session is completed
+    const last = session({ currentAyah: ayatInSurah(112), tries: [wrong(4), wrong(4)] });
+    assert.equal(afterAttempt(last, "error").status, "completed");
+  });
+
+  it("names the ayat the child moved on from after the retry limit", () => {
+    const tries = [1, 2, 2, 2, 3, 3].map((ayah) => ({ ayah, decision: "error" }));
+    assert.deepEqual(retryLimitAyat(tries), [2]);
+    assert.deepEqual(retryLimitAyat([]), []);
   });
 
   it("resumes where an incomplete session stopped, and starts over after a completed one", () => {

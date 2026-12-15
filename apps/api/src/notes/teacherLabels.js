@@ -4,9 +4,10 @@
 // mistakes the teacher named. Only the fields in LABEL_FIELDS leave this module: no family, child
 // or teacher id, no audio, no transcript, no free text (NFR-OBS-001, SEC-011).
 //
-// Notes are made only for "uncertain" ayat and for a sample of "accepted" ones (noteRules.js), never
-// for "error". So false rejects cannot be measured from notes: only false accepts (review_sample
-// accepted -> needs_practice) and unneeded teacher reviews (uncertain_ayah -> correct).
+// Notes are made for "uncertain" ayat, for a sample of "accepted" ones, and for "error" ayat the
+// child moved on from after the retry limit (noteRules.js). So notes measure false accepts
+// (review_sample accepted -> needs_practice), unneeded teacher reviews (uncertain_ayah -> correct)
+// and false rejects (retry_limit error -> correct), the last ones only after repeated wrong tries.
 //
 // Rows are NOT filtered by consent (SEC-017: ConsentRecord has no model-use field yet), so they may
 // be used only to evaluate the live model, never for training (AI-05).
@@ -31,7 +32,7 @@ export const LABEL_FIELDS = [
 
 // The teacher decisions a row can have; "noted" (a session that ran out of time) is not a label
 export const LABEL_DECISIONS = ["correct", "needs_practice", "poor_audio"];
-export const AI_NOTE_DECISIONS = ["accepted", "uncertain"];
+export const AI_NOTE_DECISIONS = ["accepted", "uncertain", "error"];
 
 const KNOWN_CODES = new Set(TEACHER_ERROR_CODES);
 
@@ -133,6 +134,7 @@ export function labelRows(notes, attempts) {
 const emptyMatrix = () => ({
   accepted: { correct: 0, needs_practice: 0 },
   uncertain: { correct: 0, needs_practice: 0 },
+  error: { correct: 0, needs_practice: 0 },
 });
 
 /**
@@ -140,19 +142,21 @@ const emptyMatrix = () => ({
  *   matrix               model decision x teacher decision
  *   falseAccepts         review_sample: the model accepted, the teacher found a mistake
  *   unneededReviews      uncertain_ayah: the model was unsure, the teacher found the reading correct
+ *   falseRejects         retry_limit: the model said wrong, the teacher found the reading correct
  *   needsPracticeByCategory  how many needs_practice rows name each category
  * and, apart, poor_audio rows: they are not in the matrix. When the model had accepted them, the
  * quality gate let a recording through that a teacher could not judge.
  */
 export function confusionSummary(rows) {
   const byModel = {};
-  const poorAudio = { total: 0, aiAccepted: 0, aiUncertain: 0 };
+  const poorAudio = { total: 0, aiAccepted: 0, aiUncertain: 0, aiError: 0 };
 
   for (const row of rows) {
     if (!row.audioUsable) {
       poorAudio.total += 1;
       if (row.aiDecision === "accepted") poorAudio.aiAccepted += 1;
       if (row.aiDecision === "uncertain") poorAudio.aiUncertain += 1;
+      if (row.aiDecision === "error") poorAudio.aiError += 1;
       continue;
     }
     const key = `${row.model ?? "unknown"}@${row.modelVersion ?? "unknown"}`;
@@ -163,6 +167,7 @@ export function confusionSummary(rows) {
       matrix: emptyMatrix(),
       falseAccepts: 0,
       unneededReviews: 0,
+      falseRejects: 0,
       needsPracticeByCategory: Object.fromEntries(AI_CATEGORIES.map((c) => [c, 0])),
     };
     const summary = byModel[key];
@@ -173,6 +178,9 @@ export function confusionSummary(rows) {
     }
     if (row.source === "uncertain_ayah" && row.decision === "correct") {
       summary.unneededReviews += 1;
+    }
+    if (row.source === "retry_limit" && row.decision === "correct") {
+      summary.falseRejects += 1;
     }
     if (row.decision === "needs_practice") {
       for (const category of row.categories) summary.needsPracticeByCategory[category] += 1;

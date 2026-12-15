@@ -21,3 +21,22 @@ services:
     healthcheck:
       # Loading the three models takes about 20 s before the service answers
       start_period: 60s
+
+  # The voice service with the real models (Chatterbox and ichkil), filled by
+  # services/voice/scripts/download_model.py:
+  #   docker compose -f docker-compose.yml -f docker-compose.gpu.yml up --build voice
+  voice:
+    build:
+      context: ./services/voice
+      dockerfile: Dockerfile.gpu
+    image: tibyan-voice-gpu
+    environment:
+      MOCK_MODE: "false"
+      VOICE_MODEL_DIR: /models/chatterbox
+      VOICE_MARKER_DIR: /models/ichkil
+    volumes:
+      - ./services/voice/models:/models:ro
+    gpus: all
+    healthcheck:
+      # Loading Chatterbox takes about 30 s before the service answers
+      start_period: 90s

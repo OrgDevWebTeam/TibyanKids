@@ -128,7 +128,12 @@ describe("exporting teacher labels (AI-08)", () => {
     const summary = counts.summary.byModel["whisper-quran@synthetic-version-1"];
     assert.equal(summary.falseAccepts, 1);
     assert.equal(summary.unneededReviews, 1);
-    assert.deepEqual(counts.summary.poorAudio, { total: 1, aiAccepted: 0, aiUncertain: 1 });
+    assert.deepEqual(counts.summary.poorAudio, {
+      total: 1,
+      aiAccepted: 0,
+      aiUncertain: 1,
+      aiError: 0,
+    });
 
     const text = await readFile(out, "utf8");
     const rows = text.trim().split("\n").map(JSON.parse);
