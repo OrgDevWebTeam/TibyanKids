@@ -1,6 +1,13 @@
 import { describe, expect, it } from "vitest";
 import { type ApiError } from "@/lib/api/client";
-import { toEmailChange, toEmailCodeCheck, toEmailCodeResend, unverifiedAccount } from "./account";
+import {
+  toEmailChange,
+  toEmailCodeCheck,
+  toEmailCodeResend,
+  toPasswordReset,
+  toResetCodeRequest,
+  unverifiedAccount,
+} from "./account";
 
 const failure = (error: ApiError) => ({ ok: false as const, error });
 const refused = (body: Record<string, unknown>) =>
@@ -91,8 +98,53 @@ describe("toEmailChange", () => {
     expect(toEmailChange(failure({ kind: "conflict", status: 409 }))).toBe("taken");
   });
 
+  it("knows too many changes", () => {
+    expect(toEmailChange(failure({ kind: "rate-limited", status: 429 }))).toBe("rate-limited");
+  });
+
   it("treats anything else as a failure", () => {
     expect(toEmailChange(failure({ kind: "invalid", status: 400 }))).toBe("failed");
     expect(toEmailChange(failure({ kind: "network" }))).toBe("failed");
+  });
+});
+
+describe("toResetCodeRequest", () => {
+  it("takes the request, whether or not the email has an account", () => {
+    expect(
+      toResetCodeRequest({ ok: true, data: { message: "If this email has an account…" } }),
+    ).toBe("sent");
+  });
+
+  it("knows too many requests", () => {
+    expect(toResetCodeRequest(failure({ kind: "rate-limited", status: 429 }))).toBe("rate-limited");
+  });
+
+  it("treats anything else as a failure", () => {
+    expect(toResetCodeRequest(failure({ kind: "invalid", status: 400 }))).toBe("failed");
+    expect(toResetCodeRequest(failure({ kind: "network" }))).toBe("failed");
+  });
+});
+
+describe("toPasswordReset", () => {
+  it("reports a changed password", () => {
+    expect(toPasswordReset({ ok: true, data: {} })).toBe("changed");
+  });
+
+  it("refuses a wrong, expired or used code, which all get the same answer", () => {
+    const answer = refused({
+      message: "This code is wrong or has expired. Check it or ask for a new one",
+    });
+    expect(toPasswordReset(answer)).toBe("refused");
+  });
+
+  it("does not take a field error for a refused code", () => {
+    const answer = refused({ message: "Invalid input", errors: [{ field: "newPassword" }] });
+    expect(toPasswordReset(answer)).toBe("failed");
+  });
+
+  it("knows too many requests, and lets the parent try again after anything else", () => {
+    expect(toPasswordReset(failure({ kind: "rate-limited", status: 429 }))).toBe("rate-limited");
+    expect(toPasswordReset(failure({ kind: "server", status: 500 }))).toBe("failed");
+    expect(toPasswordReset(failure({ kind: "network" }))).toBe("failed");
   });
 });

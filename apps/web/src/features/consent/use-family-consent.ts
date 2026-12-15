@@ -25,8 +25,7 @@ function answerFor(userId: string): SessionAnswer | undefined {
 
 /**
  * The family's consent (section 15): its choice, worked out from each child's newest record, and
- * the three things the parent can do with it. Accepting and withdrawing change the children's
- * status, so `onChange` reloads them. Children the accepted choice has not reached yet (added
+ * the two things the parent can do with it. Accepting changes the children's status, so `onChange` reloads them. Children the accepted choice has not reached yet (added
  * after it) are asked for once, quietly.
  */
 export function useFamilyConsent(kids: ConsentChild[], onChange: () => void) {
@@ -91,19 +90,16 @@ export function useFamilyConsent(kids: ConsentChild[], onChange: () => void) {
     setAnswer(next);
   }, []);
 
-  /** Records the family's decision for every child it applies to, then reloads the children. */
-  const decide = useCallback(
-    async (status: "granted" | "withdrawn"): Promise<ApiResult<void>> => {
-      const session = getSession();
-      if (session.status !== "signed-in") return { ok: false, error: { kind: "unauthorized" } };
-      const result = await recordFamilyConsent(session.token, kids, status);
-      if (!result.ok) return result;
-      remember(status === "granted" ? "accepted" : "rejected");
-      changed.current();
-      return result;
-    },
-    [kids, remember],
-  );
+  /** Accepts for every child who has no consent yet, then reloads the children. */
+  const accept = useCallback(async (): Promise<ApiResult<void>> => {
+    const session = getSession();
+    if (session.status !== "signed-in") return { ok: false, error: { kind: "unauthorized" } };
+    const result = await recordFamilyConsent(session.token, kids, "granted");
+    if (!result.ok) return result;
+    remember("accepted");
+    changed.current();
+    return result;
+  }, [kids, remember]);
 
   const state: FamilyConsentState = choice
     ? { status: "ready", choice }
@@ -113,9 +109,8 @@ export function useFamilyConsent(kids: ConsentChild[], onChange: () => void) {
 
   return {
     state,
-    accept: useCallback(() => decide("granted"), [decide]),
+    accept,
     /** Rejecting records nothing: the children stay without consent (the API has no "rejected"). */
     reject: useCallback(() => remember("rejected"), [remember]),
-    withdraw: useCallback(() => decide("withdrawn"), [decide]),
   };
 }

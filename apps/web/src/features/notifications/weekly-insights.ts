@@ -24,7 +24,7 @@ export type WeeklyInsight = {
   subjectPercentages: SubjectPercentage[] | null;
   progress: Words[];
   consistency: Words[];
-  reinforcement: Words[];
+  reinforcement: Reinforcement[];
   /** About how many minutes a day, over the days with learning (#173); null when there were none. */
   averageMinutes: number | null;
   /** Something to do together, with the activity it points to, its minutes and its domain. */
@@ -34,6 +34,12 @@ export type WeeklyInsight = {
 };
 
 export type DayActivity = { date: string; active: boolean };
+
+/**
+ * Something to practise: the design's bold line ("Telling ث from س when reading") and the line under
+ * it ("Layla mixed them up in 4 of 10 words"). The API sends only the first for now (asked of Maya).
+ */
+export type Reinforcement = Words & { detail: Words | null };
 
 export type RecommendedAction = Words & {
   contentId: string;
@@ -66,7 +72,9 @@ type ApiInsight = Omit<
   | "dailyActivity"
   | "subjectPercentages"
   | "averageMinutes"
+  | "reinforcement"
 > & {
+  reinforcement: (Words & { detail?: Partial<Words> | null })[];
   summaryTitle?: Words | null;
   summary?: Words | null;
   dailyActivity?: DayActivity[] | null;
@@ -127,7 +135,11 @@ export async function getWeeklyInsight(
         : null,
       progress,
       consistency,
-      reinforcement,
+      reinforcement: reinforcement.map(({ en, ar, detail }) => ({
+        en,
+        ar,
+        detail: detail?.en?.trim() && detail.ar?.trim() ? { en: detail.en, ar: detail.ar } : null,
+      })),
       averageMinutes: insight.learningTime?.learningDays
         ? minutesOrNull(insight.learningTime.averageMinutes)
         : null,

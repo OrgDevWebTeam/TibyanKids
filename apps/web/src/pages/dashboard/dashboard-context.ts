@@ -2,20 +2,25 @@ import { useOutletContext } from "react-router";
 import { type ChildDetails } from "@/features/children/children-api";
 import { type ChildPhotos } from "@/features/children/child-photos";
 import { type useFamilyConsent } from "@/features/consent/use-family-consent";
+import { type PlanetPage } from "@/features/dashboard/dashboard-planets";
 
 /**
- * What the dashboard frame gives its pages: the family's children (youngest first), the one chosen
- * in the sidebar (none before the first child is added) and a way to choose one. The choice stays
- * in memory, never in the address (privacy rules). Also the family's consent (section 15), a way to
- * open its pop-up again ("Review and accept"), and the children's photos.
+ * What the dashboard frame gives its pages: the family's children (youngest first) and the one
+ * chosen in the sidebar (none before the first child is added). The chosen child's id is in the
+ * address (`?child=`, see `childPage`), so a page opens another child's page by its address. Also
+ * the family's consent (section 15), a way to open its pop-up again ("Review and accept"), the
+ * children's photos, and the phone's menu of children (`openChildren`, its id `menuId`).
  */
 export type DashboardContext = {
   kids: ChildDetails[];
   child?: ChildDetails;
-  selectChild: (childId: string) => void;
   consent: ReturnType<typeof useFamilyConsent>;
   reviewChoice: () => void;
   photos: ChildPhotos;
+  openChildren: () => void;
+  menuId: string;
+  /** A state of the page with its own planets in the design (undefined: the page's own). */
+  setPlanets: (page: PlanetPage | undefined) => void;
 };
 
 export function useDashboard(): DashboardContext {
