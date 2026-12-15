@@ -1,10 +1,34 @@
-# Quran progress contract (v1.1)
+# Quran progress contract (v1.2 proposal)
 
 - Owners: Mousa (the API), Osama (the parent's Quran progress tab, SCR-P05), Ola (the design).
 - Status: proposed on 2026-12-13, for Qussai to agree. v1.1 (2026-12-14) adds `waiting`, the
   teacher's name and their comment. Nothing from v1.0 was removed or renamed.
 - Code: `quranProgressController.js` in `apps/api/src/controllers`, the rules in
   `apps/api/src/quran/quranProgress.js`.
+
+## v1.2 additions
+
+All v1.1 fields remain. `progress.practice` contains saved attempts for the current ayah
+of the active, unexpired session, newest first by attempt time. It is empty when no eligible
+attempt remains. Each item has this shape.
+
+```ts
+type Practice = {
+  attemptId: string;
+  ayah: number;
+  recordedAt: string; // ISO 8601
+  triesLeft: number;
+  hasRecording: false;
+};
+```
+
+Only attempts counted in the session with an error and no teacher decision are listed.
+`triesLeft` is the current remaining allowance for that ayah, shared by all its rows.
+The session rules count unclear tries too, but those have no saved attempt ID and get no row.
+A teacher's historical `needs_practice` decision does not grant extra tries.
+
+Under decisions 7 and 8, `waiting[].about` is always null and both lists return
+`hasRecording: false`. Every review has `voice: null` while review audio is unsupported.
 
 ## Route
 
@@ -32,9 +56,12 @@
         "ayah": 3,
         "recordedAt": "2026-12-14T15:20:00.000Z",
         "reason": "ai_unsure",
-        "status": "waiting"
+        "status": "waiting",
+        "about": null,
+        "hasRecording": false
       }
     ],
+    "practice": [],
     "surahs": [
       {
         "surah": 108,
@@ -57,6 +84,7 @@
         "errors": [{ "wordIndex": 1, "code": "ERR_TAJ_GHONNA_OMIT" }],
         "comment": "Great effort. Repeat the second word slowly.",
         "teacher": { "id": "665f1c2ab7e4d3a1c0f9e8d7", "name": "Maryam" },
+        "voice": null,
         "reviewedAt": "2026-12-12T09:00:00.000Z"
       }
     ]

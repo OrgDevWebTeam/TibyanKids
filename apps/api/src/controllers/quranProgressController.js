@@ -24,7 +24,7 @@ export async function getQuranProgress(req, res) {
       .lean(),
     QuranSession.findOne(mine)
       .sort({ createdAt: -1, _id: -1 })
-      .select("surah status currentAyah endedAt")
+      .select("surah status currentAyah endedAt deadlineAt tries unclearTries.ayah")
       .lean(),
     // Only what the checker was not sure about, or the child moved on from after the last wrong
     // try. The quality sample is our own check, not a doubt about the child, so a parent does not
