@@ -126,6 +126,7 @@
 /* Ayah card: Glass/Child · Surface. */
 .qp-ayah-card {
   display: flex;
+  flex-direction: column;
   align-items: center;
   justify-content: center;
   width: 100%;
@@ -146,12 +147,47 @@
   text-align: center;
 }
 
-/* State 7: the word to practise, in yellow and underlined. */
+/* While the recitation plays, the other words dim and the word being said lights up. */
+.qp-ayah.is-playing .qp-word {
+  color: rgb(243 240 255 / 0.5);
+  transition: color 150ms ease-out;
+}
+
+.qp-ayah.is-playing .qp-word.is-lit {
+  color: #fff;
+  text-shadow: 0 0 12px rgb(167 139 250 / 0.9);
+}
+
+/* State 7: the word to practise, in yellow and underlined. A tap plays it from the recitation. */
 .qp-practise {
+  padding: 0;
+  border: 0;
   background: transparent;
   color: #ffb020;
+  font: inherit;
   text-decoration: underline;
   text-underline-offset: 0.2em;
+}
+
+button.qp-practise {
+  cursor: pointer;
+}
+
+.qp-practise.is-lit {
+  text-shadow: 0 0 12px rgb(255 176 32 / 0.8);
+}
+
+.qp-practise:focus-visible {
+  border-radius: 6px;
+  outline: 3px solid var(--tibyan-focus);
+  outline-offset: 2px;
+}
+
+/* The reciter's credit, small under the ayah. */
+.qp-credit {
+  color: #a99bdb;
+  font-size: 0.6875rem;
+  line-height: 1rem;
 }
 
 /* Planet title plate: "Quran planet · Al-Ikhlas" in Latin/H6, its planet at 32px (phones: 44px high). */
@@ -449,6 +485,10 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
+  .qp-ayah.is-playing .qp-word {
+    transition: none;
+  }
+
   .qp-content,
   .qp-bubble,
   .qp-spin {

@@ -1,0 +1,226 @@
+import { test, expect, type Page } from "@playwright/test";
+
+// The Quran planet with synthetic data: the API answers are mocked, and the reference recitation is
+// a silent sound made here (the real recordings are never in the repository). Checks that the word
+// being said lights up while the recitation plays, and that the word the checker marked plays by
+// itself, and again when tapped. The microphone is Chromium's fake one.
+
+const PARENT = {
+  token: "e2e-parent-token",
+  user: { id: "e2e-parent-0001", role: "parent", name: "Amina" },
+  family: { id: "f00000000000000000000001" },
+};
+
+const LAYLA = "c00000000000000000000001";
+const SESSION_ID = "q00000000000000000000001";
+
+const CHILD = {
+  id: LAYLA,
+  name: "Layla",
+  gender: "female",
+  dateOfBirth: "2019-05-01T00:00:00.000Z",
+  ageBand: "6-8",
+  status: "active",
+  hasPin: true,
+  quranLevel: 0,
+};
+
+// Al-Ikhlas 1: four words, each said for 0.7 s of a 3 s recitation.
+const TEXT = "قُلْ هُوَ ٱللَّهُ أَحَدٌ";
+const WORDS = TEXT.split(" ").map((text, index) => ({
+  position: index + 1,
+  text,
+  startMs: index * 700,
+  endMs: (index + 1) * 700,
+}));
+const AYAH = { surah: 112, ayah: 1, surahNameAr: "الإخلاص", surahNameEn: "Al-Ikhlas", text: TEXT };
+const AUDIO_PATH = "/api/v1/quran/ayat/112/1/audio";
+
+const SESSION = {
+  id: SESSION_ID,
+  surah: 112,
+  ayatInSurah: 4,
+  status: "active",
+  currentAyah: 1,
+  secondsLeft: 600,
+  forTeacher: [],
+  tries: [],
+};
+
+/** A silent mono WAV of `seconds`, 8 kHz, 16-bit. */
+function silentWav(seconds: number): Buffer {
+  const rate = 8000;
+  const data = rate * seconds * 2;
+  const wav = Buffer.alloc(44 + data);
+  wav.write("RIFF", 0);
+  wav.writeUInt32LE(36 + data, 4);
+  wav.write("WAVE", 8);
+  wav.write("fmt ", 12);
+  wav.writeUInt32LE(16, 16);
+  wav.writeUInt16LE(1, 20);
+  wav.writeUInt16LE(1, 22);
+  wav.writeUInt32LE(rate, 24);
+  wav.writeUInt32LE(rate * 2, 28);
+  wav.writeUInt16LE(2, 32);
+  wav.writeUInt16LE(16, 34);
+  wav.write("data", 36);
+  wav.writeUInt32LE(data, 40);
+  return wav;
+}
+
+/**
+ * The family's API: Layla, her running session of Al-Ikhlas, and a checker that marks word 2 every
+ * time. Like the API, the session moves on after the third wrong try and sends the ayah to the
+ * teacher.
+ */
+async function mockFamily(page: Page) {
+  const audio = silentWav(3);
+  let wrongTries = 0;
+  await page.route("**/api/v1/**", async (route) => {
+    const path = new URL(route.request().url()).pathname;
+    const ok = (body: object) => route.fulfill({ json: { status: "success", ...body } });
+    if (path === "/api/v1/auth/login") return ok(PARENT);
+    if (path === "/api/v1/children") return ok({ children: [CHILD] });
+    if (path === `/api/v1/children/${LAYLA}`) return ok({ child: CHILD });
+    if (path === `/api/v1/consents/${LAYLA}`) {
+      return ok({ consents: [{ status: "granted", createdAt: "2026-11-01T09:00:00.000Z" }] });
+    }
+    if (path === `/api/v1/children/${LAYLA}/pin/verify`) return ok({ ok: true });
+    if (path === `/api/v1/children/${LAYLA}/placement`) return ok({ tracks: [] });
+    if (path === `/api/v1/children/${LAYLA}/today`) {
+      return ok({ plan: { date: "2026-12-15", timeZone: "Asia/Amman", items: [] } });
+    }
+    if (path === `/api/v1/children/${LAYLA}/quran-sessions/current`)
+      return ok({ session: SESSION });
+    if (path === "/api/v1/quran/ayat") return ok({ ayat: [AYAH] });
+    if (path === "/api/v1/quran/ayat/112/1") {
+      return ok({ ayah: { ...AYAH, words: WORDS, audioUrl: AUDIO_PATH } });
+    }
+    // The recitation, and the pet's welcome with Layla's name
+    if (path === AUDIO_PATH || path === `/api/v1/children/${LAYLA}/name-clip`) {
+      return route.fulfill({ body: audio, headers: { "Content-Type": "audio/wav" } });
+    }
+    if (path === `/api/v1/children/${LAYLA}/recitation-attempts`) {
+      return route.fulfill({
+        status: 201,
+        json: {
+          status: "success",
+          attempt: {
+            _id: "a00000000000000000000001",
+            result: {
+              decision: "error",
+              findings: [{ code: "word_wrong", wordIndex: 2, confidence: 0.9 }],
+            },
+          },
+        },
+      });
+    }
+    if (path === `/api/v1/children/${LAYLA}/quran-sessions/${SESSION_ID}/attempts`) {
+      wrongTries += 1;
+      return ok({
+        session: wrongTries < 3 ? SESSION : { ...SESSION, currentAyah: 2, forTeacher: [1] },
+      });
+    }
+    return route.fulfill({ status: 404, json: { message: "Not found" } });
+  });
+}
+
+/** Layla's pet is the cat on this device. */
+async function prepareDevice(page: Page) {
+  await page.addInitScript((child) => {
+    if (sessionStorage.getItem("e2e-prepared")) return;
+    sessionStorage.setItem("e2e-prepared", "1");
+    localStorage.setItem("tibyan.pets.v1", JSON.stringify({ [child]: "cat" }));
+  }, LAYLA);
+}
+
+/** Signs the synthetic parent in, opens Layla's world with her PIN, then her Quran session. */
+async function openQuranPlanet(page: Page) {
+  await page.goto("/en/dev/session");
+  await page.getByRole("textbox").fill("e2e-parent");
+  await page.getByRole("button", { name: "Start session" }).click();
+  await page
+    .getByRole("link", { name: /Enter child interface/ })
+    .first()
+    .click();
+  for (const key of ["1", "2", "3", "4"]) {
+    await page.getByRole("button", { name: key, exact: true }).click();
+  }
+  await expect(page).toHaveURL(/\/en\/today$/, { timeout: 20000 });
+  await page.goto("/en/quran");
+}
+
+test.use({
+  permissions: ["microphone"],
+  launchOptions: {
+    args: ["--use-fake-ui-for-media-stream", "--use-fake-device-for-media-stream"],
+  },
+});
+
+test.describe("Quran planet", () => {
+  test("lights the word being said, and plays the word to practise", async ({ page }) => {
+    await mockFamily(page);
+    await prepareDevice(page);
+    await openQuranPlanet(page);
+
+    // The pet welcomes Layla by her name first
+    await expect(page.getByText("Welcome, Layla!", { exact: true })).toBeVisible();
+    await page.getByRole("button", { name: "I understand" }).click();
+    await expect(page.getByText("Recitation: Sheikh Mahmoud Khalil Al-Husary")).toBeVisible();
+    await expect(page.getByText("First, listen to the ayah.")).toBeVisible();
+
+    // The recitation plays: the words light up one after the other, then the child's turn comes.
+    await page.getByRole("button", { name: "Listen to the Ayah" }).click();
+    const lit = page.locator(".qp-ayah .is-lit");
+    await expect(lit).toHaveText(WORDS[0].text);
+    await expect(lit).toHaveText(WORDS[2].text, { timeout: 5000 });
+    await expect(page.getByText("Your turn!", { exact: true })).toBeVisible({
+      timeout: 5000,
+    });
+    await expect(lit).toHaveCount(0);
+
+    // A recording the checker marks: word 2 turns yellow and plays once by itself.
+    await page.getByRole("button", { name: "Record the Ayah" }).click();
+    await expect(page.getByText("I’m listening… recite at your own pace")).toBeVisible();
+    await page.getByRole("button", { name: "Stop" }).click();
+    await expect(page.getByText("Almost there!", { exact: true })).toBeVisible();
+    const word = page.getByRole("button", { name: `Hear the word ${WORDS[1].text}` });
+    await expect(word).toHaveClass(/is-lit/);
+    // It stops at the word's end.
+    await expect(word).not.toHaveClass(/is-lit/, { timeout: 5000 });
+    await expect(page.locator(".qp-ayah.is-playing")).toHaveCount(0);
+
+    // A tap plays it again.
+    await word.click();
+    await expect(word).toHaveClass(/is-lit/);
+    await expect(word).not.toHaveClass(/is-lit/, { timeout: 5000 });
+  });
+
+  test("moves on after the third wrong try, and tells the child the teacher will help", async ({
+    page,
+  }) => {
+    await mockFamily(page);
+    await prepareDevice(page);
+    await openQuranPlanet(page);
+    await page.getByRole("button", { name: "I understand" }).click();
+    await page.getByRole("button", { name: "Listen to the Ayah" }).click();
+    await expect(page.getByText("Your turn!", { exact: true })).toBeVisible({
+      timeout: 5000,
+    });
+
+    for (let i = 0; i < 2; i += 1) {
+      await page.getByRole("button", { name: "Record the Ayah" }).click();
+      await page.getByRole("button", { name: "Stop" }).click();
+      await expect(page.getByText("Almost there!", { exact: true })).toBeVisible();
+      await expect(page.getByRole("button", { name: "Next ayah" })).toHaveCount(0);
+    }
+    await page.getByRole("button", { name: "Record the Ayah" }).click();
+    await page.getByRole("button", { name: "Stop" }).click();
+    await expect(page.getByText("That's okay!", { exact: true })).toBeVisible();
+    await expect(
+      page.getByText("Your teacher will help us with this ayah. Let's move on: tap “Next ayah”."),
+    ).toBeVisible();
+    await expect(page.getByRole("button", { name: "Next ayah" })).toBeVisible();
+    await expect(page.locator(".qp-practise")).toHaveCount(0);
+  });
+});

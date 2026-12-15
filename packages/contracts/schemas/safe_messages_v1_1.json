@@ -68,7 +68,7 @@
   "FEEDBACK_RETRY_LIMIT_MOVE_ON": {
     "ar": "لا بأس! سيساعدنا معلمك في هذه الآية. هيا ننتقل إلى الآية التالية.",
     "en": "That's okay! Your teacher will help us with this verse. Let's move on to the next verse.",
-    "used_for": "escalation after repeated attempts (only if the CRS change is approved)"
+    "used_for": "the third wrong try of an ayah in a session (retry limit, taxonomy §4.1)"
   },
   "FEEDBACK_ANALYSIS_DELAYED": {
     "ar": "ما زلنا نستمع لتلاوتك. يمكننا المتابعة إلى الآية التالية.",

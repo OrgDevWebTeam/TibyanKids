@@ -17,14 +17,18 @@ import {
   StopIcon,
   Volume2Icon,
 } from "@/features/dashboard/dashboard-icons";
+import { mutedChoice, setMutedChoice } from "@/features/auth/saved-accounts";
+import { VolumeIcon, VolumeOffIcon } from "@/features/auth/icons";
 import { PET_SHIP_ART, type Pet, chosenPet } from "@/features/pet/pet-choice";
-import { getChildDetails } from "@/features/children/children-api";
+import { type Gender, getChildDetails } from "@/features/children/children-api";
 import {
   type Ayah,
   type QuranSession,
+  type Recitation,
   type RecitationLevel,
   countAttempt,
   getCurrentQuranSession,
+  getNameClip,
   getReferenceAudio,
   listAyat,
   recitationLevel,
@@ -35,12 +39,24 @@ import { chosenSurah } from "@/features/quran/quran-choice";
 import {
   type SessionScreen,
   ayahWords,
+  CAN_GO_ON,
   clock,
+  firstPractised,
   noticeSeen,
   rememberNotice,
   sessionReducer,
   startSession,
+  wordAt,
 } from "@/features/quran/session-state";
+import {
+  type VoiceVersion,
+  bubbleParts,
+  lineText,
+  linesFor,
+  usePetVoice,
+  welcomeLines,
+  voiceVersion,
+} from "@/features/quran/pet-voice";
 import { useRecorder } from "@/features/quran/use-recorder";
 import "@/features/story/child-world.css";
 import { RotatePrompt } from "@/features/story/rotate-prompt";
@@ -59,21 +75,29 @@ import "./quran-planet.css";
 // is going on in its bubble. The child recites a surah of the prototype ayah by ayah, for 10
 // minutes at most; each recording is checked by an AI model that may make mistakes, and the AI
 // notice comes before the first one. The screens and their order are in session-state.ts.
-// "Listen to the Ayah" plays the reference recitation only when the API serves it (its licence is
-// not confirmed yet, so REFERENCE_AUDIO_DIR stays unset); without it Listen is off and the ayah
-// opens on "Your turn". The design's XP, stars and "Send to teacher for review" have no API.
+// "Listen to the Ayah" plays the reference recitation (Sheikh Al-Husary, credited under the ayah)
+// when the API serves it; without it Listen is off and the ayah opens on "Your turn". While it
+// plays, the word being said lights up. When the checker finds a word to practise, that word of
+// the recitation plays once, and again each time the child taps it. The pet speaks (pet-voice.ts):
+// it welcomes the child, reads the AI notice, and says on each screen what to tap next, in English
+// or in Arabic to a boy or a girl; its bubble shows the same words. The design's XP, stars and
+// "Send to teacher for review" have no API.
 
 type QuranData =
   | {
       childId: string;
       childName: string;
+      /** For the Arabic the pet speaks: to a boy or to a girl. */
+      gender?: Gender;
       pet: Pet;
       /** How strict the checker is, from the child's Quran level. */
       level: RecitationLevel;
       session: QuranSession;
       ayat: Ayah[];
       /** Each ayah's reference recitation, by its number: null when the API serves none. */
-      audio: Record<number, string | null>;
+      audio: Record<number, Recitation | null>;
+      /** The pet's welcome with the child's name, in the page's language; null without one. */
+      nameClip: Blob | null;
     }
   | { error: ApiError };
 
@@ -97,9 +121,10 @@ export async function loader({ params }: LoaderFunctionArgs): Promise<QuranData 
   if (!started.ok) return { error: started.error };
 
   // GET /children/:id, not the family's list: a child signed in with a QR may read only their own.
-  const [all, details] = await Promise.all([
+  const [all, details, nameClip] = await Promise.all([
     listAyat(session.token),
     getChildDetails(session.token, child.id),
+    getNameClip(session.token, child.id, params.locale === "ar" ? "ar" : "en"),
   ]);
   if (!all.ok) return { error: all.error };
   // The checker's level comes from the child's Quran level: never a guess, so no child, no session.
@@ -116,11 +141,13 @@ export async function loader({ params }: LoaderFunctionArgs): Promise<QuranData 
   return {
     childId: child.id,
     childName: child.displayName,
+    ...(details.data.gender ? { gender: details.data.gender } : {}),
     pet: chosenPet(child.id) ?? "cat",
     level: recitationLevel(quranLevel),
     session: started.data,
     ayat,
     audio: Object.fromEntries(audio),
+    nameClip,
   };
 }
 
@@ -156,6 +183,7 @@ const CAN_LISTEN: SessionScreen[] = [
   "incorrect",
   "record-again",
   "not-sure",
+  "moved-on",
 ];
 /** The screens on which Record starts a recording. */
 const CAN_RECORD: SessionScreen[] = ["ayah", "mic-off", "incorrect", "record-again"];
@@ -165,11 +193,13 @@ type Playback = "idle" | "loading" | "playing" | "paused";
 function Session({
   childId,
   childName,
+  gender,
   pet,
   level,
   session: first,
   ayat,
   audio,
+  nameClip,
 }: Exclude<QuranData, { error: ApiError }>) {
   const { dict, locale } = useI18n();
   const t = dict.quran;
@@ -181,14 +211,26 @@ function Session({
   );
   const [aboutOpen, setAboutOpen] = useState(false);
   const [playback, setPlayback] = useState<Playback>("idle");
+  /** The word being said while the recitation plays (from 0), or -1. */
+  const [lit, setLit] = useState(-1);
   const player = useRef<HTMLAudioElement>(null);
+  /** Where one word's playing stops, in milliseconds; null while the whole ayah plays. */
+  const wordEnd = useRef<number | null>(null);
+  /** What follows one word's playing: the pet's next line. */
+  const afterWord = useRef<(() => void) | null>(null);
   const leave = useRef<HTMLDialogElement>(null);
   const secondsLeft = useCountdown(state.session, state.screen === "ended");
   const sending = useRef(false);
+  const version = voiceVersion(locale, gender);
+  const [muted, setMuted] = useState(mutedChoice);
+  const { say, hush } = usePetVoice(version, muted, nameClip ? { "welcome-name": nameClip } : {});
+  /** The pet welcomes the child first, unless the session is already over. */
+  const [welcoming, setWelcoming] = useState(state.screen !== "ended");
 
   const ayah = ayat.find((item) => item.ayah === state.ayah);
   const surahName = ayah ? (locale === "ar" ? ayah.surahNameAr : ayah.surahNameEn) : "";
-  const source = audio[state.ayah] ?? null;
+  const recitation = audio[state.ayah] ?? null;
+  const source = recitation?.url ?? null;
   const showNotice = state.screen === "notice" || aboutOpen;
 
   const send = useCallback(
@@ -240,19 +282,108 @@ function Session({
 
   const recorder = useRecorder((recording) => void send(recording));
 
-  function stopListening() {
+  const stopListening = useCallback(() => {
     player.current?.pause();
     if (player.current) player.current.currentTime = 0;
+    wordEnd.current = null;
+    afterWord.current = null;
+    setLit(-1);
     setPlayback("idle");
+  }, []);
+
+  // While the recitation plays: light the word being said, and stop at the end of a single word.
+  useEffect(() => {
+    const element = player.current;
+    if (playback !== "playing" || !element || !recitation) return;
+    let frame = 0;
+    const tick = () => {
+      const ms = element.currentTime * 1000;
+      if (wordEnd.current !== null && ms >= wordEnd.current) {
+        const next = afterWord.current;
+        stopListening();
+        next?.();
+        return;
+      }
+      setLit(wordAt(recitation.words, ms));
+      frame = requestAnimationFrame(tick);
+    };
+    frame = requestAnimationFrame(tick);
+    return () => cancelAnimationFrame(frame);
+  }, [playback, recitation, stopListening]);
+
+  /** Plays one word of the recitation (from 0), the word to practise; then `next`. */
+  const playWord = useCallback(
+    async (index: number, next?: () => void) => {
+      const element = player.current;
+      const word = recitation?.words[index];
+      hush();
+      if (!element || !word) {
+        next?.();
+        return;
+      }
+      stopListening();
+      setPlayback("loading");
+      try {
+        await seek(element, word.startMs / 1000);
+        wordEnd.current = word.endMs;
+        afterWord.current = next ?? null;
+        await element.play();
+        setPlayback("playing");
+      } catch {
+        // The file could not play: the word stays marked in yellow.
+        stopListening();
+        next?.();
+      }
+    },
+    [recitation, stopListening, hush],
+  );
+
+  // The welcome, once.
+  const welcome = welcomeLines(first.surah, nameClip !== null);
+  useEffect(() => {
+    if (welcoming) say(welcome, () => setWelcoming(false));
+    // Only when the page opens: a later change of `say` must not welcome again.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  // What the pet says when a screen opens. A word to practise plays between its two lines.
+  const { screen, findings, failed } = state;
+  useEffect(() => {
+    if (welcoming) return;
+    if (screen === "incorrect") {
+      const word = firstPractised(findings);
+      say(["incorrect-before"], () => void playWord(word, () => say(["incorrect-after"])));
+      return;
+    }
+    say(linesFor(screen, failed));
+  }, [welcoming, screen, failed, findings, say, playWord]);
+
+  /** The child acts: the pet stops talking, and a welcome cut short is over. */
+  function quiet() {
+    hush();
+    setWelcoming(false);
+  }
+
+  function toggleMuted() {
+    const next = !muted;
+    if (next) quiet();
+    setMuted(next);
+    setMutedChoice(next);
   }
 
   function listen() {
+    quiet();
     const element = player.current;
     if (!element || !source) return;
     if (playback === "playing" || playback === "loading") {
       element.pause();
       setPlayback("paused");
       return;
+    }
+    // The whole ayah, from the start unless it was paused in the middle.
+    if (wordEnd.current !== null) {
+      wordEnd.current = null;
+      element.currentTime = 0;
     }
     setPlayback("loading");
     element.play().then(
@@ -266,6 +397,8 @@ function Session({
   }
 
   async function record() {
+    // Nothing but the child on the recording.
+    quiet();
     stopListening();
     const started = await recorder.start();
     dispatch({ type: started === "recording" ? "record-started" : "mic-denied" });
@@ -285,6 +418,12 @@ function Session({
     dispatch({ type: "ended" });
   }, [secondsLeft, state.screen, cancel]);
 
+  // "1 minute left", said once when it shows.
+  const reminding = secondsLeft > 0 && secondsLeft <= 60 && REMINDED.includes(state.screen);
+  useEffect(() => {
+    if (reminding) say(["one-minute"]);
+  }, [reminding, say]);
+
   function acceptNotice() {
     rememberNotice(childId);
     setAboutOpen(false);
@@ -298,7 +437,7 @@ function Session({
   const warn = secondsLeft > 0 && secondsLeft <= 60;
   const recording = state.screen === "recording";
   const listening = playback === "playing" || playback === "loading";
-  const answered = state.screen === "correct" || state.screen === "not-sure";
+  const answered = CAN_GO_ON.includes(state.screen);
 
   return (
     <>
@@ -331,6 +470,19 @@ function Session({
             >
               <InfoIcon className="qp-timer-glyph" />
             </button>
+            <button
+              type="button"
+              className="qp-info"
+              aria-pressed={muted}
+              aria-label={muted ? t.unmute : t.mute}
+              onClick={toggleMuted}
+            >
+              {muted ? (
+                <VolumeOffIcon className="qp-timer-glyph" />
+              ) : (
+                <VolumeIcon className="qp-timer-glyph" />
+              )}
+            </button>
           </div>
 
           <div className="qp-content">
@@ -339,7 +491,10 @@ function Session({
               <AyahText
                 text={ayah?.text ?? ""}
                 practise={state.screen === "incorrect" ? state.findings : []}
+                lit={listening ? lit : -1}
+                onPractise={source ? (index) => void playWord(index) : undefined}
               />
+              {source && <p className="qp-credit">{t.reciterCredit}</p>}
             </div>
             {answered && (
               <div className="qp-after">
@@ -403,10 +558,13 @@ function Session({
         <img className="mp-pet" src={PET_SHIP_ART[pet].quiet} alt="" width={256} height={256} />
         <div role="status" className="qp-say">
           <PetMessage
+            version={version}
+            welcome={welcoming ? welcome : undefined}
+            name={childName}
             screen={state.screen}
             failed={state.failed}
             listening={listening}
-            reminder={warn && REMINDED.includes(state.screen)}
+            reminder={reminding}
             seconds={recorder.seconds}
           />
         </div>
@@ -420,11 +578,11 @@ function Session({
             src={source}
             preload="none"
             onEnded={() => {
-              setPlayback("idle");
+              stopListening();
               dispatch({ type: "listened" });
             }}
             onError={() => {
-              setPlayback("idle");
+              stopListening();
               dispatch({ type: "listened" });
             }}
           />
@@ -461,16 +619,64 @@ function useCountdown(session: QuranSession, stopped: boolean) {
   return left;
 }
 
-function AyahText({ text, practise }: { text: string; practise: AiFinding[] }) {
+/**
+ * Moves the recitation to `seconds`. A file that is not loaded yet (preload="none") is loaded
+ * first, because some browsers ignore a move before they know the file's length.
+ */
+function seek(element: HTMLAudioElement, seconds: number): Promise<void> {
+  if (element.readyState >= HTMLMediaElement.HAVE_METADATA) {
+    element.currentTime = seconds;
+    return Promise.resolve();
+  }
+  return new Promise((resolve, reject) => {
+    element.addEventListener(
+      "loadedmetadata",
+      () => {
+        element.currentTime = seconds;
+        resolve();
+      },
+      { once: true },
+    );
+    element.addEventListener("error", () => reject(new Error("The recitation did not load")), {
+      once: true,
+    });
+    element.load();
+  });
+}
+
+type AyahTextProps = {
+  text: string;
+  practise: AiFinding[];
+  /** The word being said in the recitation (from 0), or -1 while it does not play. */
+  lit: number;
+  /** Plays a word to practise; without it the word is only marked. */
+  onPractise?: (index: number) => void;
+};
+
+function AyahText({ text, practise, lit, onPractise }: AyahTextProps) {
+  const { dict } = useI18n();
   const words = ayahWords(text, practise);
   return (
     // The text the API serves (docs/data), never typed here. Amiri Quran is the design's font;
     // it is not in the app, so the browser's Arabic font shows until it is added.
-    <p lang="ar" dir="rtl" className="qp-ayah">
+    <p lang="ar" dir="rtl" className={lit >= 0 ? "qp-ayah is-playing" : "qp-ayah"}>
       {words.map(({ word, practise: mark }, index) => (
         <span key={index}>
           {index > 0 ? " " : null}
-          {mark ? <mark className="qp-practise">{word}</mark> : word}
+          {mark && onPractise ? (
+            <button
+              type="button"
+              className={index === lit ? "qp-practise is-lit" : "qp-practise"}
+              aria-label={dict.quran.hearWord.replace("{word}", word)}
+              onClick={() => onPractise(index)}
+            >
+              {word}
+            </button>
+          ) : mark ? (
+            <mark className="qp-practise">{word}</mark>
+          ) : (
+            <span className={index === lit ? "qp-word is-lit" : "qp-word"}>{word}</span>
+          )}
         </span>
       ))}
     </p>
@@ -506,6 +712,11 @@ function AyahControl({ caption, icon, active, pressed, disabled, onClick }: Ayah
 }
 
 type PetMessageProps = {
+  version: VoiceVersion;
+  /** The welcome lines while the pet says them. */
+  welcome?: string[];
+  /** The child's name, for the welcome with it. */
+  name: string;
   screen: SessionScreen;
   failed: boolean;
   listening: boolean;
@@ -513,50 +724,54 @@ type PetMessageProps = {
   seconds: number;
 };
 
-/** The pet's chat bubble (status): what is going on, over the cockpit window's edge. */
-function PetMessage({ screen, failed, listening, reminder, seconds }: PetMessageProps) {
+/** The pet's chat bubble (status): the words it says, over the cockpit window's edge. */
+function PetMessage({
+  version,
+  welcome,
+  name,
+  screen,
+  failed,
+  listening,
+  reminder,
+  seconds,
+}: PetMessageProps) {
   const { dict } = useI18n();
-  const t = dict.quran;
   const sparkles = <SparklesIcon className="qp-say-glyph" />;
+  const words = (keys: string[]) =>
+    bubbleParts(keys.map((key) => lineText(version, key, name)).join(" "));
 
   if (screen === "recording") {
     return (
-      <Bubble lead={<span className="qp-live-dot" />} title={t.recordingTitle}>
-        <span className="qp-say-body">{t.recording.replace("{time}", clock(seconds))}</span>
+      <Bubble lead={<span className="qp-live-dot" />} title={lineText(version, "recording")}>
+        <span className="qp-say-body">
+          {dict.quran.recording.replace("{time}", clock(seconds))}
+        </span>
         <Waveform />
       </Bubble>
     );
   }
   if (screen === "listen-first" && listening) {
-    return <Bubble lead={<Volume2Icon className="qp-say-glyph" />} title={t.listenCarefully} />;
+    return <Bubble lead={<Volume2Icon className="qp-say-glyph" />} {...words(["listening"])} />;
   }
-  if (reminder) {
-    return <Bubble lead={sparkles} title={t.reminderTitle} body={t.reminderBody} />;
-  }
+  if (welcome) return <Bubble lead={sparkles} {...words(welcome)} />;
+  if (reminder) return <Bubble lead={sparkles} {...words(["one-minute"])} />;
 
+  const said = words(linesFor(screen, failed));
   switch (screen) {
     case "listen-first":
-      return <Bubble lead={<HeadphonesIcon className="qp-say-glyph" />} title={t.listenFirst} />;
+      return <Bubble lead={<HeadphonesIcon className="qp-say-glyph" />} {...said} />;
     case "ayah":
-      return failed ? (
-        <Bubble lead={sparkles} title={t.sendFailed} />
-      ) : (
-        <Bubble lead={<MicIcon className="qp-say-glyph" />} title={t.yourTurn} />
-      );
+      return <Bubble lead={failed ? sparkles : <MicIcon className="qp-say-glyph" />} {...said} />;
     case "mic-off":
-      return <Bubble lead={<MicIcon className="qp-say-glyph" />} title={t.micOff} />;
+      return <Bubble lead={<MicIcon className="qp-say-glyph" />} {...said} />;
     case "checking":
-      return (
-        <Bubble lead={<LoaderCircleIcon className="qp-say-glyph qp-spin" />} title={t.checking} />
-      );
+      return <Bubble lead={<LoaderCircleIcon className="qp-say-glyph qp-spin" />} {...said} />;
     case "correct":
-      return <Bubble lead={sparkles} title={t.correctTitle} body={t.correctBody} />;
     case "incorrect":
-      return <Bubble lead={sparkles} title={t.incorrectTitle} body={t.incorrectBody} />;
     case "record-again":
-      return <Bubble lead={sparkles} title={t.unclearTitle} body={t.unclearBody} />;
     case "not-sure":
-      return <Bubble lead={sparkles} title={t.teacherWillListen} />;
+    case "moved-on":
+      return <Bubble lead={sparkles} {...said} />;
     default:
       return null;
   }

@@ -14,6 +14,7 @@ import {
   ayatInSurah,
   deadlineFrom,
   isTimeUp,
+  retryLimitAyat,
   startingAyah,
 } from "../quran/sessionRules.js";
 
@@ -47,9 +48,13 @@ export function showSession(session, now = new Date()) {
       decision,
       at,
     })),
-    // The ayat the teacher checks (FR-QUR-006)
+    // The ayat the teacher checks: the checker was not sure (FR-QUR-006), or the child moved on
+    // after RETRY_LIMIT wrong tries
     forTeacher: [
-      ...new Set(session.tries.filter((t) => t.decision === "uncertain").map((t) => t.ayah)),
+      ...new Set([
+        ...session.tries.filter((t) => t.decision === "uncertain").map((t) => t.ayah),
+        ...retryLimitAyat(session.tries),
+      ]),
     ],
   };
 }

@@ -60,7 +60,7 @@ export async function listMyNotes(req, res) {
   let ids = [...children.values()].map((child) => child._id);
   if (query.data.childId) ids = ids.filter((id) => String(id) === query.data.childId);
   const filter = { childId: { $in: ids }, status: { $eq: String(query.data.status) } };
-  if (query.data.source) filter.source = { $eq: String(query.data.source) };
+  if (query.data.source) filter.source = { $in: query.data.source.map(String) };
 
   const [notes, open] = await Promise.all([
     TeacherNote.find(filter).sort({ createdAt: 1, _id: 1 }).limit(PAGE_SIZE).lean(),

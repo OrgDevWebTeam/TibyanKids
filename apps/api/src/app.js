@@ -17,6 +17,7 @@ import notificationRoutes from "./routes/notificationRoutes.js";
 import teacherRoutes from "./routes/teacherRoutes.js";
 import familyRoutes from "./routes/familyRoutes.js";
 import { createAiClient } from "./ai/aiClient.js";
+import { createVoiceClient } from "./voice/voiceClient.js";
 import noStore from "./middlewares/noStore.js";
 
 const app = express();
@@ -31,6 +32,12 @@ app.locals.aiClient = createAiClient({
   baseUrl: config.aiServiceUrl,
   timeoutMs: config.aiTimeoutMs,
 });
+// The internal voice service, for the children's name clips. Off without its address, and without
+// the photo key, because the clips are kept only encrypted. Tests replace it with a fake.
+app.locals.voiceClient =
+  config.voiceServiceUrl && config.photoEncryptionKey
+    ? createVoiceClient({ baseUrl: config.voiceServiceUrl, timeoutMs: config.voiceTimeoutMs })
+    : null;
 
 // security
 app.use(helmet());

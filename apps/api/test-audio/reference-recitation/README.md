@@ -1,7 +1,9 @@
 # The reference recitation, locally
 
 Put the reference recitation of the 25 prototype ayat in this folder to try "Listen to the Ayah"
-on your machine. Audio files are never committed (`.gitignore` leaves out every `*.mp3`), so this
+on your machine, or point `REFERENCE_AUDIO_DIR` at `../../datasets/reference-recitation`, which
+holds the registered files (`docs/ai/model-register.md` §4). Test tones play, but the lit words
+and the word to practise only match the real recitation. Audio files are never committed (`.gitignore` leaves out every `*.mp3`), so this
 folder holds only this README in git.
 
 ## The files

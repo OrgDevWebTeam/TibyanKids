@@ -35,8 +35,18 @@ export type Availability = { timeZone: string; windows: TeachingWindow[] };
 /** A weekly lesson with one of the teacher's children. */
 export type TeacherBooking = Booking & { child?: TeacherChild };
 
-/** Why a note was made: an ayah the checker was not sure about, a sample or a session cut short. */
-export type NoteSource = "uncertain_ayah" | "review_sample" | "incomplete_session";
+/**
+ * Why a note was made: an ayah the checker was not sure about, an ayah the child moved on from after
+ * three wrong tries, a sample or a session cut short.
+ */
+export type NoteSource = "uncertain_ayah" | "retry_limit" | "review_sample" | "incomplete_session";
+
+/** The notes with a recording the child and the parent wait on: the teacher's "Waiting" list. */
+export const WAITING_SOURCES: NoteSource[] = ["uncertain_ayah", "retry_limit"];
+
+/** How many notes wait on the teacher, from the open notes of each kind. */
+export const waitingCount = (open: NoteList["open"]) =>
+  WAITING_SOURCES.reduce((sum, source) => sum + (open[source] ?? 0), 0);
 export type NoteDecision = "correct" | "needs_practice" | "poor_audio" | "noted";
 
 /** Something the teacher checks after a child's Quran session. */
@@ -199,12 +209,12 @@ export async function listPastLessons(token: string): Promise<ApiResult<PastLess
   return result.ok ? { ok: true, data: result.data.lessons.map(toPastLesson) } : result;
 }
 
-/** The teacher's notes of one status, optionally of one kind (GET /api/v1/teacher/notes). */
+/** The teacher's notes of one status, optionally of some kinds (GET /api/v1/teacher/notes). */
 export async function listNotes(
   token: string,
-  { status, source }: { status: "open" | "closed"; source?: NoteSource },
+  { status, source }: { status: "open" | "closed"; source?: NoteSource[] },
 ): Promise<ApiResult<NoteList>> {
-  const query = new URLSearchParams({ status, ...(source ? { source } : {}) });
+  const query = new URLSearchParams({ status, ...(source ? { source: source.join(",") } : {}) });
   const result = await apiRequest<{ open: NoteList["open"]; notes: ApiNote[] }>(
     `${BASE}/notes?${query}`,
     { token },

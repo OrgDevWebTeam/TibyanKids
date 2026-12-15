@@ -10,6 +10,7 @@ const CODE = "[A-Za-z0-9_-]{1,60}";
 const OWN = [
   ["GET", ""],
   ["GET", "/photo"],
+  ["GET", "/name-clip"],
   ["GET", "/today"],
   ["GET", "/growth"],
   ["GET", "/rewards"],

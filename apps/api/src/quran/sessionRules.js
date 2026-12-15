@@ -7,12 +7,16 @@
 //
 // accepted or uncertain → the next ayah. "uncertain" goes to the teacher, so the child is never
 //                          stuck because the checker is not sure (FR-QUR-006, VAL-006)
-// error                 → the same ayah again: no moving on until it is correct (FR-QUR-005)
+// error                 → the same ayah again (FR-QUR-005), RETRY_LIMIT times at most in one
+//                          session: the last wrong try moves on, and the ayah goes to the teacher
+//                          (retry limit, tajweed_taxonomy_and_feedback.md §4.1)
 import { PROTOTYPE_AYAT } from "../validations/recitationValidation.js";
 
 export const SESSION_MINUTES = 10;
 export const SESSION_STATES = ["active", "completed", "incomplete"];
 export const MOVES_ON = ["accepted", "uncertain"];
+/** Wrong tries of one ayah in a session before the child moves on. */
+export const RETRY_LIMIT = 3;
 
 /** How many ayat the surah has in the prototype (0 for a surah that is not in it). */
 export const ayatInSurah = (surah) => PROTOTYPE_AYAT[surah] ?? 0;
@@ -49,9 +53,21 @@ export function attemptProblem(session, attempt, now) {
   return null;
 }
 
+/** How many tries of this ayah the checker found wrong in the session. */
+const wrongTries = (tries, ayah) =>
+  tries.filter((t) => t.ayah === ayah && t.decision === "error").length;
+
+/** The ayat of the session the child moved on from after RETRY_LIMIT wrong tries. */
+export function retryLimitAyat(tries = []) {
+  const ayat = new Set(tries.map((t) => t.ayah));
+  return [...ayat].filter((ayah) => wrongTries(tries, ayah) >= RETRY_LIMIT);
+}
+
 /** Where the session goes after an attempt with this decision. */
 export function afterAttempt(session, decision) {
-  if (!MOVES_ON.includes(decision)) {
+  const lastWrongTry =
+    decision === "error" && wrongTries(session.tries ?? [], session.currentAyah) + 1 >= RETRY_LIMIT;
+  if (!MOVES_ON.includes(decision) && !lastWrongTry) {
     return { status: "active", currentAyah: session.currentAyah };
   }
   if (session.currentAyah >= ayatInSurah(session.surah)) {

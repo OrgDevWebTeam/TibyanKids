@@ -7,6 +7,7 @@ import TeacherNote from "../Models/TeacherNote.js";
 import User from "../Models/User.js";
 import { findMyChild } from "../utils/findMyChild.js";
 import { progressView } from "../quran/quranProgress.js";
+import { WAITING_SOURCES } from "../notes/noteRules.js";
 
 const MAX_REVIEWS = 20;
 
@@ -25,9 +26,10 @@ export async function getQuranProgress(req, res) {
       .sort({ createdAt: -1, _id: -1 })
       .select("surah status currentAyah endedAt")
       .lean(),
-    // Only what the checker was not sure about. The quality sample is our own check, not a doubt
-    // about the child, so a parent does not wait for it.
-    TeacherNote.find({ ...mine, status: "open", source: "uncertain_ayah" })
+    // Only what the checker was not sure about, or the child moved on from after the last wrong
+    // try. The quality sample is our own check, not a doubt about the child, so a parent does not
+    // wait for it.
+    TeacherNote.find({ ...mine, status: "open", source: { $in: WAITING_SOURCES } })
       .select("surah ayah attemptId createdAt")
       .lean(),
     TeacherNote.find({ ...mine, status: "closed", attemptId: { $ne: null } })
