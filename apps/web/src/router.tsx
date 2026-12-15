@@ -90,7 +90,7 @@ export const routes: RouteObject[] = [
                 },
                 lazy: () => import("@/pages/auth-page"),
                 handle: { bare: true },
-                children: [{ path: "sign-in" }, { path: "sign-up" }],
+                children: [{ path: "sign-in" }, { path: "sign-up" }, { path: "forgot-password" }],
               },
 
               // The child's PIN, between the dashboard and the child's world. Private, and bare like

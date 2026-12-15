@@ -119,7 +119,8 @@ Reviewed in detail in `docs/audit-review.md`. Checked again against the code for
 | `content.created`, `updated`, `version_created`, `published`, `archived` | Yes            | `contentController`                                                                              |
 | `access.denied`                                                          | Yes            | Another family's child or task, missing role, self-approval                                      |
 | `audit.exported`                                                         | Yes            | `adminController`                                                                                |
-| `role.changed`, `user.suspended`                                         | No             | No route changes a role or suspends a user yet                                                   |
+| `user.suspended`, `user.reactivated`                                     | Yes            | Written by `adminUserController` in the same transaction as the change                           |
+| `role.changed`, `user.created`                                           | Yes            | Written by `adminUserController` in the same transaction as the change                           |
 | `child.data_accessed`                                                    | No             | Not decided which reads count as sensitive access (open question 8 in `authorization-matrix.md`) |
 
 Tests: `tests/api/audit-coverage.test.js`. Three placeholders in it are marked `todo` for the events above that are not written.
@@ -274,7 +275,7 @@ These are the weaknesses seen while gathering evidence. They will be confirmed, 
 
 S-5 is reserved for the free-text child fields. They are bounded and optional, so no finding was raised.
 
-Findings from earlier reviews that still apply: staff accounts and MFA do not exist, so the admin audit view must not be deployed yet (F16 in `docs/authorization-review.md`, Gate 4).
+Findings from earlier reviews that still apply: staff MFA does not exist, so the admin audit view must not be deployed yet (F16 in `docs/authorization-review.md`, Gate 4).
 
 ## Final ratings and who must act (Step 5)
 
@@ -335,12 +336,12 @@ Not fixed now, and why:
 
 ### Open, by owner
 
-| Owner        | Findings                                                                         |
-| ------------ | -------------------------------------------------------------------------------- |
-| PM           | S-4, S-7, S-15, S-16; A5 (audit retention)                                       |
-| AI team      | S-6, S-10, S-11, S-12, S-13                                                      |
-| Hosting      | S-2, S-3, S-21                                                                   |
-| Bucket owner | S-20                                                                             |
-| API (later)  | S-19, S-22, S-23; F16 (staff accounts and MFA before the admin view is deployed) |
+| Owner        | Findings                                                            |
+| ------------ | ------------------------------------------------------------------- |
+| PM           | S-4, S-7, S-15, S-16; A5 (audit retention)                          |
+| AI team      | S-6, S-10, S-11, S-12, S-13                                         |
+| Hosting      | S-2, S-3, S-21                                                      |
+| Bucket owner | S-20                                                                |
+| API (later)  | S-19, S-22, S-23; F16 (staff MFA before the admin view is deployed) |
 
 The sign-off table in `docs/SECURITY-GATES.md` is left for TL-18.

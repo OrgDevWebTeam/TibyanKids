@@ -72,7 +72,9 @@ async function openDashboard(page: Page, locale: "en" | "ar" = "en") {
   await page.goto(`/${locale}/dev/session`);
   await page.getByRole("textbox").fill("e2e-parent");
   await page.getByRole("button", { name: START[locale] }).click();
-  await expect(page).toHaveURL(new RegExp(`/${locale}/dashboard$`), { timeout: 20000 });
+  await expect(page).toHaveURL(new RegExp(`/${locale}/dashboard\\?child=${LAYLA}$`), {
+    timeout: 20000,
+  });
 }
 
 test("shows the week's days and each domain's bar with its change", async ({ page }) => {

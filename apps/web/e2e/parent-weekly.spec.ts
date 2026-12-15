@@ -29,6 +29,11 @@ const FULL = {
     {
       en: "Recitation results requiring clarification: 1",
       ar: "نتائج التلاوة غير المؤكدة: 1",
+      // The line under it, once the API sends it (asked of Maya).
+      detail: {
+        en: "Layla mixed them up in 4 of 10 words",
+        ar: "خلطت ليلى بينهما في 4 من 10 كلمات",
+      },
     },
   ],
   recommendedActions: [
@@ -122,6 +127,17 @@ async function mockParent(
       const { status, body } = typeof answer === "function" ? answer() : answer;
       return route.fulfill({ status, json: body });
     }
+    if (path === `/api/v1/children/${LAYLA}/status`) {
+      return route.fulfill({
+        json: {
+          status: "success",
+          activeDays: 4,
+          totalDays: 7,
+          evidenceStatus: "limited",
+          domains: [],
+        },
+      });
+    }
     if (await extra(route, url)) return;
     return route.fulfill({ status: 404, json: { message: "Not found" } });
   });
@@ -140,13 +156,13 @@ async function openDashboard(page: Page, locale: "en" | "ar" = "en") {
   await page.goto(`/${locale}/dev/session`);
   await page.getByRole("textbox").fill("e2e-parent");
   await page.getByRole("button", { name: START[locale] }).click();
-  await expect(page).toHaveURL(new RegExp(`/${locale}/dashboard$`));
+  await expect(page).toHaveURL(new RegExp(`/${locale}/dashboard\\?child=${LAYLA}$`));
 }
 
 async function openWeekly(page: Page) {
   await openDashboard(page);
   await page.getByRole("link", { name: "Weekly reports" }).click();
-  await expect(page).toHaveURL(/\/en\/dashboard\/weekly$/);
+  await expect(page).toHaveURL(new RegExp(`/en/dashboard/weekly\\?child=${LAYLA}$`));
   await expect(page.getByRole("heading", { name: "Weekly report", exact: true })).toBeVisible();
 }
 
@@ -160,7 +176,7 @@ test("shows the last finished week's report, card by card", async ({ page }) => 
   );
   // The last finished week, without from and to: the API picks it.
   expect(asked[0]).toBe("");
-  await expect(page.getByLabel("From")).toHaveValue(LAST_WEEK.from);
+  await expect(page.getByLabel("From")).toHaveValue("30 Nov 2026");
   await expect(page.getByLabel("To")).toHaveValue("6 Dec 2026");
   await expect(page.getByText("1 week: 30 Nov 2026 to 6 Dec 2026")).toBeVisible();
 
@@ -169,13 +185,15 @@ test("shows the last finished week's report, card by card", async ({ page }) => 
   await expect(page.getByText("Active learning days: 5 of 7")).toBeVisible();
   await expect(page.getByRole("heading", { name: "Needs reinforcement" })).toBeVisible();
   await expect(page.getByText("Recitation results requiring clarification: 1")).toBeVisible();
+  await expect(page.getByText("Layla mixed them up in 4 of 10 words")).toBeVisible();
+  await expect(page.getByText(/Pick one — .Layla.’s next journey adapts/)).toBeVisible();
   await expect(page.getByRole("heading", { name: "Recommended actions" })).toBeVisible();
   await expect(page.getByText("Suggested family activity: Plant a seed together")).toBeVisible();
   // Enough evidence: no "limited evidence" summary.
   await expect(page.getByText("Summary", { exact: true })).toHaveCount(0);
 });
 
-test("an earlier week with limited evidence says so and hides the empty cards", async ({
+test("an earlier week with limited evidence says so and keeps its empty cards", async ({
   page,
 }) => {
   const asked = await mockParent(page, {
@@ -185,7 +203,20 @@ test("an earlier week with limited evidence says so and hides the empty cards", 
   await openWeekly(page);
   await expect(page.getByText("Completed activities: 6")).toBeVisible();
 
-  await page.getByLabel("From").selectOption(WEEK_BEFORE.from);
+  // The design's date picker: any day of a week stands for the whole week.
+  await page.getByLabel("From").click();
+  const picker = page.getByRole("dialog", { name: "Pick dates" });
+  await expect(picker.getByText("November 2026")).toBeVisible();
+  // A day of a week without a report cannot be picked.
+  await expect(picker.getByRole("button", { name: "2 Nov 2026", exact: true })).toBeDisabled();
+  await picker.getByRole("button", { name: "26 Nov 2026", exact: true }).click();
+  await expect(picker.getByText("1 week: 23 Nov 2026 to 29 Nov 2026")).toBeVisible();
+  await expect(picker.getByRole("button", { name: "23 Nov 2026", exact: true })).toHaveAttribute(
+    "aria-pressed",
+    "true",
+  );
+  await picker.getByRole("button", { name: "Apply" }).click();
+  await expect(picker).toHaveCount(0);
 
   await expect(page.getByText("Summary", { exact: true })).toBeVisible();
   await expect(
@@ -194,11 +225,38 @@ test("an earlier week with limited evidence says so and hides the empty cards", 
   expect(asked.at(-1)).toBe(`?from=${WEEK_BEFORE.from}&to=${WEEK_BEFORE.to}`);
   await expect(page.getByLabel("To")).toHaveValue("29 Nov 2026");
   await expect(page.getByText("Completed activities: 1")).toBeVisible();
-  await expect(page.getByRole("heading", { name: "Needs reinforcement" })).toHaveCount(0);
-  await expect(page.getByRole("heading", { name: "Recommended actions" })).toHaveCount(0);
+  // Every card stays, empty (Osama, 15/12).
+  await expect(page.getByRole("heading", { name: "Needs reinforcement" })).toBeVisible();
+  await expect(page.getByText("Nothing needs reinforcement yet.")).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Recommended actions" })).toBeVisible();
+  await expect(
+    page.getByText("Ideas to do together appear once the week has some activity."),
+  ).toBeVisible();
 });
 
-test("a week without a report shows that it is on its way", async ({ page }) => {
+test("the date picker closes with Escape or Cancel and keeps the week", async ({ page }) => {
+  const asked = await mockParent(page, { [LAST_WEEK.from]: report(FULL) });
+  await openWeekly(page);
+  await expect(page.getByText("Completed activities: 6")).toBeVisible();
+  const calls = asked.length;
+
+  const from = page.getByLabel("From");
+  await from.press("Enter");
+  const picker = page.getByRole("dialog", { name: "Pick dates" });
+  await expect(picker).toBeVisible();
+  await expect(picker.getByRole("button", { name: "30 Nov 2026", exact: true })).toBeFocused();
+  await page.keyboard.press("Escape");
+  await expect(picker).toHaveCount(0);
+  await expect(from).toBeFocused();
+
+  await from.click();
+  await picker.getByRole("button", { name: "Cancel" }).click();
+  await expect(picker).toHaveCount(0);
+  await expect(page.getByLabel("To")).toHaveValue("6 Dec 2026");
+  expect(asked).toHaveLength(calls);
+});
+
+test("a week without a report says it is on its way, with the days gathered", async ({ page }) => {
   await mockParent(page, {});
   await openWeekly(page);
 
@@ -208,7 +266,10 @@ test("a week without a report shows that it is on its way", async ({ page }) => 
   await expect(
     page.getByText("We need a few more days of activity to write a useful insight"),
   ).toBeVisible();
+  // "States · Weekly report not ready": the card alone, no report cards (Osama, 15/12).
+  await expect(page.getByText("4 of 7 days gathered")).toBeVisible();
   await expect(page.getByRole("heading", { name: "Progress" })).toHaveCount(0);
+  await expect(page.getByText("Nothing needs reinforcement yet.")).toHaveCount(0);
 });
 
 test("a failed load can be tried again", async ({ page }) => {
@@ -263,7 +324,7 @@ test("the report's notice in the inbox opens the Weekly reports tab", async ({ p
 
   await expect(page.getByText("Open it to read the week’s report.")).toBeVisible();
   await page.getByRole("button", { name: /Weekly report available/ }).click();
-  await expect(page).toHaveURL(/\/en\/dashboard\/weekly$/);
+  await expect(page).toHaveURL(new RegExp(`/en/dashboard/weekly\\?child=${LAYLA}$`));
   await expect(page.getByText("Completed activities: 6")).toBeVisible();
 });
 

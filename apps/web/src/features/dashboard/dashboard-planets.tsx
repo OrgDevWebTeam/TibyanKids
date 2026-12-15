@@ -2,9 +2,13 @@ import blueUrl from "@/assets/dashboard/planet-blue.webp";
 import coralUrl from "@/assets/dashboard/planet-coral.webp";
 import greenUrl from "@/assets/dashboard/planet-green.webp";
 import lilacUrl from "@/assets/dashboard/planet-lilac.webp";
+import moonUrl from "@/assets/dashboard/planet-moon.webp";
+import orangeUrl from "@/assets/child/planet6.webp";
+import pinkUrl from "@/assets/dashboard/planet-pink.webp";
 import roseUrl from "@/assets/dashboard/planet-rose.webp";
 import saturnUrl from "@/assets/dashboard/planet-saturn.webp";
 import violetUrl from "@/assets/dashboard/planet-violet.webp";
+import yellowUrl from "@/assets/landing/planet-quran.webp";
 
 // The decor/planet layers of Figma "Parent Dashboard": each page has its own two planets at 14%,
 // placed as in its frames (and mirrored in Arabic, as the Arabic frames are). Each one turns
@@ -12,8 +16,7 @@ import violetUrl from "@/assets/dashboard/planet-violet.webp";
 // not to pull the eye (two minutes or so a turn). Decorative only: hidden from assistive tech,
 // never in the way of the pointer, and still with reduced motion. The frame clips what falls past
 // its edges. In every frame but the Dashboard's desktop one, one of the two planets lies outside
-// the frame (below it), so only the other is drawn. The planets of Child Profile (section 7) come
-// once the designer has finished that section.
+// the frame (below it), so only the other is drawn.
 
 type Planet = {
   src: string;
@@ -25,7 +28,18 @@ type Planet = {
   turn: `[--spin:${number}s]` | `[--spin:${number}s] [--turn:reverse]`;
 };
 
-export type PlanetPage = "home" | "empty" | "tasks" | "addChild" | "sessions" | "quran";
+export type PlanetPage =
+  | "home"
+  | "empty"
+  | "tasks"
+  | "growth"
+  | "addChild"
+  | "profile"
+  | "parentProfile"
+  | "sessions"
+  | "quran"
+  | "weekly"
+  | "weeklyPending";
 
 // Where the top planet sits in every frame: on desktop about 200px down and 108px past the far edge,
 // on phones 42px down (89px in the frame, which has the phone's 47px status bar above the page) and
@@ -82,10 +96,63 @@ const PLANETS: Record<PlanetPage, Planet[]> = {
     { src: saturnUrl, size: 260, className: DESKTOP_TOP, turn: "[--spin:130s] [--turn:reverse]" },
     { src: blueUrl, size: 150, className: PHONE_TOP, turn: "[--spin:110s]" },
   ],
+  // Section 3, Child Growth. Desktop: green (260px) by Week / Month / Year, 72px past the far edge,
+  // and saturn (340px) by the Manners card, 184px in and 16px below the frame. Phone: lilac by the
+  // child's header (the orange planet lies outside the frame).
+  growth: [
+    {
+      src: greenUrl,
+      size: 260,
+      className: "-end-18 top-50 hidden size-65 lg:block",
+      turn: "[--spin:100s] [--turn:reverse]",
+    },
+    {
+      src: saturnUrl,
+      size: 340,
+      className: "start-46 -bottom-4 hidden size-85 lg:block",
+      turn: "[--spin:130s]",
+    },
+    { src: lilacUrl, size: 150, className: PHONE_TOP, turn: "[--spin:110s]" },
+  ],
   // Section 6, Add Child: coral on desktop (blue lies outside), green on phones (lilac lies outside).
   addChild: [
     { src: coralUrl, size: 260, className: DESKTOP_TOP, turn: "[--spin:120s]" },
     { src: greenUrl, size: 150, className: PHONE_TOP, turn: "[--spin:100s] [--turn:reverse]" },
+  ],
+  // Section 7, Child Profile. Desktop: pink at the top past the far edge (`248:12083`, 260px, the
+  // file's plante3.png) and yellow at the bottom by the sidebar (`248:12084`, 320px: 149px in and
+  // 26px above the frame's bottom edge). The yellow picture is the landing page's, cut to the planet
+  // (268px of the layer's 320px), so it sits that much further in. Phone: rose by the top bar
+  // (`248:12085`, 150px; the green planet lies outside the frame).
+  profile: [
+    { src: pinkUrl, size: 260, className: DESKTOP_TOP, turn: "[--spin:120s] [--turn:reverse]" },
+    {
+      src: yellowUrl,
+      size: 268,
+      className: "start-44 bottom-26 hidden h-41.5 w-67 lg:block",
+      turn: "[--spin:130s]",
+    },
+    { src: roseUrl, size: 150, className: PHONE_TOP, turn: "[--spin:100s]" },
+  ],
+  // Section 8, Parent Profile. Desktop: yellow at the top past the far edge (`894:225582`, 260px; the
+  // landing page's picture is cut to the planet, 218px of the layer's 260px, so it sits that much
+  // further in) and violet at the bottom by the sidebar (`894:225581`, 320px: 147px in and 120px
+  // below the frame). Phone: orange by the top bar (`894:226464`, 150px, the file's planet6.png; the
+  // blue planet lies outside the frame).
+  parentProfile: [
+    {
+      src: yellowUrl,
+      size: 218,
+      className: "-end-22 top-66.5 hidden h-33.75 w-54.5 lg:block",
+      turn: "[--spin:130s]",
+    },
+    {
+      src: violetUrl,
+      size: 320,
+      className: "start-37 -bottom-30 hidden size-80 lg:block",
+      turn: "[--spin:120s] [--turn:reverse]",
+    },
+    { src: orangeUrl, size: 150, className: PHONE_TOP, turn: "[--spin:110s]" },
   ],
   // Section 14, Sessions: violet (320px) on desktop, by the header past the far edge (the yellow
   // planet lies outside); orange (150px) on phones (the blue one lies outside).
@@ -98,10 +165,46 @@ const PLANETS: Record<PlanetPage, Planet[]> = {
     },
     { src: coralUrl, size: 150, className: PHONE_TOP, turn: "[--spin:110s]" },
   ],
-  // Section 5, Quran Progress: saturn on desktop, at the top past the far edge. Its phone frames
-  // were not checked for a planet, so phones have none for now.
+  // Section 5, Quran Progress (checked 15/12): violet on desktop, at the top past the far edge
+  // (`decor/planet · violet`, 260px); lilac on phones by the child's name (`decor/planet · crater`,
+  // 150px; the saturn lies outside the frame). And the grey moon at the bottom by the sidebar
+  // (`decor/planet · moon`, 320×334, its moon.png from the file at 2x): 148px in, 120px of it above
+  // the frame's bottom edge.
   quran: [
+    { src: violetUrl, size: 260, className: DESKTOP_TOP, turn: "[--spin:120s] [--turn:reverse]" },
+    {
+      src: moonUrl,
+      size: 320,
+      className: "start-37 -bottom-53.5 hidden h-83.5 w-80 lg:block",
+      turn: "[--spin:120s]",
+    },
+    { src: lilacUrl, size: 150, className: PHONE_TOP, turn: "[--spin:110s]" },
+  ],
+  // Section 4, Weekly Reports: saturn on desktop (by To) and on phones (by the child's name), at the
+  // top past the far edge.
+  weekly: [
     { src: saturnUrl, size: 260, className: DESKTOP_TOP, turn: "[--spin:130s] [--turn:reverse]" },
+    { src: saturnUrl, size: 150, className: PHONE_TOP, turn: "[--spin:130s] [--turn:reverse]" },
+  ],
+  // Section 10, "States · Weekly report not ready" (a week without a report). Desktop: lilac at the
+  // top past the far edge (`251:16990`, 260px) and orange at the bottom by the sidebar (`251:16991`,
+  // 320px, the file's planet6.png), about 148px in and 140px below the frame. Phone: blue by the
+  // top bar (150px) and rose at the bottom (200px), as on the empty dashboard.
+  weeklyPending: [
+    { src: lilacUrl, size: 260, className: DESKTOP_TOP, turn: "[--spin:110s]" },
+    {
+      src: orangeUrl,
+      size: 320,
+      className: "start-37 -bottom-35 hidden size-80 lg:block",
+      turn: "[--spin:120s] [--turn:reverse]",
+    },
+    { src: blueUrl, size: 150, className: PHONE_TOP, turn: "[--spin:110s]" },
+    {
+      src: roseUrl,
+      size: 200,
+      className: "-start-15 -bottom-13.5 size-50 lg:hidden",
+      turn: "[--spin:100s] [--turn:reverse]",
+    },
   ],
 };
 
@@ -110,9 +213,13 @@ export function planetPageFor(pathname: string): PlanetPage | undefined {
   const path = pathname.replace(/\/$/, "");
   if (path.endsWith("/dashboard")) return "home";
   if (path.endsWith("/dashboard/tasks")) return "tasks";
+  if (path.endsWith("/dashboard/growth")) return "growth";
   if (path.endsWith("/dashboard/add-child")) return "addChild";
+  if (path.endsWith("/dashboard/profile")) return "profile";
+  if (path.endsWith("/dashboard/parent-profile")) return "parentProfile";
   if (path.includes("/dashboard/sessions")) return "sessions";
   if (path.endsWith("/dashboard/quran")) return "quran";
+  if (path.endsWith("/dashboard/weekly")) return "weekly";
   return undefined;
 }
 
@@ -121,11 +228,11 @@ const SPIN =
 
 export function DashboardPlanets({ page }: { page: PlanetPage }) {
   return (
-    // Over the page but under the sticky top bar (z-30).
-    <div aria-hidden="true" className="pointer-events-none absolute inset-0 z-20">
+    // Behind the cards (the page sits above it, at z-10) and under the sticky top bar (z-30).
+    <div aria-hidden="true" className="pointer-events-none absolute inset-0 z-0">
       {PLANETS[page].map((planet) => (
         <img
-          key={planet.src}
+          key={`${planet.src}-${planet.size}`}
           src={planet.src}
           alt=""
           width={planet.size}

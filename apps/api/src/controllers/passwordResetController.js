@@ -15,17 +15,18 @@ import {
 
 const MINUTE_MS = 60 * 1000;
 
-// Staff accounts are not reset by email alone: whoever runs the platform does that (SEC-012)
+// Staff accounts are not reset by email alone: whoever runs the platform does that (SEC-012). Only
+// their first password is set this way, after an admin made the account (adminUserController).
 const RESETTABLE_ROLES = ["parent", "teacher"];
 
 const accountOf = (email) => ({
   email: { $eq: String(email) },
-  role: { $in: RESETTABLE_ROLES },
   status: "active",
+  $and: [{ $or: [{ role: { $in: RESETTABLE_ROLES } }, { invitedAt: { $type: "date" } }] }],
 });
 
 /** Makes and sends a code, when this email has an account that may ask for one now. */
-async function sendResetCode(email) {
+export async function sendResetCode(email) {
   const account = await User.findOne(accountOf(email)).select("_id").lean();
   if (!account) return;
 
@@ -94,18 +95,35 @@ export async function resetPassword(req, res) {
     },
     { $inc: { passwordResetAttempts: 1 } },
     { returnDocument: "after" },
-  ).select("+passwordResetHash");
+  ).select("+passwordResetHash +invitedAt");
   if (!user || !resetCodeMatches(user._id, code, user.passwordResetHash)) return refuse();
 
   const passwordHash = await bcrypt.hash(newPassword, 10);
   const changed = await inTransaction(async (session) => {
-    // Only the code that was checked: a used or replaced one finds nothing
+    const now = new Date();
+    // Only the code that was checked: a used or replaced one finds nothing. The same role too: a
+    // teacher who was just made an admin must not be reset by email.
     const updated = await User.findOneAndUpdate(
-      { _id: user._id, status: "active", passwordResetHash: user.passwordResetHash },
       {
-        $set: { passwordHash, passwordChangedAt: new Date() },
+        _id: user._id,
+        role: user.role,
+        status: "active",
+        passwordResetHash: user.passwordResetHash,
+      },
+      {
+        // For a new staff member the code also proves that the email is theirs
+        $set: {
+          passwordHash,
+          passwordChangedAt: now,
+          ...(user.invitedAt && { emailVerifiedAt: now }),
+        },
         $inc: { tokenVersion: 1 },
-        $unset: { passwordResetHash: "", passwordResetExpiresAt: "", passwordResetAttempts: "" },
+        $unset: {
+          passwordResetHash: "",
+          passwordResetExpiresAt: "",
+          passwordResetAttempts: "",
+          invitedAt: "",
+        },
       },
       { returnDocument: "after", runValidators: true, session },
     );

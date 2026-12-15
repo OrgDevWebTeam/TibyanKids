@@ -64,3 +64,18 @@ export function formatSince(locale: Locale, date: Date, now: Date): string {
   if (days < 365) return format.format(-Math.floor(days / 30), "month");
   return format.format(-Math.floor(days / 365), "year");
 }
+
+const MINUTE_MS = 60 * 1000;
+
+/**
+ * How long ago something happened, to the hour within a day: "now", "5 minutes ago", "2 hours
+ * ago" ("قبل ساعتين"), then as `formatSince`.
+ */
+export function formatAgo(locale: Locale, date: Date, now: Date): string {
+  const format = new Intl.RelativeTimeFormat(intlLocale(locale), { numeric: "auto" });
+  const minutes = Math.max(0, Math.floor((now.getTime() - date.getTime()) / MINUTE_MS));
+  if (minutes < 1) return format.format(0, "second");
+  if (minutes < 60) return format.format(-minutes, "minute");
+  if (minutes < 24 * 60) return format.format(-Math.floor(minutes / 60), "hour");
+  return formatSince(locale, date, now);
+}

@@ -91,7 +91,7 @@ export async function registerParent({ verified = true } = {}) {
   };
 }
 
-/** Staff accounts cannot be created through the API yet, so tests create them directly. */
+/** A staff account that is ready to use, without the emailed code for its first password. */
 export async function makeStaff(role) {
   const { default: User } = await import("../../src/Models/User.js");
   const { signToken } = await import("../../src/utils/token.js");
