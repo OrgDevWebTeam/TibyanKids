@@ -78,8 +78,15 @@ function silentWav(seconds: number): Buffer {
  * API, the session moves on after the third wrong, unsure or unclear try and sends the ayah to the
  * teacher.
  */
-async function mockFamily(page: Page, { unclear = false, unsure = false } = {}) {
+async function mockFamily(page: Page, { unclear = false, unsure = false, qalqala = false } = {}) {
   const decision = unsure ? "uncertain" : "error";
+  // The advanced level (policy v2): a sure missing qalqala on word 3
+  const findings = qalqala
+    ? [{ code: "ERR_TAJ_QALQALA_OMIT", wordIndex: 3, confidence: 0.97 }]
+    : [
+        { code: "word_wrong", wordIndex: 4, confidence: 0.9 },
+        { code: "word_wrong", wordIndex: 2, confidence: 0.9 },
+      ];
   const audio = silentWav(3);
   let wrongTries = 0;
   const unclearTries: { ayah: number }[] = [];
@@ -125,13 +132,7 @@ async function mockFamily(page: Page, { unclear = false, unsure = false } = {}) 
           status: "success",
           attempt: {
             _id: "a00000000000000000000001",
-            result: {
-              decision,
-              findings: [
-                { code: "word_wrong", wordIndex: 4, confidence: 0.9 },
-                { code: "word_wrong", wordIndex: 2, confidence: 0.9 },
-              ],
-            },
+            result: { decision, findings },
           },
         },
       });
@@ -313,6 +314,20 @@ test("asks for the ayah again when the checker is not sure, without marking any 
   await page.getByRole("button", { name: "Stop" }).click();
   await expect(page.getByText("That's okay!", { exact: true })).toBeVisible();
   await expect(page.getByRole("button", { name: "Next ayah" })).toBeVisible();
+});
+
+test("reminds the child of the qalqala on the word that missed it", async ({ page }) => {
+  test.slow();
+  await mockFamily(page, { qalqala: true });
+  await prepareDevice(page, true);
+  await openQuranPlanet(page);
+  await expect(page.getByText("Your turn!", { exact: true })).toBeVisible({ timeout: PET_TALKS });
+
+  await page.getByRole("button", { name: "Record the Ayah" }).click();
+  await page.getByRole("button", { name: "Stop" }).click();
+  await expect(page.getByText("Almost there!", { exact: true })).toBeVisible();
+  await expect(page.getByText(/little bounce, called qalqala/)).toBeVisible();
+  await expect(page.locator(".qp-practise")).toHaveCount(1);
 });
 
 test("moves on after the third unclear recording, and says before it that it is the last", async ({
