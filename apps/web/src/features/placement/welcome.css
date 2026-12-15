@@ -3,9 +3,8 @@
  * ring (color/glass/border, white at 16%) and the five planets on it, each the
  * "CW/Planet group art" scaled so its planet image is 75.6px on phones, 106.4px on tablets and
  * 134.4px on desktops (of the 240px art). The box and the ring's centre are the frames' (the
- * "Orbit" frame on phones). In the tablet and phone frames the planets sit 16 to 20px before the
- * ring's centre; here they ride on the ring, as they turn along it. The ring and the planets never
- * mirror in Arabic.
+ * "Orbit" frame on phones). The planets ride on the ring. The ring and the planets never mirror in
+ * Arabic.
  */
 .cw-orbit {
   --r: 113.85px;

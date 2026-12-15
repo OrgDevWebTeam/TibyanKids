@@ -7,7 +7,7 @@ import { test, expect, type Page } from "@playwright/test";
 const LAYLA = "c00000000000000000000001";
 
 /** Layla's family, with a Quran mission today and the placement test state given. */
-async function mockFamily(page: Page, quranPlaced: boolean) {
+async function mockFamily(page: Page, quranPlaced: boolean, levelConfirmed = false) {
   const calls = { placementStarted: 0, sessionStarted: 0 };
   let placed = quranPlaced;
   const session = {
@@ -83,6 +83,10 @@ async function mockFamily(page: Page, quranPlaced: boolean) {
     }
     if (path === `${base}/placement` && request.method() === "POST") {
       calls.placementStarted += 1;
+      if (levelConfirmed) {
+        const message = "Quran level changes require teacher confirmation";
+        return route.fulfill({ status: 409, json: { message } });
+      }
       const prompt = { en: "Pick a word", ar: "اختر كلمة" };
       return ok({
         placement: {
@@ -160,6 +164,15 @@ test.describe("Placement test per subject", () => {
     await expect(page).toHaveURL(/\/en\/quran$/);
     await expect(page.getByRole("button", { name: "I understand" })).toBeVisible();
     expect(calls.placementStarted).toBe(0);
+  });
+
+  test("a Quran level the teacher confirmed needs no test", async ({ page }) => {
+    const calls = await mockFamily(page, false, true);
+    await openMissions(page);
+    await page.getByRole("button", { name: "Start: Quran task" }).click();
+    await expect(page).toHaveURL(/\/en\/quran$/);
+    await expect(page.getByRole("button", { name: "I understand" })).toBeVisible();
+    expect(calls.placementStarted).toBe(1);
   });
 
   test("the placement page without a chosen subject opens the day", async ({ page }) => {

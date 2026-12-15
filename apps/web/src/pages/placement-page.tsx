@@ -62,9 +62,16 @@ export async function loader({ params }: LoaderFunctionArgs): Promise<PlacementD
     clearPlacement();
     return redirect(`/${params.locale}/${chosen.then}`);
   }
+  const placement = await startPlacement(session.token, child.id, chosen.track);
+  // 409: the subject needs no test any more (the teacher confirmed the Quran level, or it was
+  // placed on another device), so the child goes on to it rather than to an error.
+  if (!placement.ok && placement.error.status === 409) {
+    clearPlacement();
+    return redirect(`/${params.locale}/${chosen.then}`);
+  }
   return {
     childId: child.id,
-    placement: await startPlacement(session.token, child.id, chosen.track),
+    placement,
     welcome: tracks.data.every((item) => item.status !== "completed"),
   };
 }
