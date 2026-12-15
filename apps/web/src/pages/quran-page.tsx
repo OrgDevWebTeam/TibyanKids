@@ -890,7 +890,7 @@ function Waveform() {
   );
 }
 
-/** 1: the AI notice, word for word (SECURITY-GATES, manual check C), over a dark scrim. */
+/** 1: the AI notice, word for word, in the page's language, over a dark scrim. */
 function AiNotice({ onAccept }: { onAccept: () => void }) {
   const { dict, locale } = useI18n();
   const t = dict.quran;
@@ -898,17 +898,6 @@ function AiNotice({ onAccept }: { onAccept: () => void }) {
   const button = useRef<HTMLButtonElement>(null);
 
   useEffect(() => button.current?.focus(), []);
-
-  const arabic = (
-    <p lang="ar" dir="rtl" className="text-start leading-7 font-medium">
-      {AI_NOTICE.ar}
-    </p>
-  );
-  const english = (
-    <p lang="en" dir="ltr" className="text-start text-sm leading-[22px] font-medium text-[#a99bdb]">
-      {AI_NOTICE.en}
-    </p>
-  );
 
   return (
     <div className="fixed inset-0 z-10 grid place-items-center bg-[rgb(5_3_19/0.8)] p-4">
@@ -925,17 +914,7 @@ function AiNotice({ onAccept }: { onAccept: () => void }) {
           <InfoIcon className="size-6" />
           {t.noticeTitle}
         </h2>
-        {locale === "ar" ? (
-          <>
-            {arabic}
-            {english}
-          </>
-        ) : (
-          <>
-            {english}
-            {arabic}
-          </>
-        )}
+        <p className="text-start leading-7 font-medium">{AI_NOTICE[locale]}</p>
         <button
           ref={button}
           type="button"

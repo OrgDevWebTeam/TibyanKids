@@ -194,6 +194,10 @@ test.describe("Quran planet", () => {
 
     // The pet welcomes Layla by her name first
     await expect(page.getByText("Welcome, Layla!", { exact: true })).toBeVisible();
+    // The notice is in the page's language only
+    const notice = page.getByRole("dialog");
+    await expect(notice).toContainText("This Quranic Teacher is an artificial-intelligence model");
+    await expect(notice).not.toContainText("هذا المعلّم القرآني");
     await page.getByRole("button", { name: "I understand" }).click();
     await expect(page.getByText("Recitation: Sheikh Mahmoud Khalil Al-Husary")).toBeVisible();
 
