@@ -9,7 +9,7 @@ import { logIn } from "@/lib/session/account";
 export const GATE_TRIES = 5;
 export const GATE_LOCK_MS = 60_000;
 
-const STORAGE_KEY = "tibyan.parent-gate.v1";
+const STORAGE_NAME = "tibyan.parent-gate.v1";
 
 /** Wrong passwords so far, and until when the gate is locked (0: it is open). */
 export type GateState = { wrong: number; lockedUntil: number };
@@ -40,7 +40,7 @@ export function lockTime(ms: number): string {
 
 export function readGate(now: number): GateState {
   try {
-    const saved: unknown = JSON.parse(sessionStorage.getItem(STORAGE_KEY) ?? "null");
+    const saved: unknown = JSON.parse(sessionStorage.getItem(STORAGE_NAME) ?? "null");
     const { wrong, lockedUntil } = (saved ?? OPEN) as GateState;
     if (Number.isInteger(wrong) && Number.isFinite(lockedUntil)) {
       return gateAt({ wrong, lockedUntil }, now);
@@ -53,7 +53,7 @@ export function readGate(now: number): GateState {
 
 export function saveGate(state: GateState) {
   try {
-    sessionStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+    sessionStorage.setItem(STORAGE_NAME, JSON.stringify(state));
   } catch {
     // Storage blocked: the API's own limit still holds.
   }

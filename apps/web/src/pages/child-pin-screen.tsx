@@ -39,8 +39,10 @@ const ROWS: PinKey[][] = [
   ["7", "8", "9"],
 ];
 
-/** How long Success shows before the child's world opens. */
-const SUCCESS_MS = 1200;
+/** Success shows for one whole lap of the rocket (cw-pin-orbit, 3.6s), then the child's world opens. */
+const SUCCESS_MS = 3600;
+/** With reduced motion the rocket stands still, so there is no lap to wait for. */
+const SUCCESS_STILL_MS = 1200;
 
 type Problem = Exclude<Status, "typing" | "checking" | "success">;
 
@@ -82,12 +84,24 @@ export function ChildPinScreen({ child, onAccepted }: ChildPinScreenProps) {
     const result = await verifyChildPin(session.token, child.id, pin);
     if (result === "accepted") {
       setStatus("success");
-      window.setTimeout(onAccepted, SUCCESS_MS);
       return;
     }
     setStatus(result);
     if (result === "wrong-pin") setShake((count) => count + 1);
   }
+
+  // Not while the parent gate is open, and not after the page is left.
+  const acceptedRef = useRef(onAccepted);
+  acceptedRef.current = onAccepted;
+  useEffect(() => {
+    if (status !== "success" || gate) return;
+    const still = matchMedia("(prefers-reduced-motion: reduce)").matches;
+    const timer = window.setTimeout(
+      () => acceptedRef.current(),
+      still ? SUCCESS_STILL_MS : SUCCESS_MS,
+    );
+    return () => window.clearTimeout(timer);
+  }, [status, gate]);
 
   function press(key: PinKey) {
     if (blocked) return;
