@@ -1,0 +1,113 @@
+import { useCallback, useEffect, useRef } from "react";
+import { type Locale } from "@/i18n/config";
+import LINES from "./pet-lines.json";
+import { type SessionScreen } from "./session-state";
+
+// The pet's voice on the Quran planet (stage 3 of the voiced loop). Each line of pet-lines.json is
+// said in English, or in Arabic to a boy or to a girl, and its bubble shows the same words without
+// the vowel marks. The clips (<version>-<key>.mp3, made by services/ai/scripts/make_pet_voice.py)
+// are not in the repository (the public repo keeps no audio), so a clip that is missing is skipped:
+// the bubble alone says it. The pet is quiet while the recitation plays and while the child records.
+
+export type VoiceVersion = "en" | "ar-m" | "ar-f";
+type Line = { key: string; en: string; ar_m: string; ar_f: string };
+
+const BY_KEY = new Map<string, Line>(LINES.lines.map((line) => [line.key, line]));
+
+const CLIPS = import.meta.glob<string>("../../assets/quran-voice/*.mp3", {
+  eager: true,
+  query: "?url",
+  import: "default",
+});
+
+/** Which version the child hears: English, or Arabic for a boy or a girl (a boy's without one). */
+export function voiceVersion(locale: Locale, gender: "male" | "female" | undefined): VoiceVersion {
+  if (locale === "en") return "en";
+  return gender === "female" ? "ar-f" : "ar-m";
+}
+
+/** The words of a line in this version, without the vowel marks the voice model needs. */
+export function lineText(version: VoiceVersion, key: string): string {
+  const line = BY_KEY.get(key);
+  if (!line) return "";
+  const text = version === "en" ? line.en : version === "ar-f" ? line.ar_f : line.ar_m;
+  return text.replace(/[ً-ْٰ]/g, "");
+}
+
+/** A bubble's title and body: the first sentence, and the rest. */
+export function bubbleParts(text: string): { title: string; body?: string } {
+  const end = text.search(/[.!?؟…»”](\s|$)/);
+  if (end < 0 || end + 1 >= text.length) return { title: text };
+  return { title: text.slice(0, end + 1), body: text.slice(end + 2) };
+}
+
+/** What the pet says when a screen opens. */
+export function linesFor(screen: SessionScreen, failed: boolean): string[] {
+  switch (screen) {
+    case "notice":
+      return ["notice-intro", "notice-text", "notice-done"];
+    case "ayah":
+      return [failed ? "send-failed" : "your-turn"];
+    case "incorrect":
+      return ["incorrect-before", "incorrect-after"];
+    case "ended":
+      return ["finished"];
+    case "recording":
+      return [];
+    default:
+      return [screen];
+  }
+}
+
+/**
+ * Says lines one after the other. `then` runs once they are said, also when the voice is muted or a
+ * clip is missing or blocked, so whatever follows (the word to practise) never waits on the voice.
+ */
+export function usePetVoice(version: VoiceVersion, muted: boolean) {
+  const playing = useRef<HTMLAudioElement | null>(null);
+  // Read when a line starts, so muting does not make a new say() (and say the screen again).
+  const quiet = useRef(muted);
+  quiet.current = muted;
+  // Each new say() or hush() moves this on, so the lines of an older one stop following.
+  const turn = useRef(0);
+
+  const hush = useCallback(() => {
+    turn.current += 1;
+    playing.current?.pause();
+    playing.current = null;
+  }, []);
+
+  const say = useCallback(
+    (keys: string[], then?: () => void) => {
+      hush();
+      const mine = turn.current;
+      const sayFrom = (index: number) => {
+        if (mine !== turn.current) return;
+        if (index >= keys.length) {
+          then?.();
+          return;
+        }
+        const clip = quiet.current
+          ? undefined
+          : CLIPS[`../../assets/quran-voice/${version}-${keys[index]}.mp3`];
+        if (!clip) {
+          sayFrom(index + 1);
+          return;
+        }
+        const audio = new Audio(clip);
+        playing.current = audio;
+        audio.onended = () => sayFrom(index + 1);
+        audio.onerror = () => sayFrom(index + 1);
+        // Blocked (no tap on this page yet): the bubble carries the line.
+        audio.play().catch(() => sayFrom(index + 1));
+      };
+      sayFrom(0);
+    },
+    [version, hush],
+  );
+
+  // Leaving the planet stops the voice.
+  useEffect(() => hush, [hush]);
+
+  return { say, hush };
+}

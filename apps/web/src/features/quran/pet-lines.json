@@ -1,0 +1,145 @@
+{
+  "_about": "The Quran planet pet's spoken lines (stage 3). en for every child; ar_m and ar_f by the child's gender. The Arabic is fully vowelled for the voice model; the app shows it without the marks. notice-text is the licensor's AI notice, word for word (docs/SECURITY-GATES.md). Made into clips by services/ai/scripts/make_pet_voice.py; the chosen takes go in apps/web/src/assets/quran-voice/ (not in git). Lines with \"spoken\": false are shown only: the pet is quiet while the recitation plays or the child records.",
+  "lines": [
+    {
+      "key": "welcome-1",
+      "en": "Let's recite Surah Al-Fatiha together!",
+      "ar_m": "هَيَّا نَقْرَأُ سُورَةَ الفَاتِحَةِ مَعًا!",
+      "ar_f": "هَيَّا نَقْرَأُ سُورَةَ الفَاتِحَةِ مَعًا!"
+    },
+    {
+      "key": "welcome-108",
+      "en": "Let's recite Surah Al-Kawthar together!",
+      "ar_m": "هَيَّا نَقْرَأُ سُورَةَ الكَوْثَرِ مَعًا!",
+      "ar_f": "هَيَّا نَقْرَأُ سُورَةَ الكَوْثَرِ مَعًا!"
+    },
+    {
+      "key": "welcome-112",
+      "en": "Let's recite Surah Al-Ikhlas together!",
+      "ar_m": "هَيَّا نَقْرَأُ سُورَةَ الإِخْلَاصِ مَعًا!",
+      "ar_f": "هَيَّا نَقْرَأُ سُورَةَ الإِخْلَاصِ مَعًا!"
+    },
+    {
+      "key": "welcome-113",
+      "en": "Let's recite Surah Al-Falaq together!",
+      "ar_m": "هَيَّا نَقْرَأُ سُورَةَ الفَلَقِ مَعًا!",
+      "ar_f": "هَيَّا نَقْرَأُ سُورَةَ الفَلَقِ مَعًا!"
+    },
+    {
+      "key": "welcome-114",
+      "en": "Let's recite Surah An-Nas together!",
+      "ar_m": "هَيَّا نَقْرَأُ سُورَةَ النَّاسِ مَعًا!",
+      "ar_f": "هَيَّا نَقْرَأُ سُورَةَ النَّاسِ مَعًا!"
+    },
+    {
+      "key": "notice-intro",
+      "en": "Before we start, listen to this note with a parent.",
+      "ar_m": "قَبْلَ أَنْ نَبْدَأَ، اسْتَمِعْ إِلَى هَذَا التَّنْبِيهِ مَعَ أَحَدِ وَالِدَيْكَ.",
+      "ar_f": "قَبْلَ أَنْ نَبْدَأَ، اسْتَمِعِي إِلَى هَذَا التَّنْبِيهِ مَعَ أَحَدِ وَالِدَيْكِ."
+    },
+    {
+      "key": "notice-text",
+      "en": "This Quranic Teacher is an artificial-intelligence model that may make mistakes. It is intended for assistance only and must not be relied upon. It is not a replacement for a proficient, authorized teacher, because the Quran is only received through oral transmission (mushafahah).",
+      "ar_m": "هَذَا المُعَلِّمُ القُرْآنِيُّ نَمُوذَجُ ذَكَاءٍ اصْطِنَاعِيٍّ قَدْ يُخْطِئُ؛ فَهُوَ لِلْإِعَانَةِ فَقَطْ وَلَا يُعْتَمَدُ عَلَيْهِ، وَلَيْسَ بَدِيلًا عَنْ مُعَلِّمٍ مُتْقِنٍ مُجَازٍ؛ لِأَنَّ القُرْآنَ لَا يُؤْخَذُ إِلَّا بِالمُشَافَهَةِ.",
+      "ar_f": "هَذَا المُعَلِّمُ القُرْآنِيُّ نَمُوذَجُ ذَكَاءٍ اصْطِنَاعِيٍّ قَدْ يُخْطِئُ؛ فَهُوَ لِلْإِعَانَةِ فَقَطْ وَلَا يُعْتَمَدُ عَلَيْهِ، وَلَيْسَ بَدِيلًا عَنْ مُعَلِّمٍ مُتْقِنٍ مُجَازٍ؛ لِأَنَّ القُرْآنَ لَا يُؤْخَذُ إِلَّا بِالمُشَافَهَةِ."
+    },
+    {
+      "key": "notice-done",
+      "en": "Then tap “I understand”.",
+      "ar_m": "ثُمَّ اضْغَطْ عَلَى زِرِّ «فَهِمْتُ».",
+      "ar_f": "ثُمَّ اضْغَطِي عَلَى زِرِّ «فَهِمْتُ»."
+    },
+    {
+      "key": "listen-first",
+      "en": "First, listen to the ayah. Tap the listen button.",
+      "ar_m": "أَوَّلًا، اسْتَمِعْ إِلَى الآيَةِ. اضْغَطْ عَلَى زِرِّ الاسْتِمَاعِ.",
+      "ar_f": "أَوَّلًا، اسْتَمِعِي إِلَى الآيَةِ. اضْغَطِي عَلَى زِرِّ الاسْتِمَاعِ."
+    },
+    {
+      "key": "your-turn",
+      "en": "Your turn! Tap the microphone, recite the ayah, then tap stop.",
+      "ar_m": "دَوْرُكَ الآنَ! اضْغَطْ عَلَى المِيكْرُوفُونِ، وَاقْرَأِ الآيَةَ، ثُمَّ اضْغَطْ عَلَى زِرِّ الإِيقَافِ.",
+      "ar_f": "دَوْرُكِ الآنَ! اضْغَطِي عَلَى المِيكْرُوفُونِ، وَاقْرَئِي الآيَةَ، ثُمَّ اضْغَطِي عَلَى زِرِّ الإِيقَافِ."
+    },
+    {
+      "key": "mic-off",
+      "en": "Ask a parent to turn on the microphone.",
+      "ar_m": "اطْلُبْ مِنْ أَحَدِ وَالِدَيْكَ تَشْغِيلَ المِيكْرُوفُونِ.",
+      "ar_f": "اطْلُبِي مِنْ أَحَدِ وَالِدَيْكِ تَشْغِيلَ المِيكْرُوفُونِ."
+    },
+    {
+      "key": "checking",
+      "en": "One moment, we're checking your recitation…",
+      "ar_m": "لَحْظَةً، نَتَحَقَّقُ مِنْ تِلَاوَتِكَ…",
+      "ar_f": "لَحْظَةً، نَتَحَقَّقُ مِنْ تِلَاوَتِكِ…"
+    },
+    {
+      "key": "correct",
+      "en": "Masha'Allah! That sounded right. Tap “Next ayah”.",
+      "ar_m": "مَا شَاءَ اللهُ! تِلَاوَتُكَ تَبْدُو صَحِيحَةً. اضْغَطْ عَلَى «الآيَةِ التَّالِيَةِ».",
+      "ar_f": "مَا شَاءَ اللهُ! تِلَاوَتُكِ تَبْدُو صَحِيحَةً. اضْغَطِي عَلَى «الآيَةِ التَّالِيَةِ»."
+    },
+    {
+      "key": "incorrect-before",
+      "en": "Almost there! Listen to the yellow word.",
+      "ar_m": "اقْتَرَبْتَ! اسْتَمِعْ إِلَى الكَلِمَةِ الصَّفْرَاءِ.",
+      "ar_f": "اقْتَرَبْتِ! اسْتَمِعِي إِلَى الكَلِمَةِ الصَّفْرَاءِ."
+    },
+    {
+      "key": "incorrect-after",
+      "en": "Now tap the microphone and try again.",
+      "ar_m": "الآنَ اضْغَطْ عَلَى المِيكْرُوفُونِ، وَحَاوِلْ مَرَّةً أُخْرَى.",
+      "ar_f": "الآنَ اضْغَطِي عَلَى المِيكْرُوفُونِ، وَحَاوِلِي مَرَّةً أُخْرَى."
+    },
+    {
+      "key": "record-again",
+      "en": "We couldn't hear a clear voice. Let's move closer to the microphone and record again, calmly. Tap the microphone.",
+      "ar_m": "لَمْ يَصِلْنَا صَوْتٌ وَاضِحٌ. لِنَقْتَرِبْ مِنَ المِيكْرُوفُونِ وَنُسَجِّلْ مَرَّةً أُخْرَى بِهُدُوءٍ. اضْغَطْ عَلَى المِيكْرُوفُونِ.",
+      "ar_f": "لَمْ يَصِلْنَا صَوْتٌ وَاضِحٌ. لِنَقْتَرِبْ مِنَ المِيكْرُوفُونِ وَنُسَجِّلْ مَرَّةً أُخْرَى بِهُدُوءٍ. اضْغَطِي عَلَى المِيكْرُوفُونِ."
+    },
+    {
+      "key": "not-sure",
+      "en": "Blessed effort! Your teacher will listen to your recitation. Tap “Next ayah”.",
+      "ar_m": "جُهْدٌ مُبَارَكٌ! سَيَسْتَمِعُ مُعَلِّمُكَ إِلَى تِلَاوَتِكَ. اضْغَطْ عَلَى «الآيَةِ التَّالِيَةِ».",
+      "ar_f": "جُهْدٌ مُبَارَكٌ! سَيَسْتَمِعُ مُعَلِّمُكِ إِلَى تِلَاوَتِكِ. اضْغَطِي عَلَى «الآيَةِ التَّالِيَةِ»."
+    },
+    {
+      "key": "moved-on",
+      "en": "That's okay! Your teacher will help us with this ayah. Let's move on: tap “Next ayah”.",
+      "ar_m": "لَا بَأْسَ! سَيُسَاعِدُنَا مُعَلِّمُكَ فِي هَذِهِ الآيَةِ. هَيَّا نَنْتَقِلُ، اضْغَطْ عَلَى «الآيَةِ التَّالِيَةِ».",
+      "ar_f": "لَا بَأْسَ! سَيُسَاعِدُنَا مُعَلِّمُكِ فِي هَذِهِ الآيَةِ. هَيَّا نَنْتَقِلُ، اضْغَطِي عَلَى «الآيَةِ التَّالِيَةِ»."
+    },
+    {
+      "key": "one-minute",
+      "en": "One minute left. Finish this ayah, you can do it!",
+      "ar_m": "بَقِيَتْ دَقِيقَةٌ وَاحِدَةٌ. أَكْمِلْ هَذِهِ الآيَةَ، تَسْتَطِيعُ!",
+      "ar_f": "بَقِيَتْ دَقِيقَةٌ وَاحِدَةٌ. أَكْمِلِي هَذِهِ الآيَةَ، تَسْتَطِيعِينَ!"
+    },
+    {
+      "key": "send-failed",
+      "en": "We couldn't send your recording. Tap the microphone and try again.",
+      "ar_m": "لَمْ نَسْتَطِعْ إِرْسَالَ تَسْجِيلِكَ. اضْغَطْ عَلَى المِيكْرُوفُونِ، وَحَاوِلْ مَرَّةً أُخْرَى.",
+      "ar_f": "لَمْ نَسْتَطِعْ إِرْسَالَ تَسْجِيلِكِ. اضْغَطِي عَلَى المِيكْرُوفُونِ، وَحَاوِلِي مَرَّةً أُخْرَى."
+    },
+    {
+      "key": "finished",
+      "en": "Well done! You finished today's recitation.",
+      "ar_m": "أَحْسَنْتَ! أَنْهَيْتَ تِلَاوَةَ اليَوْمِ.",
+      "ar_f": "أَحْسَنْتِ! أَنْهَيْتِ تِلَاوَةَ اليَوْمِ."
+    },
+    {
+      "key": "listening",
+      "spoken": false,
+      "en": "Listen carefully…",
+      "ar_m": "اسْتَمِعْ جَيِّدًا…",
+      "ar_f": "اسْتَمِعِي جَيِّدًا…"
+    },
+    {
+      "key": "recording",
+      "spoken": false,
+      "en": "I’m listening… recite at your own pace",
+      "ar_m": "أَنَا أَسْتَمِعُ… اقْرَأْ عَلَى مَهْلِكَ",
+      "ar_f": "أَنَا أَسْتَمِعُ… اقْرَئِي عَلَى مَهْلِكِ"
+    }
+  ]
+}

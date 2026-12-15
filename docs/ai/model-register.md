@@ -1,8 +1,9 @@
 # AI model and data licence register (OPS-009)
 
 - Owners: Ismail (AI 2) + Qussai (AI 1). Approves licences: Mohammad.
-- Version: v1.4, 2026-12-15 (the reference recitation's licence is confirmed: it plays to
-  families, credited under the ayah). v1.3 was 2026-12-08 (decision policy v1, AI-05). v1.2 was
+- Version: v1.5, 2026-12-15 (Chatterbox Multilingual makes the pet's voice clips). v1.4 was
+  2026-12-15 (the reference recitation's licence is confirmed: it plays to families, credited under
+  the ayah). v1.3 was 2026-12-08 (decision policy v1, AI-05). v1.2 was
   2026-12-01 (the words-stage endpoint uses the pinned revision). v1.1 was 2026-11-23 (the Arabic
   words stage, ADR-0010).
 - Requirement: OPS-009 "Register of every open-source model and its licence". Also AP-06 (no
@@ -16,12 +17,13 @@ this file in the same pull request.**
 
 ## 1. Models
 
-| Model                                                                                         | Revision (pinned)                             | Licence          | Built from                                                                         | Used for                                       |
-| --------------------------------------------------------------------------------------------- | --------------------------------------------- | ---------------- | ---------------------------------------------------------------------------------- | ---------------------------------------------- |
-| [`obadx/muaalem-model-v3_2`](https://huggingface.co/obadx/muaalem-model-v3_2)                 | `01a1ef9fbe40d144ef845101e89ff924aed3fef5`    | MIT              | `facebook/w2v-bert-2.0` (MIT), trained on `obadx/muaalem-annotated-v3` (MIT)       | Pronunciation and tajweed errors; word timings |
-| [`tarteel-ai/whisper-base-ar-quran`](https://huggingface.co/tarteel-ai/whisper-base-ar-quran) | `5c3c53fdf9272c4f6ee0bee09a1e5a4a615ee25c`    | Apache-2.0       | `openai/whisper-base` (Apache-2.0 on its model card)                               | Word-level transcript (memorization errors)    |
-| Silero VAD (bundled in the `silero-vad` package)                                              | package 6.2.3                                 | MIT              | —                                                                                  | Speech vs silence in the quality gate          |
-| [`Systran/faster-whisper-large-v3`](https://huggingface.co/Systran/faster-whisper-large-v3)   | `edaa852ec7e145841d8ffdb056a99866b5f0a478` 🔶 | MIT (model card) | `openai/whisper-large-v3` (Apache-2.0 on its model card), converted to CTranslate2 | Arabic words stage (FR-ARB-002, ADR-0010)      |
+| Model                                                                                                                  | Revision (pinned)                                                               | Licence                      | Built from                                                                         | Used for                                                                                                                                               |
+| ---------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------- | ---------------------------- | ---------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| [`obadx/muaalem-model-v3_2`](https://huggingface.co/obadx/muaalem-model-v3_2)                                          | `01a1ef9fbe40d144ef845101e89ff924aed3fef5`                                      | MIT                          | `facebook/w2v-bert-2.0` (MIT), trained on `obadx/muaalem-annotated-v3` (MIT)       | Pronunciation and tajweed errors; word timings                                                                                                         |
+| [`tarteel-ai/whisper-base-ar-quran`](https://huggingface.co/tarteel-ai/whisper-base-ar-quran)                          | `5c3c53fdf9272c4f6ee0bee09a1e5a4a615ee25c`                                      | Apache-2.0                   | `openai/whisper-base` (Apache-2.0 on its model card)                               | Word-level transcript (memorization errors)                                                                                                            |
+| Silero VAD (bundled in the `silero-vad` package)                                                                       | package 6.2.3                                                                   | MIT                          | —                                                                                  | Speech vs silence in the quality gate                                                                                                                  |
+| [`Systran/faster-whisper-large-v3`](https://huggingface.co/Systran/faster-whisper-large-v3)                            | `edaa852ec7e145841d8ffdb056a99866b5f0a478` 🔶                                   | MIT (model card)             | `openai/whisper-large-v3` (Apache-2.0 on its model card), converted to CTranslate2 | Arabic words stage (FR-ARB-002, ADR-0010)                                                                                                              |
+| [`ResembleAI/chatterbox`](https://huggingface.co/ResembleAI/chatterbox) (multilingual), package `chatterbox-tts` 0.1.7 | `5bb1f6ee58e50c3b8d408bc82a6d3740c2db6e18` (used; the package takes the latest) | MIT (package and model card) | Resemble AI                                                                        | The pet's voice clips on the Quran planet, made once offline (`scripts/make_pet_voice.py`); its built-in voice, no copied voice. Never says Quran text |
 
 The revisions are pinned in the adapters (`MUAALEM_REVISION`, `WHISPER_QURAN_REVISION`,
 `ARABIC_WORDS_REVISION`) and sent in `modelVersion` with every result (OPS-008). The faster-whisper
@@ -168,4 +170,5 @@ The licences above put these duties on the product, not only on the AI service:
 | 2026-11-23 | The Arabic words stage (ADR-0010): `faster-whisper-large-v3`, its libraries, and the NVIDIA runtime libraries (open for Mohammad) | Qussai          |
 | 2026-11-23 | torch moved to the CUDA 12.6 build; the separate `nvidia-*-cu12` packages are no longer installed                                 | Qussai          |
 | 2026-12-08 | Decision policy v1 (AI-05, ADR-0011): muaalem's sure pronunciation findings send an accepted ayah to the teacher                  | Qussai          |
+| 2026-12-15 | Chatterbox Multilingual for the pet's voice clips, made offline; not in the AI service                                            | Qussai          |
 | 2026-12-15 | The reference recitation's licence is confirmed (2026-12-14): it plays to families, and the reciter is credited under the ayah    | Qussai          |

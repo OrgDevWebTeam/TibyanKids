@@ -164,14 +164,14 @@ test.describe("Quran planet", () => {
 
     await page.getByRole("button", { name: "I understand" }).click();
     await expect(page.getByText("Recitation: Sheikh Mahmoud Khalil Al-Husary")).toBeVisible();
-    await expect(page.getByText("First, listen to the ayah")).toBeVisible();
+    await expect(page.getByText("First, listen to the ayah.")).toBeVisible();
 
     // The recitation plays: the words light up one after the other, then the child's turn comes.
     await page.getByRole("button", { name: "Listen to the Ayah" }).click();
     const lit = page.locator(".qp-ayah .is-lit");
     await expect(lit).toHaveText(WORDS[0].text);
     await expect(lit).toHaveText(WORDS[2].text, { timeout: 5000 });
-    await expect(page.getByText("Your turn! Tap the mic and recite")).toBeVisible({
+    await expect(page.getByText("Your turn!", { exact: true })).toBeVisible({
       timeout: 5000,
     });
     await expect(lit).toHaveCount(0);
@@ -180,7 +180,7 @@ test.describe("Quran planet", () => {
     await page.getByRole("button", { name: "Record the Ayah" }).click();
     await expect(page.getByText("I’m listening… recite at your own pace")).toBeVisible();
     await page.getByRole("button", { name: "Stop" }).click();
-    await expect(page.getByText("Almost there! Let’s fix one word")).toBeVisible();
+    await expect(page.getByText("Almost there!", { exact: true })).toBeVisible();
     const word = page.getByRole("button", { name: `Hear the word ${WORDS[1].text}` });
     await expect(word).toHaveClass(/is-lit/);
     // It stops at the word's end.
@@ -201,22 +201,22 @@ test.describe("Quran planet", () => {
     await openQuranPlanet(page);
     await page.getByRole("button", { name: "I understand" }).click();
     await page.getByRole("button", { name: "Listen to the Ayah" }).click();
-    await expect(page.getByText("Your turn! Tap the mic and recite")).toBeVisible({
+    await expect(page.getByText("Your turn!", { exact: true })).toBeVisible({
       timeout: 5000,
     });
 
     for (let i = 0; i < 2; i += 1) {
       await page.getByRole("button", { name: "Record the Ayah" }).click();
       await page.getByRole("button", { name: "Stop" }).click();
-      await expect(page.getByText("Almost there! Let’s fix one word")).toBeVisible();
+      await expect(page.getByText("Almost there!", { exact: true })).toBeVisible();
       await expect(page.getByRole("button", { name: "Next ayah" })).toHaveCount(0);
     }
     await page.getByRole("button", { name: "Record the Ayah" }).click();
     await page.getByRole("button", { name: "Stop" }).click();
+    await expect(page.getByText("That's okay!", { exact: true })).toBeVisible();
     await expect(
-      page.getByText("That’s okay! Your teacher will help us with this ayah"),
+      page.getByText("Your teacher will help us with this ayah. Let's move on: tap “Next ayah”."),
     ).toBeVisible();
-    await expect(page.getByText("Let’s move on to the next ayah.")).toBeVisible();
     await expect(page.getByRole("button", { name: "Next ayah" })).toBeVisible();
     await expect(page.locator(".qp-practise")).toHaveCount(0);
   });
