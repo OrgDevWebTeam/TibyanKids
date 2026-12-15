@@ -2,6 +2,7 @@ import { Button, TextField } from "@tibyan/ui";
 import { type FormEvent, type ReactNode, useEffect, useId, useRef, useState } from "react";
 import { CheckIcon } from "@/features/dashboard/dashboard-icons";
 import { FOCUS_RING } from "@/features/dashboard/parent-frame";
+import { fill } from "@/features/sessions/session-format";
 import {
   type ExperienceDraft,
   type Problem,
@@ -13,6 +14,7 @@ import {
   isClean,
   toExperience,
   toQualification,
+  toggleSubject,
 } from "@/features/teacher/profile-edit";
 import { useI18n } from "@/i18n/locale-data";
 import { type Experience, PROFILE_LIMITS, type Qualification } from "@/lib/api/teacher-profile";
@@ -82,7 +84,20 @@ function useProblemText() {
   };
 }
 
-/** Add or edit an experience: job title, start and end months, still teaching, place. */
+/** Moves the focus to the first field with a problem, in the form's order. */
+function focusFirst<K extends string>(
+  id: string,
+  order: readonly K[],
+  found: Partial<Record<K, unknown>>,
+) {
+  const first = order.find((key) => found[key]);
+  if (first) document.getElementById(`${id}-${first}`)?.focus();
+}
+
+/**
+ * Add or edit an experience (Figma "Edit · Add experience"): job title, school or organisation,
+ * start and end months, still teaching, place, and what was taught with its 200 counter.
+ */
 export function ExperienceForm({
   title,
   draft,
@@ -109,8 +124,7 @@ export function ExperienceForm({
     setTried(true);
     const found = checkExperience(draft);
     if (!isClean(found)) {
-      const first = (["title", "from", "to", "place"] as const).find((key) => found[key]);
-      if (first) document.getElementById(`${id}-${first}`)?.focus();
+      focusFirst(id, ["title", "organization", "from", "to", "location", "taught"] as const, found);
       return;
     }
     onSave(toExperience(draft));
@@ -121,11 +135,20 @@ export function ExperienceForm({
       <TextField
         id={`${id}-title`}
         label={t.jobTitle}
-        required
+        aria-required
         maxLength={PROFILE_LIMITS.itemText}
         value={draft.title}
         error={problemText(problems.title)}
         onChange={(event) => set({ title: event.target.value })}
+      />
+      <TextField
+        id={`${id}-organization`}
+        label={t.organization}
+        aria-required
+        maxLength={PROFILE_LIMITS.itemText}
+        value={draft.organization}
+        error={problemText(problems.organization)}
+        onChange={(event) => set({ organization: event.target.value })}
       />
       <div className="grid gap-4 sm:grid-cols-2 sm:gap-6">
         <TextField
@@ -133,7 +156,7 @@ export function ExperienceForm({
           type="month"
           label={t.startDate}
           hint={t.monthHint}
-          required
+          aria-required
           dir="ltr"
           placeholder="YYYY-MM"
           max={draft.current || !draft.to ? undefined : draft.to}
@@ -147,7 +170,7 @@ export function ExperienceForm({
           type={draft.current ? "text" : "month"}
           label={t.endDate}
           hint={t.monthHint}
-          required={!draft.current}
+          aria-required={!draft.current}
           disabled={draft.current}
           dir={draft.current ? "auto" : "ltr"}
           placeholder={draft.current ? t.present : "YYYY-MM"}
@@ -170,19 +193,79 @@ export function ExperienceForm({
         {t.stillHere}
       </label>
       <TextField
-        id={`${id}-place`}
+        id={`${id}-location`}
         label={t.place}
-        required
         maxLength={PROFILE_LIMITS.itemText}
-        value={draft.place}
-        error={problemText(problems.place)}
-        onChange={(event) => set({ place: event.target.value })}
+        value={draft.location}
+        error={problemText(problems.location)}
+        onChange={(event) => set({ location: event.target.value })}
+      />
+      <TextArea
+        id={`${id}-taught`}
+        label={t.taught}
+        max={PROFILE_LIMITS.taught}
+        value={draft.taught}
+        error={problemText(problems.taught)}
+        onChange={(taught) => set({ taught })}
       />
     </ItemForm>
   );
 }
 
-/** Add or edit a qualification: its name and the institution. */
+/**
+ * A text box with its count on the label's line ("48/200"), styled as the design system's text
+ * field. The kit has no text area yet.
+ */
+function TextArea({
+  id,
+  label,
+  max,
+  value,
+  error,
+  onChange,
+}: {
+  id: string;
+  label: string;
+  max: number;
+  value: string;
+  error: string | undefined;
+  onChange: (value: string) => void;
+}) {
+  const { dict } = useI18n();
+  return (
+    <div className="flex flex-col gap-2">
+      <div className="flex items-baseline justify-between gap-2">
+        <label htmlFor={id} className="leading-6 font-bold text-ink">
+          {label}
+        </label>
+        <span id={`${id}-count`} className="text-caption font-medium text-ink-muted" dir="ltr">
+          {fill(dict.teacher.profile.counter, { count: String(value.length), max: String(max) })}
+        </span>
+      </div>
+      <textarea
+        id={id}
+        dir="auto"
+        rows={3}
+        maxLength={max}
+        value={value}
+        aria-invalid={error ? true : undefined}
+        aria-describedby={error ? `${id}-count ${id}-error` : `${id}-count`}
+        onChange={(event) => onChange(event.target.value)}
+        className={`resize-none rounded-control border-2 border-control bg-surface px-4 py-3 leading-6 font-medium text-ink placeholder:text-ink-muted hover:border-control-hover focus:border-primary aria-[invalid=true]:border-danger ${FOCUS_RING}`}
+      />
+      {error && (
+        <p id={`${id}-error`} className="text-caption font-medium text-danger">
+          {error}
+        </p>
+      )}
+    </div>
+  );
+}
+
+/**
+ * Add or edit a qualification (Figma "Edit · Edit qualification"): its name, the institution, the
+ * year and what it qualifies the teacher to teach.
+ */
 export function QualificationForm({
   title,
   draft,
@@ -201,14 +284,14 @@ export function QualificationForm({
   const id = useId();
   const problemText = useProblemText();
   const [tried, setTried] = useState(false);
-  const problems = tried ? checkQualification(draft) : {};
+  const problems = tried ? checkQualification(draft, new Date()) : {};
+  const set = (change: Partial<QualificationDraft>) => onChange({ ...draft, ...change });
 
   function submit() {
     setTried(true);
-    const found = checkQualification(draft);
+    const found = checkQualification(draft, new Date());
     if (!isClean(found)) {
-      const first = (["name", "institution"] as const).find((key) => found[key]);
-      if (first) document.getElementById(`${id}-${first}`)?.focus();
+      focusFirst(id, ["name", "institution", "year"] as const, found);
       return;
     }
     onSave(toQualification(draft));
@@ -219,20 +302,37 @@ export function QualificationForm({
       <TextField
         id={`${id}-name`}
         label={t.qualificationName}
-        required
+        aria-required
         maxLength={PROFILE_LIMITS.itemText}
         value={draft.name}
         error={problemText(problems.name)}
-        onChange={(event) => onChange({ ...draft, name: event.target.value })}
+        onChange={(event) => set({ name: event.target.value })}
       />
       <TextField
         id={`${id}-institution`}
         label={t.institution}
-        required
+        aria-required
         maxLength={PROFILE_LIMITS.itemText}
         value={draft.institution}
         error={problemText(problems.institution)}
-        onChange={(event) => onChange({ ...draft, institution: event.target.value })}
+        onChange={(event) => set({ institution: event.target.value })}
+      />
+      <TextField
+        id={`${id}-year`}
+        label={t.year}
+        aria-required
+        inputMode="numeric"
+        dir="ltr"
+        maxLength={4}
+        value={draft.year}
+        error={problemText(problems.year)}
+        onChange={(event) => set({ year: event.target.value })}
+      />
+      <SubjectChips
+        label={t.qualifiedLabel}
+        chosen={draft.subjects}
+        error={problemText(problems.subjects)}
+        onToggle={(subject) => set({ subjects: toggleSubject(draft.subjects, subject) })}
       />
     </ItemForm>
   );
@@ -245,16 +345,21 @@ export function QualificationForm({
 export function SubjectChips({
   label,
   chosen,
+  help,
+  error,
   onToggle,
 }: {
   label: string;
-  chosen: Subject[];
+  chosen: readonly Subject[];
+  help?: string;
+  error?: string;
   onToggle: (subject: Subject) => void;
 }) {
   const { dict } = useI18n();
-  const helpId = useId();
+  const id = useId();
+  const described = [help && `${id}-help`, error && `${id}-error`].filter(Boolean).join(" ");
   return (
-    <fieldset aria-describedby={helpId} className="flex min-w-0 flex-col gap-2">
+    <fieldset aria-describedby={described || undefined} className="flex min-w-0 flex-col gap-2">
       <legend className="mb-2 leading-6 font-bold text-ink">{label}</legend>
       <div className="flex flex-wrap gap-2">
         {SUBJECTS.map((subject) => {
@@ -277,9 +382,16 @@ export function SubjectChips({
           );
         })}
       </div>
-      <p id={helpId} className="text-sm leading-5 text-ink-muted">
-        {dict.teacher.profile.subjectsHelp}
-      </p>
+      {help && (
+        <p id={`${id}-help`} className="text-sm leading-5 text-ink-muted">
+          {help}
+        </p>
+      )}
+      {error && (
+        <p id={`${id}-error`} className="text-caption font-medium text-danger">
+          {error}
+        </p>
+      )}
     </fieldset>
   );
 }

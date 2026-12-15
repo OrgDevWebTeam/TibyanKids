@@ -2,30 +2,41 @@ import { describe, expect, it } from "vitest";
 import { type Experience } from "@/lib/api/teacher-profile";
 import {
   byRecent,
+  checkDetails,
   checkExperience,
   checkQualification,
   emptyExperience,
+  emptyQualification,
+  experienceDraft,
   hasChanges,
   postLength,
   putItem,
+  qualificationDraft,
   removeItem,
   toExperience,
+  toQualification,
+  toYears,
   toggleSubject,
+  yearsText,
 } from "./profile-edit";
+
+const TODAY = new Date(Date.UTC(2026, 11, 12));
 
 const post = (from: string, to: string | null): Experience => ({
   title: "Teacher",
-  place: "Test centre",
+  organization: "Test centre",
+  location: "",
   from,
   to,
   current: to === null,
+  taught: "",
 });
 
 describe("checkExperience", () => {
-  it("asks for the title, the place and the months", () => {
+  it("asks for the title, the organisation and the months, not the place or what was taught", () => {
     expect(checkExperience(emptyExperience())).toEqual({
       title: "required",
-      place: "required",
+      organization: "required",
       from: "required",
       to: "required",
     });
@@ -35,38 +46,108 @@ describe("checkExperience", () => {
     const draft = {
       ...emptyExperience(),
       title: " A ",
-      place: "B",
+      organization: "B",
+      location: " C ",
       from: "2020-09",
       current: true,
+      taught: " D ",
     };
     expect(checkExperience(draft)).toEqual({});
     expect(toExperience(draft)).toEqual({
       title: "A",
-      place: "B",
+      organization: "B",
+      location: "C",
       from: "2020-09",
       to: null,
       current: true,
+      taught: "D",
     });
   });
 
-  it("refuses an end before the start and a title over 100 letters", () => {
+  it("refuses an end before the start and texts over their limits", () => {
     const draft = {
+      ...emptyExperience(),
       title: "x".repeat(101),
-      place: "B",
+      organization: "B",
+      location: "x".repeat(101),
       from: "2020-09",
       to: "2020-08",
-      current: false,
+      taught: "x".repeat(201),
     };
-    expect(checkExperience(draft)).toEqual({ title: "tooLong", to: "endBeforeStart" });
-    expect(checkExperience({ ...draft, title: "A", to: "2020-09" })).toEqual({});
+    expect(checkExperience(draft)).toEqual({
+      title: "tooLong",
+      location: "tooLong",
+      taught: "tooLongTaught",
+      to: "endBeforeStart",
+    });
+    expect(
+      checkExperience({
+        ...draft,
+        title: "A",
+        location: "",
+        taught: "x".repeat(200),
+        to: "2020-09",
+      }),
+    ).toEqual({});
+  });
+
+  it("opens a saved post as it was", () => {
+    const item = post("2018-09", "2023-12");
+    expect(toExperience(experienceDraft(item))).toEqual(item);
   });
 });
 
 describe("checkQualification", () => {
-  it("asks for both texts", () => {
-    expect(checkQualification({ name: " ", institution: "Test institute" })).toEqual({
+  it("asks for the texts, the year and a subject", () => {
+    expect(checkQualification({ ...emptyQualification(), name: " " }, TODAY)).toEqual({
       name: "required",
+      institution: "required",
+      year: "required",
+      subjects: "chooseSubject",
     });
+  });
+
+  it("takes a whole year from 1950 to this year", () => {
+    const draft = { name: "A", institution: "B", year: "2027", subjects: ["quran" as const] };
+    expect(checkQualification(draft, TODAY)).toEqual({ year: "year" });
+    expect(checkQualification({ ...draft, year: "1949" }, TODAY)).toEqual({ year: "year" });
+    expect(checkQualification({ ...draft, year: "2019.5" }, TODAY)).toEqual({ year: "year" });
+    expect(checkQualification({ ...draft, year: "2026" }, TODAY)).toEqual({});
+  });
+
+  it("saves the year as a number and the subjects in the design's order", () => {
+    const draft = {
+      name: " A ",
+      institution: "B",
+      year: " 2019 ",
+      subjects: ["quran" as const, "arabic" as const],
+    };
+    expect(toQualification(draft)).toEqual({
+      name: "A",
+      institution: "B",
+      year: 2019,
+      subjects: ["arabic", "quran"],
+    });
+    expect(qualificationDraft(toQualification(draft))).toEqual({
+      name: "A",
+      institution: "B",
+      year: "2019",
+      subjects: ["arabic", "quran"],
+    });
+  });
+});
+
+describe("checkDetails", () => {
+  it("asks for the name and takes whole years from 0 to 60, or none", () => {
+    expect(checkDetails(" ", "")).toEqual({ name: "required" });
+    expect(checkDetails("x".repeat(81), "")).toEqual({ name: "tooLong" });
+    expect(checkDetails("A", "61")).toEqual({ yearsOfExperience: "wholeYears" });
+    expect(checkDetails("A", "2.5")).toEqual({ yearsOfExperience: "wholeYears" });
+    expect(checkDetails("A", "0")).toEqual({});
+    expect(toYears(" ")).toBeNull();
+    expect(toYears("8")).toBe(8);
+    expect(yearsText(null)).toBe("");
+    expect(yearsText(0)).toBe("0");
   });
 });
 
@@ -82,39 +163,28 @@ describe("lists", () => {
     expect(removeItem(["a", "b"], 0)).toEqual(["b"]);
   });
 
-  it("keeps a subject's saved description when it is chosen again", () => {
-    const saved = [{ subject: "quran" as const, description: "Saved" }];
-    const off = toggleSubject(saved, "quran", saved);
-    expect(off).toEqual([]);
-    expect(toggleSubject(off, "arabic", saved)).toEqual([{ subject: "arabic", description: "" }]);
-    expect(toggleSubject([{ subject: "arabic", description: "" }], "quran", saved)).toEqual([
-      { subject: "arabic", description: "" },
-      { subject: "quran", description: "Saved" },
-    ]);
+  it("turns a subject on and off in the design's order", () => {
+    expect(toggleSubject(["quran"], "quran")).toEqual([]);
+    expect(toggleSubject(["quran"], "arabic")).toEqual(["arabic", "quran"]);
   });
 
   it("sees a change", () => {
     const fields = {
-      city: "",
-      country: null,
+      name: "Test teacher",
       nationality: "JO",
-      languages: [],
+      yearsOfExperience: 8,
       subjects: [],
-      bio: "",
       experiences: [],
       qualifications: [],
     };
     expect(hasChanges(fields, { ...fields })).toBe(false);
-    expect(hasChanges(fields, { ...fields, nationality: "SA" })).toBe(true);
+    expect(hasChanges(fields, { ...fields, yearsOfExperience: 9 })).toBe(true);
   });
 });
 
 describe("postLength", () => {
   it("counts the first and the last month", () => {
     expect(postLength(post("2018-09", "2023-12"), new Date())).toEqual({ years: 5, months: 4 });
-    expect(postLength(post("2024-01", null), new Date(Date.UTC(2026, 11, 12)))).toEqual({
-      years: 3,
-      months: 0,
-    });
+    expect(postLength(post("2024-01", null), TODAY)).toEqual({ years: 3, months: 0 });
   });
 });

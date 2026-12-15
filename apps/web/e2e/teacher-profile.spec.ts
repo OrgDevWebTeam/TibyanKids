@@ -1,41 +1,39 @@
 import { test, expect, type Page } from "@playwright/test";
 
 // The teacher's own profile (FE-08, Figma "tibyan v2", 1 · Profile): View, Edit with the item
-// forms, Empty sections and Saved, on Mousa's teacher-profile contract. Synthetic data: the API
+// forms, Empty sections and Saved, on Mousa's teacher-profile contract (v1.2). Synthetic data: the API
 // answers are mocked, and calls the test does not answer get a 404.
 
 const PROFILE = {
   id: "64b000000000000000000001",
   name: "Mariam",
-  timeZone: "Asia/Amman",
-  city: "",
-  country: null,
   nationality: "JO",
-  languages: [],
-  subjects: [
-    { subject: "arabic", description: "" },
-    { subject: "quran", description: "Kept from before" },
-  ],
-  bio: "",
+  yearsOfExperience: 8,
+  subjects: ["arabic", "quran"],
+  hasPhoto: false,
   experiences: [
     {
       title: "Reading circles",
-      place: "Test school",
+      organization: "Test school",
+      location: "",
       from: "2016-09",
       to: "2018-06",
       current: false,
+      taught: "",
     },
     {
       title: "Arabic teacher",
-      place: "Test centre",
+      organization: "Test centre",
+      location: "Test city",
       from: "2018-09",
       to: "2023-12",
       current: false,
+      taught: "Early reading for small groups.",
     },
   ],
   qualifications: [
-    { name: "Test licence", institution: "Test institute" },
-    { name: "Test diploma", institution: "Test college" },
+    { name: "Test licence", institution: "Test institute", year: 2017, subjects: ["quran"] },
+    { name: "Test diploma", institution: "Test college", year: 2019, subjects: ["arabic"] },
   ],
   updatedAt: "2026-12-11T10:00:00.000Z",
 };
@@ -100,15 +98,21 @@ test.describe("Teacher's own profile", () => {
     await expect(page.getByRole("heading", { level: 2, name: "Mariam" })).toBeVisible();
     await expect(page.getByText("Nationality: Jordan")).toBeVisible();
     await expect(page.getByText("Teaches")).toBeVisible();
+    await expect(page.getByText("years teaching")).toBeVisible();
 
     const posts = page.getByRole("region", { name: "Experience" }).getByRole("listitem");
     await expect(posts).toHaveCount(2);
     await expect(posts.nth(0)).toContainText("Arabic teacher");
+    await expect(posts.nth(0)).toContainText("Test centre");
     await expect(posts.nth(0)).toContainText("Sep 2018 – Dec 2023 · 5 yrs 4 mos");
+    await expect(posts.nth(0)).toContainText("Test city");
+    await expect(posts.nth(0)).toContainText("Early reading for small groups.");
     await expect(posts.nth(1)).toContainText("Sep 2016 – Jun 2018 · 1 yr 10 mos");
     const papers = page.getByRole("region", { name: "Qualifications" });
     await expect(papers.getByText("Test licence")).toBeVisible();
     await expect(papers.getByText("Test institute")).toBeVisible();
+    await expect(papers.getByText("2017")).toBeVisible();
+    await expect(papers.getByText("Qualified to teach")).toHaveCount(2);
   });
 
   test("edits the details and the lists, then saves the whole profile", async ({ page }) => {
@@ -117,7 +121,9 @@ test.describe("Teacher's own profile", () => {
     await page.getByRole("button", { name: "Edit profile" }).click();
     await expect(page.getByRole("heading", { level: 1, name: "Edit profile" })).toBeVisible();
 
+    await page.getByLabel("Full name").fill("Mariam Saleh");
     await page.getByLabel("Nationality").selectOption("SA");
+    await page.getByLabel("Years of teaching experience").fill("9");
     await page.getByRole("button", { name: "Quran", pressed: true }).click();
     await expect(page.getByRole("button", { name: "Quran", pressed: false })).toBeVisible();
 
@@ -129,10 +135,13 @@ test.describe("Teacher's own profile", () => {
     await expect(form.getByText("Fill this in.")).toHaveCount(2);
     await expect(form.getByText("Choose the month and year.")).toHaveCount(2);
     await form.getByLabel("Job title").fill("Quran teacher");
+    await form.getByLabel("School or organization").fill("Tibyan Kids");
     await form.getByLabel("Start date").fill("2024-01");
     await form.getByLabel("I still teach here").check();
     await expect(form.getByLabel("End date")).toBeDisabled();
     await form.getByLabel("Place").fill("Online");
+    await form.getByLabel("What you taught").fill("Short surahs");
+    await expect(form.getByText("12/200")).toBeVisible();
     await form.getByRole("button", { name: "Save" }).click();
     await expect(form).toHaveCount(0);
 
@@ -146,6 +155,8 @@ test.describe("Teacher's own profile", () => {
     await papers.getByRole("button", { name: /^Edit this qualification: .*Test licence/ }).click();
     const paper = page.getByRole("form", { name: "Edit qualification" });
     await paper.getByLabel("Institution").fill("Test academy");
+    await paper.getByLabel("Year").fill("2018");
+    await paper.getByRole("button", { name: "Arabic", pressed: false }).click();
     await paper.getByRole("button", { name: "Save" }).click();
     await papers
       .getByRole("button", { name: /^Remove this qualification: .*Test diploma/ })
@@ -156,21 +167,35 @@ test.describe("Teacher's own profile", () => {
     await expect(page.getByRole("status").filter({ hasText: "Profile saved" })).toBeVisible();
     await expect(page.getByRole("heading", { level: 1, name: "Your profile" })).toBeVisible();
     await expect(page.getByText("Nationality: Saudi Arabia")).toBeVisible();
+    await expect(page.getByRole("heading", { level: 2, name: "Mariam Saleh" })).toBeVisible();
 
     expect(saved).toEqual([
       {
-        city: "",
-        country: null,
+        name: "Mariam Saleh",
         nationality: "SA",
-        languages: [],
-        subjects: [{ subject: "arabic", description: "" }],
-        bio: "",
+        yearsOfExperience: 9,
+        subjects: ["arabic"],
         experiences: [
-          { title: "Quran teacher", place: "Online", from: "2024-01", to: null, current: true },
+          {
+            title: "Quran teacher",
+            organization: "Tibyan Kids",
+            location: "Online",
+            from: "2024-01",
+            to: null,
+            current: true,
+            taught: "Short surahs",
+          },
           PROFILE.experiences[1],
           PROFILE.experiences[0],
         ],
-        qualifications: [{ name: "Test licence", institution: "Test academy" }],
+        qualifications: [
+          {
+            name: "Test licence",
+            institution: "Test academy",
+            year: 2018,
+            subjects: ["arabic", "quran"],
+          },
+        ],
       },
     ]);
   });
@@ -187,10 +212,25 @@ test.describe("Teacher's own profile", () => {
     await expect(page.getByLabel("Nationality")).toHaveValue("EG");
   });
 
+  test("asks for the name and whole years before saving", async ({ page }) => {
+    const saved = await mockTeacher(page);
+    await openProfile(page);
+    await page.getByRole("button", { name: "Edit profile" }).click();
+    await page.getByLabel("Full name").fill(" ");
+    await page.getByLabel("Years of teaching experience").fill("2.5");
+    await page.getByRole("button", { name: "Save changes" }).click();
+
+    await expect(page.getByLabel("Full name")).toBeFocused();
+    await expect(page.getByText("Fill this in.")).toBeVisible();
+    await expect(page.getByText("Use a whole number from 0 to 60.")).toBeVisible();
+    expect(saved).toEqual([]);
+  });
+
   test("invites a new teacher to add their first post", async ({ page }) => {
     await mockTeacher(page, {
       ...PROFILE,
       nationality: null,
+      yearsOfExperience: null,
       subjects: [],
       experiences: [],
       qualifications: [],

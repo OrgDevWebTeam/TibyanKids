@@ -1,9 +1,9 @@
 import { Button } from "@tibyan/ui";
 import { type ReactNode, useEffect, useId, useState } from "react";
-import { countryName, experienceDates, placeText } from "@/i18n/profile-format";
+import { countryName, experienceDates } from "@/i18n/profile-format";
 import {
   type ParentTeacherProfile,
-  type ProfileSubject,
+  type Subject,
   getChildTeacherProfile,
 } from "@/lib/api/teacher-profile";
 import { useI18n } from "@/i18n/locale-data";
@@ -14,6 +14,9 @@ import { formatTime, shortDay } from "./session-format";
 import { ArrowBackIcon, BookOpenIcon, ClockIcon, GraduationCapIcon } from "./session-icons";
 import { nextFreeText } from "./teacher-card";
 import { addDays, freeTimesOn, soonestFree, zonedNow } from "./weekly-time";
+
+/** A subject as the tags below name it (the profile now lists plain subjects). */
+type ProfileSubject = { subject: Subject };
 
 // Card: radius/2xl, border/subtle, 24px padding, 16px gap, Elevation/1.
 const CARD =
@@ -37,8 +40,9 @@ type Props = {
  * loads, or when the API has none, the page shows the header and the week only.
  *
  * As Ola decided (11/12): no city, no languages and no description per subject, so the header says
- * the country and the nationality, and "What she teaches on Tibyan" (a subject and its description)
- * is left out, as its tags are in the header. The "Ages 6–11" tag has no field in the API. The
+ * the nationality, and "What she teaches on Tibyan" (a subject and its description) is left out, as
+ * its tags are in the header. The profile (contract v1.2) has no country and no background text,
+ * so those wait. The "Ages 6–11" tag has no field in the API. The
  * headings are not gendered ("Teaching experience" for "What she has taught"): the API does not
  * say the teacher's gender.
  */
@@ -48,15 +52,8 @@ export function TeacherProfile({ teacher, childId, minutes, onBack, onBook, onPi
   const p = t.profile;
   const details = useTeacherDetails(childId, teacher.id);
   const name = details?.name ?? teacher.name ?? t.teacherFallback;
-  const place = details
-    ? [
-        placeText(locale, "", details.country),
-        details.nationality
-          ? p.nationality.replace("{country}", countryName(locale, details.nationality))
-          : "",
-      ]
-        .filter(Boolean)
-        .join(" · ")
+  const place = details?.nationality
+    ? p.nationality.replace("{country}", countryName(locale, details.nationality))
     : "";
   const now = zonedNow(new Date(), teacher.timeZone);
   const soonest = soonestFree(teacher, minutes, now);
@@ -89,9 +86,9 @@ export function TeacherProfile({ teacher, childId, minutes, onBack, onBook, onPi
               {place && <p className="leading-6 font-medium text-ink-muted">{place}</p>}
               {details && details.subjects.length > 0 && (
                 <ul className="flex flex-wrap gap-2">
-                  {details.subjects.map((item) => (
-                    <li key={item.subject}>
-                      <SubjectTag subject={item.subject} />
+                  {details.subjects.map((subject) => (
+                    <li key={subject}>
+                      <SubjectTag subject={subject} />
                     </li>
                   ))}
                 </ul>
@@ -115,29 +112,20 @@ export function TeacherProfile({ teacher, childId, minutes, onBack, onBook, onPi
 
       {/* Content: Column 1 (fill) beside Column 2 (400px), 24px apart. */}
       <div className="flex flex-col gap-6 xl:flex-row xl:items-start">
-        {details && (details.bio || details.experiences.length > 0) && (
+        {details && details.experiences.length > 0 && (
           <div className="flex min-w-0 flex-1 flex-col gap-6">
-            {details.bio && (
-              <ProfileCard title={p.background}>
-                <p dir="auto" className="leading-6 font-medium whitespace-pre-line text-ink-muted">
-                  {details.bio}
-                </p>
-              </ProfileCard>
-            )}
-            {details.experiences.length > 0 && (
-              <ProfileCard title={p.experience}>
-                <ul className="flex flex-col gap-4">
-                  {details.experiences.map((item, index) => (
-                    <ProfileItem
-                      key={index}
-                      icon={<BookOpenIcon className="size-5" />}
-                      title={item.title}
-                      line={`${item.place} · ${experienceDates(locale, item, p.present)}`}
-                    />
-                  ))}
-                </ul>
-              </ProfileCard>
-            )}
+            <ProfileCard title={p.experience}>
+              <ul className="flex flex-col gap-4">
+                {details.experiences.map((item, index) => (
+                  <ProfileItem
+                    key={index}
+                    icon={<BookOpenIcon className="size-5" />}
+                    title={item.title}
+                    line={`${item.organization} · ${experienceDates(locale, item, p.present)}`}
+                  />
+                ))}
+              </ul>
+            </ProfileCard>
           </div>
         )}
         <div className="flex flex-col gap-6 xl:w-[400px] xl:shrink-0">

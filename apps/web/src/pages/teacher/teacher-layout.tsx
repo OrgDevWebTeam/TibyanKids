@@ -18,7 +18,7 @@ import {
   unreadReplies,
   waitingCount,
 } from "@/features/teacher/teacher-api";
-import { DashboardPlanets } from "@/features/dashboard/dashboard-planets";
+import { DashboardPlanets, type PlanetPage } from "@/features/dashboard/dashboard-planets";
 import { listNotifications } from "@/features/notifications/notifications-api";
 import { TeacherSidebar } from "@/features/dashboard/teacher-frame";
 import { useI18n } from "@/i18n/locale-data";
@@ -82,6 +82,12 @@ export function Component() {
 
   const sidebar = <TeacherSidebar name={name} waiting={data.waiting} replies={data.replies} />;
   const onDashboard = /\/teacher\/dashboard\/?$/.test(pathname);
+  // The pages whose design has planets behind the cards.
+  const planets: PlanetPage | undefined = onDashboard
+    ? "teacherHome"
+    : /\/teacher\/profile\/?$/.test(pathname)
+      ? "teacherProfile"
+      : undefined;
 
   return (
     <div
@@ -115,7 +121,7 @@ export function Component() {
       >
         {sidebar}
       </SidebarDrawer>
-      {onDashboard && <DashboardPlanets page="teacherHome" />}
+      {planets && <DashboardPlanets page={planets} />}
       <div className="relative z-10 flex flex-1">
         {/* TD/Sidebar: 264px, full height, border/subtle at its end. */}
         <aside className="hidden w-66 shrink-0 border-e border-line bg-surface px-4 py-6 lg:block">
