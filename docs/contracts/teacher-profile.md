@@ -1,13 +1,14 @@
-# Teacher profile contract (v1.1)
+# Teacher profile contract (v1.2)
 
 - Owners: Mousa (the API), Osama (the teacher and parent screens, FE-08), Ola (the design).
 - Status: proposed on 2026-12-11, for Qussai to agree. v1.1 follows Ola's updated field list.
+  v1.2 (2026-12-14) adds the picture and the details of the teacher's card.
 - Code: `apps/api/src/Models/TeacherProfile.js` (fields and limits, `PROFILE_LIMITS`),
   `teacherProfileSchema` in `apps/api/src/validations/teacherValidation.js`, and
   `apps/api/src/teaching/nextFreeSlot.js`.
 
 A teacher fills in a profile that a parent reads before booking a weekly lesson. The parent also
-sees the soonest time their child could book with that teacher. The teacher's photo comes later.
+sees the soonest time their child could book with that teacher.
 
 ## Routes
 
@@ -18,6 +19,8 @@ All under `/api/v1`.
 | `GET /teacher/profile`                          | the teacher                        | their own profile, with empty fields before the first save                                        |
 | `PUT /teacher/profile`                          | the teacher                        | saves the **whole** profile, lists included; a field left out is saved empty (the name is needed) |
 | `GET /children/:id/teachers/:teacherId/profile` | the parent of a child with consent | the profile of one of the child's assigned teachers, with `nextFreeSlot`                          |
+
+The picture has its own routes, see "The picture" below.
 
 ## Fields
 
@@ -30,6 +33,7 @@ All under `/api/v1`.
 | `subjects`          | list                      | `quran` and/or `arabic`, each once                                      |
 | `experiences`       | list, at most 20          | see below                                                               |
 | `qualifications`    | list, at most 20          | see below                                                               |
+| `hasPhoto`          | read only                 | `true` when the teacher has a picture                                   |
 | `updatedAt`         | read only                 | the last save, or `null` before the first one                           |
 
 An **experience**:
@@ -60,6 +64,32 @@ Any other field is refused, in the profile and in each item.
 The body of `PUT /teacher/profile` may be up to 48 KB (other routes take 10 KB): a profile with
 every field full in Arabic is about 31 KB.
 
+## The teacher's card
+
+`GET /children/:id/teachers` gives `nationality`, `yearsOfExperience`, `subjects` and `hasPhoto` of each
+teacher, for the cards and the filters of "Book a one-to-one session". The first three are `null`,
+`null` and `[]` until the teacher saves a profile. Filter in the app: a child has few teachers, and all are in the answer.
+
+The design's card also shows a city and the ages the teacher teaches. The teacher's form has no field
+for them, so the API does not give them (a question for Ola).
+
+## The picture
+
+| Route                                         | Who                                | Answer                                  |
+| --------------------------------------------- | ---------------------------------- | --------------------------------------- |
+| `PUT /teacher/profile/photo`                  | the teacher                        | 200, saved or replaced                  |
+| `GET /teacher/profile/photo`                  | the teacher                        | 200, `image/webp`, 512 by 512           |
+| `DELETE /teacher/profile/photo`               | the teacher                        | 204, also when there is none            |
+| `GET /children/:id/teachers/:teacherId/photo` | the parent of a child with consent | 200, the picture of an assigned teacher |
+
+- `PUT` takes a multipart form with one file called `photo`: JPEG, PNG or WebP, up to 8 MB.
+- Ask for a picture only when `hasPhoto` is `true`, else show the initials. With none: 404.
+- `GET` needs the token, so a plain `<img src>` does not work: fetch it and show the answer.
+- It is saved apart from the profile. `PUT /teacher/profile` does not take `hasPhoto`, and keeps the
+  picture. Uploading one does not change `updatedAt`.
+- 400: no file, or not a picture. 413: too large. 429: too many uploads.
+- It is closed to the child's own login.
+
 ## The parent's answer
 
 `GET /children/:id/teachers/:teacherId/profile` gives the same fields, plus `nextFreeSlot`: the
@@ -77,6 +107,7 @@ when nothing is free.
     "nationality": "JO",
     "yearsOfExperience": 8,
     "subjects": ["quran", "arabic"],
+    "hasPhoto": true,
     "experiences": [
       {
         "title": "Quran teacher",
@@ -135,5 +166,6 @@ The teacher's own answer (`GET` and `PUT /teacher/profile`) is `{ "status": "suc
 5. **No audit event.** It is the teacher's own public profile, with nothing about a child.
 6. **Chosen for Ola's v1.1 list, confirmed by Osama on 2026-12-12:** the teacher can edit their name;
    experience dates are months (`2020-09`); `location` and `taught` are free text.
-7. **The photo comes later,** reusing the child photo upload (`apps/api/docs/child-photo.md`). It
-   will add one field and change nothing else.
+7. **The picture** (v1.2) reuses the child photo upload (`apps/api/docs/child-photo.md`): cropped, its
+   metadata removed, encrypted, and never served from a public address. The design shows initials only,
+   so Ola should confirm where it goes.

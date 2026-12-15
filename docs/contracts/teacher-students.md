@@ -1,0 +1,43 @@
+# My students contract (v1.0)
+
+- Owners: Mousa (the API), Osama (the screens, FE-08), Ola (the design).
+- Status: proposed on 2026-12-15, for Qussai to agree. The last three fields are new.
+- Code: `listMyChildren` in `apps/api/src/controllers/teacherController.js`, and
+  `apps/api/src/teaching/studentSummaries.js`.
+
+`GET /api/v1/teacher/children`, for a signed-in teacher: the children assigned to them now.
+
+```json
+{
+  "status": "success",
+  "children": [
+    {
+      "id": "665f1c2ab7e4d20012a3b4c5",
+      "name": "Layla",
+      "nickname": null,
+      "ageBand": "6-8",
+      "quranLevel": 1,
+      "arabicLevel": 2,
+      "current": { "surah": 112, "name": { "en": "Al-Ikhlas", "ar": "الإخلاص" }, "ayah": 3 },
+      "lastReview": {
+        "surah": 112,
+        "name": { "en": "Al-Ikhlas", "ar": "الإخلاص" },
+        "ayah": 2,
+        "decision": "needs_practice",
+        "reviewedAt": "2026-12-01T09:00:00.000Z"
+      },
+      "messagesSent": 3
+    }
+  ]
+}
+```
+
+| Field          | Meaning                                                                                       |
+| -------------- | --------------------------------------------------------------------------------------------- |
+| `current`      | where the child is, by the same rule as the parent's Quran progress. `null`: not started      |
+| `lastReview`   | the newest decided recitation, by any of the child's teachers. `null`: none yet               |
+| `decision`     | `correct`, `needs_practice` or `poor_audio`                                                   |
+| `messagesSent` | how many messages this teacher wrote to the parent: the design's "Session notes · 3 from you" |
+
+A child whose consent is withdrawn, whose family is suspended or whose assignment ended is not in the
+list. The comment of a review is not here: it is in `GET /teacher/notes`.

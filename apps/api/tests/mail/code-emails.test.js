@@ -1,0 +1,43 @@
+// The emails with a code (FR-AUTH-001/002), without sending them.
+import { describe, it } from "node:test";
+import assert from "node:assert/strict";
+import { passwordResetEmail, verificationEmail } from "../../src/mail/codeEmails.js";
+import { escapeHtml, paragraph } from "../../src/mail/layout.js";
+
+const CASES = [
+  ["verify", verificationEmail({ code: "0042", minutes: 10 }), "0042", "10 دقائق", "10 minutes"],
+  ["reset", passwordResetEmail({ code: "073910", minutes: 15 }), "073910", "15 دقيقة", "15 min"],
+];
+
+describe("emails with a code", () => {
+  for (const [name, email, code, arabic, english] of CASES) {
+    it(`${name}: both languages have the code and how long it works, in HTML and in text`, () => {
+      for (const body of [email.html, email.text]) {
+        assert.equal(body.split(code).length - 1, 2, "the code once in each language");
+        assert.ok(body.includes(arabic));
+        assert.ok(body.includes(english));
+      }
+      assert.match(email.html, /lang="ar" dir="rtl"/);
+      assert.match(email.html, /lang="en" dir="ltr"/);
+    });
+
+    it(`${name}: a locked phone does not show the code`, () => {
+      assert.ok(!email.subject.includes(code));
+      // What comes before the visible email: the title and the preview line
+      const preview = email.html.slice(0, email.html.indexOf("<table"));
+      assert.ok(!preview.includes(code));
+    });
+
+    it(`${name}: loads nothing and has no links`, () => {
+      assert.doesNotMatch(email.html, /<(?:img|script|link|iframe|a)\b|https?:|url\(/i);
+    });
+  }
+
+  it("makes typed text safe", () => {
+    assert.equal(
+      escapeHtml(`<a href="x">Tom & 'Al'</a>`),
+      "&lt;a href=&quot;x&quot;&gt;Tom &amp; &#39;Al&#39;&lt;/a&gt;",
+    );
+    assert.ok(!paragraph("<script>").includes("<script>"));
+  });
+});

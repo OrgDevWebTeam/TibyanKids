@@ -66,6 +66,18 @@ export async function readNotification(req, res) {
   res.status(200).json({ status: "success", notification: view(found) });
 }
 
+/** Marks the user's own notifications as read, up to the newest one on their screen. */
+export async function readAllNotifications(req, res) {
+  const userId = req.user._id;
+  const upTo = new mongoose.Types.ObjectId(String(req.body.lastNotificationId));
+  const { modifiedCount } = await Notification.updateMany(
+    { userId, _id: { $lte: upTo }, readAt: null },
+    { $set: { readAt: new Date() } },
+  );
+  const unread = await Notification.countDocuments({ userId, readAt: null });
+  res.status(200).json({ status: "success", read: modifiedCount, unread });
+}
+
 /** A child's summaries, newest first: the last 7 days, or ?from=YYYY-MM-DD&to=YYYY-MM-DD. */
 export async function listChildSummaries(req, res) {
   const child = await findMyChild(req);

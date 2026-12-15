@@ -32,8 +32,8 @@ account, so the password is not asked again. The token from `POST /auth/register
 ## Decisions
 
 1. **The 403 comes only after the right password,** so it does not tell a stranger who has an account.
-2. **Verification needs an email provider.** There is none outside development yet (BE-20), so until
-   one is set up, no new account can sign in on staging or production.
+2. **Verification needs email,** which is sent with Resend (BE-20). Staging and production do not
+   start without its settings.
 3. **A platform admin adds teachers and staff** (`admin-users.md`). They set their first password with
    an emailed code, which also verifies the email. The first platform admin is added by hand, with
    `emailVerifiedAt` set, as `scripts/seed-admin.js` does in development.

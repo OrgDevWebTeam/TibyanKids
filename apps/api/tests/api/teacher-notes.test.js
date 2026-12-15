@@ -169,9 +169,84 @@ describe("teacher notes (BE-10)", () => {
     assert.equal(note.child.dateOfBirth, undefined);
 
     const one = await api(`/teacher/notes/${note.id}`, { token: teacher.token });
-    assert.deepEqual(one.json.note.findings, [
-      { wordIndex: 2, category: "tajweed", code: "ERR_TAJ_GHUNNAH" },
+    assert.deepEqual(one.json.note.findings, [finding]);
+    assert.equal(one.json.note.aiChecked, true);
+    assert.deepEqual(one.json.note.earlierAttempts, []);
+  });
+
+  it("shows the last five tries of the same ayah before this one, the teacher's word first", async () => {
+    const finding = { wordIndex: 2, category: "tajweed", code: "ERR_TAJ_GHUNNAH", confidence: 0.9 };
+    const minutesAgo = (minutes) => new Date(Date.now() - minutes * 60_000);
+    const tried = (minutes, more = {}) =>
+      QuranAttempt.collection.insertOne({
+        familyId: child.familyId,
+        childId: child._id,
+        clientAttemptId: randomUUID(),
+        surah: 112,
+        ayah: 2,
+        level: "beginner",
+        result: { decision: "error", findings: [finding] },
+        createdAt: minutesAgo(minutes),
+        ...more,
+      });
+    for (const minutes of [60, 50, 40]) await tried(minutes);
+    await tried(30, {
+      teacherDecision: "error",
+      teacherFindings: [{ wordIndex: 1, category: "pronunciation", code: "ERR_WORD_WRONG" }],
+    });
+    await tried(20, { aiFailure: "timeout", result: { decision: "uncertain", findings: [] } });
+    await tried(10);
+    // Not this ayah, not this child, and after the one being reviewed
+    await tried(5, { ayah: 3 });
+    await tried(5, { surah: 113 });
+    await tried(5, { childId: new mongoose.Types.ObjectId() });
+    await endedSession([[2, "uncertain", [finding]]]);
+    await tried(-5);
+    await makeSessionNotes({ percent: 0 });
+
+    const [note] = (await notes()).json.notes;
+    const { earlierAttempts } = (await api(`/teacher/notes/${note.id}`, { token: teacher.token }))
+      .json.note;
+    assert.deepEqual(
+      earlierAttempts.map(({ decision, decidedBy }) => [decision, decidedBy]),
+      [
+        ["error", "ai"],
+        ["uncertain", null],
+        ["error", "teacher"],
+        ["error", "ai"],
+        ["error", "ai"],
+      ],
+    );
+    assert.deepEqual(earlierAttempts[2].findings, [
+      { wordIndex: 1, category: "pronunciation", code: "ERR_WORD_WRONG" },
     ]);
+    assert.deepEqual(Object.keys(earlierAttempts[0]).sort(), [
+      "at",
+      "decidedBy",
+      "decision",
+      "findings",
+    ]);
+  });
+
+  it("says when the AI did not check the recitation, and has no tries for a session without one", async () => {
+    const { attempts } = await endedSession([[2, "uncertain"]], {
+      status: "incomplete",
+      currentAyah: 3,
+    });
+    await QuranAttempt.collection.updateOne(
+      { _id: attempts[0] },
+      { $set: { aiFailure: "timeout" } },
+    );
+    await makeSessionNotes({ percent: 0 });
+    const list = (await notes()).json.notes;
+    const open = async (source) => {
+      const { id } = list.find((note) => note.source === source);
+      return (await api(`/teacher/notes/${id}`, { token: teacher.token })).json.note;
+    };
+    assert.equal((await open("uncertain_ayah")).aiChecked, false);
+    const incomplete = await open("incomplete_session");
+    assert.equal(incomplete.aiChecked, null);
+    assert.deepEqual(incomplete.earlierAttempts, []);
   });
 
   it("the teacher can write a comment with the decision, once, and it is copied nowhere else", async () => {
