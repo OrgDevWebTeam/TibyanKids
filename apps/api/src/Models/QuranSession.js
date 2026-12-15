@@ -4,12 +4,25 @@ import { SESSION_STATES } from "../quran/sessionRules.js";
 import { assertChildInFamily } from "../utils/assertChildInFamily.js";
 
 // One sitting of a child reciting a surah (BE-02). The rules are in src/quran/sessionRules.js.
-// Only ids, numbers and decisions: the audio and the findings stay with the attempts.
+// Only ids, numbers, decisions and reasons: the audio and the findings stay with the attempts.
 const trySchema = new mongoose.Schema(
   {
     attemptId: { type: mongoose.Schema.Types.ObjectId, ref: "QuranAttempt", required: true },
     ayah: { type: Number, required: true },
     decision: { type: String, enum: AI_DECISIONS, required: true },
+    at: { type: Date, required: true },
+  },
+  { _id: false },
+);
+
+// A recording whose audio could not be checked (record again). Nothing else of it is saved.
+const unclearTrySchema = new mongoose.Schema(
+  {
+    ayah: { type: Number, required: true },
+    // The quality gate's or the AI service's reason, e.g. too_quiet or DECODE_FAILED
+    reason: { type: String, required: true, maxlength: 40 },
+    // The app's id of the recording, so the same upload sent again counts once
+    clientAttemptId: { type: String, required: true, maxlength: 64 },
     at: { type: Date, required: true },
   },
   { _id: false },
@@ -55,6 +68,10 @@ const quranSessionSchema = new mongoose.Schema(
 
     // Every attempt counted in this session, in order
     tries: [trySchema],
+
+    // Every unclear recording counted in this session, in order. With the wrong tries, they count
+    // toward the retry limit (sessionRules.js).
+    unclearTries: [unclearTrySchema],
 
     // When the notes job made this session's teacher notes (BE-10). null: not yet
     notesMadeAt: { type: Date, default: null },

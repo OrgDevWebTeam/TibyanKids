@@ -41,12 +41,12 @@ const SAMPLES: Record<
     title: "Direction check",
     mixed: "",
     name: "آدم",
-    mixedEnd: "finished today's mission.",
+    mixedEnd: "finished today's task.",
     startEdge: "This line is on the start edge: left in English.",
     next: "Next (the arrow flips)",
     play: "Play (never flips)",
     typeHere: "Type in Arabic or English",
-    missions: { one: "{count} mission", other: "{count} missions" },
+    missions: { one: "{count} task", other: "{count} tasks" },
   },
 };
 

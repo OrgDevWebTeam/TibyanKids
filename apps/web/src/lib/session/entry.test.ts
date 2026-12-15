@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { entryPage } from "./entry";
-import { setActiveChild, signIn, signOut } from "./session-store";
+import { entryPage, homePage } from "./entry";
+import { getSession, setActiveChild, signIn, signOut } from "./session-store";
 
 const parent = { userId: "u1", roles: ["parent" as const], familyId: "f1" };
 const teacher = { userId: "u2", roles: ["teacher" as const], familyId: null };
@@ -42,5 +42,22 @@ describe("entryPage", () => {
     signIn("t", parent);
     signOut();
     expect(entryPage()).toBe("sign-in");
+  });
+});
+
+describe("homePage", () => {
+  it("is the landing page without a session, even on a device signed in on before", () => {
+    signIn("t", parent);
+    signOut();
+    expect(homePage(getSession())).toBe("");
+  });
+
+  it("is the signed-in account's home", () => {
+    signIn("t", parent);
+    expect(homePage(getSession())).toBe("dashboard");
+    setActiveChild({ id: "c1", displayName: "Child One" });
+    expect(homePage(getSession())).toBe("today");
+    signIn("t", teacher);
+    expect(homePage(getSession())).toBe("teacher");
   });
 });

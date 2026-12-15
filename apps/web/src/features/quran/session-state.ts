@@ -1,10 +1,11 @@
 import { type AiDecision, type AiFinding } from "@tibyan/contracts/ai";
-import { type QuranSession } from "./quran-api";
+import { type QuranSession, type WordTiming } from "./quran-api";
 
 // The Quran session screen (FE-01, FE-15): Figma "Child World · 6–8", section 12, "Quran planet"
 // in the cockpit. Each state of the design is one screen here:
 //   1  notice        the AI notice, before the child's first recording
-//   2  listen-first  "First, listen to the ayah": Record unlocks once the ayah was heard
+//   2  listen-first  "First, listen to the ayah": it plays by itself after the pet's line (a tap on
+//                    Listen when the browser blocks that); Record unlocks once the ayah was heard
 //   3                "Listening…": listen-first while the reference recitation plays
 //   4  ayah          "Your turn! Tap the mic and recite"
 //   5  recording     "I'm listening… recite at your own pace", Stop
@@ -12,11 +13,14 @@ import { type QuranSession } from "./quran-api";
 //      checking      "Checking your recitation…" (kept from section 16)
 //   6  correct       "Masha'Allah! That sounded right", Next ayah
 //   7  incorrect     the word to practise in yellow
-//   9  record-again  "We couldn't hear you clearly"
+//   9  record-again  "We couldn't hear you clearly": a try, like a wrong one
 //      not-sure      "…Your teacher will listen to this one", Next ayah (kept from section 16)
+//      moved-on      the third wrong or unclear try of the ayah: "That's okay! Your teacher will help
+//                    us with this ayah", Next ayah (FEEDBACK_RETRY_LIMIT_MOVE_ON; the API moved on)
 //   10               "1 minute left": the pet's message over the screen (not a screen of its own)
 //   11 ended         the celebration
-// The recitation plays only when the API serves it (its licence); without it an ayah opens on 4.
+// The recitation plays only when the API serves it; without it an ayah opens on 4. While it plays,
+// the word being said lights up; on 7 the word to practise plays once, and again when tapped.
 
 export type SessionScreen =
   | "notice"
@@ -29,6 +33,7 @@ export type SessionScreen =
   | "incorrect"
   | "record-again"
   | "not-sure"
+  | "moved-on"
   | "ended";
 
 export type SessionState = {
@@ -51,7 +56,8 @@ export type SessionAction =
   | { type: "mic-denied" }
   | { type: "record-cancelled" }
   | { type: "record-stopped" }
-  | { type: "record-again" }
+  /** `session` when the session counted the unclear recording as a try. */
+  | { type: "record-again"; session?: QuranSession }
   | {
       type: "checked";
       decision: AiDecision;
@@ -82,6 +88,18 @@ export function startSession(
 const ayahOpening = (state: SessionState): SessionScreen =>
   state.listenFirst ? "listen-first" : "ayah";
 
+/** The screens with "Next ayah". */
+export const CAN_GO_ON: SessionScreen[] = ["correct", "not-sure", "moved-on"];
+
+/**
+ * A wrong try after which the API moved on anyway: the retry limit (three wrong tries), so the ayah
+ * went to the teacher.
+ */
+const movedOn = (
+  ayah: number,
+  { decision, session }: { decision: AiDecision; session: QuranSession },
+) => decision === "error" && session.forTeacher.includes(ayah);
+
 /** The screens on which the child can start a recording. */
 const CAN_RECORD: SessionScreen[] = ["ayah", "incorrect", "record-again"];
 
@@ -108,22 +126,29 @@ export function sessionReducer(state: SessionState, action: SessionAction): Sess
       return state.screen === "recording" ? { ...state, screen: "ayah" } : state;
     case "record-stopped":
       return state.screen === "recording" ? { ...state, screen: "checking" } : state;
-    case "record-again":
-      return state.screen === "checking" ? { ...state, screen: "record-again" } : state;
-    case "checked":
+    case "record-again": {
+      if (state.screen !== "checking") return state;
+      const session = action.session ?? state.session;
+      // The last unclear try: the session moved on, and the ayah went to the teacher
+      const gone = session.status !== "active" || session.currentAyah !== state.ayah;
+      return { ...state, screen: gone ? "moved-on" : "record-again", session };
+    }
+    case "checked": {
+      if (state.screen !== "checking") return state;
       // The result is shown for the ayah just recited, even though the session moved on.
-      return state.screen === "checking"
-        ? {
-            ...state,
-            screen: AFTER_CHECK[action.decision],
-            session: action.session,
-            findings: action.decision === "error" ? action.findings : [],
-          }
-        : state;
+      const screen = movedOn(state.ayah, action) ? "moved-on" : AFTER_CHECK[action.decision];
+      return {
+        ...state,
+        screen,
+        session: action.session,
+        // Only "incorrect" marks the words to practise.
+        findings: screen === "incorrect" ? action.findings : [],
+      };
+    }
     case "failed":
       return state.screen === "checking" ? { ...state, screen: "ayah", failed: true } : state;
     case "next":
-      if (state.screen !== "correct" && state.screen !== "not-sure") return state;
+      if (!CAN_GO_ON.includes(state.screen)) return state;
       return state.session.status === "active"
         ? { ...state, screen: ayahOpening(state), ayah: state.session.currentAyah, findings: [] }
         : { ...state, screen: "ended" };
@@ -139,6 +164,27 @@ export function ayahWords(text: string, findings: AiFinding[]) {
     .split(/\s+/)
     .filter(Boolean)
     .map((word, index) => ({ word, practise: marked.has(index + 1) }));
+}
+
+/** The index (from 0) of the word being said at `ms` into the recitation, or -1 between words. */
+export function wordAt(words: WordTiming[], ms: number): number {
+  return words.findIndex(({ startMs, endMs }) => ms >= startMs && ms < endMs);
+}
+
+/** The words to practise, by index from 0, in the order of the ayah and each once. */
+export function practisedWords(findings: AiFinding[]): number[] {
+  const indexes = findings.map((finding) => finding.wordIndex).filter((index) => index >= 1);
+  return [...new Set(indexes)].sort((a, b) => a - b).map((index) => index - 1);
+}
+
+/** Wrong and unclear tries of an ayah before the session moves on: the API's RETRY_LIMIT. */
+export const RETRY_LIMIT = 3;
+
+/** True when the child's next try of this ayah is the last before the session moves on. */
+export function lastTryNext(session: QuranSession, ayah: number): boolean {
+  const wrong = session.tries.filter((t) => t.ayah === ayah && t.decision === "error").length;
+  const unclear = session.unclearTries.filter((t) => t.ayah === ayah).length;
+  return wrong + unclear === RETRY_LIMIT - 1;
 }
 
 /** "9:48" for 588 seconds. */

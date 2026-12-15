@@ -1,28 +1,37 @@
+import { useState } from "react";
 import { AlertBanner, Button } from "@tibyan/ui";
 import { Link } from "react-router";
 import { PageTitle } from "@/components/page-title";
 import { fill } from "@/features/auth/auth-rules";
 import { type ChildDetails } from "@/features/children/children-api";
+import { childPage } from "@/features/dashboard/child-address";
 import { CalendarIcon, EyeIcon, ListChecksIcon } from "@/features/dashboard/dashboard-icons";
 import { DashboardLoading } from "@/features/dashboard/dashboard-loading";
 import { dayPart } from "@/features/dashboard/dashboard-rules";
-import { dayProgress, pendingFromEarlier, todaysMissions } from "@/features/missions/mission-day";
+import {
+  dayProgress,
+  pendingFromEarlier,
+  splitPending,
+  stillOpen,
+  todaysMissions,
+} from "@/features/missions/mission-day";
 import { type FamilyMission } from "@/features/missions/missions-api";
 import { TaskRow } from "@/features/missions/task-card";
 import { useChildMissions } from "@/features/missions/use-child-missions";
-import { formatDate, formatNumber, formatTemplate } from "@/i18n/format";
+import { formatDate, formatNumber, formatTemplate, plural } from "@/i18n/format";
 import { useI18n } from "@/i18n/locale-data";
 import { useSession } from "@/lib/session/session-store";
 import { useSelectedChild } from "./dashboard-context";
 import { HOME_CARD as CARD, HOME_LINK, HomeCardHeader as CardHeader } from "./home-card";
+import { GrowthMapCard, QuranCard, TeacherMessageCard } from "./home-cards";
 import { InsightCard, useWeekInsight } from "./insight-card";
 import { StatusCard } from "./status-card";
 
 // P01, the dashboard home (Figma "Parent Dashboard", section 1): the greeting, Status at a glance
-// (#176), then Today's priorities: Today's tasks (answered today, and open ones with the one-tap
-// observation) and Pending observations (still open from an earlier day), and beside them This
-// week's insight (BE-12). Teacher messages, Quran progress and the growth map come with their
-// APIs.
+// (#176), then Today's priorities. Start column: Today's tasks (answered today, and open ones with
+// the one-tap observation), Pending observations (the latest earlier day's, and the older days' behind
+// "1 more from Saturday", in the same card) and From the growth map. End column: This week's insight (BE-12), the teacher's
+// latest message and Quran progress. The last three show only when their APIs have something.
 
 /** Keeps a name in its own direction inside a sentence of the other language. */
 const isolate = (text: string) => `⁨${text}⁩`;
@@ -45,12 +54,16 @@ function Home({ child }: { child: ChildDetails }) {
   const missions = state.status === "ready" ? state.missions : [];
   const today = todaysMissions(missions, now);
   const pending = pendingFromEarlier(missions, now);
+  const { latest, rest, restDay } = splitPending(pending);
+  const latestDay = latest[0] && new Date(latest[0].assignedAt);
   const progress = dayProgress(today);
+  const weekday = (date: Date) => formatDate(locale, date, { weekday: "long" });
+  const stories = week.status === "ready" ? week.stories : null;
+  const [showRest, setShowRest] = useState(false);
 
-  /** The line under a task: its day (for an earlier one), its domain, and the parent's answer. */
-  const meta = (mission: FamilyMission, withDay = false) =>
+  /** The line under a task: its domain and the parent's answer. */
+  const meta = (mission: FamilyMission) =>
     [
-      withDay ? formatDate(locale, new Date(mission.assignedAt), { weekday: "long" }) : undefined,
       mission.domain && tasks.domains[mission.domain],
       mission.observation && tasks.answered[mission.observation.status],
     ]
@@ -126,9 +139,13 @@ function Home({ child }: { child: ChildDetails }) {
                 id="today-tasks"
                 icon={<ListChecksIcon />}
                 title={t.todayTasks}
-                sub={t.todayTasksSub}
+                sub={
+                  today.length > 0
+                    ? plural(locale, today.length, t.todayTasksCount)
+                    : t.todayTasksSub
+                }
                 end={
-                  <Link to={`/${locale}/dashboard/tasks`} className={HOME_LINK}>
+                  <Link to={childPage(locale, "tasks", child.id)} className={HOME_LINK}>
                     {t.allTasks}
                   </Link>
                 }
@@ -150,33 +167,68 @@ function Home({ child }: { child: ChildDetails }) {
               ))}
             </article>
 
-            {pending.length > 0 && (
+            {latestDay && (
               <article aria-labelledby="pending-observations" className={CARD}>
                 <CardHeader
                   id="pending-observations"
                   icon={<EyeIcon />}
                   title={tasks.pendingTitle}
-                  sub={tasks.pendingSub}
+                  sub={tasks.pendingSubOn.replace("{day}", weekday(latestDay))}
                   end={
                     <span className="inline-flex min-w-6 items-center justify-center rounded-full bg-secondary px-2 py-1 text-caption leading-none font-extrabold text-on-secondary">
-                      {formatNumber(locale, pending.length)}
+                      {formatNumber(locale, stillOpen(pending))}
                     </span>
                   }
                 />
-                {pending.map((mission) => (
+                {latest.map((mission) => (
                   <TaskRow
                     key={mission.id}
                     t={tasks}
                     locale={locale}
                     mission={mission}
-                    meta={meta(mission, true)}
+                    meta={meta(mission)}
                     onObserve={observe}
                   />
                 ))}
+                {/* The older days' wait here until they are done (Ola, 14/12): "1 more from
+                    Saturday" shows them in this card, each with its day. */}
+                {showRest
+                  ? rest.map((mission) => (
+                      <TaskRow
+                        key={mission.id}
+                        t={tasks}
+                        locale={locale}
+                        mission={mission}
+                        meta={[weekday(new Date(mission.assignedAt)), meta(mission)]
+                          .filter(Boolean)
+                          .join(" · ")}
+                        onObserve={observe}
+                      />
+                    ))
+                  : rest.length > 0 && (
+                      <button
+                        type="button"
+                        aria-expanded={false}
+                        onClick={() => setShowRest(true)}
+                        className={`${HOME_LINK} self-start`}
+                      >
+                        {restDay
+                          ? plural(locale, rest.length, tasks.moreFrom).replace(
+                              "{day}",
+                              weekday(restDay),
+                            )
+                          : plural(locale, rest.length, tasks.moreEarlier)}
+                      </button>
+                    )}
               </article>
             )}
+            {stories && <GrowthMapCard stories={stories} />}
           </div>
-          <InsightCard week={week} />
+          <div className="flex flex-col gap-6">
+            <InsightCard week={week} />
+            <TeacherMessageCard childId={child.id} />
+            <QuranCard childId={child.id} />
+          </div>
         </div>
       </section>
     </>

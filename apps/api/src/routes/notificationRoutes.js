@@ -1,7 +1,13 @@
 import { Router } from "express";
 import authenticate from "../middlewares/authenticate.js";
 import { apiLimiter } from "../middlewares/rateLimiter.js";
-import { listNotifications, readNotification } from "../controllers/notificationController.js";
+import validate from "../middlewares/validate.js";
+import { readAllSchema } from "../validations/notificationValidation.js";
+import {
+  listNotifications,
+  readAllNotifications,
+  readNotification,
+} from "../controllers/notificationController.js";
 
 const router = Router();
 router.use(apiLimiter);
@@ -9,6 +15,7 @@ router.use(apiLimiter);
 router.use(authenticate);
 
 router.get("/", listNotifications);
+router.patch("/read", validate(readAllSchema), readAllNotifications);
 router.patch("/:id/read", readNotification);
 
 export default router;

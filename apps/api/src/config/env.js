@@ -2,6 +2,7 @@ import { z } from "zod";
 import { databaseUrlProblem } from "./envRules.js";
 import path from "node:path";
 import { audioSettingProblems } from "./audioRules.js";
+import { mailSettingProblems } from "./mailRules.js";
 import { photoSettingProblems } from "./photoRules.js";
 import { isTimeZone } from "../summaries/days.js";
 
@@ -21,10 +22,18 @@ const schema = z
     // How long a child stays signed in on their own device after scanning the QR
     CHILD_SESSION_MINUTES: z.coerce.number().int().min(5).max(1440).default(60),
     CLIENT_ORIGIN: z.string().url().default("http://localhost:5173"),
+    // Email with Resend (BE-20): the API key, a secret, and the address emails are sent from
+    RESEND_API_KEY: z.string().startsWith("re_", "must start with re_").optional(),
+    MAIL_FROM: z.email("must be an email address").optional(),
     // The internal AI service (services/ai). Never exposed to browsers.
     AI_SERVICE_URL: z.string().url().default("http://127.0.0.1:8000"),
     // After this the ayah is marked uncertain and the session goes on (NFR-PERF: 20 s at most)
     AI_TIMEOUT_MS: z.coerce.number().int().positive().max(20000).default(20000),
+    // The internal voice service (services/voice) that says each child's welcome with their name.
+    // Unset: no name clips, and the pet welcomes the child without the name.
+    VOICE_SERVICE_URL: z.string().url().optional(),
+    // A clip is made in the background, so it may take long (a busy GPU, a model still loading)
+    VOICE_TIMEOUT_MS: z.coerce.number().int().positive().max(600000).default(120000),
     // All other requests per IP per 15 minutes (SEC-008)
     API_RATE_LIMIT: z.coerce.number().int().positive().default(300),
     AUTH_RATE_LIMIT: z.coerce.number().int().positive().default(20),
@@ -69,9 +78,9 @@ const schema = z
     AUDIO_S3_REGION: z.string().min(1).optional(),
     // Only for a provider other than AWS, or an S3 server on this computer
     AUDIO_S3_ENDPOINT: z.string().url().optional(),
-    // The folder with the reference recitation of the 25 ayat (001001.mp3 ...). Leave it empty
-    // until the recitation's licence is confirmed (docs/ai/model-register.md): without it the API
-    // serves the text and the word timings, and no audio.
+    // The folder with the reference recitation of the 25 ayat (001001.mp3 ...), the registered files
+    // of docs/ai/model-register.md §4. Without it the API serves the text and the word timings,
+    // and no audio.
     REFERENCE_AUDIO_DIR: z.string().min(1).optional(),
     // "Today" for families: the day of the daily summary (BE-11) and of the daily plan (BE-04)
     // is a day in this time zone, for example Asia/Amman
@@ -124,6 +133,7 @@ const schema = z
     for (const { setting, message } of [
       ...audioSettingProblems(env),
       ...photoSettingProblems(env),
+      ...mailSettingProblems(env),
     ]) {
       ctx.addIssue({ code: "custom", path: [setting], message });
     }
@@ -149,8 +159,12 @@ const config = Object.freeze({
   jwtExpiresIn: env.JWT_EXPIRES_IN,
   childSessionMinutes: env.CHILD_SESSION_MINUTES,
   clientOrigin: env.CLIENT_ORIGIN,
+  resendApiKey: env.RESEND_API_KEY,
+  mailFrom: env.MAIL_FROM,
   aiServiceUrl: env.AI_SERVICE_URL,
   aiTimeoutMs: env.AI_TIMEOUT_MS,
+  voiceServiceUrl: env.VOICE_SERVICE_URL,
+  voiceTimeoutMs: env.VOICE_TIMEOUT_MS,
   apiRateLimit: env.API_RATE_LIMIT,
   authRateLimit: env.AUTH_RATE_LIMIT,
   uploadRateLimit: env.UPLOAD_RATE_LIMIT,

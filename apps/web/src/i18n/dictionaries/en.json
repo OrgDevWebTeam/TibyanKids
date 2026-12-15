@@ -58,10 +58,10 @@
       "akhlaq": {
         "subject": "Character (Akhlaq)",
         "name": "Coral Sunrise",
-        "desc": "Kindness, honesty, gratitude and respect, practised through real-life missions.",
+        "desc": "Kindness, honesty, gratitude and respect, practised through real-life tasks.",
         "b1": "Everyday manners and kindness",
         "b2": "Stories of the Prophets and Companions",
-        "b3": "Missions to try at home with family"
+        "b3": "Tasks to try at home with family"
       },
       "faith": {
         "subject": "Faith (Iman)",
@@ -241,7 +241,7 @@
       "removeFailed": "We could not remove the picture. Please try again."
     },
     "nameLabel": "Name",
-    "nicknameLabel": "Nickname (optional)",
+    "nicknameLabel": "Nickname",
     "nicknameHint": "What we’ll call them in stories",
     "dateOfBirthLabel": "Date of birth",
     "genderLabel": "Gender",
@@ -260,17 +260,17 @@
   "today": {
     "emptyTitle": "Nothing is planned for today",
     "emptyBody": "You can still pick something you enjoy.",
-    "missionsTitle": "Today's missions",
+    "missionsTitle": "Today's tasks",
     "missionCount": {
-      "zero": "{count} missions — do them any time today",
-      "one": "{count} mission — do it any time today",
-      "two": "{count} missions — do them any time today",
-      "few": "{count} missions — do them any time today",
-      "many": "{count} missions — do them any time today",
-      "other": "{count} missions — do them any time today"
+      "zero": "{count} tasks — do them any time today",
+      "one": "{count} task — do it any time today",
+      "two": "{count} tasks — do them any time today",
+      "few": "{count} tasks — do them any time today",
+      "many": "{count} tasks — do them any time today",
+      "other": "{count} tasks — do them any time today"
     },
-    "quranMission": "Quran mission",
-    "reviewMission": "Review mission",
+    "quranMission": "Quran task",
+    "reviewMission": "Review task",
     "ayahLine": "{surah} · ayah {ayah}",
     "types": {
       "lesson": "Lesson",
@@ -311,6 +311,7 @@
     "changes": "This code changes regularly for security.",
     "making": "Making the code…",
     "failed": "We couldn’t make a code. Please try again.",
+    "needsConsent": "The code appears once the privacy policy is accepted.",
     "retry": "Try again",
     "close": "Close",
     "pageTitle": "Signing in",
@@ -328,7 +329,7 @@
       "story": "Story",
       "decision": "Decision",
       "activity": "Activity",
-      "mission": "Real-life mission"
+      "mission": "Real-life task"
     },
     "stepStatus": {
       "done": "{step}, done",
@@ -338,7 +339,7 @@
     "next": "Next",
     "check": "Check",
     "saveFailed": "We couldn't save that. Try again.",
-    "missionAtHome": "Mission at home",
+    "missionAtHome": "Task at home",
     "askGrownUp": "Ask a grown-up to check",
     "didIt": "I did it!",
     "later": "Do it later",
@@ -348,7 +349,7 @@
       "planet": "Manners planet",
       "plate": "Manners planet · {title}",
       "home": "Home",
-      "progress": "Mission progress",
+      "progress": "Task progress",
       "hi": "Hi {name}!",
       "letsStart": "Let’s start learning on the Manners planet!",
       "welcomeBack": "Welcome back, {name}!",
@@ -365,7 +366,7 @@
   },
   "spaceHome": {
     "greeting": "Hi {name}",
-    "missions": "Missions",
+    "missions": "Tasks",
     "planetsLabel": "Planets",
     "planets": {
       "arabic": "Arabic",
@@ -391,13 +392,12 @@
   },
   "familyTasks": {
     "title": "Family tasks",
-    "subtitle": "Real-life missions linked to a value — never homework.",
+    "subtitle": "Real-life tasks linked to a value — never homework.",
     "status": {
-      "pending": "Open now",
+      "pending": "Open",
       "completed": "Done",
       "expired": "Ended"
     },
-    "minutes": "About {minutes} min",
     "howDidItGo": "How did it go?",
     "oneTap": "One tap",
     "choices": {
@@ -406,14 +406,14 @@
       "not_observed": "Not yet"
     },
     "chooseFirst": "Choose how it went first.",
-    "addNote": "Add a note (optional)",
+    "addNote": "Add a note",
     "noteLabel": "Note for this task",
     "optional": "Optional",
     "notePlaceholder": "What did you notice? A few words are enough.",
     "noteCount": "{count} / {max}",
     "noteTooLong": "Use {max} characters or fewer.",
     "yourNote": "Your note",
-    "confirm": "Confirm mission",
+    "confirm": "Confirm task",
     "saving": "Saving…",
     "saved": "Saved. Thank you!",
     "saveFailed": "We couldn't save it. Your answer is still here, try again.",
@@ -440,19 +440,44 @@
       "story": "Watch a story",
       "decision": "Decision challenge",
       "concept": "Learn the concept",
-      "mission": "Real-life mission"
+      "mission": "Real-life task"
     },
     "dayProgress": {
-      "zero": "{done} of {total} missions done today",
-      "one": "{done} of {total} missions done today",
-      "two": "{done} of {total} missions done today",
-      "few": "{done} of {total} missions done today",
-      "many": "{done} of {total} missions done today",
-      "other": "{done} of {total} missions done today"
+      "zero": "{done} of {total} tasks done today",
+      "one": "{done} of {total} tasks done today",
+      "two": "{done} of {total} tasks done today",
+      "few": "{done} of {total} tasks done today",
+      "many": "{done} of {total} tasks done today",
+      "other": "{done} of {total} tasks done today"
     },
     "todayHeading": "Today's tasks",
+    "dayTotal": {
+      "zero": "{count}",
+      "one": "{count}",
+      "two": "{count}",
+      "few": "{count}",
+      "many": "{count}",
+      "other": "{count}"
+    },
     "pendingTitle": "Pending observations",
     "pendingSub": "From yesterday — still counts toward growth",
+    "pendingSubOn": "From {day} — still counts toward growth",
+    "moreFrom": {
+      "zero": "{count} more from {day}",
+      "one": "{count} more from {day}",
+      "two": "{count} more from {day}",
+      "few": "{count} more from {day}",
+      "many": "{count} more from {day}",
+      "other": "{count} more from {day}"
+    },
+    "moreEarlier": {
+      "zero": "{count} more from earlier days",
+      "one": "{count} more from earlier days",
+      "two": "{count} more from earlier days",
+      "few": "{count} more from earlier days",
+      "many": "{count} more from earlier days",
+      "other": "{count} more from earlier days"
+    },
     "week": {
       "label": "Week {week} · {range}",
       "previous": "Previous week",
@@ -463,9 +488,20 @@
       "none": "{day}: no tasks",
       "emptyTitle": "No family tasks this week"
     },
+    "value": {
+      "title": "This week's value: {value}",
+      "missions": {
+        "zero": "{done} of {count} {value} tasks",
+        "one": "{done} of {count} {value} task",
+        "two": "{done} of {count} {value} tasks",
+        "few": "{done} of {count} {value} tasks",
+        "many": "{done} of {count} {value} tasks",
+        "other": "{done} of {count} {value} tasks"
+      }
+    },
     "observationsHelp": {
       "title": "Your taps shape the next journey",
-      "body": "You observe — no need to test or grade. “Not yet” is fine: the next mission adapts to {child}."
+      "body": "You observe — no need to test or grade. “Not yet” is fine: the next task adapts to {child}."
     }
   },
   "dashboard": {
@@ -480,6 +516,9 @@
       "other": "Age {count}"
     },
     "selected": "selected",
+    "childMenu": "Menu for {name}",
+    "chooseChild": "Choose a child",
+    "journeyWeek": "Week {week} of the journey",
     "qrCode": "QR code",
     "viewProfile": "View child profile",
     "enterChildInterface": "Enter child interface",
@@ -488,7 +527,7 @@
     "parentPages": {
       "sessions": "Sessions",
       "notifications": "Notifications",
-      "contentReview": "Content review",
+      "report": "Report",
       "subscription": "Subscription",
       "parentProfile": "Parent profile"
     },
@@ -515,8 +554,55 @@
     "priorities": "Today's priorities",
     "progress": "{done} of {total} done · one tap each",
     "todayTasks": "Today's tasks",
-    "todayTasksSub": "Real-life missions, spread through the day",
+    "todayTasksSub": "Real-life tasks, spread through the day",
+    "todayTasksCount": {
+      "zero": "{count} real-life tasks, seen all day",
+      "one": "One real-life task, seen all day",
+      "two": "{count} real-life tasks, seen all day",
+      "few": "{count} real-life tasks, seen all day",
+      "many": "{count} real-life tasks, seen all day",
+      "other": "{count} real-life tasks, seen all day"
+    },
     "allTasks": "All tasks",
+    "quranCard": {
+      "open": "Open",
+      "waiting": {
+        "zero": "{count} recordings waiting for teacher review",
+        "one": "{count} recording waiting for teacher review",
+        "two": "{count} recordings waiting for teacher review",
+        "few": "{count} recordings waiting for teacher review",
+        "many": "{count} recordings waiting for teacher review",
+        "other": "{count} recordings waiting for teacher review"
+      }
+    },
+    "teacherCard": {
+      "new": "New",
+      "roles": {
+        "quran": "Quran teacher",
+        "arabic": "Arabic teacher"
+      },
+      "play": "Play the voice message",
+      "pause": "Pause the voice message",
+      "voiceFailed": "The voice message can’t be played right now.",
+      "reply": "Reply",
+      "replyTo": "Your reply to {name}",
+      "optional": "Optional",
+      "placeholder": "Thank the teacher or ask a question",
+      "once": "You can reply once to this note. Replying is not required.",
+      "send": "Send reply",
+      "yourReply": "Your reply",
+      "sent": "Sent · you can reply once to each note",
+      "sendFailed": "Your reply could not be sent. Please try again."
+    },
+    "growthCard": {
+      "title": "From the growth map",
+      "sub": "Based on story decisions",
+      "trends": {
+        "rising": "{domain} · {value} rising",
+        "steady": "{domain} · {value} steady",
+        "falling": "{domain} · {value} needs practice"
+      }
+    },
     "allCaughtUp": "Nothing is waiting for you right now.",
     "gathering": "Gathering this week’s insight…",
     "insight": {
@@ -535,18 +621,18 @@
       "steady": "Steady"
     },
     "deleteProfile": {
-      "heading": "Delete profile",
+      "heading": "Remove child",
       "body": "Permanently removes {child}’s progress, reports and Quran recordings. This can’t be undone.",
-      "title": "Delete {child}’s profile?",
-      "lead": "This permanently removes:",
+      "title": "Remove {child} from your family?",
+      "lead": "Removing {child} permanently deletes:",
       "growth": "Growth history and weekly reports",
       "tasks": "Family task observations",
       "quran": "Quran recordings and teacher feedback",
       "typeName": "Type {name} to confirm",
       "understand": "I understand this can’t be undone",
-      "keep": "Keep profile",
-      "confirm": "Delete forever",
-      "failed": "We could not delete this profile. Please try again."
+      "keep": "Keep {child}",
+      "confirm": "Remove {child}",
+      "failed": "We could not remove your child. Please try again."
     },
     "empty": {
       "title": "Let’s add your first child",
@@ -737,13 +823,14 @@
     "confirm": "Confirm password",
     "confirmPlaceholder": "Type it again",
     "country": "Country",
-    "optional": "(Optional)",
+    "optional": "Optional",
     "countryPlaceholder": "Choose your country",
     "showPassword": "Show password",
     "hidePassword": "Hide password",
     "rememberMe": "Remember me",
     "loginButton": "Log in",
-    "loggingIn": "Logging in…",
+    "loading": "Loading…",
+    "forgotLink": "Forgot password?",
     "signupTitle": "Create your account",
     "signupSub": "For parents and guardians.",
     "signupStep1": "Step 1 of 2 · For parents and guardians.",
@@ -771,7 +858,6 @@
     "announceSignupStep2": "Sign up form, step 2 of 2.",
     "announceCode": "Email verification. Enter the four-digit code.",
     "signupButton": "Sign up",
-    "signingUp": "Creating your account…",
     "policy": "I'm a parent or guardian, and I agree to the Terms of Use and Privacy Policy.",
     "haveAccount": "Already have an account?",
     "noAccount": "Don't have an account?",
@@ -794,6 +880,7 @@
     "wrongCredentials": "The email or password is not correct.",
     "emailTaken": "This email already has an account. Log in instead.",
     "serverError": "We could not reach Tibyan Kids. Please try again.",
+    "tooManyTries": "Too many tries. Please wait a few minutes and try again.",
     "emailOk": "Looks good",
     "confirmOk": "Passwords match",
     "strength": "Strength: {level}",
@@ -808,7 +895,6 @@
     "successSignup": "Welcome Aboard, {name}!",
     "successBody": "Step into your dashboard to follow your child's progress.",
     "continue": "Continue",
-    "opening": "Opening your dashboard…",
     "verifyTitle": "Verify your email",
     "verifying": "Verifying…",
     "announceAccounts": "Saved accounts. Choose one to log in.",
@@ -816,7 +902,32 @@
     "announcePassword": "Enter the password for {name}.",
     "announceSignup": "Sign up form.",
     "langAria": "التبديل إلى العربية · Switch to Arabic",
-    "langChanged": "Language changed to English."
+    "langChanged": "Language changed to English.",
+    "forgot": {
+      "welcomeTitle": "No need to worry.",
+      "welcomeBody": "We'll help you get back into your account in a moment.",
+      "title": "Reset your password",
+      "sub": "Enter your email and we'll send you a code to reset your password.",
+      "send": "Send reset code",
+      "sentTitle": "Check your email",
+      "sentSub": "We sent a password reset code to:",
+      "sentNote": "It can take a minute to arrive, so check your spam folder too. The code works once, for 15 minutes.",
+      "codeAria": "Six-digit reset code",
+      "codeDigit": "Reset code, digit {n} of 6",
+      "codeHint": "Enter all six digits to continue.",
+      "codeRefused": "This code is wrong or has expired. Check it or ask for a new one.",
+      "newTitle": "Create a new password",
+      "newFor": "For {email}",
+      "newPassword": "New password",
+      "confirmNew": "Confirm new password",
+      "save": "Save new password",
+      "doneTitle": "Password changed!",
+      "doneBody": "You can now log in with your new password.",
+      "announceEmail": "Reset your password. Enter your email.",
+      "announceCode": "Check your email. Enter the six-digit code.",
+      "announceNew": "Create a new password.",
+      "announceDone": "Password changed. You can now log in."
+    }
   },
   "placement": {
     "title": "Placement",
@@ -877,6 +988,32 @@
     },
     "nextGoal": "Next goal: {goal}",
     "noGoal": "Lessons and family tasks will show what comes next.",
+    "sources": {
+      "observation": {
+        "zero": "{count} observations",
+        "one": "{count} observation",
+        "two": "{count} observations",
+        "few": "{count} observations",
+        "many": "{count} observations",
+        "other": "{count} observations"
+      },
+      "activity": {
+        "zero": "{count} activities",
+        "one": "{count} activity",
+        "two": "{count} activities",
+        "few": "{count} activities",
+        "many": "{count} activities",
+        "other": "{count} activities"
+      },
+      "assessment": {
+        "zero": "{count} assessments",
+        "one": "{count} assessment",
+        "two": "{count} assessments",
+        "few": "{count} assessments",
+        "many": "{count} assessments",
+        "other": "{count} assessments"
+      }
+    },
     "evidence": {
       "zero": "No evidence yet",
       "one": "{count} piece of evidence",
@@ -889,9 +1026,11 @@
     "subtitle": "How {name} is growing over time — not just what they did.",
     "history": {
       "title": "Growth history",
-      "subtitle": "One point a week, from the evidence so far",
+      "subtitle": "One report from day one to today",
       "from": "From",
       "to": "To",
+      "fromValue": "{day} · Day one",
+      "toValue": "{day} · Today",
       "range": {
         "zero": "{count} weeks: {from} to {to}",
         "one": "{count} week: {from} to {to}",
@@ -900,6 +1039,14 @@
         "many": "{count} weeks: {from} to {to}",
         "other": "{count} weeks: {from} to {to}"
       },
+      "rangeMonths": {
+        "zero": "{count} months: {from} to {to}",
+        "one": "{count} month: {from} to {to}",
+        "two": "{count} months: {from} to {to}",
+        "few": "{count} months: {from} to {to}",
+        "many": "{count} months: {from} to {to}",
+        "other": "{count} months: {from} to {to}"
+      },
       "week": "W{week}",
       "span": {
         "label": "Time span",
@@ -907,10 +1054,11 @@
         "month": "Month",
         "year": "Year"
       },
-      "soon": "{span}, coming soon",
       "table": {
         "caption": "Growth history, week by week",
+        "captionMonth": "Growth history, month by month",
         "week": "Week",
+        "month": "Month",
         "level": "{stage}, level {level} of 5",
         "weekRow": "{week} · {day}"
       }
@@ -971,7 +1119,32 @@
       "female": "When {name} memorizes a surah and her teacher confirms it, it will show up here.",
       "male": "When {name} memorizes a surah and his teacher confirms it, it will show up here."
     },
-    "loadFailed": "We could not load the Quran progress."
+    "loadFailed": "We could not load the Quran progress.",
+    "teacherReviewsNamed": "If needed: {name} reviews",
+    "ayahToday": "Ayah {ayah} · today",
+    "ayahYesterday": "Ayah {ayah} · recorded yesterday",
+    "ayahOn": "Ayah {ayah} · recorded {date}",
+    "unsureAbout": "AI unsure about {about} → sent to the teacher",
+    "unsure": "AI unsure → sent to the teacher",
+    "notChecked": "AI check was off → sent to the teacher",
+    "withTeacher": "With teacher",
+    "polish": {
+      "one": "A few letters to polish — {count} more try",
+      "two": "A few letters to polish — {count} more tries",
+      "few": "A few letters to polish — {count} more tries",
+      "many": "A few letters to polish — {count} more tries",
+      "other": "A few letters to polish — {count} more tries"
+    },
+    "practiseMore": "Practise more",
+    "play": "Play the recording of ayah {ayah}",
+    "noRecording": "Recordings are not kept yet",
+    "reviewed": "Reviewed ayah {ayah} · {ago}",
+    "teacher": "The teacher",
+    "noReview": "No review yet",
+    "noReviewBody": "When the teacher reviews a recitation, their note shows here.",
+    "noVoice": "No voice note yet",
+    "notStarted": "Your child has not started the Quran journey yet.",
+    "notStartedHint": "Every journey begins with one ayah."
   },
   "weekly": {
     "title": "Weekly report",
@@ -1000,9 +1173,14 @@
     "consistency": "Consistency",
     "reinforcement": "Needs reinforcement",
     "reinforcementHint": "Small, playful practice works best",
+    "reinforcementEmpty": "Nothing needs reinforcement yet.",
+    "consistencyEmpty": "No days to show yet.",
+    "actionsEmpty": "Ideas to do together appear once the week has some activity.",
     "actions": "Recommended actions",
+    "actionsHint": "Pick one — {name}’s next journey adapts",
     "pendingTitle": "This week’s report is on its way",
     "pendingBody": "We need a few more days of activity to write a useful insight",
+    "daysGathered": "{active} of {total} days gathered",
     "loadFailed": "We could not load the weekly report.",
     "activeDays": {
       "zero": "{count} active days",
@@ -1046,7 +1224,7 @@
       "past": "Past"
     },
     "emptyTitle": "No notifications yet",
-    "emptyBody": "Teacher notes, weekly reports and new missions will show up here.",
+    "emptyBody": "Teacher notes, weekly reports and new tasks will show up here.",
     "dailySummary": "What your child did that day.",
     "weeklyInsight": "Open it to read the week’s report.",
     "quranIncomplete": "The 10 minutes ended before the surah was finished. Next time it starts where it stopped.",
@@ -1082,30 +1260,18 @@
     "plate": "Quran planet · {surah}",
     "timeLeft": "Time left",
     "aboutChecker": "About the recitation checker",
+    "mute": "Mute the voice",
+    "unmute": "Turn the voice on",
     "noticeTitle": "A note before you start",
     "understand": "I understand",
     "listen": "Listen to the Ayah",
     "listeningCaption": "Listening…",
     "record": "Record the Ayah",
     "stop": "Stop",
-    "listenFirst": "First, listen to the ayah",
-    "listenCarefully": "Listen carefully…",
-    "yourTurn": "Your turn! Tap the mic and recite",
-    "recordingTitle": "I’m listening… recite at your own pace",
     "recording": "Recording · {time}",
-    "micOff": "Ask a parent to turn on the microphone",
-    "checking": "Checking your recitation…",
-    "correctTitle": "Masha’Allah! That sounded right",
-    "correctBody": "The AI teacher thinks your recitation is correct. You can move on.",
-    "incorrectTitle": "Almost there! Let’s fix one word",
-    "incorrectBody": "Listen to the highlighted word, then try again. You can do it!",
-    "unclearTitle": "We couldn’t hear you clearly",
-    "unclearBody": "Move a little closer to the device, then record the ayah again.",
-    "reminderTitle": "1 minute left",
-    "reminderBody": "Finish reciting this ayah. You’ve got this!",
-    "teacherWillListen": "Blessed effort! Your teacher will listen to this one",
+    "reciterCredit": "Recitation: Sheikh Mahmoud Khalil Al-Husary",
+    "hearWord": "Hear the word {word}",
     "nextAyah": "Next ayah",
-    "sendFailed": "We couldn’t send your recording. Try again.",
     "leaveTitle": "Do you want to leave the Quran planet?"
   },
   "teacher": {
@@ -1296,12 +1462,16 @@
       "subtitle": "Recordings our AI wasn’t sure about. Listen, then tell the child’s parent how it went.",
       "tabsLabel": "Review lists",
       "waiting": "Waiting · {count}",
+      "toNote": "To note · {count}",
       "reviewed": "Reviewed",
       "ayah": "Surah {surah} · Ayah {ayah}",
       "surahFallback": "{surah}",
       "sentToday": "Sent today, {time}",
       "sentOn": "Sent {day}, {time}",
       "aiNotSure": "AI not sure",
+      "threeTries": "3 wrong tries",
+      "unclearTries": "3 unclear recordings",
+      "timeRanOut": "Time ran out here",
       "decisions": {
         "correct": "Correct, well done",
         "needs_practice": "Needs more practice",
@@ -1311,6 +1481,12 @@
       "emptyTitle": "No recordings to review",
       "emptyBody": "When our AI isn’t sure about a child’s recitation, the recording comes here for you to check.",
       "emptyReviewed": "The recordings you review show up here.",
+      "toNoteIntro": "Nothing to listen to here: all three recordings were unclear, or the session ran out of time. The microphone or the room may need a look. Mark each one once you’ve seen it.",
+      "emptyToNoteTitle": "Nothing to note",
+      "emptyToNoteBody": "When a child’s recordings of an ayah are all unclear, or a session runs out of time, it shows here.",
+      "markNoted": "Mark as noted",
+      "markNotedLabel": "Mark as noted: {child}, Surah {surah}, Ayah {ayah}",
+      "markFailed": "We couldn’t save that. Try again.",
       "back": "Back to Quran reviews",
       "reviewTitle": "{child} · Surah {surah}, Ayah {ayah}",
       "aiTitle": "Our AI wasn’t sure",
@@ -1378,37 +1554,20 @@
       },
       "choice": {
         "title": "Your choice",
-        "text": "If you reject, your children can’t add a photo or record their Quran recitation. They learn with an avatar and tap answers, and live sessions can’t be booked. You can change this any time in your profile."
+        "text": "If you reject, your children can’t add a photo or record their Quran recitation. They learn with an avatar and tap answers, and live sessions can’t be booked. You can accept later from your profile."
       }
     },
-    "choiceAnswered": "One choice for all your children. You can change it at any time, as easily as you gave it.",
     "readPolicy": "Read the full privacy policy",
     "reject": "Reject the policy",
     "accept": "Accept the policy",
-    "title": "Privacy and consent",
-    "subtitle": "How the app uses your children’s photos and voices",
     "accepted": "Accepted",
     "notAccepted": "Not accepted",
     "acceptedOn": "Accepted on {date}",
     "featuresOn": "Picture and voice features are on.",
-    "featuresOff": "Picture and voice features are off",
-    "featuresOffHelp": "Your children can’t add a photo or record their recitation. They learn with the default avatar and tap answers, and live sessions can’t be booked.",
     "featuresOffShort": "Picture and voice features are off.",
-    "withdraw": "Withdraw consent",
-    "review": "Review and accept",
-    "withdrawTitle": "Withdraw consent?",
-    "withdrawLead": "Here is what happens next:",
-    "withdrawPoints": {
-      "stops": "The app stops using your children’s photos and stops recording their voices.",
-      "sessions": "Any booked live sessions are cancelled.",
-      "learning": "Your children keep learning with the default avatar and tap answers.",
-      "again": "You can accept again at any time."
-    },
-    "withdrawDeletes": "What we already collected is deleted now: your children’s photos and voice recordings.",
-    "cancel": "Cancel",
     "failed": "We could not save your choice. Please try again.",
     "verifyEmail": "Confirm your email address first, then try again.",
-    "loadFailed": "We could not load your choice. Please try again."
+    "review": "Review and accept"
   },
   "parentProfile": {
     "title": "Parent profile",
@@ -1472,6 +1631,22 @@
       "failed": "We could not change your password. Please try again.",
       "submit": "Change password",
       "done": "Your password was changed."
+    },
+    "deleteAccount": {
+      "heading": "Delete account",
+      "body": "Permanently deletes your account and everything about your children. This can’t be undone.",
+      "title": "Delete your account?",
+      "lead": "Deleting your account permanently deletes:",
+      "children": "Your children’s profiles, photos and progress",
+      "reports": "Weekly reports and family task observations",
+      "quran": "Quran recordings and teacher feedback",
+      "account": "Your own details and sign-in",
+      "password": "Enter your password to confirm",
+      "understand": "I understand this can’t be undone",
+      "keep": "Keep account",
+      "wrong": "That is not your password.",
+      "tooMany": "Too many tries. Please wait a few minutes and try again.",
+      "failed": "We could not delete your account. Please try again."
     }
   },
   "privacyPolicy": {
@@ -1512,12 +1687,8 @@
       "rights": {
         "heading": "Your rights",
         "lead": "You can, at any time:",
-        "items": [
-          "See what we have collected about your child.",
-          "Ask us to delete it.",
-          "Withdraw your consent from your profile, in one tap."
-        ],
-        "end": "Withdrawing does not delete your child’s progress. The app keeps working with the default avatar and tap answers. If you withdraw or reject consent, any booked live sessions are cancelled, and new sessions can’t be booked until you accept."
+        "items": ["See what we have collected about your child.", "Ask us to delete it."],
+        "end": "If you reject the policy, your child can still learn with the default avatar and tap answers, but live sessions can’t be booked until you accept. You can accept later from your profile."
       },
       "where": {
         "heading": "Your rights where you live",
@@ -1779,6 +1950,31 @@
         "body": "Their weekly lessons together are cancelled, and the change is written to the audit log.",
         "confirm": "Remove"
       }
+    }
+  },
+  "datePicker": {
+    "start": "Start",
+    "end": "End",
+    "cancel": "Cancel",
+    "apply": "Apply",
+    "previous": "Previous month",
+    "next": "Next month",
+    "pick": "Pick dates",
+    "weeks": {
+      "zero": "{count} weeks: {from} to {to}",
+      "one": "{count} week: {from} to {to}",
+      "two": "{count} weeks: {from} to {to}",
+      "few": "{count} weeks: {from} to {to}",
+      "many": "{count} weeks: {from} to {to}",
+      "other": "{count} weeks: {from} to {to}"
+    },
+    "days": {
+      "zero": "{count} days: {from} to {to}",
+      "one": "{count} day: {from} to {to}",
+      "two": "{count} days: {from} to {to}",
+      "few": "{count} days: {from} to {to}",
+      "many": "{count} days: {from} to {to}",
+      "other": "{count} days: {from} to {to}"
     }
   }
 }

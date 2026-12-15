@@ -29,6 +29,8 @@ async function mockApi(page: Page) {
       }
       return route.fulfill({ json: { status: "success" } });
     }
+    // The new family has no children yet.
+    if (path === "/children") return route.fulfill({ json: { status: "success", children: [] } });
     return route.fulfill({ status: 404, json: { message: "Not found" } });
   });
   return calls;
@@ -72,4 +74,21 @@ test("lets the parent correct the email without the sign-up fields", async ({ pa
   await expect(page.getByRole("heading", { name: "Verify your email" })).toBeVisible();
   await expect(page.getByText(NEW_EMAIL)).toBeVisible();
   expect(calls).toContain("/auth/email");
+});
+
+test("asks for the family's consent on the first visit after the account is verified, once", async ({
+  page,
+}) => {
+  await mockApi(page);
+  await logIn(page);
+  await typeCode(page, "1234");
+  await page.getByRole("button", { name: "Continue" }).click();
+
+  const choice = page.getByRole("dialog", { name: "Welcome! One choice before you start" });
+  await expect(choice).toBeVisible({ timeout: 10000 });
+
+  // A later visit is not asked again: the parent profile offers the choice.
+  await page.reload();
+  await expect(page.locator("#empty-dashboard-title")).toBeVisible();
+  await expect(choice).toHaveCount(0);
 });

@@ -55,5 +55,27 @@ services:
       retries: 20
       start_period: 5s
 
+  # The pet's welcome with each child's name (services/voice). Mock mode here: one second of silence.
+  voice:
+    build: ./services/voice
+    container_name: tibyan-voice
+    environment:
+      MOCK_MODE: "true"
+    ports:
+      # Localhost only, like the AI service
+      - "127.0.0.1:8100:8100"
+    healthcheck:
+      test:
+        [
+          "CMD",
+          "python",
+          "-c",
+          "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8100/health', timeout=3)",
+        ]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+      start_period: 5s
+
 volumes:
   tibyan_mongodata:

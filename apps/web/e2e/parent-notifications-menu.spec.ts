@@ -100,7 +100,7 @@ async function openBell(page: Page, locale: "en" | "ar") {
   await page.getByRole("textbox").fill("e2e-parent");
   await page.getByRole("button", { name: START[locale] }).click();
   // A parent lands on the dashboard: there is no profile picker.
-  await expect(page).toHaveURL(new RegExp(`/${locale}/dashboard$`));
+  await expect(page).toHaveURL(new RegExp(`/${locale}/dashboard\\?child=${LAYLA}$`));
 
   const bell = page.getByRole("button", {
     name: locale === "en" ? /^Notifications/ : /^الإشعارات/,
@@ -135,7 +135,7 @@ test("the bell's dropdown shows the newest notices with their age", async ({ pag
   );
 
   await menu.getByRole("link", { name: "See more" }).click();
-  await expect(page).toHaveURL(/\/en\/dashboard\/notifications$/);
+  await expect(page).toHaveURL(new RegExp(`/en/dashboard/notifications\\?child=${LAYLA}$`));
   await expect(menu).toBeHidden();
   await expect(page.getByRole("main").getByText("Your first lesson is booked")).toBeVisible();
 });

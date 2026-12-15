@@ -71,11 +71,16 @@ export const createBookingSchema = z
   })
   .strict();
 
-// ?status=open|closed (default open), text only (BE-10)
+// ?status=open|closed (default open), text only (BE-10). ?source= one source, or several with
+// commas (uncertain_ayah,retry_limit)
 export const listNotesQuery = z
   .object({
     status: oneOf("Status", ["open", "closed"]).default("open"),
-    source: oneOf("Source", NOTE_SOURCES).optional(),
+    source: z
+      .string({ error: "Source must be text" })
+      .transform((text) => text.split(","))
+      .pipe(z.array(oneOf("Source", NOTE_SOURCES)))
+      .optional(),
     childId: objectId("Child id").optional(),
   })
   .strict();

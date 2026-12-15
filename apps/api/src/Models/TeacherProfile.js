@@ -99,6 +99,9 @@ const teacherProfileSchema = new mongoose.Schema(
       },
     },
     subjects: { type: subjectList(), validate: eachOnce },
+    // The file name of the picture in the photo store, not the picture itself. select: false leaves
+    // it out of queries unless they ask for it; answers only say `hasPhoto`.
+    photoKey: { type: String, trim: true, maxlength: 100, select: false },
     experiences: {
       type: [experienceSchema],
       validate: [

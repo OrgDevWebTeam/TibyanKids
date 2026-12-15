@@ -3,6 +3,7 @@ import {
   ARABIC_NUMBERING,
   formatDate,
   formatNumber,
+  formatAgo,
   formatSince,
   formatTemplate,
   plural,
@@ -74,9 +75,9 @@ describe("plural", () => {
   });
 
   it("uses one and other in English", () => {
-    const missionsEn: PluralForms = { one: "1 mission", other: "{count} missions" };
-    expect(plural("en", 1, missionsEn)).toBe("1 mission");
-    expect(plural("en", 2, missionsEn)).toBe("2 missions");
+    const tasksEn: PluralForms = { one: "1 task", other: "{count} tasks" };
+    expect(plural("en", 1, tasksEn)).toBe("1 task");
+    expect(plural("en", 2, tasksEn)).toBe("2 tasks");
   });
 });
 
@@ -100,5 +101,21 @@ describe("formatSince", () => {
 
   it("counts a date after now as today", () => {
     expect(formatSince("en", new Date("2026-12-13T10:00:00Z"), now)).toBe("today");
+  });
+});
+
+describe("formatAgo", () => {
+  const now = new Date("2026-12-12T10:00:00Z");
+  const ago = (minutes: number) => new Date(now.getTime() - minutes * 60 * 1000);
+
+  it("counts minutes, then hours within a day, then days", () => {
+    expect(formatAgo("en", ago(0), now)).toBe("now");
+    expect(formatAgo("en", ago(5), now)).toBe("5 minutes ago");
+    expect(formatAgo("en", ago(125), now)).toBe("2 hours ago");
+    expect(formatAgo("en", ago(26 * 60), now)).toBe("yesterday");
+  });
+
+  it("writes Arabic as the design does", () => {
+    expect(formatAgo("ar", ago(125), now)).toBe("قبل ساعتين");
   });
 });

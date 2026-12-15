@@ -156,6 +156,8 @@ development only: production bundles do not contain them, and those paths show t
    - Never use `ml-*`, `mr-*`, `left-*`, `right-*` or `text-left`.
    - Media controls, logos, number pads and Quran text are never mirrored.
 5. **No child data in URLs.** Child routes take the active child from the session, not from the path (UI spec, privacy rules).
+   - One exception, decided by Osama on 14/12: the parent dashboard names the chosen child by id in
+     `?child=` (`src/features/dashboard/child-address.ts`). Never a name, an age or any other detail.
 6. **No third-party scripts, trackers or session replay** in the child area (SEC-009, SEC-011).
 7. **No child data cached offline.** The service worker caches public static assets only.
 8. **Synthetic data only** in mocks, fixtures and screenshots.

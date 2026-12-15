@@ -88,6 +88,8 @@ auditEventSchema.pre("save", function () {
 
 auditEventSchema.index({ targetType: 1, targetId: 1, createdAt: -1 });
 auditEventSchema.index({ actorId: 1, createdAt: -1 });
+// The admin dashboard: the latest events of some actions
+auditEventSchema.index({ action: 1, createdAt: -1 });
 auditEventSchema.index({ action: 1, createdAt: -1 });
 auditEventSchema.index({ createdAt: -1 });
 

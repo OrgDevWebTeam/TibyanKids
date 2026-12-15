@@ -552,6 +552,58 @@
   height: 32px;
 }
 
+/* Tone=Success ("Account created" and "Password changed!"): a solid green circle. The design has no
+   icon in it; ours keeps one until Ola says (audit 14/12). */
+.auth-badge[data-tone="success"] {
+  background: var(--tibyan-success-fill);
+  color: var(--tibyan-on-fill);
+}
+
+/* The arrow above the title on sign up, step 2: a 48px round button that goes back. */
+.auth-back {
+  display: grid;
+  place-items: center;
+  align-self: flex-start;
+  width: var(--auth-touch);
+  height: var(--auth-touch);
+  margin-inline-start: -12px;
+  margin-block: -8px 0;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: none;
+  color: var(--tibyan-ink);
+  cursor: pointer;
+}
+
+.auth-back:hover {
+  background: color-mix(in srgb, var(--tibyan-focus) 18%, transparent);
+}
+
+.auth-back:focus-visible {
+  outline: 3px solid var(--tibyan-focus);
+  outline-offset: 2px;
+}
+
+.auth-back:disabled {
+  opacity: 0.4;
+  cursor: default;
+}
+
+.auth-back svg {
+  width: 24px;
+  height: 24px;
+}
+
+/* "Remember me" at the start of the line and "Forgot password?" at its end. */
+.auth-login-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 16px;
+}
+
 /* Fields */
 
 .auth-field {
@@ -872,14 +924,31 @@
 
 /* Sign up in two steps and the emailed code (Figma "tibyan v2", section "2 · Sign up"). */
 
-/* "(Optional)" after a label, in regular weight. */
-.auth-label-note {
-  font-weight: 400;
+/* A label with a note at the end of its line: "Country ... Optional" (Figma "Login and sign up",
+   "signup · Step 1 · Your details"). */
+.auth-field > label:has(.auth-label-note) {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px;
 }
 
-/* The country list has no icon at its start in the newer design. */
-.auth-control:not([data-icon]) select {
+/* "Optional": regular weight and a smaller, muted size. */
+.auth-label-note {
+  color: var(--tibyan-ink-muted);
+  font-size: 14px;
+  font-weight: 400;
+  line-height: 20px;
+}
+
+/* The name and the country list have no icon at their start in the design. */
+.auth-control:not([data-icon]) :is(input, select) {
   padding-inline-start: 16px;
+}
+
+/* A name has nothing at its end either. */
+.auth-field:not([data-password-field]) .auth-control:not([data-icon]) input {
+  padding-inline-end: 16px;
 }
 
 /* "Continue →" points the reading way. */
@@ -914,6 +983,18 @@
   grid-template-columns: repeat(4, minmax(0, 1fr));
   gap: 8px;
   direction: ltr;
+}
+
+/* The forgotten password's code has six digits (docs/contracts/forgot-password.md). The design has
+   no frame for it: the same boxes, six to a row, a little shorter. */
+.auth-code-boxes[data-length="6"] {
+  grid-template-columns: repeat(6, minmax(0, 1fr));
+  gap: 6px;
+}
+
+.auth-code-boxes[data-length="6"] .auth-code-digit {
+  min-width: 36px;
+  height: 64px;
 }
 
 .auth-code-digit {

@@ -18,6 +18,7 @@ describe("route table", () => {
     ["/ar/maintenance", "maintenance"],
     ["/en/sign-in", "sign-in"],
     ["/ar/sign-up", "sign-up"],
+    ["/en/forgot-password", "forgot-password"],
     ["/en/dashboard/tasks", "tasks"],
     ["/ar/dashboard/profile", "profile"],
     ["/en/dashboard/add-child", "add-child"],
@@ -27,11 +28,12 @@ describe("route table", () => {
     expect(leafRoute(url)?.path).toBe(path);
   });
 
-  it("shows log in and sign up in one page, without the site header", () => {
+  it("shows log in, sign up and the forgotten password in one page, without the site header", () => {
     const parents = (url: string) => matchRoutes(routes, url)?.map((match) => match.route) ?? [];
     const page = (url: string) => parents(url).find((route) => route.handle);
     expect(page("/en/sign-in")).toBeDefined();
     expect(page("/en/sign-in")).toBe(page("/en/sign-up"));
+    expect(page("/en/sign-in")).toBe(page("/ar/forgot-password"));
     expect(page("/en/sign-in")?.handle).toEqual({ bare: true });
   });
 

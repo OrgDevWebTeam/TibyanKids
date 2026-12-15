@@ -130,7 +130,7 @@ async function openMissions(page: Page) {
   }
   // The day opens at once: no placement test before it.
   await expect(page).toHaveURL(/\/en\/today$/, { timeout: 20000 });
-  await page.getByRole("button", { name: /Missions/ }).click();
+  await page.getByRole("button", { name: /Tasks/ }).click();
 }
 
 test.describe("Placement test per subject", () => {
@@ -139,7 +139,7 @@ test.describe("Placement test per subject", () => {
     await openMissions(page);
     expect(calls.placementStarted).toBe(0);
 
-    await page.getByRole("button", { name: "Start: Quran mission" }).click();
+    await page.getByRole("button", { name: "Start: Quran task" }).click();
     await expect(page).toHaveURL(/\/en\/placement$/);
     await page.getByRole("button", { name: "Start", exact: true }).click();
     await page.getByText("Sun", { exact: true }).click();
@@ -156,7 +156,7 @@ test.describe("Placement test per subject", () => {
   test("a placed child goes straight to the Quran session", async ({ page }) => {
     const calls = await mockFamily(page, true);
     await openMissions(page);
-    await page.getByRole("button", { name: "Start: Quran mission" }).click();
+    await page.getByRole("button", { name: "Start: Quran task" }).click();
     await expect(page).toHaveURL(/\/en\/quran$/);
     await expect(page.getByRole("button", { name: "I understand" })).toBeVisible();
     expect(calls.placementStarted).toBe(0);

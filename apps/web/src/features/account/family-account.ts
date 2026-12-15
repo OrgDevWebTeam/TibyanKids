@@ -87,6 +87,19 @@ export async function changePassword(
   });
 }
 
+/** DELETE /families/me (BE-13): the account, the family and the children's data, for good. */
+export async function deleteFamilyAccount(
+  token: string,
+  password: string,
+): Promise<ApiResult<void>> {
+  const result = await apiRequest<unknown>("/api/v1/families/me", {
+    method: "DELETE",
+    token,
+    body: { password },
+  });
+  return result.ok ? { ok: true, data: undefined } : result;
+}
+
 /**
  * Only what the draft changes, as the API saves only the fields sent. The name is trimmed, and
  * the country is sent only once one is chosen (the API cannot clear it).
@@ -101,7 +114,7 @@ export function accountChanges(account: FamilyAccount, draft: AccountDraft): Acc
 }
 
 /**
- * Why a password change failed: the current password is wrong (403, not 401, which means signed
+ * Why a password change, or deleting the account, failed: the current password is wrong (403, not 401, which means signed
  * out), too many wrong tries (429, counted with failed logins), or anything else.
  */
 export type PasswordProblem = "wrong" | "too-many" | "failed";

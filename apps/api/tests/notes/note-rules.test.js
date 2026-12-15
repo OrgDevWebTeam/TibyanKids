@@ -32,6 +32,37 @@ describe("teacher note rules (BE-10)", () => {
     assert.deepEqual(pick(notes), [["uncertain_ayah", 2, "b"]]);
   });
 
+  it("an ayah moved on from after three wrong tries gets a note with its last try", () => {
+    const notes = notesFor(
+      session([
+        t(1, "error", "a"),
+        t(1, "error", "b"),
+        t(1, "error", "c"),
+        t(2, "error"),
+        t(2, "accepted"),
+      ]),
+      { percent: 0, key: KEY },
+    );
+    assert.deepEqual(pick(notes), [["retry_limit", 1, "c"]]);
+    assert.equal(notes[0].aiDecision, "error");
+    assert.deepEqual(decisionsFor("retry_limit"), ["correct", "needs_practice", "poor_audio"]);
+  });
+
+  it("unclear tries count toward three: a wrong one gives its recording, none gives unclear_audio", () => {
+    const unclear = (ayah) => ({ ayah, reason: "too_quiet", clientAttemptId: `u${ayah}` });
+    const notes = notesFor(
+      session([t(1, "error", "a"), t(1, "accepted", "b"), t(2, "error", "c")], {
+        unclearTries: [unclear(2), unclear(2), unclear(3), unclear(3), unclear(3)],
+      }),
+      { percent: 0, key: KEY },
+    );
+    assert.deepEqual(pick(notes), [
+      ["retry_limit", 2, "c"],
+      ["unclear_audio", 3, null],
+    ]);
+    assert.deepEqual(decisionsFor("unclear_audio"), ["noted"]);
+  });
+
   it("a session that ran out of time gets a note where it stopped", () => {
     const notes = notesFor(session([t(1, "error")], { status: "incomplete", currentAyah: 1 }), {
       percent: 0,

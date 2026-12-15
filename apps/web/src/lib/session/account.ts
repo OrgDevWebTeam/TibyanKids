@@ -99,13 +99,15 @@ export async function resendEmailCode(token: string): Promise<EmailCodeResend> {
 
 /**
  * What changing the email before it is verified did: changed (a new code went to it), changed but
- * the code could not be sent, the address belongs to another account, or a failure to retry.
+ * the code could not be sent, the address belongs to another account, too many changes, or a
+ * failure to retry.
  */
-export type EmailChange = "changed" | "changed-unsent" | "taken" | "failed";
+export type EmailChange = "changed" | "changed-unsent" | "taken" | "rate-limited" | "failed";
 
 export function toEmailChange(result: ApiResult<unknown>): EmailChange {
   if (result.ok) return "changed";
   if (result.error.status === 503) return "changed-unsent";
+  if (result.error.kind === "rate-limited") return "rate-limited";
   // 409 is also the answer once the email is verified; the code screen is not shown then.
   return result.error.status === 409 ? "taken" : "failed";
 }
@@ -118,6 +120,59 @@ export async function changeEmail(token: string, email: string): Promise<EmailCh
     body: { email },
   });
   return toEmailChange(result);
+}
+
+/** The number of digits in the code emailed for a forgotten password (docs/contracts/forgot-password.md). */
+export const RESET_CODE_LENGTH = 6;
+
+/**
+ * What asking for a reset code did. The API answers the same whether or not the email has an
+ * account, so "sent" only means the request was taken.
+ */
+export type ResetCodeRequest = "sent" | "rate-limited" | "failed";
+
+export function toResetCodeRequest(result: ApiResult<unknown>): ResetCodeRequest {
+  if (result.ok) return "sent";
+  return result.error.kind === "rate-limited" ? "rate-limited" : "failed";
+}
+
+/** Emails a six-digit code to set a new password, if the email has an account (POST /auth/forgot-password). */
+export async function requestPasswordReset(email: string): Promise<ResetCodeRequest> {
+  const result = await apiRequest<unknown>("/api/v1/auth/forgot-password", {
+    method: "POST",
+    body: { email },
+  });
+  return toResetCodeRequest(result);
+}
+
+/**
+ * What setting a new password did: changed, a refused code (wrong, expired, used or unknown all
+ * get the same answer, on purpose), too many requests, or a failure worth trying again.
+ */
+export type PasswordReset = "changed" | "refused" | "rate-limited" | "failed";
+
+export function toPasswordReset(result: ApiResult<unknown>): PasswordReset {
+  if (result.ok) return "changed";
+  if (result.error.kind === "rate-limited") return "rate-limited";
+  // A 400 with `errors` is a field the form checks first (a bad email or a weak password).
+  if (result.error.status === 400 && !result.error.body?.errors) return "refused";
+  return "failed";
+}
+
+/**
+ * Sets a new password with the emailed code (POST /auth/reset-password). No token comes back, and
+ * every older session ends: the parent then logs in with the new password.
+ */
+export async function resetPassword(
+  email: string,
+  code: string,
+  newPassword: string,
+): Promise<PasswordReset> {
+  const result = await apiRequest<unknown>("/api/v1/auth/reset-password", {
+    method: "POST",
+    body: { email, code, newPassword },
+  });
+  return toPasswordReset(result);
 }
 
 /**

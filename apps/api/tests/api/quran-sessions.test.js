@@ -108,6 +108,16 @@ describe("Quran sessions (BE-02)", () => {
     assert.equal(res.json.session.status, "active");
   });
 
+  it("moves on after the third wrong try of an ayah, and sends it to the teacher", async () => {
+    const { session } = (await start()).json;
+    let res;
+    for (let i = 0; i < 3; i += 1) res = await count(session.id, await saved(112, 1, "error"));
+    assert.equal(res.json.decision, "error");
+    assert.equal(res.json.session.currentAyah, 2);
+    assert.equal(res.json.session.status, "active");
+    assert.deepEqual(res.json.session.forTeacher, [1]);
+  });
+
   it("refuses an attempt for another ayah, from before the session, or counted twice", async () => {
     const before = await saved(112, 1, "accepted", { createdAt: new Date(Date.now() - 60000) });
     const { session } = (await start()).json;

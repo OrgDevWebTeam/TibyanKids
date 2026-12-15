@@ -110,7 +110,7 @@ describe("a teacher cancels a weekly lesson", () => {
     const res = await cancel(booking.id, otherTeacher.token);
     assert.equal(res.status, 404);
     assert.equal((await Booking.findById(booking.id).lean()).status, "active");
-    assert.equal(await Notification.countDocuments(), 0);
+    assert.equal(await Notification.countDocuments({ type: "lesson_cancelled" }), 0);
   });
 
   it("gives 404 for a lesson that is already cancelled, or an unknown or invalid id", async () => {
@@ -118,7 +118,7 @@ describe("a teacher cancels a weekly lesson", () => {
     assert.equal((await cancel()).status, 404);
     assert.equal((await cancel(String(new mongoose.Types.ObjectId()))).status, 404);
     assert.equal((await cancel("not-an-id")).status, 404);
-    assert.equal(await Notification.countDocuments(), 1);
+    assert.equal(await Notification.countDocuments({ type: "lesson_cancelled" }), 1);
   });
 
   it("is for teachers only", async () => {

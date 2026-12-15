@@ -7,8 +7,13 @@ import {
   ayatInSurah,
   deadlineFrom,
   isTimeUp,
+  retryLimitAyat,
+  RETRY_LIMIT,
   startingAyah,
   SESSION_MINUTES,
+  UNCLEAR,
+  unclearAudioAyat,
+  unclearTryCounts,
 } from "../../src/quran/sessionRules.js";
 
 const START = new Date("2026-12-02T10:00:00Z");
@@ -50,6 +55,59 @@ describe("the Quran session rules (BE-02)", () => {
     assert.equal(afterAttempt(last, "accepted").status, "completed");
     assert.equal(afterAttempt(last, "uncertain").status, "completed");
     assert.equal(afterAttempt(last, "error").status, "active");
+  });
+
+  it("moves on after the third wrong try of the same ayah in the session", () => {
+    assert.equal(RETRY_LIMIT, 3);
+    const wrong = (ayah) => ({ ayah, decision: "error" });
+    const twice = session({ tries: [wrong(2), wrong(2)] });
+    assert.deepEqual(afterAttempt(twice, "error"), { status: "active", currentAyah: 3 });
+    // Wrong tries of another ayah, and uncertain ones, do not count
+    const others = session({ tries: [wrong(1), wrong(1), { ayah: 2, decision: "uncertain" }] });
+    assert.deepEqual(afterAttempt(others, "error"), { status: "active", currentAyah: 2 });
+    // The last ayah: the session is completed
+    const last = session({ currentAyah: ayatInSurah(112), tries: [wrong(4), wrong(4)] });
+    assert.equal(afterAttempt(last, "error").status, "completed");
+  });
+
+  it("names the ayat the child moved on from after the retry limit", () => {
+    const tries = [1, 2, 2, 2, 3, 3].map((ayah) => ({ ayah, decision: "error" }));
+    assert.deepEqual(retryLimitAyat(session({ tries })), [2]);
+    assert.deepEqual(retryLimitAyat(session()), []);
+  });
+
+  it("counts unclear tries toward the same limit as wrong ones", () => {
+    const unclear = (ayah) => ({ ayah, reason: "too_quiet", clientAttemptId: `r${ayah}` });
+    // Not a move on by itself
+    assert.deepEqual(afterAttempt(session(), UNCLEAR), { status: "active", currentAyah: 2 });
+    // One wrong and one unclear: the third try of either kind moves on
+    const mixed = session({ tries: [{ ayah: 2, decision: "error" }], unclearTries: [unclear(2)] });
+    assert.deepEqual(afterAttempt(mixed, UNCLEAR), { status: "active", currentAyah: 3 });
+    assert.deepEqual(afterAttempt(mixed, "error"), { status: "active", currentAyah: 3 });
+    // Unclear tries of another ayah do not count
+    const other = session({ unclearTries: [unclear(1), unclear(1)] });
+    assert.deepEqual(afterAttempt(other, UNCLEAR), { status: "active", currentAyah: 2 });
+  });
+
+  it("sends an ayah with a wrong try to retry_limit, and one with only unclear tries to unclear_audio", () => {
+    const unclear = (ayah) => ({ ayah, reason: "too_noisy", clientAttemptId: "x" });
+    const ended = session({
+      tries: [{ ayah: 1, decision: "error" }],
+      unclearTries: [unclear(1), unclear(1), unclear(2), unclear(2), unclear(2), unclear(3)],
+    });
+    assert.deepEqual(retryLimitAyat(ended), [1]);
+    assert.deepEqual(unclearAudioAyat(ended), [2]);
+  });
+
+  it("counts an unclear recording of the ayah the running session is on, once", () => {
+    const recording = { surah: 112, ayah: 2, clientAttemptId: "r1" };
+    assert.ok(unclearTryCounts(session(), recording, minutes(1)));
+    assert.ok(!unclearTryCounts(session(), { ...recording, ayah: 3 }, minutes(1)));
+    assert.ok(!unclearTryCounts(session(), { ...recording, surah: 113 }, minutes(1)));
+    assert.ok(!unclearTryCounts(session({ status: "completed" }), recording, minutes(1)));
+    assert.ok(!unclearTryCounts(session(), recording, minutes(10)));
+    const counted = session({ unclearTries: [{ ayah: 2, clientAttemptId: "r1" }] });
+    assert.ok(!unclearTryCounts(counted, recording, minutes(1)));
   });
 
   it("resumes where an incomplete session stopped, and starts over after a completed one", () => {

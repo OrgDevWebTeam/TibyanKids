@@ -16,6 +16,7 @@ import { attemptDecisionFor, categoryOf, decisionsFor } from "../notes/noteRules
 import { listNotesQuery } from "../validations/teacherValidation.js";
 
 const PAGE_SIZE = 50;
+const EARLIER_ATTEMPTS = 5;
 
 const show = (note) => ({
   id: note._id,
@@ -59,7 +60,7 @@ export async function listMyNotes(req, res) {
   let ids = [...children.values()].map((child) => child._id);
   if (query.data.childId) ids = ids.filter((id) => String(id) === query.data.childId);
   const filter = { childId: { $in: ids }, status: { $eq: String(query.data.status) } };
-  if (query.data.source) filter.source = { $eq: String(query.data.source) };
+  if (query.data.source) filter.source = { $in: query.data.source.map(String) };
 
   const [notes, open] = await Promise.all([
     TeacherNote.find(filter).sort({ createdAt: 1, _id: 1 }).limit(PAGE_SIZE).lean(),
@@ -80,23 +81,59 @@ export async function listMyNotes(req, res) {
   });
 }
 
-/** One note, with the model's findings for the attempt (codes only). */
+/** The child's last tries of the same ayah before this one, newest first: decisions and codes only. */
+async function earlierAttempts(attempt) {
+  const before = await QuranAttempt.find({
+    familyId: attempt.familyId,
+    childId: attempt.childId,
+    surah: attempt.surah,
+    ayah: attempt.ayah,
+    createdAt: { $lt: attempt.createdAt },
+  })
+    .sort({ createdAt: -1 })
+    .limit(EARLIER_ATTEMPTS)
+    .select("result.decision result.findings aiFailure teacherDecision teacherFindings createdAt")
+    .lean();
+  return before.map((tried) => {
+    // A teacher's decision always wins over the model's, with its own mistakes
+    const byTeacher = tried.teacherDecision != null;
+    const findings = byTeacher ? tried.teacherFindings : tried.result?.findings;
+    return {
+      at: tried.createdAt,
+      decision: tried.teacherDecision ?? tried.result?.decision ?? null,
+      decidedBy: byTeacher ? "teacher" : tried.aiFailure ? null : "ai",
+      findings: (findings ?? []).map(({ wordIndex, category, code }) => ({
+        wordIndex,
+        category,
+        code,
+      })),
+    };
+  });
+}
+
+/**
+ * One note, with what the model found in the attempt and how sure it was (codes and numbers only),
+ * and the child's earlier tries of the same ayah.
+ */
 export async function getMyNote(req, res) {
   const { note, child } = await findMyNote(req);
   const attempt =
     note.attemptId &&
-    (await QuranAttempt.findById(note.attemptId).select("result.findings level").lean());
+    (await QuranAttempt.findById(note.attemptId)
+      .select("familyId childId surah ayah createdAt result.findings level aiFailure")
+      .lean());
   res.status(200).json({
     status: "success",
     note: {
       ...show(note),
       child: teacherView(child),
       level: attempt?.level ?? null,
-      findings: (attempt?.result?.findings ?? []).map(({ wordIndex, category, code }) => ({
-        wordIndex,
-        category,
-        code,
-      })),
+      // false: the AI service failed, so nothing was checked and there are no findings
+      aiChecked: attempt ? !attempt.aiFailure : null,
+      findings: (attempt?.result?.findings ?? []).map(
+        ({ wordIndex, category, code, confidence }) => ({ wordIndex, category, code, confidence }),
+      ),
+      earlierAttempts: attempt ? await earlierAttempts(attempt) : [],
     },
   });
 }

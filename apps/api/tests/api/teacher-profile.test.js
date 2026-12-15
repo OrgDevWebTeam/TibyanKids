@@ -42,12 +42,27 @@ const FULL_PROFILE = {
 // Exactly the fields a profile shows, to the teacher and to a parent
 const PROFILE_KEYS = [
   "experiences",
+  "hasPhoto",
   "id",
   "name",
   "nationality",
   "qualifications",
   "subjects",
   "updatedAt",
+  "yearsOfExperience",
+];
+
+// What a teacher has in the list of a child's teachers
+const CARD_KEYS = [
+  "freeSlots",
+  "hasPhoto",
+  "id",
+  "name",
+  "nationality",
+  "subjects",
+  "taken",
+  "timeZone",
+  "windows",
   "yearsOfExperience",
 ];
 
@@ -260,6 +275,29 @@ describe("the teacher's profile", () => {
       assert.deepEqual(Object.keys(profile).sort(), PROFILE_KEYS);
       assert.deepEqual(profile, (await mine()).json.profile);
       assert.equal(nextFreeSlot, null); // no hours yet
+    });
+
+    it("gives the details of each teacher's card in the list, and nothing more", async () => {
+      await assign(otherTeacher, child);
+      await save(FULL_PROFILE);
+
+      const res = await api(`/children/${child.id}/teachers`, { token: parent.token });
+      assert.equal(res.status, 200);
+      const cardOf = ({ id }) => res.json.teachers.find((shown) => shown.id === String(id));
+
+      const card = cardOf(teacher);
+      assert.equal(card.name, "Ahmad Saleh");
+      assert.equal(card.nationality, "JO");
+      assert.equal(card.yearsOfExperience, 8);
+      assert.deepEqual(card.subjects, ["quran", "arabic"]);
+      // The whole profile is read one teacher at a time
+      assert.deepEqual(Object.keys(card).sort(), CARD_KEYS);
+
+      // No profile saved yet: never another teacher's details
+      const empty = cardOf(otherTeacher);
+      assert.equal(empty.nationality, null);
+      assert.equal(empty.yearsOfExperience, null);
+      assert.deepEqual(empty.subjects, []);
     });
 
     it("is not found for any other teacher", async () => {

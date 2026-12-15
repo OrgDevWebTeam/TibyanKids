@@ -1,0 +1,18 @@
+# Docker image for the voice service with the real model (the GPU machine only).
+# Laptops use ./Dockerfile (mock mode). Start this one with docker-compose.gpu.yml (repository root).
+# The model files (Chatterbox and ichkil) are not in the image: they are mounted from services/voice/models.
+FROM python:3.12-slim
+
+WORKDIR /app
+
+# requirements-gpu.txt points pip at the CUDA 12.4 index for torch
+COPY requirements.txt requirements-gpu.txt ./
+RUN pip install --no-cache-dir -r requirements.txt -r requirements-gpu.txt
+
+COPY app ./app
+
+ENV MOCK_MODE=false
+ENV VOICE_MODEL_DIR=/models/chatterbox
+ENV VOICE_MARKER_DIR=/models/ichkil
+EXPOSE 8100
+CMD ["uvicorn", "app.main:app", "--host", "0.0.0.0", "--port", "8100"]

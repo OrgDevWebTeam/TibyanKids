@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { recitationLevel, toRecitationCheck } from "./quran-api";
+import { recitationLevel, toRecitation, toRecitationCheck } from "./quran-api";
 
 describe("toRecitationCheck", () => {
   it("reads a checked attempt", () => {
@@ -34,6 +34,36 @@ describe("toRecitationCheck", () => {
     expect(check).toEqual({ ok: true, data: { kind: "record-again", reason: "too_short" } });
   });
 
+  it("keeps the session that counted an unclear recording", () => {
+    const session = {
+      id: "s1",
+      surah: 112,
+      ayatInSurah: 4,
+      status: "active" as const,
+      currentAyah: 2,
+      secondsLeft: 500,
+      forTeacher: [1],
+      tries: [],
+      unclearTries: [{ ayah: 1, reason: "too_quiet", at: "2026-12-15T10:00:00Z" }],
+    };
+    const check = toRecitationCheck({
+      ok: false,
+      error: {
+        kind: "invalid",
+        status: 422,
+        body: { status: "record_again", reason: "DECODE_FAILED", session },
+      },
+    });
+    expect(check).toEqual({
+      ok: true,
+      data: {
+        kind: "record-again",
+        reason: "DECODE_FAILED",
+        session: { ...session, unclearTries: [{ ayah: 1 }] },
+      },
+    });
+  });
+
   it("keeps any other failure", () => {
     const failure = { ok: false as const, error: { kind: "forbidden" as const, status: 403 } };
     expect(toRecitationCheck(failure)).toBe(failure);
@@ -54,5 +84,20 @@ describe("recitationLevel", () => {
 
   it("treats a child without a Quran level yet as a beginner", () => {
     expect(recitationLevel(undefined)).toBe("beginner");
+  });
+});
+
+describe("toRecitation", () => {
+  const words = [{ position: 1, text: "قُلْ", startMs: 0, endMs: 400 }];
+
+  it("keeps the audio's address and each word's timing", () => {
+    expect(toRecitation({ audioUrl: "/api/v1/quran/ayat/112/1/audio", words })).toEqual({
+      url: "/api/v1/quran/ayat/112/1/audio",
+      words: [{ startMs: 0, endMs: 400 }],
+    });
+  });
+
+  it("is null while the API serves no audio", () => {
+    expect(toRecitation({ audioUrl: null, words })).toBeNull();
   });
 });

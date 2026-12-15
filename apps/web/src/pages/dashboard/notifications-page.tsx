@@ -2,6 +2,7 @@ import { Button, Skeleton } from "@tibyan/ui";
 import { useCallback, useEffect, useState } from "react";
 import { useNavigate, useRevalidator } from "react-router";
 import { PageTitle } from "@/components/page-title";
+import { childPage } from "@/features/dashboard/child-address";
 import { BellIcon } from "@/features/dashboard/dashboard-icons";
 import { appendPage, groupByDay } from "@/features/notifications/inbox";
 import { NotificationRow } from "../notification-row";
@@ -15,7 +16,6 @@ import {
 import { plural } from "@/i18n/format";
 import { useI18n } from "@/i18n/locale-data";
 import { getSession } from "@/lib/session/session-store";
-import { useDashboard } from "./dashboard-context";
 
 // Notifications (FE-11, BE-11): Figma "Parent Dashboard", section 13, "Notifications" and
 // "Notifications · Empty". The parent's inbox, newest first, in "Today" and "Past": each child's
@@ -56,7 +56,6 @@ export function Component() {
   const t = dict.notifications;
   const revalidator = useRevalidator();
   const navigate = useNavigate();
-  const { selectChild } = useDashboard();
   const [state, setState] = useState<State>({ status: "loading" });
   const [busy, setBusy] = useState(false);
 
@@ -81,8 +80,7 @@ export function Component() {
   async function open(item: ParentNotification) {
     const session = getSession();
     if (item.type === "weekly_insight" && item.childId) {
-      selectChild(item.childId);
-      void navigate(`/${locale}/dashboard/weekly`);
+      void navigate(childPage(locale, "weekly", item.childId));
     }
     if (item.read || session.status !== "signed-in") return;
     const result = await markRead(session.token, item.id);

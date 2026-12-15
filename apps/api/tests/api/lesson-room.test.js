@@ -17,6 +17,8 @@ import TeacherAssignment from "../../src/Models/TeacherAssignment.js";
 import TeacherAvailability from "../../src/Models/TeacherAvailability.js";
 import User from "../../src/Models/User.js";
 import { sendLessonReminders } from "../../src/teaching/lessonReminders.js";
+// Loaded after the test helper, because the mailer reads the settings the helper sets.
+const { mailer, outbox } = await import("../../src/utils/mailer.js");
 
 const LINK = "https://meet.google.com/abc-defg-hij";
 const MINUTE = 60 * 1000;
@@ -304,6 +306,88 @@ describe("lesson rooms (BE-09)", () => {
       await lesson(slot);
       assert.equal(await sendLessonReminders(at("10:00:00")), 0);
       assert.equal(await sendLessonReminders(at("09:59:00")), 2);
+    });
+
+    describe("by email, to the parent", () => {
+      // Only these emails: the one after the booking goes out on its own time
+      const emails = () => outbox.filter(({ email }) => /starts soon/.test(email?.subject));
+      beforeEach(() => {
+        outbox.length = 0;
+      });
+
+      it("goes once, with the link and the details, and without the child's name", async () => {
+        await lesson({ ...slot, topic: "Surah Al-Fil" });
+        for (const time of ["09:44:59", "09:45:00", "09:46:00", "09:59:00"]) {
+          await sendLessonReminders(at(time));
+        }
+        assert.equal(emails().length, 1);
+        const [{ to, email }] = emails();
+        assert.equal(to, (await User.findById(parent.userId)).email);
+        assert.equal(email.html.split(`href="${LINK}"`).length - 1, 2, "once in each language");
+        for (const text of [LINK, "Wednesday, December 2, 2026", "10:00 AM", "Surah Al-Fil"]) {
+          assert.ok(email.text.includes(text), text);
+        }
+        assert.ok(!`${email.subject}${email.text}${email.html}`.includes(child.name));
+      });
+
+      it("waits for a link the teacher adds late", async () => {
+        const { booking } = await lesson(slot, { link: null });
+        await sendLessonReminders(at("09:45:00"));
+        await sendLessonReminders(at("09:54:00"));
+        assert.equal(emails().length, 0);
+
+        await saveLink(booking.id, LINK);
+        await sendLessonReminders(at("09:54:30"));
+        assert.equal(emails().length, 1);
+        const [, rest] = emails()[0].email.text.split("Join the session: ");
+        assert.equal(rest?.split("\n")[0], LINK);
+      });
+
+      it("goes without a link 5 minutes before, and not again when the link comes", async () => {
+        const { booking } = await lesson(slot, { link: null });
+        await sendLessonReminders(at("09:55:00"));
+        assert.equal(emails().length, 1);
+        const { email } = emails()[0];
+        assert.ok(!email.html.includes("meet.google"));
+        assert.match(email.text, /The teacher has not added the link yet/);
+        assert.match(email.text, /\/en\/dashboard\/sessions/);
+
+        await saveLink(booking.id, LINK);
+        await sendLessonReminders(at("09:57:00"));
+        assert.equal(emails().length, 1);
+      });
+
+      it("is tried again when it fails, and the reminder in the app is not held up", async (t) => {
+        const { booking } = await lesson(slot);
+        const log = t.mock.method(console, "error", () => {});
+        const broken = t.mock.method(mailer, "sendLessonStartingEmail", async () => {
+          throw new Error("Resend took too long");
+        });
+        assert.equal(await sendLessonReminders(at("09:45:00")), 2);
+        assert.equal((await reminders()).length, 2);
+        assert.match(
+          log.mock.calls[0].arguments[0],
+          new RegExp(`^Reminder email ${booking.id}:\\S+ failed: Resend took too long$`),
+        );
+
+        broken.mock.restore();
+        await sendLessonReminders(at("09:46:00"));
+        await sendLessonReminders(at("09:47:00"));
+        assert.equal(emails().length, 1);
+      });
+
+      it("does not go to a closed account or for a cancelled lesson", async () => {
+        const { booking } = await lesson(slot);
+        await User.updateOne({ _id: parent.userId }, { status: "suspended" });
+        await sendLessonReminders(at("09:50:00"));
+        await User.updateOne({ _id: parent.userId }, { status: "active" });
+        await Booking.updateOne(
+          { _id: booking.id },
+          { $set: { skipped: [{ date: "2026-12-02", by: "teacher", at: new Date() }] } },
+        );
+        await sendLessonReminders(at("09:51:00"));
+        assert.equal(emails().length, 0);
+      });
     });
 
     it("asks the teacher for the link when there is none", async () => {

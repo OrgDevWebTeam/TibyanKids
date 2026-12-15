@@ -1,0 +1,129 @@
+import { describe, expect, it } from "vitest";
+import LINES from "./pet-lines.json";
+import { bubbleParts, lineText, linesFor, voiceVersion, welcomeLines } from "./pet-voice";
+import { type SessionScreen } from "./session-state";
+
+const SCREENS: SessionScreen[] = [
+  "notice",
+  "listen-first",
+  "ayah",
+  "recording",
+  "mic-off",
+  "checking",
+  "correct",
+  "incorrect",
+  "record-again",
+  "not-sure",
+  "moved-on",
+  "ended",
+];
+
+describe("the pet's lines", () => {
+  it("has every line the screens say, in English and in Arabic for a boy and a girl", () => {
+    const keys = new Set(LINES.lines.map((line) => line.key));
+    const said = SCREENS.flatMap((screen) => [
+      ...linesFor(screen, { failed: false }),
+      ...linesFor(screen, { failed: true }),
+      ...linesFor(screen, { failed: false, tapToListen: true }),
+      // The longest ayah of the prototype has 9 words; there are lines for 10.
+      ...linesFor(screen, { failed: false, words: [0, 1, 2, 3, 4, 5, 6, 7, 8, 9], lastTry: true }),
+    ]);
+    const shown = [
+      "listening",
+      "recording",
+      "one-minute",
+      ...welcomeLines(1, true),
+      ...welcomeLines(114, true),
+    ];
+    for (const key of [...said, ...shown]) expect(keys).toContain(key);
+    for (const line of LINES.lines) {
+      expect([line.en, line.ar_m, line.ar_f].every((text) => text.length > 0)).toBe(true);
+    }
+  });
+
+  it("says nothing while the child records", () => {
+    expect(linesFor("recording", { failed: false })).toEqual([]);
+  });
+
+  it("asks for a tap on Listen only when the recitation could not play by itself", () => {
+    expect(linesFor("listen-first", { failed: false })).toEqual(["listen-auto"]);
+    expect(linesFor("listen-first", { failed: false, tapToListen: true })).toEqual([
+      "listen-first",
+    ]);
+  });
+
+  it("names each word to practise, then asks for another try", () => {
+    expect(linesFor("incorrect", { failed: false, words: [1, 3] })).toEqual([
+      "almost-there",
+      "word-2",
+      "word-4",
+      "incorrect-after",
+    ]);
+  });
+
+  it("says after an unclear recording, before the last try, that it is the last", () => {
+    expect(linesFor("record-again", { failed: false })).toEqual(["record-again"]);
+    expect(linesFor("record-again", { failed: false, lastTry: true })).toEqual([
+      "record-again",
+      "one-more-try",
+    ]);
+  });
+
+  it("says before the last try that it is the last", () => {
+    expect(linesFor("incorrect", { failed: false, words: [0], lastTry: true })).toEqual([
+      "almost-there",
+      "word-1",
+      "one-more-try",
+      "incorrect-after",
+    ]);
+  });
+
+  it("tells a failed sending apart from the child's turn", () => {
+    expect(linesFor("ayah", { failed: false })).toEqual(["your-turn"]);
+    expect(linesFor("ayah", { failed: true })).toEqual(["send-failed"]);
+  });
+});
+
+describe("voiceVersion", () => {
+  it("is English, or Arabic for a girl, or for a boy (also when the gender is not known)", () => {
+    expect(voiceVersion("en", "female")).toBe("en");
+    expect(voiceVersion("ar", "female")).toBe("ar-f");
+    expect(voiceVersion("ar", "male")).toBe("ar-m");
+    expect(voiceVersion("ar", undefined)).toBe("ar-m");
+  });
+});
+
+describe("lineText", () => {
+  it("shows the Arabic without the vowel marks, to a boy or to a girl", () => {
+    expect(lineText("ar-m", "incorrect-after")).toBe("الآن اضغط على الميكروفون، وحاول مرة أخرى.");
+    expect(lineText("ar-f", "incorrect-after")).toBe("الآن اضغطي على الميكروفون، وحاولي مرة أخرى.");
+    expect(lineText("en", "word-2")).toBe("The second word needs practice.");
+    expect(lineText("ar-m", "word-2")).toBe("الكلمة الثانية تحتاج إلى تدريب.");
+  });
+
+  it("is empty for a line that does not exist", () => {
+    expect(lineText("en", "nothing")).toBe("");
+  });
+
+  it("puts the child's name in the welcome", () => {
+    expect(lineText("en", "welcome-name", "Layla")).toBe("Welcome, Layla!");
+    expect(lineText("ar-f", "welcome-name", "ليلى")).toBe("أهلا يا ليلى!");
+  });
+});
+
+describe("bubbleParts", () => {
+  it("puts the first sentence in the title and the rest in the body", () => {
+    expect(bubbleParts("Almost there! The second word needs practice.")).toEqual({
+      title: "Almost there!",
+      body: "The second word needs practice.",
+    });
+    expect(bubbleParts("Listen carefully…")).toEqual({ title: "Listen carefully…" });
+  });
+});
+
+describe("welcomeLines", () => {
+  it("starts with the child's name only when their clip came", () => {
+    expect(welcomeLines(112, true)).toEqual(["welcome-name", "welcome-112"]);
+    expect(welcomeLines(112, false)).toEqual(["welcome-112"]);
+  });
+});

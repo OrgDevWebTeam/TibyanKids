@@ -30,14 +30,14 @@ hour. Asking again replaces the code before it.
 
 A wrong, expired, used and unknown code all get the same 400, on purpose.
 
-## What is still missing
+## The email
 
-**No real email is sent yet** (BE-20): no email provider is chosen. In development the code is printed
-in the API's console. In staging and production nothing arrives until a provider is added in
-`apps/api/src/utils/mailer.js`.
+Sent with Resend, in Arabic and English (BE-20). In development without `RESEND_API_KEY`, the code is
+printed in the API's console instead.
 
 ## Decisions
 
 1. **A code, not a link,** like the email verification, so both screens look the same.
-2. **Staff accounts cannot reset by email.** Whoever controls a staff mailbox would control the
-   platform, and staff have no second step at login yet (SEC-012).
+2. **Staff accounts cannot reset by email,** except for their first password, after an admin made the
+   account (`admin-users.md`). Whoever controls a staff mailbox would control the platform, and staff
+   have no second step at login yet (SEC-012).

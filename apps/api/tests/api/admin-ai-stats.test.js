@@ -129,6 +129,16 @@ describe("admin AI statistics (AI-06)", () => {
       status: "open",
       createdAt: "2026-02-01T13:00:00Z",
     });
+
+    // Not about the model (no recording to judge): left out of every count
+    await addNote({ source: "unclear_audio", status: "open", createdAt: "2026-02-01T14:00:00Z" });
+    await addNote({
+      source: "unclear_audio",
+      status: "closed",
+      decision: "noted",
+      createdAt: "2026-02-01T14:00:00Z",
+      decidedAt: "2026-02-01T15:00:00Z",
+    });
   });
 
   after(stopTestApp);
@@ -328,7 +338,7 @@ describe("admin AI statistics (AI-06)", () => {
     });
   });
 
-  it("counts decided notes by decidedAt rather than createdAt", async () => {
+  it("counts decided notes by decidedAt rather than createdAt, without unclear_audio notes", async () => {
     const stats = await getStats();
 
     assert.equal(stats.escalations.opened, 2);
@@ -338,6 +348,7 @@ describe("admin AI statistics (AI-06)", () => {
 
     assert.deepEqual(stats.escalations.openedBySource, {
       uncertain_ayah: 1,
+      retry_limit: 0,
       incomplete_session: 0,
       review_sample: 1,
     });

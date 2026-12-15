@@ -1,0 +1,192 @@
+// The numbers on the platform admin's first page
+import { describe, it, before, after, beforeEach } from "node:test";
+import assert from "node:assert/strict";
+import mongoose from "mongoose";
+import {
+  startTestApp,
+  stopTestApp,
+  api,
+  registerParent,
+  createChild,
+  makeStaff,
+} from "../helpers/api.js";
+import AuditEvent from "../../src/Models/AuditEvent.js";
+import Child from "../../src/Models/Child.js";
+import ContentReport from "../../src/Models/ContentReport.js";
+import Family from "../../src/Models/Family.js";
+import User from "../../src/Models/User.js";
+
+const HOUR = 60 * 60 * 1000;
+const ago = (hours) => new Date(Date.now() - hours * HOUR);
+const newId = () => new mongoose.Types.ObjectId();
+
+describe("admin dashboard", () => {
+  let admin;
+
+  before(startTestApp);
+  after(stopTestApp);
+
+  beforeEach(async () => {
+    for (const Model of [User, Family, Child, AuditEvent, ContentReport]) {
+      await Model.collection.deleteMany({});
+    }
+    admin = await makeStaff("platform_admin");
+  });
+
+  const dashboard = (query = "", who = admin) =>
+    api(`/admin/dashboard${query}`, { token: who.token });
+  // Written past the model, because it sets createdAt itself
+  const event = (action, hours, more = {}) =>
+    AuditEvent.collection.insertOne({
+      action,
+      result: "success",
+      actorId: new mongoose.Types.ObjectId(admin.id),
+      actorRole: "platform_admin",
+      createdAt: ago(hours),
+      ...more,
+    });
+  const report = (hours, status = "open") =>
+    ContentReport.collection.insertOne({
+      contentId: newId(),
+      reporterId: newId(),
+      reporterRole: "parent",
+      reason: "other",
+      details: "Private words",
+      status,
+      createdAt: ago(hours),
+    });
+
+  it("answers with zeros when there is nothing yet", async () => {
+    const { status, json } = await dashboard();
+    assert.equal(status, 200);
+    assert.deepEqual(json, {
+      status: "success",
+      days: 7,
+      needAttention: { total: 0, pending: 0, suspended: 0 },
+      reports: { open: 0, new: 0, newBefore: 0 },
+      highRisk: { last24Hours: 0, dayBefore: 0, recent: [] },
+      people: [
+        { role: "child", total: 0, new: 0 },
+        { role: "parent", total: 0, new: 0 },
+        { role: "teacher", total: 0, new: 0 },
+        { role: "content_admin", total: 0, new: 0 },
+        { role: "reviewer", total: 0, new: 0 },
+        { role: "platform_admin", total: 1, new: 1 },
+      ],
+    });
+  });
+
+  it("counts who can use the platform, and who is new in the period", async () => {
+    const parent = await registerParent();
+    const child = await createChild(parent.token);
+    await createChild(parent.token); // waits for consent, so it is not counted
+    await Child.updateOne({ _id: child.id }, { $set: { status: "active" } });
+    const old = await makeStaff("teacher");
+    await User.collection.updateOne(
+      { _id: new mongoose.Types.ObjectId(old.id) },
+      { $set: { createdAt: ago(10 * 24) } },
+    );
+    await makeStaff("teacher");
+    await registerParent({ verified: false });
+    const suspended = await makeStaff("reviewer");
+    await User.updateOne({ _id: suspended.id }, { $set: { status: "suspended" } });
+
+    const { json } = await dashboard();
+    const of = (answer, role) => {
+      const row = answer.people.find((each) => each.role === role);
+      return [row.total, row.new];
+    };
+    assert.deepEqual(json.needAttention, { total: 2, pending: 1, suspended: 1 });
+    assert.deepEqual(of(json, "child"), [1, 1]);
+    assert.deepEqual(of(json, "parent"), [1, 1]);
+    assert.deepEqual(of(json, "teacher"), [2, 1]);
+    assert.deepEqual(of(json, "reviewer"), [0, 0]);
+    assert.deepEqual(of((await dashboard("?days=30")).json, "teacher"), [2, 2]);
+  });
+
+  it("counts the open reports, and the new ones beside the period before", async () => {
+    await report(1);
+    await report(2, "fixed");
+    await report(9 * 24);
+    await report(20 * 24);
+    assert.deepEqual((await dashboard()).json.reports, { open: 3, new: 2, newBefore: 1 });
+    assert.deepEqual((await dashboard("?days=30")).json.reports, {
+      open: 3,
+      new: 4,
+      newBefore: 0,
+    });
+  });
+
+  it("shows the latest high-risk actions with who did them, and only those", async () => {
+    const teacher = await makeStaff("teacher");
+    await User.updateOne({ _id: teacher.id }, { $set: { name: "Omar" } });
+    await User.updateOne({ _id: admin.id }, { $set: { name: "Huda" } });
+    const target = { targetType: "User", targetId: new mongoose.Types.ObjectId(teacher.id) };
+    await event("role.changed", 1, {
+      ...target,
+      meta: { fromRole: "teacher", toRole: "content_admin" },
+    });
+    await event("user.suspended", 2, { ...target, meta: { reason: "shared_login" } });
+    await event("audit.exported", 30);
+    await event("child.data_accessed", 1, { targetType: "Child", targetId: newId() });
+    await event("consent.granted", 1);
+
+    const { highRisk } = (await dashboard()).json;
+    assert.deepEqual([highRisk.last24Hours, highRisk.dayBefore], [2, 1]);
+    assert.deepEqual(
+      highRisk.recent.map(({ action }) => action),
+      ["role.changed", "user.suspended", "audit.exported"],
+    );
+    const { id, at, ...first } = highRisk.recent[0];
+    assert.ok(id && at);
+    assert.deepEqual(first, {
+      action: "role.changed",
+      result: "success",
+      by: "Huda",
+      account: { id: teacher.id, name: "Omar" },
+      fromRole: "teacher",
+      toRole: "content_admin",
+      reason: null,
+    });
+    assert.equal(highRisk.recent[1].reason, "shared_login");
+    assert.equal(highRisk.recent[2].account, null);
+  });
+
+  it("gives 5 actions at most, also when an account was deleted since", async () => {
+    for (let hours = 1; hours <= 6; hours += 1) {
+      await event("user.suspended", hours, {
+        actorId: newId(),
+        targetType: "User",
+        targetId: newId(),
+      });
+    }
+    const { recent, last24Hours } = (await dashboard()).json.highRisk;
+    assert.deepEqual([recent.length, last24Hours], [5, 6]);
+    assert.deepEqual([recent[0].by, recent[0].account.name], [null, null]);
+  });
+
+  it("gives away no child, email or report text", async () => {
+    const parent = await registerParent();
+    await createChild(parent.token);
+    await report(1);
+    await event("user.suspended", 1, {
+      targetType: "User",
+      targetId: new mongoose.Types.ObjectId(parent.userId),
+    });
+    const text = JSON.stringify((await dashboard()).json);
+    assert.doesNotMatch(text, /Sara|@test|Private|hash/i);
+  });
+
+  it("refuses another period and unknown fields", async () => {
+    for (const query of ["?days=1", "?days=all", "?days[$gt]=7", "?from=2026-12-01"]) {
+      assert.equal((await dashboard(query)).status, 400, query);
+    }
+  });
+
+  it("is for platform admins only", async () => {
+    const others = [await registerParent()];
+    for (const role of ["teacher", "content_admin", "reviewer"]) others.push(await makeStaff(role));
+    for (const who of others) assert.equal((await dashboard("", who)).status, 403);
+    assert.equal((await dashboard("", {})).status, 401);
+  });
+});

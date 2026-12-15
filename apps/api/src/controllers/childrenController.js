@@ -2,6 +2,7 @@ import { journeyWeeks } from "../summaries/journeyWeek.js";
 import Child from "../Models/Child.js";
 import { findMyChild } from "../utils/findMyChild.js";
 import { discardChildPhoto } from "../utils/childPhotos.js";
+import { discardNameClips, makeNameClips } from "../utils/childNameClips.js";
 import { auditIfOtherFamily } from "../utils/auditCrossFamily.js";
 import { inTransaction } from "../utils/inTransaction.js";
 import { recordAudit } from "../utils/audit.js";
@@ -14,6 +15,8 @@ export async function createChild(req, res) {
     ...req.body,
     familyId: req.family._id,
   });
+  // In the background: saving never waits for the voice
+  makeNameClips(req.app.locals.voiceClient, child._id);
 
   res.status(201).json({ status: "success", child });
 }
@@ -70,8 +73,14 @@ export async function updateChild(req, res) {
     });
   }
 
+  const oldName = child.name;
   child.set(req.body);
   await child.save();
+  // A new name needs a new welcome: the old clips go now, the new ones are made in the background
+  if (child.name !== oldName) {
+    await discardNameClips(child._id);
+    makeNameClips(req.app.locals.voiceClient, child._id);
+  }
   // A level set by the parent is part of the learner profile (BE-03)
   if ("quranLevel" in req.body || "arabicLevel" in req.body) await refreshLearnerProfile(child._id);
 
@@ -88,6 +97,7 @@ export async function archiveChild(req, res) {
   child.status = "archived";
   await child.save();
   await discardChildPhoto(child._id);
+  await discardNameClips(child._id);
   await discardChildRecordings(child._id);
 
   res.status(200).json({ status: "success", child });

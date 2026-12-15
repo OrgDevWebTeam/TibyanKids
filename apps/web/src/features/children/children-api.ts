@@ -111,6 +111,11 @@ export type ChildDetails = {
   avatarId: AvatarId | null;
   /** Whether the API keeps a photo of the child (#166); missing when the API does not say. */
   hasPhoto?: boolean;
+  /**
+   * The week of the child's journey ("Week 12 of the journey"), from 1. Not in the API yet: missing
+   * until it sends `journeyWeek`.
+   */
+  journeyWeek?: number;
 };
 
 type ApiChildDetails = {
@@ -130,6 +135,7 @@ type ApiChildDetails = {
   quranLevel?: TrackLevel;
   hasPin?: boolean;
   status: ChildDetails["status"];
+  journeyWeek?: unknown;
 };
 
 function toChildDetails(child: ApiChildDetails): ChildDetails {
@@ -152,6 +158,9 @@ function toChildDetails(child: ApiChildDetails): ChildDetails {
     // An id this app has no picture for shows the initial, as no avatar does.
     avatarId: isAvatarId(child.avatarId) ? child.avatarId : null,
     ...(typeof child.hasPhoto === "boolean" ? { hasPhoto: child.hasPhoto } : {}),
+    ...(Number.isInteger(child.journeyWeek) && (child.journeyWeek as number) > 0
+      ? { journeyWeek: child.journeyWeek as number }
+      : {}),
   };
 }
 
