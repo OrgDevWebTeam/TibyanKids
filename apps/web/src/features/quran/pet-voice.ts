@@ -87,7 +87,8 @@ export function linesFor(screen: SessionScreen, context: LineContext): string[] 
         ...tryAgainLines(context.lastTry ?? false),
       ];
     case "record-again":
-      return context.lastTry ? ["record-again", "one-more-try"] : ["record-again"];
+    case "read-again":
+      return context.lastTry ? [screen, "one-more-try"] : [screen];
     case "ended":
       return ["finished"];
     case "recording":

@@ -74,10 +74,12 @@ function silentWav(seconds: number): Buffer {
 
 /**
  * The family's API: Layla, her running session of Al-Ikhlas, and a checker that marks words 2 and 4
- * every time, or with `unclear`, cannot hear any recording. Like the API, the session moves on after
- * the third wrong or unclear try and sends the ayah to the teacher.
+ * every time, or with `unsure`, is never sure, or with `unclear`, cannot hear any recording. Like the
+ * API, the session moves on after the third wrong, unsure or unclear try and sends the ayah to the
+ * teacher.
  */
-async function mockFamily(page: Page, { unclear = false } = {}) {
+async function mockFamily(page: Page, { unclear = false, unsure = false } = {}) {
+  const decision = unsure ? "uncertain" : "error";
   const audio = silentWav(3);
   let wrongTries = 0;
   const unclearTries: { ayah: number }[] = [];
@@ -124,7 +126,7 @@ async function mockFamily(page: Page, { unclear = false } = {}) {
           attempt: {
             _id: "a00000000000000000000001",
             result: {
-              decision: "error",
+              decision,
               findings: [
                 { code: "word_wrong", wordIndex: 4, confidence: 0.9 },
                 { code: "word_wrong", wordIndex: 2, confidence: 0.9 },
@@ -136,7 +138,11 @@ async function mockFamily(page: Page, { unclear = false } = {}) {
     }
     if (path === `/api/v1/children/${LAYLA}/quran-sessions/${SESSION_ID}/attempts`) {
       wrongTries += 1;
-      const tries = Array.from({ length: wrongTries }, () => ({ ayah: 1, decision: "error" }));
+      const tries = Array.from({ length: wrongTries }, () => ({
+        ayah: 1,
+        decision,
+        aiFailed: false,
+      }));
       return ok({
         session:
           wrongTries < 3
@@ -283,6 +289,30 @@ test.describe("Quran planet", () => {
     await expect(page.getByRole("button", { name: "Next ayah" })).toBeVisible();
     await expect(page.locator(".qp-practise")).toHaveCount(0);
   });
+});
+
+test("asks for the ayah again when the checker is not sure, without marking any word", async ({
+  page,
+}) => {
+  test.slow();
+  await mockFamily(page, { unsure: true });
+  await prepareDevice(page, true);
+  await openQuranPlanet(page);
+  await expect(page.getByText("Your turn!", { exact: true })).toBeVisible({ timeout: PET_TALKS });
+
+  for (const lastTry of [false, true]) {
+    await page.getByRole("button", { name: "Record the Ayah" }).click();
+    await page.getByRole("button", { name: "Stop" }).click();
+    await expect(page.getByText("Let's read it once more!", { exact: true })).toBeVisible();
+    await expect(page.getByText("You have one more try!")).toHaveCount(lastTry ? 1 : 0);
+    // Unsure findings are not shown to the child as mistakes
+    await expect(page.locator(".qp-practise")).toHaveCount(0);
+    await expect(page.getByRole("button", { name: "Next ayah" })).toHaveCount(0);
+  }
+  await page.getByRole("button", { name: "Record the Ayah" }).click();
+  await page.getByRole("button", { name: "Stop" }).click();
+  await expect(page.getByText("That's okay!", { exact: true })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Next ayah" })).toBeVisible();
 });
 
 test("moves on after the third unclear recording, and says before it that it is the last", async ({

@@ -84,7 +84,8 @@ describe("teacher review (SCR-T02)", () => {
       childId: c._id,
       surah: 112,
       status,
-      currentAyah: 1,
+      // Past the unsure ayat: an unsure try goes to the teacher once the child moved on from it
+      currentAyah: Math.max(...ayat) + 1,
       startedAt: new Date(),
       deadlineAt: new Date(),
       tries,

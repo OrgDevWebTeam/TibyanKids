@@ -31,10 +31,13 @@ export type QuranSession = {
   currentAyah: number;
   /** 0 once the session is over. */
   secondsLeft: number;
-  /** Ayat the teacher will check: the checker was not sure, or the tries ran out. */
+  /** Ayat the teacher will check: the tries ran out, or the AI gave no answer. */
   forTeacher: number[];
-  /** Every counted recording of the session, oldest first. */
-  tries: { ayah: number; decision: AiDecision }[];
+  /**
+   * Every counted recording of the session, oldest first. `aiFailed`: the AI gave no answer, so its
+   * "uncertain" moved on instead of asking for the ayah again.
+   */
+  tries: { ayah: number; decision: AiDecision; aiFailed: boolean }[];
   /** Every recording the checker could not hear clearly, oldest first. They count as tries. */
   unclearTries: { ayah: number }[];
 };
@@ -67,7 +70,11 @@ const childPath = (childId: string) => `/api/v1/children/${encodeURIComponent(ch
 
 export function toSession(session: QuranSession): QuranSession {
   const { id, surah, ayatInSurah, status, currentAyah, secondsLeft, forTeacher } = session;
-  const tries = (session.tries ?? []).map(({ ayah, decision }) => ({ ayah, decision }));
+  const tries = (session.tries ?? []).map(({ ayah, decision, aiFailed }) => ({
+    ayah,
+    decision,
+    aiFailed: aiFailed ?? false,
+  }));
   const unclearTries = (session.unclearTries ?? []).map(({ ayah }) => ({ ayah }));
   return {
     id,

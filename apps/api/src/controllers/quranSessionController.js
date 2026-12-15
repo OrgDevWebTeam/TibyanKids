@@ -15,10 +15,9 @@ import {
   ayatInSurah,
   deadlineFrom,
   isTimeUp,
-  retryLimitAyat,
   startingAyah,
+  teacherAyat,
   UNCLEAR,
-  unclearAudioAyat,
   unclearTryCounts,
 } from "../quran/sessionRules.js";
 
@@ -46,10 +45,11 @@ export function showSession(session, now = new Date()) {
         : 0,
     endedAt: session.endedAt,
     resumedFrom: session.resumedFrom,
-    tries: session.tries.map(({ attemptId, ayah, decision, at }) => ({
+    tries: session.tries.map(({ attemptId, ayah, decision, aiFailed, at }) => ({
       attemptId,
       ayah,
       decision,
+      aiFailed: aiFailed ?? false,
       at,
     })),
     unclearTries: (session.unclearTries ?? []).map(({ ayah, reason, at }) => ({
@@ -57,15 +57,8 @@ export function showSession(session, now = new Date()) {
       reason,
       at,
     })),
-    // The ayat the teacher checks: the checker was not sure (FR-QUR-006), or the child moved on
-    // after RETRY_LIMIT wrong or unclear tries
-    forTeacher: [
-      ...new Set([
-        ...session.tries.filter((t) => t.decision === "uncertain").map((t) => t.ayah),
-        ...retryLimitAyat(session),
-        ...unclearAudioAyat(session),
-      ]),
-    ],
+    // The ayat the teacher checks: the child moved on after RETRY_LIMIT tries, or the AI failed
+    forTeacher: Object.values(teacherAyat(session)).flat(),
   };
 }
 
@@ -153,7 +146,7 @@ export async function countAttempt(req, res) {
     _id: { $eq: String(req.body.attemptId) },
     childId: child._id,
   })
-    .select("childId surah ayah result.decision createdAt")
+    .select("childId surah ayah result.decision aiFailure createdAt")
     .lean();
   if (!attempt) throw new AppError(404, "Attempt not found");
 
@@ -164,7 +157,8 @@ export async function countAttempt(req, res) {
   }
 
   const decision = attempt.result.decision;
-  const next = afterAttempt(session, decision);
+  const aiFailed = Boolean(attempt.aiFailure);
+  const next = afterAttempt(session, decision, aiFailed);
   const now = new Date();
   // Only from the state the rules were applied to: two attempts at the same moment cannot both
   // move the session, and nothing counts once the time is over
@@ -177,7 +171,7 @@ export async function countAttempt(req, res) {
       "tries.attemptId": { $ne: attempt._id },
     },
     {
-      $push: { tries: { attemptId: attempt._id, ayah: attempt.ayah, decision, at: now } },
+      $push: { tries: { attemptId: attempt._id, ayah: attempt.ayah, decision, aiFailed, at: now } },
       $set: {
         status: next.status,
         currentAyah: next.currentAyah,

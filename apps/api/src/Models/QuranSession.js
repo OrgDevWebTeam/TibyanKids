@@ -10,6 +10,8 @@ const trySchema = new mongoose.Schema(
     attemptId: { type: mongoose.Schema.Types.ObjectId, ref: "QuranAttempt", required: true },
     ayah: { type: Number, required: true },
     decision: { type: String, enum: AI_DECISIONS, required: true },
+    // The AI gave no answer (down, slow or off): its "uncertain" moved the child on (sessionRules.js)
+    aiFailed: { type: Boolean, default: false },
     at: { type: Date, required: true },
   },
   { _id: false },

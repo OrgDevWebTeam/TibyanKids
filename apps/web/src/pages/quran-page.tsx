@@ -189,11 +189,12 @@ const CAN_LISTEN: SessionScreen[] = [
   "correct",
   "incorrect",
   "record-again",
+  "read-again",
   "not-sure",
   "moved-on",
 ];
 /** The screens on which Record starts a recording. */
-const CAN_RECORD: SessionScreen[] = ["ayah", "mic-off", "incorrect", "record-again"];
+const CAN_RECORD: SessionScreen[] = ["ayah", "mic-off", "incorrect", "record-again", "read-again"];
 
 type Playback = "idle" | "loading" | "playing" | "paused";
 
@@ -842,6 +843,7 @@ function PetMessage({
     case "correct":
     case "incorrect":
     case "record-again":
+    case "read-again":
     case "not-sure":
     case "moved-on":
       return <Bubble lead={sparkles} {...said} />;

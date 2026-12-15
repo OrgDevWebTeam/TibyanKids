@@ -117,14 +117,43 @@ describe("sessionReducer", () => {
     expect(sessionReducer(wrong, { type: "record-started" }).screen).toBe("recording");
   });
 
-  it("sends an uncertain ayah to the teacher and moves on", () => {
-    const moved = { ...SESSION, currentAyah: 2, forTeacher: [1] };
+  it("asks for the ayah again when the checker is not sure, with no word marked", () => {
+    const stayed = {
+      ...SESSION,
+      tries: [{ ayah: 1, decision: "uncertain" as const, aiFailed: false }],
+    };
     const unsure = run([
       ...RECORDED,
-      { type: "checked", decision: "uncertain", findings: [FINDING], session: moved },
+      { type: "checked", decision: "uncertain", findings: [FINDING], session: stayed },
+    ]);
+    expect(unsure).toMatchObject({ screen: "read-again", ayah: 1, findings: [] });
+    expect(sessionReducer(unsure, { type: "next" }).screen).toBe("read-again");
+    expect(sessionReducer(unsure, { type: "record-started" }).screen).toBe("recording");
+  });
+
+  it("sends the ayah to the teacher and moves on when the AI gave no answer", () => {
+    const moved = {
+      ...SESSION,
+      currentAyah: 2,
+      forTeacher: [1],
+      tries: [{ ayah: 1, decision: "uncertain" as const, aiFailed: true }],
+    };
+    const unsure = run([
+      ...RECORDED,
+      { type: "checked", decision: "uncertain", findings: [], session: moved },
     ]);
     expect(unsure).toMatchObject({ screen: "not-sure", findings: [] });
     expect(sessionReducer(unsure, { type: "next" }).ayah).toBe(2);
+  });
+
+  it("moves on after the third try when the last one was unsure", () => {
+    const unsure = { ayah: 1, decision: "uncertain" as const, aiFailed: false };
+    const moved = { ...SESSION, currentAyah: 2, forTeacher: [1], tries: [unsure, unsure, unsure] };
+    const state = run([
+      ...RECORDED,
+      { type: "checked", decision: "uncertain", findings: [], session: moved },
+    ]);
+    expect(state).toMatchObject({ screen: "moved-on", ayah: 1 });
   });
 
   it("moves on after the third wrong try, when the API sent the ayah to the teacher", () => {
@@ -247,7 +276,12 @@ describe("the words to practise", () => {
 });
 
 describe("lastTryNext", () => {
-  const wrong = (ayah: number) => ({ ayah, decision: "error" as const });
+  const wrong = (ayah: number) => ({ ayah, decision: "error" as const, aiFailed: false });
+  const unsure = (ayah: number, aiFailed = false) => ({
+    ayah,
+    decision: "uncertain" as const,
+    aiFailed,
+  });
 
   it("is true after the second wrong try of the ayah", () => {
     expect(lastTryNext({ ...SESSION, tries: [wrong(1), wrong(1)] }, 1)).toBe(true);
@@ -259,9 +293,13 @@ describe("lastTryNext", () => {
     expect(lastTryNext(session, 2)).toBe(false);
   });
 
-  it("is false after the first, and counts only this ayah's wrong tries", () => {
+  it("counts unsure tries with the wrong ones, but not those the AI failed on", () => {
+    expect(lastTryNext({ ...SESSION, tries: [wrong(1), unsure(1)] }, 1)).toBe(true);
+    expect(lastTryNext({ ...SESSION, tries: [wrong(1), unsure(1, true)] }, 1)).toBe(false);
+  });
+
+  it("is false after the first, and counts only this ayah's tries", () => {
     expect(lastTryNext({ ...SESSION, tries: [wrong(1)] }, 1)).toBe(false);
-    const others = [wrong(2), wrong(1), { ayah: 1, decision: "uncertain" as const }];
-    expect(lastTryNext({ ...SESSION, tries: others }, 1)).toBe(false);
+    expect(lastTryNext({ ...SESSION, tries: [wrong(2), wrong(2), wrong(1)] }, 1)).toBe(false);
   });
 });

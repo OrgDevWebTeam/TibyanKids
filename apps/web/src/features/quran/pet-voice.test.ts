@@ -13,6 +13,7 @@ const SCREENS: SessionScreen[] = [
   "correct",
   "incorrect",
   "record-again",
+  "read-again",
   "not-sure",
   "moved-on",
   "ended",
@@ -65,6 +66,14 @@ describe("the pet's lines", () => {
     expect(linesFor("record-again", { failed: false })).toEqual(["record-again"]);
     expect(linesFor("record-again", { failed: false, lastTry: true })).toEqual([
       "record-again",
+      "one-more-try",
+    ]);
+  });
+
+  it("asks for the ayah once more when the checker is not sure, and says when it is the last try", () => {
+    expect(linesFor("read-again", { failed: false })).toEqual(["read-again"]);
+    expect(linesFor("read-again", { failed: false, lastTry: true })).toEqual([
+      "read-again",
       "one-more-try",
     ]);
   });

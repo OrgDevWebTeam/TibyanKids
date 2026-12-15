@@ -14,9 +14,12 @@ import { type QuranSession, type WordTiming } from "./quran-api";
 //   6  correct       "Masha'Allah! That sounded right", Next ayah
 //   7  incorrect     the word to practise in yellow
 //   9  record-again  "We couldn't hear you clearly": a try, like a wrong one
-//      not-sure      "…Your teacher will listen to this one", Next ayah (kept from section 16)
-//      moved-on      the third wrong or unclear try of the ayah: "That's okay! Your teacher will help
-//                    us with this ayah", Next ayah (FEEDBACK_RETRY_LIMIT_MOVE_ON; the API moved on)
+//      read-again    the checker listened and was not sure: "Let's read it once more!", a try like
+//                    a wrong one, but no word is marked (tajweed_taxonomy_and_feedback.md §4 rule 1)
+//      not-sure      the AI gave no answer, so the API moved on: "…Your teacher will listen to your
+//                    recitation", Next ayah (kept from section 16)
+//      moved-on      the third wrong, unsure or unclear try of the ayah: "That's okay! Your teacher
+//                    will help us with this ayah", Next ayah (FEEDBACK_RETRY_LIMIT_MOVE_ON)
 //   10               "1 minute left": the pet's message over the screen (not a screen of its own)
 //   11 ended         the celebration
 // The recitation plays only when the API serves it; without it an ayah opens on 4. While it plays,
@@ -32,6 +35,7 @@ export type SessionScreen =
   | "correct"
   | "incorrect"
   | "record-again"
+  | "read-again"
   | "not-sure"
   | "moved-on"
   | "ended";
@@ -91,23 +95,24 @@ const ayahOpening = (state: SessionState): SessionScreen =>
 /** The screens with "Next ayah". */
 export const CAN_GO_ON: SessionScreen[] = ["correct", "not-sure", "moved-on"];
 
+/** True when the session has left this ayah: a later one, or it ended. */
+const leftAyah = (session: QuranSession, ayah: number) =>
+  session.status !== "active" || session.currentAyah !== ayah;
+
 /**
- * A wrong try after which the API moved on anyway: the retry limit (three wrong tries), so the ayah
- * went to the teacher.
+ * The screen after a checked try. A wrong or unsure try keeps the child on the ayah until the
+ * retry limit, when the API moves on and the ayah goes to the teacher. An unsure answer the API
+ * moved on from at once means the AI failed.
  */
-const movedOn = (
-  ayah: number,
-  { decision, session }: { decision: AiDecision; session: QuranSession },
-) => decision === "error" && session.forTeacher.includes(ayah);
+function afterCheck(ayah: number, decision: AiDecision, session: QuranSession): SessionScreen {
+  if (decision === "accepted") return "correct";
+  if (!leftAyah(session, ayah)) return decision === "error" ? "incorrect" : "read-again";
+  const last = session.tries.filter((t) => t.ayah === ayah).pop();
+  return decision === "uncertain" && last?.aiFailed ? "not-sure" : "moved-on";
+}
 
 /** The screens on which the child can start a recording. */
-const CAN_RECORD: SessionScreen[] = ["ayah", "incorrect", "record-again"];
-
-const AFTER_CHECK: Record<AiDecision, SessionScreen> = {
-  accepted: "correct",
-  error: "incorrect",
-  uncertain: "not-sure",
-};
+const CAN_RECORD: SessionScreen[] = ["ayah", "incorrect", "record-again", "read-again"];
 
 export function sessionReducer(state: SessionState, action: SessionAction): SessionState {
   if (state.screen === "ended") return state;
@@ -130,13 +135,16 @@ export function sessionReducer(state: SessionState, action: SessionAction): Sess
       if (state.screen !== "checking") return state;
       const session = action.session ?? state.session;
       // The last unclear try: the session moved on, and the ayah went to the teacher
-      const gone = session.status !== "active" || session.currentAyah !== state.ayah;
-      return { ...state, screen: gone ? "moved-on" : "record-again", session };
+      return {
+        ...state,
+        screen: leftAyah(session, state.ayah) ? "moved-on" : "record-again",
+        session,
+      };
     }
     case "checked": {
       if (state.screen !== "checking") return state;
       // The result is shown for the ayah just recited, even though the session moved on.
-      const screen = movedOn(state.ayah, action) ? "moved-on" : AFTER_CHECK[action.decision];
+      const screen = afterCheck(state.ayah, action.decision, action.session);
       return {
         ...state,
         screen,
@@ -177,14 +185,17 @@ export function practisedWords(findings: AiFinding[]): number[] {
   return [...new Set(indexes)].sort((a, b) => a - b).map((index) => index - 1);
 }
 
-/** Wrong and unclear tries of an ayah before the session moves on: the API's RETRY_LIMIT. */
+/** Wrong, unsure and unclear tries of an ayah before the session moves on: the API's RETRY_LIMIT. */
 export const RETRY_LIMIT = 3;
 
 /** True when the child's next try of this ayah is the last before the session moves on. */
 export function lastTryNext(session: QuranSession, ayah: number): boolean {
-  const wrong = session.tries.filter((t) => t.ayah === ayah && t.decision === "error").length;
+  const kept = session.tries.filter(
+    (t) =>
+      t.ayah === ayah && (t.decision === "error" || (t.decision === "uncertain" && !t.aiFailed)),
+  ).length;
   const unclear = session.unclearTries.filter((t) => t.ayah === ayah).length;
-  return wrong + unclear === RETRY_LIMIT - 1;
+  return kept + unclear === RETRY_LIMIT - 1;
 }
 
 /** "9:48" for 588 seconds. */
