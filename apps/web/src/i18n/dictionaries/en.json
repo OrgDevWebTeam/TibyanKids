@@ -311,6 +311,7 @@
     "changes": "This code changes regularly for security.",
     "making": "Making the code…",
     "failed": "We couldn’t make a code. Please try again.",
+    "needsConsent": "The code appears once the privacy policy is accepted.",
     "retry": "Try again",
     "close": "Close",
     "pageTitle": "Signing in",
@@ -620,18 +621,18 @@
       "steady": "Steady"
     },
     "deleteProfile": {
-      "heading": "Delete profile",
+      "heading": "Remove child",
       "body": "Permanently removes {child}’s progress, reports and Quran recordings. This can’t be undone.",
-      "title": "Delete {child}’s profile?",
-      "lead": "This permanently removes:",
+      "title": "Remove {child} from your family?",
+      "lead": "Removing {child} permanently deletes:",
       "growth": "Growth history and weekly reports",
       "tasks": "Family task observations",
       "quran": "Quran recordings and teacher feedback",
       "typeName": "Type {name} to confirm",
       "understand": "I understand this can’t be undone",
-      "keep": "Keep profile",
-      "confirm": "Delete forever",
-      "failed": "We could not delete this profile. Please try again."
+      "keep": "Keep {child}",
+      "confirm": "Remove {child}",
+      "failed": "We could not remove your child. Please try again."
     },
     "empty": {
       "title": "Let’s add your first child",

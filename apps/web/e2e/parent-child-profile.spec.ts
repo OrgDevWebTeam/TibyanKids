@@ -55,6 +55,8 @@ async function mockParent(
     removed: 0,
     changes: [] as unknown[],
     added: [] as unknown[],
+    pins: [] as unknown[],
+    codes: 0,
   };
   const photos = new Set<string>(withPhoto ? [LAYLA.id] : []);
   // Without consent, the children wait for it.
@@ -75,6 +77,7 @@ async function mockParent(
         ...child("c00000000000000000000003", body.name, "2019-03-01"),
         gender: undefined,
         avatarId: body.avatarId ?? null,
+        hasPin: false,
         status,
       };
       kids = [...kids, added];
@@ -95,6 +98,15 @@ async function mockParent(
         domains: [{ domain: "character", nextGoal: { id: "g1", code: "c", name } }],
         recentEvidence: [],
       });
+    }
+    if (rest === "/child-login" && method === "POST") {
+      calls.codes += 1;
+      return ok({ code: `e2e-code-${calls.codes}`, expiresAt: "2099-01-01T00:00:00.000Z" });
+    }
+    if (rest === "/pin" && method === "PUT") {
+      calls.pins.push({ id, body: request.postDataJSON() as unknown });
+      kids = kids.map((kid) => (kid.id === id ? { ...kid, hasPin: true } : kid));
+      return ok({ hasPin: true });
     }
     if (rest === "/photo" && method === "PUT") {
       calls.photos += 1;
@@ -169,7 +181,7 @@ test("saves the child's photo and shows it everywhere", async ({ page }) => {
   const calls = await mockParent(page);
   await openProfile(page);
 
-  await page.getByRole("button", { name: "Add photo" }).last().click();
+  await page.getByRole("button", { name: "Add photo" }).click();
   const dialog = page.getByRole("dialog", { name: "Add photo" });
   const save = dialog.getByRole("button", { name: "Save photo" });
   await expect(save).toBeDisabled();
@@ -183,7 +195,7 @@ test("saves the child's photo and shows it everywhere", async ({ page }) => {
   await save.click();
   await expect(dialog).toBeHidden();
   expect(calls.photos).toBe(1);
-  await expect(page.getByRole("button", { name: "Change photo" })).toHaveCount(2);
+  await expect(page.getByRole("button", { name: "Change photo" })).toHaveCount(1);
   // The header's photo and the sidebar's.
   await expect(page.locator("main img[src^='blob:']")).toHaveCount(1);
   await expect(page.locator("aside img[src^='blob:']")).toHaveCount(1);
@@ -194,7 +206,7 @@ test("removes the child's photo only after asking", async ({ page }) => {
   await openProfile(page);
   await expect(page.locator("main img[src^='blob:']")).toHaveCount(1);
 
-  await page.getByRole("button", { name: "Change photo" }).last().click();
+  await page.getByRole("button", { name: "Change photo" }).click();
   const dialog = page.getByRole("dialog");
   await dialog.getByRole("button", { name: "Remove picture" }).click();
   await expect(
@@ -213,7 +225,7 @@ test("removes the child's photo only after asking", async ({ page }) => {
   expect(calls.removed).toBe(1);
   await expect(page.locator("main img[src^='blob:']")).toHaveCount(0);
   await expect(page.locator("aside img[src^='blob:']")).toHaveCount(0);
-  await expect(page.getByRole("button", { name: "Add photo" })).toHaveCount(2);
+  await expect(page.getByRole("button", { name: "Add photo" })).toHaveCount(1);
 });
 
 test("an avatar replaces the photo, and a new photo the avatar", async ({ page }) => {
@@ -221,7 +233,7 @@ test("an avatar replaces the photo, and a new photo the avatar", async ({ page }
   await openProfile(page);
   await expect(page.locator("main img[src^='blob:']")).toHaveCount(1);
 
-  await page.getByRole("button", { name: "Change photo" }).last().click();
+  await page.getByRole("button", { name: "Change photo" }).click();
   const dialog = page.getByRole("dialog", { name: "Change photo" });
   // Layla is a girl: only the girls' avatars.
   await expect(dialog.getByRole("radio", { name: /^Girl avatar \d$/ })).toHaveCount(5);
@@ -240,7 +252,7 @@ test("an avatar replaces the photo, and a new photo the avatar", async ({ page }
   await expect(page.locator("main img[src*='girl-38']")).toHaveCount(1);
   await expect(page.locator("aside img[src*='girl-38']")).toHaveCount(1);
 
-  await page.getByRole("button", { name: "Change photo" }).last().click();
+  await page.getByRole("button", { name: "Change photo" }).click();
   await expect(dialog.getByRole("radio", { name: "Girl avatar 2" })).toBeChecked();
   await dialog
     .locator("input[type=file]")
@@ -257,21 +269,21 @@ test("an avatar replaces the photo, and a new photo the avatar", async ({ page }
 test("removing the picture also clears the avatar", async ({ page }) => {
   const calls = await mockParent(page);
   await openProfile(page);
-  await page.getByRole("button", { name: "Add photo" }).last().click();
+  await page.getByRole("button", { name: "Add photo" }).click();
   const dialog = page.getByRole("dialog", { name: "Add photo" });
   await dialog.getByRole("radio", { name: "Girl avatar 3" }).check();
   await dialog.getByRole("button", { name: "Save photo" }).click();
   await expect(dialog).toBeHidden();
   await expect(page.locator("main img[src*='girl-17']")).toHaveCount(1);
 
-  await page.getByRole("button", { name: "Change photo" }).last().click();
+  await page.getByRole("button", { name: "Change photo" }).click();
   const changing = page.getByRole("dialog");
   await changing.getByRole("button", { name: "Remove picture" }).click();
   await changing.getByRole("button", { name: "Remove picture" }).click();
   await expect(changing).toBeHidden();
   expect(calls.changes).toEqual([{ avatarId: "girl-17" }, { avatarId: null }]);
   await expect(page.locator("main img")).toHaveCount(0);
-  await expect(page.getByRole("button", { name: "Add photo" })).toHaveCount(2);
+  await expect(page.getByRole("button", { name: "Add photo" })).toHaveCount(1);
 });
 
 test("Add Child offers every avatar and sends the one chosen", async ({ page }) => {
@@ -288,9 +300,75 @@ test("Add Child offers every avatar and sends the one chosen", async ({ page }) 
   await page.locator("#child-name").fill("Omar");
   await page.locator("#child-birth").fill("2019-03-01");
   await page.getByRole("button", { name: "Add child" }).click();
-  await expect(page).toHaveURL(/\/en\/dashboard\?child=c00000000000000000000003$/);
+  await expect(page).toHaveURL(/\/en\/dashboard\/profile\?child=c00000000000000000000003$/);
   expect(calls.added).toEqual([expect.objectContaining({ name: "Omar", avatarId: "boy-11" })]);
   await expect(page.locator("aside img[src*='boy-11']")).toHaveCount(1);
+});
+
+test("a child just added opens on their profile, ready for a PIN", async ({ page }) => {
+  const calls = await mockParent(page);
+  await openDashboard(page);
+  await page.locator("aside").getByRole("link", { name: "Add child" }).click();
+  await page.locator("#child-name").fill("Omar");
+  await page.locator("#child-birth").fill("2019-03-01");
+  await page.getByRole("button", { name: "Add child" }).click();
+
+  await expect(page.getByRole("heading", { level: 1, name: "Omar" })).toBeVisible();
+  const pin = page.getByRole("textbox", { name: "New 4-digit PIN" });
+  await expect(pin).toBeFocused();
+  await expect(pin).toBeInViewport();
+  await pin.fill("4729");
+  await page.getByRole("button", { name: "Save PIN" }).click();
+  await expect(page.getByText("PIN updated.")).toBeVisible();
+  expect(calls.pins).toEqual([{ id: "c00000000000000000000003", body: { pin: "4729" } }]);
+
+  // Another child's profile does not open on the PIN.
+  await page.getByRole("complementary").getByRole("button", { name: /Yusuf/ }).click();
+  await expect(page.getByRole("button", { name: "Change PIN" })).toBeVisible();
+});
+
+test("the header shows the nickname, and its row stays when there is none", async ({ page }) => {
+  await mockParent(page);
+  await openProfile(page);
+  const row = page.locator("dl > div").filter({ hasText: "Nickname" });
+  await expect(row).toBeVisible();
+  await expect(row.locator("dd")).toHaveText("");
+
+  await page.getByRole("button", { name: "Edit profile information" }).click();
+  await page.getByRole("textbox", { name: "Nickname" }).fill("Lulu");
+  await page.getByRole("button", { name: "Save changes" }).click();
+  await expect(page.getByRole("heading", { level: 1, name: "Lulu" })).toBeVisible();
+  await expect(row.locator("dd")).toHaveText("Lulu");
+});
+
+test("shows the sign-in QR, the same one as the pop-up", async ({ page }) => {
+  const calls = await mockParent(page);
+  await openProfile(page);
+  const card = page.getByRole("region", { name: "Sign-in QR code" });
+  const drawn = card.getByRole("img", { name: /Layla/ }).locator("path");
+  await expect(drawn).toBeVisible();
+  await expect(card).toContainText("This code changes regularly for security.");
+  const before = await drawn.getAttribute("d");
+  const made = calls.codes;
+
+  // The pop-up makes a new code, which ends the card's: the card shows the new one too.
+  await page.getByRole("button", { name: "QR code", exact: true }).click();
+  const popup = page.getByRole("dialog", { name: "Sign-in QR code" });
+  const inPopup = popup.getByRole("img", { name: /Layla/ }).locator("path");
+  await expect(inPopup).toBeVisible();
+  expect(calls.codes).toBeGreaterThan(made);
+  const after = await inPopup.getAttribute("d");
+  expect(after).not.toBe(before);
+  await popup.getByRole("button", { name: "Close" }).click();
+  await expect(drawn).toHaveAttribute("d", after ?? "");
+});
+
+test("without the family's consent, the QR card asks for it", async ({ page }) => {
+  const calls = await mockParent(page, { consent: "withdrawn" });
+  await openProfile(page);
+  const card = page.getByRole("region", { name: "Sign-in QR code" });
+  await expect(card).toContainText("The code appears once the privacy policy is accepted.");
+  expect(calls.codes).toBe(0);
 });
 
 test("Add Child offers only the avatars of the chosen gender", async ({ page }) => {
@@ -318,7 +396,7 @@ test("Add Child offers only the avatars of the chosen gender", async ({ page }) 
   await page.locator("#child-name").fill("Omar");
   await page.locator("#child-birth").fill("2019-03-01");
   await page.getByRole("button", { name: "Add child" }).click();
-  await expect(page).toHaveURL(/\/en\/dashboard\?child=c00000000000000000000003$/);
+  await expect(page).toHaveURL(/\/en\/dashboard\/profile\?child=c00000000000000000000003$/);
   expect(calls.added).toEqual([
     expect.objectContaining({ name: "Omar", gender: "male", avatarId: "boy-18" }),
   ]);
@@ -339,7 +417,7 @@ test("without the family's consent, Add Child offers only the avatars", async ({
 test("closes the photo with its x", async ({ page }) => {
   await mockParent(page);
   await openProfile(page);
-  await page.getByRole("button", { name: "Add photo" }).last().click();
+  await page.getByRole("button", { name: "Add photo" }).click();
   const dialog = page.getByRole("dialog", { name: "Add photo" });
   // No photo yet: nothing to remove.
   await expect(dialog.getByRole("button", { name: "Remove picture" })).toHaveCount(0);
@@ -351,9 +429,9 @@ test("deletes a child only after their name and the tick", async ({ page }) => {
   const calls = await mockParent(page);
   await openProfile(page);
 
-  await page.getByRole("button", { name: "Delete profile" }).click();
+  await page.getByRole("button", { name: "Remove child" }).click();
   const dialog = page.getByRole("dialog");
-  const confirm = dialog.getByRole("button", { name: "Delete forever" });
+  const confirm = dialog.getByRole("button", { name: /^Remove .*Layla/ });
   await expect(confirm).toBeDisabled();
 
   const name = dialog.getByRole("textbox");
@@ -373,10 +451,10 @@ test("keeps the profile when the parent changes their mind, or the API fails", a
   const calls = await mockParent(page, { deleteStatus: 503 });
   await openProfile(page);
 
-  const open = page.getByRole("button", { name: "Delete profile" });
+  const open = page.getByRole("button", { name: "Remove child" });
   const dialog = page.getByRole("dialog");
   await open.click();
-  await dialog.getByRole("button", { name: "Keep profile" }).click();
+  await dialog.getByRole("button", { name: /^Keep .*Layla/ }).click();
   await expect(dialog).toBeHidden();
   await expect(open).toBeFocused();
   expect(calls.deleted).toEqual([]);
@@ -384,8 +462,8 @@ test("keeps the profile when the parent changes their mind, or the API fails", a
   await open.click();
   await dialog.getByRole("textbox").fill("layla");
   await dialog.getByRole("checkbox").check();
-  await dialog.getByRole("button", { name: "Delete forever" }).click();
-  await expect(dialog.getByText("We could not delete this profile")).toBeVisible();
+  await dialog.getByRole("button", { name: /^Remove .*Layla/ }).click();
+  await expect(dialog.getByText("We could not remove your child")).toBeVisible();
   await expect(page.getByRole("heading", { level: 1, name: "Layla" })).toBeAttached();
 });
 

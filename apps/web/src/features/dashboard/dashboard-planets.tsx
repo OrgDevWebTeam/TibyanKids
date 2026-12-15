@@ -4,9 +4,11 @@ import greenUrl from "@/assets/dashboard/planet-green.webp";
 import lilacUrl from "@/assets/dashboard/planet-lilac.webp";
 import moonUrl from "@/assets/dashboard/planet-moon.webp";
 import orangeUrl from "@/assets/child/planet6.webp";
+import pinkUrl from "@/assets/dashboard/planet-pink.webp";
 import roseUrl from "@/assets/dashboard/planet-rose.webp";
 import saturnUrl from "@/assets/dashboard/planet-saturn.webp";
 import violetUrl from "@/assets/dashboard/planet-violet.webp";
+import yellowUrl from "@/assets/landing/planet-quran.webp";
 
 // The decor/planet layers of Figma "Parent Dashboard": each page has its own two planets at 14%,
 // placed as in its frames (and mirrored in Arabic, as the Arabic frames are). Each one turns
@@ -14,8 +16,7 @@ import violetUrl from "@/assets/dashboard/planet-violet.webp";
 // not to pull the eye (two minutes or so a turn). Decorative only: hidden from assistive tech,
 // never in the way of the pointer, and still with reduced motion. The frame clips what falls past
 // its edges. In every frame but the Dashboard's desktop one, one of the two planets lies outside
-// the frame (below it), so only the other is drawn. The planets of Child Profile (section 7) come
-// once the designer has finished that section.
+// the frame (below it), so only the other is drawn.
 
 type Planet = {
   src: string;
@@ -33,6 +34,7 @@ export type PlanetPage =
   | "tasks"
   | "growth"
   | "addChild"
+  | "profile"
   | "sessions"
   | "quran"
   | "weekly"
@@ -116,6 +118,21 @@ const PLANETS: Record<PlanetPage, Planet[]> = {
     { src: coralUrl, size: 260, className: DESKTOP_TOP, turn: "[--spin:120s]" },
     { src: greenUrl, size: 150, className: PHONE_TOP, turn: "[--spin:100s] [--turn:reverse]" },
   ],
+  // Section 7, Child Profile. Desktop: pink at the top past the far edge (`248:12083`, 260px, the
+  // file's plante3.png) and yellow at the bottom by the sidebar (`248:12084`, 320px: 149px in and
+  // 26px above the frame's bottom edge). The yellow picture is the landing page's, cut to the planet
+  // (268px of the layer's 320px), so it sits that much further in. Phone: rose by the top bar
+  // (`248:12085`, 150px; the green planet lies outside the frame).
+  profile: [
+    { src: pinkUrl, size: 260, className: DESKTOP_TOP, turn: "[--spin:120s] [--turn:reverse]" },
+    {
+      src: yellowUrl,
+      size: 268,
+      className: "start-44 bottom-26 hidden h-41.5 w-67 lg:block",
+      turn: "[--spin:130s]",
+    },
+    { src: roseUrl, size: 150, className: PHONE_TOP, turn: "[--spin:100s]" },
+  ],
   // Section 14, Sessions: violet (320px) on desktop, by the header past the far edge (the yellow
   // planet lies outside); orange (150px) on phones (the blue one lies outside).
   sessions: [
@@ -177,6 +194,7 @@ export function planetPageFor(pathname: string): PlanetPage | undefined {
   if (path.endsWith("/dashboard/tasks")) return "tasks";
   if (path.endsWith("/dashboard/growth")) return "growth";
   if (path.endsWith("/dashboard/add-child")) return "addChild";
+  if (path.endsWith("/dashboard/profile")) return "profile";
   if (path.includes("/dashboard/sessions")) return "sessions";
   if (path.endsWith("/dashboard/quran")) return "quran";
   if (path.endsWith("/dashboard/weekly")) return "weekly";

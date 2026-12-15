@@ -10,9 +10,9 @@ import { useI18n } from "@/i18n/locale-data";
 import { getSession } from "@/lib/session/session-store";
 import { DANGER_BUTTON, DashboardDialog } from "./dashboard-dialog";
 
-// "Delete profile" on Child Profile (Figma "Parent Dashboard", section 7: Danger zone and Delete
+// "Remove child" on Child Profile (Figma "Parent Dashboard", section 7: Danger zone and Delete
 // confirm; BE-13). Deleting is for good, so the parent types the child's name and ticks that they
-// understand before "Delete forever" works. The API checks the name too.
+// understand before the red button works. The API checks the name too.
 
 /** Keeps a name in its own direction inside a sentence of the other language. */
 const isolate = (text: string) => `⁨${text}⁩`;
@@ -115,7 +115,9 @@ function DeleteForm({ child, id, deleting, onDeleting, onClose }: DeleteFormProp
         <h2 id={`${id}-title`} className="text-2xl leading-8 font-bold text-ink rtl:leading-9">
           {fill(t.title, { child: isolate(child.name) })}
         </h2>
-        <p className="leading-6 font-medium text-ink-muted rtl:leading-7">{t.lead}</p>
+        <p className="leading-6 font-medium text-ink-muted rtl:leading-7">
+          {fill(t.lead, { child: isolate(child.name) })}
+        </p>
       </div>
       <ul className="flex flex-col gap-2">
         {[t.growth, t.tasks, t.quran].map((item) => (
@@ -150,10 +152,10 @@ function DeleteForm({ child, id, deleting, onDeleting, onClose }: DeleteFormProp
         {t.understand}
       </label>
       {failed && <AlertBanner tone="danger">{t.failed}</AlertBanner>}
-      {/* Row: Keep profile takes the space left, 24px, then Delete forever on the error fill. */}
-      <div className="flex flex-col gap-4 sm:flex-row sm:gap-6">
-        <Button variant="secondary" className="sm:flex-1" onClick={onClose} disabled={deleting}>
-          {t.keep}
+      {/* Row, in the middle: Keep (name), 24px, then Remove (name) on the error fill. */}
+      <div className="flex flex-col gap-4 sm:flex-row sm:justify-center sm:gap-6">
+        <Button variant="secondary" onClick={onClose} disabled={deleting}>
+          {fill(t.keep, { child: isolate(child.name) })}
         </Button>
         <button
           type="submit"
@@ -169,7 +171,7 @@ function DeleteForm({ child, id, deleting, onDeleting, onClose }: DeleteFormProp
           ) : (
             <TrashIcon />
           )}
-          {t.confirm}
+          {fill(t.confirm, { child: isolate(child.name) })}
         </button>
       </div>
     </form>

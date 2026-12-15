@@ -81,9 +81,11 @@ export function Component() {
     if (!result.ok) return setState("failed");
 
     if (photo && canAddPhoto) photos.saveWhenActive(result.data.id, photo);
-    // The new child joins the sidebar, chosen, and the dashboard opens on them.
+    // The new child joins the sidebar, chosen, and their profile opens to set the PIN.
     await revalidator.revalidate();
-    void navigate(childPage(locale, "", result.data.id));
+    void navigate(childPage(locale, "profile", result.data.id), {
+      state: { setPinFor: result.data.id },
+    });
   }
 
   return (
