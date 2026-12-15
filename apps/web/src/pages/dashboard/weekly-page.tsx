@@ -37,7 +37,7 @@ import { formatTemplate, plural } from "@/i18n/format";
 import { useI18n } from "@/i18n/locale-data";
 import { type ApiResult } from "@/lib/api/client";
 import { getSession } from "@/lib/session/session-store";
-import { useSelectedChild } from "./dashboard-context";
+import { useDashboard, useSelectedChild } from "./dashboard-context";
 import { DomainBars } from "./domain-bars";
 import { useChildStatus } from "./status-card";
 
@@ -429,6 +429,12 @@ function ReportPending({ childId }: { childId: string }) {
   const { dict, locale } = useI18n();
   const t = dict.weekly;
   const status = useChildStatus(childId);
+  // This state has its own planets in the design; the page's come back when it goes.
+  const { setPlanets } = useDashboard();
+  useEffect(() => {
+    setPlanets("weeklyPending");
+    return () => setPlanets(undefined);
+  }, [setPlanets]);
   return (
     <section
       className={`${SHELL} ${EDGE} mx-auto w-full max-w-[640px] items-center gap-3 p-8 text-center`}

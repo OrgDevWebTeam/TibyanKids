@@ -24,7 +24,11 @@ import {
 } from "@/features/notifications/notifications-api";
 import { childAge, sortByAge } from "@/features/children/child-profile";
 import { CHILD_PARAM, childPage, onlyChildChanged } from "@/features/dashboard/child-address";
-import { DashboardPlanets, planetPageFor } from "@/features/dashboard/dashboard-planets";
+import {
+  DashboardPlanets,
+  type PlanetPage,
+  planetPageFor,
+} from "@/features/dashboard/dashboard-planets";
 import { EmptyDashboard } from "@/features/dashboard/empty-dashboard";
 import {
   ParentSidebar,
@@ -123,6 +127,8 @@ export function Component() {
 
   const [theme, changeTheme] = useTheme();
   const [menuOpen, setMenuOpen] = useState(false);
+  // A page's state with planets of its own (the weekly report's "not ready" card).
+  const [planetState, setPlanets] = useState<PlanetPage>();
   const menuId = useId();
   const { pathname, state } = useLocation();
   const path = pathname.replace(/\/$/, "");
@@ -189,7 +195,7 @@ export function Component() {
   const familyPage = FAMILY_PAGES.some((page) => path.endsWith(page));
   const empty = kids.length === 0 && !familyPage;
   // Each page's own background planets; the empty dashboard has its own (States, section 10).
-  const planetPage = data.children.ok && empty ? "empty" : planetPageFor(pathname);
+  const planetPage = data.children.ok && empty ? "empty" : (planetState ?? planetPageFor(pathname));
 
   return (
     // Every dashboard screen has a light and a dark version in the design.
@@ -259,6 +265,7 @@ export function Component() {
                     photos,
                     openChildren: () => setMenuOpen(true),
                     menuId,
+                    setPlanets,
                   } satisfies DashboardContext
                 }
               />

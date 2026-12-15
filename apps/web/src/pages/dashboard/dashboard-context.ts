@@ -2,6 +2,7 @@ import { useOutletContext } from "react-router";
 import { type ChildDetails } from "@/features/children/children-api";
 import { type ChildPhotos } from "@/features/children/child-photos";
 import { type useFamilyConsent } from "@/features/consent/use-family-consent";
+import { type PlanetPage } from "@/features/dashboard/dashboard-planets";
 
 /**
  * What the dashboard frame gives its pages: the family's children (youngest first) and the one
@@ -18,6 +19,8 @@ export type DashboardContext = {
   photos: ChildPhotos;
   openChildren: () => void;
   menuId: string;
+  /** A state of the page with its own planets in the design (undefined: the page's own). */
+  setPlanets: (page: PlanetPage | undefined) => void;
 };
 
 export function useDashboard(): DashboardContext {
