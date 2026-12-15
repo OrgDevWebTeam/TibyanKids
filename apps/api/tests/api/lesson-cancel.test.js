@@ -82,7 +82,9 @@ describe("one lesson of a weekly booking", () => {
   const weekly = (id, who = parent) => patch(`/children/${child.id}/bookings/${id}/cancel`, who);
   const listed = async () =>
     (await api(`/children/${child.id}/bookings`, { token: parent.token })).json.bookings;
-  const notices = (who) => Notification.find({ userId: who.id ?? who.userId }).lean();
+  // Booking a lesson sends a notice of its own: only the cancelled ones are counted here
+  const notices = (who) =>
+    Notification.find({ userId: who.id ?? who.userId, type: "lesson_cancelled" }).lean();
 
   it("shows when the next lesson is", async () => {
     const { startsAt, date } = await lessonIn(30);

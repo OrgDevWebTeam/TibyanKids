@@ -353,7 +353,10 @@ describe("the teacher side (BE-08)", () => {
       assert.deepEqual(Object.keys(list.json.children[0]).sort(), [
         "ageBand",
         "arabicLevel",
+        "current",
         "id",
+        "lastReview",
+        "messagesSent",
         "name",
         "nickname",
         "quranLevel",

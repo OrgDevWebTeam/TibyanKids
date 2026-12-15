@@ -2,7 +2,6 @@
 // only ever reached through src/teaching/assignedChild.js (security gate 2).
 import mongoose from "mongoose";
 import AppError from "../utils/AppError.js";
-import AuditEvent from "../Models/AuditEvent.js";
 import Booking from "../Models/Booking.js";
 import LearnerProfile from "../Models/LearnerProfile.js";
 import TeacherAvailability from "../Models/TeacherAvailability.js";
@@ -16,14 +15,12 @@ import { fitsIn, showWindow, toClock, toMinute } from "../teaching/weeklyTime.js
 import { invalidInput } from "../middlewares/validate.js";
 import { pastLessonsQuerySchema } from "../validations/teacherValidation.js";
 import { addDays, dayOf, startOfDay } from "../summaries/days.js";
+import { historyRange, withJoined } from "../teaching/lessonHistory.js";
 import { pastLessons } from "../teaching/pastLessons.js";
 import { showProfile } from "../teaching/teacherProfile.js";
 import { lessonWindow, topicOf } from "../teaching/lessonRoom.js";
+import { studentSummaries } from "../teaching/studentSummaries.js";
 import { linkIsTaken } from "../teaching/meetingLink.js";
-
-// Past lessons: the default range, and the longest one a single request may ask for
-const PAST_LESSON_DEFAULT_DAYS = 28;
-const MAX_PAST_LESSON_DAYS = 90;
 
 export const showBooking = (booking) => ({
   id: booking._id,
@@ -104,12 +101,23 @@ export async function setAvailability(req, res) {
   });
 }
 
+/** "My students": each child with where they are, the last review and the messages written. */
 export async function listMyChildren(req, res) {
   const assignments = await TeacherAssignment.find({ teacherId: req.user._id, status: "active" })
     .select("childId")
     .lean();
   const children = await reachableChildren(assignments);
-  res.status(200).json({ status: "success", children: children.map(teacherView) });
+  const summaries = await studentSummaries(
+    req.user._id,
+    children.map((child) => child._id),
+  );
+  res.status(200).json({
+    status: "success",
+    children: children.map((child) => ({
+      ...teacherView(child),
+      ...summaries.get(String(child._id)),
+    })),
+  });
 }
 
 /** One child: the limited view and where they stand in the Quran (codes and counts only). */
@@ -199,12 +207,7 @@ export async function listPastLessons(req, res) {
   if (!query.success) return invalidInput(res, query.error.issues);
 
   const timeZone = config.familyTimeZone;
-  const today = dayOf(new Date(), timeZone);
-  const { from = addDays(today, -PAST_LESSON_DEFAULT_DAYS), to = today } = query.data;
-  if (from > to) throw new AppError(400, "from must not be after to");
-  if (addDays(from, MAX_PAST_LESSON_DAYS) < to) {
-    throw new AppError(400, `At most ${MAX_PAST_LESSON_DAYS} days at a time`);
-  }
+  const { from, to } = historyRange(query.data, timeZone);
 
   // 2. Only children the teacher may still see (security gate 2), as in listMyBookings
   const assignments = await TeacherAssignment.find({ teacherId: req.user._id, status: "active" })
@@ -223,8 +226,8 @@ export async function listPastLessons(req, res) {
     $or: [{ cancelledAt: null }, { cancelledAt: { $gt: startOfDay(from, timeZone) } }],
   }).lean();
 
-  // 4. Each booking's past lessons, with the child's limited view
-  const lessons = bookings.flatMap((booking) =>
+  // 4. Each booking's past lessons, with the child's limited view and who joined
+  const found = bookings.flatMap((booking) =>
     pastLessons(booking, { from, to }).map((lesson) => ({
       bookingId: booking._id,
       date: lesson.date,
@@ -238,36 +241,7 @@ export async function listPastLessons(req, res) {
     })),
   );
 
-  // 4b. Who joined: who was given this booking's link while it was open. The room routes write
-  //     `lesson.joined` each time, so the audit log already says who came.
-  if (lessons.length > 0) {
-    const joins = await AuditEvent.find({
-      action: "lesson.joined",
-      targetType: "Booking",
-      targetId: { $in: bookings.map((booking) => booking._id) },
-      createdAt: {
-        $gte: new Date(Math.min(...lessons.map((lesson) => lesson.opensAt))),
-        $lte: new Date(Math.max(...lessons.map((lesson) => lesson.endsAt))),
-      },
-    })
-      .select("targetId actorRole createdAt")
-      .lean();
-
-    const joinsByBooking = Map.groupBy(joins, (join) => String(join.targetId));
-    for (const lesson of lessons) {
-      const inRoom = (joinsByBooking.get(String(lesson.bookingId)) ?? []).filter(
-        (join) => join.createdAt >= lesson.opensAt && join.createdAt <= lesson.endsAt,
-      );
-      lesson.joined = {
-        teacher: inRoom.some((join) => join.actorRole === "teacher"),
-        // Through the parent's login, or the child's own (QR) login
-        child: inRoom.some((join) => ["parent", "child"].includes(join.actorRole)),
-      };
-    }
-  }
-
-  // opensAt was only needed for the check above
-  for (const lesson of lessons) delete lesson.opensAt;
+  const lessons = await withJoined(found);
 
   // 5. Newest first
   lessons.sort((a, b) => b.startsAt - a.startsAt);

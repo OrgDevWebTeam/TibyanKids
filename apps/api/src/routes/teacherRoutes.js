@@ -2,8 +2,9 @@ import { Router } from "express";
 import authenticate from "../middlewares/authenticate.js";
 import authorize from "../middlewares/authorize.js";
 import validate from "../middlewares/validate.js";
-import { apiLimiter, messageLimiter } from "../middlewares/rateLimiter.js";
+import { apiLimiter, messageLimiter, uploadLimiter } from "../middlewares/rateLimiter.js";
 import audioUpload from "../middlewares/audioUpload.js";
+import photoUpload from "../middlewares/photoUpload.js";
 import {
   availabilitySchema,
   noteDecisionSchema,
@@ -41,12 +42,14 @@ import {
   teacherGroupRoom,
 } from "../controllers/groupSessionController.js";
 import {
+  listParentReplies,
   listTeacherMessages,
   sendTeacherMessage,
   readTeacherMessages,
   playTeacherVoice,
 } from "../controllers/messageController.js";
 import { messageSchema, readMessagesSchema } from "../validations/messageValidation.js";
+import { deleteMyPhoto, getMyPhoto, saveMyPhoto } from "../controllers/teacherPhotoController.js";
 import { cancelMyBooking, cancelMyLesson } from "../controllers/lessonCancelController.js";
 import { saveLessonTopic } from "../controllers/lessonTopicController.js";
 import { teacherRoom } from "../controllers/lessonRoomController.js";
@@ -89,6 +92,8 @@ router.put(
 // The teacher cancels a weekly lesson for good, or only the lesson of one date; the parent is told
 router.patch("/bookings/:bookingId/cancel", cancelMyBooking);
 router.patch("/bookings/:bookingId/lessons/:date/cancel", cancelMyLesson);
+// The newest message of each parent, for the teacher's home
+router.get("/messages", listParentReplies);
 // Messages with the parent, as text or voice (multipart, the sound in "audio")
 router.get("/children/:childId/messages", listTeacherMessages);
 router.post(
@@ -115,6 +120,10 @@ router.get("/lessons/past", listPastLessons);
 // The teacher's own profile, as parents see it before booking (FE-08)
 router.get("/profile", getMyProfile);
 router.put("/profile", validate(teacherProfileSchema), saveMyProfile);
+// Their picture (multipart, the file in "photo")
+router.get("/profile/photo", getMyPhoto);
+router.put("/profile/photo", uploadLimiter, photoUpload, saveMyPhoto);
+router.delete("/profile/photo", deleteMyPhoto);
 // The teacher's settings: their language; the time zone is shown only (FE-08)
 router.get("/settings", getMySettings);
 router.patch("/settings", validate(teacherSettingsSchema), saveMySettings);

@@ -47,6 +47,7 @@ import {
   getChildPhoto,
   deleteChildPhoto,
 } from "../controllers/childPhotoController.js";
+import { getChildTeacherPhoto } from "../controllers/teacherPhotoController.js";
 import { createRecordingLink } from "../controllers/recordingController.js";
 import { getNameClip } from "../controllers/childNameClipController.js";
 import { createChildLogin, endChildLogins } from "../controllers/childLoginController.js";
@@ -93,6 +94,7 @@ import {
   leaveGroupSession,
   childGroupRoom,
 } from "../controllers/groupSessionController.js";
+import { listPastSessions } from "../controllers/childHistoryController.js";
 import {
   listParentMessages,
   sendParentMessage,
@@ -164,6 +166,7 @@ router.get("/:id/today", getToday);
 router.get("/:id/teachers", listChildTeachers);
 // One of the child's teachers' profile, read before booking (FE-08)
 router.get("/:id/teachers/:teacherId/profile", getChildTeacherProfile);
+router.get("/:id/teachers/:teacherId/photo", getChildTeacherPhoto);
 // Messages with the teacher, as text or voice (multipart, the sound in "audio")
 router.get("/:id/teachers/:teacherId/messages", listParentMessages);
 router.post(
@@ -180,6 +183,8 @@ router.patch(
 );
 router.get("/:id/teachers/:teacherId/messages/:messageId/voice", playParentVoice);
 router.get("/:id/bookings", listChildBookings);
+// The lessons and group sessions the child already had
+router.get("/:id/sessions/past", listPastSessions);
 router.post("/:id/bookings", validate(createBookingSchema), createBooking);
 // The weekly lesson for good, or only the lesson of one date; until 24 hours before
 router.patch("/:id/bookings/:bookingId/cancel", cancelBooking);
