@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { toQuranProgress } from "./quran-progress";
 
+const EMPTY = { waiting: [], practice: [], review: null };
 const KAWTHAR = { en: "Al-Kawthar", ar: "الكوثر" };
 const IKHLAS = { en: "Al-Ikhlas", ar: "الإخلاص" };
 
@@ -18,6 +19,7 @@ describe("toQuranProgress", () => {
         ],
       }),
     ).toEqual({
+      ...EMPTY,
       current: { surah: 112, name: IKHLAS, ayah: 3, percent: 50 },
       waitingForTeacher: 1,
       memorized: [
@@ -29,7 +31,7 @@ describe("toQuranProgress", () => {
 
   it("has no current place for a child who has not started", () => {
     const progress = toQuranProgress({ current: null, waitingForTeacher: 0, surahs: [] });
-    expect(progress).toEqual({ current: null, waitingForTeacher: 0, memorized: [] });
+    expect(progress).toEqual({ ...EMPTY, current: null, waitingForTeacher: 0, memorized: [] });
   });
 
   it("keeps the percentage and the count whole and in range", () => {
@@ -48,6 +50,58 @@ describe("toQuranProgress", () => {
       waitingForTeacher: 0,
       surahs: [{ surah: 2, name: null, status: "memorized" }],
     });
-    expect(progress).toEqual({ current: null, waitingForTeacher: 0, memorized: [] });
+    expect(progress).toEqual({ ...EMPTY, current: null, waitingForTeacher: 0, memorized: [] });
+  });
+
+  it("keeps the waiting recitations, what the AI was unsure about, and the latest review", () => {
+    const progress = toQuranProgress({
+      current: { surah: 112, name: IKHLAS, ayah: 3, percent: 50 },
+      waitingForTeacher: 2,
+      waiting: [
+        {
+          attemptId: "a1",
+          ayah: 4,
+          recordedAt: "2026-12-14T15:20:00.000Z",
+          reason: "ai_unsure",
+          about: { en: "the madd", ar: "المدّ" },
+        },
+        { attemptId: "a2", ayah: 3, recordedAt: "2026-12-14T15:00:00.000Z", reason: "not_checked" },
+      ],
+      surahs: [],
+      reviews: [
+        {
+          ayah: 3,
+          reviewedAt: "2026-12-14T16:00:00.000Z",
+          comment: "  ",
+          teacher: { id: "t1", name: "Maryam" },
+        },
+        { ayah: 2, reviewedAt: "2026-12-13T16:00:00.000Z", comment: "Older", teacher: null },
+      ],
+    });
+    expect(progress.waiting).toEqual([
+      {
+        attemptId: "a1",
+        ayah: 4,
+        recordedAt: "2026-12-14T15:20:00.000Z",
+        reason: "ai_unsure",
+        about: { en: "the madd", ar: "المدّ" },
+        hasRecording: false,
+      },
+      {
+        attemptId: "a2",
+        ayah: 3,
+        recordedAt: "2026-12-14T15:00:00.000Z",
+        reason: "not_checked",
+        about: null,
+        hasRecording: false,
+      },
+    ]);
+    expect(progress.review).toEqual({
+      ayah: 3,
+      reviewedAt: "2026-12-14T16:00:00.000Z",
+      comment: null,
+      teacher: { id: "t1", name: "Maryam" },
+      hasVoice: false,
+    });
   });
 });

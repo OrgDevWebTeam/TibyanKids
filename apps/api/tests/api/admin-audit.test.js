@@ -25,6 +25,7 @@ const ALLOWED_FIELDS = [
   "result",
   "meta",
   "createdAt",
+  "actorName",
 ];
 
 describe("admin audit view (FR-ADM-002)", () => {
@@ -127,6 +128,9 @@ describe("admin audit view (FR-ADM-002)", () => {
       "result=maybe",
       "actorId=not-an-id",
       "targetId=123",
+      "role=king",
+      "q=a",
+      `q=${"a".repeat(101)}`,
       "from=yesterday",
       "from=2026-12-01&to=2026-11-01",
       "unknown=1",
@@ -135,6 +139,87 @@ describe("admin audit view (FR-ADM-002)", () => {
       const res = await api(`${PATH}?${query}`, { token: platformAdmin.token });
       assert.equal(res.status, 400, `${query} should be refused`);
     }
+  });
+
+  it("searches by the id of the event, its actor or its target", async () => {
+    const target = new mongoose.Types.ObjectId();
+    const event = await recordAudit({
+      actor: { _id: new mongoose.Types.ObjectId(), role: "teacher" },
+      action: "lesson.joined",
+      target: { type: "Booking", id: target },
+    });
+
+    const byEvent = await api(`${PATH}?q=${event._id}`, { token: platformAdmin.token });
+    assert.equal(byEvent.json.total, 1);
+    assert.equal(byEvent.json.items[0]._id, String(event._id));
+
+    const byActor = await api(`${PATH}?q=${actor._id}&limit=100`, { token: platformAdmin.token });
+    assert.equal(byActor.json.total, 24);
+
+    const byTarget = await api(`${PATH}?q=${target}`, { token: platformAdmin.token });
+    assert.equal(byTarget.json.total, 1);
+    assert.equal(byTarget.json.items[0].targetId, String(target));
+  });
+
+  it("searches by letters of the name or email of the account that acted or was acted on", async () => {
+    const { default: User } = await import("../../src/Models/User.js");
+    const named = await User.create({
+      name: "Zainab Q. (test)",
+      email: "zainab.audit@test.com",
+      passwordHash: "not-a-real-hash",
+      role: "reviewer",
+    });
+    await recordAudit({ actor: named, action: "content.approved" });
+    await recordAudit({
+      actor: { _id: new mongoose.Types.ObjectId(), role: "platform_admin" },
+      action: "user.suspended",
+      target: { type: "User", id: named._id },
+    });
+
+    const byName = await api(`${PATH}?q=${encodeURIComponent("zainab q. (")}`, {
+      token: platformAdmin.token,
+    });
+    assert.equal(byName.status, 200);
+    assert.equal(byName.json.total, 2);
+
+    const byEmail = await api(`${PATH}?q=zainab.audit&action=content.approved`, {
+      token: platformAdmin.token,
+    });
+    assert.equal(byEmail.json.total, 1);
+
+    // Signs that mean something in a pattern are only letters
+    const signs = await api(`${PATH}?q=${encodeURIComponent(".*")}`, {
+      token: platformAdmin.token,
+    });
+    assert.equal(signs.json.total, 0);
+  });
+
+  it("filters by the actor's role", async () => {
+    const res = await api(`${PATH}?role=parent&action=consent.granted&limit=100`, {
+      token: platformAdmin.token,
+    });
+    assert.equal(res.json.total, 12);
+    assert.ok(res.json.items.every((item) => item.actorRole === "parent"));
+
+    const none = await api(`${PATH}?role=analytics_support`, { token: platformAdmin.token });
+    assert.equal(none.json.total, 0);
+  });
+
+  it("names the actor, but never gives a parent's name to their child's events", async () => {
+    await recordAudit({
+      actor: { _id: new mongoose.Types.ObjectId(parent.userId), role: "child" },
+      action: "child.signed_in",
+    });
+
+    const res = await api(`${PATH}?actorId=${parent.userId}`, { token: platformAdmin.token });
+    const denied = res.json.items.find((item) => item.action === "access.denied");
+    const signedIn = res.json.items.find((item) => item.action === "child.signed_in");
+    assert.match(denied.actorName, /^Parent \d+$/);
+    assert.equal(signedIn.actorName, null);
+
+    // An actor whose account no longer exists has no name
+    const gone = await api(`${PATH}?actorId=${actor._id}&limit=1`, { token: platformAdmin.token });
+    assert.equal(gone.json.items[0].actorName, null);
   });
 
   it("is read-only: nothing can create, change or delete an event", async () => {
@@ -153,13 +238,14 @@ describe("admin audit view (FR-ADM-002)", () => {
     const HEADER = "createdAt,action,result,actorId,actorRole,targetType,targetId,meta";
 
     it("is only for a platform admin", async () => {
-      assert.equal((await apiRaw(EXPORT)).status, 401);
-      assert.equal((await apiRaw(EXPORT, { token: parent.token })).status, 403);
-      assert.equal((await apiRaw(EXPORT, { token: contentAdmin.token })).status, 403);
+      const url = `${EXPORT}?reason=other`;
+      assert.equal((await apiRaw(url)).status, 401);
+      assert.equal((await apiRaw(url, { token: parent.token })).status, 403);
+      assert.equal((await apiRaw(url, { token: contentAdmin.token })).status, 403);
     });
 
     it("downloads the filtered events as a CSV file", async () => {
-      const res = await apiRaw(`${EXPORT}?action=consent.withdrawn`, {
+      const res = await apiRaw(`${EXPORT}?action=consent.withdrawn&reason=regular_check`, {
         token: platformAdmin.token,
       });
       assert.equal(res.status, 200);
@@ -174,20 +260,52 @@ describe("admin audit view (FR-ADM-002)", () => {
       assert.ok(lines.slice(1).every((line) => line.includes(",consent.withdrawn,")));
     });
 
+    it("downloads the same events as a JSON file, without names", async () => {
+      const res = await apiRaw(
+        `${EXPORT}?action=consent.withdrawn&format=json&reason=legal_request`,
+        {
+          token: platformAdmin.token,
+        },
+      );
+      assert.equal(res.status, 200);
+      assert.match(res.headers.get("content-type"), /^application\/json/);
+      assert.match(res.headers.get("content-disposition"), /\.json"$/);
+      assert.equal(res.headers.get("cache-control"), "no-store");
+
+      const body = JSON.parse(res.text);
+      assert.equal(body.truncated, false);
+      assert.equal(body.items.length, 12);
+      assert.deepEqual(Object.keys(body.items[0]), HEADER.split(","));
+      assert.ok(body.items.every((item) => item.action === "consent.withdrawn"));
+
+      const [event] = await AuditEvent.find({ action: "audit.exported" })
+        .sort({ createdAt: -1 })
+        .limit(1);
+      assert.equal(event.meta.reason, "legal_request; json; filters: action");
+    });
+
     it("writes an audit.exported event, with the filter names and no values", async () => {
       const before = await AuditEvent.countDocuments({ action: "audit.exported" });
-      await apiRaw(`${EXPORT}?action=consent.granted&result=success`, {
+      await apiRaw(`${EXPORT}?action=consent.granted&result=success&reason=incident`, {
         token: platformAdmin.token,
       });
 
       const events = await AuditEvent.find({ action: "audit.exported" }).sort({ createdAt: -1 });
       assert.equal(events.length, before + 1);
       assert.equal(String(events[0].actorId), platformAdmin.id);
-      assert.equal(events[0].meta.reason, "filters: action,result");
+      assert.equal(events[0].meta.reason, "incident; csv; filters: action,result");
     });
 
     it("refuses invalid filters, and pagination parameters", async () => {
-      for (const query of ["action=nope", "limit=5", "page=2", "from=2026-12-01&to=2026-11-01"]) {
+      for (const query of [
+        "reason=other&action=nope",
+        "reason=other&limit=5",
+        "reason=other&page=2",
+        "reason=other&from=2026-12-01&to=2026-11-01",
+        "reason=other&format=xml",
+        "action=consent.granted",
+        "reason=because",
+      ]) {
         const res = await apiRaw(`${EXPORT}?${query}`, { token: platformAdmin.token });
         assert.equal(res.status, 400, `${query} should be refused`);
       }
@@ -199,7 +317,7 @@ describe("admin audit view (FR-ADM-002)", () => {
         action: "content.archived",
         target: { type: "Content", id: new mongoose.Types.ObjectId() },
       });
-      const res = await apiRaw(`${EXPORT}?action=content.archived`, {
+      const res = await apiRaw(`${EXPORT}?action=content.archived&reason=other`, {
         token: platformAdmin.token,
       });
       assert.ok(res.text.includes(",'=SUM(1+1),"));
@@ -215,7 +333,9 @@ describe("admin audit view (FR-ADM-002)", () => {
       };
       await AuditEvent.insertMany(Array.from({ length: 5001 }, () => ({ ...base })));
 
-      const res = await apiRaw(`${EXPORT}?action=user.suspended`, { token: platformAdmin.token });
+      const res = await apiRaw(`${EXPORT}?action=user.suspended&reason=other`, {
+        token: platformAdmin.token,
+      });
       assert.equal(res.status, 200);
       assert.equal(res.headers.get("x-export-truncated"), "true");
       assert.equal(res.text.trim().split("\r\n").length, 5001); // the header and 5000 rows

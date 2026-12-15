@@ -114,16 +114,19 @@ export function ChildPhotoField<Id extends string>({
   const [wrongFile, setWrongFile] = useState(false);
   const showChosen = chosen && !avatar;
   const hasPhoto = !avatar && (chosen || photo !== undefined);
+  // On Add Child the line stays the same once a photo or an avatar is chosen, as in its frames.
   const help = !canUpload
     ? text.avatarsOnly
-    : showChosen
-      ? text.added
-      : mode === "add"
-        ? text.pickAny
+    : mode === "add"
+      ? text.pickAny
+      : showChosen
+        ? text.added
         : avatar
           ? text.avatarChosen
           : text.empty;
   const rows = [avatars.slice(0, PER_ROW), avatars.slice(PER_ROW)].filter((row) => row.length);
+  // Add Child on phones: 40px circles and no "or" (its Mobile frames); 64px everywhere else.
+  const size = mode === "add" ? "size-10 lg:size-16" : "size-16";
 
   async function choose(event: ChangeEvent<HTMLInputElement>) {
     const file = event.target.files?.[0];
@@ -146,7 +149,7 @@ export function ChildPhotoField<Id extends string>({
       aria-describedby={`${id}-help`}
       onClick={() => input.current?.click()}
       className={[
-        "relative grid size-16 shrink-0 place-items-center rounded-full",
+        `relative grid ${size} shrink-0 place-items-center rounded-full`,
         "focus-visible:outline-3 focus-visible:outline-offset-2 focus-visible:outline-focus",
         hasPhoto
           ? "border-2 border-primary bg-secondary"
@@ -196,7 +199,9 @@ export function ChildPhotoField<Id extends string>({
             {index === 0 && canUpload && (
               <>
                 {slot}
-                <span className="text-sm leading-[22px] font-medium text-ink-muted rtl:leading-6">
+                <span
+                  className={`text-sm leading-[22px] font-medium text-ink-muted rtl:leading-6 ${mode === "add" ? "max-lg:hidden" : ""}`}
+                >
                   {text.or}
                 </span>
               </>
@@ -206,6 +211,7 @@ export function ChildPhotoField<Id extends string>({
                 key={option.id}
                 option={option}
                 name={`${id}-avatar`}
+                size={size}
                 checked={avatar === option.id}
                 describedBy={`${id}-help`}
                 onChoose={() => {
@@ -241,21 +247,24 @@ export function ChildPhotoField<Id extends string>({
 type AvatarOptionProps = {
   option: AvatarChoice;
   name: string;
+  /** The circle's size classes. */
+  size: string;
   checked: boolean;
   describedBy: string;
   onChoose: () => void;
 };
 
 /**
- * PD/Avatar option, 64px: the drawing on the sunken fill; chosen, a 3px border/selected ring drawn
- * over its edge, as Figma draws a frame's stroke. A radio button, so the arrow keys move between
- * them; it covers the whole circle, unseen, so a tap anywhere on the drawing chooses it.
+ * PD/Avatar option, 64px (40px on Add Child on phones): the drawing on the sunken fill; chosen, a
+ * 3px border/selected ring drawn over its edge, as Figma draws a frame's stroke. A radio button, so
+ * the arrow keys move between them; it covers the whole circle, unseen, so a tap anywhere on the
+ * drawing chooses it.
  */
-function AvatarOption({ option, name, checked, describedBy, onChoose }: AvatarOptionProps) {
+function AvatarOption({ option, name, size, checked, describedBy, onChoose }: AvatarOptionProps) {
   return (
     <label
       className={[
-        "group relative size-16 shrink-0 cursor-pointer overflow-hidden rounded-full bg-surface-muted",
+        `group relative ${size} shrink-0 cursor-pointer overflow-hidden rounded-full bg-surface-muted`,
         "has-focus-visible:outline-3 has-focus-visible:outline-offset-2 has-focus-visible:outline-focus",
       ].join(" ")}
     >

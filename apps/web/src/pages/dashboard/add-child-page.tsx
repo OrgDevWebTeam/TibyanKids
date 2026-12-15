@@ -13,6 +13,7 @@ import {
 } from "@/features/children/child-profile";
 import { avatarChoices, avatarsFor } from "@/features/children/avatars";
 import { type AvatarId, createChild } from "@/features/children/children-api";
+import { childPage } from "@/features/dashboard/child-address";
 import { ChildPhotoField } from "@/features/dashboard/child-photo-field";
 import { ArrowBackIcon } from "@/features/dashboard/dashboard-icons";
 import { GenderField } from "@/features/children/gender-field";
@@ -34,7 +35,7 @@ const FOCUS_RING =
 export function Component() {
   const { dict, locale } = useI18n();
   const t = dict.addChild;
-  const { kids, selectChild, consent, photos } = useDashboard();
+  const { kids, consent, photos } = useDashboard();
   // A photo or an avatar: choosing one drops the other.
   const [photo, setPhoto] = useState<File>();
   const [avatar, setAvatar] = useState<AvatarId | null>(null);
@@ -80,10 +81,11 @@ export function Component() {
     if (!result.ok) return setState("failed");
 
     if (photo && canAddPhoto) photos.saveWhenActive(result.data.id, photo);
-    // The new child joins the sidebar, chosen, and the dashboard opens on them.
+    // The new child joins the sidebar, chosen, and their profile opens to set the PIN.
     await revalidator.revalidate();
-    selectChild(result.data.id);
-    void navigate(`/${locale}/dashboard`);
+    void navigate(childPage(locale, "profile", result.data.id), {
+      state: { setPinFor: result.data.id },
+    });
   }
 
   return (
@@ -137,12 +139,14 @@ export function Component() {
           </>
         )}
 
-        <div className="grid gap-4 sm:grid-cols-2">
+        {/* One field a row, as in the design; it marks no field required (no asterisk), so the
+            required ones only say so to assistive tech. */}
+        <div className="flex flex-col gap-4">
           <TextField
             id="child-name"
             label={t.nameLabel}
             error={errorText("name")}
-            required
+            aria-required="true"
             autoComplete="off"
             value={values.name}
             onChange={(event) => change("name", event.target.value)}
@@ -150,22 +154,20 @@ export function Component() {
           <TextField
             id="child-nickname"
             label={t.nicknameLabel}
+            note={t.photo.optional}
             hint={t.nicknameHint}
             error={errorText("nickname")}
             autoComplete="off"
             value={values.nickname}
             onChange={(event) => change("nickname", event.target.value)}
           />
-        </div>
-
-        <div className="grid gap-4 sm:grid-cols-2">
           <TextField
             id="child-birth"
             type="date"
             dir="ltr"
             label={t.dateOfBirthLabel}
             error={errorText("dateOfBirth")}
-            required
+            aria-required="true"
             min={range.min}
             max={range.max}
             value={values.dateOfBirth}
@@ -183,8 +185,8 @@ export function Component() {
           />
         </div>
 
-        <hr className="border-line" />
-        <div className="flex justify-end">
+        {/* The width of the card on phones; at the end of the row on wider screens. */}
+        <div className="flex flex-col lg:items-end">
           <Button type="submit" loading={state === "saving"}>
             {t.submit}
           </Button>

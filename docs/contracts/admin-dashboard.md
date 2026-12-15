@@ -45,7 +45,7 @@ default), `30` or `90`. Anything else is a 400.
 
 - `people` counts accounts that can sign in, and children with consent.
 - High-risk actions: `role.changed`, `user.created`, `user.suspended`, `user.reactivated` and
-  `audit.exported`. Until the Users page is merged, only `audit.exported` is ever written.
+  `audit.exported`.
 - `by` and `account.name` are `null` when the account was deleted. `account` is `null` for an export.
 - The percentages on the cards are for the screen to work out. With 0 before, show no percentage.
 

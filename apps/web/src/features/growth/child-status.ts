@@ -26,6 +26,8 @@ export type ChildStatus = {
   /** "limited" when the 7 days held too little to say how the child is doing. */
   evidenceStatus: "sufficient" | "limited";
   bars: StatusBar[];
+  /** The design's sentence about the child in both languages (Maya); null without it. */
+  summary: { ar: string; en: string } | null;
 };
 
 /** A domain as the API sends it, in the status and in the weekly report's subjectPercentages. */
@@ -36,7 +38,17 @@ export type ApiDomain = {
   trend?: DomainTrend | null;
 };
 
-type ApiStatus = Omit<ChildStatus, "bars"> & { domains: ApiDomain[] };
+type ApiStatus = Omit<ChildStatus, "bars" | "summary"> & {
+  domains: ApiDomain[];
+  summary?: { ar?: unknown; en?: unknown } | null;
+};
+
+/** The status sentence, when the API sends it in both languages. */
+function toSummary(value: ApiStatus["summary"]): ChildStatus["summary"] {
+  const ar = typeof value?.ar === "string" ? value.ar.trim() : "";
+  const en = typeof value?.en === "string" ? value.en.trim() : "";
+  return ar && en ? { ar, en } : null;
+}
 
 /** The four domains in the design's order; one the API leaves out has no evidence. */
 export function statusBars(domains: ApiDomain[]): StatusBar[] {
@@ -76,7 +88,7 @@ export async function getChildStatus(
     { token },
   );
   if (!result.ok) return result;
-  const { activeDays, totalDays, evidenceStatus, domains } = result.data;
+  const { activeDays, totalDays, evidenceStatus, domains, summary } = result.data;
   return {
     ok: true,
     data: {
@@ -84,6 +96,7 @@ export async function getChildStatus(
       totalDays,
       evidenceStatus,
       bars: statusBars(domains ?? []),
+      summary: toSummary(summary),
     },
   };
 }

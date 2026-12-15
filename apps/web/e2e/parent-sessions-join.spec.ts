@@ -107,7 +107,8 @@ async function openSessions(page: Page, locale: "en" | "ar" = "en") {
   await page
     .getByRole("button", { name: locale === "en" ? "Start session" : "ابدأ الجلسة" })
     .click();
-  await page.waitForURL(/\/(en|ar)\/dashboard/);
+  // The home names the chosen child in the address first; then the test can move on.
+  await page.waitForURL(/\/(en|ar)\/dashboard\?child=/);
   await page.evaluate((path) => {
     history.pushState({}, "", path);
     dispatchEvent(new PopStateEvent("popstate"));
@@ -142,7 +143,7 @@ test.describe("Joining a session", () => {
     expect(rooms).toEqual([`/api/v1/children/${LAYLA}/bookings/${SOON.id}/room`]);
     // Google Meet gets no way back to the page, and the parent stays on Sessions.
     expect(await meet.evaluate(() => window.opener)).toBeNull();
-    await expect(page).toHaveURL(/\/en\/dashboard\/sessions$/);
+    await expect(page).toHaveURL(new RegExp(`/en/dashboard/sessions\\?child=${LAYLA}$`));
   });
 
   test("a Join that fails closes its tab and says so", async ({ page }) => {
