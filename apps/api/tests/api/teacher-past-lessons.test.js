@@ -15,9 +15,7 @@ import AuditEvent from "../../src/Models/AuditEvent.js";
 import Booking from "../../src/Models/Booking.js";
 import TeacherAssignment from "../../src/Models/TeacherAssignment.js";
 import TeacherAvailability from "../../src/Models/TeacherAvailability.js";
-import TeacherMessage from "../../src/Models/TeacherMessage.js";
 import LearnerProfile from "../../src/Models/LearnerProfile.js";
-import TeacherProfile from "../../src/Models/TeacherProfile.js";
 import { addDays, dayOf, startOfDay } from "../../src/summaries/days.js";
 import { weekdayOf } from "../../src/planner/planDay.js";
 
@@ -41,19 +39,17 @@ describe("the teacher's past lessons", () => {
     await Booking.init();
     await TeacherAssignment.init();
     await TeacherAvailability.init();
-    await TeacherMessage.init();
     admin = await makeStaff("platform_admin");
   });
   after(stopTestApp);
 
   beforeEach(async () => {
-    for (const Model of [Booking, TeacherAssignment, TeacherAvailability, TeacherMessage]) {
+    for (const Model of [Booking, TeacherAssignment, TeacherAvailability]) {
       await Model.deleteMany({});
     }
     // The model refuses deletes (the log is append-only), so the test clears the collection itself
     await AuditEvent.collection.deleteMany({});
     await LearnerProfile.collection.deleteMany({});
-    await TeacherProfile.collection.deleteMany({});
 
     teacher = await makeStaff("teacher");
     otherTeacher = await makeStaff("teacher");
@@ -254,106 +250,8 @@ describe("the teacher's past lessons", () => {
     assert.deepEqual(last.joined, { teacher: false, child: false });
   });
 
-  describe("the note to the parent about a lesson", () => {
-    const note = (body, token = teacher.token) =>
-      api(`/teacher/children/${child.id}/messages`, { method: "POST", token, body });
-    const reply = (text) =>
-      api(`/children/${child.id}/teachers/${teacher.id}/messages`, {
-        method: "POST",
-        token: parent.token,
-        body: { text },
-      });
-
-    it("shows the note on its own lesson only, and the message names the lesson", async () => {
-      const sent = await note({ text: "Great work", bookingId: booking.id, date: yesterday });
-      assert.equal(sent.status, 201);
-      assert.deepEqual(sent.json.message.lesson, { bookingId: booking.id, date: yesterday });
-
-      const [last, before] = (await past()).json.lessons;
-      assert.equal(last.note.text, "Great work");
-      assert.equal(last.note.from, "teacher");
-      assert.equal(last.newReply, false);
-      assert.equal(before.note, null);
-      assert.equal(before.newReply, false);
-    });
-
-    it("says the parent wrote back until the teacher reads it", async () => {
-      await note({ text: "Great work", bookingId: booking.id, date: yesterday });
-      const answered = await reply("Thank you");
-      assert.equal(answered.status, 201);
-      assert.equal((await past()).json.lessons[0].newReply, true);
-
-      const read = await api(`/teacher/children/${child.id}/messages/read`, {
-        method: "PATCH",
-        token: teacher.token,
-        body: { lastMessageId: answered.json.message.id },
-      });
-      assert.equal(read.status, 200);
-      assert.equal((await past()).json.lessons[0].newReply, false);
-    });
-
-    it("does not count a parent message from before the note", async () => {
-      assert.equal((await reply("Hello")).status, 201);
-      await note({ text: "Great work", bookingId: booking.id, date: yesterday });
-      assert.equal((await past()).json.lessons[0].newReply, false);
-    });
-
-    it("keeps one note for each lesson", async () => {
-      assert.equal(
-        (await note({ text: "One", bookingId: booking.id, date: yesterday })).status,
-        201,
-      );
-      const again = await note({ text: "Two", bookingId: booking.id, date: yesterday });
-      assert.equal(again.status, 409);
-      // Another lesson of the same booking still takes its own
-      const other = await note({
-        text: "Two",
-        bookingId: booking.id,
-        date: addDays(yesterday, -7),
-      });
-      assert.equal(other.status, 201);
-    });
-
-    it("refuses a day with no lesson that is over", async () => {
-      const today = dayOf(new Date(), "UTC");
-      for (const date of [addDays(yesterday, 7), addDays(yesterday, -1), today]) {
-        const res = await note({ text: "Hi", bookingId: booking.id, date });
-        assert.equal(res.status, 400, date);
-      }
-      assert.equal(await TeacherMessage.countDocuments(), 0);
-    });
-
-    it("refuses another teacher's lesson, and half a lesson", async () => {
-      const theirs = await note(
-        { text: "Hi", bookingId: new mongoose.Types.ObjectId().toString(), date: yesterday },
-        teacher.token,
-      );
-      assert.equal(theirs.status, 404);
-      assert.equal((await note({ text: "Hi", bookingId: booking.id })).status, 400);
-      assert.equal((await note({ text: "Hi", date: yesterday })).status, 400);
-      assert.equal((await note({ text: "Hi", bookingId: "nope", date: yesterday })).status, 400);
-    });
-
-    it("lets only the teacher name a lesson", async () => {
-      const res = await api(`/children/${child.id}/teachers/${teacher.id}/messages`, {
-        method: "POST",
-        token: parent.token,
-        body: { text: "Hi", bookingId: booking.id, date: yesterday },
-      });
-      assert.equal(res.status, 400);
-      assert.equal(await TeacherMessage.countDocuments(), 0);
-    });
-
-    it("keeps a plain message apart from the lessons", async () => {
-      assert.equal((await note({ text: "Just saying hello" })).status, 201);
-      for (const lesson of (await past()).json.lessons) assert.equal(lesson.note, null);
-    });
-  });
-
-  describe("the subject and the child's biggest gap (Session details)", () => {
+  describe("the child's biggest gap (Session details · Teacher sets title)", () => {
     const bookings = () => api("/teacher/bookings", { token: teacher.token });
-    const teaches = (subjects) =>
-      TeacherProfile.collection.insertOne({ teacherId: oid(teacher.id), subjects });
     const mistake = (surah, ayah, count, lastAt) => ({
       surah,
       ayah,
@@ -363,23 +261,13 @@ describe("the teacher's past lessons", () => {
       lastAt: new Date(lastAt),
     });
 
-    it("gives the subject of a teacher who teaches one, on the bookings and past lessons", async () => {
-      await teaches(["quran"]);
-      assert.equal((await bookings()).json.bookings[0].subject, "quran");
-      assert.equal((await past()).json.lessons[0].subject, "quran");
-    });
-
-    it("gives no subject when the teacher teaches both, or has no profile yet", async () => {
-      assert.equal((await bookings()).json.bookings[0].subject, null);
-      await teaches(["quran", "arabic"]);
-      assert.equal((await bookings()).json.bookings[0].subject, null);
-      assert.equal((await past()).json.lessons[0].subject, null);
+    it("is null before the child repeats a mistake", async () => {
+      assert.equal((await bookings()).json.bookings[0].biggestGap, null);
     });
 
     it("names the mistake the child repeated most, the newest of a tie", async () => {
-      assert.equal((await bookings()).json.bookings[0].biggestGap, null);
       await LearnerProfile.collection.insertOne({
-        familyId: oid(child.familyId ?? new mongoose.Types.ObjectId().toString()),
+        familyId: new mongoose.Types.ObjectId(),
         childId: oid(child.id),
         repeatedErrors: [
           mistake(112, 2, 3, "2026-11-01"),
@@ -390,13 +278,10 @@ describe("the teacher's past lessons", () => {
       const [{ biggestGap }] = (await bookings()).json.bookings;
       assert.deepEqual(biggestGap, {
         surah: 112,
-        name: biggestGap.name,
+        name: { en: "Al-Ikhlas", ar: "الإخلاص" },
         ayah: 1,
         count: 4,
       });
-      assert.equal(biggestGap.name.en, "Al-Ikhlas");
-      // Counts and places only: nothing of the recording itself
-      assert.deepEqual(Object.keys(biggestGap).sort(), ["ayah", "count", "name", "surah"]);
     });
   });
 });

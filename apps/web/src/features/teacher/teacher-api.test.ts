@@ -162,21 +162,23 @@ describe("toPastLesson", () => {
     );
   });
 
-  it("keeps the title, the note about the lesson and whether the parent wrote back", () => {
+  it("keeps the title and the note, with the parent's reply and whether it is new", () => {
     const note = {
-      id: "m1",
-      from: "teacher",
+      id: "n1",
       text: "Great work",
-      voice: null,
-      lesson: { bookingId: "b1", date: "2026-12-02" },
-      readAt: null,
       createdAt: "2026-12-02T15:00:00.000Z",
+      reply: { text: "Thank you", createdAt: "2026-12-02T18:00:00.000Z" },
+      replyReadAt: null,
     };
-    expect(toPastLesson({ ...lesson, topic: "Al-Ikhlas", note, newReply: true })).toMatchObject({
+    expect(toPastLesson({ ...lesson, topic: "Al-Ikhlas", subject: "quran", note })).toMatchObject({
       topic: "Al-Ikhlas",
-      note: { id: "m1", text: "Great work", hasVoice: false, createdAt: note.createdAt },
+      subject: "quran",
+      note,
       newReply: true,
     });
+    const read = { ...note, replyReadAt: "2026-12-03T08:00:00.000Z" };
+    expect(toPastLesson({ ...lesson, note: read }).newReply).toBe(false);
+    expect(toPastLesson({ ...lesson, note: { ...note, reply: null } }).newReply).toBe(false);
   });
 
   it("leaves the child out when the API has none", () => {

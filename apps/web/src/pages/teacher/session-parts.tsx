@@ -300,7 +300,7 @@ function sentAt(locale: Locale, at: string, timeZone: string) {
 
 /**
  * Notes to the parent, after the session: none yet (with Send note), the note form, or the note
- * sent. Voice messages are off while recordings are not kept (AUDIO_RETENTION_DAYS 0), so the
+ * sent with the parent's reply. Voice messages are off while recordings are not kept (AUDIO_RETENTION_DAYS 0), so the
  * voice button shows but cannot be used.
  */
 export function NotesCard({
@@ -311,7 +311,7 @@ export function NotesCard({
   card,
   onSent,
 }: {
-  lesson: { childId: string; bookingId: string; date: string };
+  lesson: { bookingId: string; date: string };
   childName: string;
   note: LessonNote | null;
   timeZone: string;
@@ -354,6 +354,21 @@ export function NotesCard({
           </p>
           <p dir="auto" className="leading-6 font-medium whitespace-pre-line text-ink">
             {note.text}
+          </p>
+        </div>
+      )}
+
+      {/* The parent's one reply to the note. */}
+      {note?.reply && (
+        <div className="flex flex-col gap-1 rounded-card bg-surface-muted p-4">
+          <p className="flex gap-1 text-caption">
+            <span className="font-bold text-ink">{fill(t.parentOf, { name })}</span>
+            <span className="font-medium text-ink-muted">
+              {sentAt(locale, note.reply.createdAt, timeZone)}
+            </span>
+          </p>
+          <p dir="auto" className="leading-6 font-medium whitespace-pre-line text-ink">
+            {note.reply.text}
           </p>
         </div>
       )}

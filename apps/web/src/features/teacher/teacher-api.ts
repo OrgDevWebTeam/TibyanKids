@@ -30,7 +30,7 @@ type Booking = {
   topics?: { date: string; topic: string }[];
   /** The next lesson that will happen, with its title (the teacher's, else the parent's). */
   nextLesson?: { date: string; startsAt: string; endsAt: string; topic: string | null } | null;
-  /** The teacher's subject when they teach only one, else null. */
+  /** What the lesson teaches; null when the parent did not choose (a teacher of both). */
   subject?: Subject | null;
   /** The ayah the child repeated the same mistake on most often, or null. */
   biggestGap?: BiggestGap | null;
@@ -254,43 +254,63 @@ export type PastLesson = {
   end: string;
   /** The lesson's title, or null. */
   topic: string | null;
-  /** The teacher's subject when they teach only one, else null. */
+  /** What the lesson teaches, or null. */
   subject: Subject | null;
   /** The note the teacher sent the parent about this lesson, or null (No note yet). */
   note: LessonNote | null;
-  /** The parent wrote after the note and the teacher has not read it yet (New reply). */
+  /** The parent replied and the teacher has not read it yet (New reply). */
   newReply: boolean;
   child?: TeacherChild;
 };
 
-/** A teacher's note to the parent about one lesson. */
-export type LessonNote = { id: string; text: string; hasVoice: boolean; createdAt: string };
+/**
+ * A teacher's note to the parent about one lesson (SessionNote, Osama's #216), with the parent's one
+ * reply and when the teacher read it.
+ */
+export type LessonNote = {
+  id: string;
+  text: string;
+  createdAt: string;
+  reply: { text: string; createdAt: string } | null;
+  replyReadAt: string | null;
+};
 
 export type ApiLessonNote = {
   id: string;
   text?: string | null;
-  voice?: { available?: boolean } | null;
   createdAt: string;
+  reply?: { text?: string | null; createdAt: string } | null;
+  replyReadAt?: string | null;
 };
 
 export const toLessonNote = (note: ApiLessonNote): LessonNote => ({
   id: note.id,
   text: typeof note.text === "string" ? note.text : "",
-  hasVoice: note.voice?.available === true,
   createdAt: note.createdAt,
+  reply: note.reply
+    ? {
+        text: typeof note.reply.text === "string" ? note.reply.text : "",
+        createdAt: note.reply.createdAt,
+      }
+    : null,
+  replyReadAt: note.replyReadAt ?? null,
 });
+
+/** "New reply": the parent replied and the teacher has not read it. */
+export const hasNewReply = (note: LessonNote | null): boolean =>
+  Boolean(note?.reply) && note?.replyReadAt === null;
 
 type ApiPastLesson = Omit<PastLesson, "child" | "topic" | "subject" | "note" | "newReply"> & {
   topic?: string | null;
   subject?: Subject | null;
   note?: ApiLessonNote | null;
-  newReply?: boolean;
   child?: ApiChild | null;
 };
 
 /** Only the fields the Past screens show: who joined (`joined`) has no place in the design. */
 export function toPastLesson(api: ApiPastLesson): PastLesson {
   const { bookingId, date, start, end, child } = api;
+  const note = api.note ? toLessonNote(api.note) : null;
   const lesson = {
     bookingId,
     date,
@@ -298,8 +318,8 @@ export function toPastLesson(api: ApiPastLesson): PastLesson {
     end,
     topic: api.topic ?? null,
     subject: api.subject ?? null,
-    note: api.note ? toLessonNote(api.note) : null,
-    newReply: api.newReply === true,
+    note,
+    newReply: hasNewReply(note),
   };
   return child ? { ...lesson, child: toChild(child) } : lesson;
 }

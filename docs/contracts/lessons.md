@@ -3,8 +3,8 @@
 - Owners: Mousa (the API), Osama (the screens, FE-08), Ola (the design).
 - Status: proposed on 2026-12-12, for Qussai to agree. v1.1 (2026-12-13) adds the family's time
   zone, the lesson's topic,
-  cancelling one lesson and the 24-hour rule. v1.2 (2026-12-16) adds `subject` and `biggestGap`
-  to the teacher's lessons (Reserved sessions · Session details).
+  cancelling one lesson and the 24-hour rule. v1.2 (2026-12-16) adds `biggestGap` to the
+  teacher's bookings (Reserved sessions · Session details).
 - Code: `lessonRoomController.js`, `lessonCancelController.js`, `lessonTopicController.js`, `groupSessionController.js` in `apps/api/src/controllers`, and
   `lessonRoom.js`, `lessonReminders.js`, `teacherNotices.js` in `apps/api/src/teaching`.
 
@@ -138,14 +138,13 @@ the family and for the teacher. It is for every week, and cannot be changed afte
 - The teacher's past lessons have `topic` too.
 - 400: a bad topic, or no lesson on that day. 404: not this teacher's lesson. 409: the lesson is cancelled.
 
-## The subject and the child's biggest gap (v1.2)
+## The child's biggest gap (v1.2)
 
-`GET /teacher/bookings` and `GET /teacher/lessons/past` give each lesson `subject`, and the bookings
-also give `biggestGap`, for the design's subject chip and "Teacher sets title" hint.
+`GET /teacher/bookings` gives each booking `biggestGap`, for the hint in the design's "Teacher sets
+title" (Reserved sessions · Session details).
 
 ```json
 {
-  "subject": "quran",
   "biggestGap": {
     "surah": 112,
     "name": { "en": "Al-Ikhlas", "ar": "الإخلاص" },
@@ -155,11 +154,9 @@ also give `biggestGap`, for the design's subject chip and "Teacher sets title" h
 }
 ```
 
-- `subject`: `quran` or `arabic`, the one the teacher teaches when they teach only one (from their
-  profile). A booking has no subject of its own, so a teacher of both gets `null`.
-- `biggestGap`: the ayah the child made the same mistake on most often (the newest of a tie), from
-  the counts the learner profile keeps. `null` before any repeated mistake. It is never built from a
-  recording: children's recordings are not kept.
+- The ayah the child made the same mistake on most often (the newest of a tie), from the counts the
+  learner profile keeps. `null` before any repeated mistake.
+- It is never built from a recording: children's recordings are not kept.
 
 ## The reminder
 

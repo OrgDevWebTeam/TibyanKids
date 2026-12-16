@@ -17,8 +17,7 @@ import { pastLessonsQuerySchema } from "../validations/teacherValidation.js";
 import { addDays, dayOf, startOfDay } from "../summaries/days.js";
 import { historyRange, withJoined } from "../teaching/lessonHistory.js";
 import { pastLessons } from "../teaching/pastLessons.js";
-import { withNotes } from "../teaching/lessonNotes.js";
-import { biggestGaps, sessionSubject } from "../teaching/sessionContext.js";
+import { biggestGaps } from "../teaching/sessionContext.js";
 import { showProfile } from "../teaching/teacherProfile.js";
 import { lessonWindow, topicOf } from "../teaching/lessonRoom.js";
 import { studentSummaries } from "../teaching/studentSummaries.js";
@@ -162,18 +161,14 @@ export async function listMyBookings(req, res) {
     .sort({ weekday: 1, start: 1 })
     .lean();
 
-  // The subject and the child's biggest gap, for the session's page (no audio is read)
-  const [subject, gaps] = await Promise.all([
-    sessionSubject(req.user._id),
-    biggestGaps(bookings.map((booking) => booking.childId)),
-  ]);
+  // The child's biggest gap, for the session's page (mistake counts only, no audio is read)
+  const gaps = await biggestGaps(bookings.map((booking) => booking.childId));
 
   res.status(200).json({
     status: "success",
     bookings: bookings.map((booking) => ({
       ...showBooking(booking),
       meetingUrl: booking.meetingUrl ?? null,
-      subject,
       biggestGap: gaps.get(String(booking.childId)) ?? null,
       child: teacherView(children.get(String(booking.childId))),
     })),
@@ -251,14 +246,9 @@ export async function listPastLessons(req, res) {
     })),
   );
 
-  // 5. Who joined, and the note the teacher sent about each lesson
-  const subject = await sessionSubject(req.user._id);
-  const lessons = (await withNotes(await withJoined(found), req.user._id)).map((lesson) => ({
-    ...lesson,
-    subject,
-  }));
+  const lessons = await withJoined(found);
 
-  // 6. Newest first
+  // 5. Newest first
   lessons.sort((a, b) => b.startsAt - a.startsAt);
   res.status(200).json({ status: "success", from, to, lessons });
 }

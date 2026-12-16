@@ -2,8 +2,8 @@ import { type ApiResult, apiRequest } from "@/lib/api/client";
 import { type ApiLessonNote, type LessonNote, toLessonNote } from "./teacher-api";
 
 // One lesson of the teacher's (Reserved sessions · Session details): its Google Meet room for Join
-// (docs/contracts/lessons.md), its title, and the note to the parent after it
-// (docs/contracts/teacher-messages.md v1.2).
+// and its title (docs/contracts/lessons.md), and the note to the parent after it (SessionNote,
+// from Osama's #216).
 
 const BASE = "/api/v1/teacher";
 const MEET_LINK = /^https:\/\/meet\.google\.com\/[a-z]{3}-[a-z]{4}-[a-z]{3}$/;
@@ -48,15 +48,27 @@ export async function saveLessonTitle(
   return result.ok ? { ok: true, data: result.data.lesson.topic ?? topic } : result;
 }
 
-/** Sends the parent the note about one past lesson (POST /teacher/children/:childId/messages). */
+/**
+ * Sends the parent the note about one past lesson (PUT .../lessons/:date/note). 409 once the parent
+ * replied, or before the lesson is over.
+ */
 export async function sendLessonNote(
   token: string,
-  lesson: { childId: string; bookingId: string; date: string },
+  lesson: { bookingId: string; date: string },
   text: string,
 ): Promise<ApiResult<LessonNote>> {
-  const result = await apiRequest<{ message: ApiLessonNote }>(
-    `${BASE}/children/${encodeURIComponent(lesson.childId)}/messages`,
-    { method: "POST", token, body: { text, bookingId: lesson.bookingId, date: lesson.date } },
+  const result = await apiRequest<{ note: ApiLessonNote }>(
+    `${lessonPath(lesson.bookingId)}/lessons/${encodeURIComponent(lesson.date)}/note`,
+    { method: "PUT", token, body: { text } },
   );
-  return result.ok ? { ok: true, data: toLessonNote(result.data.message) } : result;
+  return result.ok ? { ok: true, data: toLessonNote(result.data.note) } : result;
+}
+
+/** The teacher read the parent's reply (PATCH /teacher/session-notes/:noteId/read). */
+export async function markReplyRead(token: string, noteId: string): Promise<ApiResult<void>> {
+  const result = await apiRequest<unknown>(
+    `${BASE}/session-notes/${encodeURIComponent(noteId)}/read`,
+    { method: "PATCH", token },
+  );
+  return result.ok ? { ok: true, data: undefined } : result;
 }

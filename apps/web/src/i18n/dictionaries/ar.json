@@ -1856,7 +1856,8 @@
       "titleFromLevel": "اختاريه حسب مستوى {name} ({level}).",
       "titleFromGap": "اختاريه حسب أكبر صعوبة لدى {name}: {gap}.",
       "levelValue": "{subject}: المستوى {level}",
-      "gapValue": "{surah} · الآية {ayah}"
+      "gapValue": "{surah} · الآية {ayah}",
+      "parentOf": "ولي أمر {name}"
     },
     "reviews": {
       "title": "مراجعة التلاوات",

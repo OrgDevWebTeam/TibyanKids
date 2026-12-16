@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { AlertBanner } from "@tibyan/ui";
 import { Link, useLoaderData, useLocation } from "react-router";
 import { LoadFailed } from "@/components/load-failed";
@@ -15,6 +15,7 @@ import {
   listBookings,
   listPastLessons,
 } from "@/features/teacher/teacher-api";
+import { markReplyRead } from "@/features/teacher/lesson-api";
 import { useI18n } from "@/i18n/locale-data";
 import { type ApiResult } from "@/lib/api/client";
 import { getSession } from "@/lib/session/session-store";
@@ -239,6 +240,16 @@ function PastSession({ lesson }: { lesson: PastLesson }) {
   const name = lesson.child?.name ?? "";
   const timeZone = FAMILY_TIME_ZONE;
 
+  // Opening the session reads the parent's new reply: Past stops showing "New reply"
+  const unread = lesson.newReply ? lesson.note?.id : undefined;
+  const marked = useRef<string | undefined>(undefined);
+  useEffect(() => {
+    const session = getSession();
+    if (!unread || marked.current === unread || session.status !== "signed-in") return;
+    marked.current = unread;
+    void markReplyRead(session.token, unread);
+  }, [unread]);
+
   return (
     <div className={GRID}>
       <div className="flex flex-col gap-4 lg:gap-6">
@@ -261,7 +272,7 @@ function PastSession({ lesson }: { lesson: PastLesson }) {
         </SessionCard>
         {lesson.child && (
           <NotesCard
-            lesson={{ childId: lesson.child.id, bookingId: lesson.bookingId, date: lesson.date }}
+            lesson={{ bookingId: lesson.bookingId, date: lesson.date }}
             childName={name}
             note={note}
             timeZone={timeZone}

@@ -45,23 +45,23 @@ const past = (bookingId: string, date: string, start: string, end: string, child
   joined: { teacher: true, child: true },
   topic: null,
   note: null,
-  newReply: false,
 });
+// Notes as Osama's SessionNote gives them (#216): the parent's one reply, and when it was read
 const NOTE = {
-  id: "m00000000000000000000001",
-  from: "teacher",
+  id: "n00000000000000000000001",
   text: "Yusuf read well today.",
-  voice: null,
-  readAt: null,
   createdAt: "2026-11-28T14:00:00.000Z",
+  reply: null,
+  replyReadAt: null,
+};
+const REPLIED = {
+  ...NOTE,
+  id: "n00000000000000000000002",
+  reply: { text: "Thank you, we will practise.", createdAt: "2026-11-28T18:00:00.000Z" },
 };
 const PAST = [
   past("b00000000000000000000002", "2026-12-02", "17:00", "17:30", LAYLA),
-  {
-    ...past("b00000000000000000000003", "2026-11-28", "16:00", "16:30", YUSUF),
-    note: NOTE,
-    newReply: true,
-  },
+  { ...past("b00000000000000000000003", "2026-11-28", "16:00", "16:30", YUSUF), note: REPLIED },
   { ...past("b00000000000000000000004", "2026-11-26", "18:00", "18:30", YUSUF), note: NOTE },
 ];
 
@@ -91,16 +91,22 @@ async function mockTeacher(page: Page, pastLessons: object[] = PAST) {
     if (path === "/api/v1/teacher/lessons/past") {
       return ok({ from: "2026-11-05", to: "2026-12-03", lessons: pastLessons });
     }
-    if (path === `/api/v1/teacher/children/${LAYLA.id}/messages` && request.method() === "POST") {
-      const body = request.postDataJSON() as { text: string; bookingId: string; date: string };
-      sent.push(body);
-      return route.fulfill({
-        status: 201,
-        json: {
-          status: "success",
-          message: { ...NOTE, id: "m2", text: body.text, createdAt: "2026-12-03T14:05:00.000Z" },
-        },
+    if (
+      path === "/api/v1/teacher/bookings/b00000000000000000000002/lessons/2026-12-02/note" &&
+      request.method() === "PUT"
+    ) {
+      const body = request.postDataJSON() as { text: string };
+      sent.push({ note: body });
+      return ok({
+        note: { ...NOTE, id: "n3", text: body.text, createdAt: "2026-12-03T14:05:00Z" },
       });
+    }
+    if (
+      path === `/api/v1/teacher/session-notes/${REPLIED.id}/read` &&
+      request.method() === "PATCH"
+    ) {
+      sent.push({ read: REPLIED.id });
+      return ok({ note: { ...REPLIED, replyReadAt: "2026-12-03T14:06:00.000Z" } });
     }
     if (path === `/api/v1/teacher/bookings/${SATURDAY.id}/lessons/2026-12-05/topic`) {
       const { topic } = request.postDataJSON() as { topic: string };
@@ -178,13 +184,19 @@ test.describe("Teacher's past sessions", () => {
 
     await expect(page.getByText("Layla read Al-Ikhlas well.")).toBeVisible();
     await expect(page.getByText("Sent", { exact: true })).toBeVisible();
-    expect(sent).toEqual([
-      {
-        text: "Layla read Al-Ikhlas well.",
-        bookingId: "b00000000000000000000002",
-        date: "2026-12-02",
-      },
-    ]);
+    expect(sent).toEqual([{ note: { text: "Layla read Al-Ikhlas well." } }]);
+  });
+
+  test("opening a session with a new reply shows it and marks it read", async ({ page }) => {
+    const { sent } = await mockTeacher(page);
+    await openPage(page, "Reserved sessions");
+    await page.getByRole("link", { name: "Past" }).click();
+    await page.getByRole("region", { name: "Sat 28 Nov" }).getByRole("link").click();
+    await page.waitForURL(/\/teacher\/sessions\/details$/);
+
+    await expect(page.getByText("Yusuf read well today.")).toBeVisible();
+    await expect(page.getByText("Thank you, we will practise.")).toBeVisible();
+    await expect.poll(() => sent).toEqual([{ read: REPLIED.id }]);
   });
 
   test("says so when there is none yet, in Arabic too", async ({ page }) => {

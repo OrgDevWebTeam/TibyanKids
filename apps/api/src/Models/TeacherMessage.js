@@ -50,20 +50,6 @@ const teacherMessageSchema = new mongoose.Schema(
       default: undefined,
     },
 
-    // The past lesson a teacher's note is about (Reserved sessions · Notes to the parent): the
-    // weekly booking and the lesson's date (YYYY-MM-DD). Absent for any other message.
-    lesson: {
-      type: new mongoose.Schema(
-        {
-          bookingId: { type: mongoose.Schema.Types.ObjectId, ref: "Booking", required: true },
-          date: { type: String, required: true, match: /^\d{4}-\d{2}-\d{2}$/ },
-        },
-        { _id: false },
-      ),
-      default: undefined,
-      immutable: true,
-    },
-
     // When the other side saw it
     readAt: { type: Date, default: null },
   },
@@ -73,17 +59,9 @@ const teacherMessageSchema = new mongoose.Schema(
 teacherMessageSchema.pre("validate", async function () {
   await assertChildInFamily(this, { requireActive: true });
   if (this.isNew && !this.text && !this.voice) this.invalidate("text", "The message is empty");
-  if (this.isNew && this.lesson && this.from !== "teacher") {
-    this.invalidate("lesson", "Only a teacher's note is about a lesson");
-  }
 });
 
 teacherMessageSchema.index({ childId: 1, teacherId: 1, _id: -1 });
-// One note for each lesson, and finding the notes of the teacher's past lessons
-teacherMessageSchema.index(
-  { teacherId: 1, "lesson.bookingId": 1, "lesson.date": 1 },
-  { unique: true, partialFilterExpression: { "lesson.bookingId": { $exists: true } } },
-);
 // Finding the voices that must be deleted
 teacherMessageSchema.index(
   { "voice.expiresAt": 1 },

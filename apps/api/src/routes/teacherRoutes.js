@@ -48,7 +48,7 @@ import {
   readTeacherMessages,
   playTeacherVoice,
 } from "../controllers/messageController.js";
-import { readMessagesSchema, teacherMessageSchema } from "../validations/messageValidation.js";
+import { messageSchema, readMessagesSchema } from "../validations/messageValidation.js";
 import { deleteMyPhoto, getMyPhoto, saveMyPhoto } from "../controllers/teacherPhotoController.js";
 import { cancelMyBooking, cancelMyLesson } from "../controllers/lessonCancelController.js";
 import { saveLessonTopic } from "../controllers/lessonTopicController.js";
@@ -104,7 +104,7 @@ router.post(
   "/children/:childId/messages",
   messageLimiter,
   audioUpload,
-  validate(teacherMessageSchema),
+  validate(messageSchema),
   sendTeacherMessage,
 );
 router.patch("/children/:childId/messages/read", validate(readMessagesSchema), readTeacherMessages);

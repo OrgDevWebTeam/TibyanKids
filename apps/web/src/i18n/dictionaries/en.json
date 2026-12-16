@@ -1856,7 +1856,8 @@
       "titleFromLevel": "Set it from {name}’s level ({level}).",
       "titleFromGap": "Set it from {name}’s biggest gap: {gap}.",
       "levelValue": "{subject}: Level {level}",
-      "gapValue": "{surah} · ayah {ayah}"
+      "gapValue": "{surah} · ayah {ayah}",
+      "parentOf": "{name}’s parent"
     },
     "reviews": {
       "title": "Quran reviews",
