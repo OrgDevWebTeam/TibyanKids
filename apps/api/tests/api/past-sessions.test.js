@@ -292,6 +292,41 @@ describe("the parent's past sessions (FE-08)", () => {
       assert.ok(lessons.json.lessons[0].note.reply.text);
     });
 
+    it("has a new reply until the teacher reads it", async () => {
+      const bookingId = await weekly();
+      await Booking.collection.updateOne({ _id: oid(bookingId) }, { $set: { subject: "quran" } });
+      await assign();
+      const path = `bookings/${bookingId}/lessons/${yesterday()}/note`;
+      const { note } = (await write(path, "Well read")).json;
+      assert.equal(note.replyReadAt, null);
+      const read = (id, who = teacher) =>
+        api(`/teacher/session-notes/${id}/read`, { method: "PATCH", token: who.token });
+      const listed = async () =>
+        (await api("/teacher/lessons/past", { token: teacher.token })).json.lessons[0];
+
+      // Nothing to read yet
+      assert.equal((await read(note.id)).status, 409);
+      await reply(note.id, "Thanks");
+      assert.equal((await listed()).note.replyReadAt, null);
+      assert.equal((await listed()).subject, "quran");
+
+      assert.equal((await read(note.id, await makeStaff("teacher"))).status, 404);
+      assert.equal((await read(note.id, parent)).status, 403);
+      assert.equal((await read("soon")).status, 404);
+
+      const first = await read(note.id);
+      assert.equal(first.status, 200);
+      assert.ok(first.json.note.replyReadAt);
+      // Opened again: the first time stays
+      assert.equal((await read(note.id)).json.note.replyReadAt, first.json.note.replyReadAt);
+      assert.equal((await listed()).note.replyReadAt, first.json.note.replyReadAt);
+      // The parent is not told when the teacher read it
+      assert.equal("replyReadAt" in (await past()).json.sessions[0].note, false);
+
+      await TeacherAssignment.deleteMany({});
+      assert.equal((await read(note.id)).status, 404);
+    });
+
     it("is not for a lesson that did not happen", async () => {
       const bookingId = await weekly();
       await assign();

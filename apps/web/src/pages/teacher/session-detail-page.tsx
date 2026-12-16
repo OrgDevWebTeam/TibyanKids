@@ -1,9 +1,16 @@
+import { type ReactNode } from "react";
 import { AlertBanner } from "@tibyan/ui";
-import { useLoaderData, useLocation } from "react-router";
+import { Link, useLoaderData, useLocation } from "react-router";
 import { LoadFailed } from "@/components/load-failed";
 import { PageTitle } from "@/components/page-title";
-import { CalendarIcon, ClockIcon, MicIcon, PencilIcon } from "@/features/dashboard/dashboard-icons";
-import { Avatar } from "@/features/dashboard/parent-frame";
+import {
+  ArrowBackIcon,
+  CalendarIcon,
+  ClockIcon,
+  MicIcon,
+  PencilIcon,
+} from "@/features/dashboard/dashboard-icons";
+import { Avatar, FOCUS_RING } from "@/features/dashboard/parent-frame";
 import { daysBetween, nextLessonDay, zonedNow } from "@/features/sessions/weekly-time";
 import { type TeacherBooking, listBookings } from "@/features/teacher/teacher-api";
 import { fill, lessonHours, longDay, zoneName } from "@/features/sessions/session-format";
@@ -11,11 +18,10 @@ import { TEACHER_CARD } from "@/features/dashboard/teacher-frame";
 import { useI18n } from "@/i18n/locale-data";
 import { type ApiResult } from "@/lib/api/client";
 import { getSession } from "@/lib/session/session-store";
-import { BackToSessions, SessionDetail as Detail } from "./sessions-states";
 
 // Session details, Upcoming (Figma "Teacher Dashboard", section 3). One weekly lesson on the next
-// day it falls on, and what is left to do after it. The note to the parent
-// comes after the session (past-session-detail-page.tsx); the recording waits for its API.
+// day it falls on, and what is left to do after it. The note to the parent and the recording
+// upload come after the session (sections 4 and 8), with their APIs.
 
 export async function loader(): Promise<ApiResult<TeacherBooking[]>> {
   const session = getSession();
@@ -31,11 +37,21 @@ export function Component() {
   const t = dict.teacher.sessions;
   const booking = result.ok ? result.data.find((item) => item.id === bookingId) : undefined;
 
+  const back = (
+    <Link
+      to={`/${locale}/teacher/sessions`}
+      className={`inline-flex items-center gap-2 self-start rounded-control leading-6 font-bold text-link underline decoration-2 underline-offset-3 ${FOCUS_RING}`}
+    >
+      <ArrowBackIcon className="size-5 shrink-0 rtl:-scale-x-100" />
+      {t.back}
+    </Link>
+  );
+
   if (!result.ok || !booking) {
     return (
       <>
         <PageTitle title={t.detailTitle} />
-        <BackToSessions />
+        {back}
         {result.ok ? <AlertBanner tone="info">{t.gone}</AlertBanner> : <LoadFailed />}
       </>
     );
@@ -52,7 +68,7 @@ export function Component() {
     <>
       <PageTitle title={t.detailTitle} />
       <div className="flex flex-col gap-2">
-        <BackToSessions />
+        {back}
         <h1 className="text-[2rem] leading-12 font-bold text-ink">{t.detailTitle}</h1>
       </div>
 
@@ -107,5 +123,30 @@ export function Component() {
         </section>
       </div>
     </>
+  );
+}
+
+function Detail({
+  icon,
+  label,
+  children,
+}: {
+  icon: ReactNode;
+  label: string;
+  children: ReactNode;
+}) {
+  return (
+    <div className="flex items-center gap-3">
+      <span
+        aria-hidden="true"
+        className="grid size-10 shrink-0 place-items-center rounded-full bg-secondary text-on-secondary"
+      >
+        {icon}
+      </span>
+      <div className="flex min-w-0 flex-col">
+        <dt className="text-sm leading-6 font-medium text-ink-muted">{label}</dt>
+        <dd className="leading-6 font-bold text-ink">{children}</dd>
+      </div>
+    </div>
   );
 }

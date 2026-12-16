@@ -270,10 +270,6 @@ export const routes: RouteObject[] = [
                     path: "sessions/past",
                     lazy: () => import("@/pages/teacher/past-sessions-page"),
                   },
-                  {
-                    path: "sessions/past/details",
-                    lazy: () => import("@/pages/teacher/past-session-detail-page"),
-                  },
                   // The session and the recording shown stay in the history entry, not in the
                   // address.
                   {

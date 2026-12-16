@@ -48,6 +48,9 @@ const sessionNoteSchema = new mongoose.Schema(
       ),
       default: null,
     },
+
+    // When the teacher first opened the parent's reply. null: the reply is new, or there is none
+    replyReadAt: { type: Date, default: null },
   },
   { timestamps: true },
 );

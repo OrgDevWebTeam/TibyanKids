@@ -195,37 +195,20 @@ export async function cancelLesson(token: string, bookingId: string): Promise<Ap
   return result.ok ? { ok: true, data: undefined } : result;
 }
 
-/** What the teacher wrote to the parent after a lesson, and the parent's one reply to it. */
-export type LessonNote = {
-  id: string;
-  text: string;
-  createdAt: string;
-  reply: { text: string; createdAt: string } | null;
-};
-
-/** The longest note the API takes. */
-export const LESSON_NOTE_MAX_LENGTH = 1000;
-
-/** A lesson the teacher already had: its day ("YYYY-MM-DD"), its hours, its child and its note. */
+/** A lesson the teacher already had: its day ("YYYY-MM-DD"), its hours and its child. */
 export type PastLesson = {
   bookingId: string;
   date: string;
   start: string;
   end: string;
   child?: TeacherChild;
-  /** Null until the teacher writes one. */
-  note: LessonNote | null;
 };
 
-type ApiPastLesson = Omit<PastLesson, "child" | "note"> & {
-  child?: ApiChild | null;
-  note?: LessonNote | null;
-};
+type ApiPastLesson = Omit<PastLesson, "child"> & { child?: ApiChild | null };
 
 /** Only the fields the Past list shows: who joined (`joined`) has no place in the design yet. */
-export function toPastLesson(past: ApiPastLesson): PastLesson {
-  const { bookingId, date, start, end, child, note } = past;
-  const lesson = { bookingId, date, start, end, note: note ?? null };
+export function toPastLesson({ bookingId, date, start, end, child }: ApiPastLesson): PastLesson {
+  const lesson = { bookingId, date, start, end };
   return child ? { ...lesson, child: toChild(child) } : lesson;
 }
 
@@ -360,23 +343,6 @@ export async function getDashboard(token: string): Promise<ApiResult<TeacherDash
 export async function unreadReplies(token: string): Promise<ApiResult<number>> {
   const result = await apiRequest<{ unread: number }>(`${BASE}/messages`, { token });
   return result.ok ? { ok: true, data: result.data.unread } : result;
-}
-
-/**
- * Writes the note to the parent about a lesson that is over (PUT
- * /api/v1/teacher/bookings/:bookingId/lessons/:date/note). The API answers 409 once the parent has
- * replied to the one there.
- */
-export async function sendLessonNote(
-  token: string,
-  { bookingId, date }: Pick<PastLesson, "bookingId" | "date">,
-  text: string,
-): Promise<ApiResult<LessonNote>> {
-  const result = await apiRequest<{ note: LessonNote }>(
-    `${BASE}/bookings/${encodeURIComponent(bookingId)}/lessons/${encodeURIComponent(date)}/note`,
-    { method: "PUT", token, body: { text } },
-  );
-  return result.ok ? { ok: true, data: result.data.note } : result;
 }
 
 /** The teacher's notes of one status, optionally of some kinds (GET /api/v1/teacher/notes). */

@@ -7,7 +7,7 @@ import GroupSession from "../Models/GroupSession.js";
 import SessionNote from "../Models/SessionNote.js";
 import { findAssignedChild } from "../teaching/assignedChild.js";
 import { pastLessons } from "../teaching/pastLessons.js";
-import { showSessionNote } from "../teaching/sessionNotes.js";
+import { showSessionNote, showTeacherNote } from "../teaching/sessionNotes.js";
 import { lessonDateSchema } from "../validations/teacherValidation.js";
 import { myActiveChild } from "./bookingController.js";
 
@@ -63,7 +63,7 @@ export async function saveLessonNote(req, res) {
     },
     req.body.text,
   );
-  res.status(200).json({ status: "success", note: showSessionNote(note) });
+  res.status(200).json({ status: "success", note: showTeacherNote(note) });
 }
 
 /** PUT /teacher/group-sessions/:sessionId/children/:childId/note */
@@ -93,7 +93,24 @@ export async function saveGroupNote(req, res) {
     },
     req.body.text,
   );
-  res.status(200).json({ status: "success", note: showSessionNote(note) });
+  res.status(200).json({ status: "success", note: showTeacherNote(note) });
+}
+
+/** PATCH /teacher/session-notes/:noteId/read: the teacher opened the reply. The first time is kept. */
+export async function readNoteReply(req, res) {
+  const mine = { _id: idOf(req.params.noteId, "Note"), teacherId: req.user._id };
+  const note = await SessionNote.findOne(mine).lean();
+  if (!note || !(await findAssignedChild(req, note.childId))) {
+    throw new AppError(404, "Note not found");
+  }
+  if (!note.reply) throw new AppError(409, "The parent has not replied to this note");
+  await SessionNote.updateOne(
+    { ...mine, replyReadAt: null },
+    { $set: { replyReadAt: new Date() } },
+  );
+  const read = await SessionNote.findOne(mine).lean();
+  if (!read) throw new AppError(404, "Note not found");
+  res.status(200).json({ status: "success", note: showTeacherNote(read) });
 }
 
 /** POST /children/:id/session-notes/:noteId/reply: the parent answers once. */

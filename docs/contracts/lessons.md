@@ -233,7 +233,15 @@ out, 90 at most.
 | `POST /children/:id/session-notes/:noteId/reply`                | parent  | `{ text }` |
 
 Only for a session that is over (409). The teacher can change the note until the parent replies, and
-the parent replies once. The teacher's past lessons have `note` too.
+the parent replies once.
+
+`GET /teacher/lessons/past` has each weekly lesson's `subject` and `note`. For the teacher, `note` also
+has `replyReadAt`: the reply is new while there is a `reply` and `replyReadAt` is `null`. A group
+session is not in that list.
+
+`PATCH /teacher/session-notes/:noteId/read` (no body) marks the reply as read and answers `{ note }`.
+The first time is kept. 409 when there is no reply yet, 404 when the note is not the teacher's or the
+child is no longer theirs.
 
 ## Group sessions
 

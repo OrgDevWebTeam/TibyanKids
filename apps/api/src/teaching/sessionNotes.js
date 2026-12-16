@@ -10,9 +10,15 @@ export const showSessionNote = (note) => ({
   reply: note.reply ? { text: note.reply.text, createdAt: note.reply.createdAt } : null,
 });
 
+/** The same for the teacher, who also sees whether they have read the reply. */
+export const showTeacherNote = (note) => ({
+  ...showSessionNote(note),
+  replyReadAt: note.replyReadAt ?? null,
+});
+
 /** The notes of these sessions, read once: a function that gives one session's note, or null. */
-export async function sessionNotes(filter) {
+export async function sessionNotes(filter, show = showSessionNote) {
   const notes = await SessionNote.find(filter).lean();
-  const byKey = new Map(notes.map((note) => [key(note), showSessionNote(note)]));
+  const byKey = new Map(notes.map((note) => [key(note), show(note)]));
   return (session) => byKey.get(key(session)) ?? null;
 }

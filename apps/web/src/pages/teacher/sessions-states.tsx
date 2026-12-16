@@ -1,8 +1,6 @@
-import { type ReactNode } from "react";
 import { AlertBanner, Skeleton } from "@tibyan/ui";
-import { Link, useRevalidator } from "react-router";
+import { useRevalidator } from "react-router";
 import { PageTitle } from "@/components/page-title";
-import { ArrowBackIcon } from "@/features/dashboard/dashboard-icons";
 import { FOCUS_RING } from "@/features/dashboard/parent-frame";
 import { TEACHER_CARD, TabLink, TeacherPageHeader } from "@/features/dashboard/teacher-frame";
 import { fill, zoneName } from "@/features/sessions/session-format";
@@ -138,46 +136,6 @@ export function SessionsLoadFailed() {
       >
         <p className="leading-6 font-medium">{t.loadFailedBody}</p>
       </AlertBanner>
-    </div>
-  );
-}
-
-/** "Back to reserved sessions", above a session's own page: to Upcoming, or to Past. */
-export function BackToSessions({ tab = "upcoming" }: { tab?: SessionsTab }) {
-  const { dict, locale } = useI18n();
-  return (
-    <Link
-      to={`/${locale}/teacher/sessions${tab === "past" ? "/past" : ""}`}
-      className={`inline-flex items-center gap-2 self-start rounded-control leading-6 font-bold text-link underline decoration-2 underline-offset-3 ${FOCUS_RING}`}
-    >
-      <ArrowBackIcon className="size-5 shrink-0 rtl:-scale-x-100" />
-      {dict.teacher.sessions.back}
-    </Link>
-  );
-}
-
-/** One line of a session's page: its icon in a tinted circle, its name and what it is. */
-export function SessionDetail({
-  icon,
-  label,
-  children,
-}: {
-  icon: ReactNode;
-  label: string;
-  children: ReactNode;
-}) {
-  return (
-    <div className="flex items-center gap-3">
-      <span
-        aria-hidden="true"
-        className="grid size-10 shrink-0 place-items-center rounded-full bg-secondary text-on-secondary"
-      >
-        {icon}
-      </span>
-      <div className="flex min-w-0 flex-col">
-        <dt className="text-sm leading-6 font-medium text-ink-muted">{label}</dt>
-        <dd className="leading-6 font-bold text-ink">{children}</dd>
-      </div>
     </div>
   );
 }

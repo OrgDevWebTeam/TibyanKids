@@ -16,7 +16,7 @@ import { invalidInput } from "../middlewares/validate.js";
 import { pastLessonsQuerySchema } from "../validations/teacherValidation.js";
 import { addDays, dayOf, startOfDay } from "../summaries/days.js";
 import { historyRange, withJoined } from "../teaching/lessonHistory.js";
-import { sessionNotes } from "../teaching/sessionNotes.js";
+import { sessionNotes, showTeacherNote } from "../teaching/sessionNotes.js";
 import { pastLessons } from "../teaching/pastLessons.js";
 import { showProfile } from "../teaching/teacherProfile.js";
 import { lessonWindow, topicOf } from "../teaching/lessonRoom.js";
@@ -238,12 +238,13 @@ export async function listPastLessons(req, res) {
       startsAt: lesson.startsAt,
       opensAt: lesson.opensAt,
       endsAt: lesson.endsAt,
+      subject: booking.subject ?? null,
       topic: topicOf(booking, lesson.date),
       child: teacherView(children.get(String(booking.childId))),
     })),
   );
 
-  const noteOf = await sessionNotes({ teacherId: req.user._id, kind: "weekly" });
+  const noteOf = await sessionNotes({ teacherId: req.user._id, kind: "weekly" }, showTeacherNote);
   const lessons = (await withJoined(found)).map((lesson) => ({
     ...lesson,
     note: noteOf({ childId: lesson.child.id, sessionId: lesson.bookingId, date: lesson.date }),

@@ -1,19 +1,11 @@
 import { EmptyState } from "@tibyan/ui";
-import { Link, useLoaderData } from "react-router";
-import {
-  CalendarIcon,
-  CheckIcon,
-  ChevronForwardIcon,
-  CircleCheckIcon,
-  ClockIcon,
-  MessageCircleIcon,
-} from "@/features/dashboard/dashboard-icons";
-import { Avatar, FOCUS_RING } from "@/features/dashboard/parent-frame";
+import { useLoaderData } from "react-router";
+import { CalendarIcon, ClockIcon } from "@/features/dashboard/dashboard-icons";
+import { Avatar } from "@/features/dashboard/parent-frame";
 import { TEACHER_CARD } from "@/features/dashboard/teacher-frame";
 import { fill, lessonHours, shortDay } from "@/features/sessions/session-format";
 import { upcomingDays } from "@/features/sessions/teacher-week";
 import { type CalendarDay, daysBetween, zonedNow } from "@/features/sessions/weekly-time";
-import { type NoteStatus, countStatuses, noteStatus } from "@/features/teacher/lesson-notes";
 import {
   type PastLesson,
   type TeacherBooking,
@@ -24,18 +16,13 @@ import { plural } from "@/i18n/format";
 import { useI18n } from "@/i18n/locale-data";
 import { type ApiResult } from "@/lib/api/client";
 import { getSession } from "@/lib/session/session-store";
-import {
-  FAMILY_TIME_ZONE,
-  SessionDetail,
-  SessionsHeader,
-  SessionsLoadFailed,
-} from "./sessions-states";
+import { FAMILY_TIME_ZONE, SessionsHeader, SessionsLoadFailed } from "./sessions-states";
 
 // Reserved sessions · Past (Figma "tibyan v2", Teacher section 3): the lessons the teacher already
 // had in the last four weeks (GET /teacher/lessons/past), newest first, grouped by day. Each row
-// is the child, the day, the hours and where the note to the parent stands, and opens the session's
-// page. The After-session follow-up panel beside the list counts them. Upcoming keeps its count in
-// the tab.
+// is the child, the day and the hours. The design's status of each row (New reply, Note sent, No
+// note yet), the After-session follow-up panel and the session's page after it are about notes to
+// the parent, which have no API yet, so they wait. Upcoming keeps its count in the tab.
 
 type Data = { past: ApiResult<PastLesson[]>; upcoming: ApiResult<TeacherBooking[]> };
 
@@ -100,7 +87,8 @@ export function Component() {
           />
         </section>
       )}
-      {past.ok && groups.length > 0 && (
+      {groups.length > 0 && (
+        // The same column as Upcoming's list; the follow-up panel beside it waits for its API.
         <div className="grid gap-4 lg:gap-6 xl:grid-cols-[minmax(0,1fr)_328px] xl:items-start">
           <div className="flex flex-col gap-6">
             {groups.map((group) => {
@@ -125,32 +113,19 @@ export function Component() {
               );
             })}
           </div>
-          <FollowUp lessons={past.data} />
         </div>
       )}
     </>
   );
 }
 
-// Utility/Tag: New reply (danger, a dot), Note sent (success, a check), No note yet (neutral).
-const STATUS_TAG: Record<NoteStatus, string> = {
-  reply: "bg-danger-tint text-danger",
-  sent: "bg-success-tint text-success",
-  none: "bg-surface-muted text-ink-muted",
-};
-
-/** TD/Session row · Past: the child, the day and the hours, then the note's status. */
+/** TD/Session row · Past: the child, then the day and the hours. */
 function PastRow({ lesson, day }: { lesson: PastLesson; day: CalendarDay }) {
   const { dict, locale } = useI18n();
   const t = dict.teacher.sessions;
   const name = lesson.child?.name ?? "";
-  const status = noteStatus(lesson);
   return (
-    <Link
-      to={`/${locale}/teacher/sessions/past/details`}
-      state={{ bookingId: lesson.bookingId, date: lesson.date }}
-      className={`flex min-h-16 items-center gap-4 rounded-card border border-line bg-surface px-4 py-3 shadow-[0_1px_3px_color-mix(in_srgb,var(--tibyan-shadow)_10%,transparent)] hover:bg-surface-muted ${FOCUS_RING}`}
-    >
+    <div className="flex min-h-16 items-center gap-4 rounded-card border border-line bg-surface px-4 py-3 shadow-[0_1px_3px_color-mix(in_srgb,var(--tibyan-shadow)_10%,transparent)]">
       <Avatar name={name} size="row" />
       <div className="flex min-w-0 flex-1 flex-col">
         <span className="truncate leading-6 font-bold text-ink">
@@ -164,42 +139,6 @@ function PastRow({ lesson, day }: { lesson: PastLesson; day: CalendarDay }) {
           })}
         </span>
       </div>
-      <span
-        className={`inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-sm leading-5 font-bold whitespace-nowrap ${STATUS_TAG[status]}`}
-      >
-        {status === "reply" && (
-          <span aria-hidden="true" className="size-2 shrink-0 rounded-full bg-current" />
-        )}
-        {status === "sent" && <CheckIcon className="size-4 shrink-0" />}
-        {t.noteStatus[status]}
-      </span>
-      <ChevronForwardIcon className="size-5 shrink-0 text-ink-muted" />
-    </Link>
-  );
-}
-
-/** Side panel · After-session follow-up: how many sessions are in each status (desktop only). */
-function FollowUp({ lessons }: { lessons: PastLesson[] }) {
-  const { dict, locale } = useI18n();
-  const t = dict.teacher.sessions;
-  const counts = countStatuses(lessons);
-  const rows = [
-    { status: "reply", label: t.followUp.replies, Icon: MessageCircleIcon },
-    { status: "none", label: t.followUp.without, Icon: MessageCircleIcon },
-    { status: "sent", label: t.followUp.sent, Icon: CircleCheckIcon },
-  ] as const;
-  return (
-    <section aria-labelledby="follow-up" className={`${TEACHER_CARD} max-xl:hidden`}>
-      <h2 id="follow-up" className="leading-6 font-bold text-ink">
-        {t.followUp.title}
-      </h2>
-      <dl className="flex flex-col gap-4 border-t border-line pt-4">
-        {rows.map(({ status, label, Icon }) => (
-          <SessionDetail key={status} icon={<Icon className="size-5" />} label={label}>
-            {plural(locale, counts[status], t.count)}
-          </SessionDetail>
-        ))}
-      </dl>
-    </section>
+    </div>
   );
 }

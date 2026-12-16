@@ -1819,36 +1819,7 @@
       "loading": "Loading your sessions…",
       "loadFailedTitle": "We couldn’t load your sessions",
       "loadFailedBody": "Check your internet connection and try again. Nothing has changed in your bookings.",
-      "retry": "Try again",
-      "pastGone": "This session is no longer in the list.",
-      "endedTag": "Session ended",
-      "noteStatus": {
-        "reply": "New reply",
-        "sent": "Note sent",
-        "none": "No note yet"
-      },
-      "followUp": {
-        "title": "After-session follow-up",
-        "replies": "New parent replies",
-        "without": "Sessions without a note",
-        "sent": "Notes sent"
-      },
-      "note": {
-        "title": "Notes to {child}’s parent",
-        "emptyTitle": "No notes sent yet",
-        "emptyBody": "Tell {child}’s parent how the session went.",
-        "send": "Send note",
-        "cancel": "Cancel",
-        "label": "How did the session go?",
-        "failed": "We couldn’t send your note. Please try again.",
-        "sentValue": "Sent",
-        "notSentValue": "Not sent yet",
-        "you": "You",
-        "time": "{day}, {time}",
-        "reply": "{child}’s parent · Reply",
-        "new": "New",
-        "once": "Parents can send one reply to each note."
-      }
+      "retry": "Try again"
     },
     "reviews": {
       "title": "Quran reviews",
