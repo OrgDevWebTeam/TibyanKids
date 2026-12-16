@@ -1085,6 +1085,19 @@
     "announceSignup": "Sign up form.",
     "langAria": "التبديل إلى العربية · Switch to Arabic",
     "langChanged": "Language changed to English.",
+    "google": {
+      "or": "or",
+      "signupFor": "With your Google account:",
+      "announceSignup": "Almost done. Check your name and accept the policies.",
+      "errors": {
+        "usePassword": "This email already has an account. Log in with your email and password.",
+        "refused": "This account can't log in with Google.",
+        "expired": "Google sign-in didn't work or took too long. Please try again.",
+        "unavailable": "Google sign-in isn't available right now. Use your email instead.",
+        "tooManyTries": "Too many tries. Please wait a few minutes and try again.",
+        "failed": "We could not reach Tibyan Kids. Please try again."
+      }
+    },
     "forgot": {
       "welcomeTitle": "No need to worry.",
       "welcomeBody": "We'll help you get back into your account in a moment.",
@@ -1858,7 +1871,14 @@
       "keep": "Keep account",
       "wrong": "That is not your password.",
       "tooMany": "Too many tries. Please wait a few minutes and try again.",
-      "failed": "We could not delete your account. Please try again."
+      "failed": "We could not delete your account. Please try again.",
+      "google": {
+        "lead": "Confirm with your Google account, or with your password.",
+        "or": "or",
+        "confirmed": "Confirmed with Google. You can delete the account now.",
+        "mismatch": "That is a different Google account. Choose the one you log in with.",
+        "expired": "The confirmation timed out. Please confirm with Google again."
+      }
     }
   },
   "privacyPolicy": {

@@ -68,14 +68,14 @@ export async function exportFamilyData(req, res) {
 /**
  * DELETE /api/v1/families/me: deletes the parent's account, the family, every child (archived ones
  * too) and all their data, for good. The parent's password is asked again, so an open session left
- * on a shared device cannot do it. The files go first, then everything else in one transaction.
+ * on a shared device cannot do it; or their Google account (confirmGoogle.js). The files go first, then everything else in one transaction.
  * Only the audit log (ids only) and the consent records remain. The old token stops working on its
  * own: authenticate no longer finds the user.
  */
 export async function deleteFamily(req, res) {
   const user = await User.findById(req.user._id).select("+passwordHash");
   // 403 and not 401: the web app treats a 401 as "signed out"
-  if (!(await bcrypt.compare(req.body.password, user.passwordHash))) {
+  if (!req.confirmedWithGoogle && !(await bcrypt.compare(req.body.password, user.passwordHash))) {
     return res.status(403).json({ status: "fail", message: "The password is incorrect" });
   }
 
