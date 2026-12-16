@@ -199,7 +199,10 @@ test.describe("Arabic planet", () => {
     await page.getByRole("radio", { name: "Book" }).click();
 
     await expect(page.getByRole("heading", { level: 1, name: "Lesson complete!" })).toBeVisible();
-    await expect(page.getByText("+20", { exact: true })).toBeVisible();
+    // The design's reveal: the light trails first, then the XP counts up and the buttons show.
+    await expect(page.locator(".cw-reveal-trail")).toHaveCount(8);
+    await expect(page.getByRole("button", { name: "Go to the next planet" })).toBeHidden();
+    await expect(page.getByText("+20", { exact: true })).toBeVisible({ timeout: 10000 });
     expect(saved.map(({ path }) => path)).toEqual([
       "questions/Q-HEAR-BA/answer",
       "questions/Q-HEAR-BA/answer",

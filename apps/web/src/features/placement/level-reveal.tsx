@@ -31,7 +31,7 @@ const SPARKLES = Array.from({ length: 8 }, (_, index) => `${index * 45}deg`);
 const COUNT_STEPS_MS = [4300, 4400, 4550, 4700, 4800];
 
 /** The bolt of the XP badges, in the text's colour. */
-export function XpBolt({ className }: { className: string }) {
+function XpBolt({ className }: { className: string }) {
   return (
     <svg
       aria-hidden="true"
@@ -46,10 +46,10 @@ export function XpBolt({ className }: { className: string }) {
 }
 
 /**
- * "XP reward (neon · count-up)": the XP just earned, above the number. Left to right in both
+ * "XP reward (neon · count-up)": the XP just earned, above what is revealed. Left to right in both
  * directions, as in the Arabic frames. With reduced motion the full number shows at once.
  */
-function XpBadge({ xp }: { xp: number }) {
+export function XpBadge({ xp, className = "" }: { xp: number; className?: string }) {
   const { dict, locale } = useI18n();
   const last = COUNT_STEPS_MS.length;
   const [step, setStep] = useState(() =>
@@ -68,13 +68,50 @@ function XpBadge({ xp }: { xp: number }) {
   return (
     <p
       dir="ltr"
-      className="cw-reveal-xp absolute inset-x-0 bottom-[calc(100%-4.5px)] mx-auto flex h-[41px] w-fit min-w-[82px] items-center justify-center gap-1 rounded-full border-2 border-[#ffc53d] px-3 text-base font-bold text-[#ffc53d] [box-shadow:0_0_8px_#ffc53d,0_0_24px_#ffc53d] [text-shadow:0_0_8px_#ffc53d] tablet:bottom-[calc(100%+20px)] tablet:h-14 tablet:min-w-28 tablet:gap-2 tablet:ps-[18px] tablet:pe-5 tablet:text-xl desktop:bottom-[calc(100%+24px)]"
+      className={`cw-reveal-xp flex h-[41px] w-fit min-w-[82px] items-center justify-center gap-1 rounded-full border-2 border-[#ffc53d] px-3 text-base font-bold text-[#ffc53d] [box-shadow:0_0_8px_#ffc53d,0_0_24px_#ffc53d] [text-shadow:0_0_8px_#ffc53d] tablet:h-14 tablet:min-w-28 tablet:gap-2 tablet:ps-[18px] tablet:pe-5 tablet:text-xl ${className}`}
     >
       <XpBolt className="size-5 [filter:drop-shadow(0_0_3px_#ffc53d)_drop-shadow(0_0_7px_#ffc53d)] tablet:size-[26px]" />
       <span aria-hidden="true">{shown}</span>
       <span className="sr-only">{formatTemplate(locale, dict.placement.xp, { xp })}</span>
     </p>
   );
+}
+
+/**
+ * The light trails that meet on what is revealed. The celebrations use them too, in their planet's
+ * colours (--cw-reveal-light and --cw-reveal-halo). The meeting point is 50% 51.5625% of the box.
+ */
+export function RevealTrails({ className }: { className: string }) {
+  return (
+    <svg
+      aria-hidden="true"
+      className={`cw-reveal-trails pointer-events-none absolute ${className}`}
+      viewBox="0 0 1440 1024"
+      preserveAspectRatio="xMidYMid slice"
+    >
+      {TRAILS.map((path) => (
+        <g key={path}>
+          <path d={path} pathLength={1} className="cw-reveal-trail" />
+          <path d={path} pathLength={1} className="cw-reveal-dot" />
+        </g>
+      ))}
+    </svg>
+  );
+}
+
+/** The sparkles, from the middle of their parent out to a ring of --ring. */
+export function RevealSparkles({ className }: { className: string }) {
+  return SPARKLES.map((angle) => (
+    <svg
+      key={angle}
+      aria-hidden="true"
+      viewBox="0 0 22 22"
+      className={`cw-reveal-sparkle pointer-events-none absolute inset-x-0 mx-auto size-[22px] fill-white ${className}`}
+      style={{ "--angle": angle } as CSSProperties}
+    >
+      <path d="M11 0C12 7 15 10 22 11C15 12 12 15 11 22C10 15 7 12 0 11C7 10 10 7 11 0Z" />
+    </svg>
+  ));
 }
 
 type LevelRevealProps = {
@@ -95,19 +132,7 @@ export function LevelReveal({ level, xp, track, heading, next }: LevelRevealProp
 
   return (
     <main className="relative grid min-h-dvh grid-rows-[1fr_auto_1fr] justify-items-center overflow-hidden px-4 text-center">
-      <svg
-        aria-hidden="true"
-        className="cw-reveal-trails pointer-events-none absolute inset-0 size-full"
-        viewBox="0 0 1440 1024"
-        preserveAspectRatio="xMidYMid slice"
-      >
-        {TRAILS.map((path) => (
-          <g key={path}>
-            <path d={path} pathLength={1} className="cw-reveal-trail" />
-            <path d={path} pathLength={1} className="cw-reveal-dot" />
-          </g>
-        ))}
-      </svg>
+      <RevealTrails className="inset-0 size-full" />
 
       {/* The number, its glow, the flash and the sparkles' ring (--ring). Full width, so the glow,
           wider than the number, is centred by mx-auto. */}
@@ -120,17 +145,7 @@ export function LevelReveal({ level, xp, track, heading, next }: LevelRevealProp
           aria-hidden="true"
           className="cw-reveal-flash pointer-events-none absolute inset-x-0 top-[calc(50%+8.5px)] mx-auto size-[67px] rounded-full bg-white blur-[10px] tablet:top-[calc(50%+16px)] tablet:size-24 tablet:blur-[14.5px] desktop:size-[120px] desktop:blur-[18px]"
         />
-        {SPARKLES.map((angle) => (
-          <svg
-            key={angle}
-            aria-hidden="true"
-            viewBox="0 0 22 22"
-            className="cw-reveal-sparkle pointer-events-none absolute inset-x-0 top-1/2 mx-auto size-[22px] fill-white"
-            style={{ "--angle": angle } as CSSProperties}
-          >
-            <path d="M11 0C12 7 15 10 22 11C15 12 12 15 11 22C10 15 7 12 0 11C7 10 10 7 11 0Z" />
-          </svg>
-        ))}
+        <RevealSparkles className="top-1/2" />
         <h1
           ref={heading}
           tabIndex={-1}
@@ -139,7 +154,12 @@ export function LevelReveal({ level, xp, track, heading, next }: LevelRevealProp
           <span aria-hidden="true">{level}</span>
           <span className="sr-only">{spoken}</span>
         </h1>
-        {xp > 0 && <XpBadge xp={xp} />}
+        {xp > 0 && (
+          <XpBadge
+            xp={xp}
+            className="absolute inset-x-0 bottom-[calc(100%-4.5px)] mx-auto tablet:bottom-[calc(100%+20px)] desktop:bottom-[calc(100%+24px)]"
+          />
+        )}
       </div>
 
       {/* Copy + action: the words above the button. */}

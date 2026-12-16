@@ -264,55 +264,109 @@
   height: 11px;
 }
 
-/* "Lesson complete · celebration (yellow · reveal motion)": the XP, then the Arabic art. */
-.mp-cel-xp {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  gap: 4px;
-  min-width: 82px;
-  height: 41px;
-  padding-inline: 12px;
-  border: 2px solid #ffc53d;
-  border-radius: 9999px;
-  box-shadow:
-    0 0 8px #ffc53d,
-    0 0 24px #ffc53d;
-  color: #ffc53d;
-  font-size: 1rem;
-  font-weight: 700;
-  text-shadow: 0 0 8px #ffc53d;
-  animation: tibyan-fade-in 300ms ease-out 700ms both;
-}
-
-.mp-cel-xp-bolt {
-  width: 20px;
-  height: 20px;
-  filter: drop-shadow(0 0 3px #ffc53d) drop-shadow(0 0 7px #ffc53d);
-}
-
+/*
+ * "Lesson complete · celebration (yellow · reveal motion)": the level screen's reveal
+ * (level-reveal.css) in yellow, around the Arabic art. As in the frame's Motion timeline: the
+ * trails meet on the planet (0.4–3.3s), the flash and the glow (2.9–3.5s), the planet grows in
+ * (3.1s), the pet rises (3.9s), the XP counts up (4.0s), then the title (4.3s) and the buttons
+ * (4.8s).
+ */
 .mp-celebration.is-arabic {
   --mp-cel-gap: 12px;
+  --cw-reveal-light: #ffe3a0;
+  --cw-reveal-halo: #ffc53d;
+  --mp-cel-glow: 210px;
+  --mp-cel-flash: 67px;
+  --ring: 64px;
 }
 
-.mp-celebration.is-arabic .mp-cel-planet {
+.is-arabic .mp-cel-planet {
   --cw-art-scale: 0.375;
 
   width: 90px;
   height: 102px;
+  animation: none;
 }
 
-.mp-celebration.is-arabic .mp-cel-origin {
+.is-arabic .mp-cel-origin,
+.mp-cel-trails,
+.mp-cel-glow,
+.mp-cel-flash,
+.mp-cel-sparkle {
   top: 55.6%;
 }
 
-/* A wide yellow glow around the art's own centre. */
-.mp-celebration.is-arabic .cw-art-glow {
-  width: 560px;
-  height: 560px;
-  filter: none;
+.is-arabic .mp-cel-origin {
+  animation:
+    mp-reveal 550ms cubic-bezier(0.34, 1.56, 0.64, 1) 3100ms both,
+    mp-float 3.2s ease-in-out 3650ms infinite;
+}
+
+/* The whole screen, with the trails' meeting point on the planet. */
+.mp-cel-trails {
+  left: 50%;
+  width: max(100vw, 140.625dvh);
+  max-width: none;
+  aspect-ratio: 1440 / 1024;
+  translate: -50% -51.5625%;
+}
+
+.mp-cel-glow {
+  position: absolute;
+  left: 50%;
+  width: var(--mp-cel-glow);
+  height: var(--mp-cel-glow);
+  border-radius: 9999px;
+  background: radial-gradient(closest-side, #ffc53d, transparent);
   opacity: 0.6;
-  translate: -177px -177px;
+  translate: -50% -50%;
+  animation: tibyan-fade-in 500ms ease-out 3000ms both;
+}
+
+.mp-cel-flash {
+  position: absolute;
+  inset-inline: 0;
+  width: var(--mp-cel-flash);
+  height: var(--mp-cel-flash);
+  margin-inline: auto;
+  border-radius: 9999px;
+  background: #fff;
+  filter: blur(14px);
+}
+
+.is-arabic .mp-cel-copy {
+  animation: none;
+}
+
+.is-arabic .mp-cel-title {
+  animation: mp-rise-in 400ms ease-out 4300ms both;
+}
+
+/* The buttons cannot be pressed before they show. */
+.is-arabic .mp-cel-actions {
+  animation: cw-reveal-show 600ms ease-out 4800ms both;
+}
+
+.is-arabic .mp-cel-pet {
+  animation: mp-cel-pet-in 400ms ease-out 3900ms both;
+}
+
+.is-arabic .mp-cel-bubble {
+  animation-delay: 4300ms;
+}
+
+@keyframes mp-rise-in {
+  from {
+    opacity: 0;
+    translate: 0 8px;
+  }
+}
+
+@keyframes mp-cel-pet-in {
+  from {
+    opacity: 0;
+    translate: 0 120px;
+  }
 }
 
 @media (min-width: 768px) and (min-height: 501px) {
@@ -370,20 +424,13 @@
     height: 16px;
   }
 
-  .mp-cel-xp {
-    gap: 8px;
-    min-width: 112px;
-    height: 56px;
-    padding-inline: 18px 20px;
-    font-size: 1.25rem;
+  .mp-celebration.is-arabic {
+    --mp-cel-glow: 291px;
+    --mp-cel-flash: 96px;
+    --ring: 90px;
   }
 
-  .mp-cel-xp-bolt {
-    width: 26px;
-    height: 26px;
-  }
-
-  .mp-celebration.is-arabic .mp-cel-planet {
+  .is-arabic .mp-cel-planet {
     --cw-art-scale: 0.52;
 
     width: 125px;
@@ -415,7 +462,13 @@
     border-radius: 32px;
   }
 
-  .mp-celebration.is-arabic .mp-cel-planet {
+  .mp-celebration.is-arabic {
+    --mp-cel-glow: 392px;
+    --mp-cel-flash: 120px;
+    --ring: 120px;
+  }
+
+  .is-arabic .mp-cel-planet {
     --cw-art-scale: 0.7;
 
     width: 168px;
@@ -425,7 +478,12 @@
 
 @media (prefers-reduced-motion: reduce) {
   .ap-finger.is-waiting .ap-finger-glow,
-  .mp-cel-xp {
+  .mp-cel-glow,
+  .is-arabic .mp-cel-origin,
+  .is-arabic .mp-cel-title,
+  .is-arabic .mp-cel-actions,
+  .is-arabic .mp-cel-pet,
+  .is-arabic .mp-cel-bubble {
     animation: none;
   }
 }

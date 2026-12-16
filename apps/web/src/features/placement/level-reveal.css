@@ -10,12 +10,12 @@
    the scene like the paths: a non-scaling stroke would lay the dashes in screen pixels, off the
    pathLength, and the trails would come out short wherever the scene is not 1:1. */
 .cw-reveal-trails {
-  filter: drop-shadow(0 0 8px #7c5cff);
+  filter: drop-shadow(0 0 8px var(--cw-reveal-halo, #7c5cff));
 }
 
 .cw-reveal-trail {
   fill: none;
-  stroke: #fff;
+  stroke: var(--cw-reveal-light, #fff);
   stroke-width: 2px;
   stroke-linecap: round;
   stroke-dasharray: 0.45 2;
@@ -26,11 +26,12 @@
 
 .cw-reveal-dot {
   fill: none;
-  stroke: #fff;
+  stroke: var(--cw-reveal-light, #fff);
   stroke-width: 7px;
   stroke-linecap: round;
   stroke-dasharray: 0.0001 2;
-  filter: drop-shadow(0 0 7px #fff) drop-shadow(0 0 21px #7c5cff);
+  filter: drop-shadow(0 0 7px var(--cw-reveal-light, #fff))
+    drop-shadow(0 0 21px var(--cw-reveal-halo, #7c5cff));
   animation:
     cw-reveal-dot 2650ms cubic-bezier(0.45, 0, 0.2, 1) 400ms both,
     cw-reveal-out 350ms linear 2950ms forwards;
@@ -114,7 +115,7 @@
 /* Sparkles: from the number out to a ring, then gone. --angle and --ring come from the markup. */
 .cw-reveal-sparkle {
   opacity: 0;
-  filter: drop-shadow(0 0 17.6px #7c5cff);
+  filter: drop-shadow(0 0 17.6px var(--cw-reveal-halo, #7c5cff));
   animation: cw-reveal-sparkle 750ms ease-out 3350ms both;
 }
 

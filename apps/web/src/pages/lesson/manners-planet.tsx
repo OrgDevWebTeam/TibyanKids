@@ -3,10 +3,10 @@ import { type Ref, type RefObject, useEffect, useId, useRef, useState } from "re
 import { Link, useNavigate } from "react-router";
 import planet6Url from "@/assets/child/planet6.webp";
 import { PET_SHIP_ART, type Pet } from "@/features/pet/pet-choice";
-import { XpBolt } from "@/features/placement/level-reveal";
+import { RevealSparkles, RevealTrails, XpBadge } from "@/features/placement/level-reveal";
 import { PlanetArt } from "@/features/placement/planet-art";
 import "@/features/placement/welcome.css";
-import { formatNumber, formatTemplate } from "@/i18n/format";
+import { formatNumber } from "@/i18n/format";
 import { useI18n } from "@/i18n/locale-data";
 import { HOME_PLANETS, setHomePlanet } from "@/pages/home/home-world";
 import { JOURNEY_STEPS } from "@/features/story/journey-state";
@@ -440,30 +440,27 @@ export function Celebration({
   const navigate = useNavigate();
   const home = `/${locale}/today`;
   const next = HOME_PLANETS[HOME_PLANETS.indexOf(planet) + 1];
-  const earned = `+${xp}`;
 
   return (
     <main className={`mp-celebration is-${planet}`}>
       <SpaceBackground />
       <div className="mp-cel-group">
-        {xp > 0 && (
-          <p dir="ltr" className="mp-cel-xp">
-            <XpBolt className="mp-cel-xp-bolt" />
-            <span aria-hidden="true">{earned}</span>
-            <span className="sr-only">{formatTemplate(locale, dict.placement.xp, { xp })}</span>
-          </p>
-        )}
+        {xp > 0 && <XpBadge xp={xp} />}
         <div aria-hidden="true" className="mp-cel-planet">
+          {planet === "arabic" && (
+            <>
+              <RevealTrails className="mp-cel-trails" />
+              <span className="mp-cel-glow" />
+              <span className="mp-cel-flash cw-reveal-flash" />
+              <RevealSparkles className="mp-cel-sparkle" />
+            </>
+          )}
           <span className="mp-cel-origin">
             <PlanetArt
               planet={planet}
               words={dict.placement.welcome.words[planet]}
               rtl={locale === "ar"}
-              glow={
-                planet === "arabic"
-                  ? "radial-gradient(closest-side, #ffc53d, transparent)"
-                  : undefined
-              }
+              glow={planet === "arabic" ? "transparent" : undefined}
             />
           </span>
         </div>
