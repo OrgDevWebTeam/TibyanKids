@@ -12,6 +12,14 @@ export const weeklyValueSchema = z
       })
       .strict(),
 
+    description: z
+      .object({
+        ar: z.string().trim().min(1).max(500),
+        en: z.string().trim().min(1).max(500),
+      })
+      .strict()
+      .optional(),
+
     taskIds: z
       .array(objectId("Task id"))
       .min(1)

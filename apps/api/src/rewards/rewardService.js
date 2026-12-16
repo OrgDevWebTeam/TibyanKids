@@ -8,6 +8,7 @@ import ParentObservation from "../Models/ParentObservation.js";
 import Progress from "../Models/Progress.js";
 import QuranAttempt from "../Models/QuranAttempt.js";
 import QuranSession from "../Models/QuranSession.js";
+import TaskAssignment from "../Models/TaskAssignment.js";
 import RewardEvent from "../Models/RewardEvent.js";
 import { dayOf } from "../summaries/days.js";
 import { OBSERVATION_RESULT } from "../tasks/familyLoopRules.js";
@@ -75,6 +76,14 @@ async function finishedSince(childId, since) {
       firstOfDay(ArabicAttempt),
     ]);
 
+  const assignments = await TaskAssignment.find({
+    childId,
+    _id: { $in: observations.map((o) => o.assignmentId) },
+  })
+    .select("assignedAt")
+    .lean();
+  const assignedById = new Map(assignments.map((a) => [String(a._id), a.assignedAt]));
+
   return [
     ...sessions.map((s) => ({
       source: "quran_session",
@@ -83,7 +92,16 @@ async function finishedSince(childId, since) {
       at: s.endedAt,
     })),
     ...activities.map((a) => ({ source: "activity", key: a._id, at: a.completedAt })),
-    ...observations.map((o) => ({ source: "family_task", key: o.assignmentId, at: o.createdAt })),
+    ...observations.map((o) => {
+      const assignedAt = assignedById.get(String(o.assignmentId));
+      const late = assignedAt && familyDay(assignedAt) < familyDay(o.createdAt);
+      return {
+        source: "family_task",
+        key: o.assignmentId,
+        at: o.createdAt,
+        points: late ? REWARD_RULES.LATE_FAMILY_TASK_XP : REWARD_RULES.POINTS.family_task,
+      };
+    }),
     ...placements.map((p) => ({ source: "placement", key: p.domain, at: p.completedAt })),
     ...arabic.map(({ _id, at }) => ({
       source: "arabic_item",
@@ -107,7 +125,7 @@ async function saveRewards(child, since) {
   const missing = finished.filter((fact) => !known.includes(fact.key));
 
   const saved = [];
-  for (const { source, key, at } of missing) {
+  for (const { source, key, at, points } of missing) {
     try {
       saved.push(
         await RewardEvent.create({
@@ -115,7 +133,7 @@ async function saveRewards(child, since) {
           childId: child._id,
           source,
           key,
-          points: REWARD_RULES.POINTS[source],
+          points: points ?? REWARD_RULES.POINTS[source],
           day: familyDay(at),
           occurredAt: at,
         }),

@@ -17,6 +17,8 @@ export const REWARD_RULES = Object.freeze({
   // would take XP or levels from children: only ever raise the limit.
   DAILY_XP: 100,
 
+  LATE_FAMILY_TASK_XP: 7,
+
   XP_PER_LEVEL: 100,
 });
 

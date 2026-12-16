@@ -24,6 +24,19 @@ const weeklyValueSchema = new mongoose.Schema(
       },
     },
 
+    description: {
+      ar: {
+        type: String,
+        trim: true,
+        maxlength: 500,
+      },
+      en: {
+        type: String,
+        trim: true,
+        maxlength: 500,
+      },
+    },
+
     taskIds: {
       type: [
         {

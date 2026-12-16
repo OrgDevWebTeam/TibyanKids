@@ -48,3 +48,9 @@ export const tasksQuery = z
     week: weekDate,
   })
   .strict();
+
+export const additionalNoteSchema = z
+  .object({
+    note: z.string().trim().min(1).max(FAMILY_LOOP_RULES.NOTE_MAX_LENGTH),
+  })
+  .strict();
