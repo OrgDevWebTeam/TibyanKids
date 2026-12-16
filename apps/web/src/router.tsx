@@ -200,6 +200,12 @@ export const routes: RouteObject[] = [
                 },
                 // The Faith planet (section 8), from the Space home. Bare.
                 { path: "faith", handle: { bare: true }, lazy: () => import("@/pages/faith-page") },
+                // The streak celebration (section 10), once a day before the Space home. Bare.
+                {
+                  path: "streak",
+                  handle: { bare: true },
+                  lazy: () => import("@/pages/streak-page"),
+                },
               ]),
 
               // FE-08: the teacher's pages (Figma "Teacher Dashboard"). Private: its frame's loader

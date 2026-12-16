@@ -500,6 +500,44 @@
       "story": "Story"
     }
   },
+  "streak": {
+    "title": "My streak",
+    "days": {
+      "zero": "{count} days in a row!",
+      "one": "Your first day!",
+      "two": "{count} days in a row!",
+      "few": "{count} days in a row!",
+      "many": "{count} days in a row!",
+      "other": "{count} days in a row!"
+    },
+    "keepBurning": "Learn a little every day to keep it burning",
+    "thisWeek": "This week",
+    "best": {
+      "zero": "Best streak: {count} days",
+      "one": "Best streak: {count} day",
+      "two": "Best streak: {count} days",
+      "few": "Best streak: {count} days",
+      "many": "Best streak: {count} days",
+      "other": "Best streak: {count} days"
+    },
+    "dayDone": "{day}: done",
+    "growing": "Amazing! Your flame is growing",
+    "milestone": {
+      "zero": "{count}-day streak!",
+      "one": "{count}-day streak!",
+      "two": "{count}-day streak!",
+      "few": "{count}-day streak!",
+      "many": "{count}-day streak!",
+      "other": "{count}-day streak!"
+    },
+    "cheer": "You keep going!",
+    "amazing": "You did amazing!",
+    "girl": {
+      "cheer": "You keep going!",
+      "amazing": "You did amazing!"
+    },
+    "continue": "Continue"
+  },
   "notFound": {
     "title": "Page not found",
     "body": "The page you are looking for does not exist.",

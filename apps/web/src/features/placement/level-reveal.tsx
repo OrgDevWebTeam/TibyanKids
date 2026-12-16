@@ -28,7 +28,7 @@ const TRAILS = Array.from({ length: 8 }, (_, index) => {
 const SPARKLES = Array.from({ length: 8 }, (_, index) => `${index * 45}deg`);
 
 /** "XP count (count-up · HOLD steps)": when each fifth of the XP shows, from the timeline. */
-const COUNT_STEPS_MS = [4300, 4400, 4550, 4700, 4800];
+const COUNT_STEPS_MS: readonly number[] = [4300, 4400, 4550, 4700, 4800];
 
 /** The bolt of the XP badges, in the text's colour. */
 function XpBolt({ className }: { className: string }) {
@@ -49,9 +49,18 @@ function XpBolt({ className }: { className: string }) {
  * "XP reward (neon · count-up)": the XP just earned, above what is revealed. Left to right in both
  * directions, as in the Arabic frames. With reduced motion the full number shows at once.
  */
-export function XpBadge({ xp, className = "" }: { xp: number; className?: string }) {
+export function XpBadge({
+  xp,
+  steps = COUNT_STEPS_MS,
+  className = "",
+}: {
+  xp: number;
+  /** When each part of the XP shows; a constant of the caller. */
+  steps?: readonly number[];
+  className?: string;
+}) {
   const { dict, locale } = useI18n();
-  const last = COUNT_STEPS_MS.length;
+  const last = steps.length;
   const [step, setStep] = useState(() =>
     window.matchMedia("(prefers-reduced-motion: reduce)").matches ? last : 0,
   );
@@ -59,11 +68,11 @@ export function XpBadge({ xp, className = "" }: { xp: number; className?: string
   const shown = `+${Math.round((xp * step) / last)}`;
 
   useEffect(() => {
-    const timers = COUNT_STEPS_MS.map((ms, index) =>
+    const timers = steps.map((ms, index) =>
       window.setTimeout(() => setStep((now) => Math.max(now, index + 1)), ms),
     );
     return () => timers.forEach((timer) => window.clearTimeout(timer));
-  }, []);
+  }, [steps]);
 
   return (
     <p
