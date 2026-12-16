@@ -100,6 +100,28 @@ test.describe("Space home, ages 9–11", () => {
     await expect(page).toHaveURL(/\/en\/quran/);
   });
 
+  test("says which lesson the child is on, and rings a planet that is all done", async ({
+    page,
+  }) => {
+    await mockFamily(page, "9-11", {
+      [`/api/v1/children/${LAYLA}/planet-progress`]: {
+        progress: {
+          character: { completed: 4, total: 4 },
+          faith: { completed: 2, total: 5 },
+          story: { completed: 0, total: 0 },
+        },
+      },
+    });
+    await openSpaceHome(page, "en", "Start session");
+    const character = page.getByRole("button", { name: "Character", exact: true });
+    await expect(character).toHaveAccessibleDescription("100% complete");
+    await expect(page.locator(".cw-orbit-done")).toHaveCount(1);
+    await expect(page.locator('[data-planet="manners"] .cw-orbit-done')).toBeVisible();
+
+    await page.getByRole("button", { name: "Faith", exact: true }).press("Enter");
+    await expect(page.locator(".cw-orbit-continue")).toContainText("Lesson 3 of 5");
+  });
+
   test("shows the level, XP and streak, and switches the language", async ({ page }) => {
     await mockFamily(page, "9-11");
     await openSpaceHome(page, "en", "Start session");

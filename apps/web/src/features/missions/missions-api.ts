@@ -29,7 +29,7 @@ export type FamilyMission = {
   /** When the parent answered (ISO time), if they did. */
   completedAt?: string;
   observation?: { status: Observation; note?: string };
-  /** When the child said they did it (ISO time), null when not yet; missing until the API has it. */
+  /** When the child said they did it (ISO time), null when not yet. */
   childDoneAt?: string | null;
 };
 
@@ -56,7 +56,7 @@ type ApiWeeklyValue = {
 export type MissionsWeek = {
   missions: FamilyMission[];
   weeklyValue?: WeeklyValue;
-  /** Missing until the API has the pet's meals. */
+  /** The pet's meals of today. */
   meals?: Meals;
 };
 
@@ -153,8 +153,7 @@ export function observeMission(
 
 /**
  * The child says they did a mission (POST /api/v1/children/:id/tasks/:assignmentId/done). The
- * parent's observation stays the evidence. Asked from Maya on 16/12: until the API has it, this
- * answers 404 and the mission stays open.
+ * parent's observation stays the evidence. Saying it again changes nothing.
  */
 export function markMissionDone(
   token: string,

@@ -33,6 +33,7 @@ const OWN = [
   ["POST", `/arabic/letters/${CODE}/complete`],
   ["POST", `/arabic/words/${CODE}/attempts`],
   ["POST", `/arabic/meanings/${CODE}/answer`],
+  ["POST", `/arabic/questions/${CODE}/answer`],
   ["GET", "/placement"],
   ["POST", "/placement"],
   ["POST", `/placement/${ID}/answers`],

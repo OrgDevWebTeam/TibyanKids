@@ -89,6 +89,7 @@ import {
   completeLetter,
   readWord,
   answerMeaning,
+  answerLetterQuestion,
   getArabicProgress,
 } from "../controllers/arabicController.js";
 import { arabicStepSchema, arabicMeaningSchema } from "../validations/arabicValidation.js";
@@ -232,6 +233,11 @@ router.post(
   readWord,
 );
 router.post("/:id/arabic/meanings/:code/answer", validate(arabicMeaningSchema), answerMeaning);
+router.post(
+  "/:id/arabic/questions/:code/answer",
+  validate(arabicMeaningSchema),
+  answerLetterQuestion,
+);
 // The child's daily summaries (BE-11, FR-PAR-004)
 router.get("/:id/summaries", listChildSummaries);
 

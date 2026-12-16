@@ -2,7 +2,7 @@
 // a meaning chosen. The recording of a word is never stored: only the AI's decision is kept.
 import mongoose from "mongoose";
 import { AI_DECISIONS, AI_QUALITIES } from "@tibyan/contracts";
-import { ARABIC_STAGES } from "../arabic/arabicItems.js";
+import { ARABIC_STEPS } from "../arabic/arabicItems.js";
 import { AI_FAILURES } from "./QuranAttempt.js";
 import { assertChildInFamily } from "../utils/assertChildInFamily.js";
 
@@ -22,7 +22,7 @@ const arabicAttemptSchema = new mongoose.Schema(
       immutable: true,
     },
 
-    stage: { type: String, enum: ARABIC_STAGES, required: true, immutable: true },
+    stage: { type: String, enum: ARABIC_STEPS, required: true, immutable: true },
 
     // The item of packages/contracts/data/arabic_items.json
     itemCode: { type: String, required: true, immutable: true, maxlength: 50 },
@@ -34,7 +34,7 @@ const arabicAttemptSchema = new mongoose.Schema(
     // Words: the AI accepted the reading.
     correct: { type: Boolean, required: true, immutable: true },
 
-    // Meanings only: the choice made
+    // Meanings and letter questions only: the choice made
     choice: { type: String, maxlength: 1, immutable: true },
 
     // Words only: the AI's result, without findings (a word check has none)

@@ -12,6 +12,8 @@ type ApiStory = {
   type: string;
   domain: string;
   material?: { format: string };
+  /** Whether the child finished it, when the list is asked for a child. */
+  done?: boolean;
 };
 
 /** The most a report's text may have (docs/contracts/content-reports.md). */
@@ -41,7 +43,10 @@ export async function getVideoStory(
   return result.ok ? { ok: true, data: toVideoStory(result.data.content) } : result;
 }
 
-/** GET /content?childId= — the newest Future skills story with a video, or null without one. */
+/**
+ * GET /content?childId= — the newest Future skills story with a video that the child has not
+ * finished; the newest one again once they finished them all, or null without one.
+ */
 export async function getLatestVideoStory(
   token: string,
   childId: string,
@@ -55,11 +60,9 @@ export async function getLatestVideoStory(
   const result = await apiRequest<{ items: ApiStory[] }>(`/api/v1/content?${query}`, { token });
   if (!result.ok) return result;
   // The API sends the newest first.
-  for (const item of result.data.items) {
-    const story = toVideoStory(item);
-    if (story) return { ok: true, data: story };
-  }
-  return { ok: true, data: null };
+  const playable = result.data.items.filter((item) => toVideoStory(item));
+  const next = playable.find((item) => !item.done) ?? playable[0];
+  return { ok: true, data: next ? toVideoStory(next) : null };
 }
 
 /** GET /content/:id/media?childId= — the video. It needs the token, so it is fetched whole. */

@@ -529,7 +529,8 @@
       "faith": "Faith",
       "quran": "Quran",
       "story": "Story"
-    }
+    },
+    "lesson": "Lesson {n} of {total}"
   },
   "streak": {
     "title": "My streak",
@@ -1233,7 +1234,8 @@
       "dog": "Choose Dog",
       "bird": "Choose Bird"
     },
-    "pickOne": "Pick a buddy"
+    "pickOne": "Pick a buddy",
+    "saveFailed": "We couldn’t save your buddy. Try again!"
   },
   "growth": {
     "title": "Child growth",

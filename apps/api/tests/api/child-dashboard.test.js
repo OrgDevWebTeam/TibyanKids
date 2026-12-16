@@ -360,7 +360,14 @@ describe("Child Dashboard", () => {
       status: "completed",
       completedAt: new Date(),
     });
-    const story = await insert({ type: "story" });
+    const story = await insert({
+      type: "story",
+      domain: "future_skills",
+      material: { format: "video" },
+    });
+    // The Story planet does not open these, so they are not in its count
+    await insert({ type: "story", domain: "character", material: { format: "video" } });
+    await insert({ type: "story", domain: "future_skills", material: { format: "file" } });
     const contentId = new mongoose.Types.ObjectId(story);
     await Progress.collection.insertOne({
       ...scope(),
@@ -397,7 +404,7 @@ describe("Child Dashboard", () => {
     const { progress } = (await call("/planet-progress")).json;
     assert.ok(progress.character.total >= 1);
     assert.equal(progress.character.completed, 1);
-    assert.equal(progress.story.completed, 1);
+    assert.deepEqual(progress.story, { completed: 1, total: 1 });
   });
 
   it("exports the learning state and deletes the child's dashboard records", async () => {
