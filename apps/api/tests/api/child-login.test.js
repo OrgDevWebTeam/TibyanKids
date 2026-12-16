@@ -185,6 +185,7 @@ describe("child login by QR", () => {
       ["PATCH", `/admin/users/${SOME_ID}/role`, { role: "teacher", password: "x" }],
       ["POST", `/admin/users/${SOME_ID}/suspend`, { reason: "other", password: "x" }],
       ["POST", `/admin/users/${SOME_ID}/reactivate`, { password: "x" }],
+      ["POST", "/reports", { type: "technical", subject: "Test", description: "Issue" }],
       ["POST", `/content/${SOME_ID}/reports`, { reason: "other" }],
       ["PATCH", `/content/${SOME_ID}/reject`, { notes: ["No"] }],
       ["PATCH", `/content/${SOME_ID}/reviewer`, { reviewerId: null }],

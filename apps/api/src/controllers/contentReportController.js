@@ -1,6 +1,8 @@
 // Reporting content that is wrong or not suitable (SEC-013), and the content team's list of reports.
 import mongoose from "mongoose";
 import Content from "../Models/Content.js";
+import Family from "../Models/Family.js";
+import Notification from "../Models/Notification.js";
 import ContentReport from "../Models/ContentReport.js";
 import { tellAuthor } from "../content/contentNotices.js";
 import AppError from "../utils/AppError.js";
@@ -17,17 +19,84 @@ const CAN_SEE_ALL = ["content_admin", "reviewer", "platform_admin"];
 
 const view = (report, content) => ({
   id: report._id,
-  contentId: report.contentId,
-  contentTitle: content?.title ?? null,
-  contentStatus: content?.status ?? null,
   reporterRole: report.reporterRole,
-  reason: report.reason,
-  details: report.details,
+  ...(report.type
+    ? {
+        reference: report.reference,
+        type: report.type,
+        problem: report.problem,
+        subject: report.subject,
+        description: report.description,
+      }
+    : {
+        contentId: report.contentId,
+        contentTitle: content?.title ?? null,
+        contentStatus: content?.status ?? null,
+        reason: report.reason,
+        details: report.details,
+      }),
   status: report.status,
   decidedAt: report.decidedAt,
   decisionNote: report.decisionNote,
   createdAt: report.createdAt,
 });
+
+/** POST /reports: a parent can report an issue without identifying a piece of content. */
+export async function submitParentReport(req, res) {
+  const { type, problem, subject, description } = req.body;
+  const reference = await ContentReport.nextReference();
+  const report = await inTransaction(async (session) => {
+    const [made] = await ContentReport.create(
+      [
+        {
+          familyId: req.family._id,
+          reporterRole: req.user.role,
+          reference,
+          type,
+          problem: type === "other" ? problem : undefined,
+          subject,
+          description,
+        },
+      ],
+      { session },
+    );
+    // The audit viewer can also review reports. Keep the family link private.
+    await recordAudit({
+      actor: { role: req.user.role },
+      action: "report.submitted",
+      target: { type: "ContentReport", id: made._id },
+      session,
+    });
+    return made;
+  });
+  res.status(201).json({ report: { id: report._id, reference, status: report.status } });
+}
+
+async function notifyParent(report, session) {
+  if (!report.familyId) return;
+  const family = await Family.findById(report.familyId).select("parentId").session(session).lean();
+  if (!family) return;
+  const fixed = report.status === "fixed";
+  await Notification.create(
+    [
+      {
+        userId: family.parentId,
+        familyId: family._id,
+        type: "report_resolved",
+        reminderKey: `report:${report._id}`,
+        title: {
+          en: fixed
+            ? `Report ${report.reference} has been resolved.`
+            : `Report ${report.reference} was reviewed and dismissed.`,
+          ar: fixed
+            ? `تم حل البلاغ ${report.reference}.`
+            : `تمت مراجعة البلاغ ${report.reference} وحفظه دون إجراء.`,
+        },
+      },
+    ],
+    { session },
+  );
+}
 
 /** POST /content/:id/reports: a parent, a teacher or the content team reports one piece. */
 export async function reportContent(req, res) {
@@ -94,11 +163,14 @@ export async function listReports(req, res) {
   if (before) filter._id = { $lt: new mongoose.Types.ObjectId(String(before)) };
 
   const found = await ContentReport.find(filter)
+    .select("-reporterId -decidedBy")
     .sort({ _id: -1 })
     .limit(PAGE_SIZE + 1)
     .lean();
   const page = found.slice(0, PAGE_SIZE);
-  const contents = await Content.find({ _id: { $in: page.map((report) => report.contentId) } })
+  const contents = await Content.find({
+    _id: { $in: page.map((report) => report.contentId).filter(Boolean) },
+  })
     .select("title status")
     .lean();
   const byId = new Map(contents.map((content) => [String(content._id), content]));
@@ -124,12 +196,15 @@ export async function decideReport(req, res) {
         $set: { status, decisionNote: note, decidedBy: req.user._id, decidedAt: new Date() },
       },
       { returnDocument: "after", runValidators: true, session },
-    );
+    ).select("+familyId");
     if (!decided) return null;
+    if (decided.type) await notifyParent(decided, session);
     await recordAudit({
       actor: req.user,
-      action: "content.report_decided",
-      target: { type: "Content", id: decided.contentId },
+      action: decided.type ? "report.decided" : "content.report_decided",
+      target: decided.type
+        ? { type: "ContentReport", id: decided._id }
+        : { type: "Content", id: decided.contentId },
       meta: { reason: status },
       session,
     });
@@ -140,6 +215,8 @@ export async function decideReport(req, res) {
     if (await ContentReport.exists({ _id: id })) throw new AppError(409, "Already decided");
     throw new AppError(404, "Report not found");
   }
-  const content = await Content.findById(report.contentId).select("title status").lean();
+  const content = report.contentId
+    ? await Content.findById(report.contentId).select("title status").lean()
+    : null;
   res.status(200).json({ status: "success", report: view(report, content) });
 }

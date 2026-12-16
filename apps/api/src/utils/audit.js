@@ -26,6 +26,8 @@ export const AUDIT_ACTIONS = Object.freeze([
   // Someone reported content that is wrong or not suitable, and the team closed the report (SEC-013)
   "content.reported",
   "content.report_decided",
+  "report.submitted",
+  "report.decided",
   "child.data_accessed",
   "child.pin_locked",
   // The child's own login by QR. The child has no account: its events carry the parent's id and the
