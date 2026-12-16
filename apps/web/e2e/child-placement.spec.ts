@@ -160,6 +160,13 @@ test.describe("Placement tests first", () => {
     const calls = await mockFamily(page, { pet: false });
     await enterWorld(page);
     await expect(page).toHaveURL(/\/en\/placement$/, { timeout: 20000 });
+    // The planets ride on the dashed ring: both turn around the same point.
+    const gap = await page.locator(".cw-orbit").evaluate((orbit) => {
+      const ring = orbit.querySelector("circle")!.getBoundingClientRect();
+      const centre = orbit.querySelector(".cw-orbit-spin")!.getBoundingClientRect();
+      return Math.hypot(ring.x + ring.width / 2 - centre.x, ring.y + ring.height / 2 - centre.y);
+    });
+    expect(gap).toBeLessThan(1);
     await page.getByRole("button", { name: "Start", exact: true }).click();
     await takeTest(page);
     // The Arabic test follows, without the Welcome screen again. Today's plan waits for both levels.

@@ -65,7 +65,7 @@
   }
 }
 
-.cw-orbit-ring {
+.cw-welcome-ring {
   position: absolute;
   left: calc(var(--cx) - var(--r));
   top: calc(var(--cy) - var(--r));
@@ -74,7 +74,7 @@
   overflow: visible;
 }
 
-.cw-orbit-ring circle {
+.cw-welcome-ring circle {
   cx: var(--r);
   cy: var(--r);
   r: var(--r);
