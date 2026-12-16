@@ -30,6 +30,21 @@ const SPARKLES = Array.from({ length: 8 }, (_, index) => `${index * 45}deg`);
 /** "XP count (count-up · HOLD steps)": when each fifth of the XP shows, from the timeline. */
 const COUNT_STEPS_MS = [4300, 4400, 4550, 4700, 4800];
 
+/** The bolt of the XP badges, in the text's colour. */
+export function XpBolt({ className }: { className: string }) {
+  return (
+    <svg
+      aria-hidden="true"
+      viewBox="0 0 24 24"
+      className={`fill-current stroke-current ${className}`}
+      strokeWidth="1.5"
+      strokeLinejoin="round"
+    >
+      <path d="M4 14a1 1 0 0 1-.78-1.63l9.9-10.2a.5.5 0 0 1 .86.46l-1.92 6.02A1 1 0 0 0 13 10h7a1 1 0 0 1 .78 1.63l-9.9 10.2a.5.5 0 0 1-.86-.46l1.92-6.02A1 1 0 0 0 11 14z" />
+    </svg>
+  );
+}
+
 /**
  * "XP reward (neon · count-up)": the XP just earned, above the number. Left to right in both
  * directions, as in the Arabic frames. With reduced motion the full number shows at once.
@@ -55,15 +70,7 @@ function XpBadge({ xp }: { xp: number }) {
       dir="ltr"
       className="cw-reveal-xp absolute inset-x-0 bottom-[calc(100%-4.5px)] mx-auto flex h-[41px] w-fit min-w-[82px] items-center justify-center gap-1 rounded-full border-2 border-[#ffc53d] px-3 text-base font-bold text-[#ffc53d] [box-shadow:0_0_8px_#ffc53d,0_0_24px_#ffc53d] [text-shadow:0_0_8px_#ffc53d] tablet:bottom-[calc(100%+20px)] tablet:h-14 tablet:min-w-28 tablet:gap-2 tablet:ps-[18px] tablet:pe-5 tablet:text-xl desktop:bottom-[calc(100%+24px)]"
     >
-      <svg
-        aria-hidden="true"
-        viewBox="0 0 24 24"
-        className="size-5 fill-current stroke-current [filter:drop-shadow(0_0_3px_#ffc53d)_drop-shadow(0_0_7px_#ffc53d)] tablet:size-[26px]"
-        strokeWidth="1.5"
-        strokeLinejoin="round"
-      >
-        <path d="M4 14a1 1 0 0 1-.78-1.63l9.9-10.2a.5.5 0 0 1 .86.46l-1.92 6.02A1 1 0 0 0 13 10h7a1 1 0 0 1 .78 1.63l-9.9 10.2a.5.5 0 0 1-.86-.46l1.92-6.02A1 1 0 0 0 11 14z" />
-      </svg>
+      <XpBolt className="size-5 [filter:drop-shadow(0_0_3px_#ffc53d)_drop-shadow(0_0_7px_#ffc53d)] tablet:size-[26px]" />
       <span aria-hidden="true">{shown}</span>
       <span className="sr-only">{formatTemplate(locale, dict.placement.xp, { xp })}</span>
     </p>

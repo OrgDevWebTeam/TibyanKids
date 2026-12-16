@@ -192,6 +192,12 @@ export const routes: RouteObject[] = [
                 },
                 // FE-01: the Quran session (section 16), from a Quran mission of the day. Bare.
                 { path: "quran", handle: { bare: true }, lazy: () => import("@/pages/quran-page") },
+                // FE-07: the Arabic planet (section 7), from the Space home. Bare.
+                {
+                  path: "arabic",
+                  handle: { bare: true },
+                  lazy: () => import("@/pages/arabic-page"),
+                },
               ]),
 
               // FE-08: the teacher's pages (Figma "Teacher Dashboard"). Private: its frame's loader

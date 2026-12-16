@@ -402,6 +402,46 @@
       "nextPlanet": "Go to the next planet"
     }
   },
+  "arabicPlanet": {
+    "title": "Arabic planet",
+    "plateLetter": "Arabic planet · Letter {letter}",
+    "plateMeaning": "Arabic planet · Word meaning",
+    "letsStart": "Let’s start learning on the Arabic planet!",
+    "leaveTitle": "Do you want to leave the Arabic planet?",
+    "question": "Question",
+    "trace": "Trace the letter {letter} with your finger",
+    "tracePanel": "The letter {letter}, to trace",
+    "traced": "I traced it",
+    "meaning": "What does this word mean?",
+    "correct": "Correct",
+    "wrong": "Not quite, try again",
+    "play": "Play",
+    "pause": "Pause",
+    "repeat": "Play again",
+    "again": "Try again",
+    "emptyTitle": "No lessons here yet",
+    "emptyBody": "New Arabic lessons are on their way.",
+    "say": {
+      "canDoIt": "You can do it!",
+      "wellDone": "Well done, {name}!",
+      "amazing": "Excellent! You’re amazing, {name}!",
+      "tryAgain": "Try again, {name}!"
+    },
+    "girl": {
+      "leaveTitle": "Do you want to leave the Arabic planet?",
+      "leaveBody": "Don’t worry, {name}, I saved your progress. Come back any time!",
+      "stay": "Stay here",
+      "goHome": "Go home",
+      "trace": "Trace the letter {letter} with your finger",
+      "wrong": "Not quite, try again",
+      "say": {
+        "canDoIt": "You can do it!",
+        "wellDone": "Well done, {name}!",
+        "amazing": "Excellent! You’re amazing, {name}!",
+        "tryAgain": "Try again, {name}!"
+      }
+    }
+  },
   "childLesson": {
     "startsIn": {
       "zero": "Your class starts in {count} minutes",

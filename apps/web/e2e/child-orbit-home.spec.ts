@@ -90,8 +90,8 @@ test.describe("Space home, ages 9–11", () => {
     await page.keyboard.press("Escape");
     await expect(open).toBeHidden();
     await expect(quran).toBeFocused();
-    await page.getByRole("button", { name: "Arabic", exact: true }).press("Enter");
-    await expect(page.locator(".cw-orbit-continue")).toContainText("Arabic planet");
+    await page.getByRole("button", { name: "Faith", exact: true }).press("Enter");
+    await expect(page.locator(".cw-orbit-continue")).toContainText("Faith planet");
     await expect(open).toBeHidden();
 
     await quran.press("Enter");
