@@ -451,6 +451,37 @@
     "emptyTitle": "No lessons here yet",
     "emptyBody": "New Faith lessons are on their way."
   },
+  "storyPlanet": {
+    "title": "Story planet",
+    "plate": "Story planet · {title}",
+    "letsWatch": "Let’s watch a story together!",
+    "leaveTitle": "Do you want to leave the Story planet?",
+    "leaveTitleGirl": "Do you want to leave the Story planet?",
+    "emptyTitle": "No stories here yet",
+    "emptyBody": "New stories are on their way.",
+    "progress": "Story progress",
+    "loading": "The story is getting ready",
+    "videoFailed": "We couldn’t open the story. Try again.",
+    "more": "More",
+    "report": {
+      "title": "Report content",
+      "body": "Tell us what didn’t feel right. Our team will check it.",
+      "problem": "What is the problem?",
+      "problemPlaceholder": "Tell us what you saw or heard",
+      "problemHint": "A word, a picture or a sound.",
+      "when": "When did it appear?",
+      "whenValue": "At {time} in the video",
+      "whenHint": "We added where you paused.",
+      "cancel": "Cancel",
+      "submit": "Submit",
+      "close": "Close",
+      "failed": "We couldn’t send that. Try again.",
+      "already": "You already told us about this story. Our team is checking it.",
+      "thanksTitle": "Thank you!",
+      "thanksBody": "We got your report. Our team will check this story soon.",
+      "back": "Back to the story"
+    }
+  },
   "childLesson": {
     "startsIn": {
       "zero": "Your class starts in {count} minutes",

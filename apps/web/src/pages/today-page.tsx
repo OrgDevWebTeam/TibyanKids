@@ -39,7 +39,7 @@ import { openQuran } from "@/features/quran/quran-choice";
 import "@/features/story/child-world.css";
 import { SpaceBackground } from "@/features/story/space-background";
 import { RotatePrompt } from "@/features/story/rotate-prompt";
-import { openStory } from "@/features/story/story-choice";
+import { openStory, openStoryPlanet } from "@/features/story/story-choice";
 import { shouldCelebrate } from "@/features/streak/streak-day";
 import { type PlanRow, planRows } from "@/features/today/plan-rows";
 import { getToday } from "@/features/today/today-api";
@@ -299,6 +299,15 @@ function planetStop(
   // Its own lessons, not the mission's: the card names the planet only.
   if (planet === "arabic" || planet === "faith") {
     return { start: () => go(`/${locale}/${planet}`) };
+  }
+  // No story today: the planet plays the newest one.
+  if (planet === "story") {
+    return {
+      start: () => {
+        openStoryPlanet();
+        go(`/${locale}/story`);
+      },
+    };
   }
   return {
     ...(missions[0] ? { line: line(missions[0]) } : {}),

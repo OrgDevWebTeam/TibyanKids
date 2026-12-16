@@ -200,6 +200,8 @@ export const routes: RouteObject[] = [
                 },
                 // The Faith planet (section 8), from the Space home. Bare.
                 { path: "faith", handle: { bare: true }, lazy: () => import("@/pages/faith-page") },
+                // The Story planet (section 11), from the Space home or a story's mission. Bare.
+                { path: "story", handle: { bare: true }, lazy: () => import("@/pages/story-page") },
                 // The streak celebration (section 10), once a day before the Space home. Bare.
                 {
                   path: "streak",

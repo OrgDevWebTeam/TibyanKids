@@ -15,6 +15,7 @@ import { PlanetBadge } from "@/features/story/planet";
 import { SpaceBackground } from "@/features/story/space-background";
 import { type StoryJourney, getStoryJourney } from "@/features/story/story-api";
 import { chosenStory } from "@/features/story/story-choice";
+import { getVideoStory } from "@/features/story/story-planet-api";
 import { CloseGlyph } from "@/features/story/story-icons";
 import { type Lesson, useJourney } from "@/features/story/use-journey";
 import { useI18n } from "@/i18n/locale-data";
@@ -47,7 +48,13 @@ export async function loader({ params }: LoaderFunctionArgs): Promise<StoryData 
   const storyId = chosenStory();
   if (!storyId) return redirect(`/${params.locale}/today`);
 
-  const journey = await getStoryJourney(session.token, storyId, child.id);
+  const [journey, video] = await Promise.all([
+    getStoryJourney(session.token, storyId, child.id),
+    getVideoStory(session.token, child.id, storyId),
+  ]);
+  // A story with a video is watched on the Story planet (section 11); a manners task keeps its own.
+  const manners = journey.ok && journey.data.mission.domain === "character";
+  if (video.ok && video.data && !manners) return redirect(`/${params.locale}/story`);
   return {
     childId: child.id,
     childName: child.displayName,
