@@ -34,11 +34,13 @@ const DOMAIN_PLANET: Record<string, PlanetName> = {
 };
 
 /**
- * The planet a mission belongs to (its colour in the missions pop-up): an ayah is the Quran's, a
- * lesson its domain's. A lesson with no known domain belongs to no planet.
+ * The planet a mission belongs to (its colour in the missions pop-up): an ayah is the Quran's, the
+ * Arabic day the Arabic planet's, a lesson its domain's. A lesson with no known domain belongs to
+ * no planet.
  */
 export function missionPlanet(row: PlanRow): PlanetName | undefined {
   if (row.kind === "ayah") return "quran";
+  if (row.kind === "arabic") return "arabic";
   return domainPlanet(row.domain);
 }
 

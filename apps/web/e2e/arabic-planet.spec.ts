@@ -93,7 +93,12 @@ type Saved = { path: string; body: { clientAttemptId: string; choice?: string } 
 /** The family's API. "a" is always the right answer, and every new right step gives 5 XP. */
 async function mockFamily(
   page: Page,
-  { questions = true, failOnce = "", level = "letters" as "letters" | "words" | "sentences" } = {},
+  {
+    questions = true,
+    failOnce = "",
+    level = "letters" as "letters" | "words" | "sentences",
+    finished = false,
+  } = {},
 ) {
   const saved: Saved[] = [];
   const played: string[] = [];
@@ -143,7 +148,7 @@ async function mockFamily(
     },
     [`/api/v1/children/${LAYLA}/arabic/today`]:
       level === "words"
-        ? { level, items: [BAYT] }
+        ? { level, items: [{ ...BAYT, finished }] }
         : level === "sentences"
           ? { level, items: [SENTENCE] }
           : { level, items: [questions ? { ...letter, questions: QUESTIONS } : letter] },
@@ -523,5 +528,22 @@ test.describe("Arabic planet, sentences level", () => {
       ["sentences/S-BAYT/attempts", undefined],
       ["sentences/S-BAYT/attempts", undefined],
     ]);
+  });
+});
+
+test.describe("Arabic planet, the day finished", () => {
+  test("says well done and come back tomorrow, with what was learnt today", async ({ page }) => {
+    await mockFamily(page, { level: "words", finished: true });
+    await prepareDevice(page, true);
+    await openSpaceHome(page, "en");
+    await openPlanet(page, "en");
+
+    await expect(
+      page.getByRole("heading", { level: 1, name: "You finished today's Arabic, Layla!" }),
+    ).toBeVisible();
+    await expect(page.getByText("Well done! Come back tomorrow for new ones.")).toBeVisible();
+    await expect(page.getByRole("list", { name: "What you learnt today" })).toHaveText("بَيْت");
+    await page.getByRole("link", { name: "Back to space" }).click();
+    await expect(page).toHaveURL(/\/en\/today$/);
   });
 });

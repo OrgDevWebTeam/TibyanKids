@@ -235,6 +235,12 @@ function missionText(row: PlanRow, locale: Locale, t: TodayDict) {
       subtitle: t.ayahLine.replace("{surah}", surah).replace("{ayah}", String(row.ayah)),
     };
   }
+  if (row.kind === "arabic") {
+    return {
+      title: t.arabicMission,
+      subtitle: plural(locale, row.count, t.arabicDay[row.level]),
+    };
+  }
   return {
     title: row.title,
     subtitle: [
@@ -248,13 +254,15 @@ function missionText(row: PlanRow, locale: Locale, t: TodayDict) {
 
 /**
  * What starts a mission: the Quran session for an ayah of the prototype's surahs (FE-01), the
- * lesson journey for a story. Undefined when the mission has no screen yet.
+ * Arabic planet for its day, the lesson journey for a story. Undefined when the mission has no
+ * screen yet.
  */
 function missionStart(row: PlanRow, locale: Locale, go: (path: string) => void) {
   if (row.kind === "ayah") {
     if (!(row.surah in PROTOTYPE_SURAHS)) return undefined;
     return quranStart(row.surah, locale, go);
   }
+  if (row.kind === "arabic") return () => go(`/${locale}/arabic`);
   if (row.type !== "story") return undefined;
   const contentId = row.contentId;
   return () => {
@@ -401,7 +409,7 @@ function MissionRow({ row }: { row: PlanRow }) {
   const { title, subtitle } = missionText(row, locale, t);
   const start = missionStart(row, locale, (path) => void navigate(path));
   let icon = <SparklesIcon className="size-6" />;
-  if (row.kind === "ayah") icon = <BookOpenIcon className="size-6" />;
+  if (row.kind === "ayah" || row.kind === "arabic") icon = <BookOpenIcon className="size-6" />;
   else if (row.type === "story") icon = <PlayIcon className="size-6" />;
 
   return (

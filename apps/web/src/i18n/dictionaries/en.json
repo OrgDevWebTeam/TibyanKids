@@ -270,6 +270,30 @@
       "other": "{count} tasks — do them any time today"
     },
     "quranMission": "Quran task",
+    "arabicMission": "Arabic task",
+    "arabicDay": {
+      "letters": {
+        "one": "{count} new letter",
+        "two": "{count} new letters",
+        "few": "{count} new letters",
+        "many": "{count} new letters",
+        "other": "{count} new letters"
+      },
+      "words": {
+        "one": "{count} word to read",
+        "two": "{count} words to read",
+        "few": "{count} words to read",
+        "many": "{count} words to read",
+        "other": "{count} words to read"
+      },
+      "sentences": {
+        "one": "{count} sentence to read",
+        "two": "{count} sentences to read",
+        "few": "{count} sentences to read",
+        "many": "{count} sentences to read",
+        "other": "{count} sentences to read"
+      }
+    },
     "reviewMission": "Review task",
     "ayahLine": "{surah} · ayah {ayah}",
     "types": {
@@ -419,6 +443,9 @@
     "hearAgain": "Hear it again",
     "recordWord": "Read it aloud",
     "readSentence": "Read the sentence",
+    "doneTitle": "You finished today's Arabic, {name}!",
+    "doneBody": "Well done! Come back tomorrow for new ones.",
+    "doneList": "What you learnt today",
     "sentencePanel": "Complete and read a sentence",
     "plateSentence": "Arabic planet · Sentences",
     "gap": "the missing word",
@@ -456,7 +483,10 @@
       "meet": "Here is a new letter. Listen to its name, then its sound.",
       "readWord": "Read the word",
       "recordWord": "Read it aloud",
-      "readSentence": "Read the sentence"
+      "readSentence": "Read the sentence",
+      "doneTitle": "You finished today's Arabic, {name}!",
+      "doneBody": "Well done! Come back tomorrow for new ones.",
+      "doneList": "What you learnt today"
     }
   },
   "faithPlanet": {

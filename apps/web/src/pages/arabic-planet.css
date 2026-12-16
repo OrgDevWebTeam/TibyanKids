@@ -564,6 +564,23 @@
   text-align: center;
 }
 
+/* Today's Arabic is finished: what the child learnt, as yellow chips */
+.ap-done-items {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 12px;
+}
+
+.ap-done-items > li {
+  padding: 8px 16px;
+  border-radius: 16px;
+  background: var(--ap-accent, #ffc53d);
+  color: #1a1238;
+  font-size: 1.5rem;
+  font-weight: 700;
+}
+
 .ap-word-controls {
   display: flex;
   justify-content: center;

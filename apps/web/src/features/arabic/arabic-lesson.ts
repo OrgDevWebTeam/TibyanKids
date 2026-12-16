@@ -110,6 +110,26 @@ export function buildLesson(
   };
 }
 
+/**
+ * What the child learnt today, once every item of the day is finished (the letters, the words or
+ * the sentences, as they read): the planet then says "come back tomorrow". Undefined while the day
+ * is under way, or when it brings nothing (every item was finished before).
+ */
+export function finishedToday(
+  today: Pick<ArabicDay, "letters" | "words"> & Partial<Pick<ArabicDay, "sentences">>,
+): string[] | undefined {
+  const items = [
+    ...today.letters.map((item) => ({ finished: item.finished, text: item.letter })),
+    ...today.words.map((item) => ({ finished: item.finished, text: item.word })),
+    ...(today.sentences ?? []).map((item) => ({
+      finished: item.finished,
+      text: item.sentence ?? item.words.map((word) => word ?? "…").join(" "),
+    })),
+  ];
+  if (items.length === 0 || !items.every((item) => item.finished)) return undefined;
+  return items.map((item) => item.text);
+}
+
 /** The letter a step is about, if any. */
 export function stepLetter(step: LessonStep, letters: readonly ArabicLetter[]) {
   if (step.kind === "meet" || step.kind === "trace") return step.letter;

@@ -13,13 +13,14 @@ import {
 import {
   type ArabicLesson,
   buildLesson,
+  finishedToday,
   keepLesson,
   lessonItems,
   savedLesson,
   stepLetter,
 } from "@/features/arabic/arabic-lesson";
 import { type Gender, getChildDetails } from "@/features/children/children-api";
-import { type Pet, chosenPet } from "@/features/pet/pet-choice";
+import { PET_SHIP_ART, type Pet, chosenPet } from "@/features/pet/pet-choice";
 import { voiceVersion } from "@/features/quran/pet-voice";
 import { getNameClip } from "@/features/quran/quran-api";
 import "@/features/story/child-world.css";
@@ -29,6 +30,7 @@ import { useI18n } from "@/i18n/locale-data";
 import { type ApiError } from "@/lib/api/client";
 import { getSession } from "@/lib/session/session-store";
 import { PlanetLesson } from "./lesson/planet-lesson";
+import "@/pages/arabic-planet.css";
 
 // FE-07: the Arabic planet (Figma "Child World · 6–8", section "7· Arabic planet"), in the cockpit of
 // the Manners planet. At the letters level (the child's Arabic level 0-1) the day's three new
@@ -38,7 +40,8 @@ import { PlanetLesson } from "./lesson/planet-lesson";
 // three tries), then its meaning. At the sentences level (4-5) the day's five sentences: the child
 // taps the word that fills the gap, the pet reads the sentence, and the child reads it (the AI
 // sentence check, three tries). The pet speaks (pet-voice.ts, as on the Quran planet), and each
-// step's sound plays once it has. A lesson under way is kept on this device ("Welcome back").
+// step's sound plays once it has. A lesson under way is kept on this device ("Welcome back"). Once
+// the day is finished, the pet says "come back tomorrow" with what the child learnt today.
 
 type ArabicData =
   | {
@@ -50,6 +53,8 @@ type ArabicData =
       /** The pet's welcome with the child's name, in the page's language; null without one. */
       nameClip: Blob | null;
       lesson: ArabicLesson;
+      /** What the child learnt today, once the day is finished. */
+      done?: string[];
     }
   | { error: ApiError };
 
@@ -72,6 +77,7 @@ export async function loader({ params }: LoaderFunctionArgs): Promise<ArabicData
   // Not placed yet: the placement test gives the level first.
   if (today.data.level === null) return redirect(`/${params.locale}/placement`);
   const gender = details.ok ? details.data.gender : undefined;
+  const done = finishedToday(today.data);
   return {
     childId: child.id,
     childName: child.displayName,
@@ -80,6 +86,7 @@ export async function loader({ params }: LoaderFunctionArgs): Promise<ArabicData
     pet: chosenPet(child.id) ?? "cat",
     nameClip,
     lesson: buildLesson(today.data, meanings.data, progress.data, savedLesson(child.id)),
+    ...(done ? { done } : {}),
   };
 }
 
@@ -88,6 +95,15 @@ export function Component() {
   const { dict, locale } = useI18n();
   const t = dict.arabicPlanet;
 
+  if (!("error" in data) && data.done) {
+    return (
+      <div className="child-world" data-theme="dark">
+        <SpaceBackground />
+        <PageTitle title={t.title} />
+        <DoneToday {...data} done={data.done} />
+      </div>
+    );
+  }
   if (!("error" in data) && data.lesson.steps.length > 0) {
     return (
       <div className="child-world" data-theme="dark">
@@ -122,6 +138,33 @@ export function Component() {
 }
 
 type PlanetProps = Exclude<ArabicData, { error: ApiError }>;
+
+/** Today's Arabic is finished: the pet says well done, lists what was learnt, and "see you tomorrow". */
+function DoneToday({
+  childName,
+  girl,
+  pet,
+  done,
+}: Pick<PlanetProps, "childName" | "girl" | "pet"> & { done: string[] }) {
+  const { dict, locale } = useI18n();
+  const t = dict.arabicPlanet;
+  const words = girl ? { ...t, ...t.girl } : t;
+  return (
+    <main className="mx-auto flex min-h-dvh w-full max-w-xl flex-col items-center justify-center gap-6 px-4 py-8 text-center">
+      <img src={PET_SHIP_ART[pet].waving} alt="" width={160} height={160} />
+      <h1 className="text-3xl font-bold">{words.doneTitle.replace("{name}", childName)}</h1>
+      <p className="text-lg">{words.doneBody}</p>
+      <ul lang="ar" dir="rtl" className="ap-done-items" aria-label={t.doneList}>
+        {done.map((text, at) => (
+          <li key={at}>{text}</li>
+        ))}
+      </ul>
+      <Link to={`/${locale}/today`} className={buttonClasses("fun")}>
+        {dict.story.backToSpace}
+      </Link>
+    </main>
+  );
+}
 
 function ArabicPlanet({ lesson, gender, nameClip, ...child }: PlanetProps) {
   const { dict, locale } = useI18n();

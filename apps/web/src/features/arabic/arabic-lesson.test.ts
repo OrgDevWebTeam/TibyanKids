@@ -5,7 +5,7 @@ import {
   type ArabicWord,
   type MeaningItem,
 } from "./arabic-api";
-import { buildLesson, lessonItems, shuffled, stepLetter } from "./arabic-lesson";
+import { buildLesson, finishedToday, lessonItems, shuffled, stepLetter } from "./arabic-lesson";
 import { BRUSH, isTraced, leftAfter } from "./tracing";
 
 const words = (text: string) => ({ ar: text, en: text });
@@ -130,6 +130,27 @@ describe("buildLesson at the sentences level", () => {
     const resumed = { letters: [], words: [], sentences: [sentence("S2"), sentence("S3")] };
     const kept = { items: "S2,S3", step: 1, xp: 5 };
     expect(buildLesson(resumed, MEANINGS, done(0), kept)).toMatchObject({ step: 1, xp: 5 });
+  });
+});
+
+describe("finishedToday", () => {
+  test("lists the day's items once every one is finished, nothing before or for an empty day", () => {
+    expect(finishedToday({ letters: [letter("A", 1, true), letter("B")], words: [] })).toBe(
+      undefined,
+    );
+    expect(finishedToday({ letters: [letter("A", 1, true)], words: [] })).toEqual(["A"]);
+    expect(finishedToday({ letters: [], words: [] })).toBe(undefined);
+    const read = {
+      code: "S1",
+      words: ["a", null],
+      gap: 1,
+      question: { code: "Q", prompt: words("?"), choices: [] },
+      tries: 3,
+      finished: true,
+      sentence: "a b",
+      en: "a b",
+    };
+    expect(finishedToday({ letters: [], words: [], sentences: [read] })).toEqual(["a b"]);
   });
 });
 

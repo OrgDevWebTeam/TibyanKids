@@ -54,3 +54,28 @@ describe("planRows", () => {
     expect(rows).toEqual([]);
   });
 });
+
+describe("the Arabic planet's day", () => {
+  it("is one mission with its level and count, done or not", () => {
+    const rows = planRows(
+      {
+        date: "2026-12-16",
+        timeZone: "Asia/Amman",
+        items: [
+          { kind: "arabic", reasonRule: "arabic_day", level: "words", count: 5, done: false },
+        ],
+      },
+      AYAT,
+    );
+    expect(rows).toEqual([
+      {
+        kind: "arabic",
+        key: "arabic_day:words",
+        rule: "arabic_day",
+        level: "words",
+        count: 5,
+        done: false,
+      },
+    ]);
+  });
+});

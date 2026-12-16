@@ -4,8 +4,23 @@ import { type ApiResult, apiRequest } from "@/lib/api/client";
 // chose it (`reasonRule`), so a parent can always see why it is in the day. 403 until the parent's
 // consent is recorded. Only the fields the screens use.
 
-/** The planner's rules (apps/api/src/planner/planDay.js), in the order it applies them. */
-export type PlanRule = "resume_lesson" | "review_errors" | "continue_quran" | "next_arabic";
+/**
+ * The planner's rules (apps/api/src/planner/planDay.js), in the order it applies them.
+ * "next_arabic" is in plans made before rules version 4 only.
+ */
+export type PlanRule =
+  "resume_lesson" | "review_errors" | "continue_quran" | "arabic_day" | "next_arabic";
+
+/** The Arabic planet's level (its day: three letters, five words or five sentences). */
+export type ArabicDayLevel = "letters" | "words" | "sentences";
+
+/** Today's portion of the Arabic planet: its level and how many items it brings. */
+export type ArabicDayItem = {
+  kind: "arabic";
+  reasonRule: PlanRule;
+  level: ArabicDayLevel;
+  count: number;
+};
 
 /** An ayah to recite: its text is the reference text the API serves (FR-QUR-009). */
 export type AyahItem = {
@@ -29,7 +44,7 @@ export type ContentItem = {
 };
 
 /** `done` is missing until the API has it. */
-export type PlanItem = (AyahItem | ContentItem) & { done?: boolean };
+export type PlanItem = (AyahItem | ContentItem | ArabicDayItem) & { done?: boolean };
 
 export type DailyPlan = {
   /** YYYY-MM-DD, the family's day. */

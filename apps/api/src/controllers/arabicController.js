@@ -434,11 +434,15 @@ async function sentencesToday(child) {
 export async function getArabicToday(req, res) {
   const child = await myActiveChild(req);
   const level = arabicLevelFor(child.arabicLevel);
-  let items = [];
-  if (level === "letters") items = await lettersToday(child);
-  if (level === "words") items = await wordsToday(child);
-  if (level === "sentences") items = await sentencesToday(child);
-  res.status(200).json({ status: "success", level, items });
+  res.status(200).json({ status: "success", level, items: await arabicItemsToday(child, level) });
+}
+
+/** Today's items of the Arabic planet at a level (the planner's mission reads them too). */
+export async function arabicItemsToday(child, level) {
+  if (level === "letters") return lettersToday(child);
+  if (level === "words") return wordsToday(child);
+  if (level === "sentences") return sentencesToday(child);
+  return [];
 }
 
 /**
