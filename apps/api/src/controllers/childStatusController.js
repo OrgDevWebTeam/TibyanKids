@@ -1,3 +1,4 @@
+import { buildChildStatusSummary } from "../summaries/childStatusSummary.js";
 import Competency from "../Models/Competency.js";
 import EvidenceEvent from "../Models/EvidenceEvent.js";
 import Progress from "../Models/Progress.js";
@@ -132,8 +133,17 @@ export async function getChildStatus(req, res) {
     };
   });
 
-  const sufficient = DOMAINS.some((domain) => {
-    const items = recentEvents.filter((event) => event.domain === domain && event.weight > 0);
+  const sufficientDomains = DOMAINS.filter((domain) => {
+    const activeIds = new Set(
+      competencies
+        .filter((competency) => competency.domain === domain)
+        .map((competency) => String(competency._id)),
+    );
+
+    const items = recentEvents.filter(
+      (event) =>
+        event.domain === domain && event.weight > 0 && activeIds.has(String(event.competencyId)),
+    );
 
     const sources = new Map();
 
@@ -159,7 +169,12 @@ export async function getChildStatus(req, res) {
     to,
     activeDays: activeDays.size,
     totalDays: 7,
-    evidenceStatus: sufficient ? "sufficient" : "limited",
+    evidenceStatus: sufficientDomains.length > 0 ? "sufficient" : "limited",
+    summary: buildChildStatusSummary({
+      domains,
+      sufficientDomains,
+      activeDays: activeDays.size,
+    }),
     domains,
   });
 }

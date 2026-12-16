@@ -252,6 +252,90 @@ describe("parent dashboard child status", () => {
 
     assert.equal(subject(res, "faith").percentage, null);
   });
+  it("returns a bilingual summary without recent activity", async () => {
+    const res = await getStatus();
+
+    assert.equal(res.status, 200);
+    assert.match(res.json.summary.en, /No recent learning activity/);
+    assert.ok(res.json.summary.ar.length > 0);
+  });
+
+  it("highlights improvement with sufficient evidence", async () => {
+    const skill = await competency("character");
+
+    await evidence(skill, at(-7));
+    await evidence(skill, at(-4));
+    await evidence(skill, at(-2));
+    await evidence(skill, at(0));
+
+    const res = await getStatus();
+
+    assert.equal(res.status, 200);
+    assert.equal(res.json.evidenceStatus, "sufficient");
+    assert.match(res.json.summary.en, /progress in manners and values/);
+    assert.match(res.json.summary.ar, /الآداب والقيم/);
+  });
+
+  it("does not make growth conclusions from sparse evidence", async () => {
+    const skill = await competency("arabic");
+
+    await evidence(skill, at(0));
+
+    const res = await getStatus();
+
+    assert.equal(res.json.evidenceStatus, "limited");
+    assert.match(res.json.summary.en, /More learning evidence/);
+  });
+
+  it("uses supportive language when reinforcement is needed", async () => {
+    const skill = await competency("arabic");
+
+    for (let i = 7; i <= 11; i++) {
+      await evidence(skill, at(-i));
+    }
+
+    await evidence(skill, at(-4), "not_met");
+    await evidence(skill, at(-2), "not_met");
+    await evidence(skill, at(0), "partly_met");
+
+    const res = await getStatus();
+
+    assert.equal(res.json.evidenceStatus, "sufficient");
+    assert.match(res.json.summary.en, /Gentle practice in Arabic/);
+    assert.match(res.json.summary.ar, /تعزيز التعلم/);
+    assert.doesNotMatch(res.json.summary.en, /\b(weak|lazy|failure|bad|behind)\b/i);
+  });
+
+  it("does not use inactive competencies for summary conclusions", async () => {
+    const skill = await competency("character", false);
+
+    await evidence(skill, at(-4));
+    await evidence(skill, at(-2));
+    await evidence(skill, at(0));
+
+    const res = await getStatus();
+
+    assert.equal(res.json.evidenceStatus, "limited");
+    assert.match(res.json.summary.en, /More learning evidence/);
+  });
+
+  it("does not use evidence from one domain to make conclusions about another", async () => {
+    const character = await competency("character");
+    const arabic = await competency("arabic");
+
+    await evidence(character, at(-7));
+    await evidence(character, at(-4));
+    await evidence(character, at(-2));
+    await evidence(character, at(0));
+
+    await evidence(arabic, at(-7));
+    await evidence(arabic, at(0));
+
+    const res = await getStatus();
+
+    assert.match(res.json.summary.en, /manners and values/);
+    assert.doesNotMatch(res.json.summary.en, /Arabic/);
+  });
 
   it("rejects access from another family", async () => {
     const res = await getStatus(child._id, other.token);
