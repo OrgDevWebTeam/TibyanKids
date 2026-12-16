@@ -110,6 +110,7 @@ async function mockFamily(page: Page) {
             assignmentId: "a00000000000000000000001",
             task: { title: MISSION, domain: done.domain },
           },
+          reward: { xp: 15 },
         },
       });
     }
@@ -211,6 +212,10 @@ test.describe("Manners planet", () => {
     await page.getByRole("button", { name: "I did it!" }).click();
 
     await expect(page.getByRole("heading", { level: 1, name: "Lesson complete!" })).toBeVisible();
+    // The design's reveal: the light trails first, then the XP counts up and the buttons show.
+    await expect(page.locator(".cw-reveal-trail")).toHaveCount(8);
+    await expect(page.getByRole("button", { name: "Go to the next planet" })).toBeHidden();
+    await expect(page.getByText("+15", { exact: true })).toBeVisible({ timeout: 10000 });
     await expect(page.getByText("Excellent!")).toBeVisible();
     await expect(page.getByRole("link", { name: "Back to space" })).toBeVisible();
     await page.getByRole("button", { name: "Go to the next planet" }).click();

@@ -78,7 +78,7 @@ export function MannersPlanet({ childId, childName, pet, journey, lesson }: Mann
   }, [opening, headingRef]);
 
   if (state.screen === "complete") {
-    return <Celebration childId={childId} pet={pet} headingRef={headingRef} />;
+    return <Celebration childId={childId} pet={pet} headingRef={headingRef} xp={state.xp} />;
   }
 
   const name = (text: string) => text.replace("{name}", childName);
@@ -425,8 +425,7 @@ type CelebrationProps = {
 /**
  * "Celebration · Manners coral · reveal motion" (and section 12's "Quran violet"): the planet with
  * its words, "Lesson complete!", and the pet cheering. "Go to the next planet" parks the rocket by
- * the map's next planet. The other planets'
- * "Back to space" is a Ghost button in their frames.
+ * the map's next planet.
  */
 export function Celebration({
   childId,
@@ -440,29 +439,23 @@ export function Celebration({
   const navigate = useNavigate();
   const home = `/${locale}/today`;
   const next = HOME_PLANETS[HOME_PLANETS.indexOf(planet) + 1];
-  // The light trails of the level screen, which these two frames play too.
-  const reveals = planet === "arabic" || planet === "faith";
 
   return (
-    <main className={`mp-celebration is-${planet} ${reveals ? "is-reveal" : ""}`}>
+    <main className={`mp-celebration is-${planet}`}>
       <SpaceBackground />
       <div className="mp-cel-group">
         {xp > 0 && <XpBadge xp={xp} />}
         <div aria-hidden="true" className="mp-cel-planet">
-          {reveals && (
-            <>
-              <RevealTrails className="mp-cel-trails" />
-              <span className="mp-cel-glow" />
-              <span className="mp-cel-flash cw-reveal-flash" />
-              <RevealSparkles className="mp-cel-sparkle" />
-            </>
-          )}
+          <RevealTrails className="mp-cel-trails" />
+          <span className="mp-cel-glow" />
+          <span className="mp-cel-flash cw-reveal-flash" />
+          <RevealSparkles className="mp-cel-sparkle" />
           <span className="mp-cel-origin">
             <PlanetArt
               planet={planet}
               words={dict.placement.welcome.words[planet]}
               rtl={locale === "ar"}
-              glow={reveals ? "transparent" : undefined}
+              glow="transparent"
             />
           </span>
         </div>
@@ -480,7 +473,7 @@ export function Celebration({
             >
               {t.manners.nextPlanet}
             </Button>
-            <Link to={home} className={buttonClasses(planet === "manners" ? "secondary" : "ghost")}>
+            <Link to={home} className={buttonClasses("ghost")}>
               {t.backToSpace}
             </Link>
           </div>

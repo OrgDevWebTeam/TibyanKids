@@ -30,8 +30,8 @@
   stroke-width: 7px;
   stroke-linecap: round;
   stroke-dasharray: 0.0001 2;
-  filter: drop-shadow(0 0 7px var(--cw-reveal-light, #fff))
-    drop-shadow(0 0 21px var(--cw-reveal-halo, #7c5cff));
+  filter: drop-shadow(0 0 7px var(--cw-reveal-dot-near, var(--cw-reveal-light, #fff)))
+    drop-shadow(0 0 21px var(--cw-reveal-dot-far, var(--cw-reveal-halo, #7c5cff)));
   animation:
     cw-reveal-dot 2650ms cubic-bezier(0.45, 0, 0.2, 1) 400ms both,
     cw-reveal-out 350ms linear 2950ms forwards;

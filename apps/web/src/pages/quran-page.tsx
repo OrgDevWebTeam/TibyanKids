@@ -283,7 +283,7 @@ function Session({
             type: "checked",
             decision: checked.data.decision,
             findings: checked.data.findings,
-            session: counted.data,
+            ...counted.data,
           });
         } else if (counted.error.kind === "conflict") {
           // The 10 minutes are over, or the session ended in another tab.
@@ -496,7 +496,7 @@ function Session({
   }
 
   if (state.screen === "ended") {
-    return <Celebration childId={childId} pet={pet} planet="quran" />;
+    return <Celebration childId={childId} pet={pet} planet="quran" xp={state.xp} />;
   }
 
   const warn = secondsLeft > 0 && secondsLeft <= 60;
