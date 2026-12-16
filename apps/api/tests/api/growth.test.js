@@ -51,6 +51,28 @@ describe("growth map endpoint (API-004, FR-GRW-001, FR-GRW-003)", () => {
   });
   after(stopTestApp);
 
+  it("says in words where the child stands, and where the evidence came from", async () => {
+    const quran = async () =>
+      (await read(owner.token)).json.domains.find((item) => item.domain === "quran");
+    const before = await quran();
+    assert.equal(before.summary, null);
+    assert.deepEqual(before.evidenceBySource, { assessment: 0, activity: 0, observation: 0 });
+
+    const second = await createChild(owner.token);
+    await api("/consents", {
+      method: "POST",
+      token: owner.token,
+      body: { childId: second._id, status: "granted", policyVersion: "v1" },
+    });
+    await evidence(q1, { childId: second._id });
+    await evidence(q1, { childId: second._id, sourceType: "observation", weight: 0.3 });
+    const { domains } = (await read(owner.token, second._id)).json;
+    const after = domains.find((item) => item.domain === "quran");
+    assert.deepEqual(after.evidenceBySource, { assessment: 0, activity: 1, observation: 1 });
+    assert.match(after.summary.en, /^1 of 2 skills assessed so far, at level \d of 5\.$/);
+    assert.ok(after.summary.ar);
+  });
+
   it("lists all five domains as not assessed for a child with no evidence", async () => {
     const res = await read(owner.token);
     assert.equal(res.status, 200);

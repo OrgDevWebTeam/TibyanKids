@@ -148,6 +148,7 @@ describe("toPastLesson", () => {
         start: "17:00",
         end: "17:30",
         child: { id: "c1", name: "Layla" },
+        note: null,
       },
     );
   });

@@ -1,0 +1,468 @@
+import { after, before, beforeEach, describe, it } from "node:test";
+import assert from "node:assert/strict";
+import { randomUUID } from "node:crypto";
+import {
+  api,
+  apiUrl,
+  makeStaff,
+  registerParent,
+  startTestApp,
+  stopTestApp,
+} from "../helpers/api.js";
+
+let app;
+let BillingAccount;
+let Payment;
+let Notification;
+let runBilling;
+let PayPalUnclear;
+let outbox;
+
+/** A PayPal of our own: `next` says how the next payments end. Remembers ids, as PayPal does. */
+let paypal;
+let accounts = 0;
+function fakePayPal() {
+  const done = new Map();
+  const fake = {
+    next: [],
+    charges: [],
+    removed: [],
+    startSetup: async ({ returnUrl, cancelUrl }) => {
+      fake.setup = { returnUrl, cancelUrl };
+      return { id: "SETUP", approveUrl: "https://paypal.test/approve" };
+    },
+    finishSetup: async () => {
+      accounts += 1;
+      fake.lastVault = `VAULT-${accounts}`;
+      return { vaultId: fake.lastVault, label: "pa•••@example.com" };
+    },
+    charge: async (payment) => {
+      if (done.has(payment.paymentId)) return done.get(payment.paymentId);
+      fake.charges.push(payment);
+      const outcome = fake.next.shift() ?? "paid";
+      const answer =
+        outcome === "declined"
+          ? { status: "failed", reason: "INSTRUMENT_DECLINED" }
+          : { status: "paid", orderId: "O", captureId: `C-${payment.paymentId}` };
+      done.set(payment.paymentId, answer);
+      // The money was taken, but the answer never arrived
+      if (outcome === "lost") throw new PayPalUnclear("no answer");
+      return answer;
+    },
+    readOrder: async () => ({ status: "paid", orderId: "O", captureId: "C" }),
+    removeMethod: async (vaultId) => void fake.removed.push(vaultId),
+    isFromPayPal: async (headers) => headers["paypal-transmission-sig"] === "good",
+  };
+  return fake;
+}
+
+const ROOT = "/families/me/subscription";
+const PLAN = { key: "family", cycle: "monthly" };
+const DAY = 24 * 60 * 60 * 1000;
+
+const call = (parent, path = "", method = "GET", body) =>
+  api(`${ROOT}${path}`, { method, token: parent.token, body });
+
+async function addAccount(parent) {
+  assert.equal((await call(parent, "/methods", "POST", { language: "en" })).status, 201);
+  const done = await call(parent, "/methods/finish", "POST");
+  assert.equal(done.status, 200);
+  return done.json;
+}
+
+async function change(parent, plan, overrides = {}) {
+  const { json } = await call(parent, "/quote", "POST", { plan });
+  return call(parent, "/change", "POST", {
+    plan,
+    requestId: randomUUID(),
+    expectedTodayCents: json.quote?.todayCents ?? 0,
+    ...overrides,
+  });
+}
+
+async function subscribed(plan = PLAN) {
+  const parent = await registerParent();
+  await addAccount(parent);
+  const res = await change(parent, plan);
+  assert.equal(res.json.payment.status, "paid");
+  return parent;
+}
+
+const view = async (parent) => (await call(parent)).json.subscription;
+const periodEndOf = async (parent) => new Date((await view(parent)).periodEnd);
+const later = (date, days = 0) => new Date(new Date(date).getTime() + days * DAY + 1000);
+const told = (parent, type) => Notification.countDocuments({ userId: parent.userId, type });
+
+/** One of PayPal's messages to us. */
+const message = (event, signature = "good") =>
+  fetch(apiUrl("/webhooks/paypal"), {
+    method: "POST",
+    headers: { "content-type": "application/json", "paypal-transmission-sig": signature },
+    body: JSON.stringify(event),
+  });
+
+before(async () => {
+  await startTestApp();
+  ({ default: app } = await import("../../src/app.js"));
+  ({ default: BillingAccount } = await import("../../src/Models/BillingAccount.js"));
+  ({ default: Payment } = await import("../../src/Models/Payment.js"));
+  ({ default: Notification } = await import("../../src/Models/Notification.js"));
+  ({ runBilling } = await import("../../src/billing/billingJob.js"));
+  ({ PayPalUnclear } = await import("../../src/billing/paypalClient.js"));
+  ({ outbox } = await import("../../src/utils/mailer.js"));
+  await Promise.all([BillingAccount.init(), Payment.init()]);
+});
+after(stopTestApp);
+beforeEach(async () => {
+  // Each test moves the clock: the plans of the tests before must not renew with it
+  await BillingAccount.deleteMany({});
+  await Payment.deleteMany({});
+  paypal = fakePayPal();
+  app.locals.paypalClient = paypal;
+});
+
+describe("the parent's subscription", () => {
+  it("is for parents only, and says when payments are off", async () => {
+    const teacher = await makeStaff("teacher");
+    assert.equal((await api(ROOT, { token: teacher.token })).status, 403);
+    assert.equal((await api(ROOT)).status, 401);
+
+    const parent = await registerParent();
+    app.locals.paypalClient = null;
+    const off = await call(parent);
+    assert.equal(off.json.payments, "off");
+    assert.equal(off.json.subscription, null);
+    const refused = await call(parent, "/methods", "POST", { language: "en" });
+    assert.equal(refused.status, 503);
+    assert.equal(refused.json.error, "payments_off");
+  });
+
+  it("buys a plan, with a receipt", async () => {
+    const parent = await registerParent();
+    assert.equal((await change(parent, PLAN)).json.error, "no_method");
+
+    const account = await addAccount(parent);
+    assert.ok(paypal.setup.returnUrl.endsWith("/en/dashboard/subscription/paypal?result=approved"));
+    assert.equal(account.methods.length, 1);
+    assert.equal(account.methods[0].isDefault, true);
+
+    const { status, json } = await change(parent, PLAN);
+    assert.equal(status, 200);
+    assert.equal(json.subscription.status, "active");
+    assert.equal(json.subscription.nextPaymentCents, 1900);
+    assert.match(json.payment.receiptNumber, /^TK-\d{4}-\d{6}$/);
+    assert.equal(json.payment.paidWith, "PayPal (pa•••@example.com)");
+    assert.equal(paypal.charges[0].amountCents, 1900);
+    // PayPal's keys stay on the server
+    assert.ok(!JSON.stringify(json).includes("VAULT"));
+
+    assert.equal((await call(parent, "/payments")).json.payments.length, 1);
+    const mail = outbox.findLast((item) => item.to === parent.email);
+    assert.ok(mail.email.text.includes(json.payment.receiptNumber));
+    assert.ok(mail.email.text.includes("$19.00"));
+  });
+
+  it("takes the money once for one press, also when the answer is lost", async () => {
+    const parent = await registerParent();
+    await addAccount(parent);
+    const requestId = randomUUID();
+    paypal.next = ["lost"];
+    const first = await change(parent, PLAN, { requestId });
+    assert.equal(first.json.payment.status, "pending");
+    assert.equal(first.json.paymentPending, true);
+    assert.equal(first.json.subscription, null);
+
+    // Another try is refused while nobody knows how the first one ended
+    assert.equal((await change(parent, PLAN)).json.error, "payment_pending");
+
+    const checked = await call(parent, "/check-payment", "POST");
+    assert.equal(checked.json.payment.status, "paid");
+    assert.equal(checked.json.subscription.status, "active");
+    const again = await change(parent, PLAN, { requestId, expectedTodayCents: 1900 });
+    assert.equal(again.json.payment.id, first.json.payment.id);
+    assert.equal(paypal.charges.length, 1);
+  });
+
+  it("never charges two presses at once", async () => {
+    const parent = await registerParent();
+    await addAccount(parent);
+    const all = await Promise.all([1, 2, 3].map(() => change(parent, PLAN)));
+    assert.equal(all.filter((res) => res.json.payment?.status === "paid").length, 1);
+    assert.equal(paypal.charges.length, 1);
+  });
+
+  it("leaves everything as it was when the payment is declined", async () => {
+    const parent = await subscribed();
+    paypal.next = ["declined"];
+    const res = await change(parent, { key: "family_plus", cycle: "monthly" });
+    assert.equal(res.json.payment.status, "failed");
+    assert.equal(res.json.payment.receiptNumber, null);
+    assert.equal(res.json.subscription.plan.key, "family");
+  });
+
+  it("refuses an amount the parent did not see, and a price in the request", async () => {
+    const parent = await registerParent();
+    await addAccount(parent);
+    const other = await change(parent, PLAN, { expectedTodayCents: 100 });
+    assert.equal(other.json.error, "price_changed");
+    const own = await change(parent, { ...PLAN, priceCents: 1 }, { expectedTodayCents: 1 });
+    assert.equal(own.status, 400);
+    assert.equal(paypal.charges.length, 0);
+  });
+
+  it("buys a custom plan", async () => {
+    const parent = await subscribed({
+      key: "custom",
+      cycle: "monthly",
+      tracks: ["quran", "arabic"],
+      children: 2,
+      sessions: 3,
+    });
+    assert.equal(paypal.charges[0].amountCents, 2 * 2 * 400 + 3 * 300);
+    assert.deepEqual((await view(parent)).plan.trackList, ["quran", "arabic"]);
+    assert.equal((await change(parent, { ...PLAN, children: 2 })).status, 400);
+  });
+
+  it("goes up at once, and down when the paid time ends", async () => {
+    const parent = await subscribed();
+    const up = await change(parent, { key: "family_plus", cycle: "monthly" });
+    assert.equal(up.json.subscription.plan.key, "family_plus");
+    assert.equal(paypal.charges[1].amountCents, 1000);
+
+    const starter = { key: "starter", cycle: "monthly" };
+    const down = await change(parent, starter);
+    assert.equal(down.json.payment, null);
+    assert.equal(down.json.subscription.plan.key, "family_plus");
+    assert.equal(down.json.subscription.pendingPlan.key, "starter");
+    assert.equal(down.json.subscription.nextPaymentCents, 900);
+
+    const kept = await call(parent, "/pending-change", "DELETE");
+    assert.equal(kept.json.subscription.pendingPlan, null);
+
+    await change(parent, starter);
+    await runBilling(paypal, later(await periodEndOf(parent)));
+    const renewed = await view(parent);
+    assert.equal(renewed.plan.key, "starter");
+    assert.equal(renewed.pendingPlan, null);
+    assert.equal(paypal.charges.at(-1).amountCents, 900);
+  });
+});
+
+describe("cancelling and pausing", () => {
+  it("stays open until the end of the paid time, then ends without a payment", async () => {
+    const parent = await subscribed();
+    const res = await call(parent, "/cancel", "POST", { reason: "too_expensive", details: "" });
+    assert.equal(res.json.subscription.status, "cancelled");
+    assert.equal(res.json.subscription.nextPaymentAt, null);
+
+    const back = await call(parent, "/resume", "POST");
+    assert.equal(back.json.subscription.status, "active");
+
+    await call(parent, "/cancel", "POST", {});
+    await runBilling(paypal, later(await periodEndOf(parent)));
+    assert.equal(await view(parent), null);
+    assert.equal(paypal.charges.length, 1);
+    assert.equal(await told(parent, "subscription_ended"), 1);
+    assert.equal((await call(parent, "/cancel", "POST", {})).json.error, "no_plan");
+  });
+
+  it("pauses from the end of the paid time, and starts again with a payment", async () => {
+    const parent = await subscribed();
+    const res = await call(parent, "/pause", "POST", { months: 2 });
+    const { pausesAt, resumesAt } = res.json.subscription;
+    assert.equal(res.json.subscription.status, "active");
+
+    await runBilling(paypal, later(pausesAt));
+    const paused = await view(parent);
+    assert.equal(paused.status, "paused");
+    assert.equal(paused.nextPaymentAt, resumesAt);
+    assert.equal(paypal.charges.length, 1);
+    assert.equal((await call(parent, "/resume", "POST")).json.error, "payment_needed");
+
+    await runBilling(paypal, later(resumesAt));
+    const back = await view(parent);
+    assert.equal(back.status, "active");
+    assert.equal(back.periodStart, resumesAt);
+    assert.equal(paypal.charges.length, 2);
+  });
+
+  it("starts again before the pause ends when the parent pays", async () => {
+    const parent = await subscribed();
+    assert.equal((await call(parent, "/pause", "POST", { months: 4 })).status, 400);
+    await call(parent, "/pause", "POST", { months: 1 });
+    await runBilling(paypal, later(await periodEndOf(parent)));
+    const res = await change(parent, PLAN);
+    assert.equal(res.json.payment.kind, "resume");
+    assert.equal(res.json.subscription.status, "active");
+  });
+});
+
+describe("renewing", () => {
+  it("renews once, even when the job runs twice at the same time", async () => {
+    const parent = await subscribed();
+    const end = await periodEndOf(parent);
+    await Promise.all([runBilling(paypal, later(end)), runBilling(paypal, later(end))]);
+    assert.equal(paypal.charges.length, 2);
+    assert.equal((await view(parent)).periodStart, end.toISOString());
+  });
+
+  it("tries a failed payment twice more, three days apart, then ends the plan", async () => {
+    const parent = await subscribed();
+    const end = await periodEndOf(parent);
+    paypal.next = ["declined", "declined", "declined"];
+
+    await runBilling(paypal, later(end));
+    const first = await view(parent);
+    assert.equal(first.status, "past_due");
+    assert.equal(await told(parent, "payment_failed"), 1);
+    // Not again before its day
+    await runBilling(paypal, later(end, 1));
+    assert.equal(paypal.charges.length, 2);
+
+    await runBilling(paypal, later(first.nextAttemptAt));
+    await runBilling(paypal, later((await view(parent)).nextAttemptAt));
+    assert.equal(await view(parent), null);
+    assert.equal(paypal.charges.length, 4);
+  });
+
+  it("pays an unpaid plan at once when the parent adds another account", async () => {
+    const parent = await subscribed();
+    const end = await periodEndOf(parent);
+    paypal.next = ["declined"];
+    await runBilling(paypal, later(end));
+    const { subscription } = await addAccount(parent);
+    assert.equal(subscription.status, "active");
+    assert.equal(paypal.charges.at(-1).vaultId, paypal.lastVault);
+    assert.equal(subscription.periodStart, end.toISOString());
+  });
+
+  it("settles a renewal whose answer was lost, without paying twice", async () => {
+    const parent = await subscribed();
+    const end = await periodEndOf(parent);
+    paypal.next = ["lost"];
+    await runBilling(paypal, later(end));
+    assert.equal((await call(parent)).json.paymentPending, true);
+    await runBilling(paypal, later(end, 0.02));
+    assert.equal((await view(parent)).periodStart, end.toISOString());
+    assert.equal(paypal.charges.length, 2);
+  });
+
+  it("reminds a family before a yearly payment, once", async () => {
+    const parent = await subscribed({ key: "family", cycle: "yearly" });
+    const end = await periodEndOf(parent);
+    await runBilling(paypal, later(end, -10));
+    assert.equal(await told(parent, "renewal_soon"), 0);
+    await runBilling(paypal, later(end, -5));
+    await runBilling(paypal, later(end, -4));
+    assert.equal(await told(parent, "renewal_soon"), 1);
+  });
+});
+
+describe("the saved PayPal accounts", () => {
+  it("keeps the default while the plan renews", async () => {
+    const parent = await subscribed();
+    const firstVault = paypal.lastVault;
+    const [first, second] = (await addAccount(parent)).methods;
+    const refused = await call(parent, `/methods/${first.id}`, "DELETE");
+    assert.equal(refused.json.error, "is_default");
+    await call(parent, `/methods/${second.id}/default`, "PUT");
+    const left = await call(parent, `/methods/${first.id}`, "DELETE");
+    assert.deepEqual(
+      left.json.methods.map(({ id }) => id),
+      [second.id],
+    );
+    assert.deepEqual(paypal.removed, [firstVault]);
+  });
+
+  it("does not reach another family's account", async () => {
+    const parent = await subscribed();
+    const other = await registerParent();
+    const { methods } = (await call(parent)).json;
+    assert.equal((await call(other, `/methods/${methods[0].id}`, "DELETE")).status, 404);
+  });
+
+  it("saves what the receipts say", async () => {
+    const parent = await registerParent();
+    const details = {
+      name: "Sara Test",
+      email: "receipts@example.com",
+      street: "1 Test Street",
+      city: "Amman",
+      country: "jo",
+    };
+    const saved = await call(parent, "/details", "PUT", details);
+    assert.equal(saved.json.details.country, "JO");
+    await addAccount(parent);
+    const bought = await change(parent, PLAN);
+    assert.equal(bought.json.payment.billedTo, "Sara Test");
+    assert.ok(outbox.some((mail) => mail.to === details.email));
+  });
+});
+
+describe("PayPal's messages", () => {
+  it("refuses a message PayPal did not sign", async () => {
+    assert.equal((await message({ event_type: "PAYMENT.CAPTURE.COMPLETED" }, "bad")).status, 403);
+  });
+
+  it("marks a refund, also when the message comes twice", async () => {
+    const parent = await subscribed();
+    const payment = await Payment.findOne({ familyId: parent.familyId });
+    const event = {
+      event_type: "PAYMENT.CAPTURE.REFUNDED",
+      resource: { custom_id: String(payment._id), amount: { value: "19.00" } },
+    };
+    assert.equal((await message(event)).status, 200);
+    assert.equal((await message(event)).status, 200);
+    const [shown] = (await call(parent, "/payments")).json.payments;
+    assert.equal(shown.status, "refunded");
+    assert.equal(shown.refundedCents, 1900);
+  });
+
+  it("settles a payment that was still waiting, once", async () => {
+    const parent = await registerParent();
+    await addAccount(parent);
+    paypal.next = ["lost"];
+    const { json } = await change(parent, PLAN);
+    const event = {
+      event_type: "PAYMENT.CAPTURE.COMPLETED",
+      resource: { id: "C-9", custom_id: json.payment.id },
+    };
+    assert.equal((await message(event)).status, 200);
+    const before = await view(parent);
+    assert.equal(before.status, "active");
+    assert.equal((await message(event)).status, 200);
+    assert.deepEqual(await view(parent), before);
+  });
+
+  it("forgets an account the parent removed at PayPal", async () => {
+    const parent = await subscribed();
+    await message({
+      event_type: "VAULT.PAYMENT-TOKEN.DELETED",
+      resource: { id: paypal.lastVault },
+    });
+    assert.deepEqual((await call(parent)).json.methods, []);
+  });
+});
+
+describe("a family's own data", () => {
+  it("is in the export, without PayPal's keys, and is gone after a deletion", async () => {
+    const parent = await subscribed();
+    const file = (await api("/families/me/export", { token: parent.token })).json;
+    assert.equal(file.payments.length, 1);
+    assert.equal(file.billing.subscription.plan.key, "family");
+    assert.ok(!JSON.stringify(file).includes("VAULT"));
+
+    const gone = await api("/families/me", {
+      method: "DELETE",
+      token: parent.token,
+      body: { password: "Password123!" },
+    });
+    assert.equal(gone.status, 200);
+    assert.deepEqual(paypal.removed, [paypal.lastVault]);
+    assert.equal(await BillingAccount.countDocuments({ familyId: parent.familyId }), 0);
+    const kept = await Payment.findById(file.payments[0]._id).lean();
+    assert.equal(kept.amountCents, 1900);
+    assert.equal(kept.familyId, undefined);
+    assert.equal(kept.paidWith, undefined);
+  });
+});

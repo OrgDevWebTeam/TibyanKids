@@ -1,0 +1,26 @@
+/* Printing while a receipt is open prints the receipt alone, dark on white in both themes. */
+@media print {
+  body:has(dialog.receipt-print[open]) {
+    visibility: hidden;
+  }
+
+  dialog.receipt-print[open] {
+    --tibyan-surface: #ffffff;
+    --tibyan-background: #ffffff;
+    --tibyan-ink: #1a1238;
+    --tibyan-ink-muted: #5e5880;
+
+    visibility: visible;
+    position: absolute;
+    inset: 0;
+    max-height: none;
+    max-width: 100%;
+    margin: 0;
+    border: 0;
+    box-shadow: none;
+  }
+
+  dialog.receipt-print[open] .receipt-buttons {
+    display: none;
+  }
+}

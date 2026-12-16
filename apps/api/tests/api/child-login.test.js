@@ -235,6 +235,7 @@ describe("child login by QR", () => {
       "POST /:id/arabic/letters/:code/complete",
       "POST /:id/arabic/words/:code/attempts",
       "POST /:id/arabic/meanings/:code/answer",
+      "POST /:id/arabic/questions/:code/answer",
       "GET /:id/placement",
       "POST /:id/placement",
       "POST /:id/placement/:assessmentId/answers",

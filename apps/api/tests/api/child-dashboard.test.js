@@ -360,7 +360,7 @@ describe("Child Dashboard", () => {
       status: "completed",
       completedAt: new Date(),
     });
-    const story = await insert({ type: "story" });
+    const story = await insert({ type: "story", material: { format: "video" } });
     const contentId = new mongoose.Types.ObjectId(story);
     await Progress.collection.insertOne({
       ...scope(),

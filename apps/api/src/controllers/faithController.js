@@ -2,6 +2,7 @@ import Content from "../Models/Content.js";
 import Child from "../Models/Child.js";
 import Progress from "../Models/Progress.js";
 import FaithAttempt from "../Models/FaithAttempt.js";
+import { finishedRoots, rootOf as root } from "../content/finishedContent.js";
 import { activeChild } from "../utils/findMyChild.js";
 import AppError from "../utils/AppError.js";
 import { inTransaction } from "../utils/inTransaction.js";
@@ -9,7 +10,6 @@ import { rewardJustNow } from "../rewards/rewardService.js";
 import { faithMaterial } from "../validations/contentMaterialValidation.js";
 
 const mine = (child) => ({ childId: child._id, familyId: child.familyId });
-const root = (item) => String(item.rootId ?? item._id);
 const faithFilter = {
   type: "lesson",
   domain: "faith",
@@ -21,27 +21,24 @@ const published = (child) => ({ status: "published", ageBand: child.ageBand });
 // Keep the code unique across lessons, even when authors reuse local question codes.
 const codeFor = (lesson, q) => lesson._id + "_" + q.code;
 
-// Count a published lineage once, including completion of an older edition.
+// Count a published lineage once, and of the stories only those with a video to watch, including completion of an older edition.
 async function catalog(child, faithOnly = false) {
-  const [items, ids] = await Promise.all([
+  const [items, finished] = await Promise.all([
     Content.find({
       ...published(child),
       $or: faithOnly
         ? [faithFilter]
-        : [faithFilter, { type: "lesson", domain: "character" }, { type: "story" }],
+        : [
+            faithFilter,
+            { type: "lesson", domain: "character" },
+            { type: "story", "material.format": "video" },
+          ],
     })
       .select("rootId type domain material")
       .sort({ level: 1, createdAt: 1, _id: 1 })
       .lean(),
-    Progress.distinct("contentId", { ...mine(child), status: "completed" }),
+    finishedRoots(mine(child)),
   ]);
-  const finished = new Set(
-    (
-      await Content.find({ _id: { $in: ids } })
-        .select("rootId")
-        .lean()
-    ).map(root),
-  );
   const planets = { character: new Map(), story: new Map(), faith: new Map() };
   for (const item of items) {
     const name = item.type === "story" ? "story" : item.domain;

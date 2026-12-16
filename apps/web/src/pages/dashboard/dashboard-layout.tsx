@@ -64,6 +64,7 @@ const FAMILY_PAGES = [
   "/dashboard/parent-profile",
   "/dashboard/privacy",
   "/dashboard/report",
+  "/dashboard/subscription",
 ];
 
 type LayoutData = {
@@ -201,8 +202,8 @@ export function Component() {
     <ParentSidebar kids={sidebarKids} selectedId={child?.id} onSelect={choose} onShowQr={showQr} />
   );
   // A family with no children sees the empty dashboard (J-01) instead of a child's pages. Adding a
-  // child, the parent profile, the privacy policy and a report need no child.
-  const familyPage = FAMILY_PAGES.some((page) => path.endsWith(page));
+  // child, the parent profile, the privacy policy, a report and the plan need no child.
+  const familyPage = FAMILY_PAGES.some((page) => path.includes(page));
   const empty = kids.length === 0 && !familyPage;
   // Each page's own background planets; the empty dashboard has its own (States, section 10).
   const planetPage = data.children.ok && empty ? "empty" : (planetState ?? planetPageFor(pathname));

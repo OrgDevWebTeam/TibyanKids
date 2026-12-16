@@ -16,6 +16,7 @@ import { invalidInput } from "../middlewares/validate.js";
 import { pastLessonsQuerySchema } from "../validations/teacherValidation.js";
 import { addDays, dayOf, startOfDay } from "../summaries/days.js";
 import { historyRange, withJoined } from "../teaching/lessonHistory.js";
+import { sessionNotes } from "../teaching/sessionNotes.js";
 import { pastLessons } from "../teaching/pastLessons.js";
 import { showProfile } from "../teaching/teacherProfile.js";
 import { lessonWindow, topicOf } from "../teaching/lessonRoom.js";
@@ -32,6 +33,7 @@ export const showBooking = (booking) => ({
   minutes: booking.minutes,
   timeZone: booking.timeZone,
   status: booking.status,
+  subject: booking.subject ?? null,
   // What the parent asked for when booking. null: left to the teacher
   topic: booking.topic ?? null,
   // Only whether there is a link: a family gets the link itself from the room route
@@ -241,7 +243,11 @@ export async function listPastLessons(req, res) {
     })),
   );
 
-  const lessons = await withJoined(found);
+  const noteOf = await sessionNotes({ teacherId: req.user._id, kind: "weekly" });
+  const lessons = (await withJoined(found)).map((lesson) => ({
+    ...lesson,
+    note: noteOf({ childId: lesson.child.id, sessionId: lesson.bookingId, date: lesson.date }),
+  }));
 
   // 5. Newest first
   lessons.sort((a, b) => b.startsAt - a.startsAt);

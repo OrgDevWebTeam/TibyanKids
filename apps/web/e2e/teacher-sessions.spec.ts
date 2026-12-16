@@ -24,7 +24,21 @@ const SATURDAY = {
   child: LAYLA,
 };
 
-const past = (bookingId: string, date: string, start: string, end: string, child: object) => ({
+const note = (text: string, reply: string | null) => ({
+  id: `n-${text}`,
+  text,
+  createdAt: "2026-12-02T15:05:00.000Z",
+  reply: reply && { text: reply, createdAt: "2026-12-02T16:02:00.000Z" },
+});
+const past = (
+  bookingId: string,
+  date: string,
+  start: string,
+  end: string,
+  child: object,
+  about: object | null = null,
+) => ({
+  note: about,
   bookingId,
   date,
   start,
@@ -63,6 +77,15 @@ async function mockTeacher(page: Page, pastLessons: object[] = PAST) {
     if (path === "/api/v1/teacher/bookings") return ok({ bookings });
     if (path === "/api/v1/teacher/lessons/past") {
       return ok({ from: "2026-11-05", to: "2026-12-03", lessons: pastLessons });
+    }
+    if (path.endsWith("/lessons/2026-11-28/note") && request.method() === "PUT") {
+      const { text } = request.postDataJSON() as { text: string };
+      pastLessons = pastLessons.map((lesson) =>
+        (lesson as { date: string }).date === "2026-11-28"
+          ? { ...lesson, note: note(text, null) }
+          : lesson,
+      );
+      return ok({ note: note(text, null) });
     }
     if (path === `/api/v1/teacher/bookings/${SATURDAY.id}/cancel` && request.method() === "PATCH") {
       cancels.push(path);
@@ -109,6 +132,42 @@ test.describe("Teacher's past sessions", () => {
 
     await page.getByRole("link", { name: "Upcoming · 1" }).click();
     await page.waitForURL(/\/teacher\/sessions$/);
+  });
+
+  test("sends the note to the parent, and shows a new reply once", async ({ page }) => {
+    await mockTeacher(page, [
+      past(
+        "b00000000000000000000002",
+        "2026-12-02",
+        "17:00",
+        "17:30",
+        LAYLA,
+        note("Great focus today.", "Thank you!"),
+      ),
+      past("b00000000000000000000003", "2026-11-28", "16:00", "16:30", YUSUF),
+    ]);
+    await openPage(page, "Reserved sessions");
+    await page.getByRole("link", { name: "Past" }).click();
+    await expect(page.getByRole("link", { name: /Layla/ })).toContainText("New reply");
+    await expect(page.getByRole("link", { name: /Yusuf/ })).toContainText("No note yet");
+
+    await page.getByRole("link", { name: /Layla/ }).click();
+    const replied = page.getByRole("region", { name: /Notes to .?Layla.?’s parent/ });
+    await expect(replied).toContainText("Great focus today.");
+    await expect(replied).toContainText("Thank you!");
+    await expect(replied.getByText("New", { exact: true })).toBeVisible();
+
+    await page.getByRole("link", { name: "Back to reserved sessions" }).click();
+    await expect(page.getByRole("link", { name: /Layla/ })).toContainText("Note sent");
+
+    await page.getByRole("link", { name: /Yusuf/ }).click();
+    const notes = page.getByRole("region", { name: /Notes to .?Yusuf.?’s parent/ });
+    await expect(notes).toContainText("No notes sent yet");
+    await notes.getByRole("button", { name: "Send note" }).click();
+    await notes.getByRole("textbox", { name: "How did the session go?" }).fill("Reads well now.");
+    await notes.getByRole("button", { name: "Send note" }).click();
+    await expect(notes).toContainText("Reads well now.");
+    await expect(notes.getByRole("textbox")).toHaveCount(0);
   });
 
   test("says so when there is none yet, in Arabic too", async ({ page }) => {

@@ -30,8 +30,7 @@ import {
 import { type Theme } from "@/lib/theme";
 
 // The frame of every dashboard page (Figma "Parent Dashboard", section 0: PD/Top bar and
-// PD/Sidebar, and "tibyan v2"), in the design's sizes. The sidebar's Subscription is
-// drawn as designed but leads nowhere yet: its page waits for the payment decision. The design system has no glass tokens yet, so the glass uses
+// PD/Sidebar, and "tibyan v2"), in the design's sizes. The design system has no glass tokens yet, so the glass uses
 // surface and sheen.
 
 export const FOCUS_RING =
@@ -426,20 +425,12 @@ type SidebarProps = {
 
 /** The family's own pages under the children, with their design icons (secondary, 24px). */
 const PARENT_PAGES = [
-  { key: "sessions", Icon: CalendarIcon },
-  { key: "notifications", Icon: BellIcon },
-  { key: "report", Icon: CircleAlertIcon },
-  { key: "subscription", Icon: CreditCardIcon },
-  { key: "parentProfile", Icon: UserIcon },
+  { key: "sessions", path: "dashboard/sessions", Icon: CalendarIcon },
+  { key: "notifications", path: "dashboard/notifications", Icon: BellIcon },
+  { key: "report", path: "dashboard/report", Icon: CircleAlertIcon },
+  { key: "subscription", path: "dashboard/subscription", Icon: CreditCardIcon },
+  { key: "parentProfile", path: "dashboard/parent-profile", Icon: UserIcon },
 ] as const;
-
-/** The family pages that exist; Subscription waits for the payment decision. */
-const PARENT_PAGE_PATHS: Partial<Record<(typeof PARENT_PAGES)[number]["key"], string>> = {
-  sessions: "dashboard/sessions",
-  notifications: "dashboard/notifications",
-  report: "dashboard/report",
-  parentProfile: "dashboard/parent-profile",
-};
 
 const PARENT_PAGE_ROW = `flex min-h-14 w-full items-center gap-3 rounded-control px-3 py-2 text-start ${FOCUS_RING}`;
 
@@ -447,8 +438,7 @@ const PARENT_PAGE_ROW = `flex min-h-14 w-full items-center gap-3 rounded-control
  * Sessions, Notifications, Report, Subscription and Parent profile (PD/Sidebar items:
  * 56px, radius/md, 8px by 12px, 12px between the icon and Body). The current page is a
  * secondary pill with a 3px primary bar at its start, a bold label and a brand icon (Item ·
- * Sessions, State Current). Subscription is drawn as designed; it does nothing yet and tells
- * assistive tech it is unavailable.
+ * Sessions, State Current).
  */
 function ParentPages() {
   const { dict, locale } = useI18n();
@@ -457,45 +447,31 @@ function ParentPages() {
   return (
     <nav aria-label={t.parentPagesLabel}>
       <ul className="flex flex-col gap-1">
-        {PARENT_PAGES.map(({ key, Icon }) => {
-          const path = PARENT_PAGE_PATHS[key];
-          return (
-            <li key={key}>
-              {path ? (
-                <NavLink
-                  to={`/${locale}/${path}`}
-                  className={({ isActive }) =>
-                    [
-                      PARENT_PAGE_ROW,
-                      "relative",
-                      isActive
-                        ? "bg-secondary leading-5 font-bold text-on-secondary before:absolute before:start-0 before:h-6 before:w-[3px] before:rounded-full before:bg-primary"
-                        : `leading-6 font-medium text-ink ${ROW_STATES}`,
-                    ].join(" ")
-                  }
-                >
-                  {({ isActive }) => (
-                    <>
-                      <Icon
-                        className={`size-6 shrink-0 ${isActive ? "text-primary" : "text-ink-muted"}`}
-                      />
-                      {t.parentPages[key]}
-                    </>
-                  )}
-                </NavLink>
-              ) : (
-                <button
-                  type="button"
-                  aria-disabled="true"
-                  className={`${PARENT_PAGE_ROW} leading-6 font-medium text-ink`}
-                >
-                  <Icon className="size-6 shrink-0 text-ink-muted" />
+        {PARENT_PAGES.map(({ key, path, Icon }) => (
+          <li key={key}>
+            <NavLink
+              to={`/${locale}/${path}`}
+              className={({ isActive }) =>
+                [
+                  PARENT_PAGE_ROW,
+                  "relative",
+                  isActive
+                    ? "bg-secondary leading-5 font-bold text-on-secondary before:absolute before:start-0 before:h-6 before:w-[3px] before:rounded-full before:bg-primary"
+                    : `leading-6 font-medium text-ink ${ROW_STATES}`,
+                ].join(" ")
+              }
+            >
+              {({ isActive }) => (
+                <>
+                  <Icon
+                    className={`size-6 shrink-0 ${isActive ? "text-primary" : "text-ink-muted"}`}
+                  />
                   {t.parentPages[key]}
-                </button>
+                </>
               )}
-            </li>
-          );
-        })}
+            </NavLink>
+          </li>
+        ))}
       </ul>
     </nav>
   );

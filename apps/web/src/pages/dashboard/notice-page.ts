@@ -1,5 +1,8 @@
 import { childPage } from "@/features/dashboard/child-address";
-import { type ParentNotification } from "@/features/notifications/notifications-api";
+import {
+  BILLING_NOTICES,
+  type ParentNotification,
+} from "@/features/notifications/notifications-api";
 import { type Locale } from "@/i18n/config";
 
 /**
@@ -11,6 +14,8 @@ export function noticePage(
   item: ParentNotification,
   kids: { id: string }[],
 ): string | undefined {
+  if (BILLING_NOTICES.some((type) => type === item.type))
+    return `/${locale}/dashboard/subscription`;
   if (!item.childId || !kids.some((kid) => kid.id === item.childId)) return undefined;
   switch (item.type) {
     case "daily_summary":

@@ -16,6 +16,8 @@ import Child from "../../src/Models/Child.js";
 import Family from "../../src/Models/Family.js";
 import GroupEnrollment from "../../src/Models/GroupEnrollment.js";
 import GroupSession from "../../src/Models/GroupSession.js";
+import SessionNote from "../../src/Models/SessionNote.js";
+import TeacherAssignment from "../../src/Models/TeacherAssignment.js";
 import { addDays, dayOf, startOfDay } from "../../src/summaries/days.js";
 import { weekdayOf } from "../../src/planner/planDay.js";
 
@@ -31,11 +33,15 @@ describe("the parent's past sessions (FE-08)", () => {
   const yesterday = () => addDays(dayOf(new Date(), "UTC"), -1);
   const at = (day, hour) => new Date(startOfDay(day, "UTC").getTime() + hour * HOUR);
 
-  before(startTestApp);
+  before(async () => {
+    await startTestApp();
+    await SessionNote.init();
+  });
   after(stopTestApp);
 
   beforeEach(async () => {
-    for (const Model of [Booking, GroupSession, GroupEnrollment]) await Model.deleteMany({});
+    for (const Model of [Booking, GroupSession, GroupEnrollment, SessionNote, TeacherAssignment])
+      await Model.deleteMany({});
     await AuditEvent.collection.deleteMany({});
     teacher = await makeStaff("teacher");
     parent = await registerParent();
@@ -120,6 +126,7 @@ describe("the parent's past sessions (FE-08)", () => {
       title: "Arabic letters",
       subject: "arabic",
       joined: null,
+      note: null,
       teacher: by,
     });
     assert.deepEqual(second, {
@@ -131,6 +138,7 @@ describe("the parent's past sessions (FE-08)", () => {
       title: "Short surahs",
       subject: null,
       joined: { teacher: false, child: false },
+      note: null,
       teacher: by,
     });
     assert.deepEqual(
@@ -238,5 +246,74 @@ describe("the parent's past sessions (FE-08)", () => {
 
     await consent(parent, child, "withdrawn");
     assert.equal((await past()).status, 403);
+  });
+
+  describe("the teacher's note", () => {
+    const write = (path, text, who = teacher) =>
+      api(`/teacher/${path}`, { method: "PUT", token: who.token, body: { text } });
+    const reply = (id, text, who = parent, c = child) =>
+      api(`/children/${c.id}/session-notes/${id}/reply`, {
+        method: "POST",
+        token: who.token,
+        body: { text },
+      });
+    const assign = () =>
+      TeacherAssignment.collection.insertOne({
+        teacherId: oid(teacher.id),
+        childId: oid(child.id),
+        familyId,
+        status: "active",
+      });
+
+    it("is written after a weekly lesson, and the parent replies once", async () => {
+      const bookingId = await weekly();
+      const path = `bookings/${bookingId}/lessons/${yesterday()}/note`;
+      // Only a teacher who still has the child
+      assert.equal((await write(path, "Well read")).status, 404);
+      await assign();
+      assert.equal((await write(path, "Well read")).status, 200);
+      assert.equal((await write(path, "Very well read")).status, 200);
+      const [first, second] = (await past()).json.sessions;
+      assert.equal(first.note.text, "Very well read");
+      assert.equal(first.note.reply, null);
+      assert.equal(second.note, null);
+
+      const stranger = await registerParent();
+      const other = await activeChild(stranger);
+      assert.equal((await reply(first.note.id, "Mine?", stranger, other)).status, 404);
+      const answers = await Promise.all([
+        reply(first.note.id, "Thanks"),
+        reply(first.note.id, "Hi"),
+      ]);
+      assert.deepEqual(answers.map((res) => res.status).sort(), [201, 409]);
+      // Nobody changes what was already answered
+      assert.equal((await write(path, "Changed")).status, 409);
+      const lessons = await api("/teacher/lessons/past", { token: teacher.token });
+      assert.ok(lessons.json.lessons[0].note.reply.text);
+    });
+
+    it("is not for a lesson that did not happen", async () => {
+      const bookingId = await weekly();
+      await assign();
+      const on = (date) => write(`bookings/${bookingId}/lessons/${date}/note`, "Hello");
+      assert.equal((await on(addDays(yesterday(), 7))).status, 409);
+      assert.equal((await on(addDays(yesterday(), -1))).status, 409);
+      assert.equal((await on("soon")).status, 404);
+      assert.equal((await on(yesterday())).status, 200);
+      const other = await makeStaff("teacher");
+      const path = `bookings/${bookingId}/lessons/${yesterday()}/note`;
+      assert.equal((await write(path, "Hello", other)).status, 404);
+    });
+
+    it("is written for one child of a group session", async () => {
+      const groupId = await group();
+      await assign();
+      const path = `group-sessions/${groupId}/children/${child.id}/note`;
+      assert.equal((await write(path, "Joined in")).status, 200);
+      assert.equal((await past()).json.sessions[0].note.text, "Joined in");
+      const coming = await group({ startsAt: new Date(Date.now() + HOUR) });
+      const early = `group-sessions/${coming}/children/${child.id}/note`;
+      assert.equal((await write(early, "Early")).status, 409);
+    });
   });
 });

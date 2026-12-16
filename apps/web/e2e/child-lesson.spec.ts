@@ -112,6 +112,7 @@ async function mockFamily(
             {
               id: BOOKING,
               teacherId: "t1",
+              teacher: { id: "t1", name: teachers ? "Ustadha Mariam" : null },
               childId: LAYLA,
               weekday: 4,
               start: "17:20",
@@ -131,14 +132,6 @@ async function mockFamily(
         : [],
     }),
   };
-  if (teachers) {
-    answers[`/api/v1/children/${LAYLA}/teachers`] = () => ({
-      bookingMinutes: 30,
-      teachers: [
-        { id: "t1", name: "Ustadha Mariam", timeZone: "Asia/Amman", windows: [], taken: [] },
-      ],
-    });
-  }
   await page.route("**/api/v1/**", async (route) => {
     const path = new URL(route.request().url()).pathname;
     if (path.endsWith("/room")) {

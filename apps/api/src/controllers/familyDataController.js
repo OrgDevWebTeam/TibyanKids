@@ -7,6 +7,9 @@ import Notification from "../Models/Notification.js";
 import User from "../Models/User.js";
 import ContentReport from "../Models/ContentReport.js";
 import { CHILD_DATA } from "../privacy/childData.js";
+import BillingAccount from "../Models/BillingAccount.js";
+import Payment from "../Models/Payment.js";
+import { forgetBilling } from "../billing/forgetBilling.js";
 import { recordAudit } from "../utils/audit.js";
 import { inTransaction } from "../utils/inTransaction.js";
 import { deleteChildData, removeChildFiles } from "../privacy/deleteChildData.js";
@@ -45,6 +48,10 @@ export async function exportFamilyData(req, res) {
     .select("contentId reason details reference type subject description problem status createdAt")
     .lean();
 
+  // PayPal's own keys are select: false: they are how we charge, not data about the parent
+  const billing = await BillingAccount.findOne({ familyId: req.family._id }).lean();
+  const payments = await Payment.find({ familyId: req.family._id }).lean();
+
   // Before sending: if this fails, nothing leaves without being written down (SEC-007)
   await recordAudit({
     actor: req.user,
@@ -62,6 +69,8 @@ export async function exportFamilyData(req, res) {
     data,
     notifications,
     contentReports,
+    billing,
+    payments,
   });
 }
 
@@ -81,6 +90,13 @@ export async function deleteFamily(req, res) {
 
   const children = await Child.find({ familyId: req.family._id }).select("_id").lean();
   const childIds = children.map((child) => child._id);
+
+  // Their PayPal account is forgotten first: nobody is charged for an account that is gone
+  if (!(await forgetBilling(req.app.locals.paypalClient, req.family._id))) {
+    return res
+      .status(503)
+      .json({ status: "fail", message: "Could not close the payments, try again" });
+  }
 
   // If this stops halfway, every record is still there and the parent can try again
   for (const childId of childIds) {
@@ -104,6 +120,13 @@ export async function deleteFamily(req, res) {
     await ContentReport.updateMany(
       { familyId: req.family._id },
       { $unset: { familyId: "", problem: "", subject: "", description: "" } },
+      { session },
+    );
+    await BillingAccount.deleteOne({ familyId: req.family._id }, { session });
+    // The payments stay for the accounts, without who paid
+    await Payment.updateMany(
+      { familyId: req.family._id },
+      { $unset: { familyId: "", billedTo: "", paidWith: "" } },
       { session },
     );
     await Family.deleteOne({ _id: req.family._id }, { session });

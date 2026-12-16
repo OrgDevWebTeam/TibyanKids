@@ -21,6 +21,7 @@ const child = (overrides: Partial<ChildDetails>): ChildDetails => ({
   homeLanguage: "ar",
   interests: ["Space", "Animals"],
   learningGoals: [],
+  pet: null,
   hasPin: false,
   status: "active",
   avatarId: null,

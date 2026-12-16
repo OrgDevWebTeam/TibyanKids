@@ -11,7 +11,9 @@ import {
   type PlacementResult,
   type PlacementTrack,
   answerPlacement,
+  givenAnswers,
   listPlacements,
+  savePlacementAnswer,
   startPlacement,
 } from "@/features/placement/placement-api";
 import { LevelReveal } from "@/features/placement/level-reveal";
@@ -21,6 +23,8 @@ import { chosenPet } from "@/features/pet/pet-choice";
 import { ChildLessonDock } from "./child-lesson-bubble";
 import { type ChildPinState } from "./child-pin-page";
 import { PlacementWelcome } from "./placement-welcome";
+import { AudioButton } from "./arabic/audio-button";
+import "./arabic-planet.css";
 import "@/features/story/child-world.css";
 import { SpaceBackground } from "@/features/story/space-background";
 import { formatTemplate } from "@/i18n/format";
@@ -34,9 +38,9 @@ import { clearActiveChild, getSession } from "@/lib/session/session-store";
 // and Desktop. One test per track that is not done yet (Quran, then Arabic), before the child
 // chooses a pet and sees the planets (`placement-needed`). Before the child's first test, the "2.Welcome" screen
 // (`PlacementWelcome`), whose Start opens it. The API never sends the right answers, so a choice is not marked right or wrong: "Check
-// answer" moves to the next question, and the last one sends every answer and shows the level.
-// The questions are the API's (sample questions for now), in the interface language. The listen
-// button and the verse box of the design come with their content.
+// answer" keeps it and moves to the next question, and the last one sends every answer and shows
+// the level. A child who left goes on from the first open question. The questions are the API's, in
+// the interface language; the listen button and the verse box show for a question that has them.
 
 type PlacementData = {
   childId: string;
@@ -120,9 +124,10 @@ function Quiz({ childId, test }: { childId: string; test: OpenPlacement }) {
   const { dict, locale } = useI18n();
   const t = dict.placement;
   const navigate = useNavigate();
-  const [index, setIndex] = useState(0);
-  const [answers, setAnswers] = useState<PlacementAnswer[]>([]);
-  const [choice, setChoice] = useState<string>();
+  // All answered but not sent (the last send failed): the last question, with its answer.
+  const [answers, setAnswers] = useState<PlacementAnswer[]>(() => givenAnswers(test));
+  const [index, setIndex] = useState(() => Math.min(answers.length, test.questions.length - 1));
+  const [choice, setChoice] = useState<string | undefined>(() => answers[index]?.choice);
   const [sending, setSending] = useState(false);
   const [failed, setFailed] = useState(false);
   const [result, setResult] = useState<PlacementResult>();
@@ -142,15 +147,18 @@ function Quiz({ childId, test }: { childId: string; test: OpenPlacement }) {
 
   async function next() {
     if (!choice) return;
-    const given = [...answers.slice(0, index), { code: question.code, choice }];
+    const answer = { code: question.code, choice };
+    const given = [...answers.slice(0, index), answer];
+    const session = getSession();
+    if (session.status !== "signed-in") return;
     setAnswers(given);
     if (index + 1 < total) {
+      // The child does not wait for it: the last question sends every answer again.
+      void savePlacementAnswer(session.token, childId, test, answer);
       setIndex(index + 1);
       setChoice(undefined);
       return;
     }
-    const session = getSession();
-    if (session.status !== "signed-in") return;
     setSending(true);
     setFailed(false);
     const sent = await answerPlacement(session.token, childId, test.id, given);
@@ -225,21 +233,30 @@ function Quiz({ childId, test }: { childId: string; test: OpenPlacement }) {
       <main
         className={`m-auto flex w-full flex-1 flex-col items-center justify-center gap-5 rounded-[28px] px-5 py-4 phone-landscape:flex-row tablet:max-h-[568px] tablet:max-w-[872px] tablet:gap-6 tablet:rounded-[32px] tablet:px-10 tablet:py-7 desktop:max-h-[768px] desktop:max-w-[1182px] desktop:gap-7 desktop:rounded-[40px] desktop:px-14 desktop:py-9 ${GLASS}`}
       >
-        <h1
-          ref={heading}
-          tabIndex={-1}
-          className={`text-center text-lg font-bold text-ink focus:outline-none phone-landscape:min-w-0 phone-landscape:flex-1 phone-landscape:text-start tablet:text-2xl desktop:text-[32px] ${
-            locale === "ar"
-              ? "leading-7 tablet:leading-9 desktop:leading-12"
-              : "leading-6 tablet:leading-8 desktop:leading-10"
-          }`}
-        >
-          {question.prompt[locale]}
-        </h1>
+        {/* Question row: the sound, then the question. */}
+        <div className="flex items-center justify-center gap-3 phone-landscape:min-w-0 phone-landscape:flex-1 phone-landscape:justify-start tablet:gap-4">
+          {question.audioUrl && (
+            <span className="contents [--ap-accent-edge:rgb(0_0_0/0.25)] [--ap-accent:#ff7a59] [--ap-audio:49px] tablet:[--ap-audio:66px] desktop:[--ap-audio:85px]">
+              <AudioButton key={question.code} src={question.audioUrl} />
+            </span>
+          )}
+          <h1
+            ref={heading}
+            tabIndex={-1}
+            className={`min-w-0 text-lg font-bold text-ink focus:outline-none phone-landscape:text-start tablet:text-2xl desktop:text-[32px] ${question.audioUrl ? "" : "text-center"} ${
+              locale === "ar"
+                ? "leading-7 tablet:leading-9 desktop:leading-12"
+                : "leading-6 tablet:leading-8 desktop:leading-10"
+            }`}
+          >
+            {question.prompt[locale]}
+          </h1>
+        </div>
 
         <div
           className={`flex w-full flex-col gap-4 phone-landscape:shrink-0 tablet:gap-6 desktop:gap-8 ${ANSWER_SIDEWAYS[test.track]}`}
         >
+          {question.passage && <Verse text={question.passage[locale]} />}
           <fieldset>
             <legend className="sr-only">{question.prompt[locale]}</legend>
             {test.track === "quran" ? (
@@ -260,6 +277,27 @@ function Quiz({ childId, test }: { childId: string; test: OpenPlacement }) {
         </div>
       </main>
     </div>
+  );
+}
+
+// The design's font for Quran words (Quran/Verse): only Arabic letters are in it.
+const VERSE_FONT = "font-[Amiri_Quran,Amiri,'Noto_Naskh_Arabic',serif]";
+
+/** "Verse": the text to read, on bg/reading in a glass border, centred above the choices. */
+function Verse({ text }: { text: string }) {
+  const arabic = /[\u0600-\u06ff]/.test(text);
+  return (
+    <p
+      dir="auto"
+      lang={arabic ? "ar" : undefined}
+      className={`mx-auto max-w-full rounded-3xl border-[1.71px] border-[rgb(255_255_255/0.16)] bg-[#120c2b] px-4 py-1.5 text-center text-2xl text-[#f3f0ff] tablet:rounded-[34px] tablet:px-7 tablet:py-3 tablet:text-[28px] desktop:py-4 desktop:text-[32px] ${
+        arabic
+          ? `${VERSE_FONT} leading-12 tablet:leading-[63px] desktop:leading-[72px]`
+          : "font-bold"
+      }`}
+    >
+      {text}
+    </p>
   );
 }
 
@@ -328,7 +366,7 @@ function LetterTiles({ question, choice, onSelect }: ChoicesProps) {
  */
 function WordChoices({ question, choice, onSelect }: ChoicesProps) {
   const { locale } = useI18n();
-  const font = locale === "ar" ? "font-[Amiri_Quran,Amiri,'Noto_Naskh_Arabic',serif]" : "";
+  const font = locale === "ar" ? VERSE_FONT : "";
   return (
     <div className="flex justify-center gap-2.5 tablet:gap-4 desktop:gap-5">
       {question.choices.map((option) => {

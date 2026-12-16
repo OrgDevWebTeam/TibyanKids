@@ -1,0 +1,311 @@
+// The parent's Subscription page (docs/contracts/subscription.md). The family always comes from
+// loadFamily, and every change is made while the family's payments are locked (billingLock.js).
+import BillingAccount from "../Models/BillingAccount.js";
+import Payment from "../Models/Payment.js";
+import { withAccount } from "../billing/billingLock.js";
+import {
+  assertNothingPending,
+  confirmPayment,
+  findPending,
+  methodOf,
+  pay,
+} from "../billing/payments.js";
+import { PayPalRefused, PayPalUnclear } from "../billing/paypalClient.js";
+import { catalog, planFrom } from "../billing/plans.js";
+import { isLive, quoteFor } from "../billing/quote.js";
+import { endPlan, renew } from "../billing/renewals.js";
+import { pauseEnd, showAccount, showPayment, showQuote } from "../billing/showBilling.js";
+import { BILLING_LIMITS } from "../Models/BillingAccount.js";
+import config from "../config/env.js";
+import AppError from "../utils/AppError.js";
+import { recordAudit } from "../utils/audit.js";
+
+// PayPal keeps an approval open this long
+const SETUP_MS = 3 * 60 * 60 * 1000;
+const PAYMENTS_SHOWN = 200;
+
+const paypalOf = (req) => {
+  const client = req.app.locals.paypalClient;
+  if (!client) throw new AppError(503, "Payments are not set up yet", "payments_off");
+  return client;
+};
+
+const modeOf = (req) => {
+  if (!req.app.locals.paypalClient) return "off";
+  return config.paypalMode === "live" ? "live" : "test";
+};
+
+const trialDaysFor = (account) => (account?.trialUsedAt ? 0 : config.billingTrialDays);
+
+const audit = (req, action) =>
+  recordAudit({
+    actor: req.user,
+    action,
+    target: { type: "Family", id: req.family._id },
+  });
+
+/** PayPal's problem is not the parent's mistake: a clear answer, and the details in our log. */
+async function atPayPal(work) {
+  try {
+    return await work();
+  } catch (error) {
+    if (!(error instanceof PayPalRefused || error instanceof PayPalUnclear)) throw error;
+    console.error("PayPal:", error.message);
+    throw new AppError(502, "PayPal is not available, try again", "paypal_unavailable");
+  }
+}
+
+async function answer(req, res, extra = {}) {
+  const familyId = req.family._id;
+  const account = await BillingAccount.findOne({ familyId });
+  const pending = await findPending(familyId);
+  res.json({
+    status: "success",
+    ...showAccount(account, {
+      pending,
+      payments: modeOf(req),
+      trialDays: config.billingTrialDays,
+    }),
+    ...extra,
+  });
+}
+
+export const getSubscription = (req, res) => answer(req, res);
+
+export function getPlans(_req, res) {
+  res.json({ status: "success", ...catalog() });
+}
+
+export async function getPayments(req, res) {
+  const payments = await Payment.find({ familyId: req.family._id, status: { $ne: "pending" } })
+    .sort({ createdAt: -1 })
+    .limit(PAYMENTS_SHOWN);
+  res.json({ status: "success", payments: payments.map(showPayment) });
+}
+
+export async function getQuote(req, res) {
+  const account = await BillingAccount.findOne({ familyId: req.family._id });
+  const plan = planFrom(req.body.plan);
+  const quote = quoteFor(account?.subscription, plan, {
+    now: new Date(),
+    trialDays: trialDaysFor(account),
+  });
+  res.json({ status: "success", quote: showQuote(quote) });
+}
+
+/**
+ * POST …/change: buys a plan, changes it, pays one that is due, or starts again after a pause. The
+ * answer says how the payment ended: `paid`, `failed`, `pending` (PayPal has not said yet), or null
+ * when nothing is paid today.
+ */
+export async function changePlan(req, res) {
+  const client = paypalOf(req);
+  const { requestId, expectedTodayCents } = req.body;
+  const plan = planFrom(req.body.plan);
+
+  const payment = await withAccount(req.family._id, async (account) => {
+    const now = new Date();
+    // The same press again, after a lost answer: how it ended, not a second payment
+    const before = await Payment.findOne({ familyId: req.family._id, requestKey: requestId });
+    if (before) return before;
+    await assertNothingPending(req.family._id);
+
+    const quote = quoteFor(account.subscription, plan, { now, trialDays: trialDaysFor(account) });
+    if (quote.todayCents !== expectedTodayCents) {
+      throw new AppError(409, "The amount has changed, please check it again", "price_changed");
+    }
+    if (!methodOf(account)) throw new AppError(409, "Add a PayPal account first", "no_method");
+
+    await audit(req, "billing.plan_changed");
+    if (quote.kind === "scheduled") {
+      account.subscription.pendingPlan = plan;
+      return null;
+    }
+    if (quote.todayCents === 0) {
+      account.subscription = quote.change;
+      account.trialUsedAt ??= now;
+      return null;
+    }
+    const paid = await pay(client, account, { quote, requestKey: requestId, now });
+    // A family that paid has started: a trial later would be a second start
+    if (paid.status === "paid") account.trialUsedAt ??= now;
+    return paid;
+  });
+  await answer(req, res, { payment: payment && showPayment(payment) });
+}
+
+/** A change of the plan the family has now. `work` may return extra fields for the answer. */
+const changing = (action, work) => async (req, res) => {
+  await withAccount(req.family._id, async (account) => {
+    if (!isLive(account.subscription)) throw new AppError(409, "There is no plan", "no_plan");
+    await assertNothingPending(req.family._id);
+    await work(account, req);
+    await audit(req, action);
+  });
+  await answer(req, res);
+};
+
+/** DELETE …/pending-change: stays on the plan instead of moving to the smaller one. */
+export const keepPlan = changing("billing.plan_changed", (account) => {
+  account.subscription.pendingPlan = null;
+});
+
+/** POST …/cancel: the plan stays open until the end of the paid time, and is not paid again. */
+export const cancelPlan = changing("billing.cancelled", async (account, req) => {
+  const { subscription } = account;
+  if (subscription.cancelledAt) return;
+  const now = new Date();
+  subscription.cancelledAt = now;
+  subscription.cancelReason = req.body.reason ?? null;
+  subscription.cancelDetails = req.body.details ?? "";
+  subscription.pendingPlan = null;
+  // Nothing is paid for the time now, so there is nothing left to keep open
+  if (subscription.status === "past_due" || subscription.status === "paused") {
+    await endPlan(account, now, { tell: false });
+    return;
+  }
+  subscription.resumesAt = null;
+});
+
+/** POST …/pause: no payments and no lessons from the end of the paid time, for 1 to 3 months. */
+export const pausePlan = changing("billing.paused", (account, req) => {
+  const { subscription } = account;
+  if (subscription.status !== "active" || subscription.cancelledAt) {
+    throw new AppError(409, "Only an active plan can be paused", "not_active");
+  }
+  subscription.resumesAt = pauseEnd(subscription, req.body.months);
+  subscription.pendingPlan = null;
+});
+
+/** POST …/resume: takes back a cancellation or a pause that has not started. Nothing is paid. */
+export const resumePlan = changing("billing.resumed", (account) => {
+  const { subscription } = account;
+  if (subscription.status === "paused") {
+    throw new AppError(409, "Starting again now needs a payment", "payment_needed");
+  }
+  subscription.cancelledAt = null;
+  subscription.cancelReason = null;
+  subscription.cancelDetails = "";
+  subscription.resumesAt = null;
+});
+
+/** POST …/methods: starts saving a PayPal account. The parent goes to `approveUrl` and comes back. */
+export async function startMethod(req, res) {
+  const client = paypalOf(req);
+  const { language } = req.body;
+  const back = (result) => {
+    const url = new URL(`/${language}/dashboard/subscription/paypal`, config.clientOrigin);
+    url.searchParams.set("result", result);
+    return url.href;
+  };
+  const approveUrl = await withAccount(req.family._id, async (account) => {
+    if (account.methods.length >= BILLING_LIMITS.methods) {
+      throw new AppError(409, "Remove an account before adding another", "too_many_methods");
+    }
+    const setup = await atPayPal(() =>
+      client.startSetup({ returnUrl: back("approved"), cancelUrl: back("cancelled"), language }),
+    );
+    account.setup = { id: setup.id, startedAt: new Date() };
+    return setup.approveUrl;
+  });
+  res.status(201).json({ status: "success", approveUrl });
+}
+
+/**
+ * POST …/methods/finish: the parent is back from PayPal. Nothing is taken from the address they came
+ * back with: the approval that counts is the one this family started.
+ */
+export async function finishMethod(req, res) {
+  const client = paypalOf(req);
+  await withAccount(req.family._id, async (account) => {
+    const { setup } = account;
+    if (!setup || Date.now() - setup.startedAt > SETUP_MS) {
+      throw new AppError(409, "Start adding the account again", "setup_expired");
+    }
+    let saved;
+    try {
+      saved = await client.finishSetup(setup.id);
+    } catch (error) {
+      // 4xx: the parent did not approve it
+      if (error instanceof PayPalRefused && error.status < 500) {
+        throw new AppError(409, "PayPal did not approve the account", "not_approved");
+      }
+      await atPayPal(() => Promise.reject(error));
+    }
+    account.setup = null;
+    // The same account again keeps its place
+    if (!account.methods.some((method) => method.vaultId === saved.vaultId)) {
+      account.methods.push({ ...saved, addedAt: new Date() });
+    }
+    const method = account.methods.find((item) => item.vaultId === saved.vaultId);
+    // The only account, or the one added because the last payment failed
+    const first = !methodOf(account);
+    if (first || account.subscription?.status === "past_due") account.defaultMethodId = method._id;
+    await account.save();
+    await audit(req, "billing.method_added");
+    await payWhatIsDue(client, account);
+  });
+  await answer(req, res);
+}
+
+/** With a new way to pay, an unpaid plan is tried at once, not in three days. */
+async function payWhatIsDue(client, account) {
+  if (account.subscription?.status !== "past_due") return;
+  if (await findPending(account.familyId)) return;
+  await renew(client, account, new Date());
+}
+
+const methodFrom = (account, id) => {
+  const method = methodOf(account, id);
+  if (!method) throw new AppError(404, "Payment method not found");
+  return method;
+};
+
+export async function makeDefault(req, res) {
+  const client = paypalOf(req);
+  await withAccount(req.family._id, async (account) => {
+    const method = methodFrom(account, req.params.methodId);
+    if (method._id.equals(account.defaultMethodId)) return;
+    account.defaultMethodId = method._id;
+    await account.save();
+    await payWhatIsDue(client, account);
+  });
+  await answer(req, res);
+}
+
+export async function removeMethod(req, res) {
+  const client = paypalOf(req);
+  await withAccount(req.family._id, async (account) => {
+    const method = methodFrom(account, req.params.methodId);
+    await assertNothingPending(req.family._id);
+    const isDefault = method._id.equals(account.defaultMethodId);
+    // A plan that renews needs a way to pay. Without one, the only account can go too.
+    const renews = isLive(account.subscription) && !account.subscription.cancelledAt;
+    if (isDefault && (renews || account.methods.length > 1)) {
+      throw new AppError(409, "Make another account the default first", "is_default");
+    }
+    await atPayPal(() => client.removeMethod(method.vaultId));
+    account.methods.pull(method._id);
+    if (isDefault) account.defaultMethodId = null;
+    await account.save();
+    await audit(req, "billing.method_removed");
+  });
+  await answer(req, res);
+}
+
+export async function saveDetails(req, res) {
+  await withAccount(req.family._id, (account) => {
+    account.details = req.body;
+  });
+  await answer(req, res);
+}
+
+/** POST …/check-payment: asks PayPal again about a payment with no answer yet. */
+export async function checkPayment(req, res) {
+  const client = paypalOf(req);
+  const payment = await withAccount(req.family._id, async (account) => {
+    const pending = await findPending(req.family._id);
+    return pending && confirmPayment(client, account, pending);
+  });
+  await answer(req, res, { payment: payment && showPayment(payment) });
+}
