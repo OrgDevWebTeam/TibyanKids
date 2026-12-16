@@ -3,6 +3,7 @@
 // estimate, and the screen says "about".
 import ArabicAttempt from "../Models/ArabicAttempt.js";
 import Assessment from "../Models/Assessment.js";
+import Competency from "../Models/Competency.js";
 import Content from "../Models/Content.js";
 import ParentObservation from "../Models/ParentObservation.js";
 import Progress from "../Models/Progress.js";
@@ -82,10 +83,18 @@ export async function getLearningTime({ childId, familyId, from, timeZone }) {
 }
 
 /** The length and subject of these contents, as a Map by id. */
-export async function contentDetails(ids) {
+export async function contentDetails(ids, { includeCompetencies = false } = {}) {
   if (ids.length === 0) return new Map();
-  const contents = await Content.find({ _id: { $in: ids } })
-    .select("estimatedMinutes domain")
-    .lean();
+  const query = Content.find({ _id: { $in: ids } }).select("estimatedMinutes domain");
+  if (includeCompetencies) {
+    // Populate all recommendations together, without loading skills for learning-time calculations.
+    query.select("competencies").populate({
+      path: "competencies",
+      model: Competency,
+      match: { active: true },
+      select: "code name",
+    });
+  }
+  const contents = await query.lean();
   return new Map(contents.map((content) => [String(content._id), content]));
 }

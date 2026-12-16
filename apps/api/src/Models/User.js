@@ -16,6 +16,9 @@ const userSchema = new mongoose.Schema(
 
     passwordHash: { type: String, required: true, select: false },
 
+    // The Google account that signs in to this one (its "sub", which never changes). Unset = none.
+    googleId: { type: String, unique: true, sparse: true, select: false },
+
     role: { type: String, enum: ROLES, default: "parent", required: true },
 
     status: { type: String, enum: ["active", "suspended"], default: "active" },
@@ -74,6 +77,7 @@ const userSchema = new mongoose.Schema(
     toJSON: {
       transform: (_doc, ret) => {
         delete ret.passwordHash;
+        delete ret.googleId;
         delete ret.verificationCodeHash;
         delete ret.verificationCodeExpiresAt;
         delete ret.verificationAttempts;

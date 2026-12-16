@@ -26,7 +26,12 @@ export type Teacher = {
 };
 
 /** A child's teachers, and how long every lesson lasts. */
-export type ChildTeachers = { bookingMinutes: number; teachers: Teacher[] };
+export type ChildTeachers = {
+  bookingMinutes: number;
+  teachers: Teacher[];
+  /** The time zone the family's instants are shown in. */
+  familyTimeZone?: string;
+};
 
 /** The next lesson of a weekly lesson. `startsAt` and `endsAt` are instants. */
 export type NextLesson = { date: string; startsAt: string; endsAt: string; topic: string | null };
@@ -107,16 +112,18 @@ export async function listTeachers(
   token: string,
   childId: string,
 ): Promise<ApiResult<ChildTeachers>> {
-  const result = await apiRequest<{ bookingMinutes: number; teachers: ApiTeacher[] }>(
-    `${childPath(childId)}/teachers`,
-    { token },
-  );
+  const result = await apiRequest<{
+    bookingMinutes: number;
+    teachers: ApiTeacher[];
+    familyTimeZone?: string;
+  }>(`${childPath(childId)}/teachers`, { token });
   return result.ok
     ? {
         ok: true,
         data: {
           bookingMinutes: result.data.bookingMinutes,
           teachers: result.data.teachers.map(toTeacher),
+          ...(result.data.familyTimeZone ? { familyTimeZone: result.data.familyTimeZone } : {}),
         },
       }
     : result;
@@ -174,19 +181,95 @@ export async function cancelLesson(
 }
 
 /**
+ * One weekly lesson that is on, from the child's list, and the family's time zone to show its
+ * instants in; "not-found" when it has ended.
+ */
+export async function readLesson(
+  token: string,
+  childId: string,
+  bookingId: string,
+): Promise<ApiResult<{ booking: Booking; familyTimeZone: string }>> {
+  const result = await apiRequest<{ bookings: Booking[]; familyTimeZone?: string }>(
+    `${childPath(childId)}/bookings`,
+    { token },
+  );
+  if (!result.ok) return result;
+  const found = result.data.bookings.find((booking) => booking.id === bookingId);
+  if (!found) return { ok: false, error: { kind: "not-found" } };
+  const booking = toBooking(found);
+  return {
+    ok: true,
+    data: { booking, familyTimeZone: result.data.familyTimeZone ?? booking.timeZone },
+  };
+}
+
+/** One session a child already had: a weekly lesson, or a group session with its subject. */
+export type PastSession = {
+  id: string;
+  kind: "weekly" | "group";
+  childId: string;
+  startsAt: string;
+  endsAt: string;
+  title: string | null;
+  subject: "quran" | "arabic" | null;
+  teacherName?: string;
+};
+
+type ApiPastSession = Pick<PastSession, "kind" | "startsAt" | "endsAt" | "title" | "subject"> & {
+  bookingId?: string;
+  groupSessionId?: string;
+  teacher: { name: string | null };
+};
+
+/**
+ * The sessions a child had in the last 28 days, newest first, and the family's time zone to show
+ * them in (GET /api/v1/children/:id/sessions/past). The teacher's note, the recording and the
+ * parent's reply of the design have no API yet.
+ */
+export async function listPastSessions(
+  token: string,
+  childId: string,
+): Promise<ApiResult<{ sessions: PastSession[]; familyTimeZone: string }>> {
+  const result = await apiRequest<{ familyTimeZone: string; sessions: ApiPastSession[] }>(
+    `${childPath(childId)}/sessions/past`,
+    { token },
+  );
+  if (!result.ok) return result;
+  return {
+    ok: true,
+    data: {
+      familyTimeZone: result.data.familyTimeZone,
+      sessions: result.data.sessions.map(
+        ({ kind, startsAt, endsAt, title, subject, teacher, ...ids }) => ({
+          id: `${ids.bookingId ?? ids.groupSessionId ?? ""}-${startsAt}`,
+          kind,
+          childId,
+          startsAt,
+          endsAt,
+          title: text(title),
+          subject,
+          ...(teacher.name ? { teacherName: teacher.name } : {}),
+        }),
+      ),
+    },
+  };
+}
+
+/**
  * The lesson's Google Meet room (POST /api/v1/children/:id/bookings/:bookingId/room), for Join. The
  * API answers 409 `room_closed` before the 15 minutes and `no_link` while the teacher has saved
  * none, and writes the join down. A link that is not a Google Meet one is refused here as well.
  */
-export async function openRoom(
+export const openRoom = (
   token: string,
   childId: string,
   bookingId: string,
-): Promise<ApiResult<Room>> {
-  const result = await apiRequest<{ room: Room }>(
-    `${childPath(childId)}/bookings/${encodeURIComponent(bookingId)}/room`,
-    { method: "POST", token },
-  );
+): Promise<ApiResult<Room>> =>
+  openRoomAt(token, `${childPath(childId)}/bookings/${encodeURIComponent(bookingId)}/room`);
+
+/** Asks one of the API's room routes for its link. */
+export async function openRoomAt(token: string, path: string): Promise<ApiResult<Room>> {
+  const result = await apiRequest<{ room: Room }>(path, { method: "POST", token });
   if (!result.ok) return result;
   const { url, opensAt, startsAt, closesAt } = result.data.room;
   if (!MEET_LINK.test(url)) return { ok: false, error: { kind: "server" } };

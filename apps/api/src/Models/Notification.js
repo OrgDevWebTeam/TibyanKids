@@ -4,6 +4,7 @@ export const NOTIFICATION_TYPES = [
   "daily_summary",
   "quran_session_incomplete",
   "weekly_insight",
+  "report_resolved",
   "lesson_cancelled",
   "lesson_starting",
   // For the teacher (src/teaching/teacherNotices.js)

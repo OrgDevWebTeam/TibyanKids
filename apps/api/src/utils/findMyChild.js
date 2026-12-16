@@ -1,5 +1,15 @@
+import ConsentRecord from "../Models/ConsentRecord.js";
+import AppError from "./AppError.js";
 import Child from "../Models/Child.js";
 import { auditIfOtherFamily } from "./auditCrossFamily.js";
+
+export async function activeChild(req) {
+  const child = await findMyChild(req);
+  if (!child) throw new AppError(404, "Child not found");
+  if (child.status !== "active" || !(await ConsentRecord.hasActiveConsent(child._id)))
+    throw new AppError(403, "Active consent is required");
+  return child;
+}
 
 // The child in the URL (:id) if it belongs to the parent's family and is not archived.
 // The same "not found" for a missing child and another family's child.

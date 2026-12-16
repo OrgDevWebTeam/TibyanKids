@@ -110,6 +110,7 @@ async function mockFamily(page: Page) {
             assignmentId: "a00000000000000000000001",
             task: { title: MISSION, domain: done.domain },
           },
+          reward: { xp: 15 },
         },
       });
     }
@@ -175,9 +176,9 @@ test.describe("Manners planet", () => {
     await openSpaceHome(page, "en");
     await openStory(page, "en", "Kindness");
 
-    await expect(page.getByText("Manners planet · Kindness")).toBeVisible();
+    await expect(page.getByText("Character planet · Kindness")).toBeVisible();
     await expect(page.getByRole("heading", { level: 1, name: "Hi Layla!" })).toBeVisible();
-    await expect(page.getByText("Let’s start learning on the Manners planet!")).toBeVisible();
+    await expect(page.getByText("Let’s start learning on the Character planet!")).toBeVisible();
     await expect(page.getByText("Story, coming up")).toBeAttached();
     // The pet says hi in the middle of the screen.
     const pet = await page.locator(".mp-cockpit > .mp-pet").boundingBox();
@@ -211,6 +212,10 @@ test.describe("Manners planet", () => {
     await page.getByRole("button", { name: "I did it!" }).click();
 
     await expect(page.getByRole("heading", { level: 1, name: "Lesson complete!" })).toBeVisible();
+    // The design's reveal: the light trails first, then the XP counts up and the buttons show.
+    await expect(page.locator(".cw-reveal-trail")).toHaveCount(8);
+    await expect(page.getByRole("button", { name: "Go to the next planet" })).toBeHidden();
+    await expect(page.getByText("+15", { exact: true })).toBeVisible({ timeout: 10000 });
     await expect(page.getByText("Excellent!")).toBeVisible();
     await expect(page.getByRole("link", { name: "Back to space" })).toBeVisible();
     await page.getByRole("button", { name: "Go to the next planet" }).click();
@@ -230,7 +235,7 @@ test.describe("Manners planet", () => {
     await expect(page.getByRole("heading", { level: 1, name: PROMPT })).toBeVisible();
 
     await page.getByRole("button", { name: "Home" }).click();
-    const leave = page.getByRole("dialog", { name: "Do you want to leave the Manners planet?" });
+    const leave = page.getByRole("dialog", { name: "Do you want to leave the Character planet?" });
     await expect(leave).toBeVisible();
     await expect(
       leave.getByText("Don’t worry, Layla, I saved your progress. Come back any time!"),

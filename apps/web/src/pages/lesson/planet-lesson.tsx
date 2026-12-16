@@ -1,0 +1,355 @@
+import { AlertBanner, Button } from "@tibyan/ui";
+import { type ReactNode, useEffect, useId, useRef, useState } from "react";
+import { type StepResult } from "@/features/arabic/arabic-api";
+import { type LessonStep } from "@/features/arabic/arabic-lesson";
+import { TraceLetter } from "@/features/arabic/trace-letter";
+import { PET_SHIP_ART, type Pet } from "@/features/pet/pet-choice";
+import { localDay, takeDailyGreeting } from "@/features/story/manners-planet-state";
+import { SpaceBackground } from "@/features/story/space-background";
+import { HouseGlyph } from "@/features/story/story-icons";
+import { formatNumber } from "@/i18n/format";
+import { useI18n } from "@/i18n/locale-data";
+import { type ApiResult } from "@/lib/api/client";
+import { getSession } from "@/lib/session/session-store";
+import { type AnswerMark, AnswerTiles } from "@/pages/arabic/answer-tiles";
+import { AudioButton } from "@/pages/arabic/audio-button";
+import { ChildLessonBubble, ChildLessonStatus } from "@/pages/child-lesson-bubble";
+import { useChildLesson } from "@/pages/use-child-lesson";
+import { Celebration, LeaveDialog, MissionProgress, ResumeCard } from "./manners-planet";
+import "@/pages/arabic-planet.css";
+
+/** The pet says hi for 3s, docks in the console (700ms), and the step opens 0.8s after that. */
+const DOCK_MS = 3000;
+const OPEN_MS = 3800;
+/** "Selected (0.6 s)", from the design's note. */
+const SELECTED_MS = 600;
+/** How long the pet praises before the next step. */
+const PRAISE_MS = 1400;
+
+const wait = (ms: number) => new Promise<void>((resolve) => setTimeout(resolve, ms));
+
+type PlanetLessonProps = {
+  planet: "arabic" | "faith";
+  childId: string;
+  childName: string;
+  girl: boolean;
+  pet: Pet;
+  /** The steps, and where to open: the step (from 0) and the XP it gave so far. */
+  lesson: { steps: readonly LessonStep[]; step: number; xp: number };
+  /** The planet's picture on its name plate. */
+  art: string;
+  /** The plate's words for a step ("Faith planet · Wudu’"). */
+  plate: (step: LessonStep) => string;
+  /** What the pet says first, and what "Home" asks, in the planet's own words. */
+  words: { letsStart: string; leaveTitle: string };
+  /** Sends a step to the API: the chosen answer, or none for a traced letter. */
+  send: (
+    step: LessonStep,
+    choice: string | undefined,
+    token: string,
+    attemptId: string,
+  ) => Promise<ApiResult<StepResult>>;
+  /** Keeps the place on this device, or forgets it (undefined) once the lesson is finished. */
+  keep: (place: { step: number; xp: number } | undefined) => void;
+};
+
+/**
+ * A planet's lesson in the cockpit of the Manners planet: the greeting or "Welcome back", its
+ * steps one by one, then the celebration. The Arabic planet (section 7) and the Faith planet
+ * (section 8) share it, in their own colours.
+ */
+export function PlanetLesson({
+  planet,
+  childId,
+  childName,
+  girl,
+  pet,
+  lesson,
+  art,
+  plate,
+  words: planetWords,
+  send,
+  keep,
+}: PlanetLessonProps) {
+  const { dict, locale } = useI18n();
+  // The words every planet's lesson says.
+  const t = dict.arabicPlanet;
+  const m = dict.story.manners;
+  // Arabic speaks to a girl or a boy.
+  const words = girl ? { ...t, ...t.girl } : t;
+  const name = (text: string) => text.replace("{name}", childName);
+
+  const [index, setIndex] = useState(lesson.step);
+  const [opening, setOpening] = useState<"welcome-back" | "greeting" | "steps">(() => {
+    if (lesson.step > 0) return "welcome-back";
+    return takeDailyGreeting(`${childId}:${planet}`, localDay(new Date())) ? "greeting" : "steps";
+  });
+  const [docked, setDocked] = useState(opening !== "greeting");
+  const [firstOpening] = useState(opening);
+  const [xp, setXp] = useState(lesson.xp);
+  const [answer, setAnswer] = useState<{ id: string; mark: AnswerMark }>();
+  const [traced, setTraced] = useState(false);
+  const [failed, setFailed] = useState(false);
+  /** The step not saved yet and its id: sent again after a failure, it is still one step. */
+  const attempt = useRef<{ key: string; id: string } | null>(null);
+  const alive = useRef(true);
+  const heading = useRef<HTMLHeadingElement>(null);
+  const leave = useRef<HTMLDialogElement>(null);
+  const greetingId = useId();
+  const questionId = useId();
+  const reminder = useChildLesson();
+
+  useEffect(() => {
+    alive.current = true;
+    return () => {
+      alive.current = false;
+    };
+  }, []);
+
+  useEffect(() => {
+    if (opening !== "greeting") return;
+    const dock = setTimeout(() => setDocked(true), DOCK_MS);
+    const open = setTimeout(() => setOpening("steps"), OPEN_MS);
+    return () => {
+      clearTimeout(dock);
+      clearTimeout(open);
+    };
+  }, [opening]);
+
+  // A new step, and leaving the greeting or "Welcome back", move the focus to the step's heading.
+  useEffect(() => {
+    if (opening === "steps" && (index > 0 || firstOpening !== "steps")) heading.current?.focus();
+  }, [opening, index, firstOpening]);
+
+  const step = lesson.steps[index];
+  if (!step) {
+    return <Celebration childId={childId} pet={pet} headingRef={heading} planet={planet} xp={xp} />;
+  }
+
+  /** Moves on, and keeps the place on this device; past the last step the lesson is finished. */
+  const goTo = (next: number, total: number) => {
+    const underWay = next > 0 && next < lesson.steps.length;
+    keep(underWay ? { step: next, xp: total } : undefined);
+    attempt.current = null;
+    setAnswer(undefined);
+    setTraced(false);
+    setFailed(false);
+    setXp(total);
+    setIndex(next);
+  };
+
+  /** Saves a step, for at least the time "Selected" shows; nothing when it failed. */
+  const save = async (choice?: string): Promise<StepResult | undefined> => {
+    const session = getSession();
+    if (session.status !== "signed-in") return undefined;
+    setFailed(false);
+    const key = choice ?? "";
+    if (attempt.current?.key !== key) attempt.current = { key, id: crypto.randomUUID() };
+    const [result] = await Promise.all([
+      send(step, choice, session.token, attempt.current.id),
+      wait(SELECTED_MS),
+    ]);
+    if (!alive.current) return undefined;
+    if (!result.ok) {
+      setFailed(true);
+      return undefined;
+    }
+    attempt.current = null;
+    return result.data;
+  };
+
+  const praiseThenNext = async (earned: number) => {
+    await wait(PRAISE_MS);
+    if (alive.current) goTo(index + 1, xp + earned);
+  };
+
+  const choose = async (id: string) => {
+    setAnswer({ id, mark: "selected" });
+    const result = await save(id);
+    if (!alive.current) return;
+    if (!result) {
+      setAnswer(undefined);
+      return;
+    }
+    setAnswer({ id, mark: result.correct ? "correct" : "wrong" });
+    if (result.correct) await praiseThenNext(result.xp);
+  };
+
+  const finishTrace = async () => {
+    setTraced(true);
+    const result = await save();
+    if (result) await praiseThenNext(result.xp);
+  };
+
+  // "Well done" and "You're amazing" take turns, as the two questions' frames do.
+  const praise = index % 2 === 0 ? words.say.wellDone : words.say.amazing;
+  let says: string | undefined;
+  if (opening === "steps") {
+    if (step.kind === "trace") says = traced && !failed ? praise : words.say.canDoIt;
+    else if (answer?.mark === "correct") says = praise;
+    else if (answer?.mark === "wrong") says = words.say.tryAgain;
+  }
+  let status = "";
+  if (answer?.mark === "correct") status = t.correct;
+  else if (answer?.mark === "wrong") status = words.wrong;
+
+  const states = lesson.steps.map((_, at) => {
+    if (opening === "greeting" || at > index) return "not-started";
+    return at < index ? "done" : "current";
+  });
+  const labels = lesson.steps.map((item) => stepName(item, t));
+
+  return (
+    <main className={`mp-cockpit ap-cockpit is-${planet}`}>
+      <span aria-hidden="true" className="mp-side mp-side-start" />
+      <span aria-hidden="true" className="mp-side mp-side-end" />
+
+      <div className="mp-window">
+        <SpaceBackground />
+        <span aria-hidden="true" className="mp-streak mp-streak-1" />
+        <span aria-hidden="true" className="mp-streak mp-streak-2" />
+        <span aria-hidden="true" className="mp-streak mp-streak-3" />
+        {opening === "welcome-back" && (
+          <ResumeCard
+            title={name(m.welcomeBack)}
+            text={m.stoppedAt.replace("{step}", formatNumber(locale, index + 1))}
+            progress={states}
+            labels={labels}
+            onContinue={() => setOpening("steps")}
+            onStartOver={() => {
+              goTo(0, 0);
+              setOpening("steps");
+            }}
+          />
+        )}
+        {opening === "steps" && (
+          // Each step starts anew: its sound plays and its answers are shuffled.
+          <div key={index} className="mp-step">
+            {step.kind === "trace" ? (
+              <div className="ap-lesson is-trace">
+                <StepHeading audioUrl={step.letter.audioUrl}>
+                  <h1 ref={heading} tabIndex={-1} className="ap-prompt">
+                    {words.trace.replace("{letter}", step.letter.letter)}
+                  </h1>
+                </StepHeading>
+                <TraceLetter
+                  letter={step.letter.letter}
+                  done={traced}
+                  onTraced={() => void finishTrace()}
+                />
+                {failed && (
+                  // The letter stays traced: only the saving is tried again.
+                  <div className="ap-failed">
+                    <AlertBanner tone="danger">{dict.story.saveFailed}</AlertBanner>
+                    <Button variant="fun" onClick={() => void finishTrace()}>
+                      {t.again}
+                    </Button>
+                  </div>
+                )}
+              </div>
+            ) : (
+              <div className="ap-lesson">
+                <StepHeading
+                  audioUrl={step.kind === "question" ? step.question.audioUrl : step.item.audioUrl}
+                >
+                  <h1 ref={heading} tabIndex={-1} id={questionId} className="ap-prompt">
+                    {step.kind === "question" ? (
+                      step.question.prompt[locale]
+                    ) : (
+                      <>
+                        {t.meaning}{" "}
+                        <span lang="ar" dir="rtl" className="ap-word">
+                          {step.item.word}
+                        </span>
+                      </>
+                    )}
+                  </h1>
+                </StepHeading>
+                <AnswerTiles
+                  labelledBy={questionId}
+                  choices={step.kind === "question" ? step.question.choices : step.item.choices}
+                  answer={answer}
+                  onAnswer={(id) => void choose(id)}
+                />
+                {failed && <AlertBanner tone="danger">{dict.story.saveFailed}</AlertBanner>}
+              </div>
+            )}
+          </div>
+        )}
+      </div>
+
+      <p className="mp-plate">
+        <img src={art} alt="" width={36} height={36} />
+        <bdi>{plate(step)}</bdi>
+      </p>
+
+      <div className="mp-console">
+        <button type="button" className="mp-home" onClick={() => leave.current?.showModal()}>
+          <HouseGlyph className="mp-home-glyph" />
+          {m.home}
+        </button>
+        {/* "Welcome back" shows the progress on its card instead. */}
+        {opening !== "welcome-back" && <MissionProgress states={states} labels={labels} />}
+      </div>
+
+      <img
+        className={docked ? "mp-pet" : "mp-pet is-centre"}
+        src={docked ? PET_SHIP_ART[pet].quiet : PET_SHIP_ART[pet].waving}
+        alt=""
+        width={256}
+        height={256}
+      />
+      {opening === "greeting" && (
+        <section
+          aria-labelledby={greetingId}
+          className={docked ? "mp-bubble mp-greeting is-gone" : "mp-bubble mp-greeting"}
+        >
+          <h1 id={greetingId} className="mp-bubble-title">
+            {name(m.hi)}
+          </h1>
+          <p className="mp-bubble-text">{planetWords.letsStart}</p>
+          <span aria-hidden="true" className="mp-bubble-tail" />
+        </section>
+      )}
+      {/* A lesson with the teacher about to start comes before the pet's cheers. */}
+      {docked && opening !== "greeting" && reminder?.speaking ? (
+        <ChildLessonBubble reminder={reminder} className="cw-lesson-cockpit" />
+      ) : (
+        says && (
+          <p key={says} className="mp-bubble ap-say">
+            <bdi>{name(says)}</bdi>
+            <span aria-hidden="true" className="mp-bubble-tail" />
+          </p>
+        )
+      )}
+      <p role="status" className="sr-only">
+        {status}
+      </p>
+      <ChildLessonStatus reminder={reminder} />
+
+      <LeaveDialog
+        dialogRef={leave}
+        pet={pet}
+        childName={childName}
+        title={planetWords.leaveTitle}
+        words={girl ? t.girl : undefined}
+      />
+    </main>
+  );
+}
+
+function stepName(step: LessonStep, t: ReturnType<typeof useI18n>["dict"]["arabicPlanet"]) {
+  if (step.kind === "question") return t.question;
+  if (step.kind === "trace") return t.tracePanel.replace("{letter}", step.letter.letter);
+  return t.meaning;
+}
+
+/** The step's yellow sound button, when it has a sound, and its words. */
+function StepHeading({ audioUrl, children }: { audioUrl?: string; children: ReactNode }) {
+  return (
+    <div className="ap-heading">
+      {audioUrl && <AudioButton src={audioUrl} />}
+      {children}
+    </div>
+  );
+}

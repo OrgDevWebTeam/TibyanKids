@@ -130,7 +130,7 @@ export function Component() {
               </button>
             </div>
           </section>
-          <DeleteAccount email={account?.email ?? email} />
+          <DeleteAccount email={account?.email ?? email} googleLinked={account?.googleLinked} />
         </div>
       </div>
     </>

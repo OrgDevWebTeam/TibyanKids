@@ -1,6 +1,7 @@
 import { z } from "zod";
 import {
   CHILD_NAME_MAX_LENGTH,
+  CHILD_PETS,
   CHILD_AVATAR_IDS,
   CHILD_NICKNAME_MAX_LENGTH,
   GENDERS,
@@ -8,6 +9,7 @@ import {
 } from "../constants/index.js";
 import { countryCode, text } from "./helpers.js";
 
+export const petSchema = z.strictObject({ pet: z.enum(CHILD_PETS) });
 const level = (label) =>
   z
     .number({

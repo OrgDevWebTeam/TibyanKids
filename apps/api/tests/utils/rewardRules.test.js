@@ -8,6 +8,31 @@ import {
   streakFor,
 } from "../../src/rewards/rewardRules.js";
 
+it("keeps rolling days and shows Monday through Sunday across years without bonus XP", () => {
+  const dates = [
+    "2026-12-28",
+    "2026-12-29",
+    "2026-12-30",
+    "2026-12-31",
+    "2027-01-01",
+    "2027-01-02",
+    "2027-01-03",
+  ];
+  const days = new Map(dates.map((date) => [date, 5]));
+  const sunday = rewardsView(days, dates[6]);
+  assert.deepEqual(
+    sunday.calendarWeek.map((day) => day.date),
+    dates,
+  );
+  assert.equal(sunday.streak.current, 7);
+  assert.equal(sunday.xp.total, 35);
+  const monday = rewardsView(days, "2027-01-04");
+  assert.equal(monday.week.at(-1).date, "2027-01-04");
+  assert.equal(monday.calendarWeek[0].date, "2027-01-04");
+  assert.equal(monday.calendarWeek[6].date, "2027-01-10");
+  assert.ok(monday.calendarWeek.every((day) => !day.active && day.xp === 0));
+});
+
 const on = (...days) => new Map(days.map((day) => [day, 10]));
 
 describe("the reward rules (FR-GAM-001, FR-GAM-002)", () => {
@@ -17,6 +42,7 @@ describe("the reward rules (FR-GAM-001, FR-GAM-002)", () => {
       "activity",
       "family_task",
       "placement",
+      "faith_question",
       "arabic_item",
       "practice",
     ]);

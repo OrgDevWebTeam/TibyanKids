@@ -1,3 +1,4 @@
+import { storyParticipation } from "../summaries/storyParticipation.js";
 import Child from "../Models/Child.js";
 import Competency from "../Models/Competency.js";
 import EvidenceEvent from "../Models/EvidenceEvent.js";
@@ -131,7 +132,10 @@ export async function getGrowth(req, res) {
     };
   });
 
-  const history = await getGrowthHistory(child, competencies, now, options);
+  const [history, stories] = await Promise.all([
+    getGrowthHistory(child, competencies, now, options),
+    storyParticipation(child, now),
+  ]);
   res.json({
     status: "success",
     childId: child._id,
@@ -141,6 +145,7 @@ export async function getGrowth(req, res) {
     to: history.at(-1)?.to ?? null,
     history,
     narrative: buildGrowthNarrative(history),
+    stories,
     recentEvidence: recent.map((e) => ({
       competencyId: e.competencyId,
       domain: e.domain,

@@ -146,6 +146,7 @@ describe("the minutes of the weekly report", () => {
     await Content.deleteMany({});
     const [gone] = (await insight()).recommendedActions;
     assert.deepEqual([gone.minutes, gone.domain], [null, null]);
+    assert.deepEqual(gone.competencies, []);
   });
 
   it("gives nothing to another family", async () => {

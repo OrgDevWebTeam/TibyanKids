@@ -5,6 +5,7 @@ import {
   redirect,
   useLoaderData,
   useLocation,
+  useNavigate,
   useNavigation,
   type LoaderFunctionArgs,
   type ShouldRevalidateFunctionArgs,
@@ -19,7 +20,10 @@ import {
   waitingCount,
 } from "@/features/teacher/teacher-api";
 import { DashboardPlanets, type PlanetPage } from "@/features/dashboard/dashboard-planets";
-import { listNotifications } from "@/features/notifications/notifications-api";
+import {
+  type ParentNotification,
+  listNotifications,
+} from "@/features/notifications/notifications-api";
 import { TeacherSidebar } from "@/features/dashboard/teacher-frame";
 import { useI18n } from "@/i18n/locale-data";
 import { areaRedirect } from "@/lib/session/area-access";
@@ -70,7 +74,7 @@ export function Component() {
   // Reserved sessions has its own loading frame (section 5); the other pages a plain placeholder.
   const loadingSessions = /\/teacher\/sessions(\/past)?$/.exec(navigation.location?.pathname ?? "");
   const name = session.status === "signed-in" ? session.name : undefined;
-  const { dict } = useI18n();
+  const { dict, locale } = useI18n();
 
   const [theme, changeTheme] = useTheme();
   const [menuOpen, setMenuOpen] = useState(false);
@@ -79,6 +83,15 @@ export function Component() {
 
   // A new page closes the phone menu.
   useEffect(() => setMenuOpen(false), [pathname]);
+
+  const navigate = useNavigate();
+
+  // A notice about a session (booked, tomorrow, starting, cancelled) opens Reserved sessions.
+  function openNotice(item: ParentNotification) {
+    if (!item.type.startsWith("lesson_")) return false;
+    void navigate(`/${locale}/teacher/sessions`);
+    return true;
+  }
 
   const sidebar = <TeacherSidebar name={name} waiting={data.waiting} replies={data.replies} />;
   const onDashboard = /\/teacher\/dashboard\/?$/.test(pathname);
@@ -106,6 +119,7 @@ export function Component() {
           <NotificationsMenu
             unread={data.unread}
             emptyBody={dict.notifications.teacherEmpty}
+            onOpenItem={openNotice}
             buttonClassName={BELL_LOOK}
           />
         }

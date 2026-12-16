@@ -3,10 +3,11 @@ import Child from "../Models/Child.js";
 import TaskAssignment from "../Models/TaskAssignment.js";
 import { invalidInput } from "../middlewares/validate.js";
 import { rewardJustNow } from "../rewards/rewardService.js";
-import { listTasks, observeTask, reflectOnTask } from "../tasks/taskService.js";
+import { listTasks, observeTask, reflectOnTask, addTaskNote } from "../tasks/taskService.js";
 import AppError from "../utils/AppError.js";
 import { auditIfOtherFamily } from "../utils/auditCrossFamily.js";
-import { findMyChild } from "../utils/findMyChild.js";
+import { doneTask, mealsFor } from "../tasks/taskMeals.js";
+import { activeChild, findMyChild } from "../utils/findMyChild.js";
 import { childTasksQuery, tasksQuery } from "../validations/taskValidation.js";
 // The family loop endpoints (FR-FAM-001 to FR-FAM-003, API-005). Each action exists twice:
 // under the child (/children/:id/tasks/...) and as the CRS paths (/tasks/...). Both end in the
@@ -54,14 +55,21 @@ async function childOfAssignment(req) {
   return child;
 }
 
+export async function markTaskDone(req, res) {
+  const child = await activeChild(req);
+  res.json(await doneTask(child, req.params.assignmentId));
+}
+
 async function sendTasks(res, child, week) {
-  const [tasks, weeklyValue] = await Promise.all([
+  const [tasks, weeklyValue, meals] = await Promise.all([
     listTasks(child, { week }),
     getWeeklyValue(child, week),
+    mealsFor(child),
   ]);
 
   res.json({
     status: "success",
+    meals,
     count: tasks.length,
     tasks,
     weeklyValue,
@@ -149,4 +157,33 @@ export async function observeTaskById(req, res) {
 export async function reflectTaskById(req, res) {
   const child = await childOfAssignment(req);
   sendReflection(res, await reflectOnTask(reflectionInput(req, child)));
+}
+
+async function sendAdditionalNote(req, res, child) {
+  const observation = await addTaskNote({
+    child,
+    assignmentId: req.params.assignmentId,
+    userId: req.user._id,
+    note: req.body.note,
+  });
+
+  res.json({
+    status: "success",
+    observation: {
+      id: observation._id,
+      assignmentId: observation.assignmentId,
+      status: observation.status,
+      note: observation.note ?? null,
+      additionalNote: observation.additionalNote,
+      additionalNoteAt: observation.additionalNoteAt,
+    },
+  });
+}
+
+export async function addChildTaskNote(req, res) {
+  await sendAdditionalNote(req, res, await childOfUrl(req));
+}
+
+export async function addTaskNoteById(req, res) {
+  await sendAdditionalNote(req, res, await childOfAssignment(req));
 }

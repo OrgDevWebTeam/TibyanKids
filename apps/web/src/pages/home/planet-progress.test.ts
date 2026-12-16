@@ -1,0 +1,48 @@
+import { afterEach, describe, expect, it, vi } from "vitest";
+import { getArabicProgress } from "@/features/arabic/arabic-api";
+import { getQuranAyat } from "@/features/quran/quran-progress";
+import { loadPlanetProgress, percentDone } from "./planet-progress";
+
+vi.mock("@/features/arabic/arabic-api", () => ({ getArabicProgress: vi.fn() }));
+vi.mock("@/features/quran/quran-progress", () => ({ getQuranAyat: vi.fn() }));
+
+const stage = (done: number, items: number) => ({ done, items, tries: done });
+
+afterEach(() => vi.resetAllMocks());
+
+describe("percentDone", () => {
+  it("counts everything together and rounds down, so 100 is all of it", () => {
+    expect(percentDone([stage(3, 5)])).toBe(60);
+    expect(percentDone([stage(1, 1), stage(198, 199)])).toBe(99);
+    expect(percentDone([stage(5, 5), stage(2, 2)])).toBe(100);
+  });
+
+  it("has no ring before the first step, or with nothing to learn", () => {
+    expect(percentDone([stage(0, 5)])).toBeUndefined();
+    expect(percentDone([stage(0, 0)])).toBeUndefined();
+    expect(percentDone([])).toBeUndefined();
+  });
+});
+
+describe("loadPlanetProgress", () => {
+  it("reads the Arabic stages and the Quran's ayat", async () => {
+    vi.mocked(getArabicProgress).mockResolvedValue({
+      ok: true,
+      data: { letters: stage(4, 4), words: stage(2, 2), meanings: stage(2, 2) },
+    });
+    vi.mocked(getQuranAyat).mockResolvedValue({ ok: true, data: { done: 12, items: 20 } });
+    expect(await loadPlanetProgress("t", "c1")).toEqual({ arabic: 100, quran: 60 });
+  });
+
+  it("leaves out a planet whose progress the API refuses", async () => {
+    const refused = { ok: false, error: { kind: "forbidden" } } as Awaited<
+      ReturnType<typeof getQuranAyat>
+    >;
+    vi.mocked(getArabicProgress).mockResolvedValue({
+      ok: true,
+      data: { letters: stage(1, 4), words: stage(0, 2), meanings: stage(0, 2) },
+    });
+    vi.mocked(getQuranAyat).mockResolvedValue(refused as never);
+    expect(await loadPlanetProgress("t", "c1")).toEqual({ arabic: 12 });
+  });
+});

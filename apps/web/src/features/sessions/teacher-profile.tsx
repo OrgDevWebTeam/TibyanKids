@@ -236,7 +236,7 @@ const SUBJECT_TAG: Record<ProfileSubject["subject"], string> = {
     "bg-[#fff4de] text-[#e5a300] in-data-[theme=dark]:bg-[#604607] in-data-[theme=dark]:text-[#ffdd99]",
 };
 
-function SubjectTag({ subject }: { subject: ProfileSubject["subject"] }) {
+export function SubjectTag({ subject }: { subject: ProfileSubject["subject"] }) {
   const { dict } = useI18n();
   return (
     <span

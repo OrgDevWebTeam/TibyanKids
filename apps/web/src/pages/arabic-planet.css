@@ -1,0 +1,473 @@
+/*
+ * The Arabic and Faith planets (Figma "Child World · 6–8", sections 7 and 8), planet-lesson.tsx:
+ * what they add to the Manners planet's cockpit. Phone landscape by default, then Tablet and Desktop.
+ */
+
+/* The progress and the sound button in the planet's colour (world/planet/*). */
+.ap-cockpit {
+  --ap-accent: #ffc53d;
+  --ap-accent-edge: #d99a10;
+}
+
+.ap-cockpit.is-faith {
+  --ap-accent: #ff8ad8;
+  --ap-accent-edge: rgb(0 0 0 / 0.25);
+}
+
+.ap-cockpit .mp-progress-step.is-current {
+  border-color: var(--ap-accent);
+}
+
+.ap-cockpit .mp-progress-step.is-done {
+  border-color: var(--ap-accent);
+  background: var(--ap-accent);
+}
+
+.ap-lesson {
+  --ap-audio: 44px;
+
+  display: flex;
+  flex-direction: column;
+  gap: 28px;
+  width: min(578px, 100%);
+}
+
+.ap-heading {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+/* Learning/Audio button. */
+.ap-audio {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: var(--ap-audio);
+  height: var(--ap-audio);
+  border-radius: 9999px;
+  background: var(--ap-accent);
+  box-shadow: inset 0 3px 0 var(--ap-accent-edge);
+  color: #1a1238;
+  cursor: pointer;
+}
+
+.ap-audio:hover {
+  filter: brightness(1.06);
+}
+
+.ap-audio:focus-visible {
+  outline: 3px solid var(--tibyan-focus);
+  outline-offset: 2px;
+}
+
+.ap-audio-glyph {
+  width: 42%;
+  height: 42%;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.ap-prompt {
+  min-width: 0;
+  color: #f3f0ff;
+  font-size: 1.125rem;
+  font-weight: 700;
+  line-height: 1.5rem;
+}
+
+.ap-prompt:focus {
+  outline: none;
+}
+
+/* The word whose meaning is asked, under the question, at its start in both languages. */
+.ap-word {
+  display: block;
+  width: fit-content;
+  font-size: 1.75rem;
+  line-height: 2.625rem;
+}
+
+/* The tiles fill the row: two of them are wider than three. */
+.ap-answer {
+  position: relative;
+  max-width: none;
+}
+
+.ap-answer[aria-disabled="true"] {
+  cursor: default;
+}
+
+.ap-answer.is-selected,
+.mp-answer.ap-answer.is-selected:hover {
+  border-color: var(--tibyan-control-hover);
+  background: var(--tibyan-secondary);
+  box-shadow:
+    inset 0 0 0 1px var(--tibyan-control-hover),
+    0 6px 0 var(--tibyan-control-hover);
+}
+
+.ap-answer.is-correct,
+.mp-answer.ap-answer.is-correct:hover {
+  border-color: #3ddc97;
+  background: var(--tibyan-success-tint);
+  box-shadow: 0 6px 0 #3ddc97;
+}
+
+.ap-answer.is-wrong,
+.mp-answer.ap-answer.is-wrong:hover {
+  border-color: #ffb49f;
+  background: var(--tibyan-danger-tint);
+  box-shadow: 0 6px 0 #ffb49f;
+}
+
+/* At the end of the tile's own text direction. */
+.ap-badge {
+  position: absolute;
+  top: 6px;
+  inset-inline-end: 6px;
+  display: grid;
+  place-items: center;
+  width: 20px;
+  height: 20px;
+  border-radius: 9999px;
+  background: var(--tibyan-control-hover);
+  color: #1a1238;
+}
+
+.ap-badge svg {
+  width: 60%;
+  height: 60%;
+  stroke-width: 3;
+}
+
+.is-correct .ap-badge {
+  background: #3ddc97;
+}
+
+.is-wrong .ap-badge {
+  background: #ff5a5f;
+}
+
+/* Letter tracing: beside its words on phones, under them on larger screens. */
+.ap-lesson.is-trace {
+  flex-flow: row wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 22px;
+}
+
+.is-trace .ap-heading {
+  max-width: 240px;
+}
+
+.ap-trace {
+  position: relative;
+  flex: none;
+}
+
+.ap-trace-panel {
+  display: block;
+  width: 210px;
+  height: 168px;
+  border: 2px solid #6c639c;
+  border-radius: 24px;
+  background: #1e1645;
+  cursor: pointer;
+  touch-action: none;
+  user-select: none;
+}
+
+.ap-trace-outline {
+  fill: none;
+  stroke: #a99bdb;
+  stroke-dasharray: 12 8;
+  stroke-width: 3;
+}
+
+.ap-trace-line {
+  fill: none;
+  stroke: #ffc53d;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.ap-finger {
+  pointer-events: none;
+}
+
+.ap-finger-dot {
+  fill: #ff7a59;
+  stroke: #fff;
+  stroke-width: 4;
+}
+
+.ap-finger-glow {
+  fill: rgb(255 122 89 / 0.35);
+}
+
+/* Until the child starts, the finger calls from where the letter starts. */
+.ap-finger.is-waiting .ap-finger-glow {
+  animation: ap-finger 1.6s ease-in-out infinite;
+}
+
+@keyframes ap-finger {
+  50% {
+    opacity: 0.2;
+    scale: 1.6;
+  }
+}
+
+.ap-trace-keys {
+  position: absolute;
+  bottom: 12px;
+  left: 50%;
+  padding: 8px 16px;
+  border-radius: 9999px;
+  background: #7c5cff;
+  color: #f3f0ff;
+  font-weight: 700;
+  white-space: nowrap;
+  translate: -50% 0;
+}
+
+.ap-trace-keys:not(:focus-visible) {
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  overflow: hidden;
+  clip-path: inset(50%);
+}
+
+.ap-trace-keys:focus-visible {
+  outline: 3px solid var(--tibyan-focus);
+  outline-offset: 2px;
+}
+
+.ap-failed {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+}
+
+/* What the pet says from the console. */
+.ap-say {
+  inset-inline-end: calc(var(--mp-pet-end) + var(--mp-pet) * 0.25);
+  bottom: calc(var(--mp-pet-bottom) + var(--mp-pet) - 4px);
+  max-width: calc(100% - 2 * var(--mp-pet-end) - 32px);
+  padding: 6px 14px;
+  border-radius: 16px;
+  font-size: 1.125rem;
+  font-weight: 700;
+  line-height: 1.5rem;
+  transform-origin: 85% 100%;
+}
+
+.ap-say .mp-bubble-tail {
+  inset-inline-end: calc(var(--mp-pet) * 0.25 - 10px);
+  width: 20px;
+  height: 11px;
+}
+
+/*
+ * "Lesson complete · celebration (yellow · reveal motion)": the celebration of manners-planet.css,
+ * yellow for Arabic and pink for Faith.
+ */
+.mp-celebration.is-arabic {
+  --mp-cel-gap: 12px;
+  --mp-cel-centre: 55.6%;
+  --cw-reveal-light: #ffe3a0;
+  --cw-reveal-halo: #ffc53d;
+  --mp-cel-glow: 210px;
+  --mp-cel-flash: 67px;
+  --ring: 64px;
+}
+
+.is-arabic .mp-cel-planet {
+  --cw-art-scale: 0.375;
+
+  width: 90px;
+  height: 102px;
+}
+
+/* Section 8: white trails with a pink glow. The XP sits closer to the art than the words do. */
+.mp-celebration.is-faith {
+  --mp-cel-gap: 24px;
+  --mp-cel-bottom: 12px;
+  --mp-cel-centre: 50%;
+  --cw-reveal-halo: #ff8ad8;
+  --mp-cel-glow: 190px;
+  --mp-cel-glow-blur: 26.5px;
+  --mp-cel-flash: 67px;
+  --ring: 64px;
+}
+
+.is-faith .cw-reveal-xp {
+  margin-bottom: -16px;
+}
+
+.is-faith .mp-cel-planet {
+  --cw-art-scale: 0.387;
+
+  width: 109px;
+  height: 109px;
+}
+
+.is-faith .mp-cel-glow {
+  background: #ff8ad8;
+  filter: blur(var(--mp-cel-glow-blur));
+  opacity: 0.45;
+}
+
+@media (min-width: 768px) and (min-height: 501px) {
+  .ap-lesson {
+    --ap-audio: 86px;
+
+    gap: 32px;
+    width: min(720px, 100%);
+  }
+
+  .ap-prompt {
+    font-size: 1.5rem;
+    line-height: 2rem;
+  }
+
+  .ap-word {
+    font-size: 2.5rem;
+    line-height: 3.75rem;
+  }
+
+  .ap-badge {
+    top: 8px;
+    inset-inline-end: 8px;
+    width: 28px;
+    height: 28px;
+  }
+
+  .ap-lesson.is-trace {
+    flex-flow: column nowrap;
+    gap: 20px;
+  }
+
+  .is-trace .ap-heading {
+    align-self: stretch;
+    max-width: none;
+  }
+
+  .ap-trace-panel {
+    width: 380px;
+    height: 304px;
+    border-radius: 28px;
+  }
+
+  .ap-say {
+    bottom: calc(var(--mp-pet-bottom) + var(--mp-pet) + 6px);
+    padding: 10px 20px;
+    border-radius: 20px;
+    font-size: 1.5rem;
+    line-height: 2rem;
+  }
+
+  .ap-say .mp-bubble-tail {
+    inset-inline-end: calc(var(--mp-pet) * 0.25 - 15px);
+    width: 30px;
+    height: 16px;
+  }
+
+  .mp-celebration.is-arabic {
+    --mp-cel-glow: 291px;
+    --mp-cel-flash: 96px;
+    --ring: 90px;
+  }
+
+  .is-arabic .mp-cel-planet {
+    --cw-art-scale: 0.52;
+
+    width: 125px;
+    height: 142px;
+  }
+
+  .mp-celebration.is-faith {
+    --mp-cel-gap: 32px;
+    --mp-cel-bottom: 82px;
+    --mp-cel-glow: 272px;
+    --mp-cel-glow-blur: 38px;
+    --mp-cel-flash: 96px;
+    --ring: 90px;
+  }
+
+  .is-faith .cw-reveal-xp {
+    margin-bottom: -12px;
+  }
+
+  .is-faith .mp-cel-planet {
+    --cw-art-scale: 0.532;
+
+    width: 150px;
+    height: 150px;
+  }
+}
+
+@media (min-width: 1280px) and (min-height: 501px) {
+  .ap-lesson {
+    --ap-audio: 100px;
+
+    gap: 28px;
+    width: min(980px, 100%);
+  }
+
+  .ap-prompt {
+    font-size: 2rem;
+    line-height: 2.5rem;
+  }
+
+  .ap-word {
+    font-size: 3.5rem;
+    line-height: 5.25rem;
+  }
+
+  .ap-trace-panel {
+    width: 480px;
+    height: 384px;
+    border-radius: 32px;
+  }
+
+  .mp-celebration.is-arabic {
+    --mp-cel-glow: 392px;
+    --mp-cel-flash: 120px;
+    --ring: 120px;
+  }
+
+  .is-arabic .mp-cel-planet {
+    --cw-art-scale: 0.7;
+
+    width: 168px;
+    height: 190px;
+  }
+
+  .mp-celebration.is-faith {
+    --mp-cel-bottom: 175px;
+    --mp-cel-glow: 340px;
+    --mp-cel-glow-blur: 47.5px;
+    --mp-cel-flash: 120px;
+    --ring: 120px;
+  }
+
+  .is-faith .mp-cel-planet {
+    --cw-art-scale: 0.716;
+
+    width: 202px;
+    height: 202px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .ap-finger.is-waiting .ap-finger-glow {
+    animation: none;
+  }
+}

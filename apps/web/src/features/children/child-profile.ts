@@ -23,7 +23,7 @@ export function childAge(dateOfBirth: string, today: Date): number | undefined {
   return date ? ageOn(date, today) : undefined;
 }
 
-/** Each age band's name, as on the landing page's preview (Little Explorer for 6–8, ...). */
+/** Each age band's name, from the CRS personas (Explorer for 6–8, ...), as on the landing page. */
 export const BAND_KEYS = {
   "6-8": "explorer",
   "9-11": "navigator",

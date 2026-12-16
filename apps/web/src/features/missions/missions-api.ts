@@ -29,7 +29,12 @@ export type FamilyMission = {
   /** When the parent answered (ISO time), if they did. */
   completedAt?: string;
   observation?: { status: Observation; note?: string };
+  /** When the child said they did it (ISO time), null when not yet; missing until the API has it. */
+  childDoneAt?: string | null;
 };
+
+/** The pet's meals of today: one for each mission the child does, up to `total`. */
+export type Meals = { eaten: number; total: number };
 
 /** The week's value (#178): its name and how many of its missions were given and done. */
 export type WeeklyValue = {
@@ -48,7 +53,12 @@ type ApiWeeklyValue = {
 } | null;
 
 /** A week's missions and its value, if the week has one. */
-export type MissionsWeek = { missions: FamilyMission[]; weeklyValue?: WeeklyValue };
+export type MissionsWeek = {
+  missions: FamilyMission[];
+  weeklyValue?: WeeklyValue;
+  /** Missing until the API has the pet's meals. */
+  meals?: Meals;
+};
 
 type ApiMission = {
   id: string;
@@ -63,6 +73,7 @@ type ApiMission = {
     domain?: MissionDomain;
   } | null;
   observation: { status: Observation; note?: string } | null;
+  childDoneAt?: string | null;
 };
 
 function toFamilyMission(item: ApiMission): FamilyMission {
@@ -76,6 +87,7 @@ function toFamilyMission(item: ApiMission): FamilyMission {
     assignedAt: item.assignedAt,
     completedAt: item.completedAt ?? undefined,
     observation: item.observation ?? undefined,
+    ...(item.childDoneAt !== undefined ? { childDoneAt: item.childDoneAt } : {}),
   };
 }
 
@@ -89,10 +101,11 @@ export async function listMissions(
   week?: string,
 ): Promise<ApiResult<MissionsWeek>> {
   const query = week ? `?week=${encodeURIComponent(week)}` : "";
-  const result = await apiRequest<{ tasks: ApiMission[]; weeklyValue?: ApiWeeklyValue }>(
-    `/api/v1/children/${encodeURIComponent(childId)}/tasks${query}`,
-    { token },
-  );
+  const result = await apiRequest<{
+    tasks: ApiMission[];
+    weeklyValue?: ApiWeeklyValue;
+    meals?: Meals;
+  }>(`/api/v1/children/${encodeURIComponent(childId)}/tasks${query}`, { token });
   return result.ok
     ? {
         ok: true,
@@ -100,6 +113,7 @@ export async function listMissions(
         data: {
           missions: result.data.tasks.filter((item) => item.task).map(toFamilyMission),
           weeklyValue: toWeeklyValue(result.data.weeklyValue),
+          ...(result.data.meals ? { meals: result.data.meals } : {}),
         },
       }
     : result;
@@ -134,5 +148,21 @@ export function observeMission(
   return apiRequest<unknown>(
     `/api/v1/children/${encodeURIComponent(childId)}/tasks/${encodeURIComponent(missionId)}/observe`,
     { method: "POST", token, body: observation },
+  );
+}
+
+/**
+ * The child says they did a mission (POST /api/v1/children/:id/tasks/:assignmentId/done). The
+ * parent's observation stays the evidence. Asked from Maya on 16/12: until the API has it, this
+ * answers 404 and the mission stays open.
+ */
+export function markMissionDone(
+  token: string,
+  childId: string,
+  missionId: string,
+): Promise<ApiResult<{ childDoneAt: string; meals?: Meals }>> {
+  return apiRequest<{ childDoneAt: string; meals?: Meals }>(
+    `/api/v1/children/${encodeURIComponent(childId)}/tasks/${encodeURIComponent(missionId)}/done`,
+    { method: "POST", token },
   );
 }

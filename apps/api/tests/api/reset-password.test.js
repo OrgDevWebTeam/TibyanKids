@@ -25,16 +25,24 @@ describe("forgotten password", () => {
   async function settle() {
     for (let i = 0; i < 5; i += 1) await new Promise((resolve) => setTimeout(resolve, 20));
   }
-  async function askFor(email) {
+  async function askFor(email, expectedCount) {
     const res = await post("forgot-password", { email });
     assert.equal(res.status, 200);
-    await settle();
+    if (expectedCount === undefined) {
+      await settle();
+    } else {
+      // Delivery happens after the HTTP response and can take longer on busy runners.
+      const deadline = Date.now() + 5000;
+      while (mailsTo(email).length < expectedCount && Date.now() < deadline) {
+        await new Promise((resolve) => setTimeout(resolve, 20));
+      }
+      assert.equal(mailsTo(email).length, expectedCount);
+    }
     return res.json;
   }
   async function codeFor(email) {
     const before = mailsTo(email).length;
-    await askFor(email);
-    assert.equal(mailsTo(email).length, before + 1);
+    await askFor(email, before + 1);
     return mailsTo(email).at(-1).code;
   }
 
@@ -74,7 +82,7 @@ describe("forgotten password", () => {
 
   it("answers the same for an email without an account", async () => {
     const parent = await registerParent();
-    const known = await askFor(parent.email);
+    const known = await askFor(parent.email, mailsTo(parent.email).length + 1);
     assert.deepEqual(await askFor("nobody@test.com"), known);
     assert.equal(mailsTo("nobody@test.com").length, 0);
 

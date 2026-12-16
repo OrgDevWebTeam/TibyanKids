@@ -35,7 +35,7 @@ export function PlacementWelcome({ onStart }: PlacementWelcomeProps) {
       <div className="cw-welcome flex flex-col items-center gap-6 px-4 py-6 phone-landscape:flex-row phone-landscape:gap-10 phone-landscape:px-12 phone-landscape:py-4 tablet:px-16 desktop:min-h-[828px] desktop:gap-8">
         {/* "Planet orbit": decorative, the heading says what the screen is for. */}
         <div aria-hidden="true" className="cw-orbit">
-          <svg className="cw-orbit-ring">
+          <svg className="cw-welcome-ring">
             <circle />
           </svg>
           <div className="cw-orbit-spin">

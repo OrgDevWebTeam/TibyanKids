@@ -4,6 +4,7 @@ import greenUrl from "@/assets/dashboard/planet-green.webp";
 import lilacUrl from "@/assets/dashboard/planet-lilac.webp";
 import moonUrl from "@/assets/dashboard/planet-moon.webp";
 import orangeUrl from "@/assets/child/planet6.webp";
+import yellowSquareUrl from "@/assets/child/planet-yellow.webp";
 import pinkUrl from "@/assets/dashboard/planet-pink.webp";
 import roseUrl from "@/assets/dashboard/planet-rose.webp";
 import saturnUrl from "@/assets/dashboard/planet-saturn.webp";
@@ -38,6 +39,7 @@ export type PlanetPage =
   | "addChild"
   | "profile"
   | "parentProfile"
+  | "report"
   | "sessions"
   | "quran"
   | "weekly"
@@ -165,8 +167,8 @@ const PLANETS: Record<PlanetPage, Planet[]> = {
     { src: blueUrl, size: 150, className: PHONE_TOP, turn: "[--spin:110s]" },
   ],
   // Section 3, Child Growth. Desktop: green (260px) by Week / Month / Year, 72px past the far edge,
-  // and saturn (340px) by the Manners card, 184px in and 16px below the frame. Phone: lilac by the
-  // child's header (the orange planet lies outside the frame).
+  // and yellow (340px, `244:6638`) by the Character card, 184px in and 16px below the frame. Phone:
+  // lilac by the child's header (the orange planet lies outside the frame).
   growth: [
     {
       src: greenUrl,
@@ -175,7 +177,7 @@ const PLANETS: Record<PlanetPage, Planet[]> = {
       turn: "[--spin:100s] [--turn:reverse]",
     },
     {
-      src: saturnUrl,
+      src: yellowSquareUrl,
       size: 340,
       className: "start-46 -bottom-4 hidden size-85 lg:block",
       turn: "[--spin:130s]",
@@ -222,13 +224,46 @@ const PLANETS: Record<PlanetPage, Planet[]> = {
     },
     { src: orangeUrl, size: 150, className: PHONE_TOP, turn: "[--spin:110s]" },
   ],
-  // Section 14, Sessions: violet (320px) on desktop, by the header past the far edge (the yellow
-  // planet lies outside); orange (150px) on phones (the blue one lies outside).
+  // Section 9, Report. Desktop: the grey moon at the top past the far edge (260×271) and pink at
+  // the bottom by the sidebar (320px). Phone: saturn by the top bar and green at the bottom, 60px
+  // past the near edge.
+  report: [
+    {
+      src: moonUrl,
+      size: 260,
+      className: "-end-27 top-51 hidden h-67.75 w-65 lg:block",
+      turn: "[--spin:120s]",
+    },
+    {
+      src: pinkUrl,
+      size: 320,
+      className: "start-37 -bottom-35 hidden size-80 lg:block",
+      turn: "[--spin:120s] [--turn:reverse]",
+    },
+    { src: saturnUrl, size: 150, className: PHONE_TOP, turn: "[--spin:130s] [--turn:reverse]" },
+    {
+      src: greenUrl,
+      size: 200,
+      className: "-start-15 -bottom-10 size-50 lg:hidden",
+      turn: "[--spin:100s]",
+    },
+  ],
+  // Section 14, Sessions (checked 15/12 on Upcoming `666:74589` and Past sessions `673:79892`).
+  // Desktop: yellow at the top past the far edge (`673:79894`, 260px, placed as on Parent Profile)
+  // and violet by the sidebar (`673:79893`, 320px), 147px in and about 1010px down the page, half
+  // behind the cards; on a shorter page, at its bottom as on the other pages. Phone: coral by the
+  // top bar.
   sessions: [
+    {
+      src: yellowUrl,
+      size: 218,
+      className: "-end-22 top-66.5 hidden h-33.75 w-54.5 lg:block",
+      turn: "[--spin:130s]",
+    },
     {
       src: violetUrl,
       size: 320,
-      className: "-end-30 top-40 hidden size-80 lg:block",
+      className: "start-37 top-[min(63rem,calc(100%-11.25rem))] hidden size-80 lg:block",
       turn: "[--spin:120s] [--turn:reverse]",
     },
     { src: coralUrl, size: 150, className: PHONE_TOP, turn: "[--spin:110s]" },
@@ -248,11 +283,16 @@ const PLANETS: Record<PlanetPage, Planet[]> = {
     },
     { src: lilacUrl, size: 150, className: PHONE_TOP, turn: "[--spin:110s]" },
   ],
-  // Section 4, Weekly Reports: saturn on desktop (by To) and on phones (by the child's name), at the
-  // top past the far edge.
+  // Section 4, Weekly Reports, at the top past the far edge: blue on desktop by To (`245:8155`; the
+  // rose one lies outside the frame), yellow on phones by the child's name (`245:8157`).
   weekly: [
-    { src: saturnUrl, size: 260, className: DESKTOP_TOP, turn: "[--spin:130s] [--turn:reverse]" },
-    { src: saturnUrl, size: 150, className: PHONE_TOP, turn: "[--spin:130s] [--turn:reverse]" },
+    { src: blueUrl, size: 260, className: DESKTOP_TOP, turn: "[--spin:130s] [--turn:reverse]" },
+    {
+      src: yellowSquareUrl,
+      size: 150,
+      className: PHONE_TOP,
+      turn: "[--spin:130s] [--turn:reverse]",
+    },
   ],
   // Section 10, "States · Weekly report not ready" (a week without a report). Desktop: lilac at the
   // top past the far edge (`251:16990`, 260px) and orange at the bottom by the sidebar (`251:16991`,
@@ -285,6 +325,7 @@ export function planetPageFor(pathname: string): PlanetPage | undefined {
   if (path.endsWith("/dashboard/add-child")) return "addChild";
   if (path.endsWith("/dashboard/profile")) return "profile";
   if (path.endsWith("/dashboard/parent-profile")) return "parentProfile";
+  if (path.endsWith("/dashboard/report")) return "report";
   if (path.includes("/dashboard/sessions")) return "sessions";
   if (path.endsWith("/dashboard/quran")) return "quran";
   if (path.endsWith("/dashboard/weekly")) return "weekly";

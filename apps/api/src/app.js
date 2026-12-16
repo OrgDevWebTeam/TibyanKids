@@ -8,6 +8,7 @@ import taskRoutes from "./routes/taskRoutes.js";
 import AppError from "./utils/AppError.js";
 import consentRoutes from "./routes/consentRoutes.js";
 import curriculumRoutes from "./routes/curriculumRoutes.js";
+import reportRoutes from "./routes/reportRoutes.js";
 import contentRoutes from "./routes/contentRoutes.js";
 import adminRoutes from "./routes/adminRoutes.js";
 import storyRoutes from "./routes/storyRoutes.js";
@@ -18,6 +19,7 @@ import teacherRoutes from "./routes/teacherRoutes.js";
 import familyRoutes from "./routes/familyRoutes.js";
 import { createAiClient } from "./ai/aiClient.js";
 import { createVoiceClient } from "./voice/voiceClient.js";
+import { createGoogleVerifier } from "./utils/googleToken.js";
 import noStore from "./middlewares/noStore.js";
 
 const app = express();
@@ -39,6 +41,11 @@ app.locals.voiceClient =
     ? createVoiceClient({ baseUrl: config.voiceServiceUrl, timeoutMs: config.voiceTimeoutMs })
     : null;
 
+// Checks Google's sign-in tokens. Off without our client id. Tests replace it.
+app.locals.verifyGoogleToken = config.googleClientId
+  ? createGoogleVerifier({ clientId: config.googleClientId })
+  : null;
+
 // security
 app.use(helmet());
 app.use(cors({ origin: config.clientOrigin }));
@@ -59,6 +66,7 @@ app.use("/api/v1/tasks", taskRoutes);
 app.use("/api/v1/consents", consentRoutes);
 app.use("/api/v1/curriculum", curriculumRoutes);
 app.use("/api/v1/content", contentRoutes);
+app.use("/api/v1/reports", reportRoutes);
 app.use("/api/v1/admin", adminRoutes);
 app.use("/api/v1/stories", storyRoutes);
 app.use("/api/v1/recordings", recordingRoutes);

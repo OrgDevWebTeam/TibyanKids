@@ -111,11 +111,85 @@ describe("Quran progress", () => {
       res.json.progress;
     assert.deepEqual([current, surahsMemorized, waitingForTeacher, reviews], [null, 0, 0, []]);
     assert.deepEqual(waiting, []);
+    assert.deepEqual(res.json.progress.practice, []);
     assert.deepEqual(surahs.map((s) => s.ayat).sort(), [3, 4, 5, 6, 7]);
     for (const s of surahs) {
       assert.deepEqual([s.status, s.percent, s.tries, s.memorizedAt], ["not_started", 0, 0, null]);
       assert.ok(s.name.en && s.name.ar);
     }
+  });
+
+  it("lists saved retries for the current ayah newest first with the shared remaining count", async () => {
+    clock = Date.now() - 6 * MINUTE;
+    const earlier = await recite(112, 1, "error");
+    const accepted = await recite(112, 1);
+    const first = await recite(112, 2, "error");
+    const last = await recite(112, 2, "error");
+    await session(112, 2, "active", [earlier, accepted, first, last]);
+    await recite(112, 2, "error"); // not counted in this session
+
+    const expected = [last, first].map(({ attemptId, at }) => ({
+      attemptId: String(attemptId),
+      ayah: 2,
+      recordedAt: at.toISOString(),
+      triesLeft: 1,
+      hasRecording: false,
+    }));
+    assert.deepEqual((await progress()).practice, expected);
+    const sibling = await activeChild(parent);
+    assert.deepEqual((await read(parent, sibling)).json.progress.practice, []);
+    const denied = await read(await registerParent());
+    assert.equal(denied.status, 404);
+    assert.equal(denied.json.progress, undefined);
+  });
+
+  it("counts unclear tries without creating an attempt and stops at the session limit", async () => {
+    clock = Date.now() - 3 * MINUTE;
+    const first = await recite(112, 1, "error");
+    await session(112, 1, "active", [first]);
+    assert.deepEqual(
+      (await progress()).practice.map((p) => p.triesLeft),
+      [2],
+    );
+    const unclear = () =>
+      QuranSession.collection.updateOne(
+        { childId: child._id },
+        { $push: { unclearTries: { ayah: 1, clientAttemptId: randomUUID(), at: new Date() } } },
+      );
+    await unclear();
+    assert.deepEqual(
+      (await progress()).practice.map((p) => p.triesLeft),
+      [1],
+    );
+    await unclear();
+    assert.deepEqual((await progress()).practice, []);
+  });
+
+  it("excludes unlinked, teacher-decided and expired attempts", async () => {
+    clock = Date.now() - 4 * MINUTE;
+    const attempt = await recite(112, 1, "error");
+    assert.deepEqual((await progress()).practice, []);
+    await session(112, 1, "active", [attempt]);
+    await QuranAttempt.collection.updateOne(
+      { _id: attempt.attemptId },
+      { $set: { teacherDecision: "accepted" } },
+    );
+    assert.deepEqual((await progress()).practice, []);
+    await QuranAttempt.collection.updateOne(
+      { _id: attempt.attemptId },
+      { $set: { teacherDecision: null } },
+    );
+    await QuranSession.collection.updateOne(
+      { childId: child._id },
+      { $set: { deadlineAt: new Date(Date.now() - 1) } },
+    );
+    assert.deepEqual((await progress()).practice, []);
+  });
+
+  it("does not carry practice over from an ended session", async () => {
+    clock = Date.now() - 3 * MINUTE;
+    await session(112, 1, "incomplete", [await recite(112, 1, "error")]);
+    assert.deepEqual((await progress()).practice, []);
   });
 
   it("shows the current surah and ayah, with the percent of the surah", async () => {
@@ -170,6 +244,10 @@ describe("Quran progress", () => {
     assert.deepEqual([second.ayah, second.decision], [3, "needs_practice"]);
     assert.deepEqual(second.errors, [{ wordIndex: 1, code: "ERR_TAJ_GHONNA_OMIT" }]);
     assert.ok(second.reviewedAt && second.name.en);
+    assert.deepEqual(
+      now.reviews.map((review) => review.voice),
+      [null, null],
+    );
 
     // The teacher wins over the AI, also for an ayah it accepted
     await decide(tries[0].attemptId, { decision: "needs_practice" });
@@ -206,6 +284,8 @@ describe("Quran progress", () => {
       recordedAt: at.toISOString(),
       reason,
       status: "waiting",
+      about: null,
+      hasRecording: false,
     });
     assert.ok(waiting[0].name.ar && waiting[0].name.en);
     // Without the accepted ayah of the quality sample
