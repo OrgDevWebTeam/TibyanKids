@@ -17,12 +17,6 @@ const itemSchema = z
     track: z.enum(Object.keys(PLACEMENT_TRACKS)),
     ageBands: z.array(z.enum(AGE_BANDS)).min(1),
     prompt: words,
-    // A short text to read, or a sound to hear, before answering
-    passage: words.optional(),
-    audioUrl: z
-      .url({ protocol: /^https$/ })
-      .max(2048)
-      .optional(),
     choices: z
       .array(words.extend({ id: z.string().regex(/^[a-z]$/) }).strict())
       .min(2)
@@ -70,13 +64,7 @@ export const itemsFor = (track, ageBand) =>
 export const findItem = (code) => BY_CODE.get(code);
 
 /** A question as the child sees it: never the answer. */
-export const forChild = ({ code, prompt, passage, audioUrl, choices }) => ({
-  code,
-  prompt,
-  ...(passage && { passage }),
-  ...(audioUrl && { audioUrl }),
-  choices,
-});
+export const forChild = ({ code, prompt, choices }) => ({ code, prompt, choices });
 
 /**
  * The starting level (0 to 5) for a share of right answers. A placement only gives a starting

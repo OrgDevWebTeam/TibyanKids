@@ -28,7 +28,7 @@ export type ContentItem = {
   estimatedMinutes: number | null;
 };
 
-/** `done`: the child finished it today. */
+/** `done` is missing until the API has it. */
 export type PlanItem = (AyahItem | ContentItem) & { done?: boolean };
 
 export type DailyPlan = {

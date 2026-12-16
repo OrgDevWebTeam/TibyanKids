@@ -5,19 +5,14 @@ import { test, expect, type Page } from "@playwright/test";
 
 const LAYLA = "c00000000000000000000001";
 
-type Options = { placed?: boolean; levelConfirmed?: boolean; pet?: boolean; resumed?: boolean };
-
-const CHOICES = [
-  { id: "a", en: "Sun", ar: "شمس" },
-  { id: "b", en: "Moon", ar: "قمر" },
-];
+type Options = { placed?: boolean; levelConfirmed?: boolean; pet?: boolean };
 
 /** Layla's family, with a Quran task today and the placement state given. */
 async function mockFamily(
   page: Page,
-  { placed = false, levelConfirmed = false, pet = true, resumed = false }: Options = {},
+  { placed = false, levelConfirmed = false, pet = true }: Options = {},
 ) {
-  const calls = { placementStarted: [] as string[], planned: 0, saved: [] as unknown[] };
+  const calls = { placementStarted: [] as string[], planned: 0 };
   const done = { quran: placed, arabic: placed };
   const session = {
     id: "s0000000000000000000001",
@@ -91,14 +86,7 @@ async function mockFamily(
       });
     }
     if (path === `${base}/placement` && request.method() === "POST") {
-      const { track, answer } = request.postDataJSON() as {
-        track: "quran" | "arabic";
-        answer?: object;
-      };
-      if (answer) {
-        calls.saved.push(answer);
-        return ok({ placement: { id: track, track, questions: [], savedAnswers: [answer] } });
-      }
+      const { track } = request.postDataJSON() as { track: "quran" | "arabic" };
       calls.placementStarted.push(track);
       if (levelConfirmed && track === "quran") {
         const message = "Quran level changes require teacher confirmation";
@@ -109,20 +97,7 @@ async function mockFamily(
         placement: {
           id: track,
           track,
-          ...(resumed && track === "quran" ? { savedAnswers: [{ code: "q0", choice: "b" }] } : {}),
           questions: [
-            ...(resumed
-              ? [
-                  { code: "q0", prompt: { en: "Before", ar: "قبل" }, choices: CHOICES },
-                  {
-                    code: "q2",
-                    prompt: { en: "Listen. What comes next?", ar: "استمع. ما الكلمة التالية؟" },
-                    passage: { en: "One, two ...", ar: "واحد، اثنان ..." },
-                    audioUrl: "https://audio.example.com/q2.mp3",
-                    choices: CHOICES,
-                  },
-                ]
-              : []),
             {
               code: "q1",
               prompt,
@@ -143,7 +118,6 @@ async function mockFamily(
         reward: { xp: 10 },
       });
     }
-    if (path === `${base}/pet` && request.method() === "PUT") return ok(request.postDataJSON());
     if (path === `${base}/quran-sessions` && request.method() === "POST") {
       return ok({ session });
     }
@@ -211,33 +185,6 @@ test.describe("Placement tests first", () => {
     await page.getByRole("button", { name: "Start: Quran task" }).click();
     await expect(page).toHaveURL(/\/en\/quran$/);
     expect(calls.placementStarted).toEqual(["quran", "arabic"]);
-  });
-
-  test("a child who left goes on from the first open question", async ({ page }) => {
-    const calls = await mockFamily(page, { resumed: true });
-    await enterWorld(page);
-    await page.getByRole("button", { name: "Start", exact: true }).click();
-    // The second question of three, with its text and its sound.
-    await expect(page.getByRole("heading", { name: "Listen. What comes next?" })).toBeVisible();
-    await expect(page.getByRole("progressbar")).toHaveAttribute("aria-valuenow", "2");
-    await expect(page.getByText("One, two ...")).toBeVisible();
-    await expect(page.locator(".ap-audio")).toBeVisible();
-
-    await page.getByText("Moon", { exact: true }).click();
-    await page.getByRole("button", { name: "Check answer" }).click();
-    await expect(page.getByRole("progressbar")).toHaveAttribute("aria-valuenow", "3");
-    await expect(page.locator(".ap-audio")).toHaveCount(0);
-    expect(calls.saved).toEqual([{ assessmentId: "quran", code: "q2", choice: "b" }]);
-    await page.getByText("Sun", { exact: true }).click();
-    const sent = page.waitForRequest((request) => request.url().endsWith("/quran/answers"));
-    await page.getByRole("button", { name: "Check answer" }).click();
-    expect((await sent).postDataJSON()).toEqual({
-      answers: [
-        { code: "q0", choice: "b" },
-        { code: "q2", choice: "b" },
-        { code: "q1", choice: "a" },
-      ],
-    });
   });
 
   test("a placed child goes straight to the planets", async ({ page }) => {

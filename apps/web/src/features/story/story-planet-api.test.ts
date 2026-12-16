@@ -47,14 +47,6 @@ describe("the Story planet's stories", () => {
     });
   });
 
-  it("goes on to the next story once one is finished, and repeats the newest when all are", async () => {
-    const done = (id: string) => ({ ...story(id, "video"), done: true });
-    answer({ items: [done("new"), { ...story("mid", "video"), done: false }] });
-    expect(await getLatestVideoStory("token", "child-1")).toMatchObject({ data: { id: "mid" } });
-    answer({ items: [done("new"), done("old")] });
-    expect(await getLatestVideoStory("token", "child-1")).toMatchObject({ data: { id: "new" } });
-  });
-
   it("has none when no story has a video, and passes a failure on", async () => {
     answer({ items: [story("a", "slides")] });
     expect(await getLatestVideoStory("token", "child-1")).toEqual({ ok: true, data: null });

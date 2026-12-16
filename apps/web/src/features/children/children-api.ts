@@ -105,10 +105,9 @@ export type ChildDetails = {
   avatarId: AvatarId | null;
   /** Whether the API keeps a photo of the child (#166); missing when the API does not say. */
   hasPhoto?: boolean;
-  /** The space buddy the child chose, as the API names it; null before that. */
-  pet: string | null;
   /**
-   * The week of the child's journey ("Week 12 of the journey"), from 1.
+   * The week of the child's journey ("Week 12 of the journey"), from 1. Not in the API yet: missing
+   * until it sends `journeyWeek`.
    */
   journeyWeek?: number;
 };
@@ -120,7 +119,6 @@ type ApiChildDetails = {
   gender?: Gender;
   avatarId?: string | null;
   hasPhoto?: boolean;
-  pet?: string | null;
   dateOfBirth: string;
   ageBand?: AgeBand;
   homeLanguage?: HomeLanguage;
@@ -151,7 +149,6 @@ function toChildDetails(child: ApiChildDetails): ChildDetails {
     ...(child.quranLevel === undefined ? {} : { quranLevel: child.quranLevel }),
     hasPin: child.hasPin === true,
     status: child.status,
-    pet: child.pet ?? null,
     // An id this app has no picture for shows the initial, as no avatar does.
     avatarId: isAvatarId(child.avatarId) ? child.avatarId : null,
     ...(typeof child.hasPhoto === "boolean" ? { hasPhoto: child.hasPhoto } : {}),

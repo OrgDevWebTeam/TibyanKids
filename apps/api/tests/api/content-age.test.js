@@ -1,7 +1,5 @@
 import { describe, it, before, after } from "node:test";
 import assert from "node:assert/strict";
-import Child from "../../src/Models/Child.js";
-import Progress from "../../src/Models/Progress.js";
 import mongoose from "mongoose";
 import AuditEvent from "../../src/Models/AuditEvent.js";
 import Competency from "../../src/Models/Competency.js";
@@ -82,30 +80,6 @@ describe("content that suits a child's age (API-006)", () => {
       assert.equal(res.status, 200);
       assert.deepEqual(titles(res), ["mid lesson", "mid story"]);
       assert.equal(res.json.total, 2);
-    });
-
-    it("says what this child has already finished, also an older edition of it", async () => {
-      const done = async (token, id) => {
-        const { items: shown } = (await list(token, `?childId=${id}`)).json;
-        return Object.fromEntries(shown.map((item) => [item.title, item.done]));
-      };
-      assert.deepEqual(await done(parent.token, child._id), {
-        "mid lesson": false,
-        "mid story": false,
-      });
-      const { familyId } = await Child.findById(child._id).lean();
-      await Progress.collection.insertOne({
-        familyId,
-        childId: new mongoose.Types.ObjectId(String(child._id)),
-        contentId: new mongoose.Types.ObjectId(String(items.midStory._id)),
-        status: "completed",
-      });
-      assert.deepEqual(await done(parent.token, child._id), {
-        "mid lesson": false,
-        "mid story": true,
-      });
-      // Without a child there is nothing to say
-      assert.equal("done" in (await list(parent.token)).json.items[0], false);
     });
 
     it("a child of another age band sees that band", async () => {
