@@ -4,9 +4,12 @@ import { AlertBanner, Skeleton } from "@tibyan/ui";
 import { useSession } from "@/lib/session/session-store";
 import { apiRequest, type ApiResult } from "@/lib/api/client";
 import { useI18n } from "@/i18n/locale-data";
-import { controls, link, field, panel, Select } from "./controls";
-const removeSuffix = " ×";
+import { InboxIcon, ArrowBackIcon } from "@/features/dashboard/dashboard-icons";
+import { button, controls, link, field, panel, Select } from "./controls";
 const divider = " / ";
+export const separator = " · ";
+const removeSuffix = " ×";
+
 export function useRecords<T>(path: string) {
   const session = useSession();
   const token = session.status === "signed-in" ? session.token : "";
@@ -29,10 +32,16 @@ export function useRecords<T>(path: string) {
   }, [path, token, revision]);
   const r = current?.path === path ? current.result : undefined;
   const placeholder = !r ? (
-    <Skeleton className="h-60 w-full" />
+    <div className={panel + " space-y-6"}>
+      <Skeleton className="h-12 w-full" />
+      {[1, 2, 3, 4, 5].map((i) => (
+        <Skeleton key={i} className="h-5 w-3/4" />
+      ))}
+    </div>
   ) : !r.ok ? (
     <AlertBanner tone="danger">
       {r.error.kind === "forbidden" ? t.denied : t.loadError}
+      <p>{t.retryHelp}</p>
       <button className={link} onClick={reload}>
         {t.retry}
       </button>
@@ -73,9 +82,10 @@ export function useFilters(reports = false) {
   const t = useI18n().dict.reviewAdmin;
   const search = (
     <label className="min-w-52 flex-1 text-sm">
-      {reports ? t.reportSearch : t.queueSearch}
+      {t.lookup}
       <input
         type="search"
+        placeholder={reports ? t.reportSearch : t.queueSearch}
         maxLength={200}
         className={field}
         value={query.get("q") ?? ""}
@@ -93,7 +103,12 @@ export function useFilters(reports = false) {
     />
   );
   const chips = active.length ? (
-    <div className={controls}>
+    <div className={controls + " border-t border-line pt-3 text-xs"}>
+      <strong>
+        {t.filters}
+        {separator}
+        {active.length}
+      </strong>
       {active.map((k) => {
         const v = query.get(k) ?? "";
         return (
@@ -112,59 +127,91 @@ export function useFilters(reports = false) {
           </button>
         );
       })}
-      <button className={link} onClick={() => set({})}>
+      <button className={link + " ms-auto"} onClick={() => set({})}>
         {t.clear}
       </button>
     </div>
   ) : null;
-  return { query, change, active: !!active.length, search, order, chips };
+  return { clear: () => set({}), query, change, active: !!active.length, search, order, chips };
 }
 export function Records({
   data,
   active,
   change,
   empty,
+  headers = [],
+  clear,
+  hint,
   children,
 }: {
   data: Pager;
   active: boolean;
   change: (k: string, v: string) => void;
   empty: string;
+  headers?: string[];
+  clear?: () => void;
+  hint?: string;
   children: ReactNode;
 }) {
   const { dict, locale } = useI18n();
   const t = dict.reviewAdmin;
-  return (
-    <section className={panel}>
-      <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
-        <strong aria-live="polite">
-          {t.results} {data.total.toLocaleString(locale)}
-        </strong>
-        {data.pages > 1 && (
-          <div>
-            <button
-              className={link}
-              disabled={data.page <= 1}
-              onClick={() => change("page", String(data.page - 1))}
-            >
-              {t.beforePage}
-            </button>
-            <bdi>{data.page + divider + data.pages}</bdi>
-            <button
-              className={link}
-              disabled={data.page >= data.pages}
-              onClick={() => change("page", String(data.page + 1))}
-            >
-              {t.afterPage}
-            </button>
-          </div>
+  const first = (data.page - 1) * pageSize + 1;
+  if (!data.total)
+    return (
+      <section className={panel + " grid justify-items-center gap-4 py-12 text-center"}>
+        <span className="rounded-full bg-secondary p-4 text-primary">
+          <InboxIcon className="size-8" />
+        </span>
+        <h2 className="text-xl font-bold">{active ? t.emptyResults : empty}</h2>
+        {active ? (
+          <button className={button} onClick={clear}>
+            {t.clear}
+          </button>
+        ) : (
+          <p>{hint}</p>
         )}
+      </section>
+    );
+  return (
+    <section className="min-w-0 overflow-hidden rounded-[20px] bg-surface text-sm">
+      <div className="overflow-x-auto">
+        <table className="w-full min-w-[570px] text-start [&_td]:px-4 [&_td]:py-3 [&_th]:px-4 [&_th]:py-3 [&_th]:text-start">
+          <thead className="bg-secondary/50 text-xs">
+            <tr>
+              {headers.map((h) => (
+                <th key={h}>{h}</th>
+              ))}
+            </tr>
+          </thead>
+          <tbody className="divide-y divide-line">{children}</tbody>
+        </table>
       </div>
-      {data.total ? (
-        <div className="divide-y divide-line">{children}</div>
-      ) : (
-        <p className="py-12 text-center">{active ? t.emptyResults : empty}</p>
-      )}
+      <footer className="flex items-center gap-2 p-4">
+        <span aria-live="polite" className="me-auto text-xs">
+          {t.results}{" "}
+          <bdi>
+            {[first, Math.min(data.page * pageSize, data.total)]
+              .map((n) => n.toLocaleString(locale))
+              .join("–") +
+              divider +
+              data.total.toLocaleString(locale)}
+          </bdi>
+        </span>
+        {[-1, 1].map((step) => (
+          <button
+            key={step}
+            aria-label={step < 0 ? t.beforePage : t.afterPage}
+            className="rounded-full bg-secondary p-3 text-primary disabled:opacity-40"
+            disabled={step < 0 ? data.page <= 1 : data.page >= data.pages}
+            onClick={() => change("page", String(data.page + step))}
+          >
+            <ArrowBackIcon
+              className={"size-5 " + (step < 0 ? "rtl:rotate-180" : "ltr:rotate-180")}
+            />
+          </button>
+        ))}
+      </footer>
     </section>
   );
 }
+export const pageSize = 5;

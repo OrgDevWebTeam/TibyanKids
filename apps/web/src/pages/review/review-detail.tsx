@@ -41,33 +41,47 @@ type Content = {
     questions?: Question[];
   };
 };
-export function QuestionPreview({ q }: { q: Question }) {
+export function QuestionPreview({ q, index }: { q: Question; index?: number }) {
   const { locale, dict } = useI18n();
   return (
     <section className="mt-4 grid gap-2">
-      <h3 className="font-bold">{typeof q.prompt === "string" ? q.prompt : q.prompt[locale]}</h3>
+      <h3 className="font-bold">
+        {index !== undefined && String(index + 1) + ". "}
+        {typeof q.prompt === "string" ? q.prompt : q.prompt[locale]}
+      </h3>
       {q.audioUrl?.startsWith("https://") && (
         <a href={q.audioUrl} className={link} target="_blank" rel="noreferrer">
           {dict.reviewAdmin.audio}
         </a>
       )}
-      {q.options?.map((v, i) => (
-        <p key={i} className="rounded-control bg-background p-3">
-          {v}
-        </p>
-      ))}
-      {q.choices?.map((c) => (
-        <p
-          key={c.code}
-          className={
-            "rounded-control p-3 " +
-            (q.answer && c.code === q.answer ? "bg-emerald-500/20 font-bold" : "bg-background")
-          }
-        >
-          {c.label[locale]}{" "}
-          {q.answer && c.code === q.answer && <span>{dict.reviewAdmin.correct}</span>}
-        </p>
-      ))}
+      <div className="grid gap-2 sm:grid-cols-3">
+        {q.options?.map((v, i) => (
+          <p key={i} className="rounded-control bg-background p-3">
+            {v}
+          </p>
+        ))}
+        {q.choices?.map((c, i) => (
+          <p
+            key={c.code}
+            className={
+              "flex items-center gap-2 rounded-control border p-3 text-sm " +
+              (q.answer && c.code === q.answer
+                ? "border-primary bg-secondary font-bold"
+                : "border-line")
+            }
+          >
+            <span className="rounded-control bg-background p-2">
+              {locale === "ar" ? ("أبجدهوز"[i] ?? i + 1) : String.fromCharCode(65 + i)}
+            </span>
+            <span>
+              {c.label[locale]}{" "}
+              {q.answer && c.code === q.answer && (
+                <small className="block">{dict.reviewAdmin.correct}</small>
+              )}
+            </span>
+          </p>
+        ))}
+      </div>
     </section>
   );
 }
@@ -119,6 +133,8 @@ function Detail({ id }: { id: string }) {
   const { state } = useLocation();
   const editor = state?.editor === true;
   const [note, setNote] = useState(""),
+    [comment, setComment] = useState(""),
+    [invalid, setInvalid] = useState(false),
     [date, setDate] = useState(""),
     [modal, setModal] = useState<"approve" | "reject" | "undo">(),
     [busy, setBusy] = useState(false),
@@ -133,7 +149,7 @@ function Detail({ id }: { id: string }) {
         : action === "reject"
           ? { notes: [note] }
           : action === "comment"
-            ? { note }
+            ? { note: comment }
             : {};
     setBusy(true);
     setError(false);
@@ -149,7 +165,8 @@ function Detail({ id }: { id: string }) {
     }
     setModal(undefined);
     setSent(action === "comment");
-    setNote("");
+    if (action === "comment") setComment("");
+    else setNote("");
     setDate("");
     reload();
     refresh();
@@ -160,10 +177,11 @@ function Detail({ id }: { id: string }) {
     base = "/" + locale + "/review/";
   return (
     <>
-      <div className={controls}>
+      <div className={controls + " text-sm"}>
         <Link className={link} to={base + "queue"} state={{ filters: state?.filters }}>
           {t.review}
         </Link>
+        <bdi className="me-auto">{c._id}</bdi>
         <Link
           className={link}
           to={base + "queue/detail"}
@@ -177,11 +195,9 @@ function Detail({ id }: { id: string }) {
       </div>
       <h1 className="text-3xl font-bold">{c.title}</h1>
       <p>
-        {[t[c.type], c.ageBand, t.level + " " + c.level, t.version + " " + c.version, c._id].join(
-          " · ",
-        )}
+        {[t[c.type], c.ageBand, t.level + " " + c.level, t.version + " " + c.version].join(" · ")}
       </p>
-      <div className="grid items-start gap-5 xl:grid-cols-[2fr_1fr]">
+      <div className="grid items-start gap-5 lg:grid-cols-[2fr_1fr]">
         <article
           className={panel + " min-w-0 space-y-4 [overflow-wrap:anywhere] whitespace-pre-wrap"}
         >
@@ -216,90 +232,136 @@ function Detail({ id }: { id: string }) {
               <p>{s.text}</p>
             </div>
           ))}
+          {!!m?.questions?.length && <h2 className="text-xl font-bold">{t.questions}</h2>}
           {m?.questions?.map((q, i) => (
-            <QuestionPreview key={i} q={q} />
+            <QuestionPreview key={i} index={i} q={q} />
           ))}
           {(m?.format === "file" || m?.format === "video") && (
             <Media id={id} token={token} video={m.format === "video"} />
           )}
         </article>
-        <section className={panel + " grid gap-4 [overflow-wrap:anywhere]"}>
-          <strong className="rounded-control bg-secondary p-3 text-on-secondary">
-            {t[c.status]}
-          </strong>
-          <p>
-            {t.reviewer} {c.assignedReviewer?.name ?? t.unassigned}
-          </p>
-          {c.rejection?.notes.map((n, i) => (
-            <p key={i}>{n}</p>
-          ))}
-          {c.reviewComments?.map((n, i) => (
-            <p key={i}>
-              <time className="block text-xs text-ink-muted">
-                {new Date(n.at).toLocaleString(locale)}
-              </time>
-              {n.body}
-            </p>
-          ))}
-          {sent && <p role="status">{t.saved}</p>}
-          {!editor && c.status === "in_review" && (
-            <>
-              <label>
-                {t.notes}
-                <textarea
-                  className={field}
-                  maxLength={500}
-                  rows={4}
-                  value={note}
-                  onChange={(e) => setNote(e.target.value)}
-                />
-              </label>
-              <p className="text-sm text-ink-muted">{t.reasonRequired}</p>
-              <button
-                className={link}
-                disabled={!note.trim() || busy}
-                onClick={() => void act("comment")}
-              >
-                {t.comment}
-              </button>
-              <div className={controls}>
-                <button
-                  disabled={busy || !note.trim()}
-                  className={link + " text-danger"}
-                  onClick={() => setModal("reject")}
+        <aside className="grid min-w-0 gap-5 [overflow-wrap:anywhere]">
+          <section className={panel + " grid gap-4"}>
+            <h2 className="text-xl font-bold">{t.decision}</h2>
+            {c.status !== "in_review" && (
+              <>
+                <strong
+                  className={
+                    "rounded-control border p-3 " +
+                    (c.status === "approved"
+                      ? "border-emerald-500"
+                      : c.status === "rejected"
+                        ? "border-danger"
+                        : "border-line")
+                  }
                 >
-                  {t.reject}
-                </button>
-                <button disabled={busy} className={button} onClick={() => setModal("approve")}>
-                  {t.approve}
-                </button>
-              </div>
-            </>
-          )}
-          {c.status === "approved" && (
-            <>
-              <p>
-                {t.schedule} <bdi>{c.publishDate}</bdi>
-              </p>
-              <Link className={link} to={base + "publish"}>
-                {t.publish}
-              </Link>
-              {!editor &&
-                session.status === "signed-in" &&
-                session.account.userId === c.reviewedBy && (
-                  <button className={link} onClick={() => setModal("undo")}>
-                    {t.undo}
+                  {t[c.status]}
+                </strong>
+              </>
+            )}
+            <p>
+              {t.reviewer} {c.assignedReviewer?.name ?? t.unassigned}
+            </p>
+            {c.rejection?.notes.map((n, i) => (
+              <p key={i}>{n}</p>
+            ))}
+            {!editor && c.status === "in_review" && (
+              <>
+                <label>
+                  {t.notes}
+                  <textarea
+                    className={field}
+                    maxLength={500}
+                    rows={4}
+                    placeholder={t.writeNote}
+                    value={note}
+                    onChange={(e) => setNote(e.target.value)}
+                  />
+                </label>
+                <p className="text-sm text-ink-muted">{t.reasonRequired}</p>
+                <div className="grid grid-cols-2 gap-2">
+                  <button
+                    disabled={busy || !note.trim()}
+                    className="rounded-control bg-secondary py-2 font-bold text-primary disabled:opacity-50"
+                    onClick={() => setModal("reject")}
+                  >
+                    {t.reject}
                   </button>
-                )}
-            </>
-          )}
-          {error && !modal && <p role="alert">{t.conflict}</p>}
-        </section>
+                  <button
+                    disabled={busy}
+                    className={button}
+                    onClick={() => {
+                      setInvalid(false);
+                      setModal("approve");
+                    }}
+                  >
+                    {t.approve}
+                  </button>
+                </div>
+                <small>{t.approvalHelp}</small>
+              </>
+            )}
+            {c.status === "rejected" && <small>{t.fixFirst}</small>}
+            {c.status === "approved" && (
+              <>
+                <p>{t.waitingPublish}</p>
+                <p>
+                  {t.schedule} <bdi>{c.publishDate}</bdi>
+                </p>
+                <Link className={link} to={base + "publish"}>
+                  {t.publish}
+                </Link>
+                {!editor &&
+                  session.status === "signed-in" &&
+                  session.account.userId === c.reviewedBy && (
+                    <button className={link} onClick={() => setModal("undo")}>
+                      {t.undo}
+                    </button>
+                  )}
+              </>
+            )}
+            {error && !modal && <p role="alert">{t.conflict}</p>}
+          </section>
+          <section className={panel + " grid gap-4 text-sm"}>
+            <h2 className="text-xl font-bold">{t.comments}</h2>
+            {c.reviewComments?.map((n, i) => (
+              <p key={i}>
+                <time className="block text-xs text-ink-muted">
+                  {new Date(n.at).toLocaleString(locale)}
+                </time>
+                {n.body}
+              </p>
+            ))}
+            {sent && <p role="status">{t.saved}</p>}
+
+            {!editor && c.status === "in_review" && (
+              <>
+                <label>
+                  {t.writeComment}
+                  <textarea
+                    className={field}
+                    rows={3}
+                    maxLength={500}
+                    value={comment}
+                    onChange={(e) => setComment(e.target.value)}
+                  />
+                </label>
+                <button
+                  disabled={busy || !comment.trim()}
+                  className="justify-self-start rounded-control bg-secondary px-4 py-2 font-bold text-primary disabled:opacity-50"
+                  onClick={() => void act("comment")}
+                >
+                  {t.comment}
+                </button>
+              </>
+            )}
+          </section>
+        </aside>
       </div>
       {modal && (
         <Dialog
           open
-          title={t[modal]}
+          title={t[modal] + " “" + c.title + "”" + (locale === "ar" ? "؟" : "?")}
           closeLabel={t.cancel}
           onClose={() => {
             if (!busy) setModal(undefined);
@@ -311,28 +373,39 @@ function Detail({ id }: { id: string }) {
               </button>
               <button
                 className={button}
-                disabled={busy || (modal === "approve" && (!date || date < data.today))}
-                onClick={() => void act(modal)}
+                disabled={busy}
+                onClick={() => {
+                  if (modal === "approve" && (!date || date < data.today)) setInvalid(true);
+                  else void act(modal);
+                }}
               >
                 {t.confirm}
               </button>
             </>
           }
         >
-          <strong>{c.title}</strong>
           {modal === "approve" ? (
             <>
               <label className="my-4 block">
-                {t.schedule} <bdi>{data.timeZone}</bdi>
+                {t.dayRequired} <bdi>{data.timeZone}</bdi>
                 <input
                   required
                   type="date"
-                  className={field}
+                  aria-invalid={invalid}
+                  className={field + " aria-invalid:border-danger"}
                   min={data.today}
                   value={date}
-                  onChange={(e) => setDate(e.target.value)}
+                  onChange={(e) => {
+                    setInvalid(false);
+                    setDate(e.target.value);
+                  }}
                 />
               </label>
+              {invalid && (
+                <p className="text-danger" role="alert">
+                  {t.chooseDay}
+                </p>
+              )}
               <p>{t.manual}</p>
             </>
           ) : modal === "reject" ? (

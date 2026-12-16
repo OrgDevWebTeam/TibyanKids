@@ -1,11 +1,19 @@
 import { useState } from "react";
 import { Link, useLocation } from "react-router";
+import { useI18n } from "@/i18n/locale-data";
 import { Dialog, AlertBanner } from "@tibyan/ui";
 import { apiRequest } from "@/lib/api/client";
 
 import { useReview } from "./review-layout";
-import { useRecords, useFilters, Records, type Pager } from "./moderation-list";
-import { panel, controls, Select, field, button, link, Empty } from "./controls";
+import {
+  separator,
+  pageSize,
+  useRecords,
+  useFilters,
+  Records,
+  type Pager,
+} from "./moderation-list";
+import { panel, Select, field, button, link, Empty } from "./controls";
 
 type Report = {
   id: string;
@@ -37,74 +45,129 @@ export function Component() {
   const id = (useLocation().state as { id?: string } | null)?.id;
   return id ? <ReportDetail key={id} id={id} /> : <Reports />;
 }
+function Badge({ status }: { status: Report["status"] }) {
+  const {
+    dict: { reviewAdmin: t },
+  } = useI18n();
+  const color = {
+    open: "bg-orange-500/15 text-orange-800 dark:text-orange-200",
+    in_review: "bg-blue-500/15 text-blue-800 dark:text-blue-200",
+    dismissed: "bg-secondary",
+    fixed: "bg-emerald-500/15",
+  };
+  return (
+    <span
+      className={"rounded-control px-2 py-1 text-xs font-bold whitespace-nowrap " + color[status]}
+    >
+      {status === "open" ? t.newReport : t[status]}
+    </span>
+  );
+}
 function Reports() {
   const f = useFilters(true);
-  const { data, t, locale, placeholder } = useRecords<Page>("/reports?scope=content&" + f.query);
+  const { data, t, locale, placeholder } = useRecords<Page>(
+    "/reports?scope=content&limit=" + pageSize + "&" + f.query,
+  );
 
   const from = f.query.get("from") ?? "",
     to = f.query.get("to") ?? "";
   return (
     <>
-      <h1 className="text-3xl font-bold">{t.reported}</h1>
-      <div className={controls}>
-        {f.search}
-        <Select
-          title={t.reporter}
-          options={["parent", "child", "teacher"]}
-          value={f.query.get("reporterRole") ?? ""}
-          change={(v) => f.change("reporterRole", v)}
-        />
-        <Select
-          title={t.state}
-          options={["open", "in_review", "dismissed", "fixed"]}
-          value={f.query.get("status") ?? ""}
-          change={(v) => f.change("status", v)}
-        />
-        {(["from", "to"] as const).map((k) => (
-          <label key={k} className="text-sm">
-            {t[k]}
-            <input
-              className={field}
-              type="date"
-              value={f.query.get(k) ?? ""}
-              onChange={(e) => f.change(k, e.target.value)}
-            />
-          </label>
-        ))}
+      <header className="grid grid-cols-[2fr_1fr] items-end gap-3">
+        <div>
+          <h1 className="text-3xl font-bold">{t.reported}</h1>
+          <p className="text-sm text-ink-muted">
+            {t.reportsIntro}
+            {separator}
+            {data?.total ?? "—"}
+          </p>
+        </div>
         {f.order}
-        <bdi>{data?.timeZone}</bdi>
+      </header>
+      <div className={panel + " grid gap-4"}>
+        <div className="flex flex-wrap gap-4">
+          {f.search}
+          <fieldset className="text-sm">
+            <legend>{t.reporter}</legend>
+            <div className="flex flex-wrap gap-1">
+              {(["", "parent", "child", "teacher"] as const).map((role) => (
+                <button
+                  key={role}
+                  aria-pressed={(f.query.get("reporterRole") ?? "") === role}
+                  onClick={() => f.change("reporterRole", role)}
+                  className="rounded-full border border-line px-3 py-2 aria-pressed:border-primary aria-pressed:bg-secondary aria-pressed:text-primary"
+                >
+                  {role ? t[role] : t.all}
+                </button>
+              ))}
+            </div>
+          </fieldset>
+        </div>
+        <div className="grid gap-3 sm:grid-cols-[2fr_1fr_1fr]">
+          {" "}
+          <Select
+            title={t.state}
+            options={["open", "in_review", "dismissed", "fixed"]}
+            value={f.query.get("status") ?? ""}
+            change={(v) => f.change("status", v)}
+          />
+          {(["from", "to"] as const).map((k) => (
+            <label key={k} className="text-sm">
+              {t[k]}
+              <input
+                className={field}
+                type="date"
+                value={f.query.get(k) ?? ""}
+                onChange={(e) => f.change(k, e.target.value)}
+              />
+            </label>
+          ))}
+        </div>
+        {f.chips}
       </div>
-      {f.chips}
       {from && to && from > to ? (
         <AlertBanner tone="danger">{t.filterError}</AlertBanner>
       ) : (
         placeholder
       )}
       {data && (
-        <Records active={f.active} empty={t.reportEmpty} data={data} change={f.change}>
+        <Records
+          headers={[t.reporter, t.contentLabel, t.dateLabel, t.state, ""]}
+          clear={f.clear}
+          hint={t.reportsIntro}
+          active={f.active}
+          empty={t.reportEmpty}
+          data={data}
+          change={f.change}
+        >
           {data.items.map((r) => (
-            <article key={r.id} className="flex flex-wrap items-center gap-4 py-5">
-              <div className="min-w-0 flex-1 basis-60 [overflow-wrap:anywhere]">
-                <h2 className="font-bold">{r.contentTitle ?? r.subject ?? t.unavailable}</h2>
-                <bdi className="text-sm text-ink-muted">{r.reference ?? r.id}</bdi>
-              </div>
-              <div className="text-sm">
-                <p>{t[r.reporterRole]}</p>
-                <time dateTime={r.createdAt} className="text-ink-muted">
-                  {new Date(r.createdAt).toLocaleString(locale, { timeZone: data.timeZone })}
+            <tr key={r.id}>
+              <td>{t[r.reporterRole]}</td>
+              <td className="max-w-72 font-bold [overflow-wrap:anywhere]">
+                {r.contentTitle ?? r.subject ?? t.unavailable}
+              </td>
+              <td>
+                <time dateTime={r.createdAt}>
+                  {new Date(r.createdAt).toLocaleDateString(locale, {
+                    timeZone: data.timeZone,
+                    day: "numeric",
+                    month: "short",
+                  })}
                 </time>
-              </div>
-              <span className="rounded-full bg-secondary px-3 py-1 text-sm text-on-secondary">
-                {t[r.status]}
-              </span>
-              <Link
-                className={link}
-                to={"/" + locale + "/review/reports"}
-                state={{ id: r.id, filters: f.query.toString() }}
-              >
-                {t.itemDetails}
-              </Link>
-            </article>
+              </td>
+              <td>
+                <Badge status={r.status} />
+              </td>
+              <td>
+                <Link
+                  className={link}
+                  to={"/" + locale + "/review/reports"}
+                  state={{ id: r.id, filters: f.query.toString() }}
+                >
+                  {t.openReport}
+                </Link>
+              </td>
+            </tr>
           ))}
         </Records>
       )}
@@ -160,20 +223,38 @@ function ReportDetail({ id }: { id: string }) {
   const title = row.contentTitle ?? row.subject ?? t.unavailable;
   return (
     <>
-      {back}
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <h1 className="text-3xl font-bold [overflow-wrap:anywhere]">{title}</h1>
-        <strong className="rounded-full bg-secondary px-4 py-2 text-on-secondary">
-          {t[row.status]}
-        </strong>
-      </div>
-      {message && <p role="status">{message}</p>}
+      <header>
+        <div className="text-sm">
+          {back}
+          {locale === "ar" ? " ‹ " : " › "}
+          <bdi>{row.reference ?? row.id}</bdi>
+        </div>
+        <h1 className="my-2 text-3xl font-bold [overflow-wrap:anywhere]">
+          {t.reportLabel} <bdi>{row.reference ?? row.id}</bdi>
+        </h1>
+        <p className="text-sm text-ink-muted">
+          {t.received} {new Date(row.createdAt).toLocaleString(locale, { timeZone: data.timeZone })}{" "}
+          <bdi>{data.timeZone}</bdi>
+        </p>
+      </header>
       <div className="grid items-start gap-5 lg:grid-cols-[2fr_1fr]">
-        <article className={panel + " min-w-0 space-y-4"}>
-          <bdi className="text-sm text-ink-muted">{row.reference ?? row.id}</bdi>
-          {row.reason && <h2 className="text-xl font-bold">{t[row.reason]}</h2>}
-          <p dir="auto" className="[overflow-wrap:anywhere] whitespace-pre-wrap">
-            {row.description ?? row.details}
+        <article className={panel + " min-w-0 space-y-4 [overflow-wrap:anywhere]"}>
+          <h2 className="text-xl font-bold">{t.reportLabel}</h2>
+          <div>
+            <p className="text-sm text-ink-muted">{t.contentTitle}</p>
+            <strong>{title}</strong>
+          </div>
+          <div className="border-y border-line py-4">
+            <p className="text-sm text-ink-muted">{t.description}</p>
+            {row.reason && <strong>{t[row.reason]}</strong>}
+            <p dir="auto" className="[overflow-wrap:anywhere] whitespace-pre-wrap">
+              {row.description ?? row.details}
+            </p>
+          </div>
+          <p>
+            {t.reporter}
+            {separator}
+            {t[row.reporterRole]}
           </p>
           {row.contentId && row.contentStatus && (
             <Link
@@ -186,36 +267,47 @@ function ReportDetail({ id }: { id: string }) {
           )}
           {row.unpublishedAt && <p>{t.unpublished}</p>}
         </article>
-        <dl className={panel + " grid gap-3"}>
-          <dt className="text-sm text-ink-muted">{t.received}</dt>
-          <dd>
-            {new Date(row.createdAt).toLocaleString(locale, { timeZone: data.timeZone })}{" "}
-            <bdi>{data.timeZone}</bdi>
-          </dd>
-          <dt className="text-sm text-ink-muted">{t.reporter}</dt>
-          <dd>{t[row.reporterRole]}</dd>
-          <dt className="text-sm text-ink-muted">{t.reviewer}</dt>
-          <dd>{row.assigned ?? t.unassigned}</dd>
-        </dl>
-      </div>
-      <div className={controls}>
-        {availableActions(row).map((a) => (
-          <button
-            key={a}
-            className={a === "forward" ? button : link}
-            onClick={() => {
-              error(false);
-              set(a);
-            }}
-          >
-            {t[a]}
-          </button>
-        ))}
+        <aside className={panel + " grid gap-4"}>
+          <div className="flex items-center justify-between">
+            <h2 className="text-xl font-bold">{t.actions}</h2>
+            <Badge status={row.status} />
+          </div>
+          <p className="text-sm text-ink-muted">
+            {t.reviewer}
+            {separator}
+            {row.assigned ?? t.unassigned}
+          </p>
+          {message && (
+            <p role="status" className="sr-only">
+              {message}
+            </p>
+          )}
+          {(row.status === "dismissed" || row.status === "in_review") && (
+            <div className="rounded-control border border-emerald-500 p-4 text-sm">
+              <strong>{row.status === "dismissed" ? t.dismissed : t.sentAdmin}</strong>
+              <p>{row.status === "dismissed" ? t.dismissInfo : t.sentInfo}</p>
+            </div>
+          )}
+          {availableActions(row).map((a) => (
+            <button
+              key={a}
+              className={
+                a === "dismiss" ? link : "rounded-control bg-secondary p-3 font-bold text-primary"
+              }
+              onClick={() => {
+                error(false);
+                set(a);
+              }}
+            >
+              {t[a]}
+            </button>
+          ))}
+        </aside>
       </div>
       {action && (
         <Dialog
           open
-          title={t[action]}
+          title={t[action] + " “" + title + "”" + (locale === "ar" ? "؟" : "?")}
           closeLabel={t.cancel}
           onClose={() => {
             if (!busy) set(undefined);
@@ -231,7 +323,6 @@ function ReportDetail({ id }: { id: string }) {
             </>
           }
         >
-          <strong>{title}</strong>
           <p className="my-3">{t[`${action}Hint`]}</p>
           {failed && <AlertBanner tone="danger">{t.conflict}</AlertBanner>}
         </Dialog>

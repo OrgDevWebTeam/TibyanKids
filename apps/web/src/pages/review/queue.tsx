@@ -2,8 +2,15 @@ import { useState } from "react";
 import { Link } from "react-router";
 import { Dialog } from "@tibyan/ui";
 import { apiRequest } from "@/lib/api/client";
-import { type Kind, field, controls, Select, button, link } from "./controls";
-import { useRecords, useFilters, Records, type Pager } from "./moderation-list";
+import { type Kind, field, panel, Select, button, link } from "./controls";
+import {
+  separator,
+  pageSize,
+  useRecords,
+  useFilters,
+  Records,
+  type Pager,
+} from "./moderation-list";
 type Row = {
   id: string;
   title: string;
@@ -24,74 +31,96 @@ export function Queue({ admin = false }: { admin?: boolean }) {
   const f = useFilters();
   const { data, t, locale, placeholder, reload } = useRecords<
     Pager & { ageBands: string[]; items: Row[] }
-  >("?queue=true&" + f.query);
+  >("?queue=true&limit=" + pageSize + "&" + f.query);
   const [item, select] = useState<Row>();
   const [saved, setSaved] = useState(false);
   return (
     <div className="grid min-w-0 gap-5">
-      <h1 className="text-3xl font-bold">{admin ? t.assign : t.review}</h1>
-      <div className={controls}>
-        {f.search}
-        <Select
-          title={t.age}
-          options={data?.ageBands ?? ["6-8", "9-11", "12-14"]}
-          value={f.query.get("ageBand") ?? ""}
-          change={(v) => f.change("ageBand", v)}
-        />
+      <header className="grid grid-cols-[2fr_1fr] items-end gap-3">
+        <div>
+          <h1 className="text-3xl font-bold">{admin ? t.assign : t.review}</h1>
+          <p className="text-sm text-ink-muted">
+            {t.awaiting}
+            {separator}
+            {data?.total ?? "—"}
+          </p>
+        </div>
         {f.order}
+      </header>
+      <div className={panel + " grid gap-4"}>
+        <div className="grid gap-4 sm:grid-cols-[2fr_1fr]">
+          {f.search}
+          <Select
+            title={t.age}
+            options={data?.ageBands ?? ["6-8", "9-11", "12-14"]}
+            value={f.query.get("ageBand") ?? ""}
+            change={(v) => f.change("ageBand", v)}
+          />
+        </div>
+        {f.chips}
       </div>
-      {f.chips}
+      {data?.items.some((r) => r.unavailable) && (
+        <p className="rounded-control border border-orange-400 p-3">{t.away}</p>
+      )}
       {placeholder}
       {saved && <p role="status">{t.saved}</p>}
       {data && (
-        <Records data={data} active={f.active} change={f.change} empty={t.queueEmpty}>
+        <Records
+          headers={[t.item, t.type, t.submitted, t.waiting, admin ? t.assign : t.reviewAction]}
+          clear={f.clear}
+          hint={t.reviewHint}
+          data={data}
+          active={f.active}
+          change={f.change}
+          empty={t.queueEmpty}
+        >
           {data.items.map((row) => {
             const minutes = row.submittedAt
               ? Math.max(0, Math.floor((Date.now() - Date.parse(row.submittedAt)) / 60000))
               : null;
             return (
-              <article key={row.id} className="flex flex-wrap items-center gap-4 py-5">
-                <div className="min-w-0 flex-1 basis-60 [overflow-wrap:anywhere]">
+              <tr key={row.id} className={row.unavailable ? "bg-secondary/50" : ""}>
+                <td className="max-w-64 [overflow-wrap:anywhere]">
                   <h2 className="font-bold">{row.title}</h2>
                   <bdi className="text-xs text-ink-muted">{row.id}</bdi>
-                  <p className="text-sm">
-                    {t[row.type]} <bdi>{row.ageBand}</bdi>
-                  </p>
-                </div>
-                <div className="text-sm">
-                  <p>
-                    {t.submitted} <bdi>{row.submitter ?? t.unavailable}</bdi>
-                  </p>
-                  <p>
-                    {t.reviewer} <bdi>{row.assigned ?? t.unassigned}</bdi>
-                  </p>
-                  {row.unavailable && <strong className="text-danger">{t.away}</strong>}
-                </div>
-                <div className="text-sm text-ink-muted">
-                  {t.waiting}{" "}
+                </td>
+                <td>{t[row.type]}</td>
+                <td>
+                  {row.submitter ?? t.unavailable}
+                  {admin && (
+                    <p>
+                      {t.reviewer}
+                      {separator}
+                      {row.assigned ?? t.unassigned}
+                    </p>
+                  )}
+                  {row.unavailable && <strong className="block text-danger">{t.away}</strong>}
+                </td>
+                <td>
                   {minutes === null
                     ? t.unavailable
-                    : new Intl.NumberFormat(locale, {
-                        style: "unit",
-                        unit: minutes < 60 ? "minute" : minutes < 1440 ? "hour" : "day",
-                      }).format(
-                        Math.floor(minutes / (minutes < 60 ? 1 : minutes < 1440 ? 60 : 1440)),
-                      )}
-                </div>
-                {admin ? (
-                  <button className={link} onClick={() => select(row)}>
-                    {t.assign}
-                  </button>
-                ) : (
-                  <Link
-                    className={button}
-                    to="detail"
-                    state={{ id: row.id, filters: f.query.toString() }}
-                  >
-                    {t.preview}
-                  </Link>
-                )}
-              </article>
+                    : minutes < 1440
+                      ? t.dayToday
+                      : new Intl.NumberFormat(locale, { style: "unit", unit: "day" }).format(
+                          Math.floor(minutes / 1440),
+                        )}
+                </td>
+                <td>
+                  {admin ? (
+                    <button className={link} onClick={() => select(row)}>
+                      {t.assign}
+                    </button>
+                  ) : (
+                    <Link
+                      className={link}
+                      to="detail"
+                      state={{ id: row.id, filters: f.query.toString() }}
+                    >
+                      {t.reviewAction}
+                    </Link>
+                  )}
+                </td>
+              </tr>
             );
           })}
         </Records>
