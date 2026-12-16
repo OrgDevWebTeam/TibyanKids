@@ -11,7 +11,7 @@ const ID = /^[0-9a-f]{24}$/;
 
 const findPayment = (resource) =>
   ID.test(resource?.custom_id ?? "")
-    ? Payment.findById(resource.custom_id).select("+orderId +captureId")
+    ? Payment.findOne({ _id: { $eq: String(resource.custom_id) } }).select("+orderId +captureId")
     : null;
 
 // A refund names its payment by custom_id, or by a link to the capture
@@ -22,7 +22,7 @@ async function findRefunded(resource) {
     ?.find((link) => link.rel === "up")
     ?.href?.split("/")
     .pop();
-  const query = captureId ? Payment.findOne({ captureId }) : null;
+  const query = captureId ? Payment.findOne({ captureId: { $eq: String(captureId) } }) : null;
   return query && query.select("+orderId +captureId");
 }
 

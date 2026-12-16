@@ -106,7 +106,10 @@ export async function changePlan(req, res) {
   const payment = await withAccount(req.family._id, async (account) => {
     const now = new Date();
     // The same press again, after a lost answer: how it ended, not a second payment
-    const before = await Payment.findOne({ familyId: req.family._id, requestKey: requestId });
+    const before = await Payment.findOne({
+      familyId: req.family._id,
+      requestKey: { $eq: String(requestId) },
+    });
     if (before) return before;
     await assertNothingPending(req.family._id);
 

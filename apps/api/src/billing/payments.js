@@ -115,7 +115,10 @@ export async function confirmPayment(client, account, payment, now = new Date())
  */
 export async function pay(client, account, { quote, requestKey, now = new Date() }) {
   const familyId = account.familyId;
-  const before = await Payment.findOne({ familyId, requestKey }).select(HIDDEN);
+  const before = await Payment.findOne({
+    familyId,
+    requestKey: { $eq: String(requestKey) },
+  }).select(HIDDEN);
   if (before) return before;
   await assertNothingPending(familyId);
 
