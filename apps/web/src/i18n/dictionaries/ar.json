@@ -489,6 +489,8 @@
     "xp": "{n} XP",
     "continue": "تابع",
     "planetTitle": "كوكب {name}",
+    "mannersWords": ["احترام", "لطف", "صدق"],
+    "planetProgress": "مكتمل {percent}",
     "planetsLabel": "الكواكب",
     "planets": {
       "arabic": "العربية",

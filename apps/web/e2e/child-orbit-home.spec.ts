@@ -6,7 +6,7 @@ import { test, expect, type Page } from "@playwright/test";
 const LAYLA = "c00000000000000000000001";
 
 /** The family's API: Layla with a PIN and consent, and one Future skills story today. */
-async function mockFamily(page: Page, ageBand: string) {
+async function mockFamily(page: Page, ageBand: string, more: Record<string, object> = {}) {
   const child = {
     id: LAYLA,
     name: "Layla",
@@ -43,6 +43,7 @@ async function mockFamily(page: Page, ageBand: string) {
     [`/api/v1/children/${LAYLA}/today`]: {
       plan: { date: "2026-12-11", timeZone: "Asia/Amman", items: [] },
     },
+    ...more,
   };
   await page.route("**/api/v1/**", async (route) => {
     const answer = answers[new URL(route.request().url()).pathname];
@@ -117,5 +118,45 @@ test.describe("Space home, ages 9–11", () => {
     await openSpaceHome(page, "en", "Start session");
     await expect(page.getByText("5 days")).toBeVisible();
     await expect(page.locator(".cw-orbit-stage")).toHaveCount(0);
+    // Nothing done, or no progress from the API: no ring. The Story planet has its puzzle pieces.
+    await expect(page.locator(".cw-journey-progress")).toHaveCount(0);
+    await expect(page.locator('[data-planet="story"] .cw-art-piece')).toHaveCount(3);
+  });
+
+  test("rings the planets of the journey map with their progress", async ({ page }) => {
+    const all = { items: 2, done: 2, tries: 2 };
+    await mockFamily(page, "6-8", {
+      [`/api/v1/children/${LAYLA}/arabic/progress`]: {
+        progress: { letters: all, words: all, meanings: all },
+      },
+      [`/api/v1/children/${LAYLA}/quran-progress`]: {
+        progress: {
+          current: null,
+          waitingForTeacher: 0,
+          surahs: [
+            { surah: 108, name: null, status: "memorized", ayat: 3, ayatMemorized: 3 },
+            { surah: 112, name: null, status: "in_progress", ayat: 2, ayatMemorized: 0 },
+          ],
+        },
+      },
+    });
+    await openSpaceHome(page, "en", "Start session");
+    // The Manners words follow a circle, in the map's own order.
+    await expect(page.locator("[data-planet=manners] textPath")).toHaveText([
+      "Respect",
+      "Kindness",
+      "Honest",
+    ]);
+    const quran = page.getByRole("button", { name: "Quran", exact: true });
+    await expect(quran).toHaveAccessibleDescription("60% complete");
+    await expect(page.locator('[data-planet="quran"] .cw-journey-percent')).toHaveText("60%");
+    // The rocket is by Arabic, which is all done: its full ring shows once the rocket leaves.
+    const arabic = page.locator('[data-planet="arabic"]');
+    await expect(arabic.locator(".cw-journey-progress")).toHaveCount(0);
+    await quran.click();
+    await expect(quran).toHaveAttribute("aria-current", "location", { timeout: 10000 });
+    await expect(arabic).toHaveAttribute("data-progress", "100");
+    await expect(arabic.locator(".cw-journey-percent")).toHaveCount(0);
+    await expect(page.locator('[data-planet="quran"] .cw-journey-progress')).toHaveCount(0);
   });
 });

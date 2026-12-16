@@ -21,6 +21,7 @@ import {
   planetMissions,
 } from "./home/home-world";
 import { OrbitHome, type PlanetStop } from "./home/orbit-home";
+import { type PlanetProgress, loadPlanetProgress } from "./home/planet-progress";
 import { SpaceHome } from "./home/space-home";
 import { todaysMissions } from "@/features/missions/mission-day";
 import {
@@ -70,6 +71,7 @@ type TodayData =
       childName: string;
       pet?: Pet;
       summary: ChildSummary;
+      progress: PlanetProgress;
     }
   | { error: ApiError };
 
@@ -85,11 +87,12 @@ export async function loader({ params }: LoaderFunctionArgs): Promise<TodayData 
   if (placements.ok && tracksToPlace(child.id, placements.data).length > 0) {
     return redirect(`/${params.locale}/placement`);
   }
-  const [plan, ayat, summary, family] = await Promise.all([
+  const [plan, ayat, summary, family, progress] = await Promise.all([
     getToday(session.token, child.id),
     listAyat(session.token),
     loadChildSummary(session.token, child.id),
     listMissions(session.token, child.id),
+    loadPlanetProgress(session.token, child.id),
   ]);
   if (!plan.ok) return { error: plan.error };
   // The space buddy, once on this device (section 4 · Pet).
@@ -104,6 +107,7 @@ export async function loader({ params }: LoaderFunctionArgs): Promise<TodayData 
     childName: child.displayName,
     pet,
     summary,
+    progress,
   };
 }
 
@@ -204,6 +208,7 @@ function Day({ data, reminder }: DayProps) {
       ) : (
         <SpaceHome
           {...home}
+          progress={data.progress}
           openPlanet={(planet) => planetStop(planet, data.rows, locale, t, go).start}
         />
       )}

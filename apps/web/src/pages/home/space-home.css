@@ -58,24 +58,20 @@
   height: 0;
 }
 
-/* The planet's art: its image is 108.24px of the 156px box (0.451 of the 240px art), 1.231×
-   that for Arabic and Quran when the rocket is there (153.6px for 124.8). */
+/* The planet's art. Its sizes and places in each state are in planet-art.tsx. */
 .cw-journey-art {
-  --cw-art-scale: 0.451;
-
   position: absolute;
   left: 0;
   top: 0;
-  transition: scale 200ms cubic-bezier(0.22, 1, 0.36, 1);
 }
 
-.cw-journey-planet[data-here][data-grows] .cw-journey-art {
-  scale: 1.2308;
+.cw-journey-art .cw-art {
+  transition: transform 200ms cubic-bezier(0.22, 1, 0.36, 1);
 }
 
-/* Selected (the rocket is here): a dashed ring in the planet's colour (3.6px, dashes 12 / 9.6 in
-   the frame) and a glow behind it (45%, layer blur 33.6, half of it in CSS), 156 / 132px, or
-   192 / 168px for Arabic and Quran. */
+/* Selected (the rocket is here): a dashed ring in the planet's colour (4.32px, dashes 14.4 / 11.52
+   in the frame) and a glow behind it (126.72px, 45%, layer blur 40.32, half of it in CSS), a little
+   bigger for Arabic and Quran. The ring is drawn in a 156px box and scaled. */
 .cw-journey-ring,
 .cw-journey-glow {
   position: absolute;
@@ -93,17 +89,56 @@
 }
 
 .cw-journey-glow {
-  width: 132px;
-  height: 132px;
+  width: 158.4px;
+  height: 158.4px;
   border-radius: 9999px;
   background: var(--color);
   opacity: 0.45;
-  filter: blur(21px);
+  filter: blur(25.2px);
 }
 
 .cw-journey-planet[data-grows] .cw-journey-glow {
   width: 168px;
   height: 168px;
+}
+
+/* The progress of a resting planet: the arc on the glass track (world/glass/border), and the
+   percentage above it, 12px (10px on phones) on every screen, so the map's scale is taken out. */
+.cw-journey-progress {
+  position: absolute;
+  left: 0;
+  top: 0;
+  translate: -50% -50%;
+  rotate: -90deg;
+  max-width: none;
+  pointer-events: none;
+}
+
+.cw-journey-progress circle {
+  fill: none;
+  stroke: var(--color);
+}
+
+.cw-journey-progress .cw-journey-progress-track {
+  stroke: rgb(255 255 255 / 0.16);
+}
+
+.cw-journey-percent {
+  position: absolute;
+  left: 0;
+  translate: -50% calc(-100% - 3.4px);
+  color: var(--color);
+  font-size: calc(10px / var(--planet-scale));
+  font-weight: 600;
+  line-height: 1;
+  pointer-events: none;
+}
+
+@media (min-width: 768px) and (min-height: 501px) {
+  .cw-journey-percent {
+    font-size: calc(12px / var(--planet-scale));
+    line-height: 1.6;
+  }
 }
 
 /* The name tag: Glass/Child · Control under the planet (Not started: the planet's dot, the name
@@ -117,6 +152,7 @@
   gap: 9px;
   padding: 6px 18px;
   translate: -50% 0;
+  transform-origin: 50% 0;
   border: 1.5px solid rgb(255 255 255 / 0.16);
   border-radius: 9999px;
   background: rgb(255 255 255 / 0.03);
@@ -142,7 +178,8 @@
 }
 
 .cw-journey-planet[data-here] .cw-journey-tag {
-  top: 63px;
+  top: 75.6px;
+  scale: 1.2;
   border-width: 0;
   background: var(--color);
   color: #120c2b;
@@ -150,6 +187,12 @@
 
 .cw-journey-planet[data-here][data-grows] .cw-journey-tag {
   top: 78px;
+  scale: 1;
+}
+
+/* With a ring the tag is drawn 1.14× (142.27px for 124.8). */
+.cw-journey-planet[data-progress] .cw-journey-tag {
+  scale: 1.14;
 }
 
 .cw-journey-planet[data-here] .cw-journey-dot {

@@ -173,6 +173,14 @@
   white-space: nowrap;
 }
 
+.cw-art-curve {
+  position: absolute;
+  inset: 0;
+  overflow: visible;
+  fill: #f5f2ff;
+  font-weight: 700;
+}
+
 .cw-art-piece {
   position: absolute;
   width: 44.74px;

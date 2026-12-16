@@ -489,6 +489,8 @@
     "xp": "{n} XP",
     "continue": "Continue",
     "planetTitle": "{name} planet",
+    "mannersWords": ["Respect", "Kindness", "Honest"],
+    "planetProgress": "{percent} complete",
     "planetsLabel": "Planets",
     "planets": {
       "arabic": "Arabic",

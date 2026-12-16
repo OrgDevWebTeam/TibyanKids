@@ -2,6 +2,7 @@ import {
   type CSSProperties,
   type ReactNode,
   useEffect,
+  useId,
   useLayoutEffect,
   useRef,
   useState,
@@ -36,6 +37,7 @@ import {
   tripMs,
   tripPath,
 } from "./journey";
+import { type PlanetProgress } from "./planet-progress";
 import "./space-home.css";
 
 // The Space home of ages 6–8 (Figma "Child World · 6–8", sections "9· Space home · Journey map" and "9b· …
@@ -51,12 +53,15 @@ import "./space-home.css";
 // and parks at the bottom point, its nose along the way (3.74s to the next planet, 0.9s more for
 // each one on the way, as the 9b prototype plays it; with reduced motion it fades there). The map
 // follows the rocket. The planet the rocket is by shows "Selected" (dashed ring, glow, filled
-// tag), from the moment the rocket reaches its orbit; Arabic and Quran grow then, as the frames draw them. The others rest as "Not started":
-// the In progress and Completed states need the planets' progress, which has no API yet. The
-// rocket's planet and the first visit's greeting are kept on this device (home-world). The pet meals
+// tag), from the moment the rocket reaches its orbit; Arabic and Quran grow then, as the frames draw them. The others rest as
+// "Not started", "In progress" (an arc and the percentage) or "Completed" (the full ring), by the
+// planets' progress (planet-progress.ts: Arabic and Quran so far). The rocket's planet and the first visit's greeting are kept on this device (home-world). The pet meals
 // of the frames come with their API.
 
-/** The planets the frames draw bigger when the rocket is there (153.6px instead of 124.8). */
+/**
+ * Every planet grows when the rocket is there: from 124.8px to 149.76 in the frames, and these two
+ * to 153.6. With a progress ring it is 142.27px.
+ */
 const GROWS: ReadonlySet<HomePlanet> = new Set(["arabic", "quran"]);
 
 /** The last part of a trip: the parked rocket turns nose up. */
@@ -94,6 +99,8 @@ type SpaceHomeProps = TodaysCount & {
   pet?: Pet;
   /** Days in a row; missing when the API did not say. */
   streak?: number;
+  /** How much of each planet is done, for its ring. */
+  progress: PlanetProgress;
   /** Today's missions, the body of the missions pop-up (its heading comes from here). */
   missions: ReactNode;
   /** What the pet says in place of its greeting: the lesson about to start. */
@@ -115,14 +122,17 @@ export function SpaceHome({
   count,
   done,
   flow,
+  progress,
   missions,
   reminder,
   openPlanet,
 }: SpaceHomeProps) {
+  const progressId = useId();
   const { dict, locale } = useI18n();
   const t = dict.spaceHome;
   const rtl = locale === "ar";
-  const words = dict.placement.welcome.words;
+  // The map has the Manners words in its own order, on a curve; the Story planet has none.
+  const words = { ...dict.placement.welcome.words, manners: t.mannersWords, story: undefined };
   const map = useJourneyMap();
   const [home, setHome] = useState<HomePlanet>(() => homePlanet(childId));
   const [trip, setTrip] = useState<Trip>();
@@ -289,13 +299,15 @@ export function SpaceHome({
                 const point = planetPoint(map, index);
                 const here = trip ? orbiting && index === trip.to : home === planet;
                 const grows = GROWS.has(planet);
-                const ring = grows ? 192 : 156;
+                const ring = grows ? 192 : 187.2;
+                const percent = here ? undefined : progress[planet];
                 return (
                   <li
                     key={planet}
                     data-planet={planet}
                     data-here={here || undefined}
                     data-grows={grows || undefined}
+                    data-progress={percent}
                     data-rtl={rtl || undefined}
                     className="cw-journey-planet"
                     style={
@@ -304,6 +316,7 @@ export function SpaceHome({
                         top: point.y,
                         scale: planetScale,
                         "--color": PLANET_COLOR[planet],
+                        "--planet-scale": planetScale,
                       } as CSSProperties
                     }
                   >
@@ -315,33 +328,38 @@ export function SpaceHome({
                           className="cw-journey-ring"
                           width={ring}
                           height={ring}
-                          viewBox={`0 0 ${ring} ${ring}`}
+                          viewBox="0 0 156 156"
                         >
-                          <circle cx={ring / 2} cy={ring / 2} r={ring / 2 - 2.25} />
+                          <circle cx={78} cy={78} r={75.75} />
                         </svg>
                       </>
                     )}
+                    {percent !== undefined && <ProgressRing percent={percent} />}
                     <span aria-hidden="true" className="cw-journey-art">
-                      {planet === "story" ? (
-                        // The Story planet's own art is not in the app yet: its green planet.
-                        <PlanetArt planet="future" plain rtl={rtl} glow={PLANET_COLOR.story} />
-                      ) : (
-                        <PlanetArt
-                          planet={planet}
-                          rtl={rtl}
-                          glow={PLANET_COLOR[planet]}
-                          words={words[planet]}
-                        />
-                      )}
+                      <PlanetArt
+                        planet={planet === "story" ? "future" : planet}
+                        rtl={rtl}
+                        glow={PLANET_COLOR[planet]}
+                        words={words[planet]}
+                        onMap={here ? "here" : percent === undefined ? "rest" : "ring"}
+                      />
                     </span>
                     <span aria-hidden="true" className="cw-journey-tag">
                       <span className="cw-journey-dot" />
                       {t.planets[planet]}
                     </span>
+                    {percent !== undefined && (
+                      <span id={`${progressId}-${planet}`} hidden>
+                        {t.planetProgress.replace("{percent}", `${percent}%`)}
+                      </span>
+                    )}
                     <button
                       type="button"
                       className="cw-journey-hit"
                       aria-label={t.planets[planet]}
+                      aria-describedby={
+                        percent === undefined ? undefined : `${progressId}-${planet}`
+                      }
                       aria-current={home === planet ? "location" : undefined}
                       aria-disabled={trip ? true : undefined}
                       onClick={() => choose(planet)}
@@ -374,5 +392,45 @@ export function SpaceHome({
         {missions}
       </MissionsPopup>
     </main>
+  );
+}
+
+/**
+ * A resting planet's progress: "In progress" is an arc in the planet's colour, clockwise from the top
+ * of a glass track, with the percentage above it; "Completed" is the full ring alone.
+ */
+function ProgressRing({ percent }: { percent: number }) {
+  // 142.27px in the frames, at 80% of these units.
+  const size = 177.84;
+  const stroke = 5.125;
+  const label = `${percent}%`;
+  const circle = { cx: size / 2, cy: size / 2, r: (size - stroke) / 2, strokeWidth: stroke };
+  return (
+    <>
+      <svg
+        aria-hidden="true"
+        className="cw-journey-progress"
+        width={size}
+        height={size}
+        viewBox={`0 0 ${size} ${size}`}
+      >
+        {percent < 100 && <circle {...circle} className="cw-journey-progress-track" />}
+        <circle
+          {...circle}
+          pathLength={100}
+          strokeDasharray={percent < 100 ? `${percent} 100` : undefined}
+        />
+      </svg>
+      {percent < 100 && (
+        <span
+          aria-hidden="true"
+          dir="ltr"
+          className="cw-journey-percent"
+          style={{ top: -size / 2 }}
+        >
+          {label}
+        </span>
+      )}
+    </>
   );
 }
