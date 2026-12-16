@@ -1,5 +1,6 @@
-// The Arabic track of a child (BE-07, FR-ARB-001 to FR-ARB-003): letters, words and meanings.
-// Every step is saved as an ArabicAttempt. Only the word stage calls the AI (POST /v1/arabic/word).
+// The Arabic track of a child (BE-07, FR-ARB-001 to FR-ARB-003): letters, words, meanings and
+// sentences. Every step is saved as an ArabicAttempt. Only a word or a sentence read aloud calls
+// the AI (POST /v1/arabic/word, POST /v1/arabic/sentence).
 import mongoose from "mongoose";
 import config from "../config/env.js";
 import AppError from "../utils/AppError.js";
@@ -12,11 +13,15 @@ import {
   ARABIC,
   ARABIC_STAGES,
   QUESTIONS,
+  filledSentence,
   findItem,
+  gapQuestion,
+  gapSentence,
   hearQuestion,
   itemsForApp,
   meaningOfWord,
   questionLetter,
+  sentenceForApp,
   spellingOf,
 } from "../arabic/arabicItems.js";
 import { arabicItemsQuery } from "../validations/arabicValidation.js";
@@ -142,29 +147,31 @@ export async function answerMeaning(req, res) {
   res.status(201).json({ status: "success", attempt: show(attempt), reward });
 }
 
-/** A word read aloud: checked by the AI word check (FR-ARB-002). The audio is never stored. */
-export async function readWord(req, res) {
+/**
+ * A word or a sentence read aloud, checked by the AI (FR-ARB-002). The audio is never stored.
+ * `check` sends it to the AI service with what the child should have read.
+ */
+async function readAloud(req, res, stage, check) {
   const child = await myActiveChild(req);
-  const item = itemOf("words", req);
+  const item = itemOf(stage, req);
 
   const file = req.file;
   if (!file || file.size === 0 || !file.mimetype.startsWith("audio/")) {
     return invalidInput(res, [{ path: ["audio"], message: "An audio file is required" }]);
   }
-  const saved = await savedStep(child, req, "words", item.code);
+  const saved = await savedStep(child, req, stage, item.code);
   if (saved) {
     return res.status(200).json({
       status: "success",
       attempt: show(saved),
-      tries: await triesOn(child._id, "words", item.code),
+      tries: await triesOn(child._id, stage, item.code),
     });
   }
 
   // The attempt's own id is the attemptId the AI service sees: no child or family id
   const attemptId = new mongoose.Types.ObjectId();
-  const outcome = await req.app.locals.aiClient.checkWord({
+  const outcome = await check(req.app.locals.aiClient, item, {
     attemptId: attemptId.toString(),
-    expectedWord: item.word,
     audio: { buffer: file.buffer, mimeType: file.mimetype },
   });
 
@@ -174,13 +181,15 @@ export async function readWord(req, res) {
   }
   if (outcome.kind === "fallback") {
     // Ids and the reason only: never audio or child data in logs
-    console.warn(`AI word check failed (${outcome.failure}) for attempt ${attemptId}: uncertain`);
+    console.warn(
+      `AI ${stage} check failed (${outcome.failure}) for attempt ${attemptId}: uncertain`,
+    );
   }
 
   const { model, modelVersion, decision, quality, processingMs } = outcome.result;
   const attempt = await saveStep(child, {
     _id: attemptId,
-    stage: "words",
+    stage,
     itemCode: item.code,
     clientAttemptId: String(req.body.clientAttemptId),
     correct: decision === "accepted",
@@ -191,11 +200,23 @@ export async function readWord(req, res) {
     status: "success",
     attempt: show(attempt),
     messageKey: wordMessageKey(outcome),
-    // How many times the child read this word. When to move on waits for approval (M3).
-    tries: await triesOn(child._id, "words", item.code),
+    // How many times the child read it: after TRIES the app moves on (arabicDay.js)
+    tries: await triesOn(child._id, stage, item.code),
     reward: await rewardJustNow(child),
   });
 }
+
+/** A word read aloud: checked by the AI word check (FR-ARB-002). */
+export const readWord = (req, res) =>
+  readAloud(req, res, "words", (ai, word, request) =>
+    ai.checkWord({ ...request, expectedWord: word.word }),
+  );
+
+/** A sentence read aloud, its gap filled: checked by the AI sentence check, word by word. */
+export const readSentence = (req, res) =>
+  readAloud(req, res, "sentences", (ai, sentence, request) =>
+    ai.checkSentence({ ...request, expectedSentence: sentence.sentence }),
+  );
 
 /** What the child has done in each stage: the items done (correct once at least) and the tries. */
 export async function getArabicProgress(req, res) {
@@ -356,6 +377,56 @@ async function wordsToday(child) {
 }
 
 /**
+ * The words of today's gap questions: today's sentences' words, and, on a day with fewer than three
+ * sentences (the end of the list), the words of the sentences just before them.
+ */
+function gapChoicesFor(todayCodes) {
+  const codes = ARABIC.sentences.map((sentence) => sentence.code);
+  const first = codes.indexOf(todayCodes[0]);
+  const before = codes.slice(Math.max(0, first - (3 - todayCodes.length)), first);
+  return [...before, ...todayCodes].map((itemCode) =>
+    findItem("words", findItem("sentences", itemCode).wordCode),
+  );
+}
+
+/**
+ * Today's sentences: each with its gap question among three of the day's words, and how many times
+ * the child read it. The word that fills the gap comes only with a right answer (answerQuestion).
+ */
+async function sentencesToday(child) {
+  const attempts = await ArabicAttempt.find({ childId: child._id, stage: "sentences" })
+    .select("itemCode correct createdAt")
+    .lean();
+  const start = todayStarts();
+  const earlier = readings(attempts.filter((a) => a.createdAt < start));
+  const all = readings(attempts);
+  const before = new Set([...earlier].filter(([, read]) => isFinished(read)).map(([c]) => c));
+
+  const codes = itemsOfTheDay(
+    ARABIC.sentences.map((sentence) => sentence.code),
+    before,
+    PER_DAY.sentences,
+  );
+  const words = codes.length > 0 ? gapChoicesFor(codes) : [];
+  const girl = child.gender === "female";
+  return codes.map((itemCode) => {
+    const sentence = findItem("sentences", itemCode);
+    const read = all.get(itemCode) ?? { accepted: false, tries: 0 };
+    // Three words: this sentence's and the next two of the day's (round the end)
+    const own = words.findIndex((word) => word.code === sentence.wordCode);
+    const choices = [0, 1, 2].map((step) => words[(own + step) % words.length]);
+    return {
+      ...sentenceForApp(sentence),
+      question: gapQuestion(sentence, choices, { girl }),
+      tries: read.tries,
+      finished: isFinished(read),
+      // Once it was read, the app may show it whole again (a resumed day)
+      ...(read.tries > 0 ? filledSentence(sentence) : {}),
+    };
+  });
+}
+
+/**
  * The Arabic planet's day (arabicDay.js): the child's level and today's items, each with whether it
  * is finished. Before placement the level is null and there are no items: the app sends the child
  * to the placement test first.
@@ -366,29 +437,45 @@ export async function getArabicToday(req, res) {
   let items = [];
   if (level === "letters") items = await lettersToday(child);
   if (level === "words") items = await wordsToday(child);
+  if (level === "sentences") items = await sentencesToday(child);
   res.status(200).json({ status: "success", level, items });
 }
 
-/** "Which letter do you hear?" answered: right when the choice is the letter whose sound played. */
+/**
+ * A question of the day answered. "Which letter do you hear?": right when the choice is the letter
+ * whose sound played. "Which word fills the gap?": right when the choice is the sentence's word;
+ * then the answer holds the whole sentence, for the child to read.
+ */
 export async function answerQuestion(req, res) {
   const child = await myActiveChild(req);
   const letter = questionLetter(req.params.code);
-  if (!letter) throw new AppError(404, "Item not found");
-  const itemCode = `Q-HEAR-${letter.code.slice(2)}`;
+  const sentence = gapSentence(req.params.code);
+  if (!letter && !sentence) throw new AppError(404, "Item not found");
+  const itemCode = letter ? `Q-HEAR-${letter.code.slice(2)}` : `Q-GAP-${sentence.code.slice(2)}`;
   const choice = String(req.body.choice);
-  if (!findItem("letters", choice)) {
-    return invalidInput(res, [{ path: ["choice"], message: "Not one of the letters" }]);
+  if (!findItem(letter ? "letters" : "words", choice)) {
+    const message = letter ? "Not one of the letters" : "Not one of the words";
+    return invalidInput(res, [{ path: ["choice"], message }]);
   }
+  const answer = letter ? letter.code : sentence.wordCode;
+  const filled = (correct) => (sentence && correct ? { filled: filledSentence(sentence) } : {});
+
   const saved = await savedStep(child, req, QUESTIONS, itemCode);
-  if (saved) return res.status(200).json({ status: "success", attempt: show(saved) });
+  if (saved) {
+    return res
+      .status(200)
+      .json({ status: "success", attempt: show(saved), ...filled(saved.correct) });
+  }
 
   const attempt = await saveStep(child, {
     stage: QUESTIONS,
     itemCode,
     clientAttemptId: String(req.body.clientAttemptId),
     choice,
-    correct: choice === letter.code,
+    correct: choice === answer,
   });
   const reward = await rewardJustNow(child);
-  res.status(201).json({ status: "success", attempt: show(attempt), reward });
+  res
+    .status(201)
+    .json({ status: "success", attempt: show(attempt), reward, ...filled(attempt.correct) });
 }

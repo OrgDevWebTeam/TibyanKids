@@ -35,7 +35,9 @@ import { PlanetLesson } from "./lesson/planet-lesson";
 // letters: the pet shows each one and plays its name and sound, asks which letter a sound is, and
 // the child traces it; then "Word meaning". At the words level (2-3) the day's five words: each one
 // spelled by its letters' names and said by the pet, read aloud by the child (the AI word check,
-// three tries), then its meaning. The pet speaks (pet-voice.ts, as on the Quran planet), and each
+// three tries), then its meaning. At the sentences level (4-5) the day's five sentences: the child
+// taps the word that fills the gap, the pet reads the sentence, and the child reads it (the AI
+// sentence check, three tries). The pet speaks (pet-voice.ts, as on the Quran planet), and each
 // step's sound plays once it has. A lesson under way is kept on this device ("Welcome back").
 
 type ArabicData =
@@ -136,6 +138,7 @@ function ArabicPlanet({ lesson, gender, nameClip, ...child }: PlanetProps) {
       plate={(step) => {
         if (step.kind === "meaning") return t.plateMeaning;
         if (step.kind === "word") return t.plateWord;
+        if (step.kind === "sentence") return t.plateSentence;
         return t.plateLetter.replace("{letter}", stepLetter(step, lesson.letters)?.letter ?? "");
       }}
       words={{

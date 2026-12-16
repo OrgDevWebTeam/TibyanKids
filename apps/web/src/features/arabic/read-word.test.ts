@@ -55,3 +55,13 @@ describe("afterReading", () => {
     });
   });
 });
+
+describe("afterReading, for a sentence", () => {
+  test("moves on with the sentence's own line after the third try", () => {
+    expect(afterReading(2, checked(false, 3), "arabic-sentence-next")).toEqual({
+      lines: ["arabic-sentence-next"],
+      tries: 3,
+      done: true,
+    });
+  });
+});

@@ -1,13 +1,9 @@
 import { type Ref, useCallback, useEffect, useRef, useState } from "react";
-import { type ArabicWord, readWord } from "@/features/arabic/arabic-api";
-import { type Reading, afterReading } from "@/features/arabic/read-word";
+import { type ArabicWord } from "@/features/arabic/arabic-api";
 import { MicIcon, StopIcon, Volume2Icon } from "@/features/dashboard/dashboard-icons";
-import { useRecorder } from "@/features/quran/use-recorder";
 import { useI18n } from "@/i18n/locale-data";
 import { apiUrl } from "@/lib/api/client";
-import { getSession } from "@/lib/session/session-store";
-
-type Phase = "spelling" | "turn" | "recording" | "checking" | "done";
+import { type ReadPhase, useReadAloud } from "./use-read-aloud";
 
 type ReadWordProps = {
   childId: string;
@@ -25,8 +21,6 @@ type ReadWordProps = {
 
 /** How long a letter stays lit when its recording is missing or cannot play. */
 const LETTER_MS = 700;
-/** The pet's last words on a word show this long at least, as the lesson's praise does. */
-const PRAISE_MS = 1400;
 
 /** Plays one recording to its end; resolves also when it cannot play. */
 function play(url: string | undefined): Promise<void> {
@@ -54,28 +48,32 @@ export function ReadWord({
   heading,
   recordLabel,
 }: ReadWordProps) {
-  const { dict } = useI18n();
-  const t = dict.arabicPlanet;
-  const [phase, setPhase] = useState<Phase>("spelling");
   /** The letter being said (from 0), or -1. */
   const [lit, setLit] = useState(-1);
-  const tries = useRef(word.tries);
-  const alive = useRef(true);
   /** Each spelling moves this on, so an older one stops lighting letters. */
   const spelling = useRef(0);
+  const reading = useReadAloud({
+    childId,
+    stage: "words",
+    code: word.code,
+    triesBefore: word.tries,
+    speak,
+    nextLine: "arabic-word-next",
+    onDone,
+  });
+  const { setPhase } = reading;
 
-  useEffect(() => {
-    alive.current = true;
-    return () => {
-      alive.current = false;
+  useEffect(
+    () => () => {
       spelling.current += 1;
-    };
-  }, []);
+    },
+    [],
+  );
 
   /** Spells the word by its letters' names, then the pet says it and asks the child to read. */
   const spell = useCallback(async () => {
     const mine = ++spelling.current;
-    setPhase("spelling");
+    setPhase("listening");
     for (const [index, letter] of word.letters.entries()) {
       if (mine !== spelling.current) return;
       setLit(index);
@@ -86,56 +84,12 @@ export function ReadWord({
     speak([`word-${word.code}`, "arabic-read-word"], () => {
       if (mine === spelling.current) setPhase("turn");
     });
-  }, [word, speak]);
+  }, [word, speak, setPhase]);
 
   useEffect(() => {
     if (ready) void spell();
   }, [ready, spell]);
 
-  const send = async (audio: Blob) => {
-    const session = getSession();
-    if (session.status !== "signed-in") return;
-    setPhase("checking");
-    speak(["arabic-checking"]);
-    const result = await readWord(session.token, childId, word.code, {
-      audio,
-      clientAttemptId: crypto.randomUUID(),
-    });
-    if (!alive.current) return;
-    const reading: Reading = result.ok ? result.data : { kind: "failed" };
-    const next = afterReading(tries.current, reading);
-    tries.current = next.tries;
-    const xp = reading.kind === "checked" ? reading.xp : 0;
-    if (next.done) {
-      setPhase("done");
-      const said = new Promise<void>((resolve) => speak(next.lines, resolve));
-      const shown = new Promise<void>((resolve) => setTimeout(resolve, PRAISE_MS));
-      await Promise.all([said, shown]);
-      if (alive.current) onDone(xp);
-    } else {
-      setPhase("turn");
-      speak(next.lines);
-    }
-  };
-
-  const recorder = useRecorder((audio) => void send(audio));
-
-  async function record() {
-    spelling.current += 1;
-    setLit(-1);
-    speak([]);
-    const started = await recorder.start();
-    if (started === "recording") setPhase("recording");
-    else speak(["mic-off"]);
-  }
-
-  async function stop() {
-    const audio = await recorder.stop();
-    if (audio) void send(audio);
-    else setPhase("turn");
-  }
-
-  const recording = phase === "recording";
   return (
     <div className="ap-lesson is-word">
       <h1 ref={headingRef} tabIndex={-1} className="ap-prompt">
@@ -151,30 +105,60 @@ export function ReadWord({
       <p lang="ar" dir="rtl" className="ap-read-word">
         {word.word}
       </p>
-      <div className="ap-word-controls">
-        <button
-          type="button"
-          className="ap-word-control"
-          disabled={phase !== "turn"}
-          onClick={() => void spell()}
-        >
-          <Volume2Icon className="ap-word-glyph" />
-          {t.hearAgain}
-        </button>
-        <button
-          type="button"
-          className={recording ? "ap-word-control is-recording" : "ap-word-control"}
-          disabled={phase !== "turn" && !recording}
-          onClick={() => void (recording ? stop() : record())}
-        >
-          {recording ? (
-            <StopIcon className="ap-word-glyph" />
-          ) : (
-            <MicIcon className="ap-word-glyph" />
-          )}
-          {recording ? t.stopRecording : recordLabel}
-        </button>
-      </div>
+      <ReadControls
+        phase={reading.phase}
+        recordLabel={recordLabel}
+        onHearAgain={() => void spell()}
+        onRecord={() => {
+          spelling.current += 1;
+          setLit(-1);
+          void reading.record();
+        }}
+        onStop={() => void reading.stop()}
+      />
+    </div>
+  );
+}
+
+type ReadControlsProps = {
+  phase: ReadPhase;
+  recordLabel: string;
+  onHearAgain: () => void;
+  onRecord: () => void;
+  onStop: () => void;
+};
+
+/** "Hear it again" and "Read it aloud" (or "Stop"): usable on the child's turn only. */
+export function ReadControls({
+  phase,
+  recordLabel,
+  onHearAgain,
+  onRecord,
+  onStop,
+}: ReadControlsProps) {
+  const { dict } = useI18n();
+  const t = dict.arabicPlanet;
+  const recording = phase === "recording";
+  return (
+    <div className="ap-word-controls">
+      <button
+        type="button"
+        className="ap-word-control"
+        disabled={phase !== "turn"}
+        onClick={onHearAgain}
+      >
+        <Volume2Icon className="ap-word-glyph" />
+        {t.hearAgain}
+      </button>
+      <button
+        type="button"
+        className={recording ? "ap-word-control is-recording" : "ap-word-control"}
+        disabled={phase !== "turn" && !recording}
+        onClick={recording ? onStop : onRecord}
+      >
+        {recording ? <StopIcon className="ap-word-glyph" /> : <MicIcon className="ap-word-glyph" />}
+        {recording ? t.stopRecording : recordLabel}
+      </button>
     </div>
   );
 }

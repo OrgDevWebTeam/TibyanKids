@@ -67,12 +67,33 @@ const BAYT = {
   finished: false,
 };
 
+/** A sentence of the sentences level, its gap's word left out. */
+const SENTENCE = {
+  code: "S-BAYT",
+  words: ["أَسْكُنُ", "فِي", null, "كَبِيرٍ"],
+  gap: 2,
+  question: {
+    code: "Q-GAP-BAYT",
+    prompt: {
+      ar: "اختاري الكلمة التي تكمل الجملة",
+      en: "Choose the word that completes the sentence",
+    },
+    choices: [
+      { id: "W-BAYT", ar: "بَيْت", en: "بَيْت" },
+      { id: "W-QALAM", ar: "قَلَم", en: "قَلَم" },
+      { id: "W-SHAMS", ar: "شَمْس", en: "شَمْس" },
+    ],
+  },
+  tries: 0,
+  finished: false,
+};
+
 type Saved = { path: string; body: { clientAttemptId: string; choice?: string } };
 
 /** The family's API. "a" is always the right answer, and every new right step gives 5 XP. */
 async function mockFamily(
   page: Page,
-  { questions = true, failOnce = "", level = "letters" as "letters" | "words" } = {},
+  { questions = true, failOnce = "", level = "letters" as "letters" | "words" | "sentences" } = {},
 ) {
   const saved: Saved[] = [];
   const played: string[] = [];
@@ -118,12 +139,14 @@ async function mockFamily(
       plan: { date: "2026-12-16", timeZone: "Asia/Amman", items: [] },
     },
     [`/api/v1/children/${LAYLA}/arabic/progress`]: {
-      progress: { letters: stage, words: stage, meanings: stage },
+      progress: { letters: stage, words: stage, meanings: stage, sentences: stage },
     },
     [`/api/v1/children/${LAYLA}/arabic/today`]:
       level === "words"
         ? { level, items: [BAYT] }
-        : { level, items: [questions ? { ...letter, questions: QUESTIONS } : letter] },
+        : level === "sentences"
+          ? { level, items: [SENTENCE] }
+          : { level, items: [questions ? { ...letter, questions: QUESTIONS } : letter] },
     meanings: { items: [MEANING] },
   };
   await page.route("**/api/v1/**", async (route) => {
@@ -137,8 +160,25 @@ async function mockFamily(
       return route.fulfill({ body: silentWav(1), headers: { "Content-Type": "audio/wav" } });
     }
     const path = url.pathname.split("/arabic/")[1];
-    // A word read aloud: not recognised the first time, then right
-    if (path === "words/W-BAYT/attempts") {
+    // The gap: W-BAYT fills it, and the right answer gives the whole sentence
+    if (path === "questions/Q-GAP-BAYT/answer") {
+      const body = route.request().postDataJSON() as Saved["body"];
+      saved.push({ path, body });
+      const correct = body.choice === "W-BAYT";
+      return route.fulfill({
+        status: 201,
+        json: {
+          status: "success",
+          attempt: { correct },
+          reward: { xp: correct ? 5 : 0 },
+          ...(correct
+            ? { filled: { sentence: "أَسْكُنُ فِي بَيْتٍ كَبِيرٍ", en: "I live in a big house." } }
+            : {}),
+        },
+      });
+    }
+    // A word or a sentence read aloud: not recognised the first time, then right
+    if (path === "words/W-BAYT/attempts" || path === "sentences/S-BAYT/attempts") {
       readings += 1;
       saved.push({ path, body: { clientAttemptId: `reading-${readings}` } });
       const accepted = readings > 1;
@@ -435,6 +475,53 @@ test.describe("Arabic planet, words level", () => {
       "words/W-BAYT/attempts",
       "words/W-BAYT/attempts",
       "meanings/M-BAYT/answer",
+    ]);
+  });
+});
+
+test.describe("Arabic planet, sentences level", () => {
+  test("the child fills the gap, the pet reads the sentence, then the child reads it", async ({
+    page,
+  }) => {
+    test.slow();
+    const { saved } = await mockFamily(page, { level: "sentences" });
+    await prepareDevice(page, true);
+    await openSpaceHome(page, "en");
+    await openPlanet(page, "en");
+
+    await expect(page.getByText("Arabic planet · Sentences")).toBeVisible();
+    await expect(
+      page.getByRole("heading", { level: 1, name: "Choose the word that completes the sentence" }),
+    ).toBeVisible();
+    await expect(page.getByText("Which word completes the sentence? Tap it!")).toBeVisible();
+
+    // A wrong word: try again, and the gap stays empty.
+    await page.getByRole("radio", { name: "قَلَم" }).click();
+    await expect(page.getByText("Try again!", { exact: true })).toBeVisible();
+    await page.getByRole("radio", { name: "بَيْت" }).click();
+
+    // The gap is filled, the pet reads it, then it is the child's turn.
+    await expect(page.getByRole("heading", { level: 1, name: "Read the sentence" })).toBeVisible();
+    await expect(page.locator(".ap-gap.is-filled")).toHaveText("بَيْتٍ");
+    await expect(page.getByText("I live in a big house.")).toBeVisible();
+    const read = page.getByRole("button", { name: "Read it aloud" });
+    await expect(read).toBeEnabled({ timeout: PET_TALKS });
+
+    // Not recognised, then read right: the lesson is over.
+    await read.click();
+    await page.getByRole("button", { name: "Stop" }).click();
+    await expect(page.getByText("I didn't hear you clearly—let's try once more.")).toBeVisible();
+    await read.click();
+    await page.getByRole("button", { name: "Stop" }).click();
+    await expect(page.getByText("Nice reading! Let's continue!")).toBeVisible();
+    await expect(page.getByRole("heading", { level: 1, name: "Lesson complete!" })).toBeVisible({
+      timeout: PET_TALKS,
+    });
+    expect(saved.map(({ path, body }) => [path, body.choice])).toEqual([
+      ["questions/Q-GAP-BAYT/answer", "W-QALAM"],
+      ["questions/Q-GAP-BAYT/answer", "W-BAYT"],
+      ["sentences/S-BAYT/attempts", undefined],
+      ["sentences/S-BAYT/attempts", undefined],
     ]);
   });
 });

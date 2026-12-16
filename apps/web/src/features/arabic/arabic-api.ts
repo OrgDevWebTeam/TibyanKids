@@ -1,10 +1,11 @@
 import { type ApiResult, apiRequest } from "@/lib/api/client";
 
-// The Arabic track (BE-07): letters and the meanings of words. The content comes from the API, never
-// from this app. The right answer stays in the API, which marks each answer. The Arabic planet's day
-// (GET .../arabic/today) gives the child's level and today's letters, each with its question
-// ("Which letter do you hear?") and Ismail's recordings of its name and sound, once the API has them
-// (LETTER_AUDIO_DIR).
+// The Arabic track (BE-07): letters, words, their meanings and sentences. The content comes from
+// the API, never from this app. The right answer stays in the API, which marks each answer. The
+// Arabic planet's day (GET .../arabic/today) gives the child's level and today's items: letters,
+// each with its question ("Which letter do you hear?") and Ismail's recordings of its name and sound
+// once the API has them (LETTER_AUDIO_DIR); words, spelled by their letters; or sentences, each
+// with a gap to fill.
 
 /** A text in both interface languages. */
 export type Words = { ar: string; en: string };
@@ -56,17 +57,46 @@ export type ArabicWord = {
   finished: boolean;
 };
 
+/** "Which word fills the gap?": the day's words, the sentence's own among them. */
+export type GapQuestion = { code: string; prompt: Words; choices: ArabicChoice[] };
+
+/** A sentence once its gap is filled: what the child reads aloud, and what it means. */
+export type FilledSentence = { sentence: string; en: string };
+
+/**
+ * A sentence of the day: its words with the gap's word left out (null), its gap question, then the
+ * child reads it whole. The whole sentence comes with a right answer, or once it was read.
+ */
+export type ArabicSentence = {
+  code: string;
+  words: (string | null)[];
+  gap: number;
+  question: GapQuestion;
+  /** How many times the child read it. */
+  tries: number;
+  /** Read right, or read three times. */
+  finished: boolean;
+} & Partial<FilledSentence>;
+
 /** The Arabic planet's level, from the child's Arabic level: null before the placement test. */
 export type ArabicLevel = "letters" | "words" | "sentences" | null;
 
-export type ArabicDay = { level: ArabicLevel; letters: ArabicLetter[]; words: ArabicWord[] };
+export type ArabicDay = {
+  level: ArabicLevel;
+  letters: ArabicLetter[];
+  words: ArabicWord[];
+  sentences: ArabicSentence[];
+};
 
 /** How many items of a stage the child has done. */
 type StageProgress = { items: number; done: number; tries: number };
-export type ArabicProgress = Record<"letters" | "words" | "meanings", StageProgress>;
+export type ArabicProgress = Record<"letters" | "words" | "meanings" | "sentences", StageProgress>;
 
-/** A saved step: whether it was right, and the XP it just gave (0 for nothing new). */
-export type StepResult = { correct: boolean; xp: number };
+/**
+ * A saved step: whether it was right, and the XP it just gave (0 for nothing new). A right answer to
+ * a gap question also gives the whole sentence.
+ */
+export type StepResult = { correct: boolean; xp: number; filled?: FilledSentence };
 
 const arabicPath = (childId: string) => `/api/v1/children/${encodeURIComponent(childId)}/arabic`;
 
@@ -102,6 +132,7 @@ export async function getArabicToday(
       level,
       letters: level === "letters" ? (items as ArabicLetter[]) : [],
       words: level === "words" ? (items as ArabicWord[]) : [],
+      sentences: level === "sentences" ? (items as ArabicSentence[]) : [],
     },
   };
 }
@@ -125,11 +156,13 @@ async function saveStep(
   const result = await apiRequest<{
     attempt: { correct: boolean };
     reward?: { xp: number } | null;
+    filled?: FilledSentence;
   }>(path, { method: "POST", token, body });
   if (!result.ok) return result;
+  const { attempt, reward, filled } = result.data;
   return {
     ok: true,
-    data: { correct: result.data.attempt.correct, xp: result.data.reward?.xp ?? 0 },
+    data: { correct: attempt.correct, xp: reward?.xp ?? 0, ...(filled ? { filled } : {}) },
   };
 }
 
@@ -144,7 +177,10 @@ export const completeLetter = (
     clientAttemptId,
   });
 
-/** An answer to a letter's question or a word's meaning (POST .../arabic/<kind>/:code/answer). */
+/**
+ * An answer to a letter's or a gap question, or a word's meaning
+ * (POST .../arabic/<kind>/:code/answer).
+ */
 export const answerArabic = (
   token: string,
   childId: string,
@@ -159,16 +195,20 @@ export const answerArabic = (
   });
 
 /**
- * A word read aloud: "checked" (accepted, or not recognised: "uncertain", read again), or "unclear"
- * when the recording could not be heard (not a try in the API).
+ * A word or a sentence read aloud: "checked" (accepted, or not recognised: "uncertain", read
+ * again), or "unclear" when the recording could not be heard (not a try in the API).
  */
 export type WordCheck =
   { kind: "checked"; accepted: boolean; tries: number; xp: number } | { kind: "unclear" };
 
-/** Uploads one reading of a word (POST .../arabic/words/:code/attempts); never stored as audio. */
-export async function readWord(
+/**
+ * Uploads one reading of a word or a sentence (POST .../arabic/<stage>/:code/attempts); never
+ * stored as audio.
+ */
+export async function readAloud(
   token: string,
   childId: string,
+  stage: "words" | "sentences",
   code: string,
   recording: { audio: Blob; clientAttemptId: string },
 ): Promise<ApiResult<WordCheck>> {
@@ -177,14 +217,14 @@ export async function readWord(
   form.set(
     "audio",
     recording.audio,
-    recording.audio.type.includes("mp4") ? "word.m4a" : "word.webm",
+    recording.audio.type.includes("mp4") ? "reading.m4a" : "reading.webm",
   );
   const result = await apiRequest<{
     status: string;
     attempt?: { decision: string | null };
     tries?: number;
     reward?: { xp: number } | null;
-  }>(`${arabicPath(childId)}/words/${encodeURIComponent(code)}/attempts`, {
+  }>(`${arabicPath(childId)}/${stage}/${encodeURIComponent(code)}/attempts`, {
     method: "POST",
     token,
     body: form,

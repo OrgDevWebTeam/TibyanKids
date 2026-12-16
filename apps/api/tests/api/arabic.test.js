@@ -44,6 +44,9 @@ describe("the Arabic track (BE-07)", () => {
         if (outcome.result) outcome.result.attemptId = request.attemptId;
         return outcome;
       },
+      async checkSentence(request) {
+        return this.checkWord(request);
+      },
     };
     parent = await registerParent();
     other = await registerParent();
@@ -82,22 +85,29 @@ describe("the Arabic track (BE-07)", () => {
     });
   async function readWord(
     code,
-    { clientAttemptId = randomUUID(), owner = parent, c = child } = {},
+    { clientAttemptId = randomUUID(), owner = parent, c = child, stage = "words" } = {},
   ) {
     const form = new FormData();
     form.set("clientAttemptId", clientAttemptId);
     form.set("audio", new Blob([Buffer.from("audio")], { type: "audio/webm" }), "w.webm");
-    const res = await fetch(apiUrl(`${base(c)}/words/${code}/attempts`), {
+    const res = await fetch(apiUrl(`${base(c)}/${stage}/${code}/attempts`), {
       method: "POST",
       headers: { authorization: `Bearer ${owner.token}` },
       body: form,
     });
     return { status: res.status, json: await res.json() };
   }
+  const readSentence = (code, options = {}) => readWord(code, { ...options, stage: "sentences" });
+  const answer = (code, choice, clientAttemptId = randomUUID(), owner = parent) =>
+    api(`${base()}/questions/${code}/answer`, {
+      method: "POST",
+      token: owner.token,
+      body: { clientAttemptId, choice },
+    });
   const progress = () => api(`${base()}/progress`, { token: parent.token });
 
   it("lists each stage's items, without the answers to the meaning questions", async () => {
-    for (const stage of ["letters", "words", "meanings"]) {
+    for (const stage of ["letters", "words", "meanings", "sentences"]) {
       const res = await api(`${base()}/items?stage=${stage}`, { token: parent.token });
       assert.equal(res.status, 200);
       assert.equal(res.json.items.length, ARABIC[stage].length);
@@ -105,6 +115,14 @@ describe("the Arabic track (BE-07)", () => {
     }
     const meanings = await api(`${base()}/items?stage=meanings`, { token: parent.token });
     assert.ok(meanings.json.items.every((q) => !("answer" in q) && q.word));
+    // A sentence's gap is empty, and the word that fills it is not sent
+    const sentences = await api(`${base()}/items?stage=sentences`, { token: parent.token });
+    assert.deepEqual(sentences.json.items[0], {
+      code: "S-BAYT",
+      words: ["أَسْكُنُ", "فِي", null, "كَبِيرٍ"],
+      gap: 2,
+    });
+    assert.equal(JSON.stringify(sentences.json).includes("بَيْتٍ"), false);
     assert.equal((await api(`${base()}/items?stage=x`, { token: parent.token })).status, 400);
     assert.equal((await api(`${base()}/items?stage[$ne]=x`, { token: parent.token })).status, 400);
   });
@@ -199,6 +217,7 @@ describe("the Arabic track (BE-07)", () => {
       letters: { items: ARABIC.letters.length, done: 1, tries: 2 },
       words: { items: ARABIC.words.length, done: 1, tries: 2 },
       meanings: { items: ARABIC.meanings.length, done: 1, tries: 2 },
+      sentences: { items: ARABIC.sentences.length, done: 0, tries: 0 },
     });
   });
 
@@ -318,6 +337,66 @@ describe("the Arabic track (BE-07)", () => {
       );
     });
 
+    it("gives five sentences, each with its gap question among three of the day's words", async () => {
+      await placeAt(4);
+      const { json } = await today();
+      assert.equal(json.level, "sentences");
+      assert.deepEqual(
+        json.items.map((item) => item.code),
+        ["S-BAYT", "S-QALAM", "S-SHAMS", "S-BAB", "S-NAHR"],
+      );
+      const [bayt, , , , nahr] = json.items;
+      assert.deepEqual(bayt.words, ["أَسْكُنُ", "فِي", null, "كَبِيرٍ"]);
+      assert.equal(bayt.question.code, "Q-GAP-BAYT");
+      assert.equal(bayt.question.prompt.ar, "اختر الكلمة التي تكمل الجملة");
+      assert.deepEqual(
+        bayt.question.choices.map((choice) => [choice.id, choice.ar]),
+        [
+          ["W-BAYT", "بَيْت"],
+          ["W-QALAM", "قَلَم"],
+          ["W-SHAMS", "شَمْس"],
+        ],
+      );
+      // Round the end of the day's words
+      assert.deepEqual(
+        nahr.question.choices.map((choice) => choice.id),
+        ["W-NAHR", "W-BAYT", "W-QALAM"],
+      );
+      // Not read yet: neither the whole sentence nor what it means (they give the gap away)
+      assert.equal("sentence" in bayt || "en" in bayt, false);
+      assert.deepEqual([bayt.tries, bayt.finished], [0, false]);
+    });
+
+    it("finishes a sentence read right, or read three times, and shows it whole once read", async () => {
+      await placeAt(5);
+      await readSentence("S-BAYT");
+      nextOutcome = { kind: "result", result: result("uncertain") };
+      for (let i = 0; i < 3; i += 1) await readSentence("S-QALAM");
+      const { json } = await today();
+      assert.deepEqual(
+        json.items.slice(0, 3).map((item) => [item.code, item.tries, item.finished]),
+        [
+          ["S-BAYT", 1, true],
+          ["S-QALAM", 3, true],
+          ["S-SHAMS", 0, false],
+        ],
+      );
+      assert.deepEqual(
+        [json.items[0].sentence, json.items[0].en],
+        ["أَسْكُنُ فِي بَيْتٍ كَبِيرٍ", "I live in a big house."],
+      );
+
+      await ArabicAttempt.collection.updateMany(
+        {},
+        { $set: { createdAt: new Date(Date.now() - 36 * 60 * 60 * 1000) } },
+      );
+      const tomorrow = await today();
+      assert.deepEqual(
+        tomorrow.json.items.map((item) => item.code),
+        ["S-SHAMS", "S-BAB", "S-NAHR", "S-KITAB", "S-WALAD"],
+      );
+    });
+
     it("is not given to another family", async () => {
       const res = await api(`${base()}/today`, { token: other.token });
       assert.equal(res.status, 404);
@@ -376,13 +455,6 @@ describe("the Arabic track (BE-07)", () => {
   });
 
   describe("a letter's question: which letter do you hear?", () => {
-    const answer = (code, choice, clientAttemptId = randomUUID(), owner = parent) =>
-      api(`${base()}/questions/${code}/answer`, {
-        method: "POST",
-        token: owner.token,
-        body: { clientAttemptId, choice },
-      });
-
     it("marks the letter whose sound played as right, and rewards it once", async () => {
       const wrong = await answer("Q-HEAR-BA", "L-TA");
       assert.equal(wrong.status, 201);
@@ -410,6 +482,53 @@ describe("the Arabic track (BE-07)", () => {
 
     it("is not given to another family", async () => {
       assert.equal((await answer("Q-HEAR-BA", "L-BA", randomUUID(), other)).status, 404);
+    });
+  });
+
+  describe("a sentence: which word fills the gap, then read it aloud", () => {
+    it("marks the sentence's word as right, and only then gives the whole sentence", async () => {
+      const wrong = await answer("Q-GAP-BAYT", "W-QALAM");
+      assert.equal(wrong.status, 201);
+      assert.equal(wrong.json.attempt.correct, false);
+      assert.equal("filled" in wrong.json, false);
+      const right = await answer("Q-GAP-BAYT", "W-BAYT", "same");
+      assert.equal(right.json.attempt.correct, true);
+      assert.deepEqual(right.json.filled, {
+        sentence: "أَسْكُنُ فِي بَيْتٍ كَبِيرٍ",
+        en: "I live in a big house.",
+      });
+      assert.equal(right.json.reward.xp > 0, true);
+      // The same answer again gives the same sentence
+      const again = await answer("Q-GAP-BAYT", "W-BAYT", "same");
+      assert.equal(again.status, 200);
+      assert.equal(again.json.filled.sentence, "أَسْكُنُ فِي بَيْتٍ كَبِيرٍ");
+    });
+
+    it("refuses an unknown sentence or a choice that is not a word", async () => {
+      assert.equal((await answer("Q-GAP-NOPE", "W-BAYT")).status, 404);
+      assert.equal((await answer("Q-GAP-BAYT", "L-BA")).status, 400);
+      assert.equal((await answer("Q-GAP-BAYT", "W-NOPE")).status, 400);
+      assert.equal((await answer("Q-HEAR-BA", "W-BAYT")).status, 400);
+    });
+
+    it("sends the read sentence to the AI sentence check with only the attempt id", async () => {
+      const res = await readSentence("S-KITAB");
+      assert.equal(res.status, 201);
+      assert.equal(res.json.attempt.stage, "sentences");
+      assert.equal(res.json.attempt.correct, true);
+      assert.equal(res.json.tries, 1);
+      assert.deepEqual(Object.keys(calls[0]).sort(), ["attemptId", "audio", "expectedSentence"]);
+      assert.equal(calls[0].expectedSentence, "أَقْرَأُ كِتَابًا مُفِيدًا");
+      assert.equal(calls[0].attemptId, res.json.attempt.id);
+    });
+
+    it("unclear audio is not a try, and another family gets nothing", async () => {
+      nextOutcome = { kind: "record_again", code: "DECODE_FAILED" };
+      const unclear = await readSentence("S-BAYT");
+      assert.deepEqual([unclear.status, unclear.json.status], [200, "record_again"]);
+      assert.equal(await ArabicAttempt.countDocuments({ stage: "sentences" }), 0);
+      assert.equal((await readSentence("S-BAYT", { owner: other })).status, 404);
+      assert.equal((await readSentence("S-NOPE")).status, 404);
     });
   });
 });

@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import LINES from "./pet-lines.json";
-import { bubbleParts, lineText, linesFor, voiceVersion, welcomeLines } from "./pet-voice";
+import { bubbleParts, clipName, lineText, linesFor, voiceVersion, welcomeLines } from "./pet-voice";
 import { type SessionScreen } from "./session-state";
 
 const SCREENS: SessionScreen[] = [
@@ -104,6 +104,14 @@ describe("the pet's lines", () => {
   it("tells a failed sending apart from the child's turn", () => {
     expect(linesFor("ayah", { failed: false })).toEqual(["your-turn"]);
     expect(linesFor("ayah", { failed: true })).toEqual(["send-failed"]);
+  });
+});
+
+describe("clipName", () => {
+  it("gives each version its own clip, and an Arabic word or sentence one clip for everyone", () => {
+    expect(clipName("ar-f", "arabic-read-word")).toBe("ar-f-arabic-read-word");
+    expect(clipName("en", "word-W-BAYT")).toBe("word-W-BAYT");
+    expect(clipName("ar-m", "sentence-S-BAYT")).toBe("sentence-S-BAYT");
   });
 });
 

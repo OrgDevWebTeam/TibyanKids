@@ -15,6 +15,7 @@ import { type ApiResult } from "@/lib/api/client";
 import { getSession } from "@/lib/session/session-store";
 import { type AnswerMark, AnswerTiles } from "@/pages/arabic/answer-tiles";
 import { AudioButton } from "@/pages/arabic/audio-button";
+import { ReadSentence } from "@/pages/arabic/read-sentence";
 import { ReadWord } from "@/pages/arabic/read-word";
 import { ChildLessonBubble, ChildLessonStatus } from "@/pages/child-lesson-bubble";
 import { useChildLesson } from "@/pages/use-child-lesson";
@@ -67,6 +68,7 @@ const STEP_LINES: Record<LessonStep["kind"], string> = {
   question: "arabic-hear",
   trace: "arabic-trace",
   word: "arabic-spell",
+  sentence: "arabic-sentence",
   meaning: "arabic-meaning",
 };
 
@@ -123,7 +125,7 @@ export function PlanetLesson({
   );
   /** The pet has said the step's lines: its sound may play. */
   const [ready, setReady] = useState(false);
-  /** What the pet said last while a word is read: its bubble shows it. */
+  /** What the pet said last while a word or a sentence is read: its bubble shows it. */
   const [said, setSaid] = useState<string[]>([]);
   const speak = useCallback(
     (keys: string[], then?: () => void) => {
@@ -164,7 +166,7 @@ export function PlanetLesson({
   useEffect(() => {
     if (opening !== "steps" || !kind) return;
     setReady(false);
-    setSaid(kind === "word" ? [STEP_LINES[kind]] : []);
+    setSaid(kind === "word" || kind === "sentence" ? [STEP_LINES[kind]] : []);
     say([STEP_LINES[kind]], () => setReady(true));
   }, [opening, index, kind, say]);
 
@@ -242,7 +244,7 @@ export function PlanetLesson({
   const praise = asked % 2 === 0 ? words.say.wellDone : words.say.amazing;
   const praiseLine = asked % 2 === 0 ? "arabic-well-done" : "arabic-amazing";
   let says: string | undefined;
-  if (opening === "steps" && step.kind === "word") {
+  if (opening === "steps" && (step.kind === "word" || step.kind === "sentence")) {
     const text = said.map((key) => lineText(voice?.version ?? "en", key)).filter(Boolean);
     says = text.length > 0 ? text.join(" ") : undefined;
   } else if (opening === "steps") {
@@ -295,6 +297,17 @@ export function PlanetLesson({
                 onDone={(earned) => goTo(index + 1, xp + earned)}
                 headingRef={heading}
                 heading={words.readWord}
+                recordLabel={words.recordWord}
+              />
+            ) : step.kind === "sentence" ? (
+              <ReadSentence
+                childId={childId}
+                sentence={step.sentence}
+                ready={ready}
+                speak={speak}
+                onDone={(earned) => goTo(index + 1, xp + earned)}
+                headingRef={heading}
+                readHeading={words.readSentence}
                 recordLabel={words.recordWord}
               />
             ) : step.kind === "meet" ? (
@@ -436,6 +449,7 @@ export function PlanetLesson({
 function stepName(step: LessonStep, t: ReturnType<typeof useI18n>["dict"]["arabicPlanet"]) {
   if (step.kind === "meet") return t.meetPanel.replace("{letter}", step.letter.letter);
   if (step.kind === "word") return t.readPanel.replace("{word}", step.word.word);
+  if (step.kind === "sentence") return t.sentencePanel;
   if (step.kind === "question") return t.question;
   if (step.kind === "trace") return t.tracePanel.replace("{letter}", step.letter.letter);
   return t.meaning;

@@ -166,10 +166,74 @@ def test_a_word_file_over_5_mb_is_rejected():
     assert (response.status_code, response.json()["error"]["code"]) == (400, "FILE_TOO_LARGE")
 
 
+def post_sentence(sentence="أَسْكُنُ فِي بَيْتٍ كَبِيرٍ", audio=b"\x00" * 2000):
+    """Posts one read sentence to the Arabic sentence endpoint."""
+    return client.post(
+        "/v1/arabic/sentence",
+        files={"audio": ("rec.webm", audio, "audio/webm")},
+        data={"attemptId": "attempt-1", "expectedSentence": sentence},
+    )
+
+
+@pytest.mark.parametrize(
+    "sentence, audio, decision, quality",
+    [
+        ("أَسْكُنُ فِي بَيْتٍ كَبِيرٍ", b"\x00" * 2000, "accepted", "ok"),
+        ("هَذَا بَيْتٌ كَبِيرٌ", b"\x00" * 2000, "uncertain", "ok"),
+        ("أَسْكُنُ فِي بَيْتٍ كَبِيرٍ", b"\x00" * 10, "uncertain", "too_short"),
+    ],
+)
+def test_the_sentence_mock_follows_the_word_count(sentence, audio, decision, quality):
+    """The mock: under 1 KB is too_short; 3 words uncertain; 4 words accepted."""
+    body = post_sentence(sentence, audio).json()
+
+    assert (body["decision"], body["quality"], body["model"]) == (decision, quality, "mock")
+
+
+@pytest.mark.parametrize(
+    "sentence", ["", "بيت", "my house is big", "أسكن  في بيت", " أسكن في بيت", "أسكن في بيت.", "ب " * 41]
+)
+def test_anything_but_a_short_arabic_sentence_is_a_validation_error(sentence):
+    """Empty, one word, Latin, two spaces, a leading space, punctuation or too long: 400 VALIDATION_ERROR."""
+    response = post_sentence(sentence)
+
+    assert response.status_code == 400
+    assert response.json()["error"]["code"] == "VALIDATION_ERROR"
+
+
+def test_a_sentence_file_over_5_mb_is_rejected():
+    """A sentence file over 5 MB is rejected."""
+    response = post_sentence(audio=b"\x00" * (MAX_AUDIO_BYTES + 1))
+
+    assert (response.status_code, response.json()["error"]["code"]) == (400, "FILE_TOO_LARGE")
+
+
+def test_real_mode_returns_the_sentence_check_result(real_mode, monkeypatch):
+    """Real mode returns the check's result for the sentence."""
+    expected = mock_recitation("attempt-1", 2000, 1, 1)
+    fake = FakeWordCheck(result=expected)
+    monkeypatch.setattr(word_check, "check_reading", fake.check_reading)
+
+    response = post_sentence()
+
+    assert (response.status_code, response.json()["decision"]) == (200, expected.decision)
+    assert fake.expected_text == "أَسْكُنُ فِي بَيْتٍ كَبِيرٍ"
+
+
+def test_a_sentence_model_crash_is_a_500(real_mode, monkeypatch):
+    """A crash of the model is 500 MODEL_FAILED."""
+    fake = FakeWordCheck(error=pipeline.ModelFailed("faster-whisper"))
+    monkeypatch.setattr(word_check, "check_reading", fake.check_reading)
+
+    response = post_sentence()
+
+    assert (response.status_code, response.json()["error"]["code"]) == (500, "MODEL_FAILED")
+
+
 def test_real_mode_returns_the_word_check_result(real_mode, monkeypatch):
     """Real mode returns the word check's result."""
     expected = mock_recitation("attempt-1", 2000, 1, 1)
-    monkeypatch.setattr(word_check, "check_word", FakeWordCheck(result=expected).check_word)
+    monkeypatch.setattr(word_check, "check_reading", FakeWordCheck(result=expected).check_reading)
 
     response = post_word()
 
@@ -186,7 +250,7 @@ def test_real_mode_returns_the_word_check_result(real_mode, monkeypatch):
 )
 def test_word_errors_use_the_same_codes(real_mode, monkeypatch, error, status, code):
     """Unreadable audio and a model crash answer like the recitation endpoint."""
-    monkeypatch.setattr(word_check, "check_word", FakeWordCheck(error=error).check_word)
+    monkeypatch.setattr(word_check, "check_reading", FakeWordCheck(error=error).check_reading)
 
     response = post_word()
 
@@ -200,9 +264,11 @@ class FakeWordCheck:
         """The result to return or the error to raise."""
         self.result = result
         self.error = error
+        self.expected_text = None
 
-    def check_word(self, audio_bytes, expected_word, attempt_id):
+    def check_reading(self, audio_bytes, expected_text, attempt_id):
         """The fixed result, or the error."""
+        self.expected_text = expected_text
         if self.error is not None:
             raise self.error
         return self.result

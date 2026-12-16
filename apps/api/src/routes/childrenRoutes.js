@@ -88,6 +88,7 @@ import {
   listArabicItems,
   completeLetter,
   readWord,
+  readSentence,
   answerMeaning,
   getArabicProgress,
   getArabicToday,
@@ -226,7 +227,7 @@ router.get("/:id/group-sessions", listChildGroupSessions);
 router.post("/:id/group-sessions/:sessionId/enroll", enrollChild);
 router.patch("/:id/group-sessions/:sessionId/leave", leaveGroupSession);
 router.post("/:id/group-sessions/:sessionId/room", childGroupRoom);
-// The Arabic track: letters, words read aloud (AI word check), meanings (BE-07)
+// The Arabic track: letters, words and sentences read aloud (AI checks), meanings (BE-07)
 router.get("/:id/arabic/items", listArabicItems);
 // The Arabic planet's day: the child's level and today's items
 router.get("/:id/arabic/today", getArabicToday);
@@ -238,6 +239,14 @@ router.post(
   audioUpload,
   validate(arabicStepSchema),
   readWord,
+  readSentence,
+);
+router.post(
+  "/:id/arabic/sentences/:code/attempts",
+  uploadLimiter,
+  audioUpload,
+  validate(arabicStepSchema),
+  readSentence,
 );
 router.post("/:id/arabic/meanings/:code/answer", validate(arabicMeaningSchema), answerMeaning);
 router.post("/:id/arabic/questions/:code/answer", validate(arabicQuestionSchema), answerQuestion);

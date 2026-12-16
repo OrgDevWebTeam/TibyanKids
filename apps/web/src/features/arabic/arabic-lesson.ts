@@ -3,6 +3,7 @@ import {
   type ArabicDay,
   type ArabicLetter,
   type ArabicProgress,
+  type ArabicSentence,
   type ArabicWord,
   type LetterQuestion,
   type MeaningItem,
@@ -13,19 +14,21 @@ import {
 // it and plays its name and its sound ("meet"), asks which letter a sound is (its questions), then
 // the child traces it; a word's meaning comes last. At the words level a day brings five words: the
 // pet spells each one by its letters' names and says it, the child reads it (the AI word check, three
-// tries), then answers its meaning. What was finished earlier today is skipped. Pure parts, and the
-// place this device keeps.
+// tries), then answers its meaning. At the sentences level a day brings five sentences: the child
+// fills each one's gap with a word, then reads it whole (the AI sentence check, three tries). What
+// was finished earlier today is skipped. Pure parts, and the place this device keeps.
 
 export type LessonStep =
   | { kind: "meet"; letter: ArabicLetter }
   | { kind: "question"; question: LetterQuestion }
   | { kind: "trace"; letter: ArabicLetter }
   | { kind: "word"; word: ArabicWord }
+  | { kind: "sentence"; sentence: ArabicSentence }
   | { kind: "meaning"; item: MeaningItem };
 
 /**
- * Where a child stopped: the lesson's letters or words (their codes, joined by commas) and word
- * meaning, the step (from 0) and the XP it gave so far.
+ * Where a child stopped: the lesson's letters, words or sentences (their codes, joined by commas)
+ * and word meaning, the step (from 0) and the XP it gave so far.
  */
 export type SavedLesson = { items?: string; meaning?: string; step: number; xp: number };
 
@@ -34,6 +37,8 @@ export type ArabicLesson = {
   letters: ArabicLetter[];
   /** The words the lesson reads (the words level). */
   words: ArabicWord[];
+  /** The sentences the lesson reads (the sentences level). */
+  sentences: ArabicSentence[];
   steps: LessonStep[];
   /** The step to open on: 0 for a new lesson. */
   step: number;
@@ -48,28 +53,32 @@ function nextItem<T>(items: readonly T[], done: number): T | undefined {
 const codesOf = (items: readonly { code: string }[]) => items.map((item) => item.code).join(",");
 
 /** The codes this lesson is kept under, for "Welcome back". */
-export const lessonItems = (lesson: ArabicLesson) =>
-  codesOf(lesson.words.length > 0 ? lesson.words : lesson.letters);
+export function lessonItems(lesson: Pick<ArabicLesson, "letters" | "words" | "sentences">) {
+  if (lesson.sentences.length > 0) return codesOf(lesson.sentences);
+  return codesOf(lesson.words.length > 0 ? lesson.words : lesson.letters);
+}
 
 /**
  * The lesson to open. Letters: today's letters not traced yet, then the child's next word meaning.
- * Words: today's words not finished yet, each read then its meaning. The lesson under way on this
- * device goes on when it is still the same.
+ * Words: today's words not finished yet, each read then its meaning. Sentences: today's sentences
+ * not finished yet. The lesson under way on this device goes on when it is still the same.
  */
 export function buildLesson(
-  today: Pick<ArabicDay, "letters" | "words">,
+  today: Pick<ArabicDay, "letters" | "words"> & Partial<Pick<ArabicDay, "sentences">>,
   meanings: readonly MeaningItem[],
   progress: Pick<ArabicProgress, "meanings">,
   saved?: SavedLesson,
 ): ArabicLesson {
   const letters = today.letters.filter((item) => !item.finished);
   const words = today.words.filter((item) => !item.finished);
-  const reading = today.words.length > 0;
+  const sentences = (today.sentences ?? []).filter((item) => !item.finished);
+  // Words and sentences have no extra meaning question at the end.
+  const reading = today.words.length > 0 || (today.sentences ?? []).length > 0;
   const savedMeaning = meanings.find((item) => item.code === saved?.meaning);
   // The day may have changed since, or an item was finished elsewhere: the lesson starts again.
   const kept =
     saved !== undefined &&
-    (saved.items ?? "") === codesOf(reading ? words : letters) &&
+    (saved.items ?? "") === lessonItems({ letters, words, sentences }) &&
     (reading ? saved.meaning === undefined : saved.meaning === savedMeaning?.code);
   const meaning = reading
     ? undefined
@@ -87,10 +96,18 @@ export function buildLesson(
       { kind: "word", word },
       ...(word.meaningQuestion ? [{ kind: "meaning" as const, item: word.meaningQuestion }] : []),
     ]),
+    ...sentences.map((sentence): LessonStep => ({ kind: "sentence", sentence })),
     ...(meaning ? [{ kind: "meaning" as const, item: meaning }] : []),
   ];
   const resumes = kept && saved.step < steps.length;
-  return { letters, words, steps, step: resumes ? saved.step : 0, xp: resumes ? saved.xp : 0 };
+  return {
+    letters,
+    words,
+    sentences,
+    steps,
+    step: resumes ? saved.step : 0,
+    xp: resumes ? saved.xp : 0,
+  };
 }
 
 /** The letter a step is about, if any. */

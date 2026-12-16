@@ -14,6 +14,7 @@ HF_REPO = "Systran/faster-whisper-large-v3"
 HF_REVISION = os.environ.get("ARABIC_WORDS_REVISION", "edaa852ec7e145841d8ffdb056a99866b5f0a478")
 HF_FILES = ["config.json", "model.bin", "preprocessor_config.json", "tokenizer.json", "vocabulary.json"]
 MAX_NEW_TOKENS = 10
+SENTENCE_MAX_NEW_TOKENS = 40
 NOT_A_LETTER = re.compile("[^ء-ي]")
 
 
@@ -39,14 +40,14 @@ def model_version():
     return f"{HF_REPO}@{HF_REVISION[:12]}"
 
 
-def transcribe(clip):
+def transcribe(clip, max_new_tokens):
     """The text heard in one clip: Arabic, greedy, short, no timestamps, no faster-whisper VAD (ADR-0010)."""
     segments, _ = load_model().transcribe(
         clip,
         language="ar",
         beam_size=1,
         temperature=0.0,
-        max_new_tokens=MAX_NEW_TOKENS,
+        max_new_tokens=max_new_tokens,
         without_timestamps=True,
         condition_on_previous_text=False,
         vad_filter=False,
@@ -65,5 +66,5 @@ def letters_of(text):
 
 
 def is_the_word(heard, expected_word):
-    """True only when exactly one word was heard and its letters are the expected word's letters."""
+    """True only when the same words were heard, in order, each with exactly the expected letters."""
     return letters_of(heard) == letters_of(expected_word)

@@ -1,4 +1,4 @@
-# The real Arabic word check (FR-ARB-002): decode, gate, Whisper large-v3, exact letters or uncertain.
+# The real Arabic word and sentence check (FR-ARB-002): decode, gate, Whisper large-v3, exact letters.
 import json
 import logging
 import time
@@ -11,12 +11,13 @@ from app.schemas import AnalysisResult
 log = logging.getLogger("tibyan.ai")
 
 
-def check_word(audio_bytes, expected_word, attempt_id):
-    """One AnalysisResult for one read word; raises AudioError or ModelFailed; logs one JSON line."""
+def check_reading(audio_bytes, expected_text, attempt_id):
+    """One AnalysisResult for one read word or sentence; raises AudioError or ModelFailed; logs one line."""
     started = time.perf_counter()
-    log_entry = {"attemptId": attempt_id, "stage": "arabic-word", "ms": {}, "models": {}}
+    stage = "arabic-sentence" if " " in expected_text else "arabic-word"
+    log_entry = {"attemptId": attempt_id, "stage": stage, "ms": {}, "models": {}}
     try:
-        quality, decision = judge_word(audio_bytes, expected_word, log_entry)
+        quality, decision = judge_reading(audio_bytes, expected_text, log_entry)
     except AudioError as error:
         log_entry["error"] = error.code
         raise
@@ -41,7 +42,7 @@ def check_word(audio_bytes, expected_word, attempt_id):
     )
 
 
-def judge_word(audio_bytes, expected_word, log_entry):
+def judge_reading(audio_bytes, expected_text, log_entry):
     """(quality, decision): accepted only for exactly the expected letters, else uncertain, never error."""
     stage_started = time.perf_counter()
     samples = decode_audio(audio_bytes)
@@ -58,19 +59,22 @@ def judge_word(audio_bytes, expected_word, log_entry):
         if quality != "ok" or arabic_words.NAME not in pipeline.loaded_models:
             log_entry["decision"] = "uncertain"
             return quality, "uncertain"
-        heard = hear(clip, log_entry)
+        heard = hear(clip, log_entry, expected_text)
 
-    matched = arabic_words.is_the_word(heard, expected_word)
+    matched = arabic_words.is_the_word(heard, expected_text)
     log_entry["wordsHeard"] = len(arabic_words.letters_of(heard))
     log_entry["decision"] = "accepted" if matched else "uncertain"
     return "ok", log_entry["decision"]
 
 
-def hear(clip, log_entry):
+def hear(clip, log_entry, expected_text):
     """Whisper large-v3's text for the clip; the text itself is never logged or returned (AP-11)."""
+    max_new_tokens = arabic_words.MAX_NEW_TOKENS
+    if " " in expected_text:
+        max_new_tokens = arabic_words.SENTENCE_MAX_NEW_TOKENS
     stage_started = time.perf_counter()
     try:
-        heard = arabic_words.transcribe(clip)
+        heard = arabic_words.transcribe(clip, max_new_tokens)
     except Exception as error:
         log_entry["models"][arabic_words.NAME] = "error"
         raise pipeline.ModelFailed(arabic_words.NAME) from error

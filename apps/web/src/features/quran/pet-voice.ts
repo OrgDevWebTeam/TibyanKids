@@ -21,9 +21,12 @@ const CLIPS = import.meta.glob<string>("../../assets/quran-voice/*.mp3", {
   import: "default",
 });
 
-/** A line's clip: the version's, or the one clip of an Arabic word (word-<code>) for everyone. */
+/**
+ * A line's clip: the version's, or the one clip of an Arabic word or sentence (word-<code>,
+ * sentence-<code>) for everyone.
+ */
 export const clipName = (version: VoiceVersion, key: string) =>
-  key.startsWith("word-") ? key : `${version}-${key}`;
+  key.startsWith("word-") || key.startsWith("sentence-") ? key : `${version}-${key}`;
 
 /** Which version the child hears: English, or Arabic for a boy or a girl (a boy's without one). */
 export function voiceVersion(locale: Locale, gender: "male" | "female" | undefined): VoiceVersion {

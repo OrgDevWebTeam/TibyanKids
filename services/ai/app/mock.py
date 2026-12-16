@@ -46,3 +46,11 @@ def mock_word(attempt_id, audio_size, expected_word, processing_ms=0):
     letters = "".join(letters_of(expected_word))
     decision = "uncertain" if len(letters) % 3 == 0 else "accepted"
     return _result(attempt_id, decision, processing_ms=processing_ms)
+
+
+def mock_sentence(attempt_id, audio_size, expected_sentence, processing_ms=0):
+    """The same result for the same input: uncertain when the word count divides by 3, else accepted."""
+    if audio_size < MIN_AUDIO_BYTES:
+        return _result(attempt_id, "uncertain", quality="too_short", processing_ms=processing_ms)
+    decision = "uncertain" if len(expected_sentence.split()) % 3 == 0 else "accepted"
+    return _result(attempt_id, decision, processing_ms=processing_ms)

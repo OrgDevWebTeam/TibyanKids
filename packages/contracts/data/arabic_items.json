@@ -1,5 +1,5 @@
 {
-  "version": "0.3",
+  "version": "0.4",
   "sample": true,
   "note": "The 28 letters are in alphabet order, the order a child learns them; each one's audio is Ismail's recording (<audio>_name.mp3 and <audio>_sound.mp3, kept out of git). The 20 words (everyday nouns, in the order a child reads them, only the 28 letters so each can be spelled by their names) and their meaning questions are a SAMPLE draft for Ismail to review.",
   "letters": [
@@ -858,6 +858,148 @@
         }
       ],
       "answer": "b"
+    }
+  ],
+  "sentences": [
+    {
+      "code": "S-BAYT",
+      "sentence": "أَسْكُنُ فِي بَيْتٍ كَبِيرٍ",
+      "gap": 2,
+      "wordCode": "W-BAYT",
+      "en": "I live in a big house."
+    },
+    {
+      "code": "S-QALAM",
+      "sentence": "هَذَا قَلَمٌ جَمِيلٌ",
+      "gap": 1,
+      "wordCode": "W-QALAM",
+      "en": "This is a nice pen."
+    },
+    {
+      "code": "S-SHAMS",
+      "sentence": "فِي السَّمَاءِ شَمْسٌ سَاطِعَةٌ",
+      "gap": 2,
+      "wordCode": "W-SHAMS",
+      "en": "There is a bright sun in the sky."
+    },
+    {
+      "code": "S-BAB",
+      "sentence": "لِلْبَيْتِ بَابٌ كَبِيرٌ",
+      "gap": 1,
+      "wordCode": "W-BAB",
+      "en": "The house has a big door."
+    },
+    {
+      "code": "S-NAHR",
+      "sentence": "فِي الْقَرْيَةِ نَهْرٌ جَمِيلٌ",
+      "gap": 2,
+      "wordCode": "W-NAHR",
+      "en": "There is a beautiful river in the village."
+    },
+    {
+      "code": "S-KITAB",
+      "sentence": "أَقْرَأُ كِتَابًا مُفِيدًا",
+      "gap": 1,
+      "wordCode": "W-KITAB",
+      "en": "I read a useful book."
+    },
+    {
+      "code": "S-WALAD",
+      "sentence": "هَذَا وَلَدٌ نَشِيطٌ",
+      "gap": 1,
+      "wordCode": "W-WALAD",
+      "en": "This is an active boy."
+    },
+    {
+      "code": "S-BINT",
+      "sentence": "هَذِهِ بِنْتٌ ذَكِيَّةٌ",
+      "gap": 1,
+      "wordCode": "W-BINT",
+      "en": "This is a clever girl."
+    },
+    {
+      "code": "S-SAMAK",
+      "sentence": "فِي الْبَحْرِ سَمَكٌ كَثِيرٌ",
+      "gap": 2,
+      "wordCode": "W-SAMAK",
+      "en": "There are many fish in the sea."
+    },
+    {
+      "code": "S-JAMAL",
+      "sentence": "يَمْشِي جَمَلٌ فِي الصَّحْرَاءِ",
+      "gap": 1,
+      "wordCode": "W-JAMAL",
+      "en": "A camel walks in the desert."
+    },
+    {
+      "code": "S-FIL",
+      "sentence": "رَأَيْتُ فِيلًا ضَخْمًا",
+      "gap": 1,
+      "wordCode": "W-FIL",
+      "en": "I saw a huge elephant."
+    },
+    {
+      "code": "S-ZAYT",
+      "sentence": "زَيْتُ الزَّيْتُونِ مُفِيدٌ",
+      "gap": 0,
+      "wordCode": "W-ZAYT",
+      "en": "Olive oil is good for you."
+    },
+    {
+      "code": "S-BAHR",
+      "sentence": "رَأَيْنَا بَحْرًا وَاسِعًا",
+      "gap": 1,
+      "wordCode": "W-BAHR",
+      "en": "We saw a wide sea."
+    },
+    {
+      "code": "S-NAJM",
+      "sentence": "فِي السَّمَاءِ نَجْمٌ لَامِعٌ",
+      "gap": 2,
+      "wordCode": "W-NAJM",
+      "en": "There is a shining star in the sky."
+    },
+    {
+      "code": "S-WARD",
+      "sentence": "فِي الْحَدِيقَةِ وَرْدٌ أَحْمَرُ",
+      "gap": 2,
+      "wordCode": "W-WARD",
+      "en": "There are red roses in the garden."
+    },
+    {
+      "code": "S-JABAL",
+      "sentence": "صَعِدْنَا جَبَلًا عَالِيًا",
+      "gap": 1,
+      "wordCode": "W-JABAL",
+      "en": "We climbed a high mountain."
+    },
+    {
+      "code": "S-DIK",
+      "sentence": "يَصِيحُ دِيكٌ فِي الصَّبَاحِ",
+      "gap": 1,
+      "wordCode": "W-DIK",
+      "en": "A rooster crows in the morning."
+    },
+    {
+      "code": "S-QITT",
+      "sentence": "عِنْدِي قِطٌّ صَغِيرٌ",
+      "gap": 1,
+      "wordCode": "W-QITT",
+      "en": "I have a small cat."
+    },
+    {
+      "code": "S-KALB",
+      "sentence": "يَحْرُسُ كَلْبٌ الْبَيْتَ",
+      "gap": 1,
+      "wordCode": "W-KALB",
+      "en": "A dog guards the house."
+    },
+    {
+      "code": "S-MAWZ",
+      "sentence": "آكُلُ مَوْزًا لَذِيذًا",
+      "gap": 1,
+      "wordCode": "W-MAWZ",
+      "en": "I eat tasty bananas."
     }
   ]
 }

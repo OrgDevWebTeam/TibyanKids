@@ -418,6 +418,10 @@
     "plateWord": "Arabic planet · Reading",
     "hearAgain": "Hear it again",
     "recordWord": "Read it aloud",
+    "readSentence": "Read the sentence",
+    "sentencePanel": "Complete and read a sentence",
+    "plateSentence": "Arabic planet · Sentences",
+    "gap": "the missing word",
     "stopRecording": "Stop",
     "tracePanel": "The letter {letter}, to trace",
     "traced": "I traced it",
@@ -451,7 +455,8 @@
       },
       "meet": "Here is a new letter. Listen to its name, then its sound.",
       "readWord": "Read the word",
-      "recordWord": "Read it aloud"
+      "recordWord": "Read it aloud",
+      "readSentence": "Read the sentence"
     }
   },
   "faithPlanet": {

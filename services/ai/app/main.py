@@ -10,13 +10,16 @@ from fastapi.responses import JSONResponse
 
 from app import pipeline, word_check
 from app.audio import AudioError
-from app.mock import MOCK_MODEL, MOCK_VERSION, mock_recitation, mock_word
+from app.mock import MOCK_MODEL, MOCK_VERSION, mock_recitation, mock_sentence, mock_word
 from app.reference import get_ayah
 from app.schemas import AnalysisResult, Level
 
 MAX_AUDIO_BYTES = 5 * 1024 * 1024
 MAX_WORD_LENGTH = 30
 ARABIC_WORD = "^[\u064b-\u065f\u0670]*[\u0621-\u064a\u0671][\u0621-\u065f\u0670\u0671]*$"
+MAX_SENTENCE_LENGTH = 80
+SENTENCE_WORD = "[\u0621-\u064a\u0671][\u0621-\u065f\u0670\u0671]*"
+ARABIC_SENTENCE = f"^{SENTENCE_WORD}( {SENTENCE_WORD}){{1,7}}$"
 
 logging.basicConfig(level=logging.INFO, format="%(message)s")
 
@@ -114,7 +117,32 @@ def check_arabic_word(
         return mock_word(attemptId, len(audio_bytes), expectedWord, processing_ms)
 
     try:
-        return word_check.check_word(audio_bytes, expectedWord, attemptId)
+        return word_check.check_reading(audio_bytes, expectedWord, attemptId)
+    except AudioError as error:
+        return error_response(400, error.code, str(error))
+    except pipeline.ModelFailed as error:
+        return error_response(500, "MODEL_FAILED", str(error))
+
+
+@app.post("/v1/arabic/sentence", response_model=AnalysisResult)
+def check_arabic_sentence(
+    audio: UploadFile = File(...),
+    attemptId: str = Form(...),
+    expectedSentence: str = Form(..., max_length=MAX_SENTENCE_LENGTH, pattern=ARABIC_SENTENCE),
+):
+    """Checks one read sentence of the Arabic sentences level: accepted only for exactly its words."""
+    started = time.perf_counter()
+
+    audio_bytes = audio.file.read(MAX_AUDIO_BYTES + 1)
+    if len(audio_bytes) > MAX_AUDIO_BYTES:
+        return error_response(400, "FILE_TOO_LARGE", "The file is too large")
+
+    if is_mock_mode():
+        processing_ms = int((time.perf_counter() - started) * 1000)
+        return mock_sentence(attemptId, len(audio_bytes), expectedSentence, processing_ms)
+
+    try:
+        return word_check.check_reading(audio_bytes, expectedSentence, attemptId)
     except AudioError as error:
         return error_response(400, error.code, str(error))
     except pipeline.ModelFailed as error:

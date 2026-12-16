@@ -418,6 +418,10 @@
     "plateWord": "كوكب العربية · القراءة",
     "hearAgain": "اسمعها مرة أخرى",
     "recordWord": "اقرأها بصوتك",
+    "readSentence": "اقرأ الجملة",
+    "sentencePanel": "أكمل جملة واقرأها",
+    "plateSentence": "كوكب العربية · الجمل",
+    "gap": "الكلمة الناقصة",
     "stopRecording": "إيقاف",
     "tracePanel": "حرف {letter} للتتبّع",
     "traced": "تتبّعتُ الحرف",
@@ -451,7 +455,8 @@
       },
       "meet": "هذا حرف جديد. استمعي إلى اسمه، ثم إلى صوته.",
       "readWord": "اقرئي الكلمة",
-      "recordWord": "اقرئيها بصوتك"
+      "recordWord": "اقرئيها بصوتك",
+      "readSentence": "اقرئي الجملة"
     }
   },
   "faithPlanet": {

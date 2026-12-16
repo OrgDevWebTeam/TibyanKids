@@ -1,5 +1,10 @@
 import { describe, expect, test } from "vitest";
-import { type ArabicLetter, type ArabicWord, type MeaningItem } from "./arabic-api";
+import {
+  type ArabicLetter,
+  type ArabicSentence,
+  type ArabicWord,
+  type MeaningItem,
+} from "./arabic-api";
 import { buildLesson, lessonItems, shuffled, stepLetter } from "./arabic-lesson";
 import { BRUSH, isTraced, leftAfter } from "./tracing";
 
@@ -104,6 +109,27 @@ describe("buildLesson at the words level", () => {
     expect(lessonItems(buildLesson(today, MEANINGS, done(0)))).toBe("W2,W3");
     const saved = { items: "W2,W3", step: 2, xp: 5 };
     expect(buildLesson(today, MEANINGS, done(0), saved)).toMatchObject({ step: 2, xp: 5 });
+  });
+});
+
+describe("buildLesson at the sentences level", () => {
+  const sentence = (code: string, finished = false): ArabicSentence => ({
+    code,
+    words: ["a", null, "c"],
+    gap: 1,
+    question: { code: `Q-GAP-${code}`, prompt: words("?"), choices: [] },
+    tries: 0,
+    finished,
+  });
+
+  test("fills and reads each of today's sentences not finished, with no meaning at the end", () => {
+    const today = { letters: [], words: [], sentences: [sentence("S1", true), sentence("S2")] };
+    const lesson = buildLesson(today, MEANINGS, done(0));
+    expect(kinds(lesson)).toEqual(["sentence"]);
+    expect(lessonItems(lesson)).toBe("S2");
+    const resumed = { letters: [], words: [], sentences: [sentence("S2"), sentence("S3")] };
+    const kept = { items: "S2,S3", step: 1, xp: 5 };
+    expect(buildLesson(resumed, MEANINGS, done(0), kept)).toMatchObject({ step: 1, xp: 5 });
   });
 });
 
