@@ -208,6 +208,12 @@ export const routes: RouteObject[] = [
                   handle: { bare: true },
                   lazy: () => import("@/pages/streak-page"),
                 },
+                // "Today's learning complete!" (section 15), once the day's plan is done. Bare.
+                {
+                  path: "learning-complete",
+                  handle: { bare: true },
+                  lazy: () => import("@/pages/learning-complete-page"),
+                },
               ]),
 
               // FE-08: the teacher's pages (Figma "Teacher Dashboard"). Private: its frame's loader

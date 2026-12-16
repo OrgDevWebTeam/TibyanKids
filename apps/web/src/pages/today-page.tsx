@@ -43,6 +43,7 @@ import { listPlacements } from "@/features/placement/placement-api";
 import { tracksToPlace } from "@/features/placement/placement-needed";
 import { PROTOTYPE_SURAHS, listAyat } from "@/features/quran/quran-api";
 import { openQuran } from "@/features/quran/quran-choice";
+import { shouldShowLearningDone } from "@/features/learning-day/learning-day";
 import "@/features/story/child-world.css";
 import { SpaceBackground } from "@/features/story/space-background";
 import { RotatePrompt } from "@/features/story/rotate-prompt";
@@ -109,8 +110,13 @@ export async function loader({ params }: LoaderFunctionArgs): Promise<TodayData 
   if (!pet) return redirect(`/${params.locale}/pet`);
   // Back with the first activity of the day: the streak celebration, whose button opens this page.
   if (shouldCelebrate(child.id, summary.rewards)) return redirect(`/${params.locale}/streak`);
+  const rows = planRows(plan.data, ayat.ok ? ayat.data : []);
+  // Back with the whole plan done: "Today's learning complete!", after the streak's page.
+  if (summary.rewards && shouldShowLearningDone(child.id, plan.data.date, rows)) {
+    return redirect(`/${params.locale}/learning-complete`);
+  }
   return {
-    rows: planRows(plan.data, ayat.ok ? ayat.data : []),
+    rows,
     family: family.ok ? todaysMissions(family.data.missions, new Date()) : [],
     ...(family.ok && family.data.meals ? { meals: family.data.meals } : {}),
     date: plan.data.date,

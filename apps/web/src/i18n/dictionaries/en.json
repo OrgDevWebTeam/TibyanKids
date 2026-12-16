@@ -570,6 +570,41 @@
     },
     "continue": "Continue"
   },
+  "learningComplete": {
+    "title": "Today’s learning complete!",
+    "earned": {
+      "zero": "+{count} XP earned today · see you tomorrow",
+      "one": "+{count} XP earned today · see you tomorrow",
+      "two": "+{count} XP earned today · see you tomorrow",
+      "few": "+{count} XP earned today · see you tomorrow",
+      "many": "+{count} XP earned today · see you tomorrow",
+      "other": "+{count} XP earned today · see you tomorrow"
+    },
+    "tomorrow": "See you tomorrow",
+    "total": {
+      "zero": "{count} XP in all",
+      "one": "{count} XP in all",
+      "two": "{count} XP in all",
+      "few": "{count} XP in all",
+      "many": "{count} XP in all",
+      "other": "{count} XP in all"
+    },
+    "cheer": "Excellent!",
+    "back": "Back to Space home",
+    "unit": "XP",
+    "girl": {
+      "title": "Today’s learning complete!",
+      "earned": {
+        "zero": "+{count} XP earned today · see you tomorrow",
+        "one": "+{count} XP earned today · see you tomorrow",
+        "two": "+{count} XP earned today · see you tomorrow",
+        "few": "+{count} XP earned today · see you tomorrow",
+        "many": "+{count} XP earned today · see you tomorrow",
+        "other": "+{count} XP earned today · see you tomorrow"
+      },
+      "tomorrow": "See you tomorrow"
+    }
+  },
   "notFound": {
     "title": "Page not found",
     "body": "The page you are looking for does not exist.",
