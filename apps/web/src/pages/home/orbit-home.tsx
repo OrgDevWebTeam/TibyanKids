@@ -339,6 +339,8 @@ type ContinueCardProps = {
   stage: React.RefObject<HTMLDivElement | null>;
   rtl: boolean;
   stop: PlanetStop;
+  /** Places the card in its stage; the orbit's own place when missing (the planet map has its). */
+  placeAt?: (card: HTMLDivElement) => CSSProperties | undefined;
 };
 
 /**
@@ -350,7 +352,7 @@ type ContinueCardProps = {
  * On desktops the planet's name is its title. The line and a Fun "Continue" button (152 / 180 /
  * 220px); focus goes to the button. Offsets are desktop px, scaled with the planet.
  */
-function ContinueCard({ id, planet, stage, rtl, stop }: ContinueCardProps) {
+export function ContinueCard({ id, planet, stage, rtl, stop, placeAt }: ContinueCardProps) {
   const { dict, locale } = useI18n();
   const t = dict.today;
   const home = dict.spaceHome;
@@ -370,6 +372,11 @@ function ContinueCard({ id, planet, stage, rtl, stop }: ContinueCardProps) {
   useLayoutEffect(() => {
     const world = stage.current;
     const self = card.current;
+    if (placeAt) {
+      const at = self && placeAt(self);
+      if (at) setPlace(at);
+      return;
+    }
     const box = world?.getBoundingClientRect();
     const slot = world?.querySelector(`[data-planet="${planet}"]`);
     const hit = slot?.querySelector(".cw-orbit-hit")?.getBoundingClientRect();
@@ -396,7 +403,7 @@ function ContinueCard({ id, planet, stage, rtl, stop }: ContinueCardProps) {
       left: fits(after) ? after : before,
       top: Math.max(NAV_BOTTOM[size] + 8, Math.min(top, box.height - height - 8)),
     });
-  }, [planet, rtl, stage]);
+  }, [planet, rtl, stage, placeAt]);
 
   // Once placed (a hidden card takes no focus).
   const placed = place.visibility !== "hidden";

@@ -1,0 +1,38 @@
+/* The 12–14 planet map (planet-map-home.tsx): its frame, drawn whole and centred, and its still
+   lines and rocket. The planets are the journey map's (space-home.css). */
+
+.cw-map-sky {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+}
+
+.cw-map-stage {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  translate: -50% -50%;
+}
+
+.cw-map-lines {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+  pointer-events: none;
+}
+
+.cw-map-lines line {
+  stroke: #a99bdb;
+  stroke-opacity: 0.5;
+  stroke-linecap: round;
+}
+
+/* "Rocket (CW/Brand rocket · decorative)": it rests between the planets and does not travel. */
+.cw-map-rocket {
+  position: absolute;
+  max-width: none;
+  translate: -50% -50%;
+  pointer-events: none;
+}

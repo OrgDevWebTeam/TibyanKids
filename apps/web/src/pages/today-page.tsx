@@ -21,6 +21,7 @@ import {
   planetMissions,
 } from "./home/home-world";
 import { OrbitHome, type PlanetStop } from "./home/orbit-home";
+import { PlanetMapHome } from "./home/planet-map-home";
 import {
   type PlanetLessons,
   type PlanetProgress,
@@ -56,8 +57,8 @@ import { type ApiError } from "@/lib/api/client";
 import { getSession } from "@/lib/session/session-store";
 
 // C01 — the child's home (FE-02, BE-04): Figma "Child World · 6–8", by age: section "5· home space
-// 9-11" (the planets on one orbit) for ages 9–11, else "9· Space home 6–8 · Journey map" (section 14,
-// ages 12–14, is not built yet), both in pages/home, and section "6 · Mission flow",
+// 9-11" (the planets on one orbit) for ages 9–11, section "14· Space home 12–14 · planet map" for ages
+// 12–14, else "9· Space home 6–8 · Journey map", all in pages/home, and section "6 · Mission flow",
 // the missions pop-up opened from its missions button. Each item the planner chose for today is one
 // mission: an ayah to recite (continue or review) or a lesson. After them come the real-life
 // missions given today, which the child marks Done. A story opens the lesson journey and
@@ -215,6 +216,15 @@ function Day({ data, reminder }: DayProps) {
       <PageTitle title={dict.screens.today} />
       {data.summary.details?.ageBand === "9-11" ? (
         <OrbitHome
+          {...home}
+          progress={data.progress}
+          stopFor={(planet) => ({
+            ...planetStop(planet, data.rows, locale, t, go),
+            lesson: currentLesson(data.lessons[planet]),
+          })}
+        />
+      ) : data.summary.details?.ageBand === "12-14" ? (
+        <PlanetMapHome
           {...home}
           progress={data.progress}
           stopFor={(planet) => ({

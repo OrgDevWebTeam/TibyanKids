@@ -1,7 +1,7 @@
 import { test, expect, type Page } from "@playwright/test";
 
-// The Space home of ages 9–11 (Figma "Child World · 6–8", section "5· home space 9-11") and the bar
-// above it, with synthetic data: the API answers are mocked. Calls the test does not answer get a 404.
+// The Space homes of ages 9–11 and 12–14 (Figma "Child World · 6–8", sections "5· home space 9-11"
+// and "14· Space home 12–14 · planet map") and the bar above them, with synthetic data: the API answers are mocked. Calls the test does not answer get a 404.
 
 const LAYLA = "c00000000000000000000001";
 
@@ -180,5 +180,51 @@ test.describe("Space home, ages 9–11", () => {
     await expect(arabic).toHaveAttribute("data-progress", "100");
     await expect(arabic.locator(".cw-journey-percent")).toHaveCount(0);
     await expect(page.locator('[data-planet="quran"] .cw-journey-progress')).toHaveCount(0);
+  });
+});
+
+test.describe("Space home, ages 12–14", () => {
+  test.use({ viewport: { width: 1440, height: 1024 } });
+
+  const progress = {
+    [`/api/v1/children/${LAYLA}/planet-progress`]: {
+      progress: {
+        story: { completed: 2, total: 5 },
+        character: { completed: 0, total: 3 },
+        faith: { completed: 2, total: 2 },
+      },
+    },
+  };
+
+  test("shows the planet map with each planet's progress", async ({ page }) => {
+    await mockFamily(page, "12-14", progress);
+    await openSpaceHome(page, "en", "Start session");
+    await expect(page.locator(".cw-map-stage")).toBeVisible();
+    await expect(page.locator(".cw-map-lines line")).toHaveCount(5);
+    await expect(page.locator('[data-planet="story"] .cw-journey-percent')).toHaveText("40%");
+    await expect(page.locator('[data-planet="faith"]')).toHaveAttribute("data-progress", "100");
+    await expect(page.locator('[data-planet="manners"] .cw-journey-progress')).toHaveCount(0);
+
+    // A tap chooses the planet and offers what it has; Escape lets go of it.
+    const quran = page.getByRole("button", { name: "Quran", exact: true });
+    await quran.click();
+    const open = page.getByRole("button", { name: "Continue", exact: true });
+    await expect(open).toBeFocused();
+    await page.keyboard.press("Escape");
+    await expect(open).toBeHidden();
+    await expect(quran).toBeFocused();
+    await quran.click();
+    await open.click();
+    await expect(page).toHaveURL(/\/en\/quran/);
+  });
+
+  test("mirrors the planet map in Arabic", async ({ page }) => {
+    await mockFamily(page, "12-14", progress);
+    await openSpaceHome(page, "en", "Start session");
+    await page.getByRole("link", { name: "العربية", exact: true }).click();
+    await expect(page).toHaveURL(/\/ar\/today$/);
+    const story = await page.locator('[data-planet="story"]').boundingBox();
+    const manners = await page.locator('[data-planet="manners"]').boundingBox();
+    expect(story!.x).toBeGreaterThan(manners!.x);
   });
 });
