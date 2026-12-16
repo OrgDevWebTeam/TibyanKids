@@ -1,10 +1,18 @@
 import { describe, expect, it } from "vitest";
-import { happenedAt, isolate, lessonHours, longDay, zoneName } from "./session-format";
+import { dayAndMonth, happenedAt, isolate, lessonHours, longDay, zoneName } from "./session-format";
 
 describe("lessonHours", () => {
   it("writes the hours with spaces around the dash", () => {
     // The browser puts a narrow no-break space before PM.
     expect(lessonHours("en", "17:00", "17:30").replace(/\s/g, " ")).toBe("5:00 – 5:30 PM");
+  });
+});
+
+describe("dayAndMonth", () => {
+  it("writes the dashboard's day as the design does in both languages", () => {
+    const day = { year: 2026, month: 12, day: 3 };
+    expect(dayAndMonth("en", day)).toBe("Thursday, 3 December");
+    expect(dayAndMonth("ar", day)).toBe("الخميس 3 ديسمبر");
   });
 });
 

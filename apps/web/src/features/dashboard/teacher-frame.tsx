@@ -6,35 +6,41 @@ import {
   CircleCheckIcon,
   ClockIcon,
   CloseIcon,
+  LayoutDashboardIcon,
   MicIcon,
   SettingsIcon,
   UserIcon,
+  UsersIcon,
 } from "./dashboard-icons";
 import { Avatar, FOCUS_RING } from "./parent-frame";
 import { plural } from "@/i18n/format";
 import { useI18n } from "@/i18n/locale-data";
 
 // The frame of the teacher's pages (Figma "Teacher Dashboard", section 0, TD/Sidebar): the same
-// pattern as the parent's sidebar. Profile, Availability, Reserved sessions, Quran reviews and
-// Settings lead to their pages; Notifications is drawn as designed but waits for its API.
+// pattern as the parent's sidebar. My students and Notifications are drawn as designed and wait for
+// their pages; the others lead to theirs.
 
 /** Card: radius/2xl, border/subtle, 24px padding (16px on phones), Elevation/1. */
 export const TEACHER_CARD =
   "flex flex-col gap-4 rounded-card border border-line bg-surface p-4 lg:p-6 shadow-[0_1px_3px_color-mix(in_srgb,var(--tibyan-shadow)_10%,transparent)]";
 
+// In the design's order (13 · Dashboard)
 const PAGES = [
-  { key: "profile", Icon: UserIcon },
+  { key: "dashboard", Icon: LayoutDashboardIcon },
   { key: "availability", Icon: ClockIcon },
   { key: "sessions", Icon: CalendarIcon },
   { key: "reviews", Icon: MicIcon },
+  { key: "students", Icon: UsersIcon },
   { key: "notifications", Icon: BellIcon },
+  { key: "profile", Icon: UserIcon },
   { key: "settings", Icon: SettingsIcon },
 ] as const;
 
 type PageKey = (typeof PAGES)[number]["key"];
 
-/** The teacher's pages that exist; Notifications waits for its API. */
+/** The teacher's pages that exist; My students and Notifications wait for theirs. */
 const PAGE_PATHS: Partial<Record<PageKey, string>> = {
+  dashboard: "teacher/dashboard",
   profile: "teacher/profile",
   availability: "teacher/availability",
   sessions: "teacher/sessions",
@@ -47,16 +53,25 @@ const ROW = `relative flex min-h-14 w-full items-center gap-3 rounded-control px
 /**
  * TD/Sidebar: the teacher's avatar, name and role, then the pages (56px rows, radius/md, 12px
  * between the icon and Body). The current page is a secondary pill with a 3px primary bar at its
- * start. Quran reviews shows how many recordings wait (Badge: feedback/error/fill, text/onFill).
- * The design's Reserved sessions badge counts new parent replies, which have no API yet.
+ * start. Reserved sessions shows how many parent replies are new, Quran reviews how many recordings
+ * wait (Badge: feedback/error/fill, text/onFill).
  */
-export function TeacherSidebar({ name, waiting }: { name?: string; waiting: number }) {
+export function TeacherSidebar({
+  name,
+  waiting,
+  replies,
+}: {
+  name?: string;
+  waiting: number;
+  replies: number;
+}) {
   const { dict, locale } = useI18n();
   const t = dict.teacher;
 
   return (
     <div className="flex flex-col gap-6">
-      <div className="flex items-center gap-3 px-1">
+      {/* The teacher, then a border/subtle line above the pages. */}
+      <div className="flex items-center gap-3 border-b border-line px-1 pb-6">
         <Avatar name={name || t.role} size="sidebar" letters={2} />
         <div className="flex min-w-0 flex-col">
           {name && (
@@ -71,7 +86,7 @@ export function TeacherSidebar({ name, waiting }: { name?: string; waiting: numb
         <ul className="flex flex-col gap-1">
           {PAGES.map(({ key, Icon }) => {
             const path = PAGE_PATHS[key];
-            const count = key === "reviews" && waiting > 0 ? waiting : 0;
+            const count = key === "reviews" ? waiting : key === "sessions" ? replies : 0;
             const badge = count > 0 && (
               <>
                 <span
@@ -80,7 +95,9 @@ export function TeacherSidebar({ name, waiting }: { name?: string; waiting: numb
                 >
                   {count}
                 </span>
-                <span className="sr-only">{plural(locale, count, t.waiting)}</span>
+                <span className="sr-only">
+                  {plural(locale, count, key === "reviews" ? t.waiting : t.newReplies)}
+                </span>
               </>
             );
             return (

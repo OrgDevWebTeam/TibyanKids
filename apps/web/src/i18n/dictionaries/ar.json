@@ -1573,11 +1573,13 @@
     "menuLabel": "قائمة المعلّم",
     "role": "معلّمة",
     "pages": {
-      "profile": "الملف الشخصي",
+      "dashboard": "لوحة التحكم",
       "availability": "أوقات التدريس",
       "sessions": "الجلسات المحجوزة",
       "reviews": "مراجعة التلاوات",
+      "students": "طلابي",
       "notifications": "الإشعارات",
+      "profile": "الملف الشخصي",
       "settings": "الإعدادات"
     },
     "waiting": {
@@ -1588,7 +1590,48 @@
       "many": "{count} تلاوة بانتظار المراجعة",
       "other": "{count} تلاوة بانتظار المراجعة"
     },
+    "newReplies": {
+      "zero": "لا ردود جديدة من الأهل",
+      "one": "ردّ جديد من الأهل",
+      "two": "ردّان جديدان من الأهل",
+      "few": "{count} ردود جديدة من الأهل",
+      "many": "{count} ردًّا جديدًا من الأهل",
+      "other": "{count} ردّ جديد من الأهل"
+    },
     "zone": "{city} ({offset})",
+    "dashboard": {
+      "title": "لوحة التحكم",
+      "subtitle": "{date} · هذا ما ينتظرك اليوم.",
+      "tabsLabel": "عرض",
+      "today": "اليوم",
+      "week": "هذا الأسبوع",
+      "tiles": {
+        "sessionsToday": "جلسات اليوم",
+        "sessionsWeek": "جلسات هذا الأسبوع",
+        "recitations": "تلاوات للمراجعة",
+        "replies": "ردود جديدة من الأهل",
+        "hoursOpen": "ساعات متاحة هذا الأسبوع",
+        "students": "طلاب مسندون إليك"
+      },
+      "todaySessions": "جلسات اليوم",
+      "weekSessions": "جلسات هذا الأسبوع",
+      "seeAllSessions": "عرض كل الجلسات",
+      "noSessionsToday": "لا جلسات اليوم.",
+      "noSessionsWeek": "لا جلسات هذا الأسبوع.",
+      "group": "جماعية",
+      "recitationsTitle": "تلاوات بانتظار مراجعتك",
+      "openReviews": "فتح مراجعة التلاوات",
+      "reason": "السبب: {reason} · {sent}",
+      "flaggedByAi": "علّمها الذكاء الاصطناعي",
+      "noRecitations": "لا تلاوات بانتظار مراجعتك.",
+      "repliesTitle": "ردود الأهل",
+      "seeMore": "عرض المزيد",
+      "replyFrom": "وليّ أمر {child} · ردّ",
+      "replyAt": "{day}، {time}",
+      "new": "جديد",
+      "voiceMessage": "رسالة صوتية",
+      "noReplies": "لا ردود من الأهل بعد."
+    },
     "profile": {
       "title": "ملفك الشخصي",
       "subtitle": "هذا ما يراه الأهل قبل حجز جلسة معك.",

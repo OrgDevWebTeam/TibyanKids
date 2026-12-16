@@ -13,7 +13,13 @@ import {
 import { BELL_LOOK, ParentTopBar, SidebarDrawer } from "@/features/dashboard/parent-frame";
 import { NotificationsMenu } from "@/pages/notifications-menu";
 import { SessionsLoading } from "@/pages/teacher/sessions-states";
-import { WAITING_SOURCES, listNotes, waitingCount } from "@/features/teacher/teacher-api";
+import {
+  WAITING_SOURCES,
+  listNotes,
+  unreadReplies,
+  waitingCount,
+} from "@/features/teacher/teacher-api";
+import { DashboardPlanets } from "@/features/dashboard/dashboard-planets";
 import {
   type ParentNotification,
   listNotifications,
@@ -31,6 +37,8 @@ import { useTheme } from "@/lib/theme";
 type LayoutData = {
   /** Recordings waiting for the teacher, for the sidebar's count (0 when they cannot be read). */
   waiting: number;
+  /** Parent messages the teacher has not read, for Reserved sessions' count (0 when unknown). */
+  replies: number;
   /** Unread notifications, for the bell's dot. */
   unread: number;
 };
@@ -41,17 +49,19 @@ export async function loader({ params }: LoaderFunctionArgs): Promise<LayoutData
   if (target) return redirect(`/${params.locale}/${target}`);
   if (session.status !== "signed-in") return redirect(`/${params.locale}/sign-in`);
 
-  const [result, inbox] = await Promise.all([
+  const [result, replies, inbox] = await Promise.all([
     listNotes(session.token, { status: "open", source: WAITING_SOURCES }),
+    unreadReplies(session.token),
     listNotifications(session.token),
   ]);
   return {
     waiting: result.ok ? waitingCount(result.data.open) : 0,
+    replies: replies.ok ? replies.data : 0,
     unread: inbox.ok ? inbox.data.unread : 0,
   };
 }
 
-/** Every page change reads the waiting count again, so a sent review leaves the sidebar's count. */
+/** Every page change reads the counts again, so a sent review leaves the sidebar's count. */
 export function shouldRevalidate({ currentUrl, nextUrl }: ShouldRevalidateFunctionArgs) {
   return currentUrl.pathname !== nextUrl.pathname;
 }
@@ -83,7 +93,8 @@ export function Component() {
     return true;
   }
 
-  const sidebar = <TeacherSidebar name={name} waiting={data.waiting} />;
+  const sidebar = <TeacherSidebar name={name} waiting={data.waiting} replies={data.replies} />;
+  const onDashboard = /\/teacher\/dashboard\/?$/.test(pathname);
 
   return (
     <div
@@ -118,7 +129,8 @@ export function Component() {
       >
         {sidebar}
       </SidebarDrawer>
-      <div className="flex flex-1">
+      {onDashboard && <DashboardPlanets page="teacherHome" />}
+      <div className="relative z-10 flex flex-1">
         {/* TD/Sidebar: 264px, full height, border/subtle at its end. */}
         <aside className="hidden w-66 shrink-0 border-e border-line bg-surface px-4 py-6 lg:block">
           <div className="sticky top-24">{sidebar}</div>

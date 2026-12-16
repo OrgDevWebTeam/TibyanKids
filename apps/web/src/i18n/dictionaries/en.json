@@ -1573,11 +1573,13 @@
     "menuLabel": "Teacher menu",
     "role": "Teacher",
     "pages": {
-      "profile": "Profile",
+      "dashboard": "Dashboard",
       "availability": "Availability",
       "sessions": "Reserved sessions",
       "reviews": "Quran reviews",
+      "students": "My students",
       "notifications": "Notifications",
+      "profile": "Profile",
       "settings": "Settings"
     },
     "waiting": {
@@ -1588,7 +1590,48 @@
       "many": "{count} recordings waiting",
       "other": "{count} recordings waiting"
     },
+    "newReplies": {
+      "zero": "{count} new parent replies",
+      "one": "{count} new parent reply",
+      "two": "{count} new parent replies",
+      "few": "{count} new parent replies",
+      "many": "{count} new parent replies",
+      "other": "{count} new parent replies"
+    },
     "zone": "{city} ({offset})",
+    "dashboard": {
+      "title": "Dashboard",
+      "subtitle": "{date} · Here’s what needs you today.",
+      "tabsLabel": "Show",
+      "today": "Today",
+      "week": "This week",
+      "tiles": {
+        "sessionsToday": "Sessions today",
+        "sessionsWeek": "Sessions this week",
+        "recitations": "Recitations to review",
+        "replies": "New parent replies",
+        "hoursOpen": "Hours open this week",
+        "students": "Assigned students"
+      },
+      "todaySessions": "Today’s sessions",
+      "weekSessions": "This week’s sessions",
+      "seeAllSessions": "See all sessions",
+      "noSessionsToday": "No sessions today.",
+      "noSessionsWeek": "No sessions this week.",
+      "group": "Group",
+      "recitationsTitle": "Recitations waiting for you",
+      "openReviews": "Open Quran reviews",
+      "reason": "Reason: {reason} · {sent}",
+      "flaggedByAi": "Flagged by AI",
+      "noRecitations": "No recitations are waiting for you.",
+      "repliesTitle": "Replies from parents",
+      "seeMore": "See more",
+      "replyFrom": "{child}’s parent · Reply",
+      "replyAt": "{day}, {time}",
+      "new": "New",
+      "voiceMessage": "Voice message",
+      "noReplies": "No replies from parents yet."
+    },
     "profile": {
       "title": "Your profile",
       "subtitle": "This is what parents see before they book a session with you.",
