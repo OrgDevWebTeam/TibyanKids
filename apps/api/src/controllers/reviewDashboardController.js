@@ -1,9 +1,9 @@
 import AuditEvent from "../Models/AuditEvent.js";
 import Content from "../Models/Content.js";
-import Competency from "../Models/Competency.js";
+
 import ContentReport from "../Models/ContentReport.js";
 import config from "../config/env.js";
-import { contentProblems } from "../content/contentProblems.js";
+import { publicationBlock, mappingsFor } from "../content/publication.js";
 import { dayOf, addDays, startOfDay } from "../summaries/days.js";
 
 const recent = 5;
@@ -34,26 +34,13 @@ async function inReview(period) {
   return summary(rows);
 }
 
-async function ready(period) {
-  const approved = await Content.find({ status: "approved", approvedAt: period })
-    .select("title domain type pillars competencies reviewRequired reviewedBy createdBy approvedAt")
+async function ready(date) {
+  const items = await Content.find({ status: "approved", publishDate: date })
     .sort({ approvedAt: -1, _id: -1 })
     .lean();
-  const ids = approved.flatMap((item) => item.competencies ?? []);
-  const active = new Set(
-    (await Competency.distinct("_id", { _id: { $in: ids }, active: true })).map(String),
-  );
+  const map = await mappingsFor(items);
   return summary(
-    approved
-      .filter(
-        (item) =>
-          item.reviewedBy &&
-          item.createdBy &&
-          !item.reviewedBy.equals(item.createdBy) &&
-          !contentProblems(item, "publish").length &&
-          item.competencies.every((id) => active.has(String(id))),
-      )
-      .map((item) => contentRow(item, item.approvedAt)),
+    items.filter((i) => !publicationBlock(i, map)).map((i) => contentRow(i, i.approvedAt)),
   );
 }
 
@@ -90,8 +77,15 @@ export async function reviewDashboard(req, res) {
   const period = { $gte: startOfDay(date, timeZone), $lt: startOfDay(addDays(date, 1), timeZone) };
   const [review, publish, reported] = await Promise.all([
     inReview(period),
-    ready(period),
+    ready(date),
     reports(period),
   ]);
-  res.set("Cache-Control", "no-store").json({ date, timeZone, review, publish, reported });
+  res.set("Cache-Control", "no-store").json({
+    date,
+    timeZone,
+    refreshAfterMs: Math.max(0, period.$lt.getTime() - Date.now()),
+    review,
+    publish,
+    reported,
+  });
 }

@@ -1,6 +1,6 @@
 # Review Admin dashboard
 
-The existing reviewer account opens `/:locale/review`. The reviewer console has no content creation, publishing, assignment or platform administration actions.
+The existing reviewer account opens `/:locale/review`. The reviewer console has no content creation, assignment or platform administration actions.
 
 ## GET /api/v1/content/review-dashboard
 
@@ -9,11 +9,27 @@ Requires an authenticated reviewer. Other roles receive 403. This read is never 
 The response has `date` (YYYY-MM-DD), `timeZone` and three sections. Each section has an exact `total` and the five newest `items` with `id`, `title` and ISO timestamp `at`. The reporting day follows the configured platform time zone, from midnight inclusive to the next midnight exclusive.
 
 - `review` counts distinct items still in review with a successful submission event today. The latest submission determines their order.
-- `publish` counts content approved today that remains approved, passes the existing publication checks, has a different creator and approver and has active competency mappings. This is a readiness summary under current rules. No scheduling or publication authority is inferred from the task date.
+- `publish` counts content scheduled for today that remains approved, passes the existing publication checks, has a different creator and approver and has active competency mappings. This is a readiness summary under current rules. No scheduling or publication authority is inferred from the task date.
 - `reported` counts reports received today across statuses. Show a reference or the linked content title, falling back to null for missing content. The response omits account data and report free text.
 
 ## Notifications
 
 `GET /api/v1/notifications` optionally takes `read=true` or `read=false` alongside the existing `before` cursor. The unread count always covers the signed-in recipient's full inbox. Use `PATCH /api/v1/notifications/:id/read` for one and `PATCH /api/v1/notifications/read` with `lastNotificationId` for the inbox through that ID. Later arrivals stay unread.
 
-The reviewer menu and inbox link only to the console's summaries and notifications. The queue and report workflows are deferred.
+The reviewer menu and inbox link to the console’s summaries, publication queue and notifications. Review Queue and Reported Content workflows are deferred.
+
+## Taxonomy
+
+GET /api/v1/content/taxonomy returns competencies and mapped content summaries for reviewers, content admins and platform admins. Filter names, immutable codes, domain, mapped content type and status locally. Reviewers may also use the existing PATCH /api/v1/curriculum/competencies/:id with bilingual name, domain, ageBands and levels, or its /status route with active. They cannot create competencies or content. Omitted legacy restrictions allow all existing age bands and levels. Each list must be nonempty and distinct. Both dimensions must match. Existing mappings cannot be invalidated and published mappings prevent deactivation.
+
+## Publication
+
+GET /api/v1/content/publication-queue returns today, timeZone and items with state (blocked, ready or published), block (unscheduled, future, mapping, approval or null), content details and available publication metadata. Reviewer only.
+
+PATCH /api/v1/content/:id/publication-date accepts a reviewer’s publishDate (YYYY-MM-DD, today or later) for an approved version. The date is audited as a content update. Rejection removes it. The configured platform day uses FAMILY_TIME_ZONE. Its start is inclusive. Scheduling never publishes automatically. The queue and dashboard include refreshAfterMs until the next platform midnight. The client then reloads eligibility with GET only. Both publish actions require explicit confirmation of the content and date and the decision to publish now.
+
+PATCH /api/v1/content/:id/publish supports reviewers on approved, scheduled versions. All callers must meet the date and mapping checks for approved versions. The existing staff path for direct drafts that need no review and legacy approval records remains separate. An approval alone no longer means ready. Successful publication stores actor and time, audits the content version, archives earlier live versions and notifies the author. Refresh after a 409. The dashboard shows today’s dates only, the queue also includes earlier eligible items.
+
+## Mission statistics
+
+GET /api/v1/content/mission-statistics is reviewer-only. Optional filters are q (task title or ID), domain, level, competency (ID), from and to (inclusive observation dates in the same timezone). Sort by total, independent, reminder or not_observed using sort and order (asc or desc). Items include task metadata, total and outcomes with count and percent. Percentages are null without responses. Each saved parent observation counts once through its matching assignment, regardless of completion flags. Not observed implies no judgment of ability. No family identifiers, notes, child activity or thresholds are returned.

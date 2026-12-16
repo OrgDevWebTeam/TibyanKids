@@ -1,3 +1,4 @@
+import { scheduleToday } from "../helpers/schedule.js";
 import { describe, it, before, after } from "node:test";
 import assert from "node:assert/strict";
 import mongoose from "mongoose";
@@ -170,6 +171,7 @@ describe("content versions and audit trail (FR-CMS-001)", () => {
 
     assert.equal((await submit(task._id)).status, 200);
     assert.equal((await approve(task._id)).status, 200);
+    await scheduleToday(task._id, reviewer);
     assert.equal((await publish(task._id)).status, 200);
 
     const res = await newVersion(task._id);
@@ -184,6 +186,7 @@ describe("content versions and audit trail (FR-CMS-001)", () => {
 
     assert.equal((await submit(next._id)).status, 200);
     assert.equal((await approve(next._id)).status, 200);
+    await scheduleToday(next._id, reviewer);
     assert.equal((await publish(next._id)).status, 200);
   });
 

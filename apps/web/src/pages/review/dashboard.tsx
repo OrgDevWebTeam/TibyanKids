@@ -1,4 +1,6 @@
-import { useEffect, useState } from "react";
+import { useDayRefresh } from "./controls";
+import { PublishAction } from "./publish";
+import { useCallback, useEffect, useState } from "react";
 import { Link, useLocation } from "react-router";
 import { Skeleton, AlertBanner } from "@tibyan/ui";
 import {
@@ -19,7 +21,7 @@ const sections = [
   ["publish", CircleCheckIcon, "bg-emerald-500/15 text-emerald-700 dark:text-emerald-300"],
   ["reported", TriangleAlertIcon, "bg-orange-500/15 text-orange-700 dark:text-orange-300"],
 ] as const;
-type Data = { date: string; timeZone: string } & Record<
+type Data = { refreshAfterMs: number; date: string; timeZone: string } & Record<
   (typeof sections)[number][0],
   { total: number; items: Array<{ id: string; title: string | null; at: string }> }
 >;
@@ -29,12 +31,13 @@ export function Component() {
   const t = dict.reviewAdmin;
   const { token, name, setCounts } = useReview();
   const { hash } = useLocation();
+  const [published, setPublished] = useState("");
   const [revision, setRevision] = useState(0);
   const [result, setResult] = useState<ApiResult<Data>>();
-  const refresh = () => {
+  const refresh = useCallback(() => {
     setResult(undefined);
     setRevision((v) => v + 1);
-  };
+  }, []);
   useEffect(() => {
     let current = true;
     void apiRequest<Data>("/api/v1/content/review-dashboard", { token }).then((r) => {
@@ -52,8 +55,14 @@ export function Component() {
       document.getElementById(hash.slice(1))?.scrollIntoView({ block: "nearest" });
   }, [hash, result]);
   const data = result?.ok ? result.data : null;
+  useDayRefresh(data?.refreshAfterMs, refresh);
   return (
     <>
+      {published && (
+        <p role="status">
+          {t.published} {published}
+        </p>
+      )}
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
           <h1 className="text-3xl font-bold">
@@ -98,7 +107,7 @@ export function Component() {
         {sections.map(([key, Icon, color]) => (
           <Link
             key={key}
-            to={"#" + key}
+            to={key === "publish" ? "publish" : "#" + key}
             className={
               "rounded-[20px] border border-line bg-surface p-5 hover:border-primary " + FOCUS_RING
             }
@@ -167,12 +176,25 @@ export function Component() {
                         }).format(new Date(item.at))}
                       </time>
                     </div>
-                    {key !== "reported" && (
+                    {key === "publish" && (
+                      <PublishAction
+                        item={{
+                          id: item.id,
+                          title: item.title ?? t.unavailable,
+                          publishDate: data.date,
+                        }}
+                        done={() => {
+                          setPublished(item.title ?? t.unavailable);
+                          refresh();
+                        }}
+                      />
+                    )}
+                    {key === "review" && (
                       <span
                         className={"flex items-center gap-1 rounded-lg px-2 py-1 text-xs " + color}
                       >
                         <Icon className="size-4" />
-                        {key === "review" ? t.inReview : t.ready}
+                        {t.inReview}
                       </span>
                     )}
                   </li>

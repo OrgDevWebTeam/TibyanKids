@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { DOMAINS } from "../constants/index.js";
+import { AGE_BANDS, DOMAINS } from "../constants/index.js";
 import { text } from "./helpers.js";
 
 const domain = z.enum(DOMAINS, {
@@ -35,7 +35,20 @@ export const createCompetencySchema = z
   .strict();
 
 export const updateCompetencySchema = z
-  .object({ domain, name })
+  .object({
+    domain,
+    name,
+    ageBands: z
+      .array(z.enum(AGE_BANDS))
+      .min(1)
+      .max(AGE_BANDS.length)
+      .refine((a) => new Set(a).size === a.length),
+    levels: z
+      .array(z.number().int().min(1).max(5))
+      .min(1)
+      .max(5)
+      .refine((a) => new Set(a).size === a.length),
+  })
   .partial()
   .strict()
   .refine((data) => Object.keys(data).length > 0, {

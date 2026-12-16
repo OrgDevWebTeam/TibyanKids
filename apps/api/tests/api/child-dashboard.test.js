@@ -1,3 +1,4 @@
+import { scheduleToday } from "../helpers/schedule.js";
 import { describe, it, before, after } from "node:test";
 import assert from "node:assert/strict";
 import { randomUUID } from "node:crypto";
@@ -296,6 +297,7 @@ describe("Child Dashboard", () => {
           material.questions[0].audioUrl,
         );
       }
+      if (step === "publish") await scheduleToday(id, reviewer);
       const result = await patch(step, who);
       assert.equal(result.status, 200, JSON.stringify(result.json));
     }

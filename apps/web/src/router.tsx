@@ -247,6 +247,10 @@ export const routes: RouteObject[] = [
                 lazy: () => import("@/pages/review/review-layout"),
                 children: [
                   { index: true, lazy: () => import("@/pages/review/dashboard") },
+                  ...["taxonomy", "publish", "statistics"].map((path) => ({
+                    path,
+                    lazy: () => import("@/pages/review/operations"),
+                  })),
                   { path: "notifications", lazy: () => import("@/pages/review/notifications") },
                 ],
               },

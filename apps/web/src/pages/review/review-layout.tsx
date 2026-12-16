@@ -40,14 +40,14 @@ export function loader({ params }: LoaderFunctionArgs) {
   return target ? redirect("/" + params.locale + "/" + target) : null;
 }
 
-// Until the separate workflows ship, these links only open dashboard summaries.
+// Review queue and reports still open dashboard summaries.
 const links = [
   ["dashboard", LayoutDashboardIcon, ""],
-  ["taxonomy", MapIcon, null],
-  ["publish", BookOpenIcon, "#publish"],
+  ["taxonomy", MapIcon, "/taxonomy"],
+  ["publish", BookOpenIcon, "/publish"],
   ["review", ListChecksIcon, "#review"],
   ["reported", TriangleAlertIcon, "#reported"],
-  ["stats", ChartColumnIcon, null],
+  ["stats", ChartColumnIcon, "/statistics"],
   ["inbox", BellIcon, "/notifications"],
 ] as const;
 
@@ -95,11 +95,7 @@ function Sidebar({
         const row =
           "relative flex min-h-14 items-center gap-3 rounded-control px-3 text-start font-medium " +
           FOCUS_RING;
-        return path === null ? (
-          <button key={key} disabled title={t.soon} className={row + " text-ink-muted"}>
-            {body}
-          </button>
-        ) : (
+        return (
           <Link
             key={key}
             title={t[key]}
@@ -129,7 +125,7 @@ export function noticePath(item: ParentNotification) {
       return "#reported";
     case "content_approved":
     case "content_published":
-      return "#publish";
+      return "/publish";
     default:
       return "/notifications";
   }
