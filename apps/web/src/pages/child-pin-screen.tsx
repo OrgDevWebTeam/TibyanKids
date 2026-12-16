@@ -151,7 +151,13 @@ export function ChildPinScreen({ child, onAccepted }: ChildPinScreenProps) {
         </button>
         <LanguagePill />
       </header>
-      {gate && <ParentGateDialog childId={child.id} onClose={() => setGate(false)} />}
+      {gate && (
+        <ParentGateDialog
+          childId={child.id}
+          ageBand={child.ageBand}
+          onClose={() => setGate(false)}
+        />
+      )}
 
       {/* The frame's Content starts 112px down on tablets and desktops, and 88px under the phone's
           status bar (135 in the frame, with the 47px status bar), in the middle of what is left.

@@ -1,5 +1,5 @@
 import { Button } from "@tibyan/ui";
-import { type FormEvent, useEffect, useId, useRef, useState } from "react";
+import { type CSSProperties, type FormEvent, useEffect, useId, useRef, useState } from "react";
 import { useNavigate } from "react-router";
 import {
   checkWithGoogle,
@@ -9,6 +9,7 @@ import {
 import { GOOGLE_CLIENT_ID } from "@/features/auth/google-identity";
 import { EyeIcon, EyeOffIcon } from "@/features/auth/icons";
 import { useGoogleButton } from "@/features/auth/use-google-button";
+import { type AgeBand } from "@/features/children/children-api";
 import {
   afterWrong,
   checkParentPassword,
@@ -45,8 +46,12 @@ function lockLeft(): number {
   return Math.max(0, readGate(now).lockedUntil - now);
 }
 
+/** The field and the buttons are 44px tall for ages 12–14 (the design's Age mode), 56 for the rest. */
+const OLDER_CONTROLS = { "--tibyan-control-height": "2.75rem" } as CSSProperties;
+
 type ParentGateDialogProps = {
   childId: string;
+  ageBand?: AgeBand;
   /** The pop-up closed and the child stays: the page takes it off, with what was typed. */
   onClose: () => void;
 };
@@ -56,11 +61,13 @@ type ParentGateDialogProps = {
  * types the password of the parent's account to leave the child's world, from the child's menu or
  * from the logo of the PIN page. Cancel, ✕ and Escape keep
  * the child where they are. Tab goes field, eye, Cancel, Confirm, ✕, so ✕ comes last in the page.
+ * On a phone (size Compact) the title sits beside the badge, and the lock hides the texts around
+ * the field, so that everything fits a phone held sideways.
  * Not in the design: the message for a check that could not be made (no connection), and Google's
  * button in place of the password for a parent who signed up with Google and has none (Osama,
  * 17/12). Only for them: on a shared device the button may need one press, so it is a weaker gate.
  */
-export function ParentGateDialog({ childId, onClose }: ParentGateDialogProps) {
+export function ParentGateDialog({ childId, ageBand, onClose }: ParentGateDialogProps) {
   const { dict, locale } = useI18n();
   const t = dict.parentGate;
   const navigate = useNavigate();
@@ -75,6 +82,7 @@ export function ParentGateDialog({ childId, onClose }: ParentGateDialogProps) {
   const [byGoogle, setByGoogle] = useState(false);
   const locked = status === "locked";
   const success = status === "success";
+  const lockShown = locked && !byGoogle;
   const still = locked || success || status === "checking";
 
   useEffect(() => {
@@ -159,12 +167,11 @@ export function ParentGateDialog({ childId, onClose }: ParentGateDialogProps) {
   const close = () => dialog.current?.close();
   const error =
     status === "wrong" ? plural(locale, left, t.wrong) : status === "failed" ? t.failed : "";
-  const badge =
-    locked && !byGoogle
-      ? { Icon: ClockIcon, look: "bg-warning-tint text-warning" }
-      : success
-        ? { Icon: UnlockIcon, look: "bg-success-tint text-success" }
-        : { Icon: LockIcon, look: "bg-surface-muted text-ink" };
+  const badge = lockShown
+    ? { Icon: ClockIcon, look: "bg-warning-tint text-warning" }
+    : success
+      ? { Icon: UnlockIcon, look: "bg-success-tint text-success" }
+      : { Icon: LockIcon, look: "bg-surface-muted text-ink" };
 
   return (
     <dialog
@@ -172,33 +179,57 @@ export function ParentGateDialog({ childId, onClose }: ParentGateDialogProps) {
       onClose={onClose}
       aria-labelledby={ids.title}
       aria-describedby={ids.body}
-      className="m-auto max-h-[calc(100dvh-1rem)] w-[min(30rem,calc(100%-2rem))] overflow-y-auto rounded-dialog border-0 bg-surface p-0 text-ink shadow-[0_24px_48px_-8px_color-mix(in_srgb,var(--tibyan-shadow)_18%,transparent),0_4px_12px_color-mix(in_srgb,var(--tibyan-shadow)_10%,transparent)] backdrop:bg-[rgb(5_3_19/0.8)] motion-safe:open:animate-dialog-in motion-reduce:open:animate-fade-in"
+      style={ageBand === "12-14" ? OLDER_CONTROLS : undefined}
+      className="m-auto max-h-[calc(100dvh-1rem)] w-[min(27.5rem,calc(100%-2rem))] overflow-y-auto rounded-dialog border-0 bg-surface p-0 text-ink shadow-[0_24px_48px_-8px_color-mix(in_srgb,var(--tibyan-shadow)_18%,transparent),0_4px_12px_color-mix(in_srgb,var(--tibyan-shadow)_10%,transparent)] backdrop:bg-[rgb(5_3_19/0.8)] motion-safe:open:animate-dialog-in motion-reduce:open:animate-fade-in tablet:w-[min(30rem,calc(100%-2rem))]"
     >
       <form
         noValidate
         onSubmit={(event) => void confirm(event)}
-        className="relative flex flex-col gap-3 p-4 tablet:gap-4 tablet:p-6"
+        className="relative flex flex-col gap-3 px-5 py-4 tablet:gap-4 tablet:p-6"
       >
-        <span
-          aria-hidden="true"
-          className={`grid size-11 place-items-center rounded-full tablet:size-16 ${badge.look}`}
+        {/* The end padding keeps the texts clear of ✕ on a phone. */}
+        <div
+          className={`flex gap-3 pe-14 tablet:flex-col tablet:items-start tablet:gap-4 tablet:pe-0 ${
+            lockShown ? "items-center" : "items-start"
+          }`}
         >
-          <badge.Icon className="size-6 tablet:size-8" />
-        </span>
-        <div className="flex flex-col gap-1 tablet:gap-2" role={success ? "status" : undefined}>
-          <h2 id={ids.title} className="text-xl leading-7 font-bold">
-            {success ? t.unlocked : t.title}
-          </h2>
-          <p id={ids.body} className="text-sm leading-[22px] font-medium text-ink-muted">
-            {success ? t.taking : byGoogle ? t.google.body : t.body}
-          </p>
+          <span
+            aria-hidden="true"
+            className={`grid size-12 shrink-0 place-items-center rounded-full tablet:size-16 ${badge.look}`}
+          >
+            <badge.Icon className="size-6 tablet:size-8" />
+          </span>
+          <div
+            className="flex min-w-0 flex-col gap-0.5 tablet:gap-2"
+            role={success ? "status" : undefined}
+          >
+            <h2
+              id={ids.title}
+              className="text-lg leading-6 font-bold rtl:leading-7 tablet:text-xl tablet:leading-7 tablet:rtl:leading-8"
+            >
+              {success ? t.unlocked : t.title}
+            </h2>
+            <p
+              id={ids.body}
+              className={`text-sm leading-[22px] font-medium text-ink-muted rtl:leading-6 tablet:text-base tablet:leading-6 tablet:rtl:leading-7 ${
+                lockShown ? "hidden tablet:block" : ""
+              }`}
+            >
+              {success ? t.taking : byGoogle ? t.google.body : t.body}
+            </p>
+          </div>
         </div>
 
-        {locked && !byGoogle && (
-          <div className="flex gap-3 rounded-[14px] border-[1.5px] border-warning p-3 tablet:p-4">
-            <ClockIcon className="size-6 shrink-0 text-warning" />
-            <div className="flex flex-col text-sm leading-[22px]">
-              <strong role="alert" className="text-warning">
+        {lockShown && (
+          <div className="flex gap-3 rounded-[14px] border border-s-4 border-warning-fill p-4">
+            <span
+              aria-hidden="true"
+              className="grid size-8 shrink-0 place-items-center rounded-full bg-warning-fill text-on-fill"
+            >
+              <ClockIcon className="size-5" />
+            </span>
+            <div className="flex min-w-0 flex-col gap-1 leading-6 rtl:leading-7">
+              <strong role="alert" className="leading-5 text-warning">
                 {t.tooMany}
               </strong>
               {/* Not read out every second: the line above says it once. */}
@@ -217,13 +248,13 @@ export function ParentGateDialog({ childId, onClose }: ParentGateDialogProps) {
           !success && <GoogleGate onAccepted={accept} />
         ) : (
           <div className="flex flex-col gap-2">
-            <label htmlFor={ids.field} className="text-sm leading-[22px] font-bold">
+            <label htmlFor={ids.field} className="leading-6 font-bold">
               {t.label}
             </label>
             <div
-              className={`flex h-12 items-center rounded-control border-[1.5px] ps-4 pe-1 focus-within:outline-3 focus-within:outline-offset-2 focus-within:outline-focus tablet:h-14 ${
+              className={`flex h-control items-center rounded-control border-2 ps-4 pe-1 focus-within:outline-3 focus-within:outline-offset-2 focus-within:outline-focus ${
                 locked ? "bg-[var(--tibyan-sunken)]" : "bg-surface"
-              } ${error ? "border-danger" : "border-control"}`}
+              } ${error ? "border-danger" : "border-control focus-within:border-primary"}`}
             >
               <input
                 ref={field}
@@ -261,9 +292,9 @@ export function ParentGateDialog({ childId, onClose }: ParentGateDialogProps) {
             <p
               id={ids.note}
               aria-live="polite"
-              className={`flex items-center gap-1.5 text-caption font-medium ${
-                error ? "text-danger" : locked ? "text-ink-disabled" : "text-ink-muted"
-              }`}
+              className={`items-center gap-1.5 text-caption font-medium ${
+                lockShown ? "hidden tablet:flex" : "flex"
+              } ${error ? "text-danger" : locked ? "text-ink-disabled" : "text-ink-muted"}`}
             >
               {error && <CircleAlertIcon className="size-4 shrink-0" />}
               {error || t.hint}
@@ -299,7 +330,7 @@ export function ParentGateDialog({ childId, onClose }: ParentGateDialogProps) {
           type="button"
           aria-label={dict.childMode.close}
           onClick={close}
-          className="absolute end-3 top-3 grid size-11 place-items-center rounded-full text-[#c1baff] hover:bg-surface-muted focus-visible:outline-3 focus-visible:outline-focus tablet:end-6 tablet:top-6 tablet:size-14"
+          className="absolute end-5 top-4 grid size-11 place-items-center rounded-full text-[#c1baff] hover:bg-surface-muted focus-visible:outline-3 focus-visible:outline-focus tablet:end-6 tablet:top-6 tablet:size-14"
         >
           <CloseIcon className="size-6" />
         </button>
