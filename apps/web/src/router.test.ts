@@ -24,6 +24,7 @@ describe("route table", () => {
     ["/en/dashboard/add-child", "add-child"],
     ["/ar/dashboard/sessions", "sessions"],
     ["/en/dashboard/sessions/book", "sessions/book"],
+    ["/ar/dashboard/sessions/past", "sessions/past"],
   ])("opens %s", (url, path) => {
     expect(leafRoute(url)?.path).toBe(path);
   });

@@ -213,18 +213,23 @@ export function toRecitationCheck(result: ApiResult<UploadedAttempt>): ApiResult
   };
 }
 
-/** Counts a checked attempt in the session, which moves it on or not (POST .../attempts). */
+/**
+ * Counts a checked attempt in the session, which moves it on or not (POST .../attempts). `xp` is
+ * what the session earned when this attempt completed it, and 0 otherwise.
+ */
 export async function countAttempt(
   token: string,
   childId: string,
   sessionId: string,
   attemptId: string,
-): Promise<ApiResult<QuranSession>> {
-  const result = await apiRequest<{ session: QuranSession }>(
+): Promise<ApiResult<{ session: QuranSession; xp: number }>> {
+  const result = await apiRequest<{ session: QuranSession; reward?: { xp: number } | null }>(
     `${childPath(childId)}/quran-sessions/${encodeURIComponent(sessionId)}/attempts`,
     { method: "POST", token, body: { attemptId } },
   );
-  return result.ok ? { ok: true, data: toSession(result.data.session) } : result;
+  if (!result.ok) return result;
+  const { session, reward } = result.data;
+  return { ok: true, data: { session: toSession(session), xp: reward?.xp ?? 0 } };
 }
 
 /** When one word of the ayah is said in the reference recitation, in milliseconds. */

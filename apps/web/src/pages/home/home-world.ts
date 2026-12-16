@@ -1,8 +1,8 @@
 import { type PlanetName } from "@/features/placement/planet-art";
 import { type PlanRow } from "@/features/today/plan-rows";
 
-// The Space home (Figma "Child World · 6–8", section "9· Space home · Journey map"): the five
-// planets on the journey map, the rocket parked by the child's planet and the pet in its ship.
+// The Space home (Figma "Child World · 6–8", sections 5 and 9): the five
+// planets, the rocket parked by the child's planet and the pet in its ship.
 // Pure parts and the little the home keeps on this device, so they are easy to test.
 
 /** A planet of the journey map: the Story planet took the Future skills planet's place. */
@@ -39,7 +39,21 @@ const DOMAIN_PLANET: Record<string, PlanetName> = {
  */
 export function missionPlanet(row: PlanRow): PlanetName | undefined {
   if (row.kind === "ayah") return "quran";
-  return row.domain ? DOMAIN_PLANET[row.domain] : undefined;
+  return domainPlanet(row.domain);
+}
+
+/** The planet of a growth domain; none without one. */
+export function domainPlanet(domain: string | undefined): PlanetName | undefined {
+  return domain ? DOMAIN_PLANET[domain] : undefined;
+}
+
+/**
+ * Today's missions of one planet, in the plan's order. The Story planet stands for the Future
+ * skills domain (it took that planet's place).
+ */
+export function planetMissions(rows: readonly PlanRow[], planet: HomePlanet): PlanRow[] {
+  const name = planet === "story" ? "future" : planet;
+  return rows.filter((row) => missionPlanet(row) === name);
 }
 
 /** Where the home keeps the rocket's planet (child id to planet) and who was greeted. */

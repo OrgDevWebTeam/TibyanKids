@@ -4,6 +4,7 @@ import {
   HOME_STORAGE_KEY,
   homePlanet,
   missionPlanet,
+  planetMissions,
   setHomePlanet,
   takeFirstVisit,
 } from "./home-world";
@@ -38,6 +39,16 @@ describe("missionPlanet", () => {
   it("leaves a lesson with no known domain off the planets", () => {
     expect(missionPlanet(NO_DOMAIN)).toBeUndefined();
     expect(missionPlanet({ ...STORY, domain: "space" })).toBeUndefined();
+  });
+});
+
+describe("planetMissions", () => {
+  it("gives a planet's missions in the plan's order, and the Story planet the Future skills", () => {
+    const future: PlanRow = { ...STORY, key: "f", contentId: "c4", domain: "future_skills" };
+    const rows = [AYAH, STORY, future, NO_DOMAIN, LESSON];
+    expect(planetMissions(rows, "quran")).toEqual([AYAH]);
+    expect(planetMissions(rows, "story")).toEqual([future]);
+    expect(planetMissions(rows, "faith")).toEqual([]);
   });
 });
 

@@ -7,6 +7,7 @@
 //
 // Not in the list, on purpose: Child itself (found by its _id and deleted last), User and Family
 // (the parent's, see the family deletion), and AuditEvent (append-only, ids only).
+import FaithAttempt from "../Models/FaithAttempt.js";
 import ArabicAttempt from "../Models/ArabicAttempt.js";
 import Assessment from "../Models/Assessment.js";
 import AudioRecording from "../Models/AudioRecording.js";
@@ -40,6 +41,7 @@ export const CHILD_DATA = Object.freeze([
   // Recitation and learning
   { Model: QuranAttempt, hide: [], onDelete: "delete" },
   { Model: QuranSession, hide: [], onDelete: "delete" },
+  { Model: FaithAttempt, hide: [], onDelete: "delete" },
   { Model: ArabicAttempt, hide: [], onDelete: "delete" },
   { Model: Assessment, hide: [], onDelete: "delete" },
   { Model: Progress, hide: [], onDelete: "delete" },

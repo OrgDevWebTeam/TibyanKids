@@ -118,7 +118,11 @@ function view(report, child) {
     progress: report.progress,
     consistency: report.consistency,
     dailyActivity: report.dailyActivity ?? null,
-    reinforcement: report.reinforcement,
+    reinforcement: report.reinforcement.map(({ en, ar, detail }) => ({
+      en,
+      ar,
+      detail: detail ? { en: detail.en, ar: detail.ar } : null,
+    })),
     recommendedActions: report.recommendedActions,
     message: report.message,
   };
@@ -131,7 +135,10 @@ function view(report, child) {
 async function withTimes(report, child) {
   const [learningTime, details] = await Promise.all([
     getLearningTime(report),
-    contentDetails(report.recommendedActions.map((action) => action.contentId)),
+    contentDetails(
+      report.recommendedActions.map((action) => action.contentId),
+      { includeCompetencies: true },
+    ),
   ]);
   return {
     ...view(report, child),
@@ -142,6 +149,10 @@ async function withTimes(report, child) {
         ...action,
         minutes: content?.estimatedMinutes ?? null,
         domain: content?.domain ?? null,
+        competencies: (content?.competencies ?? []).map(({ code, name }) => ({
+          code,
+          name: { en: name.en, ar: name.ar },
+        })),
       };
     }),
   };

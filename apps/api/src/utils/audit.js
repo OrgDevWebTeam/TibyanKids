@@ -12,6 +12,8 @@ export const AUDIT_ACTIONS = Object.freeze([
   "account.password_changed",
   // With the code sent by email, without the old password
   "account.password_reset",
+  // A Google account with the same email was joined to the account
+  "account.google_linked",
   "content.created",
   "content.updated",
   "weekly_value.updated",
@@ -26,6 +28,8 @@ export const AUDIT_ACTIONS = Object.freeze([
   // Someone reported content that is wrong or not suitable, and the team closed the report (SEC-013)
   "content.reported",
   "content.report_decided",
+  "report.submitted",
+  "report.decided",
   "child.data_accessed",
   "child.pin_locked",
   // The child's own login by QR. The child has no account: its events carry the parent's id and the

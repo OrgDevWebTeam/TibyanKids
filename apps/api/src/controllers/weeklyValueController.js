@@ -20,7 +20,7 @@ export async function getAdminWeeklyValue(req, res) {
 }
 
 export async function setAdminWeeklyValue(req, res) {
-  const { week, name, taskIds } = req.body;
+  const { week, name, description, taskIds } = req.body;
 
   const session = await mongoose.startSession();
   let value;
@@ -45,6 +45,7 @@ export async function setAdminWeeklyValue(req, res) {
         {
           $set: {
             name,
+            ...(description !== undefined ? { description } : {}),
             taskIds,
             updatedBy: req.user._id,
           },

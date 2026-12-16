@@ -1,5 +1,5 @@
 import { Skeleton } from "@tibyan/ui";
-import { useCallback, useEffect, useId, useRef, useState } from "react";
+import { type ReactNode, useCallback, useEffect, useId, useRef, useState } from "react";
 import { Link } from "react-router";
 import { BellIcon } from "@/features/dashboard/dashboard-icons";
 import { useI18n } from "@/i18n/locale-data";
@@ -29,12 +29,20 @@ type State =
   { status: "idle" | "loading" | "failed" } | { status: "ready"; items: ParentNotification[] };
 
 type MenuProps = {
+  /** The parent's children, named in their notices. */
+  kids?: { id: string; name: string }[];
   /** The unread count the page already knows, for the dot before the list loads. */
   unread?: number;
+  /** A later count of the inbox, a new object each time, for notices that come meanwhile. */
+  counted?: { unread: number } | undefined;
   /** The history page ("View all"); missing while the area has none. */
   historyPath?: string;
-  /** Takes the user to a notice's place (a weekly report); true when it did, to close the menu. */
+  /** Takes the user to a notice's place (such as a weekly report); true when it did, to close the menu. */
   onOpenItem?: (item: ParentNotification) => boolean;
+  /** A row of its own for a notice (the lesson about to start), shown before the others. */
+  specialRow?: (item: ParentNotification, onRead: () => void) => ReactNode;
+  /** The notice the menu opens by itself for, once; undefined opens nothing. */
+  openFor?: string;
   /** Something was read: the page may count again. */
   onRead?: () => void;
   /** The empty list's line, where the area's notices differ from the parent's. */
@@ -44,9 +52,13 @@ type MenuProps = {
 };
 
 export function NotificationsMenu({
+  kids,
   unread = 0,
+  counted,
   historyPath,
   onOpenItem,
+  specialRow,
+  openFor,
   onRead,
   emptyBody,
   buttonClassName,
@@ -65,6 +77,9 @@ export function NotificationsMenu({
 
   // The page's count wins when it reads it again (after the history page marks some read).
   useEffect(() => setCount(unread), [unread]);
+  useEffect(() => {
+    if (counted) setCount(counted.unread);
+  }, [counted]);
 
   const load = useCallback(async () => {
     const session = getSession();
@@ -76,10 +91,14 @@ export function NotificationsMenu({
     setState({ status: "ready", items: inbox.data.notifications });
   }, []);
 
+  useEffect(() => {
+    if (openFor) setOpen(true);
+  }, [openFor]);
+
   // Every opening reads the inbox again: new notices arrive while the page stays open.
   useEffect(() => {
     if (open) void load();
-  }, [open, load]);
+  }, [open, load, openFor]);
 
   // Escape or a click outside closes the menu; Escape puts focus back on the bell.
   useEffect(() => {
@@ -105,7 +124,10 @@ export function NotificationsMenu({
     const session = getSession();
     if (item.read || session.status !== "signed-in") return;
     const result = await markRead(session.token, item.id);
-    if (!result.ok) return;
+    if (result.ok) showRead(item);
+  }
+
+  function showRead(item: ParentNotification) {
     setState((current) =>
       current.status === "ready"
         ? {
@@ -133,7 +155,17 @@ export function NotificationsMenu({
   const items = state.status === "ready" ? state.items : [];
   // The design shows the newest four and "See more"; an area without the history page (the
   // teacher's, not built yet) keeps them all, scrolling.
-  const rows = historyPath ? items.slice(0, MENU_ROWS) : items;
+  const special = new Map(
+    items.flatMap((item) => {
+      const row = specialRow?.(item, () => showRead(item));
+      return row ? [[item.id, row] as const] : [];
+    }),
+  );
+  const ordered = [
+    ...items.filter((item) => special.has(item.id)),
+    ...items.filter((item) => !special.has(item.id)),
+  ];
+  const rows = historyPath ? ordered.slice(0, MENU_ROWS) : ordered;
   // The rows' ages count from when the list was drawn; every opening reads the inbox again.
   const now = new Date();
 
@@ -156,7 +188,7 @@ export function NotificationsMenu({
         {count > 0 && (
           <span
             aria-hidden="true"
-            className="absolute end-2 top-2 size-2.5 rounded-full bg-fun ring-2 ring-surface"
+            className="absolute end-2 top-2 size-2.5 rounded-full bg-[#ff7a59] ring-2 ring-surface"
           />
         )}
       </button>
@@ -213,7 +245,14 @@ export function NotificationsMenu({
           <ul className="-mx-1 flex min-h-0 flex-col gap-2 overflow-y-auto px-1">
             {rows.map((item) => (
               <li key={item.id}>
-                <NotificationRow item={item} now={now} onOpen={() => void openItem(item)} />
+                {special.get(item.id) ?? (
+                  <NotificationRow
+                    item={item}
+                    now={now}
+                    childName={kids?.find((kid) => kid.id === item.childId)?.name}
+                    onOpen={() => void openItem(item)}
+                  />
+                )}
               </li>
             ))}
           </ul>

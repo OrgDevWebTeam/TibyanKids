@@ -30,6 +30,7 @@ export const CHILD_PHOTO_MAX_UPLOAD_BYTES = 8 * 1024 * 1024;
 
 export const GENDERS = ["male", "female"];
 
+export const CHILD_PETS = Object.freeze(["rabbit", "cat", "dog", "bird"]);
 export const CHILD_AVATAR_IDS = Object.freeze([
   "girl-34",
   "girl-38",

@@ -1,15 +1,19 @@
 import { test, expect, type Page } from "@playwright/test";
 
-// A subject's placement test comes the first time the child starts that subject, not before the
-// child's day (Mohammad, 11/12). Synthetic data: the API answers are mocked, and the ayah's text
+// The placement tests come first, before the pet and the planets, and only the first time. Synthetic data: the API answers are mocked, and the ayah's text
 // is a placeholder, not Quranic text. Calls the test does not answer get a 404.
 
 const LAYLA = "c00000000000000000000001";
 
-/** Layla's family, with a Quran mission today and the placement test state given. */
-async function mockFamily(page: Page, quranPlaced: boolean) {
-  const calls = { placementStarted: 0, sessionStarted: 0 };
-  let placed = quranPlaced;
+type Options = { placed?: boolean; levelConfirmed?: boolean; pet?: boolean };
+
+/** Layla's family, with a Quran task today and the placement state given. */
+async function mockFamily(
+  page: Page,
+  { placed = false, levelConfirmed = false, pet = true }: Options = {},
+) {
+  const calls = { placementStarted: [] as string[], planned: 0 };
+  const done = { quran: placed, arabic: placed };
   const session = {
     id: "s0000000000000000000001",
     surah: 112,
@@ -61,6 +65,7 @@ async function mockFamily(page: Page, quranPlaced: boolean) {
       });
     }
     if (path === `${base}/today`) {
+      calls.planned += 1;
       return ok({
         plan: {
           date: "2026-12-11",
@@ -73,21 +78,25 @@ async function mockFamily(page: Page, quranPlaced: boolean) {
     }
     if (path === `${base}/placement` && request.method() === "GET") {
       return ok({
-        tracks: [
-          placed
-            ? { track: "quran", status: "completed", id: "p1", score: 50, level: 2 }
-            : { track: "quran", status: "not_started" },
-          { track: "arabic", status: "not_started" },
-        ],
+        tracks: (["quran", "arabic"] as const).map((track) =>
+          done[track]
+            ? { track, status: "completed", id: track, score: 50, level: 2 }
+            : { track, status: "not_started" },
+        ),
       });
     }
     if (path === `${base}/placement` && request.method() === "POST") {
-      calls.placementStarted += 1;
+      const { track } = request.postDataJSON() as { track: "quran" | "arabic" };
+      calls.placementStarted.push(track);
+      if (levelConfirmed && track === "quran") {
+        const message = "Quran level changes require teacher confirmation";
+        return route.fulfill({ status: 409, json: { message } });
+      }
       const prompt = { en: "Pick a word", ar: "اختر كلمة" };
       return ok({
         placement: {
-          id: "p1",
-          track: "quran",
+          id: track,
+          track,
           questions: [
             {
               code: "q1",
@@ -101,25 +110,29 @@ async function mockFamily(page: Page, quranPlaced: boolean) {
         },
       });
     }
-    if (path === `${base}/placement/p1/answers`) {
-      placed = true;
-      return ok({ placement: { track: "quran", score: 100, level: 2, right: 1, total: 1 } });
+    for (const track of ["quran", "arabic"] as const) {
+      if (path !== `${base}/placement/${track}/answers`) continue;
+      done[track] = true;
+      return ok({
+        placement: { track, score: 100, level: 2, right: 1, total: 1 },
+        reward: { xp: 10 },
+      });
     }
     if (path === `${base}/quran-sessions` && request.method() === "POST") {
-      calls.sessionStarted += 1;
       return ok({ session });
     }
     return route.fulfill({ status: 404, json: { message: "Not found" } });
   });
-  // Layla's pet is the cat on this device, so her day opens on the Space home.
+  // With a pet on this device, her day opens on the Space home.
+  if (!pet) return calls;
   await page.addInitScript((child) => {
     localStorage.setItem("tibyan.pets.v1", JSON.stringify({ [child]: "cat" }));
   }, LAYLA);
   return calls;
 }
 
-/** Signs the synthetic parent in, opens Layla's world with her PIN, then her missions. */
-async function openMissions(page: Page) {
+/** Signs the synthetic parent in and opens Layla's world with her PIN. */
+async function enterWorld(page: Page) {
   await page.goto("/en/dev/session");
   await page.getByRole("textbox").fill("e2e-parent");
   await page.getByRole("button", { name: "Start session" }).click();
@@ -128,47 +141,67 @@ async function openMissions(page: Page) {
   for (const key of ["1", "2", "3", "4"]) {
     await page.getByRole("button", { name: key, exact: true }).click();
   }
-  // The day opens at once: no placement test before it.
-  await expect(page).toHaveURL(/\/en\/today$/, { timeout: 20000 });
-  await page.getByRole("button", { name: /Tasks/ }).click();
 }
 
-test.describe("Placement test per subject", () => {
-  test("the first Quran mission starts with the Quran test, then the session", async ({ page }) => {
-    const calls = await mockFamily(page, false);
-    await openMissions(page);
-    expect(calls.placementStarted).toBe(0);
+/** Answers the open test's one question, then leaves its level screen. */
+async function takeTest(page: Page) {
+  // The open question counts in the bar, as in the design.
+  await expect(page.getByRole("progressbar")).toHaveAttribute("aria-valuenow", "1");
+  await page.getByText("Sun", { exact: true }).click();
+  await page.getByRole("button", { name: "Check answer" }).click();
+  // The XP the API gave for the test, counted up to the full number.
+  await expect(page.getByText("+10 XP")).toBeAttached();
+  await expect(page.getByText("+10", { exact: true })).toBeVisible();
+  await page.getByRole("link", { name: "Let’s go to my world" }).click();
+}
 
-    await page.getByRole("button", { name: "Start: Quran task" }).click();
-    await expect(page).toHaveURL(/\/en\/placement$/);
-    await page.getByRole("button", { name: "Start", exact: true }).click();
-    await page.getByText("Sun", { exact: true }).click();
-    await page.getByRole("button", { name: "Check answer" }).click();
-    await page.getByRole("link", { name: "Let’s go to my world" }).click();
-
-    // Only the Quran test: the Arabic one waits for the Arabic planet.
-    await expect(page).toHaveURL(/\/en\/quran$/);
-    await expect(page.getByRole("button", { name: "I understand" })).toBeVisible();
-    expect(calls.placementStarted).toBe(1);
-    expect(calls.sessionStarted).toBe(1);
-  });
-
-  test("a placed child goes straight to the Quran session", async ({ page }) => {
-    const calls = await mockFamily(page, true);
-    await openMissions(page);
-    await page.getByRole("button", { name: "Start: Quran task" }).click();
-    await expect(page).toHaveURL(/\/en\/quran$/);
-    await expect(page.getByRole("button", { name: "I understand" })).toBeVisible();
-    expect(calls.placementStarted).toBe(0);
-  });
-
-  test("the placement page without a chosen subject opens the day", async ({ page }) => {
-    await mockFamily(page, false);
-    await openMissions(page);
-    await page.evaluate(() => {
-      history.pushState({}, "", "/en/placement");
-      dispatchEvent(new PopStateEvent("popstate"));
+test.describe("Placement tests first", () => {
+  test("a new child takes the tests, then picks a pet, then sees the planets", async ({ page }) => {
+    const calls = await mockFamily(page, { pet: false });
+    await enterWorld(page);
+    await expect(page).toHaveURL(/\/en\/placement$/, { timeout: 20000 });
+    // The planets ride on the dashed ring: both turn around the same point.
+    const gap = await page.locator(".cw-orbit").evaluate((orbit) => {
+      const ring = orbit.querySelector("circle")!.getBoundingClientRect();
+      const centre = orbit.querySelector(".cw-orbit-spin")!.getBoundingClientRect();
+      return Math.hypot(ring.x + ring.width / 2 - centre.x, ring.y + ring.height / 2 - centre.y);
     });
+    expect(gap).toBeLessThan(1);
+    await page.getByRole("button", { name: "Start", exact: true }).click();
+    await takeTest(page);
+    // The Arabic test follows, without the Welcome screen again. Today's plan waits for both levels.
+    await expect(page.getByText("Sun", { exact: true })).toBeVisible();
+    expect(calls.planned).toBe(0);
+    await takeTest(page);
+
+    await expect(page).toHaveURL(/\/en\/pet$/);
+    expect(calls.placementStarted).toEqual(["quran", "arabic"]);
+    await page.getByText("Cat", { exact: true }).click();
+    await page.getByRole("main").getByRole("button").click();
     await expect(page).toHaveURL(/\/en\/today$/);
+
+    // Only the first time: the Quran task opens its planet.
+    await page.getByRole("button", { name: /Tasks/ }).click();
+    await page.getByRole("button", { name: "Start: Quran task" }).click();
+    await expect(page).toHaveURL(/\/en\/quran$/);
+    expect(calls.placementStarted).toEqual(["quran", "arabic"]);
+  });
+
+  test("a placed child goes straight to the planets", async ({ page }) => {
+    const calls = await mockFamily(page, { placed: true });
+    await enterWorld(page);
+    await expect(page).toHaveURL(/\/en\/today$/, { timeout: 20000 });
+    await expect(page.getByRole("button", { name: /Tasks/ })).toBeVisible();
+    expect(calls.placementStarted).toEqual([]);
+  });
+
+  test("a Quran level the teacher confirmed needs the Arabic test only", async ({ page }) => {
+    const calls = await mockFamily(page, { levelConfirmed: true });
+    await enterWorld(page);
+    await expect(page).toHaveURL(/\/en\/placement$/, { timeout: 20000 });
+    await page.getByRole("button", { name: "Start", exact: true }).click();
+    await takeTest(page);
+    await expect(page).toHaveURL(/\/en\/today$/);
+    expect(calls.placementStarted).toEqual(["quran", "arabic"]);
   });
 });

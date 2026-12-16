@@ -9,6 +9,7 @@ export const REWARD_RULES = Object.freeze({
     activity: 15, // a story or a lesson
     family_task: 15,
     placement: 10,
+    faith_question: 5,
     arabic_item: 5,
     practice: 0, // trying counts for the streak, not for XP
   }),
@@ -16,6 +17,8 @@ export const REWARD_RULES = Object.freeze({
   // The most XP of one day. It is applied when the XP is read, so lowering it or the level size
   // would take XP or levels from children: only ever raise the limit.
   DAILY_XP: 100,
+
+  LATE_FAMILY_TASK_XP: 7,
 
   XP_PER_LEVEL: 100,
 });
@@ -58,6 +61,10 @@ export function rewardsView(days, today) {
     xp: { total, today: xpOn(today), dailyLimit: REWARD_RULES.DAILY_XP },
     level,
     streak: streakFor(days, today),
+    calendarWeek: Array.from({ length: 7 }, (_, index) => {
+      const date = addDays(today, index - ((new Date(today + "T00:00:00Z").getUTCDay() + 6) % 7));
+      return { date, active: days.has(date), xp: xpOn(date) };
+    }),
     week: [-6, -5, -4, -3, -2, -1, 0].map((offset) => {
       const date = addDays(today, offset);
       return { date, active: days.has(date), xp: xpOn(date) };

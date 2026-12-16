@@ -1,10 +1,14 @@
 import { Button } from "@tibyan/ui";
 import { type ReactNode, useEffect, useId, useRef, useState } from "react";
 import { useNavigate } from "react-router";
-import { CloseIcon, LogOutIcon } from "@/features/dashboard/dashboard-icons";
+import { childPicture } from "@/features/children/avatars";
+import { useChildPhotos } from "@/features/children/child-photos";
+import { CloseIcon, LockIcon, LogOutIcon } from "@/features/dashboard/dashboard-icons";
 import { useI18n } from "@/i18n/locale-data";
-import { type ActiveChild, clearActiveChild } from "@/lib/session/session-store";
+import { type ActiveChild, clearActiveChild, getSession } from "@/lib/session/session-store";
+import { type ChildSummary } from "./child-summary";
 import { type ChildPinState } from "./child-pin-page";
+import { ParentGateDialog } from "./parent-gate-dialog";
 
 // Glass/Child: world/glass/fill (white at 3%) with a 1px world/glass/border (16%), the same in
 // every flow's nav bar.
@@ -15,6 +19,11 @@ export const FOCUS_RING =
 
 /** How long the goodbye shows before the child's PIN screen opens. */
 const GOODBYE_MS = 2000;
+
+/** "Level 3": in Arabic the design writes the number as a word, which the dictionary has up to 10. */
+function levelText(level: number, words: Record<string, string>, other: string): string {
+  return words[String(level)] ?? other.replace("{n}", String(level));
+}
 
 /** The text with the child's name in its `{name}` slot; bdi keeps the name's own direction. */
 function withName(text: string, name: string): ReactNode {
@@ -32,30 +41,52 @@ function withName(text: string, name: string): ReactNode {
  * The child's chip and the way out (X05), Figma "Child World · 6–8", section "9c· Space home ·
  * Journey map · live session notification + Log out": a tap on the avatar and name opens a menu
  * with Log Out, which asks first, says "See you soon" for two seconds and goes to the child's PIN
- * screen. The parent stays signed in, as the PIN is theirs to keep. The level under the name and
- * the live session notification come with their APIs.
+ * screen. The parent stays signed in, as the PIN is theirs to keep. Above it, "Return to Dashboard"
+ * (Figma "Parent Dashboard", section 16) asks for the parent's password first. A child signed in
+ * with a QR has no parent on this device, so no way to a dashboard. The level
+ * under the name shows when the API gave it.
  */
-export function ChildMenu({ child }: { child: ActiveChild }) {
+export function ChildMenu({ child, summary }: { child: ActiveChild; summary: ChildSummary }) {
   const { dict, locale } = useI18n();
   const t = dict.childMode;
   const navigate = useNavigate();
+  const { details, rewards } = summary;
+  const photos = useChildPhotos(details ? [details] : []);
+  const picture = childPicture(photos.urls.get(child.id), details?.avatarId);
   const [open, setOpen] = useState(false);
   const [leaving, setLeaving] = useState(false);
+  const [gate, setGate] = useState(false);
+  const [hasParent] = useState(() => {
+    const session = getSession();
+    return session.status === "signed-in" && !session.childLogin;
+  });
   const menuId = useId();
   const titleId = useId();
   const bodyId = useId();
   const wrapper = useRef<HTMLDivElement>(null);
   const chip = useRef<HTMLButtonElement>(null);
+  const menu = useRef<HTMLDivElement>(null);
   const dialog = useRef<HTMLDialogElement>(null);
   const title = useRef<HTMLHeadingElement>(null);
 
-  // Escape or a tap outside closes the menu; Escape puts focus back on the chip.
+  // Escape or a tap outside closes the menu; Escape puts focus back on the chip. The arrow keys
+  // move between the items.
   useEffect(() => {
     if (!open) return;
     function onPointer(event: PointerEvent) {
       if (!wrapper.current?.contains(event.target as Node)) setOpen(false);
     }
     function onKey(event: KeyboardEvent) {
+      const step = { ArrowDown: 1, ArrowUp: -1 }[event.key];
+      if (step && wrapper.current?.contains(document.activeElement)) {
+        event.preventDefault();
+        const items = [...(menu.current?.querySelectorAll("button") ?? [])];
+        const index = items.indexOf(document.activeElement as HTMLButtonElement);
+        // From the chip, down opens on the first item and up on the last.
+        const next = index < 0 ? (step > 0 ? 0 : items.length - 1) : index + step;
+        items[(next + items.length) % items.length]?.focus();
+        return;
+      }
       if (event.key !== "Escape") return;
       setOpen(false);
       chip.current?.focus();
@@ -77,6 +108,13 @@ export function ChildMenu({ child }: { child: ActiveChild }) {
     }, GOODBYE_MS);
     return () => window.clearTimeout(timer);
   }, [leaving, child.id, locale, navigate]);
+
+  function openGate() {
+    setOpen(false);
+    // As in `ask`: the pop-up gives focus back to the chip.
+    chip.current?.focus();
+    setGate(true);
+  }
 
   function ask() {
     setOpen(false);
@@ -107,36 +145,74 @@ export function ChildMenu({ child }: { child: ActiveChild }) {
         >
           <span
             aria-hidden="true"
-            className="grid size-8 place-items-center rounded-full bg-[#2a1f5c] font-extrabold tablet:size-[38px] tablet:rounded-2xl desktop:size-11"
+            className="grid size-8 shrink-0 place-items-center overflow-hidden rounded-full bg-[#2a1f5c] font-extrabold tablet:size-[38px] desktop:size-11"
           >
-            {child.displayName.trim().charAt(0)}
+            {picture ? (
+              <img src={picture} alt="" className="size-full object-cover" />
+            ) : (
+              child.displayName.trim().charAt(0)
+            )}
           </span>
-          <bdi className="text-[15px] leading-5 font-bold tablet:text-lg tablet:leading-6">
-            {child.displayName}
-          </bdi>
+          <span className="flex flex-col items-start">
+            <bdi className="text-[15px] leading-5 font-bold tablet:text-lg tablet:leading-6">
+              {child.displayName}
+            </bdi>
+            {rewards && (
+              <span className="text-[13px] leading-[18px] font-bold text-[#a99bdb] tablet:text-sm tablet:leading-5">
+                {levelText(rewards.level, t.levels, t.level)}
+              </span>
+            )}
+          </span>
         </span>
       </button>
 
-      {/* Profile menu: 220px, 8px under the chip, its one item 44px tall on a phone and 56 up. */}
+      {/* CW/Profile menu · Parent gate: 300px with 64px items, and 262 with 52 on a phone, 8px
+          under the chip. */}
       <div
+        ref={menu}
         id={menuId}
         hidden={!open}
-        className={`absolute start-0 top-full mt-2 w-[220px] rounded-[20px] p-2 backdrop-blur-md motion-safe:animate-fade-in ${GLASS}`}
+        className={`absolute start-0 top-full mt-2 w-[262px] rounded-[20px] p-2 backdrop-blur-md motion-safe:animate-fade-in tablet:w-[300px] ${GLASS}`}
       >
+        {hasParent && (
+          <>
+            <button
+              type="button"
+              onClick={openGate}
+              className={`flex h-13 w-full items-center gap-3 rounded-[14px] bg-[rgb(139_124_246/0.2)] px-3 text-start hover:bg-[rgb(139_124_246/0.3)] tablet:h-16 ${FOCUS_RING}`}
+            >
+              <span
+                aria-hidden="true"
+                className="grid size-8 shrink-0 place-items-center rounded-full bg-[#8b7cf6] text-[#1a1238] tablet:size-10"
+              >
+                <LockIcon className="size-5" />
+              </span>
+              <span className="flex min-w-0 flex-col">
+                <span className="text-[15px] leading-5 font-bold">{dict.parentGate.title}</span>
+                <span className="text-caption leading-[18px] font-medium text-[#a99bdb]">
+                  {dict.parentGate.menuHint}
+                </span>
+              </span>
+            </button>
+            <div aria-hidden="true" className="my-1 h-px bg-[rgb(255_255_255/0.16)]" />
+          </>
+        )}
         <button
           type="button"
           onClick={ask}
-          className={`flex h-11 w-full items-center gap-3 rounded-[14px] bg-[rgb(255_153_128/0.14)] px-3 leading-6 font-bold hover:bg-[rgb(255_153_128/0.24)] tablet:h-14 ${FOCUS_RING}`}
+          className={`flex h-13 w-full items-center gap-3 rounded-[14px] bg-[rgb(255_153_128/0.14)] px-3 leading-6 font-bold hover:bg-[rgb(255_153_128/0.24)] tablet:h-16 ${FOCUS_RING}`}
         >
           <span
             aria-hidden="true"
-            className="grid size-9 place-items-center rounded-full bg-[#ff987d] text-[#1a1238]"
+            className="grid size-8 place-items-center rounded-full bg-[#ff987d] text-[#1a1238] tablet:size-10"
           >
             <LogOutIcon className="size-5 rtl:-scale-x-100" />
           </span>
           {t.logOut}
         </button>
       </div>
+
+      {gate && <ParentGateDialog childId={child.id} onClose={() => setGate(false)} />}
 
       <dialog
         ref={dialog}

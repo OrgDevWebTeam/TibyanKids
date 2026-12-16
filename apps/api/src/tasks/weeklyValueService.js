@@ -41,6 +41,8 @@ export async function getWeeklyValue(child, week) {
   return {
     week: period.from,
     name: value.name,
+    description: value.description ?? null,
+    taskIds: [...assigned],
     totalTasks: assigned.size,
     completedTasks: completed.size,
   };

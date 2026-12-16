@@ -31,9 +31,7 @@ export function useJourney(childId: string, journey: StoryJourney) {
     dispatch({ type: "complete-started" });
     const result = await completeStory(session.token, childId, journey.storyId);
     dispatch(
-      result.ok
-        ? { type: "complete-succeeded", mission: result.data }
-        : { type: "complete-failed" },
+      result.ok ? { type: "complete-succeeded", ...result.data } : { type: "complete-failed" },
     );
   }
 

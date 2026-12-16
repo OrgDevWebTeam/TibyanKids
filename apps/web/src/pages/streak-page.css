@@ -1,0 +1,625 @@
+/*
+ * The streak celebration (Figma "Child World Â· 6â€“8", section 10): Phone landscape first, then
+ * Tablet and Desktop. As in the frames' Motion timelines, the daily one: a spark lights the flame
+ * and its glow blooms (0â€“1s), the words (1.85s), the card (2.2s), the button (3.65s), the pet
+ * (3.9s). The gold one lights slower (0.3â€“1.7s), and its XP comes at 2.9s. The phone's frame is
+ * 544px high, so a shorter screen scrolls.
+ */
+.cw-streak {
+  --cw-streak-stage: 128px;
+  --cw-streak-stage-h: var(--cw-streak-stage);
+  --cw-streak-flame: 102px;
+  --cw-streak-top: 56px;
+  --cw-streak-gap: 16px;
+  --cw-streak-width: 370px;
+  --cw-streak-spark: 8px;
+  --mp-cel-pet: 84px;
+  --mp-cel-pet-x: 33px;
+  --mp-cel-pet-bottom: 18px;
+
+  position: relative;
+  min-height: max(100dvh, 544px);
+  padding: var(--cw-streak-top) 16px 24px;
+  overflow: hidden;
+}
+
+.cw-streak.is-milestone {
+  --cw-streak-stage: 132px;
+  --cw-streak-stage-h: 124px;
+  --cw-streak-flame: 112px;
+  --cw-streak-top: 29px;
+
+  min-height: 100dvh;
+}
+
+.cw-streak-content {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--cw-streak-gap);
+  width: min(var(--cw-streak-width), 100%);
+  margin-inline: auto;
+}
+
+/* The flame in its glows. */
+.cw-streak-stage {
+  position: relative;
+  flex: none;
+  width: var(--cw-streak-stage);
+  height: var(--cw-streak-stage-h);
+}
+
+.cw-streak-stage > * {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  translate: -50% -50%;
+}
+
+.cw-streak-flame {
+  width: var(--cw-streak-flame);
+  height: var(--cw-streak-flame);
+  transform-origin: 50% 90%;
+  animation: cw-streak-light 250ms ease-out 150ms both;
+}
+
+.cw-streak-glow {
+  --cw-streak-rest: 0.2;
+  --cw-streak-peak: 0.45;
+
+  width: 128px;
+  height: 128px;
+  border-radius: 9999px;
+  background: #9b6bff;
+  filter: blur(23.5px);
+  opacity: var(--cw-streak-rest);
+  animation: cw-streak-bloom 800ms ease-out 200ms both;
+}
+
+.cw-streak-glow.is-middle {
+  --cw-streak-rest: 0.4;
+  --cw-streak-peak: 0.7;
+
+  width: 102px;
+  height: 102px;
+  filter: blur(40px);
+}
+
+.cw-streak-spark {
+  top: 66%;
+  width: var(--cw-streak-spark);
+  height: var(--cw-streak-spark);
+  border-radius: 9999px;
+  background: #fffaef;
+  filter: blur(1px);
+  opacity: 0;
+  animation: cw-streak-spark 400ms ease-in-out;
+}
+
+/* The gold flame's three glows. */
+.is-milestone .cw-streak-glow {
+  top: 51.8%;
+  background: #fd9;
+  animation: cw-streak-gold-bloom 900ms ease-out 800ms both;
+}
+
+.is-milestone .cw-streak-glow.is-outer {
+  --cw-streak-rest: 0.12;
+
+  width: 88px;
+  height: 104px;
+  filter: blur(22.8px);
+}
+
+.is-milestone .cw-streak-glow.is-middle {
+  --cw-streak-rest: 0.18;
+
+  width: 70px;
+  height: 87px;
+  filter: blur(15.2px);
+}
+
+.is-milestone .cw-streak-glow.is-inner {
+  --cw-streak-rest: 0.26;
+
+  width: 44px;
+  height: 56px;
+  filter: blur(10.1px);
+}
+
+.is-milestone .cw-streak-flame {
+  animation: cw-streak-grow 900ms cubic-bezier(0.34, 1.3, 0.64, 1) 800ms both;
+}
+
+.is-milestone .cw-streak-spark {
+  top: 75.5%;
+  animation: cw-streak-spark 600ms ease-in-out 300ms;
+}
+
+@keyframes cw-streak-spark {
+  40%,
+  60% {
+    opacity: 1;
+  }
+}
+
+@keyframes cw-streak-light {
+  from {
+    opacity: 0;
+    scale: 0.85;
+  }
+}
+
+@keyframes cw-streak-grow {
+  from {
+    opacity: 0;
+    scale: 0.1;
+  }
+
+  25% {
+    opacity: 1;
+  }
+}
+
+@keyframes cw-streak-bloom {
+  from {
+    opacity: 0;
+    scale: 0.8;
+  }
+
+  35% {
+    opacity: var(--cw-streak-peak);
+    scale: 1.12;
+  }
+}
+
+@keyframes cw-streak-gold-bloom {
+  from {
+    opacity: 0;
+    scale: 0.5;
+  }
+}
+
+@keyframes cw-streak-in {
+  from {
+    opacity: 0;
+  }
+}
+
+/* The words. */
+.cw-streak-copy {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+  text-align: center;
+}
+
+.is-milestone .cw-streak-copy {
+  gap: 6px;
+}
+
+.cw-streak-title {
+  color: #f3f0ff;
+  font-size: 1.5rem;
+  font-weight: 700;
+  line-height: 2rem;
+  animation: cw-streak-in 350ms ease-out 1850ms both;
+}
+
+.is-milestone .cw-streak-title {
+  animation-delay: 2050ms;
+  animation-duration: 200ms;
+}
+
+.cw-streak-subtitle {
+  color: #f3f0ff;
+  font-size: 1rem;
+  font-weight: 500;
+  line-height: 1.5rem;
+  opacity: 0.9;
+  animation: cw-streak-in 250ms ease-out 2000ms both;
+}
+
+.cw-streak-kicker {
+  color: #a99bdb;
+  font-size: 0.9375rem;
+  font-weight: 700;
+  line-height: 1.375rem;
+  animation: cw-streak-in 250ms ease-out 1900ms both;
+}
+
+.cw-streak-title:lang(ar) {
+  line-height: 1.5;
+}
+
+/* CW/This week, Compact. */
+.cw-streak-week {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  width: 100%;
+  padding: 12px;
+  border: 1px solid rgb(255 255 255 / 0.16);
+  border-radius: 20px;
+  background: rgb(255 255 255 / 0.03);
+  backdrop-filter: blur(12px);
+  color: #f3f0ff;
+  animation: cw-streak-in 300ms ease-out 2200ms both;
+}
+
+.cw-streak-week-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  min-height: 32px;
+  font-size: 0.9375rem;
+  font-weight: 700;
+  line-height: 1.25rem;
+}
+
+/* The card's XP is smaller than the reveal's, and comes with the card. */
+.cw-streak-week .cw-reveal-xp {
+  gap: 4px;
+  min-width: 72px;
+  height: 32px;
+  padding: 0 12px 0 8px;
+  font-size: 0.9375rem;
+  animation: none;
+}
+
+.cw-streak.is-milestone .cw-reveal-xp {
+  min-width: 83px;
+  height: 44px;
+  padding: 0 12px;
+  animation-duration: 200ms;
+  animation-delay: 2850ms;
+}
+
+.cw-streak-days {
+  display: flex;
+  justify-content: space-between;
+  gap: 4px;
+}
+
+.cw-streak-days li {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+}
+
+.cw-streak-dot {
+  display: grid;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+  border-radius: 9999px;
+  background: rgb(255 255 255 / 0.06);
+}
+
+.cw-streak-dot.is-done {
+  background: #7c5cff;
+}
+
+.cw-streak-dot.is-next {
+  background: none;
+}
+
+/* "Day 5 (today Â· pops as it lights)". */
+.cw-streak-dot.is-done.is-today {
+  animation: cw-streak-pop 450ms ease-out 2700ms both;
+}
+
+@keyframes cw-streak-pop {
+  50% {
+    scale: 1.2;
+  }
+}
+
+.cw-streak-dot-flame {
+  width: 20px;
+  height: 20px;
+}
+
+.cw-streak-ring {
+  width: 100%;
+  height: 100%;
+  fill: none;
+  stroke: #7c5cff;
+  stroke-width: 3;
+  stroke-dasharray: 4 4;
+}
+
+.cw-streak-day {
+  color: #a99bdb;
+  font-size: 0.75rem;
+  font-weight: 800;
+  line-height: 0.875rem;
+}
+
+.cw-streak-day.is-wide {
+  display: none;
+}
+
+.cw-streak-best {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 0.8125rem;
+  font-weight: 700;
+  line-height: 1.125rem;
+}
+
+.cw-streak-best-flame {
+  width: 16px;
+  height: 16px;
+}
+
+/* The button cannot be pressed before it shows. */
+.cw-streak-action {
+  width: 220px;
+  height: 56px;
+  animation: cw-reveal-show 350ms ease-out 3650ms both;
+}
+
+/* The cheer sits over the pet, its tail near the end edge. */
+.cw-streak .mp-cel-bubble {
+  inset-inline-start: -21px;
+  transform-origin: 80% 100%;
+}
+
+.cw-streak .mp-cel-bubble .mp-bubble-tail {
+  inset-inline: auto 18px;
+}
+
+@media (min-width: 768px) and (min-height: 501px) {
+  .cw-streak {
+    --cw-streak-stage: 160px;
+    --cw-streak-flame: 133.33px;
+    --cw-streak-top: 95px;
+    --cw-streak-gap: 20px;
+    --cw-streak-width: 480px;
+    --cw-streak-spark: 9.6px;
+    --mp-cel-pet: 136px;
+    --mp-cel-pet-x: 54px;
+    --mp-cel-pet-bottom: 29px;
+
+    min-height: max(100dvh, 700px);
+  }
+
+  .cw-streak.is-milestone {
+    --cw-streak-stage: 240px;
+    --cw-streak-stage-h: 240px;
+    --cw-streak-flame: 204px;
+    --cw-streak-top: 133px;
+    --cw-streak-gap: 24px;
+    --cw-streak-spark: 14.4px;
+  }
+
+  .cw-streak-glow {
+    width: 200px;
+    height: 200px;
+    filter: blur(19.2px);
+  }
+
+  .cw-streak-glow.is-middle {
+    width: 160px;
+    height: 160px;
+    filter: blur(32px);
+  }
+
+  .is-milestone .cw-streak-glow.is-outer {
+    width: 160px;
+    height: 192px;
+    filter: blur(28.8px);
+  }
+
+  .is-milestone .cw-streak-glow.is-middle {
+    width: 128px;
+    height: 160px;
+    filter: blur(19.2px);
+  }
+
+  .is-milestone .cw-streak-glow.is-inner {
+    width: 80px;
+    height: 102.4px;
+    filter: blur(12.8px);
+  }
+
+  .cw-streak-title {
+    font-size: 3.5rem;
+    font-weight: 800;
+    line-height: 4rem;
+  }
+
+  .is-milestone .cw-streak-title {
+    font-size: 2.5rem;
+    line-height: 3rem;
+  }
+
+  .cw-streak-title:lang(ar) {
+    line-height: 1.5;
+  }
+
+  .cw-streak-subtitle {
+    font-size: 1.125rem;
+    line-height: 1.75rem;
+  }
+
+  .cw-streak-kicker {
+    font-size: 1.125rem;
+    line-height: 1.5rem;
+  }
+
+  .cw-streak-week {
+    gap: 16px;
+    padding: 20px;
+    border-radius: 28px;
+  }
+
+  .cw-streak-week-head {
+    min-height: 44px;
+    font-size: 1.125rem;
+    line-height: 1.5rem;
+  }
+
+  .cw-streak-week .cw-reveal-xp {
+    gap: 6px;
+    min-width: 90px;
+    height: 44px;
+    padding: 0 16px 0 12px;
+    font-size: 1.125rem;
+  }
+
+  .cw-streak.is-milestone .cw-reveal-xp {
+    min-width: 112px;
+    height: 56px;
+    padding: 0 20px 0 18px;
+  }
+
+  .cw-streak-days li {
+    gap: 4px;
+  }
+
+  .cw-streak-dot {
+    width: 44px;
+    height: 44px;
+  }
+
+  .cw-streak-dot-flame {
+    width: 24px;
+    height: 24px;
+  }
+
+  .cw-streak-day {
+    font-size: 0.8125rem;
+    font-weight: 700;
+    line-height: 1.125rem;
+  }
+
+  .cw-streak-day.is-wide {
+    display: block;
+  }
+
+  .cw-streak-day.is-compact {
+    display: none;
+  }
+
+  .cw-streak-best {
+    font-size: 1rem;
+    line-height: 1.375rem;
+  }
+
+  .cw-streak-best-flame {
+    width: 20px;
+    height: 20px;
+  }
+
+  .cw-streak-action {
+    width: 300px;
+  }
+
+  /* Centred over the pet. */
+  .cw-streak .mp-cel-bubble {
+    inset-inline: -60px;
+    width: fit-content;
+    margin-inline: auto;
+  }
+
+  .cw-streak .mp-cel-bubble .mp-bubble-tail {
+    inset-inline: auto 18px;
+  }
+}
+
+@media (min-width: 1280px) and (min-height: 501px) {
+  .cw-streak {
+    --cw-streak-stage: 300px;
+    --cw-streak-flame: 200px;
+    --cw-streak-top: clamp(24px, 17.3dvh, 177px);
+    --cw-streak-gap: 24px;
+    --cw-streak-width: 542px;
+    --cw-streak-spark: 18px;
+    --mp-cel-pet: 180px;
+    --mp-cel-pet-x: 71px;
+    --mp-cel-pet-bottom: 38px;
+  }
+
+  .cw-streak.is-milestone {
+    --cw-streak-stage: 300px;
+    --cw-streak-stage-h: 300px;
+    --cw-streak-flame: 255px;
+    --cw-streak-top: clamp(24px, 22dvh, 225px);
+    --cw-streak-gap: 28px;
+    --cw-streak-spark: 18px;
+  }
+
+  .cw-streak-glow {
+    width: 375px;
+    height: 375px;
+    filter: blur(36px);
+  }
+
+  .cw-streak-glow.is-middle {
+    width: 300px;
+    height: 300px;
+    filter: blur(60px);
+  }
+
+  .is-milestone .cw-streak-glow.is-outer {
+    width: 200px;
+    height: 240px;
+    filter: blur(36px);
+  }
+
+  .is-milestone .cw-streak-glow.is-middle {
+    width: 160px;
+    height: 200px;
+    filter: blur(24px);
+  }
+
+  .is-milestone .cw-streak-glow.is-inner {
+    width: 100px;
+    height: 128px;
+    filter: blur(16px);
+  }
+}
+
+/* A laptop is shorter than the desktop's 1024px frame: the tablet's flame, so the button shows
+   without scrolling. */
+@media (min-width: 1280px) and (min-height: 501px) and (max-height: 940px) {
+  .cw-streak.is-daily {
+    --cw-streak-stage: 160px;
+    --cw-streak-flame: 133.33px;
+    --cw-streak-gap: 20px;
+    --cw-streak-spark: 9.6px;
+    --cw-streak-top: max(24px, calc((100dvh - 640px) / 2));
+
+    min-height: 100dvh;
+  }
+
+  .cw-streak.is-milestone {
+    --cw-streak-top: max(24px, calc((100dvh - 600px) / 2));
+  }
+
+  .is-daily .cw-streak-glow {
+    width: 200px;
+    height: 200px;
+    filter: blur(19.2px);
+  }
+
+  .is-daily .cw-streak-glow.is-middle {
+    width: 160px;
+    height: 160px;
+    filter: blur(32px);
+  }
+}
+
+/* Reduced motion: everything is in place at once. */
+@media (prefers-reduced-motion: reduce) {
+  .cw-streak .cw-streak-content * {
+    animation: none;
+  }
+}

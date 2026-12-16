@@ -9,6 +9,9 @@ const lineSchema = new mongoose.Schema(
   { _id: false },
 );
 
+const reinforcementSchema = lineSchema.clone();
+reinforcementSchema.add({ detail: { type: lineSchema, default: null } });
+
 const subjectPercentageSchema = new mongoose.Schema(
   {
     domain: {
@@ -120,7 +123,7 @@ const weeklyInsightSchema = new mongoose.Schema(
     },
 
     reinforcement: {
-      type: [lineSchema],
+      type: [reinforcementSchema],
       default: [],
     },
 

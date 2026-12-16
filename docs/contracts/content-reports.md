@@ -1,4 +1,4 @@
-# Content reports contract (v1.0)
+# Parent and content reports contract (v1.1 proposal)
 
 - Owners: Mousa (the API), Osama (the screens, FE-08), Ola (the design).
 - Status: proposed on 2026-12-12, for Qussai to agree.
@@ -7,15 +7,73 @@
 A parent or a teacher reports a lesson, story or task that is wrong or not suitable (SEC-013). The
 content team reads the reports and closes them.
 
-## Routes
+## General parent reports
+
+`POST /api/v1/reports` requires a signed-in parent with an active family. A child login and
+staff accounts cannot submit through this route. No content ID is needed, even for type
+`content`.
+
+```json
+{
+  "type": "technical",
+  "subject": "Lesson playback",
+  "description": "The lesson does not start."
+}
+```
+
+| Field         | Rules after trimming                                                                    |
+| ------------- | --------------------------------------------------------------------------------------- |
+| `type`        | Required. Exactly `technical`, `content` or `other`                                     |
+| `problem`     | Up to 100 characters. Required and nonblank for `other`, omitted from storage otherwise |
+| `subject`     | Required, 1–120 characters                                                              |
+| `description` | Required, 1–500 characters                                                              |
+
+Invalid fields and unknown keys return 400. Missing authentication returns 401 and unauthorized
+access returns 403. A successful submission returns HTTP 201.
+
+```json
+{
+  "report": {
+    "id": "665f1c2ab7e4d20012a3b4c5",
+    "reference": "R-0219",
+    "status": "open"
+  }
+}
+```
+
+References use an atomic counter and a unique index. The number has at least four digits
+and may have gaps. A parent can have several open general reports.
+
+### Review and resolution
+
+The same team uses `GET /api/v1/content/reports` and `PATCH /api/v1/content/reports/:reportId`
+for both kinds. The default queue includes both. Filtering by `contentId` returns only reports
+on that item. General rows carry `reference`, `type`, `subject`, `description` and, for `other`,
+`problem` in place of content fields, reason and details. The common fields are `id`,
+`reporterRole`, `status`, `createdAt`, `decidedAt` and `decisionNote`. The review team reads
+the submitted text. Account details and family identifiers are excluded. The submission
+audit records the role and report ID only. The decision audit records the reviewer and outcome.
+
+A manual decision of `fixed` or `dismissed` closes a general report. In the same transaction the
+parent receives one bilingual `report_resolved` inbox notification via `GET /api/v1/notifications`.
+Its title identifies the reference and outcome without including report text or the team's note.
+A repeated decision returns 409. There is no automatic closure or promised response time.
+
+The family export includes the parent's reports in `contentReports`. Family deletion removes
+the private family link and submitted text. The anonymized row remains reviewable, with no
+notification recipient.
+
+## Content-specific submissions and shared review routes
 
 All under `/api/v1`.
 
-| Route                              | Who                               | Body or query                      | Answer                            |
-| ---------------------------------- | --------------------------------- | ---------------------------------- | --------------------------------- |
-| `POST /content/:id/reports`        | parent, teacher, the content team | `{ reason, details? }`             | 201 `{ report }`                  |
-| `GET /content/reports`             | the content team                  | `status?`, `contentId?`, `before?` | `{ reports, next }`, 20 at a time |
-| `PATCH /content/reports/:reportId` | the content team                  | `{ status, note? }`                | `{ report }`                      |
+| Route                              | Who                                                       | Body or query                      | Answer                            |
+| ---------------------------------- | --------------------------------------------------------- | ---------------------------------- | --------------------------------- |
+| `POST /content/:id/reports`        | parent, teacher, the content team or child (stories only) | `{ reason, details? }`             | 201 `{ report }`                  |
+| `GET /content/reports`             | the content team                                          | `status?`, `contentId?`, `before?` | `{ reports, next }`, 20 at a time |
+| `PATCH /content/reports/:reportId` | the content team                                          | `{ status, note? }`                | `{ report }`                      |
+
+A QR child may report a published story matching their age band with active consent. The server resolves the child from the login. The owning account remains private and shares the existing one-open-report limit for that content. Reviewers see the role `child` and the submitted report text.
 
 The content team is `content_admin`, `reviewer` and `platform_admin`.
 

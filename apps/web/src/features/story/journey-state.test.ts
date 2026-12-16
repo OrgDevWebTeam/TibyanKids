@@ -54,8 +54,8 @@ describe("journeyReducer", () => {
     const saving = journeyReducer(atActivity, { type: "complete-started" });
     expect(saving.completing).toBe(true);
 
-    const done = journeyReducer(saving, { type: "complete-succeeded", mission: MISSION });
-    expect(done).toMatchObject({ screen: "mission", mission: MISSION, completing: false });
+    const done = journeyReducer(saving, { type: "complete-succeeded", mission: MISSION, xp: 15 });
+    expect(done).toMatchObject({ screen: "mission", mission: MISSION, xp: 15, completing: false });
   });
 
   it("stays on the activity when recording fails, ready to try again", () => {

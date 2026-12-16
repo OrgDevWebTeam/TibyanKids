@@ -303,6 +303,14 @@ export const LockIcon = ({ className }: IconProps) => (
   </Icon>
 );
 
+// Lucide "lock-open": the parent gate once the password is right.
+export const UnlockIcon = ({ className }: IconProps) => (
+  <Icon className={className}>
+    <rect width="18" height="11" x="3" y="11" rx="2" ry="2" />
+    <path d="M7 11V7a5 5 0 0 1 9.9-1" />
+  </Icon>
+);
+
 // Lucide "mic": the Quran session's record button, and Quran reviews in the teacher's pages.
 export const MicIcon = ({ className }: IconProps) => (
   <Icon className={className}>

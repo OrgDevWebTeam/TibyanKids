@@ -2,7 +2,7 @@
 // done, and what the teacher still has to hear or already said. Worked out each time from the saved
 // attempts, so a teacher's decision shows at once. Pure functions: the controller reads the database.
 import { AYAT } from "./referenceAyat.js";
-import { afterAttempt, ayatInSurah } from "./sessionRules.js";
+import { afterAttempt, ayatInSurah, isTimeUp, triesLeft } from "./sessionRules.js";
 import { decisionOf } from "../learner/learnerProfile.js";
 
 // The surahs of the prototype, in the order the child learns them
@@ -66,6 +66,8 @@ export function waitingView(waitingNotes, attempts) {
         // The AI service was down or failed, or it listened and was not sure
         reason: attempt?.aiFailure ? "not_checked" : "ai_unsure",
         status: "waiting",
+        about: null,
+        hasRecording: false,
       };
     })
     .sort((a, b) => b.recordedAt - a.recordedAt)
@@ -106,12 +108,47 @@ export function reviewsView(reviews, teachers) {
       // null when the account no longer exists. The review stays.
       teacher: teacher ? { id: teacher._id, name: teacher.name ?? null } : null,
       reviewedAt: note.decidedAt,
+      voice: null,
     };
   });
 }
 
+/** Only saved attempts still eligible for practice. Unclear audio uses a try but has no attempt ID. */
+function practiceView(session, attempts, now) {
+  if (session?.status !== "active" || !session.deadlineAt || isTimeUp(session, now)) return [];
+  const remaining = triesLeft(session);
+  if (!remaining) return [];
+
+  const ids = new Set(
+    (session.tries ?? [])
+      .filter((t) => t.ayah === session.currentAyah && t.decision === "error")
+      .map((t) => String(t.attemptId)),
+  );
+  return attempts
+    .filter(
+      (attempt) =>
+        ids.has(String(attempt._id)) &&
+        attempt.surah === session.surah &&
+        attempt.ayah === session.currentAyah &&
+        !attempt.teacherDecision &&
+        !attempt.aiFailure &&
+        attempt.result.decision === "error",
+    )
+    .sort((a, b) => b.createdAt - a.createdAt)
+    .map((attempt) => ({
+      attemptId: attempt._id,
+      ayah: attempt.ayah,
+      recordedAt: attempt.createdAt,
+      triesLeft: remaining,
+      hasRecording: false,
+    }));
+}
+
 /** The whole answer. `attempts` without the ones a teacher could not judge (poor_audio). */
-export function progressView({ attempts, session, waitingNotes, reviews, teachers }) {
+export function progressView(
+  { attempts, session, waitingNotes, reviews, teachers },
+  now = new Date(),
+) {
   const surahs = surahsView(attempts, waitingNotes);
   const latest = attempts.reduce(
     (last, attempt) => (!last || attempt.createdAt > last.createdAt ? attempt : last),
@@ -134,6 +171,7 @@ export function progressView({ attempts, session, waitingNotes, reviews, teacher
     surahsMemorized: surahs.filter((item) => item.status === "memorized").length,
     waitingForTeacher: waitingNotes.length,
     waiting: waitingView(waitingNotes, attempts),
+    practice: practiceView(session, attempts, now),
     surahs,
     reviews: reviewsView(reviews, teachers),
   };

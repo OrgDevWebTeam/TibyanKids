@@ -883,6 +883,12 @@
  * "Celebration · Manners coral · reveal motion": no cockpit. The planet with its words grows in
  * and floats, over "Lesson complete!" and its two actions; the pet cheers at the bottom start.
  */
+/*
+ * The celebration plays the level screen's reveal (level-reveal.css) around the planet's art, in
+ * the planet's colour. As in the frames' Motion timeline: the trails meet on the planet
+ * (0.4–3.3s), the flash and the glow (2.9–3.5s), the planet grows in (3.1s), the pet rises (3.9s),
+ * the XP counts up (4.0s), then the title (4.3s) and the buttons (4.8s).
+ */
 .mp-celebration {
   --mp-cel-gap: 24px;
   --mp-cel-copy-gap: 12px;
@@ -901,6 +907,50 @@
   overflow: hidden;
 }
 
+/*
+ * The reveal in the planet's own colour (sections 13 and 12): coral trails and glow for Manners,
+ * violet for Quran, the dots with a white and a gold halo. The trails meet above the planet's
+ * middle (--mp-cel-centre), and the XP sits over its words (--mp-cel-xp, the room under it).
+ */
+.mp-celebration.is-manners,
+.mp-celebration.is-quran {
+  --cw-reveal-halo: var(--cw-reveal-light);
+  --cw-reveal-dot-near: #fff;
+  --cw-reveal-dot-far: #ffc53d;
+  --mp-cel-glow: 190px;
+  --mp-cel-glow-blur: 26.5px;
+  --mp-cel-flash: 67px;
+  --mp-cel-copy-gap: 4px;
+  --mp-cel-actions-gap: 4px;
+  --ring: 64px;
+}
+
+.mp-celebration.is-manners {
+  --cw-reveal-light: #ff7a59;
+  --mp-cel-gap: 0px;
+  --mp-cel-centre: 24%;
+  --mp-cel-xp: 68px;
+}
+
+.mp-celebration.is-manners .mp-cel-planet {
+  height: 80px;
+}
+
+:is(.is-manners, .is-quran) .mp-cel-glow {
+  background: var(--cw-reveal-light);
+  filter: blur(var(--mp-cel-glow-blur));
+  opacity: 0.45;
+}
+
+:is(.is-manners, .is-quran) .cw-reveal-xp {
+  margin-bottom: var(--mp-cel-xp);
+}
+
+/* The planet keeps its own place in the art's box. */
+.mp-celebration.is-manners .mp-cel-origin {
+  top: 54%;
+}
+
 .mp-cel-group {
   display: flex;
   flex-direction: column;
@@ -915,14 +965,68 @@
   position: relative;
   width: 187px;
   height: 118px;
-  animation: mp-reveal 700ms cubic-bezier(0.34, 1.56, 0.64, 1) both;
 }
 
 .mp-cel-origin {
   position: absolute;
-  top: 54%;
+  top: var(--mp-cel-centre);
   left: 50%;
-  animation: mp-float 3.2s ease-in-out 700ms infinite;
+  animation:
+    mp-reveal 550ms cubic-bezier(0.34, 1.56, 0.64, 1) 3100ms both,
+    mp-float 3.2s ease-in-out 3650ms infinite;
+}
+
+.mp-cel-trails,
+.mp-cel-glow,
+.mp-cel-flash,
+.mp-cel-sparkle {
+  top: var(--mp-cel-centre);
+}
+
+/* The whole screen, with the trails' meeting point on the planet. */
+.mp-cel-trails {
+  left: 50%;
+  width: max(100vw, 140.625dvh);
+  max-width: none;
+  aspect-ratio: 1440 / 1024;
+  translate: -50% -51.5625%;
+}
+
+.mp-cel-glow {
+  position: absolute;
+  left: 50%;
+  width: var(--mp-cel-glow);
+  height: var(--mp-cel-glow);
+  border-radius: 9999px;
+  background: radial-gradient(closest-side, #ffc53d, transparent);
+  opacity: 0.6;
+  translate: -50% -50%;
+  animation: tibyan-fade-in 500ms ease-out 3000ms both;
+}
+
+.mp-cel-flash {
+  position: absolute;
+  inset-inline: 0;
+  width: var(--mp-cel-flash);
+  height: var(--mp-cel-flash);
+  margin-inline: auto;
+  border-radius: 9999px;
+  background: #fff;
+  filter: blur(14px);
+}
+
+@keyframes mp-rise-in {
+  from {
+    opacity: 0;
+    translate: 0 8px;
+  }
+}
+
+@keyframes mp-cel-pet-in {
+  from {
+    opacity: 0;
+    translate: 0 120px;
+  }
 }
 
 @keyframes mp-reveal {
@@ -944,7 +1048,6 @@
   align-items: center;
   gap: var(--mp-cel-copy-gap);
   width: 224px;
-  animation: tibyan-fade-in 400ms ease-out 300ms both;
 }
 
 .mp-cel-title {
@@ -954,13 +1057,16 @@
   line-height: 2.25rem;
   text-align: center;
   white-space: nowrap;
+  animation: mp-rise-in 400ms ease-out 4300ms both;
 }
 
+/* The buttons cannot be pressed before they show. */
 .mp-cel-actions {
   display: flex;
   flex-direction: column;
-  gap: 12px;
+  gap: var(--mp-cel-actions-gap, 12px);
   width: 100%;
+  animation: cw-reveal-show 600ms ease-out 4800ms both;
 }
 
 .mp-cel-pet {
@@ -969,7 +1075,7 @@
   inset-inline-start: var(--mp-cel-pet-x);
   width: var(--mp-cel-pet);
   height: var(--mp-cel-pet);
-  animation: mp-rise 600ms ease-out both;
+  animation: mp-cel-pet-in 400ms ease-out 3900ms both;
 }
 
 .mp-cel-pet img {
@@ -987,7 +1093,7 @@
   line-height: 1.5rem;
   white-space: nowrap;
   transform-origin: 25% 100%;
-  animation-delay: 700ms;
+  animation-delay: 4300ms;
 }
 
 .mp-cel-bubble .mp-bubble-tail {
@@ -1004,6 +1110,27 @@
     --mp-cel-pet: 136px;
     --mp-cel-pet-x: 54px;
     --mp-cel-pet-bottom: 29px;
+  }
+
+  .mp-celebration.is-manners,
+  .mp-celebration.is-quran {
+    --mp-cel-glow: 272px;
+    --mp-cel-glow-blur: 38px;
+    --mp-cel-flash: 96px;
+    --mp-cel-copy-gap: 16px;
+    --mp-cel-actions-gap: 12px;
+    --ring: 90px;
+  }
+
+  .mp-celebration.is-manners {
+    --mp-cel-gap: 25px;
+    --mp-cel-bottom: 81px;
+    --mp-cel-centre: 35%;
+    --mp-cel-xp: -6px;
+  }
+
+  .mp-celebration.is-manners .mp-cel-planet {
+    height: 162px;
   }
 
   .mp-cel-planet {
@@ -1050,6 +1177,26 @@
     --mp-cel-pet-bottom: 38px;
   }
 
+  .mp-celebration.is-manners,
+  .mp-celebration.is-quran {
+    --mp-cel-glow: 340px;
+    --mp-cel-glow-blur: 47.5px;
+    --mp-cel-flash: 120px;
+    --mp-cel-copy-gap: 24px;
+    --ring: 120px;
+  }
+
+  .mp-celebration.is-manners {
+    --mp-cel-gap: 22px;
+    --mp-cel-bottom: 179px;
+    --mp-cel-centre: 36%;
+    --mp-cel-xp: -9px;
+  }
+
+  .mp-celebration.is-manners .mp-cel-planet {
+    height: 218px;
+  }
+
   .mp-cel-planet {
     --cw-art-scale: 0.75;
 
@@ -1071,9 +1218,10 @@
   .mp-step,
   .mp-resume,
   .mp-streak,
-  .mp-cel-planet,
   .mp-cel-origin,
-  .mp-cel-copy,
+  .mp-cel-glow,
+  .mp-cel-title,
+  .mp-cel-actions,
   .mp-cel-pet {
     transition: none;
     animation: none;

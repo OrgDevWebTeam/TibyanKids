@@ -25,6 +25,11 @@ const schema = z
     // Email with Resend (BE-20): the API key, a secret, and the address emails are sent from
     RESEND_API_KEY: z.string().startsWith("re_", "must start with re_").optional(),
     MAIL_FROM: z.email("must be an email address").optional(),
+    // Our client id at Google, for "Continue with Google". Public. Unset: Google sign-in is off.
+    GOOGLE_CLIENT_ID: z
+      .string()
+      .endsWith(".apps.googleusercontent.com", "must end with .apps.googleusercontent.com")
+      .optional(),
     // The internal AI service (services/ai). Never exposed to browsers.
     AI_SERVICE_URL: z.string().url().default("http://127.0.0.1:8000"),
     // After this the ayah is marked uncertain and the session goes on (NFR-PERF: 20 s at most)
@@ -161,6 +166,7 @@ const config = Object.freeze({
   clientOrigin: env.CLIENT_ORIGIN,
   resendApiKey: env.RESEND_API_KEY,
   mailFrom: env.MAIL_FROM,
+  googleClientId: env.GOOGLE_CLIENT_ID,
   aiServiceUrl: env.AI_SERVICE_URL,
   aiTimeoutMs: env.AI_TIMEOUT_MS,
   voiceServiceUrl: env.VOICE_SERVICE_URL,

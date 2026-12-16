@@ -1,7 +1,7 @@
 // What a child's own login may call. Nothing else works with it: a route that is not on this list is
 // refused in authenticate, so a new route stays closed to children until it is added here.
 // The parent's side is left out on purpose: PIN, consent, observations, booking, messages,
-// notifications, reports, settings and every deletion.
+// notifications, general reports, settings and every deletion.
 
 const ID = "[0-9a-f]{24}";
 const CODE = "[A-Za-z0-9_-]{1,60}";
@@ -12,6 +12,12 @@ const OWN = [
   ["GET", "/photo"],
   ["GET", "/name-clip"],
   ["GET", "/today"],
+  ["PUT", "/pet"],
+  ["GET", "/planet-progress"],
+  ["GET", "/quran-progress"],
+  ["GET", "/faith/lesson"],
+  ["POST", `/faith/questions/${CODE}/answer`],
+  ["POST", `/tasks/${ID}/done`],
   ["GET", "/growth"],
   ["GET", "/rewards"],
   ["GET", "/profile"],
@@ -63,6 +69,8 @@ export function childMayCall({ method, url }, childId) {
     const part = path.slice(own.length);
     return OWN.some((route) => route.method === method && route.path.test(part));
   }
+  if (method === "POST" && !rest.length && new RegExp(`^/content/${ID}/reports$`).test(path))
+    return true;
   if (method !== "GET") return false;
   if (SHARED.some((pattern) => pattern.test(path))) return true;
 

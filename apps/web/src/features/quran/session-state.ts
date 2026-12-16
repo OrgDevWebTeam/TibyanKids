@@ -51,6 +51,8 @@ export type SessionState = {
   failed: boolean;
   /** The reference recitation plays: each ayah opens on "First, listen to the ayah". */
   listenFirst: boolean;
+  /** The XP the completed session gave, for the celebration. */
+  xp: number;
 };
 
 export type SessionAction =
@@ -67,6 +69,7 @@ export type SessionAction =
       decision: AiDecision;
       findings: AiFinding[];
       session: QuranSession;
+      xp?: number;
     }
   | { type: "failed" }
   | { type: "next" }
@@ -85,6 +88,7 @@ export function startSession(
     findings: [],
     failed: false,
     listenFirst,
+    xp: 0,
   };
 }
 
@@ -149,6 +153,7 @@ export function sessionReducer(state: SessionState, action: SessionAction): Sess
         ...state,
         screen,
         session: action.session,
+        xp: action.xp ?? 0,
         // Only "incorrect" marks the words to practise.
         findings: screen === "incorrect" ? action.findings : [],
       };

@@ -28,6 +28,8 @@ export type FamilyAccount = {
   joinedAt: string;
   /** ISO time; null when the password is the one chosen at sign-up. */
   passwordChangedAt: string | null;
+  /** Set when a Google account signs in to this one too. */
+  googleLinked?: true;
   notifications: Notifications;
 };
 
@@ -87,15 +89,18 @@ export async function changePassword(
   });
 }
 
+/** How the parent confirms that it is them: their password, or a new token from Google's button. */
+export type DeleteProof = { password: string } | { credential: string };
+
 /** DELETE /families/me (BE-13): the account, the family and the children's data, for good. */
 export async function deleteFamilyAccount(
   token: string,
-  password: string,
+  proof: DeleteProof,
 ): Promise<ApiResult<void>> {
   const result = await apiRequest<unknown>("/api/v1/families/me", {
     method: "DELETE",
     token,
-    body: { password },
+    body: proof,
   });
   return result.ok ? { ok: true, data: undefined } : result;
 }
@@ -122,6 +127,12 @@ export type PasswordProblem = "wrong" | "too-many" | "failed";
 export function passwordProblem(error: ApiError): PasswordProblem {
   if (error.status === 403) return "wrong";
   return error.status === 429 ? "too-many" : "failed";
+}
+
+/** Why the confirmation with Google was refused, or undefined for any other failure. */
+export function googleProofProblem(error: ApiError): "mismatch" | "expired" | undefined {
+  if (error.code === "google_mismatch") return "mismatch";
+  return error.code === "google_expired" ? "expired" : undefined;
 }
 
 export type AccountState =

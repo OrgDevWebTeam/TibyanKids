@@ -3,6 +3,7 @@ import authenticate from "../middlewares/authenticate.js";
 import authorize from "../middlewares/authorize.js";
 import loadFamily from "../middlewares/loadFamily.js";
 import validate from "../middlewares/validate.js";
+import confirmGoogle from "../middlewares/confirmGoogle.js";
 import { apiLimiter, loginLimiter } from "../middlewares/rateLimiter.js";
 import {
   deleteFamilySchema,
@@ -33,6 +34,6 @@ router.get("/me/export", exportFamilyData);
 
 // BE-13: delete the account, the family and all the children's data, for good.
 // loginLimiter counts wrong passwords, so the password cannot be guessed here either.
-router.delete("/me", loginLimiter, validate(deleteFamilySchema), deleteFamily);
+router.delete("/me", loginLimiter, validate(deleteFamilySchema), confirmGoogle, deleteFamily);
 
 export default router;

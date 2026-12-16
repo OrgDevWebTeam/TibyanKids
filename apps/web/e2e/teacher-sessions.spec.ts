@@ -149,3 +149,35 @@ test.describe("Teacher cancels a lesson", () => {
     await expect(page.getByRole("button", { name: /booked$/ })).toHaveCount(0);
   });
 });
+
+test("a notice about a session opens Reserved sessions", async ({ page }) => {
+  await mockTeacher(page);
+  await page.route("**/api/v1/notifications", (route) =>
+    route.fulfill({
+      json: {
+        status: "success",
+        unread: 1,
+        next: null,
+        notifications: [
+          {
+            id: "n1",
+            type: "lesson_booked",
+            title: {
+              en: "Layla: a parent booked a weekly lesson.",
+              ar: "Layla: حجز ولي الأمر درسًا.",
+            },
+            childId: LAYLA.id,
+            bookingId: SATURDAY.id,
+            read: false,
+            createdAt: "2026-12-03T14:00:00.000Z",
+          },
+        ],
+      },
+    }),
+  );
+  await openPage(page, "Availability");
+  await page.waitForURL(/\/teacher\/availability$/);
+  await page.getByRole("button", { name: /^Notifications, 1 unread/ }).click();
+  await page.getByRole("button", { name: /a parent booked a weekly lesson/ }).click();
+  await page.waitForURL(/\/teacher\/sessions$/);
+});

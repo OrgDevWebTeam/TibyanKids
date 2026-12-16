@@ -72,6 +72,8 @@ import { type ApiError } from "@/lib/api/client";
 import { getSession } from "@/lib/session/session-store";
 // The cockpit's styles (mp-*) come with the Manners planet.
 import { Celebration, LeaveDialog } from "./lesson/manners-planet";
+import { ChildLessonBubble, ChildLessonStatus } from "./child-lesson-bubble";
+import { useChildLesson } from "./use-child-lesson";
 import "./quran-planet.css";
 
 // C-area Quran session (FE-01, FE-15, BE-02): Figma "Child World · 6–8", section 12, "Quran
@@ -232,6 +234,7 @@ function Session({
   const sending = useRef(false);
   const version = voiceVersion(locale, gender);
   const [muted, setMuted] = useState(mutedChoice);
+  const reminder = useChildLesson();
   const { say, hush, speaking } = usePetVoice(
     version,
     muted,
@@ -282,7 +285,7 @@ function Session({
             type: "checked",
             decision: checked.data.decision,
             findings: checked.data.findings,
-            session: counted.data,
+            ...counted.data,
           });
         } else if (counted.error.kind === "conflict") {
           // The 10 minutes are over, or the session ended in another tab.
@@ -507,12 +510,16 @@ function Session({
   }
 
   if (state.screen === "ended") {
-    return <Celebration childId={childId} pet={pet} planet="quran" />;
+    return <Celebration childId={childId} pet={pet} planet="quran" xp={state.xp} />;
   }
 
   const warn = secondsLeft > 0 && secondsLeft <= 60;
   const recording = state.screen === "recording";
   const listening = playback === "playing" || playback === "loading";
+  // A lesson about to start takes the pet's bubble as "1 minute left" does, so never over what the
+  // checker said, and it waits for the recitation and the pet's voice to end.
+  const lessonSaid =
+    reminder?.speaking && REMINDED.includes(state.screen) && !listening && !speaking;
   const answered = CAN_GO_ON.includes(state.screen);
 
   return (
@@ -635,7 +642,9 @@ function Session({
         </div>
 
         <img className="mp-pet" src={PET_SHIP_ART[pet].quiet} alt="" width={256} height={256} />
-        <div role="status" className="qp-say">
+        <ChildLessonStatus reminder={reminder} />
+        {lessonSaid && <ChildLessonBubble reminder={reminder} className="cw-lesson-cockpit" />}
+        <div role="status" className={lessonSaid ? "qp-say invisible" : "qp-say"}>
           <PetMessage
             version={version}
             welcome={welcoming ? welcome : undefined}
@@ -897,7 +906,7 @@ function Waveform() {
   );
 }
 
-/** 1: the AI notice, word for word (SECURITY-GATES, manual check C), over a dark scrim. */
+/** 1: the AI notice, word for word, in the page's language, over a dark scrim. */
 function AiNotice({ onAccept }: { onAccept: () => void }) {
   const { dict, locale } = useI18n();
   const t = dict.quran;
@@ -905,17 +914,6 @@ function AiNotice({ onAccept }: { onAccept: () => void }) {
   const button = useRef<HTMLButtonElement>(null);
 
   useEffect(() => button.current?.focus(), []);
-
-  const arabic = (
-    <p lang="ar" dir="rtl" className="text-start leading-7 font-medium">
-      {AI_NOTICE.ar}
-    </p>
-  );
-  const english = (
-    <p lang="en" dir="ltr" className="text-start text-sm leading-[22px] font-medium text-[#a99bdb]">
-      {AI_NOTICE.en}
-    </p>
-  );
 
   return (
     <div className="fixed inset-0 z-10 grid place-items-center bg-[rgb(5_3_19/0.8)] p-4">
@@ -932,17 +930,7 @@ function AiNotice({ onAccept }: { onAccept: () => void }) {
           <InfoIcon className="size-6" />
           {t.noticeTitle}
         </h2>
-        {locale === "ar" ? (
-          <>
-            {arabic}
-            {english}
-          </>
-        ) : (
-          <>
-            {english}
-            {arabic}
-          </>
-        )}
+        <p className="text-start leading-7 font-medium">{AI_NOTICE[locale]}</p>
         <button
           ref={button}
           type="button"

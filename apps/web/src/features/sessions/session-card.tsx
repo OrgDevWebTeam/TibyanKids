@@ -73,7 +73,7 @@ type SessionCardProps = {
 };
 
 // Danger ghost: 40px tall, 12px at each side, the error text, its tint on hover; grey when off.
-const DANGER_GHOST =
+export const DANGER_GHOST =
   "inline-flex h-10 min-w-11 items-center justify-center rounded-button px-3 leading-5 font-bold text-danger hover:bg-danger-tint active:bg-danger-tint disabled:cursor-not-allowed disabled:text-action-disabled-text disabled:hover:bg-transparent focus-visible:outline-3 focus-visible:outline-offset-2 focus-visible:outline-focus";
 
 /**

@@ -2,8 +2,7 @@ import { Navigate, useLoaderData, useLocation, useNavigate } from "react-router"
 import { LoadFailed } from "@/components/load-failed";
 import { PageTitle } from "@/components/page-title";
 import { ChildPinScreen } from "./child-pin-screen";
-import { listChildren, type ChildProfile } from "@/features/children/children-api";
-import { childPage } from "@/features/dashboard/child-address";
+import { listChildDetails, type ChildDetails } from "@/features/children/children-api";
 import { useI18n } from "@/i18n/locale-data";
 import { type ApiResult } from "@/lib/api/client";
 import { clearActiveChild, getSession, setActiveChild } from "@/lib/session/session-store";
@@ -14,7 +13,7 @@ import { clearActiveChild, getSession, setActiveChild } from "@/lib/session/sess
 // typed or bookmarked) the parent's dashboard opens instead. There is no profile picker: tibyan v2
 // has none.
 
-type ChildPinData = { children: ApiResult<ChildProfile[]> } | null;
+type ChildPinData = { children: ApiResult<ChildDetails[]> } | null;
 
 /** The history state that opens a child's PIN screen. */
 export type ChildPinState = { childId?: string } | null;
@@ -25,7 +24,7 @@ export async function loader(): Promise<ChildPinData> {
   if (session.status !== "signed-in") return null;
   // Opening the PIN screen ends child mode, so nothing of the previous child stays in memory.
   clearActiveChild();
-  return { children: await listChildren(session.token) };
+  return { children: await listChildDetails(session.token) };
 }
 
 export function Component() {
@@ -46,19 +45,15 @@ export function Component() {
   const child = data.children.data.find((each) => each.id === asked);
   if (!child) return <Navigate to={dashboard} replace />;
 
-  function open(chosen: ChildProfile) {
-    setActiveChild({ id: chosen.id, displayName: chosen.displayName });
+  function open(chosen: ChildDetails) {
+    setActiveChild({ id: chosen.id, displayName: chosen.name });
     void navigate(`/${locale}/today`);
   }
 
   return (
     <>
       <PageTitle title={dict.screens.childPin} />
-      <ChildPinScreen
-        child={child}
-        homePath={childPage(locale, "", child.id)}
-        onAccepted={() => open(child)}
-      />
+      <ChildPinScreen child={child} onAccepted={() => open(child)} />
     </>
   );
 }
