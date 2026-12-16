@@ -55,9 +55,9 @@ async function hasRoomForAnotherTask(child, session) {
 /**
  * Gives the child a new task, chosen by selectTask. Returns the assignment, or null when
  * there is nothing to give: too many open tasks, no suitable published task, or this
- * source (a completed lesson) already led to one.
+ * source (a completed lesson) already led to one. With `domain`, only a task of that domain.
  */
-export async function assignTask(child, { sourceProgressId, session } = {}) {
+export async function assignTask(child, { sourceProgressId, domain, session } = {}) {
   if (!child.ageBand) return null;
 
   if (!(await hasRoomForAnotherTask(child, session))) return null;
@@ -103,6 +103,7 @@ export async function assignTask(child, { sourceProgressId, session } = {}) {
     competencyStatus,
     tasks: tasks.map((m) => toTaskInput(m, codeById)),
     recentTaskIds: recent.map((r) => String(r.taskId)),
+    domain,
   });
   if (!choice.contentId) return null;
 
@@ -179,13 +180,14 @@ async function assignLinkedTask(child, story, { sourceProgressId, session }) {
 /**
  * A completed lesson or story can lead to a home task (FR-FAM-001). A story whose package is
  * published gives the task that package links to; anything else gets the task the rules
- * choose. Returns the assignment, or null when this progress should not lead to one. It checks
+ * choose, one of the same domain when there is one. Returns the assignment, or null when this
+ * progress should not lead to one. It checks
  * first, instead of relying on the unique index, so that a repeat never causes an error inside a
  * caller's transaction.
  */
 export async function assignTaskForProgress(progress, { session } = {}) {
   const content = await inSession(
-    Content.findById(progress.contentId).select("type status ageBand"),
+    Content.findById(progress.contentId).select("type status ageBand domain"),
     session,
   );
   if (!content || !FAMILY_LOOP_RULES.SOURCE_CONTENT_TYPES.includes(content.type)) return null;
@@ -207,7 +209,55 @@ export async function assignTaskForProgress(progress, { session } = {}) {
     if (linked) return linked;
   }
 
-  return assignTask(child, { sourceProgressId: progress._id, session });
+  const source = { sourceProgressId: progress._id, session };
+  return (
+    (await assignTask(child, { ...source, domain: content.domain })) ?? assignTask(child, source)
+  );
+}
+
+/**
+ * The task shown after a planet's lesson (FR-FAM-001): the newest task of the planet's domain that
+ * the child still has to do, so it comes back as a reminder, or else a new one of that domain.
+ * Returns the task as listTasks shows it, or null when there is none to show.
+ */
+export async function taskAfterPlanet(child, domain) {
+  const id = await inTransaction(async (session) => {
+    // The same lock as doneTask, so two requests at once cannot give two tasks
+    const lock = await Child.updateOne(
+      { _id: child._id, familyId: child.familyId, status: "active" },
+      { $inc: { mealRevision: 1 } },
+      { session },
+    );
+    if (!lock.matchedCount) throw new AppError(404, "Child not found");
+
+    const open = await TaskAssignment.find({
+      childId: child._id,
+      familyId: child.familyId,
+      childDoneAt: null,
+      completedAt: null,
+      expiresAt: { $gt: new Date() },
+    })
+      .sort({ assignedAt: -1 })
+      .select("taskId")
+      .session(session)
+      .lean();
+    const ofPlanet = await Content.find({
+      _id: { $in: open.map((item) => item.taskId) },
+      type: "task",
+      status: "published",
+      domain,
+    })
+      .select("_id")
+      .session(session)
+      .lean();
+    const taskIds = new Set(ofPlanet.map((task) => String(task._id)));
+    const waiting = open.find((item) => taskIds.has(String(item.taskId)));
+    return (waiting ?? (await assignTask(child, { domain, session })))?._id ?? null;
+  });
+  if (!id) return null;
+
+  const [task] = await listTasks(child, { assignmentId: id });
+  return task ?? null;
 }
 
 export async function assignWeeklyTask(child, report, recommendation) {
@@ -274,10 +324,11 @@ export async function assignWeeklyTask(child, report, recommendation) {
 }
 
 /** The child's tasks, newest first, each with its status and what was said about it. */
-export async function listTasks(child, { week } = {}) {
+export async function listTasks(child, { week, assignmentId } = {}) {
   const filter = {
     childId: child._id,
     familyId: child.familyId,
+    ...(assignmentId ? { _id: assignmentId } : {}),
   };
 
   if (week) {

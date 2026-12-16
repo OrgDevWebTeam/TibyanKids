@@ -579,6 +579,16 @@
     },
     "continue": "تابع"
   },
+  "planetTask": {
+    "kind": {
+      "arabic": "مهمة العربية",
+      "quran": "مهمة القرآن",
+      "faith": "مهمة الإيمان",
+      "manners": "مهمة الأخلاق"
+    },
+    "letsDoIt": "هيا بنا!",
+    "continue": "متابعة"
+  },
   "learningComplete": {
     "title": "أنهيتَ تعلّم اليوم!",
     "earned": {

@@ -22,6 +22,7 @@ const OWN = [
   ["GET", "/rewards"],
   ["GET", "/profile"],
   ["GET", "/tasks"],
+  ["POST", "/tasks/after-planet"],
   ["POST", `/tasks/${ID}/reflect`],
   ["POST", `/stories/${ID}/complete`],
   ["POST", "/recitation-attempts"],

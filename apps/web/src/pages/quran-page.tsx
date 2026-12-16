@@ -70,7 +70,8 @@ import { useI18n } from "@/i18n/locale-data";
 import { type ApiError } from "@/lib/api/client";
 import { getSession } from "@/lib/session/session-store";
 // The cockpit's styles (mp-*) come with the Manners planet.
-import { Celebration, LeaveDialog } from "./lesson/manners-planet";
+import { LeaveDialog } from "./lesson/manners-planet";
+import { LessonEnd } from "./lesson/planet-task";
 import { ChildLessonBubble, ChildLessonStatus } from "./child-lesson-bubble";
 import { useChildLesson } from "./use-child-lesson";
 import "./quran-planet.css";
@@ -498,7 +499,7 @@ function Session({
   }
 
   if (state.screen === "ended") {
-    return <Celebration childId={childId} pet={pet} planet="quran" xp={state.xp} />;
+    return <LessonEnd childId={childId} pet={pet} planet="quran" xp={state.xp} />;
   }
 
   const warn = secondsLeft > 0 && secondsLeft <= 60;

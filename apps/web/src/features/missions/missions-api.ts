@@ -152,6 +152,24 @@ export function observeMission(
 }
 
 /**
+ * The mission to show after a lesson on a planet (POST /api/v1/children/:id/tasks/after-planet): the
+ * one of that domain the child still has to do, or a new one. Null when there is none.
+ */
+export async function getPlanetMission(
+  token: string,
+  childId: string,
+  domain: MissionDomain,
+): Promise<ApiResult<FamilyMission | null>> {
+  const result = await apiRequest<{ task: ApiMission | null }>(
+    `/api/v1/children/${encodeURIComponent(childId)}/tasks/after-planet`,
+    { method: "POST", token, body: { domain } },
+  );
+  if (!result.ok) return result;
+  const { task } = result.data;
+  return { ok: true, data: task?.task ? toFamilyMission(task) : null };
+}
+
+/**
  * The child says they did a mission (POST /api/v1/children/:id/tasks/:assignmentId/done). The
  * parent's observation stays the evidence. Saying it again changes nothing.
  */

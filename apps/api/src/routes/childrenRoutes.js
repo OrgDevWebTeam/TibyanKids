@@ -38,6 +38,7 @@ import {
   countAttempt,
 } from "../controllers/quranSessionController.js";
 import {
+  getPlanetTask,
   markTaskDone,
   listChildTasks,
   observeChildTask,
@@ -77,6 +78,7 @@ import {
 
 import {
   observeTaskSchema,
+  planetTaskSchema,
   reflectTaskSchema,
   additionalNoteSchema,
 } from "../validations/taskValidation.js";
@@ -139,6 +141,8 @@ router.get("/:id/status", getChildStatus);
 router.get("/:id/rewards", getChildRewards);
 // The family loop: tasks, a parent's observation, the child's reflection (FR-FAM-001 to FR-FAM-003, API-005)
 router.get("/:id/tasks", listChildTasks);
+// The task shown after a planet's lesson
+router.post("/:id/tasks/after-planet", validate(planetTaskSchema), getPlanetTask);
 router.post("/:id/tasks/:assignmentId/done", markTaskDone);
 router.put("/:id/pet", validate(petSchema), setPet);
 router.get("/:id/planet-progress", getPlanets);

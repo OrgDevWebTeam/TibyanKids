@@ -210,6 +210,7 @@ describe("child login by QR", () => {
       "GET /:id/growth",
       "GET /:id/rewards",
       "GET /:id/tasks",
+      "POST /:id/tasks/after-planet",
       "POST /:id/tasks/:assignmentId/reflect",
       "POST /:id/stories/:storyId/complete",
       "POST /:id/recitation-attempts",
