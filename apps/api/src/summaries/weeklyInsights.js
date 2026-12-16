@@ -145,6 +145,10 @@ export function buildWeeklyInsight(evidence) {
     reinforcement.push({
       en: `Recitation results requiring clarification: ${evidence.quran.uncertain}`,
       ar: `نتائج التلاوة غير المؤكدة: ${evidence.quran.uncertain}`,
+      detail: {
+        en: "These results were uncertain when the report was prepared. No teacher decision had been recorded.",
+        ar: "كانت هذه النتائج غير مؤكدة عند إعداد التقرير، ولم يكن قد سُجّل قرار من المعلّم بشأنها.",
+      },
     });
   }
 
