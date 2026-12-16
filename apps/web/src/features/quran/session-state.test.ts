@@ -164,9 +164,9 @@ describe("sessionReducer", () => {
     const done = { ...SESSION, status: "completed" as const, currentAyah: 4 };
     const last = run([
       ...RECORDED,
-      { type: "checked", decision: "accepted", findings: [], session: done },
+      { type: "checked", decision: "accepted", findings: [], session: done, xp: 20 },
     ]);
-    expect(sessionReducer(last, { type: "next" }).screen).toBe("ended");
+    expect(sessionReducer(last, { type: "next" })).toMatchObject({ screen: "ended", xp: 20 });
 
     const timeUp = run([{ type: "record-started" }, { type: "ended" }]);
     expect(timeUp.screen).toBe("ended");

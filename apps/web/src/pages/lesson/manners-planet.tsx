@@ -3,6 +3,7 @@ import { type Ref, type RefObject, useEffect, useId, useRef, useState } from "re
 import { Link, useNavigate } from "react-router";
 import planet6Url from "@/assets/child/planet6.webp";
 import { PET_SHIP_ART, type Pet } from "@/features/pet/pet-choice";
+import { RevealSparkles, RevealTrails, XpBadge } from "@/features/placement/level-reveal";
 import { PlanetArt } from "@/features/placement/planet-art";
 import "@/features/placement/welcome.css";
 import { formatNumber } from "@/i18n/format";
@@ -23,6 +24,8 @@ import { SpaceBackground } from "@/features/story/space-background";
 import { type Challenge, type StoryJourney } from "@/features/story/story-api";
 import { CheckGlyph, HouseGlyph, UsersGlyph } from "@/features/story/story-icons";
 import { type Lesson } from "@/features/story/use-journey";
+import { ChildLessonBubble, ChildLessonStatus } from "@/pages/child-lesson-bubble";
+import { useChildLesson } from "@/pages/use-child-lesson";
 
 // The Manners planet (Figma "Child World · 6–8", section "13· Manners planet · first visit ·
 // default · question · welcome back · leave · celebration (6–8)"): a manners story's journey in
@@ -57,6 +60,7 @@ export function MannersPlanet({ childId, childName, pet, journey, lesson }: Mann
   const firstOpening = useRef(opening);
   const leave = useRef<HTMLDialogElement>(null);
   const greetingId = useId();
+  const reminder = useChildLesson();
 
   useEffect(() => {
     if (opening !== "greeting") return;
@@ -74,10 +78,11 @@ export function MannersPlanet({ childId, childName, pet, journey, lesson }: Mann
   }, [opening, headingRef]);
 
   if (state.screen === "complete") {
-    return <Celebration childId={childId} pet={pet} headingRef={headingRef} />;
+    return <Celebration childId={childId} pet={pet} headingRef={headingRef} xp={state.xp} />;
   }
 
   const name = (text: string) => text.replace("{name}", childName);
+  const stepLabels = JOURNEY_STEPS.map((step) => dict.story.steps[step]);
 
   return (
     <main className="mp-cockpit">
@@ -94,6 +99,7 @@ export function MannersPlanet({ childId, childName, pet, journey, lesson }: Mann
             title={name(m.welcomeBack)}
             text={m.stoppedAt.replace("{step}", formatNumber(locale, stoppedAtStep(state.screen)))}
             progress={progressStates(state.screen, true)}
+            labels={stepLabels}
             onContinue={() => setOpening("steps")}
             onStartOver={() => {
               dispatch({ type: "restart" });
@@ -118,7 +124,10 @@ export function MannersPlanet({ childId, childName, pet, journey, lesson }: Mann
           <HouseGlyph className="mp-home-glyph" />
           {m.home}
         </button>
-        <MissionProgress states={progressStates(state.screen, opening !== "greeting")} />
+        <MissionProgress
+          states={progressStates(state.screen, opening !== "greeting")}
+          labels={stepLabels}
+        />
       </div>
 
       <img
@@ -139,6 +148,12 @@ export function MannersPlanet({ childId, childName, pet, journey, lesson }: Mann
           <p className="mp-bubble-text">{m.letsStart}</p>
           <span aria-hidden="true" className="mp-bubble-tail" />
         </section>
+      )}
+
+      <ChildLessonStatus reminder={reminder} />
+      {/* A lesson about to start: the pet says it once it is in its place. */}
+      {docked && opening !== "greeting" && reminder?.speaking && (
+        <ChildLessonBubble reminder={reminder} className="cw-lesson-cockpit" />
       )}
 
       <LeaveDialog dialogRef={leave} pet={pet} childName={childName} />
@@ -273,8 +288,15 @@ function Question({ challenge, choice, onAnswer, headingRef }: QuestionProps) {
   );
 }
 
-/** CW/Mission progress: the journey's four steps, numbered, the current one larger. */
-function MissionProgress({ states, quiet = false }: { states: ProgressState[]; quiet?: boolean }) {
+type ProgressProps = {
+  states: ProgressState[];
+  /** Each step's name, for screen readers. */
+  labels: readonly string[];
+  quiet?: boolean;
+};
+
+/** CW/Mission progress: the lesson's steps, numbered, the current one larger. */
+export function MissionProgress({ states, labels, quiet = false }: ProgressProps) {
   const { dict, locale } = useI18n();
   const t = dict.story;
   const labelId = useId();
@@ -284,12 +306,12 @@ function MissionProgress({ states, quiet = false }: { states: ProgressState[]; q
         {t.manners.progress}
       </p>
       <ol aria-labelledby={labelId} className="mp-progress-steps">
-        {JOURNEY_STEPS.map((step, index) => {
+        {labels.map((label, index) => {
           const state = states[index] ?? "not-started";
           const status = state === "not-started" ? "next" : state;
           return (
             <li
-              key={step}
+              key={index}
               className={`mp-progress-step is-${state}`}
               aria-current={state === "current" ? "step" : undefined}
             >
@@ -298,9 +320,7 @@ function MissionProgress({ states, quiet = false }: { states: ProgressState[]; q
               ) : (
                 <span aria-hidden="true">{formatNumber(locale, index + 1)}</span>
               )}
-              <span className="sr-only">
-                {t.stepStatus[status].replace("{step}", t.steps[step])}
-              </span>
+              <span className="sr-only">{t.stepStatus[status].replace("{step}", label)}</span>
             </li>
           );
         })}
@@ -313,12 +333,20 @@ type ResumeProps = {
   title: string;
   text: string;
   progress: ProgressState[];
+  labels: readonly string[];
   onContinue: () => void;
   onStartOver: () => void;
 };
 
 /** "Welcome back · Continue or Start over": the glass card in the window. */
-function ResumeCard({ title, text, progress, onContinue, onStartOver }: ResumeProps) {
+export function ResumeCard({
+  title,
+  text,
+  progress,
+  labels,
+  onContinue,
+  onStartOver,
+}: ResumeProps) {
   const { dict } = useI18n();
   const m = dict.story.manners;
   return (
@@ -327,7 +355,7 @@ function ResumeCard({ title, text, progress, onContinue, onStartOver }: ResumePr
         <bdi>{title}</bdi>
       </h1>
       <p className="mp-resume-text">{text}</p>
-      <MissionProgress states={progress} quiet />
+      <MissionProgress states={progress} labels={labels} quiet />
       <div className="mp-actions mp-resume-actions">
         <Button variant="fun" onClick={onContinue}>
           {m.continue}
@@ -346,13 +374,15 @@ type LeaveProps = {
   childName: string;
   /** The question, the Manners planet's by default (the Quran planet asks its own). */
   title?: string;
+  /** The words under it and its two buttons, when a planet speaks to a boy or a girl. */
+  words?: { leaveBody: string; stay: string; goHome: string };
 };
 
 /**
  * "Leave planet · bubble above pet": the scrim, and the pet asking in its bubble. "Stay here" (and
  * Escape) closes it; "Go home" goes to the Space home, and the journey is kept for next time.
  */
-export function LeaveDialog({ dialogRef, pet, childName, title }: LeaveProps) {
+export function LeaveDialog({ dialogRef, pet, childName, title, words }: LeaveProps) {
   const { dict, locale } = useI18n();
   const m = dict.story.manners;
   const navigate = useNavigate();
@@ -365,12 +395,12 @@ export function LeaveDialog({ dialogRef, pet, childName, title }: LeaveProps) {
           {title ?? m.leaveTitle}
         </h2>
         <p className="mp-bubble-text">
-          <bdi>{m.leaveBody.replace("{name}", childName)}</bdi>
+          <bdi>{(words ?? m).leaveBody.replace("{name}", childName)}</bdi>
         </p>
         <div className="mp-actions mp-leave-actions">
-          <Button onClick={() => dialogRef.current?.close()}>{m.stay}</Button>
+          <Button onClick={() => dialogRef.current?.close()}>{(words ?? m).stay}</Button>
           <Button variant="secondary" onClick={() => void navigate(`/${locale}/today`)}>
-            {m.goHome}
+            {(words ?? m).goHome}
           </Button>
         </div>
         <span aria-hidden="true" className="mp-bubble-tail" />
@@ -383,16 +413,27 @@ type CelebrationProps = {
   childId: string;
   pet: Pet;
   headingRef?: Ref<HTMLHeadingElement>;
-  /** The planet celebrated: the Manners planet's coral, or the Quran planet's violet (section 12). */
-  planet?: "manners" | "quran";
+  /**
+   * The planet celebrated: the Manners planet's coral, the Quran planet's violet (section 12),
+   * the Arabic planet's yellow (section 7) or the Faith planet's pink (section 8).
+   */
+  planet?: "manners" | "quran" | "arabic" | "faith";
+  /** The XP the lesson gave, above the planet: no badge for 0. */
+  xp?: number;
 };
 
 /**
  * "Celebration · Manners coral · reveal motion" (and section 12's "Quran violet"): the planet with
  * its words, "Lesson complete!", and the pet cheering. "Go to the next planet" parks the rocket by
- * the map's next planet. The Quran planet's "Back to space" is a Ghost button in its frames.
+ * the map's next planet.
  */
-export function Celebration({ childId, pet, headingRef, planet = "manners" }: CelebrationProps) {
+export function Celebration({
+  childId,
+  pet,
+  headingRef,
+  planet = "manners",
+  xp = 0,
+}: CelebrationProps) {
   const { dict, locale } = useI18n();
   const t = dict.story;
   const navigate = useNavigate();
@@ -403,12 +444,18 @@ export function Celebration({ childId, pet, headingRef, planet = "manners" }: Ce
     <main className={`mp-celebration is-${planet}`}>
       <SpaceBackground />
       <div className="mp-cel-group">
+        {xp > 0 && <XpBadge xp={xp} />}
         <div aria-hidden="true" className="mp-cel-planet">
+          <RevealTrails className="mp-cel-trails" />
+          <span className="mp-cel-glow" />
+          <span className="mp-cel-flash cw-reveal-flash" />
+          <RevealSparkles className="mp-cel-sparkle" />
           <span className="mp-cel-origin">
             <PlanetArt
               planet={planet}
               words={dict.placement.welcome.words[planet]}
               rtl={locale === "ar"}
+              glow="transparent"
             />
           </span>
         </div>
@@ -426,7 +473,7 @@ export function Celebration({ childId, pet, headingRef, planet = "manners" }: Ce
             >
               {t.manners.nextPlanet}
             </Button>
-            <Link to={home} className={buttonClasses(planet === "quran" ? "ghost" : "secondary")}>
+            <Link to={home} className={buttonClasses("ghost")}>
               {t.backToSpace}
             </Link>
           </div>

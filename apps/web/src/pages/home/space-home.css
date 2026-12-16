@@ -6,86 +6,6 @@
  * map (space-home.tsx).
  */
 
-/* "Space background glow" (section 0k, "Nebula · violet · centre"): a violet light over the sky,
-   behind the map, that stays put when the map scrolls. 955×658 at 255, 147 in the 1440×1024
-   frame, #5b2eff (world/nebula/violet) at 10%, layer blur 240 (half of it in CSS); the smaller
-   frames scale it, the blur with their width. */
-.cw-home-glow {
-  position: absolute;
-  left: 17.71%;
-  top: 14.36%;
-  width: 66.32%;
-  height: 64.26%;
-  border-radius: 50%;
-  background: rgb(91 46 255 / 0.1);
-  filter: blur(8.333vw);
-  pointer-events: none;
-}
-
-/* "Satellite (brand asset · slow drift across the whole screen, nav bar → bottom bar · 82s loop)":
-   one loop round the middle of the screen, over the glow and behind the planets and the bars,
-   mirrored in Arabic. The two keyframes are the frame's timeline (1440×1024) in shares of the
-   screen. Reduced motion: it stays where the loop starts. */
-.cw-home-satellite {
-  --cw-satellite-side: 1;
-
-  position: absolute;
-  inset: 0;
-  margin: auto;
-  width: 40px;
-  height: auto;
-  opacity: 0.9;
-  pointer-events: none;
-  animation:
-    cw-satellite-x 82s cubic-bezier(0.14, -0.22, 0.94, 1.15) -0.6s infinite,
-    cw-satellite-y 82s cubic-bezier(0.36, -0.03, 0.64, 0.97) -69.1s infinite;
-}
-
-[dir="rtl"] .cw-home-satellite {
-  --cw-satellite-side: -1;
-}
-
-@keyframes cw-satellite-x {
-  0%,
-  100% {
-    translate: calc(44.1vw * var(--cw-satellite-side));
-  }
-
-  50% {
-    translate: calc(-44.1vw * var(--cw-satellite-side));
-  }
-}
-
-@keyframes cw-satellite-y {
-  0%,
-  100% {
-    transform: translateY(44.6dvh);
-  }
-
-  50% {
-    transform: translateY(-44.6dvh);
-  }
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .cw-home-satellite {
-    translate: calc(45.6vw * var(--cw-satellite-side)) 22.3dvh;
-    animation: none;
-  }
-}
-
-@media (min-width: 768px) and (min-height: 501px) {
-  .cw-home-satellite {
-    width: 52px;
-  }
-}
-
-@media (min-width: 1280px) and (min-height: 501px) {
-  .cw-home-satellite {
-    width: 64px;
-  }
-}
-
 /* "Journey scroller (horizontal scroll · clip)": the whole screen, sideways only, no bar. */
 .cw-journey {
   position: absolute;
@@ -138,24 +58,20 @@
   height: 0;
 }
 
-/* The planet's art: its image is 108.24px of the 156px box (0.451 of the 240px art), 1.231×
-   that for Arabic and Quran when the rocket is there (153.6px for 124.8). */
+/* The planet's art. Its sizes and places in each state are in planet-art.tsx. */
 .cw-journey-art {
-  --cw-art-scale: 0.451;
-
   position: absolute;
   left: 0;
   top: 0;
-  transition: scale 200ms cubic-bezier(0.22, 1, 0.36, 1);
 }
 
-.cw-journey-planet[data-here][data-grows] .cw-journey-art {
-  scale: 1.2308;
+.cw-journey-art .cw-art {
+  transition: transform 200ms cubic-bezier(0.22, 1, 0.36, 1);
 }
 
-/* Selected (the rocket is here): a dashed ring in the planet's colour (3.6px, dashes 12 / 9.6 in
-   the frame) and a glow behind it (45%, layer blur 33.6, half of it in CSS), 156 / 132px, or
-   192 / 168px for Arabic and Quran. */
+/* Selected (the rocket is here): a dashed ring in the planet's colour (4.32px, dashes 14.4 / 11.52
+   in the frame) and a glow behind it (126.72px, 45%, layer blur 40.32, half of it in CSS), a little
+   bigger for Arabic and Quran. The ring is drawn in a 156px box and scaled. */
 .cw-journey-ring,
 .cw-journey-glow {
   position: absolute;
@@ -173,17 +89,56 @@
 }
 
 .cw-journey-glow {
-  width: 132px;
-  height: 132px;
+  width: 158.4px;
+  height: 158.4px;
   border-radius: 9999px;
   background: var(--color);
   opacity: 0.45;
-  filter: blur(21px);
+  filter: blur(25.2px);
 }
 
 .cw-journey-planet[data-grows] .cw-journey-glow {
   width: 168px;
   height: 168px;
+}
+
+/* The progress of a resting planet: the arc on the glass track (world/glass/border), and the
+   percentage above it, 12px (10px on phones) on every screen, so the map's scale is taken out. */
+.cw-journey-progress {
+  position: absolute;
+  left: 0;
+  top: 0;
+  translate: -50% -50%;
+  rotate: -90deg;
+  max-width: none;
+  pointer-events: none;
+}
+
+.cw-journey-progress circle {
+  fill: none;
+  stroke: var(--color);
+}
+
+.cw-journey-progress .cw-journey-progress-track {
+  stroke: rgb(255 255 255 / 0.16);
+}
+
+.cw-journey-percent {
+  position: absolute;
+  left: 0;
+  translate: -50% calc(-100% - 3.4px);
+  color: var(--color);
+  font-size: calc(10px / var(--planet-scale));
+  font-weight: 600;
+  line-height: 1;
+  pointer-events: none;
+}
+
+@media (min-width: 768px) and (min-height: 501px) {
+  .cw-journey-percent {
+    font-size: calc(12px / var(--planet-scale));
+    line-height: 1.6;
+  }
 }
 
 /* The name tag: Glass/Child · Control under the planet (Not started: the planet's dot, the name
@@ -197,6 +152,7 @@
   gap: 9px;
   padding: 6px 18px;
   translate: -50% 0;
+  transform-origin: 50% 0;
   border: 1.5px solid rgb(255 255 255 / 0.16);
   border-radius: 9999px;
   background: rgb(255 255 255 / 0.03);
@@ -222,7 +178,8 @@
 }
 
 .cw-journey-planet[data-here] .cw-journey-tag {
-  top: 63px;
+  top: 75.6px;
+  scale: 1.2;
   border-width: 0;
   background: var(--color);
   color: #120c2b;
@@ -230,6 +187,12 @@
 
 .cw-journey-planet[data-here][data-grows] .cw-journey-tag {
   top: 78px;
+  scale: 1;
+}
+
+/* With a ring the tag is drawn 1.14× (142.27px for 124.8). */
+.cw-journey-planet[data-progress] .cw-journey-tag {
+  scale: 1.14;
 }
 
 .cw-journey-planet[data-here] .cw-journey-dot {
@@ -276,110 +239,5 @@
   .cw-journey-art,
   .cw-journey-tag {
     transition: none;
-  }
-}
-
-/*
- * The bottom bar: the pet dock at the start, the missions button at the end, vertically centred
- * on the pet. Inset 48 / 40 / 64px from the sides and 7.4 / 14.8 / 20.9px from the bottom. The
- * dock is drawn in --u, the desktop px (121.79px pet): 0.833 of it on tablets, 0.594 on phones.
- */
-.cw-home-bottom {
-  --u: 0.5938px;
-
-  position: absolute;
-  inset-inline: 48px;
-  bottom: 7.44px;
-  z-index: 5;
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  height: calc(121.79 * var(--u));
-  pointer-events: none;
-}
-
-.cw-home-bottom > * {
-  pointer-events: auto;
-}
-
-@media (min-width: 768px) and (min-height: 501px) {
-  .cw-home-bottom {
-    --u: 0.8328px;
-
-    inset-inline: 40px;
-    bottom: 14.78px;
-  }
-}
-
-@media (min-width: 1280px) and (min-height: 501px) {
-  .cw-home-bottom {
-    --u: 1px;
-
-    inset-inline: 64px;
-    bottom: 20.93px;
-  }
-}
-
-.cw-home-pet {
-  position: relative;
-  width: calc(121.79 * var(--u));
-  height: calc(121.79 * var(--u));
-}
-
-.cw-home-pet img {
-  width: 100%;
-  height: 100%;
-}
-
-/* "Hi <name>": a white bubble over the pet, its tail on the pet, opening toward the middle. */
-.cw-home-bubble {
-  position: absolute;
-  /* The frame's bubble: 84.51px high from 78.31px above the dock, so its tail ends 6.2px into the
-     pet's box. */
-  inset-inline-start: calc(8.1 * var(--u));
-  bottom: calc(115.59 * var(--u));
-  display: flex;
-  flex-direction: column;
-  align-items: flex-start;
-  animation: tibyan-fade-in 300ms ease-out;
-}
-
-.cw-home-bubble-body {
-  padding: calc(13.5 * var(--u)) calc(24.3 * var(--u));
-  border-radius: calc(27 * var(--u));
-  background: #fff;
-  box-shadow: 0 calc(5.4 * var(--u)) calc(16.2 * var(--u)) rgb(0 0 0 / 0.18);
-  color: #1a1238;
-  font-size: calc(32.4 * var(--u));
-  font-weight: 700;
-  line-height: calc(43 * var(--u));
-  white-space: nowrap;
-}
-
-.cw-home-bubble-tail {
-  width: calc(29.7 * var(--u));
-  height: calc(16.2 * var(--u));
-  margin-top: calc(-2.7 * var(--u));
-  margin-inline-start: calc(37.8 * var(--u));
-  background: #fff;
-  clip-path: polygon(0 0, 100% 0, 50% 100%);
-}
-
-/* "Today's missions" (section "6 · Mission flow", "Mission pop-up · centred modal"): it fades and
-   scales in, 0.96 → 1 in 240ms ease-out; it only fades with reduced motion. */
-.cw-home-popup[open] {
-  animation: cw-popup-in 240ms ease-out;
-}
-
-@keyframes cw-popup-in {
-  from {
-    opacity: 0;
-    scale: 0.96;
-  }
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .cw-home-popup[open] {
-    animation: tibyan-fade-in 240ms ease-out;
   }
 }

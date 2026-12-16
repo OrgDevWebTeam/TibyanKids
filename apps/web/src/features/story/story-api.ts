@@ -43,7 +43,11 @@ type ApiPackage = {
 
 type ApiCompleted = {
   task: { assignmentId: string; task: ApiStoryMission } | null;
+  reward?: { xp: number } | null;
 };
+
+/** A recorded story: the mission it gave, if any, and the XP it just earned (0 for nothing new). */
+export type CompletedStory = { mission?: AssignedMission; xp: number };
 
 const toMission = (mission: ApiStoryMission): StoryMission => ({
   title: mission.title,
@@ -80,13 +84,13 @@ export async function getStoryJourney(
 
 /**
  * POST /children/:id/stories/:storyId/complete — records that the child finished the story and
- * answers with the mission it gave, if any. Repeating it changes nothing.
+ * answers with the mission it gave, if any, and its XP. Repeating it changes nothing.
  */
 export async function completeStory(
   token: string,
   childId: string,
   storyId: string,
-): Promise<ApiResult<AssignedMission | undefined>> {
+): Promise<ApiResult<CompletedStory>> {
   const result = await apiRequest<ApiCompleted>(
     `/api/v1/children/${encodeURIComponent(childId)}/stories/${encodeURIComponent(storyId)}/complete`,
     { method: "POST", token },
@@ -95,6 +99,11 @@ export async function completeStory(
   const given = result.data.task;
   return {
     ok: true,
-    data: given ? { assignmentId: given.assignmentId, mission: toMission(given.task) } : undefined,
+    data: {
+      mission: given
+        ? { assignmentId: given.assignmentId, mission: toMission(given.task) }
+        : undefined,
+      xp: result.data.reward?.xp ?? 0,
+    },
   };
 }

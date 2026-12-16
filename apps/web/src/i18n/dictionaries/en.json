@@ -89,7 +89,7 @@
       "range": "Ages {range}",
       "changes": "What changes at this stage",
       "explorer": {
-        "name": "Little Explorer",
+        "name": "Explorer",
         "text": "Bright, playful and picture-led. Short lessons, big star rewards and plenty of encouragement for every small win.",
         "b1": "Letters and sounds through songs and games",
         "b2": "Short surahs with gentle repetition",
@@ -97,7 +97,7 @@
         "aria": "App preview for ages {range}: big planets, star rewards and a meter showing how many meals their pet has had today."
       },
       "navigator": {
-        "name": "Star Navigator",
+        "name": "Discoverer",
         "text": "More reading and more independence. Streaks, constellation maps and team challenges add a sense of strategy.",
         "b1": "Reading fluency and new vocabulary",
         "b2": "Steady memorisation with tajweed basics",
@@ -105,7 +105,7 @@
         "aria": "App preview for ages {range}: a constellation map of lessons, a daily streak and a team league table."
       },
       "captain": {
-        "name": "Space Captain",
+        "name": "Builder",
         "text": "Feels like a premium app, never babyish. A calmer design, deeper content and progress shown as goals and charts.",
         "b1": "Writing, grammar and expressive speaking",
         "b2": "Deeper understanding of meanings",
@@ -288,12 +288,28 @@
     },
     "start": "Start",
     "soon": "Soon",
+    "done": "Done",
+    "isDone": "{title}, done",
+    "feedsPet": "Every task you finish feeds your pet a meal!",
     "noConsentTitle": "Your world opens soon",
     "noConsentBody": "Ask your parent to give their consent on their dashboard first."
   },
   "childMode": {
     "exit": "Exit child mode",
     "menu": "{name}’s menu",
+    "level": "Level {n}",
+    "levels": {
+      "1": "Level 1",
+      "2": "Level 2",
+      "3": "Level 3",
+      "4": "Level 4",
+      "5": "Level 5",
+      "6": "Level 6",
+      "7": "Level 7",
+      "8": "Level 8",
+      "9": "Level 9",
+      "10": "Level 10"
+    },
     "logOut": "Log Out",
     "logOutTitle": "Are you sure you want to log out?",
     "logOutBody": "You’ll need your PIN to come back in. See you soon, {name}!",
@@ -303,6 +319,28 @@
     "rotateTitle": "Turn your phone!",
     "rotateBody": "Turn your phone sideways to play.",
     "close": "Close"
+  },
+  "parentGate": {
+    "title": "Return to Dashboard",
+    "menuHint": "Grown-ups · parent password",
+    "body": "Grown-ups only. Enter the parent dashboard password to leave the child space.",
+    "label": "Parent password",
+    "placeholder": "Enter the password",
+    "hint": "The password you use to sign in to the dashboard.",
+    "wrong": {
+      "one": "That password isn’t right. {count} try left.",
+      "two": "That password isn’t right. {count} tries left.",
+      "few": "That password isn’t right. {count} tries left.",
+      "other": "That password isn’t right. {count} tries left."
+    },
+    "failed": "We couldn’t check the password. Please try again.",
+    "tooMany": "Too many tries",
+    "tryAgainIn": "For safety, try again in {time}.",
+    "unlocked": "Unlocked!",
+    "taking": "Taking you to the parent dashboard…",
+    "opening": "Opening…",
+    "cancel": "Cancel",
+    "confirm": "Confirm"
   },
   "childLogin": {
     "qrTitle": "Sign-in QR code",
@@ -346,17 +384,17 @@
     "complete": "Lesson complete!",
     "backToSpace": "Back to space",
     "manners": {
-      "planet": "Manners planet",
-      "plate": "Manners planet · {title}",
+      "planet": "Character planet",
+      "plate": "Character planet · {title}",
       "home": "Home",
       "progress": "Task progress",
       "hi": "Hi {name}!",
-      "letsStart": "Let’s start learning on the Manners planet!",
+      "letsStart": "Let’s start learning on the Character planet!",
       "welcomeBack": "Welcome back, {name}!",
       "stoppedAt": "You stopped at step {step}. Shall we carry on?",
       "continue": "Continue",
       "startOver": "Start over",
-      "leaveTitle": "Do you want to leave the Manners planet?",
+      "leaveTitle": "Do you want to leave the Character planet?",
       "leaveBody": "Don’t worry, {name}, I saved your progress. Come back any time!",
       "stay": "Stay here",
       "goHome": "Go home",
@@ -364,13 +402,99 @@
       "nextPlanet": "Go to the next planet"
     }
   },
+  "arabicPlanet": {
+    "title": "Arabic planet",
+    "plateLetter": "Arabic planet · Letter {letter}",
+    "plateMeaning": "Arabic planet · Word meaning",
+    "letsStart": "Let’s start learning on the Arabic planet!",
+    "leaveTitle": "Do you want to leave the Arabic planet?",
+    "question": "Question",
+    "trace": "Trace the letter {letter} with your finger",
+    "tracePanel": "The letter {letter}, to trace",
+    "traced": "I traced it",
+    "meaning": "What does this word mean?",
+    "correct": "Correct",
+    "wrong": "Not quite, try again",
+    "play": "Play",
+    "pause": "Pause",
+    "repeat": "Play again",
+    "again": "Try again",
+    "emptyTitle": "No lessons here yet",
+    "emptyBody": "New Arabic lessons are on their way.",
+    "say": {
+      "canDoIt": "You can do it!",
+      "wellDone": "Well done, {name}!",
+      "amazing": "Excellent! You’re amazing, {name}!",
+      "tryAgain": "Try again, {name}!"
+    },
+    "girl": {
+      "leaveTitle": "Do you want to leave the Arabic planet?",
+      "leaveBody": "Don’t worry, {name}, I saved your progress. Come back any time!",
+      "stay": "Stay here",
+      "goHome": "Go home",
+      "trace": "Trace the letter {letter} with your finger",
+      "wrong": "Not quite, try again",
+      "say": {
+        "canDoIt": "You can do it!",
+        "wellDone": "Well done, {name}!",
+        "amazing": "Excellent! You’re amazing, {name}!",
+        "tryAgain": "Try again, {name}!"
+      }
+    }
+  },
+  "faithPlanet": {
+    "title": "Faith planet",
+    "plate": "Faith planet · {lesson}",
+    "letsStart": "Let’s start learning on the Faith planet!",
+    "leaveTitle": "Do you want to leave the Faith planet?",
+    "leaveTitleGirl": "Do you want to leave the Faith planet?",
+    "emptyTitle": "No lessons here yet",
+    "emptyBody": "New Faith lessons are on their way."
+  },
+  "childLesson": {
+    "startsIn": {
+      "zero": "Your class starts in {count} minutes",
+      "one": "Your class starts in {count} minute",
+      "two": "Your class starts in {count} minutes",
+      "few": "Your class starts in {count} minutes",
+      "many": "Your class starts in {count} minutes",
+      "other": "Your class starts in {count} minutes"
+    },
+    "soon": "Your class starts soon",
+    "now": "Class time!",
+    "withTeacher": "With {teacher}.",
+    "ready": "Your teacher is getting ready.",
+    "waiting": "{teacher} is waiting for you.",
+    "waitingTeacher": "Your teacher is waiting for you.",
+    "noLink": "The class link is not here yet.",
+    "today": "Today: {topic}",
+    "join": "Join on Google Meet",
+    "failed": "We couldn’t open your class. Try again in a moment."
+  },
   "spaceHome": {
     "greeting": "Hi {name}",
     "missions": "Tasks",
+    "streak": "My streak",
+    "streakDays": {
+      "zero": "{count} days",
+      "one": "{count} day",
+      "two": "{count} days",
+      "few": "{count} days",
+      "many": "{count} days",
+      "other": "{count} days"
+    },
+    "meals": "Pets Meals",
+    "greatJob": "Great job!",
+    "oneMeal": "Yum! +1 meal",
+    "xp": "{n} XP",
+    "continue": "Continue",
+    "planetTitle": "{name} planet",
+    "mannersWords": ["Respect", "Kindness", "Honest"],
+    "planetProgress": "{percent} complete",
     "planetsLabel": "Planets",
     "planets": {
       "arabic": "Arabic",
-      "manners": "Manners",
+      "manners": "Character",
       "faith": "Faith",
       "quran": "Quran",
       "story": "Story"
@@ -432,8 +556,8 @@
       "faith": "Faith",
       "quran": "Quran",
       "arabic": "Arabic",
-      "character": "Manners",
-      "future_skills": "Stories"
+      "character": "Character",
+      "future_skills": "Future Skills"
     },
     "loop": {
       "title": "How a family task works",
@@ -682,6 +806,12 @@
       "upcoming": "Upcoming",
       "past": "Past sessions"
     },
+    "past": {
+      "range": "The last 4 weeks, newest first.",
+      "empty": "No past sessions in the last 4 weeks.",
+      "untitled": "One-to-one session",
+      "joined": "{child} joined"
+    },
     "yourSessions": "Your one-to-one sessions",
     "noSessions": "No one-to-one sessions yet. Book one with a teacher and it shows here.",
     "teacherChooses": "Teacher will choose",
@@ -694,6 +824,58 @@
     "cancelledTag": "Cancelled",
     "bookAgain": "Book again",
     "teacherFallback": "Teacher",
+    "group": {
+      "title": "Upcoming group sessions",
+      "subtitle": "Sessions that suit your children's ages come first. Book a seat for one child or more.",
+      "empty": "No group sessions right now. When a teacher plans one for your child’s age, it shows here.",
+      "allAges": "Open to all children",
+      "ages": {
+        "6-8": "Ages 6–8",
+        "9-11": "Ages 9–11",
+        "12-14": "Ages 12–14"
+      },
+      "book": "Book your seat",
+      "full": "Session is full",
+      "who": "Who is this seat for?",
+      "seats": {
+        "zero": "{count} seats",
+        "one": "{count} seat",
+        "two": "{count} seats",
+        "few": "{count} seats",
+        "many": "{count} seats",
+        "other": "{count} seats"
+      },
+      "allChildren": "All children",
+      "hint": "Pick one child, several, or all. Each child gets a seat.",
+      "left": {
+        "zero": "Only {count} seats are left.",
+        "one": "Only {count} seat is left.",
+        "two": "Only {count} seats are left.",
+        "few": "Only {count} seats are left.",
+        "many": "Only {count} seats are left.",
+        "other": "Only {count} seats are left."
+      },
+      "back": "Cancel",
+      "confirm": {
+        "zero": "Confirm {count} seats",
+        "one": "Confirm {count} seat",
+        "two": "Confirm {count} seats",
+        "few": "Confirm {count} seats",
+        "many": "Confirm {count} seats",
+        "other": "Confirm {count} seats"
+      },
+      "booked": {
+        "zero": "Booked · {count} seats",
+        "one": "Booked · {count} seat",
+        "two": "Booked · {count} seats",
+        "few": "Booked · {count} seats",
+        "many": "Booked · {count} seats",
+        "other": "Booked · {count} seats"
+      },
+      "failed": "We couldn’t book every seat. The session may be full, or a child has another session then.",
+      "cancelNote": "Group sessions can be cancelled up to 24 hours before they start. Your seats in {title} open up for other children.",
+      "cancelled": "Your seats in {title} are free again."
+    },
     "oneToOne": {
       "title": "One-to-one sessions",
       "body": "Browse all teachers, read about them, then book a day and an hour for one child."
@@ -935,6 +1117,7 @@
     "check": "Check answer",
     "didIt": "You did it! Here’s your level",
     "level": "Level {level}, {track}",
+    "xp": "+{xp} XP",
     "enterWorld": "Let’s go to my world",
     "sendFailed": "We could not send your answers. Please try again.",
     "tracks": {
@@ -975,9 +1158,9 @@
     "subtitleHer": "How {name} is growing over time — not just what she did.",
     "subtitleHim": "How {name} is growing over time — not just what he did.",
     "domains": {
-      "character": "Manners",
+      "character": "Character",
       "arabic": "Arabic",
-      "future_skills": "Stories",
+      "future_skills": "Future Skills",
       "faith": "Faith"
     },
     "chips": {
@@ -1228,6 +1411,35 @@
     "dailySummary": "What your child did that day.",
     "weeklyInsight": "Open it to read the week’s report.",
     "quranIncomplete": "The 10 minutes ended before the surah was finished. Next time it starts where it stopped.",
+    "actions": {
+      "daily_summary": "{name}’s day summary is ready",
+      "weekly_insight": "{name}’s weekly report is ready",
+      "quran_session_incomplete": "{name}’s Quran session continues next time",
+      "lesson_starting": "{name}’s lesson reminder",
+      "lesson_cancelled": "{name}’s lesson was cancelled",
+      "teacher_message": "{name}’s teacher sent a message"
+    },
+    "details": {
+      "dailySummaryOn": "What your child did on {date}.",
+      "weeklyInsightOf": "The week of {from} to {to}. Open it to read the report.",
+      "lessonStarting": "Open it to see the sessions."
+    },
+    "lesson": {
+      "startsIn": {
+        "zero": "{name}’s lesson starts in {count} minutes",
+        "one": "{name}’s lesson starts in {count} minute",
+        "two": "{name}’s lesson starts in {count} minutes",
+        "few": "{name}’s lesson starts in {count} minutes",
+        "many": "{name}’s lesson starts in {count} minutes",
+        "other": "{name}’s lesson starts in {count} minutes"
+      },
+      "started": "{name}’s lesson has started",
+      "now": "Now",
+      "topicWith": "{topic} with {teacher}",
+      "lessonWith": "Lesson with {teacher}",
+      "linkReady": "The Google Meet link is ready.",
+      "noLink": "The teacher has not added the Google Meet link yet."
+    },
     "unreadLabel": "unread",
     "older": "Show older",
     "loadFailed": "We could not load your notifications.",
@@ -1699,6 +1911,60 @@
           "Canada (PIPEDA, and Law 25 in Quebec): you can access and correct your child’s data and withdraw consent. You can complain to the Office of the Privacy Commissioner of Canada, or in Quebec to the Commission d’accès à l’information."
         ]
       }
+    }
+  },
+  "report": {
+    "title": "Report",
+    "type": "Problem type",
+    "typePlaceholder": "Choose a problem type",
+    "types": {
+      "technical": "Technical issue",
+      "content": "Content issue",
+      "other": "Other"
+    },
+    "problem": "Tell us what the problem is",
+    "problemPlaceholder": "Describe the problem in a few words",
+    "subject": "Subject",
+    "subjectPlaceholder": "A short title, e.g. Rude word in episode 3",
+    "description": "Description",
+    "descriptionPlaceholder": "What happened, and where? Add the page or time if you can.",
+    "privacy": "Only your role (parent) is shared with the review team. Your name is never shown.",
+    "cancel": "Cancel",
+    "send": "Send report",
+    "sending": "Loading…",
+    "missingTitle": "Some details are missing",
+    "missingBody": "Fill in the fields marked below so the right person can check it.",
+    "errors": {
+      "type": "Choose a problem type",
+      "problem": "Tell us what the problem is.",
+      "subject": "Add a subject.",
+      "description": "Describe the problem."
+    },
+    "failedTitle": "Your report wasn’t sent",
+    "failedBody": "Check your connection and try again. Nothing you typed was lost.",
+    "how": {
+      "title": "How reporting works",
+      "steps": [
+        {
+          "title": "Tell us what happened",
+          "body": "Pick the problem type and describe it in a few words."
+        },
+        {
+          "title": "It goes to our review team",
+          "body": "Tap Send report and it reaches them straight away. They read every report with care."
+        },
+        {
+          "title": "Your name stays private",
+          "body": "The team only sees that it came from a parent. Your name is never shown to anyone."
+        }
+      ],
+      "thanks": "Thank you for helping us make Tibyan the best place it can be for every family."
+    },
+    "sent": {
+      "title": "Thanks, we got your report",
+      "body": "A Review Admin will check it within 2 working days. You’ll get a notification when it’s resolved.",
+      "reference": "Reference",
+      "done": "Done"
     }
   },
   "admin": {

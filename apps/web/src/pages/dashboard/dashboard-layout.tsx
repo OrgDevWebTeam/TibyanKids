@@ -23,7 +23,7 @@ import {
   listNotifications,
 } from "@/features/notifications/notifications-api";
 import { childAge, sortByAge } from "@/features/children/child-profile";
-import { CHILD_PARAM, childPage, onlyChildChanged } from "@/features/dashboard/child-address";
+import { CHILD_PARAM, onlyChildChanged } from "@/features/dashboard/child-address";
 import {
   DashboardPlanets,
   type PlanetPage,
@@ -44,6 +44,9 @@ import { areaRedirect } from "@/lib/session/area-access";
 import { getSession, useSession } from "@/lib/session/session-store";
 import { useTheme } from "@/lib/theme";
 import { NotificationsMenu } from "../notifications-menu";
+import { noticePage } from "./notice-page";
+import { LessonNoticeRow } from "./lesson-notice-row";
+import { useLessonNotices } from "./use-lesson-notices";
 import { ChildQrDialog } from "./child-qr-dialog";
 import { ChoicePopup } from "./consent-parts";
 import { type DashboardContext } from "./dashboard-context";
@@ -56,7 +59,12 @@ import { type DashboardContext } from "./dashboard-context";
 // opens only from "Review and accept" (Osama, 14/12).
 
 /** The frame's pages that are about the family, not a child. */
-const FAMILY_PAGES = ["/dashboard/add-child", "/dashboard/parent-profile", "/dashboard/privacy"];
+const FAMILY_PAGES = [
+  "/dashboard/add-child",
+  "/dashboard/parent-profile",
+  "/dashboard/privacy",
+  "/dashboard/report",
+];
 
 type LayoutData = {
   children: ApiResult<ChildDetails[]>;
@@ -166,11 +174,13 @@ export function Component() {
   }
 
   const navigate = useNavigate();
+  const lessonNotices = useLessonNotices(kids);
 
-  // A weekly report's notice opens that child's Weekly reports tab, as on the history page.
+  // A notice opens its page for that child, as on the history page.
   function openNotice(item: ParentNotification) {
-    if (item.type !== "weekly_insight" || !item.childId) return false;
-    void navigate(childPage(locale, "weekly", item.childId));
+    const page = noticePage(locale, item, kids);
+    if (!page) return false;
+    void navigate(page);
     return true;
   }
 
@@ -191,7 +201,7 @@ export function Component() {
     <ParentSidebar kids={sidebarKids} selectedId={child?.id} onSelect={choose} onShowQr={showQr} />
   );
   // A family with no children sees the empty dashboard (J-01) instead of a child's pages. Adding a
-  // child, the parent profile and the privacy policy need no child.
+  // child, the parent profile, the privacy policy and a report need no child.
   const familyPage = FAMILY_PAGES.some((page) => path.endsWith(page));
   const empty = kids.length === 0 && !familyPage;
   // Each page's own background planets; the empty dashboard has its own (States, section 10).
@@ -209,8 +219,26 @@ export function Component() {
         bell={
           <NotificationsMenu
             unread={data.unread}
+            counted={lessonNotices.inbox}
             historyPath="dashboard/notifications"
             onOpenItem={openNotice}
+            kids={kids}
+            specialRow={(item, onRead) => {
+              const lesson = lessonNotices.lessons.get(item.id);
+              const kid = kids.find(({ id }) => id === item.childId);
+              return lesson && kid ? (
+                <LessonNoticeRow
+                  item={item}
+                  lesson={lesson}
+                  childName={kid.name}
+                  now={lessonNotices.now}
+                  wide
+                  onRead={onRead}
+                />
+              ) : undefined;
+            }}
+            // Not over the consent choice, which comes first.
+            openFor={choosing ? undefined : lessonNotices.popUp}
             buttonClassName={FAMILY_BELL_LOOK}
           />
         }
@@ -266,6 +294,7 @@ export function Component() {
                     openChildren: () => setMenuOpen(true),
                     menuId,
                     setPlanets,
+                    lessonNotices,
                   } satisfies DashboardContext
                 }
               />

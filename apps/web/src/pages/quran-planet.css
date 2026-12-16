@@ -454,9 +454,17 @@ button.qp-practise {
   }
 }
 
-/* Section 12's celebration: the Quran art in its slot (373×273 at 42.6%, 58.4% and 78.8%). */
+/* Section 12's celebration: the Quran art in its slot (373×273 at 40%, 55% and 74.3%). */
+.mp-celebration.is-quran {
+  --cw-reveal-light: #7c5cff;
+  --mp-cel-gap: 13px;
+  --mp-cel-bottom: 14px;
+  --mp-cel-centre: 30%;
+  --mp-cel-xp: 18px;
+}
+
 .mp-celebration.is-quran .mp-cel-planet {
-  --cw-art-scale: 0.426;
+  --cw-art-scale: 0.4;
 
   width: 159px;
   height: 103px;
@@ -467,8 +475,14 @@ button.qp-practise {
 }
 
 @media (min-width: 768px) and (min-height: 501px) {
+  .mp-celebration.is-quran {
+    --mp-cel-gap: 16px;
+    --mp-cel-bottom: 82px;
+    --mp-cel-xp: 28px;
+  }
+
   .mp-celebration.is-quran .mp-cel-planet {
-    --cw-art-scale: 0.584;
+    --cw-art-scale: 0.55;
 
     width: 218px;
     height: 141px;
@@ -476,8 +490,14 @@ button.qp-practise {
 }
 
 @media (min-width: 1280px) and (min-height: 501px) {
+  .mp-celebration.is-quran {
+    --mp-cel-gap: 12px;
+    --mp-cel-bottom: 180px;
+    --mp-cel-xp: 37px;
+  }
+
   .mp-celebration.is-quran .mp-cel-planet {
-    --cw-art-scale: 0.788;
+    --cw-art-scale: 0.743;
 
     width: 294px;
     height: 190px;

@@ -1,0 +1,74 @@
+import { type ApiResult, apiRequest } from "@/lib/api/client";
+import { type Room, openRoomAt } from "./sessions-api";
+
+// Group sessions (FE-09, docs/contracts/lessons.md): a teacher plans one, on one date, and a parent
+// gives their child a seat. The API lists them per child: only the child's own teachers', and only
+// those for the child's age. Who else is coming is never told.
+
+export type GroupSession = {
+  id: string;
+  title: string;
+  subject: "quran" | "arabic";
+  /** null is every age. */
+  ageBand: "6-8" | "9-11" | "12-14" | null;
+  startsAt: string;
+  endsAt: string;
+  seatsLeft: number;
+  hasMeetingLink: boolean;
+  teacherId: string;
+  teacherName?: string;
+  /** Whether this child has a seat. */
+  enrolled: boolean;
+};
+
+type ApiGroupSession = Omit<GroupSession, "teacherId" | "teacherName"> & {
+  teacher: { id: string; name: string | null };
+};
+
+const groupPath = (childId: string) =>
+  `/api/v1/children/${encodeURIComponent(childId)}/group-sessions`;
+const sessionPath = (childId: string, sessionId: string) =>
+  `${groupPath(childId)}/${encodeURIComponent(sessionId)}`;
+
+/** The group sessions a child may join or is in (GET /api/v1/children/:id/group-sessions). */
+export async function listGroupSessions(
+  token: string,
+  childId: string,
+): Promise<ApiResult<GroupSession[]>> {
+  const result = await apiRequest<{ sessions: ApiGroupSession[] }>(groupPath(childId), { token });
+  if (!result.ok) return result;
+  return {
+    ok: true,
+    data: result.data.sessions.map((session) => ({
+      id: session.id,
+      title: session.title,
+      subject: session.subject,
+      ageBand: session.ageBand,
+      startsAt: session.startsAt,
+      endsAt: session.endsAt,
+      seatsLeft: session.seatsLeft,
+      hasMeetingLink: session.hasMeetingLink,
+      enrolled: session.enrolled,
+      teacherId: session.teacher.id,
+      ...(session.teacher.name ? { teacherName: session.teacher.name } : {}),
+    })),
+  };
+}
+
+/**
+ * Takes a seat for the child (POST .../group-sessions/:id/enroll). 409: the session is full or has
+ * started, or the child already has a seat or a lesson then. 404: it was cancelled.
+ */
+export const takeSeat = (token: string, childId: string, sessionId: string) =>
+  apiRequest<unknown>(`${sessionPath(childId, sessionId)}/enroll`, { method: "POST", token });
+
+/** Gives the child's seat back (PATCH .../group-sessions/:id/leave). */
+export const leaveSeat = (token: string, childId: string, sessionId: string) =>
+  apiRequest<unknown>(`${sessionPath(childId, sessionId)}/leave`, { method: "PATCH", token });
+
+/** The session's Google Meet room, for a child with a seat (POST .../group-sessions/:id/room). */
+export const openGroupRoom = (
+  token: string,
+  childId: string,
+  sessionId: string,
+): Promise<ApiResult<Room>> => openRoomAt(token, `${sessionPath(childId, sessionId)}/room`);

@@ -3,11 +3,13 @@ import {
   MAPS,
   cubicBezier,
   fitMap,
+  loopLength,
   mainLine,
   orbitOf,
   parkPoint,
   planetPoint,
   standardEasing,
+  tripEasing,
   tripMs,
   tripPath,
 } from "./journey";
@@ -83,6 +85,29 @@ describe("a trip", () => {
     expect(tripMs(0, 2)).toBe(4640);
     expect(tripMs(3, 0)).toBe(5540);
     expect(tripMs(4, 0)).toBe(6440);
+  });
+});
+
+describe("the rocket's way along a trip", () => {
+  it("is where the 9b timelines have it", () => {
+    // [share of the time, share of the way], read off Arabic → Quran and Arabic → Faith.
+    const read = [
+      [0.146, 0.042],
+      [0.292, 0.2],
+      [0.474, 0.432],
+      [0.619, 0.611],
+      [0.802, 0.828],
+      [0.947, 0.96],
+      [0.308, 0.26],
+      [0.521, 0.498],
+      [0.734, 0.75],
+      [0.947, 0.964],
+    ] as const;
+    for (const [time, way] of read) expect(Math.abs(tripEasing(time) - way)).toBeLessThan(0.04);
+  });
+
+  it("ends with once round the orbit", () => {
+    expect(loopLength(desktop, 1)).toBeCloseTo(793.7, 0);
   });
 });
 

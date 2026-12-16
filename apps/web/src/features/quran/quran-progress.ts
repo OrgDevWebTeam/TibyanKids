@@ -69,6 +69,8 @@ type ApiSurah = {
   surah: number;
   name: SurahName | null;
   status: "not_started" | "in_progress" | "memorized";
+  ayat?: number;
+  ayatMemorized?: number;
 };
 
 type ApiWaiting = {
@@ -115,6 +117,26 @@ export async function getQuranProgress(
   );
   if (!result.ok) return result;
   return { ok: true, data: toQuranProgress(result.data.progress) };
+}
+
+/** The ayat memorized and all the ayat of the surahs the child learns, for the Quran planet's ring. */
+export async function getQuranAyat(
+  token: string,
+  childId: string,
+): Promise<ApiResult<{ done: number; items: number }>> {
+  const result = await apiRequest<{ progress: Pick<ApiProgress, "surahs"> }>(
+    `/api/v1/children/${encodeURIComponent(childId)}/quran-progress`,
+    { token },
+  );
+  if (!result.ok) return result;
+  const { surahs } = result.data.progress;
+  return {
+    ok: true,
+    data: {
+      done: surahs.reduce((sum, surah) => sum + countOf(surah.ayatMemorized ?? 0), 0),
+      items: surahs.reduce((sum, surah) => sum + countOf(surah.ayat ?? 0), 0),
+    },
+  };
 }
 
 export function toQuranProgress(progress: ApiProgress): QuranProgress {

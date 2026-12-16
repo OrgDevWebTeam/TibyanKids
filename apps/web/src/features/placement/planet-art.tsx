@@ -1,8 +1,8 @@
-import type { CSSProperties } from "react";
+import { type CSSProperties, useId } from "react";
 import greenUrl from "@/assets/dashboard/planet-green.webp";
 import roseUrl from "@/assets/dashboard/planet-rose.webp";
-import saturnUrl from "@/assets/dashboard/planet-saturn.webp";
-import violetUrl from "@/assets/dashboard/planet-violet.webp";
+import yellowUrl from "@/assets/child/planet-yellow.webp";
+import violetUrl from "@/assets/dashboard/planet-blue.webp";
 import planet6Url from "@/assets/child/planet6.webp";
 
 // Figma "Child World · 6–8", component "CW/Planet group art": the Brand assets "planet Group1–5"
@@ -90,7 +90,7 @@ const ART: Record<PlanetName, Art> = {
   arabic: {
     width: 240,
     height: 272,
-    image: { src: saturnUrl, x: 0, y: 31.3 },
+    image: { src: yellowUrl, x: 0, y: 31.3 },
     glow: { x: 17.33, y: 48.64, color: "#e5a300" },
     words: {
       size: 54.92,
@@ -135,6 +135,181 @@ const ART: Record<PlanetName, Art> = {
 const IMAGE = 240;
 
 /**
+ * How a planet is drawn on the Space home's journey map (Figma "CW/World planet"): "rest" (Not
+ * started), "ring" (In progress or Completed) or "here" (Selected, the rocket is by it).
+ */
+export type MapState = "rest" | "ring" | "here";
+
+type Shift = { x: number; y: number };
+
+/**
+ * The journey map's own art, in the desktop frames' pixels: the planet image's size, and how far its
+ * centre sits from the ring's centre. The planet sits a little low, to leave room for its words.
+ */
+const ON_MAP: Record<PlanetName, Record<MapState, { image: number; ltr: Shift; rtl: Shift }>> = {
+  arabic: {
+    rest: { image: 108.24, ltr: { x: 0, y: 8.33 }, rtl: { x: 0, y: 8.33 } },
+    ring: { image: 98.71, ltr: { x: 0.11, y: 8.88 }, rtl: { x: 0.11, y: 8.88 } },
+    here: { image: 110.21, ltr: { x: -0.1, y: 9.48 }, rtl: { x: -0.1, y: 9.48 } },
+  },
+  quran: {
+    rest: { image: 108.24, ltr: { x: 0, y: 8.33 }, rtl: { x: 0, y: 8.33 } },
+    ring: { image: 102.08, ltr: { x: -4.26, y: 9.32 }, rtl: { x: -1.11, y: 8.01 } },
+    here: { image: 110.21, ltr: { x: -4.6, y: 10.06 }, rtl: { x: -1.2, y: 8.65 } },
+  },
+  manners: {
+    rest: { image: 108.24, ltr: { x: 0, y: 8.33 }, rtl: { x: 0, y: 8.33 } },
+    ring: { image: 98.71, ltr: { x: 0.11, y: 8.88 }, rtl: { x: 0.11, y: 8.88 } },
+    here: { image: 103.91, ltr: { x: -0.19, y: 7.17 }, rtl: { x: -1.85, y: 6.79 } },
+  },
+  faith: {
+    rest: { image: 117.77, ltr: { x: 0, y: 5.47 }, rtl: { x: 0, y: 5.47 } },
+    ring: { image: 98.71, ltr: { x: 0.11, y: 8.88 }, rtl: { x: 0.11, y: 8.88 } },
+    here: { image: 103.91, ltr: { x: -1.95, y: 4.37 }, rtl: { x: -1.95, y: 4.37 } },
+  },
+  future: {
+    rest: { image: 108.24, ltr: { x: 1.5, y: 7 }, rtl: { x: 1.5, y: 7 } },
+    ring: { image: 98.71, ltr: { x: 0.11, y: 8.88 }, rtl: { x: 0.11, y: 8.88 } },
+    here: { image: 103.91, ltr: { x: 0.12, y: 6.63 }, rtl: { x: 0.12, y: 6.63 } },
+  },
+};
+
+/** The map is built at 125% of the desktop frames and scaled down (space-home.tsx). */
+const MAP_UNIT = 1.25;
+
+type Words = NonNullable<Art["words"]>;
+
+// The map's words ("Brand assets Group 15" and "Group 17"), in the art's units: the image box is
+// 240px at 0, 0.
+const QURAN_REST: Words = {
+  size: 36.58,
+  shadow: "#7c5cff",
+  dy: 1.35,
+  ltr: [
+    { x: -39.65, y: -3.06, w: 119.77, h: 63.15, rotation: 14.15 },
+    { x: 56.75, y: -49.62, w: 145.9, h: 63.15, rotation: -4.03 },
+    { x: 153, y: 6.92, w: 135.01, h: 63.15, rotation: -24.05 },
+  ],
+  rtl: [
+    { x: -36.32, y: 4.07, w: 89.28, h: 63.15, rotation: 14.15 },
+    { x: 56.75, y: -46.3, w: 121.95, h: 63.15, rotation: -4.03 },
+    { x: 169.63, y: 13.57, w: 78.4, h: 63.15, rotation: -24.05 },
+  ],
+};
+
+/** Closer together, so they stay inside the ring. */
+const QURAN_RINGED: Words = {
+  ...QURAN_REST,
+  ltr: [
+    { x: -15.9, y: 1.92, w: 119.77, h: 63.15, rotation: 9.22 },
+    { x: 57.25, y: -45.19, w: 145.9, h: 63.15, rotation: -4.03 },
+    { x: 135.56, y: 7.08, w: 135.01, h: 63.15, rotation: -15.16 },
+  ],
+  rtl: [
+    { x: -26.35, y: 4.36, w: 89.28, h: 63.15, rotation: 14.15 },
+    { x: 70.25, y: -37.35, w: 121.95, h: 63.15, rotation: -10.8 },
+    { x: 175.56, y: 27.42, w: 78.4, h: 63.15, rotation: -26.07 },
+  ],
+};
+
+/** In Arabic the first word is on the right here, unlike the Welcome's art. */
+const FAITH_WORDS: Words = {
+  size: 36.58,
+  shadow: "#ff8ad8",
+  dy: 1.05,
+  ltr: [
+    { x: -25.29, y: -1.43, w: 101.9, h: 63.17, rotation: 20.12 },
+    { x: 99.96, y: -19.75, w: 91.7, h: 63.17, rotation: 1.94 },
+    { x: 186.51, y: 26.88, w: 73.36, h: 63.17, rotation: -27.66 },
+  ],
+  rtl: [
+    { x: 184.51, y: -8.36, w: 90.48, h: 63.58, rotation: -32.1 },
+    { x: 98.36, y: -42.7, w: 75.81, h: 63.58, rotation: -1.8 },
+    { x: -13.65, y: -20.54, w: 70.92, h: 63.58, rotation: 32 },
+  ],
+};
+
+/**
+ * The Manners planet's words on the map follow a circle around it ("curved labels"): each word's
+ * middle is this many degrees from the top, clockwise. The frames centre the letters on a 121.5px
+ * circle, so their baseline is a little inside it.
+ */
+const CURVE = {
+  radius: 125.5,
+  size: 34.5,
+  shadow: "drop-shadow(0 1.13px 0 #ff7a59)",
+  rest: { ltr: [-66.41, 5.4, 73.27], rtl: [55.07, 2.97, -43.19] },
+  here: { ltr: [-69.57, 0, 65.8], rtl: [46.2, 0, -43.19] },
+};
+
+function mapWords(planet: PlanetName, state: MapState): Words | undefined {
+  if (planet === "quran") return state === "rest" ? QURAN_REST : QURAN_RINGED;
+  if (planet === "faith") return FAITH_WORDS;
+  if (planet === "manners") return undefined;
+  const { words, image } = ART[planet];
+  if (!words) return undefined;
+  const shift = (piece: Piece) => ({ ...piece, x: piece.x - image.x, y: piece.y - image.y });
+  return { ...words, ltr: words.ltr.map(shift), rtl: words.rtl.map(shift) };
+}
+
+/** The art of a planet on the map: the image box at 0, 0, and the map's words. */
+function mapArt(planet: PlanetName, state: MapState): Art {
+  const { image, glow, pieces } = ART[planet];
+  return {
+    width: IMAGE,
+    height: IMAGE,
+    image: { src: image.src, x: 0, y: 0 },
+    glow: { ...glow, x: glow.x - image.x, y: glow.y - image.y },
+    words: mapWords(planet, state),
+    pieces: pieces?.map((piece) => ({ ...piece, x: piece.x - image.x, y: piece.y - image.y })),
+  };
+}
+
+function mapTransform(planet: PlanetName, state: MapState, rtl: boolean): string {
+  const place = ON_MAP[planet][state];
+  const { x, y } = rtl ? place.rtl : place.ltr;
+  const scale = (place.image * MAP_UNIT) / IMAGE;
+  return `translate(${x * MAP_UNIT}px, ${y * MAP_UNIT}px) scale(${scale})`;
+}
+
+/** The words along the circle. An SVG text path keeps the Arabic letters joined. */
+function CurvedWords({
+  words,
+  rtl,
+  state,
+}: {
+  words: readonly string[];
+  rtl: boolean;
+  state: MapState;
+}) {
+  const id = useId();
+  const r = CURVE.radius;
+  const angles = CURVE[state === "rest" ? "rest" : "here"][rtl ? "rtl" : "ltr"];
+  return (
+    <svg
+      className="cw-art-curve"
+      viewBox={`${-IMAGE / 2} ${-IMAGE / 2} ${IMAGE} ${IMAGE}`}
+      style={{ filter: CURVE.shadow }}
+    >
+      <path id={id} d={`M ${-r} 0 A ${r} ${r} 0 0 1 ${r} 0`} fill="none" />
+      {words.map((word, index) => (
+        <text
+          key={word}
+          fontSize={CURVE.size}
+          textAnchor="middle"
+          direction={rtl ? "rtl" : "ltr"}
+          transform={`rotate(${angles[index] ?? 0})`}
+        >
+          <textPath href={`#${id}`} startOffset="50%">
+            {word}
+          </textPath>
+        </text>
+      ))}
+    </svg>
+  );
+}
+
+/**
  * Where a piece goes: Figma gives the top left of a rotated layer's bounds, so the piece is
  * centred on the middle of those bounds and turned there. Figma turns counter-clockwise for a
  * positive angle, CSS clockwise.
@@ -164,20 +339,21 @@ type PlanetArtProps = {
   rtl: boolean;
   /** The glow colour, when a screen uses another one (the Space home uses world/planet/*). */
   glow?: string;
-  /** Only the glow and the planet, without words or puzzle pieces. */
-  plain?: boolean;
+  /** Drawn on the Space home's journey map, which has its own sizes and word places. */
+  onMap?: MapState;
 };
 
 /**
- * The art, drawn so its planet image's centre is at its parent's origin, and scaled by the
- * `--cw-art-scale` of the orbit (the planet image's size in the frame over 240px). Decorative.
+ * The art, drawn so its planet image's centre is at its parent's origin (the ring's centre on the
+ * journey map), and scaled by the `--cw-art-scale` of the orbit (the planet image's size in the
+ * frame over 240px), or by the map's own sizes with `onMap`. Decorative.
  */
-export function PlanetArt({ planet, words, rtl, glow, plain = false }: PlanetArtProps) {
-  const art = ART[planet];
+export function PlanetArt({ planet, words, rtl, glow, onMap }: PlanetArtProps) {
+  const art = onMap ? mapArt(planet, onMap) : ART[planet];
   const centreX = art.image.x + IMAGE / 2;
   const centreY = art.image.y + IMAGE / 2;
-  const places = art.words && !plain ? (rtl ? art.words.rtl : art.words.ltr) : [];
-  const pieces = plain ? [] : (art.pieces ?? []);
+  const places = art.words ? (rtl ? art.words.rtl : art.words.ltr) : [];
+  const pieces = art.pieces ?? [];
 
   return (
     <span
@@ -188,6 +364,7 @@ export function PlanetArt({ planet, words, rtl, glow, plain = false }: PlanetArt
         left: -centreX,
         top: -centreY,
         transformOrigin: `${centreX}px ${centreY}px`,
+        transform: onMap && mapTransform(planet, onMap, rtl),
       }}
     >
       <span
@@ -212,6 +389,9 @@ export function PlanetArt({ planet, words, rtl, glow, plain = false }: PlanetArt
             {words?.[index]}
           </span>
         ))}
+      {onMap && planet === "manners" && words && (
+        <CurvedWords words={words} rtl={rtl} state={onMap} />
+      )}
       {pieces.map((piece, index) => (
         <svg
           key={index}

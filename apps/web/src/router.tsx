@@ -147,11 +147,17 @@ export const routes: RouteObject[] = [
                     path: "parent-profile",
                     lazy: () => import("@/pages/dashboard/parent-profile-page"),
                   },
+                  // Section 9: reporting a problem.
+                  { path: "report", lazy: () => import("@/pages/dashboard/report-page") },
                   { path: "privacy", lazy: () => import("@/pages/dashboard/privacy-policy-page") },
                   { path: "add-child", lazy: () => import("@/pages/dashboard/add-child-page") },
                   // FE-09, section 14: the family's sessions, and booking a one-to-one session.
                   // The teacher shown in About stays in the history entry, not in the address.
                   { path: "sessions", lazy: () => import("@/pages/dashboard/sessions-page") },
+                  {
+                    path: "sessions/past",
+                    lazy: () => import("@/pages/dashboard/past-sessions-page"),
+                  },
                   // FE-11, section 13: the parent's inbox and the daily summaries.
                   {
                     path: "notifications",
@@ -186,6 +192,14 @@ export const routes: RouteObject[] = [
                 },
                 // FE-01: the Quran session (section 16), from a Quran mission of the day. Bare.
                 { path: "quran", handle: { bare: true }, lazy: () => import("@/pages/quran-page") },
+                // FE-07: the Arabic planet (section 7), from the Space home. Bare.
+                {
+                  path: "arabic",
+                  handle: { bare: true },
+                  lazy: () => import("@/pages/arabic-page"),
+                },
+                // The Faith planet (section 8), from the Space home. Bare.
+                { path: "faith", handle: { bare: true }, lazy: () => import("@/pages/faith-page") },
               ]),
 
               // FE-08: the teacher's pages (Figma "Teacher Dashboard"). Private: its frame's loader

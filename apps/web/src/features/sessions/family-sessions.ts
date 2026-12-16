@@ -21,6 +21,8 @@ export type FamilySessions = {
   bookingMinutes: number;
   teachers: FamilyTeacher[];
   bookings: Booking[];
+  /** The time zone to show instants in; missing when no child has a teacher. */
+  familyTimeZone?: string;
 };
 
 /** One child's two answers. */
@@ -42,6 +44,7 @@ export function mergeFamily(answers: ChildAnswers[]): FamilySessions | undefined
   const teachers = new Map<string, FamilyTeacher>();
   const bookings: Booking[] = [];
   let bookingMinutes: number | undefined;
+  let familyTimeZone: string | undefined;
 
   for (const answer of answers) {
     for (const result of [answer.teachers, answer.bookings]) {
@@ -51,6 +54,7 @@ export function mergeFamily(answers: ChildAnswers[]): FamilySessions | undefined
     }
     if (answer.teachers.ok) {
       bookingMinutes ??= answer.teachers.data.bookingMinutes;
+      familyTimeZone ??= answer.teachers.data.familyTimeZone;
       for (const teacher of answer.teachers.data.teachers) {
         const known = teachers.get(teacher.id);
         if (known) known.childIds.push(answer.childId);
@@ -64,6 +68,7 @@ export function mergeFamily(answers: ChildAnswers[]): FamilySessions | undefined
     bookingMinutes: bookingMinutes ?? DEFAULT_MINUTES,
     teachers: [...teachers.values()],
     bookings,
+    ...(familyTimeZone ? { familyTimeZone } : {}),
   };
 }
 

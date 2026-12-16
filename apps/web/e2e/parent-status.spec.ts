@@ -88,9 +88,9 @@ test("shows the week's days and each domain's bar with its change", async ({ pag
   // The design's order, without Quran (it has its own tab).
   await expect(card.getByRole("meter")).toHaveCount(4);
   const rows = card.getByRole("listitem");
-  await expect(rows.nth(0)).toContainText("Manners+8%");
+  await expect(rows.nth(0)).toContainText("Character+8%");
   await expect(rows.nth(1)).toContainText("Arabic−8%");
-  await expect(rows.nth(2)).toContainText("StoriesSteady");
+  await expect(rows.nth(2)).toContainText("Future SkillsSteady");
   await expect(rows.nth(3)).toContainText("Faith+5%");
   await expect(card.getByRole("meter", { name: "Arabic" })).toHaveAttribute("aria-valuenow", "64");
 });
@@ -125,7 +125,7 @@ test("in Arabic the card reads from the right", async ({ page }) => {
   const card = page.getByRole("region", { name: "الحالة باختصار" });
   await expect(card.getByText("على المسار هذا الأسبوع")).toBeVisible();
   await expect(card.getByText("5 من 7 أيام نشطة")).toBeVisible();
-  await expect(card.getByRole("listitem").nth(0)).toContainText("الآداب");
+  await expect(card.getByRole("listitem").nth(0)).toContainText("الأخلاق");
   await expect(card.getByRole("listitem").nth(2)).toContainText("ثابت");
 });
 

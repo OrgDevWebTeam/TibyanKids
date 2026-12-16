@@ -20,6 +20,7 @@ import { type Lesson, useJourney } from "@/features/story/use-journey";
 import { useI18n } from "@/i18n/locale-data";
 import { type ApiResult } from "@/lib/api/client";
 import { getSession } from "@/lib/session/session-store";
+import { ChildLessonDock } from "@/pages/child-lesson-bubble";
 import { MannersPlanet } from "@/pages/lesson/manners-planet";
 
 // C-area lesson journey (KAN-39, FR-STORY-002): Figma "Child World · 6–8", section 5. A story,
@@ -110,7 +111,10 @@ function Journey({ childId, childName, pet, journey }: JourneyProps) {
       lesson={lesson}
     />
   ) : (
-    <SpaceJourney journey={journey} lesson={lesson} />
+    <>
+      <SpaceJourney journey={journey} lesson={lesson} />
+      <ChildLessonDock pet={pet} />
+    </>
   );
 }
 
