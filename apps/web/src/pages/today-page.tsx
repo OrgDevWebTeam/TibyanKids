@@ -268,8 +268,9 @@ const DEFAULT_SURAH = 112;
 
 /**
  * What a planet offers: its first mission of today that has a screen, else its first mission. The
- * Quran planet always opens (a running session goes on, else the design's surah), and so does the
- * Arabic planet, on the child's next letter; the others have nothing to open without a mission.
+ * Quran planet always opens (a running session goes on, else the design's surah), and so do the
+ * Arabic and Faith planets, on the child's next lesson; the others have nothing to open without a
+ * mission.
  */
 function planetStop(
   planet: HomePlanet,
@@ -288,7 +289,9 @@ function planetStop(
     if (start) return { line: line(row), start };
   }
   // Its own lessons, not the mission's: the card names the planet only.
-  if (planet === "arabic") return { start: () => go(`/${locale}/arabic`) };
+  if (planet === "arabic" || planet === "faith") {
+    return { start: () => go(`/${locale}/${planet}`) };
+  }
   return {
     ...(missions[0] ? { line: line(missions[0]) } : {}),
     ...(planet === "quran" ? { start: quranStart(DEFAULT_SURAH, locale, go) } : {}),

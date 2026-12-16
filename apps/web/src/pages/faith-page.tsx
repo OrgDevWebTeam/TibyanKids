@@ -1,0 +1,127 @@
+import { EmptyState, buttonClasses } from "@tibyan/ui";
+import { Link, type LoaderFunctionArgs, redirect, useLoaderData } from "react-router";
+import roseUrl from "@/assets/dashboard/planet-rose.webp";
+import { LoadFailed } from "@/components/load-failed";
+import { PageTitle } from "@/components/page-title";
+import { getChildDetails } from "@/features/children/children-api";
+import { type FaithLesson, answerFaith, getFaithLesson } from "@/features/faith/faith-api";
+import { faithPlace, keepFaithPlace } from "@/features/faith/faith-lesson";
+import { type Pet, chosenPet } from "@/features/pet/pet-choice";
+import "@/features/story/child-world.css";
+import { RotatePrompt } from "@/features/story/rotate-prompt";
+import { SpaceBackground } from "@/features/story/space-background";
+import { useI18n } from "@/i18n/locale-data";
+import { type ApiError } from "@/lib/api/client";
+import { getSession } from "@/lib/session/session-store";
+import { PlanetLesson } from "./lesson/planet-lesson";
+
+// The Faith planet (Figma "Child World · 6–8", section "8· Faith planet"): the questions of the
+// child's next lesson, in the same cockpit as the Arabic planet, in pink. The lessons come from the
+// Content admin through the API; until there is one, the planet says so.
+
+type FaithData =
+  | {
+      childId: string;
+      childName: string;
+      girl: boolean;
+      pet: Pet;
+      lesson: FaithLesson | null;
+    }
+  | { error: ApiError };
+
+export async function loader({ params }: LoaderFunctionArgs): Promise<FaithData | Response> {
+  const session = getSession();
+  if (session.status !== "signed-in") return redirect(`/${params.locale}/sign-in`);
+  const child = session.activeChild;
+  if (!child) return redirect(`/${params.locale}/dashboard`);
+
+  const [lesson, details] = await Promise.all([
+    getFaithLesson(session.token, child.id),
+    getChildDetails(session.token, child.id),
+  ]);
+  // A child's own login is refused (403) every route its list does not have, so also this one until
+  // the API has Faith lessons: there are none to show.
+  const notYet = !lesson.ok && lesson.error.kind === "forbidden" && session.childLogin;
+  if (!lesson.ok && !notYet) return { error: lesson.error };
+  return {
+    childId: child.id,
+    childName: child.displayName,
+    girl: details.ok && details.data.gender === "female",
+    pet: chosenPet(child.id) ?? "cat",
+    lesson: lesson.ok ? lesson.data : null,
+  };
+}
+
+export function Component() {
+  const data = useLoaderData<FaithData>();
+  const { dict, locale } = useI18n();
+  const t = dict.faithPlanet;
+
+  if (!("error" in data) && data.lesson && data.lesson.questions.length > 0) {
+    return (
+      <div className="child-world" data-theme="dark">
+        <PageTitle title={t.title} />
+        <FaithPlanet {...data} lesson={data.lesson} />
+        <RotatePrompt />
+      </div>
+    );
+  }
+
+  let body = <EmptyState title={t.emptyTitle} description={t.emptyBody} />;
+  if ("error" in data) {
+    body =
+      data.error.kind === "forbidden" ? (
+        <EmptyState title={dict.today.noConsentTitle} description={dict.today.noConsentBody} />
+      ) : (
+        <LoadFailed />
+      );
+  }
+  return (
+    <div className="child-world" data-theme="dark">
+      <SpaceBackground />
+      <PageTitle title={t.title} />
+      <main className="mx-auto flex min-h-dvh w-full max-w-xl flex-col justify-center gap-6 px-4 py-8">
+        {body}
+        <Link to={`/${locale}/today`} className={`${buttonClasses("ghost")} self-center`}>
+          {dict.story.backToSpace}
+        </Link>
+      </main>
+    </div>
+  );
+}
+
+type FaithPlanetProps = {
+  childId: string;
+  childName: string;
+  girl: boolean;
+  pet: Pet;
+  lesson: FaithLesson;
+};
+
+function FaithPlanet({ lesson, ...child }: FaithPlanetProps) {
+  const { dict, locale } = useI18n();
+  const t = dict.faithPlanet;
+
+  return (
+    <PlanetLesson
+      {...child}
+      planet="faith"
+      lesson={{
+        steps: lesson.questions.map((question) => ({ kind: "question", question })),
+        ...faithPlace(child.childId, lesson),
+      }}
+      art={roseUrl}
+      plate={() => t.plate.replace("{lesson}", lesson.title[locale])}
+      words={{
+        letsStart: t.letsStart,
+        leaveTitle: child.girl ? t.leaveTitleGirl : t.leaveTitle,
+      }}
+      send={(step, choice, token, attemptId) => {
+        // Every step of a Faith lesson is a question.
+        const code = step.kind === "question" ? step.question.code : "";
+        return answerFaith(token, child.childId, code, choice ?? "", attemptId);
+      }}
+      keep={(place) => keepFaithPlace(child.childId, lesson, place)}
+    />
+  );
+}

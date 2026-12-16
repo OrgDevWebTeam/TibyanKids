@@ -1,16 +1,26 @@
 /*
- * The Arabic planet (Figma "Child World · 6–8", section "7· Arabic planet"), arabic-page.tsx: what
- * it adds to the Manners planet's cockpit. Phone landscape by default, then Tablet and Desktop.
+ * The Arabic and Faith planets (Figma "Child World · 6–8", sections 7 and 8), planet-lesson.tsx:
+ * what they add to the Manners planet's cockpit. Phone landscape by default, then Tablet and Desktop.
  */
 
-/* The progress in the planet's yellow (world/planet/arabic). */
+/* The progress and the sound button in the planet's colour (world/planet/*). */
+.ap-cockpit {
+  --ap-accent: #ffc53d;
+  --ap-accent-edge: #d99a10;
+}
+
+.ap-cockpit.is-faith {
+  --ap-accent: #ff8ad8;
+  --ap-accent-edge: rgb(0 0 0 / 0.25);
+}
+
 .ap-cockpit .mp-progress-step.is-current {
-  border-color: #ffc53d;
+  border-color: var(--ap-accent);
 }
 
 .ap-cockpit .mp-progress-step.is-done {
-  border-color: #ffc53d;
-  background: #ffc53d;
+  border-color: var(--ap-accent);
+  background: var(--ap-accent);
 }
 
 .ap-lesson {
@@ -36,8 +46,8 @@
   width: var(--ap-audio);
   height: var(--ap-audio);
   border-radius: 9999px;
-  background: #ffc53d;
-  box-shadow: inset 0 3px 0 #d99a10;
+  background: var(--ap-accent);
+  box-shadow: inset 0 3px 0 var(--ap-accent-edge);
   color: #1a1238;
   cursor: pointer;
 }
@@ -266,13 +276,14 @@
 
 /*
  * "Lesson complete · celebration (yellow · reveal motion)": the level screen's reveal
- * (level-reveal.css) in yellow, around the Arabic art. As in the frame's Motion timeline: the
+ * (level-reveal.css) around the planet's art, yellow for Arabic and pink for Faith. As in the frame's Motion timeline: the
  * trails meet on the planet (0.4–3.3s), the flash and the glow (2.9–3.5s), the planet grows in
  * (3.1s), the pet rises (3.9s), the XP counts up (4.0s), then the title (4.3s) and the buttons
  * (4.8s).
  */
 .mp-celebration.is-arabic {
   --mp-cel-gap: 12px;
+  --mp-cel-centre: 55.6%;
   --cw-reveal-light: #ffe3a0;
   --cw-reveal-halo: #ffc53d;
   --mp-cel-glow: 210px;
@@ -285,18 +296,50 @@
 
   width: 90px;
   height: 102px;
+}
+
+/* Section 8: white trails with a pink glow. The XP sits closer to the art than the words do. */
+.mp-celebration.is-faith {
+  --mp-cel-gap: 24px;
+  --mp-cel-bottom: 12px;
+  --mp-cel-centre: 50%;
+  --cw-reveal-halo: #ff8ad8;
+  --mp-cel-glow: 190px;
+  --mp-cel-glow-blur: 26.5px;
+  --mp-cel-flash: 67px;
+  --ring: 64px;
+}
+
+.is-faith .cw-reveal-xp {
+  margin-bottom: -16px;
+}
+
+.is-faith .mp-cel-planet {
+  --cw-art-scale: 0.387;
+
+  width: 109px;
+  height: 109px;
+}
+
+.is-faith .mp-cel-glow {
+  background: #ff8ad8;
+  filter: blur(var(--mp-cel-glow-blur));
+  opacity: 0.45;
+}
+
+.is-reveal .mp-cel-planet {
   animation: none;
 }
 
-.is-arabic .mp-cel-origin,
+.is-reveal .mp-cel-origin,
 .mp-cel-trails,
 .mp-cel-glow,
 .mp-cel-flash,
 .mp-cel-sparkle {
-  top: 55.6%;
+  top: var(--mp-cel-centre);
 }
 
-.is-arabic .mp-cel-origin {
+.is-reveal .mp-cel-origin {
   animation:
     mp-reveal 550ms cubic-bezier(0.34, 1.56, 0.64, 1) 3100ms both,
     mp-float 3.2s ease-in-out 3650ms infinite;
@@ -334,24 +377,24 @@
   filter: blur(14px);
 }
 
-.is-arabic .mp-cel-copy {
+.is-reveal .mp-cel-copy {
   animation: none;
 }
 
-.is-arabic .mp-cel-title {
+.is-reveal .mp-cel-title {
   animation: mp-rise-in 400ms ease-out 4300ms both;
 }
 
 /* The buttons cannot be pressed before they show. */
-.is-arabic .mp-cel-actions {
+.is-reveal .mp-cel-actions {
   animation: cw-reveal-show 600ms ease-out 4800ms both;
 }
 
-.is-arabic .mp-cel-pet {
+.is-reveal .mp-cel-pet {
   animation: mp-cel-pet-in 400ms ease-out 3900ms both;
 }
 
-.is-arabic .mp-cel-bubble {
+.is-reveal .mp-cel-bubble {
   animation-delay: 4300ms;
 }
 
@@ -436,6 +479,26 @@
     width: 125px;
     height: 142px;
   }
+
+  .mp-celebration.is-faith {
+    --mp-cel-gap: 32px;
+    --mp-cel-bottom: 82px;
+    --mp-cel-glow: 272px;
+    --mp-cel-glow-blur: 38px;
+    --mp-cel-flash: 96px;
+    --ring: 90px;
+  }
+
+  .is-faith .cw-reveal-xp {
+    margin-bottom: -12px;
+  }
+
+  .is-faith .mp-cel-planet {
+    --cw-art-scale: 0.532;
+
+    width: 150px;
+    height: 150px;
+  }
 }
 
 @media (min-width: 1280px) and (min-height: 501px) {
@@ -474,16 +537,31 @@
     width: 168px;
     height: 190px;
   }
+
+  .mp-celebration.is-faith {
+    --mp-cel-bottom: 175px;
+    --mp-cel-glow: 340px;
+    --mp-cel-glow-blur: 47.5px;
+    --mp-cel-flash: 120px;
+    --ring: 120px;
+  }
+
+  .is-faith .mp-cel-planet {
+    --cw-art-scale: 0.716;
+
+    width: 202px;
+    height: 202px;
+  }
 }
 
 @media (prefers-reduced-motion: reduce) {
   .ap-finger.is-waiting .ap-finger-glow,
   .mp-cel-glow,
-  .is-arabic .mp-cel-origin,
-  .is-arabic .mp-cel-title,
-  .is-arabic .mp-cel-actions,
-  .is-arabic .mp-cel-pet,
-  .is-arabic .mp-cel-bubble {
+  .is-reveal .mp-cel-origin,
+  .is-reveal .mp-cel-title,
+  .is-reveal .mp-cel-actions,
+  .is-reveal .mp-cel-pet,
+  .is-reveal .mp-cel-bubble {
     animation: none;
   }
 }

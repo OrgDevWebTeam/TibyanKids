@@ -442,6 +442,15 @@
       }
     }
   },
+  "faithPlanet": {
+    "title": "Faith planet",
+    "plate": "Faith planet · {lesson}",
+    "letsStart": "Let’s start learning on the Faith planet!",
+    "leaveTitle": "Do you want to leave the Faith planet?",
+    "leaveTitleGirl": "Do you want to leave the Faith planet?",
+    "emptyTitle": "No lessons here yet",
+    "emptyBody": "New Faith lessons are on their way."
+  },
   "childLesson": {
     "startsIn": {
       "zero": "Your class starts in {count} minutes",

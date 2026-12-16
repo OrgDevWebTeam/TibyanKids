@@ -1,3 +1,4 @@
+import { keepPlace, keptPlace } from "@/lib/kept-lessons";
 import {
   type ArabicLetter,
   type ArabicProgress,
@@ -81,26 +82,10 @@ export function shuffled<T>(items: readonly T[], random: () => number = Math.ran
 /** Where the lessons under way are kept: child id to lesson. */
 export const ARABIC_STORAGE_NAME = "tibyan.arabic.v1";
 
-// Storage can be missing or full (private windows, blocked site data): every access is guarded,
-// and the lesson then starts from its first step.
-function readLessons(): Record<string, unknown> {
-  try {
-    const value = JSON.parse(localStorage.getItem(ARABIC_STORAGE_NAME) ?? "{}") as unknown;
-    return typeof value === "object" && value !== null && !Array.isArray(value)
-      ? (value as Record<string, unknown>)
-      : {};
-  } catch {
-    return {};
-  }
-}
-
-const isCount = (value: unknown): value is number => Number.isInteger(value) && Number(value) >= 0;
-
 export function savedLesson(childId: string): SavedLesson | undefined {
-  const value = readLessons()[childId];
-  if (typeof value !== "object" || value === null) return undefined;
-  const { letter, meaning, step, xp } = value as Record<string, unknown>;
-  if (!isCount(step) || !isCount(xp)) return undefined;
+  const kept = keptPlace(ARABIC_STORAGE_NAME, childId);
+  if (!kept) return undefined;
+  const { letter, meaning, step, xp } = kept;
   return {
     ...(typeof letter === "string" ? { letter } : {}),
     ...(typeof meaning === "string" ? { meaning } : {}),
@@ -111,12 +96,5 @@ export function savedLesson(childId: string): SavedLesson | undefined {
 
 /** Keeps the lesson under way, or forgets it once it is finished. */
 export function keepLesson(childId: string, lesson: SavedLesson | undefined): void {
-  const lessons = readLessons();
-  if (lesson) lessons[childId] = lesson;
-  else delete lessons[childId];
-  try {
-    localStorage.setItem(ARABIC_STORAGE_NAME, JSON.stringify(lessons));
-  } catch {
-    // Not kept: the lesson starts from its first step next time.
-  }
+  keepPlace(ARABIC_STORAGE_NAME, childId, lesson);
 }

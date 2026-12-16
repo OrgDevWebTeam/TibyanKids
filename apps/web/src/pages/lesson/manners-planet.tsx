@@ -414,10 +414,10 @@ type CelebrationProps = {
   pet: Pet;
   headingRef?: Ref<HTMLHeadingElement>;
   /**
-   * The planet celebrated: the Manners planet's coral, the Quran planet's violet (section 12) or
-   * the Arabic planet's yellow (section 7).
+   * The planet celebrated: the Manners planet's coral, the Quran planet's violet (section 12),
+   * the Arabic planet's yellow (section 7) or the Faith planet's pink (section 8).
    */
-  planet?: "manners" | "quran" | "arabic";
+  planet?: "manners" | "quran" | "arabic" | "faith";
   /** The XP the lesson gave, above the planet: no badge for 0. */
   xp?: number;
 };
@@ -425,7 +425,7 @@ type CelebrationProps = {
 /**
  * "Celebration · Manners coral · reveal motion" (and section 12's "Quran violet"): the planet with
  * its words, "Lesson complete!", and the pet cheering. "Go to the next planet" parks the rocket by
- * the map's next planet. The Quran and Arabic planets'
+ * the map's next planet. The other planets'
  * "Back to space" is a Ghost button in their frames.
  */
 export function Celebration({
@@ -440,14 +440,16 @@ export function Celebration({
   const navigate = useNavigate();
   const home = `/${locale}/today`;
   const next = HOME_PLANETS[HOME_PLANETS.indexOf(planet) + 1];
+  // The light trails of the level screen, which these two frames play too.
+  const reveals = planet === "arabic" || planet === "faith";
 
   return (
-    <main className={`mp-celebration is-${planet}`}>
+    <main className={`mp-celebration is-${planet} ${reveals ? "is-reveal" : ""}`}>
       <SpaceBackground />
       <div className="mp-cel-group">
         {xp > 0 && <XpBadge xp={xp} />}
         <div aria-hidden="true" className="mp-cel-planet">
-          {planet === "arabic" && (
+          {reveals && (
             <>
               <RevealTrails className="mp-cel-trails" />
               <span className="mp-cel-glow" />
@@ -460,7 +462,7 @@ export function Celebration({
               planet={planet}
               words={dict.placement.welcome.words[planet]}
               rtl={locale === "ar"}
-              glow={planet === "arabic" ? "transparent" : undefined}
+              glow={reveals ? "transparent" : undefined}
             />
           </span>
         </div>
