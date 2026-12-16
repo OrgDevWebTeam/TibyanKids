@@ -33,7 +33,11 @@ export type TeacherChild = { id: string; name: string; nickname?: string };
 export type Availability = { timeZone: string; windows: TeachingWindow[] };
 
 /** A weekly lesson with one of the teacher's children. */
-export type TeacherBooking = Booking & { child?: TeacherChild };
+export type TeacherBooking = Booking & {
+  child?: TeacherChild;
+  /** The lesson's Google Meet link ("https://meet.google.com/abc-defg-hij"), or null before one is saved. */
+  meetingUrl: string | null;
+};
 
 /**
  * Why a note was made: an ayah the checker was not sure about, an ayah the child moved on from after
@@ -116,7 +120,9 @@ export function toNote(note: ApiNote): TeacherNote {
   };
 }
 
-function toBooking(booking: Booking & { child?: ApiChild | null }): TeacherBooking {
+type ApiBooking = Booking & { child?: ApiChild | null; meetingUrl?: string | null };
+
+function toBooking(booking: ApiBooking): TeacherBooking {
   const { id, teacherId, childId, weekday, start, end, minutes, timeZone } = booking;
   return {
     id,
@@ -127,6 +133,7 @@ function toBooking(booking: Booking & { child?: ApiChild | null }): TeacherBooki
     end,
     minutes,
     timeZone,
+    meetingUrl: typeof booking.meetingUrl === "string" ? booking.meetingUrl : null,
     ...(booking.child ? { child: toChild(booking.child) } : {}),
   };
 }
@@ -156,7 +163,7 @@ export function toSaveResult(result: ApiResult<Availability>): SaveAvailability 
   }
   const bookings = result.error.body?.bookings;
   if (result.error.status === 409 && Array.isArray(bookings)) {
-    return { status: "lessons-outside", bookings: (bookings as Booking[]).map(toBooking) };
+    return { status: "lessons-outside", bookings: (bookings as ApiBooking[]).map(toBooking) };
   }
   return { status: "failed" };
 }
@@ -176,10 +183,7 @@ export async function saveAvailability(
 
 /** The teacher's weekly lessons that are on (GET /api/v1/teacher/bookings). */
 export async function listBookings(token: string): Promise<ApiResult<TeacherBooking[]>> {
-  const result = await apiRequest<{ bookings: (Booking & { child?: ApiChild | null })[] }>(
-    `${BASE}/bookings`,
-    { token },
-  );
+  const result = await apiRequest<{ bookings: ApiBooking[] }>(`${BASE}/bookings`, { token });
   return result.ok ? { ok: true, data: result.data.bookings.map(toBooking) } : result;
 }
 
@@ -193,6 +197,40 @@ export async function cancelLesson(token: string, bookingId: string): Promise<Ap
     { method: "PATCH", token },
   );
   return result.ok ? { ok: true, data: undefined } : result;
+}
+
+/** What saving a lesson's Google Meet link came to. */
+export type SaveMeetingLink =
+  | { status: "saved"; meetingUrl: string | null }
+  /** Another lesson already uses this link: every lesson needs a link of its own. */
+  | { status: "taken" }
+  | { status: "failed" };
+
+/** Reads the API's answer to saving a Meet link. Pure, so it is easy to test. */
+export function toMeetingLinkResult(
+  result: ApiResult<{ booking?: { meetingUrl?: string | null } }>,
+): SaveMeetingLink {
+  if (result.ok) {
+    const url = result.data.booking?.meetingUrl;
+    return { status: "saved", meetingUrl: typeof url === "string" ? url : null };
+  }
+  return result.error.status === 409 ? { status: "taken" } : { status: "failed" };
+}
+
+/**
+ * Saves the Google Meet link of one of the teacher's weekly lessons
+ * (PUT /api/v1/teacher/bookings/:id/meeting-link). The child and the parent see it from then on.
+ */
+export async function saveMeetingLink(
+  token: string,
+  bookingId: string,
+  url: string,
+): Promise<SaveMeetingLink> {
+  const result = await apiRequest<{ booking?: { meetingUrl?: string | null } }>(
+    `${BASE}/bookings/${encodeURIComponent(bookingId)}/meeting-link`,
+    { method: "PUT", token, body: { url } },
+  );
+  return toMeetingLinkResult(result);
 }
 
 /** A lesson the teacher already had: its day ("YYYY-MM-DD"), its hours and its child. */

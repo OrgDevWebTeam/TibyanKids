@@ -100,7 +100,9 @@ export function Component() {
     ? "teacherHome"
     : /\/teacher\/profile\/?$/.test(pathname)
       ? "teacherProfile"
-      : undefined;
+      : /\/teacher\/availability\/?$/.test(pathname)
+        ? "teacherAvailability"
+        : undefined;
 
   return (
     <div
