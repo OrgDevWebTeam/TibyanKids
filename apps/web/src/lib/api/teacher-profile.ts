@@ -1,61 +1,77 @@
 import { type ApiResult, apiRequest } from "@/lib/api/client";
 
-// The teacher profile (FE-08, Mousa's contract `docs/contracts/teacher-profile.md`, v1.0, proposed
-// 2026-12-11): the teacher fills it in, and a parent reads it before booking, with the soonest time
-// their child could book. One PUT saves the whole profile, lists included. The photo comes later.
+// The teacher profile (FE-08, Mousa's contract `docs/contracts/teacher-profile.md`, v1.2): the
+// teacher fills it in, and a parent reads it before booking, with the soonest time their child
+// could book. One PUT saves the whole profile, lists included; any other field is refused.
 // It lives here, not in a feature, because the teacher's pages and the parent's booking both use it.
 
-export type ProfileSubject = { subject: "quran" | "arabic"; description: string };
+export type Subject = "quran" | "arabic";
 
 export type Experience = {
   title: string;
-  place: string;
+  /** The school or organisation. */
+  organization: string;
+  /** "Amman, Jordan", or "". */
+  location: string;
   /** "YYYY-MM". */
   from: string;
   /** "YYYY-MM", or null while it is current. */
   to: string | null;
   current: boolean;
+  /** What the teacher taught there, or "". */
+  taught: string;
 };
 
-export type Qualification = { name: string; institution: string };
+export type Qualification = {
+  name: string;
+  institution: string;
+  year: number;
+  /** What it qualifies the teacher to teach: at least one. */
+  subjects: Subject[];
+};
 
 /** What the teacher can change. */
 export type ProfileFields = {
-  city: string;
+  /** Saved on the teacher's account. */
+  name: string;
   /** ISO 3166-1 two-letter code, or null. */
-  country: string | null;
   nationality: string | null;
-  /** ISO 639-1 codes, at most 5. */
-  languages: string[];
-  subjects: ProfileSubject[];
-  bio: string;
+  /** Whole years, or null. */
+  yearsOfExperience: number | null;
+  subjects: Subject[];
   experiences: Experience[];
   qualifications: Qualification[];
 };
 
-export type TeacherProfile = ProfileFields & {
+export type TeacherProfile = Omit<ProfileFields, "name"> & {
   id: string;
   /** null when the teacher's account has no name. */
   name: string | null;
-  timeZone: string;
+  hasPhoto: boolean;
   /** The last save, or null before the first one. */
   updatedAt: string | null;
 };
 
-/** The soonest weekly time a child could book, in the teacher's time zone. */
-export type NextFreeSlot = { weekday: number; start: string; date: string; startsAt: string };
+/** The soonest weekly time a child could book; weekday and start in the slot's time zone. */
+export type NextFreeSlot = {
+  weekday: number;
+  start: string;
+  timeZone: string;
+  date: string;
+  startsAt: string;
+};
 
 /** What a parent reads. */
 export type ParentTeacherProfile = TeacherProfile & { nextFreeSlot: NextFreeSlot | null };
 
-/** The limits the API checks (`PROFILE_LIMITS`), so the form can say so first. */
+/** The limits the API checks (`PROFILE_LIMITS` and the name's), so the form can say so first. */
 export const PROFILE_LIMITS = {
-  city: 60,
-  languages: 5,
-  description: 300,
-  bio: 1000,
-  items: 20,
+  name: 80,
   itemText: 100,
+  taught: 200,
+  items: 20,
+  maxYears: 60,
+  earliestYear: 1950,
 } as const;
 
 /** The teacher's own profile, with empty fields before the first save (GET /teacher/profile). */
@@ -94,7 +110,13 @@ export async function getChildTeacherProfile(
 
 /** The fields to send, from a profile read back. */
 export function editableFields(profile: TeacherProfile): ProfileFields {
-  const { city, country, nationality, languages, subjects, bio, experiences, qualifications } =
-    profile;
-  return { city, country, nationality, languages, subjects, bio, experiences, qualifications };
+  const { name, nationality, yearsOfExperience, subjects, experiences, qualifications } = profile;
+  return {
+    name: name ?? "",
+    nationality,
+    yearsOfExperience,
+    subjects,
+    experiences,
+    qualifications,
+  };
 }

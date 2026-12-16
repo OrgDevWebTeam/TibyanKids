@@ -27,6 +27,8 @@ type Planet = {
   className: string;
   /** Seconds a turn, and the way it turns. */
   turn: `[--spin:${number}s]` | `[--spin:${number}s] [--turn:reverse]`;
+  /** The design's opacity, when it is not the usual 14%. */
+  opacity?: "opacity-35";
 };
 
 export type PlanetPage =
@@ -41,7 +43,11 @@ export type PlanetPage =
   | "sessions"
   | "quran"
   | "weekly"
-  | "weeklyPending";
+  | "weeklyPending"
+  /** The teacher's home (Teacher dashboard, 13 · Dashboard). */
+  | "teacherHome"
+  /** The teacher's own profile (Teacher dashboard, 1 · Profile). */
+  | "teacherProfile";
 
 // Where the top planet sits in every frame: on desktop about 200px down and 108px past the far edge,
 // on phones 42px down (89px in the frame, which has the phone's 47px status bar above the page) and
@@ -50,6 +56,68 @@ const DESKTOP_TOP = "-end-27 top-51 hidden size-65 lg:block";
 const PHONE_TOP = "-end-12.5 top-10.5 size-37.5 lg:hidden";
 
 const PLANETS: Record<PlanetPage, Planet[]> = {
+  // Teacher dashboard, 1 · Profile, at 35%. Desktop: coral behind the name card's far corner, the
+  // yellow saturn past the far edge at the bottom, and pink below the qualifications. Phone: coral
+  // by the name card and pink by the last card, both half past the far edge.
+  teacherProfile: [
+    {
+      src: orangeUrl,
+      size: 170,
+      className: "-end-10 top-60 hidden size-[170px] lg:block",
+      turn: "[--spin:110s]",
+      opacity: "opacity-35",
+    },
+    {
+      src: saturnUrl,
+      size: 195,
+      className: "-end-12 bottom-10 hidden size-[195px] lg:block",
+      turn: "[--spin:130s] [--turn:reverse]",
+      opacity: "opacity-35",
+    },
+    {
+      src: pinkUrl,
+      size: 116,
+      className: "end-58 -bottom-7 hidden size-29 lg:block",
+      turn: "[--spin:100s]",
+      opacity: "opacity-35",
+    },
+    {
+      src: orangeUrl,
+      size: 60,
+      className: "-end-1 top-[381px] size-15 lg:hidden",
+      turn: "[--spin:110s]",
+      opacity: "opacity-35",
+    },
+    {
+      src: pinkUrl,
+      size: 65,
+      className: "-end-6 bottom-9 size-[65px] lg:hidden",
+      turn: "[--spin:100s] [--turn:reverse]",
+      opacity: "opacity-35",
+    },
+  ],
+  // Teacher dashboard, 13 · Dashboard. Desktop: saturn at the bottom, past the far edge. Phone:
+  // lilac beside the last tile, and coral half past the far edge.
+  teacherHome: [
+    {
+      src: saturnUrl,
+      size: 200,
+      className: "-end-14 bottom-27 hidden size-50 lg:block",
+      turn: "[--spin:130s] [--turn:reverse]",
+    },
+    {
+      src: lilacUrl,
+      size: 60,
+      className: "start-58 top-[720px] size-15 lg:hidden",
+      turn: "[--spin:100s]",
+    },
+    {
+      src: coralUrl,
+      size: 80,
+      className: "-end-7 top-[690px] size-20 lg:hidden",
+      turn: "[--spin:110s] [--turn:reverse]",
+    },
+  ],
   // Section 1, Dashboard. Desktop: saturn at the top, past the far edge, and lilac at the bottom by
   // the sidebar. Phone: violet by the child's header, past the far edge (the frame's coral planet
   // lies outside the frame, so it does not show).
@@ -264,8 +332,7 @@ export function planetPageFor(pathname: string): PlanetPage | undefined {
   return undefined;
 }
 
-const SPIN =
-  "absolute opacity-14 motion-safe:animate-[spin_var(--spin)_linear_infinite_var(--turn,normal)]";
+const SPIN = "absolute motion-safe:animate-[spin_var(--spin)_linear_infinite_var(--turn,normal)]";
 
 export function DashboardPlanets({ page }: { page: PlanetPage }) {
   return (
@@ -278,7 +345,7 @@ export function DashboardPlanets({ page }: { page: PlanetPage }) {
           alt=""
           width={planet.size}
           height={planet.size}
-          className={`${SPIN} ${planet.className} ${planet.turn}`}
+          className={`${SPIN} ${planet.opacity ?? "opacity-14"} ${planet.className} ${planet.turn}`}
         />
       ))}
     </div>

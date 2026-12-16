@@ -32,7 +32,7 @@ import { getQuranProgress, type QuranProgress } from "@/features/quran/quran-pro
 import { listTeachers, type Teacher } from "@/features/sessions/sessions-api";
 import { formatAgo, formatDate, formatNumber, plural } from "@/i18n/format";
 import { useI18n } from "@/i18n/locale-data";
-import { getChildTeacherProfile, type ProfileSubject } from "@/lib/api/teacher-profile";
+import { getChildTeacherProfile, type Subject } from "@/lib/api/teacher-profile";
 import { getSession } from "@/lib/session/session-store";
 import { HOME_CARD, HOME_LINK, HomeCardHeader } from "./home-card";
 
@@ -106,7 +106,7 @@ type Latest = {
   teacher: Teacher;
   message: TeacherMessage;
   /** What the teacher teaches, from their profile ("Quran teacher"); empty when it cannot load. */
-  subjects: ProfileSubject["subject"][];
+  subjects: Subject[];
   /** The parent's one reply to the message, or null before they reply. */
   reply: TeacherMessage | null;
 };
@@ -141,7 +141,7 @@ function useLatestMessage(childId: string) {
       const newest = latestFromTeacher(found.flat());
       if (!newest) return;
       const profile = await getChildTeacherProfile(session.token, childId, newest.teacher.id);
-      const subjects = profile.ok ? profile.data.subjects.map((item) => item.subject) : [];
+      const subjects = profile.ok ? profile.data.subjects : [];
       if (!live) return;
       setLatest({ ...newest, subjects });
       if (newest.message.readAt === null) {

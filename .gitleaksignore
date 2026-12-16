@@ -29,4 +29,6 @@ d090f3b4fd2e9249beade3824fa23e20cb2ff543:apps/web/src/lib/session/session-store.
 
 # Browser localStorage name for the last streak celebration day per child.
 8311a44080224a66fceafa93d84e2dcf049f9997:apps/web/src/features/streak/streak-day.ts:generic-api-key:43
+
+# localStorage key name for the streak, not a credential.
 8d0c67477f2efbaa7ab1b37039fe190ac636797c:apps/web/src/features/streak/streak-day.ts:generic-api-key:43

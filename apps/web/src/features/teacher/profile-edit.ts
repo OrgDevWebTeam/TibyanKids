@@ -2,16 +2,16 @@ import {
   type Experience,
   PROFILE_LIMITS,
   type ProfileFields,
-  type ProfileSubject,
   type Qualification,
+  type Subject,
 } from "@/lib/api/teacher-profile";
 
-// Editing the teacher's own profile (FE-08, Figma "tibyan v2", 1 · Profile): the experience and
-// qualification forms, checked by the same rules as the API (Mousa's `teacherProfileSchema`), so
-// the teacher sees a problem before saving. The lists change in place and Save sends the whole
-// profile (PUT /teacher/profile).
+// Editing the teacher's own profile (FE-08, Figma "tibyan v2", 1 · Profile): the details, the
+// experience and qualification forms, checked by the same rules as the API (Mousa's
+// `teacherProfileSchema`), so the teacher sees a problem before saving. The lists change in place
+// and Save changes sends the whole profile (PUT /teacher/profile).
 
-export type Subject = ProfileSubject["subject"];
+export type { Subject };
 
 /** The design's order of the subject chips. */
 export const SUBJECTS: readonly Subject[] = ["arabic", "quran"];
@@ -19,47 +19,69 @@ export const SUBJECTS: readonly Subject[] = ["arabic", "quran"];
 /** What the experience form holds: months as "YYYY-MM", or "" while not chosen. */
 export type ExperienceDraft = {
   title: string;
-  place: string;
+  organization: string;
+  location: string;
   from: string;
   to: string;
   current: boolean;
+  taught: string;
 };
 
-export type QualificationDraft = { name: string; institution: string };
+/** What the qualification form holds: the year as typed. */
+export type QualificationDraft = {
+  name: string;
+  institution: string;
+  year: string;
+  subjects: Subject[];
+};
 
 /** Why a field cannot be saved yet. */
-export type Problem = "required" | "tooLong" | "endBeforeStart";
+export type Problem =
+  | "required"
+  | "tooLong"
+  | "tooLongTaught"
+  | "endBeforeStart"
+  | "wholeYears"
+  | "year"
+  | "chooseSubject";
 
 export type ExperienceProblems = Partial<Record<keyof ExperienceDraft, Problem>>;
 export type QualificationProblems = Partial<Record<keyof QualificationDraft, Problem>>;
+export type DetailsProblems = Partial<Record<"name" | "yearsOfExperience", Problem>>;
 
 const MONTH = /^\d{4}-(0[1-9]|1[0-2])$/;
+const WHOLE = /^\d+$/;
 
 export const emptyExperience = (): ExperienceDraft => ({
   title: "",
-  place: "",
+  organization: "",
+  location: "",
   from: "",
   to: "",
   current: false,
+  taught: "",
 });
 
-export const emptyQualification = (): QualificationDraft => ({ name: "", institution: "" });
+export const emptyQualification = (): QualificationDraft => ({
+  name: "",
+  institution: "",
+  year: "",
+  subjects: [],
+});
 
 export function experienceDraft(item: Experience): ExperienceDraft {
-  return {
-    title: item.title,
-    place: item.place,
-    from: item.from,
-    to: item.to ?? "",
-    current: item.current,
-  };
+  return { ...item, to: item.to ?? "" };
 }
 
-/** A required text of 1 to 100 letters, after trimming (`filled` in the API). */
-function textProblem(value: string): Problem | undefined {
+export function qualificationDraft(item: Qualification): QualificationDraft {
+  return { ...item, year: String(item.year), subjects: [...item.subjects] };
+}
+
+/** A required text of 1 to `max` letters, after trimming (`filled` in the API). */
+function textProblem(value: string, max: number = PROFILE_LIMITS.itemText): Problem | undefined {
   const text = value.trim();
   if (!text) return "required";
-  if (text.length > PROFILE_LIMITS.itemText) return "tooLong";
+  if (text.length > max) return "tooLong";
   return undefined;
 }
 
@@ -68,8 +90,10 @@ export function checkExperience(draft: ExperienceDraft): ExperienceProblems {
   const problems: ExperienceProblems = {};
   const title = textProblem(draft.title);
   if (title) problems.title = title;
-  const place = textProblem(draft.place);
-  if (place) problems.place = place;
+  const organization = textProblem(draft.organization);
+  if (organization) problems.organization = organization;
+  if (draft.location.trim().length > PROFILE_LIMITS.itemText) problems.location = "tooLong";
+  if (draft.taught.trim().length > PROFILE_LIMITS.taught) problems.taught = "tooLongTaught";
   if (!MONTH.test(draft.from)) problems.from = "required";
   if (!draft.current) {
     if (!MONTH.test(draft.to)) problems.to = "required";
@@ -83,25 +107,60 @@ export function checkExperience(draft: ExperienceDraft): ExperienceProblems {
 export function toExperience(draft: ExperienceDraft): Experience {
   return {
     title: draft.title.trim(),
-    place: draft.place.trim(),
+    organization: draft.organization.trim(),
+    location: draft.location.trim(),
     from: draft.from,
     to: draft.current ? null : draft.to,
     current: draft.current,
+    taught: draft.taught.trim(),
   };
 }
 
-export function checkQualification(draft: QualificationDraft): QualificationProblems {
+export function checkQualification(draft: QualificationDraft, today: Date): QualificationProblems {
   const problems: QualificationProblems = {};
   const name = textProblem(draft.name);
   if (name) problems.name = name;
   const institution = textProblem(draft.institution);
   if (institution) problems.institution = institution;
+  const year = draft.year.trim();
+  if (!year) problems.year = "required";
+  else if (
+    !WHOLE.test(year) ||
+    Number(year) < PROFILE_LIMITS.earliestYear ||
+    Number(year) > today.getUTCFullYear()
+  )
+    problems.year = "year";
+  if (draft.subjects.length === 0) problems.subjects = "chooseSubject";
   return problems;
 }
 
+/** The qualification to save; only call it once `checkQualification` finds nothing. */
 export function toQualification(draft: QualificationDraft): Qualification {
-  return { name: draft.name.trim(), institution: draft.institution.trim() };
+  return {
+    name: draft.name.trim(),
+    institution: draft.institution.trim(),
+    year: Number(draft.year.trim()),
+    subjects: SUBJECTS.filter((subject) => draft.subjects.includes(subject)),
+  };
 }
+
+/** The details card: the full name is required, the years are whole and 0 to 60 when given. */
+export function checkDetails(name: string, years: string): DetailsProblems {
+  const problems: DetailsProblems = {};
+  const nameProblem = textProblem(name, PROFILE_LIMITS.name);
+  if (nameProblem) problems.name = nameProblem;
+  const text = years.trim();
+  if (text && (!WHOLE.test(text) || Number(text) > PROFILE_LIMITS.maxYears)) {
+    problems.yearsOfExperience = "wholeYears";
+  }
+  return problems;
+}
+
+/** The years as typed, for the field. */
+export const yearsText = (years: number | null): string => (years === null ? "" : String(years));
+
+/** The years to save: null when left empty. Only call it once `checkDetails` finds nothing. */
+export const toYears = (text: string): number | null => (text.trim() ? Number(text.trim()) : null);
 
 /** True when the form has nothing to fix. */
 export function isClean(problems: Partial<Record<string, Problem>>): boolean {
@@ -127,18 +186,12 @@ export function removeItem<T>(items: readonly T[], index: number): T[] {
   return items.filter((_, at) => at !== index);
 }
 
-/** Turns a subject on or off; a subject turned back on keeps its saved description. */
-export function toggleSubject(
-  chosen: readonly ProfileSubject[],
-  subject: Subject,
-  saved: readonly ProfileSubject[],
-): ProfileSubject[] {
-  if (chosen.some((item) => item.subject === subject)) {
-    return chosen.filter((item) => item.subject !== subject);
-  }
-  const before = saved.find((item) => item.subject === subject);
-  const next = [...chosen, before ?? { subject, description: "" }];
-  return SUBJECTS.flatMap((name) => next.filter((item) => item.subject === name));
+/** Turns a subject on or off, keeping the design's order. */
+export function toggleSubject(chosen: readonly Subject[], subject: Subject): Subject[] {
+  const next = chosen.includes(subject)
+    ? chosen.filter((item) => item !== subject)
+    : [...chosen, subject];
+  return SUBJECTS.filter((item) => next.includes(item));
 }
 
 /** True when the form differs from what was saved, so leaving would lose something. */

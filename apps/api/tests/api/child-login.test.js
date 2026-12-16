@@ -178,6 +178,7 @@ describe("child login by QR", () => {
       ["GET", "/curriculum/competencies"],
       ["GET", "/teacher/children"],
       ["GET", "/teacher/messages"],
+      ["GET", "/teacher/dashboard"],
       ["GET", "/admin/audit"],
       ["GET", "/admin/users"],
       ["GET", `/admin/users/${SOME_ID}`],
