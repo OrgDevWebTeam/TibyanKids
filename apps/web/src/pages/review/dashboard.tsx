@@ -21,7 +21,12 @@ const sections = [
   ["publish", CircleCheckIcon, "bg-emerald-500/15 text-emerald-700 dark:text-emerald-300"],
   ["reported", TriangleAlertIcon, "bg-orange-500/15 text-orange-700 dark:text-orange-300"],
 ] as const;
-type Data = { refreshAfterMs: number; date: string; timeZone: string } & Record<
+type Data = {
+  badges: { review: number; reported: number };
+  refreshAfterMs: number;
+  date: string;
+  timeZone: string;
+} & Record<
   (typeof sections)[number][0],
   { total: number; items: Array<{ id: string; title: string | null; at: string }> }
 >;
@@ -43,7 +48,7 @@ export function Component() {
     void apiRequest<Data>("/api/v1/content/review-dashboard", { token }).then((r) => {
       if (current) {
         setResult(r);
-        setCounts(r.ok ? { review: r.data.review.total, reported: r.data.reported.total } : {});
+        setCounts(r.ok ? r.data.badges : {});
       }
     });
     return () => {
@@ -107,7 +112,7 @@ export function Component() {
         {sections.map(([key, Icon, color]) => (
           <Link
             key={key}
-            to={key === "publish" ? "publish" : "#" + key}
+            to={key === "review" ? "queue" : key === "publish" ? "publish" : "reports"}
             className={
               "rounded-[20px] border border-line bg-surface p-5 hover:border-primary " + FOCUS_RING
             }
@@ -144,6 +149,13 @@ export function Component() {
               <span className="text-sm font-normal text-ink-muted">
                 {data?.[key].total.toLocaleString(locale)}
               </span>
+
+              <Link
+                className="ms-auto text-sm text-primary underline"
+                to={key === "review" ? "queue" : key === "reported" ? "reports" : "publish"}
+              >
+                {t.viewAll}
+              </Link>
             </h2>
             {!result ? (
               <div aria-busy="true" className="grid gap-3">
@@ -167,7 +179,16 @@ export function Component() {
                     </span>
                     <div className="min-w-0 flex-1 text-sm">
                       <bdi className="block font-bold [overflow-wrap:anywhere]">
-                        {item.title ?? t.unavailable}
+                        {key !== "publish" ? (
+                          <Link
+                            to={key === "review" ? "queue/detail" : "reports"}
+                            state={{ id: item.id }}
+                          >
+                            {item.title ?? t.unavailable}
+                          </Link>
+                        ) : (
+                          (item.title ?? t.unavailable)
+                        )}
                       </bdi>
                       <time dateTime={item.at} className="text-xs text-ink-muted">
                         {new Intl.DateTimeFormat(locale, {

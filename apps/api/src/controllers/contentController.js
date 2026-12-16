@@ -1,7 +1,10 @@
+import { today } from "./reviewOperations.js";
+import { zone } from "../content/publication.js";
 import mongoose from "mongoose";
 import { mappingsFor, matchesMapping, publicationBlock } from "../content/publication.js";
 import AuditEvent from "../Models/AuditEvent.js";
 import Content from "../Models/Content.js";
+import ContentReport from "../Models/ContentReport.js";
 import User from "../Models/User.js";
 import { eligibleForChild } from "../tasks/contentLinking.js";
 import { CONTENT_HISTORY_ACTIONS, historyView } from "../content/contentHistory.js";
@@ -164,7 +167,7 @@ export async function getContent(req, res) {
   const child = await childForRequest(req, childId);
   const isTeam = CAN_SEE_ALL.includes(req.user.role);
   const content = await readContent(req.user, ["one", req.params.id], () =>
-    Content.findById(req.params.id).select(isTeam ? "" : HIDDEN_FROM_READERS),
+    Content.findById(req.params.id).select(isTeam ? "+reviewComments" : HIDDEN_FROM_READERS),
   );
 
   const visible =
@@ -178,7 +181,11 @@ export async function getContent(req, res) {
     throw new AppError(404, "Content not found");
   }
 
-  res.json({ status: "success", content: isTeam ? await teamViewOne(content) : content });
+  res.json({
+    ...(isTeam ? { today: today(), timeZone: zone } : {}),
+    status: "success",
+    content: isTeam ? await teamViewOne(content) : content,
+  });
 }
 
 export async function createContent(req, res) {
@@ -246,6 +253,11 @@ export async function updateContent(req, res) {
   res.json({ status: "success", content: await teamViewOne(content) });
 }
 
+// Only moderation withdrawals may be corrected from the archive. A closed report
+// still records the withdrawal, even after the reporter account is deleted.
+const withdrawn = (contentId, session) =>
+  ContentReport.exists({ contentId, unpublishedAt: { $type: "date" } }).session(session);
+
 // Published content is never edited. A new draft version is made from it instead (FR-CMS-001).
 export async function createContentVersion(req, res) {
   const content = await inTransaction(async (session) => {
@@ -255,11 +267,21 @@ export async function createContentVersion(req, res) {
       throw new AppError(404, "Content not found");
     }
 
-    if (source.status !== "published") {
-      throw new AppError(409, "Only published content can get a new version");
-    }
-
     const rootId = source.rootId ?? source._id;
+    const correction = source.status === "archived" && (await withdrawn(source._id, session));
+    if (source.status !== "published" && !correction) {
+      throw new AppError(409, "Only published or withdrawn content can get a new version");
+    }
+    if (
+      correction &&
+      (await Content.exists({
+        ...lineageFilter(rootId),
+        version: { $gt: source.version },
+        $and: [{ $or: [{ status: "published" }, { publishedAt: { $ne: null } }] }],
+      }).session(session))
+    ) {
+      throw new AppError(409, "Use the most recent published version");
+    }
     const open = await Content.exists({
       ...lineageFilter(rootId),
       status: { $in: ["draft", "in_review", "approved", "rejected"] },
@@ -269,6 +291,11 @@ export async function createContentVersion(req, res) {
       throw new AppError(409, "A newer version of this content is already in progress");
     }
 
+    // Discarded drafts can already occupy the next version number.
+    const latest = await Content.findOne(lineageFilter(rootId))
+      .sort({ version: -1 })
+      .select("version")
+      .session(session);
     // The approval is not copied: review-required content must be approved again
     const [created] = await Content.create(
       [
@@ -288,9 +315,9 @@ export async function createContentVersion(req, res) {
           challenge: source.challenge,
           taskText: source.taskText,
           taskDate: source.taskDate,
-          reviewRequired: source.reviewRequired,
+          reviewRequired: Boolean(correction) || source.reviewRequired,
           status: "draft",
-          version: source.version + 1,
+          version: latest.version + 1,
           rootId,
           previousVersion: source._id,
           createdBy: req.user._id,
@@ -507,12 +534,24 @@ export async function approveContent(req, res) {
     found.status = "approved";
     found.reviewedBy = req.user._id;
     found.approvedAt = new Date();
+    found.publishDate = req.body.publishDate;
+    if (req.body.note)
+      await Content.updateOne(
+        { _id: found._id },
+        {
+          $push: {
+            reviewComments: { body: req.body.note, by: req.user._id, at: found.approvedAt },
+          },
+        },
+        { session, timestamps: false },
+      );
     found.rejection = undefined;
     await found.save({ session });
 
     await recordAudit({
       actor: req.user,
       action: "content.approved",
+      meta: { field: "publishDate", reason: req.body.publishDate },
       target: { type: "Content", id: found._id },
       session,
     });
@@ -619,7 +658,12 @@ export async function publishContent(req, res) {
         if (block) throw new AppError(409, "Publication blocked: " + block);
       } else if (content.status === "in_review" && !content.approvedAt)
         throw new AppError(409, "Review is pending");
-      else await assertCompetenciesUsable(content);
+      else {
+        // Also protect a draft already in progress when its source was withdrawn.
+        if (content.previousVersion && (await withdrawn(content.previousVersion, session)))
+          throw new AppError(409, "Withdrawn content requires a fresh approval");
+        await assertCompetenciesUsable(content);
+      }
       // Only one version is live: older published versions of the same content are archived
       const older = await Content.find({
         ...lineageFilter(content.rootId ?? content._id),
@@ -676,6 +720,16 @@ export async function publishContent(req, res) {
 
   res.json({ status: "success", content: await teamViewOne(content) });
 }
+export async function archiveVersion(found, actor, session) {
+  found.status = "archived";
+  await found.save({ session });
+  await recordAudit({
+    actor,
+    action: "content.archived",
+    target: { type: "Content", id: found._id },
+    session,
+  });
+}
 export async function archiveContent(req, res) {
   const content = await inTransaction(async (session) => {
     const found = await Content.findById(req.params.id).session(session);
@@ -688,15 +742,7 @@ export async function archiveContent(req, res) {
       return found;
     }
 
-    found.status = "archived";
-    await found.save({ session });
-
-    await recordAudit({
-      actor: req.user,
-      action: "content.archived",
-      target: { type: "Content", id: found._id },
-      session,
-    });
+    await archiveVersion(found, req.user, session);
 
     return found;
   });

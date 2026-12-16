@@ -1,3 +1,4 @@
+import { Link } from "react-router";
 import { useState } from "react";
 import { Dialog, AlertBanner } from "@tibyan/ui";
 import { apiRequest } from "@/lib/api/client";
@@ -158,7 +159,19 @@ export function Queue() {
         items?.map((item) => (
           <article className={panel} key={item.id}>
             <div className="flex flex-wrap justify-between gap-2">
-              <h2 className="text-lg font-bold">{item.title}</h2>
+              <h2 className="text-lg font-bold">
+                {item.state === "published" ? (
+                  item.title
+                ) : (
+                  <Link
+                    className="text-primary underline"
+                    to="../queue/detail"
+                    state={{ id: item.id }}
+                  >
+                    {item.title}
+                  </Link>
+                )}
+              </h2>
               <strong className="rounded-full bg-secondary px-3 py-1 text-on-secondary">
                 {t[item.state]}
               </strong>

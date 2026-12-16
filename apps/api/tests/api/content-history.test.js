@@ -1,4 +1,4 @@
-import { scheduleToday } from "../helpers/schedule.js";
+import { approvalBody, scheduleToday } from "../helpers/schedule.js";
 import { describe, it, before, after } from "node:test";
 import assert from "node:assert/strict";
 import mongoose from "mongoose";
@@ -88,8 +88,8 @@ describe("what stops content, and its history", () => {
       assert.deepEqual(await problems(_id), { submit: [], publish: [APPROVAL] });
 
       await ok(patch(`${_id}/submit-review`, admin));
-      await ok(patch(`${_id}/approve`, reviewer));
-      assert.equal((await problems(_id)).publish[0].code, "unscheduled");
+      await ok(patch(`${_id}/approve`, reviewer, approvalBody()));
+      assert.deepEqual((await problems(_id)).publish, []);
       await scheduleToday(_id, reviewer);
       assert.deepEqual(await problems(_id), { submit: [], publish: [] });
       await ok(patch(`${_id}/publish`, admin));
@@ -129,7 +129,7 @@ describe("what stops content, and its history", () => {
       await ok(patch(`${first._id}/submit-review`, admin));
       await ok(patch(`${first._id}/reject`, reviewer, { notes: ["A private note"] }));
       await ok(patch(`${first._id}/submit-review`, admin));
-      await ok(patch(`${first._id}/approve`, reviewer));
+      await ok(patch(`${first._id}/approve`, reviewer, approvalBody()));
       await scheduleToday(first._id, reviewer);
       await ok(patch(`${first._id}/publish`, admin));
       const made = await api(`/content/${first._id}/new-version`, {

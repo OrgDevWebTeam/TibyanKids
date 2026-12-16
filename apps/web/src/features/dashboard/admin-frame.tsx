@@ -23,6 +23,7 @@ const PAGES = [
   { key: "dashboard", Icon: LayoutDashboardIcon },
   { key: "users", Icon: UsersIcon },
   { key: "roles", Icon: KeyIcon },
+  { key: "reviews", Icon: ListChecksIcon },
   { key: "assignments", Icon: GraduationCapIcon },
   { key: "supportFlags", Icon: CircleHelpIcon },
   { key: "audit", Icon: ListChecksIcon },
@@ -35,6 +36,7 @@ type PageKey = (typeof PAGES)[number]["key"];
 
 /** The admin's pages that exist; the others wait for their APIs. */
 const PAGE_PATHS: Partial<Record<PageKey, string>> = {
+  reviews: "admin/reviews",
   assignments: "admin/assignments",
   audit: "admin/audit",
 };
@@ -79,7 +81,7 @@ export function AdminSidebar() {
                         <Icon
                           className={`size-6 shrink-0 ${isActive ? "text-primary" : "text-ink-muted"}`}
                         />
-                        {t.pages[key]}
+                        {key === "reviews" ? dict.reviewAdmin.assign : t.pages[key]}
                       </>
                     )}
                   </NavLink>
@@ -90,7 +92,7 @@ export function AdminSidebar() {
                     className={`${ROW} leading-6 font-medium text-ink`}
                   >
                     <Icon className="size-6 shrink-0 text-ink-muted" />
-                    {t.pages[key]}
+                    {key === "reviews" ? dict.reviewAdmin.assign : t.pages[key]}
                   </button>
                 )}
               </li>

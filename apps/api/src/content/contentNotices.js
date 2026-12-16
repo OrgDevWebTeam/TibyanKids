@@ -13,6 +13,14 @@ const SENTENCES = {
     en: `Changes requested on "${title}" (notes: ${notes})`,
     ar: `مطلوب تعديلات على "${title}" (عدد الملاحظات: ${notes})`,
   }),
+  content_review_comment: (title) => ({
+    en: `New review comment on "${title}"`,
+    ar: `تعليق مراجعة جديد على "${title}"`,
+  }),
+  content_approval_undone: (title) => ({
+    en: `"${title}" is back in review`,
+    ar: `عاد "${title}" إلى المراجعة`,
+  }),
   content_approved: (title) => ({
     en: `"${title}" was approved`,
     ar: `تمت الموافقة على "${title}"`,

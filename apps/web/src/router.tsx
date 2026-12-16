@@ -317,6 +317,9 @@ export const routes: RouteObject[] = [
                 lazy: () => import("@/pages/review/review-layout"),
                 children: [
                   { index: true, lazy: () => import("@/pages/review/dashboard") },
+                  { path: "reports", lazy: () => import("@/pages/review/reports") },
+                  { path: "queue", lazy: () => import("@/pages/review/queue") },
+                  { path: "queue/detail", lazy: () => import("@/pages/review/review-detail") },
                   ...["taxonomy", "publish", "statistics"].map((path) => ({
                     path,
                     lazy: () => import("@/pages/review/operations"),
@@ -335,6 +338,12 @@ export const routes: RouteObject[] = [
                     index: true,
                     loader: ({ params }) => redirect(`/${params.locale}/admin/audit`),
                     Component: LoadingPage,
+                  },
+                  {
+                    path: "reviews",
+                    lazy: async () => ({
+                      Component: (await import("@/pages/review/queue")).Assignments,
+                    }),
                   },
                   { path: "audit", lazy: () => import("@/pages/admin/audit-page") },
                   {

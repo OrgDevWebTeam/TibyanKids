@@ -247,6 +247,7 @@ describe("Review Admin", () => {
     for (let i = 0; i < 8; i++)
       await ContentReport.collection.insertOne({
         createdAt: i === 7 ? old : now,
+        type: "content",
         reference: "R-" + i,
         reporterId: oid(),
         description: "private",

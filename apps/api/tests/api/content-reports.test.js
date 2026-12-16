@@ -11,7 +11,7 @@ import ContentReport from "../../src/Models/ContentReport.js";
 describe("content reports (SEC-013)", () => {
   let parent;
   let teacher;
-  let reviewer;
+  let reviewer, platform;
 
   before(async () => {
     await startTestApp();
@@ -19,6 +19,7 @@ describe("content reports (SEC-013)", () => {
     await Notification.init();
     parent = await registerParent();
     teacher = await makeStaff("teacher");
+    platform = await makeStaff("platform_admin");
     reviewer = await makeStaff("reviewer");
   });
   after(stopTestApp);
@@ -62,7 +63,7 @@ describe("content reports (SEC-013)", () => {
       ContentReport.collection.insertOne({ ...copy, _id: new mongoose.Types.ObjectId() }),
       { code: 11000 },
     );
-    assert.equal((await list()).json.reports.length, 5);
+    assert.equal((await list("", platform)).json.reports.length, 5);
   });
 
   it("gives concurrent submissions their own references without the content duplicate limit", async () => {
@@ -77,7 +78,7 @@ describe("content reports (SEC-013)", () => {
       references.add(reference);
     }
     assert.equal(references.size, results.length);
-    assert.equal((await list()).json.reports.length, results.length);
+    assert.equal((await list("", platform)).json.reports.length, results.length);
   });
 
   it("requires a parent, a valid type and nonblank text within the form limits", async () => {
@@ -129,7 +130,9 @@ describe("content reports (SEC-013)", () => {
     const id = await makeContent();
     await report(id, { reason: "incorrect" });
     const made = (await submit({ ...issue, type: "other", problem: "  Playback  " })).json.report;
-    const rows = (await list()).json.reports;
+    assert.equal((await list()).json.reports.length, 1);
+    assert.equal((await decide(made.id, { status: "dismissed" })).status, 404);
+    const rows = (await list("", platform)).json.reports;
     assert.equal(rows.length, 2);
     const row = rows.find((r) => r.id === made.id);
     assert.deepEqual(row, {
@@ -162,7 +165,7 @@ describe("content reports (SEC-013)", () => {
     const other = await registerParent();
     const made = (await submit(issue, owner)).json.report;
     assert.equal((await inbox(owner)).length, 0);
-    const close = () => decide(made.id, { status: "fixed", note: "Internal review" });
+    const close = () => decide(made.id, { status: "fixed", note: "Internal review" }, platform);
     const results = await Promise.all([close(), close()]);
     assert.deepEqual(results.map((r) => r.status).sort(), [200, 409]);
     const closed = results.find((r) => r.status === 200).json.report;
@@ -190,7 +193,7 @@ describe("content reports (SEC-013)", () => {
     assert.ok(!JSON.stringify(notices).includes(issue.description));
     assert.deepEqual(await inbox(other), []);
     const next = (await submit(issue, owner)).json.report;
-    assert.equal((await decide(next.id, { status: "dismissed" })).status, 200);
+    assert.equal((await decide(next.id, { status: "dismissed" }, platform)).status, 200);
     assert.match((await inbox(owner))[0].title.en, /dismissed/);
   });
 
@@ -323,7 +326,7 @@ describe("content reports (SEC-013)", () => {
     const anonymous = await ContentReport.findById(general.id).select("+familyId").lean();
     for (const key of ["familyId", "problem", "description", "subject"])
       assert.equal(anonymous[key], undefined);
-    assert.equal((await decide(general.id, { status: "fixed" })).status, 200);
+    assert.equal((await decide(general.id, { status: "fixed" }, platform)).status, 200);
     assert.equal(await Notification.countDocuments({ userId: leaving.userId }), 0);
   });
 });

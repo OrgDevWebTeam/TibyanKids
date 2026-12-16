@@ -3,6 +3,14 @@ import { getAdminWeeklyValue, setAdminWeeklyValue } from "../controllers/weeklyV
 import { weeklyValueSchema } from "../validations/weeklyValueValidation.js";
 
 import { publicationQueue, schedule, missions, taxonomy } from "../controllers/reviewOperations.js";
+import {
+  approval,
+  commentSchema,
+  emptySchema,
+  comment,
+  undo,
+  reviewQueue,
+} from "../controllers/moderation.js";
 import { reviewDashboard } from "../controllers/reviewDashboardController.js";
 import { Router } from "express";
 import authenticate from "../middlewares/authenticate.js";
@@ -62,7 +70,15 @@ const familyWhenAskingForAChild = (req, res, next) =>
     ? loadFamily(req, res, next)
     : next();
 
-router.get("/", familyWhenAskingForAChild, listContent);
+router.get(
+  "/",
+  (req, res, next) =>
+    req.query.queue === undefined
+      ? next()
+      : staffAndReviewers(req, res, () => reviewQueue(req, res)),
+  familyWhenAskingForAChild,
+  listContent,
+);
 // Content that is wrong or not suitable (SEC-013). Before "/:id", so "reports" is not read as an id.
 router.get("/reports", staffAndReviewers, listReports);
 router.patch("/reports/:reportId", staffAndReviewers, validate(decideReportSchema), decideReport);
@@ -94,7 +110,9 @@ router.post("/", staff, validate(createContentSchema), createContent);
 router.patch("/:id", staff, validate(updateContentSchema), updateContent);
 router.patch("/:id/submit-review", staff, submitForReview);
 router.patch("/:id/reviewer", staff, validate(assignReviewerSchema), assignReviewer);
-router.patch("/:id/approve", reviewers, approveContent);
+router.patch("/:id/approve", reviewers, validate(approval), approveContent);
+router.patch("/:id/undo-approval", reviewers, validate(emptySchema), undo);
+router.post("/:id/review-comments", reviewers, validate(commentSchema), comment);
 router.patch("/:id/reject", reviewers, validate(rejectContentSchema), rejectContent);
 router.patch("/:id/publish", staffAndReviewers, publishContent);
 router.post("/:id/new-version", staff, createContentVersion);
