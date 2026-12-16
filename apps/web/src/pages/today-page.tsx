@@ -39,7 +39,8 @@ import { openQuran } from "@/features/quran/quran-choice";
 import "@/features/story/child-world.css";
 import { SpaceBackground } from "@/features/story/space-background";
 import { RotatePrompt } from "@/features/story/rotate-prompt";
-import { openStory } from "@/features/story/story-choice";
+import { openStory, openStoryPlanet } from "@/features/story/story-choice";
+import { shouldCelebrate } from "@/features/streak/streak-day";
 import { type PlanRow, planRows } from "@/features/today/plan-rows";
 import { getToday } from "@/features/today/today-api";
 import { plural } from "@/i18n/format";
@@ -98,6 +99,8 @@ export async function loader({ params }: LoaderFunctionArgs): Promise<TodayData 
   // The space buddy, once on this device (section 4 · Pet).
   const pet = chosenPet(child.id);
   if (!pet) return redirect(`/${params.locale}/pet`);
+  // Back with the first activity of the day: the streak celebration, whose button opens this page.
+  if (shouldCelebrate(child.id, summary.rewards)) return redirect(`/${params.locale}/streak`);
   return {
     rows: planRows(plan.data, ayat.ok ? ayat.data : []),
     family: family.ok ? todaysMissions(family.data.missions, new Date()) : [],
@@ -296,6 +299,15 @@ function planetStop(
   // Its own lessons, not the mission's: the card names the planet only.
   if (planet === "arabic" || planet === "faith") {
     return { start: () => go(`/${locale}/${planet}`) };
+  }
+  // No story today: the planet plays the newest one.
+  if (planet === "story") {
+    return {
+      start: () => {
+        openStoryPlanet();
+        go(`/${locale}/story`);
+      },
+    };
   }
   return {
     ...(missions[0] ? { line: line(missions[0]) } : {}),

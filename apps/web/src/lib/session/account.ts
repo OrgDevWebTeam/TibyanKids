@@ -5,12 +5,13 @@ import { type Account } from "./session-store";
 type ApiUser = { id: string; name?: string; role: Account["roles"][number] };
 
 /** What register and login answer: a bearer token and the user it belongs to. */
-type AuthResponse = { token: string; user: ApiUser; family?: { id: string } };
+export type AuthResponse = { token: string; user: ApiUser; family?: { id: string } };
 
 /** A token, the account it signs in, and the parent's name to greet them with. */
 export type SignedInAccount = { token: string; account: Account; name?: string };
 
-function toSignedIn({ token, user, family }: AuthResponse): SignedInAccount {
+/** The API's answer as the session keeps it. */
+export function toSignedIn({ token, user, family }: AuthResponse): SignedInAccount {
   return {
     token,
     account: { userId: user.id, roles: [user.role], familyId: family?.id ?? null },

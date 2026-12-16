@@ -451,6 +451,37 @@
     "emptyTitle": "No lessons here yet",
     "emptyBody": "New Faith lessons are on their way."
   },
+  "storyPlanet": {
+    "title": "Story planet",
+    "plate": "Story planet · {title}",
+    "letsWatch": "Let’s watch a story together!",
+    "leaveTitle": "Do you want to leave the Story planet?",
+    "leaveTitleGirl": "Do you want to leave the Story planet?",
+    "emptyTitle": "No stories here yet",
+    "emptyBody": "New stories are on their way.",
+    "progress": "Story progress",
+    "loading": "The story is getting ready",
+    "videoFailed": "We couldn’t open the story. Try again.",
+    "more": "More",
+    "report": {
+      "title": "Report content",
+      "body": "Tell us what didn’t feel right. Our team will check it.",
+      "problem": "What is the problem?",
+      "problemPlaceholder": "Tell us what you saw or heard",
+      "problemHint": "A word, a picture or a sound.",
+      "when": "When did it appear?",
+      "whenValue": "At {time} in the video",
+      "whenHint": "We added where you paused.",
+      "cancel": "Cancel",
+      "submit": "Submit",
+      "close": "Close",
+      "failed": "We couldn’t send that. Try again.",
+      "already": "You already told us about this story. Our team is checking it.",
+      "thanksTitle": "Thank you!",
+      "thanksBody": "We got your report. Our team will check this story soon.",
+      "back": "Back to the story"
+    }
+  },
   "childLesson": {
     "startsIn": {
       "zero": "Your class starts in {count} minutes",
@@ -499,6 +530,44 @@
       "quran": "Quran",
       "story": "Story"
     }
+  },
+  "streak": {
+    "title": "My streak",
+    "days": {
+      "zero": "{count} days in a row!",
+      "one": "Your first day!",
+      "two": "{count} days in a row!",
+      "few": "{count} days in a row!",
+      "many": "{count} days in a row!",
+      "other": "{count} days in a row!"
+    },
+    "keepBurning": "Learn a little every day to keep it burning",
+    "thisWeek": "This week",
+    "best": {
+      "zero": "Best streak: {count} days",
+      "one": "Best streak: {count} day",
+      "two": "Best streak: {count} days",
+      "few": "Best streak: {count} days",
+      "many": "Best streak: {count} days",
+      "other": "Best streak: {count} days"
+    },
+    "dayDone": "{day}: done",
+    "growing": "Amazing! Your flame is growing",
+    "milestone": {
+      "zero": "{count}-day streak!",
+      "one": "{count}-day streak!",
+      "two": "{count}-day streak!",
+      "few": "{count}-day streak!",
+      "many": "{count}-day streak!",
+      "other": "{count}-day streak!"
+    },
+    "cheer": "You keep going!",
+    "amazing": "You did amazing!",
+    "girl": {
+      "cheer": "You keep going!",
+      "amazing": "You did amazing!"
+    },
+    "continue": "Continue"
   },
   "notFound": {
     "title": "Page not found",
@@ -1085,6 +1154,19 @@
     "announceSignup": "Sign up form.",
     "langAria": "التبديل إلى العربية · Switch to Arabic",
     "langChanged": "Language changed to English.",
+    "google": {
+      "or": "or",
+      "signupFor": "With your Google account:",
+      "announceSignup": "Almost done. Check your name and accept the policies.",
+      "errors": {
+        "usePassword": "This email already has an account. Log in with your email and password.",
+        "refused": "This account can't log in with Google.",
+        "expired": "Google sign-in didn't work or took too long. Please try again.",
+        "unavailable": "Google sign-in isn't available right now. Use your email instead.",
+        "tooManyTries": "Too many tries. Please wait a few minutes and try again.",
+        "failed": "We could not reach Tibyan Kids. Please try again."
+      }
+    },
     "forgot": {
       "welcomeTitle": "No need to worry.",
       "welcomeBody": "We'll help you get back into your account in a moment.",
@@ -1858,7 +1940,14 @@
       "keep": "Keep account",
       "wrong": "That is not your password.",
       "tooMany": "Too many tries. Please wait a few minutes and try again.",
-      "failed": "We could not delete your account. Please try again."
+      "failed": "We could not delete your account. Please try again.",
+      "google": {
+        "lead": "Confirm with your Google account, or with your password.",
+        "or": "or",
+        "confirmed": "Confirmed with Google. You can delete the account now.",
+        "mismatch": "That is a different Google account. Choose the one you log in with.",
+        "expired": "The confirmation timed out. Please confirm with Google again."
+      }
     }
   },
   "privacyPolicy": {

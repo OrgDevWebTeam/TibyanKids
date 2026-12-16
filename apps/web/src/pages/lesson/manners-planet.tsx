@@ -415,9 +415,10 @@ type CelebrationProps = {
   headingRef?: Ref<HTMLHeadingElement>;
   /**
    * The planet celebrated: the Manners planet's coral, the Quran planet's violet (section 12),
-   * the Arabic planet's yellow (section 7) or the Faith planet's pink (section 8).
+   * the Arabic planet's yellow (section 7), the Faith planet's pink (section 8) or the Story
+   * planet's green (section 11).
    */
-  planet?: "manners" | "quran" | "arabic" | "faith";
+  planet?: "manners" | "quran" | "arabic" | "faith" | "story";
   /** The XP the lesson gave, above the planet: no badge for 0. */
   xp?: number;
 };
@@ -438,7 +439,8 @@ export function Celebration({
   const t = dict.story;
   const navigate = useNavigate();
   const home = `/${locale}/today`;
-  const next = HOME_PLANETS[HOME_PLANETS.indexOf(planet) + 1];
+  // After the map's last planet, its first one.
+  const next = HOME_PLANETS[(HOME_PLANETS.indexOf(planet) + 1) % HOME_PLANETS.length];
 
   return (
     <main className={`mp-celebration is-${planet}`}>
@@ -452,8 +454,8 @@ export function Celebration({
           <RevealSparkles className="mp-cel-sparkle" />
           <span className="mp-cel-origin">
             <PlanetArt
-              planet={planet}
-              words={dict.placement.welcome.words[planet]}
+              planet={planet === "story" ? "future" : planet}
+              words={planet === "story" ? undefined : dict.placement.welcome.words[planet]}
               rtl={locale === "ar"}
               glow="transparent"
             />

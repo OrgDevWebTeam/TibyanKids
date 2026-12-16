@@ -1,14 +1,24 @@
 import { z } from "zod";
 import { LANGUAGES, USER_NAME_MAX_LENGTH } from "../constants/index.js";
+import { googleLoginSchema } from "./googleValidation.js";
 import { countryCode, oneOf, text, timeZoneName } from "./helpers.js";
 
 // Deleting the family (BE-13): the parent's password, so an open session cannot delete it.
 // Not trimmed: a password is compared exactly as typed.
-export const deleteFamilySchema = z
+const deleteWithPassword = z
   .object({
     password: z.string({ error: "Password is required" }).min(1, "Password is required"),
   })
   .strict();
+
+// Or, for a parent who signs in with Google, a new token from Google's button (confirmGoogle.js)
+const deleteWithGoogle = googleLoginSchema;
+
+/** Either of the two, never both. */
+export const deleteFamilySchema = {
+  safeParse: (body) =>
+    (body?.credential === undefined ? deleteWithPassword : deleteWithGoogle).safeParse(body),
+};
 
 const notEmpty = (body) => Object.keys(body).length > 0;
 

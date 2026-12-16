@@ -5,6 +5,7 @@ import { type MissionFlow } from "@/features/missions/mission-flow";
 import { type Meals } from "@/features/missions/missions-api";
 import { PET_SHIP_ART, type Pet } from "@/features/pet/pet-choice";
 import { plural } from "@/i18n/format";
+import { FlameGlyph } from "@/features/streak/flame-glyph";
 import { useI18n } from "@/i18n/locale-data";
 import { takeFirstVisit } from "./home-world";
 import "./home-parts.css";
@@ -138,30 +139,9 @@ function PetMeals({ meals }: { meals: Meals }) {
 function Streak({ days }: { days: number }) {
   const { dict, locale } = useI18n();
   const t = dict.spaceHome;
-  const gradient = useId();
   return (
     <p className="flex h-10 items-center gap-1.5 rounded-full border border-[rgb(255_255_255/0.16)] bg-[#7c5cff] ps-2 pe-3.5 text-[#f3f0ff] tablet:h-[52px] tablet:gap-2.5 tablet:ps-3 tablet:pe-[18px] desktop:h-14">
-      <svg
-        aria-hidden="true"
-        viewBox="0 0 24 24"
-        className="cw-home-flame size-6 shrink-0 tablet:size-8"
-      >
-        <defs>
-          <linearGradient id={gradient} x1="0" y1="0" x2="0" y2="1">
-            <stop offset="0" stopColor="#ffe08a" />
-            <stop offset="0.5" stopColor="#ffc53d" />
-            <stop offset="1" stopColor="#ff9f1c" />
-          </linearGradient>
-        </defs>
-        <path
-          fill={`url(#${gradient})`}
-          d="M8.5 14.5A2.5 2.5 0 0 0 11 12c0-1.38-.5-2-1-3-1.072-2.143-.224-4.054 2-6 .5 2.5 2 4.9 4 6.5 2 1.6 3 3.5 3 5.5a7 7 0 1 1-14 0c0-1.153.433-2.294 1-3a2.5 2.5 0 0 0 2.5 2.5z"
-        />
-        <path
-          fill="#fff4cc"
-          d="M12.1 13.8c1.5 1.2 3.1 2.4 3.1 4.2a3.2 3.03 0 0 1-6.4 0c0-.7.2-1.3.6-1.8.3.4.8.6 1.3.5.9-.2 1.3-1.4 1.4-2.9z"
-        />
-      </svg>
+      <FlameGlyph className="cw-home-flame size-6 shrink-0 tablet:size-8" />
       <span className="flex flex-col">
         <span className="text-[15px] leading-5 font-bold tablet:text-base tablet:leading-6">
           {plural(locale, days, t.streakDays)}

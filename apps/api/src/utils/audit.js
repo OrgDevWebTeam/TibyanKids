@@ -12,6 +12,8 @@ export const AUDIT_ACTIONS = Object.freeze([
   "account.password_changed",
   // With the code sent by email, without the old password
   "account.password_reset",
+  // A Google account with the same email was joined to the account
+  "account.google_linked",
   "content.created",
   "content.updated",
   "weekly_value.updated",

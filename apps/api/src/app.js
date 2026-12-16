@@ -19,6 +19,7 @@ import teacherRoutes from "./routes/teacherRoutes.js";
 import familyRoutes from "./routes/familyRoutes.js";
 import { createAiClient } from "./ai/aiClient.js";
 import { createVoiceClient } from "./voice/voiceClient.js";
+import { createGoogleVerifier } from "./utils/googleToken.js";
 import noStore from "./middlewares/noStore.js";
 
 const app = express();
@@ -39,6 +40,11 @@ app.locals.voiceClient =
   config.voiceServiceUrl && config.photoEncryptionKey
     ? createVoiceClient({ baseUrl: config.voiceServiceUrl, timeoutMs: config.voiceTimeoutMs })
     : null;
+
+// Checks Google's sign-in tokens. Off without our client id. Tests replace it.
+app.locals.verifyGoogleToken = config.googleClientId
+  ? createGoogleVerifier({ clientId: config.googleClientId })
+  : null;
 
 // security
 app.use(helmet());

@@ -20,6 +20,12 @@ import {
 } from "../controllers/authController.js";
 import { forgotPassword, resetPassword } from "../controllers/passwordResetController.js";
 import { childLogin } from "../controllers/childLoginController.js";
+import {
+  googleLogin,
+  googleRegister,
+  readGoogleAccount,
+} from "../controllers/googleAuthController.js";
+import { googleLoginSchema, googleRegisterSchema } from "../validations/googleValidation.js";
 import authenticate, { authenticateUnverified } from "../middlewares/authenticate.js";
 import { authLimiter, loginLimiter, emailChangeLimiter } from "../middlewares/rateLimiter.js";
 
@@ -56,5 +62,14 @@ router.post("/forgot-password", authLimiter, validate(forgotPasswordSchema), for
 router.post("/reset-password", authLimiter, validate(resetPasswordSchema), resetPassword);
 // A child's own device, with the code from the parent's QR
 router.post("/child-login", loginLimiter, validate(childLoginSchema), childLogin);
+// With a Google account, next to the email and password
+router.post("/google", loginLimiter, validate(googleLoginSchema), readGoogleAccount, googleLogin);
+router.post(
+  "/google/register",
+  authLimiter,
+  validate(googleRegisterSchema),
+  readGoogleAccount,
+  googleRegister,
+);
 
 export default router;
