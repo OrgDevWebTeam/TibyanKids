@@ -10,27 +10,33 @@ const TEACHER = "64b000000000000000000001";
 const PROFILE = {
   id: TEACHER,
   name: "Mariam",
-  timeZone: "Asia/Amman",
-  city: "Amman",
-  country: "JO",
   nationality: "JO",
-  languages: ["ar", "en"],
-  subjects: [
-    { subject: "quran", description: "" },
-    { subject: "arabic", description: "" },
-  ],
-  bio: "Teaching children for eight years, with short and playful lessons.",
+  yearsOfExperience: 8,
+  subjects: ["quran", "arabic"],
+  hasPhoto: false,
   experiences: [
-    { title: "Quran teacher", place: "Test centre", from: "2020-09", to: null, current: true },
+    {
+      title: "Quran teacher",
+      organization: "Test centre",
+      location: "",
+      from: "2020-09",
+      to: null,
+      current: true,
+      taught: "",
+    },
     {
       title: "Reading circles",
-      place: "Test school",
+      organization: "Test school",
+      location: "",
       from: "2017-01",
       to: "2020-06",
       current: false,
+      taught: "",
     },
   ],
-  qualifications: [{ name: "Test licence", institution: "Test institute" }],
+  qualifications: [
+    { name: "Test licence", institution: "Test institute", year: 2017, subjects: ["quran"] },
+  ],
   updatedAt: "2026-12-11T10:00:00.000Z",
   nextFreeSlot: null,
 };
@@ -106,21 +112,15 @@ async function openAbout(page: Page, locale: "en" | "ar" = "en") {
 }
 
 test.describe("Teacher profile for parents", () => {
-  test("shows the teacher's country, nationality, subjects, background and history", async ({
-    page,
-  }) => {
+  test("shows the teacher's nationality, subjects and history", async ({ page }) => {
     await mockParent(page);
     await openAbout(page);
 
     await expect(page.getByRole("heading", { level: 1, name: "Mariam" })).toBeVisible();
-    await expect(page.getByText("Jordan · Nationality: Jordan")).toBeVisible();
-    // Ola (11/12): no city on the profile.
-    await expect(page.getByText("Amman")).toHaveCount(0);
+    await expect(page.getByText("Nationality: Jordan")).toBeVisible();
     await expect(page.getByText("Quran", { exact: true })).toBeVisible();
     await expect(page.getByText("Arabic", { exact: true })).toBeVisible();
 
-    await expect(page.getByRole("heading", { name: "Background" })).toBeVisible();
-    await expect(page.getByText(PROFILE.bio)).toBeVisible();
     const history = page.getByRole("region", { name: "Teaching experience" });
     await expect(history.getByText("Quran teacher")).toBeVisible();
     await expect(history.getByText("Test centre · Sep 2020 – Present")).toBeVisible();
@@ -136,15 +136,15 @@ test.describe("Teacher profile for parents", () => {
 
     await expect(page.getByRole("heading", { level: 1, name: "Mariam" })).toBeVisible();
     await expect(page.getByRole("heading", { name: "Availability this week" })).toBeVisible();
-    await expect(page.getByRole("heading", { name: "Background" })).toHaveCount(0);
+    await expect(page.getByRole("region", { name: "Teaching experience" })).toHaveCount(0);
   });
 
   test("reads right to left in Arabic", async ({ page }) => {
     await mockParent(page);
     await openAbout(page, "ar");
 
-    await expect(page.getByText("الأردن · الجنسية: الأردن")).toBeVisible();
-    await expect(page.getByRole("heading", { name: "نبذة" })).toBeVisible();
+    await expect(page.getByText("الجنسية: الأردن")).toBeVisible();
+    await expect(page.getByRole("heading", { name: "الخبرة في التعليم" })).toBeVisible();
     await expect(page.getByRole("heading", { name: "المؤهلات" })).toBeVisible();
     await expect(page.locator("html")).toHaveAttribute("dir", "rtl");
   });

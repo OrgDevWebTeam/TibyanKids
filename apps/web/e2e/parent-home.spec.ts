@@ -169,7 +169,7 @@ async function mockParent(
       return route.fulfill({
         json: {
           status: "success",
-          teacher: { name: "Ustadha Mariam", subjects: [{ subject: "quran", description: "" }] },
+          teacher: { name: "Ustadha Mariam", subjects: ["quran"] },
         },
       });
     }
