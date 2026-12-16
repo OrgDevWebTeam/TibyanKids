@@ -15,10 +15,12 @@ import {
   findItem,
   hearQuestion,
   itemsForApp,
+  meaningOfWord,
   questionLetter,
+  spellingOf,
 } from "../arabic/arabicItems.js";
 import { arabicItemsQuery } from "../validations/arabicValidation.js";
-import { PER_DAY, arabicLevelFor, itemsOfTheDay } from "../arabic/arabicDay.js";
+import { PER_DAY, arabicLevelFor, isFinished, itemsOfTheDay } from "../arabic/arabicDay.js";
 import { dayOf, startOfDay } from "../summaries/days.js";
 
 // The child-safe message for a word result (packages/contracts/schemas/arabic_word_messages_v1.json).
@@ -269,25 +271,17 @@ function choicesFor(todayCodes) {
   return [...before, ...todayCodes].map((itemCode) => findItem("letters", itemCode));
 }
 
-/**
- * The Arabic planet's day (arabicDay.js): the child's level and today's items, each with whether it
- * is finished. A letter is finished once the child traced it; each one comes with its recordings
- * and its question. Before placement the level is null and there are no items: the app sends the
- * child to the placement test first.
- */
-export async function getArabicToday(req, res) {
-  const child = await myActiveChild(req);
-  const level = arabicLevelFor(child.arabicLevel);
-  if (level !== "letters") {
-    // The words and sentences levels come in the next stages of this work
-    return res.status(200).json({ status: "success", level, items: [] });
-  }
+/** When today started for families (FAMILY_TIME_ZONE). */
+const todayStarts = () =>
+  startOfDay(dayOf(new Date(), config.familyTimeZone), config.familyTimeZone);
 
+/** Today's letters: each with its recordings and its question among the day's letters. */
+async function lettersToday(child) {
   const finished = await ArabicAttempt.find({ childId: child._id, stage: "letters", correct: true })
     .select("itemCode createdAt")
     .lean();
-  const todayStarts = startOfDay(dayOf(new Date(), config.familyTimeZone), config.familyTimeZone);
-  const before = new Set(finished.filter((a) => a.createdAt < todayStarts).map((a) => a.itemCode));
+  const start = todayStarts();
+  const before = new Set(finished.filter((a) => a.createdAt < start).map((a) => a.itemCode));
   const done = new Set(finished.map((a) => a.itemCode));
 
   const codes = itemsOfTheDay(
@@ -297,7 +291,7 @@ export async function getArabicToday(req, res) {
   );
   const choices = codes.length > 0 ? choicesFor(codes) : [];
   const girl = child.gender === "female";
-  const items = codes.map((itemCode) => {
+  return codes.map((itemCode) => {
     const letter = findItem("letters", itemCode);
     const soundUrl = letterAudioUrl(letter, "sound");
     return {
@@ -309,6 +303,69 @@ export async function getArabicToday(req, res) {
       finished: done.has(itemCode),
     };
   });
+}
+
+/** Each word's readings: whether one was right, and how many there were. */
+function readings(attempts) {
+  const byWord = new Map();
+  for (const { itemCode, correct } of attempts) {
+    const word = byWord.get(itemCode) ?? { accepted: false, tries: 0 };
+    word.accepted ||= correct;
+    word.tries += 1;
+    byWord.set(itemCode, word);
+  }
+  return byWord;
+}
+
+/**
+ * Today's words: each with its letters (to spell it by their names), its meaning question and how
+ * many times the child read it.
+ */
+async function wordsToday(child) {
+  const attempts = await ArabicAttempt.find({ childId: child._id, stage: "words" })
+    .select("itemCode correct createdAt")
+    .lean();
+  const start = todayStarts();
+  const earlier = readings(attempts.filter((a) => a.createdAt < start));
+  const all = readings(attempts);
+  const before = new Set([...earlier].filter(([, word]) => isFinished(word)).map(([c]) => c));
+
+  const codes = itemsOfTheDay(
+    ARABIC.words.map((word) => word.code),
+    before,
+    PER_DAY.words,
+  );
+  return codes.map((itemCode) => {
+    const { code: wordCode, word, meaning } = findItem("words", itemCode);
+    const read = all.get(itemCode) ?? { accepted: false, tries: 0 };
+    return {
+      code: wordCode,
+      word,
+      meaning,
+      letters: spellingOf(word).map((letter) => ({
+        code: letter.code,
+        letter: letter.letter,
+        name: letter.name,
+        ...(config.letterAudioDir ? { nameAudioUrl: letterAudioUrl(letter, "name") } : {}),
+      })),
+      ...(meaningOfWord(wordCode) ? { meaningQuestion: meaningOfWord(wordCode) } : {}),
+      tries: read.tries,
+      finished: isFinished(read),
+    };
+  });
+}
+
+/**
+ * The Arabic planet's day (arabicDay.js): the child's level and today's items, each with whether it
+ * is finished. Before placement the level is null and there are no items: the app sends the child
+ * to the placement test first.
+ */
+export async function getArabicToday(req, res) {
+  const child = await myActiveChild(req);
+  const level = arabicLevelFor(child.arabicLevel);
+  let items = [];
+  if (level === "letters") items = await lettersToday(child);
+  if (level === "words") items = await wordsToday(child);
   res.status(200).json({ status: "success", level, items });
 }
 

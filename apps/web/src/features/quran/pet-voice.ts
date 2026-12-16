@@ -21,6 +21,10 @@ const CLIPS = import.meta.glob<string>("../../assets/quran-voice/*.mp3", {
   import: "default",
 });
 
+/** A line's clip: the version's, or the one clip of an Arabic word (word-<code>) for everyone. */
+export const clipName = (version: VoiceVersion, key: string) =>
+  key.startsWith("word-") ? key : `${version}-${key}`;
+
 /** Which version the child hears: English, or Arabic for a boy or a girl (a boy's without one). */
 export function voiceVersion(locale: Locale, gender: "male" | "female" | undefined): VoiceVersion {
   if (locale === "en") return "en";
@@ -155,7 +159,7 @@ export function usePetVoice(
           ? undefined
           : blob
             ? ownUrl.current
-            : CLIPS[`../../assets/quran-voice/${version}-${key}.mp3`];
+            : CLIPS[`../../assets/quran-voice/${clipName(version, key)}.mp3`];
         if (!clip) {
           sayFrom(index + 1);
           return;

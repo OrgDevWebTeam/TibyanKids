@@ -82,6 +82,14 @@ export const arabicFileSchema = z
     if (new Set(codes).size !== codes.length) {
       ctx.addIssue({ code: "custom", message: "Item codes must be different" });
     }
+    // Every word is spelled by its letters' names: only the 28 letters of the file
+    const letters = new Set(file.letters.map((l) => l.letter));
+    for (const w of file.words) {
+      const unknown = [...w.word].filter((ch) => isLetter(ch.codePointAt(0)) && !letters.has(ch));
+      if (unknown.length > 0) {
+        ctx.addIssue({ code: "custom", message: `${w.code}: no letter ${unknown.join(" ")}` });
+      }
+    }
     const words = new Set(file.words.map((w) => w.code));
     for (const q of file.meanings) {
       if (!words.has(q.wordCode)) {
@@ -111,15 +119,31 @@ export function findItem(stage, itemCode) {
   return items?.get(String(itemCode));
 }
 
+/** A meaning question as the app sees it: never its answer. */
+const meaningForApp = ({ code: itemCode, wordCode, choices }) => ({
+  code: itemCode,
+  word: WORDS.get(wordCode).word,
+  choices,
+});
+
 /** The items of a stage as the app sees them: never the answer of a meaning question. */
 export function itemsForApp(stage) {
   if (stage === "letters") return ARABIC.letters;
   if (stage === "words") return ARABIC.words;
-  return ARABIC.meanings.map(({ code: itemCode, wordCode, choices }) => ({
-    code: itemCode,
-    word: WORDS.get(wordCode).word,
-    choices,
-  }));
+  return ARABIC.meanings.map(meaningForApp);
+}
+
+const BY_LETTER = new Map(ARABIC.letters.map((letter) => [letter.letter, letter]));
+const MEANING_OF_WORD = new Map(ARABIC.meanings.map((q) => [q.wordCode, q]));
+
+/** A word's letters, in order, as the content file's letters (its vowel marks left out). */
+export const spellingOf = (word) =>
+  [...word].filter((ch) => BY_LETTER.has(ch)).map((ch) => BY_LETTER.get(ch));
+
+/** The meaning question of a word, without its answer, or undefined. */
+export function meaningOfWord(wordCode) {
+  const question = MEANING_OF_WORD.get(wordCode);
+  return question && meaningForApp(question);
 }
 
 // "Which letter do you hear?": one question for each letter, Q-HEAR-<the letter's code>

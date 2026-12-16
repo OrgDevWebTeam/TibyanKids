@@ -1,5 +1,5 @@
 {
-  "_about": "The pet's spoken lines: the Quran planet's (stage 3), and the Arabic planet's (keys starting with \"arabic-\"). en for every child; ar_m and ar_f by the child's gender. The Arabic is fully vowelled for the voice model; the app shows it without the marks. notice-text is the licensor's AI notice, word for word (docs/SECURITY-GATES.md). Made into clips by services/ai/scripts/make_pet_voice.py, except \"welcome-name\": the voice service (services/voice) makes it for each child, with their name in place of {name}; the chosen takes go in apps/web/src/assets/quran-voice/ (not in git). Lines with \"spoken\": false are shown only: the pet is quiet while the recitation plays or the child records.",
+  "_about": "The pet's spoken lines: the Quran planet's (stage 3), and the Arabic planet's (keys starting with \"arabic-\"; arabic-word-correct, -try-again and -unclear are Ismail's words-stage messages, packages/contracts/schemas/arabic_word_messages_v1.json). The pet says each word of the words level from its own clip, word-<code>.mp3, the same for every child (services/ai/scripts/make_pet_voice.py --words). en for every child; ar_m and ar_f by the child's gender. The Arabic is fully vowelled for the voice model; the app shows it without the marks. notice-text is the licensor's AI notice, word for word (docs/SECURITY-GATES.md). Made into clips by services/ai/scripts/make_pet_voice.py, except \"welcome-name\": the voice service (services/voice) makes it for each child, with their name in place of {name}; the chosen takes go in apps/web/src/assets/quran-voice/ (not in git). Lines with \"spoken\": false are shown only: the pet is quiet while the recitation plays or the child records.",
   "lines": [
     {
       "key": "welcome-name",
@@ -278,6 +278,48 @@
       "en": "Try again!",
       "ar_m": "جَرِّبْ مَرَّةً أُخْرَى!",
       "ar_f": "جَرِّبِي مَرَّةً أُخْرَى!"
+    },
+    {
+      "key": "arabic-spell",
+      "en": "Let's spell this word, letter by letter.",
+      "ar_m": "هَيَّا نَتَهَجَّى هَذِهِ الكَلِمَةَ حَرْفًا حَرْفًا.",
+      "ar_f": "هَيَّا نَتَهَجَّى هَذِهِ الكَلِمَةَ حَرْفًا حَرْفًا."
+    },
+    {
+      "key": "arabic-read-word",
+      "en": "Now you read it! Tap the microphone.",
+      "ar_m": "وَالْآنَ اقْرَأْهَا أَنْتَ! اضْغَطْ عَلَى المِيكْرُوفُونِ.",
+      "ar_f": "وَالْآنَ اقْرَئِيهَا أَنْتِ! اضْغَطِي عَلَى المِيكْرُوفُونِ."
+    },
+    {
+      "key": "arabic-word-correct",
+      "en": "Nice reading! Let's continue!",
+      "ar_m": "أَحْسَنْتَ يَا بَطَلُ! هَيَّا نُكْمِلْ!",
+      "ar_f": "أَحْسَنْتِ يَا نَجْمَةُ! هَيَّا نُكْمِلْ!"
+    },
+    {
+      "key": "arabic-word-try-again",
+      "en": "I didn't hear you clearly—let's try once more.",
+      "ar_m": "لَمْ أَسْمَعْكَ بِوُضُوحٍ، هَيَّا نُجَرِّبْ مَرَّةً أُخْرَى.",
+      "ar_f": "لَمْ أَسْمَعْكِ بِوُضُوحٍ، هَيَّا نُجَرِّبْ مَرَّةً أُخْرَى."
+    },
+    {
+      "key": "arabic-word-unclear",
+      "en": "Try again, champ. Let's hear you clearly!",
+      "ar_m": "حَاوِلْ مُجَدَّدًا يَا بَطَلُ، لِنَسْمَعَكَ بِوُضُوحٍ!",
+      "ar_f": "حَاوِلِي مُجَدَّدًا يَا بَطَلَةُ، لِنَسْمَعَكِ بِوُضُوحٍ!"
+    },
+    {
+      "key": "arabic-word-next",
+      "en": "That's okay! Let's go on to the next word.",
+      "ar_m": "لَا بَأْسَ! هَيَّا نَنْتَقِلْ إِلَى الكَلِمَةِ التَّالِيَةِ.",
+      "ar_f": "لَا بَأْسَ! هَيَّا نَنْتَقِلْ إِلَى الكَلِمَةِ التَّالِيَةِ."
+    },
+    {
+      "key": "arabic-checking",
+      "en": "One moment, I'm listening to your reading…",
+      "ar_m": "لَحْظَةً، أَسْتَمِعُ إِلَى قِرَاءَتِكَ…",
+      "ar_f": "لَحْظَةً، أَسْتَمِعُ إِلَى قِرَاءَتِكِ…"
     }
   ]
 }

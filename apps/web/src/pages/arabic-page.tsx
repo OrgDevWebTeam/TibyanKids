@@ -14,6 +14,7 @@ import {
   type ArabicLesson,
   buildLesson,
   keepLesson,
+  lessonItems,
   savedLesson,
   stepLetter,
 } from "@/features/arabic/arabic-lesson";
@@ -32,8 +33,10 @@ import { PlanetLesson } from "./lesson/planet-lesson";
 // FE-07: the Arabic planet (Figma "Child World · 6–8", section "7· Arabic planet"), in the cockpit of
 // the Manners planet. At the letters level (the child's Arabic level 0-1) the day's three new
 // letters: the pet shows each one and plays its name and sound, asks which letter a sound is, and
-// the child traces it; then "Word meaning". The pet speaks (pet-voice.ts, as on the Quran planet),
-// and each step's sound plays once it has. A lesson under way is kept on this device ("Welcome back").
+// the child traces it; then "Word meaning". At the words level (2-3) the day's five words: each one
+// spelled by its letters' names and said by the pet, read aloud by the child (the AI word check,
+// three tries), then its meaning. The pet speaks (pet-voice.ts, as on the Quran planet), and each
+// step's sound plays once it has. A lesson under way is kept on this device ("Welcome back").
 
 type ArabicData =
   | {
@@ -74,7 +77,7 @@ export async function loader({ params }: LoaderFunctionArgs): Promise<ArabicData
     ...(gender ? { gender } : {}),
     pet: chosenPet(child.id) ?? "cat",
     nameClip,
-    lesson: buildLesson(today.data.letters, meanings.data, progress.data, savedLesson(child.id)),
+    lesson: buildLesson(today.data, meanings.data, progress.data, savedLesson(child.id)),
   };
 }
 
@@ -130,11 +133,11 @@ function ArabicPlanet({ lesson, gender, nameClip, ...child }: PlanetProps) {
       planet="arabic"
       lesson={lesson}
       art={yellowUrl}
-      plate={(step) =>
-        step.kind === "meaning"
-          ? t.plateMeaning
-          : t.plateLetter.replace("{letter}", stepLetter(step, lesson.letters)?.letter ?? "")
-      }
+      plate={(step) => {
+        if (step.kind === "meaning") return t.plateMeaning;
+        if (step.kind === "word") return t.plateWord;
+        return t.plateLetter.replace("{letter}", stepLetter(step, lesson.letters)?.letter ?? "");
+      }}
       words={{
         letsStart: t.letsStart,
         leaveTitle: girl ? t.girl.leaveTitle : t.leaveTitle,
@@ -170,8 +173,9 @@ function ArabicPlanet({ lesson, gender, nameClip, ...child }: PlanetProps) {
         keepLesson(
           childId,
           place && {
-            letters: lesson.letters.map((item) => item.code).join(","),
-            ...(meaning ? { meaning: meaning.item.code } : {}),
+            items: lessonItems(lesson),
+            // The letters level's one word meaning; at the words level each word has its own
+            ...(meaning && lesson.words.length === 0 ? { meaning: meaning.item.code } : {}),
             ...place,
           },
         )

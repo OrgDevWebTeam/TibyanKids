@@ -197,8 +197,8 @@ describe("the Arabic track (BE-07)", () => {
     const { json } = await progress();
     assert.deepEqual(json.progress, {
       letters: { items: ARABIC.letters.length, done: 1, tries: 2 },
-      words: { items: 3, done: 1, tries: 2 },
-      meanings: { items: 2, done: 1, tries: 2 },
+      words: { items: ARABIC.words.length, done: 1, tries: 2 },
+      meanings: { items: ARABIC.meanings.length, done: 1, tries: 2 },
     });
   });
 
@@ -267,6 +267,55 @@ describe("the Arabic track (BE-07)", () => {
       assert.equal((await today()).json.level, "words");
       await placeAt(4);
       assert.equal((await today()).json.level, "sentences");
+    });
+
+    it("gives five words, each spelled by its letters, with its meaning question", async () => {
+      await placeAt(3);
+      const { json } = await today();
+      assert.deepEqual(
+        json.items.map((item) => item.code),
+        ["W-BAYT", "W-QALAM", "W-SHAMS", "W-BAB", "W-QAMAR"],
+      );
+      const [bayt] = json.items;
+      assert.equal(bayt.word, "بَيْت");
+      assert.deepEqual(
+        bayt.letters.map((letter) => letter.code),
+        ["L-BA", "L-YA", "L-TA"],
+      );
+      assert.equal(bayt.meaningQuestion.code, "M-BAYT");
+      assert.equal(bayt.meaningQuestion.choices.length, 3);
+      assert.equal(JSON.stringify(json).includes("answer"), false);
+      assert.deepEqual([bayt.tries, bayt.finished], [0, false]);
+    });
+
+    it("finishes a word read right, or read three times, and moves on the next day", async () => {
+      await placeAt(2);
+      await readWord("W-BAYT");
+      nextOutcome = { kind: "result", result: result("uncertain") };
+      for (let i = 0; i < 2; i += 1) await readWord("W-QALAM");
+      for (let i = 0; i < 3; i += 1) await readWord("W-SHAMS");
+      const { json } = await today();
+      assert.deepEqual(
+        json.items.map((item) => [item.code, item.tries, item.finished]),
+        [
+          ["W-BAYT", 1, true],
+          ["W-QALAM", 2, false],
+          ["W-SHAMS", 3, true],
+          ["W-BAB", 0, false],
+          ["W-QAMAR", 0, false],
+        ],
+      );
+
+      // Read before today: the finished words make room for the next ones
+      await ArabicAttempt.collection.updateMany(
+        {},
+        { $set: { createdAt: new Date(Date.now() - 36 * 60 * 60 * 1000) } },
+      );
+      const tomorrow = await today();
+      assert.deepEqual(
+        tomorrow.json.items.map((item) => item.code),
+        ["W-QALAM", "W-BAB", "W-QAMAR", "W-KITAB", "W-WALAD"],
+      );
     });
 
     it("is not given to another family", async () => {

@@ -5,7 +5,9 @@
 // Quran planet maps its level: 0-1 letters, 2-3 words, 4-5 sentences. The weekly exam may set it
 // later. Each day brings a few new items, in the order of the content file: the first ones the
 // child has not finished before today. Items finished today stay in today's set, so the set does
-// not change during the day, and new items come only the next day.
+// not change during the day, and new items come only the next day. A letter is finished once it is
+// traced; a word once it is read right or read three times (then the child moves on, and nothing
+// goes to the teacher: Arabic is self-practice).
 
 /** The Arabic level a child learns at, from their placement level; null before placement. */
 export function arabicLevelFor(level) {
@@ -14,6 +16,12 @@ export function arabicLevelFor(level) {
   if (level <= 3) return "words";
   return "sentences";
 }
+
+/** How many readings of a word (or a sentence) before the child moves on, with no teacher. */
+export const TRIES = 3;
+
+/** A word (or a sentence) is finished once it was read right, or read TRIES times. */
+export const isFinished = ({ accepted, tries }) => accepted || tries >= TRIES;
 
 /** How many new items a day, at each level. */
 export const PER_DAY = Object.freeze({ letters: 3, words: 5, sentences: 5 });

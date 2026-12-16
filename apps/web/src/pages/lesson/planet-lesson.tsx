@@ -1,10 +1,10 @@
 import { AlertBanner, Button } from "@tibyan/ui";
-import { type ReactNode, useEffect, useId, useRef, useState } from "react";
+import { type ReactNode, useCallback, useEffect, useId, useRef, useState } from "react";
 import { type StepResult } from "@/features/arabic/arabic-api";
 import { type LessonStep } from "@/features/arabic/arabic-lesson";
 import { TraceLetter } from "@/features/arabic/trace-letter";
 import { mutedChoice } from "@/features/auth/saved-accounts";
-import { type VoiceVersion, usePetVoice } from "@/features/quran/pet-voice";
+import { type VoiceVersion, lineText, usePetVoice } from "@/features/quran/pet-voice";
 import { PET_SHIP_ART, type Pet } from "@/features/pet/pet-choice";
 import { localDay, takeDailyGreeting } from "@/features/story/manners-planet-state";
 import { SpaceBackground } from "@/features/story/space-background";
@@ -15,6 +15,7 @@ import { type ApiResult } from "@/lib/api/client";
 import { getSession } from "@/lib/session/session-store";
 import { type AnswerMark, AnswerTiles } from "@/pages/arabic/answer-tiles";
 import { AudioButton } from "@/pages/arabic/audio-button";
+import { ReadWord } from "@/pages/arabic/read-word";
 import { ChildLessonBubble, ChildLessonStatus } from "@/pages/child-lesson-bubble";
 import { useChildLesson } from "@/pages/use-child-lesson";
 import { Celebration, LeaveDialog, MissionProgress, ResumeCard } from "./manners-planet";
@@ -65,6 +66,7 @@ const STEP_LINES: Record<LessonStep["kind"], string> = {
   meet: "arabic-meet",
   question: "arabic-hear",
   trace: "arabic-trace",
+  word: "arabic-spell",
   meaning: "arabic-meaning",
 };
 
@@ -121,6 +123,15 @@ export function PlanetLesson({
   );
   /** The pet has said the step's lines: its sound may play. */
   const [ready, setReady] = useState(false);
+  /** What the pet said last while a word is read: its bubble shows it. */
+  const [said, setSaid] = useState<string[]>([]);
+  const speak = useCallback(
+    (keys: string[], then?: () => void) => {
+      setSaid(keys);
+      say(keys, then);
+    },
+    [say],
+  );
 
   useEffect(() => {
     alive.current = true;
@@ -153,6 +164,7 @@ export function PlanetLesson({
   useEffect(() => {
     if (opening !== "steps" || !kind) return;
     setReady(false);
+    setSaid(kind === "word" ? [STEP_LINES[kind]] : []);
     say([STEP_LINES[kind]], () => setReady(true));
   }, [opening, index, kind, say]);
 
@@ -230,7 +242,10 @@ export function PlanetLesson({
   const praise = asked % 2 === 0 ? words.say.wellDone : words.say.amazing;
   const praiseLine = asked % 2 === 0 ? "arabic-well-done" : "arabic-amazing";
   let says: string | undefined;
-  if (opening === "steps") {
+  if (opening === "steps" && step.kind === "word") {
+    const text = said.map((key) => lineText(voice?.version ?? "en", key)).filter(Boolean);
+    says = text.length > 0 ? text.join(" ") : undefined;
+  } else if (opening === "steps") {
     if (step.kind === "trace") says = traced && !failed ? praise : words.say.canDoIt;
     else if (answer?.mark === "correct") says = praise;
     else if (answer?.mark === "wrong") says = words.say.tryAgain;
@@ -271,7 +286,18 @@ export function PlanetLesson({
         {opening === "steps" && (
           // Each step starts anew: its sound plays and its answers are shuffled.
           <div key={index} className="mp-step">
-            {step.kind === "meet" ? (
+            {step.kind === "word" ? (
+              <ReadWord
+                childId={childId}
+                word={step.word}
+                ready={ready}
+                speak={speak}
+                onDone={(earned) => goTo(index + 1, xp + earned)}
+                headingRef={heading}
+                heading={words.readWord}
+                recordLabel={words.recordWord}
+              />
+            ) : step.kind === "meet" ? (
               <div className="ap-lesson is-meet">
                 <StepHeading
                   audioUrl={[step.letter.nameAudioUrl, step.letter.audioUrl].filter(
@@ -409,6 +435,7 @@ export function PlanetLesson({
 
 function stepName(step: LessonStep, t: ReturnType<typeof useI18n>["dict"]["arabicPlanet"]) {
   if (step.kind === "meet") return t.meetPanel.replace("{letter}", step.letter.letter);
+  if (step.kind === "word") return t.readPanel.replace("{word}", step.word.word);
   if (step.kind === "question") return t.question;
   if (step.kind === "trace") return t.tracePanel.replace("{letter}", step.letter.letter);
   return t.meaning;

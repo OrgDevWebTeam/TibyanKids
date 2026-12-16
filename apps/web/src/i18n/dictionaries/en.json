@@ -413,6 +413,12 @@
     "meet": "Here is a new letter. Listen to its name, then its sound.",
     "meetPanel": "Meet the letter {letter}",
     "next": "Next",
+    "readWord": "Read the word",
+    "readPanel": "Read {word}",
+    "plateWord": "Arabic planet · Reading",
+    "hearAgain": "Hear it again",
+    "recordWord": "Read it aloud",
+    "stopRecording": "Stop",
     "tracePanel": "The letter {letter}, to trace",
     "traced": "I traced it",
     "meaning": "What does this word mean?",
@@ -443,7 +449,9 @@
         "amazing": "Excellent! You’re amazing, {name}!",
         "tryAgain": "Try again, {name}!"
       },
-      "meet": "Here is a new letter. Listen to its name, then its sound."
+      "meet": "Here is a new letter. Listen to its name, then its sound.",
+      "readWord": "Read the word",
+      "recordWord": "Read it aloud"
     }
   },
   "faithPlanet": {

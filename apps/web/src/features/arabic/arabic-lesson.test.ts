@@ -1,6 +1,6 @@
 import { describe, expect, test } from "vitest";
-import { type ArabicLetter, type MeaningItem } from "./arabic-api";
-import { buildLesson, shuffled, stepLetter } from "./arabic-lesson";
+import { type ArabicLetter, type ArabicWord, type MeaningItem } from "./arabic-api";
+import { buildLesson, lessonItems, shuffled, stepLetter } from "./arabic-lesson";
 import { BRUSH, isTraced, leftAfter } from "./tracing";
 
 const words = (text: string) => ({ ar: text, en: text });
@@ -23,7 +23,7 @@ const kinds = (lesson: ReturnType<typeof buildLesson>) => lesson.steps.map((step
 
 describe("buildLesson", () => {
   test("meets, asks and traces each of today's letters, then a word's meaning", () => {
-    const lesson = buildLesson(TODAY, MEANINGS, done(0));
+    const lesson = buildLesson({ letters: TODAY, words: [] }, MEANINGS, done(0));
     expect(kinds(lesson)).toEqual([
       ...["meet", "question", "trace"],
       ...["meet", "question", "trace"],
@@ -35,7 +35,11 @@ describe("buildLesson", () => {
   });
 
   test("skips the letters traced earlier today, and goes round the meanings", () => {
-    const lesson = buildLesson([letter("A", 1, true), letter("B")], MEANINGS, done(2));
+    const lesson = buildLesson(
+      { letters: [letter("A", 1, true), letter("B")], words: [] },
+      MEANINGS,
+      done(2),
+    );
     expect(kinds(lesson)).toEqual(["meet", "question", "trace", "meaning"]);
     expect(lesson.letters.map((item) => item.code)).toEqual(["B"]);
     expect(lesson.steps[3]).toMatchObject({ item: { code: "M1" } });
@@ -43,31 +47,68 @@ describe("buildLesson", () => {
 
   test("is only the meaning once today's letters are all traced", () => {
     const traced = TODAY.map((item) => ({ ...item, finished: true }));
-    expect(kinds(buildLesson(traced, MEANINGS, done(0)))).toEqual(["meaning"]);
+    expect(kinds(buildLesson({ letters: traced, words: [] }, MEANINGS, done(0)))).toEqual([
+      "meaning",
+    ]);
   });
 
   test("resumes the kept lesson while it is the same", () => {
-    const saved = { letters: "A,B,C", meaning: "M1", step: 4, xp: 15 };
-    expect(buildLesson(TODAY, MEANINGS, done(1), saved)).toMatchObject({ step: 4, xp: 15 });
+    const saved = { items: "A,B,C", meaning: "M1", step: 4, xp: 15 };
+    expect(buildLesson({ letters: TODAY, words: [] }, MEANINGS, done(1), saved)).toMatchObject({
+      step: 4,
+      xp: 15,
+    });
   });
 
   test("starts again when the day's letters or the word changed, or it is shorter", () => {
     const start = { step: 0, xp: 0 };
-    const other = { letters: "A,B", meaning: "M1", step: 1, xp: 5 };
-    expect(buildLesson(TODAY, MEANINGS, done(0), other)).toMatchObject(start);
-    const gone = { letters: "A,B,C", meaning: "M9", step: 1, xp: 5 };
-    expect(buildLesson(TODAY, MEANINGS, done(0), gone)).toMatchObject(start);
-    const longer = { letters: "A,B,C", meaning: "M1", step: 10, xp: 5 };
-    expect(buildLesson(TODAY, MEANINGS, done(0), longer)).toMatchObject(start);
+    const other = { items: "A,B", meaning: "M1", step: 1, xp: 5 };
+    expect(buildLesson({ letters: TODAY, words: [] }, MEANINGS, done(0), other)).toMatchObject(
+      start,
+    );
+    const gone = { items: "A,B,C", meaning: "M9", step: 1, xp: 5 };
+    expect(buildLesson({ letters: TODAY, words: [] }, MEANINGS, done(0), gone)).toMatchObject(
+      start,
+    );
+    const longer = { items: "A,B,C", meaning: "M1", step: 10, xp: 5 };
+    expect(buildLesson({ letters: TODAY, words: [] }, MEANINGS, done(0), longer)).toMatchObject(
+      start,
+    );
   });
 
   test("has no steps without content", () => {
-    expect(buildLesson([], [], done(0)).steps).toEqual([]);
+    expect(buildLesson({ letters: [], words: [] }, [], done(0)).steps).toEqual([]);
+  });
+});
+
+describe("buildLesson at the words level", () => {
+  const word = (code: string, finished = false): ArabicWord => ({
+    code,
+    word: code,
+    meaning: words(code),
+    letters: [],
+    meaningQuestion: meaning(`M-${code}`),
+    tries: 0,
+    finished,
+  });
+
+  test("reads each of today's words, then answers its meaning", () => {
+    const lesson = buildLesson({ letters: [], words: [word("W1"), word("W2")] }, MEANINGS, done(0));
+    expect(kinds(lesson)).toEqual(["word", "meaning", "word", "meaning"]);
+    expect(lesson.steps[1]).toMatchObject({ item: { code: "M-W1" } });
+    expect(lessonItems(lesson)).toBe("W1,W2");
+  });
+
+  test("skips the words finished earlier today, and resumes under the words' codes", () => {
+    const today = { letters: [], words: [word("W1", true), word("W2"), word("W3")] };
+    expect(lessonItems(buildLesson(today, MEANINGS, done(0)))).toBe("W2,W3");
+    const saved = { items: "W2,W3", step: 2, xp: 5 };
+    expect(buildLesson(today, MEANINGS, done(0), saved)).toMatchObject({ step: 2, xp: 5 });
   });
 });
 
 test("stepLetter names the letter of a step, the question's too", () => {
-  const lesson = buildLesson(TODAY, MEANINGS, done(0));
+  const lesson = buildLesson({ letters: TODAY, words: [] }, MEANINGS, done(0));
   expect(lesson.steps.map((step) => stepLetter(step, lesson.letters)?.code)).toEqual([
     ...["A", "A", "A", "B", "B", "B", "C", "C", "C"],
     undefined,

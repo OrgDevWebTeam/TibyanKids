@@ -32,10 +32,8 @@ export type ArabicLetter = {
   finished?: boolean;
 };
 
-/** The Arabic planet's level, from the child's Arabic level: null before the placement test. */
-export type ArabicLevel = "letters" | "words" | "sentences" | null;
-
-export type ArabicDay = { level: ArabicLevel; letters: ArabicLetter[] };
+/** One of a word's letters, to spell it by its name. */
+export type SpelledLetter = { code: string; letter: string; name: Words; nameAudioUrl?: string };
 
 /** "What does this word mean?": a vowelled word and its possible meanings. */
 export type MeaningItem = {
@@ -44,6 +42,24 @@ export type MeaningItem = {
   audioUrl?: string;
   choices: ArabicChoice[];
 };
+
+/** A word of the day: spelled by its letters' names, read aloud, then its meaning. */
+export type ArabicWord = {
+  code: string;
+  word: string;
+  meaning: Words;
+  letters: SpelledLetter[];
+  meaningQuestion?: MeaningItem;
+  /** How many times the child read it. */
+  tries: number;
+  /** Read right, or read three times. */
+  finished: boolean;
+};
+
+/** The Arabic planet's level, from the child's Arabic level: null before the placement test. */
+export type ArabicLevel = "letters" | "words" | "sentences" | null;
+
+export type ArabicDay = { level: ArabicLevel; letters: ArabicLetter[]; words: ArabicWord[] };
 
 /** How many items of a stage the child has done. */
 type StageProgress = { items: number; done: number; tries: number };
@@ -74,13 +90,20 @@ export async function getArabicToday(
   token: string,
   childId: string,
 ): Promise<ApiResult<ArabicDay>> {
-  const result = await apiRequest<{ level: ArabicLevel; items: ArabicLetter[] }>(
+  const result = await apiRequest<{ level: ArabicLevel; items: unknown[] }>(
     `${arabicPath(childId)}/today`,
     { token },
   );
   if (!result.ok) return result;
   const { level, items } = result.data;
-  return { ok: true, data: { level, letters: level === "letters" ? items : [] } };
+  return {
+    ok: true,
+    data: {
+      level,
+      letters: level === "letters" ? (items as ArabicLetter[]) : [],
+      words: level === "words" ? (items as ArabicWord[]) : [],
+    },
+  };
 }
 
 /** What the child has done in each stage (GET /children/:id/arabic/progress). */
@@ -134,3 +157,49 @@ export const answerArabic = (
     clientAttemptId,
     choice,
   });
+
+/**
+ * A word read aloud: "checked" (accepted, or not recognised: "uncertain", read again), or "unclear"
+ * when the recording could not be heard (not a try in the API).
+ */
+export type WordCheck =
+  { kind: "checked"; accepted: boolean; tries: number; xp: number } | { kind: "unclear" };
+
+/** Uploads one reading of a word (POST .../arabic/words/:code/attempts); never stored as audio. */
+export async function readWord(
+  token: string,
+  childId: string,
+  code: string,
+  recording: { audio: Blob; clientAttemptId: string },
+): Promise<ApiResult<WordCheck>> {
+  const form = new FormData();
+  form.set("clientAttemptId", recording.clientAttemptId);
+  form.set(
+    "audio",
+    recording.audio,
+    recording.audio.type.includes("mp4") ? "word.m4a" : "word.webm",
+  );
+  const result = await apiRequest<{
+    status: string;
+    attempt?: { decision: string | null };
+    tries?: number;
+    reward?: { xp: number } | null;
+  }>(`${arabicPath(childId)}/words/${encodeURIComponent(code)}/attempts`, {
+    method: "POST",
+    token,
+    body: form,
+  });
+  if (!result.ok) return result;
+  if (result.data.status === "record_again" || !result.data.attempt) {
+    return { ok: true, data: { kind: "unclear" } };
+  }
+  return {
+    ok: true,
+    data: {
+      kind: "checked",
+      accepted: result.data.attempt.decision === "accepted",
+      tries: result.data.tries ?? 0,
+      xp: result.data.reward?.xp ?? 0,
+    },
+  };
+}

@@ -1,7 +1,7 @@
 {
-  "version": "0.2",
+  "version": "0.3",
   "sample": true,
-  "note": "The 28 letters are in alphabet order, the order a child learns them; each one's audio is Ismail's recording (<audio>_name.mp3 and <audio>_sound.mp3, kept out of git). The words and the meaning questions are SAMPLE content until the content and AI team review them.",
+  "note": "The 28 letters are in alphabet order, the order a child learns them; each one's audio is Ismail's recording (<audio>_name.mp3 and <audio>_sound.mp3, kept out of git). The 20 words (everyday nouns, in the order a child reads them, only the 28 letters so each can be spelled by their names) and their meaning questions are a SAMPLE draft for Ismail to review.",
   "letters": [
     {
       "code": "L-ALIF",
@@ -280,6 +280,142 @@
         "ar": "تضيء النهار",
         "en": "sun"
       }
+    },
+    {
+      "code": "W-BAB",
+      "word": "بَاب",
+      "meaning": {
+        "ar": "نفتحه لندخل",
+        "en": "door"
+      }
+    },
+    {
+      "code": "W-QAMAR",
+      "word": "قَمَر",
+      "meaning": {
+        "ar": "يضيء في الليل",
+        "en": "moon"
+      }
+    },
+    {
+      "code": "W-KITAB",
+      "word": "كِتَاب",
+      "meaning": {
+        "ar": "نقرأ فيه",
+        "en": "book"
+      }
+    },
+    {
+      "code": "W-WALAD",
+      "word": "وَلَد",
+      "meaning": {
+        "ar": "طفل صغير",
+        "en": "boy"
+      }
+    },
+    {
+      "code": "W-BINT",
+      "word": "بِنْت",
+      "meaning": {
+        "ar": "طفلة صغيرة",
+        "en": "girl"
+      }
+    },
+    {
+      "code": "W-SAMAK",
+      "word": "سَمَك",
+      "meaning": {
+        "ar": "يعيش في الماء",
+        "en": "fish"
+      }
+    },
+    {
+      "code": "W-JAMAL",
+      "word": "جَمَل",
+      "meaning": {
+        "ar": "يعيش في الصحراء",
+        "en": "camel"
+      }
+    },
+    {
+      "code": "W-FIL",
+      "word": "فِيل",
+      "meaning": {
+        "ar": "حيوان كبير له خرطوم",
+        "en": "elephant"
+      }
+    },
+    {
+      "code": "W-KHUBZ",
+      "word": "خُبْز",
+      "meaning": {
+        "ar": "نأكله كل يوم",
+        "en": "bread"
+      }
+    },
+    {
+      "code": "W-BAHR",
+      "word": "بَحْر",
+      "meaning": {
+        "ar": "ماء كثير مالح",
+        "en": "sea"
+      }
+    },
+    {
+      "code": "W-NAJM",
+      "word": "نَجْم",
+      "meaning": {
+        "ar": "يلمع في السماء ليلًا",
+        "en": "star"
+      }
+    },
+    {
+      "code": "W-WARD",
+      "word": "وَرْد",
+      "meaning": {
+        "ar": "زهور جميلة",
+        "en": "roses"
+      }
+    },
+    {
+      "code": "W-SHAJAR",
+      "word": "شَجَر",
+      "meaning": {
+        "ar": "له جذوع وأوراق",
+        "en": "trees"
+      }
+    },
+    {
+      "code": "W-DIK",
+      "word": "دِيك",
+      "meaning": {
+        "ar": "يصيح في الصباح",
+        "en": "rooster"
+      }
+    },
+    {
+      "code": "W-QITT",
+      "word": "قِطّ",
+      "meaning": {
+        "ar": "حيوان أليف يموء",
+        "en": "cat"
+      }
+    },
+    {
+      "code": "W-KALB",
+      "word": "كَلْب",
+      "meaning": {
+        "ar": "حيوان ينبح",
+        "en": "dog"
+      }
+    },
+    {
+      "code": "W-MAWZ",
+      "word": "مَوْز",
+      "meaning": {
+        "ar": "فاكهة صفراء",
+        "en": "bananas"
+      }
     }
   ],
   "meanings": [
@@ -289,18 +425,18 @@
       "choices": [
         {
           "id": "a",
-          "ar": "بيت",
+          "ar": "مكان نسكن فيه",
           "en": "house"
         },
         {
           "id": "b",
-          "ar": "شمس",
-          "en": "sun"
+          "ar": "نكتب به",
+          "en": "pen"
         },
         {
           "id": "c",
-          "ar": "قلم",
-          "en": "pen"
+          "ar": "تضيء النهار",
+          "en": "sun"
         }
       ],
       "answer": "a"
@@ -311,18 +447,414 @@
       "choices": [
         {
           "id": "a",
-          "ar": "شمس",
+          "ar": "تضيء النهار",
           "en": "sun"
         },
         {
           "id": "b",
-          "ar": "قلم",
+          "ar": "نكتب به",
           "en": "pen"
         },
         {
           "id": "c",
-          "ar": "بيت",
+          "ar": "نفتحه لندخل",
+          "en": "door"
+        }
+      ],
+      "answer": "b"
+    },
+    {
+      "code": "M-SHAMS",
+      "wordCode": "W-SHAMS",
+      "choices": [
+        {
+          "id": "a",
+          "ar": "نفتحه لندخل",
+          "en": "door"
+        },
+        {
+          "id": "b",
+          "ar": "يضيء في الليل",
+          "en": "moon"
+        },
+        {
+          "id": "c",
+          "ar": "تضيء النهار",
+          "en": "sun"
+        }
+      ],
+      "answer": "c"
+    },
+    {
+      "code": "M-BAB",
+      "wordCode": "W-BAB",
+      "choices": [
+        {
+          "id": "a",
+          "ar": "نفتحه لندخل",
+          "en": "door"
+        },
+        {
+          "id": "b",
+          "ar": "يضيء في الليل",
+          "en": "moon"
+        },
+        {
+          "id": "c",
+          "ar": "نقرأ فيه",
+          "en": "book"
+        }
+      ],
+      "answer": "a"
+    },
+    {
+      "code": "M-QAMAR",
+      "wordCode": "W-QAMAR",
+      "choices": [
+        {
+          "id": "a",
+          "ar": "نقرأ فيه",
+          "en": "book"
+        },
+        {
+          "id": "b",
+          "ar": "يضيء في الليل",
+          "en": "moon"
+        },
+        {
+          "id": "c",
+          "ar": "طفل صغير",
+          "en": "boy"
+        }
+      ],
+      "answer": "b"
+    },
+    {
+      "code": "M-KITAB",
+      "wordCode": "W-KITAB",
+      "choices": [
+        {
+          "id": "a",
+          "ar": "طفل صغير",
+          "en": "boy"
+        },
+        {
+          "id": "b",
+          "ar": "طفلة صغيرة",
+          "en": "girl"
+        },
+        {
+          "id": "c",
+          "ar": "نقرأ فيه",
+          "en": "book"
+        }
+      ],
+      "answer": "c"
+    },
+    {
+      "code": "M-WALAD",
+      "wordCode": "W-WALAD",
+      "choices": [
+        {
+          "id": "a",
+          "ar": "طفل صغير",
+          "en": "boy"
+        },
+        {
+          "id": "b",
+          "ar": "طفلة صغيرة",
+          "en": "girl"
+        },
+        {
+          "id": "c",
+          "ar": "يعيش في الماء",
+          "en": "fish"
+        }
+      ],
+      "answer": "a"
+    },
+    {
+      "code": "M-BINT",
+      "wordCode": "W-BINT",
+      "choices": [
+        {
+          "id": "a",
+          "ar": "يعيش في الماء",
+          "en": "fish"
+        },
+        {
+          "id": "b",
+          "ar": "طفلة صغيرة",
+          "en": "girl"
+        },
+        {
+          "id": "c",
+          "ar": "يعيش في الصحراء",
+          "en": "camel"
+        }
+      ],
+      "answer": "b"
+    },
+    {
+      "code": "M-SAMAK",
+      "wordCode": "W-SAMAK",
+      "choices": [
+        {
+          "id": "a",
+          "ar": "يعيش في الصحراء",
+          "en": "camel"
+        },
+        {
+          "id": "b",
+          "ar": "حيوان كبير له خرطوم",
+          "en": "elephant"
+        },
+        {
+          "id": "c",
+          "ar": "يعيش في الماء",
+          "en": "fish"
+        }
+      ],
+      "answer": "c"
+    },
+    {
+      "code": "M-JAMAL",
+      "wordCode": "W-JAMAL",
+      "choices": [
+        {
+          "id": "a",
+          "ar": "يعيش في الصحراء",
+          "en": "camel"
+        },
+        {
+          "id": "b",
+          "ar": "حيوان كبير له خرطوم",
+          "en": "elephant"
+        },
+        {
+          "id": "c",
+          "ar": "نأكله كل يوم",
+          "en": "bread"
+        }
+      ],
+      "answer": "a"
+    },
+    {
+      "code": "M-FIL",
+      "wordCode": "W-FIL",
+      "choices": [
+        {
+          "id": "a",
+          "ar": "نأكله كل يوم",
+          "en": "bread"
+        },
+        {
+          "id": "b",
+          "ar": "حيوان كبير له خرطوم",
+          "en": "elephant"
+        },
+        {
+          "id": "c",
+          "ar": "ماء كثير مالح",
+          "en": "sea"
+        }
+      ],
+      "answer": "b"
+    },
+    {
+      "code": "M-KHUBZ",
+      "wordCode": "W-KHUBZ",
+      "choices": [
+        {
+          "id": "a",
+          "ar": "ماء كثير مالح",
+          "en": "sea"
+        },
+        {
+          "id": "b",
+          "ar": "يلمع في السماء ليلًا",
+          "en": "star"
+        },
+        {
+          "id": "c",
+          "ar": "نأكله كل يوم",
+          "en": "bread"
+        }
+      ],
+      "answer": "c"
+    },
+    {
+      "code": "M-BAHR",
+      "wordCode": "W-BAHR",
+      "choices": [
+        {
+          "id": "a",
+          "ar": "ماء كثير مالح",
+          "en": "sea"
+        },
+        {
+          "id": "b",
+          "ar": "يلمع في السماء ليلًا",
+          "en": "star"
+        },
+        {
+          "id": "c",
+          "ar": "زهور جميلة",
+          "en": "roses"
+        }
+      ],
+      "answer": "a"
+    },
+    {
+      "code": "M-NAJM",
+      "wordCode": "W-NAJM",
+      "choices": [
+        {
+          "id": "a",
+          "ar": "زهور جميلة",
+          "en": "roses"
+        },
+        {
+          "id": "b",
+          "ar": "يلمع في السماء ليلًا",
+          "en": "star"
+        },
+        {
+          "id": "c",
+          "ar": "له جذوع وأوراق",
+          "en": "trees"
+        }
+      ],
+      "answer": "b"
+    },
+    {
+      "code": "M-WARD",
+      "wordCode": "W-WARD",
+      "choices": [
+        {
+          "id": "a",
+          "ar": "له جذوع وأوراق",
+          "en": "trees"
+        },
+        {
+          "id": "b",
+          "ar": "يصيح في الصباح",
+          "en": "rooster"
+        },
+        {
+          "id": "c",
+          "ar": "زهور جميلة",
+          "en": "roses"
+        }
+      ],
+      "answer": "c"
+    },
+    {
+      "code": "M-SHAJAR",
+      "wordCode": "W-SHAJAR",
+      "choices": [
+        {
+          "id": "a",
+          "ar": "له جذوع وأوراق",
+          "en": "trees"
+        },
+        {
+          "id": "b",
+          "ar": "يصيح في الصباح",
+          "en": "rooster"
+        },
+        {
+          "id": "c",
+          "ar": "حيوان أليف يموء",
+          "en": "cat"
+        }
+      ],
+      "answer": "a"
+    },
+    {
+      "code": "M-DIK",
+      "wordCode": "W-DIK",
+      "choices": [
+        {
+          "id": "a",
+          "ar": "حيوان أليف يموء",
+          "en": "cat"
+        },
+        {
+          "id": "b",
+          "ar": "يصيح في الصباح",
+          "en": "rooster"
+        },
+        {
+          "id": "c",
+          "ar": "حيوان ينبح",
+          "en": "dog"
+        }
+      ],
+      "answer": "b"
+    },
+    {
+      "code": "M-QITT",
+      "wordCode": "W-QITT",
+      "choices": [
+        {
+          "id": "a",
+          "ar": "حيوان ينبح",
+          "en": "dog"
+        },
+        {
+          "id": "b",
+          "ar": "فاكهة صفراء",
+          "en": "bananas"
+        },
+        {
+          "id": "c",
+          "ar": "حيوان أليف يموء",
+          "en": "cat"
+        }
+      ],
+      "answer": "c"
+    },
+    {
+      "code": "M-KALB",
+      "wordCode": "W-KALB",
+      "choices": [
+        {
+          "id": "a",
+          "ar": "حيوان ينبح",
+          "en": "dog"
+        },
+        {
+          "id": "b",
+          "ar": "فاكهة صفراء",
+          "en": "bananas"
+        },
+        {
+          "id": "c",
+          "ar": "مكان نسكن فيه",
           "en": "house"
+        }
+      ],
+      "answer": "a"
+    },
+    {
+      "code": "M-MAWZ",
+      "wordCode": "W-MAWZ",
+      "choices": [
+        {
+          "id": "a",
+          "ar": "مكان نسكن فيه",
+          "en": "house"
+        },
+        {
+          "id": "b",
+          "ar": "فاكهة صفراء",
+          "en": "bananas"
+        },
+        {
+          "id": "c",
+          "ar": "نكتب به",
+          "en": "pen"
         }
       ],
       "answer": "b"
