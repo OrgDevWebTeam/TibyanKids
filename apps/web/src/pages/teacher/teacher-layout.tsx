@@ -113,7 +113,9 @@ export function Component() {
           ? "teacherPastSessions"
           : /\/teacher\/sessions\/details\/?$/.test(pathname)
             ? "teacherSession"
-            : undefined;
+            : /\/teacher\/availability\/?$/.test(pathname)
+              ? "teacherAvailability"
+              : undefined;
 
   return (
     <div

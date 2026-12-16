@@ -8,9 +8,10 @@ import {
   ChevronForwardIcon,
   GlobeIcon,
   LockIcon,
+  PencilIcon,
 } from "@/features/dashboard/dashboard-icons";
 import { FOCUS_RING } from "@/features/dashboard/parent-frame";
-import { ChevronBackIcon } from "@/features/sessions/session-icons";
+import { ChevronBackIcon, VideoIcon } from "@/features/sessions/session-icons";
 import {
   dateTile,
   fill,
@@ -47,17 +48,34 @@ import {
   weekDays,
   windowsFrom,
 } from "@/features/sessions/teacher-week";
+import {
+  DEFAULT_USUAL,
+  type UsualHours,
+  applyUsualHours,
+  usualHoursOf,
+} from "@/features/sessions/usual-hours";
 import { formatDate, plural } from "@/i18n/format";
 import { useI18n } from "@/i18n/locale-data";
 import { type ApiResult } from "@/lib/api/client";
 import { getSession } from "@/lib/session/session-store";
+import {
+  BookedLabel,
+  BookedSessionSheet,
+  CancelSessionDialog,
+  type OpenLesson,
+  PhoneDayList,
+  UsualHoursCard,
+} from "./availability-parts";
 
 // Availability (Figma "Teacher Dashboard", section 2: Empty, Selected, Saved, Booked hour
-// warning). The teacher taps or drags across the week's hours, then saves them as their weekly
-// hours (PUT /teacher/availability). The API keeps the same hours every week, so the grid shows
-// this week's dates and the week arrows wait. An hour with a weekly lesson is locked: removing it
-// cancels the lesson (PATCH /teacher/bookings/:id/cancel, after its warning), and then the hour is
-// off until the teacher saves.
+// warning; section 2b: the booked session sheet). The teacher sets their usual hours, taps or drags
+// across the week's hours, then saves them as their weekly hours (PUT /teacher/availability). The
+// API keeps the same hours every week, so the grid shows this week's dates and the week arrows
+// wait. An hour with a weekly lesson is locked; tapping it opens the lesson's sheet, with its
+// Google Meet link (PUT /teacher/bookings/:id/meeting-link) and Cancel session
+// (PATCH /teacher/bookings/:id/cancel). When usual hours would leave out a lesson's hour, the
+// page asks first (Remove a booked hour?); removing it cancels the lesson and the hour goes off
+// until the teacher saves.
 
 type Data = { availability: ApiResult<Availability>; bookings: ApiResult<TeacherBooking[]> };
 
@@ -106,12 +124,21 @@ function AvailabilityEditor({
     () => bookedCells(bookings.filter((lesson) => !cancelledIds.has(lesson.id))),
     [bookings, cancelledIds],
   );
-  const [cancelled, setCancelled] = useState<TeacherBooking>();
   const [busy, setBusy] = useState(false);
   const [problem, setProblem] = useState<"failed" | "lessons-outside">();
   const [savedAt, setSavedAt] = useState<Date>();
-  const [toast, setToast] = useState(false);
+  const [notice, setNotice] = useState<{ title: string; body: string }>();
   const [warning, setWarning] = useState<TeacherBooking>();
+  // Your usual hours: open while nothing is saved, folded after saving, open again on Edit hours.
+  const [usualOpen, setUsualOpen] = useState(availability.windows.length === 0);
+  const [usualKey, setUsualKey] = useState(0);
+  const usual = useMemo(() => usualHoursOf(windows), [windows]);
+  // Meet links saved on this page, by lesson id, until the list is read again.
+  const [links, setLinks] = useState<ReadonlyMap<string, string | null>>(new Map());
+  const [opened, setOpened] = useState<OpenLesson>();
+  const [asking, setAsking] = useState<OpenLesson>();
+  const [cancelBusy, setCancelBusy] = useState(false);
+  const [cancelFailed, setCancelFailed] = useState(false);
 
   // A booked hour always stays available, whatever the teacher had saved before.
   useEffect(() => {
@@ -127,6 +154,8 @@ function AvailabilityEditor({
   const days = weekDays(zoned.today, zoned.weekday);
   const changes = changesBetween(saved, edited);
   const zone = zoneName(locale, dict.teacher.zone, availability.timeZone, now);
+  const usualZone = zoneName(locale, t.usual.zone, availability.timeZone, now);
+  const todayIndex = (zoned.weekday + 6) % 7;
 
   // Dragging: the first cell decides whether the drag adds or removes hours.
   const painting = useRef<"add" | "remove" | null>(null);
@@ -152,13 +181,52 @@ function AvailabilityEditor({
     setProblem(undefined);
   }
 
-  function toggle(cell: Cell) {
+  function toggle(cell: Cell, day: CalendarDay) {
     const lesson = booked.get(cell);
     if (lesson) {
-      setWarning(lesson);
+      setOpened({ booking: lesson, day });
       return;
     }
     paint(cell, edited.has(cell) ? "remove" : "add");
+  }
+
+  /** Apply to selected days: those days get the hours; a lesson left out is asked about. */
+  function applyUsual(hours: UsualHours) {
+    const { cells, outside } = applyUsualHours(edited, booked, hours);
+    setEdited(cells);
+    setSavedAt(undefined);
+    setProblem(undefined);
+    const first = outside[0];
+    if (first) setWarning(first);
+  }
+
+  const linkOf = (lesson: TeacherBooking) => links.get(lesson.id) ?? lesson.meetingUrl;
+
+  function linkSaved(lesson: TeacherBooking, meetingUrl: string) {
+    setLinks((current) => new Map([...current, [lesson.id, meetingUrl]]));
+    setOpened(undefined);
+    const child = isolate(lesson.child?.name ?? "");
+    setNotice({ title: t.sheet.savedTitle, body: fill(t.sheet.savedBody, { child }) });
+  }
+
+  /** Cancel session, from the sheet: the hour stays available; the lesson is gone. */
+  async function cancelAsked() {
+    const session = getSession();
+    if (!asking || session.status !== "signed-in" || cancelBusy) return;
+    setCancelBusy(true);
+    setCancelFailed(false);
+    const result = await cancelLesson(session.token, asking.booking.id);
+    setCancelBusy(false);
+    if (!result.ok && result.error.kind !== "not-found") {
+      setCancelFailed(true);
+      return;
+    }
+    const lesson = asking.booking;
+    setAsking(undefined);
+    setCancelledIds((current) => new Set([...current, lesson.id]));
+    const child = isolate(lesson.child?.name ?? "");
+    setNotice({ title: t.cancelledTitle, body: fill(t.sheet.cancelledBody, { child }) });
+    void revalidator.revalidate();
   }
 
   async function save() {
@@ -172,7 +240,8 @@ function AvailabilityEditor({
       setWindows(result.availability.windows);
       setEdited(cellsOf(result.availability.windows));
       setSavedAt(new Date());
-      setToast(true);
+      setNotice({ title: t.savedTitle, body: t.savedBody });
+      setUsualOpen(false);
       return;
     }
     setProblem(result.status);
@@ -192,8 +261,8 @@ function AvailabilityEditor({
     });
     setSavedAt(undefined);
     setProblem(undefined);
-    setToast(false);
-    setCancelled(lesson);
+    const child = isolate(lesson.child?.name ?? "");
+    setNotice({ title: t.cancelledTitle, body: fill(t.cancelledBody, { child }) });
     void revalidator.revalidate();
   }
 
@@ -202,8 +271,7 @@ function AvailabilityEditor({
     setProblem(undefined);
   }
 
-  const closeToast = useCallback(() => setToast(false), []);
-  const closeCancelled = useCallback(() => setCancelled(undefined), []);
+  const closeNotice = useCallback(() => setNotice(undefined), []);
   /** "7 Dec" ("7 ديسمبر"), as the design's column headers write a day. */
   const dayMonth = (day: CalendarDay) => {
     const tile = dateTile(locale, day);
@@ -238,21 +306,14 @@ function AvailabilityEditor({
   return (
     <>
       <PageTitle title={t.title} />
-      {toast && (
+      {/* Saved, Link saved and Session cancelled share the toast. */}
+      {notice && (
         <SuccessToast
-          title={t.savedTitle}
-          body={t.savedBody}
+          key={notice.title + notice.body}
+          title={notice.title}
+          body={notice.body}
           closeLabel={t.close}
-          onClose={closeToast}
-        />
-      )}
-      {/* After Remove and cancel session (no frame of its own): the same toast as Saved. */}
-      {cancelled && (
-        <SuccessToast
-          title={t.cancelledTitle}
-          body={fill(t.cancelledBody, { child: isolate(cancelled.child?.name ?? "") })}
-          closeLabel={t.close}
-          onClose={closeCancelled}
+          onClose={closeNotice}
         />
       )}
       <TeacherPageHeader title={t.title} subtitle={t.subtitle}>
@@ -320,9 +381,34 @@ function AvailabilityEditor({
             </li>
           </ul>
         </div>
-        <p className="text-sm leading-[22px] font-medium text-ink-muted">{t.help}</p>
+        <UsualHoursCard
+          key={usualKey}
+          open={usualOpen || !usual}
+          usual={usual}
+          start={usual ?? DEFAULT_USUAL}
+          days={days}
+          zone={usualZone}
+          onEdit={() => {
+            setUsualKey((key) => key + 1);
+            setUsualOpen(true);
+          }}
+          onApply={applyUsual}
+        />
 
-        <div className="overflow-x-auto">
+        <p className="hidden text-sm leading-[22px] font-medium text-ink-muted md:block">
+          {t.help}
+        </p>
+        <PhoneDayList
+          days={days}
+          edited={edited}
+          booked={booked}
+          links={links}
+          startIndex={todayIndex}
+          onToggle={(cell) => paint(cell, edited.has(cell) ? "remove" : "add")}
+          onOpen={setOpened}
+        />
+
+        <div className="hidden overflow-x-auto md:block">
           {/* Tablet (Size Small): the week fits without scrolling and the cells show only their icon. */}
           <table className="w-full min-w-[760px] table-fixed border-separate border-spacing-2 lg:min-w-0">
             <thead>
@@ -358,19 +444,30 @@ function AvailabilityEditor({
                     const weekday = GRID_WEEKDAYS[index] ?? 0;
                     const cell = cellOf(weekday, hour);
                     const lesson = booked.get(cell);
+                    const link = lesson ? linkOf(lesson) : null;
                     const state = lesson ? "booked" : edited.has(cell) ? "available" : "off";
                     const name = fill(t.hourName, {
                       day: shortDay(locale, day),
                       time: formatTime(locale, hour * 60),
                     });
+                    let label = name;
+                    if (lesson && link) {
+                      label = fill(t.sheet.linkHourName, {
+                        hour: name,
+                        code: link.split("/").at(-1) ?? "",
+                      });
+                    } else if (lesson) {
+                      label = fill(t.bookedHourName, { hour: name });
+                    }
+                    const isOpen = Boolean(lesson && opened?.booking.id === lesson.id);
                     return (
                       <td key={weekday}>
                         <button
                           type="button"
                           aria-pressed={lesson ? undefined : state === "available"}
                           aria-haspopup={lesson ? "dialog" : undefined}
-                          aria-label={lesson ? fill(t.bookedHourName, { hour: name }) : name}
-                          onClick={() => toggle(cell)}
+                          aria-label={label}
+                          onClick={() => toggle(cell, day)}
                           onPointerDown={(event) => {
                             if (lesson || event.button !== 0) return;
                             painting.current = edited.has(cell) ? "remove" : "add";
@@ -378,7 +475,9 @@ function AvailabilityEditor({
                           onPointerEnter={() => {
                             if (painting.current && !lesson) paint(cell, painting.current);
                           }}
-                          className={`${CELL} ${CELL_STYLE[state]}`}
+                          className={`${CELL} ${CELL_STYLE[state]} ${
+                            link ? "justify-between" : ""
+                          } ${isOpen ? "outline-2 -outline-offset-2 outline-primary" : ""}`}
                         >
                           {state === "available" && (
                             <>
@@ -388,12 +487,23 @@ function AvailabilityEditor({
                               </span>
                             </>
                           )}
-                          {state === "booked" && (
+                          {state === "booked" && !link && (
                             <>
                               <LockIcon className="size-4 shrink-0" />
                               <span aria-hidden="true" className="lg:max-xl:hidden">
                                 {t.booked}
                               </span>
+                            </>
+                          )}
+                          {state === "booked" && link && (
+                            <>
+                              <span className="flex min-w-0 items-center gap-1.5">
+                                <VideoIcon className="size-4 shrink-0" />
+                                <span className="min-w-0 lg:max-xl:hidden">
+                                  <BookedLabel link={link} compact />
+                                </span>
+                              </span>
+                              <PencilIcon className="size-4 shrink-0 text-on-secondary" />
                             </>
                           )}
                         </button>
@@ -407,12 +517,17 @@ function AvailabilityEditor({
         </div>
 
         {/* Footer: what is saved, then Discard and Save. */}
-        <div className="flex flex-wrap items-center gap-4 border-t border-line pt-4">
-          <p role="status" className="flex-1 leading-6 font-medium">
+        <div className="flex flex-col gap-4 border-t border-line pt-4 md:flex-row md:items-center">
+          <p role="status" className="leading-6 font-medium md:flex-1">
             {status}
           </p>
           {changes > 0 && (
-            <Button variant="ghost" onClick={discard} disabled={busy}>
+            <Button
+              variant="ghost"
+              onClick={discard}
+              disabled={busy}
+              className="order-last md:order-none"
+            >
               {t.discard}
             </Button>
           )}
@@ -423,12 +538,42 @@ function AvailabilityEditor({
               {t.saved}
             </p>
           ) : (
-            <Button onClick={() => void save()} disabled={changes === 0} loading={busy}>
+            <Button
+              onClick={() => void save()}
+              disabled={changes === 0}
+              loading={busy}
+              className="w-full md:w-auto"
+            >
               {t.save}
             </Button>
           )}
         </div>
       </section>
+
+      <BookedSessionSheet
+        key={opened?.booking.id}
+        lesson={
+          opened && {
+            ...opened,
+            booking: { ...opened.booking, meetingUrl: linkOf(opened.booking) },
+          }
+        }
+        zone={zone}
+        onClose={() => setOpened(undefined)}
+        onSaved={linkSaved}
+        onCancel={(lesson) => {
+          setOpened(undefined);
+          setCancelFailed(false);
+          setAsking(lesson);
+        }}
+      />
+      <CancelSessionDialog
+        lesson={asking}
+        busy={cancelBusy}
+        failed={cancelFailed}
+        onKeep={() => setAsking(undefined)}
+        onCancel={() => void cancelAsked()}
+      />
 
       <BookedHourDialog
         key={warning?.id}

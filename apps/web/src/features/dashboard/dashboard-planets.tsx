@@ -48,6 +48,8 @@ export type PlanetPage =
   | "teacherHome"
   /** The teacher's own profile (Teacher dashboard, 1 · Profile). */
   | "teacherProfile"
+  /** The teacher's weekly hours (Teacher dashboard, 2 · Availability). */
+  | "teacherAvailability"
   /** Reserved sessions (Teacher dashboard, 3): Upcoming, Past, and a session's details. */
   | "teacherSessions"
   | "teacherNoSessions"
@@ -180,6 +182,33 @@ const PLANETS: Record<PlanetPage, Planet[]> = {
       size: 40,
       className: "end-1 top-20 size-10 lg:hidden",
       turn: "[--spin:100s]",
+      opacity: "opacity-35",
+    },
+  ],
+  // Teacher dashboard, 2 · Availability (checked 16/12 on Selected, desktop and phone), at 35%.
+  // Desktop: saturn under the time zone pill, half behind the card's top corner, and green half
+  // past the far edge beside it. Phone: a smaller saturn at the card's top corner. Placed by the
+  // card, as in the frames (its centre about 36px above the card on desktop, 14px below on phones).
+  teacherAvailability: [
+    {
+      src: saturnUrl,
+      size: 100,
+      className: "end-53 top-30 hidden size-25 lg:block",
+      turn: "[--spin:130s] [--turn:reverse]",
+      opacity: "opacity-35",
+    },
+    {
+      src: greenUrl,
+      size: 140,
+      className: "-end-11 top-23.5 hidden size-35 lg:block",
+      turn: "[--spin:110s]",
+      opacity: "opacity-35",
+    },
+    {
+      src: saturnUrl,
+      size: 96,
+      className: "end-0 top-58.5 size-24 lg:hidden",
+      turn: "[--spin:130s] [--turn:reverse]",
       opacity: "opacity-35",
     },
   ],

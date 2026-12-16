@@ -1,9 +1,10 @@
 import { test, expect, type Page } from "@playwright/test";
 
 // The teacher's past sessions and cancelling a lesson (FE-08, Figma "tibyan v2": 3 · Reserved
-// sessions · Past, and 2 · Availability · Booked hour warning), on Mousa's contract
-// (GET /teacher/lessons/past, PATCH /teacher/bookings/:id/cancel). Synthetic data: the API answers
-// are mocked, the clock is fixed, and calls the test does not answer get a 404.
+// sessions · Past; 2 · Availability · Booked hour warning; 2b · the booked session sheet), on
+// Mousa's contract (GET /teacher/lessons/past, PATCH /teacher/bookings/:id/cancel,
+// PUT /teacher/bookings/:id/meeting-link). Synthetic data: the API answers are mocked, the clock is
+// fixed, and calls the test does not answer get a 404.
 
 const TEACHER = "64b000000000000000000001";
 // Thursday 3 December 2026, 17:10 in Amman (UTC+3).
@@ -32,7 +33,9 @@ const SATURDAY = {
   subject: "quran",
   biggestGap: { surah: 112, name: { en: "Al-Ikhlas", ar: "الإخلاص" }, ayah: 3, count: 4 },
   child: { ...LAYLA, quranLevel: 1, arabicLevel: null },
+  meetingUrl: null,
 };
+const MEET = "https://meet.google.com/abc-defg-hij";
 
 const past = (bookingId: string, date: string, start: string, end: string, child: object) => ({
   bookingId,
@@ -69,6 +72,7 @@ const PAST = [
 async function mockTeacher(page: Page, pastLessons: object[] = PAST) {
   const cancels: string[] = [];
   const sent: object[] = [];
+  const links: unknown[] = [];
   let bookings = [SATURDAY];
   await page.route("**/api/v1/**", async (route) => {
     const request = route.request();
@@ -119,9 +123,14 @@ async function mockTeacher(page: Page, pastLessons: object[] = PAST) {
       bookings = [];
       return ok({ booking: { ...SATURDAY, status: "cancelled" } });
     }
+    if (path === `/api/v1/teacher/bookings/${SATURDAY.id}/meeting-link`) {
+      const body: unknown = request.postDataJSON();
+      links.push(body);
+      return ok({ booking: { ...SATURDAY, meetingUrl: MEET } });
+    }
     return route.fulfill({ status: 404, json: { message: "Not found" } });
   });
-  return Object.assign(cancels, { sent });
+  return Object.assign(cancels, { links, sent });
 }
 
 /** Signs the synthetic teacher in, then opens a page from the sidebar. */
@@ -237,32 +246,87 @@ test.describe("Teacher's upcoming session", () => {
   });
 });
 
-test.describe("Teacher cancels a lesson", () => {
-  test("removing a booked hour cancels its lesson after the warning", async ({ page }) => {
+test.describe("Teacher's booked session", () => {
+  test("a booked hour opens its sheet: a Google Meet link, then Cancel session", async ({
+    page,
+  }) => {
     const cancels = await mockTeacher(page);
     await openPage(page, "Availability");
 
-    const bookedHour = page.getByRole("button", { name: /booked$/ });
-    await expect(bookedHour).toHaveCount(1);
-    await bookedHour.click();
+    await page.getByRole("button", { name: /booked$/ }).click();
+    const sheet = page.getByRole("dialog", { name: "Booked session" });
+    await expect(sheet).toContainText("Layla");
+
+    // Only a Google Meet link is taken; "meet.google.com/…" without https:// is fine.
+    const link = sheet.getByRole("textbox", { name: "Google Meet link" });
+    await link.fill("zoom.us/j/84512036");
+    await sheet.getByRole("button", { name: "Save link" }).click();
+    await expect(sheet).toContainText("Use a link that starts with meet.google.com");
+    expect(cancels.links).toHaveLength(0);
+    await link.fill("meet.google.com/abc-defg-hij");
+    await sheet.getByRole("button", { name: "Save link" }).click();
+    await expect(sheet).toBeHidden();
+    expect(cancels.links).toEqual([{ url: MEET }]);
+    await expect(page.getByText("Google Meet link saved")).toBeVisible();
+
+    // The hour shows the meeting code; opened again, the sheet edits the link.
+    const withLink = page.getByRole("button", { name: /Google Meet link abc-defg-hij$/ });
+    await withLink.click();
+    await expect(sheet.getByRole("textbox", { name: "Google Meet link" })).toHaveValue(
+      "meet.google.com/abc-defg-hij",
+    );
+    await expect(sheet.getByRole("button", { name: "Save changes" })).toBeVisible();
+
+    // Cancel session asks first; the first try fails, the second cancels the lesson.
+    await sheet.getByRole("button", { name: "Cancel session" }).click();
+    const confirm = page.getByRole("dialog", { name: "Cancel this session?" });
+    await confirm.getByRole("button", { name: "Keep session" }).click();
+    await expect(confirm).toBeHidden();
+    expect(cancels).toHaveLength(0);
+
+    await withLink.click();
+    await sheet.getByRole("button", { name: "Cancel session" }).click();
+    await confirm.getByRole("button", { name: "Cancel session" }).click();
+    await expect(confirm).toContainText("We couldn’t cancel this session.");
+    await confirm.getByRole("button", { name: "Cancel session" }).click();
+    await expect(confirm).toBeHidden();
+    expect(cancels).toHaveLength(2);
+    await expect(page.getByRole("status").filter({ hasText: "Session cancelled" })).toContainText(
+      /We told .*Layla.*’s parent\./,
+    );
+
+    // The hour stays available, without the lesson.
+    await expect(page.getByRole("button", { name: /booked/ })).toHaveCount(0);
+    await expect(page.getByRole("button", { name: "Sat 5 Dec, 4:00 PM" })).toHaveAttribute(
+      "aria-pressed",
+      "true",
+    );
+  });
+
+  test("usual hours that leave out a booked hour ask first", async ({ page }) => {
+    const cancels = await mockTeacher(page);
+    await openPage(page, "Availability");
+
+    // Read from the saved hours: Saturday, 4 to 5 PM.
+    await expect(page.getByText("4:00 PM – 5:00 PM")).toBeVisible();
+    await page.getByRole("button", { name: "Edit hours" }).click();
+    await page.getByLabel("From").selectOption({ label: "9:00 AM" });
+    await page.getByLabel("To").selectOption({ label: "12:00 PM" });
+    await page.getByRole("button", { name: "Apply to selected days" }).click();
+
     const dialog = page.getByRole("dialog", { name: "Remove a booked hour?" });
     await expect(dialog).toContainText("Layla");
-
-    // Keep this hour cancels nothing.
     await dialog.getByRole("button", { name: "Keep this hour" }).click();
     await expect(dialog).toBeHidden();
     expect(cancels).toHaveLength(0);
 
-    // The first try fails and the lesson stays; the second cancels it.
-    await bookedHour.click();
-    await dialog.getByRole("button", { name: "Remove and cancel session" }).click();
-    await expect(dialog).toContainText("We couldn’t cancel this session.");
-    await dialog.getByRole("button", { name: "Remove and cancel session" }).click();
-    await expect(dialog).toBeHidden();
-    expect(cancels).toHaveLength(2);
-
-    await expect(page.getByText("Session cancelled")).toBeVisible();
-    await expect(page.getByRole("button", { name: /booked$/ })).toHaveCount(0);
+    // Saturday morning is on, and the lesson's hour is still booked.
+    await expect(page.getByRole("button", { name: "Sat 5 Dec, 9:00 AM" })).toHaveAttribute(
+      "aria-pressed",
+      "true",
+    );
+    await expect(page.getByRole("button", { name: /booked$/ })).toHaveCount(1);
+    await expect(page.getByText("3 changes not saved yet.")).toBeVisible();
   });
 });
 

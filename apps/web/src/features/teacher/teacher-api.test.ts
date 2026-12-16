@@ -3,6 +3,7 @@ import { type ApiError } from "@/lib/api/client";
 import {
   toDashboard,
   toDecideResult,
+  toMeetingLinkResult,
   toNote,
   toPastLesson,
   toSaveResult,
@@ -59,6 +60,7 @@ describe("toSaveResult", () => {
         subject: null,
         biggestGap: null,
         levels: { quran: null, arabic: null },
+        meetingUrl: null,
       },
     ]);
   });
@@ -67,6 +69,26 @@ describe("toSaveResult", () => {
     expect(toSaveResult(failure({ kind: "conflict", status: 409 }))).toEqual({ status: "failed" });
     expect(toSaveResult(failure({ kind: "invalid", status: 400 }))).toEqual({ status: "failed" });
     expect(toSaveResult(failure({ kind: "network" }))).toEqual({ status: "failed" });
+  });
+});
+
+describe("toMeetingLinkResult", () => {
+  const url = "https://meet.google.com/abc-defg-hij";
+
+  it("keeps the saved link", () => {
+    expect(
+      toMeetingLinkResult({ ok: true, data: { booking: { ...apiBooking, meetingUrl: url } } }),
+    ).toEqual({ status: "saved", meetingUrl: url });
+  });
+
+  it("tells a link another session uses (409) apart from a failure", () => {
+    expect(toMeetingLinkResult(failure({ kind: "conflict", status: 409 }))).toEqual({
+      status: "taken",
+    });
+    expect(toMeetingLinkResult(failure({ kind: "invalid", status: 400 }))).toEqual({
+      status: "failed",
+    });
+    expect(toMeetingLinkResult(failure({ kind: "network" }))).toEqual({ status: "failed" });
   });
 });
 
