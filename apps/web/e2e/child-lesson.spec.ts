@@ -269,14 +269,20 @@ test.describe("inside a planet", () => {
     await expect(page.getByText("What do you do?")).toBeVisible();
   });
 
-  test("the Manners planet, once the pet has said hi", async ({ page }) => {
+  test("the Manners planet, while it has no lesson yet", async ({ page }) => {
     await mockFamily(page);
+    // The rocket is parked by the Manners planet, so a tap opens it.
+    await page.addInitScript((child) => {
+      localStorage.setItem("tibyan.home.v1", JSON.stringify({ planet: { [child]: "manners" } }));
+    }, LAYLA);
     await openSpaceHome(page, "en", minutesBefore(17));
-    await openMission(page, "Kindness");
-    await expect(page.getByRole("heading", { name: "Hi Layla!" })).toBeVisible();
+    await page
+      .getByRole("button", { name: /Character/ })
+      .first()
+      .click();
+    await expect(page).toHaveURL(/\/en\/manners$/);
     await page.clock.fastForward("02:30");
     await closes(page);
-    await expect(page.getByRole("button", { name: "Next" })).toBeVisible();
   });
 
   test("the Quran planet, after its notice", async ({ page }) => {

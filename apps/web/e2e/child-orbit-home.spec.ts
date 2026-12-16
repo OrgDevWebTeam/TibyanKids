@@ -87,13 +87,14 @@ test.describe("Space home, ages 9–11", () => {
     await expect(open).toBeFocused();
     await expect(quran).toHaveAttribute("aria-expanded", "true");
 
-    // Escape lets go of the planet; a planet with no mission has nothing to open.
+    // Escape lets go of the planet. The Character planet opens on its own lessons, as the
+    // Arabic and Faith planets do.
     await page.keyboard.press("Escape");
     await expect(open).toBeHidden();
     await expect(quran).toBeFocused();
     await page.getByRole("button", { name: "Character", exact: true }).press("Enter");
     await expect(page.locator(".cw-orbit-continue")).toContainText("Character planet");
-    await expect(open).toBeHidden();
+    await expect(open).toBeVisible();
 
     await quran.press("Enter");
     await open.click();

@@ -10,6 +10,7 @@ export const REWARD_RULES = Object.freeze({
     family_task: 15,
     placement: 10,
     faith_question: 5,
+    character_question: 5,
     arabic_item: 5,
     practice: 0, // trying counts for the streak, not for XP
   }),

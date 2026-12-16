@@ -39,6 +39,8 @@ const DOMAIN_PLANET: Record<string, PlanetName> = {
  */
 export function missionPlanet(row: PlanRow): PlanetName | undefined {
   if (row.kind === "ayah") return "quran";
+  // A story is the Story planet's, whatever its domain (the API counts a Character story there).
+  if (row.type === "story") return "future";
   return domainPlanet(row.domain);
 }
 

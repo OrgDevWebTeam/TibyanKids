@@ -1,4 +1,10 @@
-import { getPlanets, getFaithLesson, answerFaith } from "../controllers/faithController.js";
+import {
+  getPlanets,
+  getFaithLesson,
+  answerFaith,
+  getCharacterLesson,
+  answerCharacter,
+} from "../controllers/faithController.js";
 import { faithAnswerSchema } from "../validations/contentMaterialValidation.js";
 import { Router } from "express";
 import authenticate from "../middlewares/authenticate.js";
@@ -143,6 +149,8 @@ router.put("/:id/pet", validate(petSchema), setPet);
 router.get("/:id/planet-progress", getPlanets);
 router.get("/:id/faith/lesson", getFaithLesson);
 router.post("/:id/faith/questions/:code/answer", validate(faithAnswerSchema), answerFaith);
+router.get("/:id/character/lesson", getCharacterLesson);
+router.post("/:id/character/questions/:code/answer", validate(faithAnswerSchema), answerCharacter);
 router.post("/:id/tasks/:assignmentId/observe", validate(observeTaskSchema), observeChildTask);
 router.patch(
   "/:id/tasks/:assignmentId/observation",

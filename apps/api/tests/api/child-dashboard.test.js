@@ -302,6 +302,7 @@ describe("Child Dashboard", () => {
     const first = (await lesson()).json.lesson;
     assert.equal(first.id, id);
     assert.deepEqual(first.title, words);
+    assert.deepEqual(first.value, words);
     assert.equal(first.questions[0].audioUrl, material.questions[0].audioUrl);
     assert.deepEqual(first.questions[0].choices[0], {
       code: "a",
@@ -351,9 +352,80 @@ describe("Child Dashboard", () => {
     });
   });
 
+  it("serves Character lessons with their value, and grades them apart from Faith", async () => {
+    const lesson = () => call("/character/lesson");
+    assert.deepEqual((await lesson()).json, { lesson: null });
+    const kindness = await Competency.create({
+      domain: "character",
+      code: "C-KIND",
+      name: { ar: "اللطف", en: "Kindness" },
+    });
+    const characterFields = {
+      ...fields,
+      domain: "character",
+      ageBand: child.ageBand,
+      competencies: [kindness.id],
+      material: { ...material, format: "character" },
+    };
+    const wrongDomain = await api("/content", {
+      token: admin.token,
+      method: "POST",
+      body: { ...characterFields, domain: "faith" },
+    });
+    assert.equal(wrongDomain.status, 400);
+    const created = await api("/content", {
+      token: admin.token,
+      method: "POST",
+      body: characterFields,
+    });
+    assert.equal(created.status, 201, JSON.stringify(created.json));
+    const id = created.json.content._id;
+    for (const [step, who] of [
+      ["submit-review", admin],
+      ["approve", reviewer],
+      ["publish", admin],
+    ]) {
+      const result = await api("/content/" + id + "/" + step, {
+        token: who.token,
+        method: "PATCH",
+      });
+      assert.equal(result.status, 200, JSON.stringify(result.json));
+    }
+    // A plain Character lesson (no questions) is not played on the planet, nor counted.
+    await insert({ type: "lesson" });
+    const served = (await lesson()).json.lesson;
+    assert.equal(served.id, id);
+    assert.deepEqual(served.value, { ar: "اللطف", en: "Kindness" });
+    assert.equal(served.questions[0].answer, undefined);
+    assert.deepEqual((await call("/planet-progress")).json.progress.character, {
+      completed: 0,
+      total: 1,
+    });
+    const answer = (q, choice = "a") =>
+      call("/character/questions/" + q.code + "/answer", "POST", {
+        choice,
+        clientAttemptId: randomUUID(),
+      });
+    // A Faith question code is not a Character question.
+    assert.equal((await answer({ code: "missing" })).status, 404);
+    assert.deepEqual((await answer(served.questions[0], "b")).json, {
+      attempt: { correct: false },
+      reward: { xp: 0 },
+    });
+    for (const q of served.questions) assert.equal((await answer(q)).json.reward.xp, 5);
+    assert.deepEqual((await lesson()).json, { lesson: null });
+    assert.deepEqual((await call("/planet-progress")).json.progress.character, {
+      completed: 1,
+      total: 1,
+    });
+    assert.equal(await RewardEvent.countDocuments({ ...scope(), source: "character_question" }), 2);
+    assert.equal(await FaithAttempt.countDocuments({ ...scope(), planet: "character" }), 3);
+  });
+
   it("counts published roots once and uses actual same-day progress on Today", async () => {
-    const old = await insert({ status: "archived", type: "lesson" });
-    await insert({ type: "lesson", version: 2, rootId: new mongoose.Types.ObjectId(old) });
+    const characterLesson = { type: "lesson", material: { ...material, format: "character" } };
+    const old = await insert({ ...characterLesson, status: "archived" });
+    await insert({ ...characterLesson, version: 2, rootId: new mongoose.Types.ObjectId(old) });
     await Progress.collection.insertOne({
       ...scope(),
       contentId: new mongoose.Types.ObjectId(old),
@@ -396,7 +468,7 @@ describe("Child Dashboard", () => {
     assert.equal((await ayah()).done, true);
     const { progress } = (await call("/planet-progress")).json;
     assert.ok(progress.character.total >= 1);
-    assert.equal(progress.character.completed, 1);
+    assert.equal(progress.character.completed, 2); // this lesson and the one above
     assert.equal(progress.story.completed, 1);
   });
 

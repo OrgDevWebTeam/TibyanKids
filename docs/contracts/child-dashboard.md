@@ -24,7 +24,7 @@ Start returns 201. Saving or resuming returns 200. The existing open placement i
 
 ## Planet progress
 
-`GET /planet-progress` returns `progress.character`, `progress.faith` and `progress.story`, each with numeric `completed` and `total`. Count age-appropriate published Character lessons, approved playable Faith lessons and stories by content lineage. Completing an earlier version counts once. A story belongs to Story even when its domain is Character. Zero available lessons gives zero counts. Arabic and Quran retain their dedicated endpoints.
+`GET /planet-progress` returns `progress.character`, `progress.faith` and `progress.story`, each with numeric `completed` and `total`. Count age-appropriate published Character lessons in the `character` format, approved playable Faith lessons and stories by content lineage. Completing an earlier version counts once. A story belongs to Story even when its domain is Character. Zero available lessons gives zero counts. Arabic and Quran retain their dedicated endpoints.
 
 ## Faith lessons
 
@@ -50,3 +50,11 @@ Use 1?30 questions, 2?6 choices, distinct local codes of 1?30 letters, digits, u
 `GET /faith/lesson` returns `{ lesson: null }` or a lesson with `id`, bilingual `title` and `questions`. Questions have a lesson-specific opaque code, prompt, optional audio URL and choices. Each choice also provides `id`, `ar` and `en` for the existing web client. Only staff can read answer keys. The selected lesson stays current until finished or unavailable. New selections follow level, creation time and ID.
 
 `POST /faith/questions/:code/answer` takes `{ "clientAttemptId": "<uuid>", "choice": "a" }`. Use the returned question code. A successful response contains `attempt.correct` and `reward.xp`. The first correct answer per question earns 5 XP subject to the existing daily cap. Replaying the same UUID returns the recorded correctness and zero new XP. Changing its question or choice returns 409. An unknown choice returns 400. A question outside the current lesson returns 404. Every question must be answered correctly to complete the lesson. No extra generic activity XP is added.
+
+## Character lessons (the Manners planet)
+
+Content Admin creates them like Faith lessons, with `type: "lesson"`, `domain: "character"` and the same material shape, but `format: "character"`. The usual review and publication steps apply. The `character` format is refused on any other domain or type.
+
+`GET /character/lesson` and `POST /character/questions/:code/answer` behave exactly like the Faith routes, with their own pinned lesson. Correct answers earn 5 XP each as `character_question`.
+
+Both lesson routes also return `value`: the bilingual `name` of the lesson's first competency (for example `{ "ar": "اللطف", "en": "Kindness" }`), or `null` when it has none.

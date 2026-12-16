@@ -26,28 +26,32 @@ const STORY: PlanRow = {
   domain: "character",
 };
 const LESSON: PlanRow = { ...STORY, key: "l", contentId: "c2", type: "lesson", domain: "arabic" };
-const NO_DOMAIN: PlanRow = { ...STORY, key: "n", contentId: "c3", domain: undefined };
+const NO_DOMAIN: PlanRow = { ...LESSON, key: "n", contentId: "c3", domain: undefined };
+const MANNERS: PlanRow = { ...LESSON, key: "m", contentId: "c5", domain: "character" };
 
 describe("missionPlanet", () => {
-  it("puts an ayah on the Quran planet and a lesson on its domain's planet", () => {
+  it("puts an ayah on the Quran planet, a story on the Story planet and a lesson on its domain's", () => {
     expect(missionPlanet(AYAH)).toBe("quran");
-    expect(missionPlanet(STORY)).toBe("manners");
+    // A Character story is the Story planet's, as the API counts it.
+    expect(missionPlanet(STORY)).toBe("future");
+    expect(missionPlanet(MANNERS)).toBe("manners");
     expect(missionPlanet(LESSON)).toBe("arabic");
     expect(missionPlanet({ ...STORY, domain: "future_skills" })).toBe("future");
   });
 
   it("leaves a lesson with no known domain off the planets", () => {
     expect(missionPlanet(NO_DOMAIN)).toBeUndefined();
-    expect(missionPlanet({ ...STORY, domain: "space" })).toBeUndefined();
+    expect(missionPlanet({ ...LESSON, domain: "space" })).toBeUndefined();
   });
 });
 
 describe("planetMissions", () => {
-  it("gives a planet's missions in the plan's order, and the Story planet the Future skills", () => {
+  it("gives a planet's missions in the plan's order, and the Story planet every story", () => {
     const future: PlanRow = { ...STORY, key: "f", contentId: "c4", domain: "future_skills" };
-    const rows = [AYAH, STORY, future, NO_DOMAIN, LESSON];
+    const rows = [AYAH, STORY, future, NO_DOMAIN, LESSON, MANNERS];
     expect(planetMissions(rows, "quran")).toEqual([AYAH]);
-    expect(planetMissions(rows, "story")).toEqual([future]);
+    expect(planetMissions(rows, "story")).toEqual([STORY, future]);
+    expect(planetMissions(rows, "manners")).toEqual([MANNERS]);
     expect(planetMissions(rows, "faith")).toEqual([]);
   });
 });

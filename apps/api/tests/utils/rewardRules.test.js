@@ -43,6 +43,7 @@ describe("the reward rules (FR-GAM-001, FR-GAM-002)", () => {
       "family_task",
       "placement",
       "faith_question",
+      "character_question",
       "arabic_item",
       "practice",
     ]);

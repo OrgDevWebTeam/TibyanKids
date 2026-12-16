@@ -29,7 +29,7 @@ const PRAISE_MS = 1400;
 const wait = (ms: number) => new Promise<void>((resolve) => setTimeout(resolve, ms));
 
 type PlanetLessonProps = {
-  planet: "arabic" | "faith";
+  planet: "arabic" | "faith" | "manners";
   childId: string;
   childName: string;
   girl: boolean;
@@ -55,8 +55,8 @@ type PlanetLessonProps = {
 
 /**
  * A planet's lesson in the cockpit of the Manners planet: the greeting or "Welcome back", its
- * steps one by one, then the celebration. The Arabic planet (section 7) and the Faith planet
- * (section 8) share it, in their own colours.
+ * steps one by one, then the celebration. The Arabic planet (section 7), the Faith planet
+ * (section 8) and the Manners planet (section 13) share it, in their own colours.
  */
 export function PlanetLesson({
   planet,

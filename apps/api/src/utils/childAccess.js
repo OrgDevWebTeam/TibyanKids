@@ -17,6 +17,8 @@ const OWN = [
   ["GET", "/quran-progress"],
   ["GET", "/faith/lesson"],
   ["POST", `/faith/questions/${CODE}/answer`],
+  ["GET", "/character/lesson"],
+  ["POST", `/character/questions/${CODE}/answer`],
   ["POST", `/tasks/${ID}/done`],
   ["GET", "/growth"],
   ["GET", "/rewards"],

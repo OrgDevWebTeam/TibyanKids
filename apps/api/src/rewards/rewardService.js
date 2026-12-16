@@ -44,7 +44,12 @@ async function finishedSince(childId, since) {
     await Promise.all([
       FaithAttempt.aggregate([
         { $match: { childId, correct: true, createdAt: after } },
-        { $group: { _id: "$code", at: { $min: "$createdAt" } } },
+        {
+          $group: {
+            _id: { code: "$code", planet: { $ifNull: ["$planet", "faith"] } },
+            at: { $min: "$createdAt" },
+          },
+        },
       ]),
       QuranSession.find({ childId, status: "completed", endedAt: after })
         .select("surah endedAt")
@@ -101,7 +106,7 @@ async function finishedSince(childId, since) {
       key: `${s.surah}:${familyDay(s.endedAt)}`,
       at: s.endedAt,
     })),
-    ...faith.map(({ _id, at }) => ({ source: "faith_question", key: _id, at })),
+    ...faith.map(({ _id, at }) => ({ source: _id.planet + "_question", key: _id.code, at })),
     ...activities.map((a) => ({ source: "activity", key: a._id, at: a.completedAt })),
     ...observations.map((o) => {
       const assignedAt = assignedById.get(String(o.assignmentId));
