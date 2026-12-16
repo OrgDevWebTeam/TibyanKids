@@ -143,8 +143,8 @@ test.describe("Teacher profile for parents", () => {
     await mockParent(page);
     await openAbout(page, "ar");
 
-    await expect(page.getByText("الأردن · الجنسية: الأردن")).toBeVisible();
-    await expect(page.getByRole("heading", { name: "نبذة" })).toBeVisible();
+    await expect(page.getByText("الجنسية: الأردن")).toBeVisible();
+    await expect(page.getByRole("heading", { name: "الخبرة في التعليم" })).toBeVisible();
     await expect(page.getByRole("heading", { name: "المؤهلات" })).toBeVisible();
     await expect(page.locator("html")).toHaveAttribute("dir", "rtl");
   });

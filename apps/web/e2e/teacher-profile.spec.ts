@@ -161,7 +161,8 @@ test.describe("Teacher's own profile", () => {
     await papers
       .getByRole("button", { name: /^Remove this qualification: .*Test diploma/ })
       .click();
-    await expect(papers.getByRole("listitem")).toHaveCount(1);
+    // One qualification left (each row also lists its subjects, so count the rows' Edit buttons).
+    await expect(papers.getByRole("button", { name: /^Edit this qualification/ })).toHaveCount(1);
 
     await page.getByRole("button", { name: "Save changes" }).click();
     await expect(page.getByRole("status").filter({ hasText: "Profile saved" })).toBeVisible();
