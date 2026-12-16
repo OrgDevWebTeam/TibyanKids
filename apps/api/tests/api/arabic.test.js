@@ -274,7 +274,7 @@ describe("the Arabic track (BE-07)", () => {
       const { json } = await today();
       assert.deepEqual(
         json.items.map((item) => item.code),
-        ["W-BAYT", "W-QALAM", "W-SHAMS", "W-BAB", "W-QAMAR"],
+        ["W-BAYT", "W-QALAM", "W-SHAMS", "W-BAB", "W-NAHR"],
       );
       const [bayt] = json.items;
       assert.equal(bayt.word, "بَيْت");
@@ -302,7 +302,7 @@ describe("the Arabic track (BE-07)", () => {
           ["W-QALAM", 2, false],
           ["W-SHAMS", 3, true],
           ["W-BAB", 0, false],
-          ["W-QAMAR", 0, false],
+          ["W-NAHR", 0, false],
         ],
       );
 
@@ -314,7 +314,7 @@ describe("the Arabic track (BE-07)", () => {
       const tomorrow = await today();
       assert.deepEqual(
         tomorrow.json.items.map((item) => item.code),
-        ["W-QALAM", "W-BAB", "W-QAMAR", "W-KITAB", "W-WALAD"],
+        ["W-QALAM", "W-BAB", "W-NAHR", "W-KITAB", "W-WALAD"],
       );
     });
 

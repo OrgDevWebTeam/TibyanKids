@@ -290,11 +290,11 @@
       }
     },
     {
-      "code": "W-QAMAR",
-      "word": "قَمَر",
+      "code": "W-NAHR",
+      "word": "نَهْر",
       "meaning": {
-        "ar": "يضيء في الليل",
-        "en": "moon"
+        "ar": "ماء عذب يجري",
+        "en": "river"
       }
     },
     {
@@ -346,11 +346,11 @@
       }
     },
     {
-      "code": "W-KHUBZ",
-      "word": "خُبْز",
+      "code": "W-ZAYT",
+      "word": "زَيْت",
       "meaning": {
-        "ar": "نأكله كل يوم",
-        "en": "bread"
+        "ar": "نطبخ به",
+        "en": "oil"
       }
     },
     {
@@ -378,11 +378,11 @@
       }
     },
     {
-      "code": "W-SHAJAR",
-      "word": "شَجَر",
+      "code": "W-JABAL",
+      "word": "جَبَل",
       "meaning": {
-        "ar": "له جذوع وأوراق",
-        "en": "trees"
+        "ar": "عالٍ من الصخر",
+        "en": "mountain"
       }
     },
     {
@@ -474,8 +474,8 @@
         },
         {
           "id": "b",
-          "ar": "يضيء في الليل",
-          "en": "moon"
+          "ar": "ماء عذب يجري",
+          "en": "river"
         },
         {
           "id": "c",
@@ -496,8 +496,8 @@
         },
         {
           "id": "b",
-          "ar": "يضيء في الليل",
-          "en": "moon"
+          "ar": "ماء عذب يجري",
+          "en": "river"
         },
         {
           "id": "c",
@@ -508,8 +508,8 @@
       "answer": "a"
     },
     {
-      "code": "M-QAMAR",
-      "wordCode": "W-QAMAR",
+      "code": "M-NAHR",
+      "wordCode": "W-NAHR",
       "choices": [
         {
           "id": "a",
@@ -518,8 +518,8 @@
         },
         {
           "id": "b",
-          "ar": "يضيء في الليل",
-          "en": "moon"
+          "ar": "ماء عذب يجري",
+          "en": "river"
         },
         {
           "id": "c",
@@ -633,8 +633,8 @@
         },
         {
           "id": "c",
-          "ar": "نأكله كل يوم",
-          "en": "bread"
+          "ar": "نطبخ به",
+          "en": "oil"
         }
       ],
       "answer": "a"
@@ -645,8 +645,8 @@
       "choices": [
         {
           "id": "a",
-          "ar": "نأكله كل يوم",
-          "en": "bread"
+          "ar": "نطبخ به",
+          "en": "oil"
         },
         {
           "id": "b",
@@ -662,8 +662,8 @@
       "answer": "b"
     },
     {
-      "code": "M-KHUBZ",
-      "wordCode": "W-KHUBZ",
+      "code": "M-ZAYT",
+      "wordCode": "W-ZAYT",
       "choices": [
         {
           "id": "a",
@@ -677,8 +677,8 @@
         },
         {
           "id": "c",
-          "ar": "نأكله كل يوم",
-          "en": "bread"
+          "ar": "نطبخ به",
+          "en": "oil"
         }
       ],
       "answer": "c"
@@ -721,8 +721,8 @@
         },
         {
           "id": "c",
-          "ar": "له جذوع وأوراق",
-          "en": "trees"
+          "ar": "عالٍ من الصخر",
+          "en": "mountain"
         }
       ],
       "answer": "b"
@@ -733,8 +733,8 @@
       "choices": [
         {
           "id": "a",
-          "ar": "له جذوع وأوراق",
-          "en": "trees"
+          "ar": "عالٍ من الصخر",
+          "en": "mountain"
         },
         {
           "id": "b",
@@ -750,13 +750,13 @@
       "answer": "c"
     },
     {
-      "code": "M-SHAJAR",
-      "wordCode": "W-SHAJAR",
+      "code": "M-JABAL",
+      "wordCode": "W-JABAL",
       "choices": [
         {
           "id": "a",
-          "ar": "له جذوع وأوراق",
-          "en": "trees"
+          "ar": "عالٍ من الصخر",
+          "en": "mountain"
         },
         {
           "id": "b",
