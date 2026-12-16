@@ -1,0 +1,86 @@
+/*
+ * "Entry · Expired link" (Figma "Child World · 6–8", section 1c): the sleeping moon with the rocket
+ * going round it. Values from the Desktop 1440×1024 and Tablet 1024×768 frames, at 72% on Mobile
+ * 390×844 (--k). The picture's places are in px of the desktop frame's 220×170 illustration.
+ */
+.cw-sleep {
+  --k: 0.72;
+  position: relative;
+  width: calc(220px * var(--k));
+  height: calc(170px * var(--k));
+}
+
+/* Soft glow: world/planet/quran at 18%, with a layer blur of 40 (CSS blur is half of it). */
+.cw-sleep::before {
+  content: "";
+  position: absolute;
+  top: calc(12px * var(--k));
+  left: calc(35px * var(--k));
+  width: calc(150px * var(--k));
+  height: calc(150px * var(--k));
+  border-radius: 9999px;
+  background: #7c5cff;
+  opacity: 0.18;
+  filter: blur(calc(20px * var(--k)));
+}
+
+.cw-sleep-moon {
+  position: absolute;
+  top: calc(16px * var(--k));
+  left: calc(40px * var(--k));
+  width: calc(140px * var(--k));
+  height: calc(140px * var(--k));
+}
+
+/* On the side the line starts from: left in English, right in Arabic. */
+.cw-sleep-z {
+  position: absolute;
+  top: calc(-9px * var(--k));
+  inset-inline-start: calc(21px * var(--k));
+  color: #a99bdb;
+  font-size: calc(22px * var(--k));
+  line-height: calc(38px * var(--k));
+  font-weight: 700;
+  opacity: 0.7;
+}
+
+/*
+ * "Rocket orbit · 12 s linear loop": clockwise round the moon, the nose along the path. The frames
+ * draw it at 120° from the top, so it starts there, and stays there with reduced motion.
+ */
+.cw-sleep-orbit {
+  position: absolute;
+  top: calc(86px * var(--k));
+  left: calc(110px * var(--k));
+  transform: rotate(120deg);
+  animation: cw-sleep-orbit 12s linear infinite;
+}
+
+.cw-sleep-orbit img {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: calc(18px * var(--k));
+  max-width: none;
+  height: calc(35.1px * var(--k));
+  object-fit: contain;
+  transform: translate(-50%, calc(-50% - 78.4px * var(--k))) rotate(90deg);
+}
+
+@keyframes cw-sleep-orbit {
+  to {
+    transform: rotate(480deg);
+  }
+}
+
+@media (min-width: 768px) and (min-height: 501px) {
+  .cw-sleep {
+    --k: 1;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .cw-sleep-orbit {
+    animation: none;
+  }
+}

@@ -30,6 +30,8 @@ export type FamilyAccount = {
   passwordChangedAt: string | null;
   /** Set when a Google account signs in to this one too. */
   googleLinked?: true;
+  /** Set when the parent has no password to type: Google is their only way to confirm. */
+  passwordUnset?: true;
   notifications: Notifications;
 };
 
@@ -133,6 +135,23 @@ export function passwordProblem(error: ApiError): PasswordProblem {
 export function googleProofProblem(error: ApiError): "mismatch" | "expired" | undefined {
   if (error.code === "google_mismatch") return "mismatch";
   return error.code === "google_expired" ? "expired" : undefined;
+}
+
+export type GoogleCheck = "accepted" | "mismatch" | "expired" | "tooMany" | "failed";
+
+/**
+ * POST /families/me/confirm: "it's me", with a new token from Google's button, for a parent who has no
+ * password. It changes nothing. The API counts the refusals.
+ */
+export async function checkWithGoogle(token: string, credential: string): Promise<GoogleCheck> {
+  const result = await apiRequest<unknown>("/api/v1/families/me/confirm", {
+    method: "POST",
+    token,
+    body: { credential },
+  });
+  if (result.ok) return "accepted";
+  if (result.error.kind === "rate-limited") return "tooMany";
+  return googleProofProblem(result.error) ?? "failed";
 }
 
 export type AccountState =

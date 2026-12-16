@@ -19,6 +19,10 @@ const userSchema = new mongoose.Schema(
     // The Google account that signs in to this one (its "sub", which never changes). Unset = none.
     googleId: { type: String, unique: true, sparse: true, select: false },
 
+    // The account was made or taken over with Google, so nobody knows its password. Removed once a
+    // password is chosen with "Forgot password?".
+    passwordUnset: { type: Boolean, select: false },
+
     role: { type: String, enum: ROLES, default: "parent", required: true },
 
     status: { type: String, enum: ["active", "suspended"], default: "active" },
@@ -78,6 +82,7 @@ const userSchema = new mongoose.Schema(
       transform: (_doc, ret) => {
         delete ret.passwordHash;
         delete ret.googleId;
+        delete ret.passwordUnset;
         delete ret.verificationCodeHash;
         delete ret.verificationCodeExpiresAt;
         delete ret.verificationAttempts;

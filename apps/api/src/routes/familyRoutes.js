@@ -5,6 +5,7 @@ import loadFamily from "../middlewares/loadFamily.js";
 import validate from "../middlewares/validate.js";
 import confirmGoogle from "../middlewares/confirmGoogle.js";
 import { apiLimiter, loginLimiter } from "../middlewares/rateLimiter.js";
+import { googleLoginSchema } from "../validations/googleValidation.js";
 import {
   deleteFamilySchema,
   familyAccountSchema,
@@ -12,6 +13,7 @@ import {
 } from "../validations/familyValidation.js";
 import { exportFamilyData, deleteFamily } from "../controllers/familyDataController.js";
 import {
+  confirmMe,
   getMyAccount,
   saveMyAccount,
   saveMyNotifications,
@@ -28,6 +30,10 @@ router.use(authenticate, authorize("parent"), loadFamily);
 router.get("/me", getMyAccount);
 router.patch("/me", validate(familyAccountSchema), saveMyAccount);
 router.patch("/me/notifications", validate(familyNotificationsSchema), saveMyNotifications);
+
+// A parent with no password leaves the child's screens with their Google account. Only refusals count
+// in loginLimiter.
+router.post("/me/confirm", loginLimiter, validate(googleLoginSchema), confirmGoogle, confirmMe);
 
 // BE-13: all the family's data as one file. Audited (family.data_exported).
 router.get("/me/export", exportFamilyData);

@@ -337,6 +337,15 @@
     "tooMany": "Too many tries",
     "tryAgainIn": "For safety, try again in {time}.",
     "unlocked": "Unlocked!",
+    "google": {
+      "body": "Grown-ups only. Confirm with your Google account to leave the child space.",
+      "mismatch": "That is a different Google account. Choose the one you log in with.",
+      "expired": "The confirmation timed out. Please confirm with Google again.",
+      "failed": "We couldn’t confirm it. Please try again.",
+      "loading": "Loading Google…",
+      "unavailable": "Google isn’t available right now. Check your connection, then open this again.",
+      "tooMany": "Too many tries. Please wait a few minutes and try again."
+    },
     "taking": "Taking you to the parent dashboard…",
     "opening": "Opening…",
     "cancel": "Cancel",
@@ -355,8 +364,8 @@
     "pageTitle": "Signing in",
     "signingIn": "Signing you in…",
     "expiredTitle": "This link has expired",
-    "expiredBody": "Ask your parent for a new QR code.",
-    "expiredParent": "Parents can make a new QR code from their dashboard.",
+    "expiredBody": "Ask a grown-up to make you a new one.",
+    "expiredParent": "A parent can make a new QR code from the parent dashboard.",
     "tryAgain": "Try again"
   },
   "story": {

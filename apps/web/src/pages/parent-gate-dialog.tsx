@@ -1,7 +1,14 @@
 import { Button } from "@tibyan/ui";
 import { type FormEvent, useEffect, useId, useRef, useState } from "react";
 import { useNavigate } from "react-router";
+import {
+  checkWithGoogle,
+  getFamilyAccount,
+  type GoogleCheck,
+} from "@/features/account/family-account";
+import { GOOGLE_CLIENT_ID } from "@/features/auth/google-identity";
 import { EyeIcon, EyeOffIcon } from "@/features/auth/icons";
+import { useGoogleButton } from "@/features/auth/use-google-button";
 import {
   afterWrong,
   checkParentPassword,
@@ -27,6 +34,9 @@ import { clearActiveChild, getSession } from "@/lib/session/session-store";
 /** How long "Unlocked!" shows before the parent's dashboard opens. */
 const OPENING_MS = 1000;
 
+/** How long Google's button may take before the pop-up says that it cannot be used. */
+const GOOGLE_WAIT_MS = 8000;
+
 type Status = "typing" | "checking" | "wrong" | "failed" | "locked" | "success";
 
 /** How long the gate stays locked, in milliseconds; 0 when it is open. */
@@ -46,7 +56,9 @@ type ParentGateDialogProps = {
  * types the password of the parent's account to leave the child's world, from the child's menu or
  * from the logo of the PIN page. Cancel, ✕ and Escape keep
  * the child where they are. Tab goes field, eye, Cancel, Confirm, ✕, so ✕ comes last in the page.
- * Not in the design: the message for a check that could not be made (no connection).
+ * Not in the design: the message for a check that could not be made (no connection), and Google's
+ * button in place of the password for a parent who signed up with Google and has none (Osama,
+ * 17/12). Only for them: on a shared device the button may need one press, so it is a weaker gate.
  */
 export function ParentGateDialog({ childId, onClose }: ParentGateDialogProps) {
   const { dict, locale } = useI18n();
@@ -60,6 +72,7 @@ export function ParentGateDialog({ childId, onClose }: ParentGateDialogProps) {
   const [lockMs, setLockMs] = useState(() => lockLeft());
   const [status, setStatus] = useState<Status>(lockMs > 0 ? "locked" : "typing");
   const [left, setLeft] = useState(GATE_TRIES);
+  const [byGoogle, setByGoogle] = useState(false);
   const locked = status === "locked";
   const success = status === "success";
   const still = locked || success || status === "checking";
@@ -93,11 +106,28 @@ export function ParentGateDialog({ childId, onClose }: ParentGateDialogProps) {
     return () => window.clearTimeout(timer);
   }, [success, childId, locale, navigate]);
 
+  useEffect(() => {
+    const session = getSession();
+    if (!GOOGLE_CLIENT_ID || session.status !== "signed-in") return;
+    let isCurrent = true;
+    void getFamilyAccount(session.token).then((result) => {
+      if (isCurrent && result.ok && result.data.passwordUnset) setByGoogle(true);
+    });
+    return () => {
+      isCurrent = false;
+    };
+  }, []);
+
   function lock() {
     const state = lockedFrom(Date.now());
     saveGate(state);
     setLockMs(state.lockedUntil - Date.now());
     setStatus("locked");
+  }
+
+  function accept() {
+    saveGate({ wrong: 0, lockedUntil: 0 });
+    setStatus("success");
   }
 
   async function confirm(event: FormEvent) {
@@ -110,8 +140,7 @@ export function ParentGateDialog({ childId, onClose }: ParentGateDialogProps) {
     const state = result === "wrong" ? afterWrong(readGate(Date.now()), Date.now()) : undefined;
     if (state) saveGate(state);
     if (result === "accepted") {
-      saveGate({ wrong: 0, lockedUntil: 0 });
-      setStatus("success");
+      accept();
       return;
     }
     if (result === "failed") {
@@ -130,11 +159,12 @@ export function ParentGateDialog({ childId, onClose }: ParentGateDialogProps) {
   const close = () => dialog.current?.close();
   const error =
     status === "wrong" ? plural(locale, left, t.wrong) : status === "failed" ? t.failed : "";
-  const badge = locked
-    ? { Icon: ClockIcon, look: "bg-warning-tint text-warning" }
-    : success
-      ? { Icon: UnlockIcon, look: "bg-success-tint text-success" }
-      : { Icon: LockIcon, look: "bg-surface-muted text-ink" };
+  const badge =
+    locked && !byGoogle
+      ? { Icon: ClockIcon, look: "bg-warning-tint text-warning" }
+      : success
+        ? { Icon: UnlockIcon, look: "bg-success-tint text-success" }
+        : { Icon: LockIcon, look: "bg-surface-muted text-ink" };
 
   return (
     <dialog
@@ -160,11 +190,11 @@ export function ParentGateDialog({ childId, onClose }: ParentGateDialogProps) {
             {success ? t.unlocked : t.title}
           </h2>
           <p id={ids.body} className="text-sm leading-[22px] font-medium text-ink-muted">
-            {success ? t.taking : t.body}
+            {success ? t.taking : byGoogle ? t.google.body : t.body}
           </p>
         </div>
 
-        {locked && (
+        {locked && !byGoogle && (
           <div className="flex gap-3 rounded-[14px] border-[1.5px] border-warning p-3 tablet:p-4">
             <ClockIcon className="size-6 shrink-0 text-warning" />
             <div className="flex flex-col text-sm leading-[22px]">
@@ -183,59 +213,63 @@ export function ParentGateDialog({ childId, onClose }: ParentGateDialogProps) {
           </div>
         )}
 
-        <div className="flex flex-col gap-2">
-          <label htmlFor={ids.field} className="text-sm leading-[22px] font-bold">
-            {t.label}
-          </label>
-          <div
-            className={`flex h-12 items-center rounded-control border-[1.5px] ps-4 pe-1 focus-within:outline-3 focus-within:outline-offset-2 focus-within:outline-focus tablet:h-14 ${
-              locked ? "bg-[var(--tibyan-sunken)]" : "bg-surface"
-            } ${error ? "border-danger" : "border-control"}`}
-          >
-            <input
-              ref={field}
-              id={ids.field}
-              type={shown ? "text" : "password"}
-              dir={password ? "ltr" : undefined}
-              // Never filled in by the browser: the child would only have to press Confirm.
-              autoComplete="new-password"
-              autoCapitalize="off"
-              spellCheck={false}
-              placeholder={t.placeholder}
-              value={password}
-              disabled={locked || success}
-              readOnly={status === "checking"}
-              aria-invalid={error ? true : undefined}
-              aria-describedby={ids.note}
-              onChange={(event) => {
-                setPassword(event.target.value);
-                if (status === "wrong" || status === "failed") setStatus("typing");
-              }}
-              className="min-w-0 flex-1 bg-transparent leading-6 font-medium placeholder:text-ink-muted focus:outline-none disabled:placeholder:text-ink-disabled"
-            />
-            <button
-              type="button"
-              aria-controls={ids.field}
-              aria-pressed={shown}
-              aria-label={shown ? dict.auth.hidePassword : dict.auth.showPassword}
-              disabled={locked || success}
-              onClick={() => setShown((value) => !value)}
-              className="grid size-11 shrink-0 place-items-center rounded-full text-ink-muted focus-visible:outline-3 focus-visible:outline-focus"
+        {byGoogle ? (
+          !success && <GoogleGate onAccepted={accept} />
+        ) : (
+          <div className="flex flex-col gap-2">
+            <label htmlFor={ids.field} className="text-sm leading-[22px] font-bold">
+              {t.label}
+            </label>
+            <div
+              className={`flex h-12 items-center rounded-control border-[1.5px] ps-4 pe-1 focus-within:outline-3 focus-within:outline-offset-2 focus-within:outline-focus tablet:h-14 ${
+                locked ? "bg-[var(--tibyan-sunken)]" : "bg-surface"
+              } ${error ? "border-danger" : "border-control"}`}
             >
-              {shown ? <EyeOffIcon className="size-5" /> : <EyeIcon className="size-5" />}
-            </button>
+              <input
+                ref={field}
+                id={ids.field}
+                type={shown ? "text" : "password"}
+                dir={password ? "ltr" : undefined}
+                // Never filled in by the browser: the child would only have to press Confirm.
+                autoComplete="new-password"
+                autoCapitalize="off"
+                spellCheck={false}
+                placeholder={t.placeholder}
+                value={password}
+                disabled={locked || success}
+                readOnly={status === "checking"}
+                aria-invalid={error ? true : undefined}
+                aria-describedby={ids.note}
+                onChange={(event) => {
+                  setPassword(event.target.value);
+                  if (status === "wrong" || status === "failed") setStatus("typing");
+                }}
+                className="min-w-0 flex-1 bg-transparent leading-6 font-medium placeholder:text-ink-muted focus:outline-none disabled:placeholder:text-ink-disabled"
+              />
+              <button
+                type="button"
+                aria-controls={ids.field}
+                aria-pressed={shown}
+                aria-label={shown ? dict.auth.hidePassword : dict.auth.showPassword}
+                disabled={locked || success}
+                onClick={() => setShown((value) => !value)}
+                className="grid size-11 shrink-0 place-items-center rounded-full text-ink-muted focus-visible:outline-3 focus-visible:outline-focus"
+              >
+                {shown ? <EyeOffIcon className="size-5" /> : <EyeIcon className="size-5" />}
+              </button>
+            </div>
+            <p
+              id={ids.note}
+              aria-live="polite"
+              className={`flex items-center gap-1.5 text-caption font-medium ${
+                error ? "text-danger" : locked ? "text-ink-disabled" : "text-ink-muted"
+              }`}
+            >
+              {error && <CircleAlertIcon className="size-4 shrink-0" />}
+              {error || t.hint}
+            </p>
           </div>
-          <p
-            id={ids.note}
-            aria-live="polite"
-            className={`flex items-center gap-1.5 text-caption font-medium ${
-              error ? "text-danger" : locked ? "text-ink-disabled" : "text-ink-muted"
-            }`}
-          >
-            {error && <CircleAlertIcon className="size-4 shrink-0" />}
-            {error || t.hint}
-          </p>
-        </div>
+        )}
 
         <div className="flex justify-end gap-3">
           {success ? (
@@ -248,13 +282,15 @@ export function ParentGateDialog({ childId, onClose }: ParentGateDialogProps) {
               <Button variant="ghost" onClick={close}>
                 {t.cancel}
               </Button>
-              <Button
-                type="submit"
-                loading={status === "checking"}
-                disabled={locked || password === ""}
-              >
-                {t.confirm}
-              </Button>
+              {!byGoogle && (
+                <Button
+                  type="submit"
+                  loading={status === "checking"}
+                  disabled={locked || password === ""}
+                >
+                  {t.confirm}
+                </Button>
+              )}
             </>
           )}
         </div>
@@ -269,5 +305,46 @@ export function ParentGateDialog({ childId, onClose }: ParentGateDialogProps) {
         </button>
       </form>
     </dialog>
+  );
+}
+
+/** Google's own button: picking the parent's account is the confirmation, with no Confirm after it. */
+function GoogleGate({ onAccepted }: { onAccepted: () => void }) {
+  const t = useI18n().dict.parentGate;
+  const [problem, setProblem] = useState<Exclude<GoogleCheck, "accepted">>();
+  const { holder, isReady } = useGoogleButton((credential) => void check(credential));
+  const [slow, setSlow] = useState(false);
+
+  // The script has no answer of its own when it is blocked, so say so after a while.
+  useEffect(() => {
+    if (isReady) return;
+    const timer = window.setTimeout(() => setSlow(true), GOOGLE_WAIT_MS);
+    return () => window.clearTimeout(timer);
+  }, [isReady]);
+
+  async function check(credential: string) {
+    const session = getSession();
+    if (session.status !== "signed-in") return;
+    setProblem(undefined);
+    const result = await checkWithGoogle(session.token, credential);
+    if (result === "accepted") onAccepted();
+    else setProblem(result);
+  }
+
+  const error = problem ? t.google[problem] : !isReady && slow ? t.google.unavailable : "";
+  return (
+    <div className="flex flex-col gap-2">
+      {/* Google's frame is light: the same scheme keeps the browser from painting a box behind it. */}
+      <div ref={holder} className="flex justify-center scheme-light empty:hidden" />
+      <p
+        aria-live="polite"
+        className={`flex items-center gap-1.5 text-caption font-medium empty:hidden ${
+          error ? "text-danger" : "text-ink-muted"
+        }`}
+      >
+        {error && <CircleAlertIcon className="size-4 shrink-0" />}
+        {error || (isReady ? "" : t.google.loading)}
+      </p>
+    </div>
   );
 }

@@ -1,18 +1,24 @@
 import { Button } from "@tibyan/ui";
 import { useEffect, useRef, useState } from "react";
 import { useNavigate } from "react-router";
+import moonUrl from "@/assets/child/moon-sleep.webp";
+import rocketUrl from "@/assets/home/rocket.webp";
+import { LOGOS } from "@/components/brand-logos";
 import { PageTitle } from "@/components/page-title";
 import { codeFromHash, signInChild } from "@/features/children/child-login-api";
-import "@/features/story/child-world.css";
 import { SpaceBackground } from "@/features/story/space-background";
 import { useI18n } from "@/i18n/locale-data";
 import { signInAsChild } from "@/lib/session/session-store";
+import { ENTRY_BAR, EntryPlanets, LanguagePill } from "./child-entry-scene";
+import "./child-login-page.css";
 
 // The child's side of the sign-in QR (docs/contracts/child-login.md). The QR opens
 // /<locale>/child-login#<code> on the child's own device. The code is taken from after the `#`, which
 // no server ever sees, and wiped from the address at once, so it stays out of the history too. A
 // good code signs the child in for this child only and opens their day. A used, expired or replaced
-// one shows "This link has expired" (Figma "Child World · 6–8", section "1c · Entry · Expired link").
+// one shows "This link has expired" (Figma "Child World · 6–8", section "1c · Entry · Expired link"),
+// with the planets and the nav bar of the PIN screen. The logo is no link: there may be no account on
+// this device. Not in the design: no "Try again" when the address has no code, as there is none to send.
 
 type Step = "signing-in" | "expired";
 
@@ -54,28 +60,60 @@ export function Component() {
     setAttempt((value) => value + 1);
   }
 
+  const logo = LOGOS.dark[locale];
+
   return (
-    <div className="child-world relative flex min-h-dvh flex-col" data-theme="dark">
+    <div className="child-world cw-pin" data-theme="dark">
       <PageTitle title={step === "expired" ? t.expiredTitle : t.pageTitle} />
       <SpaceBackground />
-      <main className="relative z-10 flex flex-1 items-center justify-center p-6">
+      <EntryPlanets />
+      <header className={ENTRY_BAR}>
+        <img src={logo.src} alt={dict.meta.title} className="h-[26px] w-auto tablet:h-8" />
+        <LanguagePill />
+      </header>
+      <main className="relative flex min-h-full flex-col items-center justify-center px-6 pt-22 pb-10 tablet:pt-28">
         {step === "signing-in" ? (
-          <p role="status" className="text-lg leading-7 font-bold text-[#f3f0ff]">
+          <p role="status" className="text-lg leading-7 font-bold">
             {t.signingIn}
           </p>
         ) : (
-          <div className="flex w-full max-w-[480px] flex-col items-center gap-4 rounded-card border border-[rgb(255_255_255/0.16)] bg-[rgb(255_255_255/0.06)] p-8 text-center text-[#f3f0ff] backdrop-blur-[17.5px]">
-            <h1 className="text-2xl leading-8 font-bold">{t.expiredTitle}</h1>
-            <p className="leading-6 text-[#cfc6f5]">{t.expiredBody}</p>
+          <div className="cw-pin-glass flex w-full max-w-[342px] flex-col items-center gap-4 rounded-[28px] px-5 py-7 text-center tablet:max-w-[520px] tablet:gap-5 tablet:rounded-[32px] tablet:px-12 tablet:py-10 desktop:max-w-[560px]">
+            <SleepingMoon />
+            <div className="flex flex-col gap-2">
+              <h1 className="text-2xl leading-8 font-bold rtl:leading-9 tablet:text-[32px] tablet:leading-10 tablet:rtl:leading-[48px]">
+                {t.expiredTitle}
+              </h1>
+              <p className="leading-6 font-medium text-[var(--cw-pin-muted)] rtl:leading-[26px] tablet:text-lg tablet:leading-7 tablet:rtl:leading-8">
+                {t.expiredBody}
+              </p>
+            </div>
             {code.current ? (
-              <Button variant="fun" onClick={tryAgain}>
+              <Button onClick={tryAgain} className="w-full tablet:w-[280px]">
                 {t.tryAgain}
               </Button>
             ) : null}
-            <p className="text-sm leading-5 text-[#a99bdb]">{t.expiredParent}</p>
+            <p className="text-[13px] leading-5 font-medium text-[var(--cw-pin-muted)] tablet:text-sm tablet:leading-5">
+              {t.expiredParent}
+            </p>
           </div>
         )}
       </main>
+    </div>
+  );
+}
+
+/** Drawn the same in both languages, and never read out. */
+const SNORE = "z z";
+
+/** "Illustration · sleep moon + rocket in orbit": decoration only. */
+function SleepingMoon() {
+  return (
+    <div aria-hidden="true" className="cw-sleep">
+      <img src={moonUrl} alt="" className="cw-sleep-moon" />
+      <span className="cw-sleep-z">{SNORE}</span>
+      <span className="cw-sleep-orbit">
+        <img src={rocketUrl} alt="" />
+      </span>
     </div>
   );
 }
