@@ -80,10 +80,10 @@ export async function startPlacement(req, res) {
       throw new AppError(400, "Invalid question or choice");
     const saved = await Assessment.findOneAndUpdate(
       {
-        ...placementOf(child._id, track),
-        _id: assessmentId,
+        ...placementOf(child._id, String(track)),
+        _id: { $eq: String(assessmentId) },
         status: "in_progress",
-        "items.itemCode": code,
+        "items.itemCode": { $eq: String(code) },
       },
       { $set: { "items.$.response": choice, "items.$.answeredAt": new Date() } },
       { returnDocument: "after" },

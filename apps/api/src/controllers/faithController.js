@@ -97,7 +97,10 @@ export async function getFaithLesson(req, res) {
 
 async function grade(child, code, { choice, clientAttemptId }, session) {
   const scope = mine(child);
-  const existing = await FaithAttempt.findOne({ ...scope, clientAttemptId }).session(session);
+  const existing = await FaithAttempt.findOne({
+    ...scope,
+    clientAttemptId: { $eq: String(clientAttemptId) },
+  }).session(session);
   if (existing) {
     if (existing.code !== code || existing.choice !== choice)
       throw new AppError(409, "Attempt id already used");
