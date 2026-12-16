@@ -14,7 +14,7 @@ import { PlanetArt } from "@/features/placement/planet-art";
 import "@/features/placement/welcome.css";
 import { formatNumber } from "@/i18n/format";
 import { useI18n } from "@/i18n/locale-data";
-import { flightPath } from "./flight";
+import { flightPath, fly } from "./flight";
 import { HomeBottom, HomeSky, MissionsPopup, type TodaysCount } from "./home-parts";
 import {
   HOME_PLANETS,
@@ -23,7 +23,6 @@ import {
   homePlanet,
   setHomePlanet,
 } from "./home-world";
-import { standardEasing } from "./journey";
 import { type PlanetProgress } from "./planet-progress";
 import "./orbit-home.css";
 
@@ -47,8 +46,6 @@ const BASE_ANGLE: Record<HomePlanet, number> = {
   quran: 306,
   story: 18,
 };
-
-const FLIGHT_MS = 1600;
 
 type Size = "phone" | "tablet" | "desktop";
 
@@ -151,23 +148,7 @@ export function OrbitHome({
     const path = stage.current?.querySelector<SVGPathElement>(".cw-orbit-flight path");
     const rocket = flyer.current;
     if (!path || !rocket) return;
-    const length = path.getTotalLength();
-    let frame = 0;
-    let begin: number | undefined;
-    const step = (now: number) => {
-      begin ??= now;
-      const progress = Math.min(1, (now - begin) / FLIGHT_MS);
-      const at = length * standardEasing(progress);
-      const point = path.getPointAtLength(at);
-      const ahead = path.getPointAtLength(Math.min(length, at + 1));
-      const behind = path.getPointAtLength(Math.max(0, at - 1));
-      const angle = (Math.atan2(ahead.y - behind.y, ahead.x - behind.x) * 180) / Math.PI + 90;
-      rocket.style.transform = `translate(${point.x}px, ${point.y}px) translate(-50%, -50%) rotate(${angle}deg)`;
-      if (progress < 1) frame = requestAnimationFrame(step);
-      else land(flight.to);
-    };
-    frame = requestAnimationFrame(step);
-    return () => cancelAnimationFrame(frame);
+    return fly(path, rocket, () => land(flight.to));
     // land only changes state.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [flight]);

@@ -1,4 +1,5 @@
 import { type Locale } from "@/i18n/config";
+import { type Point, flightPath } from "./flight";
 import { type HomePlanet } from "./home-world";
 
 // The 12–14 planet map's frames (Figma "14· Space home 12–14 · planet map", read from each frame's
@@ -58,7 +59,10 @@ export const LINE: Record<Size, { stroke: number; gap: number }> = {
   phone: { stroke: 2, gap: 10.4 },
 };
 
-/** The rocket's size and its centre in each language's frame; it leans 28° to the line's end. */
+/**
+ * The rocket's size, and its centre in each language's frame before its first flight; there it leans
+ * 28° to the line's end.
+ */
 export const ROCKET: Record<
   Size,
   { width: number; height: number } & Record<Locale, { x: number; y: number }>
@@ -85,6 +89,34 @@ export const ROCKET: Record<
 
 /** The units of the journey map's planet (its ring is 177.84 of them). */
 export const RING_UNITS = 177.84;
+
+/** The two planets of the lower row. */
+const LOWER: ReadonlySet<HomePlanet> = new Set(["arabic", "faith"]);
+
+/**
+ * Where the rocket parks by a planet, on the side of the open middle: under the name of an upper
+ * planet, over the ring of a lower one. So no flight crosses a planet, and the card has its room.
+ */
+export function parkSpot(planet: HomePlanet, spot: Spot, size: Size): Point {
+  const unit = spot.ring / RING_UNITS;
+  const half = ROCKET[size].height / 2;
+  return {
+    x: spot.x,
+    y: LOWER.has(planet) ? spot.y - 110 * unit - half : spot.y + 132 * unit + half,
+  };
+}
+
+/**
+ * The rocket's way through the open middle: the 9–11 curve, flatter to pass between the two rows.
+ * It bows up, away from the lower planets, and more between two upper ones, to pass over them;
+ * between the two lower ones it bows down, away from Quran.
+ */
+export function mapFlight(from: Point, to: Point, planets: [HomePlanet?, HomePlanet?], size: Size) {
+  const frame = FRAME[size];
+  const lower = planets.filter((planet) => planet && LOWER.has(planet)).length;
+  const centre = { x: frame.width / 2, y: lower === 2 ? 0 : frame.height };
+  return flightPath(from, to, centre, SPOTS[size].story.ring * (lower ? 0.3 : 0.6));
+}
 
 /** The Continue card's gap after the chosen planet's ring, and where the nav bar ends. */
 const CARD_GAP: Record<Size, number> = { phone: 8, tablet: 12, desktop: 16 };

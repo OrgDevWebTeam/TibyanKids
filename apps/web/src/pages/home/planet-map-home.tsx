@@ -12,8 +12,15 @@ import rocketUrl from "@/assets/home/rocket.webp";
 import { type Pet } from "@/features/pet/pet-choice";
 import { PlanetArt } from "@/features/placement/planet-art";
 import { useI18n } from "@/i18n/locale-data";
+import { fly } from "./flight";
 import { HomeBottom, HomeSky, MissionsPopup, type TodaysCount } from "./home-parts";
-import { HOME_PLANETS, type HomePlanet, PLANET_COLOR } from "./home-world";
+import {
+  HOME_PLANETS,
+  type HomePlanet,
+  PLANET_COLOR,
+  lastPlanet,
+  setHomePlanet,
+} from "./home-world";
 import { ContinueCard, type PlanetStop } from "./orbit-home";
 import { type PlanetProgress } from "./planet-progress";
 import {
@@ -27,6 +34,8 @@ import {
   type Spot,
   cardPlace,
   edgeLine,
+  mapFlight,
+  parkSpot,
 } from "./planet-map";
 import { ProgressRing } from "./space-home";
 import "./orbit-home.css";
@@ -36,14 +45,15 @@ import "./space-home.css";
 // The Space home of ages 12–14 (Figma "Child World · 6–8", section "14· Space home 12–14 · planet
 // map"), in Phone landscape (844×390), Tablet (1024×768) and Desktop (1440×1024), English and
 // Arabic: the five planets still, as a constellation, a thin line between each two neighbours, and
-// the rocket resting in the middle ("decorative", it does not travel). Each planet shows its
+// the rocket resting in the middle until its first flight. Each planet shows its
 // progress ring and percentage (planet-progress.ts). The frame is drawn whole and centred, smaller
 // on a smaller screen. In Arabic it is mirrored and the rocket leans the other way. The sky, the
 // bottom bar and the missions pop-up are the map's (home-parts).
 //
-// The design has no frame for a tap on a planet: as on the 9–11 orbit, the planet is chosen (ring,
-// glow, filled tag) and "Continue" opens beside it with its mission of today. Escape or a tap on
-// the sky lets go of it.
+// The design has no frame for a tap on a planet: as on the 9–11 orbit, the rocket flies there (1.6s
+// along a dashed path, or a fade with reduced motion) and parks, the planet is chosen (ring, glow,
+// filled tag) and "Continue" opens beside it with its mission of today. Escape or a tap on the sky
+// lets go of it. The rocket stays by its planet for the next visit.
 
 /** Arabic and Quran grow when chosen, as on the journey map. */
 const GROWS: ReadonlySet<HomePlanet> = new Set(["arabic", "quran"]);
@@ -113,7 +123,12 @@ export function PlanetMapHome({
   const frame = FRAME[size];
   const line = LINE[size];
   const rocket = ROCKET[size];
+  /** The rocket's planet; none before its first flight, when it rests in the middle. */
+  const [home, setHome] = useState(() => lastPlanet(childId));
   const [selected, setSelected] = useState<HomePlanet>();
+  const [flyingTo, setFlyingTo] = useState<HomePlanet>();
+  const flightLine = useRef<SVGPathElement>(null);
+  const flyer = useRef<HTMLImageElement>(null);
   const stage = useRef<HTMLDivElement>(null);
   const popup = useRef<HTMLDialogElement>(null);
 
@@ -137,6 +152,32 @@ export function PlanetMapHome({
       ),
     [selected, spotOf, size, rtl],
   );
+
+  const parked = home ? parkSpot(home, spotOf(home), size) : rocket[locale];
+
+  function choose(planet: HomePlanet) {
+    if (flyingTo) return;
+    if (planet === home || matchMedia("(prefers-reduced-motion: reduce)").matches) {
+      land(planet);
+      return;
+    }
+    setSelected(undefined);
+    setFlyingTo(planet);
+  }
+
+  function land(planet: HomePlanet) {
+    setFlyingTo(undefined);
+    setHome(planet);
+    setHomePlanet(childId, planet);
+    setSelected(planet);
+  }
+
+  useEffect(() => {
+    if (!flyingTo || !flightLine.current || !flyer.current) return;
+    return fly(flightLine.current, flyer.current, () => land(flyingTo));
+    // land only changes state.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [flyingTo]);
 
   // Escape lets go of the chosen planet, and focus goes back to it.
   useEffect(() => {
@@ -197,23 +238,11 @@ export function PlanetMapHome({
             ))}
           </svg>
 
-          <img
-            src={rocketUrl}
-            alt=""
-            className="cw-map-rocket"
-            style={{
-              left: rocket[locale].x,
-              top: rocket[locale].y,
-              width: rocket.width,
-              height: rocket.height,
-              rotate: rtl ? "-28deg" : "28deg",
-            }}
-          />
-
           <ul aria-label={t.planetsLabel} className="contents">
             {HOME_PLANETS.map((planet) => {
               const spot = spotOf(planet);
-              const here = selected === planet;
+              // The planet the rocket flies to lights up already, as on the orbit.
+              const here = selected === planet || flyingTo === planet;
               const percent = here ? undefined : progress[planet];
               const scale = String(spot.ring / RING_UNITS);
               return (
@@ -273,14 +302,55 @@ export function PlanetMapHome({
                     className="cw-journey-hit"
                     aria-label={t.planets[planet]}
                     aria-describedby={percent === undefined ? undefined : `${progressId}-${planet}`}
-                    aria-expanded={here}
-                    aria-controls={here ? cardId : undefined}
-                    onClick={() => setSelected(here ? undefined : planet)}
+                    aria-expanded={selected === planet}
+                    aria-controls={selected === planet ? cardId : undefined}
+                    onClick={() => (selected === planet ? setSelected(undefined) : choose(planet))}
                   />
                 </li>
               );
             })}
           </ul>
+
+          {flyingTo ? (
+            <>
+              <svg className="cw-orbit-flight" aria-hidden="true">
+                <path
+                  ref={flightLine}
+                  d={mapFlight(
+                    parked,
+                    parkSpot(flyingTo, spotOf(flyingTo), size),
+                    [home, flyingTo],
+                    size,
+                  )}
+                  stroke={home ? PLANET_COLOR[home] : "#a99bdb"}
+                />
+              </svg>
+              <img
+                ref={flyer}
+                src={rocketUrl}
+                alt=""
+                className="cw-orbit-flying max-w-none"
+                style={{ width: rocket.width, height: rocket.height }}
+              />
+            </>
+          ) : (
+            // A new rocket by each planet, so it fades in there with reduced motion.
+            <span
+              key={`rocket-${home ?? "middle"}`}
+              aria-hidden="true"
+              className="cw-map-rocket"
+              data-parked={home}
+              style={{
+                left: parked.x,
+                top: parked.y,
+                width: rocket.width,
+                height: rocket.height,
+                rotate: home ? undefined : rtl ? "-28deg" : "28deg",
+              }}
+            >
+              <img src={rocketUrl} alt="" />
+            </span>
+          )}
 
           {selected && (
             <ContinueCard

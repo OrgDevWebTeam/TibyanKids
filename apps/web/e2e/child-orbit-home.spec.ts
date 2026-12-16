@@ -218,6 +218,32 @@ test.describe("Space home, ages 12–14", () => {
     await expect(page).toHaveURL(/\/en\/quran/);
   });
 
+  test("flies the rocket from the middle of the map to a planet, and keeps it there", async ({
+    page,
+  }) => {
+    await mockFamily(page, "12-14", progress);
+    await openSpaceHome(page, "en", "Start session");
+    const rocket = page.locator(".cw-map-rocket");
+    await expect(rocket).toBeVisible();
+    await expect(rocket).not.toHaveAttribute("data-parked");
+
+    await page.getByRole("button", { name: "Faith", exact: true }).click();
+    await expect(page.locator(".cw-orbit-flying")).toBeVisible();
+    await expect(page.locator(".cw-orbit-continue")).toHaveCount(0);
+    await expect(rocket).toHaveAttribute("data-parked", "faith");
+    await expect(page.locator(".cw-orbit-flying")).toHaveCount(0);
+    await expect(page.locator(".cw-orbit-continue")).toBeVisible();
+
+    // The next flight leaves from there, and there is still one rocket.
+    await page.getByRole("button", { name: "Story", exact: true }).click();
+    await expect(page.locator(".cw-orbit-flying")).toBeVisible();
+    await expect(rocket).toHaveCount(0);
+    await expect(rocket).toHaveAttribute("data-parked", "story");
+
+    await page.reload();
+    await expect(rocket).toHaveAttribute("data-parked", "story");
+  });
+
   test("mirrors the planet map in Arabic", async ({ page }) => {
     await mockFamily(page, "12-14", progress);
     await openSpaceHome(page, "en", "Start session");

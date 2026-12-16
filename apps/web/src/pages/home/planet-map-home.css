@@ -1,5 +1,5 @@
-/* The 12–14 planet map (planet-map-home.tsx): its frame, drawn whole and centred, and its still
-   lines and rocket. The planets are the journey map's (space-home.css). */
+/* The 12–14 planet map (planet-map-home.tsx): its frame, drawn whole and centred, its still
+   lines and its rocket. The flight is the orbit's (orbit-home.css), and the planets are the journey map's (space-home.css). */
 
 .cw-map-sky {
   position: absolute;
@@ -29,10 +29,45 @@
   stroke-linecap: round;
 }
 
-/* "Rocket (CW/Brand rocket · decorative)": it rests between the planets and does not travel. */
+/* "Rocket (CW/Brand rocket)": it rests between the planets until its first flight, then parks nose
+   up by its planet, over the launch pad's glow, with the orbit's 2s idle hover. */
 .cw-map-rocket {
   position: absolute;
   max-width: none;
   translate: -50% -50%;
   pointer-events: none;
+}
+
+.cw-map-rocket img {
+  position: relative;
+  width: 100%;
+  height: 100%;
+}
+
+.cw-map-rocket[data-parked] img {
+  animation: cw-orbit-hover 2s ease-in-out infinite alternate;
+}
+
+.cw-map-rocket[data-parked]::before {
+  content: "";
+  position: absolute;
+  left: 10%;
+  bottom: -9%;
+  width: 80%;
+  height: 20%;
+  border-radius: 9999px;
+  background: rgb(113 235 173 / 0.9);
+  opacity: 0.45;
+  filter: blur(3.5px);
+}
+
+/* With reduced motion the rocket fades in by its new planet. */
+@media (prefers-reduced-motion: reduce) {
+  .cw-map-rocket[data-parked] {
+    animation: tibyan-fade-in 300ms ease-out;
+  }
+
+  .cw-map-rocket[data-parked] img {
+    animation: none;
+  }
 }
