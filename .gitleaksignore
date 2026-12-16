@@ -26,3 +26,6 @@ d090f3b4fd2e9249beade3824fa23e20cb2ff543:apps/web/src/lib/session/session-store.
 # The sessionStorage name for the parent gate's tries ("tibyan.parent-gate.v1") in the parent gate
 # commit of feat/web-report (#202), not a credential. The constant is renamed in a later commit.
 3cb08bfd2bc8e4aef439a054d0c113388efc315a:apps/web/src/features/children/parent-gate.ts:generic-api-key:12
+
+# Browser localStorage name for the last streak celebration day per child.
+8311a44080224a66fceafa93d84e2dcf049f9997:apps/web/src/features/streak/streak-day.ts:generic-api-key:43

@@ -30,10 +30,8 @@ import {
 import { type Theme } from "@/lib/theme";
 
 // The frame of every dashboard page (Figma "Parent Dashboard", section 0: PD/Top bar and
-// PD/Sidebar, and "tibyan v2"), in the design's sizes. The sidebar's Sessions, Notifications and
-// Parent profile lead to their pages. The bell and the sidebar's Report and Subscription
-// are drawn as designed but lead nowhere yet: their pages come with their APIs, and so do the QR
-// code and the child interface. The design system has no glass tokens yet, so the glass uses
+// PD/Sidebar, and "tibyan v2"), in the design's sizes. The sidebar's Subscription is
+// drawn as designed but leads nowhere yet: its page waits for the payment decision. The design system has no glass tokens yet, so the glass uses
 // surface and sheen.
 
 export const FOCUS_RING =
@@ -435,10 +433,11 @@ const PARENT_PAGES = [
   { key: "parentProfile", Icon: UserIcon },
 ] as const;
 
-/** The family pages that exist; the others wait for their APIs. */
+/** The family pages that exist; Subscription waits for the payment decision. */
 const PARENT_PAGE_PATHS: Partial<Record<(typeof PARENT_PAGES)[number]["key"], string>> = {
   sessions: "dashboard/sessions",
   notifications: "dashboard/notifications",
+  report: "dashboard/report",
   parentProfile: "dashboard/parent-profile",
 };
 
@@ -446,11 +445,10 @@ const PARENT_PAGE_ROW = `flex min-h-14 w-full items-center gap-3 rounded-control
 
 /**
  * Sessions, Notifications, Report, Subscription and Parent profile (PD/Sidebar items:
- * 56px, radius/md, 8px by 12px, 12px between the icon and Body). Sessions, Notifications and
- * Parent profile lead to their pages; the current page is a secondary pill with a 3px primary bar
- * at its start, a bold label and a brand icon (Item · Sessions, State Current). The others are
- * drawn as designed; they do nothing yet and tell assistive tech they are unavailable, until their
- * pages and APIs exist.
+ * 56px, radius/md, 8px by 12px, 12px between the icon and Body). The current page is a
+ * secondary pill with a 3px primary bar at its start, a bold label and a brand icon (Item ·
+ * Sessions, State Current). Subscription is drawn as designed; it does nothing yet and tells
+ * assistive tech it is unavailable.
  */
 function ParentPages() {
   const { dict, locale } = useI18n();

@@ -1,0 +1,429 @@
+import { describe, it, before, after } from "node:test";
+import assert from "node:assert/strict";
+import { randomUUID } from "node:crypto";
+import mongoose from "mongoose";
+import {
+  startTestApp,
+  stopTestApp,
+  api,
+  registerParent,
+  createChild,
+  makeStaff,
+} from "../helpers/api.js";
+import TeacherNote from "../../src/Models/TeacherNote.js";
+import QuranAttempt from "../../src/Models/QuranAttempt.js";
+import { mealsFor } from "../../src/tasks/taskMeals.js";
+import Child from "../../src/Models/Child.js";
+import FaithAttempt from "../../src/Models/FaithAttempt.js";
+import Content from "../../src/Models/Content.js";
+import ContentReport from "../../src/Models/ContentReport.js";
+import Competency from "../../src/Models/Competency.js";
+import Progress from "../../src/Models/Progress.js";
+import TaskAssignment from "../../src/Models/TaskAssignment.js";
+import RewardEvent from "../../src/Models/RewardEvent.js";
+
+const oid = () => new mongoose.Types.ObjectId();
+const words = { ar: "ar", en: "en" };
+const question = (code) => ({
+  code,
+  prompt: words,
+  audioUrl: "https://example.org/lesson.mp3",
+  choices: ["a", "b"].map((code) => ({ code, label: words })),
+  answer: "a",
+});
+const material = { format: "faith", title: words, questions: [question("one"), question("two")] };
+const fields = {
+  title: "Lesson",
+  domain: "faith",
+  type: "lesson",
+  level: 2,
+  estimatedMinutes: 5,
+  ageBand: "9-11",
+  material,
+};
+describe("Child Dashboard", () => {
+  let parent, other, admin, reviewer, child, sibling, token;
+  before(async () => {
+    await startTestApp();
+    await Promise.all([
+      Progress.init(),
+      RewardEvent.init(),
+      FaithAttempt.init(),
+      ContentReport.init(),
+    ]);
+    parent = await registerParent();
+    other = await registerParent();
+    admin = await makeStaff("content_admin");
+    reviewer = await makeStaff("reviewer");
+    async function make(name) {
+      const created = await createChild(parent.token, { name });
+      const consent = await api("/consents", {
+        token: parent.token,
+        method: "POST",
+        body: { childId: created.id, status: "granted", policyVersion: "v1" },
+      });
+      assert.equal(consent.status, 201);
+      return Child.findById(created.id);
+    }
+    child = await make("Sara");
+    sibling = await make("Omar");
+    const qr = await api("/children/" + child.id + "/child-login", {
+      method: "POST",
+      token: parent.token,
+    });
+    const auth = await api("/auth/child-login", { method: "POST", body: { code: qr.json.code } });
+    assert.equal(auth.status, 200);
+    token = auth.json.token;
+  });
+  after(stopTestApp);
+  const call = (path, method = "GET", body, auth = token, id = child.id) =>
+    api("/children/" + id + path, { method, token: auth, body });
+  const insert = async (fields) => {
+    const _id = oid();
+    await Content.collection.insertOne({
+      _id,
+      version: 1,
+      competencies: [],
+      pillars: ["character"],
+      rootId: _id,
+      title: "Item",
+      ageBand: child.ageBand,
+      status: "published",
+      type: "story",
+      domain: "character",
+      ...fields,
+    });
+    return String(_id);
+  };
+  const scope = () => ({ childId: child._id, familyId: child.familyId });
+
+  it("requires consent and authentication for the new writes", async () => {
+    const pending = await createChild(other.token);
+    for (const [path, method, body] of [
+      ["/pet", "PUT", { pet: "cat" }],
+      ["/tasks/" + oid() + "/done", "POST"],
+      ["/faith/questions/q/answer", "POST", { clientAttemptId: randomUUID(), choice: "a" }],
+      ["/faith/lesson", "GET"],
+      ["/planet-progress", "GET"],
+    ]) {
+      assert.equal((await call(path, method, body, other.token, pending.id)).status, 403);
+      assert.equal((await api("/children/" + child.id + path, { method, body })).status, 401);
+    }
+  });
+  it("keeps the selected pet across devices and protects all new routes", async () => {
+    assert.equal((await call("")).json.child.pet, null);
+    for (const pet of ["rabbit", "cat", "dog", "bird"]) {
+      assert.equal((await call("/pet", "PUT", { pet })).status, 200);
+      assert.equal((await call("", "GET", undefined, parent.token)).json.child.pet, pet);
+    }
+    for (const body of [{ pet: "snake" }, { pet: "bird", name: "Other" }])
+      assert.equal((await call("/pet", "PUT", body)).status, 400);
+    await TeacherNote.collection.insertOne({
+      ...scope(),
+      status: "closed",
+      attemptId: oid(),
+      comment: "Parent only",
+      decidedAt: new Date(),
+      decidedBy: oid(),
+      surah: 112,
+      ayah: 1,
+      decision: "accepted",
+    });
+    const qr = await call("/quran-progress");
+    assert.equal(qr.status, 200);
+    assert.deepEqual(qr.json.progress.reviews, []);
+    const parentView = await call("/quran-progress", "GET", undefined, parent.token);
+    assert.equal(parentView.json.progress.reviews[0].comment, "Parent only");
+    for (const [path, method, body] of [
+      ["/pet", "PUT", { pet: "dog" }],
+      ["/tasks/" + oid() + "/done", "POST"],
+      ["/planet-progress"],
+      ["/quran-progress"],
+      ["/faith/lesson"],
+      ["/faith/questions/q/answer", "POST", { clientAttemptId: randomUUID(), choice: "a" }],
+      ["/placement", "POST", { track: "arabic" }],
+    ]) {
+      assert.equal((await call(path, method, body, token, sibling.id)).status, 403, path);
+      assert.equal((await call(path, method, body, other.token)).status, 404, path);
+    }
+  });
+
+  it("resumes partial placement without marking, then accepts the original final submission", async () => {
+    const start = () => call("/placement", "POST", { track: "arabic" });
+    const { placement } = (await start()).json;
+    const answers = placement.questions.map((q) => ({ code: q.code, choice: q.choices[0].id }));
+    const save = (answer) =>
+      call("/placement", "POST", {
+        track: "arabic",
+        answer: { assessmentId: placement.id, ...answer },
+      });
+    assert.equal((await save({ ...answers[0], choice: "?" })).status, 400);
+    const partial = answers.slice(0, 2);
+    const results = await Promise.all(partial.map(save));
+    for (const result of results) assert.equal(result.status, 200);
+    const resumed = (await start()).json.placement;
+    assert.deepEqual(resumed.savedAnswers, partial);
+    assert.equal(resumed.score, undefined);
+    assert.equal(resumed.status, "in_progress");
+    const final = await call(
+      "/placement/" + placement.id + "/answers",
+      "POST",
+      { answers },
+      parent.token,
+    );
+    assert.equal(final.status, 200);
+    assert.equal(final.json.placement.status, "completed");
+    assert.equal((await save(answers[0])).status, 409);
+  });
+
+  it("records a single meal receipt across retries and keeps parent observation independent", async () => {
+    const assign = async () =>
+      TaskAssignment.create({ ...scope(), taskId: await insert({ type: "task" }) });
+    const first = await assign(),
+      second = await assign();
+    const done = (task) => call("/tasks/" + task.id + "/done", "POST");
+    const initial = (await call("/tasks")).json;
+    assert.deepEqual(initial.meals, { eaten: 0, total: 3 });
+    assert.equal(initial.tasks[0].childDoneAt, null);
+    const results = await Promise.all(Array.from({ length: 5 }, () => done(first)));
+    for (const result of results) {
+      assert.equal(result.status, 200, JSON.stringify(result.json));
+      assert.deepEqual(result.json, results[0].json);
+    }
+    assert.deepEqual(results[0].json.meals, { eaten: 1, total: 3 });
+    assert.ok(Date.parse(results[0].json.childDoneAt));
+    assert.equal((await done(second)).json.meals.eaten, 2);
+    assert.deepEqual((await done(first)).json, results[0].json);
+    const list = (await call("/tasks")).json;
+    assert.deepEqual(list.meals, { eaten: 2, total: 3 });
+    const task = list.tasks.find((t) => t.id === first.id);
+    assert.equal(task.status, "pending");
+    assert.equal(task.completedAt, null);
+    assert.equal(task.childDoneAt, results[0].json.childDoneAt);
+    assert.equal(
+      (await call("/tasks/" + first.id + "/done", "POST", undefined, parent.token, sibling.id))
+        .status,
+      404,
+    );
+    const tomorrow = new Date(Date.now() + 26 * 60 * 60 * 1000);
+    assert.deepEqual(await mealsFor(child, tomorrow), { eaten: 0, total: 3 });
+    assert.deepEqual(await mealsFor(sibling), { eaten: 0, total: 3 });
+    const observed = await call(
+      "/tasks/" + first.id + "/observe",
+      "POST",
+      { status: "independent", clientObservationId: randomUUID() },
+      parent.token,
+    );
+    assert.equal(observed.status, 201, JSON.stringify(observed.json));
+    assert.deepEqual((await done(first)).json, results[0].json);
+    assert.equal((await call("/tasks")).json.meals.eaten, 2);
+  });
+
+  it("caps the daily display for distinct simultaneous tasks", async () => {
+    const tasks = await Promise.all(
+      [1, 2, 3, 4].map(async () =>
+        TaskAssignment.create({ ...scope(), taskId: await insert({ type: "task" }) }),
+      ),
+    );
+    const responses = await Promise.all(
+      tasks.map((task) => call("/tasks/" + task.id + "/done", "POST")),
+    );
+    for (const reply of responses) assert.equal(reply.status, 200);
+    assert.deepEqual((await call("/tasks")).json.meals, { eaten: 3, total: 3 });
+  });
+  it("allows QR story reports scoped to age and keeps reporter identity private", async () => {
+    const report = (id) =>
+      api("/content/" + id + "/reports", { method: "POST", token, body: { reason: "incorrect" } });
+    for (const fields of [
+      { ageBand: "6-8" },
+      { type: "lesson" },
+      { status: "draft" },
+      { status: "archived" },
+    ])
+      assert.equal((await report(await insert(fields))).status, 404);
+    const id = await insert({});
+    const res = await report(id);
+    assert.equal(res.status, 201, JSON.stringify(res.json));
+    assert.equal((await report(id)).status, 409);
+    const list = await api("/content/reports", { token: reviewer.token });
+    const row = list.json.reports.find((r) => r.id === res.json.report.id);
+    assert.equal(row.reporterRole, "child");
+    for (const key of ["familyId", "reporterId", "childId"]) assert.equal(row[key], undefined);
+  });
+
+  it("serves only approved authored Faith questions, pins a lesson, grades once and counts progress", async () => {
+    const lesson = () => call("/faith/lesson");
+    const unapproved = await insert({ ...fields, approvedAt: null, reviewedBy: null });
+    assert.equal(
+      (await api("/content/" + unapproved + "?childId=" + child.id, { token })).status,
+      404,
+    );
+    await insert({ ...fields, reviewedBy: oid(), approvedAt: new Date(), ageBand: "6-8" });
+    assert.deepEqual((await lesson()).json, { lesson: null });
+    const competency = await Competency.create({ domain: "faith", code: "F-TEST", name: words });
+    const create = (body, auth = admin.token) =>
+      api("/content", {
+        token: auth,
+        method: "POST",
+        body: { ...fields, competencies: [competency.id], ...body },
+      });
+    assert.equal((await create({}, token)).status, 403);
+    assert.equal(
+      (await create({ material: { ...material, questions: [{ ...question("q"), answer: "x" }] } }))
+        .status,
+      400,
+    );
+    const unsafeAudio = { ...question("invalid"), audioUrl: "javascript:void(0)" };
+    assert.equal(
+      (await create({ material: { ...material, questions: [unsafeAudio] } })).status,
+      400,
+    );
+    const created = await create({});
+    assert.equal(created.status, 201, JSON.stringify(created.json));
+    const id = created.json.content._id;
+    const patch = (step, who) =>
+      api("/content/" + id + "/" + step, { token: who.token, method: "PATCH" });
+    assert.equal((await lesson()).json.lesson, null);
+    for (const [step, who] of [
+      ["submit-review", admin],
+      ["approve", reviewer],
+      ["publish", admin],
+    ]) {
+      if (step === "approve") {
+        const review = await api("/content/" + id, { token: reviewer.token });
+        assert.equal(
+          review.json.content.material.questions[0].audioUrl,
+          material.questions[0].audioUrl,
+        );
+      }
+      const result = await patch(step, who);
+      assert.equal(result.status, 200, JSON.stringify(result.json));
+    }
+    const first = (await lesson()).json.lesson;
+    assert.equal(first.id, id);
+    assert.deepEqual(first.title, words);
+    assert.equal(first.questions[0].audioUrl, material.questions[0].audioUrl);
+    assert.deepEqual(first.questions[0].choices[0], {
+      code: "a",
+      label: words,
+      id: "a",
+      ar: words.ar,
+      en: words.en,
+    });
+    assert.equal(first.questions[0].answer, undefined);
+    for (const path of ["/content", "/content/" + id]) {
+      const read = await api(path + "?childId=" + child.id, { token });
+      assert.equal(read.status, 200);
+      assert.equal(JSON.stringify(read.json).includes('"answer":'), false);
+    }
+    const next = await insert({ ...fields, level: 1, reviewedBy: oid(), approvedAt: new Date() });
+    assert.equal((await lesson()).json.lesson.id, id);
+    const [one, two] = first.questions;
+    const answer = (q, choice = "a", clientAttemptId = randomUUID()) =>
+      call("/faith/questions/" + q.code + "/answer", "POST", { choice, clientAttemptId });
+    assert.equal((await answer(one, "z")).status, 400);
+    assert.equal((await answer(one, "a", "invalid")).status, 400);
+    assert.equal((await answer({ code: "missing" })).status, 404);
+    assert.deepEqual((await answer(one, "b")).json, {
+      attempt: { correct: false },
+      reward: { xp: 0 },
+    });
+    const attempt = randomUUID();
+    const responses = await Promise.all(Array.from({ length: 4 }, () => answer(one, "a", attempt)));
+    for (const reply of responses) assert.equal(reply.status, 200, JSON.stringify(reply.json));
+    assert.equal(
+      responses.reduce((sum, r) => sum + r.json.reward.xp, 0),
+      5,
+    );
+    assert.equal(await FaithAttempt.countDocuments({ clientAttemptId: attempt }), 1);
+    assert.equal((await answer(one, "b", attempt)).status, 409);
+    assert.equal((await answer(one)).json.reward.xp, 0);
+    assert.equal((await lesson()).json.lesson.id, id);
+    assert.equal((await answer(two)).json.reward.xp, 5);
+    assert.equal((await lesson()).json.lesson.id, next);
+    assert.equal((await answer(one, "a", attempt)).json.reward.xp, 0);
+    await call("/rewards");
+    assert.equal(await RewardEvent.countDocuments({ ...scope(), source: "faith_question" }), 2);
+    assert.equal(await RewardEvent.countDocuments({ ...scope(), source: "activity" }), 0);
+    assert.deepEqual((await call("/planet-progress")).json.progress.faith, {
+      completed: 1,
+      total: 2,
+    });
+  });
+
+  it("counts published roots once and uses actual same-day progress on Today", async () => {
+    const old = await insert({ status: "archived", type: "lesson" });
+    await insert({ type: "lesson", version: 2, rootId: new mongoose.Types.ObjectId(old) });
+    await Progress.collection.insertOne({
+      ...scope(),
+      contentId: new mongoose.Types.ObjectId(old),
+      status: "completed",
+      completedAt: new Date(),
+    });
+    const story = await insert({ type: "story" });
+    const contentId = new mongoose.Types.ObjectId(story);
+    await Progress.collection.insertOne({
+      ...scope(),
+      contentId,
+      status: "in_progress",
+      updatedAt: new Date(),
+    });
+    const getRow = async () =>
+      (await call("/today")).json.plan.items.find((row) => row.contentId === story);
+    assert.equal((await getRow()).done, false);
+    await Progress.updateOne(
+      { ...scope(), contentId },
+      { $set: { status: "completed", completedAt: new Date() } },
+    );
+    assert.equal((await getRow()).done, true);
+    const ayah = async () =>
+      (await call("/today")).json.plan.items.find((item) => item.kind === "ayah");
+    const row = await ayah();
+    assert.equal(row.done, false);
+    const { insertedId } = await QuranAttempt.collection.insertOne({
+      ...scope(),
+      surah: row.surah,
+      ayah: row.ayah,
+      createdAt: new Date(),
+      result: { decision: "accepted" },
+      teacherDecision: "error",
+    });
+    assert.equal((await ayah()).done, false);
+    await QuranAttempt.collection.updateOne(
+      { _id: insertedId },
+      { $set: { teacherDecision: "accepted" } },
+    );
+    assert.equal((await ayah()).done, true);
+    const { progress } = (await call("/planet-progress")).json;
+    assert.ok(progress.character.total >= 1);
+    assert.equal(progress.character.completed, 1);
+    assert.equal(progress.story.completed, 1);
+  });
+
+  it("exports the learning state and deletes the child's dashboard records", async () => {
+    const view = await api("/families/me/export", { token: parent.token });
+    assert.equal(view.status, 200);
+    const profile = view.json.children.find((item) => item._id === child.id);
+    assert.equal(profile.pet, "bird");
+    assert.equal(
+      profile.faithLessonId,
+      (await Child.findById(child.id).select("+faithLessonId")).faithLessonId.toString(),
+    );
+    assert.equal(profile.mealRevision, undefined);
+    const { data } = view.json;
+    assert.ok(data.FaithAttempt.some((a) => a.childId === child.id && a.correct));
+    assert.ok(
+      data.TaskAssignment.some((a) => a.childId === child.id && a.childDoneAt && a.childDoneMeals),
+    );
+    assert.ok(data.Progress.some((p) => p.childId === child.id && p.faithLesson));
+    assert.ok(
+      data.RewardEvent.some((e) => e.childId === child.id && e.source === "faith_question"),
+    );
+    const deleted = await call("", "DELETE", { confirmName: child.name }, parent.token);
+    assert.equal(deleted.status, 200);
+    assert.equal(await Child.exists({ _id: child.id }), null);
+    for (const model of [FaithAttempt, TaskAssignment, Progress, RewardEvent])
+      assert.equal(await model.countDocuments({ childId: child.id }), 0);
+    assert.ok(await Child.exists({ _id: sibling.id }));
+  });
+});

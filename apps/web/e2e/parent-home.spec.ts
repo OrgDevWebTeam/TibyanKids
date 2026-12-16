@@ -217,7 +217,7 @@ test("shows today's count, the latest pending day, and the rest in the same card
   // The older day opens in the card (Ola, 14/12), not on Family tasks.
   await pending.getByRole("button", { name: "1 more from Saturday" }).click();
   await expect(pending.getByText("Water the plants together")).toBeVisible();
-  await expect(pending.getByText("Saturday · Manners")).toBeVisible();
+  await expect(pending.getByText("Saturday · Character")).toBeVisible();
   await expect(pending.getByRole("button", { name: "1 more from Saturday" })).toHaveCount(0);
   await expect(page).toHaveURL(new RegExp(`/en/dashboard\\?child=${LAYLA}$`));
 });
@@ -226,11 +226,11 @@ test("shows the growth map, the teacher's message and Quran progress", async ({ 
   await mockParent(page);
   await openDashboard(page);
 
-  await expect(page.getByText("Age 7 · Little Explorer · Week 12 of the journey")).toBeVisible();
+  await expect(page.getByText("Age 7 · Explorer · Week 12 of the journey")).toBeVisible();
 
   const growthCard = page.getByRole("article", { name: "From the growth map" });
   await expect(growthCard.getByText(STORIES.line.en)).toBeVisible();
-  await expect(growthCard.getByText("Manners · Generosity rising")).toBeVisible();
+  await expect(growthCard.getByText("Character · Generosity rising")).toBeVisible();
 
   const teacher = page.getByRole("article", { name: "Ustadha Mariam" });
   await expect(teacher.getByText("Quran teacher · 2 hours ago")).toBeVisible();

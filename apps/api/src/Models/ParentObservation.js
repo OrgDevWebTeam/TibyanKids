@@ -1,4 +1,4 @@
-// What a parent saw their child do at home (FR-FAM-002). A fact: it is never edited.
+// What a parent saw their child do at home (FR-FAM-002). The original observation is immutable; a supplementary note may be added.
 import mongoose from "mongoose";
 import { assertChildInFamily } from "../utils/assertChildInFamily.js";
 import { FAMILY_LOOP_RULES, OBSERVATION_STATUSES } from "../tasks/familyLoopRules.js";
@@ -41,6 +41,21 @@ const parentObservationSchema = new mongoose.Schema(
       trim: true,
       maxlength: FAMILY_LOOP_RULES.NOTE_MAX_LENGTH,
       immutable: true,
+    },
+
+    additionalNote: {
+      type: String,
+      trim: true,
+      maxlength: FAMILY_LOOP_RULES.NOTE_MAX_LENGTH,
+    },
+
+    additionalNoteAt: {
+      type: Date,
+    },
+
+    additionalNoteBy: {
+      type: mongoose.Schema.Types.ObjectId,
+      ref: "User",
     },
 
     // Chosen by the app, so that a retry of the same request saves only one observation

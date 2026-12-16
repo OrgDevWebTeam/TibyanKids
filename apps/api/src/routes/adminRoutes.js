@@ -27,6 +27,7 @@ import {
   suspendSchema,
 } from "../validations/adminUserValidation.js";
 import { getAiStats } from "../controllers/aiStatsController.js";
+import { listAdminObservations } from "../controllers/adminObservationController.js";
 import { listChildren } from "../controllers/adminChildrenController.js";
 
 const router = Router();
@@ -36,6 +37,7 @@ router.use(apiLimiter);
 router.use(authenticate, authorize("platform_admin"));
 
 router.get("/ai-stats", getAiStats);
+router.get("/observations", listAdminObservations);
 
 // The accounts (FR-ADM-001). Each change asks for the admin's password again and is audited.
 router.get("/users", listUsers);

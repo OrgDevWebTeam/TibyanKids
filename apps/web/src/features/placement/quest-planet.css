@@ -1,0 +1,53 @@
+/*
+ * The planet of the assessment's header (Figma "Child World · 6–8", section 3). --w and --h are the
+ * art's box at 100% and --x and --y its planet's centre (planet-art.tsx). The scale is the frame's
+ * planet over that box: 60×44, 73×54 and 99×72 for Quran, 39×44, 47×53 and 48×54 for Arabic.
+ */
+.cw-quest-planet {
+  position: relative;
+  flex-shrink: 0;
+  width: calc(var(--w) * var(--cw-art-scale));
+  height: calc(var(--h) * var(--cw-art-scale));
+  pointer-events: none;
+  user-select: none;
+}
+
+.cw-quest-planet-centre {
+  position: absolute;
+  left: calc(var(--x) * var(--cw-art-scale));
+  top: calc(var(--y) * var(--cw-art-scale));
+}
+
+.cw-quest-planet-quran {
+  --w: 373px;
+  --h: 273px;
+  --x: 179.86px;
+  --y: 152.65px;
+  --cw-art-scale: 0.1612;
+}
+
+.cw-quest-planet-arabic {
+  --w: 240px;
+  --h: 272px;
+  --x: 120px;
+  --y: 151.3px;
+  --cw-art-scale: 0.1619;
+}
+
+/* The tablet and desktop variants of styles.css. */
+@media (min-width: 768px) and (min-height: 501px) {
+  .cw-quest-planet-quran,
+  .cw-quest-planet-arabic {
+    --cw-art-scale: 0.1966;
+  }
+}
+
+@media (min-width: 1280px) and (min-height: 501px) {
+  .cw-quest-planet-quran {
+    --cw-art-scale: 0.2652;
+  }
+
+  .cw-quest-planet-arabic {
+    --cw-art-scale: 0.1985;
+  }
+}

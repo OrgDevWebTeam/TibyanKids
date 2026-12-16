@@ -9,13 +9,18 @@ const SWITCHES = ["dailyReminder", "weeklyReport", "teacherNotes", "productNews"
 /** The parent's settings screen, read again from the database. */
 async function showAccount({ userId, familyId }) {
   // Not lean: an account from before these settings gets their defaults
-  const [user, family] = await Promise.all([User.findById(userId), Family.findById(familyId)]);
+  const [user, family] = await Promise.all([
+    User.findById(userId).select("+googleId"),
+    Family.findById(familyId),
+  ]);
   const { notifications } = user.preferences;
   return {
     id: user._id,
     name: user.name,
     email: user.email,
     emailVerified: Boolean(user.emailVerifiedAt),
+    // Only when it is so: the account can also be confirmed with Google
+    ...(user.googleId && { googleLinked: true }),
     country: user.country ?? null,
     locale: family.locale,
     timeZone: family.timeZone ?? null,

@@ -329,7 +329,12 @@ describe("family loop service (FR-FAM-001 to FR-FAM-003)", () => {
 
       [item] = await listTasks(child);
       assert.equal(item.status, "completed");
-      assert.deepEqual(item.observation, { status: "reminder", note: "Good try" });
+      assert.deepEqual(item.observation, {
+        status: "reminder",
+        note: "Good try",
+        additionalNote: null,
+        additionalNoteAt: null,
+      });
       assert.deepEqual(item.reflection, { choice: "was_hard" });
       assert.ok(item.task.title);
     });

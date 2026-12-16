@@ -168,6 +168,12 @@ export function tripPath(map: JourneyMap, from: number, to: number): string {
   return d;
 }
 
+/** How long the trip's last part is: once round the new planet's orbit (Ramanujan's ellipse). */
+export function loopLength(map: JourneyMap, index: number): number {
+  const { rx, ry } = orbitOf(map, index);
+  return Math.PI * (3 * (rx + ry) - Math.sqrt((3 * rx + ry) * (rx + 3 * ry)));
+}
+
 /**
  * How long a trip takes, as the 9b prototype plays it: 3.74s to the next planet and 0.9s more for
  * each planet on the way (4.64, 5.53 and 6.43s).
@@ -202,3 +208,10 @@ export function cubicBezier(x1: number, y1: number, x2: number, y2: number) {
 
 /** easing/standard: cubic-bezier(0.4, 0, 0.2, 1). */
 export const standardEasing = cubicBezier(0.4, 0, 0.2, 1);
+
+/**
+ * How far along its trip the rocket is: slow to leave, then at a steady speed. Fitted to 11 moments
+ * of the 9b timelines (Arabic → Quran `1537:103127` and Arabic → Faith `1537:104130`), which all
+ * lie within 4% of the way.
+ */
+export const tripEasing = cubicBezier(0.25, 0, 0.5, 0.6);

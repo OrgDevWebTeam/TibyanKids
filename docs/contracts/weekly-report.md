@@ -5,6 +5,27 @@
 - Code: `learningTime.js` and `learningTimeRules.js` in `apps/api/src/summaries`, and `weeklyInsightController.js`.
 - Only the fields added on that date are here. The rest of the report did not change.
 
+## Reinforcement and recommended competencies
+
+The weekly GET response keeps the existing titles, dates, duration and domain. Each
+`insight.reinforcement[]` item has the following shape.
+
+```ts
+type Words = { en: string; ar: string };
+type Reinforcement = Words & { detail: Words | null };
+```
+
+The detail records uncertainty at report generation time only when an uncertain recitation
+had no teacher decision. It makes no claim about a mistake or ability, even with limited evidence.
+Teacher decisions take precedence. Poor audio, suspected mistakes, notes and raw findings
+are excluded. Older items without a stored detail return `null`. An empty list stays empty.
+
+Each `insight.recommendedActions[]` item also includes
+`competencies: Array<{ code: string; name: Words }>`. The API resolves active competencies
+in the linked activity's order when the report is opened, including for older reports.
+Missing and inactive links are skipped. Missing content or no active links yields `[]`.
+The existing `domain` remains the activity's subject.
+
 ## What is new
 
 `GET /api/v1/children/:id/insights/weekly` has two more things in `insight`:
@@ -23,7 +44,8 @@
       "ar": "نشاط أسري مقترح: الحروف في البيت",
       "contentId": "665f1c2ab7e4d20012a3b4c5",
       "minutes": 5,
-      "domain": "arabic"
+      "domain": "arabic",
+      "competencies": []
     }
   ]
 }

@@ -16,6 +16,8 @@ export type JourneyState = {
   choice?: number;
   /** The mission the API gave when the story was completed. */
   mission?: AssignedMission;
+  /** The XP the finished story gave, for the celebration. */
+  xp?: number;
   /** True while the API records the finished story. */
   completing: boolean;
   /** The finished story could not be recorded; the child can try again. */
@@ -26,7 +28,7 @@ export type JourneyAction =
   | { type: "next" }
   | { type: "choose"; choice: number }
   | { type: "complete-started" }
-  | { type: "complete-succeeded"; mission?: AssignedMission }
+  | { type: "complete-succeeded"; mission?: AssignedMission; xp?: number }
   | { type: "complete-failed" }
   // "Start over" (the Manners planet's welcome back): the journey from its first step again.
   | { type: "restart" };
@@ -60,7 +62,13 @@ export function journeyReducer(state: JourneyState, action: JourneyAction): Jour
         : state;
     case "complete-succeeded":
       return state.screen === "activity"
-        ? { ...state, screen: "mission", mission: action.mission, completing: false }
+        ? {
+            ...state,
+            screen: "mission",
+            mission: action.mission,
+            xp: action.xp,
+            completing: false,
+          }
         : state;
     case "complete-failed":
       return state.screen === "activity"

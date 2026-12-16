@@ -4,6 +4,7 @@ import assert from "node:assert/strict";
 import mongoose from "mongoose";
 import { startTestApp, stopTestApp, api, registerParent, makeStaff } from "../helpers/api.js";
 import AuditEvent from "../../src/Models/AuditEvent.js";
+import Notification from "../../src/Models/Notification.js";
 import Content from "../../src/Models/Content.js";
 import ContentReport from "../../src/Models/ContentReport.js";
 
@@ -15,6 +16,7 @@ describe("content reports (SEC-013)", () => {
   before(async () => {
     await startTestApp();
     await ContentReport.init();
+    await Notification.init();
     parent = await registerParent();
     teacher = await makeStaff("teacher");
     reviewer = await makeStaff("reviewer");
@@ -33,6 +35,164 @@ describe("content reports (SEC-013)", () => {
     api(`/content/reports${query}`, { token: who.token });
   const decide = (id, body, who = reviewer) =>
     api(`/content/reports/${id}`, { method: "PATCH", token: who.token, body });
+
+  const issue = {
+    type: "technical",
+    subject: "The player",
+    description: "The lesson does not start",
+  };
+  const submit = (body = issue, who = parent) =>
+    api("/reports", { method: "POST", token: who.token, body });
+  const inbox = async (who) =>
+    (await api("/notifications", { token: who.token })).json.notifications;
+
+  it("allows legacy reports without references but rejects duplicate report numbers", async () => {
+    for (const fields of [{}, {}, { reference: null }, { reference: null }]) {
+      await ContentReport.create({
+        contentId: new mongoose.Types.ObjectId(),
+        reporterId: parent.userId,
+        reporterRole: "parent",
+        reason: "incorrect",
+        ...fields,
+      });
+    }
+    const made = (await submit()).json.report;
+    const copy = await ContentReport.findById(made.id).select("+familyId").lean();
+    await assert.rejects(
+      ContentReport.collection.insertOne({ ...copy, _id: new mongoose.Types.ObjectId() }),
+      { code: 11000 },
+    );
+    assert.equal((await list()).json.reports.length, 5);
+  });
+
+  it("gives concurrent submissions their own references without the content duplicate limit", async () => {
+    const results = await Promise.all(Array.from({ length: 8 }, () => submit()));
+    const references = new Set();
+    for (const res of results) {
+      assert.equal(res.status, 201);
+      const { id, reference } = res.json.report;
+      assert.match(id, /^[a-f0-9]{24}$/);
+      assert.match(reference, /^R-\d{4,}$/);
+      assert.deepEqual(res.json, { report: { id, reference, status: "open" } });
+      references.add(reference);
+    }
+    assert.equal(references.size, results.length);
+    assert.equal((await list()).json.reports.length, results.length);
+  });
+
+  it("requires a parent, a valid type and nonblank text within the form limits", async () => {
+    assert.equal((await submit(issue, {})).status, 401);
+    for (const who of [
+      teacher,
+      reviewer,
+      await makeStaff("platform_admin"),
+      await makeStaff("content_admin"),
+    ]) {
+      assert.equal((await submit(issue, who)).status, 403);
+    }
+    for (const fields of [
+      { type: undefined },
+      { type: "incorrect" },
+      { type: { $ne: "other" } },
+      { type: "other" },
+      { type: "other", problem: "  " },
+      { type: "other", problem: "a".repeat(101) },
+      { subject: undefined },
+      { subject: "  " },
+      { subject: "a".repeat(121) },
+      { description: undefined },
+      { description: "  " },
+      { description: "a".repeat(501) },
+      { reporterId: teacher.id },
+      { reference: "R-1234" },
+      { status: "fixed" },
+      { contentId: await makeContent() },
+    ]) {
+      assert.equal((await submit({ ...issue, ...fields })).status, 400, JSON.stringify(fields));
+    }
+    assert.equal(await ContentReport.countDocuments(), 0);
+    assert.equal(
+      (
+        await submit({
+          type: "other",
+          problem: "a".repeat(100),
+          subject: "a".repeat(120),
+          description: "a".repeat(500),
+        })
+      ).status,
+      201,
+    );
+    assert.equal((await submit({ ...issue, type: "content" })).status, 201);
+  });
+
+  it("mixes reports in the existing queue, keeps the content filter and exposes only the role", async () => {
+    const id = await makeContent();
+    await report(id, { reason: "incorrect" });
+    const made = (await submit({ ...issue, type: "other", problem: "  Playback  " })).json.report;
+    const rows = (await list()).json.reports;
+    assert.equal(rows.length, 2);
+    const row = rows.find((r) => r.id === made.id);
+    assert.deepEqual(row, {
+      ...made,
+      ...issue,
+      type: "other",
+      problem: "Playback",
+      reporterRole: "parent",
+      decidedAt: null,
+      decisionNote: "",
+      createdAt: row.createdAt,
+    });
+    const filtered = (await list("?contentId=" + id)).json.reports;
+    assert.deepEqual(
+      filtered.map((r) => r.contentId),
+      [id],
+    );
+    const event = await AuditEvent.findOne({
+      targetId: made.id,
+      action: "report.submitted",
+    }).lean();
+    assert.equal(event.actorRole, "parent");
+    assert.equal(event.actorId, undefined);
+    assert.ok(!JSON.stringify(event).includes(issue.description));
+    assert.equal((await decide(made.id, { status: "fixed" }, parent)).status, 403);
+  });
+
+  it("decides once and sends one private bilingual notice to the submitting parent only", async () => {
+    const owner = await registerParent();
+    const other = await registerParent();
+    const made = (await submit(issue, owner)).json.report;
+    assert.equal((await inbox(owner)).length, 0);
+    const close = () => decide(made.id, { status: "fixed", note: "Internal review" });
+    const results = await Promise.all([close(), close()]);
+    assert.deepEqual(results.map((r) => r.status).sort(), [200, 409]);
+    const closed = results.find((r) => r.status === 200).json.report;
+    assert.equal(closed.reference, made.reference);
+    assert.equal(closed.status, "fixed");
+    for (const value of [owner.userId, owner.email, owner.familyId]) {
+      assert.ok(!JSON.stringify(closed).includes(value));
+    }
+    assert.equal((await close()).status, 409);
+    assert.equal(
+      await AuditEvent.countDocuments({ action: "report.decided", targetId: made.id }),
+      1,
+    );
+    const notices = await inbox(owner);
+    assert.equal(notices.length, 1);
+    assert.equal(notices[0].type, "report_resolved");
+    assert.ok(!(await inbox(reviewer)).some((n) => n.id === notices[0].id));
+    for (const key of ["familyId", "userId", "reporterId", "reminderKey", "email", "name"]) {
+      assert.ok(!(key in notices[0]));
+      assert.ok(!(key in closed));
+    }
+    for (const title of [notices[0].title.en, notices[0].title.ar])
+      assert.ok(title.includes(made.reference));
+    assert.ok(!JSON.stringify(notices).includes("Internal review"));
+    assert.ok(!JSON.stringify(notices).includes(issue.description));
+    assert.deepEqual(await inbox(other), []);
+    const next = (await submit(issue, owner)).json.report;
+    assert.equal((await decide(next.id, { status: "dismissed" })).status, 200);
+    assert.match((await inbox(owner))[0].title.en, /dismissed/);
+  });
 
   it("a parent and a teacher report content, and the team sees what is wrong, not who", async () => {
     const id = await makeContent();
@@ -144,6 +304,11 @@ describe("content reports (SEC-013)", () => {
   it("keeps the report without the parent when the family is deleted", async () => {
     const leaving = await registerParent();
     const id = await makeContent();
+    const general = (await submit({ ...issue, type: "other", problem: "Private issue" }, leaving))
+      .json.report;
+    const exported = await api("/families/me/export", { token: leaving.token });
+    assert.equal(exported.json.contentReports[0].reference, general.reference);
+    assert.equal(exported.json.contentReports[0].description, issue.description);
     await report(id, { reason: "other", details: "Something my child told me" }, leaving);
     const gone = await api("/families/me", {
       method: "DELETE",
@@ -155,5 +320,10 @@ describe("content reports (SEC-013)", () => {
     assert.equal(kept.reporterId, undefined);
     assert.equal(kept.details, "");
     assert.equal(kept.reason, "other");
+    const anonymous = await ContentReport.findById(general.id).select("+familyId").lean();
+    for (const key of ["familyId", "problem", "description", "subject"])
+      assert.equal(anonymous[key], undefined);
+    assert.equal((await decide(general.id, { status: "fixed" })).status, 200);
+    assert.equal(await Notification.countDocuments({ userId: leaving.userId }), 0);
   });
 });

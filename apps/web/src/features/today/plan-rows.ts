@@ -7,7 +7,10 @@ type SurahNames = { surah: number; surahNameAr: string; surahNameEn: string };
 // missions side sheet). Each item of the day's plan (BE-04) is one mission. Pure, so it is easy to
 // test.
 
-export type PlanRow =
+export type PlanRow = {
+  /** Finished today; missing when the API does not say. */
+  done?: boolean;
+} & (
   | {
       kind: "ayah";
       key: string;
@@ -27,7 +30,8 @@ export type PlanRow =
       /** The growth domain, as the API names it: the Space home puts the mission on its planet. */
       domain?: string;
       minutes?: number;
-    };
+    }
+);
 
 /** The plan's items as rows, in the plan's order. Removed content (no title) is left out. */
 export function planRows(plan: DailyPlan, ayat: SurahNames[]): PlanRow[] {
@@ -41,6 +45,7 @@ export function planRows(plan: DailyPlan, ayat: SurahNames[]): PlanRow[] {
         rule: item.reasonRule,
         surah: item.surah,
         ayah: item.ayah,
+        ...(item.done !== undefined ? { done: item.done } : {}),
         ...(found ? { surahName: { ar: found.surahNameAr, en: found.surahNameEn } } : {}),
       });
     } else if (item.title) {
@@ -51,6 +56,7 @@ export function planRows(plan: DailyPlan, ayat: SurahNames[]): PlanRow[] {
         contentId: item.contentId,
         title: item.title,
         type: item.type,
+        ...(item.done !== undefined ? { done: item.done } : {}),
         ...(item.domain ? { domain: item.domain } : {}),
         ...(item.estimatedMinutes ? { minutes: item.estimatedMinutes } : {}),
       });

@@ -1089,6 +1089,48 @@
   text-align: center;
 }
 
+/* "Continue with Google", drawn by Google in a frame of its own. It shows once it has loaded. */
+.auth-google {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.auth-google:not([data-ready]) > .auth-or {
+  display: none;
+}
+
+.auth-google-button {
+  display: flex;
+  justify-content: center;
+  /* The same scheme as Google's frame: otherwise the browser paints a white box behind it. */
+  color-scheme: light;
+}
+
+.auth-google-button:empty {
+  display: none;
+}
+
+.auth-google[aria-busy="true"] .auth-google-button {
+  opacity: 0.5;
+}
+
+.auth-or {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin: 0;
+  color: var(--tibyan-ink-muted);
+}
+
+.auth-or::before,
+.auth-or::after {
+  flex: 1;
+  height: 1px;
+  background: color-mix(in srgb, var(--tibyan-sheen) 18%, transparent);
+  content: "";
+}
+
 /* Saved accounts */
 
 .auth-accounts {

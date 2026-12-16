@@ -1,6 +1,7 @@
 import mongoose from "mongoose";
 import {
   CHILD_NAME_MAX_LENGTH,
+  CHILD_PETS,
   CHILD_AVATAR_IDS,
   CHILD_NICKNAME_MAX_LENGTH,
   GENDERS,
@@ -37,6 +38,9 @@ const childSchema = new mongoose.Schema(
 
     gender: { type: String, enum: GENDERS },
 
+    faithLessonId: { type: mongoose.Schema.Types.ObjectId, ref: "Content", select: false },
+    mealRevision: { type: Number, select: false },
+    pet: { type: String, enum: CHILD_PETS, default: null },
     avatarId: {
       type: String,
       enum: CHILD_AVATAR_IDS,

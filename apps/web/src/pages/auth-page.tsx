@@ -31,6 +31,8 @@ import {
 } from "@/features/auth/auth-rules";
 import { countryOptions } from "@/features/auth/countries";
 import { markNewAccount } from "@/features/consent/new-account";
+import { GoogleButton } from "@/features/auth/google-button";
+import { type GoogleSignupDetails, GoogleSignupForm } from "@/features/auth/google-signup-form";
 import { type GreetingKind, playGreeting, stopGreeting } from "@/features/auth/greeting";
 import { type GuideLine, type GuidePose, GuideScene } from "@/features/auth/guide-scene";
 import {
@@ -78,6 +80,13 @@ import {
   type SignedInAccount,
   unverifiedAccount,
 } from "@/lib/session/account";
+import {
+  type GoogleLogin,
+  type GoogleProblem,
+  type GoogleProfile,
+  logInWithGoogle,
+  registerWithGoogle,
+} from "@/lib/session/google-account";
 import { homeOf } from "@/lib/session/area-access";
 import { homePage } from "@/lib/session/entry";
 import { getSession, signIn, useSession } from "@/lib/session/session-store";
@@ -97,6 +106,7 @@ type View =
   | "signup"
   | "signup-account"
   | "signup-code"
+  | "google-signup"
   | "success"
   | "forgot-email"
   | "forgot-code"
@@ -110,6 +120,7 @@ const VIEW_ORDER: readonly View[] = [
   "signup",
   "signup-account",
   "signup-code",
+  "google-signup",
   "success",
   "forgot-email",
   "forgot-code",
@@ -1450,6 +1461,10 @@ export function Component() {
   // The pending account's code could not be emailed: the code screen offers a new one at once.
   const [codeUnsent, setCodeUnsent] = useState(false);
   const [success, setSuccess] = useState<Success>();
+  // A Google account without one here yet: its token, kept until the parent accepts the policies.
+  const [googleNew, setGoogleNew] = useState<{ credential: string; profile: GoogleProfile }>();
+  const [googleBusy, setGoogleBusy] = useState(false);
+  const [googleProblem, setGoogleProblem] = useState<GoogleProblem>();
   const [opening, setOpening] = useState(false);
   const [remember, setRemember] = useState(rememberChoice);
   const [muted, setMuted] = useState(mutedChoice);
@@ -1525,6 +1540,8 @@ export function Component() {
     setSelected(undefined);
     // The other side starts afresh; logging in asks for the code again if it is still needed.
     setPending(undefined);
+    setGoogleNew(undefined);
+    setGoogleProblem(undefined);
     if (group === "forgot") {
       setResetEmail(typeof typedEmail === "string" ? typedEmail : "");
       setResetDigits(Array<string>(RESET_CODE_LENGTH).fill(""));
@@ -1566,6 +1583,7 @@ export function Component() {
       signup: t.announceSignup,
       "signup-account": t.announceSignupStep2,
       "signup-code": t.announceCode,
+      "google-signup": t.google.announceSignup,
       "forgot-email": t.forgot.announceEmail,
       "forgot-code": t.forgot.announceCode,
       "forgot-new": t.forgot.announceNew,
@@ -1651,6 +1669,37 @@ export function Component() {
     celebrate(isSignup ? "signup" : "login", name, button);
   }
 
+  /** Google's answer, for both of its steps. A new account is always remembered, as at sign-up. */
+  function handleGoogle(result: GoogleLogin, credential: string, isNew: boolean) {
+    setGoogleBusy(false);
+    if (result.kind === "new") {
+      setGoogleNew({ credential, profile: result.profile });
+      setView("google-signup");
+    } else if (result.kind === "problem") {
+      setGoogleProblem(result.problem);
+    } else {
+      if (isNew) markNewAccount(result.signedIn.account.userId);
+      const name = keepSignedIn(result.signedIn, result.email, isNew || isSignup || remember);
+      celebrate(isNew ? "signup" : "login", name, null);
+    }
+  }
+
+  async function handleGoogleCredential(credential: string) {
+    if (googleBusy) return;
+    setGoogleBusy(true);
+    setGoogleProblem(undefined);
+    handleGoogle(await logInWithGoogle(credential), credential, false);
+  }
+
+  async function handleGoogleSignup({ name, country }: GoogleSignupDetails) {
+    if (!googleNew || googleBusy) return;
+    const { credential } = googleNew;
+    setGoogleBusy(true);
+    setGoogleProblem(undefined);
+    const parent = { credential, name, country, policyVersion: POLICY_VERSION };
+    handleGoogle(await registerWithGoogle(parent), credential, true);
+  }
+
   // "Change email", sent: the account keeps its token, the device forgets the old address.
   function handleEmailChanged(email: string, sent: boolean) {
     if (!pending) return;
@@ -1709,8 +1758,43 @@ export function Component() {
   const isForgot = group === "forgot";
   const passwordHandlers = { onPasswordFocus: coverEyes, onPasswordBlur: uncoverEyes };
 
+  const googleProblemText = googleProblem && t.google.errors[googleProblem];
+  // First on the log in and sign up screens, above the email and password (Osama, 16/12).
+  const googleButton = (
+    <GoogleButton
+      busy={googleBusy}
+      problem={googleProblemText}
+      onCredential={(credential) => void handleGoogleCredential(credential)}
+    />
+  );
+
   let panel: ReactNode;
-  if (view === "forgot-email") {
+  if (view === "google-signup" && googleNew) {
+    panel = (
+      <ViewFrame
+        title={t.signupTitle}
+        sub={t.google.signupFor}
+        back={{
+          label: t.back,
+          onClick: () => {
+            setGoogleProblem(undefined);
+            setView(startView(group, accounts.length > 0));
+          },
+          disabled: googleBusy,
+        }}
+      >
+        <p className="auth-view-sub auth-address" dir="ltr">
+          {googleNew.profile.email}
+        </p>
+        <GoogleSignupForm
+          profile={googleNew.profile}
+          busy={googleBusy}
+          problem={googleProblemText}
+          onSubmit={(details) => void handleGoogleSignup(details)}
+        />
+      </ViewFrame>
+    );
+  } else if (view === "forgot-email") {
     panel = (
       <ForgotEmailForm
         t={t}
@@ -1804,6 +1888,7 @@ export function Component() {
   } else if (view === "signup") {
     panel = (
       <ViewFrame title={t.signupTitle} sub={t.signupStep1}>
+        {googleButton}
         <SignupDetailsForm
           t={t}
           draft={draft}
@@ -1851,6 +1936,7 @@ export function Component() {
   } else if (view === "accounts" && accounts.length > 0) {
     panel = (
       <ViewFrame title={t.loginTitle} sub={t.chooseAccount}>
+        {googleButton}
         <AccountList
           t={t}
           accounts={accounts}
@@ -1870,6 +1956,7 @@ export function Component() {
     const account = view === "password" ? selected : undefined;
     panel = (
       <ViewFrame title={t.loginTitle}>
+        {googleButton}
         <LoginForm
           key={account?.email ?? "email"}
           t={t}
@@ -1961,14 +2048,20 @@ export function Component() {
               {panel}
               {/* The design has no "Don't have an account?" line on the code and forgotten-password
                   screens. */}
-              {view !== "success" && view !== "signup-code" && !isForgot && (
-                <p className="auth-foot">
-                  <span>{isSignup ? t.haveAccount : t.noAccount}</span>
-                  <Link className="auth-link" to={`/${locale}/${isSignup ? "sign-in" : "sign-up"}`}>
-                    {isSignup ? t.loginLink : t.signupLink}
-                  </Link>
-                </p>
-              )}
+              {view !== "success" &&
+                view !== "signup-code" &&
+                view !== "google-signup" &&
+                !isForgot && (
+                  <p className="auth-foot">
+                    <span>{isSignup ? t.haveAccount : t.noAccount}</span>
+                    <Link
+                      className="auth-link"
+                      to={`/${locale}/${isSignup ? "sign-in" : "sign-up"}`}
+                    >
+                      {isSignup ? t.loginLink : t.signupLink}
+                    </Link>
+                  </p>
+                )}
             </div>
           </div>
         </section>

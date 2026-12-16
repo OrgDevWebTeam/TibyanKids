@@ -16,6 +16,10 @@ export function fill(template: string, values: Record<string, string>): string {
 /** Isolates a name from the text around it, so it keeps its own direction. */
 export const isolate = (name: string) => `⁨${name}⁩`;
 
+/** "Layla and Yusuf": the names together, each keeping its own direction. */
+export const nameList = (locale: Locale, names: string[]) =>
+  new Intl.ListFormat(locale, { type: "conjunction" }).format(names.map(isolate));
+
 /**
  * A teacher's two initials, as the design's avatars show them. A zero-width non-joiner keeps two
  * Arabic initials from joining into a word.

@@ -16,14 +16,14 @@
   --cw-pin-error-text: #ffb49f;
   --cw-pin-error-tint: #45284e;
   --cw-pin-success: #3ddc97;
-  --cw-pin-reward: #ffc53d;
   --cw-pin-key: 4rem;
   --cw-pin-digit: 2.5rem;
 
   position: fixed;
   inset: 0;
   z-index: 50;
-  overflow-y: auto;
+  /* The planets and their glows go past the edges; only the height may scroll. */
+  overflow: hidden auto;
   color: var(--cw-pin-ink);
 }
 
@@ -259,21 +259,55 @@
   }
 }
 
-/* Success: the rocket flies across. */
-.cw-pin-rocket {
-  animation: cw-pin-rocket 1200ms cubic-bezier(0.22, 1, 0.36, 1) both;
+/*
+ * Success: the rocket goes round the greeting ("Rocket · orbit": clockwise, linear, a 3.6s lap that
+ * loops, the nose along the path). It starts at the top, as the frames draw it. The radius is the
+ * rocket's distance from the middle of each frame, and its size each frame's too (24×46.8 on phones,
+ * 30×58.5 on tablets, 33×64.35 on desktops).
+ */
+.cw-pin-orbit {
+  --radius: 275px;
+  --rocket: 24px;
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  animation: cw-pin-orbit 3.6s linear infinite;
 }
 
-@keyframes cw-pin-rocket {
-  from {
-    opacity: 0;
-    transform: translate(-120px, 80px) rotate(-12deg);
+.cw-pin-orbit img {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: var(--rocket);
+  max-width: none;
+  height: calc(var(--rocket) * 1.95);
+  object-fit: contain;
+  transform: translate(-50%, calc(-50% - var(--radius))) rotate(90deg);
+}
+
+@media (min-width: 768px) and (min-height: 501px) {
+  .cw-pin-orbit {
+    --radius: 259px;
+    --rocket: 30px;
+  }
+}
+
+@media (min-width: 1280px) and (min-height: 501px) {
+  .cw-pin-orbit {
+    --radius: 299px;
+    --rocket: 33px;
+  }
+}
+
+@keyframes cw-pin-orbit {
+  to {
+    transform: rotate(360deg);
   }
 }
 
 @media (prefers-reduced-motion: reduce) {
   .cw-pin-dots[data-shake="true"],
-  .cw-pin-rocket {
+  .cw-pin-orbit {
     animation: none;
   }
 

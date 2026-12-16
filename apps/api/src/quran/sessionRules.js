@@ -108,3 +108,8 @@ export function afterAttempt(session, decision) {
   }
   return { status: "active", currentAyah: session.currentAyah + 1 };
 }
+
+/** The remaining allowance belongs to this session's current ayah. */
+export function triesLeft(session) {
+  return Math.max(0, RETRY_LIMIT - triesUsed(session, session.currentAyah));
+}

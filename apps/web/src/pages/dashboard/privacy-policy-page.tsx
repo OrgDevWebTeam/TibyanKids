@@ -8,7 +8,7 @@ import { useI18n } from "@/i18n/locale-data";
 import { ConsentStatus, type ConsentView } from "./consent-parts";
 import { useDashboard } from "./dashboard-context";
 
-// The privacy policy (Figma "tibyan v2", section 15, "Privacy Policy" frames): a reading page
+// The privacy policy (Figma "Parent Dashboard", section 15, "Privacy Policy" frames): a reading page
 // without the sidebar, the policy in a 720px column, and the family's consent in a bar fixed at
 // the bottom. Opened from the first-visit pop-up it has no bar, and Back returns to the pop-up.
 // Only the policy's own text is here: the design's notes for the lawyer (the draft banner, the date
@@ -31,7 +31,8 @@ export function Component() {
   return (
     <>
       <PageTitle title={t.title} />
-      {/* Reading header: under the top bar, the surface, 8px by 24px, a subtle border below. */}
+      {/* Reading header: under the top bar, the surface, 8px by 24px, a subtle border below,
+          Back at the start and the title at the end. */}
       <div className="sticky top-16 z-20 flex min-h-14 items-center gap-2 border-b border-line bg-surface px-4 py-2 lg:top-18 lg:px-6">
         {fromChoice ? (
           <button type="button" onClick={() => void navigate(-1)} className={BACK}>
@@ -44,7 +45,7 @@ export function Component() {
             {t.back}
           </Link>
         )}
-        <span className="min-w-0 truncate text-lg leading-6 font-bold text-ink rtl:leading-7">
+        <span className="min-w-0 flex-1 truncate text-end text-lg leading-6 font-bold text-ink rtl:leading-7">
           {t.title}
         </span>
       </div>

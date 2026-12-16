@@ -84,6 +84,7 @@ describe("the child's day (BE-04)", () => {
     assert.deepEqual(json.plan.items, [
       {
         kind: "ayah",
+        done: false,
         reasonRule: "continue_quran",
         surah: AYAT[0].surah,
         ayah: AYAT[0].ayah,

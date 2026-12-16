@@ -58,12 +58,6 @@ function toChildProfile(child: ApiChild): ChildProfile {
 /** Outcome of checking a child's PIN on the profile picker (G08). */
 export type PinCheck = "accepted" | "wrong-pin" | "locked" | "no-pin" | "failed";
 
-/** The family's children (GET /api/v1/children). */
-export async function listChildren(token: string): Promise<ApiResult<ChildProfile[]>> {
-  const result = await apiRequest<{ children: ApiChild[] }>("/api/v1/children", { token });
-  return result.ok ? { ok: true, data: result.data.children.map(toChildProfile) } : result;
-}
-
 /** Adds a child to the signed-in parent's family (POST /api/v1/children). */
 export async function createChild(
   token: string,

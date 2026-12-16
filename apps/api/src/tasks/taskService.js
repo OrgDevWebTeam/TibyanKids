@@ -305,15 +305,29 @@ export async function listTasks(child, { week } = {}) {
   const ids = assignments.map((a) => a._id);
   const [tasks, observations, reflections] = await Promise.all([
     Content.find({ _id: { $in: assignments.map((a) => a.taskId) } })
-      .select("title description estimatedMinutes domain level")
+      .select("title description estimatedMinutes domain level competencies")
       .lean(),
     ParentObservation.find({ assignmentId: { $in: ids } })
-      .select("assignmentId status note")
+      .select("assignmentId status note additionalNote additionalNoteAt")
       .lean(),
     ChildReflection.find({ assignmentId: { $in: ids } })
       .select("assignmentId choice")
       .lean(),
   ]);
+
+  const competencyIds = [
+    ...new Set(tasks.flatMap((task) => (task.competencies ?? []).map(String))),
+  ];
+
+  const valueCompetencies = await Competency.find({
+    _id: { $in: competencyIds },
+    domain: "character",
+    active: true,
+  })
+    .select("name")
+    .lean();
+
+  const valueById = new Map(valueCompetencies.map((item) => [String(item._id), item.name]));
 
   const taskById = new Map(tasks.map((m) => [String(m._id), m]));
   const observationById = new Map(observations.map((o) => [String(o.assignmentId), o]));
@@ -321,11 +335,18 @@ export async function listTasks(child, { week } = {}) {
 
   return assignments.map((a) => {
     const task = taskById.get(String(a.taskId));
+
+    const values = [...new Set((task?.competencies ?? []).map(String))]
+      .map((id) => valueById.get(id))
+      .filter(Boolean);
+
+    const value = values.length === 1 ? values[0] : null;
     const observation = observationById.get(String(a._id));
     const reflection = reflectionById.get(String(a._id));
     return {
       id: a._id,
       status: assignmentStatus(a),
+      childDoneAt: a.childDoneAt ?? null,
       assignedAt: a.assignedAt,
       expiresAt: a.expiresAt,
       completedAt: a.completedAt ?? null,
@@ -338,9 +359,17 @@ export async function listTasks(child, { week } = {}) {
             estimatedMinutes: task.estimatedMinutes,
             domain: task.domain,
             level: task.level,
+            value,
           }
         : null,
-      observation: observation ? { status: observation.status, note: observation.note } : null,
+      observation: observation
+        ? {
+            status: observation.status,
+            note: observation.note,
+            additionalNote: observation.additionalNote ?? null,
+            additionalNoteAt: observation.additionalNoteAt ?? null,
+          }
+        : null,
       reflection: reflection ? { choice: reflection.choice } : null,
     };
   });
@@ -453,4 +482,59 @@ export async function reflectOnTask({ child, assignmentId, choice }) {
     if (raced) return raced;
     throw error;
   }
+}
+
+export async function addTaskNote({ child, assignmentId, userId, note }) {
+  if (child.status !== "active") {
+    throw new AppError(403, "Active child consent is required");
+  }
+
+  const assignment = await findAssignment(child, assignmentId);
+
+  if (assignmentStatus(assignment) !== "completed") {
+    throw new AppError(409, "The task must be observed first");
+  }
+
+  const now = new Date();
+  if (now.getTime() - assignment.completedAt.getTime() >= 24 * 60 * 60 * 1000) {
+    throw new AppError(409, "The note window has expired");
+  }
+
+  const scope = {
+    assignmentId: assignment._id,
+    childId: child._id,
+    familyId: child.familyId,
+  };
+
+  const observation = await ParentObservation.findOneAndUpdate(
+    {
+      ...scope,
+      additionalNote: { $exists: false },
+    },
+    {
+      $set: {
+        additionalNote: note,
+        additionalNoteAt: now,
+        additionalNoteBy: userId,
+      },
+    },
+    {
+      returnDocument: "after",
+      runValidators: true,
+    },
+  );
+
+  if (observation) return observation;
+
+  const existing = await ParentObservation.findOne(scope);
+
+  if (!existing) {
+    throw new AppError(404, "Observation not found");
+  }
+
+  if (existing.additionalNote === note) {
+    return existing;
+  }
+
+  throw new AppError(409, "An additional note already exists");
 }

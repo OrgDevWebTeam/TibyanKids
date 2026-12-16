@@ -15,11 +15,13 @@ import { PlanetBadge } from "@/features/story/planet";
 import { SpaceBackground } from "@/features/story/space-background";
 import { type StoryJourney, getStoryJourney } from "@/features/story/story-api";
 import { chosenStory } from "@/features/story/story-choice";
+import { getVideoStory } from "@/features/story/story-planet-api";
 import { CloseGlyph } from "@/features/story/story-icons";
 import { type Lesson, useJourney } from "@/features/story/use-journey";
 import { useI18n } from "@/i18n/locale-data";
 import { type ApiResult } from "@/lib/api/client";
 import { getSession } from "@/lib/session/session-store";
+import { ChildLessonDock } from "@/pages/child-lesson-bubble";
 import { MannersPlanet } from "@/pages/lesson/manners-planet";
 
 // C-area lesson journey (KAN-39, FR-STORY-002): Figma "Child World · 6–8", section 5. A story,
@@ -46,7 +48,13 @@ export async function loader({ params }: LoaderFunctionArgs): Promise<StoryData 
   const storyId = chosenStory();
   if (!storyId) return redirect(`/${params.locale}/today`);
 
-  const journey = await getStoryJourney(session.token, storyId, child.id);
+  const [journey, video] = await Promise.all([
+    getStoryJourney(session.token, storyId, child.id),
+    getVideoStory(session.token, child.id, storyId),
+  ]);
+  // A story with a video is watched on the Story planet (section 11); a manners task keeps its own.
+  const manners = journey.ok && journey.data.mission.domain === "character";
+  if (video.ok && video.data && !manners) return redirect(`/${params.locale}/story`);
   return {
     childId: child.id,
     childName: child.displayName,
@@ -110,7 +118,10 @@ function Journey({ childId, childName, pet, journey }: JourneyProps) {
       lesson={lesson}
     />
   ) : (
-    <SpaceJourney journey={journey} lesson={lesson} />
+    <>
+      <SpaceJourney journey={journey} lesson={lesson} />
+      <ChildLessonDock pet={pet} />
+    </>
   );
 }
 

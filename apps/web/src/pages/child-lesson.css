@@ -1,0 +1,196 @@
+/* "Live session reminder" (section 9c, CW/Session reminder): the pet's white bubble over its ship.
+   214px on a phone (16px radius, 8 by 12px padding), 380 on a tablet, 400 on a desktop (24px, 20 by
+   24px). Its tail ends 6px into the pet's box. */
+.cw-lesson {
+  position: absolute;
+  inset-inline-start: -20px;
+  bottom: calc(100% - 6px);
+  z-index: 1;
+  width: 214px;
+  animation: tibyan-fade-in 300ms ease-out;
+}
+
+.cw-lesson-body {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 8px 12px;
+  border-radius: 16px;
+  background: #fff;
+  box-shadow: 0 8px 24px rgb(8 5 26 / 0.35);
+  color: #1a1238;
+}
+
+.cw-lesson-title {
+  flex: 1;
+  min-width: 0;
+  font-size: 15px;
+  font-weight: 700;
+  line-height: 21px;
+}
+
+.cw-lesson-close {
+  position: relative;
+  display: grid;
+  flex-shrink: 0;
+  place-items: center;
+  width: 20px;
+  height: 22px;
+  border-radius: 6px;
+  color: #8b7cf6;
+}
+
+/* A 44px tap target around the small ✕. */
+.cw-lesson-close::after {
+  position: absolute;
+  inset: -11px -12px;
+  content: "";
+}
+
+.cw-lesson-close:focus-visible {
+  outline: 3px solid #5b2eff;
+  outline-offset: 2px;
+}
+
+.cw-lesson-message {
+  color: #594d80;
+  font-size: 13px;
+  font-weight: 500;
+  line-height: 20px;
+}
+
+.cw-lesson-topic {
+  padding: 4px 12px;
+  border-radius: 16px;
+  background: rgb(139 124 246 / 0.12);
+  font-size: 13px;
+  font-weight: 700;
+  line-height: 20px;
+  overflow-wrap: anywhere;
+}
+
+.cw-lesson .cw-lesson-join {
+  min-height: 44px;
+  margin-top: 4px;
+  padding-inline: 8px;
+  font-size: 15px;
+}
+
+.cw-lesson-failed {
+  color: #b3261e;
+  font-size: 13px;
+  font-weight: 500;
+  line-height: 20px;
+}
+
+.cw-lesson-tail {
+  display: block;
+  width: 20px;
+  height: 12px;
+  margin-top: -1px;
+  margin-inline-start: 46px;
+  background: #fff;
+  clip-path: polygon(0 0, 100% 0, 50% 100%);
+}
+
+@media (min-width: 768px) and (min-height: 501px) {
+  .cw-lesson {
+    inset-inline-start: 5px;
+    width: 380px;
+  }
+
+  .cw-lesson-body {
+    gap: 4px;
+    padding: 16px 20px;
+    border-radius: 24px;
+  }
+
+  .cw-lesson-title {
+    font-size: 20px;
+    line-height: 28px;
+  }
+
+  .cw-lesson-message,
+  .cw-lesson-failed {
+    font-size: 14px;
+    line-height: 22px;
+  }
+
+  .cw-lesson-topic {
+    font-size: 14px;
+  }
+
+  .cw-lesson .cw-lesson-join {
+    min-height: 48px;
+    font-size: 16px;
+  }
+}
+
+@media (min-width: 1280px) and (min-height: 501px) {
+  .cw-lesson {
+    width: 400px;
+  }
+
+  .cw-lesson-body {
+    gap: 6px;
+    padding: 20px 24px;
+  }
+
+  .cw-lesson-title {
+    font-size: 24px;
+    line-height: 32px;
+  }
+
+  .cw-lesson-message,
+  .cw-lesson-topic {
+    font-size: 16px;
+    line-height: 24px;
+  }
+
+  .cw-lesson .cw-lesson-join {
+    min-height: 56px;
+    margin-top: 10px;
+  }
+}
+
+/* In a planet's cockpit the pet sits at the console's end: the same bubble over it there. */
+.cw-lesson-cockpit {
+  --cw-lesson-end: 20px;
+
+  inset-inline: auto var(--cw-lesson-end);
+  bottom: calc(var(--mp-pet-bottom) + var(--mp-pet) - 6px);
+  z-index: 6;
+}
+
+.cw-lesson-cockpit .cw-lesson-tail {
+  margin-inline: auto calc(var(--mp-pet-end) + var(--mp-pet) / 2 - var(--cw-lesson-end) - 10px);
+}
+
+/* A child's page with no pet on it (a story, a placement test): the pet comes with its bubble, at
+   the Space home's place and size. */
+.cw-lesson-dock {
+  position: fixed;
+  inset-inline-start: 48px;
+  bottom: 7px;
+  z-index: 20;
+  width: 72px;
+  height: 72px;
+}
+
+@media (min-width: 768px) and (min-height: 501px) {
+  .cw-lesson-dock {
+    inset-inline-start: 40px;
+    bottom: 15px;
+    width: 101px;
+    height: 101px;
+  }
+}
+
+@media (min-width: 1280px) and (min-height: 501px) {
+  .cw-lesson-dock {
+    inset-inline-start: 64px;
+    bottom: 21px;
+    width: 122px;
+    height: 122px;
+  }
+}
