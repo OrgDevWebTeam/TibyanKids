@@ -1,8 +1,8 @@
-// One step of a child in the Arabic track (BE-07): a letter seen and heard, a word read aloud, or
-// a meaning chosen. The recording of a word is never stored: only the AI's decision is kept.
+// One step of a child in the Arabic track (BE-07): a letter seen and heard, a word read aloud, a
+// meaning chosen, or a letter picked by its sound (a question). The recording of a word is never stored: only the AI's decision is kept.
 import mongoose from "mongoose";
 import { AI_DECISIONS, AI_QUALITIES } from "@tibyan/contracts";
-import { ARABIC_STAGES } from "../arabic/arabicItems.js";
+import { ATTEMPT_STAGES } from "../arabic/arabicItems.js";
 import { AI_FAILURES } from "./QuranAttempt.js";
 import { assertChildInFamily } from "../utils/assertChildInFamily.js";
 
@@ -22,7 +22,7 @@ const arabicAttemptSchema = new mongoose.Schema(
       immutable: true,
     },
 
-    stage: { type: String, enum: ARABIC_STAGES, required: true, immutable: true },
+    stage: { type: String, enum: ATTEMPT_STAGES, required: true, immutable: true },
 
     // The item of packages/contracts/data/arabic_items.json
     itemCode: { type: String, required: true, immutable: true, maxlength: 50 },
@@ -30,12 +30,12 @@ const arabicAttemptSchema = new mongoose.Schema(
     // Made by the app for each step. The same id again is the same attempt (VAL-010)
     clientAttemptId: { type: String, required: true, immutable: true, trim: true, maxlength: 64 },
 
-    // Letters: always true (seen and heard). Meanings: the choice was right.
+    // Letters: always true (seen and heard). Meanings and questions: the choice was right.
     // Words: the AI accepted the reading.
     correct: { type: Boolean, required: true, immutable: true },
 
-    // Meanings only: the choice made
-    choice: { type: String, maxlength: 1, immutable: true },
+    // Meanings and questions only: the choice made (a letter's code for a question)
+    choice: { type: String, maxlength: 20, immutable: true },
 
     // Words only: the AI's result, without findings (a word check has none)
     result: {

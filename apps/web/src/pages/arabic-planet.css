@@ -471,3 +471,24 @@
     animation: none;
   }
 }
+
+/* Meeting a new letter: the letter, large, and its name under it. */
+.ap-meet {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+}
+
+.ap-meet-letter {
+  color: var(--ap-accent);
+  font-size: 6rem;
+  font-weight: 700;
+  line-height: 1.2;
+}
+
+.ap-meet-name {
+  color: #f3f0ff;
+  font-size: 1.25rem;
+  font-weight: 700;
+}

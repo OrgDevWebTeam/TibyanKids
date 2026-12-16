@@ -1,14 +1,25 @@
 // The Arabic track of a child (BE-07, FR-ARB-001 to FR-ARB-003): letters, words and meanings.
 // Every step is saved as an ArabicAttempt. Only the word stage calls the AI (POST /v1/arabic/word).
 import mongoose from "mongoose";
+import config from "../config/env.js";
 import AppError from "../utils/AppError.js";
 import ArabicAttempt from "../Models/ArabicAttempt.js";
 import ConsentRecord from "../Models/ConsentRecord.js";
 import { invalidInput } from "../middlewares/validate.js";
 import { findMyChild } from "../utils/findMyChild.js";
 import { rewardJustNow } from "../rewards/rewardService.js";
-import { ARABIC, ARABIC_STAGES, findItem, itemsForApp } from "../arabic/arabicItems.js";
+import {
+  ARABIC,
+  ARABIC_STAGES,
+  QUESTIONS,
+  findItem,
+  hearQuestion,
+  itemsForApp,
+  questionLetter,
+} from "../arabic/arabicItems.js";
 import { arabicItemsQuery } from "../validations/arabicValidation.js";
+import { PER_DAY, arabicLevelFor, itemsOfTheDay } from "../arabic/arabicDay.js";
+import { dayOf, startOfDay } from "../summaries/days.js";
 
 // The child-safe message for a word result (packages/contracts/schemas/arabic_word_messages_v1.json).
 // The app picks the male or female form from the child's gender.
@@ -201,4 +212,126 @@ export async function getArabicProgress(req, res) {
     };
   }
   res.status(200).json({ status: "success", sample: ARABIC.sample, progress });
+}
+
+// Ismail's recordings of each letter: its name ("baa") and its sound with fatha ("ba")
+const RECORDINGS = { name: "asmaa_al_huruf", sound: "aswat_al_huruf" };
+
+/** Where the app plays a letter's recording, or null while the API has none (LETTER_AUDIO_DIR). */
+const letterAudioUrl = (letter, kind) =>
+  config.letterAudioDir ? `/api/v1/arabic/letters/${letter.code}/${kind}` : null;
+
+/**
+ * One recording of a letter: its name or its sound. No sign-in, as for the Quran recitation: an
+ * <audio> element cannot send one, and the file holds no family data. Only the file names of the
+ * content file can be served, never a name from the request.
+ */
+export function playLetterAudio(req, res, next) {
+  const letter = findItem("letters", req.params.code);
+  const kind = String(req.params.kind);
+  if (!letter || !Object.hasOwn(RECORDINGS, kind)) throw new AppError(404, "Not found");
+  if (!config.letterAudioDir) throw new AppError(404, "The letter recordings are not available");
+
+  res.sendFile(
+    `${RECORDINGS[kind]}/${letter.audio}_${kind}.mp3`,
+    {
+      root: config.letterAudioDir,
+      dotfiles: "deny",
+      headers: {
+        "Content-Type": "audio/mpeg",
+        "Cache-Control": "public, max-age=86400",
+        // The web app is on another address in development
+        "Cross-Origin-Resource-Policy": "cross-origin",
+      },
+    },
+    (error) => {
+      if (!error) return;
+      if (error.code === "ENOENT" || error.status === 404) {
+        if (!res.headersSent) {
+          res.set("Cache-Control", "no-store");
+          res.status(404).json({ status: "fail", message: "The recording is missing" });
+        }
+        return;
+      }
+      next(error);
+    },
+  );
+}
+
+/**
+ * The letters of today's question choices: today's letters, and, on a day with fewer than three
+ * (the end of the alphabet), the letters just before them.
+ */
+function choicesFor(todayCodes) {
+  const codes = ARABIC.letters.map((letter) => letter.code);
+  const first = codes.indexOf(todayCodes[0]);
+  const before = codes.slice(Math.max(0, first - (PER_DAY.letters - todayCodes.length)), first);
+  return [...before, ...todayCodes].map((itemCode) => findItem("letters", itemCode));
+}
+
+/**
+ * The Arabic planet's day (arabicDay.js): the child's level and today's items, each with whether it
+ * is finished. A letter is finished once the child traced it; each one comes with its recordings
+ * and its question. Before placement the level is null and there are no items: the app sends the
+ * child to the placement test first.
+ */
+export async function getArabicToday(req, res) {
+  const child = await myActiveChild(req);
+  const level = arabicLevelFor(child.arabicLevel);
+  if (level !== "letters") {
+    // The words and sentences levels come in the next stages of this work
+    return res.status(200).json({ status: "success", level, items: [] });
+  }
+
+  const finished = await ArabicAttempt.find({ childId: child._id, stage: "letters", correct: true })
+    .select("itemCode createdAt")
+    .lean();
+  const todayStarts = startOfDay(dayOf(new Date(), config.familyTimeZone), config.familyTimeZone);
+  const before = new Set(finished.filter((a) => a.createdAt < todayStarts).map((a) => a.itemCode));
+  const done = new Set(finished.map((a) => a.itemCode));
+
+  const codes = itemsOfTheDay(
+    ARABIC.letters.map((letter) => letter.code),
+    before,
+    PER_DAY.letters,
+  );
+  const choices = codes.length > 0 ? choicesFor(codes) : [];
+  const girl = child.gender === "female";
+  const items = codes.map((itemCode) => {
+    const letter = findItem("letters", itemCode);
+    const soundUrl = letterAudioUrl(letter, "sound");
+    return {
+      code: letter.code,
+      letter: letter.letter,
+      name: letter.name,
+      ...(soundUrl ? { audioUrl: soundUrl, nameAudioUrl: letterAudioUrl(letter, "name") } : {}),
+      questions: [hearQuestion(letter, choices, { soundUrl, girl })],
+      finished: done.has(itemCode),
+    };
+  });
+  res.status(200).json({ status: "success", level, items });
+}
+
+/** "Which letter do you hear?" answered: right when the choice is the letter whose sound played. */
+export async function answerQuestion(req, res) {
+  const child = await myActiveChild(req);
+  const letter = questionLetter(req.params.code);
+  if (!letter) throw new AppError(404, "Item not found");
+  const itemCode = `Q-HEAR-${letter.code.slice(2)}`;
+  const choice = String(req.body.choice);
+  if (!findItem("letters", choice)) {
+    return invalidInput(res, [{ path: ["choice"], message: "Not one of the letters" }]);
+  }
+  const saved = await savedStep(child, req, QUESTIONS, itemCode);
+  if (saved) return res.status(200).json({ status: "success", attempt: show(saved) });
+
+  const attempt = await saveStep(child, {
+    stage: QUESTIONS,
+    itemCode,
+    clientAttemptId: String(req.body.clientAttemptId),
+    choice,
+    correct: choice === letter.code,
+  });
+  const reward = await rewardJustNow(child);
+  res.status(201).json({ status: "success", attempt: show(attempt), reward });
 }

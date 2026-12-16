@@ -16,3 +16,11 @@ export const arabicStepSchema = z.object({ clientAttemptId }).strict();
 export const arabicMeaningSchema = z
   .object({ clientAttemptId, choice: text("Choice").regex(/^[a-z]$/, "Choice is not valid") })
   .strict();
+
+// "Which letter do you hear?": the choice is a letter's code
+export const arabicQuestionSchema = z
+  .object({
+    clientAttemptId,
+    choice: text("Choice").regex(/^L-[A-Z]{1,10}$/, "Choice is not valid"),
+  })
+  .strict();

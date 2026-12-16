@@ -1,8 +1,10 @@
 import { type ApiResult, apiRequest } from "@/lib/api/client";
 
 // The Arabic track (BE-07): letters and the meanings of words. The content comes from the API, never
-// from this app. The right answer stays in the API, which marks each answer. The letters' questions
-// and every `audioUrl` are not in the API yet: the planet shows them once it sends them.
+// from this app. The right answer stays in the API, which marks each answer. The Arabic planet's day
+// (GET .../arabic/today) gives the child's level and today's letters, each with its question
+// ("Which letter do you hear?") and Ismail's recordings of its name and sound, once the API has them
+// (LETTER_AUDIO_DIR).
 
 /** A text in both interface languages. */
 export type Words = { ar: string; en: string };
@@ -21,9 +23,19 @@ export type ArabicLetter = {
   code: string;
   letter: string;
   name: Words;
+  /** The letter's sound ("ba"). */
   audioUrl?: string;
+  /** The letter's name ("baa"). */
+  nameAudioUrl?: string;
   questions?: LetterQuestion[];
+  /** Today's letters only: the child traced it. */
+  finished?: boolean;
 };
+
+/** The Arabic planet's level, from the child's Arabic level: null before the placement test. */
+export type ArabicLevel = "letters" | "words" | "sentences" | null;
+
+export type ArabicDay = { level: ArabicLevel; letters: ArabicLetter[] };
 
 /** "What does this word mean?": a vowelled word and its possible meanings. */
 export type MeaningItem = {
@@ -56,6 +68,20 @@ export const listLetters = (token: string, childId: string): Promise<ApiResult<A
 /** The word meanings, without their answers (GET /children/:id/arabic/items?stage=meanings). */
 export const listMeanings = (token: string, childId: string): Promise<ApiResult<MeaningItem[]>> =>
   listItems<MeaningItem>(token, childId, "meanings");
+
+/** The child's level and today's items (GET /children/:id/arabic/today). */
+export async function getArabicToday(
+  token: string,
+  childId: string,
+): Promise<ApiResult<ArabicDay>> {
+  const result = await apiRequest<{ level: ArabicLevel; items: ArabicLetter[] }>(
+    `${arabicPath(childId)}/today`,
+    { token },
+  );
+  if (!result.ok) return result;
+  const { level, items } = result.data;
+  return { ok: true, data: { level, letters: level === "letters" ? items : [] } };
+}
 
 /** What the child has done in each stage (GET /children/:id/arabic/progress). */
 export async function getArabicProgress(

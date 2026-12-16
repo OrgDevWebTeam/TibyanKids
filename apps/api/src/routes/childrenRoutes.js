@@ -90,8 +90,14 @@ import {
   readWord,
   answerMeaning,
   getArabicProgress,
+  getArabicToday,
+  answerQuestion,
 } from "../controllers/arabicController.js";
-import { arabicStepSchema, arabicMeaningSchema } from "../validations/arabicValidation.js";
+import {
+  arabicStepSchema,
+  arabicMeaningSchema,
+  arabicQuestionSchema,
+} from "../validations/arabicValidation.js";
 import {
   listChildTeachers,
   getChildTeacherProfile,
@@ -222,6 +228,8 @@ router.patch("/:id/group-sessions/:sessionId/leave", leaveGroupSession);
 router.post("/:id/group-sessions/:sessionId/room", childGroupRoom);
 // The Arabic track: letters, words read aloud (AI word check), meanings (BE-07)
 router.get("/:id/arabic/items", listArabicItems);
+// The Arabic planet's day: the child's level and today's items
+router.get("/:id/arabic/today", getArabicToday);
 router.get("/:id/arabic/progress", getArabicProgress);
 router.post("/:id/arabic/letters/:code/complete", validate(arabicStepSchema), completeLetter);
 router.post(
@@ -232,6 +240,7 @@ router.post(
   readWord,
 );
 router.post("/:id/arabic/meanings/:code/answer", validate(arabicMeaningSchema), answerMeaning);
+router.post("/:id/arabic/questions/:code/answer", validate(arabicQuestionSchema), answerQuestion);
 // The child's daily summaries (BE-11, FR-PAR-004)
 router.get("/:id/summaries", listChildSummaries);
 

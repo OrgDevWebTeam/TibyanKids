@@ -1,5 +1,5 @@
 {
-  "_about": "The Quran planet pet's spoken lines (stage 3). en for every child; ar_m and ar_f by the child's gender. The Arabic is fully vowelled for the voice model; the app shows it without the marks. notice-text is the licensor's AI notice, word for word (docs/SECURITY-GATES.md). Made into clips by services/ai/scripts/make_pet_voice.py, except \"welcome-name\": the voice service (services/voice) makes it for each child, with their name in place of {name}; the chosen takes go in apps/web/src/assets/quran-voice/ (not in git). Lines with \"spoken\": false are shown only: the pet is quiet while the recitation plays or the child records.",
+  "_about": "The pet's spoken lines: the Quran planet's (stage 3), and the Arabic planet's (keys starting with \"arabic-\"). en for every child; ar_m and ar_f by the child's gender. The Arabic is fully vowelled for the voice model; the app shows it without the marks. notice-text is the licensor's AI notice, word for word (docs/SECURITY-GATES.md). Made into clips by services/ai/scripts/make_pet_voice.py, except \"welcome-name\": the voice service (services/voice) makes it for each child, with their name in place of {name}; the chosen takes go in apps/web/src/assets/quran-voice/ (not in git). Lines with \"spoken\": false are shown only: the pet is quiet while the recitation plays or the child records.",
   "lines": [
     {
       "key": "welcome-name",
@@ -230,6 +230,54 @@
       "en": "I’m listening… recite at your own pace",
       "ar_m": "أَنَا أَسْتَمِعُ… اقْرَأْ عَلَى مَهْلِكَ",
       "ar_f": "أَنَا أَسْتَمِعُ… اقْرَئِي عَلَى مَهْلِكِ"
+    },
+    {
+      "key": "arabic-lets-start",
+      "en": "Let’s start learning on the Arabic planet!",
+      "ar_m": "هَيَّا نَبْدَأْ رِحْلَةَ التَّعَلُّمِ فِي كَوْكَبِ العَرَبِيَّةِ!",
+      "ar_f": "هَيَّا نَبْدَأْ رِحْلَةَ التَّعَلُّمِ فِي كَوْكَبِ العَرَبِيَّةِ!"
+    },
+    {
+      "key": "arabic-meet",
+      "en": "Here is a new letter. Listen to its name, then its sound.",
+      "ar_m": "هَذَا حَرْفٌ جَدِيدٌ. اسْتَمِعْ إِلَى اسْمِهِ، ثُمَّ إِلَى صَوْتِهِ.",
+      "ar_f": "هَذَا حَرْفٌ جَدِيدٌ. اسْتَمِعِي إِلَى اسْمِهِ، ثُمَّ إِلَى صَوْتِهِ."
+    },
+    {
+      "key": "arabic-hear",
+      "en": "Listen… which letter do you hear?",
+      "ar_m": "اسْتَمِعْ… أَيَّ حَرْفٍ تَسْمَعُ؟",
+      "ar_f": "اسْتَمِعِي… أَيَّ حَرْفٍ تَسْمَعِينَ؟"
+    },
+    {
+      "key": "arabic-trace",
+      "en": "Trace the letter with your finger. You can do it!",
+      "ar_m": "تَتَبَّعِ الحَرْفَ بِإِصْبَعِكَ. تَسْتَطِيعُ فِعْلَهَا!",
+      "ar_f": "تَتَبَّعِي الحَرْفَ بِإِصْبَعِكِ. تَسْتَطِيعِينَ فِعْلَهَا!"
+    },
+    {
+      "key": "arabic-meaning",
+      "en": "What does this word mean?",
+      "ar_m": "مَاذَا تَعْنِي هَذِهِ الكَلِمَةُ؟",
+      "ar_f": "مَاذَا تَعْنِي هَذِهِ الكَلِمَةُ؟"
+    },
+    {
+      "key": "arabic-well-done",
+      "en": "Well done!",
+      "ar_m": "أَحْسَنْتَ!",
+      "ar_f": "أَحْسَنْتِ!"
+    },
+    {
+      "key": "arabic-amazing",
+      "en": "Excellent! You’re amazing!",
+      "ar_m": "مُمْتَازٌ! أَنْتَ رَائِعٌ!",
+      "ar_f": "مُمْتَازٌ! أَنْتِ رَائِعَةٌ!"
+    },
+    {
+      "key": "arabic-try-again",
+      "en": "Try again!",
+      "ar_m": "جَرِّبْ مَرَّةً أُخْرَى!",
+      "ar_f": "جَرِّبِي مَرَّةً أُخْرَى!"
     }
   ]
 }

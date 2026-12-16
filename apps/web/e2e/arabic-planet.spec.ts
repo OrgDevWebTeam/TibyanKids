@@ -1,8 +1,8 @@
 import { test, expect, type Page } from "@playwright/test";
 
 // The Arabic planet (Figma "Child World · 6–8", section 7) with synthetic data: the API answers are
-// mocked. The letter's questions and sounds are not in the API yet, so one mock has them, as the
-// design draws them, and one has only what the API sends today. Other calls get a 404.
+// mocked. One mock gives the day's letter its questions, as the design draws them, and its
+// recordings; one has neither. Other calls get a 404.
 
 const LAYLA = "c00000000000000000000001";
 const both = (text: string) => ({ ar: text, en: text });
@@ -42,6 +42,7 @@ type Saved = { path: string; body: { clientAttemptId: string; choice?: string } 
 /** The family's API. "a" is always the right answer, and every new right step gives 5 XP. */
 async function mockFamily(page: Page, { questions = true, failOnce = "" } = {}) {
   const saved: Saved[] = [];
+  const played: string[] = [];
   let failing = failOnce;
   const child = {
     id: LAYLA,
@@ -52,7 +53,18 @@ async function mockFamily(page: Page, { questions = true, failOnce = "" } = {}) 
     status: "active",
     hasPin: true,
   };
-  const letter = { code: "L-BA", letter: "ب", name: { ar: "باء", en: "Ba" } };
+  const letter = {
+    code: "L-BA",
+    letter: "ب",
+    name: { ar: "باء", en: "Ba" },
+    finished: false,
+    ...(questions
+      ? {
+          nameAudioUrl: "/api/v1/arabic/letters/L-BA/name",
+          audioUrl: "/api/v1/arabic/letters/L-BA/sound",
+        }
+      : {}),
+  };
   const stage = { items: 1, done: 0, tries: 0 };
   const answers: Record<string, object> = {
     "/api/v1/auth/login": {
@@ -74,11 +86,22 @@ async function mockFamily(page: Page, { questions = true, failOnce = "" } = {}) 
     [`/api/v1/children/${LAYLA}/arabic/progress`]: {
       progress: { letters: stage, words: stage, meanings: stage },
     },
-    letters: { items: [questions ? { ...letter, questions: QUESTIONS } : letter] },
+    [`/api/v1/children/${LAYLA}/arabic/today`]: {
+      level: "letters",
+      items: [questions ? { ...letter, questions: QUESTIONS } : letter],
+    },
     meanings: { items: [MEANING] },
   };
   await page.route("**/api/v1/**", async (route) => {
     const url = new URL(route.request().url());
+    // Ismail's recordings of the letter, and the letter's question's sound
+    if (
+      url.pathname.startsWith("/api/v1/arabic/letters/") ||
+      url.pathname.startsWith("/api/v1/sounds/")
+    ) {
+      played.push(url.pathname);
+      return route.fulfill({ body: silentWav(1), headers: { "Content-Type": "audio/wav" } });
+    }
     const path = url.pathname.split("/arabic/")[1];
     if (path && route.request().method() === "POST") {
       if (path === failing) {
@@ -97,7 +120,28 @@ async function mockFamily(page: Page, { questions = true, failOnce = "" } = {}) 
     if (answer) return route.fulfill({ json: { status: "success", ...answer } });
     return route.fulfill({ status: 404, json: { message: "Not found" } });
   });
-  return saved;
+  return { saved, played };
+}
+
+/** A silent mono WAV of `seconds`, 8 kHz, 16-bit. */
+function silentWav(seconds: number): Buffer {
+  const rate = 8000;
+  const data = rate * seconds * 2;
+  const wav = Buffer.alloc(44 + data);
+  wav.write("RIFF", 0);
+  wav.writeUInt32LE(36 + data, 4);
+  wav.write("WAVE", 8);
+  wav.write("fmt ", 12);
+  wav.writeUInt32LE(16, 16);
+  wav.writeUInt16LE(1, 20);
+  wav.writeUInt16LE(1, 22);
+  wav.writeUInt32LE(rate, 24);
+  wav.writeUInt32LE(rate * 2, 28);
+  wav.writeUInt16LE(2, 32);
+  wav.writeUInt16LE(16, 34);
+  wav.write("data", 36);
+  wav.writeUInt32LE(data, 40);
+  return wav;
 }
 
 /** Layla's pet is the cat on this device; `greeted` says the planet greeted her today. */
@@ -158,8 +202,10 @@ async function traceLetter(page: Page) {
 }
 
 test.describe("Arabic planet", () => {
-  test("greets, then goes through the four steps to the celebration", async ({ page }) => {
-    const saved = await mockFamily(page);
+  test("greets, meets the day's letter, then goes through its steps to the celebration", async ({
+    page,
+  }) => {
+    const { saved, played } = await mockFamily(page);
     await prepareDevice(page, false);
     await openSpaceHome(page, "en");
     await openPlanet(page, "en");
@@ -168,10 +214,21 @@ test.describe("Arabic planet", () => {
     await expect(page.getByRole("heading", { level: 1, name: "Hi Layla!" })).toBeVisible();
     await expect(page.getByText("Let’s start learning on the Arabic planet!")).toBeVisible();
 
+    // The pet shows the new letter and plays its name, then its sound; nothing is saved.
+    await expect(page.getByRole("heading", { level: 1, name: /Here is a new letter/ })).toBeFocused(
+      {
+        timeout: 8000,
+      },
+    );
+    await expect(page.locator(".ap-meet-letter")).toHaveText("ب");
+    await expect(page.getByText("Ba", { exact: true })).toBeVisible();
+    await expect
+      .poll(() => played)
+      .toEqual(["/api/v1/arabic/letters/L-BA/name", "/api/v1/arabic/letters/L-BA/sound"]);
+    await page.getByRole("button", { name: "Next" }).click();
+
     // A wrong answer locks nothing: the pet encourages, and another tap answers.
-    await expect(page.getByRole("heading", { level: 1, name: /which letter/ })).toBeFocused({
-      timeout: 8000,
-    });
+    await expect(page.getByRole("heading", { level: 1, name: /which letter/ })).toBeFocused();
     await expect(page.locator(".ap-audio")).toBeVisible();
     await page.getByRole("radio", { name: "حرف التاء ت" }).click();
     await expect(page.getByText("Try again, Layla!")).toBeVisible();
@@ -219,13 +276,19 @@ test.describe("Arabic planet", () => {
   });
 
   test("shows what the API has today, and resumes where the child stopped", async ({ page }) => {
-    const saved = await mockFamily(page, { questions: false, failOnce: "letters/L-BA/complete" });
+    const { saved } = await mockFamily(page, {
+      questions: false,
+      failOnce: "letters/L-BA/complete",
+    });
     await prepareDevice(page, true);
     await openSpaceHome(page, "en");
     await openPlanet(page, "en");
 
-    // The tracing comes first, without a pointer too. A failed save is sent again as the same step.
-    await expect(page.locator(".mp-progress-step")).toHaveCount(2);
+    // Without questions the tracing follows the letter, without a pointer too. A failed save is
+    // sent again as the same step.
+    await expect(page.locator(".mp-progress-step")).toHaveCount(3);
+    await expect(page.locator(".ap-audio")).toHaveCount(0);
+    await page.getByRole("button", { name: "Next" }).click();
     await page.locator(".ap-trace-keys").focus();
     await page.keyboard.press("Enter");
     await page.getByRole("button", { name: "Try again" }).click();
@@ -238,9 +301,9 @@ test.describe("Arabic planet", () => {
     await leave.getByRole("button", { name: "Go home" }).click();
     await expect(page).toHaveURL(/\/en\/today$/);
     await openPlanet(page, "en");
-    await expect(page.getByText("You stopped at step 2. Shall we carry on?")).toBeVisible();
+    await expect(page.getByText("You stopped at step 3. Shall we carry on?")).toBeVisible();
     await page.getByRole("button", { name: "Start over" }).click();
-    await expect(page.locator(".ap-trace-panel")).toBeVisible();
+    await expect(page.locator(".ap-meet-letter")).toBeVisible();
   });
 
   test("speaks to a girl in Arabic, mirrored, and moves between answers with the arrows", async ({
@@ -252,6 +315,10 @@ test.describe("Arabic planet", () => {
     await openPlanet(page, "ar");
 
     await expect(page.getByText("كوكب العربية · حرف ب")).toBeVisible();
+    await expect(
+      page.getByRole("heading", { level: 1, name: "هذا حرف جديد. استمعي إلى اسمه، ثم إلى صوته." }),
+    ).toBeVisible();
+    await page.getByRole("button", { name: "التالي" }).click();
     const tiles = page.getByRole("radio");
     await tiles.first().focus();
     await page.keyboard.press("ArrowLeft");

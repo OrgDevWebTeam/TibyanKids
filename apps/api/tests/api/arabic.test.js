@@ -11,6 +11,7 @@ import {
   createChild,
 } from "../helpers/api.js";
 import ArabicAttempt from "../../src/Models/ArabicAttempt.js";
+import Child from "../../src/Models/Child.js";
 import { ARABIC } from "../../src/arabic/arabicItems.js";
 
 const result = (decision, extra = {}) => ({
@@ -195,7 +196,7 @@ describe("the Arabic track (BE-07)", () => {
 
     const { json } = await progress();
     assert.deepEqual(json.progress, {
-      letters: { items: 3, done: 1, tries: 2 },
+      letters: { items: ARABIC.letters.length, done: 1, tries: 2 },
       words: { items: 3, done: 1, tries: 2 },
       meanings: { items: 2, done: 1, tries: 2 },
     });
@@ -207,5 +208,159 @@ describe("the Arabic track (BE-07)", () => {
     const waiting = await createChild(parent.token);
     assert.equal((await readWord("W-BAYT", { c: waiting })).status, 403);
     assert.equal(calls.length, 0);
+  });
+
+  describe("the Arabic planet's day", () => {
+    const today = () => api(`${base()}/today`, { token: parent.token });
+    const placeAt = (arabicLevel) => Child.updateOne({ _id: child.id }, { arabicLevel });
+
+    it("has no level and nothing to learn before the placement test", async () => {
+      const { status, json } = await today();
+      assert.equal(status, 200);
+      assert.equal(json.level, null);
+      assert.deepEqual(json.items, []);
+    });
+
+    it("gives the first three letters to a beginner, without the file names", async () => {
+      await placeAt(1);
+      const { json } = await today();
+      assert.equal(json.level, "letters");
+      assert.deepEqual(
+        json.items.map((item) => [item.code, item.letter, item.name.en, item.finished]),
+        [
+          ["L-ALIF", "ا", "Alif", false],
+          ["L-BA", "ب", "Ba", false],
+          ["L-TA", "ت", "Ta", false],
+        ],
+      );
+      assert.equal(JSON.stringify(json).includes("01_alif"), false);
+    });
+
+    it("keeps today's letters for the day, and brings the next ones the next day", async () => {
+      await placeAt(0);
+      const yesterday = new Date(Date.now() - 36 * 60 * 60 * 1000);
+      // Alif was matched before today: it is learnt
+      await ArabicAttempt.collection.insertOne({
+        familyId: (await Child.findById(child.id)).familyId,
+        childId: (await Child.findById(child.id))._id,
+        stage: "letters",
+        itemCode: "L-ALIF",
+        clientAttemptId: "yesterday",
+        correct: true,
+        createdAt: yesterday,
+      });
+      // Ba is matched today: it stays in today's set, finished
+      await letter("L-BA");
+      const { json } = await today();
+      assert.deepEqual(
+        json.items.map((item) => [item.code, item.finished]),
+        [
+          ["L-BA", true],
+          ["L-TA", false],
+          ["L-THA", false],
+        ],
+      );
+    });
+
+    it("maps the placement level as the Quran planet does", async () => {
+      await placeAt(2);
+      assert.equal((await today()).json.level, "words");
+      await placeAt(4);
+      assert.equal((await today()).json.level, "sentences");
+    });
+
+    it("is not given to another family", async () => {
+      const res = await api(`${base()}/today`, { token: other.token });
+      assert.equal(res.status, 404);
+    });
+
+    it("asks which letter is heard, among today's letters, without the answer", async () => {
+      await placeAt(0);
+      const { json } = await today();
+      const [question] = json.items[1].questions;
+      assert.equal(question.code, "Q-HEAR-BA");
+      assert.equal(question.prompt.en, "Listen… which letter do you hear?");
+      assert.deepEqual(
+        question.choices.map((choice) => [choice.id, choice.ar]),
+        [
+          ["L-ALIF", "حرف الألف ا"],
+          ["L-BA", "حرف الباء ب"],
+          ["L-TA", "حرف التاء ت"],
+        ],
+      );
+      assert.equal(JSON.stringify(json).includes("answer"), false);
+      // Without LETTER_AUDIO_DIR the letters have no sound
+      assert.equal(question.audioUrl, undefined);
+      assert.equal(json.items[1].audioUrl, undefined);
+    });
+
+    it("speaks to a girl in her own words", async () => {
+      await placeAt(0);
+      await Child.updateOne({ _id: child.id }, { gender: "female" });
+      const { json } = await today();
+      assert.equal(json.items[0].questions[0].prompt.ar, "استمعي… أي حرف تسمعين؟");
+    });
+
+    it("fills the last day's choices with the letters before it", async () => {
+      await placeAt(0);
+      const { familyId, _id: childId } = await Child.findById(child.id);
+      const learnt = ARABIC.letters.slice(0, -1).map((item, index) => ({
+        familyId,
+        childId,
+        stage: "letters",
+        itemCode: item.code,
+        clientAttemptId: `old-${index}`,
+        correct: true,
+        createdAt: new Date(Date.now() - 48 * 60 * 60 * 1000),
+      }));
+      await ArabicAttempt.collection.insertMany(learnt);
+      const { json } = await today();
+      assert.deepEqual(
+        json.items.map((item) => item.code),
+        ["L-YA"],
+      );
+      assert.deepEqual(
+        json.items[0].questions[0].choices.map((choice) => choice.id),
+        ["L-HA", "L-WAW", "L-YA"],
+      );
+    });
+  });
+
+  describe("a letter's question: which letter do you hear?", () => {
+    const answer = (code, choice, clientAttemptId = randomUUID(), owner = parent) =>
+      api(`${base()}/questions/${code}/answer`, {
+        method: "POST",
+        token: owner.token,
+        body: { clientAttemptId, choice },
+      });
+
+    it("marks the letter whose sound played as right, and rewards it once", async () => {
+      const wrong = await answer("Q-HEAR-BA", "L-TA");
+      assert.equal(wrong.status, 201);
+      assert.equal(wrong.json.attempt.correct, false);
+      assert.equal(wrong.json.attempt.choice, "L-TA");
+      const right = await answer("Q-HEAR-BA", "L-BA");
+      assert.equal(right.json.attempt.correct, true);
+      assert.equal(right.json.reward.xp > 0, true);
+      assert.equal((await answer("Q-HEAR-BA", "L-BA")).json.reward.xp, 0);
+      assert.equal(await ArabicAttempt.countDocuments({ stage: "questions" }), 3);
+    });
+
+    it("is one step for one clientAttemptId", async () => {
+      assert.equal((await answer("Q-HEAR-BA", "L-BA", "same")).status, 201);
+      assert.equal((await answer("Q-HEAR-BA", "L-BA", "same")).status, 200);
+      assert.equal((await answer("Q-HEAR-TA", "L-TA", "same")).status, 409);
+    });
+
+    it("refuses an unknown question or a choice that is not a letter", async () => {
+      assert.equal((await answer("Q-HEAR-NOPE", "L-BA")).status, 404);
+      assert.equal((await answer("L-BA", "L-BA")).status, 404);
+      assert.equal((await answer("Q-HEAR-BA", "L-NOPE")).status, 400);
+      assert.equal((await answer("Q-HEAR-BA", "b")).status, 400);
+    });
+
+    it("is not given to another family", async () => {
+      assert.equal((await answer("Q-HEAR-BA", "L-BA", randomUUID(), other)).status, 404);
+    });
   });
 });

@@ -7,7 +7,7 @@ import {
   answerArabic,
   completeLetter,
   getArabicProgress,
-  listLetters,
+  getArabicToday,
   listMeanings,
 } from "@/features/arabic/arabic-api";
 import {
@@ -15,9 +15,12 @@ import {
   buildLesson,
   keepLesson,
   savedLesson,
+  stepLetter,
 } from "@/features/arabic/arabic-lesson";
-import { getChildDetails } from "@/features/children/children-api";
+import { type Gender, getChildDetails } from "@/features/children/children-api";
 import { type Pet, chosenPet } from "@/features/pet/pet-choice";
+import { voiceVersion } from "@/features/quran/pet-voice";
+import { getNameClip } from "@/features/quran/quran-api";
 import "@/features/story/child-world.css";
 import { RotatePrompt } from "@/features/story/rotate-prompt";
 import { SpaceBackground } from "@/features/story/space-background";
@@ -27,16 +30,20 @@ import { getSession } from "@/lib/session/session-store";
 import { PlanetLesson } from "./lesson/planet-lesson";
 
 // FE-07: the Arabic planet (Figma "Child World · 6–8", section "7· Arabic planet"), in the cockpit of
-// the Manners planet: a letter's questions, tracing the letter, then "Word meaning". The steps are
-// what the API has: the questions and every sound show once it sends them. A lesson under way is
-// kept on this device ("Welcome back").
+// the Manners planet. At the letters level (the child's Arabic level 0-1) the day's three new
+// letters: the pet shows each one and plays its name and sound, asks which letter a sound is, and
+// the child traces it; then "Word meaning". The pet speaks (pet-voice.ts, as on the Quran planet),
+// and each step's sound plays once it has. A lesson under way is kept on this device ("Welcome back").
 
 type ArabicData =
   | {
       childId: string;
       childName: string;
       girl: boolean;
+      gender?: Gender;
       pet: Pet;
+      /** The pet's welcome with the child's name, in the page's language; null without one. */
+      nameClip: Blob | null;
       lesson: ArabicLesson;
     }
   | { error: ApiError };
@@ -47,21 +54,27 @@ export async function loader({ params }: LoaderFunctionArgs): Promise<ArabicData
   const child = session.activeChild;
   if (!child) return redirect(`/${params.locale}/dashboard`);
 
-  const [letters, meanings, progress, details] = await Promise.all([
-    listLetters(session.token, child.id),
+  const [today, meanings, progress, details, nameClip] = await Promise.all([
+    getArabicToday(session.token, child.id),
     listMeanings(session.token, child.id),
     getArabicProgress(session.token, child.id),
     getChildDetails(session.token, child.id),
+    getNameClip(session.token, child.id, params.locale === "ar" ? "ar" : "en"),
   ]);
-  if (!letters.ok) return { error: letters.error };
+  if (!today.ok) return { error: today.error };
   if (!meanings.ok) return { error: meanings.error };
   if (!progress.ok) return { error: progress.error };
+  // Not placed yet: the placement test gives the level first.
+  if (today.data.level === null) return redirect(`/${params.locale}/placement`);
+  const gender = details.ok ? details.data.gender : undefined;
   return {
     childId: child.id,
     childName: child.displayName,
-    girl: details.ok && details.data.gender === "female",
+    girl: gender === "female",
+    ...(gender ? { gender } : {}),
     pet: chosenPet(child.id) ?? "cat",
-    lesson: buildLesson(letters.data, meanings.data, progress.data, savedLesson(child.id)),
+    nameClip,
+    lesson: buildLesson(today.data.letters, meanings.data, progress.data, savedLesson(child.id)),
   };
 }
 
@@ -105,8 +118,8 @@ export function Component() {
 
 type PlanetProps = Exclude<ArabicData, { error: ApiError }>;
 
-function ArabicPlanet({ lesson, ...child }: PlanetProps) {
-  const { dict } = useI18n();
+function ArabicPlanet({ lesson, gender, nameClip, ...child }: PlanetProps) {
+  const { dict, locale } = useI18n();
   const t = dict.arabicPlanet;
   const { childId, girl } = child;
   const meaning = lesson.steps.find((item) => item.kind === "meaning");
@@ -120,29 +133,50 @@ function ArabicPlanet({ lesson, ...child }: PlanetProps) {
       plate={(step) =>
         step.kind === "meaning"
           ? t.plateMeaning
-          : t.plateLetter.replace("{letter}", lesson.letter?.letter ?? "")
+          : t.plateLetter.replace("{letter}", stepLetter(step, lesson.letters)?.letter ?? "")
       }
       words={{
         letsStart: t.letsStart,
         leaveTitle: girl ? t.girl.leaveTitle : t.leaveTitle,
       }}
       send={(step, choice, token, attemptId) => {
-        if (step.kind === "trace")
-          return completeLetter(token, childId, step.letter.code, attemptId);
-        return step.kind === "question"
-          ? answerArabic(token, childId, "questions", step.question.code, choice ?? "", attemptId)
-          : answerArabic(token, childId, "meanings", step.item.code, choice ?? "", attemptId);
+        switch (step.kind) {
+          case "trace":
+            return completeLetter(token, childId, step.letter.code, attemptId);
+          case "question":
+            return answerArabic(
+              token,
+              childId,
+              "questions",
+              step.question.code,
+              choice ?? "",
+              attemptId,
+            );
+          case "meaning":
+            return answerArabic(
+              token,
+              childId,
+              "meanings",
+              step.item.code,
+              choice ?? "",
+              attemptId,
+            );
+          default:
+            // Meeting a letter saves nothing: the lesson only moves on.
+            return Promise.resolve({ ok: true, data: { correct: true, xp: 0 } });
+        }
       }}
       keep={(place) =>
         keepLesson(
           childId,
           place && {
-            ...(lesson.letter ? { letter: lesson.letter.code } : {}),
+            letters: lesson.letters.map((item) => item.code).join(","),
             ...(meaning ? { meaning: meaning.item.code } : {}),
             ...place,
           },
         )
       }
+      voice={{ version: voiceVersion(locale, gender), nameClip }}
     />
   );
 }

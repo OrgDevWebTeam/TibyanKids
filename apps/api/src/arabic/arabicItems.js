@@ -8,6 +8,10 @@ import path from "node:path";
 import { z } from "zod";
 
 export const ARABIC_STAGES = ["letters", "words", "meanings"];
+// A step can also answer a letter's question ("Which letter do you hear?"). The questions are not
+// in the content file: each letter has one, made from the letters of the child's day.
+export const QUESTIONS = "questions";
+export const ATTEMPT_STAGES = [...ARABIC_STAGES, QUESTIONS];
 
 const text = z.object({ ar: z.string().min(1), en: z.string().min(1) }).strict();
 const code = (prefix) => z.string().regex(new RegExp(`^${prefix}-[A-Z0-9-]{1,40}$`));
@@ -33,7 +37,15 @@ export const arabicFileSchema = z
     sample: z.boolean(),
     note: z.string().optional(),
     letters: z.array(
-      z.object({ code: code("L"), letter: z.string().min(1).max(2), name: text }).strict(),
+      z
+        .object({
+          code: code("L"),
+          letter: z.string().min(1).max(2),
+          name: text,
+          // The file name of Ismail's recordings, without "_name.mp3" or "_sound.mp3"
+          audio: z.string().regex(/^\d{2}_[a-z]{1,10}$/),
+        })
+        .strict(),
     ),
     words: z.array(
       z
@@ -108,4 +120,35 @@ export function itemsForApp(stage) {
     word: WORDS.get(wordCode).word,
     choices,
   }));
+}
+
+// "Which letter do you hear?": one question for each letter, Q-HEAR-<the letter's code>
+const HEAR = "Q-HEAR-";
+
+/** The letter a question asks for, or undefined. The code comes from the URL, so it is text. */
+export function questionLetter(questionCode) {
+  const text = String(questionCode);
+  return text.startsWith(HEAR) ? LETTERS.get(`L-${text.slice(HEAR.length)}`) : undefined;
+}
+
+const PROMPT = {
+  male: { ar: "استمع… أي حرف تسمع؟", en: "Listen… which letter do you hear?" },
+  female: { ar: "استمعي… أي حرف تسمعين؟", en: "Listen… which letter do you hear?" },
+};
+
+/**
+ * A letter's question: its sound plays, and the child picks it among `choices` (letters). Each
+ * choice's id is its letter's code, so the API can mark it; the app shows them in a new order.
+ */
+export function hearQuestion(letter, choices, { soundUrl, girl }) {
+  return {
+    code: `${HEAR}${letter.code.slice(2)}`,
+    prompt: girl ? PROMPT.female : PROMPT.male,
+    ...(soundUrl ? { audioUrl: soundUrl } : {}),
+    choices: choices.map((choice) => ({
+      id: choice.code,
+      ar: `حرف ال${choice.name.ar} ${choice.letter}`,
+      en: `${choice.name.en} ${choice.letter}`,
+    })),
+  };
 }

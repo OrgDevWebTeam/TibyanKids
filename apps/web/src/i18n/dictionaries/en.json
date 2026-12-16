@@ -410,6 +410,9 @@
     "leaveTitle": "Do you want to leave the Arabic planet?",
     "question": "Question",
     "trace": "Trace the letter {letter} with your finger",
+    "meet": "Here is a new letter. Listen to its name, then its sound.",
+    "meetPanel": "Meet the letter {letter}",
+    "next": "Next",
     "tracePanel": "The letter {letter}, to trace",
     "traced": "I traced it",
     "meaning": "What does this word mean?",
@@ -439,7 +442,8 @@
         "wellDone": "Well done, {name}!",
         "amazing": "Excellent! You’re amazing, {name}!",
         "tryAgain": "Try again, {name}!"
-      }
+      },
+      "meet": "Here is a new letter. Listen to its name, then its sound."
     }
   },
   "faithPlanet": {

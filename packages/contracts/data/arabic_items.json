@@ -1,25 +1,307 @@
 {
-  "version": "0.1",
+  "version": "0.2",
   "sample": true,
-  "note": "SAMPLE content to build and test the Arabic module (BE-07). The real letters, words and meaning questions come from the content and AI team.",
+  "note": "The 28 letters are in alphabet order, the order a child learns them; each one's audio is Ismail's recording (<audio>_name.mp3 and <audio>_sound.mp3, kept out of git). The words and the meaning questions are SAMPLE content until the content and AI team review them.",
   "letters": [
-    { "code": "L-ALIF", "letter": "ا", "name": { "ar": "ألف", "en": "Alif" } },
-    { "code": "L-BA", "letter": "ب", "name": { "ar": "باء", "en": "Ba" } },
-    { "code": "L-TA", "letter": "ت", "name": { "ar": "تاء", "en": "Ta" } }
+    {
+      "code": "L-ALIF",
+      "letter": "ا",
+      "name": {
+        "ar": "ألف",
+        "en": "Alif"
+      },
+      "audio": "01_alif"
+    },
+    {
+      "code": "L-BA",
+      "letter": "ب",
+      "name": {
+        "ar": "باء",
+        "en": "Ba"
+      },
+      "audio": "02_baa"
+    },
+    {
+      "code": "L-TA",
+      "letter": "ت",
+      "name": {
+        "ar": "تاء",
+        "en": "Ta"
+      },
+      "audio": "03_taa"
+    },
+    {
+      "code": "L-THA",
+      "letter": "ث",
+      "name": {
+        "ar": "ثاء",
+        "en": "Tha"
+      },
+      "audio": "04_thaa"
+    },
+    {
+      "code": "L-JEEM",
+      "letter": "ج",
+      "name": {
+        "ar": "جيم",
+        "en": "Jeem"
+      },
+      "audio": "05_jeem"
+    },
+    {
+      "code": "L-HHA",
+      "letter": "ح",
+      "name": {
+        "ar": "حاء",
+        "en": "Ḥa"
+      },
+      "audio": "06_hhaa"
+    },
+    {
+      "code": "L-KHA",
+      "letter": "خ",
+      "name": {
+        "ar": "خاء",
+        "en": "Kha"
+      },
+      "audio": "07_khaa"
+    },
+    {
+      "code": "L-DAL",
+      "letter": "د",
+      "name": {
+        "ar": "دال",
+        "en": "Dal"
+      },
+      "audio": "08_dal"
+    },
+    {
+      "code": "L-THAL",
+      "letter": "ذ",
+      "name": {
+        "ar": "ذال",
+        "en": "Dhal"
+      },
+      "audio": "09_thal"
+    },
+    {
+      "code": "L-RA",
+      "letter": "ر",
+      "name": {
+        "ar": "راء",
+        "en": "Ra"
+      },
+      "audio": "10_raa"
+    },
+    {
+      "code": "L-ZAY",
+      "letter": "ز",
+      "name": {
+        "ar": "زاي",
+        "en": "Zay"
+      },
+      "audio": "11_zay"
+    },
+    {
+      "code": "L-SEEN",
+      "letter": "س",
+      "name": {
+        "ar": "سين",
+        "en": "Seen"
+      },
+      "audio": "12_seen"
+    },
+    {
+      "code": "L-SHEEN",
+      "letter": "ش",
+      "name": {
+        "ar": "شين",
+        "en": "Sheen"
+      },
+      "audio": "13_sheen"
+    },
+    {
+      "code": "L-SAD",
+      "letter": "ص",
+      "name": {
+        "ar": "صاد",
+        "en": "Ṣad"
+      },
+      "audio": "14_sad"
+    },
+    {
+      "code": "L-DAD",
+      "letter": "ض",
+      "name": {
+        "ar": "ضاد",
+        "en": "Ḍad"
+      },
+      "audio": "15_dad"
+    },
+    {
+      "code": "L-TTA",
+      "letter": "ط",
+      "name": {
+        "ar": "طاء",
+        "en": "Ṭa"
+      },
+      "audio": "16_ttaa"
+    },
+    {
+      "code": "L-DHA",
+      "letter": "ظ",
+      "name": {
+        "ar": "ظاء",
+        "en": "Ẓa"
+      },
+      "audio": "17_dhaa"
+    },
+    {
+      "code": "L-AYN",
+      "letter": "ع",
+      "name": {
+        "ar": "عين",
+        "en": "Ayn"
+      },
+      "audio": "18_ayn"
+    },
+    {
+      "code": "L-GHAYN",
+      "letter": "غ",
+      "name": {
+        "ar": "غين",
+        "en": "Ghayn"
+      },
+      "audio": "19_ghayn"
+    },
+    {
+      "code": "L-FA",
+      "letter": "ف",
+      "name": {
+        "ar": "فاء",
+        "en": "Fa"
+      },
+      "audio": "20_faa"
+    },
+    {
+      "code": "L-QAF",
+      "letter": "ق",
+      "name": {
+        "ar": "قاف",
+        "en": "Qaf"
+      },
+      "audio": "21_qaf"
+    },
+    {
+      "code": "L-KAF",
+      "letter": "ك",
+      "name": {
+        "ar": "كاف",
+        "en": "Kaf"
+      },
+      "audio": "22_kaf"
+    },
+    {
+      "code": "L-LAM",
+      "letter": "ل",
+      "name": {
+        "ar": "لام",
+        "en": "Lam"
+      },
+      "audio": "23_lam"
+    },
+    {
+      "code": "L-MEEM",
+      "letter": "م",
+      "name": {
+        "ar": "ميم",
+        "en": "Meem"
+      },
+      "audio": "24_meem"
+    },
+    {
+      "code": "L-NOON",
+      "letter": "ن",
+      "name": {
+        "ar": "نون",
+        "en": "Noon"
+      },
+      "audio": "25_noon"
+    },
+    {
+      "code": "L-HA",
+      "letter": "ه",
+      "name": {
+        "ar": "هاء",
+        "en": "Ha"
+      },
+      "audio": "26_ha"
+    },
+    {
+      "code": "L-WAW",
+      "letter": "و",
+      "name": {
+        "ar": "واو",
+        "en": "Waw"
+      },
+      "audio": "27_waw"
+    },
+    {
+      "code": "L-YA",
+      "letter": "ي",
+      "name": {
+        "ar": "ياء",
+        "en": "Ya"
+      },
+      "audio": "28_yaa"
+    }
   ],
   "words": [
-    { "code": "W-BAYT", "word": "بَيْت", "meaning": { "ar": "مكان نسكن فيه", "en": "house" } },
-    { "code": "W-QALAM", "word": "قَلَم", "meaning": { "ar": "نكتب به", "en": "pen" } },
-    { "code": "W-SHAMS", "word": "شَمْس", "meaning": { "ar": "تضيء النهار", "en": "sun" } }
+    {
+      "code": "W-BAYT",
+      "word": "بَيْت",
+      "meaning": {
+        "ar": "مكان نسكن فيه",
+        "en": "house"
+      }
+    },
+    {
+      "code": "W-QALAM",
+      "word": "قَلَم",
+      "meaning": {
+        "ar": "نكتب به",
+        "en": "pen"
+      }
+    },
+    {
+      "code": "W-SHAMS",
+      "word": "شَمْس",
+      "meaning": {
+        "ar": "تضيء النهار",
+        "en": "sun"
+      }
+    }
   ],
   "meanings": [
     {
       "code": "M-BAYT",
       "wordCode": "W-BAYT",
       "choices": [
-        { "id": "a", "ar": "بيت", "en": "house" },
-        { "id": "b", "ar": "شمس", "en": "sun" },
-        { "id": "c", "ar": "قلم", "en": "pen" }
+        {
+          "id": "a",
+          "ar": "بيت",
+          "en": "house"
+        },
+        {
+          "id": "b",
+          "ar": "شمس",
+          "en": "sun"
+        },
+        {
+          "id": "c",
+          "ar": "قلم",
+          "en": "pen"
+        }
       ],
       "answer": "a"
     },
@@ -27,9 +309,21 @@
       "code": "M-QALAM",
       "wordCode": "W-QALAM",
       "choices": [
-        { "id": "a", "ar": "شمس", "en": "sun" },
-        { "id": "b", "ar": "قلم", "en": "pen" },
-        { "id": "c", "ar": "بيت", "en": "house" }
+        {
+          "id": "a",
+          "ar": "شمس",
+          "en": "sun"
+        },
+        {
+          "id": "b",
+          "ar": "قلم",
+          "en": "pen"
+        },
+        {
+          "id": "c",
+          "ar": "بيت",
+          "en": "house"
+        }
       ],
       "answer": "b"
     }

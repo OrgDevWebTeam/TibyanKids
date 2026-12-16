@@ -6,20 +6,27 @@ import {
   type MeaningItem,
 } from "./arabic-api";
 
-// One lesson of the Arabic planet (Figma "Child World · 6–8", section "7· Arabic planet"): a
-// letter's questions, its tracing, then a word's meaning. Its steps are what the API has, so a
-// letter without questions starts at its tracing. Pure parts, and the place this device keeps.
+// One lesson of the Arabic planet (Figma "Child World · 6–8", section "7· Arabic planet"). At the
+// letters level a day brings three new letters (GET .../arabic/today): for each one the pet shows
+// it and plays its name and its sound ("meet"), asks which letter a sound is (its questions), then
+// the child traces it; a word's meaning comes last. Letters traced earlier today are skipped. Pure
+// parts, and the place this device keeps.
 
 export type LessonStep =
+  | { kind: "meet"; letter: ArabicLetter }
   | { kind: "question"; question: LetterQuestion }
   | { kind: "trace"; letter: ArabicLetter }
   | { kind: "meaning"; item: MeaningItem };
 
-/** Where a child stopped: the lesson's items, the step (from 0) and the XP it gave so far. */
-export type SavedLesson = { letter?: string; meaning?: string; step: number; xp: number };
+/**
+ * Where a child stopped: the lesson's letters (their codes, joined by commas) and word, the step
+ * (from 0) and the XP it gave so far.
+ */
+export type SavedLesson = { letters?: string; meaning?: string; step: number; xp: number };
 
 export type ArabicLesson = {
-  letter?: ArabicLetter;
+  /** The letters the lesson teaches. */
+  letters: ArabicLetter[];
   steps: LessonStep[];
   /** The step to open on: 0 for a new lesson. */
   step: number;
@@ -31,42 +38,46 @@ function nextItem<T>(items: readonly T[], done: number): T | undefined {
   return items[items.length === 0 ? 0 : done % items.length];
 }
 
-/** The lesson to open: the one under way on this device, or the child's next letter and word. */
+const codesOf = (letters: readonly ArabicLetter[]) => letters.map((item) => item.code).join(",");
+
+/**
+ * The lesson to open: today's letters not traced yet, then the child's next word meaning. The lesson
+ * under way on this device goes on when it is still the same.
+ */
 export function buildLesson(
-  letters: readonly ArabicLetter[],
+  today: readonly ArabicLetter[],
   meanings: readonly MeaningItem[],
-  progress: Pick<ArabicProgress, "letters" | "meanings">,
+  progress: Pick<ArabicProgress, "meanings">,
   saved?: SavedLesson,
 ): ArabicLesson {
-  const savedLetter = letters.find((item) => item.code === saved?.letter);
+  const letters = today.filter((item) => !item.finished);
   const savedMeaning = meanings.find((item) => item.code === saved?.meaning);
-  // The content may have changed since: a lesson whose items are gone starts again.
+  // The day may have changed since, or a letter was traced elsewhere: the lesson starts again.
   const kept =
     saved !== undefined &&
-    saved.letter === savedLetter?.code &&
+    (saved.letters ?? "") === codesOf(letters) &&
     saved.meaning === savedMeaning?.code;
-  const letter = kept ? savedLetter : nextItem(letters, progress.letters.done);
   const meaning = kept ? savedMeaning : nextItem(meanings, progress.meanings.done);
 
   const steps: LessonStep[] = [
-    ...(letter
-      ? [
-          ...(letter.questions ?? []).map((question): LessonStep => ({
-            kind: "question",
-            question,
-          })),
-          { kind: "trace" as const, letter },
-        ]
-      : []),
+    ...letters.flatMap((letter): LessonStep[] => [
+      { kind: "meet", letter },
+      ...(letter.questions ?? []).map((question): LessonStep => ({ kind: "question", question })),
+      { kind: "trace", letter },
+    ]),
     ...(meaning ? [{ kind: "meaning" as const, item: meaning }] : []),
   ];
   const resumes = kept && saved.step < steps.length;
-  return {
-    ...(letter ? { letter } : {}),
-    steps,
-    step: resumes ? saved.step : 0,
-    xp: resumes ? saved.xp : 0,
-  };
+  return { letters, steps, step: resumes ? saved.step : 0, xp: resumes ? saved.xp : 0 };
+}
+
+/** The letter a step is about, if any. */
+export function stepLetter(step: LessonStep, letters: readonly ArabicLetter[]) {
+  if (step.kind === "meet" || step.kind === "trace") return step.letter;
+  if (step.kind === "question") {
+    return letters.find((item) => item.questions?.some((q) => q.code === step.question.code));
+  }
+  return undefined;
 }
 
 /** The choices in a new order, as the design asks on every load. */
@@ -85,9 +96,9 @@ export const ARABIC_STORAGE_NAME = "tibyan.arabic.v1";
 export function savedLesson(childId: string): SavedLesson | undefined {
   const kept = keptPlace(ARABIC_STORAGE_NAME, childId);
   if (!kept) return undefined;
-  const { letter, meaning, step, xp } = kept;
+  const { letters, meaning, step, xp } = kept;
   return {
-    ...(typeof letter === "string" ? { letter } : {}),
+    ...(typeof letters === "string" ? { letters } : {}),
     ...(typeof meaning === "string" ? { meaning } : {}),
     step,
     xp,

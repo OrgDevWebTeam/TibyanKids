@@ -3,6 +3,8 @@ import { type ReactNode, useEffect, useId, useRef, useState } from "react";
 import { type StepResult } from "@/features/arabic/arabic-api";
 import { type LessonStep } from "@/features/arabic/arabic-lesson";
 import { TraceLetter } from "@/features/arabic/trace-letter";
+import { mutedChoice } from "@/features/auth/saved-accounts";
+import { type VoiceVersion, usePetVoice } from "@/features/quran/pet-voice";
 import { PET_SHIP_ART, type Pet } from "@/features/pet/pet-choice";
 import { localDay, takeDailyGreeting } from "@/features/story/manners-planet-state";
 import { SpaceBackground } from "@/features/story/space-background";
@@ -51,6 +53,19 @@ type PlanetLessonProps = {
   ) => Promise<ApiResult<StepResult>>;
   /** Keeps the place on this device, or forgets it (undefined) once the lesson is finished. */
   keep: (place: { step: number; xp: number } | undefined) => void;
+  /**
+   * The pet speaks (the Arabic planet): its lines in this version, and the welcome with the child's
+   * name when the API made it. Without it the pet is quiet, as on the Faith planet.
+   */
+  voice?: { version: VoiceVersion; nameClip: Blob | null };
+};
+
+/** What the pet says when a step opens; the step's sound plays after it. */
+const STEP_LINES: Record<LessonStep["kind"], string> = {
+  meet: "arabic-meet",
+  question: "arabic-hear",
+  trace: "arabic-trace",
+  meaning: "arabic-meaning",
 };
 
 /**
@@ -70,6 +85,7 @@ export function PlanetLesson({
   words: planetWords,
   send,
   keep,
+  voice,
 }: PlanetLessonProps) {
   const { dict, locale } = useI18n();
   // The words every planet's lesson says.
@@ -98,6 +114,13 @@ export function PlanetLesson({
   const greetingId = useId();
   const questionId = useId();
   const reminder = useChildLesson();
+  const { say } = usePetVoice(
+    voice?.version ?? "en",
+    !voice || mutedChoice(),
+    voice?.nameClip ? { "welcome-name": voice.nameClip } : {},
+  );
+  /** The pet has said the step's lines: its sound may play. */
+  const [ready, setReady] = useState(false);
 
   useEffect(() => {
     alive.current = true;
@@ -115,6 +138,23 @@ export function PlanetLesson({
       clearTimeout(open);
     };
   }, [opening]);
+
+  // The greeting, said once.
+  useEffect(() => {
+    if (opening === "greeting") {
+      say([...(voice?.nameClip ? ["welcome-name"] : []), "arabic-lets-start"]);
+    }
+    // Only when the page opens.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  // A step opens: the pet says what to do, then the step's sound plays.
+  const kind = lesson.steps[index]?.kind;
+  useEffect(() => {
+    if (opening !== "steps" || !kind) return;
+    setReady(false);
+    say([STEP_LINES[kind]], () => setReady(true));
+  }, [opening, index, kind, say]);
 
   // A new step, and leaving the greeting or "Welcome back", move the focus to the step's heading.
   useEffect(() => {
@@ -172,17 +212,23 @@ export function PlanetLesson({
       return;
     }
     setAnswer({ id, mark: result.correct ? "correct" : "wrong" });
+    say([result.correct ? praiseLine : "arabic-try-again"]);
     if (result.correct) await praiseThenNext(result.xp);
   };
 
   const finishTrace = async () => {
     setTraced(true);
     const result = await save();
-    if (result) await praiseThenNext(result.xp);
+    if (!result) return;
+    say([praiseLine]);
+    await praiseThenNext(result.xp);
   };
 
-  // "Well done" and "You're amazing" take turns, as the two questions' frames do.
-  const praise = index % 2 === 0 ? words.say.wellDone : words.say.amazing;
+  // "Well done" and "You're amazing" take turns, as the two questions' frames do. Meeting a letter
+  // asks nothing, so it is not counted.
+  const asked = lesson.steps.slice(0, index).filter((item) => item.kind !== "meet").length;
+  const praise = asked % 2 === 0 ? words.say.wellDone : words.say.amazing;
+  const praiseLine = asked % 2 === 0 ? "arabic-well-done" : "arabic-amazing";
   let says: string | undefined;
   if (opening === "steps") {
     if (step.kind === "trace") says = traced && !failed ? praise : words.say.canDoIt;
@@ -225,9 +271,31 @@ export function PlanetLesson({
         {opening === "steps" && (
           // Each step starts anew: its sound plays and its answers are shuffled.
           <div key={index} className="mp-step">
-            {step.kind === "trace" ? (
+            {step.kind === "meet" ? (
+              <div className="ap-lesson is-meet">
+                <StepHeading
+                  audioUrl={[step.letter.nameAudioUrl, step.letter.audioUrl].filter(
+                    (url): url is string => Boolean(url),
+                  )}
+                  start={ready}
+                >
+                  <h1 ref={heading} tabIndex={-1} className="ap-prompt">
+                    {words.meet}
+                  </h1>
+                </StepHeading>
+                <p className="ap-meet">
+                  <span lang="ar" dir="rtl" className="ap-meet-letter">
+                    {step.letter.letter}
+                  </span>
+                  <span className="ap-meet-name">{step.letter.name[locale]}</span>
+                </p>
+                <Button variant="fun" className="self-center" onClick={() => goTo(index + 1, xp)}>
+                  {t.next}
+                </Button>
+              </div>
+            ) : step.kind === "trace" ? (
               <div className="ap-lesson is-trace">
-                <StepHeading audioUrl={step.letter.audioUrl}>
+                <StepHeading audioUrl={step.letter.audioUrl} start={ready}>
                   <h1 ref={heading} tabIndex={-1} className="ap-prompt">
                     {words.trace.replace("{letter}", step.letter.letter)}
                   </h1>
@@ -251,6 +319,7 @@ export function PlanetLesson({
               <div className="ap-lesson">
                 <StepHeading
                   audioUrl={step.kind === "question" ? step.question.audioUrl : step.item.audioUrl}
+                  start={ready}
                 >
                   <h1 ref={heading} tabIndex={-1} id={questionId} className="ap-prompt">
                     {step.kind === "question" ? (
@@ -339,16 +408,26 @@ export function PlanetLesson({
 }
 
 function stepName(step: LessonStep, t: ReturnType<typeof useI18n>["dict"]["arabicPlanet"]) {
+  if (step.kind === "meet") return t.meetPanel.replace("{letter}", step.letter.letter);
   if (step.kind === "question") return t.question;
   if (step.kind === "trace") return t.tracePanel.replace("{letter}", step.letter.letter);
   return t.meaning;
 }
 
+type StepHeadingProps = {
+  /** The step's sound, or sounds said one after the other; none for a step without. */
+  audioUrl?: string | string[];
+  /** The pet has spoken: the sound plays by itself. */
+  start: boolean;
+  children: ReactNode;
+};
+
 /** The step's yellow sound button, when it has a sound, and its words. */
-function StepHeading({ audioUrl, children }: { audioUrl?: string; children: ReactNode }) {
+function StepHeading({ audioUrl, start, children }: StepHeadingProps) {
+  const has = Array.isArray(audioUrl) ? audioUrl.length > 0 : Boolean(audioUrl);
   return (
     <div className="ap-heading">
-      {audioUrl && <AudioButton src={audioUrl} />}
+      {has && audioUrl && <AudioButton src={audioUrl} start={start} />}
       {children}
     </div>
   );
