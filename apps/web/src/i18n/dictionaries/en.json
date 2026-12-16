@@ -288,6 +288,9 @@
     },
     "start": "Start",
     "soon": "Soon",
+    "done": "Done",
+    "isDone": "{title}, done",
+    "feedsPet": "Every task you finish feeds your pet a meal!",
     "noConsentTitle": "Your world opens soon",
     "noConsentBody": "Ask your parent to give their consent on their dashboard first."
   },
@@ -431,6 +434,9 @@
       "many": "{count} days",
       "other": "{count} days"
     },
+    "meals": "Pets Meals",
+    "greatJob": "Great job!",
+    "oneMeal": "Yum! +1 meal",
     "xp": "{n} XP",
     "continue": "Continue",
     "planetTitle": "{name} planet",

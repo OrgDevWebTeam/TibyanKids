@@ -19,7 +19,7 @@ import {
   homePlanet,
   setHomePlanet,
 } from "./home-world";
-import { HomeBottom, HomeSky, MissionsPopup } from "./home-parts";
+import { HomeBottom, HomeSky, MissionsPopup, type TodaysCount } from "./home-parts";
 import {
   FRAME_HEIGHT,
   MAPS,
@@ -88,14 +88,12 @@ function useJourneyMap() {
   return fitMap(MAPS[size], Number(fit));
 }
 
-type SpaceHomeProps = {
+type SpaceHomeProps = TodaysCount & {
   childId: string;
   childName: string;
   pet?: Pet;
   /** Days in a row; missing when the API did not say. */
   streak?: number;
-  /** How many missions today has (the missions button's count). */
-  count: number;
   /** Today's missions, the body of the missions pop-up (its heading comes from here). */
   missions: ReactNode;
   /** What the pet says in place of its greeting: the lesson about to start. */
@@ -115,6 +113,8 @@ export function SpaceHome({
   pet,
   streak,
   count,
+  done,
+  flow,
   missions,
   reminder,
   openPlanet,
@@ -220,6 +220,20 @@ export function SpaceHome({
 
   // The planets are drawn at the "Revised home" desktop size (a 156px box) and scaled to the map.
   const planetScale = String(0.8 * map.k);
+
+  const bar = (
+    <HomeBottom
+      childId={childId}
+      childName={childName}
+      pet={pet}
+      streak={streak}
+      count={count}
+      done={done}
+      flow={flow}
+      reminder={reminder}
+      onMissions={() => popup.current?.showModal()}
+    />
+  );
 
   return (
     <main className="absolute inset-0">
@@ -354,17 +368,9 @@ export function SpaceHome({
         </div>
       </div>
 
-      <HomeBottom
-        childId={childId}
-        childName={childName}
-        pet={pet}
-        streak={streak}
-        count={count}
-        reminder={reminder}
-        onMissions={() => popup.current?.showModal()}
-      />
+      {bar}
 
-      <MissionsPopup ref={popup} count={count}>
+      <MissionsPopup ref={popup} count={count} flow={flow} bar={bar}>
         {missions}
       </MissionsPopup>
     </main>

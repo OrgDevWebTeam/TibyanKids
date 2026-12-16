@@ -14,7 +14,7 @@ import { PlanetArt } from "@/features/placement/planet-art";
 import "@/features/placement/welcome.css";
 import { useI18n } from "@/i18n/locale-data";
 import { flightPath } from "./flight";
-import { HomeBottom, HomeSky, MissionsPopup } from "./home-parts";
+import { HomeBottom, HomeSky, MissionsPopup, type TodaysCount } from "./home-parts";
 import {
   HOME_PLANETS,
   type HomePlanet,
@@ -63,14 +63,12 @@ export type PlanetStop = {
   start?: () => void;
 };
 
-type OrbitHomeProps = {
+type OrbitHomeProps = TodaysCount & {
   childId: string;
   childName: string;
   pet?: Pet;
   /** Days in a row; missing when the API did not say. */
   streak?: number;
-  /** How many missions today has (the missions button's count). */
-  count: number;
   /** Today's missions, the body of the missions pop-up (its heading comes from here). */
   missions: ReactNode;
   /** What the pet says in place of its greeting: the lesson about to start. */
@@ -86,6 +84,8 @@ export function OrbitHome({
   pet,
   streak,
   count,
+  done,
+  flow,
   missions,
   reminder,
   stopFor,
@@ -179,6 +179,20 @@ export function OrbitHome({
 
   const paused = Boolean(selected || flight);
   const flyingSize = { width: 39.38, height: 76.8 };
+
+  const bar = (
+    <HomeBottom
+      childId={childId}
+      childName={childName}
+      pet={pet}
+      streak={streak}
+      count={count}
+      done={done}
+      flow={flow}
+      reminder={reminder}
+      onMissions={() => popup.current?.showModal()}
+    />
+  );
 
   return (
     <main className="absolute inset-0">
@@ -289,17 +303,9 @@ export function OrbitHome({
         )}
       </div>
 
-      <HomeBottom
-        childId={childId}
-        childName={childName}
-        pet={pet}
-        streak={streak}
-        count={count}
-        reminder={reminder}
-        onMissions={() => popup.current?.showModal()}
-      />
+      {bar}
 
-      <MissionsPopup ref={popup} count={count}>
+      <MissionsPopup ref={popup} count={count} flow={flow} bar={bar}>
         {missions}
       </MissionsPopup>
     </main>

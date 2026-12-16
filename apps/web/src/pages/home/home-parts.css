@@ -137,8 +137,66 @@
   }
 }
 
+/* "Pet dock": the pet, then its meals 10.8px after it. */
+.cw-home-dock {
+  display: flex;
+  align-items: center;
+  gap: calc(10.8 * var(--u));
+}
+
+/* "Pet meals": 176.88px wide, its words 18.9/27 bold over a bar 10.8px high for each meal. */
+.cw-home-meals {
+  display: flex;
+  flex-direction: column;
+  gap: calc(5.4 * var(--u));
+  width: calc(176.88 * var(--u));
+  padding: calc(10.8 * var(--u)) calc(16.2 * var(--u));
+  border: calc(1.35 * var(--u)) solid rgb(255 255 255 / 0.16);
+  border-radius: calc(21.6 * var(--u));
+  background: rgb(255 255 255 / 0.03);
+  backdrop-filter: blur(12px);
+  color: #f3f0ff;
+  transition: border-color 400ms ease-out;
+}
+
+.cw-home-meals[data-fed] {
+  border-color: #3ddc97;
+  border-width: calc(2.7 * var(--u));
+}
+
+.cw-home-meals-words {
+  display: flex;
+  justify-content: space-between;
+  font-size: calc(18.9 * var(--u));
+  font-weight: 700;
+  line-height: calc(27 * var(--u));
+  white-space: nowrap;
+}
+
+.cw-home-meals[data-fed] .cw-home-meals-count {
+  color: #3ddc97;
+}
+
+.cw-home-meals-meter {
+  display: flex;
+  gap: calc(6.75 * var(--u));
+}
+
+.cw-home-meals-meter > span {
+  flex: 1;
+  height: calc(10.8 * var(--u));
+  border-radius: calc(5.4 * var(--u));
+  background: rgb(255 255 255 / 0.16);
+  transition: background-color 400ms ease-out;
+}
+
+.cw-home-meals-meter > [data-eaten] {
+  background: #3ddc97;
+}
+
 .cw-home-pet {
   position: relative;
+  flex: none;
   width: calc(121.79 * var(--u));
   height: calc(121.79 * var(--u));
 }
@@ -159,6 +217,11 @@
   flex-direction: column;
   align-items: flex-start;
   animation: tibyan-fade-in 300ms ease-out;
+}
+
+/* "Great job!" comes in 280ms, "Yum! +1 meal" in 400ms with the pop-up's leaving. */
+.cw-home-bubble[data-cheer] {
+  animation-duration: 280ms;
 }
 
 .cw-home-bubble-body {
@@ -184,8 +247,23 @@
 
 /* "Today's missions" (section "6 · Mission flow", "Mission pop-up · centred modal"): it fades and
    scales in, 0.96 → 1 in 240ms ease-out; it only fades with reduced motion. */
-.cw-home-popup[open] {
+.cw-home-popup[open] .cw-home-popup-panel {
   animation: cw-popup-in 240ms ease-out;
+}
+
+/* While the pop-up shows the bar over its scrim, the page's own bar under it is hidden. */
+main:has(> .cw-home-popup[open][data-cheer="great"]) > .cw-home-bottom {
+  visibility: hidden;
+}
+
+/* Step 4: the pop-up and its scrim fade out in 400ms ease-out. */
+.cw-home-popup[data-cheer="meal"],
+.cw-home-popup[data-cheer="meal"]::backdrop {
+  opacity: 0;
+  transition:
+    opacity 400ms ease-out,
+    overlay 400ms allow-discrete,
+    display 400ms allow-discrete;
 }
 
 @keyframes cw-popup-in {
@@ -196,7 +274,7 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .cw-home-popup[open] {
+  .cw-home-popup[open] .cw-home-popup-panel {
     animation: tibyan-fade-in 240ms ease-out;
   }
 }

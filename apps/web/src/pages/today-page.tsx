@@ -1,17 +1,36 @@
 import { buttonClasses } from "@tibyan/ui";
-import { type CSSProperties } from "react";
+import { type CSSProperties, type ReactNode } from "react";
 import { redirect, useLoaderData, useNavigate, type LoaderFunctionArgs } from "react-router";
 import { LoadFailed } from "@/components/load-failed";
 import { PageTitle } from "@/components/page-title";
 import { ChildLessonBubble } from "./child-lesson-bubble";
 import { ChildWorldBar } from "./child-world-bar";
 import { useChildLesson } from "./use-child-lesson";
-import { BookOpenIcon, PlayIcon, SparklesIcon } from "@/features/dashboard/dashboard-icons";
+import {
+  BookOpenIcon,
+  CheckIcon,
+  PlayIcon,
+  SparklesIcon,
+} from "@/features/dashboard/dashboard-icons";
 import { type ChildSummary, loadChildSummary } from "./child-summary";
-import { type HomePlanet, PLANET_COLOR, missionPlanet, planetMissions } from "./home/home-world";
+import {
+  type HomePlanet,
+  PLANET_COLOR,
+  domainPlanet,
+  missionPlanet,
+  planetMissions,
+} from "./home/home-world";
 import { OrbitHome, type PlanetStop } from "./home/orbit-home";
 import { SpaceHome } from "./home/space-home";
-import { type Pet, chosenPet } from "@/features/pet/pet-choice";
+import { todaysMissions } from "@/features/missions/mission-day";
+import {
+  type MissionFlow,
+  countDone,
+  isDoneForChild,
+  useMissionFlow,
+} from "@/features/missions/mission-flow";
+import { type FamilyMission, type Meals, listMissions } from "@/features/missions/missions-api";
+import { PET_SHIP_ART, type Pet, chosenPet } from "@/features/pet/pet-choice";
 import { listPlacements } from "@/features/placement/placement-api";
 import { tracksToPlace } from "@/features/placement/placement-needed";
 import { PROTOTYPE_SURAHS, listAyat } from "@/features/quran/quran-api";
@@ -32,9 +51,10 @@ import { getSession } from "@/lib/session/session-store";
 // 9-11" (the planets on one orbit) for ages 9–11, else "9· Space home 6–8 · Journey map" (section 14,
 // ages 12–14, is not built yet), both in pages/home, and section "6 · Mission flow",
 // the missions pop-up opened from its missions button. Each item the planner chose for today is one
-// mission: an ayah to recite (continue or review) or a lesson. A story opens the lesson journey and
+// mission: an ayah to recite (continue or review) or a lesson. After them come the real-life
+// missions given today, which the child marks Done. A story opens the lesson journey and
 // an ayah the Quran session (FE-01); the other lessons have no screen yet (no design), so their
-// missions say "Soon". The pet meals come with their API. A new child first
+// missions say "Soon". The pet's meals and "1 / 2" show once the API has them. A new child first
 // takes the placement tests (section 2, "Welcome + placement assessment"), then chooses a pet
 // (section 4), then sees the planets. The plan needs the parent's consent (403). Tapping the planet the
 // rocket is parked by opens it, as its mission would (the design has no frame for this tap).
@@ -42,6 +62,9 @@ import { getSession } from "@/lib/session/session-store";
 type TodayData =
   | {
       rows: PlanRow[];
+      /** The real-life missions given today; none when the API did not answer. */
+      family: FamilyMission[];
+      meals?: Meals;
       date: string;
       childId: string;
       childName: string;
@@ -62,10 +85,11 @@ export async function loader({ params }: LoaderFunctionArgs): Promise<TodayData 
   if (placements.ok && tracksToPlace(child.id, placements.data).length > 0) {
     return redirect(`/${params.locale}/placement`);
   }
-  const [plan, ayat, summary] = await Promise.all([
+  const [plan, ayat, summary, family] = await Promise.all([
     getToday(session.token, child.id),
     listAyat(session.token),
     loadChildSummary(session.token, child.id),
+    listMissions(session.token, child.id),
   ]);
   if (!plan.ok) return { error: plan.error };
   // The space buddy, once on this device (section 4 · Pet).
@@ -73,6 +97,8 @@ export async function loader({ params }: LoaderFunctionArgs): Promise<TodayData 
   if (!pet) return redirect(`/${params.locale}/pet`);
   return {
     rows: planRows(plan.data, ayat.ok ? ayat.data : []),
+    family: family.ok ? todaysMissions(family.data.missions, new Date()) : [],
+    ...(family.ok && family.data.meals ? { meals: family.data.meals } : {}),
     date: plan.data.date,
     childId: child.id,
     childName: child.displayName,
@@ -86,8 +112,7 @@ const SHEET =
 
 export function Component() {
   const data = useLoaderData<TodayData>();
-  const { dict, locale } = useI18n();
-  const navigate = useNavigate();
+  const { dict } = useI18n();
   const reminder = useChildLesson();
   const t = dict.today;
 
@@ -113,23 +138,60 @@ export function Component() {
     );
   }
 
+  // Another child, or another day, starts with its own missions.
+  return <Day key={`${data.childId}:${data.date}`} data={data} reminder={reminder} />;
+}
+
+type DayProps = {
+  data: Exclude<TodayData, { error: ApiError }>;
+  reminder: ReturnType<typeof useChildLesson>;
+};
+
+function Day({ data, reminder }: DayProps) {
+  const { dict, locale } = useI18n();
+  const navigate = useNavigate();
+  const t = dict.today;
+  const flow = useMissionFlow(data.childId, data.family, data.meals);
+  const count = data.rows.length + flow.missions.length;
+
   const go = (path: string) => void navigate(path);
   const home = {
     childId: data.childId,
     childName: data.childName,
     pet: data.pet,
     streak: data.summary.rewards?.streak,
-    count: data.rows.length,
+    count,
+    done: countDone([
+      ...data.rows.map((row) => row.done),
+      ...flow.missions.map((mission) =>
+        mission.childDoneAt === undefined && mission.status !== "completed"
+          ? undefined
+          : isDoneForChild(mission),
+      ),
+    ]),
+    flow,
     reminder: reminder?.speaking && <ChildLessonBubble reminder={reminder} />,
     missions:
-      data.rows.length === 0 ? (
+      count === 0 ? (
         <p className="leading-6 font-medium text-[#a99bdb]">{t.emptyBody}</p>
       ) : (
-        <ul className="flex flex-col gap-3 tablet:gap-4">
-          {data.rows.map((row) => (
-            <MissionRow key={row.key} row={row} />
-          ))}
-        </ul>
+        <>
+          <ul className="flex flex-col gap-3 tablet:gap-4">
+            {data.rows.map((row) => (
+              <MissionRow key={row.key} row={row} />
+            ))}
+            {flow.missions.map((mission) => (
+              <FamilyMissionRow key={mission.id} mission={mission} flow={flow} />
+            ))}
+          </ul>
+          {flow.meals && data.pet && (
+            // "Pet feeding note".
+            <p className="flex items-center gap-2 rounded-2xl bg-[#7c5cff] px-3 py-2 text-[13px] leading-[18px] font-medium rtl:leading-5 tablet:gap-2.5 tablet:rounded-[18px] tablet:px-3.5 tablet:py-2.5 tablet:text-base tablet:leading-6 tablet:rtl:leading-7">
+              <img src={PET_SHIP_ART[data.pet].quiet} alt="" className="size-8 tablet:size-10" />
+              {t.feedsPet}
+            </p>
+          )}
+        </>
       ),
   };
 
@@ -231,11 +293,84 @@ function planetStop(
   };
 }
 
+type MissionCardProps = {
+  title: string;
+  subtitle?: string;
+  planet?: keyof typeof PLANET_COLOR;
+  icon: ReactNode;
+  done?: boolean;
+  /** The button at the card's end, given the planet's colour; a check mark takes its place. */
+  action: (button: CSSProperties) => ReactNode;
+  error?: string;
+};
+
 /**
  * A mission (Figma section "6 · Mission flow", CW/Mission card): Glass/Child · Surface, its art in
  * its planet's colour, the title and the line under it, and its button in the same colour with
- * the Fun button's dark label (#1A1238). The design's button is "Done", which marks the mission done and feeds the pet; the API has no done
- * yet, so the button starts the mission, and a mission with no screen yet says "Soon".
+ * the Fun button's dark label (#1A1238). Done ("Checked"): the card takes a 12% tint of the colour
+ * and the button becomes a 40px check mark.
+ */
+function MissionCard({ title, subtitle, planet, icon, done, action, error }: MissionCardProps) {
+  const { dict } = useI18n();
+  // A mission on no planet takes the violet of the design's habit mission.
+  const color = planet ? PLANET_COLOR[planet] : "#8b7cf6";
+  return (
+    <li
+      className="flex flex-col rounded-[20px] border border-[rgb(255_255_255/0.16)] bg-[rgb(255_255_255/0.03)] p-3 transition-colors duration-300"
+      style={
+        done
+          ? { background: `color-mix(in srgb, ${color} 12%, rgb(255 255 255 / 0.03))` }
+          : undefined
+      }
+    >
+      <div className="flex min-h-12 items-center gap-3">
+        <span
+          aria-hidden="true"
+          className="grid size-12 shrink-0 place-items-center rounded-[14px] text-[#1a0d1f]"
+          style={{ background: color }}
+        >
+          {icon}
+        </span>
+        <span className="flex min-w-0 flex-1 flex-col">
+          <span className="truncate leading-6 font-bold text-[#f3f0ff]">
+            <bdi>{title}</bdi>
+          </span>
+          {subtitle && (
+            <span className="line-clamp-2 text-sm leading-5 font-medium text-[#a99bdb]">
+              <bdi>{subtitle}</bdi>
+            </span>
+          )}
+        </span>
+        {done ? (
+          <span className="grid size-14 shrink-0 place-items-center">
+            <span
+              role="img"
+              aria-label={dict.today.isDone.replace("{title}", title)}
+              className="grid size-10 place-items-center rounded-full text-[#120c2b]"
+              style={{ background: color }}
+            >
+              <CheckIcon className="size-6" />
+            </span>
+          </span>
+        ) : (
+          action({
+            "--tibyan-fun": color,
+            "--tibyan-fun-edge": `color-mix(in srgb, ${color} 80%, #000)`,
+          } as CSSProperties)
+        )}
+      </div>
+      {error && (
+        <p role="alert" className="mt-2 text-sm leading-5 font-medium text-[#ffb4a2]">
+          {error}
+        </p>
+      )}
+    </li>
+  );
+}
+
+/**
+ * A mission of the planner: its button starts it, and it is done when the API says the child
+ * finished it. A mission with no screen yet says "Soon".
  */
 function MissionRow({ row }: { row: PlanRow }) {
   const { dict, locale } = useI18n();
@@ -243,49 +378,63 @@ function MissionRow({ row }: { row: PlanRow }) {
   const navigate = useNavigate();
   const { title, subtitle } = missionText(row, locale, t);
   const start = missionStart(row, locale, (path) => void navigate(path));
-  const planet = missionPlanet(row);
-  // A mission on no planet takes the violet of the design's habit mission.
-  const color = planet ? PLANET_COLOR[planet] : "#8b7cf6";
   let icon = <SparklesIcon className="size-6" />;
   if (row.kind === "ayah") icon = <BookOpenIcon className="size-6" />;
   else if (row.type === "story") icon = <PlayIcon className="size-6" />;
 
   return (
-    <li className="flex min-h-[72px] items-center gap-3 rounded-[20px] border border-[rgb(255_255_255/0.16)] bg-[rgb(255_255_255/0.03)] p-3">
-      <span
-        aria-hidden="true"
-        className="grid size-12 shrink-0 place-items-center rounded-[14px] text-[#1a0d1f]"
-        style={{ background: color }}
-      >
-        {icon}
-      </span>
-      <span className="flex min-w-0 flex-1 flex-col">
-        <bdi className="truncate leading-6 font-bold text-[#f3f0ff]">{title}</bdi>
-        <span className="line-clamp-2 text-sm leading-5 font-medium text-[#a99bdb]">
-          {subtitle}
-        </span>
-      </span>
-      {start ? (
+    <MissionCard
+      title={title}
+      subtitle={subtitle}
+      planet={missionPlanet(row)}
+      icon={icon}
+      done={row.done}
+      action={(button) =>
+        start ? (
+          <button
+            type="button"
+            onClick={start}
+            className={`${buttonClasses("fun")} shrink-0`}
+            style={button}
+            aria-label={`${t.start}: ${title}`}
+          >
+            {t.start}
+          </button>
+        ) : (
+          // No screen for this mission yet.
+          <span className="shrink-0 rounded-full border border-dashed border-[rgb(255_255_255/0.3)] px-3 py-1 text-sm font-bold text-[#a99bdb]">
+            {t.soon}
+          </span>
+        )
+      }
+    />
+  );
+}
+
+/** A real-life mission: the child does it away from the screen and presses Done. */
+function FamilyMissionRow({ mission, flow }: { mission: FamilyMission; flow: MissionFlow }) {
+  const { dict } = useI18n();
+  const t = dict.today;
+  return (
+    <MissionCard
+      title={mission.title}
+      subtitle={mission.description}
+      planet={domainPlanet(mission.domain)}
+      icon={<SparklesIcon className="size-6" />}
+      done={isDoneForChild(mission)}
+      error={flow.failed === mission.id ? dict.story.saveFailed : undefined}
+      action={(button) => (
         <button
           type="button"
-          onClick={start}
+          onClick={() => void flow.finish(mission)}
+          aria-disabled={flow.saving !== undefined}
           className={`${buttonClasses("fun")} shrink-0`}
-          style={
-            {
-              "--tibyan-fun": color,
-              "--tibyan-fun-edge": `color-mix(in srgb, ${color} 80%, #000)`,
-            } as CSSProperties
-          }
-          aria-label={`${t.start}: ${title}`}
+          style={button}
+          aria-label={`${t.done}: ${mission.title}`}
         >
-          {t.start}
+          {t.done}
         </button>
-      ) : (
-        // No screen for this mission yet.
-        <span className="shrink-0 rounded-full border border-dashed border-[rgb(255_255_255/0.3)] px-3 py-1 text-sm font-bold text-[#a99bdb]">
-          {t.soon}
-        </span>
       )}
-    </li>
+    />
   );
 }

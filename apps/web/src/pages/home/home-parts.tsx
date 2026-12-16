@@ -1,6 +1,8 @@
-import { type ReactNode, useId, useState } from "react";
+import { type ReactNode, type RefObject, useEffect, useId, useState } from "react";
 import satelliteUrl from "@/assets/home/satellite.webp";
 import { CloseIcon, ListChecksIcon } from "@/features/dashboard/dashboard-icons";
+import { type MissionFlow } from "@/features/missions/mission-flow";
+import { type Meals } from "@/features/missions/missions-api";
 import { PET_SHIP_ART, type Pet } from "@/features/pet/pet-choice";
 import { plural } from "@/i18n/format";
 import { useI18n } from "@/i18n/locale-data";
@@ -26,22 +28,30 @@ export function HomeSky({ orbit = false }: { orbit?: boolean }) {
   );
 }
 
-type HomeBottomProps = {
+/** Today's missions as the bar and the pop-up count them, and the steps after a Done. */
+export type TodaysCount = {
+  /** How many missions today has. */
+  count: number;
+  /** How many are done; missing while the API cannot say it for all of them. */
+  done?: number;
+  flow: Pick<MissionFlow, "cheer" | "ate" | "meals">;
+};
+
+type HomeBottomProps = TodaysCount & {
   childId: string;
   childName: string;
   pet?: Pet;
   /** Days in a row; missing when the API did not say. */
   streak?: number;
-  /** How many missions today has (the missions button's count). */
-  count: number;
   /** What the pet says in place of its greeting: the lesson about to start. */
   reminder?: ReactNode;
   onMissions: () => void;
 };
 
 /**
- * "Bottom bar · pet dock + streak + missions". The pet greets the child on the first visit only.
- * The pet's meals come with the API's done missions.
+ * "Bottom bar · pet dock + streak + missions". The pet greets the child on the first visit only,
+ * and cheers after a mission ("Great job!", then "Yum! +1 meal"). Its meals show once the API has
+ * them.
  */
 export function HomeBottom({
   childId,
@@ -49,38 +59,74 @@ export function HomeBottom({
   pet,
   streak,
   count,
+  done,
+  flow,
   reminder,
   onMissions,
 }: HomeBottomProps) {
   const { dict } = useI18n();
+  const t = dict.spaceHome;
   const [firstVisit] = useState(() => takeFirstVisit(childId));
+  const cheer =
+    flow.cheer === "great" ? t.greatJob : flow.cheer === "meal" && flow.ate ? t.oneMeal : undefined;
+  // One bubble at a time: the cheer, else the lesson about to start, else the greeting.
+  const greets = firstVisit && !reminder && !cheer;
   return (
     <div className="cw-home-bottom">
       {pet ? (
-        <div className="cw-home-pet">
-          <img
-            src={firstVisit || reminder ? PET_SHIP_ART[pet].waving : PET_SHIP_ART[pet].quiet}
-            alt=""
-            width={256}
-            height={256}
-          />
-          {reminder}
-          {firstVisit && !reminder && (
-            <p className="cw-home-bubble">
-              <bdi className="cw-home-bubble-body">
-                {dict.spaceHome.greeting.replace("{name}", childName)}
-              </bdi>
-              <span aria-hidden="true" className="cw-home-bubble-tail" />
-            </p>
-          )}
+        <div className="cw-home-dock">
+          <div className="cw-home-pet">
+            <img
+              src={
+                greets || (reminder && !cheer) ? PET_SHIP_ART[pet].waving : PET_SHIP_ART[pet].quiet
+              }
+              alt=""
+              width={256}
+              height={256}
+            />
+            {!cheer && reminder}
+            {(cheer || greets) && (
+              <p key={cheer} className="cw-home-bubble" data-cheer={cheer ? true : undefined}>
+                <bdi className="cw-home-bubble-body">
+                  {cheer ?? t.greeting.replace("{name}", childName)}
+                </bdi>
+                <span aria-hidden="true" className="cw-home-bubble-tail" />
+              </p>
+            )}
+          </div>
+          {flow.meals && <PetMeals meals={flow.meals} />}
         </div>
       ) : (
         <span />
       )}
       <div className="flex items-center gap-2 tablet:gap-3">
         {streak !== undefined && <Streak days={streak} />}
-        <MissionsButton count={count} onOpen={onMissions} />
+        <MissionsButton count={count} done={done} onOpen={onMissions} />
       </div>
+    </div>
+  );
+}
+
+/**
+ * "Pet meals": beside the pet, the words and "2 / 3" over one bar for each meal. All eaten
+ * ("Fed"): the edge and the count turn green.
+ */
+function PetMeals({ meals }: { meals: Meals }) {
+  const { dict } = useI18n();
+  const count = `${meals.eaten} / ${meals.total}`;
+  return (
+    <div className="cw-home-meals" data-fed={meals.eaten >= meals.total || undefined}>
+      <p className="cw-home-meals-words">
+        <span>{dict.spaceHome.meals}</span>
+        <span dir="ltr" className="cw-home-meals-count">
+          {count}
+        </span>
+      </p>
+      <span aria-hidden="true" className="cw-home-meals-meter">
+        {Array.from({ length: meals.total }, (_, index) => (
+          <span key={index} data-eaten={index < meals.eaten || undefined} />
+        ))}
+      </span>
     </div>
   );
 }
@@ -135,9 +181,17 @@ const FOCUS_RING =
 
 /**
  * "Missions": a glass pill (56 / 52 / 40px, in a 44px tap target on phones) with list-checks,
- * the word and the count on coral.
+ * the word and the count on coral: "1 / 2" done, or only how many there are.
  */
-function MissionsButton({ count, onOpen }: { count: number; onOpen: () => void }) {
+function MissionsButton({
+  count,
+  done,
+  onOpen,
+}: {
+  count: number;
+  done?: number;
+  onOpen: () => void;
+}) {
   const { dict } = useI18n();
   const t = dict.spaceHome;
   return (
@@ -151,17 +205,21 @@ function MissionsButton({ count, onOpen }: { count: number; onOpen: () => void }
       >
         <ListChecksIcon className="size-5 shrink-0 rtl:-scale-x-100 tablet:size-6" />
         {t.missions}
-        <span className="rounded-full bg-[#ff7a59] px-2 text-[13px] leading-[18px] text-[#1a0d05] tablet:px-2.5 tablet:py-0.5 tablet:text-sm tablet:leading-5">
-          {count}
+        <span
+          dir="ltr"
+          className="rounded-full bg-[#ff7a59] px-2 text-[13px] leading-[18px] text-[#1a0d05] tablet:px-2.5 tablet:py-0.5 tablet:text-sm tablet:leading-5"
+        >
+          {done === undefined || count === 0 ? count : `${done} / ${count}`}
         </span>
       </span>
     </button>
   );
 }
 
-type MissionsPopupProps = {
-  ref: React.Ref<HTMLDialogElement>;
-  count: number;
+type MissionsPopupProps = Pick<TodaysCount, "count" | "flow"> & {
+  ref: RefObject<HTMLDialogElement | null>;
+  /** The bottom bar, drawn over the scrim while the pet says "Great job!". */
+  bar: ReactNode;
   children: ReactNode;
 };
 
@@ -170,51 +228,76 @@ type MissionsPopupProps = {
  * modal"), opened from the missions button: Glass/Child · Surface in the middle of the screen over
  * the scrim (#08051A at 60%), 404 / 420 / 480px wide, fading and scaling in (0.96 → 1, 240ms). The
  * title, how many missions there are, ✕, and the day's missions. Closed by ✕, Escape or a tap on
- * the scrim.
+ * the scrim. After a Done (steps 3 and 4) the bar comes over the scrim with "Great job!", then the
+ * pop-up fades out (400ms) and the pet gets its meal. The dialog is the whole screen, so the bar
+ * can be between the scrim and the panel.
  */
-export function MissionsPopup({ ref, count, children }: MissionsPopupProps) {
+export function MissionsPopup({ ref, count, flow, bar, children }: MissionsPopupProps) {
   const { dict, locale } = useI18n();
   const t = dict.today;
   const titleId = useId();
+  const { cheer } = flow;
+
+  useEffect(() => {
+    if (cheer === "meal") ref.current?.close();
+  }, [cheer, ref]);
+
   return (
-    // A tap on the scrim lands on the dialog itself, outside its content.
-    // eslint-disable-next-line jsx-a11y/click-events-have-key-events, jsx-a11y/no-noninteractive-element-interactions
-    <dialog
-      ref={ref}
-      aria-labelledby={titleId}
-      onClick={(event) => {
-        if (event.target === event.currentTarget) event.currentTarget.close();
-      }}
-      className="cw-home-popup m-auto max-h-[calc(100dvh-16px)] w-[min(404px,calc(100%-32px))] flex-col gap-3 overflow-y-auto rounded-[32px] border border-[rgb(255_255_255/0.16)] bg-[rgb(30_22_69/0.96)] p-5 text-[#f3f0ff] backdrop-blur-xl backdrop:bg-[rgb(8_5_26/0.6)] open:flex tablet:w-[420px] tablet:gap-4 tablet:rounded-[36px] tablet:p-7 desktop:w-[480px]"
-    >
-      <div className="flex items-center justify-between gap-2">
-        <div className="min-w-0">
-          <h2
-            id={titleId}
-            className={`text-lg font-bold tablet:text-[32px] ${
-              locale === "ar" ? "leading-7 tablet:leading-12" : "leading-6 tablet:leading-10"
-            }`}
-          >
-            {t.missionsTitle}
-          </h2>
-          <p
-            className={`text-[13px] font-medium text-[#a99bdb] tablet:text-base ${
-              locale === "ar" ? "leading-5 tablet:leading-7" : "leading-[18px] tablet:leading-6"
-            }`}
-          >
-            {count === 0 ? t.emptyTitle : plural(locale, count, t.missionCount)}
+    <>
+      {/* The meal comes when the pop-up is closed; "Great job!" is said inside it. */}
+      <p role="status" className="sr-only">
+        {cheer === "meal" && flow.ate ? dict.spaceHome.oneMeal : ""}
+      </p>
+      {/* eslint-disable-next-line jsx-a11y/click-events-have-key-events, jsx-a11y/no-noninteractive-element-interactions */}
+      <dialog
+        ref={ref}
+        aria-labelledby={titleId}
+        data-cheer={cheer}
+        // A tap on the scrim lands on the dialog itself, outside its content.
+        onClick={(event) => {
+          if (event.target === event.currentTarget) event.currentTarget.close();
+        }}
+        className="cw-home-popup m-0 h-dvh max-h-none w-screen max-w-none place-items-center overflow-hidden bg-transparent text-[#f3f0ff] backdrop:bg-[rgb(8_5_26/0.6)] open:grid"
+      >
+        {cheer === "great" && (
+          <div inert className="absolute inset-0">
+            {bar}
+          </div>
+        )}
+        <div className="cw-home-popup-panel relative z-10 flex max-h-[calc(100dvh-16px)] w-[min(404px,calc(100%-32px))] flex-col gap-3 overflow-y-auto rounded-[32px] border border-[rgb(255_255_255/0.16)] bg-[rgb(30_22_69/0.96)] p-5 backdrop-blur-xl tablet:w-[420px] tablet:gap-4 tablet:rounded-[36px] tablet:p-7 desktop:w-[480px]">
+          <p role="status" className="sr-only">
+            {cheer === "great" ? dict.spaceHome.greatJob : ""}
           </p>
+          <div className="flex items-center justify-between gap-2">
+            <div className="min-w-0">
+              <h2
+                id={titleId}
+                className={`text-lg font-bold tablet:text-[32px] ${
+                  locale === "ar" ? "leading-7 tablet:leading-12" : "leading-6 tablet:leading-10"
+                }`}
+              >
+                {t.missionsTitle}
+              </h2>
+              <p
+                className={`text-[13px] font-medium text-[#a99bdb] tablet:text-base ${
+                  locale === "ar" ? "leading-5 tablet:leading-7" : "leading-[18px] tablet:leading-6"
+                }`}
+              >
+                {count === 0 ? t.emptyTitle : plural(locale, count, t.missionCount)}
+              </p>
+            </div>
+            <button
+              type="button"
+              aria-label={dict.childMode.close}
+              onClick={(event) => event.currentTarget.closest("dialog")?.close()}
+              className={`grid size-11 shrink-0 place-items-center rounded-full tablet:size-[52px] ${GLASS} ${FOCUS_RING}`}
+            >
+              <CloseIcon className="size-[22px] tablet:size-6" />
+            </button>
+          </div>
+          {children}
         </div>
-        <button
-          type="button"
-          aria-label={dict.childMode.close}
-          onClick={(event) => event.currentTarget.closest("dialog")?.close()}
-          className={`grid size-11 shrink-0 place-items-center rounded-full tablet:size-[52px] ${GLASS} ${FOCUS_RING}`}
-        >
-          <CloseIcon className="size-[22px] tablet:size-6" />
-        </button>
-      </div>
-      {children}
-    </dialog>
+      </dialog>
+    </>
   );
 }

@@ -39,7 +39,12 @@ const DOMAIN_PLANET: Record<string, PlanetName> = {
  */
 export function missionPlanet(row: PlanRow): PlanetName | undefined {
   if (row.kind === "ayah") return "quran";
-  return row.domain ? DOMAIN_PLANET[row.domain] : undefined;
+  return domainPlanet(row.domain);
+}
+
+/** The planet of a growth domain; none without one. */
+export function domainPlanet(domain: string | undefined): PlanetName | undefined {
+  return domain ? DOMAIN_PLANET[domain] : undefined;
 }
 
 /**

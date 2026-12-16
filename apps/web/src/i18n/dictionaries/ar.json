@@ -288,6 +288,9 @@
     },
     "start": "ابدأ",
     "soon": "قريبًا",
+    "done": "تم",
+    "isDone": "{title}، تمّت",
+    "feedsPet": "كل مهمة تنجزها تُطعم صديقك وجبة!",
     "noConsentTitle": "عالمك يفتح قريبًا",
     "noConsentBody": "اطلب من والديك أن يوافقوا أولًا من لوحتهم."
   },
@@ -431,6 +434,9 @@
       "many": "{count} يومًا",
       "other": "{count} يوم"
     },
+    "meals": "وجبات الأليف",
+    "greatJob": "عمل رائع!",
+    "oneMeal": "لذيذ! +1 وجبة",
     "xp": "{n} XP",
     "continue": "تابع",
     "planetTitle": "كوكب {name}",
