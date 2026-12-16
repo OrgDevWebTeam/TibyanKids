@@ -14,6 +14,9 @@
   --qp-content-drop: 26px;
   --qp-content-gap: 6px;
   /* CW/Ayah control: Compact on phones, Large on tablets and desktops. */
+  /* The stars of a right ayah: their size beside the desktop's, and how far over the card. */
+  --qp-stars-scale: 0.54;
+  --qp-stars-gap: 21px;
   --qp-control: 44px;
   --qp-control-edge: 4px;
   --qp-control-glyph: 20px;
@@ -32,6 +35,8 @@
     --qp-content-x: 64px;
     --qp-content-drop: 48px;
     --qp-content-gap: 16px;
+    --qp-stars-scale: 0.8;
+    --qp-stars-gap: 30px;
     --qp-control: 80px;
     --qp-control-edge: 4.44px;
     --qp-control-glyph: 32px;
@@ -50,6 +55,8 @@
     --qp-content-x: 96px;
     --qp-content-drop: 68px;
     --qp-content-gap: 32px;
+    --qp-stars-scale: 1;
+    --qp-stars-gap: 38px;
     --qp-say-end: 86px;
   }
 }
@@ -85,10 +92,9 @@
   font-variant-numeric: tabular-nums;
 }
 
-/* State 10: one minute left. */
+/* State 10: one minute left, a yellow edge only. */
 .qp-timer.is-warn {
-  border: 2px solid #ffb020;
-  color: #ffb020;
+  border: 2px solid #ffd44f;
 }
 
 .qp-info {
@@ -121,6 +127,70 @@
   top: calc(100% + var(--qp-content-gap));
   left: 50%;
   translate: -50% 0;
+}
+
+/* State 1: the AI notice, a 642px card in the window, over the window's scrim. The design draws it
+   at 81% on phones, 115% on tablets and 140% on desktops. */
+.qp-note {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  padding: 8px 16px;
+  background: rgb(5 3 19 / 0.4);
+}
+
+.qp-note-card {
+  --qp-note-scale: 0.81;
+
+  display: flex;
+  flex-direction: column;
+  gap: 11px;
+  width: 642px;
+  max-width: 100%;
+  max-height: 100%;
+  overflow-y: auto;
+  padding: 20px 28px;
+  border: 1px solid rgb(255 255 255 / 0.16);
+  border-radius: 28px;
+  background: #120c2b;
+  zoom: var(--qp-note-scale);
+}
+
+.qp-note-text {
+  font-size: 0.875rem;
+  font-weight: 500;
+  line-height: 1.375rem;
+  text-align: start;
+}
+
+/* On a phone the card takes the window: beside it there is room for the timer only. */
+.qp-say.is-noted,
+.qp-top[inert] .qp-info {
+  visibility: hidden;
+}
+
+/* State 6: the stars and the XP, over the card without moving it. */
+.qp-stars {
+  position: absolute;
+  bottom: calc(100% - var(--qp-content-drop) + var(--qp-stars-gap));
+  left: 50%;
+  display: flex;
+  align-items: center;
+  gap: calc(14.6px * var(--qp-stars-scale));
+  translate: -50% 0;
+  color: #ffb020;
+  font-size: calc(19.5px * var(--qp-stars-scale));
+  font-weight: 700;
+  line-height: calc(28.6px * var(--qp-stars-scale));
+  white-space: nowrap;
+}
+
+.qp-star {
+  width: calc(34px * var(--qp-stars-scale));
+  height: calc(34px * var(--qp-stars-scale));
+  fill: #ffc83d;
+  filter: drop-shadow(0 0 6px rgb(255 176 32 / 0.6));
 }
 
 /* Ayah card: Glass/Child · Surface. */
@@ -250,10 +320,6 @@ button.qp-practise {
   translate: 0 var(--qp-control-edge);
 }
 
-.qp-control.is-active .qp-control-button {
-  background: #4520d6;
-}
-
 .qp-control:disabled {
   cursor: default;
 }
@@ -325,7 +391,7 @@ button.qp-practise {
   display: flex;
   flex: none;
   padding-top: 2px;
-  color: #7c5cff;
+  color: #c1baff;
 }
 
 .qp-say-glyph {
@@ -377,6 +443,15 @@ button.qp-practise {
 }
 
 @media (min-width: 768px) and (min-height: 501px) {
+  .qp-note-card {
+    --qp-note-scale: 1.15;
+  }
+
+  .qp-say.is-noted,
+  .qp-top[inert] .qp-info {
+    visibility: visible;
+  }
+
   .qp-ayah-card {
     min-height: 152px;
     padding: 24px 32px;
@@ -437,6 +512,10 @@ button.qp-practise {
 }
 
 @media (min-width: 1280px) and (min-height: 501px) {
+  .qp-note-card {
+    --qp-note-scale: 1.4;
+  }
+
   .qp-ayah-card {
     min-height: 208px;
     padding: 36px 48px;

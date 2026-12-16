@@ -1568,6 +1568,7 @@
     "reciterCredit": "Recitation: Sheikh Mahmoud Khalil Al-Husary",
     "hearWord": "Hear the word {word}",
     "nextAyah": "Next ayah",
+    "ayahXp": "+{xp} XP",
     "leaveTitle": "Do you want to leave the Quran planet?"
   },
   "teacher": {
