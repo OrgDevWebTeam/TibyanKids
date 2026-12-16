@@ -21,6 +21,19 @@ const admin: Session = {
 };
 
 describe("areaRedirect", () => {
+  it("isolates the reviewer console from family, teacher and platform accounts", () => {
+    const reviewer: Session = {
+      status: "signed-in",
+      token: "t",
+      account: { userId: "r", roles: ["reviewer"], familyId: null },
+    };
+    expect(homeOf(reviewer)).toBe("review");
+    expect(areaRedirect("review", reviewer)).toBeNull();
+    for (const area of ["admin", "teacher", "family", "child"] as const)
+      expect(areaRedirect(area, reviewer)).toBe("review");
+    for (const other of [admin, teacher, parent, signedOut])
+      expect(areaRedirect("review", other)).not.toBeNull();
+  });
   it.each<Area>(["family", "child"])("sends a signed-out visitor from %s to log in", (area) => {
     expect(areaRedirect(area, signedOut)).toBe("sign-in");
   });

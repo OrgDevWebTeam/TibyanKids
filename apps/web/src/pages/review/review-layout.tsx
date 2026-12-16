@@ -1,0 +1,242 @@
+import { useEffect, useId, useState } from "react";
+import {
+  Link,
+  Outlet,
+  redirect,
+  useLocation,
+  useNavigate,
+  useNavigation,
+  useOutletContext,
+  type LoaderFunctionArgs,
+} from "react-router";
+import { Skeleton } from "@tibyan/ui";
+import { useI18n } from "@/i18n/locale-data";
+import {
+  BELL_LOOK,
+  FOCUS_RING,
+  ParentTopBar,
+  SidebarDrawer,
+} from "@/features/dashboard/parent-frame";
+import {
+  BellIcon,
+  LayoutDashboardIcon,
+  MapIcon,
+  BookOpenIcon,
+  ListChecksIcon,
+  TriangleAlertIcon,
+  ChartColumnIcon,
+} from "@/features/dashboard/dashboard-icons";
+import {
+  listNotifications,
+  type ParentNotification,
+} from "@/features/notifications/notifications-api";
+import { NotificationsMenu } from "../notifications-menu";
+import { areaRedirect } from "@/lib/session/area-access";
+import { getSession, useSession } from "@/lib/session/session-store";
+import { useTheme } from "@/lib/theme";
+
+export function loader({ params }: LoaderFunctionArgs) {
+  const target = areaRedirect("review", getSession());
+  return target ? redirect("/" + params.locale + "/" + target) : null;
+}
+
+// Until the separate workflows ship, these links only open dashboard summaries.
+const links = [
+  ["dashboard", LayoutDashboardIcon, ""],
+  ["taxonomy", MapIcon, null],
+  ["publish", BookOpenIcon, "#publish"],
+  ["review", ListChecksIcon, "#review"],
+  ["reported", TriangleAlertIcon, "#reported"],
+  ["stats", ChartColumnIcon, null],
+  ["inbox", BellIcon, "/notifications"],
+] as const;
+
+type Counts = { review?: number; reported?: number };
+function Sidebar({
+  unread,
+  counts,
+  compact = false,
+}: {
+  unread: number;
+  counts: Counts;
+  compact?: boolean;
+}) {
+  const { dict, locale } = useI18n();
+  const t = dict.reviewAdmin;
+  const { pathname, hash } = useLocation();
+  const base = "/" + locale + "/review";
+  return (
+    <nav aria-label={t.area} className="flex flex-col gap-1">
+      {!compact && (
+        <h2 className="mb-3 border-b border-line px-3 pb-4 text-lg font-bold text-ink">
+          {t.workspace}
+        </h2>
+      )}
+      {links.map(([key, Icon, path]) => {
+        const count =
+          key === "inbox" ? unread : key === "review" || key === "reported" ? counts[key] : 0;
+        const selected = pathname + hash === base + path;
+        const body = (
+          <>
+            <Icon className="size-5 shrink-0" />
+            <span className={compact ? "sr-only" : undefined}>{t[key]}</span>
+            {!!count && (
+              <span
+                className={
+                  (compact ? "absolute end-0 top-0 " : "ms-auto ") +
+                  "rounded-full bg-danger px-1.5 text-xs text-white"
+                }
+              >
+                {count.toLocaleString(locale)}
+              </span>
+            )}
+          </>
+        );
+        const row =
+          "relative flex min-h-14 items-center gap-3 rounded-control px-3 text-start font-medium " +
+          FOCUS_RING;
+        return path === null ? (
+          <button key={key} disabled title={t.soon} className={row + " text-ink-muted"}>
+            {body}
+          </button>
+        ) : (
+          <Link
+            key={key}
+            title={t[key]}
+            to={base + path}
+            aria-current={selected ? "page" : undefined}
+            className={
+              row +
+              (selected
+                ? " bg-secondary font-bold text-on-secondary"
+                : " text-ink hover:bg-surface-muted")
+            }
+          >
+            {body}
+          </Link>
+        );
+      })}
+    </nav>
+  );
+}
+
+export function noticePath(item: ParentNotification) {
+  switch (item.type) {
+    case "content_review_requested":
+      return "#review";
+    case "content_reported":
+    case "report_resolved":
+      return "#reported";
+    case "content_approved":
+    case "content_published":
+      return "#publish";
+    default:
+      return "/notifications";
+  }
+}
+export type ReviewContext = {
+  name: string | undefined;
+  setCounts: (value: Counts) => void;
+  token: string;
+  unread: number;
+  version: number;
+  refresh: () => void;
+  lastId?: string;
+};
+export const useReview = () => useOutletContext<ReviewContext>();
+
+export function Component() {
+  const session = useSession();
+  if (session.status !== "signed-in" || areaRedirect("review", session)) return null;
+  return <Console key={session.account.userId} token={session.token} name={session.name} />;
+}
+function Console({ token, name }: { token: string; name: string | undefined }) {
+  const { dict, locale } = useI18n();
+  const t = dict.reviewAdmin;
+  const [theme, changeTheme] = useTheme();
+  const [open, setOpen] = useState(false);
+  const menuId = useId();
+  const nav = useNavigation();
+  const navigate = useNavigate();
+  const { pathname, hash } = useLocation();
+  const [version, setVersion] = useState(0);
+  const refresh = () => setVersion((value) => value + 1);
+  const [inbox, setInbox] = useState<{ unread: number; lastId?: string }>({ unread: 0 });
+  useEffect(() => setOpen(false), [pathname, hash]);
+  useEffect(() => {
+    let current = true;
+    async function update() {
+      const result = await listNotifications(token);
+      if (current && result.ok) {
+        const latest = result.data.notifications[0];
+        setInbox({ unread: result.data.unread, ...(latest ? { lastId: latest.id } : {}) });
+      }
+    }
+    void update();
+    window.addEventListener("focus", update);
+    return () => {
+      current = false;
+      window.removeEventListener("focus", update);
+    };
+  }, [token, version, pathname]);
+  const [counts, setCounts] = useState<Counts>({});
+  const sidebar = <Sidebar counts={counts} unread={inbox.unread} />;
+  const context: ReviewContext = { name, setCounts, token, ...inbox, version, refresh };
+  return (
+    <div
+      data-theme={theme === "dark" ? "dark" : undefined}
+      className="relative flex min-h-dvh flex-col overflow-clip bg-background text-ink"
+    >
+      <ParentTopBar
+        parentName={name}
+        theme={theme}
+        onThemeChange={changeTheme}
+        onOpenMenu={() => setOpen(true)}
+        menuId={menuId}
+        homePath="review"
+        areaLabel={t.area}
+        roleLabel={t.role}
+        bell={
+          <NotificationsMenu
+            bulkRead
+            buttonClassName={BELL_LOOK}
+            counted={inbox}
+            historyPath="review/notifications"
+            emptyBody={t.empty}
+            onRead={refresh}
+            onOpenItem={(item) => {
+              void navigate("/" + locale + "/review" + noticePath(item));
+              return true;
+            }}
+          />
+        }
+      />
+      <SidebarDrawer
+        id={menuId}
+        label={t.area}
+        open={open}
+        onClose={() => setOpen(false)}
+        homePath="review"
+        theme={theme}
+        onThemeChange={changeTheme}
+      >
+        {sidebar}
+      </SidebarDrawer>
+      <div className="flex flex-1">
+        <aside className="hidden w-16 shrink-0 bg-surface px-2 py-4 md:block lg:hidden">
+          <Sidebar compact counts={counts} unread={inbox.unread} />
+        </aside>
+        <aside className="hidden w-66 shrink-0 border-e border-line bg-surface px-4 py-6 lg:block">
+          <div className="sticky top-24">{sidebar}</div>
+        </aside>
+        <main className="mx-auto flex w-full max-w-[1480px] min-w-0 flex-col gap-6 px-4 py-6 sm:px-6 lg:p-8">
+          {nav.state === "loading" && nav.location.pathname !== pathname ? (
+            <Skeleton className="h-64 w-full" />
+          ) : (
+            <Outlet context={context} />
+          )}
+        </main>
+      </div>
+    </div>
+  );
+}

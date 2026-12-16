@@ -7,6 +7,7 @@ import { getSession } from "@/lib/session/session-store";
 import {
   type ParentNotification,
   listNotifications,
+  markAllRead,
   markRead,
 } from "@/features/notifications/notifications-api";
 import { NotificationRow } from "./notification-row";
@@ -48,6 +49,7 @@ type MenuProps = {
   /** The empty list's line, where the area's notices differ from the parent's. */
   emptyBody?: string;
   /** The bell's own look: the top bar's glass circle. */
+  bulkRead?: boolean;
   buttonClassName: string;
 };
 
@@ -62,6 +64,7 @@ export function NotificationsMenu({
   onRead,
   emptyBody,
   buttonClassName,
+  bulkRead,
 }: MenuProps) {
   const { dict, locale } = useI18n();
   const t = dict.notifications;
@@ -125,6 +128,7 @@ export function NotificationsMenu({
     if (item.read || session.status !== "signed-in") return;
     const result = await markRead(session.token, item.id);
     if (result.ok) showRead(item);
+    else if (bulkRead) setState({ status: "failed" });
   }
 
   function showRead(item: ParentNotification) {
@@ -144,7 +148,15 @@ export function NotificationsMenu({
     const session = getSession();
     if (state.status !== "ready" || session.status !== "signed-in") return;
     setBusy(true);
-    // The API has no call for all of them: the ones in the list.
+    if (bulkRead && state.items[0]) {
+      const result = await markAllRead(session.token, state.items[0].id);
+      setBusy(false);
+      if (!result.ok) return setState({ status: "failed" });
+      await load();
+      onRead?.();
+      return;
+    }
+    // Other areas keep their loaded-page behavior.
     const unreadItems = state.items.filter((item) => !item.read);
     await Promise.all(unreadItems.map((item) => markRead(session.token, item.id)));
     setBusy(false);
@@ -202,7 +214,7 @@ export function NotificationsMenu({
           <h2 id={titleId} className="text-xl leading-7 font-bold text-ink rtl:leading-8">
             {t.title}
           </h2>
-          {items.some((item) => !item.read) && (
+          {(bulkRead ? count > 0 && items.length > 0 : items.some((item) => !item.read)) && (
             <button type="button" disabled={busy} onClick={() => void markAll()} className={LINK}>
               {t.markAll}
             </button>

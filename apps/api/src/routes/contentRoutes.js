@@ -2,6 +2,7 @@ import { getAdminWeeklyValue, setAdminWeeklyValue } from "../controllers/weeklyV
 
 import { weeklyValueSchema } from "../validations/weeklyValueValidation.js";
 
+import { reviewDashboard } from "../controllers/reviewDashboardController.js";
 import { Router } from "express";
 import authenticate from "../middlewares/authenticate.js";
 import authorize from "../middlewares/authorize.js";
@@ -72,6 +73,7 @@ router.post(
   reportContent,
 );
 // Who can be chosen as the reviewer. Before "/:id" as well.
+router.get("/review-dashboard", authorize("reviewer"), reviewDashboard);
 router.get("/reviewers", staffAndReviewers, listReviewers);
 router.get("/weekly-value", staff, getAdminWeeklyValue);
 
