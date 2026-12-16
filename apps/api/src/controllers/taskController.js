@@ -6,7 +6,8 @@ import { rewardJustNow } from "../rewards/rewardService.js";
 import { listTasks, observeTask, reflectOnTask, addTaskNote } from "../tasks/taskService.js";
 import AppError from "../utils/AppError.js";
 import { auditIfOtherFamily } from "../utils/auditCrossFamily.js";
-import { findMyChild } from "../utils/findMyChild.js";
+import { doneTask, mealsFor } from "../tasks/taskMeals.js";
+import { activeChild, findMyChild } from "../utils/findMyChild.js";
 import { childTasksQuery, tasksQuery } from "../validations/taskValidation.js";
 // The family loop endpoints (FR-FAM-001 to FR-FAM-003, API-005). Each action exists twice:
 // under the child (/children/:id/tasks/...) and as the CRS paths (/tasks/...). Both end in the
@@ -54,14 +55,21 @@ async function childOfAssignment(req) {
   return child;
 }
 
+export async function markTaskDone(req, res) {
+  const child = await activeChild(req);
+  res.json(await doneTask(child, req.params.assignmentId));
+}
+
 async function sendTasks(res, child, week) {
-  const [tasks, weeklyValue] = await Promise.all([
+  const [tasks, weeklyValue, meals] = await Promise.all([
     listTasks(child, { week }),
     getWeeklyValue(child, week),
+    mealsFor(child),
   ]);
 
   res.json({
     status: "success",
+    meals,
     count: tasks.length,
     tasks,
     weeklyValue,

@@ -1,15 +1,19 @@
+import { getPlanets, getFaithLesson, answerFaith } from "../controllers/faithController.js";
+import { faithAnswerSchema } from "../validations/contentMaterialValidation.js";
 import { Router } from "express";
 import authenticate from "../middlewares/authenticate.js";
 import authorize from "../middlewares/authorize.js";
 import loadFamily from "../middlewares/loadFamily.js";
 import validate from "../middlewares/validate.js";
 import {
+  petSchema,
   createChildSchema,
   updateChildSchema,
   childPinSchema,
   deleteChildSchema,
 } from "../validations/childValidation.js";
 import {
+  setPet,
   createChild,
   listChildren,
   getChild,
@@ -34,6 +38,7 @@ import {
   countAttempt,
 } from "../controllers/quranSessionController.js";
 import {
+  markTaskDone,
   listChildTasks,
   observeChildTask,
   reflectChildTask,
@@ -133,6 +138,11 @@ router.get("/:id/status", getChildStatus);
 router.get("/:id/rewards", getChildRewards);
 // The family loop: tasks, a parent's observation, the child's reflection (FR-FAM-001 to FR-FAM-003, API-005)
 router.get("/:id/tasks", listChildTasks);
+router.post("/:id/tasks/:assignmentId/done", markTaskDone);
+router.put("/:id/pet", validate(petSchema), setPet);
+router.get("/:id/planet-progress", getPlanets);
+router.get("/:id/faith/lesson", getFaithLesson);
+router.post("/:id/faith/questions/:code/answer", validate(faithAnswerSchema), answerFaith);
 router.post("/:id/tasks/:assignmentId/observe", validate(observeTaskSchema), observeChildTask);
 router.patch(
   "/:id/tasks/:assignmentId/observation",

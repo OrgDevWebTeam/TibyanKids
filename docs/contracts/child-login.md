@@ -33,13 +33,14 @@ All under `/api/v1`.
 Only this child, and only:
 
 - their profile and picture, today's plan, growth, rewards and tasks (with the child's own answer)
-- stories, recitation, Quran sessions, Arabic and placement
+- stories and story reports, recitation, Quran sessions and progress, Arabic and placement
+- [pet selection, task completion, Faith and planet counts](child-dashboard.md)
 - their weekly lessons and group sessions, with Join
 
 `GET /content`, `GET /content/:id` and `GET /stories/:id/task` need `?childId=<the child's id>`.
 
 Everything else answers 403: brothers and sisters, messages, notifications, settings, the PIN,
-consent, booking, joining or leaving a group session, reports and every deletion. A new route stays
+consent, booking, joining or leaving a group session, general reports and every deletion. A new route stays
 closed to children until it is added to the list in `childAccess.js`.
 
 ## Errors of `POST /auth/child-login`

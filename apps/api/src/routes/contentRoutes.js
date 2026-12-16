@@ -66,7 +66,8 @@ router.get("/reports", staffAndReviewers, listReports);
 router.patch("/reports/:reportId", staffAndReviewers, validate(decideReportSchema), decideReport);
 router.post(
   "/:id/reports",
-  authorize("parent", "teacher", "content_admin", "reviewer", "platform_admin"),
+  (req, res, next) => (req.user.role === "child" ? loadFamily(req, res, next) : next()),
+  authorize("child", "parent", "teacher", "content_admin", "reviewer", "platform_admin"),
   validate(reportContentSchema),
   reportContent,
 );

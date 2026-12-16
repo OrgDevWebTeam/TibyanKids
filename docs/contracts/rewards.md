@@ -24,6 +24,7 @@ The server works everything out. The app never sends points.
 ```
 
 - `level.xp` is the progress inside the level: 40 of the 100 needed for the next one.
+- `calendarWeek` uses the same daily entries for Monday through Sunday of this learning week.
 - `week` is the last 7 days, oldest first. The last one is today.
 - A new child has level 1, no XP and a streak of 0.
 
@@ -49,14 +50,15 @@ These answers also have a `reward`, to show "+20 XP" at once:
 
 ## What earns XP
 
-| Finished                                                      | XP  | How often                  |
-| ------------------------------------------------------------- | --- | -------------------------- |
-| A Quran session (the surah is completed)                      | 20  | once a day for each surah  |
-| A story                                                       | 15  | once                       |
-| A family task the parent saw (`independent` or `reminder`)    | 15  | once for each task         |
-| A placement test, whatever the score                          | 10  | once for each track        |
-| An Arabic letter, word or meaning, the first time it is right | 5   | once for each item         |
-| Any recitation or Arabic step, right or not                   | 0   | counts for the streak only |
+| Finished                                                      | XP  | How often                                              |
+| ------------------------------------------------------------- | --- | ------------------------------------------------------ |
+| A Quran session (the surah is completed)                      | 20  | once a day for each surah                              |
+| A story                                                       | 15  | once                                                   |
+| A family task the parent saw (`independent` or `reminder`)    | 15  | once for each task                                     |
+| A placement test, whatever the score                          | 10  | once for each track                                    |
+| A correct Faith question                                      | 5   | once per lesson question, without additional lesson XP |
+| An Arabic letter, word or meaning, the first time it is right | 5   | once for each item                                     |
+| Any recitation or Arabic step, right or not                   | 0   | counts for the streak only                             |
 
 At most **100 XP a day**. A level is **100 XP**.
 

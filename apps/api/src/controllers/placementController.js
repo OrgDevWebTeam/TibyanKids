@@ -3,9 +3,9 @@
 import mongoose from "mongoose";
 import Assessment from "../Models/Assessment.js";
 import Child from "../Models/Child.js";
-import ConsentRecord from "../Models/ConsentRecord.js";
+
 import AppError from "../utils/AppError.js";
-import { findMyChild } from "../utils/findMyChild.js";
+import { activeChild, findMyChild } from "../utils/findMyChild.js";
 import { recordAssessmentEvidence } from "../growth/growthService.js";
 import { rewardJustNow } from "../rewards/rewardService.js";
 import { refreshLearnerProfile } from "../learner/learnerProfile.js";
@@ -20,20 +20,14 @@ import {
 // A placement is a baseline Assessment whose domain is the track
 const placementOf = (childId, track) => ({ childId, domain: track, kind: "baseline" });
 
-async function myActiveChild(req) {
-  const child = await findMyChild(req);
-  if (!child) throw new AppError(404, "Child not found");
-  if (child.status !== "active" || !(await ConsentRecord.hasActiveConsent(child._id))) {
-    throw new AppError(403, "Active consent is required");
-  }
-  return child;
-}
-
 // What the app shows while the test is open: the questions, never the answers
 const openView = (assessment) => ({
   id: assessment._id,
   track: assessment.domain,
   status: assessment.status,
+  savedAnswers: assessment.items
+    .filter((i) => i.response)
+    .map((i) => ({ code: i.itemCode, choice: i.response })),
   questions: assessment.items.map((item) => forChild(findItem(item.itemCode))),
 });
 
@@ -69,7 +63,7 @@ export async function getPlacements(req, res) {
 
 /** Starts the test of a track, or gives back the one already open. */
 export async function startPlacement(req, res) {
-  const child = await myActiveChild(req);
+  const child = await activeChild(req);
   const { track } = req.body;
 
   if (track === "quran" && child.quranLevelConfirmedAt) {
@@ -80,6 +74,23 @@ export async function startPlacement(req, res) {
     throw new AppError(409, "This child already has a placement for this track");
   }
 
+  if (req.body.answer) {
+    const { assessmentId, code, choice } = req.body.answer;
+    if (!findItem(code)?.choices.some((option) => option.id === choice))
+      throw new AppError(400, "Invalid question or choice");
+    const saved = await Assessment.findOneAndUpdate(
+      {
+        ...placementOf(child._id, track),
+        _id: assessmentId,
+        status: "in_progress",
+        "items.itemCode": code,
+      },
+      { $set: { "items.$.response": choice, "items.$.answeredAt": new Date() } },
+      { returnDocument: "after" },
+    );
+    if (!saved) throw new AppError(404, "Open placement question not found");
+    return res.json({ status: "success", placement: openView(saved) });
+  }
   // An open test is given back, unless the questions changed since it started
   const open = await Assessment.findOne({
     ...placementOf(child._id, track),
@@ -115,7 +126,7 @@ export async function startPlacement(req, res) {
 
 /** Marks the answers, finishes the test and saves the starting level on the child. */
 export async function answerPlacement(req, res) {
-  const child = await myActiveChild(req);
+  const child = await activeChild(req);
   const { assessmentId } = req.params;
   if (!mongoose.isValidObjectId(assessmentId)) throw new AppError(404, "Placement not found");
 

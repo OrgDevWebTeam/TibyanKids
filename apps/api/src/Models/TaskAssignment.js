@@ -44,6 +44,8 @@ const taskAssignmentSchema = new mongoose.Schema(
     // Set from assignedAt by the rules file. Never sent by a client.
     expiresAt: { type: Date, immutable: true },
 
+    childDoneAt: Date,
+    childDoneMeals: Number,
     // Set once, when the parent's observation is saved
     completedAt: { type: Date },
   },
@@ -58,6 +60,7 @@ taskAssignmentSchema.pre("validate", function () {
   if (this.isNew && !this.expiresAt) this.expiresAt = expiryFor(this.assignedAt);
 });
 
+taskAssignmentSchema.index({ childId: 1, childDoneAt: 1 });
 taskAssignmentSchema.index({ familyId: 1, childId: 1, completedAt: 1, expiresAt: 1 });
 // One lesson or story triggers a task only once for a child
 taskAssignmentSchema.index(
