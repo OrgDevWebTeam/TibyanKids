@@ -5,7 +5,7 @@ import QuranAttempt from "../Models/QuranAttempt.js";
 import QuranSession from "../Models/QuranSession.js";
 import TeacherNote from "../Models/TeacherNote.js";
 import User from "../Models/User.js";
-import { findMyChild } from "../utils/findMyChild.js";
+import { activeChild, findMyChild } from "../utils/findMyChild.js";
 import { progressView } from "../quran/quranProgress.js";
 import { WAITING_SOURCES } from "../notes/noteRules.js";
 
@@ -13,7 +13,8 @@ const MAX_REVIEWS = 20;
 
 /** GET /children/:id/quran-progress */
 export async function getQuranProgress(req, res) {
-  const child = await findMyChild(req);
+  const qr = req.user.role === "child";
+  const child = qr ? await activeChild(req) : await findMyChild(req);
   if (!child) throw new AppError(404, "Child not found");
   const mine = { childId: child._id };
 
@@ -32,11 +33,14 @@ export async function getQuranProgress(req, res) {
     TeacherNote.find({ ...mine, status: "open", source: { $in: WAITING_SOURCES } })
       .select("surah ayah attemptId createdAt")
       .lean(),
-    TeacherNote.find({ ...mine, status: "closed", attemptId: { $ne: null } })
-      .sort({ decidedAt: -1, _id: -1 })
-      .limit(MAX_REVIEWS)
-      .select("surah ayah decision errors comment decidedBy decidedAt")
-      .lean(),
+    // Teacher review comments are addressed to the parent.
+    qr
+      ? []
+      : TeacherNote.find({ ...mine, status: "closed", attemptId: { $ne: null } })
+          .sort({ decidedAt: -1, _id: -1 })
+          .limit(MAX_REVIEWS)
+          .select("surah ayah decision errors comment decidedBy decidedAt")
+          .lean(),
   ]);
   // The name only: never a teacher's email
   const teachers = await User.find({ _id: { $in: reviews.map((note) => note.decidedBy) } })

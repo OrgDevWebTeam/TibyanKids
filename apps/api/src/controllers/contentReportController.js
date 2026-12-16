@@ -1,4 +1,7 @@
 // Reporting content that is wrong or not suitable (SEC-013), and the content team's list of reports.
+import { findChildInFamily } from "../utils/findChildInFamily.js";
+import ConsentRecord from "../Models/ConsentRecord.js";
+import { eligibleForChild } from "../tasks/contentLinking.js";
 import mongoose from "mongoose";
 import Content from "../Models/Content.js";
 import Family from "../Models/Family.js";
@@ -102,12 +105,19 @@ async function notifyParent(report, session) {
 export async function reportContent(req, res) {
   if (!mongoose.isValidObjectId(req.params.id)) throw new AppError(404, "Content not found");
   const content = await Content.findById(String(req.params.id))
-    .select("status title createdBy")
+    .select("status title createdBy type ageBand")
     .lean();
   if (!content || !(SEEN.includes(content.status) || CAN_SEE_ALL.includes(req.user.role))) {
     throw new AppError(404, "Content not found");
   }
 
+  if (req.user.role === "child") {
+    const child = await findChildInFamily(req, req.user.childId);
+    if (child.status !== "active" || !(await ConsentRecord.hasActiveConsent(child._id)))
+      throw new AppError(403, "Active consent is required");
+    if (content.type !== "story" || !eligibleForChild(content, child))
+      throw new AppError(404, "Content not found");
+  }
   const { reason, details } = req.body;
   try {
     const report = await inTransaction(async (session) => {
@@ -124,7 +134,7 @@ export async function reportContent(req, res) {
         { session },
       );
       await recordAudit({
-        actor: req.user,
+        actor: req.user.role === "child" ? { role: "child" } : req.user,
         action: "content.reported",
         target: { type: "Content", id: content._id },
         session,

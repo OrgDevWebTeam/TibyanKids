@@ -9,6 +9,7 @@ export const REWARD_RULES = Object.freeze({
     activity: 15, // a story or a lesson
     family_task: 15,
     placement: 10,
+    faith_question: 5,
     arabic_item: 5,
     practice: 0, // trying counts for the streak, not for XP
   }),
@@ -60,6 +61,10 @@ export function rewardsView(days, today) {
     xp: { total, today: xpOn(today), dailyLimit: REWARD_RULES.DAILY_XP },
     level,
     streak: streakFor(days, today),
+    calendarWeek: Array.from({ length: 7 }, (_, index) => {
+      const date = addDays(today, index - ((new Date(today + "T00:00:00Z").getUTCDay() + 6) % 7));
+      return { date, active: days.has(date), xp: xpOn(date) };
+    }),
     week: [-6, -5, -4, -3, -2, -1, 0].map((offset) => {
       const date = addDays(today, offset);
       return { date, active: days.has(date), xp: xpOn(date) };

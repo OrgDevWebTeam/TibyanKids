@@ -32,7 +32,7 @@ Under decisions 7 and 8, `waiting[].about` is always null and both lists return
 
 ## Route
 
-`GET /api/v1/children/:id/quran-progress`, for the child's parent only.
+`GET /api/v1/children/:id/quran-progress`, for the parent or the child's own QR login. A QR login requires active consent and receives an empty `reviews` array to keep teacher feedback for the parent private.
 
 ```json
 {
@@ -126,7 +126,7 @@ A recording is counted in `waitingForTeacher` up to 5 minutes after its session 
 
 ## Errors
 
-400: the id is not an id. 401: not signed in. 403: not a parent, or a child's own login.
+400: the id is not an id. 401: not signed in. 403: unauthorized role, another child or missing QR consent.
 404: no such child in this family.
 
 ## Decisions

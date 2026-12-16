@@ -67,11 +67,13 @@ notification recipient.
 
 All under `/api/v1`.
 
-| Route                              | Who                               | Body or query                      | Answer                            |
-| ---------------------------------- | --------------------------------- | ---------------------------------- | --------------------------------- |
-| `POST /content/:id/reports`        | parent, teacher, the content team | `{ reason, details? }`             | 201 `{ report }`                  |
-| `GET /content/reports`             | the content team                  | `status?`, `contentId?`, `before?` | `{ reports, next }`, 20 at a time |
-| `PATCH /content/reports/:reportId` | the content team                  | `{ status, note? }`                | `{ report }`                      |
+| Route                              | Who                                                       | Body or query                      | Answer                            |
+| ---------------------------------- | --------------------------------------------------------- | ---------------------------------- | --------------------------------- |
+| `POST /content/:id/reports`        | parent, teacher, the content team or child (stories only) | `{ reason, details? }`             | 201 `{ report }`                  |
+| `GET /content/reports`             | the content team                                          | `status?`, `contentId?`, `before?` | `{ reports, next }`, 20 at a time |
+| `PATCH /content/reports/:reportId` | the content team                                          | `{ status, note? }`                | `{ report }`                      |
+
+A QR child may report a published story matching their age band with active consent. The server resolves the child from the login. The owning account remains private and shares the existing one-open-report limit for that content. Reviewers see the role `child` and the submitted report text.
 
 The content team is `content_admin`, `reviewer` and `platform_admin`.
 

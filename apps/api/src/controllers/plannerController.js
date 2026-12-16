@@ -1,14 +1,31 @@
 // The child's day (BE-04): GET /children/:id/today
-import AppError from "../utils/AppError.js";
-import ConsentRecord from "../Models/ConsentRecord.js";
+
+import Progress from "../Models/Progress.js";
+import QuranAttempt from "../Models/QuranAttempt.js";
+import { decisionOf } from "../learner/learnerProfile.js";
+import { addDays, startOfDay } from "../summaries/days.js";
 import Content from "../Models/Content.js";
-import { findMyChild } from "../utils/findMyChild.js";
+import { activeChild } from "../utils/findMyChild.js";
 import { findAyah } from "../quran/referenceAyat.js";
 import { planFor } from "../planner/dailyPlans.js";
 
 /** Each item with what the app shows: the ayah text, or the content's title and type. */
-async function showItems(items) {
+async function showItems({ items, childId, familyId, date, timeZone }) {
+  const today = { $gte: startOfDay(date, timeZone), $lt: startOfDay(addDays(date, 1), timeZone) };
   const ids = items.filter((item) => item.kind === "content").map((item) => item.contentId);
+  const [completed, attempts] = await Promise.all([
+    Progress.distinct("contentId", {
+      childId,
+      familyId,
+      contentId: { $in: ids },
+      status: "completed",
+      completedAt: today,
+    }),
+    QuranAttempt.find({ childId, familyId, createdAt: today })
+      .select("surah ayah result.decision teacherDecision")
+      .lean(),
+  ]);
+  const finished = new Set(completed.map(String));
   const contents = new Map(
     (
       await Content.find({ _id: { $in: ids } })
@@ -22,6 +39,9 @@ async function showItems(items) {
       const ayah = findAyah(item.surah, item.ayah);
       return {
         kind: "ayah",
+        done: attempts.some(
+          (a) => a.surah === item.surah && a.ayah === item.ayah && decisionOf(a) === "accepted",
+        ),
         reasonRule: item.reasonRule,
         surah: item.surah,
         ayah: item.ayah,
@@ -31,6 +51,7 @@ async function showItems(items) {
     const content = contents.get(String(item.contentId));
     return {
       kind: "content",
+      done: finished.has(String(item.contentId)),
       reasonRule: item.reasonRule,
       contentId: item.contentId,
       title: content?.title ?? null,
@@ -42,12 +63,7 @@ async function showItems(items) {
 }
 
 export async function getToday(req, res) {
-  const child = await findMyChild(req);
-  if (!child) throw new AppError(404, "Child not found");
-  // No plan, and nothing about the child is read, without the parent's consent
-  if (child.status !== "active" || !(await ConsentRecord.hasActiveConsent(child._id))) {
-    throw new AppError(403, "Active consent is required");
-  }
+  const child = await activeChild(req);
 
   const plan = await planFor(child);
   res.status(200).json({
@@ -56,7 +72,7 @@ export async function getToday(req, res) {
       date: plan.date,
       timeZone: plan.timeZone,
       rulesVersion: plan.rulesVersion,
-      items: await showItems(plan.items),
+      items: await showItems(plan),
     },
   });
 }

@@ -1,6 +1,6 @@
 import { journeyWeeks } from "../summaries/journeyWeek.js";
 import Child from "../Models/Child.js";
-import { findMyChild } from "../utils/findMyChild.js";
+import { activeChild, findMyChild } from "../utils/findMyChild.js";
 import { discardChildPhoto } from "../utils/childPhotos.js";
 import { discardNameClips, makeNameClips } from "../utils/childNameClips.js";
 import { auditIfOtherFamily } from "../utils/auditCrossFamily.js";
@@ -38,6 +38,17 @@ export async function listChildren(req, res) {
       journeyWeek: weeks.get(String(child._id)),
     })),
   });
+}
+
+export async function setPet(req, res) {
+  const child = await activeChild(req);
+  const saved = await Child.findOneAndUpdate(
+    { _id: child._id, familyId: child.familyId, status: "active" },
+    { $set: { pet: req.body.pet } },
+    { returnDocument: "after" },
+  );
+  if (!saved) return res.status(404).json({ status: "fail", message: "Child not found" });
+  res.json({ status: "success", pet: saved.pet });
 }
 
 export async function getChild(req, res) {

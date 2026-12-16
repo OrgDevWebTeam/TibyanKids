@@ -2,6 +2,7 @@
 // really finished, as saved in the database, and never at what a request says. So a missed reward is
 // found again the next time, and what was done before this feature counts too.
 import config from "../config/env.js";
+import FaithAttempt from "../Models/FaithAttempt.js";
 import ArabicAttempt from "../Models/ArabicAttempt.js";
 import Assessment from "../Models/Assessment.js";
 import ParentObservation from "../Models/ParentObservation.js";
@@ -39,12 +40,21 @@ async function finishedSince(childId, since) {
       },
     ]);
 
-  const [sessions, activities, observations, placements, arabic, recitedOn, arabicOn] =
+  const [faith, sessions, activities, observations, placements, arabic, recitedOn, arabicOn] =
     await Promise.all([
+      FaithAttempt.aggregate([
+        { $match: { childId, correct: true, createdAt: after } },
+        { $group: { _id: "$code", at: { $min: "$createdAt" } } },
+      ]),
       QuranSession.find({ childId, status: "completed", endedAt: after })
         .select("surah endedAt")
         .lean(),
-      Progress.find({ childId, status: "completed", completedAt: after })
+      Progress.find({
+        childId,
+        faithLesson: { $ne: true },
+        status: "completed",
+        completedAt: after,
+      })
         .select("completedAt")
         .lean(),
       // "Not observed" earns nothing, and is not held against the child
@@ -91,6 +101,7 @@ async function finishedSince(childId, since) {
       key: `${s.surah}:${familyDay(s.endedAt)}`,
       at: s.endedAt,
     })),
+    ...faith.map(({ _id, at }) => ({ source: "faith_question", key: _id, at })),
     ...activities.map((a) => ({ source: "activity", key: a._id, at: a.completedAt })),
     ...observations.map((o) => {
       const assignedAt = assignedById.get(String(o.assignmentId));
@@ -113,11 +124,12 @@ async function finishedSince(childId, since) {
 }
 
 /** Saves the rewards that are not saved yet. Gives back the ones this call saved. */
-async function saveRewards(child, since) {
+async function saveRewards(child, since, onlyKey) {
   // Nothing new is written about a child who is not active (no consent)
   if (child.status !== "active") return [];
 
-  const finished = await finishedSince(child._id, since);
+  const facts = await finishedSince(child._id, since);
+  const finished = onlyKey ? facts.filter((fact) => fact.key === onlyKey) : facts;
   const known = await RewardEvent.find({
     childId: child._id,
     key: { $in: finished.map((fact) => fact.key) },
@@ -165,9 +177,9 @@ export async function getRewards(child) {
  * Called right after a child finished something: what it earned, for "+20 XP" on the screen. It never
  * throws: the activity is saved already, so a problem here gives null and the reward comes later.
  */
-export async function rewardJustNow(child) {
+export async function rewardJustNow(child, onlyKey) {
   try {
-    const saved = await saveRewards(child, new Date(Date.now() - JUST_NOW_MS));
+    const saved = await saveRewards(child, new Date(Date.now() - JUST_NOW_MS), onlyKey);
     const days = await pointsByDay(child._id);
     const now = levelFor(days);
 

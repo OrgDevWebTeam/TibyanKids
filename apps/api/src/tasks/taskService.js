@@ -346,6 +346,7 @@ export async function listTasks(child, { week } = {}) {
     return {
       id: a._id,
       status: assignmentStatus(a),
+      childDoneAt: a.childDoneAt ?? null,
       assignedAt: a.assignedAt,
       expiresAt: a.expiresAt,
       completedAt: a.completedAt ?? null,

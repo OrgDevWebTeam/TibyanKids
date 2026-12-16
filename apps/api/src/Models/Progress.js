@@ -34,6 +34,7 @@ const progressSchema = new mongoose.Schema(
 
     score: { type: Number, min: 0, max: 100, default: null },
 
+    faithLesson: Boolean,
     lastStep: { type: Number, min: 0, default: 0 },
 
     startedAt: { type: Date, default: null },
