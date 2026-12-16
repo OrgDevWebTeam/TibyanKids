@@ -47,7 +47,12 @@ export type PlanetPage =
   /** The teacher's home (Teacher dashboard, 13 · Dashboard). */
   | "teacherHome"
   /** The teacher's own profile (Teacher dashboard, 1 · Profile). */
-  | "teacherProfile";
+  | "teacherProfile"
+  /** Reserved sessions (Teacher dashboard, 3): Upcoming, Past, and a session's details. */
+  | "teacherSessions"
+  | "teacherNoSessions"
+  | "teacherPastSessions"
+  | "teacherSession";
 
 // Where the top planet sits in every frame: on desktop about 200px down and 108px past the far edge,
 // on phones 42px down (89px in the frame, which has the phone's 47px status bar above the page) and
@@ -56,6 +61,128 @@ const DESKTOP_TOP = "-end-27 top-51 hidden size-65 lg:block";
 const PHONE_TOP = "-end-12.5 top-10.5 size-37.5 lg:hidden";
 
 const PLANETS: Record<PlanetPage, Planet[]> = {
+  // Teacher dashboard, 3 · Reserved sessions · Upcoming, at 35%. Desktop: green below the list's
+  // far side and violet half past the far edge. Phone: green by the tabs, past the far edge.
+  teacherSessions: [
+    {
+      src: greenUrl,
+      size: 72,
+      className: "end-59 top-[851px] hidden size-18 lg:block",
+      turn: "[--spin:110s]",
+      opacity: "opacity-35",
+    },
+    {
+      src: violetUrl,
+      size: 64,
+      className: "end-1 top-[820px] hidden size-16 lg:block",
+      turn: "[--spin:100s] [--turn:reverse]",
+      opacity: "opacity-35",
+    },
+    {
+      src: greenUrl,
+      size: 68,
+      className: "-end-5 top-46.5 size-17 lg:hidden",
+      turn: "[--spin:110s]",
+      opacity: "opacity-35",
+    },
+  ],
+  // 3 · Reserved sessions · Empty. Desktop: green by the top of the far edge and the yellow saturn
+  // lower down, both partly past it. Phone: the yellow saturn by the empty card's top corner, and
+  // pink at the bottom of the near edge.
+  teacherNoSessions: [
+    {
+      src: greenUrl,
+      size: 44,
+      className: "-end-2 top-71.5 hidden size-11 lg:block",
+      turn: "[--spin:110s]",
+      opacity: "opacity-35",
+    },
+    {
+      src: saturnUrl,
+      size: 64,
+      className: "-end-1 top-[842px] hidden size-16 lg:block",
+      turn: "[--spin:130s] [--turn:reverse]",
+      opacity: "opacity-35",
+    },
+    {
+      src: saturnUrl,
+      size: 80,
+      className: "end-3 top-52.5 size-20 lg:hidden",
+      turn: "[--spin:130s] [--turn:reverse]",
+      opacity: "opacity-35",
+    },
+    {
+      src: pinkUrl,
+      size: 40,
+      className: "-start-4 top-[668px] size-10 lg:hidden",
+      turn: "[--spin:100s]",
+      opacity: "opacity-35",
+    },
+  ],
+  // 3 · Past. Desktop: coral under the follow-up panel's near side, pink at the far edge above it
+  // and violet at the bottom. Phone: pink by the tabs, past the far edge.
+  teacherPastSessions: [
+    {
+      src: coralUrl,
+      size: 80,
+      className: "end-68 top-[794px] hidden size-20 lg:block",
+      turn: "[--spin:110s] [--turn:reverse]",
+      opacity: "opacity-35",
+    },
+    {
+      src: pinkUrl,
+      size: 44,
+      className: "end-0 top-[674px] hidden size-11 lg:block",
+      turn: "[--spin:100s]",
+      opacity: "opacity-35",
+    },
+    {
+      src: violetUrl,
+      size: 64,
+      className: "end-1 top-[945px] hidden size-16 lg:block",
+      turn: "[--spin:120s]",
+      opacity: "opacity-35",
+    },
+    {
+      src: pinkUrl,
+      size: 60,
+      className: "-end-2 top-46 size-15 lg:hidden",
+      turn: "[--spin:100s]",
+      opacity: "opacity-35",
+    },
+  ],
+  // 3 · Session details. Desktop: green behind the summary card's near corner, coral half past the
+  // far edge beside it and lilac at the bottom. Phone: violet by Back to reserved sessions.
+  teacherSession: [
+    {
+      src: greenUrl,
+      size: 56,
+      className: "end-74 top-159 hidden size-14 lg:block",
+      turn: "[--spin:110s]",
+      opacity: "opacity-35",
+    },
+    {
+      src: coralUrl,
+      size: 44,
+      className: "-end-2 top-157 hidden size-11 lg:block",
+      turn: "[--spin:100s] [--turn:reverse]",
+      opacity: "opacity-35",
+    },
+    {
+      src: lilacUrl,
+      size: 72,
+      className: "end-3 top-[927px] hidden size-18 lg:block",
+      turn: "[--spin:120s]",
+      opacity: "opacity-35",
+    },
+    {
+      src: violetUrl,
+      size: 40,
+      className: "end-1 top-20 size-10 lg:hidden",
+      turn: "[--spin:100s]",
+      opacity: "opacity-35",
+    },
+  ],
   // Teacher dashboard, 1 · Profile, at 35%. Desktop: coral behind the name card's far corner, the
   // yellow saturn past the far edge at the bottom, and pink below the qualifications. Phone: coral
   // by the name card and pink by the last card, both half past the far edge.

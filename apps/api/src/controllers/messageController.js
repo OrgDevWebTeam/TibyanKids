@@ -3,6 +3,7 @@
 // signed-in person may be in, and everything after that works only inside it.
 import mongoose from "mongoose";
 import AppError from "../utils/AppError.js";
+import Booking from "../Models/Booking.js";
 import Child from "../Models/Child.js";
 import ConsentRecord from "../Models/ConsentRecord.js";
 import Family from "../Models/Family.js";
@@ -17,6 +18,7 @@ import { audioTypeOf } from "../utils/audioType.js";
 import { audioStorage, keepsRecordings, sha256Of } from "../utils/childRecordings.js";
 import { discardVoice } from "../utils/recordingRemoval.js";
 import { activeTeachers, myActiveChild } from "./bookingController.js";
+import { pastLessons } from "../teaching/pastLessons.js";
 
 const PAGE_SIZE = 30;
 const MAX_REPLIES = 20;
@@ -45,7 +47,7 @@ async function teacherSide(req) {
 const inThread = ({ child, teacherId }) => ({ childId: child._id, teacherId });
 const fromOther = ({ me }) => ({ from: me === "parent" ? "teacher" : "parent" });
 
-const view = (message) => ({
+export const view = (message) => ({
   id: message._id,
   from: message.from,
   text: message.text,
@@ -58,9 +60,42 @@ const view = (message) => ({
         expiresAt: message.voice.expiresAt,
       }
     : null,
+  lesson: message.lesson
+    ? { bookingId: message.lesson.bookingId, date: message.lesson.date }
+    : null,
   readAt: message.readAt,
   createdAt: message.createdAt,
 });
+
+/**
+ * The past lesson a teacher's note is about, when the note names one: a weekly booking of this
+ * teacher with this child that had a lesson on that date, already over. One note for each lesson.
+ */
+async function noteLesson(thread, body) {
+  if (thread.me !== "teacher" || !body.bookingId) return undefined;
+  const booking = await Booking.findOne({
+    _id: new mongoose.Types.ObjectId(String(body.bookingId)),
+    teacherId: thread.teacherId,
+    childId: thread.child._id,
+  }).lean();
+  if (!booking) throw new AppError(404, "Lesson not found");
+
+  const date = String(body.date);
+  if (pastLessons(booking, { from: date, to: date }).length === 0) {
+    throw new AppError(400, "There is no past lesson on that date");
+  }
+  // The notes of this booking are few, so they are read and the date is compared here
+  const notes = await TeacherMessage.find({
+    teacherId: thread.teacherId,
+    "lesson.bookingId": booking._id,
+  })
+    .select("lesson")
+    .lean();
+  if (notes.some((note) => note.lesson.date === date)) {
+    throw new AppError(409, "A note for this lesson was already sent");
+  }
+  return { bookingId: booking._id, date };
+}
 
 /** The newest messages first. `?before=` (a message id) gives the next page. */
 async function listMessages(req, res, thread) {
@@ -133,6 +168,7 @@ async function sendMessage(req, res, thread) {
   const { child, teacherId, me } = thread;
   if (!req.body.text && !req.file) throw new AppError(400, "Write a message or record a voice");
 
+  const lesson = await noteLesson(thread, req.body);
   const voice = req.file ? await keepVoice(req.file) : undefined;
   let message;
   try {
@@ -142,10 +178,13 @@ async function sendMessage(req, res, thread) {
       from: me,
       text: req.body.text,
       voice,
+      lesson,
     });
   } catch (error) {
     // No record points to the file now. If this fails too, the hourly cleanup finds it.
     if (voice) await audioStorage.remove(voice.storageKey).catch(() => {});
+    // Two notes for the same lesson at once: the index keeps the first
+    if (error.code === 11000) throw new AppError(409, "A note for this lesson was already sent");
     throw error;
   }
 

@@ -1,7 +1,8 @@
-# Teacher messages contract (v1.1)
+# Teacher messages contract (v1.2)
 
 - Owners: Mousa (the API), Osama (the screens, FE-08), Ola (the design).
 - Status: proposed on 2026-12-12, for Qussai to agree. v1.1 (2026-12-15) adds `GET /teacher/messages`.
+  v1.2 (2026-12-16) adds the note about a past lesson (Reserved sessions in Ola's design).
 - Code: `apps/api/src/controllers/messageController.js`, `apps/api/src/Models/TeacherMessage.js`.
 
 A teacher and the parent of a child assigned to them write to each other about that child. There is
@@ -32,6 +33,7 @@ All under `/api/v1`. The base is:
     "bytes": 48213,
     "expiresAt": "2027-01-11T09:00:00.000Z"
   },
+  "lesson": null,
   "readAt": null,
   "createdAt": "2026-12-12T09:00:00.000Z"
 }
@@ -42,6 +44,27 @@ All under `/api/v1`. The base is:
 - `readAt` is when the other side saw it. Send `lastMessageId` = the newest message on the screen.
 - A voice is up to 5 MB: WebM, Ogg, MP4, MP3, AAC or WAV.
 - The voice needs the login, so an `<audio src>` does not work alone: fetch it, then play the blob.
+
+## The note about a past lesson (v1.2)
+
+After a lesson, the teacher sends the parent a note about it (Ola's "Notes to Sara's parent"). It is
+a message like the others, in the same conversation, that also names the lesson.
+
+- **Send:** `POST /teacher/children/:childId/messages` also takes `bookingId` and `date` (YYYY-MM-DD),
+  both or neither. In a form with a voice they are text fields.
+- The booking must be this teacher's with this child, and have a lesson on that date that is over.
+- One note for each lesson: a second one answers 409.
+- Every message now has `lesson`: `{ "bookingId", "date" }` for a note, else `null`.
+- The parent's route does not take `bookingId` or `date` (400).
+
+`GET /teacher/lessons/past` gives each lesson two more fields:
+
+| Field      | Meaning                                                                         |
+| ---------- | ------------------------------------------------------------------------------- |
+| `note`     | the note about this lesson, a whole message as above, or `null` (No note yet)   |
+| `newReply` | `true` when the parent wrote after the note and the teacher has not read it yet |
+
+`newReply` follows the conversation's read marks: `PATCH <base>/read` clears it.
 
 ## The replies on the teacher's home
 
@@ -74,14 +97,15 @@ most one unread notice. The parent's `teacherNotes` switch turns theirs off.
 
 ## Errors
 
-| Status | When                                                                             |
-| ------ | -------------------------------------------------------------------------------- |
-| 400    | an empty or long message, or a file that is not a sound                          |
-| 403    | no active consent, or the wrong role (the child's own login cannot use messages) |
-| 404    | not assigned to each other now, another family's child, or a voice that is gone  |
-| 413    | the voice is over 5 MB                                                           |
-| 429    | over 30 messages in 15 minutes                                                   |
-| 503    | voice messages are off on this server                                            |
+| Status | When                                                                                                       |
+| ------ | ---------------------------------------------------------------------------------------------------------- |
+| 400    | an empty or long message, a file that is not a sound, or no past lesson that day                           |
+| 403    | no active consent, or the wrong role (the child's own login cannot use messages)                           |
+| 404    | not assigned to each other now, another family's child, a voice that is gone, or another teacher's booking |
+| 409    | the lesson already has a note                                                                              |
+| 413    | the voice is over 5 MB                                                                                     |
+| 429    | over 30 messages in 15 minutes                                                                             |
+| 503    | voice messages are off on this server                                                                      |
 
 ## Decisions
 

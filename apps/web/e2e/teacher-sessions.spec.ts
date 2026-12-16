@@ -21,7 +21,17 @@ const SATURDAY = {
   end: "16:30",
   minutes: 30,
   timeZone: "Asia/Amman",
-  child: LAYLA,
+  topic: null,
+  topics: [],
+  nextLesson: {
+    date: "2026-12-05",
+    startsAt: "2026-12-05T13:00:00.000Z",
+    endsAt: "2026-12-05T13:30:00.000Z",
+    topic: null,
+  },
+  subject: "quran",
+  biggestGap: { surah: 112, name: { en: "Al-Ikhlas", ar: "الإخلاص" }, ayah: 3, count: 4 },
+  child: { ...LAYLA, quranLevel: 1, arabicLevel: null },
 };
 
 const past = (bookingId: string, date: string, start: string, end: string, child: object) => ({
@@ -33,15 +43,32 @@ const past = (bookingId: string, date: string, start: string, end: string, child
   endsAt: `${date}T00:30:00.000Z`,
   child,
   joined: { teacher: true, child: true },
+  topic: null,
+  note: null,
+  newReply: false,
 });
+const NOTE = {
+  id: "m00000000000000000000001",
+  from: "teacher",
+  text: "Yusuf read well today.",
+  voice: null,
+  readAt: null,
+  createdAt: "2026-11-28T14:00:00.000Z",
+};
 const PAST = [
   past("b00000000000000000000002", "2026-12-02", "17:00", "17:30", LAYLA),
-  past("b00000000000000000000003", "2026-11-28", "16:00", "16:30", YUSUF),
+  {
+    ...past("b00000000000000000000003", "2026-11-28", "16:00", "16:30", YUSUF),
+    note: NOTE,
+    newReply: true,
+  },
+  { ...past("b00000000000000000000004", "2026-11-26", "18:00", "18:30", YUSUF), note: NOTE },
 ];
 
 /** The teacher's API: their hours, their lessons and past lessons; cancelling fails first. */
 async function mockTeacher(page: Page, pastLessons: object[] = PAST) {
   const cancels: string[] = [];
+  const sent: object[] = [];
   let bookings = [SATURDAY];
   await page.route("**/api/v1/**", async (route) => {
     const request = route.request();
@@ -64,6 +91,22 @@ async function mockTeacher(page: Page, pastLessons: object[] = PAST) {
     if (path === "/api/v1/teacher/lessons/past") {
       return ok({ from: "2026-11-05", to: "2026-12-03", lessons: pastLessons });
     }
+    if (path === `/api/v1/teacher/children/${LAYLA.id}/messages` && request.method() === "POST") {
+      const body = request.postDataJSON() as { text: string; bookingId: string; date: string };
+      sent.push(body);
+      return route.fulfill({
+        status: 201,
+        json: {
+          status: "success",
+          message: { ...NOTE, id: "m2", text: body.text, createdAt: "2026-12-03T14:05:00.000Z" },
+        },
+      });
+    }
+    if (path === `/api/v1/teacher/bookings/${SATURDAY.id}/lessons/2026-12-05/topic`) {
+      const { topic } = request.postDataJSON() as { topic: string };
+      sent.push({ topic });
+      return ok({ lesson: { date: "2026-12-05", topic } });
+    }
     if (path === `/api/v1/teacher/bookings/${SATURDAY.id}/cancel` && request.method() === "PATCH") {
       cancels.push(path);
       if (cancels.length === 1) return route.fulfill({ status: 500, json: { message: "No" } });
@@ -72,7 +115,7 @@ async function mockTeacher(page: Page, pastLessons: object[] = PAST) {
     }
     return route.fulfill({ status: 404, json: { message: "Not found" } });
   });
-  return cancels;
+  return Object.assign(cancels, { sent });
 }
 
 /** Signs the synthetic teacher in, then opens a page from the sidebar. */
@@ -111,6 +154,39 @@ test.describe("Teacher's past sessions", () => {
     await page.waitForURL(/\/teacher\/sessions$/);
   });
 
+  test("shows where each note stands, and sends the note about a lesson", async ({ page }) => {
+    const { sent } = await mockTeacher(page);
+    await openPage(page, "Reserved sessions");
+    await page.getByRole("link", { name: "Past" }).click();
+    await page.waitForURL(/\/teacher\/sessions\/past$/);
+
+    const yesterday = page.getByRole("region", { name: "Yesterday · Wed 2 Dec" });
+    await expect(yesterday.getByRole("listitem")).toContainText("No note yet");
+    await expect(page.getByRole("region", { name: "Sat 28 Nov" })).toContainText("New reply");
+    await expect(page.getByRole("region", { name: "Thu 26 Nov" })).toContainText("Note sent");
+
+    await yesterday.getByRole("link").click();
+    await page.waitForURL(/\/teacher\/sessions\/details$/);
+    await expect(page.getByRole("heading", { name: "Session details" })).toBeVisible();
+    await expect(page.getByText("Session ended").first()).toBeVisible();
+    await expect(page.getByText("Not sent yet")).toBeVisible();
+
+    await page.getByRole("button", { name: "Send note" }).click();
+    await page.getByLabel("How did the session go?").fill("Layla read Al-Ikhlas well.");
+    await expect(page.getByText("26/1000")).toBeVisible();
+    await page.getByRole("button", { name: "Send note" }).click();
+
+    await expect(page.getByText("Layla read Al-Ikhlas well.")).toBeVisible();
+    await expect(page.getByText("Sent", { exact: true })).toBeVisible();
+    expect(sent).toEqual([
+      {
+        text: "Layla read Al-Ikhlas well.",
+        bookingId: "b00000000000000000000002",
+        date: "2026-12-02",
+      },
+    ]);
+  });
+
   test("says so when there is none yet, in Arabic too", async ({ page }) => {
     await mockTeacher(page, []);
     await openPage(page, "الجلسات المحجوزة", "ar");
@@ -118,6 +194,34 @@ test.describe("Teacher's past sessions", () => {
 
     await expect(page.locator("html")).toHaveAttribute("dir", "rtl");
     await expect(page.getByText("لا توجد جلسات سابقة بعد")).toBeVisible();
+  });
+});
+
+test.describe("Teacher's upcoming session", () => {
+  test("shows Join before the start, and the teacher sets the missing title", async ({ page }) => {
+    const { sent } = await mockTeacher(page);
+    await openPage(page, "Reserved sessions");
+
+    const next = page.getByRole("region", { name: "Next session" });
+    await expect(next.getByRole("button", { name: "Join session" })).toBeDisabled();
+    await expect(next).toContainText("Opens at 4:00 PM, when the session starts");
+
+    await page.getByRole("region", { name: "Sat 5 Dec" }).getByRole("link").click();
+    await page.waitForURL(/\/teacher\/sessions\/details$/);
+    await expect(page.getByText("Needs a title")).toBeVisible();
+    await expect(page.getByText("Quran", { exact: true })).toBeVisible();
+    await expect(
+      page.getByText(
+        /The parent left the title to you\. Set it from .*Layla.*’s level \(Quran: Level 1\) and biggest gap: Al-Ikhlas · ayah 3\./,
+      ),
+    ).toBeVisible();
+    await page.getByLabel("Write a title").fill("Surah Al-Fil · ayahs 1–5");
+    await page.getByRole("button", { name: "Save title" }).click();
+
+    await expect(page.getByText("Set by you")).toBeVisible();
+    await expect(page.getByText("Surah Al-Fil · ayahs 1–5")).toBeVisible();
+    await expect(page.getByRole("button", { name: "Edit title" })).toBeVisible();
+    expect(sent).toEqual([{ topic: "Surah Al-Fil · ayahs 1–5" }]);
   });
 });
 

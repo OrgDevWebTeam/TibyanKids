@@ -53,6 +53,12 @@ describe("toSaveResult", () => {
         end: "17:30",
         minutes: 30,
         timeZone: "Asia/Amman",
+        topic: null,
+        topics: [],
+        nextLesson: null,
+        subject: null,
+        biggestGap: null,
+        levels: { quran: null, arabic: null },
       },
     ]);
   });
@@ -147,9 +153,30 @@ describe("toPastLesson", () => {
         date: "2026-12-02",
         start: "17:00",
         end: "17:30",
+        topic: null,
+        subject: null,
+        note: null,
+        newReply: false,
         child: { id: "c1", name: "Layla" },
       },
     );
+  });
+
+  it("keeps the title, the note about the lesson and whether the parent wrote back", () => {
+    const note = {
+      id: "m1",
+      from: "teacher",
+      text: "Great work",
+      voice: null,
+      lesson: { bookingId: "b1", date: "2026-12-02" },
+      readAt: null,
+      createdAt: "2026-12-02T15:00:00.000Z",
+    };
+    expect(toPastLesson({ ...lesson, topic: "Al-Ikhlas", note, newReply: true })).toMatchObject({
+      topic: "Al-Ikhlas",
+      note: { id: "m1", text: "Great work", hasVoice: false, createdAt: note.createdAt },
+      newReply: true,
+    });
   });
 
   it("leaves the child out when the API has none", () => {

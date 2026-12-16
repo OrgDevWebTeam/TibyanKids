@@ -1,0 +1,430 @@
+import { type ReactNode, useState } from "react";
+import { AlertBanner, Button, TextField, buttonClasses } from "@tibyan/ui";
+import {
+  BookOpenIcon,
+  CircleCheckIcon,
+  MessageCircleIcon,
+  MicIcon,
+} from "@/features/dashboard/dashboard-icons";
+import { FOCUS_RING } from "@/features/dashboard/parent-frame";
+import { VideoIcon } from "@/features/sessions/session-icons";
+import { fill, formatTime, isolate, shortDay } from "@/features/sessions/session-format";
+import { toMinute, zonedNow } from "@/features/sessions/weekly-time";
+import { type Locale } from "@/i18n/config";
+import { joinLesson, saveLessonTitle, sendLessonNote } from "@/features/teacher/lesson-api";
+import { type LessonNote, type Subject } from "@/features/teacher/teacher-api";
+import { useI18n } from "@/i18n/locale-data";
+import { getSession } from "@/lib/session/session-store";
+
+// The parts of Reserved sessions (Figma "tibyan v2", Teacher section 3) that the lists and the
+// session's page share: the status, Join, the title and the note to the parent.
+
+/** Before the session, while it is on (Live now), or after it. */
+export type LessonState = "upcoming" | "live" | "ended";
+
+export function lessonState(startsAt: string, endsAt: string, now = new Date()): LessonState {
+  if (now < new Date(startsAt)) return "upcoming";
+  return now < new Date(endsAt) ? "live" : "ended";
+}
+
+const CHIP = "rounded-full px-3 py-0.5 text-sm leading-[22px] font-bold whitespace-nowrap";
+
+/** Status · Upcoming, Live now or Session ended. */
+export function StatusChip({ state }: { state: LessonState }) {
+  const t = useI18n().dict.teacher.sessions;
+  const label = { upcoming: t.upcomingTag, live: t.liveTag, ended: t.endedTag }[state];
+  const tone =
+    state === "ended" ? "bg-surface-muted text-ink-muted" : "bg-secondary text-on-secondary";
+  return <span className={`${CHIP} ${tone}`}>{label}</span>;
+}
+
+/** A line of the session: a round icon, a small label and the value under it. */
+export function Detail({
+  icon,
+  label,
+  children,
+}: {
+  icon: ReactNode;
+  label: string;
+  children: ReactNode;
+}) {
+  return (
+    <div className="flex items-start gap-3">
+      <span
+        aria-hidden="true"
+        className="grid size-10 shrink-0 place-items-center rounded-full bg-secondary text-on-secondary"
+      >
+        {icon}
+      </span>
+      <div className="flex min-w-0 flex-1 flex-col">
+        <dt className="text-sm leading-6 font-medium text-ink-muted">{label}</dt>
+        <dd className="leading-6 font-bold text-ink">{children}</dd>
+      </div>
+    </div>
+  );
+}
+
+/**
+ * Join session: pressable while the session is on. The link is asked for only when pressed (the
+ * API writes the join down), in a tab opened at once so the browser does not block it.
+ */
+export function JoinBlock({
+  bookingId,
+  start,
+  state,
+}: {
+  bookingId: string;
+  /** "HH:MM", in the family time zone. */
+  start: string;
+  state: LessonState;
+}) {
+  const { dict, locale } = useI18n();
+  const t = dict.teacher.sessions;
+  const [problem, setProblem] = useState<string>();
+  const [busy, setBusy] = useState(false);
+  const time = formatTime(locale, toMinute(start));
+
+  const join = async () => {
+    const session = getSession();
+    if (session.status !== "signed-in") return;
+    const tab = window.open("", "_blank");
+    setBusy(true);
+    setProblem(undefined);
+    const result = await joinLesson(session.token, bookingId);
+    setBusy(false);
+    if (result.status === "open" && tab) {
+      tab.opener = null;
+      tab.location.href = result.url;
+      return;
+    }
+    tab?.close();
+    if (result.status === "open") window.location.assign(result.url);
+    else setProblem(result.status === "no_link" ? t.noLink : t.joinFailed);
+  };
+
+  return (
+    <div className="flex flex-col gap-2">
+      <Button
+        type="button"
+        variant="primary"
+        fullWidth
+        disabled={state !== "live" || busy}
+        onClick={() => void join()}
+      >
+        {t.join}
+      </Button>
+      <p className="text-center text-sm leading-[22px] font-medium text-ink-muted">
+        {fill(state === "live" ? t.startedAt : t.opensAt, { time })}
+      </p>
+      {problem && <AlertBanner tone="danger">{problem}</AlertBanner>}
+    </div>
+  );
+}
+
+/** Who set the session's title: the parent when booking, the teacher, or nobody yet. */
+export type TitleSource = "parent" | "you" | "none";
+
+function SourceChip({ source }: { source: TitleSource }) {
+  const t = useI18n().dict.teacher.sessions;
+  if (source === "parent") {
+    return <span className={`${CHIP} bg-info-tint text-info`}>{t.setByParent}</span>;
+  }
+  if (source === "you") {
+    return <span className={`${CHIP} bg-secondary text-on-secondary`}>{t.setByYou}</span>;
+  }
+  return <span className={`${CHIP} bg-warning-tint text-warning`}>{t.needsTitle}</span>;
+}
+
+/** The session's subject: Quran in purple, Arabic in yellow, as in the design. */
+function SubjectChip({ subject }: { subject: Subject }) {
+  const names = useI18n().dict.sessions.subjects;
+  const tone = subject === "quran" ? "bg-secondary text-on-secondary" : "bg-warning-tint text-ink";
+  return <span className={`${CHIP} ${tone}`}>{names[subject]}</span>;
+}
+
+/**
+ * Session title: who set it, the title, and Edit title. With no title yet the form is open, with
+ * the hint that the parent left it to the teacher. `lesson` is given only where it can change.
+ */
+export function TitleDetail({
+  title,
+  subject = null,
+  source,
+  hint,
+  childName,
+  lesson,
+  onSaved,
+}: {
+  title: string | null;
+  subject?: Subject | null;
+  source: TitleSource | null;
+  /** What to set the title from: the child's level and biggest gap, when known. */
+  hint?: string;
+  childName: string;
+  lesson?: { bookingId: string; date: string };
+  onSaved?: (title: string) => void;
+}) {
+  const t = useI18n().dict.teacher.sessions;
+  const [editing, setEditing] = useState(false);
+  const [draft, setDraft] = useState(title ?? "");
+  const [busy, setBusy] = useState(false);
+  const [failed, setFailed] = useState(false);
+  const open = lesson && (editing || !title);
+
+  const save = async () => {
+    const session = getSession();
+    const value = draft.trim();
+    if (session.status !== "signed-in" || !lesson || !value) return;
+    setBusy(true);
+    setFailed(false);
+    const result = await saveLessonTitle(session.token, lesson.bookingId, lesson.date, value);
+    setBusy(false);
+    if (!result.ok) return setFailed(true);
+    setEditing(false);
+    onSaved?.(result.data);
+  };
+
+  return (
+    <Detail icon={<BookOpenIcon className="size-5" />} label={t.sessionTitle}>
+      <div className="flex flex-col gap-2 pt-1">
+        {(subject || source) && (
+          <div className="flex flex-wrap gap-2">
+            {subject && <SubjectChip subject={subject} />}
+            {source && <SourceChip source={source} />}
+          </div>
+        )}
+        {title && !open && <p dir="auto">{title}</p>}
+        {!title && lesson && (
+          <p className="text-sm leading-[22px] font-medium text-ink-muted">
+            {[t.titleHint, hint].filter(Boolean).join(" ")}
+          </p>
+        )}
+        {lesson && !open && (
+          <button
+            type="button"
+            onClick={() => {
+              setDraft(title ?? "");
+              setEditing(true);
+            }}
+            className={`self-start rounded-control leading-6 font-bold text-link underline decoration-2 underline-offset-3 ${FOCUS_RING}`}
+          >
+            {t.editTitle}
+          </button>
+        )}
+        {open && (
+          <form
+            className="flex flex-col gap-3 font-medium"
+            onSubmit={(event) => {
+              event.preventDefault();
+              void save();
+            }}
+          >
+            <TextField
+              id="session-title"
+              label={t.titleLabel}
+              placeholder={t.titlePlaceholder}
+              hint={fill(t.titleHelp, { name: isolate(childName) })}
+              maxLength={100}
+              value={draft}
+              onChange={(event) => setDraft(event.target.value)}
+            />
+            {failed && <AlertBanner tone="danger">{t.titleFailed}</AlertBanner>}
+            <div className="flex flex-wrap items-center gap-3">
+              <Button type="submit" variant="primary" disabled={busy || !draft.trim()}>
+                {t.saveTitle}
+              </Button>
+              {title && (
+                <Button type="button" variant="ghost" onClick={() => setEditing(false)}>
+                  {t.cancel}
+                </Button>
+              )}
+            </div>
+          </form>
+        )}
+      </div>
+    </Detail>
+  );
+}
+
+/** Session summary: the status, then the note and the recording after the session. */
+export function SummaryCard({
+  state,
+  note,
+  card,
+  children,
+}: {
+  state: LessonState;
+  note: LessonNote | null;
+  card: string;
+  children?: ReactNode;
+}) {
+  const t = useI18n().dict.teacher.sessions;
+  const ended = state === "ended";
+  return (
+    <section aria-labelledby="session-summary" className={card}>
+      <h2 id="session-summary" className="leading-6 font-bold text-ink">
+        {t.summary}
+      </h2>
+      <div className="flex items-center gap-3 border-b border-line pb-4">
+        <span className="flex-1 text-sm leading-[22px] font-medium text-ink-muted">{t.status}</span>
+        <StatusChip state={state} />
+      </div>
+      <dl className="flex flex-col gap-3">
+        <Detail
+          icon={
+            note ? <CircleCheckIcon className="size-5" /> : <MessageCircleIcon className="size-5" />
+          }
+          label={t.noteToParent}
+        >
+          {!ended ? t.afterSession : note ? t.sent : t.notSentYet}
+        </Detail>
+        <Detail icon={<VideoIcon className="size-5" />} label={t.recording}>
+          {ended ? t.notUploaded : t.afterSession}
+        </Detail>
+      </dl>
+      {!ended && <p className="text-sm leading-6 font-medium text-ink-muted">{t.afterHelp}</p>}
+      {children}
+    </section>
+  );
+}
+
+const NOTE_MAX = 1000;
+
+const SEPARATOR = ", ";
+
+/** "Thu 26 Nov, 6:52 PM" in the family time zone. */
+function sentAt(locale: Locale, at: string, timeZone: string) {
+  const { today, minute } = zonedNow(new Date(at), timeZone);
+  return [shortDay(locale, today), formatTime(locale, minute)].join(SEPARATOR);
+}
+
+/**
+ * Notes to the parent, after the session: none yet (with Send note), the note form, or the note
+ * sent. Voice messages are off while recordings are not kept (AUDIO_RETENTION_DAYS 0), so the
+ * voice button shows but cannot be used.
+ */
+export function NotesCard({
+  lesson,
+  childName,
+  note,
+  timeZone,
+  card,
+  onSent,
+}: {
+  lesson: { childId: string; bookingId: string; date: string };
+  childName: string;
+  note: LessonNote | null;
+  timeZone: string;
+  card: string;
+  onSent: (note: LessonNote) => void;
+}) {
+  const { dict, locale } = useI18n();
+  const t = dict.teacher.sessions;
+  const [writing, setWriting] = useState(false);
+  const [text, setText] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [failed, setFailed] = useState(false);
+  const name = isolate(childName);
+
+  const send = async () => {
+    const session = getSession();
+    if (session.status !== "signed-in" || !text.trim()) return;
+    setBusy(true);
+    setFailed(false);
+    const result = await sendLessonNote(session.token, lesson, text.trim());
+    setBusy(false);
+    if (!result.ok) return setFailed(true);
+    setWriting(false);
+    onSent(result.data);
+  };
+
+  return (
+    <section aria-labelledby="session-notes" className={card}>
+      <h2 id="session-notes" className="leading-6 font-bold text-ink">
+        {fill(t.notesTitle, { name })}
+      </h2>
+
+      {note && (
+        <div className="flex flex-col gap-1 rounded-card bg-secondary/60 p-4">
+          <p className="flex gap-1 text-caption">
+            <span className="font-bold text-ink">{t.you}</span>
+            <span className="font-medium text-ink-muted">
+              {sentAt(locale, note.createdAt, timeZone)}
+            </span>
+          </p>
+          <p dir="auto" className="leading-6 font-medium whitespace-pre-line text-ink">
+            {note.text}
+          </p>
+        </div>
+      )}
+
+      {!note && !writing && (
+        <div className="flex flex-col items-center gap-4 py-4 text-center">
+          <span
+            aria-hidden="true"
+            className="grid size-22 place-items-center rounded-full bg-secondary text-on-secondary"
+          >
+            <MessageCircleIcon className="size-9" />
+          </span>
+          <h3 className="text-2xl leading-8 font-bold text-ink">{t.noNotesTitle}</h3>
+          <p className="max-w-[420px] leading-7 font-medium text-ink-muted">
+            {fill(t.noNotesBody, { name })}
+          </p>
+          <Button type="button" variant="primary" onClick={() => setWriting(true)}>
+            {t.sendNote}
+          </Button>
+        </div>
+      )}
+
+      {!note && writing && (
+        <form
+          className="flex flex-col gap-4"
+          onSubmit={(event) => {
+            event.preventDefault();
+            void send();
+          }}
+        >
+          <div className="flex flex-col gap-2">
+            <div className="flex items-baseline justify-between gap-2">
+              <label htmlFor="session-note" className="leading-6 font-bold text-ink">
+                {t.noteLabel}
+              </label>
+              <span
+                id="session-note-count"
+                className="text-caption font-medium text-ink-muted"
+                dir="ltr"
+              >
+                {fill(t.noteCount, { count: String(text.length), max: String(NOTE_MAX) })}
+              </span>
+            </div>
+            <textarea
+              id="session-note"
+              dir="auto"
+              rows={4}
+              maxLength={NOTE_MAX}
+              value={text}
+              aria-describedby="session-note-count"
+              onChange={(event) => setText(event.target.value)}
+              className={`resize-none rounded-control border-2 border-control bg-surface px-4 py-3 leading-6 font-medium text-ink placeholder:text-ink-muted hover:border-control-hover focus:border-primary ${FOCUS_RING}`}
+            />
+          </div>
+          <div className="flex flex-col items-start gap-3 rounded-card bg-surface-muted p-4">
+            <p className="text-sm leading-[22px] font-bold text-ink">{t.voiceTitle}</p>
+            <button type="button" disabled className={buttonClasses("secondary")}>
+              <MicIcon className="size-5" />
+              {t.recordVoice}
+            </button>
+            <p className="text-caption font-medium text-ink-muted">{t.voiceLimit}</p>
+          </div>
+          {failed && <AlertBanner tone="danger">{t.noteFailed}</AlertBanner>}
+          <Button type="submit" variant="primary" fullWidth disabled={busy || !text.trim()}>
+            {t.sendNote}
+          </Button>
+          <Button type="button" variant="ghost" fullWidth onClick={() => setWriting(false)}>
+            {t.cancel}
+          </Button>
+        </form>
+      )}
+    </section>
+  );
+}

@@ -5,6 +5,7 @@ import {
   redirect,
   useLoaderData,
   useLocation,
+  useMatches,
   useNavigate,
   useNavigation,
   type LoaderFunctionArgs,
@@ -80,6 +81,7 @@ export function Component() {
   const [menuOpen, setMenuOpen] = useState(false);
   const menuId = useId();
   const { pathname } = useLocation();
+  const matches = useMatches();
 
   // A new page closes the phone menu.
   useEffect(() => setMenuOpen(false), [pathname]);
@@ -95,12 +97,23 @@ export function Component() {
 
   const sidebar = <TeacherSidebar name={name} waiting={data.waiting} replies={data.replies} />;
   const onDashboard = /\/teacher\/dashboard\/?$/.test(pathname);
+  // Reserved sessions with no booking at all has the Empty frame's planets.
+  const page = matches.at(-1)?.data as { ok?: boolean; data?: unknown } | undefined;
+  const noBookings = page?.ok === true && Array.isArray(page.data) && page.data.length === 0;
   // The pages whose design has planets behind the cards.
   const planets: PlanetPage | undefined = onDashboard
     ? "teacherHome"
     : /\/teacher\/profile\/?$/.test(pathname)
       ? "teacherProfile"
-      : undefined;
+      : /\/teacher\/sessions\/?$/.test(pathname)
+        ? noBookings
+          ? "teacherNoSessions"
+          : "teacherSessions"
+        : /\/teacher\/sessions\/past\/?$/.test(pathname)
+          ? "teacherPastSessions"
+          : /\/teacher\/sessions\/details\/?$/.test(pathname)
+            ? "teacherSession"
+            : undefined;
 
   return (
     <div
