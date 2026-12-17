@@ -40,6 +40,7 @@ export type PlanetPage =
   | "profile"
   | "parentProfile"
   | "report"
+  | "subscription"
   | "sessions"
   | "quran"
   | "weekly"
@@ -277,6 +278,29 @@ const PLANETS: Record<PlanetPage, Planet[]> = {
       turn: "[--spin:100s]",
     },
   ],
+  // Section 12, Subscription. Desktop: yellow at the top and violet at the bottom, as on Parent
+  // Profile. Phone: coral by the top bar and lilac at the bottom, 60px past the near edge.
+  subscription: [
+    {
+      src: yellowUrl,
+      size: 218,
+      className: "-end-22 top-66.5 hidden h-33.75 w-54.5 lg:block",
+      turn: "[--spin:130s]",
+    },
+    {
+      src: violetUrl,
+      size: 320,
+      className: "start-37 -bottom-30 hidden size-80 lg:block",
+      turn: "[--spin:120s] [--turn:reverse]",
+    },
+    { src: coralUrl, size: 150, className: PHONE_TOP, turn: "[--spin:110s]" },
+    {
+      src: lilacUrl,
+      size: 200,
+      className: "-start-15 -bottom-10 size-50 lg:hidden",
+      turn: "[--spin:120s] [--turn:reverse]",
+    },
+  ],
   // Section 14, Sessions (checked 15/12 on Upcoming `666:74589` and Past sessions `673:79892`).
   // Desktop: yellow at the top past the far edge (`673:79894`, 260px, placed as on Parent Profile)
   // and violet by the sidebar (`673:79893`, 320px), 147px in and about 1010px down the page, half
@@ -355,6 +379,7 @@ export function planetPageFor(pathname: string): PlanetPage | undefined {
   if (path.endsWith("/dashboard/profile")) return "profile";
   if (path.endsWith("/dashboard/parent-profile")) return "parentProfile";
   if (path.endsWith("/dashboard/report")) return "report";
+  if (path.includes("/dashboard/subscription")) return "subscription";
   if (path.includes("/dashboard/sessions")) return "sessions";
   if (path.endsWith("/dashboard/quran")) return "quran";
   if (path.endsWith("/dashboard/weekly")) return "weekly";

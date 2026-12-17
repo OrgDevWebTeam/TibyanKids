@@ -15,6 +15,10 @@ Start or resume with `POST /placement` and `{ "track": "arabic" }` or the Quran 
 
 Start returns 201. Saving or resuming returns 200. The existing open placement includes `savedAnswers: [{ code, choice }]` in question order. Saving again replaces that response only. The server does not grade partial answers. Final submission remains `POST /placement/:assessmentId/answers` with the full `answers` array. Completed placements reject further saves.
 
+## Growth
+
+Each domain in the growth answer also has `summary: { ar, en }`, or null before anything is assessed, and `evidenceBySource`: the number of pieces of evidence from each source.
+
 ## Pet and missions
 
 - `GET /children/:id` under `/api/v1` returns `child.pet`, initially null. `PUT /pet` takes `{ "pet": "cat" }` and returns `{ "status": "success", "pet": "cat" }`. Other choices are rabbit, dog and bird.

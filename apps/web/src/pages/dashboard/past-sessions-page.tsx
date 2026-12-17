@@ -4,15 +4,15 @@ import { PageTitle } from "@/components/page-title";
 import { RotateCcwIcon } from "@/features/dashboard/dashboard-icons";
 import { PastSessionCard } from "./past-session-card";
 import { type FamilyPast, mergePast } from "@/features/sessions/past-sessions";
-import { listPastSessions } from "@/features/sessions/sessions-api";
+import { type PastSession, listPastSessions, replyToNote } from "@/features/sessions/sessions-api";
 import { useI18n } from "@/i18n/locale-data";
 import { getSession } from "@/lib/session/session-store";
 import { useDashboard } from "./dashboard-context";
 import { SESSIONS_CARD, SessionsHeader } from "./sessions-header";
 
 // Sessions · Past sessions (Figma "Parent Dashboard", section 14, 673:79892): what every child of
-// the family had in the last 4 weeks, newest first. The design's teacher's note, recording and
-// reply on each card, and its "About recordings" card, wait for their API.
+// the family had in the last 4 weeks, newest first, with each teacher's note and the parent's
+// one reply. The design's recording and its "About recordings" card wait for their API.
 
 type State = { status: "loading" | "failed" } | { status: "ready"; past: FamilyPast };
 
@@ -38,6 +38,33 @@ export function Component() {
   useEffect(() => {
     void load();
   }, [load]);
+
+  /** Sends the reply and shows it. One sent on another device (409) is read again and shown. */
+  async function reply({ childId, note }: PastSession, text: string): Promise<boolean> {
+    const session = getSession();
+    if (session.status !== "signed-in" || !note) return false;
+    const result = await replyToNote(session.token, childId, note.id, text);
+    if (result.ok) {
+      setState((now) =>
+        now.status === "ready"
+          ? {
+              ...now,
+              past: {
+                ...now.past,
+                sessions: now.past.sessions.map((item) =>
+                  item.childId === childId && item.note?.id === note.id
+                    ? { ...item, note: result.data }
+                    : item,
+                ),
+              },
+            }
+          : now,
+      );
+      return true;
+    }
+    if (result.error.kind === "conflict") void load();
+    return false;
+  }
 
   return (
     <>
@@ -92,6 +119,7 @@ export function Component() {
                   session={session}
                   timeZone={state.past.familyTimeZone}
                   childName={kids.find((kid) => kid.id === session.childId)?.name ?? ""}
+                  onReply={(text) => reply(session, text)}
                 />
               ))}
             </ul>

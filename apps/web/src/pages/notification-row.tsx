@@ -2,6 +2,7 @@ import {
   BookOpenIcon,
   CalendarIcon,
   ChartColumnIcon,
+  CreditCardIcon,
   InboxIcon,
   ListChecksIcon,
 } from "@/features/dashboard/dashboard-icons";
@@ -59,6 +60,10 @@ function KindIcon({ type }: { type: ParentNotification["type"] }) {
     case "lesson_booked":
     case "lesson_tomorrow":
       return <CalendarIcon className="size-5" />;
+    case "payment_failed":
+    case "renewal_soon":
+    case "subscription_ended":
+      return <CreditCardIcon className="size-5" />;
     case "teacher_message":
     case "parent_message":
       return <InboxIcon className="size-5" />;
@@ -98,7 +103,9 @@ export function NotificationRow({
   // The teacher's notices, and one about a child no longer in the list, keep the API's title.
   const notice = childName ? parentNotice(item, childName, locale, t, summary) : undefined;
   const title = notice?.title ?? item.title[locale];
-  const description = notice?.details;
+  // About the family's plan, so no child's name and the API's own title.
+  const billing: Partial<Record<ParentNotification["type"], string>> = t.billing;
+  const description = notice?.details ?? billing[item.type];
 
   return (
     <button

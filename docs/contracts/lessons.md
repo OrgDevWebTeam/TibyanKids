@@ -88,7 +88,11 @@ No body. Each answers `{ booking }`, and every booking now also has:
 - `topics` and `cancelledDates` have today and the coming dates only. `nextLesson` is `null` for an ended lesson.
 - **The 24-hour rule:** a parent can cancel until 24 hours before the lesson starts. Ending the weekly
   lesson follows the next lesson that is still on. The teacher has no limit before the start.
-- The other side gets a `lesson_cancelled` notification with the day, and `bookingId`.
+- Both sides get a `lesson_cancelled` notification with the day, and `bookingId`: the parent also
+  keeps the one they cancelled themselves.
+- `POST /children/:id/bookings` takes an optional `subject`, one the teacher gives (409 otherwise). It
+  is filled in when the teacher gives only one. `GET /children/:id/bookings` has `subject` and
+  `teacher: { id, name }`.
 - A cancelled lesson sends no reminder, gives no link and is not in the teacher's past lessons.
 
 | Status | When                                                                                      |
@@ -198,7 +202,13 @@ out, 90 at most.
       "startsAt": "2026-12-09T13:00:00.000Z",
       "endsAt": "2026-12-09T13:30:00.000Z",
       "title": "Short surahs",
-      "subject": null,
+      "subject": "quran",
+      "note": {
+        "id": "665f1c2ab7e4d20012a3b4c9",
+        "text": "Great focus today.",
+        "createdAt": "2026-12-09T14:00:00.000Z",
+        "reply": null
+      },
       "joined": { "teacher": true, "child": true },
       "teacher": { "id": "665f1c2ab7e4d20012a3b4c6", "name": "Mariam" }
     }
@@ -208,9 +218,30 @@ out, 90 at most.
 
 - `kind: "group"` has `groupSessionId` in place of `bookingId` and `date`, always a `title` and a
   `subject`, and `joined: null` (it is not worked out for a group).
-- `title` is the lesson's topic, or `null`. A weekly lesson has no `subject` yet.
+- `title` is the lesson's topic, or `null`. `subject` is `null` for a weekly lesson booked before
+  subjects were kept.
 - A cancelled lesson is not in the list. The lessons of a teacher who no longer has the child are.
-- The teacher's note and the recording of each session are in the design, and not in the API yet.
+- `note` is the teacher's note, or `null`. The recording of each session is in the design, and waits
+  for Mohammad's decision.
+
+### The teacher's note and the parent's reply
+
+| Route                                                           | Who     | Body       |
+| --------------------------------------------------------------- | ------- | ---------- |
+| `PUT /teacher/bookings/:bookingId/lessons/:date/note`           | teacher | `{ text }` |
+| `PUT /teacher/group-sessions/:sessionId/children/:childId/note` | teacher | `{ text }` |
+| `POST /children/:id/session-notes/:noteId/reply`                | parent  | `{ text }` |
+
+Only for a session that is over (409). The teacher can change the note until the parent replies, and
+the parent replies once.
+
+`GET /teacher/lessons/past` has each weekly lesson's `subject` and `note`. For the teacher, `note` also
+has `replyReadAt`: the reply is new while there is a `reply` and `replyReadAt` is `null`. A group
+session is not in that list.
+
+`PATCH /teacher/session-notes/:noteId/read` (no body) marks the reply as read and answers `{ note }`.
+The first time is kept. 409 when there is no reply yet, 404 when the note is not the teacher's or the
+child is no longer theirs.
 
 ## Group sessions
 
@@ -241,6 +272,9 @@ A teacher plans a session once (not weekly). A parent gives their child a seat.
 A session in an answer also has `id`, `endsAt`, `seatsLeft`, `hasMeetingLink` and `status`. The
 teacher also gets `meetingUrl` and `children` (names). A family also gets `teacher` and `enrolled`,
 and **never** who the other children are.
+
+A parent can give the seat back until 24 hours before it starts (409 `too_late` with `cancelBefore`),
+and the teacher is told.
 
 409 means: the time is taken, the session is full or has started, or the child already has a seat.
 

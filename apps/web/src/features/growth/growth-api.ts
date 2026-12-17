@@ -35,13 +35,13 @@ export type GrowthDomain = {
   assessedCompetencies: number;
   nextGoal: NextGoal | null;
   /**
-   * The design's line about the domain ("Honesty and generosity show up in daily choices."). Not
-   * in the API yet (asked of Maya, 14/12): null until it sends `summary`.
+   * The design's line about the domain ("Honesty and generosity show up in daily choices."). Null
+   * when the domain is not assessed.
    */
   summary: Words | null;
   /**
-   * The design's counts line ("14 observations · 9 activities"). Not in the API yet (asked of
-   * Maya, 14/12): null until it sends `evidenceBySource`, and the card shows the total.
+   * The design's counts line ("14 observations · 9 activities"). Null from
+   * an older API, and the card shows the total.
    */
   evidenceBySource: EvidenceBySource | null;
 };
@@ -78,8 +78,8 @@ export type StoryTrend = "rising" | "steady" | "falling";
 
 /**
  * This week's story decisions (the dashboard's "From the growth map"): one line about them, and the
- * value they show with its domain and trend ("Manners · Generosity rising"). Not in the API yet:
- * null until it sends `stories` (asked of Mousa, 14/12).
+ * value they show with its domain and trend ("Manners · Generosity rising"). Null
+ * without a story this week.
  */
 export type StoryDecisions = {
   line: Words;

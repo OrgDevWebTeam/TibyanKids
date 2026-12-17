@@ -7,6 +7,10 @@ export const NOTIFICATION_TYPES = [
   "report_resolved",
   "lesson_cancelled",
   "lesson_starting",
+  // For the parent, about the family's plan (src/billing)
+  "payment_failed",
+  "renewal_soon",
+  "subscription_ended",
   // For the teacher (src/teaching/teacherNotices.js)
   "lesson_booked",
   "lesson_tomorrow",
