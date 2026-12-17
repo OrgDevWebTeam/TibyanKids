@@ -5,7 +5,7 @@ import { useI18n, type Dictionary } from "@/i18n/locale-data";
 import { type ApiResult } from "@/lib/api/client";
 import { type Subject } from "@/lib/api/teacher-profile";
 import { ChoiceChip } from "./choice-chip";
-import { type FamilyTeacher } from "./family-sessions";
+import { type FamilyTeacher, forChild } from "./family-sessions";
 import { DayButton } from "./month-days";
 import { SessionDialog } from "./session-dialog";
 import {
@@ -24,17 +24,15 @@ import { type Booking, type NewBooking, TOPIC_MAX_LENGTH } from "./sessions-api"
 import {
   addDays,
   type CalendarDay,
-  type DaySlot,
   daysBetween,
   firstOfMonth,
+  type FreeTime,
   freeTimesOn,
   monthWeeks,
   nextMonth,
   sameDay,
   soonestFree,
   toClock,
-  weekdayOf,
-  type ZonedNow,
   zonedNow,
 } from "./weekly-time";
 
@@ -53,19 +51,19 @@ function bookingError(t: T, result: ApiResult<Booking>): string | undefined {
 
 const slotFor = (
   teacherId: string,
-  slot: DaySlot,
+  { slot }: FreeTime,
   subject: Subject | null,
   topic: string | null,
 ): NewBooking => ({
   teacherId,
   weekday: slot.weekday,
-  start: toClock(slot.start),
+  start: slot.start,
   subject,
   topic,
 });
 
 /** "Thu 3 Dec · 5:00–5:30 PM, then every Thursday" */
-function whenText(t: T, locale: Locale, slot: DaySlot, minutes: number): string {
+function whenText(t: T, locale: Locale, slot: FreeTime, minutes: number): string {
   return fill(t.confirm.whenWeekly, {
     day: shortDay(locale, slot.day),
     time: formatTimeRange(locale, toClock(slot.start), toClock(slot.start + minutes)),
@@ -85,7 +83,7 @@ function SummaryRow({ label, children }: { label: string; children: ReactNode })
 
 type ConfirmProps = {
   teacher?: FamilyTeacher;
-  slot?: DaySlot;
+  slot?: FreeTime;
   child?: BookableChild;
   /** Null leaves it to the teacher. */
   subject: Subject | null;
@@ -248,7 +246,7 @@ export function PickTimeDialog(props: PickProps) {
 }
 
 function PickTime({
-  teacher,
+  teacher: anyChild,
   kids,
   firstChildId,
   subject,
@@ -261,37 +259,37 @@ function PickTime({
   const t = dict.sessions;
   const tp = t.pick;
   const radioName = useId();
-  const [now] = useState(() => zonedNow(new Date(), teacher.timeZone));
-  const soonest = soonestFree(teacher, minutes, now);
-  const [day, setDay] = useState<CalendarDay>(soonest?.day ?? now.today);
-  const [month, setMonth] = useState<CalendarDay>(firstOfMonth(soonest?.day ?? now.today));
-  const [start, setStart] = useState<number | undefined>(soonest?.start);
   const [childId, setChildId] = useState(
     kids.find((kid) => kid.id === firstChildId)?.id ?? kids[0]?.id,
   );
+  // The free times are the chosen child's: another child's lessons may take some of them.
+  const teacher = forChild(anyChild, childId);
+  const [now] = useState(() => new Date());
+  const { today } = zonedNow(now, teacher.familyTimeZone);
+  const [soonest] = useState(() => soonestFree(teacher, now));
+  const [day, setDay] = useState<CalendarDay>(soonest?.day ?? today);
+  const [month, setMonth] = useState<CalendarDay>(firstOfMonth(soonest?.day ?? today));
+  const [start, setStart] = useState<number | undefined>(soonest?.start);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string>();
 
-  const times = freeTimesOn(teacher, minutes, day, now);
-  const chosen = start !== undefined && times.includes(start) ? start : undefined;
+  const times = freeTimesOn(teacher, day, now);
+  const chosen = times.find((time) => time.start === start);
   const child = kids.find((kid) => kid.id === childId);
   const teacherName = teacher.name ?? t.teacherFallback;
 
   function chooseDay(next: CalendarDay) {
     setDay(next);
-    setStart(freeTimesOn(teacher, minutes, next, now)[0]);
+    setStart(freeTimesOn(teacher, next, now)[0]?.start);
     setError(undefined);
   }
 
   async function book() {
-    if (chosen === undefined || !child) return;
+    if (!chosen || !child) return;
     setBusy(true);
     setError(undefined);
     // Pick another time has no Session title in the design: the teacher chooses.
-    const result = await onBook(
-      child.id,
-      slotFor(teacher.id, { day, weekday: weekdayOf(day), start: chosen }, subject, null),
-    );
+    const result = await onBook(child.id, slotFor(teacher.id, chosen, subject, null));
     setBusy(false);
     if (result.ok) onClose(true);
     else setError(bookingError(t, result));
@@ -323,9 +321,10 @@ function PickTime({
           t={t}
           locale={locale}
           now={now}
+          today={today}
           month={month}
           day={day}
-          start={chosen}
+          start={chosen?.start}
           minutes={minutes}
           teacher={teacher}
           onMonth={setMonth}
@@ -341,11 +340,11 @@ function PickTime({
               <div className="flex flex-wrap gap-2">
                 {times.map((time) => (
                   <ChoiceChip
-                    key={time}
+                    key={time.at}
                     name={`${radioName}-time`}
-                    label={formatTime(locale, time)}
+                    label={formatTime(locale, time.start)}
                     checked={time === chosen}
-                    onChange={() => setStart(time)}
+                    onChange={() => setStart(time.start)}
                   />
                 ))}
               </div>
@@ -354,7 +353,7 @@ function PickTime({
             )}
           </fieldset>
           <p className="text-sm leading-[22px] font-medium text-ink-muted">
-            {fill(tp.timeZone, { zone: zoneLabel(locale, teacher.timeZone, new Date()) })}
+            {fill(tp.timeZone, { zone: zoneLabel(locale, teacher.familyTimeZone, now) })}
           </p>
           <fieldset className="flex flex-col gap-4">
             <legend className="mb-4 leading-6 font-bold text-ink">{tp.sessionFor}</legend>
@@ -379,11 +378,7 @@ function PickTime({
         <Button variant="ghost" onClick={() => onClose(false)} disabled={busy}>
           {tp.cancel}
         </Button>
-        <Button
-          loading={busy}
-          disabled={chosen === undefined || !child}
-          onClick={() => void book()}
-        >
+        <Button loading={busy} disabled={!chosen || !child} onClick={() => void book()}>
           {busy ? t.confirm.booking : t.confirm.book}
         </Button>
       </div>
@@ -394,7 +389,8 @@ function PickTime({
 type CalendarProps = {
   t: T;
   locale: Locale;
-  now: ZonedNow;
+  now: Date;
+  today: CalendarDay;
   month: CalendarDay;
   day: CalendarDay;
   start?: number;
@@ -414,6 +410,7 @@ function Calendar({
   t,
   locale,
   now,
+  today,
   month,
   day,
   start,
@@ -423,7 +420,7 @@ function Calendar({
   onDay,
 }: CalendarProps) {
   const tp = t.pick;
-  const atFirstMonth = daysBetween(firstOfMonth(now.today), month) <= 0;
+  const atFirstMonth = daysBetween(firstOfMonth(today), month) <= 0;
   const weekdays = Array.from({ length: 7 }, (_, index) =>
     addDays({ year: 2026, month: 11, day: 2 }, index),
   );
@@ -498,9 +495,9 @@ function Calendar({
                     <DayButton
                       locale={locale}
                       cell={cell}
-                      today={sameDay(cell, now.today)}
+                      today={sameDay(cell, today)}
                       chosen={sameDay(cell, day)}
-                      free={freeTimesOn(teacher, minutes, cell, now).length > 0}
+                      free={freeTimesOn(teacher, cell, now).length > 0}
                       onDay={onDay}
                     />
                   )}

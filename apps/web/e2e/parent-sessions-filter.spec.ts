@@ -1,4 +1,5 @@
 import { test, expect, type Page } from "@playwright/test";
+import { freeSlotsIn } from "./free-slots";
 
 // The filter of Book a one-to-one session (Figma "Parent Dashboard", 14 · Sessions: Filter open,
 // the lists open, and Date and time picker open) and the teacher cards' details. Synthetic data:
@@ -34,9 +35,13 @@ const TEACHERS = [
     name: "Noor Test",
     windows: [{ weekday: 5, start: "17:00", end: "18:00" }],
   },
-].map((teacher) => ({ ...teacher, timeZone: "Asia/Amman", taken: [] }));
+].map(({ windows, ...teacher }) => ({
+  ...teacher,
+  timeZone: "Asia/Amman",
+  freeSlots: freeSlotsIn(windows, NOW),
+}));
 
-async function openBook(page: Page, locale: "en" | "ar" = "en") {
+async function openBook(page: Page, locale: "en" | "ar" = "en", familyTimeZone = "Asia/Amman") {
   const booked: Record<string, unknown>[] = [];
   await page.route("**/api/v1/**", async (route) => {
     const request = route.request();
@@ -67,7 +72,7 @@ async function openBook(page: Page, locale: "en" | "ar" = "en") {
     if (path.startsWith("/api/v1/consents/"))
       return ok({ consents: [{ status: "granted", createdAt: "2026-11-01T09:00:00.000Z" }] });
     if (path === `/api/v1/children/${LAYLA}/teachers`)
-      return ok({ bookingMinutes: 30, teachers: TEACHERS });
+      return ok({ bookingMinutes: 30, familyTimeZone, teachers: TEACHERS });
     if (path === `/api/v1/children/${LAYLA}/bookings`) {
       if (request.method() !== "POST") return ok({ bookings: [] });
       booked.push(request.postDataJSON() as Record<string, unknown>);
@@ -160,6 +165,19 @@ test.describe("Book a one-to-one session: the filter", () => {
     await dialog.getByRole("button", { name: "Book", exact: true }).click();
     await expect(dialog).toContainText("This time was just taken.");
     expect(booked[0]).toMatchObject({ weekday: 5, start: "17:30", subject: "arabic" });
+  });
+
+  test("shows the family's time, and books the teacher's", async ({ page }) => {
+    const booked = await openBook(page, "en", "America/New_York");
+    // Friday 5:00 PM in Amman is Friday 9:00 AM in New York.
+    const noor = card(page, "Noor Test");
+    await expect(noor).toContainText("Next free time: Fri 4 Dec, 9:00 AM");
+    await noor.getByRole("button", { name: "Book", exact: true }).click();
+    const dialog = page.getByRole("dialog");
+    await expect(dialog).toContainText("Fri 4 Dec · 9:00–9:30 AM");
+    await dialog.getByRole("button", { name: "Book", exact: true }).click();
+    await expect(dialog).toContainText("This time was just taken.");
+    expect(booked[0]).toMatchObject({ weekday: 5, start: "17:00" });
   });
 
   test("leaves the subject to a teacher of both", async ({ page }) => {

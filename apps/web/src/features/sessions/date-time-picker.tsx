@@ -76,7 +76,7 @@ export function DateTimePicker({
   const { day, start } = value;
   const [month, setMonth] = useState(firstOfMonth(day ?? today));
 
-  const times = day ? timesOfAny(teachers, minutes, day, now) : [];
+  const times = day ? timesOfAny(teachers, day, now) : [];
   const parts = partsOfDay(times);
   const narrow = new Intl.DateTimeFormat(locale, { timeZone: "UTC", weekday: "narrow" });
   const long = new Intl.DateTimeFormat(locale, { timeZone: "UTC", weekday: "long" });
@@ -145,7 +145,7 @@ export function DateTimePicker({
                           cell={cell}
                           today={sameDay(cell, today)}
                           chosen={day !== null && sameDay(cell, day)}
-                          free={timesOfAny(teachers, minutes, cell, now).length > 0}
+                          free={timesOfAny(teachers, cell, now).length > 0}
                           onDay={(next) => onChange({ day: next, start: null })}
                         />
                       )}

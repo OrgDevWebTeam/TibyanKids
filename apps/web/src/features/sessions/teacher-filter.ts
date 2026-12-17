@@ -1,13 +1,6 @@
 import { type Subject } from "@/lib/api/teacher-profile";
 import { type FamilyTeacher } from "./family-sessions";
-import {
-  type CalendarDay,
-  type DaySlot,
-  freeTimesOn,
-  soonestFree,
-  weekdayOf,
-  zonedNow,
-} from "./weekly-time";
+import { type CalendarDay, type FreeTime, freeTimesOn, soonestFree } from "./weekly-time";
 
 // The filter of Book a one-to-one session (Figma "Parent Dashboard", section 14, PD/Filter): the
 // subject, the nationality, the teacher, and a day with or without a time. A family has few
@@ -20,7 +13,7 @@ export type TeacherFilter = {
   nationality: string | null;
   teacherId: string | null;
   day: CalendarDay | null;
-  /** Minutes after midnight. */
+  /** Minutes after midnight, like the day in the family's time zone. */
   start: number | null;
 };
 
@@ -40,7 +33,6 @@ export const isFiltering = (filter: TeacherFilter) =>
 export function filterTeachers(
   teachers: FamilyTeacher[],
   filter: TeacherFilter,
-  minutes: number,
   now: Date,
 ): FamilyTeacher[] {
   const { subject, nationality, teacherId, day } = filter;
@@ -49,7 +41,7 @@ export function filterTeachers(
       (subject === null || teacher.subjects.includes(subject)) &&
       (nationality === null || teacher.nationality === nationality) &&
       (teacherId === null || teacher.id === teacherId) &&
-      (day === null || slotToBook(teacher, filter, minutes, now) !== undefined),
+      (day === null || slotToBook(teacher, filter, now) !== undefined),
   );
 }
 
@@ -60,25 +52,17 @@ export function filterTeachers(
 export function slotToBook(
   teacher: FamilyTeacher,
   { day, start }: Pick<TeacherFilter, "day" | "start">,
-  minutes: number,
   now: Date,
-): DaySlot | undefined {
-  const zoned = zonedNow(now, teacher.timeZone);
-  if (!day) return soonestFree(teacher, minutes, zoned);
-  const times = freeTimesOn(teacher, minutes, day, zoned);
-  const found = start === null ? times[0] : times.find((time) => time === start);
-  return found === undefined ? undefined : { day, weekday: weekdayOf(day), start: found };
+): FreeTime | undefined {
+  if (!day) return soonestFree(teacher, now);
+  const times = freeTimesOn(teacher, day, now);
+  return start === null ? times[0] : times.find((time) => time.start === start);
 }
 
 /** Every time at least one of the teachers is free on a day, earliest first. */
-export function timesOfAny(
-  teachers: FamilyTeacher[],
-  minutes: number,
-  day: CalendarDay,
-  now: Date,
-): number[] {
+export function timesOfAny(teachers: FamilyTeacher[], day: CalendarDay, now: Date): number[] {
   const times = teachers.flatMap((teacher) =>
-    freeTimesOn(teacher, minutes, day, zonedNow(now, teacher.timeZone)),
+    freeTimesOn(teacher, day, now).map(({ start }) => start),
   );
   return [...new Set(times)].sort((a, b) => a - b);
 }

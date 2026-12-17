@@ -8,12 +8,12 @@ import { TeacherInitials } from "./session-card";
 import { fill, formatTime, shortDay } from "./session-format";
 import { GlobeIcon } from "./session-icons";
 import { SubjectTag } from "./subject-tag";
-import { type DaySlot } from "./weekly-time";
+import { type FreeTime } from "./weekly-time";
 
 type T = Dictionary["sessions"];
 
 /** "Next free time: Thu 3 Dec, 6:00 PM", or that there is none this week. */
-export function nextFreeText(t: T, locale: Locale, slot: DaySlot | undefined): string {
+export function nextFreeText(t: T, locale: Locale, slot: FreeTime | undefined): string {
   return slot
     ? fill(t.book.nextFree, {
         day: shortDay(locale, slot.day),
@@ -26,7 +26,7 @@ type Props = {
   t: T;
   locale: Locale;
   teacher: FamilyTeacher;
-  soonest?: DaySlot;
+  soonest?: FreeTime;
   onAbout: () => void;
   onBook: () => void;
 };

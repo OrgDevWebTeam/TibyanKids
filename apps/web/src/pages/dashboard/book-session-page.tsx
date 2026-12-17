@@ -7,7 +7,7 @@ import {
   ConfirmBookingDialog,
   PickTimeDialog,
 } from "@/features/sessions/booking-dialogs";
-import { type FamilyTeacher, soonestFirst } from "@/features/sessions/family-sessions";
+import { type FamilyTeacher, forChild, soonestFirst } from "@/features/sessions/family-sessions";
 import { ArrowBackIcon } from "@/features/sessions/session-icons";
 import { TeacherCard } from "@/features/sessions/teacher-card";
 import {
@@ -20,7 +20,7 @@ import {
 import { TeacherFilterCard } from "@/features/sessions/teacher-filter-card";
 import { TeacherProfile } from "@/features/sessions/teacher-profile";
 import { useFamilySessions } from "@/features/sessions/use-family-sessions";
-import { type DaySlot, zonedNow } from "@/features/sessions/weekly-time";
+import { type FreeTime, zonedNow } from "@/features/sessions/weekly-time";
 import { plural } from "@/i18n/format";
 import { useI18n } from "@/i18n/locale-data";
 import { useDashboard } from "./dashboard-context";
@@ -44,7 +44,7 @@ export function Component() {
   const aboutId = (location.state as AboutState)?.teacher;
   const sessionsPath = `/${locale}/dashboard/sessions`;
 
-  const [confirming, setConfirming] = useState<{ teacher: FamilyTeacher; slot: DaySlot }>();
+  const [confirming, setConfirming] = useState<{ teacher: FamilyTeacher; slot: FreeTime }>();
   // The teacher whose calendar is open, by id, so it shows the latest free times.
   const [pickingId, setPickingId] = useState<string>();
 
@@ -53,10 +53,6 @@ export function Component() {
   const now = new Date();
   const family = state.status === "ready" ? state.family : undefined;
   const minutes = family?.bookingMinutes ?? 30;
-  const found = filterTeachers(family?.teachers ?? [], filter, minutes, now);
-  const about = family?.teachers.find((teacher) => teacher.id === aboutId);
-  const picking = family?.teachers.find((teacher) => teacher.id === pickingId);
-
   /** The children a teacher teaches, the one chosen in the sidebar first. */
   const childrenOf = (teacher: FamilyTeacher): BookableChild[] =>
     kids
@@ -65,8 +61,16 @@ export function Component() {
   const firstChild = (teacher: FamilyTeacher) =>
     childrenOf(teacher).find((kid) => kid.id === chosenChild?.id) ?? childrenOf(teacher)[0];
 
+  // Every time on the page is one the child Book is for can have.
+  const teachers = (family?.teachers ?? []).map((teacher) =>
+    forChild(teacher, firstChild(teacher)?.id),
+  );
+  const found = filterTeachers(teachers, filter, now);
+  const about = teachers.find((teacher) => teacher.id === aboutId);
+  const picking = teachers.find((teacher) => teacher.id === pickingId);
+
   function openBook(teacher: FamilyTeacher) {
-    const slot = slotToBook(teacher, filter, minutes, new Date());
+    const slot = slotToBook(teacher, filter, new Date());
     if (slot) setConfirming({ teacher, slot });
   }
 
@@ -83,7 +87,6 @@ export function Component() {
         <TeacherProfile
           teacher={about}
           childId={firstChild(about)?.id}
-          minutes={minutes}
           onBack={() => void navigate(-1)}
           onBook={() => openBook(about)}
           onPick={() => setPickingId(about.id)}
@@ -105,12 +108,12 @@ export function Component() {
             </div>
           </header>
 
-          {family && family.teachers.length > 0 && (
+          {teachers.length > 0 && (
             <TeacherFilterCard
-              teachers={family.teachers}
+              teachers={teachers}
               minutes={minutes}
               now={now}
-              today={zonedNow(now, family.teachers[0]?.timeZone ?? "UTC").today}
+              today={zonedNow(now, teachers[0]?.familyTimeZone ?? "UTC").today}
               applied={filter}
               onApply={setFilter}
             />
@@ -153,17 +156,17 @@ export function Component() {
                   </p>
                 )}
               </div>
-              {family.teachers.length === 0 ? (
+              {teachers.length === 0 ? (
                 <p className="leading-6 font-medium text-ink-muted">{t.book.noTeachers}</p>
               ) : (
                 <ul className="grid gap-6 lg:grid-cols-2">
-                  {soonestFirst(found, minutes, now).map((teacher) => (
+                  {soonestFirst(found, now).map((teacher) => (
                     <TeacherCard
                       key={teacher.id}
                       t={t}
                       locale={locale}
                       teacher={teacher}
-                      soonest={slotToBook(teacher, filter, minutes, now)}
+                      soonest={slotToBook(teacher, filter, now)}
                       onAbout={() =>
                         void navigate(location.pathname, { state: { teacher: teacher.id } })
                       }

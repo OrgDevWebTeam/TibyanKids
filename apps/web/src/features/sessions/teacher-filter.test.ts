@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { type FamilyTeacher } from "./family-sessions";
+import { type FreeSlot, type Weekday } from "./sessions-api";
 import {
   filterTeachers,
   isFiltering,
@@ -16,12 +17,20 @@ const NOW = new Date(Date.UTC(2026, 11, 3, 14, 10));
 const FRIDAY = { year: 2026, month: 12, day: 4 };
 const SATURDAY = { year: 2026, month: 12, day: 5 };
 
+/** Free times on a December day, in Amman. */
+const slots = (weekday: Weekday, day: number, ...starts: string[]): FreeSlot[] =>
+  starts.map((start) => {
+    const date = `2026-12-${String(day).padStart(2, "0")}`;
+    return { weekday, start, date, startsAt: new Date(`${date}T${start}:00+03:00`).toISOString() };
+  });
+
 const teacher = (id: string, overrides: Partial<FamilyTeacher> = {}): FamilyTeacher => ({
   id,
   name: `Teacher ${id}`,
   timeZone: "Asia/Amman",
-  windows: [{ weekday: 5, start: "16:00", end: "17:00" }],
-  taken: [],
+  familyTimeZone: "Asia/Amman",
+  freeSlots: slots(5, 4, "16:00", "16:30"),
+  childSlots: {},
   nationality: null,
   yearsOfExperience: null,
   subjects: [],
@@ -33,13 +42,13 @@ const both = teacher("both", { nationality: "JO", subjects: ["arabic", "quran"] 
 const quran = teacher("quran", {
   nationality: "EG",
   subjects: ["quran"],
-  windows: [{ weekday: 5, start: "16:30", end: "18:00" }],
+  freeSlots: slots(5, 4, "16:30", "17:00", "17:30"),
 });
-const unsaid = teacher("unsaid", { windows: [{ weekday: 6, start: "09:00", end: "10:00" }] });
+const unsaid = teacher("unsaid", { freeSlots: slots(6, 5, "09:00", "09:30") });
 const ALL = [both, quran, unsaid];
 
 const ids = (filter: Partial<typeof NO_FILTER>) =>
-  filterTeachers(ALL, { ...NO_FILTER, ...filter }, 30, NOW).map(({ id }) => id);
+  filterTeachers(ALL, { ...NO_FILTER, ...filter }, NOW).map(({ id }) => id);
 
 describe("filterTeachers", () => {
   it("leaves everyone without a filter", () => {
@@ -64,28 +73,29 @@ describe("filterTeachers", () => {
   });
 
   it("leaves out a teacher whose time is taken", () => {
-    const busy = { ...both, taken: [{ weekday: 5 as const, start: "16:00" }] };
+    const busy = { ...both, freeSlots: slots(5, 4, "16:30") };
     const filter = { ...NO_FILTER, day: FRIDAY, start: 16 * 60 };
-    expect(filterTeachers([busy], filter, 30, NOW)).toEqual([]);
+    expect(filterTeachers([busy], filter, NOW)).toEqual([]);
   });
 });
 
 describe("slotToBook", () => {
   it("is the filter's time, the first of its day, or the soonest", () => {
-    expect(slotToBook(quran, { day: FRIDAY, start: 17 * 60 }, 30, NOW)?.start).toBe(17 * 60);
-    expect(slotToBook(quran, { day: FRIDAY, start: null }, 30, NOW)?.start).toBe(16 * 60 + 30);
-    expect(slotToBook(unsaid, NO_FILTER, 30, NOW)).toEqual({
+    expect(slotToBook(quran, { day: FRIDAY, start: 17 * 60 }, NOW)?.start).toBe(17 * 60);
+    expect(slotToBook(quran, { day: FRIDAY, start: null }, NOW)?.start).toBe(16 * 60 + 30);
+    expect(slotToBook(unsaid, NO_FILTER, NOW)).toEqual({
       day: SATURDAY,
-      weekday: 6,
       start: 9 * 60,
+      at: Date.UTC(2026, 11, 5, 6),
+      slot: { weekday: 6, start: "09:00" },
     });
-    expect(slotToBook(unsaid, { day: FRIDAY, start: null }, 30, NOW)).toBeUndefined();
+    expect(slotToBook(unsaid, { day: FRIDAY, start: null }, NOW)).toBeUndefined();
   });
 });
 
 describe("the options", () => {
   it("has each time once, earliest first, in the parts of the day", () => {
-    const times = timesOfAny(ALL, 30, FRIDAY, NOW);
+    const times = timesOfAny(ALL, FRIDAY, NOW);
     expect(times).toEqual([960, 990, 1020, 1050]);
     expect(partsOfDay([540, 720, ...times])).toEqual({
       morning: [540],

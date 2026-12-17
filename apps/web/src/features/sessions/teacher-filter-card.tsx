@@ -40,7 +40,7 @@ export function TeacherFilterCard({ teachers, minutes, now, today, applied, onAp
   const [open, setOpen] = useState(false);
   const [pickingWhen, setPickingWhen] = useState(false);
   const [draft, setDraft] = useState(applied);
-  const count = filterTeachers(teachers, draft, minutes, now).length;
+  const count = filterTeachers(teachers, draft, now).length;
   const change = (part: Partial<TeacherFilter>) => setDraft({ ...draft, ...part });
 
   function toggle() {
@@ -141,12 +141,7 @@ export function TeacherFilterCard({ teachers, minutes, now, today, applied, onAp
             {pickingWhen && (
               <DateTimePicker
                 id={`${id}-picker`}
-                teachers={filterTeachers(
-                  teachers,
-                  { ...draft, day: null, start: null },
-                  minutes,
-                  now,
-                )}
+                teachers={filterTeachers(teachers, { ...draft, day: null, start: null }, now)}
                 minutes={minutes}
                 now={now}
                 today={today}

@@ -3,8 +3,8 @@ import { type Subject } from "@/lib/api/teacher-profile";
 
 // Weekly lessons with a teacher (BE-08, FE-09): a parent books a lesson for their child with one of
 // the child's teachers, on the same weekday and time every week, until it is cancelled. Times are
-// "HH:MM" in the family time zone that the API sends with them (`timeZone`). Only the fields the
-// screens use.
+// "HH:MM" in the teacher's time zone (`timeZone`); a family is shown the instants instead, in its own
+// (docs/contracts/lessons.md). Only the fields the screens use.
 
 /** 0 = Sunday ... 6 = Saturday, as the API counts. */
 export type Weekday = 0 | 1 | 2 | 3 | 4 | 5 | 6;
@@ -15,15 +15,20 @@ export type WeeklySlot = { weekday: Weekday; start: string };
 /** When a teacher teaches each week: from `start` to `end` ("24:00" is the end of the day). */
 export type TeachingWindow = { weekday: Weekday; start: string; end: string };
 
-/** One of the child's teachers, with their weekly hours and the times already taken. */
+/**
+ * A weekly time the child can still book, in the teacher's time zone, with the next date it falls on
+ * and that start as an instant.
+ */
+export type FreeSlot = WeeklySlot & { date: string; startsAt: string };
+
+/** One of the child's teachers, with the times this child can still book. */
 export type Teacher = {
   id: string;
   /** Missing when the teacher's account has no name. */
   name?: string;
   timeZone: string;
-  windows: TeachingWindow[];
-  /** Times booked by any family. They say nothing about who booked them. */
-  taken: WeeklySlot[];
+  /** Soonest first. Without the child's own lessons with other teachers. */
+  freeSlots: FreeSlot[];
   /** ISO 3166-1 two-letter code; null until the teacher saves a profile, like the years. */
   nationality: string | null;
   yearsOfExperience: number | null;
@@ -75,7 +80,7 @@ export type Booking = {
 /** A lesson's Google Meet room, given only from 15 minutes before it until it ends. */
 export type Room = { url: string; opensAt: string; startsAt: string; closesAt: string };
 
-type TeacherDetails = "nationality" | "yearsOfExperience" | "subjects";
+type TeacherDetails = "freeSlots" | "nationality" | "yearsOfExperience" | "subjects";
 type ApiTeacher = Omit<Teacher, "name" | TeacherDetails> & { name: string | null } & Partial<
     Pick<Teacher, TeacherDetails>
   >;
@@ -86,6 +91,7 @@ function toTeacher({ name, ...teacher }: ApiTeacher): Teacher {
   return {
     ...teacher,
     ...(name ? { name } : {}),
+    freeSlots: teacher.freeSlots ?? [],
     nationality: teacher.nationality ?? null,
     yearsOfExperience: teacher.yearsOfExperience ?? null,
     subjects: teacher.subjects ?? [],
@@ -127,7 +133,7 @@ function toBooking(booking: ApiBooking): Booking {
 // The only links Join opens: a Google Meet meeting, as the API accepts them from the teacher.
 const MEET_LINK = /^https:\/\/meet\.google\.com\/[a-z]{3}-[a-z]{4}-[a-z]{3}$/;
 
-/** The child's teachers and their weekly hours (GET /api/v1/children/:id/teachers). */
+/** The child's teachers and their free times (GET /api/v1/children/:id/teachers). */
 export async function listTeachers(
   token: string,
   childId: string,

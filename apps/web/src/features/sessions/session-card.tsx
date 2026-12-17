@@ -57,7 +57,10 @@ type SessionCardProps = {
   t: Dictionary["sessions"];
   locale: Locale;
   booking: Booking;
+  /** The day and the hours ("HH:MM") the family reads, not the teacher's of `booking`. */
   day: CalendarDay;
+  start: string;
+  end: string;
   teacherName: string;
   childName: string;
   /** Cancel session works until 24 hours before the lesson (Within 24h: disabled). */
@@ -96,6 +99,8 @@ export function SessionCard({
   locale,
   booking,
   day,
+  start,
+  end,
   teacherName,
   childName,
   canCancel,
@@ -122,7 +127,7 @@ export function SessionCard({
             </div>
             <p className="flex items-center gap-1 text-sm leading-[22px] font-medium text-ink-muted">
               <ClockIcon className="size-4 shrink-0" />
-              {formatTimeRange(locale, booking.start, booking.end)}
+              {formatTimeRange(locale, start, end)}
             </p>
           </div>
           <div className="flex flex-wrap items-center gap-x-3 gap-y-1">

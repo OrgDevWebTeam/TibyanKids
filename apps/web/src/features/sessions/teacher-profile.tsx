@@ -20,7 +20,6 @@ type Props = {
   teacher: FamilyTeacher;
   /** One of the family's children this teacher teaches: the profile is read through them. */
   childId?: string;
-  minutes: number;
   onBack: () => void;
   onBook: () => void;
   onPick: () => void;
@@ -40,7 +39,7 @@ type Props = {
  * headings are not gendered ("Teaching experience" for "What she has taught"): the API does not
  * say the teacher's gender.
  */
-export function TeacherProfile({ teacher, childId, minutes, onBack, onBook, onPick }: Props) {
+export function TeacherProfile({ teacher, childId, onBack, onBook, onPick }: Props) {
   const { dict, locale } = useI18n();
   const t = dict.sessions;
   const p = t.profile;
@@ -49,11 +48,12 @@ export function TeacherProfile({ teacher, childId, minutes, onBack, onBook, onPi
   const place = details?.nationality
     ? p.nationality.replace("{country}", countryName(locale, details.nationality))
     : "";
-  const now = zonedNow(new Date(), teacher.timeZone);
-  const soonest = soonestFree(teacher, minutes, now);
+  const now = new Date();
+  const { today } = zonedNow(now, teacher.familyTimeZone);
+  const soonest = soonestFree(teacher, now);
   // The coming seven days that still have a free time.
-  const week = Array.from({ length: 7 }, (_, index) => addDays(now.today, index))
-    .map((day) => ({ day, times: freeTimesOn(teacher, minutes, day, now) }))
+  const week = Array.from({ length: 7 }, (_, index) => addDays(today, index))
+    .map((day) => ({ day, times: freeTimesOn(teacher, day, now) }))
     .filter(({ times }) => times.length > 0);
 
   return (
@@ -145,7 +145,7 @@ export function TeacherProfile({ teacher, childId, minutes, onBack, onBook, onPi
                     </span>
                     <span className="flex min-w-0 flex-1 items-start gap-1 text-sm leading-[22px] font-medium text-ink-muted">
                       <ClockIcon className="mt-[3px] size-4 shrink-0" />
-                      {times.map((time) => formatTime(locale, time)).join(" · ")}
+                      {times.map(({ start }) => formatTime(locale, start)).join(" · ")}
                     </span>
                   </li>
                 ))}
