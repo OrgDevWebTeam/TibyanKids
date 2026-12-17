@@ -393,6 +393,7 @@ describe("Child Dashboard", () => {
     ]) {
       const result = await api("/content/" + id + "/" + step, {
         token: who.token,
+        body: step === "approve" ? approvalBody() : undefined,
         method: "PATCH",
       });
       assert.equal(result.status, 200, JSON.stringify(result.json));
