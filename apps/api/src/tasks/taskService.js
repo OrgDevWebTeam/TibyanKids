@@ -15,6 +15,7 @@ import StoryTask from "../Models/StoryTask.js";
 import { recordObservationEvidence } from "../growth/growthService.js";
 import {
   FAMILY_LOOP_RULES,
+  PLANET_TASK_DOMAINS,
   assignmentStatus,
   competencyStatusFromGrowth,
 } from "./familyLoopRules.js";
@@ -209,10 +210,49 @@ export async function assignTaskForProgress(progress, { session } = {}) {
     if (linked) return linked;
   }
 
+  // A planet's task the child still has to do comes back after the lesson, so no other is given
+  if (
+    content.type === "lesson" &&
+    PLANET_TASK_DOMAINS.includes(content.domain) &&
+    (await waitingTask(child, content.domain, session))
+  ) {
+    return null;
+  }
+
   const source = { sourceProgressId: progress._id, session };
   return (
     (await assignTask(child, { ...source, domain: content.domain })) ?? assignTask(child, source)
   );
+}
+
+/** The newest open task of this domain that the child has not done yet, or undefined. */
+async function waitingTask(child, domain, session) {
+  const open = await inSession(
+    TaskAssignment.find({
+      childId: child._id,
+      familyId: child.familyId,
+      childDoneAt: null,
+      completedAt: null,
+      expiresAt: { $gt: new Date() },
+    })
+      .sort({ assignedAt: -1 })
+      .select("taskId")
+      .lean(),
+    session,
+  );
+  const ofDomain = await inSession(
+    Content.find({
+      _id: { $in: open.map((item) => item.taskId) },
+      type: "task",
+      status: "published",
+      domain,
+    })
+      .select("_id")
+      .lean(),
+    session,
+  );
+  const taskIds = new Set(ofDomain.map((task) => String(task._id)));
+  return open.find((item) => taskIds.has(String(item.taskId)));
 }
 
 /**
@@ -230,28 +270,7 @@ export async function taskAfterPlanet(child, domain) {
     );
     if (!lock.matchedCount) throw new AppError(404, "Child not found");
 
-    const open = await TaskAssignment.find({
-      childId: child._id,
-      familyId: child.familyId,
-      childDoneAt: null,
-      completedAt: null,
-      expiresAt: { $gt: new Date() },
-    })
-      .sort({ assignedAt: -1 })
-      .select("taskId")
-      .session(session)
-      .lean();
-    const ofPlanet = await Content.find({
-      _id: { $in: open.map((item) => item.taskId) },
-      type: "task",
-      status: "published",
-      domain,
-    })
-      .select("_id")
-      .session(session)
-      .lean();
-    const taskIds = new Set(ofPlanet.map((task) => String(task._id)));
-    const waiting = open.find((item) => taskIds.has(String(item.taskId)));
+    const waiting = await waitingTask(child, domain, session);
     return (waiting ?? (await assignTask(child, { domain, session })))?._id ?? null;
   });
   if (!id) return null;

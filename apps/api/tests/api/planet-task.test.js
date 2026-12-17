@@ -149,6 +149,28 @@ describe("the task after a planet's lesson (FR-FAM-001)", () => {
     assert.equal(await finish("future_skills"), "character");
   });
 
+  it("a second lesson brings the open task back instead of giving another", async () => {
+    await makeContent("Pray together", "faith");
+    await makeContent("Thank someone", "faith");
+    const finish = async (title) => {
+      const lesson = await makeContent(title, "faith", { type: "lesson" });
+      await Progress.create({
+        familyId: child.familyId,
+        childId: child._id,
+        contentId: lesson._id,
+        status: "completed",
+      });
+      return (await afterPlanet("faith")).json.task;
+    };
+
+    const first = await finish("Lesson one");
+    assert.equal((await finish("Lesson two")).id, first.id);
+    assert.equal(await TaskAssignment.countDocuments(), 1);
+
+    assert.equal((await done(first.id)).status, 200);
+    assert.notEqual((await finish("Lesson three")).task.id, first.task.id);
+  });
+
   it("refuses another domain, a missing login and another family", async () => {
     assert.equal((await afterPlanet("future_skills")).status, 400);
     assert.equal((await afterPlanet(undefined)).status, 400);
