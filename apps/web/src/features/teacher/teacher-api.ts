@@ -510,13 +510,81 @@ export async function listNotes(
     : result;
 }
 
+/** How the AI (or later a teacher) judged one recited ayah. */
+export type AttemptDecision = "accepted" | "error" | "uncertain" | "poor_audio";
+
+/** What the AI found in one word of the recitation: codes and numbers only, never its text. */
+export type NoteFinding = { wordIndex: number; code: string; confidence: number };
+
+/** One of the child's earlier tries of the same ayah, newest first. */
+export type EarlierAttempt = { at: string; decision: AttemptDecision | null; flags: number };
+
+/** One note with what the recitation review shows about it (GET /teacher/notes/:id). */
+export type NoteDetail = TeacherNote & {
+  aiDecision: AttemptDecision | null;
+  /** False when the AI service failed and nothing was checked; null with no recording. */
+  aiChecked: boolean | null;
+  level: "beginner" | "intermediate" | "advanced" | null;
+  findings: NoteFinding[];
+  earlierAttempts: EarlierAttempt[];
+  /** What the teacher wrote to the parent with the decision. */
+  comment: string | null;
+};
+
+type ApiNoteDetail = ApiNote & {
+  aiDecision?: AttemptDecision | null;
+  aiChecked?: boolean | null;
+  level?: NoteDetail["level"];
+  findings?: NoteFinding[];
+  earlierAttempts?: { at: string; decision: AttemptDecision | null; findings: unknown[] }[];
+  comment?: string | null;
+};
+
+/** Reads one note of GET /teacher/notes/:id. Pure, so it is easy to test. */
+export function toNoteDetail(note: ApiNoteDetail): NoteDetail {
+  return {
+    ...toNote(note),
+    aiDecision: note.aiDecision ?? null,
+    aiChecked: note.aiChecked ?? null,
+    level: note.level ?? null,
+    findings: (note.findings ?? []).map(({ wordIndex, code, confidence }) => ({
+      wordIndex,
+      code,
+      confidence,
+    })),
+    earlierAttempts: (note.earlierAttempts ?? []).map(({ at, decision, findings }) => ({
+      at,
+      decision,
+      flags: findings.length,
+    })),
+    comment: note.comment ?? null,
+  };
+}
+
 /** One note (GET /api/v1/teacher/notes/:id). */
-export async function getNote(token: string, noteId: string): Promise<ApiResult<TeacherNote>> {
-  const result = await apiRequest<{ note: ApiNote }>(
+export async function getNote(token: string, noteId: string): Promise<ApiResult<NoteDetail>> {
+  const result = await apiRequest<{ note: ApiNoteDetail }>(
     `${BASE}/notes/${encodeURIComponent(noteId)}`,
     { token },
   );
-  return result.ok ? { ok: true, data: toNote(result.data.note) } : result;
+  return result.ok ? { ok: true, data: toNoteDetail(result.data.note) } : result;
+}
+
+/**
+ * The mistake codes a child keeps making (GET /teacher/children/:id, profile.repeatedErrors), for
+ * the review's focus areas. Empty when the child has no profile yet.
+ */
+export async function repeatedErrorCodes(
+  token: string,
+  childId: string,
+): Promise<ApiResult<string[]>> {
+  const result = await apiRequest<{ profile: { repeatedErrors: { code: string }[] } | null }>(
+    `${BASE}/children/${encodeURIComponent(childId)}`,
+    { token },
+  );
+  return result.ok
+    ? { ok: true, data: (result.data.profile?.repeatedErrors ?? []).map(({ code }) => code) }
+    : result;
 }
 
 /** What deciding a note came to. */
@@ -534,11 +602,14 @@ export async function decideNote(
   token: string,
   noteId: string,
   decision: NoteDecision,
+  /** What the teacher writes to the parent; a blank one is not sent. */
+  comment?: string,
 ): Promise<DecideResult> {
+  const text = comment?.trim();
   const result = await apiRequest<unknown>(`${BASE}/notes/${encodeURIComponent(noteId)}/decision`, {
     method: "POST",
     token,
-    body: { decision },
+    body: text ? { decision, comment: text } : { decision },
   });
   return toDecideResult(result);
 }
@@ -591,4 +662,35 @@ export async function saveLocale(
     body: { locale },
   });
   return result.ok ? { ok: true, data: toSettings(result.data.settings) } : result;
+}
+
+/** What is wrong with an ayah's Quran content (Flag content on the recitation review). */
+export type QuranReportReason = "verse_text" | "reference_audio" | "inappropriate" | "other";
+
+/** What sending a report came to: 409 means this teacher already has one open on the ayah. */
+export type ReportResult = "sent" | "already-reported" | "failed";
+
+/** Reads the API's answer to a report. Pure, so it is easy to test. */
+export function toReportResult(result: ApiResult<unknown>): ReportResult {
+  if (result.ok) return "sent";
+  return result.error.status === 409 ? "already-reported" : "failed";
+}
+
+/** Reports an ayah's Quran content (POST /api/v1/teacher/quran-reports). */
+export async function reportQuranAyah(
+  token: string,
+  report: { surah: number; ayah: number; reason: QuranReportReason; details?: string },
+): Promise<ReportResult> {
+  const details = report.details?.trim();
+  const result = await apiRequest<unknown>(`${BASE}/quran-reports`, {
+    method: "POST",
+    token,
+    body: {
+      surah: report.surah,
+      ayah: report.ayah,
+      reason: report.reason,
+      ...(details ? { details } : {}),
+    },
+  });
+  return toReportResult(result);
 }

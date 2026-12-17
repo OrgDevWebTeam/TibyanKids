@@ -42,6 +42,8 @@ export type PlanetPage =
   | "empty"
   | "tasks"
   | "growth"
+  /** One recited ayah to review (Teacher dashboard, 11 · Recitation review). */
+  | "teacherRecitation"
   | "addChild"
   | "profile"
   | "parentProfile"
@@ -671,6 +673,69 @@ const PLANETS: Record<PlanetPage, Planet[]> = {
       size: 200,
       className: "-start-15 -bottom-13.5 size-50 lg:hidden",
       turn: "[--spin:100s] [--turn:reverse]",
+    },
+  ],
+  // Teacher dashboard, 11 · Recitation review, at 35%, placed from the page's top (below the top
+  // bar) and its bottom, as the cards' length changes with what the AI found. Desktop: pink beside
+  // the status, a small pink and the saturn past the far edge by the last cards. Tablet: pink by the
+  // title and the saturn by the last card. Phone: pink by the title, green by the prior attempts
+  // and violet by the buttons, each half past the far edge.
+  teacherRecitation: [
+    {
+      src: pinkUrl,
+      size: 111,
+      className: "end-[205px] top-[33px] hidden size-[111px] xl:block",
+      turn: "[--spin:100s]",
+      opacity: "opacity-35",
+    },
+    {
+      src: pinkUrl,
+      size: 88,
+      className: "end-[244px] bottom-[293px] hidden size-22 xl:block",
+      turn: "[--spin:110s] [--turn:reverse]",
+      opacity: "opacity-35",
+    },
+    {
+      src: saturnUrl,
+      size: 117,
+      className: "-end-[31px] bottom-[288px] hidden size-[117px] xl:block",
+      turn: "[--spin:130s] [--turn:reverse]",
+      opacity: "opacity-35",
+    },
+    {
+      src: pinkUrl,
+      size: 96,
+      className: "end-10 top-[33px] hidden size-24 lg:block xl:hidden",
+      turn: "[--spin:100s]",
+      opacity: "opacity-35",
+    },
+    {
+      src: saturnUrl,
+      size: 100,
+      className: "-end-8 bottom-30 hidden size-25 lg:block xl:hidden",
+      turn: "[--spin:130s] [--turn:reverse]",
+      opacity: "opacity-35",
+    },
+    {
+      src: pinkUrl,
+      size: 56,
+      className: "-end-5 top-[200px] size-14 lg:hidden",
+      turn: "[--spin:100s]",
+      opacity: "opacity-35",
+    },
+    {
+      src: greenUrl,
+      size: 56,
+      className: "-end-6 bottom-[1050px] size-14 lg:hidden",
+      turn: "[--spin:110s]",
+      opacity: "opacity-35",
+    },
+    {
+      src: violetUrl,
+      size: 64,
+      className: "-end-7 bottom-[230px] size-16 lg:hidden",
+      turn: "[--spin:130s] [--turn:reverse]",
+      opacity: "opacity-35",
     },
   ],
 };
