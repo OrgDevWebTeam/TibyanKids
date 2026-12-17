@@ -1050,6 +1050,14 @@
       "note": "Teacher’s note",
       "noteTime": "{day}, {time}"
     },
+    "notes": {
+      "title": "Teacher notes",
+      "count": "{count} new",
+      "from": "{teacher} · for {child}",
+      "quote": "“{text}”",
+      "read": "Read",
+      "reply": "Reply"
+    },
     "yourSessions": "Your one-to-one sessions",
     "noSessions": "No one-to-one sessions yet. Book one with a teacher and it shows here.",
     "teacherChooses": "Teacher will choose",

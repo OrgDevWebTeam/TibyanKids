@@ -292,6 +292,45 @@ describe("the parent's past sessions (FE-08)", () => {
       assert.ok(lessons.json.lessons[0].note.reply.text);
     });
 
+    it("is new until the parent has seen it", async () => {
+      const bookingId = await weekly();
+      await assign();
+      const path = `bookings/${bookingId}/lessons/${yesterday()}/note`;
+      const { note } = (await write(path, "Well read")).json;
+      // The teacher is not told when the parent read it
+      assert.equal("readAt" in note, false);
+      const read = (noteIds, who = parent, c = child) =>
+        api(`/children/${c.id}/session-notes/read`, {
+          method: "PATCH",
+          token: who.token,
+          body: { noteIds },
+        });
+      const seen = async () => (await past()).json.sessions[0].note.readAt;
+      assert.equal(await seen(), null);
+
+      // Another family's child, and a child of the family who does not have this note
+      const stranger = await registerParent();
+      const other = await activeChild(stranger);
+      const sibling = await activeChild(parent);
+      assert.equal((await read([note.id], stranger)).status, 404);
+      assert.equal((await read([note.id], stranger, other)).json.read, 0);
+      assert.equal((await read([note.id], parent, sibling)).json.read, 0);
+      assert.equal((await read([note.id], teacher)).status, 403);
+      for (const ids of [[], ["soon"], [{ $ne: null }], note.id, Array(101).fill(note.id)]) {
+        assert.equal((await read(ids)).status, 400, JSON.stringify(ids).slice(0, 40));
+      }
+      assert.equal(await seen(), null);
+
+      const first = await read([note.id]);
+      assert.equal(first.status, 200);
+      assert.equal(first.json.read, 1);
+      const at = await seen();
+      assert.ok(at);
+      // Seen again: the first time stays
+      assert.equal((await read([note.id])).json.read, 0);
+      assert.equal(await seen(), at);
+    });
+
     it("has a new reply until the teacher reads it", async () => {
       const bookingId = await weekly();
       await Booking.collection.updateOne({ _id: oid(bookingId) }, { $set: { subject: "quran" } });

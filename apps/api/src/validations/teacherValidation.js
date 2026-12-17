@@ -202,6 +202,16 @@ export const lessonTopicSchema = z
   .strict();
 
 // The teacher's note about a session, and the parent's reply
+// The notes the parent saw, as many as one answer of past sessions shows
+export const readSessionNotesSchema = z
+  .object({
+    noteIds: z
+      .array(z.string().regex(/^[0-9a-f]{24}$/i, "Note id is not valid"))
+      .min(1, "Note ids are required")
+      .max(100, "Send 100 notes at most"),
+  })
+  .strict();
+
 export const sessionNoteSchema = z.object({ text: filled("Text", SESSION_NOTE_MAX) }).strict();
 
 // POST /teacher/group-sessions

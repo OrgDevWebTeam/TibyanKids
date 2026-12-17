@@ -1050,6 +1050,14 @@
       "note": "ملاحظة المعلّم",
       "noteTime": "{day}، {time}"
     },
+    "notes": {
+      "title": "ملاحظات المعلمين",
+      "count": "{count} جديدة",
+      "from": "{teacher} · لـ{child}",
+      "quote": "«{text}»",
+      "read": "اقرأ",
+      "reply": "رد"
+    },
     "yourSessions": "جلساتك الفردية",
     "noSessions": "لا توجد جلسات فردية بعد. احجز جلسة مع معلّم وستظهر هنا.",
     "teacherChooses": "يختاره المعلّم",

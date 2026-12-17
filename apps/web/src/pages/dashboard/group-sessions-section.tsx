@@ -73,6 +73,7 @@ export function GroupSessionsSection({
     const end = zonedNow(new Date(session.endsAt), zone);
     return {
       teacherName: session.teacherName ?? t.teacherFallback,
+      subject: t.subjects[session.subject],
       forWhom: nameList(locale, session.seatedIds.map(nameOf)),
       when: fill(t.cancelDialog.whenValue, {
         day: shortDay(locale, start.today),

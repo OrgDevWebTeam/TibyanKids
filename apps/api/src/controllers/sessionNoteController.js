@@ -7,7 +7,7 @@ import GroupSession from "../Models/GroupSession.js";
 import SessionNote from "../Models/SessionNote.js";
 import { findAssignedChild } from "../teaching/assignedChild.js";
 import { pastLessons } from "../teaching/pastLessons.js";
-import { showSessionNote, showTeacherNote } from "../teaching/sessionNotes.js";
+import { showParentNote, showTeacherNote } from "../teaching/sessionNotes.js";
 import { lessonDateSchema } from "../validations/teacherValidation.js";
 import { myActiveChild } from "./bookingController.js";
 
@@ -113,6 +113,16 @@ export async function readNoteReply(req, res) {
   res.status(200).json({ status: "success", note: showTeacherNote(read) });
 }
 
+/** PATCH /children/:id/session-notes/read: the parent saw these notes. The first time is kept. */
+export async function readSessionNotes(req, res) {
+  const child = await myActiveChild(req);
+  const { modifiedCount } = await SessionNote.updateMany(
+    { _id: { $in: req.body.noteIds }, childId: child._id, readAt: null },
+    { $set: { readAt: new Date() } },
+  );
+  res.status(200).json({ status: "success", read: modifiedCount });
+}
+
 /** POST /children/:id/session-notes/:noteId/reply: the parent answers once. */
 export async function replyToSessionNote(req, res) {
   const child = await myActiveChild(req);
@@ -126,5 +136,5 @@ export async function replyToSessionNote(req, res) {
     if (await SessionNote.exists(mine)) throw new AppError(409, "You already replied to this note");
     throw new AppError(404, "Note not found");
   }
-  res.status(201).json({ status: "success", note: showSessionNote(note) });
+  res.status(201).json({ status: "success", note: showParentNote(note) });
 }
