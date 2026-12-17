@@ -123,6 +123,7 @@ export async function resetPassword(req, res) {
           passwordResetExpiresAt: "",
           passwordResetAttempts: "",
           invitedAt: "",
+          passwordUnset: "",
         },
       },
       { returnDocument: "after", runValidators: true, session },

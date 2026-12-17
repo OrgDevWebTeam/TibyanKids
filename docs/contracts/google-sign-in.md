@@ -1,4 +1,4 @@
-# Google sign-in contract (v1.0)
+# Google sign-in contract (v1.1)
 
 - Owners: Osama (the API and the screens).
 - Status: proposed on 2026-12-16, for Qussai and Mousa to review.
@@ -61,6 +61,19 @@ button made in the last 5 minutes, for the Google account joined to this parent.
 | 403    | `google_mismatch`                  | another Google account, or none is joined |
 | 403    | `google_expired`                   | an old or bad token: confirm again        |
 | 503    | `google_off`, `google_unavailable` | as above                                  |
+
+## Leaving the child's screens
+
+`POST /families/me/confirm` (the parent's login) takes `{ credential }`, with the same rules and
+refusals as above, and answers 200 `{ status: "success" }`. It changes nothing and gives no new
+token. Refusals count in the failed-login limit (429). The web app's "Return to Dashboard" uses it
+in place of the password, only when the account has `passwordUnset`.
+
+`GET /families/me` has `passwordUnset: true` when the parent has no password of their own: the account
+was made with Google, or joined to it before its email was verified. Setting one with "Forgot
+password?" removes it. Accounts made with Google before 2026-12-17 do not have the mark.
+
+## The account
 
 `GET /families/me` has `googleLinked: true` when a Google account is joined, and no such field
 otherwise. Choosing the Google account deletes nothing: the parent still ticks the box and presses

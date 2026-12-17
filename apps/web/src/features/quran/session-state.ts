@@ -49,6 +49,8 @@ export type SessionState = {
   listenFirst: boolean;
   /** The XP the completed session gave, for the celebration. */
   xp: number;
+  /** The XP of the ayah just recited, beside the stars of "correct". */
+  ayahXp: number;
 };
 
 export type SessionAction =
@@ -59,13 +61,14 @@ export type SessionAction =
   | { type: "record-cancelled" }
   | { type: "record-stopped" }
   /** `session` when the session counted the unclear recording as a try. */
-  | { type: "record-again"; session?: QuranSession }
+  | { type: "record-again"; session?: QuranSession; xp?: number }
   | {
       type: "checked";
       decision: AiDecision;
       findings: AiFinding[];
       session: QuranSession;
       xp?: number;
+      ayahXp?: number;
     }
   | { type: "failed" }
   | { type: "next" }
@@ -85,6 +88,7 @@ export function startSession(
     failed: false,
     listenFirst,
     xp: 0,
+    ayahXp: 0,
   };
 }
 
@@ -135,7 +139,7 @@ export function sessionReducer(state: SessionState, action: SessionAction): Sess
       const session = action.session ?? state.session;
       // The last unclear try: the session moved on, and the ayah went to the teacher
       const gone = session.status !== "active" || session.currentAyah !== state.ayah;
-      return { ...state, screen: gone ? "moved-on" : "record-again", session };
+      return { ...state, screen: gone ? "moved-on" : "record-again", session, xp: action.xp ?? 0 };
     }
     case "checked": {
       if (state.screen !== "checking") return state;
@@ -146,6 +150,7 @@ export function sessionReducer(state: SessionState, action: SessionAction): Sess
         screen,
         session: action.session,
         xp: action.xp ?? 0,
+        ayahXp: action.ayahXp ?? 0,
         // Only "incorrect" marks the words to practise.
         findings: screen === "incorrect" ? action.findings : [],
       };

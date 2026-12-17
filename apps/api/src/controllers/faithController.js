@@ -38,6 +38,10 @@ const published = (child) => ({ status: "published", ageBand: child.ageBand });
 // Keep the code unique across lessons, even when authors reuse local question codes.
 const codeFor = (lesson, q) => lesson._id + "_" + q.code;
 
+// The Story planet opens only these. Counting the others would keep its ring from closing.
+const opensOnStoryPlanet = (item) =>
+  item.domain === "future_skills" && item.material?.format === "video";
+
 // Count a published lineage once, including completion of an older edition.
 async function catalog(child, only) {
   const [items, ids] = await Promise.all([
@@ -61,6 +65,7 @@ async function catalog(child, only) {
   );
   const planets = { character: new Map(), story: new Map(), faith: new Map() };
   for (const item of items) {
+    if (item.type === "story" && !opensOnStoryPlanet(item)) continue;
     const name = item.type === "story" ? "story" : item.domain;
     if (PLANETS[name] && !PLANETS[name].material.safeParse(item.material).success) continue;
     planets[name].set(root(item), item);

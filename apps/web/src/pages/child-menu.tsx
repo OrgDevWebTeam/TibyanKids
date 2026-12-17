@@ -189,7 +189,7 @@ export function ChildMenu({ child, summary }: { child: ActiveChild; summary: Chi
               </span>
               <span className="flex min-w-0 flex-col">
                 <span className="text-[15px] leading-5 font-bold">{dict.parentGate.title}</span>
-                <span className="text-caption leading-[18px] font-medium text-[#a99bdb]">
+                <span className="text-caption leading-[18px] font-medium whitespace-nowrap text-[#a99bdb]">
                   {dict.parentGate.menuHint}
                 </span>
               </span>
@@ -212,7 +212,13 @@ export function ChildMenu({ child, summary }: { child: ActiveChild; summary: Chi
         </button>
       </div>
 
-      {gate && <ParentGateDialog childId={child.id} onClose={() => setGate(false)} />}
+      {gate && (
+        <ParentGateDialog
+          childId={child.id}
+          ageBand={details?.ageBand}
+          onClose={() => setGate(false)}
+        />
+      )}
 
       <dialog
         ref={dialog}

@@ -3,6 +3,7 @@ import { type PlanRow } from "@/features/today/plan-rows";
 import {
   HOME_STORAGE_KEY,
   homePlanet,
+  lastPlanet,
   missionPlanet,
   planetMissions,
   setHomePlanet,
@@ -70,8 +71,10 @@ describe("the home's storage", () => {
 
   it("parks the rocket on Arabic until the child flies elsewhere, per child", () => {
     expect(homePlanet("c1")).toBe("arabic");
+    expect(lastPlanet("c1")).toBeUndefined();
     setHomePlanet("c1", "faith");
     expect(homePlanet("c1")).toBe("faith");
+    expect(lastPlanet("c1")).toBe("faith");
     expect(homePlanet("c2")).toBe("arabic");
     setHomePlanet("c2", "story");
     expect(homePlanet("c2")).toBe("story");

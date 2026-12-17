@@ -29,7 +29,7 @@ export type FamilyMission = {
   /** When the parent answered (ISO time), if they did. */
   completedAt?: string;
   observation?: { status: Observation; note?: string };
-  /** When the child said they did it (ISO time), null when not yet; missing until the API has it. */
+  /** When the child said they did it (ISO time), null when not yet. */
   childDoneAt?: string | null;
 };
 
@@ -56,7 +56,7 @@ type ApiWeeklyValue = {
 export type MissionsWeek = {
   missions: FamilyMission[];
   weeklyValue?: WeeklyValue;
-  /** Missing until the API has the pet's meals. */
+  /** The pet's meals of today. */
   meals?: Meals;
 };
 
@@ -152,9 +152,26 @@ export function observeMission(
 }
 
 /**
+ * The mission to show after a lesson on a planet (POST /api/v1/children/:id/tasks/after-planet): the
+ * one of that domain the child still has to do, or a new one. Null when there is none.
+ */
+export async function getPlanetMission(
+  token: string,
+  childId: string,
+  domain: MissionDomain,
+): Promise<ApiResult<FamilyMission | null>> {
+  const result = await apiRequest<{ task: ApiMission | null }>(
+    `/api/v1/children/${encodeURIComponent(childId)}/tasks/after-planet`,
+    { method: "POST", token, body: { domain } },
+  );
+  if (!result.ok) return result;
+  const { task } = result.data;
+  return { ok: true, data: task?.task ? toFamilyMission(task) : null };
+}
+
+/**
  * The child says they did a mission (POST /api/v1/children/:id/tasks/:assignmentId/done). The
- * parent's observation stays the evidence. Asked from Maya on 16/12: until the API has it, this
- * answers 404 and the mission stays open.
+ * parent's observation stays the evidence. Saying it again changes nothing.
  */
 export function markMissionDone(
   token: string,

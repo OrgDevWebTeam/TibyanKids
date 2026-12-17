@@ -88,13 +88,18 @@ function isPlanet(value: unknown): value is HomePlanet {
   return typeof value === "string" && (HOME_PLANETS as readonly string[]).includes(value);
 }
 
+/** The last planet the child travelled to, if any (and if the map still has it). */
+export function lastPlanet(childId: string): HomePlanet | undefined {
+  const planet = readState().planet?.[childId];
+  return isPlanet(planet) ? planet : undefined;
+}
+
 /**
  * The planet the rocket is parked by: the last one the child travelled to, Arabic at first (and
  * when the record names a planet the map no longer has, such as Future skills).
  */
 export function homePlanet(childId: string): HomePlanet {
-  const planet = readState().planet?.[childId];
-  return isPlanet(planet) ? planet : "arabic";
+  return lastPlanet(childId) ?? "arabic";
 }
 
 /** Parks the rocket by a planet, for the next visit. */

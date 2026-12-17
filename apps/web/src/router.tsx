@@ -254,6 +254,12 @@ export const routes: RouteObject[] = [
                   handle: { bare: true },
                   lazy: () => import("@/pages/streak-page"),
                 },
+                // "Today's learning complete!" (section 15), once the day's plan is done. Bare.
+                {
+                  path: "learning-complete",
+                  handle: { bare: true },
+                  lazy: () => import("@/pages/learning-complete-page"),
+                },
               ]),
 
               // The teacher's first setup (Teacher dashboard, 6 · Onboarding): its own page, with no

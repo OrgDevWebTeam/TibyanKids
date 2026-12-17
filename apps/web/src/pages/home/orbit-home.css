@@ -136,6 +136,19 @@
   border: 4.5px dashed var(--color);
 }
 
+/* Completed: the full ring at the planet's own size, without the glow. */
+.cw-orbit-done {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 156px;
+  height: 156px;
+  border: 4.5px solid var(--color);
+  border-radius: 9999px;
+  translate: -50% -50%;
+  pointer-events: none;
+}
+
 .cw-orbit-glow {
   width: 168px;
   height: 168px;

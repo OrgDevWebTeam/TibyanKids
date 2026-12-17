@@ -154,6 +154,8 @@ export function usePetVoice(
           return;
         }
         const next = () => {
+          // Cut by a newer say() or hush(): the own clip's address is the newer one's by now.
+          if (mine !== turn.current) return;
           if (blob && ownUrl.current) URL.revokeObjectURL(ownUrl.current);
           if (blob) ownUrl.current = null;
           sayFrom(index + 1);

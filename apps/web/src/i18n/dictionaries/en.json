@@ -444,6 +444,15 @@
     "tooMany": "Too many tries",
     "tryAgainIn": "For safety, try again in {time}.",
     "unlocked": "Unlocked!",
+    "google": {
+      "body": "Grown-ups only. Confirm with your Google account to leave the child space.",
+      "mismatch": "That is a different Google account. Choose the one you log in with.",
+      "expired": "The confirmation timed out. Please confirm with Google again.",
+      "failed": "We couldn’t confirm it. Please try again.",
+      "loading": "Loading Google…",
+      "unavailable": "Google isn’t available right now. Check your connection, then open this again.",
+      "tooMany": "Too many tries. Please wait a few minutes and try again."
+    },
     "taking": "Taking you to the parent dashboard…",
     "opening": "Opening…",
     "cancel": "Cancel",
@@ -462,8 +471,8 @@
     "pageTitle": "Signing in",
     "signingIn": "Signing you in…",
     "expiredTitle": "This link has expired",
-    "expiredBody": "Ask your parent for a new QR code.",
-    "expiredParent": "Parents can make a new QR code from their dashboard.",
+    "expiredBody": "Ask a grown-up to make you a new one.",
+    "expiredParent": "A parent can make a new QR code from the parent dashboard.",
     "tryAgain": "Try again"
   },
   "story": {
@@ -638,7 +647,8 @@
       "faith": "Faith",
       "quran": "Quran",
       "story": "Story"
-    }
+    },
+    "lesson": "Lesson {n} of {total}"
   },
   "streak": {
     "title": "My streak",
@@ -677,6 +687,51 @@
       "amazing": "You did amazing!"
     },
     "continue": "Continue"
+  },
+  "planetTask": {
+    "kind": {
+      "arabic": "Arabic task",
+      "quran": "Quran task",
+      "faith": "Faith task",
+      "manners": "Character task"
+    },
+    "letsDoIt": "Let’s do it!",
+    "continue": "Continue"
+  },
+  "learningComplete": {
+    "title": "Today’s learning complete!",
+    "earned": {
+      "zero": "+{count} XP earned today · see you tomorrow",
+      "one": "+{count} XP earned today · see you tomorrow",
+      "two": "+{count} XP earned today · see you tomorrow",
+      "few": "+{count} XP earned today · see you tomorrow",
+      "many": "+{count} XP earned today · see you tomorrow",
+      "other": "+{count} XP earned today · see you tomorrow"
+    },
+    "tomorrow": "See you tomorrow",
+    "total": {
+      "zero": "{count} XP in all",
+      "one": "{count} XP in all",
+      "two": "{count} XP in all",
+      "few": "{count} XP in all",
+      "many": "{count} XP in all",
+      "other": "{count} XP in all"
+    },
+    "cheer": "Excellent!",
+    "back": "Back to Space home",
+    "unit": "XP",
+    "girl": {
+      "title": "Today’s learning complete!",
+      "earned": {
+        "zero": "+{count} XP earned today · see you tomorrow",
+        "one": "+{count} XP earned today · see you tomorrow",
+        "two": "+{count} XP earned today · see you tomorrow",
+        "few": "+{count} XP earned today · see you tomorrow",
+        "many": "+{count} XP earned today · see you tomorrow",
+        "other": "+{count} XP earned today · see you tomorrow"
+      },
+      "tomorrow": "See you tomorrow"
+    }
   },
   "notFound": {
     "title": "Page not found",
@@ -1344,7 +1399,8 @@
       "dog": "Choose Dog",
       "bird": "Choose Bird"
     },
-    "pickOne": "Pick a buddy"
+    "pickOne": "Pick a buddy",
+    "saveFailed": "We couldn’t save your buddy. Try again!"
   },
   "growth": {
     "title": "Child growth",
@@ -1682,6 +1738,7 @@
     "reciterCredit": "Recitation: Sheikh Mahmoud Khalil Al-Husary",
     "hearWord": "Hear the word {word}",
     "nextAyah": "Next ayah",
+    "ayahXp": "+{xp} XP",
     "leaveTitle": "Do you want to leave the Quran planet?"
   },
   "teacher": {

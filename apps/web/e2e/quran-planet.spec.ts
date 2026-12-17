@@ -78,7 +78,10 @@ function silentWav(seconds: number): Buffer {
  * the third wrong or unclear try and sends the ayah to the teacher. With `finishes`, the first
  * recording is right and completes the surah.
  */
-async function mockFamily(page: Page, { unclear = false, finishes = false } = {}) {
+async function mockFamily(
+  page: Page,
+  { unclear = false, finishes = false, secondsLeft = SESSION.secondsLeft } = {},
+) {
   const audio = silentWav(3);
   let wrongTries = 0;
   const unclearTries: { ayah: number }[] = [];
@@ -97,7 +100,7 @@ async function mockFamily(page: Page, { unclear = false, finishes = false } = {}
       return ok({ plan: { date: "2026-12-15", timeZone: "Asia/Amman", items: [] } });
     }
     if (path === `/api/v1/children/${LAYLA}/quran-sessions/current`)
-      return ok({ session: SESSION });
+      return ok({ session: { ...SESSION, secondsLeft } });
     if (path === "/api/v1/quran/ayat") return ok({ ayat: [AYAH] });
     if (path === "/api/v1/quran/ayat/112/1") {
       return ok({ ayah: { ...AYAH, words: WORDS, audioUrl: AUDIO_PATH } });
@@ -140,7 +143,11 @@ async function mockFamily(page: Page, { unclear = false, finishes = false } = {}
     if (path === `/api/v1/children/${LAYLA}/quran-sessions/${SESSION_ID}/attempts`) {
       if (finishes) {
         const tries = [{ ayah: 1, decision: "accepted" }];
-        return ok({ session: { ...SESSION, status: "completed", tries }, reward: { xp: 20 } });
+        return ok({
+          session: { ...SESSION, status: "completed", tries },
+          ayahReward: { xp: 10 },
+          reward: { xp: 20 },
+        });
       }
       wrongTries += 1;
       const tries = Array.from({ length: wrongTries }, () => ({ ayah: 1, decision: "error" }));
@@ -205,6 +212,11 @@ test.describe("Quran planet", () => {
     const notice = page.getByRole("dialog");
     await expect(notice).toContainText("This Quranic Teacher is an artificial-intelligence model");
     await expect(notice).not.toContainText("هذا المعلّم القرآني");
+    // It is a card in the cockpit's window: the child can still go Home, but not listen or record
+    await expect(page.locator(".mp-window").getByRole("dialog")).toBeVisible();
+    await expect(page.getByRole("button", { name: "Record the Ayah" })).toBeDisabled();
+    await page.getByRole("button", { name: "Home", exact: true }).click();
+    await page.getByRole("button", { name: "Stay here" }).click();
     await page.getByRole("button", { name: "I understand" }).click();
     await expect(page.getByText("Recitation: Sheikh Mahmoud Khalil Al-Husary")).toBeVisible();
 
@@ -304,6 +316,8 @@ test("celebrates the finished surah with the light trails and its XP", async ({ 
   await expect(page.getByText("Your turn!", { exact: true })).toBeVisible({ timeout: PET_TALKS });
   await page.getByRole("button", { name: "Record the Ayah" }).click();
   await page.getByRole("button", { name: "Stop" }).click();
+  await expect(page.locator(".qp-star")).toHaveCount(3);
+  await expect(page.getByText("+10 XP", { exact: true })).toBeVisible();
   await page.getByRole("button", { name: "Next ayah" }).click();
 
   await expect(page.getByRole("heading", { level: 1, name: "Lesson complete!" })).toBeVisible();
@@ -332,6 +346,18 @@ test("moves on after the third unclear recording, and says before it that it is 
   await page.getByRole("button", { name: "Stop" }).click();
   await expect(page.getByText("That's okay!", { exact: true })).toBeVisible();
   await expect(page.getByRole("button", { name: "Next ayah" })).toBeVisible();
+});
+
+test("says that one minute is left after the welcome, when the session is reopened that late", async ({
+  page,
+}) => {
+  await mockFamily(page, { secondsLeft: 50 });
+  await prepareDevice(page, true);
+  await openQuranPlanet(page);
+  await expect(page.getByText("Welcome, Layla!", { exact: true })).toBeVisible();
+  await expect(page.getByText("One minute left.", { exact: true })).toBeVisible({
+    timeout: PET_TALKS,
+  });
 });
 
 /** Like a browser that blocks sound until the first tap on the page. */

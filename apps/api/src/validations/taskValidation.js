@@ -2,6 +2,7 @@ import { z } from "zod";
 import {
   FAMILY_LOOP_RULES,
   OBSERVATION_STATUSES,
+  PLANET_TASK_DOMAINS,
   REFLECTION_CHOICES,
 } from "../tasks/familyLoopRules.js";
 import { objectId, oneOf, text } from "./helpers.js";
@@ -30,6 +31,13 @@ export const observeTaskSchema = z
 export const reflectTaskSchema = z
   .object({
     choice: oneOf("Choice", REFLECTION_CHOICES),
+  })
+  .strict();
+
+// The planet whose lesson the child finished, by its domain. The Story planet gives its own task.
+export const planetTaskSchema = z
+  .object({
+    domain: oneOf("Domain", PLANET_TASK_DOMAINS),
   })
   .strict();
 

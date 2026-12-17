@@ -11,9 +11,9 @@ import rabbitWaveUrl from "@/assets/pets/rabbit-ship-wave.webp";
 import rabbitShipUrl from "@/assets/pets/rabbit-ship.webp";
 import rabbitUrl from "@/assets/pets/rabbit.webp";
 
-// The child's space buddy (Figma "Child World · 6–8", section 4 · Pet). The API has no field for
-// it yet (the child record takes no unknown fields), so the choice stays on this device, per
-// child, until it has one. Another device asks again.
+// The child's space buddy (Figma "Child World · 6–8", section 4 · Pet). The API keeps
+// the choice (pet-api.ts). A copy stays on this device, per child, so every screen of the child's
+// world draws the pet without waiting; the pet screen and the home bring it up to date.
 
 /** The pets of the design, in the frames' order. */
 export const PETS = ["rabbit", "cat", "dog", "bird"] as const;
@@ -42,7 +42,7 @@ export const PET_SHIP_ART: Record<Pet, { quiet: string; waving: string }> = {
 /** Where the choices are kept: child id to pet. */
 export const PETS_STORAGE_NAME = "tibyan.pets.v1";
 
-function isPet(value: unknown): value is Pet {
+export function isPet(value: unknown): value is Pet {
   return typeof value === "string" && (PETS as readonly string[]).includes(value);
 }
 

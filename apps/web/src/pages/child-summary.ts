@@ -7,7 +7,7 @@ import { type Rewards, getRewards } from "@/features/rewards/rewards-api";
  * the screens open without it.
  */
 export type ChildSummary = {
-  details?: Pick<ChildDetails, "id" | "status" | "hasPhoto" | "avatarId" | "ageBand">;
+  details?: Pick<ChildDetails, "id" | "status" | "hasPhoto" | "avatarId" | "ageBand" | "pet">;
   rewards?: Rewards;
 };
 

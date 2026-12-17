@@ -1,25 +1,17 @@
 import { type PinKey, pressPinKey } from "@tibyan/ui";
 import { type ReactNode, useEffect, useRef, useState } from "react";
-import { Link, useLocation } from "react-router";
+import { ENTRY_BAR, EntryPlanets, LanguagePill } from "./child-entry-scene";
 import { ParentGateDialog } from "./parent-gate-dialog";
-import greenUrl from "@/assets/dashboard/planet-green.webp";
-import roseUrl from "@/assets/dashboard/planet-rose.webp";
-import yellowUrl from "@/assets/child/planet-yellow.webp";
-import violetUrl from "@/assets/dashboard/planet-blue.webp";
-import planet6Url from "@/assets/child/planet6.webp";
 import rocketUrl from "@/assets/home/rocket.webp";
 import { LOGOS } from "@/components/brand-logos";
 import { childPicture } from "@/features/children/avatars";
 import { CHILD_PIN_LENGTH } from "@/features/children/child-form";
 import { useChildPhotos } from "@/features/children/child-photos";
 import { type ChildDetails, type PinCheck, verifyChildPin } from "@/features/children/children-api";
-import { GlobeIcon, RotateCcwIcon } from "@/features/dashboard/dashboard-icons";
+import { RotateCcwIcon } from "@/features/dashboard/dashboard-icons";
 import { SpaceBackground } from "@/features/story/space-background";
-import { LOCALES, LOCALE_NAMES, textDirection } from "@/i18n/config";
 import { formatTemplate } from "@/i18n/format";
 import { useI18n } from "@/i18n/locale-data";
-import { localizedPath } from "@/i18n/paths";
-import { rememberLocale } from "@/i18n/preferred-locale";
 import { getSession } from "@/lib/session/session-store";
 import "@/features/story/child-world.css";
 import "@/features/children/child-pin.css";
@@ -144,29 +136,9 @@ export function ChildPinScreen({ child, onAccepted }: ChildPinScreenProps) {
   return (
     <div className="child-world cw-pin" data-theme="dark">
       <SpaceBackground />
-      {/* decor/pic1–5, each with its soft glow behind it (child-pin.css). */}
-      <div aria-hidden="true">
-        <span className="cw-pin-planet cw-pin-faith">
-          <img src={roseUrl} alt="" />
-        </span>
-        <span className="cw-pin-planet cw-pin-quran">
-          <img src={violetUrl} alt="" />
-        </span>
-        <span className="cw-pin-planet cw-pin-arabic">
-          <img src={yellowUrl} alt="" />
-        </span>
-        <span className="cw-pin-planet cw-pin-manners">
-          <img src={planet6Url} alt="" />
-        </span>
-        <span className="cw-pin-planet cw-pin-future">
-          <img src={greenUrl} alt="" />
-        </span>
-      </div>
+      <EntryPlanets />
 
-      {/* "Nav bar (simple · logo + language)": over the page, as it is over the frame's Content
-          (z-10: over the main's top padding too, so the language switch can be clicked). 56px
-          high on desktops, 48 on tablets and 44 on phones, with the logo at 80%. */}
-      <header className="absolute inset-x-0 top-0 z-10 flex items-center justify-between gap-4 px-4 pt-5 tablet:px-10 tablet:pt-6 desktop:h-22 desktop:px-16 desktop:pt-8">
+      <header className={ENTRY_BAR}>
         {/* Back to the dashboard, through the parent gate. */}
         <button
           type="button"
@@ -179,7 +151,13 @@ export function ChildPinScreen({ child, onAccepted }: ChildPinScreenProps) {
         </button>
         <LanguagePill />
       </header>
-      {gate && <ParentGateDialog childId={child.id} onClose={() => setGate(false)} />}
+      {gate && (
+        <ParentGateDialog
+          childId={child.id}
+          ageBand={child.ageBand}
+          onClose={() => setGate(false)}
+        />
+      )}
 
       {/* The frame's Content starts 112px down on tablets and desktops, and 88px under the phone's
           status bar (135 in the frame, with the 47px status bar), in the middle of what is left.
@@ -301,32 +279,6 @@ export function ChildPinScreen({ child, onAccepted }: ChildPinScreenProps) {
         </div>
       </main>
     </div>
-  );
-}
-
-/** The language switch: the globe and the other language, in a glass pill. */
-function LanguagePill() {
-  const { dict, locale } = useI18n();
-  const { pathname, search, state } = useLocation();
-  const other = LOCALES.find((item) => item !== locale) ?? locale;
-  return (
-    <nav aria-label={dict.languageSwitcher.label}>
-      <Link
-        to={localizedPath(pathname, other) + search}
-        // The child of this screen is in the history entry, so it comes along.
-        state={state}
-        hrefLang={other}
-        onClick={() => rememberLocale(other)}
-        className="group inline-flex min-h-11 items-center focus-visible:outline-none"
-      >
-        <span className="cw-pin-glass inline-flex h-10 items-center gap-2 rounded-full px-4 text-sm font-bold group-focus-visible:outline-3 group-focus-visible:outline-offset-2 group-focus-visible:outline-focus tablet:h-12">
-          <GlobeIcon className="size-5 shrink-0 text-primary" />
-          <span lang={other} dir={textDirection(other)}>
-            {LOCALE_NAMES[other]}
-          </span>
-        </span>
-      </Link>
-    </nav>
   );
 }
 

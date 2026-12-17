@@ -24,11 +24,21 @@ Each domain in the growth answer also has `summary: { ar, en }`, or null before 
 - `GET /children/:id` under `/api/v1` returns `child.pet`, initially null. `PUT /pet` takes `{ "pet": "cat" }` and returns `{ "status": "success", "pet": "cat" }`. Other choices are rabbit, dog and bird.
 - `POST /tasks/:assignmentId/done` needs no body. The 200 response contains `childDoneAt` (ISO timestamp) and `meals: { eaten, total }`. Retrying returns the original timestamp and meal count, even after another task. The parent's observation, status, XP and evidence remain independent.
 - `GET /tasks` returns the current day's `meals` even when filtering assignments by week. Each row includes `childDoneAt` or null. Count one per assignment first marked Done during the learning day in `FAMILY_TIME_ZONE`. The display stops at three. Changing pets preserves the receipts.
+- `POST /tasks/after-planet` takes `{ "domain": "arabic" }` (`arabic`, `quran`, `faith` or `character`) when the child finishes a lesson on that planet, and returns `{ "status": "success", "task": <a row of GET /tasks> }`. It returns the newest task of that domain the child still has to do, or gives a new one of that domain. `task` is null when no published task suits the child or three tasks are already open. Asking again returns the same task until it is done. A finished lesson also gives a task of its own domain first, and any other suitable task when there is none; with an open task of that planet the child still has to do, it gives none.
 - `GET /today` returns `done` on every plan item. Content needs completed Progress during the plan day. An ayah needs an accepted attempt for that surah and ayah that day. A teacher decision overrides the automated decision. The web app combines these flags with assignment status and child checkmarks for the dashboard count.
+
+## Stories, letter questions and placement material
+
+- `GET /content?childId=` adds `done` to every item: true when this child finished it, in this edition or an earlier one.
+- A Future skills story needs its video before it is published (`video_missing`), and `GET /planet-progress` counts only the Future skills stories that have one.
+- A letter in `GET /arabic/items` can have `audioUrl` and up to 10 `questions: [{ code, prompt, audioUrl?, choices }]`, without their answers. `POST /arabic/questions/:code/answer` takes the same body and gives the same answer as `/arabic/meanings/:code/answer`.
+- A placement question can have `passage: { ar, en }`, a text to read above the choices, and `audioUrl` (HTTPS).
 
 ## Planet progress
 
 `GET /planet-progress` returns `progress.character`, `progress.faith` and `progress.story`, each with numeric `completed` and `total`. Count age-appropriate published Character lessons in the `character` format, approved playable Faith lessons and stories by content lineage. Completing an earlier version counts once. A story belongs to Story even when its domain is Character. Zero available lessons gives zero counts. Arabic and Quran retain their dedicated endpoints.
+
+Of the stories, only those the Story planet opens are counted: Future skills with a video.
 
 ## Faith lessons
 

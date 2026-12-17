@@ -6,6 +6,7 @@ import User from "../Models/User.js";
 import { eligibleForChild } from "../tasks/contentLinking.js";
 import { CONTENT_HISTORY_ACTIONS, historyView } from "../content/contentHistory.js";
 import { tellAuthor, tellReviewer } from "../content/contentNotices.js";
+import { finishedRoots, rootOf } from "../content/finishedContent.js";
 import { contentProblems } from "../content/contentProblems.js";
 import { REVIEWER_ROLES } from "../content/reviewRules.js";
 import { invalidInput } from "../middlewares/validate.js";
@@ -143,12 +144,18 @@ export async function listContent(req, res) {
     return { items: found, total: count };
   });
 
+  // After the cache, which every family shares: only this child's own progress is added
+  const finished = child && (await finishedRoots({ childId: child._id, familyId: child.familyId }));
+  const shown = finished
+    ? items.map((item) => ({ ...item.toJSON(), done: finished.has(rootOf(item)) }))
+    : items;
+
   res.json({
     status: "success",
     total,
     page,
     pages: Math.ceil(total / limit),
-    items: isTeam ? await teamView(items) : items,
+    items: isTeam ? await teamView(items) : shown,
   });
 }
 

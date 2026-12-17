@@ -40,7 +40,7 @@ async function finishedSince(childId, since) {
       },
     ]);
 
-  const [faith, sessions, activities, observations, placements, arabic, recitedOn, arabicOn] =
+  const [faith, sessions, ayat, activities, observations, placements, arabic, recitedOn, arabicOn] =
     await Promise.all([
       FaithAttempt.aggregate([
         { $match: { childId, correct: true, createdAt: after } },
@@ -54,6 +54,18 @@ async function finishedSince(childId, since) {
       QuranSession.find({ childId, status: "completed", endedAt: after })
         .select("surah endedAt")
         .lean(),
+      // Only what a session counted: a recording sent outside one earns nothing
+      QuranSession.aggregate([
+        { $match: { childId, "tries.at": after } },
+        { $unwind: "$tries" },
+        { $match: { "tries.decision": "accepted", "tries.at": after } },
+        {
+          $group: {
+            _id: { surah: "$surah", ayah: "$tries.ayah" },
+            at: { $min: "$tries.at" },
+          },
+        },
+      ]),
       Progress.find({
         childId,
         faithLesson: { $ne: true },
@@ -108,6 +120,7 @@ async function finishedSince(childId, since) {
     })),
     ...faith.map(({ _id, at }) => ({ source: _id.planet + "_question", key: _id.code, at })),
     ...activities.map((a) => ({ source: "activity", key: a._id, at: a.completedAt })),
+    ...ayat.map(({ _id, at }) => ({ source: "quran_ayah", key: `${_id.surah}:${_id.ayah}`, at })),
     ...observations.map((o) => {
       const assignedAt = assignedById.get(String(o.assignmentId));
       const late = assignedAt && familyDay(assignedAt) < familyDay(o.createdAt);
@@ -127,6 +140,9 @@ async function finishedSince(childId, since) {
     ...[...recitedOn, ...arabicOn].map(({ _id, at }) => ({ source: "practice", key: _id, at })),
   ].map((fact) => ({ ...fact, key: `${fact.source}:${fact.key}` }));
 }
+
+/** The key of the reward for one ayah, for rewardJustNow. */
+export const ayahRewardKey = (surah, ayah) => `quran_ayah:${surah}:${ayah}`;
 
 /** Saves the rewards that are not saved yet. Gives back the ones this call saved. */
 async function saveRewards(child, since, onlyKey) {
