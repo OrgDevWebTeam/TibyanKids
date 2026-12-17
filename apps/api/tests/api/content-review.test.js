@@ -1,4 +1,4 @@
-import { scheduleToday } from "../helpers/schedule.js";
+import { approvalBody, scheduleToday } from "../helpers/schedule.js";
 import { describe, it, before, after } from "node:test";
 import assert from "node:assert/strict";
 import AuditEvent from "../../src/Models/AuditEvent.js";
@@ -36,7 +36,7 @@ describe("content review: approve, reject with notes, fix and send again", () =>
   };
   const patch = (path, token, body) => api(`/content/${path}`, { method: "PATCH", token, body });
   const submit = (id) => patch(`${id}/submit-review`, admin.token);
-  const approve = (id, token = reviewer.token) => patch(`${id}/approve`, token);
+  const approve = (id, token = reviewer.token) => patch(`${id}/approve`, token, approvalBody());
   const reject = (id, notes = ["Fix the title"], token = reviewer.token) =>
     patch(`${id}/reject`, token, { notes });
   const publish = (id) => patch(`${id}/publish`, admin.token);

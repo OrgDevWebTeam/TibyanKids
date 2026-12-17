@@ -10,13 +10,13 @@ The response has `date` (YYYY-MM-DD), `timeZone` and three sections. Each sectio
 
 - `review` counts distinct items still in review with a successful submission event today. The latest submission determines their order.
 - `publish` counts content scheduled for today that remains approved, passes the existing publication checks, has a different creator and approver and has active competency mappings. This is a readiness summary under current rules. No scheduling or publication authority is inferred from the task date.
-- `reported` counts reports received today across statuses. Show a reference or the linked content title, falling back to null for missing content. The response omits account data and report free text.
+- `reported` counts content-related reports received today across statuses. Show a reference or the linked content title, falling back to null for missing content. The response omits account data and report free text.
 
 ## Notifications
 
 `GET /api/v1/notifications` optionally takes `read=true` or `read=false` alongside the existing `before` cursor. The unread count always covers the signed-in recipient's full inbox. Use `PATCH /api/v1/notifications/:id/read` for one and `PATCH /api/v1/notifications/read` with `lastNotificationId` for the inbox through that ID. Later arrivals stay unread.
 
-The reviewer menu and inbox link to the console’s summaries, publication queue and notifications. Review Queue and Reported Content workflows are deferred.
+The reviewer menu and inbox link to the console’s summaries, publication queue and notifications. The sidebar and dashboard link to `/:locale/review/queue` and `/:locale/review/reports`. Sidebar `badges.review` counts all pending submissions, while `badges.reported` counts all unresolved content reports, including forwarded reports. These counts span all days.
 
 ## Taxonomy
 

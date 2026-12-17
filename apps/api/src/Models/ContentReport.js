@@ -2,6 +2,7 @@ import mongoose from "mongoose";
 
 export const REPORT_REASONS = ["inappropriate", "incorrect", "not_for_age", "other"];
 export const REPORT_TEXT_MAX = 500;
+export const CONTENT_SCOPE = { $or: [{ contentId: { $type: "objectId" } }, { type: "content" }] };
 export const REPORT_TYPES = ["technical", "content", "other"];
 export const SUBJECT_MAX = 120;
 export const PROBLEM_MAX = 100;
@@ -42,6 +43,8 @@ const contentReportSchema = new mongoose.Schema(
 
     status: { type: String, enum: ["open", "fixed", "dismissed"], default: "open" },
 
+    forwardedAt: Date,
+    unpublishedAt: Date,
     decidedBy: { type: mongoose.Schema.Types.ObjectId, ref: "User", default: null },
 
     decidedAt: { type: Date, default: null },

@@ -17,18 +17,18 @@ author fixes rejected content and sends it again.
 | `approved`  | Approved, waiting to be published | publish, reject                                |
 | `rejected`  | Sent back with notes              | edit, submit again                             |
 | `published` | Children can see it               | a new version                                  |
-| `archived`  | Replaced by a newer version       | nothing                                        |
+| `archived`  | Replaced or withdrawn             | correction draft only after report withdrawal  |
 
 ## Routes
 
 All under `/api/v1`. They answer `{ content }`.
 
-| Route                              | Who           | Body                  | From                    |
-| ---------------------------------- | ------------- | --------------------- | ----------------------- |
-| `PATCH /content/:id/submit-review` | Content Admin | none                  | `draft`, `rejected`     |
-| `PATCH /content/:id/approve`       | Reviewer      | none                  | `in_review`             |
-| `PATCH /content/:id/reject`        | Reviewer      | `{ notes: string[] }` | `in_review`, `approved` |
-| `PATCH /content/:id/publish`       | Content Admin | none                  | `draft`, `approved`     |
+| Route                              | Who                                                       | Body                     | From                    |
+| ---------------------------------- | --------------------------------------------------------- | ------------------------ | ----------------------- |
+| `PATCH /content/:id/submit-review` | Content Admin                                             | none                     | `draft`, `rejected`     |
+| `PATCH /content/:id/approve`       | Reviewer                                                  | `{ publishDate, note? }` | `in_review`             |
+| `PATCH /content/:id/reject`        | Reviewer                                                  | `{ notes: string[] }`    | `in_review`, `approved` |
+| `PATCH /content/:id/publish`       | Authorized staff or Reviewer (approved only for Reviewer) | none                     | `draft`, `approved`     |
 
 A Platform Admin can use all four. `GET /content?status=` takes every status above.
 
@@ -51,6 +51,18 @@ The content team gets `rejection` with every content item. It is `null` when the
 
 `by` is `null` when the account no longer exists.
 
+## Correcting a withdrawn version
+
+Content Admin or Platform Admin can use the existing POST /content/:id/new-version on a report-withdrawn version even after dismissal. An active draft or a newer published version prevents another correction from the same source. The original stays archived with its history. The correction requires a fresh submission, approval date and manual publication. Approval and subsequent date edits use the same publishDate field.
+
+## Moderation and scheduling
+
+All paths use the /api/v1 prefix. GET /content?queue=true is restricted to the content team. Optional q searches title, content ID and submitter name. ageBand filters submissions. sort accepts oldest (default) and newest. page starts at 1, limit defaults to 20 and is capped at 100. The response contains items, ageBands, total, page and pages. Each item includes id, title, type, ageBand, submitter, submittedAt, assigned and unavailable. The latest successful submission audit supplies the name and waiting start. Missing history stays null. A missing or inactive assigned account is flagged without inferring availability from login times.
+
+GET /content/:id includes today, timeZone and content.reviewComments for the team. POST /content/:id/review-comments accepts a nonblank note up to 500 characters while in review. The reviewer or Platform Admin can comment. Authors get a private notification without comment text. Comments remain on that version.
+
+Approval now requires publishDate (YYYY-MM-DD) in the configured publication timezone, today or later. Older clients must send it. Optional note uses the same length limit. Rejection still requires at least one nonblank note. Approval and scheduling commit together. Midnight only enables manual publication. PATCH /content/:id/undo-approval with an empty object returns an approved version to review, clears approval and scheduling, audits the transition and notifies the author. Only the approver or Platform Admin may undo before publication. The Platform Admin reassignment screen uses the existing reviewer routes.
+
 ## The chosen reviewer
 
 | Route                         | Who                           | Body                             | Answer                                |
@@ -67,12 +79,12 @@ is `draft`, `rejected` or `in_review`. A `reviewerId` of `null` takes the choice
 
 They come from `GET /notifications` like all the others, with the `contentId` to open.
 
-| `type`              | When                      | `title.en`                                               |
-| ------------------- | ------------------------- | -------------------------------------------------------- |
-| `content_rejected`  | a reviewer sent it back   | Changes requested on "Honesty challenge" (notes: 2)      |
-| `content_approved`  | a reviewer approved it    | "Honesty challenge" was approved and is ready to publish |
-| `content_published` | someone else published it | "Honesty challenge" is live                              |
-| `content_reported`  | someone reported it       | New report on "Honesty challenge"                        |
+| `type`              | When                      | `title.en`                                          |
+| ------------------- | ------------------------- | --------------------------------------------------- |
+| `content_rejected`  | a reviewer sent it back   | Changes requested on "Honesty challenge" (notes: 2) |
+| `content_approved`  | a reviewer approved it    | "Honesty challenge" was approved                    |
+| `content_published` | someone else published it | "Honesty challenge" is live                         |
+| `content_reported`  | someone reported it       | New report on "Honesty challenge"                   |
 
 ## The reviewer's notification
 

@@ -12,7 +12,7 @@ import {
 } from "@/features/notifications/notifications-api";
 import { appendPage, groupByDay } from "@/features/notifications/inbox";
 import { NotificationRow } from "../notification-row";
-import { useReview, noticePath } from "./review-layout";
+import { useReview, noticePath, noticeState } from "./review-layout";
 
 const filters = ["all", "unread", "read"] as const;
 type Filter = (typeof filters)[number];
@@ -156,6 +156,7 @@ export function Component() {
                               <Link
                                 className={action + " shrink-0 text-sm"}
                                 to={"/" + locale + "/review" + path}
+                                state={noticeState(item)}
                               >
                                 {t.details}
                               </Link>

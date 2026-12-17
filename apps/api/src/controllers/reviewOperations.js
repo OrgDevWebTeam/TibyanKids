@@ -10,8 +10,8 @@ import { dayOf, startOfDay, addDays } from "../summaries/days.js";
 import AppError from "../utils/AppError.js";
 import { recordAudit } from "../utils/audit.js";
 
-const date = z.iso.date().refine((v) => Number(v.slice(0, 4)) >= 100 && v < "9999-12-31");
-const today = () => dayOf(new Date(), zone);
+export const date = z.iso.date().refine((v) => Number(v.slice(0, 4)) >= 100 && v < "9999-12-31");
+export const today = () => dayOf(new Date(), zone);
 export async function schedule(req, res) {
   const input = z.object({ publishDate: date }).strict().safeParse(req.body);
   if (!input.success || input.data.publishDate < today())

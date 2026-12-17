@@ -1,4 +1,4 @@
-import { scheduleToday } from "../helpers/schedule.js";
+import { approvalBody, scheduleToday } from "../helpers/schedule.js";
 import { describe, it, before, after } from "node:test";
 import assert from "node:assert/strict";
 import { randomUUID } from "node:crypto";
@@ -283,7 +283,11 @@ describe("Child Dashboard", () => {
     assert.equal(created.status, 201, JSON.stringify(created.json));
     const id = created.json.content._id;
     const patch = (step, who) =>
-      api("/content/" + id + "/" + step, { token: who.token, method: "PATCH" });
+      api("/content/" + id + "/" + step, {
+        token: who.token,
+        body: step === "approve" ? approvalBody() : undefined,
+        method: "PATCH",
+      });
     assert.equal((await lesson()).json.lesson, null);
     for (const [step, who] of [
       ["submit-review", admin],
@@ -391,6 +395,7 @@ describe("Child Dashboard", () => {
       if (step === "publish") await scheduleToday(id, reviewer);
       const result = await api("/content/" + id + "/" + step, {
         token: who.token,
+        body: step === "approve" ? approvalBody() : undefined,
         method: "PATCH",
       });
       assert.equal(result.status, 200, JSON.stringify(result.json));

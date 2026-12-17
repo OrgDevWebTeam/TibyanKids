@@ -1,7 +1,7 @@
 import AuditEvent from "../Models/AuditEvent.js";
 import Content from "../Models/Content.js";
 
-import ContentReport from "../Models/ContentReport.js";
+import ContentReport, { CONTENT_SCOPE } from "../Models/ContentReport.js";
 import config from "../config/env.js";
 import { publicationBlock, mappingsFor } from "../content/publication.js";
 import { dayOf, addDays, startOfDay } from "../summaries/days.js";
@@ -45,7 +45,7 @@ async function ready(date) {
 }
 
 async function reports(period) {
-  const filter = { createdAt: period };
+  const filter = { ...CONTENT_SCOPE, createdAt: period };
   const [total, latest] = await Promise.all([
     ContentReport.countDocuments(filter),
     ContentReport.find(filter)
@@ -75,14 +75,17 @@ export async function reviewDashboard(req, res) {
   const timeZone = config.familyTimeZone;
   const date = dayOf(new Date(), timeZone);
   const period = { $gte: startOfDay(date, timeZone), $lt: startOfDay(addDays(date, 1), timeZone) };
-  const [review, publish, reported] = await Promise.all([
+  const [review, publish, reported, pending, unresolved] = await Promise.all([
     inReview(period),
     ready(date),
     reports(period),
+    Content.countDocuments({ status: "in_review" }),
+    ContentReport.countDocuments({ ...CONTENT_SCOPE, status: "open" }),
   ]);
   res.set("Cache-Control", "no-store").json({
     date,
     timeZone,
+    badges: { review: pending, reported: unresolved },
     refreshAfterMs: Math.max(0, period.$lt.getTime() - Date.now()),
     review,
     publish,

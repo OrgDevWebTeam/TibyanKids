@@ -38,13 +38,17 @@ export const reportContentSchema = z
   });
 
 // PATCH /content/reports/:reportId
-export const decideReportSchema = z
+const resolution = z
   .object({
     status: oneOf("Status", ["fixed", "dismissed"]),
     note: note("Note").default(""),
   })
   .strict();
 
+export const decideReportSchema = z.union([
+  resolution,
+  z.strictObject({ action: z.enum(["forward", "unpublish"]) }),
+]);
 // GET /content/reports
 export const listReportsQuery = z
   .object({

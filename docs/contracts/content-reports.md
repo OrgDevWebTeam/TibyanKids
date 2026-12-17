@@ -7,6 +7,16 @@
 A parent or a teacher reports a lesson, story or task that is wrong or not suitable (SEC-013). The
 content team reads the reports and closes them.
 
+## Review Admin moderation
+
+GET /api/v1/content/reports?scope=content returns items, total, page, pages and timeZone. It supports q (title, subject, reference or full report ID), reportId, contentId, reporterRole, status (open, in_review, fixed or dismissed), from and to (inclusive platform dates), sort (newest by default or oldest), page and limit (1–100). Without scope the existing cursor contract remains available. The content filter supports links from the read-only editor. Teacher reports are supported alongside parent and child reports. The role-only privacy contract takes precedence over account identifier search. The assigned name belongs to the content reviewer. Free text may contain information volunteered by reporters and stays within the authorized report view.
+
+PATCH /api/v1/content/reports/:reportId accepts these additional reviewer or Platform Admin commands on a new content report.
+
+- `{"action":"unpublish"}` archives the published version, clears the published cache and keeps the report open. Historical progress is unchanged.
+- `{"action":"forward"}` records forwardedAt and shows in_review. The stored open status preserves the unique unresolved report index. The active Content Admin author receives a notice. If there is no active Content Admin author the active Content Admin team receives it. The original description stays in the report. Absence of recipients returns 409.
+- The existing `{"status":"dismissed"}` closes an open or forwarded report without changing content. Closed or duplicate transitions return 409. State changes and audit writes share a transaction.
+
 ## General parent reports
 
 `POST /api/v1/reports` requires a signed-in parent with an active family. A child login and
@@ -47,7 +57,7 @@ and may have gaps. A parent can have several open general reports.
 ### Review and resolution
 
 The same team uses `GET /api/v1/content/reports` and `PATCH /api/v1/content/reports/:reportId`
-for both kinds. The default queue includes both. Filtering by `contentId` returns only reports
+for both kinds. Only Platform Admin may list or decide technical and other general reports. The reviewer and Content Admin see linked reports and general reports explicitly typed content. Filtering by `contentId` returns only reports
 on that item. General rows carry `reference`, `type`, `subject`, `description` and, for `other`,
 `problem` in place of content fields, reason and details. The common fields are `id`,
 `reporterRole`, `status`, `createdAt`, `decidedAt` and `decisionNote`. The review team reads

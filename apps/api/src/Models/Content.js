@@ -108,6 +108,17 @@ const contentSchema = new mongoose.Schema(
       maxlength: EDITOR_LIMITS.taskTextLength,
       default: null,
     },
+    reviewComments: {
+      type: [
+        {
+          body: { type: String, required: true },
+          by: { type: mongoose.Schema.Types.ObjectId, ref: "User" },
+          at: { type: Date, default: Date.now },
+        },
+      ],
+      default: undefined,
+      select: false,
+    },
     publishDate: String,
     publishedAt: Date,
     publishedBy: { type: mongoose.Schema.Types.ObjectId, ref: "User" },

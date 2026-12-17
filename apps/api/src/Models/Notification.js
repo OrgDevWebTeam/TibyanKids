@@ -22,6 +22,8 @@ export const NOTIFICATION_TYPES = [
   "parent_message",
   // For the author of a piece of content
   "content_rejected",
+  "content_review_comment",
+  "content_approval_undone",
   "content_approved",
   "content_published",
   "content_reported",

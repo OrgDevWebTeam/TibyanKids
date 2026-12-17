@@ -1,4 +1,4 @@
-import { scheduleToday } from "../helpers/schedule.js";
+import { approvalBody, scheduleToday } from "../helpers/schedule.js";
 import { describe, it, before, after } from "node:test";
 import assert from "node:assert/strict";
 import mongoose from "mongoose";
@@ -35,7 +35,12 @@ describe("who edited content last", () => {
     return res.json.content;
   };
   const patch = (id, body, token) => api(`/content/${id}`, { method: "PATCH", token, body });
-  const act = (id, action, token) => api(`/content/${id}/${action}`, { method: "PATCH", token });
+  const act = (id, action, token) =>
+    api(`/content/${id}/${action}`, {
+      method: "PATCH",
+      body: action === "approve" ? approvalBody() : undefined,
+      token,
+    });
 
   before(async () => {
     await startTestApp();

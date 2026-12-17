@@ -11,6 +11,8 @@ export type BillingNotice = (typeof BILLING_NOTICES)[number];
 
 export type NotificationType =
   | "content_review_requested"
+  | "content_review_comment"
+  | "content_approval_undone"
   | "content_approved"
   | "content_rejected"
   | "content_published"

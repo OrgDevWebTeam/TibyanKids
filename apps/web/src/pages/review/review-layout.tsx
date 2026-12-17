@@ -9,6 +9,7 @@ import {
   useOutletContext,
   type LoaderFunctionArgs,
 } from "react-router";
+import { apiRequest } from "@/lib/api/client";
 import { Skeleton } from "@tibyan/ui";
 import { useI18n } from "@/i18n/locale-data";
 import {
@@ -40,13 +41,12 @@ export function loader({ params }: LoaderFunctionArgs) {
   return target ? redirect("/" + params.locale + "/" + target) : null;
 }
 
-// Review queue and reports still open dashboard summaries.
 const links = [
   ["dashboard", LayoutDashboardIcon, ""],
   ["taxonomy", MapIcon, "/taxonomy"],
   ["publish", BookOpenIcon, "/publish"],
-  ["review", ListChecksIcon, "#review"],
-  ["reported", TriangleAlertIcon, "#reported"],
+  ["review", ListChecksIcon, "/queue"],
+  ["reported", TriangleAlertIcon, "/reports"],
   ["stats", ChartColumnIcon, "/statistics"],
   ["inbox", BellIcon, "/notifications"],
 ] as const;
@@ -75,7 +75,8 @@ function Sidebar({
       {links.map(([key, Icon, path]) => {
         const count =
           key === "inbox" ? unread : key === "review" || key === "reported" ? counts[key] : 0;
-        const selected = pathname + hash === base + path;
+        const selected =
+          pathname + hash === base + path || (!!path && pathname.startsWith(base + path + "/"));
         const body = (
           <>
             <Icon className="size-5 shrink-0" />
@@ -116,13 +117,21 @@ function Sidebar({
   );
 }
 
+export function noticeState(item: ParentNotification) {
+  if (!item.contentId || !/^[a-f0-9]{24}$/i.test(item.contentId)) return undefined;
+  return noticePath(item) === "/reports"
+    ? { filters: "contentId=" + item.contentId }
+    : { id: item.contentId };
+}
 export function noticePath(item: ParentNotification) {
   switch (item.type) {
     case "content_review_requested":
-      return "#review";
+    case "content_review_comment":
+    case "content_approval_undone":
+      return item.contentId && /^[a-f0-9]{24}$/i.test(item.contentId) ? "/queue/detail" : "/queue";
     case "content_reported":
     case "report_resolved":
-      return "#reported";
+      return "/reports";
     case "content_approved":
     case "content_published":
       return "/publish";
@@ -176,6 +185,16 @@ function Console({ token, name }: { token: string; name: string | undefined }) {
     };
   }, [token, version, pathname]);
   const [counts, setCounts] = useState<Counts>({});
+  useEffect(() => {
+    if (pathname === "/" + locale + "/review") return;
+    let live = true;
+    void apiRequest<{ badges: Counts }>("/api/v1/content/review-dashboard", { token }).then((r) => {
+      if (live && r.ok) setCounts(r.data.badges);
+    });
+    return () => {
+      live = false;
+    };
+  }, [pathname, token, version, locale]);
   const sidebar = <Sidebar counts={counts} unread={inbox.unread} />;
   const context: ReviewContext = { name, setCounts, token, ...inbox, version, refresh };
   return (
@@ -201,7 +220,9 @@ function Console({ token, name }: { token: string; name: string | undefined }) {
             emptyBody={t.empty}
             onRead={refresh}
             onOpenItem={(item) => {
-              void navigate("/" + locale + "/review" + noticePath(item));
+              void navigate("/" + locale + "/review" + noticePath(item), {
+                state: noticeState(item),
+              });
               return true;
             }}
           />
