@@ -1,6 +1,7 @@
 import { NavLink } from "react-router";
 import {
   AwardIcon,
+  BookOpenIcon,
   CircleHelpIcon,
   GraduationCapIcon,
   KeyIcon,
@@ -24,6 +25,7 @@ const PAGES = [
   { key: "users", Icon: UsersIcon },
   { key: "roles", Icon: KeyIcon },
   { key: "assignments", Icon: GraduationCapIcon },
+  { key: "quranPlan", Icon: BookOpenIcon },
   { key: "supportFlags", Icon: CircleHelpIcon },
   { key: "audit", Icon: ListChecksIcon },
   { key: "rewardRules", Icon: AwardIcon },
@@ -36,6 +38,7 @@ type PageKey = (typeof PAGES)[number]["key"];
 /** The admin's pages that exist; the others wait for their APIs. */
 const PAGE_PATHS: Partial<Record<PageKey, string>> = {
   assignments: "admin/assignments",
+  quranPlan: "admin/quran-plan",
   audit: "admin/audit",
 };
 

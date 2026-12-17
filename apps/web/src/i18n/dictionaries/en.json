@@ -2880,6 +2880,7 @@
       "users": "Users",
       "roles": "Roles and Access",
       "assignments": "Teacher Assignments",
+      "quranPlan": "Quran plan",
       "supportFlags": "Support Flags",
       "audit": "Audit Log",
       "rewardRules": "Reward Rules",
@@ -3117,6 +3118,29 @@
         "body": "Their weekly lessons together are cancelled, and the change is written to the audit log.",
         "confirm": "Remove"
       }
+    },
+    "quranPlan": {
+      "title": "Quran plan",
+      "subtitle": "Choose what children practise at each level: one surah, or part of it. Finishing the plan lets the teacher confirm the next level.",
+      "levels": {
+        "beginner": "Beginner",
+        "intermediate": "Intermediate",
+        "advanced": "Advanced"
+      },
+      "planOf": "{surah}, ayat {from} to {to}",
+      "noPlan": "No plan: all the app's ayat",
+      "surah": "Surah",
+      "fromAyah": "From ayah",
+      "toAyah": "To ayah",
+      "save": "Save plan",
+      "clear": "Use all ayat",
+      "saved": "The plan is saved. Children at this level start it in their next session.",
+      "cleared": "This level practises all the app's ayat again.",
+      "failed": "The plan was not saved. Try again.",
+      "deniedTitle": "The Quran plan is for content admins and platform admins only",
+      "errorTitle": "The Quran plan did not load",
+      "errorBody": "The service did not answer. Try again in a moment.",
+      "retry": "Try again"
     }
   },
   "datePicker": {

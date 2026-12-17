@@ -299,6 +299,8 @@ export const routes: RouteObject[] = [
                     path: "assignments",
                     lazy: () => import("@/pages/admin/assignments-page"),
                   },
+                  // The Quran plan of each level: no design yet
+                  { path: "quran-plan", lazy: () => import("@/pages/admin/quran-plan-page") },
                 ],
               },
 

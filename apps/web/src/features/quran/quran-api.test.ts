@@ -59,7 +59,8 @@ describe("toRecitationCheck", () => {
       data: {
         kind: "record-again",
         reason: "DECODE_FAILED",
-        session: { ...session, unclearTries: [{ ayah: 1 }] },
+        // Without a plan, the session is the whole surah
+        session: { ...session, firstAyah: 1, lastAyah: 4, unclearTries: [{ ayah: 1 }] },
       },
     });
   });

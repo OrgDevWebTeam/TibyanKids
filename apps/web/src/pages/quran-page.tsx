@@ -147,7 +147,11 @@ export async function loader({ params }: LoaderFunctionArgs): Promise<QuranData 
   // The checker's level comes from the child's Quran level: never a guess, so no child, no session.
   if (!details.ok) return { error: details.error };
   const quranLevel = details.data.quranLevel;
-  const ayat = all.data.filter((ayah) => ayah.surah === started.data.surah);
+  // The session's ayat only: the content admin's plan may be part of the surah
+  const { surah: planned, firstAyah = 1, lastAyah = Infinity } = started.data;
+  const ayat = all.data.filter(
+    ({ surah, ayah }) => surah === planned && ayah >= firstAyah && ayah <= lastAyah,
+  );
   // Without its recitation an ayah is still recited: a failed answer only turns Listen off.
   const audio = await Promise.all(
     ayat.map(async ({ surah: number, ayah }) => {

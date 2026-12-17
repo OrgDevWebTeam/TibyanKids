@@ -27,6 +27,9 @@ export type QuranSession = {
   id: string;
   surah: number;
   ayatInSurah: number;
+  /** The content admin's plan for the child's level: the session's first and last ayah. */
+  firstAyah?: number;
+  lastAyah?: number;
   status: SessionStatus;
   currentAyah: number;
   /** 0 once the session is over. */
@@ -70,6 +73,8 @@ const childPath = (childId: string) => `/api/v1/children/${encodeURIComponent(ch
 
 export function toSession(session: QuranSession): QuranSession {
   const { id, surah, ayatInSurah, status, currentAyah, secondsLeft, forTeacher } = session;
+  const firstAyah = session.firstAyah ?? 1;
+  const lastAyah = session.lastAyah ?? ayatInSurah;
   const tries = (session.tries ?? []).map(({ ayah, decision, aiFailed }) => ({
     ayah,
     decision,
@@ -80,6 +85,8 @@ export function toSession(session: QuranSession): QuranSession {
     id,
     surah,
     ayatInSurah,
+    firstAyah,
+    lastAyah,
     status,
     currentAyah,
     secondsLeft,
