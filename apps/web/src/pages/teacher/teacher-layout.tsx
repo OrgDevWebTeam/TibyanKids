@@ -5,6 +5,7 @@ import {
   redirect,
   useLoaderData,
   useLocation,
+  useMatches,
   useNavigate,
   useNavigation,
   type LoaderFunctionArgs,
@@ -12,6 +13,7 @@ import {
 } from "react-router";
 import { BELL_LOOK, ParentTopBar, SidebarDrawer } from "@/features/dashboard/parent-frame";
 import { NotificationsMenu } from "@/pages/notifications-menu";
+import type { ReviewsData } from "@/pages/teacher/reviews-page";
 import { SessionsLoading } from "@/pages/teacher/sessions-states";
 import {
   WAITING_SOURCES,
@@ -80,6 +82,7 @@ export function Component() {
   const [menuOpen, setMenuOpen] = useState(false);
   const menuId = useId();
   const { pathname } = useLocation();
+  const matches = useMatches();
 
   // A new page closes the phone menu.
   useEffect(() => setMenuOpen(false), [pathname]);
@@ -93,6 +96,11 @@ export function Component() {
     return true;
   }
 
+  // Quran reviews' planets change with the page's state.
+  const location = useLocation();
+  const reviewsPage = /\/teacher\/reviews\/?$/.test(pathname)
+    ? reviewsPlanets(matches, location.state)
+    : undefined;
   const sidebar = <TeacherSidebar name={name} waiting={data.waiting} replies={data.replies} />;
   const onDashboard = /\/teacher\/dashboard\/?$/.test(pathname);
   // The pages whose design has planets behind the cards.
@@ -138,6 +146,7 @@ export function Component() {
         {sidebar}
       </SidebarDrawer>
       {planets && <DashboardPlanets page={planets} />}
+      {reviewsPage && <DashboardPlanets page={reviewsPage} />}
       <div className="relative z-10 flex flex-1">
         {/* TD/Sidebar: 264px, full height, border/subtle at its end. */}
         <aside className="hidden w-66 shrink-0 border-e border-line bg-surface px-4 py-6 lg:block">
@@ -161,4 +170,17 @@ export function Component() {
       </div>
     </div>
   );
+}
+
+/**
+ * Quran reviews' planets: Review sent while its toast shows (the address keeps who it was for),
+ * Empty when the list has nothing, else the Waiting list's.
+ */
+function reviewsPlanets(matches: ReturnType<typeof useMatches>, state: unknown): PlanetPage {
+  if ((state as { sentFor?: string } | null)?.sentFor !== undefined) return "teacherReviewSent";
+  const data = matches.find((match) => /\/teacher\/reviews\/?$/.test(match.pathname))?.data as
+    ReviewsData | undefined;
+  return data?.notes.ok && data.notes.data.notes.length === 0
+    ? "teacherNoReviews"
+    : "teacherReviews";
 }
