@@ -105,19 +105,18 @@ the child does not move on until the reading is correct (FR-QUR-005), for 3 wron
 (§4.1).
 
 - **Beginner:**
-  - **Stops on:** `ERR_MEM_OMISSION` and `ERR_MEM_SUBSTITUTION`.
-  - **Hint, no stop, and to the teacher:** a haraka finding at 0.9 or more (`ERR_PRON_HARAKA`,
-    policy v3). The ayah is accepted, the word is shown in blue with "Next time, look closely at
-    the harakat of the coloured word", and the teacher listens to it.
+  - **Stops on:** `ERR_MEM_OMISSION`, `ERR_MEM_SUBSTITUTION`, and a haraka finding at 0.98 or more
+    (`ERR_PRON_HARAKA` with `FEEDBACK_CHECK_HARAKA`, policy v4).
   - **Reminder only, no stop:** other pronunciation and tajweed errors.
 - **Intermediate:**
   - **Stops on:** memorization errors.
   - **To the teacher, not the child:** a sure pronunciation finding (`ERR_PRON_*`): the ayah is
-    accepted and the teacher listens to it. A haraka at 0.9 or more is also shown as the hint, as
-    at beginner.
+    accepted and the teacher listens to it. A haraka at 0.98 or more stops the child, as at
+    beginner.
 - **Advanced:**
-  - **Stops on:** memorization errors, a sure missing qalqala (`ERR_TAJ_QALQALA_OMIT`, with
-    `FEEDBACK_QALQALA_REMINDER`), and the other tajweed rules **targeted in the lesson**.
+  - **Stops on:** memorization errors, a haraka at 0.98 or more, a sure missing qalqala
+    (`ERR_TAJ_QALQALA_OMIT`, with `FEEDBACK_QALQALA_REMINDER`), and the other tajweed rules
+    **targeted in the lesson**.
   - **To the teacher, not the child:** a sure pronunciation finding, as at intermediate.
 
 Changed on 2026-12-15 (policy v2, awaiting Ismail's sign-off). Before, intermediate and advanced
@@ -133,9 +132,16 @@ Changed on 2026-12-17 (policy v3, the product owner's choice, awaiting Ismail's 
 are part of every level, beginner included, but only as a hint and a teacher check, never a stop,
 since quran-muaalem's haraka findings matched the teacher only about 1 time in 3.
 
-On a try the checker is not sure of (§4 rule 1), the one word finding it is surest of, at 0.8 or
-more, is coloured and played with "I'm not sure about the coloured word. Listen to it carefully."
-It stays a read-again, never "wrong".
+Changed again on 2026-12-17 (policy v4, the product owner's choice after testing, awaiting Ismail's
+sign-off): a hint was not enough, and some hints were wrong. A haraka is now a mistake at a higher
+bar, 0.98, at every level. Measured on the dev recordings, 0.98 catches every haraka slip that 0.9
+caught (8 of 9) and stops no correct reading; on the test recordings it stops 2% of correct
+readings (0.9: 5%) and catches 4 of 6. A sure haraka is also shown when the try is unsure or wrong
+for its words, so every suspected word is coloured.
+
+On a try the checker is not sure of (§4 rule 1), every word it suspects at 0.8 or more, and every
+sure haraka, is coloured, and the pet plays each one from the reciter after "I'm not sure about the
+coloured words. Listen to them carefully." It stays a read-again, never "wrong".
 
 Notes:
 

@@ -97,13 +97,13 @@ def test_a_muaalem_memorization_finding_is_only_logged(monkeypatch, caplog):
 def test_a_sure_muaalem_pronunciation_error_sends_the_ayah_to_the_teacher(monkeypatch):
     """whisper-quran accepts, muaalem is sure of a pronunciation error at intermediate: accepted, the
     finding marked for the teacher (policy v2)."""
-    use_models(monkeypatch, fake_model("quran-muaalem", [make_finding(2, "ERR_PRON_HARAKA", 0.99, 0, 0)]))
+    use_models(monkeypatch, fake_model("quran-muaalem", [make_finding(2, "ERR_PRON_LETTER_SUB", 0.99, 0, 0)]))
 
     result = pipeline.analyze_recording(b"audio", 1, 1, "intermediate", ATTEMPT)
 
     assert result.decision == "accepted"
     assert [(f.wordIndex, f.code, f.wordStartMs, f.wordEndMs) for f in result.findings] == [
-        (2, "ERR_PRON_HARAKA", 520, 1240)
+        (2, "ERR_PRON_LETTER_SUB", 520, 1240)
     ]
     assert result.findings[0].messageKey == "FEEDBACK_TEACHER_REVIEW"
 
@@ -117,15 +117,15 @@ def test_a_muaalem_letter_error_is_only_logged_at_beginner(monkeypatch):
     assert (result.decision, result.findings) == ("accepted", [])
 
 
-def test_a_sure_haraka_stays_on_a_beginner_s_accepted_ayah_for_the_teacher(monkeypatch):
-    """Policy v3: the ayah stays accepted, with the haraka marked for the teacher (and the app's hint)."""
-    use_models(monkeypatch, fake_model("quran-muaalem", [make_finding(2, "ERR_PRON_HARAKA", 0.92, 0, 0)]))
+def test_a_sure_haraka_is_a_beginner_s_mistake_on_its_word(monkeypatch):
+    """Policy v4: a haraka at 0.98 or more makes the ayah an error, the word timed for the app."""
+    use_models(monkeypatch, fake_model("quran-muaalem", [make_finding(2, "ERR_PRON_HARAKA", 0.99, 0, 0)]))
 
     result = pipeline.analyze_recording(b"audio", 1, 1, "beginner", ATTEMPT)
 
-    assert result.decision == "accepted"
-    assert [(f.wordIndex, f.code, f.messageKey) for f in result.findings] == [
-        (2, "ERR_PRON_HARAKA", "FEEDBACK_TEACHER_REVIEW")
+    assert result.decision == "error"
+    assert [(f.wordIndex, f.code, f.messageKey, f.wordStartMs) for f in result.findings] == [
+        (2, "ERR_PRON_HARAKA", "FEEDBACK_CHECK_HARAKA", 520)
     ]
 
 

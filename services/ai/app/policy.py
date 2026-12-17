@@ -4,7 +4,7 @@ from operator import attrgetter
 
 from app.schemas import Finding
 
-POLICY_VERSION = "v3"
+POLICY_VERSION = "v4"
 DEFAULT_THRESHOLD = 0.95
 
 CODES = {
@@ -38,9 +38,9 @@ ADVANCED_STOPS = {"ERR_TAJ_QALQALA_OMIT"}
 # At these levels a sure quran-muaalem pronunciation finding sends an accepted ayah to the teacher
 TEACHER_CHECK_LEVELS = {"intermediate", "advanced"}
 TEACHER_CHECK = "FEEDBACK_TEACHER_REVIEW"
-# Policy v3 (2026-12-17): a haraka finding this sure, at every level beginner included, is shown to
-# the child as a hint and sent to the teacher; it never stops the child.
-HARAKA_HINT = 0.9
+# Policy v4 (2026-12-17): a haraka finding this sure is a mistake at every level, beginner included,
+# and is shown on its word also when the try is unsure or wrong for its words.
+HARAKA_STOP = 0.98
 
 
 def confidence_threshold():
@@ -88,30 +88,29 @@ def decide(findings, level, targeted_tajweed_codes=(), threshold=None):
 
 
 def check_muaalem(decision, findings, muaalem_findings, level, threshold=None):
-    """(decision, findings) once quran-muaalem's sure findings are added, for an accepted ayah only.
+    """(decision, findings) once quran-muaalem's sure findings are added.
 
-    A sure finding that stops the child at this level (a missing qalqala at advanced) makes it an
-    error, shown on its word. Otherwise the ayah stays accepted, with these findings marked for the
-    teacher (FEEDBACK_TEACHER_REVIEW), so the API sends it to the teacher: a haraka at HARAKA_HINT or
-    more at every level (the app shows it as a hint), and any other sure pronunciation finding at
-    intermediate or advanced.
+    A haraka at HARAKA_STOP or more, at every level, is shown on its word: it makes an accepted ayah
+    an error, and is added to an unsure or wrong one. On an accepted ayah a sure missing qalqala
+    stops the advanced level too. Otherwise the ayah stays accepted, with any other sure
+    pronunciation finding at intermediate or advanced marked for the teacher (FEEDBACK_TEACHER_REVIEW).
     """
     if threshold is None:
         threshold = confidence_threshold()
+    harakat = [f for f in muaalem_findings if f.code == "ERR_PRON_HARAKA" and f.confidence >= HARAKA_STOP]
     if decision != "accepted":
-        return decision, findings
+        return decision, sorted(findings + harakat, key=attrgetter("wordIndex"))
 
     sure = [f for f in muaalem_findings if f.confidence >= threshold and f.code not in NOT_YET_APPROVED]
     # Only the advanced codes: words are whisper-quran's to judge (OD-02)
-    stopping = [f for f in sure if level == "advanced" and f.code in ADVANCED_STOPS]
+    stopping = harakat + [f for f in sure if level == "advanced" and f.code in ADVANCED_STOPS]
     if stopping:
         return "error", sorted(findings + stopping, key=attrgetter("wordIndex"))
 
-    harakat = [f for f in muaalem_findings if f.code == "ERR_PRON_HARAKA" and f.confidence >= HARAKA_HINT]
     others = []
     if level in TEACHER_CHECK_LEVELS:
         others = [f for f in sure if f.category == "pronunciation" and f.code != "ERR_PRON_HARAKA"]
-    checks = [f.model_copy(update={"messageKey": TEACHER_CHECK}) for f in harakat + others]
+    checks = [f.model_copy(update={"messageKey": TEACHER_CHECK}) for f in others]
     if not checks:
         return decision, findings
     return "accepted", sorted(findings + checks, key=attrgetter("wordIndex"))

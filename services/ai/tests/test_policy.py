@@ -1,7 +1,7 @@
 # The decision rules (app/policy.py).
 import pytest
 
-from app.policy import CODES, DEFAULT_THRESHOLD, check_muaalem, decide, make_finding
+from app.policy import CODES, DEFAULT_THRESHOLD, HARAKA_STOP, check_muaalem, decide, make_finding
 
 SURE = 0.95
 UNSURE = 0.40
@@ -125,12 +125,12 @@ def test_the_threshold_comes_from_the_setting(monkeypatch):
 def test_a_sure_muaalem_pronunciation_finding_keeps_the_ayah_accepted_for_the_teacher():
     """Intermediate and advanced: accepted, the finding marked for the teacher, in word order."""
     whisper = [finding("ERR_MEM_INSERTION", word=3)]
-    muaalem = [finding("ERR_PRON_HARAKA", word=2)]
+    muaalem = [finding("ERR_PRON_LETTER_SUB", word=2)]
     for level in ["intermediate", "advanced"]:
         decision, findings = check_muaalem("accepted", whisper, muaalem, level)
         assert decision == "accepted"
         assert [(f.wordIndex, f.code, f.messageKey) for f in findings] == [
-            (2, "ERR_PRON_HARAKA", "FEEDBACK_TEACHER_REVIEW"),
+            (2, "ERR_PRON_LETTER_SUB", "FEEDBACK_TEACHER_REVIEW"),
             (3, "ERR_MEM_INSERTION", "FEEDBACK_WORD_DIFFERENT"),
         ]
 
@@ -141,13 +141,31 @@ def test_muaalem_letters_do_not_matter_at_beginner():
     assert check_muaalem("accepted", [], muaalem, "beginner") == ("accepted", [])
 
 
-def test_a_haraka_at_0_9_is_kept_for_the_teacher_at_every_level():
-    """Policy v3: a haraka at 0.9 or more stays on the accepted ayah for the teacher, beginner too."""
-    muaalem = [finding("ERR_PRON_HARAKA", 0.91, word=2), finding("ERR_PRON_HARAKA", 0.85, word=4)]
+def test_a_sure_haraka_is_a_mistake_at_every_level():
+    """Policy v4: a haraka at HARAKA_STOP or more makes an accepted ayah an error, beginner too."""
+    muaalem = [finding("ERR_PRON_HARAKA", HARAKA_STOP, word=2), finding("ERR_PRON_HARAKA", 0.97, word=4)]
     for level in ["beginner", "intermediate", "advanced"]:
         decision, findings = check_muaalem("accepted", [], muaalem, level)
-        assert decision == "accepted"
-        assert [(f.wordIndex, f.messageKey) for f in findings] == [(2, "FEEDBACK_TEACHER_REVIEW")]
+        assert decision == "error"
+        assert [(f.wordIndex, f.messageKey) for f in findings] == [(2, "FEEDBACK_CHECK_HARAKA")]
+
+
+def test_a_haraka_under_the_bar_changes_nothing():
+    """A haraka at 0.97 is neither a mistake nor a teacher check."""
+    muaalem = [finding("ERR_PRON_HARAKA", 0.97, word=2)]
+    for level in ["beginner", "intermediate", "advanced"]:
+        assert check_muaalem("accepted", [], muaalem, level) == ("accepted", [])
+
+
+def test_a_sure_haraka_is_added_to_an_unsure_or_wrong_try():
+    """The try keeps its decision; the haraka's word is shown with the words' findings, in order."""
+    whisper = [finding("ERR_MEM_SUBSTITUTION", 0.8, word=3)]
+    muaalem = [finding("ERR_PRON_HARAKA", 0.99, word=1), finding("ERR_PRON_LETTER_SUB", 0.99, word=2)]
+    for decision in ["uncertain", "error"]:
+        kept, findings = check_muaalem(decision, whisper, muaalem, "beginner")
+        assert kept == decision
+        expected = [(1, "ERR_PRON_HARAKA"), (3, "ERR_MEM_SUBSTITUTION")]
+        assert [(f.wordIndex, f.code) for f in findings] == expected
 
 
 def test_a_sure_missing_qalqala_stops_the_advanced_level_only():
