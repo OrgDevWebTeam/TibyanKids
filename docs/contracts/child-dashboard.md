@@ -23,9 +23,18 @@ Start returns 201. Saving or resuming returns 200. The existing open placement i
 - `POST /tasks/after-planet` takes `{ "domain": "arabic" }` (`arabic`, `quran`, `faith` or `character`) when the child finishes a lesson on that planet, and returns `{ "status": "success", "task": <a row of GET /tasks> }`. It returns the newest task of that domain the child still has to do, or gives a new one of that domain. `task` is null when no published task suits the child or three tasks are already open. Asking again returns the same task until it is done. A finished lesson also gives a task of its own domain first, and any other suitable task when there is none; with an open task of that planet the child still has to do, it gives none.
 - `GET /today` returns `done` on every plan item. Content needs completed Progress during the plan day. An ayah needs an accepted attempt for that surah and ayah that day. A teacher decision overrides the automated decision. The web app combines these flags with assignment status and child checkmarks for the dashboard count.
 
+## Stories, letter questions and placement material
+
+- `GET /content?childId=` adds `done` to every item: true when this child finished it, in this edition or an earlier one.
+- A Future skills story needs its video before it is published (`video_missing`), and `GET /planet-progress` counts only the Future skills stories that have one.
+- A letter in `GET /arabic/items` can have `audioUrl` and up to 10 `questions: [{ code, prompt, audioUrl?, choices }]`, without their answers. `POST /arabic/questions/:code/answer` takes the same body and gives the same answer as `/arabic/meanings/:code/answer`.
+- A placement question can have `passage: { ar, en }`, a text to read above the choices, and `audioUrl` (HTTPS).
+
 ## Planet progress
 
-`GET /planet-progress` returns `progress.character`, `progress.faith` and `progress.story`, each with numeric `completed` and `total`. Count age-appropriate published Character lessons, approved playable Faith lessons and stories by content lineage. Completing an earlier version counts once. Story counts only the stories its planet opens: Future skills with a video. Zero available lessons gives zero counts. Arabic and Quran retain their dedicated endpoints.
+`GET /planet-progress` returns `progress.character`, `progress.faith` and `progress.story`, each with numeric `completed` and `total`. Count age-appropriate published Character lessons, approved playable Faith lessons and stories by content lineage. Completing an earlier version counts once. A story belongs to Story even when its domain is Character. Zero available lessons gives zero counts. Arabic and Quran retain their dedicated endpoints.
+
+Of the stories, only those the Story planet opens are counted: Future skills with a video.
 
 ## Faith lessons
 
@@ -51,10 +60,3 @@ Use 1?30 questions, 2?6 choices, distinct local codes of 1?30 letters, digits, u
 `GET /faith/lesson` returns `{ lesson: null }` or a lesson with `id`, bilingual `title` and `questions`. Questions have a lesson-specific opaque code, prompt, optional audio URL and choices. Each choice also provides `id`, `ar` and `en` for the existing web client. Only staff can read answer keys. The selected lesson stays current until finished or unavailable. New selections follow level, creation time and ID.
 
 `POST /faith/questions/:code/answer` takes `{ "clientAttemptId": "<uuid>", "choice": "a" }`. Use the returned question code. A successful response contains `attempt.correct` and `reward.xp`. The first correct answer per question earns 5 XP subject to the existing daily cap. Replaying the same UUID returns the recorded correctness and zero new XP. Changing its question or choice returns 409. An unknown choice returns 400. A question outside the current lesson returns 404. Every question must be answered correctly to complete the lesson. No extra generic activity XP is added.
-
-## Stories, letter questions and placement material
-
-- `GET /content?childId=` adds `done` to every item: true when this child finished it, in this edition or an earlier one.
-- A Future skills story needs its video before it is published (`video_missing`), and `GET /planet-progress` counts only the Future skills stories that have one.
-- A letter in `GET /arabic/items` can have `audioUrl` and up to 10 `questions: [{ code, prompt, audioUrl?, choices }]`, without their answers. `POST /arabic/questions/:code/answer` takes the same body and gives the same answer as `/arabic/meanings/:code/answer`.
-- A placement question can have `passage: { ar, en }`, a text to read above the choices, and `audioUrl` (HTTPS).

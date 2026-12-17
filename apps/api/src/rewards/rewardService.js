@@ -113,9 +113,9 @@ async function finishedSince(childId, since) {
       key: `${s.surah}:${familyDay(s.endedAt)}`,
       at: s.endedAt,
     })),
-    ...ayat.map(({ _id, at }) => ({ source: "quran_ayah", key: `${_id.surah}:${_id.ayah}`, at })),
     ...faith.map(({ _id, at }) => ({ source: "faith_question", key: _id, at })),
     ...activities.map((a) => ({ source: "activity", key: a._id, at: a.completedAt })),
+    ...ayat.map(({ _id, at }) => ({ source: "quran_ayah", key: `${_id.surah}:${_id.ayah}`, at })),
     ...observations.map((o) => {
       const assignedAt = assignedById.get(String(o.assignmentId));
       const late = assignedAt && familyDay(assignedAt) < familyDay(o.createdAt);

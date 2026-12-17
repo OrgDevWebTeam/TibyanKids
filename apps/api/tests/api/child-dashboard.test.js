@@ -404,7 +404,8 @@ describe("Child Dashboard", () => {
     const { progress } = (await call("/planet-progress")).json;
     assert.ok(progress.character.total >= 1);
     assert.equal(progress.character.completed, 1);
-    assert.deepEqual(progress.story, { completed: 1, total: 1 });
+    assert.equal(progress.story.completed, 1);
+    assert.equal(progress.story.total, 1);
   });
 
   it("exports the learning state and deletes the child's dashboard records", async () => {
