@@ -24,6 +24,28 @@ type Booking = {
   end: string;
   minutes: number;
   timeZone: string;
+  /** What the parent asked for when booking; null leaves the title to the teacher. */
+  topic?: string | null;
+  /** The titles the teacher set for coming dates. */
+  topics?: { date: string; topic: string }[];
+  /** The next lesson that will happen, with its title (the teacher's, else the parent's). */
+  nextLesson?: { date: string; startsAt: string; endsAt: string; topic: string | null } | null;
+  /** What the lesson teaches; null when the parent did not choose (a teacher of both). */
+  subject?: Subject | null;
+  /** The ayah the child repeated the same mistake on most often, or null. */
+  biggestGap?: BiggestGap | null;
+  /** The child's levels, for "Teacher sets title". */
+  levels?: { quran: number | null; arabic: number | null };
+};
+
+export type Subject = "quran" | "arabic";
+
+/** Where the child keeps making the same mistake: the surah's names, the ayah, how often. */
+export type BiggestGap = {
+  surah: number;
+  name: { en: string; ar: string } | null;
+  ayah: number;
+  count: number;
 };
 
 /** What a teacher sees of a child: never the date of birth, photo or family. */
@@ -89,7 +111,13 @@ export type TeacherNote = {
 /** The notes of one status, and how many are open of each kind (for the tabs). */
 export type NoteList = { open: Partial<Record<NoteSource, number>>; notes: TeacherNote[] };
 
-type ApiChild = { id: string; name: string; nickname: string | null };
+type ApiChild = {
+  id: string;
+  name: string;
+  nickname: string | null;
+  quranLevel?: number | null;
+  arabicLevel?: number | null;
+};
 
 type ApiNote = Omit<TeacherNote, "decision" | "decidedAt" | "child" | "hasRecording"> & {
   attemptId: string | null;
@@ -133,6 +161,29 @@ function toBooking(booking: ApiBooking): TeacherBooking {
     end,
     minutes,
     timeZone,
+    topic: booking.topic ?? null,
+    topics: (booking.topics ?? []).map(({ date, topic }) => ({ date, topic })),
+    nextLesson: booking.nextLesson
+      ? {
+          date: booking.nextLesson.date,
+          startsAt: booking.nextLesson.startsAt,
+          endsAt: booking.nextLesson.endsAt,
+          topic: booking.nextLesson.topic ?? null,
+        }
+      : null,
+    subject: booking.subject ?? null,
+    biggestGap: booking.biggestGap
+      ? {
+          surah: booking.biggestGap.surah,
+          name: booking.biggestGap.name ?? null,
+          ayah: booking.biggestGap.ayah,
+          count: booking.biggestGap.count,
+        }
+      : null,
+    levels: {
+      quran: booking.child?.quranLevel ?? null,
+      arabic: booking.child?.arabicLevel ?? null,
+    },
     meetingUrl: typeof booking.meetingUrl === "string" ? booking.meetingUrl : null,
     ...(booking.child ? { child: toChild(booking.child) } : {}),
   };
@@ -239,14 +290,75 @@ export type PastLesson = {
   date: string;
   start: string;
   end: string;
+  /** The lesson's title, or null. */
+  topic: string | null;
+  /** What the lesson teaches, or null. */
+  subject: Subject | null;
+  /** The note the teacher sent the parent about this lesson, or null (No note yet). */
+  note: LessonNote | null;
+  /** The parent replied and the teacher has not read it yet (New reply). */
+  newReply: boolean;
   child?: TeacherChild;
 };
 
-type ApiPastLesson = Omit<PastLesson, "child"> & { child?: ApiChild | null };
+/**
+ * A teacher's note to the parent about one lesson (SessionNote, Osama's #216), with the parent's one
+ * reply and when the teacher read it.
+ */
+export type LessonNote = {
+  id: string;
+  text: string;
+  createdAt: string;
+  reply: { text: string; createdAt: string } | null;
+  replyReadAt: string | null;
+};
 
-/** Only the fields the Past list shows: who joined (`joined`) has no place in the design yet. */
-export function toPastLesson({ bookingId, date, start, end, child }: ApiPastLesson): PastLesson {
-  const lesson = { bookingId, date, start, end };
+export type ApiLessonNote = {
+  id: string;
+  text?: string | null;
+  createdAt: string;
+  reply?: { text?: string | null; createdAt: string } | null;
+  replyReadAt?: string | null;
+};
+
+export const toLessonNote = (note: ApiLessonNote): LessonNote => ({
+  id: note.id,
+  text: typeof note.text === "string" ? note.text : "",
+  createdAt: note.createdAt,
+  reply: note.reply
+    ? {
+        text: typeof note.reply.text === "string" ? note.reply.text : "",
+        createdAt: note.reply.createdAt,
+      }
+    : null,
+  replyReadAt: note.replyReadAt ?? null,
+});
+
+/** "New reply": the parent replied and the teacher has not read it. */
+export const hasNewReply = (note: LessonNote | null): boolean =>
+  Boolean(note?.reply) && note?.replyReadAt === null;
+
+type ApiPastLesson = Omit<PastLesson, "child" | "topic" | "subject" | "note" | "newReply"> & {
+  topic?: string | null;
+  subject?: Subject | null;
+  note?: ApiLessonNote | null;
+  child?: ApiChild | null;
+};
+
+/** Only the fields the Past screens show: who joined (`joined`) has no place in the design. */
+export function toPastLesson(api: ApiPastLesson): PastLesson {
+  const { bookingId, date, start, end, child } = api;
+  const note = api.note ? toLessonNote(api.note) : null;
+  const lesson = {
+    bookingId,
+    date,
+    start,
+    end,
+    topic: api.topic ?? null,
+    subject: api.subject ?? null,
+    note,
+    newReply: hasNewReply(note),
+  };
   return child ? { ...lesson, child: toChild(child) } : lesson;
 }
 

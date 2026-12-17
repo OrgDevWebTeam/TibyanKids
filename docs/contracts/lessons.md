@@ -1,9 +1,10 @@
-# Lessons contract: Google Meet, topics, cancelling, reminders and group sessions (v1.1)
+# Lessons contract: Google Meet, topics, cancelling, reminders and group sessions (v1.2)
 
 - Owners: Mousa (the API), Osama (the screens, FE-08), Ola (the design).
 - Status: proposed on 2026-12-12, for Qussai to agree. v1.1 (2026-12-13) adds the family's time
   zone, the lesson's topic,
-  cancelling one lesson and the 24-hour rule.
+  cancelling one lesson and the 24-hour rule. v1.2 (2026-12-16) adds `biggestGap` to the
+  teacher's bookings (Reserved sessions · Session details).
 - Code: `lessonRoomController.js`, `lessonCancelController.js`, `lessonTopicController.js`, `groupSessionController.js` in `apps/api/src/controllers`, and
   `lessonRoom.js`, `lessonReminders.js`, `teacherNotices.js` in `apps/api/src/teaching`.
 
@@ -140,6 +141,26 @@ the family and for the teacher. It is for every week, and cannot be changed afte
 - **Show `nextLesson.topic`:** the teacher's topic, else the parent's, else `null` (the teacher decides).
 - The teacher's past lessons have `topic` too.
 - 400: a bad topic, or no lesson on that day. 404: not this teacher's lesson. 409: the lesson is cancelled.
+
+## The child's biggest gap (v1.2)
+
+`GET /teacher/bookings` gives each booking `biggestGap`, for the hint in the design's "Teacher sets
+title" (Reserved sessions · Session details).
+
+```json
+{
+  "biggestGap": {
+    "surah": 112,
+    "name": { "en": "Al-Ikhlas", "ar": "الإخلاص" },
+    "ayah": 3,
+    "count": 4
+  }
+}
+```
+
+- The ayah the child made the same mistake on most often (the newest of a tie), from the counts the
+  learner profile keeps. `null` before any repeated mistake.
+- It is never built from a recording: children's recordings are not kept.
 
 ## The reminder
 

@@ -18,6 +18,7 @@ import { addDays, dayOf, startOfDay } from "../summaries/days.js";
 import { historyRange, withJoined } from "../teaching/lessonHistory.js";
 import { sessionNotes, showTeacherNote } from "../teaching/sessionNotes.js";
 import { pastLessons } from "../teaching/pastLessons.js";
+import { biggestGaps } from "../teaching/sessionContext.js";
 import { showProfile } from "../teaching/teacherProfile.js";
 import { lessonWindow, topicOf } from "../teaching/lessonRoom.js";
 import { studentSummaries } from "../teaching/studentSummaries.js";
@@ -162,11 +163,15 @@ export async function listMyBookings(req, res) {
     .sort({ weekday: 1, start: 1 })
     .lean();
 
+  // The child's biggest gap, for the session's page (mistake counts only, no audio is read)
+  const gaps = await biggestGaps(bookings.map((booking) => booking.childId));
+
   res.status(200).json({
     status: "success",
     bookings: bookings.map((booking) => ({
       ...showBooking(booking),
       meetingUrl: booking.meetingUrl ?? null,
+      biggestGap: gaps.get(String(booking.childId)) ?? null,
       child: teacherView(children.get(String(booking.childId))),
     })),
   });
