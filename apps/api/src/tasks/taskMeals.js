@@ -4,6 +4,7 @@ import TaskAssignment from "../Models/TaskAssignment.js";
 import { dayOf, addDays, startOfDay } from "../summaries/days.js";
 import AppError from "../utils/AppError.js";
 import { inTransaction } from "../utils/inTransaction.js";
+import { tellTaskDone } from "./taskNotices.js";
 
 const scope = (child) => ({ familyId: child.familyId, childId: child._id });
 const total = 3;
@@ -20,10 +21,13 @@ export async function mealsFor(child, now = new Date(), session = null) {
 
 export async function doneTask(child, id) {
   if (!/^[a-f0-9]{24}$/.test(id)) throw new AppError(404, "Task not found");
-  return inTransaction(async (session) => {
+  let newlyDone = null;
+  const result = await inTransaction(async (session) => {
+    newlyDone = null;
     const task = await TaskAssignment.findOne({ ...scope(child), _id: id }).session(session);
     if (!task) throw new AppError(404, "Task not found");
     if (!task.childDoneAt) {
+      newlyDone = task;
       // Serialize the receipt count even when two different tasks finish together.
       const lock = await Child.updateOne(
         { _id: child._id, familyId: child.familyId, status: "active" },
@@ -38,4 +42,12 @@ export async function doneTask(child, id) {
     }
     return { childDoneAt: task.childDoneAt, meals: indicator(task.childDoneMeals) };
   });
+  // The parent is asked how it went (FR-NOT-001). A failure never fails the child's tap; a task
+  // already observed needs no question.
+  if (newlyDone && !newlyDone.completedAt) {
+    await tellTaskDone(child, newlyDone).catch((error) =>
+      console.error(`Task done notice for ${newlyDone._id} failed: ${error.message}`),
+    );
+  }
+  return result;
 }

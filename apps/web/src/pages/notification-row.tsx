@@ -2,7 +2,9 @@ import {
   BookOpenIcon,
   CalendarIcon,
   CircleAlertIcon,
+  ClockIcon,
   CreditCardIcon,
+  HeartIcon,
   InboxIcon,
   ListChecksIcon,
 } from "@/features/dashboard/dashboard-icons";
@@ -82,6 +84,10 @@ function KindIcon({ type }: { type: ParentNotification["type"] }) {
     case "teacher_message":
     case "parent_message":
       return <InboxIcon className="size-5" />;
+    case "task_done":
+      return <HeartIcon className="size-5" />;
+    case "task_reminder":
+      return <ClockIcon className="size-5" />;
     default:
       return <ListChecksIcon className="size-5" />;
   }
@@ -93,6 +99,9 @@ const BUBBLE = {
     "bg-[#d4f7e6] text-[#1f9968] in-data-[theme=dark]:bg-[#0a5238] in-data-[theme=dark]:text-[#96eabe]",
   arabic:
     "bg-[#fff4de] text-[#e5a300] in-data-[theme=dark]:bg-[#604607] in-data-[theme=dark]:text-[#ffdd99]",
+  // Manners (the design's heart for a finished task)
+  manners:
+    "bg-[#ffe9e2] text-[#d46247] in-data-[theme=dark]:bg-[#5d2215] in-data-[theme=dark]:text-[#ffb49f]",
   brand: "bg-[rgb(91_46_255/0.12)] text-primary",
 };
 
@@ -121,14 +130,20 @@ export function NotificationRow({
   const unreadTint = "bg-[rgb(91_46_255/0.05)] hover:bg-[rgb(91_46_255/0.11)]";
   // The dropdown's row keeps 72px even with a one-line title.
   const minHeight = now ? "min-h-18" : "";
-  const domain = item.type === "quran_session_incomplete" ? "quran" : item.subject;
+  const domain =
+    item.type === "quran_session_incomplete"
+      ? "quran"
+      : item.type === "task_done"
+        ? "manners"
+        : item.subject;
   // The teacher's notices, and one about a child no longer in the list, keep the API's title.
   const notice = childName ? parentNotice(item, childName, locale, t, summary) : undefined;
   const title = notice?.title ?? item.title[locale];
   // About the family's plan, so no child's name and the API's own title.
   const billing: Partial<Record<ParentNotification["type"], string>> = t.billing;
-  // Only a note's: the other areas that share this row show their notices without the line.
-  const noteLine = item.type === "session_note" ? item.details?.[locale] : undefined;
+  // Only a note's and a task's: the other areas that share this row show their notices without it.
+  const withLine: ParentNotification["type"][] = ["session_note", "task_done", "task_reminder"];
+  const noteLine = withLine.includes(item.type) ? item.details?.[locale] : undefined;
   const description = notice?.details ?? noteLine ?? billing[item.type];
 
   return (

@@ -1,5 +1,6 @@
 import { AlertBanner, Button, EmptyState, Skeleton } from "@tibyan/ui";
-import { type ReactNode, useState } from "react";
+import { type ReactNode, useEffect, useRef, useState } from "react";
+import { useLocation } from "react-router";
 import { PageTitle } from "@/components/page-title";
 import { fill } from "@/features/auth/auth-rules";
 import {
@@ -36,6 +37,7 @@ import { formatDate, formatNumber, plural } from "@/i18n/format";
 import { useI18n } from "@/i18n/locale-data";
 import { useSelectedChild } from "./dashboard-context";
 import { HOME_LINK } from "./home-card";
+import { type TaskLink } from "./notice-page";
 
 // Family Tasks (Figma "Parent Dashboard", section 2), with the parent's observation (P03,
 // FR-FAM-002): how a family task works, then today's timeline (today's progress, observations
@@ -70,6 +72,21 @@ function ChildTasks({ childId, childName }: { childId: string; childName: string
     current ? undefined : dayKey(start),
   );
   const missions = state.status === "ready" ? state.missions : [];
+  // Opened from a "finished a task" notice: that task, centred, with its first answer focused.
+  const linked = (useLocation().state as Partial<TaskLink> | null)?.assignmentId;
+  const linkedShown = useRef<string>(undefined);
+  useEffect(() => {
+    if (!linked || linkedShown.current === linked || state.status !== "ready") return;
+    const card = document.querySelector<HTMLElement>(`[data-mission="${CSS.escape(linked)}"]`);
+    if (!card) {
+      // An older one waits behind "more from…"
+      if (!showRest && state.missions.some((mission) => mission.id === linked)) setShowRest(true);
+      return;
+    }
+    linkedShown.current = linked;
+    card.scrollIntoView({ block: "center" });
+    card.querySelector<HTMLElement>("input:not(:disabled), button")?.focus({ preventScroll: true });
+  }, [linked, state, showRest]);
   const today = current ? todaysMissions(missions, now) : [];
   const pending = current ? pendingFromEarlier(missions, now) : [];
   // Pending observations: the latest earlier day's, the others behind "1 more from Saturday", as on

@@ -14,6 +14,9 @@ export const NOTIFICATION_TYPES = [
   "subscription_ended",
   // For the parent: the teacher wrote about a session (src/teaching/noteNotices.js)
   "session_note",
+  // For the parent: a home task (src/tasks/taskNotices.js)
+  "task_done",
+  "task_reminder",
   // For the teacher (src/teaching/teacherNotices.js)
   "lesson_booked",
   "lesson_tomorrow",
@@ -82,9 +85,12 @@ const notificationSchema = new mongoose.Schema(
     noteId: { type: mongoose.Schema.Types.ObjectId, ref: "SessionNote", immutable: true },
     subject: { type: String, enum: SUBJECTS, immutable: true },
 
+    // For task_done: the task the child finished
+    assignmentId: { type: mongoose.Schema.Types.ObjectId, ref: "TaskAssignment", immutable: true },
+
     // What this notice is about, so each person is told once: the lesson and its day for
     // lesson_starting and lesson_tomorrow, the Quran session for recitation_to_review, the note for
-    // session_note
+    // session_note, the task for task_done, the child and the day for task_reminder
     reminderKey: { type: String, maxlength: 80, immutable: true },
 
     // For lesson_starting, to a parent: when the same reminder was sent by email. null: not yet

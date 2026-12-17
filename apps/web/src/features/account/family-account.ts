@@ -33,10 +33,17 @@ export type FamilyAccount = {
   /** Set when the parent has no password to type: Google is their only way to confirm. */
   passwordUnset?: true;
   notifications: Notifications;
+  /** Where the family reads its lesson times, emails and reminders (IANA); null: never sent. */
+  timeZone?: string | null;
 };
 
 /** What the parent can change on Personal information. The email is not one of them. */
-export type AccountChanges = { name?: string; country?: string; locale?: Locale };
+export type AccountChanges = {
+  name?: string;
+  country?: string;
+  locale?: Locale;
+  timeZone?: string;
+};
 
 /** The edit form's values. An empty country means none was chosen. */
 export type AccountDraft = { name: string; country: string; locale: Locale };
@@ -63,6 +70,29 @@ export async function updateFamilyAccount(
     body: changes,
   });
   return result.ok ? { ok: true, data: result.data.account } : result;
+}
+
+/** The browser's time zone when the API takes it: an IANA name ("Asia/Amman") or UTC. */
+export function browserTimeZone(): string | undefined {
+  const zone = Intl.DateTimeFormat().resolvedOptions().timeZone;
+  return zone === "UTC" || /^[A-Za-z_]+\//.test(zone) ? zone : undefined;
+}
+
+let zoneChecked = false;
+
+/**
+ * The family's time zone, from the browser, the first time the parent opens the dashboard after it
+ * was never set: lesson reminders, emails and the daily task reminder are then at their local
+ * times. Once per page load; a zone they already have is never changed. No design: nothing shows.
+ */
+export async function fillTimeZone(token: string): Promise<void> {
+  if (zoneChecked) return;
+  zoneChecked = true;
+  const zone = browserTimeZone();
+  if (!zone) return;
+  const account = await getFamilyAccount(token);
+  if (!account.ok || account.data.timeZone) return;
+  await updateFamilyAccount(token, { timeZone: zone });
 }
 
 /** PATCH /families/me/notifications with the switches that changed. */

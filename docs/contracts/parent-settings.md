@@ -58,7 +58,9 @@ Both `/families/me` changes save **only the fields sent** and answer with the wh
 
 - It is for **lesson times**: see "Times and time zones" in `lessons.md`.
 - The browser knows it: `Intl.DateTimeFormat().resolvedOptions().timeZone`. When `timeZone` is `null`,
-  the app can save that one, and the parent can change it in the settings.
+  the web saves that one the first time the parent opens the dashboard (a zone already there is never
+  changed). There is no setting for it yet.
+- The daily task reminder (`task_reminder`) is sent at 07:30 in this zone.
 - An offset such as `+03:00` is refused (400): it does not know when the clocks change.
 - **Not yet:** the days in daily plans, summaries, weekly reports, the growth map and streaks. They
   still start at midnight in the platform's time zone (`FAMILY_TIME_ZONE`).
@@ -76,12 +78,13 @@ working at once, on every device, and that includes the token that made the requ
 | Switch          | Starts | Today                                                                                               |
 | --------------- | ------ | --------------------------------------------------------------------------------------------------- |
 | `weeklyReport`  | on     | **Works.** Off = no notice about a new weekly report. The report itself is still made.              |
-| `dailyReminder` | on     | Saved only: the app sends no daily task reminder yet                                                |
+| `dailyReminder` | on     | **Works.** Off = no `task_reminder` at 07:30 (family time) about the tasks still open.              |
 | `teacherNotes`  | on     | **Works.** Off = no notice about a new message or lesson note from a teacher. Both are still there. |
 | `productNews`   | off    | Saved only, with the date the parent agreed. Nothing is sent yet                                    |
 
 Whoever builds one of those notices must check its switch first. A cancelled lesson, a
-lesson that starts soon, the daily summary and an unfinished Quran session have no switch: they are always sent.
+lesson that starts soon, the daily summary, an unfinished Quran session and a finished task (`task_done`)
+have no switch: they are always sent.
 
 ## Errors
 

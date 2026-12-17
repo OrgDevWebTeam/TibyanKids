@@ -22,6 +22,8 @@ describe("noticePage", () => {
     expect(page("lesson_starting")).toBe("/en/dashboard/sessions?child=c1");
     expect(page("lesson_cancelled")).toBe("/en/dashboard/sessions?child=c1");
     expect(page("session_note")).toBe("/en/dashboard/sessions/past?child=c1");
+    expect(page("task_done")).toBe("/en/dashboard/tasks?child=c1");
+    expect(page("task_reminder")).toBe("/en/dashboard/tasks?child=c1");
     expect(page("teacher_message")).toBeUndefined();
   });
 
@@ -36,6 +38,13 @@ describe("noticePage", () => {
       reply: false,
     });
     expect(noticeState(notice("weekly_insight"))).toBeUndefined();
+  });
+
+  it("leads a finished task's notice to its task", () => {
+    expect(noticeState({ ...notice("task_done"), assignmentId: "a1" })).toEqual({
+      assignmentId: "a1",
+    });
+    expect(noticeState(notice("task_reminder"))).toBeUndefined();
   });
 
   it("opens nothing for a child no longer in the list", () => {

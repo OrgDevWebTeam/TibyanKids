@@ -9,6 +9,7 @@ import { startDailyPlans } from "./planner/dailyPlans.js";
 import { startSessionTimer } from "./quran/quranSessions.js";
 import { startSessionNotes } from "./notes/sessionNotes.js";
 import { startLessonReminders } from "./teaching/lessonReminders.js";
+import { startTaskReminders } from "./tasks/taskNotices.js";
 import { startBilling } from "./billing/billingJob.js";
 import { startTomorrowNotices } from "./teaching/teacherNotices.js";
 
@@ -32,6 +33,7 @@ mongoose.connect(config.databaseUrl).then(() => {
   startSessionTimer();
   startSessionNotes();
   startLessonReminders();
+  startTaskReminders();
   startTomorrowNotices();
   if (app.locals.paypalClient) startBilling(app.locals.paypalClient);
 });
