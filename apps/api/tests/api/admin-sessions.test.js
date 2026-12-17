@@ -109,19 +109,89 @@ it("combines real occurrences and groups, counts seats and filters before paging
 });
 it("distinguishes elapsed time, cancellation and missing links without inventing recordings", async () => {
   for (const [g, state] of [
-    [done, "past"],
+    [done, "completed"],
     [cancelled, "cancelled"],
     [upcoming, "upcoming"],
   ]) {
     const { session, activity } = (await read("/" + g.id)).json;
     assert.equal(session.state, state);
     assert.equal(session.recordingUrl, null);
-    assert.equal(session.meeting, "unavailable");
+    assert.equal(session.meeting, g === done ? "historical" : "unavailable");
     assert.equal((await open(g.id)).status, 409);
     assert.ok(activity.some((e) => e.event === "created"));
     if (g === cancelled) assert.ok(activity.some((e) => e.event === "cancelled"));
   }
-  assert.equal((await read("?state=completed")).json.filtered, 0);
+  assert.equal((await read("?state=completed")).json.filtered, 1);
+});
+const history = (id, kind = "meeting", actor = admin) =>
+  read("/" + id + "/links/" + kind, actor, "POST");
+it("uses the exact half-open interval in a booking timezone", async () => {
+  const { sessionState } = await import("../../src/controllers/adminSessionsController.js");
+  const { lessonTimes } = await import("../../src/teaching/lessonRoom.js");
+  const { startsAt, closesAt: endsAt } = lessonTimes(
+    { timeZone: "Asia/Amman", start: 60, minutes: 30 },
+    "2026-12-17",
+  );
+  assert.equal(startsAt.toISOString(), "2026-12-16T22:00:00.000Z");
+  for (const [at, expected] of [
+    [+startsAt - 1, "upcoming"],
+    [startsAt, "live"],
+    [+endsAt - 1, "live"],
+    [endsAt, "completed"],
+    [+endsAt + 1, "completed"],
+  ]) {
+    assert.equal(sessionState({ startsAt, endsAt }, false, new Date(at)), expected);
+    assert.equal(sessionState({ startsAt, endsAt }, true, new Date(at)), "cancelled");
+  }
+  assert.equal((await read("?state=past")).status, 400);
+});
+it("audits historical links separately, checks both authorizations and never substitutes Meet", async (t) => {
+  const { default: app } = await import("../../src/app.js");
+  t.after(() => {
+    delete app.locals.sessionRecordings;
+  });
+  for (const actor of [teacher, parent])
+    for (const kind of ["meeting", "recording"])
+      assert.equal((await history(done.id, kind, actor)).status, 403);
+  for (const g of [cancelled, live, upcoming]) assert.equal((await history(g.id)).status, 409);
+  assert.equal((await history(done.id, "recording")).status, 404);
+  const recording = "https://playback.example.org/private/lesson";
+  let value = recording;
+  app.locals.sessionRecordings = {
+    origins: new Set(["https://playback.example.org"]),
+    authorizedLinks(actor, ids) {
+      assert.equal(String(actor._id), admin.id);
+      return new Map(ids.filter((id) => id === done.id).map((id) => [id, value]));
+    },
+  };
+  const detail = (await read("/" + done.id)).json;
+  assert.equal(detail.session.recordingAvailable, true);
+  assert.equal((await read("?state=completed")).json.items[0].recordingAvailable, true);
+  assert.ok(!JSON.stringify(detail).includes(recording));
+  assert.equal((await history(done.id)).json.url, done.meetingUrl);
+  assert.equal((await history(done.id, "recording")).json.url, recording);
+  const logs = await AuditEvent.find({
+    action: "session.link_accessed",
+    targetId: done._id,
+  }).lean();
+  assert.equal(logs.length, 2);
+  assert.ok(!JSON.stringify(logs).includes("https://"));
+  for (value of [
+    link,
+    "javascript:alert(1)",
+    "https://evil.example.org/x",
+    "https://user@playback.example.org/x",
+    null,
+  ])
+    assert.equal((await history(done.id, "recording")).status, 404);
+  const edited = await api("/teacher/group-sessions/" + done.id + "/meeting-link", {
+    token: teacher.token,
+    method: "PUT",
+    body: { url: null },
+  });
+  assert.equal(edited.status, 200);
+  assert.equal((await history(done.id)).json.url, done.meetingUrl);
+  assert.equal(edited.json.session.meetingHistory, undefined);
 });
 it("audits authorized room release and returns only safe activity summaries", async () => {
   const r = await open(live.id);
@@ -158,7 +228,18 @@ it("keeps historical weekly dates and handles single-date skips", async () => {
   const weekly = (await read("?title=weekly")).json.items;
   assert.deepEqual(
     weekly.map((i) => i.state),
-    ["upcoming", "cancelled", "past"],
+    ["upcoming", "cancelled", "completed"],
   );
   assert.equal((await open(weekly[1].id)).status, 409);
+  assert.equal((await history(weekly[1].id)).status, 409);
+  assert.equal((await history(weekly[2].id)).json.url, booking.meetingUrl);
+  await User.updateOne({ _id: teacher.id }, { status: "active" });
+  const edit = await api("/teacher/bookings/" + booking.id + "/meeting-link", {
+    token: teacher.token,
+    method: "PUT",
+    body: { url: "https://meet.google.com/def-ghij-klm" },
+  });
+  assert.equal(edit.status, 200);
+  assert.equal((await history(weekly[2].id)).json.url, booking.meetingUrl);
+  assert.equal((await history(weekly[0].id)).status, 409);
 });

@@ -15,3 +15,18 @@ export async function linkIsTaken(url, { exceptId }) {
   ]);
   return Boolean(booking || session);
 }
+
+// Compare and update atomically so concurrent edits cannot silently replace another URL.
+export function saveMeetingUrl(Model, mine, before, meetingUrl) {
+  const previous = before.meetingUrl ?? null;
+  return Model.findOneAndUpdate(
+    { ...mine, meetingUrl: previous },
+    {
+      $set: { meetingUrl },
+      ...(previous !== meetingUrl
+        ? { $push: { meetingHistory: { until: new Date(), url: previous } } }
+        : {}),
+    },
+    { returnDocument: "after", runValidators: true },
+  );
+}

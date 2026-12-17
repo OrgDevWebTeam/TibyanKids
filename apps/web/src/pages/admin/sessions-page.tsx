@@ -23,7 +23,6 @@ const tones = {
   live: "bg-success-tint text-success",
   upcoming: "bg-secondary text-on-secondary",
   completed: "bg-surface-muted",
-  past: "bg-surface-muted",
   cancelled: "bg-danger-tint text-danger",
 };
 type Item = {
@@ -35,8 +34,8 @@ type Item = {
   children: number;
   startsAt: string;
   minutes: number;
-  meeting: "scheduled" | "open" | "unavailable";
-  recordingUrl: null;
+  meeting: "historical" | "scheduled" | "open" | "unavailable";
+  recordingAvailable: boolean;
 };
 type Page = { items: Item[]; filtered: number; total: number; pages: number; timeZone: string };
 type Detail = {
@@ -96,6 +95,39 @@ function Links({ row, token }: { row: Item; token: string }) {
   const t = useI18n().dict.admin.sessionMonitor;
   const [failed, fail] = useState(false);
   const [busy, wait] = useState(false);
+  async function historical(kind: "meeting" | "recording") {
+    const tab = window.open("", "_blank");
+    if (!tab) {
+      fail(true);
+      return;
+    }
+    tab.opener = null;
+    wait(true);
+    fail(false);
+    try {
+      const result = await apiRequest<{ url: string }>(path + "/" + row.id + "/links/" + kind, {
+        token,
+        method: "POST",
+      });
+      if (!result.ok) throw new Error();
+      const url = new URL(result.data.url);
+      if (
+        url.protocol !== "https:" ||
+        url.username ||
+        url.password ||
+        (kind === "meeting"
+          ? !/^https:\/\/meet\.google\.com\/[a-z]{3}-[a-z]{4}-[a-z]{3}$/.test(url.href)
+          : url.hostname === "meet.google.com")
+      )
+        throw new Error();
+      tab.location.replace(url.href);
+    } catch {
+      tab.close();
+      fail(true);
+    } finally {
+      wait(false);
+    }
+  }
   async function open() {
     wait(true);
     fail(false);
@@ -107,7 +139,12 @@ function Links({ row, token }: { row: Item; token: string }) {
   }
   return (
     <div className="grid justify-items-start gap-1 text-xs text-ink-muted">
-      {row.meeting === "open" ? (
+      {row.state === "completed" && row.meeting === "historical" ? (
+        <button disabled={busy} className={link} onClick={() => void historical("meeting")}>
+          <CalendarIcon className="me-1 inline size-4" />
+          {t.original}
+        </button>
+      ) : row.meeting === "open" ? (
         <button disabled={busy} className={link} onClick={() => void open()}>
           <CalendarIcon className="me-1 inline size-4" />
           {t.meeting}
@@ -118,12 +155,18 @@ function Links({ row, token }: { row: Item; token: string }) {
           {row.meeting === "scheduled" ? t.scheduled : t.unavailable}
         </span>
       )}
-      {(row.state === "past" || row.state === "completed") && (
-        <span>
-          <PlayIcon className="me-1 inline size-4" />
-          {t.recording}
-        </span>
-      )}
+      {row.state === "completed" &&
+        (row.recordingAvailable ? (
+          <button disabled={busy} className={link} onClick={() => void historical("recording")}>
+            <PlayIcon className="me-1 inline size-4" />
+            {t.playback}
+          </button>
+        ) : (
+          <span>
+            <PlayIcon className="me-1 inline size-4" />
+            {t.recording}
+          </span>
+        ))}
       {failed && (
         <span role="alert" className="text-danger">
           {t.failed}

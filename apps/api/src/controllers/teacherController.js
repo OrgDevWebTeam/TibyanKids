@@ -22,7 +22,7 @@ import { biggestGaps } from "../teaching/sessionContext.js";
 import { showProfile } from "../teaching/teacherProfile.js";
 import { lessonWindow, topicOf } from "../teaching/lessonRoom.js";
 import { studentSummaries } from "../teaching/studentSummaries.js";
-import { linkIsTaken } from "../teaching/meetingLink.js";
+import { linkIsTaken, saveMeetingUrl } from "../teaching/meetingLink.js";
 
 export const showBooking = (booking) => ({
   id: booking._id,
@@ -188,7 +188,7 @@ export async function saveMeetingLink(req, res) {
     teacherId: req.user._id,
     status: "active",
   };
-  const found = await Booking.findOne(mine).select("childId").lean();
+  const found = await Booking.findOne(mine).select("childId meetingUrl").lean();
   // Security gate 2, as for the room
   if (!found || !(await findAssignedChild(req, found.childId))) {
     throw new AppError(404, "Booking not found");
@@ -198,11 +198,7 @@ export async function saveMeetingLink(req, res) {
   if (meetingUrl && (await linkIsTaken(meetingUrl, { exceptId: found._id }))) {
     throw new AppError(409, "This link is already used for another lesson. Make a new one");
   }
-  const booking = await Booking.findOneAndUpdate(
-    mine,
-    { $set: { meetingUrl } },
-    { returnDocument: "after", runValidators: true },
-  );
+  const booking = await saveMeetingUrl(Booking, mine, found, meetingUrl);
   if (!booking) throw new AppError(404, "Booking not found");
   res.status(200).json({ status: "success", booking: { ...showBooking(booking), meetingUrl } });
 }

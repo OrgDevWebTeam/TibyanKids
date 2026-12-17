@@ -9,7 +9,8 @@ import AuditEvent from "../Models/AuditEvent.js";
 import AppError from "../utils/AppError.js";
 import { invalidInput } from "../middlewares/validate.js";
 import { assignedChildFor } from "../teaching/assignedChild.js";
-import { MEETING_URL } from "../teaching/meetingUrl.js";
+import { recordAudit } from "../utils/audit.js";
+import { MEETING_URL, meetingAtEnd } from "../teaching/meetingUrl.js";
 import { lessonWindow, lessonTimes, sessionWindow, topicOf } from "../teaching/lessonRoom.js";
 import { weekdayOf } from "../planner/planDay.js";
 import { dayOf, addDays } from "../summaries/days.js";
@@ -20,12 +21,12 @@ const query = z
   .object({
     teacher: search,
     title: search,
-    state: z.enum(["live", "upcoming", "past", "completed", "cancelled"]).optional(),
+    state: z.enum(["live", "upcoming", "completed", "cancelled"]).optional(),
     page: z.coerce.number().int().min(1).max(1000000).default(1),
     limit: z.coerce.number().int().min(1).max(50).default(8),
   })
   .strict();
-const common = "teacherId minutes status cancelledAt createdAt meetingUrl";
+const common = "teacherId minutes status cancelledAt createdAt meetingUrl +meetingHistory";
 const groupFields = common + " title startsAt endsAt";
 const weeklyFields = common + " weekday start timeZone topic topics skipped";
 const missing = () => new AppError(404, "Session not found");
@@ -62,21 +63,25 @@ function* weekly(b, now) {
   }
 }
 
-function describe(source, occurrence, now) {
-  const { startsAt, endsAt, title, date, cancelledAt } = occurrence;
-  const cancelled = !!cancelledAt || (!date && source.status === "cancelled");
-  const state = cancelled
+export function sessionState({ startsAt, endsAt }, cancelled, now) {
+  return cancelled
     ? "cancelled"
     : now < startsAt
       ? "upcoming"
       : now < endsAt
         ? "live"
-        : "past";
+        : "completed";
+}
+function describe(source, occurrence, now) {
+  const { startsAt, endsAt, title, date, cancelledAt } = occurrence;
+  const cancelled =
+    !!cancelledAt ||
+    (!date && source.status === "cancelled") ||
+    !!(date && source.cancelledAt && source.cancelledAt >= startsAt && source.cancelledAt < endsAt);
+  const state = sessionState(occurrence, cancelled, now);
   const available =
     !cancelled &&
-    state !== "past" &&
-    source.status === "active" &&
-    MEETING_URL.test(source.meetingUrl);
+    MEETING_URL.test(state === "completed" ? meetingAtEnd(source, endsAt) : source.meetingUrl);
   return {
     id: date ? source._id + "_" + date : String(source._id),
     type: date ? "individual" : "group",
@@ -86,17 +91,41 @@ function describe(source, occurrence, now) {
     minutes: source.minutes,
     state,
     meeting: available
-      ? sessionWindow({ startsAt, minutes: source.minutes }, now)?.open
-        ? "open"
-        : "scheduled"
+      ? state === "completed"
+        ? "historical"
+        : sessionWindow({ startsAt, minutes: source.minutes }, now)?.open
+          ? "open"
+          : "scheduled"
       : "unavailable",
     recordingUrl: null,
   };
 }
 
-async function present(rows) {
+// The recording provider must authorize each exact session occurrence. No storage is assumed.
+async function recordingLinks(req, items) {
+  const provider = req.app.locals.sessionRecordings;
+  const ids = items.filter((item) => item.state === "completed").map((item) => item.id);
+  if (!provider || !ids.length) return new Map();
+  const links = await provider.authorizedLinks(req.user, ids);
+  const safe = new Map();
+  for (const id of ids) {
+    const value = links.get(id);
+    if (typeof value !== "string" || !URL.canParse(value)) continue;
+    const url = new URL(value);
+    if (
+      url.protocol === "https:" &&
+      !url.username &&
+      !url.password &&
+      url.hostname !== "meet.google.com" &&
+      provider.origins.has(url.origin)
+    )
+      safe.set(id, url.href);
+  }
+  return safe;
+}
+async function present(rows, req) {
   const ids = rows.filter((r) => r.item.type === "group").map((r) => r.source._id);
-  const [teachers, seats] = await Promise.all([
+  const [teachers, seats, recordings] = await Promise.all([
     User.find({ _id: { $in: rows.map((r) => r.source.teacherId) } })
       .select("name")
       .lean(),
@@ -105,6 +134,10 @@ async function present(rows) {
           .select("sessionId status cancelledAt createdAt -_id")
           .lean()
       : [],
+    recordingLinks(
+      req,
+      rows.map((r) => r.item),
+    ),
   ]);
   const byTeacher = new Map(teachers.map((t) => [String(t._id), t.name]));
   const byGroup = Map.groupBy(seats, (s) => String(s.sessionId));
@@ -119,7 +152,12 @@ async function present(rows) {
               seat.createdAt <= cutoff && (seat.status === "active" || seat.cancelledAt >= cutoff)
             );
           }).length;
-    return { ...item, teacher: byTeacher.get(String(source.teacherId)) ?? null, children: count };
+    return {
+      ...item,
+      recordingAvailable: recordings.has(item.id),
+      teacher: byTeacher.get(String(source.teacherId)) ?? null,
+      children: count,
+    };
   });
 }
 
@@ -139,7 +177,7 @@ export async function listSessions(req, res) {
         ).map((t) => String(t._id)),
       )
     : null;
-  const order = { live: 0, upcoming: 1, past: 2, cancelled: 2 };
+  const order = { live: 0, upcoming: 1, completed: 2, cancelled: 2 };
   const compare = ({ item: a }, { item: b }) =>
     order[a.state] - order[b.state] ||
     (a.startsAt - b.startsAt) * (order[a.state] === 2 ? -1 : 1) ||
@@ -167,7 +205,7 @@ export async function listSessions(req, res) {
     for (const occurrence of weekly(b, now)) collect(b, occurrence);
   }
   matches.sort(compare);
-  const items = await present(matches.slice((page - 1) * limit, page * limit));
+  const items = await present(matches.slice((page - 1) * limit, page * limit), req);
   res.set("Cache-Control", "no-store").json({
     status: "success",
     timeZone: config.familyTimeZone,
@@ -209,7 +247,7 @@ async function resolveSession(key, now, room = false) {
 export async function sessionDetails(req, res) {
   const row = await resolveSession(req.params.id, new Date());
   const { source, occurrence, target, item } = row;
-  const [session] = await present([row]);
+  const [session] = await present([row], req);
   const activity = [{ event: item.type === "group" ? "created" : "booked", at: source.createdAt }];
   if (occurrence.cancelledAt) activity.push({ event: "cancelled", at: occurrence.cancelledAt });
   const times = sessionWindow(item, item.startsAt);
@@ -234,6 +272,28 @@ export async function sessionDetails(req, res) {
     session,
     activity: activity.sort((a, b) => b.at - a.at),
   });
+}
+
+export async function historicalLink(req, res) {
+  res.set("Cache-Control", "no-store");
+  const { kind, id } = req.params;
+  if (!["meeting", "recording"].includes(kind)) throw missing();
+  const { item, source, target } = await resolveSession(id, new Date());
+  if (item.state !== "completed") throw new AppError(409, "Session is not completed");
+  const url =
+    kind === "meeting"
+      ? item.meeting === "historical"
+        ? meetingAtEnd(source, item.endsAt)
+        : null
+      : (await recordingLinks(req, [item])).get(id);
+  if (!url) throw missing();
+  await recordAudit({
+    actor: req.user,
+    action: "session.link_accessed",
+    target,
+    meta: { field: kind, requestId: id },
+  });
+  res.json({ status: "success", url });
 }
 
 export async function sessionRoom(req, res) {

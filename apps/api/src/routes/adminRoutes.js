@@ -2,6 +2,7 @@ import {
   listSessions,
   sessionDetails,
   sessionRoom,
+  historicalLink,
 } from "../controllers/adminSessionsController.js";
 import { Router } from "express";
 import authenticate from "../middlewares/authenticate.js";
@@ -44,6 +45,7 @@ router.use(authenticate, authorize("platform_admin"));
 router.get("/sessions", listSessions);
 router.get("/sessions/:id", sessionDetails);
 router.post("/sessions/:id/room", sessionRoom);
+router.post("/sessions/:id/links/:kind", historicalLink);
 router.get("/ai-stats", getAiStats);
 router.get("/observations", listAdminObservations);
 

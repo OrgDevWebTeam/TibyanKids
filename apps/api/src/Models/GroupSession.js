@@ -1,6 +1,6 @@
 import mongoose from "mongoose";
 import { AGE_BANDS } from "../constants/index.js";
-import { MEETING_URL } from "../teaching/meetingUrl.js";
+import { MEETING_URL, meetingHistory } from "../teaching/meetingUrl.js";
 import { SUBJECTS } from "./TeacherProfile.js";
 
 export const GROUP_LIMITS = Object.freeze({
@@ -49,6 +49,7 @@ const groupSessionSchema = new mongoose.Schema(
 
     seats: { type: Number, min: GROUP_LIMITS.minSeats, max: GROUP_LIMITS.maxSeats, required: true },
 
+    meetingHistory,
     meetingUrl: { type: String, match: MEETING_URL, default: null },
 
     status: { type: String, enum: ["active", "cancelled"], default: "active" },

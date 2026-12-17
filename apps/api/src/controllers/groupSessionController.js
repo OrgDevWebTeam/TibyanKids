@@ -15,7 +15,7 @@ import { findMyChild } from "../utils/findMyChild.js";
 import { assignedChildFor, reachableChildren, teacherView } from "../teaching/assignedChild.js";
 import { childIsBusy, teacherIsBusy } from "../teaching/busyTimes.js";
 import { sessionWindow } from "../teaching/lessonRoom.js";
-import { linkIsTaken } from "../teaching/meetingLink.js";
+import { linkIsTaken, saveMeetingUrl } from "../teaching/meetingLink.js";
 import { activeTeachers, myActiveChild } from "./bookingController.js";
 import { tooLate } from "./lessonCancelController.js";
 import { giveRoom } from "./lessonRoomController.js";
@@ -143,18 +143,14 @@ export async function createGroupSession(req, res) {
 /** PUT /teacher/group-sessions/:sessionId/meeting-link */
 export async function saveGroupMeetingLink(req, res) {
   const mine = { _id: sessionId(req), teacherId: req.user._id, status: "active" };
-  const found = await GroupSession.findOne(mine).select("_id").lean();
+  const found = await GroupSession.findOne(mine).select("_id meetingUrl").lean();
   if (!found) throw notFound();
 
   const meetingUrl = req.body.url === null ? null : String(req.body.url);
   if (meetingUrl && (await linkIsTaken(meetingUrl, { exceptId: found._id }))) {
     throw new AppError(409, "This link is already used for another lesson. Make a new one");
   }
-  const session = await GroupSession.findOneAndUpdate(
-    mine,
-    { $set: { meetingUrl } },
-    { returnDocument: "after", runValidators: true },
-  );
+  const session = await saveMeetingUrl(GroupSession, mine, found, meetingUrl);
   if (!session) throw notFound();
   const [shown] = await teacherViews(req.user._id, [session]);
   res.status(200).json({ status: "success", session: shown });

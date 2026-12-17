@@ -39,8 +39,9 @@ test("Sessions retries a failure and preserves filters through detail history an
     children: 4,
     startsAt: "2026-11-01T12:00:00Z",
     minutes: 30,
-    state: "past",
-    meeting: "unavailable",
+    state: "completed",
+    meeting: "historical",
+    recordingAvailable: false,
     recordingUrl: null,
   };
   let offline = true;
@@ -73,13 +74,41 @@ test("Sessions retries a failure and preserves filters through detail history an
   offline = false;
   await main.getByRole("button", { name: "Try again" }).click();
   await expect(main.getByText("Recording unavailable")).toBeVisible();
+  await expect(main.getByRole("button", { name: "Meeting link" })).toBeVisible();
+  await expect(main.getByRole("option", { name: "Past" })).toHaveCount(0);
+  session.recordingAvailable = true;
   await main.getByRole("combobox").selectOption("live");
   await expect(main.getByText("No sessions match these filters")).toBeVisible();
   await main.getByRole("button", { name: "Clear filters" }).first().click();
   await main.getByRole("searchbox").first().fill("Test");
+  const meeting = "https://meet.google.com/abc-defg-hij";
+  const recording = "https://playback.example.org/private/lesson";
+  for (const [kind, url] of [
+    ["meeting", meeting],
+    ["recording", recording],
+  ] as const) {
+    await page.route("**/sessions/" + session.id + "/links/" + kind, (r) =>
+      r.fulfill({ json: { url } }),
+    );
+    await page.context().route(url, (r) => r.fulfill({ body: "Test" }));
+  }
+  async function verifyLinks() {
+    for (const [name, url] of [
+      ["Meeting link", meeting],
+      ["Recording link", recording],
+    ] as const) {
+      const popup = page.waitForEvent("popup");
+      await main.getByRole("button", { name }).click();
+      const tab = await popup;
+      await tab.waitForURL(url);
+      expect(await tab.evaluate(() => window.opener === null)).toBe(true);
+      await tab.close();
+    }
+  }
+  await verifyLinks();
   await main.getByRole("button", { name: "Reading" }).click();
   await expect(main.getByText("Group session created")).toBeVisible();
-  await expect(main.getByText("Recording unavailable")).toBeVisible();
+  await verifyLinks();
   await expect(main.getByRole("link")).toHaveCount(0);
   await page.goBack();
   await expect(main.getByRole("searchbox").first()).toHaveValue("Test");
@@ -91,5 +120,7 @@ test("Sessions retries a failure and preserves filters through detail history an
   await page.getByRole("link", { name: "العربية" }).first().click();
   await expect(page.locator("html")).toHaveAttribute("dir", "rtl");
   await expect(main.getByRole("button", { name: "Reading" })).toBeVisible();
+  await expect(main.getByRole("button", { name: "رابط التسجيل" })).toBeVisible();
+  await expect(main.getByRole("button", { name: "رابط الاجتماع" })).toBeVisible();
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
 });

@@ -35,6 +35,7 @@ export const AUDIT_ACTIONS = [
   "teacher.unassigned",
   "note.decided",
   "lesson.joined",
+  "session.link_accessed",
   "booking.cancelled",
   "audit.exported",
   "access.denied",
