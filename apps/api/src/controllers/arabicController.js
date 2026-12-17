@@ -200,10 +200,29 @@ async function readAloud(req, res, stage, check) {
     status: "success",
     attempt: show(attempt),
     messageKey: wordMessageKey(outcome),
+    ...(decision === "accepted" ? {} : { marks: marksOf(outcome.result.findings) }),
     // How many times the child read it: after TRIES the app moves on (arabicDay.js)
     tries: await triesOn(child._id, stage, item.code),
     reward: await rewardJustNow(child),
   });
+}
+
+/**
+ * What the app marks after a reading that was not the item: the sentence's words and the word's
+ * letters not heard as written, counted from 0 as the app shows them. Positions only: what the AI
+ * heard never leaves the AI service.
+ */
+function marksOf(findings) {
+  const words = new Set();
+  const letters = new Set();
+  for (const finding of findings) {
+    if (finding.letterIndexes) {
+      for (const index of finding.letterIndexes) letters.add(index - 1);
+    } else {
+      words.add(finding.wordIndex - 1);
+    }
+  }
+  return { words: [...words].sort((a, b) => a - b), letters: [...letters].sort((a, b) => a - b) };
 }
 
 /** A word read aloud: checked by the AI word check (FR-ARB-002). */

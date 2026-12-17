@@ -198,8 +198,12 @@ export const answerArabic = (
  * A word or a sentence read aloud: "checked" (accepted, or not recognised: "uncertain", read
  * again), or "unclear" when the recording could not be heard (not a try in the API).
  */
+/** What was not heard as written, counted from 0: a sentence's words, or a word's letters. */
+export type ReadingMarks = { words: number[]; letters: number[] };
+
 export type WordCheck =
-  { kind: "checked"; accepted: boolean; tries: number; xp: number } | { kind: "unclear" };
+  | { kind: "checked"; accepted: boolean; tries: number; xp: number; marks?: ReadingMarks }
+  | { kind: "unclear" };
 
 /**
  * Uploads one reading of a word or a sentence (POST .../arabic/<stage>/:code/attempts); never
@@ -224,6 +228,7 @@ export async function readAloud(
     attempt?: { decision: string | null };
     tries?: number;
     reward?: { xp: number } | null;
+    marks?: ReadingMarks;
   }>(`${arabicPath(childId)}/${stage}/${encodeURIComponent(code)}/attempts`, {
     method: "POST",
     token,
@@ -240,6 +245,7 @@ export async function readAloud(
       accepted: result.data.attempt.decision === "accepted",
       tries: result.data.tries ?? 0,
       xp: result.data.reward?.xp ?? 0,
+      ...(result.data.marks ? { marks: result.data.marks } : {}),
     },
   };
 }

@@ -531,6 +531,25 @@
   color: #1a1238;
 }
 
+/* Not heard as written: the letter, or the sentence's word, in the wrong-answer colour */
+.ap-spelled.is-wrong {
+  border-color: #ff7a59;
+  color: #ff7a59;
+}
+
+.ap-sentence .is-wrong {
+  color: #ff7a59;
+  text-decoration: underline wavy;
+  text-underline-offset: 10px;
+}
+
+.ap-gap.is-filled.is-wrong {
+  border-color: #ff7a59;
+  background: #ff7a59;
+  color: #1a1238;
+  text-decoration: none;
+}
+
 .ap-read-word {
   color: var(--ap-accent);
   font-size: 4rem;

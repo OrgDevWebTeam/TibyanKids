@@ -64,6 +64,7 @@ export function ReadSentence({
     triesBefore: sentence.tries,
     speak,
     nextLine: "arabic-sentence-next",
+    itemLine: `sentence-${sentence.code}`,
     onDone: (xp) => onDone(gapXp.current + xp),
   });
   const { setPhase } = reading;
@@ -134,11 +135,20 @@ export function ReadSentence({
       <p lang="ar" dir="rtl" className="ap-sentence">
         {shown.map((word, at) =>
           at === sentence.gap ? (
-            <span key={at} className={filled ? "ap-gap is-filled" : "ap-gap"}>
+            <span
+              key={at}
+              className={
+                filled
+                  ? `ap-gap is-filled${reading.marks.words.includes(at) ? "is-wrong" : ""}`
+                  : "ap-gap"
+              }
+            >
               {word ?? <span className="sr-only">{dict.arabicPlanet.gap}</span>}
             </span>
           ) : (
-            <span key={at}>{word}</span>
+            <span key={at} className={reading.marks.words.includes(at) ? "is-wrong" : undefined}>
+              {word}
+            </span>
           ),
         )}
       </p>

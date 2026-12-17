@@ -182,11 +182,15 @@ async function mockFamily(
         },
       });
     }
-    // A word or a sentence read aloud: not recognised the first time, then right
+    // A word or a sentence read aloud: not recognised the first time (the word's second letter,
+    // or the sentence's last word, not heard as written), then right
     if (path === "words/W-BAYT/attempts" || path === "sentences/S-BAYT/attempts") {
       readings += 1;
       saved.push({ path, body: { clientAttemptId: `reading-${readings}` } });
       const accepted = readings > 1;
+      const marks = path.startsWith("words/")
+        ? { words: [], letters: [1] }
+        : { words: [3], letters: [] };
       return route.fulfill({
         status: 201,
         json: {
@@ -194,6 +198,7 @@ async function mockFamily(
           attempt: { decision: accepted ? "accepted" : "uncertain" },
           tries: readings,
           reward: { xp: accepted ? 5 : 0 },
+          ...(accepted ? {} : { marks }),
         },
       });
     }
@@ -478,11 +483,14 @@ test.describe("Arabic planet, words level", () => {
     await expect(read).toBeEnabled({ timeout: PET_TALKS });
     await expect(page.getByText("Now you read it! Tap the microphone.")).toBeVisible();
 
-    // Not recognised: Ismail's "try once more", and the word stays.
+    // Not recognised: the letter not heard as written is coloured, and the pet says the word again.
     await read.click();
     await page.getByRole("button", { name: "Stop" }).click();
-    await expect(page.getByText("I didn't hear you clearly—let's try once more.")).toBeVisible();
+    await expect(page.getByText("Look at the coloured part, and listen once more.")).toBeVisible();
+    await expect(page.locator(".ap-spelled.is-wrong")).toHaveText("ي");
+    await expect(read).toBeEnabled({ timeout: PET_TALKS });
     await read.click();
+    await expect(page.locator(".ap-spelled.is-wrong")).toHaveCount(0);
     await page.getByRole("button", { name: "Stop" }).click();
     await expect(page.getByText("Nice reading! Let's continue!")).toBeVisible();
 
@@ -528,10 +536,12 @@ test.describe("Arabic planet, sentences level", () => {
     const read = page.getByRole("button", { name: "Read it aloud" });
     await expect(read).toBeEnabled({ timeout: PET_TALKS });
 
-    // Not recognised, then read right: the lesson is over.
+    // Not recognised (the last word coloured), then read right: the lesson is over.
     await read.click();
     await page.getByRole("button", { name: "Stop" }).click();
-    await expect(page.getByText("I didn't hear you clearly—let's try once more.")).toBeVisible();
+    await expect(page.getByText("Look at the coloured part, and listen once more.")).toBeVisible();
+    await expect(page.locator(".ap-sentence .is-wrong")).toHaveText("كَبِيرٍ");
+    await expect(read).toBeEnabled({ timeout: PET_TALKS });
     await read.click();
     await page.getByRole("button", { name: "Stop" }).click();
     await expect(page.getByText("Nice reading! Let's continue!")).toBeVisible();

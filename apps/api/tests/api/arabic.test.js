@@ -153,6 +153,7 @@ describe("the Arabic track (BE-07)", () => {
     assert.equal(res.json.messageKey, "FEEDBACK_ARABIC_WORD_CORRECT");
     assert.equal(res.json.attempt.correct, true);
     assert.equal(res.json.tries, 1);
+    assert.equal("marks" in res.json, false);
 
     assert.equal(calls.length, 1);
     assert.deepEqual(Object.keys(calls[0]).sort(), ["attemptId", "audio", "expectedWord"]);
@@ -170,6 +171,39 @@ describe("the Arabic track (BE-07)", () => {
     assert.equal(first.json.attempt.correct, false);
     const second = await readWord("W-BAYT");
     assert.equal(second.json.tries, 2);
+    assert.deepEqual(second.json.marks, { words: [], letters: [] });
+  });
+
+  it("marks the word's letters, and the sentence's words, that were not heard as written", async () => {
+    const finding = (wordIndex, code, extra = {}) => ({
+      wordIndex,
+      category: code === "ERR_PRON_LETTER_SUB" ? "pronunciation" : "memorization",
+      code,
+      confidence: 0.6,
+      wordStartMs: 0,
+      wordEndMs: 0,
+      messageKey: "FEEDBACK_WORD_DIFFERENT",
+      ...extra,
+    });
+    nextOutcome = {
+      kind: "result",
+      result: result("uncertain", {
+        findings: [finding(1, "ERR_PRON_LETTER_SUB", { letterIndexes: [3, 1] })],
+      }),
+    };
+    const word = await readWord("W-BAYT");
+    // Counted from 0, as the app shows the letters
+    assert.deepEqual(word.json.marks, { words: [], letters: [0, 2] });
+
+    await Child.updateOne({ _id: child.id }, { arabicLevel: 5 });
+    nextOutcome = {
+      kind: "result",
+      result: result("uncertain", {
+        findings: [finding(4, "ERR_MEM_OMISSION"), finding(2, "ERR_MEM_SUBSTITUTION")],
+      }),
+    };
+    const sentence = await readSentence("S-BAYT");
+    assert.deepEqual(sentence.json.marks, { words: [1, 3], letters: [] });
   });
 
   it("AI down: an uncertain result is saved, so the child is never stuck", async () => {

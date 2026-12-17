@@ -150,6 +150,16 @@ def test_the_word_mock_follows_the_letter_count(word, audio, decision, quality):
     assert (body["decision"], body["quality"], body["model"]) == (decision, quality, "mock")
 
 
+def test_an_uncertain_word_names_its_letters_and_a_sentence_its_words():
+    """The mock's uncertain word names its first letter, its uncertain sentence the first word."""
+    [letter] = post_word("كَتَبَ").json()["findings"]
+    [word] = post_sentence("هَذَا بَيْتٌ كَبِيرٌ").json()["findings"]
+
+    assert (letter["code"], letter["letterIndexes"]) == ("ERR_PRON_LETTER_SUB", [1])
+    assert (word["code"], word["wordIndex"]) == ("ERR_MEM_SUBSTITUTION", 1)
+    assert "letterIndexes" not in word
+
+
 @pytest.mark.parametrize("word", ["", "kitab", "كتب كتب", "َ", "ب" * 31, "كتب1"])
 def test_anything_but_one_arabic_word_is_a_validation_error(word):
     """Empty, Latin, two words, marks only, over 30 characters or a digit: 400 VALIDATION_ERROR."""

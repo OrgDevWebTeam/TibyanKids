@@ -24,8 +24,9 @@ describe("AI contract types match the JSON schema", () => {
     expect([...AI_ERROR_CODES]).toEqual(finding.code.enum);
   });
 
-  it("numbers words from 1", () => {
+  it("numbers words, and a word's letters, from 1", () => {
     expect(finding.wordIndex.minimum).toBe(1);
+    expect(finding.letterIndexes.items.minimum).toBe(1);
   });
 
   it("builds a fallback result that is uncertain with no findings", () => {
@@ -56,6 +57,12 @@ describe("aiResultSchema (the API-side zod check)", () => {
     expect(aiResultSchema.safeParse(aiFallbackResult("a1", 5)).success).toBe(true);
   });
 
+  it("accepts the letters of an Arabic word that were not heard as written", () => {
+    const good = schema.examples[0];
+    const letters = { ...good.findings[0], letterIndexes: [1, 3] };
+    expect(aiResultSchema.safeParse({ ...good, findings: [letters] }).success).toBe(true);
+  });
+
   it("rejects what the JSON schema rejects", () => {
     const good = schema.examples[0];
     const bad = [
@@ -66,6 +73,9 @@ describe("aiResultSchema (the API-side zod check)", () => {
       { ...good, findings: [{ ...good.findings[0], code: "ERR_TAJ_MADD_SHORT" }] },
       { ...good, findings: [{ ...good.findings[0], wordStartMs: 700, wordEndMs: 600 }] },
       { ...good, findings: [{ ...good.findings[0], messageKey: "free text" }] },
+      { ...good, findings: [{ ...good.findings[0], letterIndexes: [] }] },
+      { ...good, findings: [{ ...good.findings[0], letterIndexes: [0] }] },
+      { ...good, findings: [{ ...good.findings[0], letterIndexes: null }] },
       { ...good, quality: "silent" },
     ];
     for (const value of bad) {

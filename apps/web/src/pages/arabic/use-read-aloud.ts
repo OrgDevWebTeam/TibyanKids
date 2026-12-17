@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { readAloud } from "@/features/arabic/arabic-api";
+import { type ReadingMarks, readAloud } from "@/features/arabic/arabic-api";
 import { type Reading, afterReading } from "@/features/arabic/read-word";
 import { useRecorder } from "@/features/quran/use-recorder";
 import { getSession } from "@/lib/session/session-store";
@@ -20,6 +20,8 @@ type ReadAloudOptions = {
   speak: (keys: string[], then?: () => void) => void;
   /** What the pet says when the child moves on after the last try. */
   nextLine: string;
+  /** The pet saying the word or the sentence itself (its own clip). */
+  itemLine: string;
   onDone: (xp: number) => void;
 };
 
@@ -37,9 +39,12 @@ export function useReadAloud({
   triesBefore,
   speak,
   nextLine,
+  itemLine,
   onDone,
 }: ReadAloudOptions) {
   const [phase, setPhase] = useState<ReadPhase>("listening");
+  /** What the last reading did not have as written, shown until the next one. */
+  const [marks, setMarks] = useState<ReadingMarks>({ words: [], letters: [] });
   const tries = useRef(triesBefore);
   const alive = useRef(true);
 
@@ -61,7 +66,10 @@ export function useReadAloud({
     });
     if (!alive.current) return;
     const reading: Reading = result.ok ? result.data : { kind: "failed" };
-    const next = afterReading(tries.current, reading, nextLine);
+    const next = afterReading(tries.current, reading, nextLine, itemLine);
+    if (reading.kind === "checked" && !reading.accepted && reading.marks && !next.done) {
+      setMarks(reading.marks);
+    }
     tries.current = next.tries;
     if (!next.done) {
       // The child's turn comes once the pet has said what it says: never two voices at once.
@@ -82,6 +90,7 @@ export function useReadAloud({
 
   async function record() {
     speak([]);
+    setMarks({ words: [], letters: [] });
     const started = await recorder.start();
     if (started === "recording") {
       setPhase("recording");
@@ -99,5 +108,5 @@ export function useReadAloud({
     else setPhase("turn");
   }
 
-  return { phase, setPhase, record, stop };
+  return { phase, setPhase, record, stop, marks };
 }

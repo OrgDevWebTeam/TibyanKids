@@ -1,6 +1,8 @@
 # The Arabic words stage (FR-ARB-002, ADR-0010): Whisper large-v3, pinned, on the GPU, and the word match.
+import math
 import os
 import re
+from difflib import SequenceMatcher
 from functools import cache
 
 import torch
@@ -41,7 +43,7 @@ def model_version():
 
 
 def transcribe(clip, max_new_tokens):
-    """The text heard in one clip: Arabic, greedy, short, no timestamps, no faster-whisper VAD (ADR-0010)."""
+    """(text, probability) heard in one clip: Arabic, greedy, short, no timestamps, no VAD (ADR-0010)."""
     segments, _ = load_model().transcribe(
         clip,
         language="ar",
@@ -52,7 +54,11 @@ def transcribe(clip, max_new_tokens):
         condition_on_previous_text=False,
         vad_filter=False,
     )
-    return "".join(segment.text for segment in segments)
+    segments = list(segments)
+    if not segments:
+        return "", 0.0
+    log_probability = sum(segment.avg_logprob for segment in segments) / len(segments)
+    return "".join(segment.text for segment in segments), round(math.exp(log_probability), 3)
 
 
 def letters_of(text):
@@ -68,3 +74,34 @@ def letters_of(text):
 def is_the_word(heard, expected_word):
     """True only when the same words were heard, in order, each with exactly the expected letters."""
     return letters_of(heard) == letters_of(expected_word)
+
+
+def mismatches(heard, expected_text):
+    """What was not heard as written: a sentence's words, or one word's letters, counted from 1."""
+    heard_words = letters_of(heard)
+    expected_words = letters_of(expected_text)
+    if len(expected_words) == 1:
+        return letter_mismatches("".join(heard_words), expected_words[0])
+    found = []
+    matcher = SequenceMatcher(a=expected_words, b=heard_words, autojunk=False)
+    for tag, start, end, _, _ in matcher.get_opcodes():
+        if tag in ("replace", "delete"):
+            code = "ERR_MEM_SUBSTITUTION" if tag == "replace" else "ERR_MEM_OMISSION"
+            found.extend({"wordIndex": index + 1, "code": code} for index in range(start, end))
+    return found
+
+
+def letter_mismatches(heard_letters, expected_letters):
+    """One word's letters not heard as written; the whole word when nothing was heard."""
+    if not heard_letters:
+        return [{"wordIndex": 1, "code": "ERR_MEM_OMISSION"}]
+    matcher = SequenceMatcher(a=expected_letters, b=heard_letters, autojunk=False)
+    wrong = [
+        index + 1
+        for tag, start, end, _, _ in matcher.get_opcodes()
+        if tag in ("replace", "delete")
+        for index in range(start, end)
+    ]
+    if not wrong:
+        return []
+    return [{"wordIndex": 1, "code": "ERR_PRON_LETTER_SUB", "letterIndexes": wrong}]

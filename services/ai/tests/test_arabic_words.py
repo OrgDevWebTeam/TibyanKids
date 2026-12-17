@@ -66,3 +66,32 @@ def test_the_same_letters_are_the_word(heard, expected):
 def test_any_other_letters_are_not_the_word(heard, expected):
     """One letter off, a dropped ال, a repeat, two words, nothing or another script: not the word."""
     assert not arabic_words.is_the_word(heard, expected)
+
+
+@pytest.mark.parametrize(
+    "heard, expected, found",
+    [
+        ("كلب", "كَتَبَ", [{"wordIndex": 1, "code": "ERR_PRON_LETTER_SUB", "letterIndexes": [2]}]),
+        ("كب", "كَتَبَ", [{"wordIndex": 1, "code": "ERR_PRON_LETTER_SUB", "letterIndexes": [2]}]),
+        ("سمح", "سَمَك", [{"wordIndex": 1, "code": "ERR_PRON_LETTER_SUB", "letterIndexes": [3]}]),
+        ("", "كَتَبَ", [{"wordIndex": 1, "code": "ERR_MEM_OMISSION"}]),
+        ("ككتب", "كَتَبَ", []),
+        ("كتب", "كَتَبَ", []),
+    ],
+)
+def test_one_word_names_its_letters_not_heard(heard, expected, found):
+    """A changed or dropped letter by its place (from 1); nothing heard is the word missed."""
+    assert arabic_words.mismatches(heard, expected) == found
+
+
+@pytest.mark.parametrize(
+    "heard, found",
+    [
+        ("أسكن في بيت صغير", [{"wordIndex": 4, "code": "ERR_MEM_SUBSTITUTION"}]),
+        ("في بيت كبير", [{"wordIndex": 1, "code": "ERR_MEM_OMISSION"}]),
+        ("أسكن في بيت كبير", []),
+    ],
+)
+def test_a_sentence_names_its_words_not_heard(heard, found):
+    """A changed or dropped word by its place in the sentence (from 1)."""
+    assert arabic_words.mismatches(heard, "أَسْكُنُ فِي بَيْتٍ كَبِيرٍ") == found

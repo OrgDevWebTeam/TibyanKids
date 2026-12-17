@@ -69,7 +69,7 @@ def health():
     return {"status": "ok", "mockMode": is_mock_mode(), "models": models}
 
 
-@app.post("/v1/recitation/analyze", response_model=AnalysisResult)
+@app.post("/v1/recitation/analyze", response_model=AnalysisResult, response_model_exclude_none=True)
 def analyze_recitation(
     audio: UploadFile = File(...),
     attemptId: str = Form(...),
@@ -99,7 +99,7 @@ def analyze_recitation(
         return error_response(500, "MODEL_FAILED", str(error))
 
 
-@app.post("/v1/arabic/word", response_model=AnalysisResult)
+@app.post("/v1/arabic/word", response_model=AnalysisResult, response_model_exclude_none=True)
 def check_arabic_word(
     audio: UploadFile = File(...),
     attemptId: str = Form(...),
@@ -124,7 +124,7 @@ def check_arabic_word(
         return error_response(500, "MODEL_FAILED", str(error))
 
 
-@app.post("/v1/arabic/sentence", response_model=AnalysisResult)
+@app.post("/v1/arabic/sentence", response_model=AnalysisResult, response_model_exclude_none=True)
 def check_arabic_sentence(
     audio: UploadFile = File(...),
     attemptId: str = Form(...),

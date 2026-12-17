@@ -46,6 +46,8 @@ export interface AiFinding {
   wordEndMs: number;
   /** Key in safe_messages_v1_1.json. Model text is never shown to a child. */
   messageKey: string;
+  /** Arabic word stage only: the word's letters (1 = first) not heard as written. */
+  letterIndexes?: number[];
 }
 
 export interface AiResult {
@@ -86,6 +88,7 @@ export const aiFindingSchema = z
     wordStartMs: z.number().int().min(0),
     wordEndMs: z.number().int().min(0),
     messageKey: z.string().regex(/^FEEDBACK_[A-Z_]+$/),
+    letterIndexes: z.array(z.number().int().min(1)).min(1).optional(),
   })
   .strict()
   .refine((f) => f.code.startsWith(CATEGORY_PREFIX[f.category]), {

@@ -59,6 +59,7 @@ export function ReadWord({
     triesBefore: word.tries,
     speak,
     nextLine: "arabic-word-next",
+    itemLine: `word-${word.code}`,
     onDone,
   });
   const { setPhase } = reading;
@@ -97,7 +98,16 @@ export function ReadWord({
       </h1>
       <p lang="ar" dir="rtl" className="ap-spelling" aria-hidden="true">
         {word.letters.map((letter, index) => (
-          <span key={index} className={index === lit ? "ap-spelled is-lit" : "ap-spelled"}>
+          <span
+            key={index}
+            className={[
+              "ap-spelled",
+              index === lit ? "is-lit" : "",
+              reading.marks.letters.includes(index) ? "is-wrong" : "",
+            ]
+              .filter(Boolean)
+              .join(" ")}
+          >
             {letter.letter}
           </span>
         ))}

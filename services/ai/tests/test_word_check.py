@@ -16,21 +16,22 @@ SENTENCE = "أَسْكُنُ فِي بَيْتٍ كَبِيرٍ"
 class FakeWhisper:
     """Stands in for Whisper large-v3: returns a fixed text, or raises an error, and checks the lock."""
 
-    def __init__(self, text="", error=None):
-        """The text it will hear, or the error it will raise."""
+    def __init__(self, text="", error=None, probability=0.8):
+        """The text it will hear with its probability, or the error it will raise."""
         self.text = text
         self.error = error
+        self.probability = probability
         self.calls = 0
         self.max_new_tokens = None
 
     def transcribe(self, clip, max_new_tokens):
-        """The fixed text; the lock must be held while the GPU runs."""
+        """The fixed text and probability; the lock must be held while the GPU runs."""
         assert pipeline.MODELS_LOCK.locked()
         self.calls += 1
         self.max_new_tokens = max_new_tokens
         if self.error is not None:
             raise self.error
-        return self.text
+        return self.text, self.probability
 
 
 class FakeGate:
@@ -84,6 +85,31 @@ def test_anything_else_is_uncertain_never_error(monkeypatch, heard):
     result = word_check.check_reading(b"audio", WORD, ATTEMPT)
 
     assert (result.decision, result.quality) == ("uncertain", "ok")
+
+
+def test_a_word_with_one_letter_off_names_that_letter(monkeypatch):
+    """The letter not heard as written comes back by its place in the word, never what was heard."""
+    use_whisper(monkeypatch, FakeWhisper("كلب", probability=0.62))
+
+    result = word_check.check_reading(b"audio", WORD, ATTEMPT)
+
+    [finding] = result.findings
+    assert (finding.wordIndex, finding.code, finding.letterIndexes) == (1, "ERR_PRON_LETTER_SUB", [2])
+    assert (finding.category, finding.messageKey) == ("pronunciation", "FEEDBACK_LISTEN_AND_REPEAT_WORD")
+    assert finding.confidence == 0.62
+
+
+def test_a_word_not_heard_at_all_is_missed(monkeypatch):
+    """Nothing heard: the whole word is missed, with no letters."""
+    use_whisper(monkeypatch, FakeWhisper(""))
+
+    [finding] = word_check.check_reading(b"audio", WORD, ATTEMPT).findings
+
+    assert (finding.code, finding.letterIndexes, finding.messageKey) == (
+        "ERR_MEM_OMISSION",
+        None,
+        "FEEDBACK_WORD_MISSED",
+    )
 
 
 def test_a_gate_rejection_never_reaches_the_model(monkeypatch):
@@ -179,6 +205,25 @@ def test_a_sentence_with_a_word_missing_added_changed_or_moved_is_uncertain(monk
     result = word_check.check_reading(b"audio", SENTENCE, ATTEMPT)
 
     assert (result.decision, result.quality) == ("uncertain", "ok")
+
+
+@pytest.mark.parametrize(
+    "heard, expected",
+    [
+        ("أسكن في بيت صغير", [(4, "ERR_MEM_SUBSTITUTION")]),
+        ("أسكن في بيت", [(4, "ERR_MEM_OMISSION")]),
+        ("أسكن بيت كبير", [(2, "ERR_MEM_OMISSION")]),
+        ("أسكن في بيت كبير جدا", []),
+    ],
+)
+def test_a_sentence_names_the_words_not_heard_as_written(monkeypatch, heard, expected):
+    """A changed or missing word comes back by its place in the sentence; an added word names none."""
+    use_whisper(monkeypatch, FakeWhisper(heard))
+
+    result = word_check.check_reading(b"audio", SENTENCE, ATTEMPT)
+
+    assert [(finding.wordIndex, finding.code) for finding in result.findings] == expected
+    assert all(finding.letterIndexes is None for finding in result.findings)
 
 
 def test_a_sentence_logs_its_own_stage_never_the_text(monkeypatch, caplog):

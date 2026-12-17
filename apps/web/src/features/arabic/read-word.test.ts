@@ -65,3 +65,35 @@ describe("afterReading, for a sentence", () => {
     });
   });
 });
+
+describe("afterReading, with what was not heard as written", () => {
+  const marked = (tries: number, marks: { words: number[]; letters: number[] }) =>
+    ({ ...checked(false, tries), marks }) as const;
+
+  test("asks the child to look at the coloured part, then says the item again", () => {
+    expect(
+      afterReading(0, marked(1, { words: [], letters: [1] }), "arabic-word-next", "word-W-BAYT"),
+    ).toEqual({ lines: ["arabic-look-coloured", "word-W-BAYT"], tries: 1, done: false });
+    expect(
+      afterReading(
+        1,
+        marked(2, { words: [3], letters: [] }),
+        "arabic-sentence-next",
+        "sentence-S-BAYT",
+      ).lines,
+    ).toEqual(["arabic-look-coloured", "sentence-S-BAYT", "one-more-try"]);
+  });
+
+  test("with nothing marked, the pet only asks for another try", () => {
+    expect(
+      afterReading(0, marked(1, { words: [], letters: [] }), "arabic-word-next", "word-W-BAYT")
+        .lines,
+    ).toEqual(["arabic-word-try-again"]);
+  });
+
+  test("after the third try the child moves on, marked or not", () => {
+    expect(
+      afterReading(2, marked(3, { words: [0], letters: [] }), "arabic-sentence-next", "s").lines,
+    ).toEqual(["arabic-sentence-next"]);
+  });
+});

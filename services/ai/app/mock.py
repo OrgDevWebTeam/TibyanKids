@@ -2,7 +2,7 @@
 from app.adapters.arabic_words import letters_of
 from app.policy import decide, make_finding
 from app.reference import add_word_segments, get_word_timings
-from app.schemas import AnalysisResult
+from app.schemas import AnalysisResult, Finding
 
 MOCK_MODEL = "mock"
 MOCK_VERSION = "0.3"
@@ -44,13 +44,31 @@ def mock_word(attempt_id, audio_size, expected_word, processing_ms=0):
     if audio_size < MIN_AUDIO_BYTES:
         return _result(attempt_id, "uncertain", quality="too_short", processing_ms=processing_ms)
     letters = "".join(letters_of(expected_word))
-    decision = "uncertain" if len(letters) % 3 == 0 else "accepted"
-    return _result(attempt_id, decision, processing_ms=processing_ms)
+    if len(letters) % 3 != 0:
+        return _result(attempt_id, "accepted", processing_ms=processing_ms)
+    finding = mock_finding("ERR_PRON_LETTER_SUB", "pronunciation", "FEEDBACK_LISTEN_AND_REPEAT_WORD")
+    finding.letterIndexes = [1]
+    return _result(attempt_id, "uncertain", findings=[finding], processing_ms=processing_ms)
 
 
 def mock_sentence(attempt_id, audio_size, expected_sentence, processing_ms=0):
     """The same result for the same input: uncertain when the word count divides by 3, else accepted."""
     if audio_size < MIN_AUDIO_BYTES:
         return _result(attempt_id, "uncertain", quality="too_short", processing_ms=processing_ms)
-    decision = "uncertain" if len(expected_sentence.split()) % 3 == 0 else "accepted"
-    return _result(attempt_id, decision, processing_ms=processing_ms)
+    if len(expected_sentence.split()) % 3 != 0:
+        return _result(attempt_id, "accepted", processing_ms=processing_ms)
+    finding = mock_finding("ERR_MEM_SUBSTITUTION", "memorization", "FEEDBACK_WORD_DIFFERENT")
+    return _result(attempt_id, "uncertain", findings=[finding], processing_ms=processing_ms)
+
+
+def mock_finding(code, category, message_key):
+    """The first word (or its first letter) not heard as written."""
+    return Finding(
+        wordIndex=1,
+        category=category,
+        code=code,
+        confidence=0.5,
+        wordStartMs=0,
+        wordEndMs=0,
+        messageKey=message_key,
+    )
