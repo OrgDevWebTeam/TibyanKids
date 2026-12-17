@@ -40,7 +40,7 @@ the contract, and the API refuses unknown fields (400). The fields today are in
 | What the AI suspects in a recitation                                                              | `findings` and `level` in `GET /teacher/notes/:noteId`                             |
 | How sure the AI was, and the earlier tries of the ayah (after this branch is merged)              | `confidence`, `aiChecked`, `earlierAttempts` in `GET /teacher/notes/:noteId`       |
 | The comment and the mistakes in a review                                                          | `comment` and `errors` in `POST /teacher/notes/:noteId/decision`                   |
-| Confirm the next Quran level                                                                      | `/teacher/children/:childId/level-up`                                              |
+| Confirm the next Quran or Arabic level (`track`: `quran`, the default, or `arabic`)               | `/teacher/children/:childId/level-up`                                              |
 | The teacher's picture (after this branch is merged)                                               | `/teacher/profile/photo`                                                           |
 
 ### Parent

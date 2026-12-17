@@ -42,6 +42,7 @@ export const AUDIT_ACTIONS = Object.freeze([
   "lesson.joined",
   "note.decided",
   "child.quran_level_confirmed",
+  "child.arabic_level_confirmed",
   "access.denied",
   "audit.exported",
   // A parent downloaded all their family's data (BE-13)

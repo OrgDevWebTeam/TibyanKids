@@ -56,6 +56,9 @@ const childSchema = new mongoose.Schema(
     learningGoals: [{ type: String, trim: true }],
 
     arabicLevel: { type: Number, min: 0, max: 5 },
+    // When, and by which teacher, the most recent Arabic level-up was confirmed.
+    arabicLevelConfirmedAt: { type: Date, default: null },
+    arabicLevelConfirmedBy: { type: mongoose.Schema.Types.ObjectId, ref: "User", default: null },
 
     quranLevel: { type: Number, min: 0, max: 5 },
     // Successful sessions before this date cannot be reused for promotion.

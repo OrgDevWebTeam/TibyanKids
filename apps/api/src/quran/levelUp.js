@@ -1,79 +1,82 @@
+// When a child may move up a level (BE-16). The placement test sets the first level; then the
+// child must finish the level's plan, and a teacher confirms the move: the AI never promotes.
+//
+// Quran: the plan is the prototype's 25 ayat, each accepted at the child's checker level (the
+// teacher's decision overrides the AI's) or passed to the teacher after its tries (unless the
+// teacher then marked it wrong or unclear), since the last confirmed level-up. The move is to the next checker level: beginner (0-1) to intermediate
+// (2), intermediate (2-3) to advanced (4); there is none after advanced.
 import QuranSession from "../Models/QuranSession.js";
 import QuranAttempt from "../Models/QuranAttempt.js";
-import { ayatInSurah } from "./sessionRules.js";
+import { AYAT } from "./referenceAyat.js";
+import { teacherAyat } from "./sessionRules.js";
 
-export const REQUIRED_SUCCESSFUL_SESSIONS = 3;
-export const MAX_QURAN_LEVEL = 5;
 export function recitationLevelFor(level) {
   if (level <= 1) return "beginner";
   if (level <= 3) return "intermediate";
   return "advanced";
 }
 
+/** The first level of the next checker level, or null after advanced. */
+export function nextQuranLevel(level) {
+  if (level <= 1) return 2;
+  if (level <= 3) return 4;
+  return null;
+}
+
+const ayahKey = ({ surah, ayah }) => `${surah}:${ayah}`;
+
 export async function getLevelUpEligibility(child, dbSession = null) {
   const currentLevel = child.quranLevel ?? null;
 
   const result = {
+    track: "quran",
     currentLevel,
-    nextLevel: currentLevel !== null && currentLevel < MAX_QURAN_LEVEL ? currentLevel + 1 : null,
-    successfulSessions: 0,
-    requiredSessions: REQUIRED_SUCCESSFUL_SESSIONS,
+    nextLevel: currentLevel === null ? null : nextQuranLevel(currentLevel),
+    finished: 0,
+    required: AYAT.length,
     eligible: false,
   };
 
   if (result.nextLevel === null) return result;
 
-  const filter = {
+  const since = child.quranLevelConfirmedAt ? { $gt: child.quranLevelConfirmedAt } : null;
+  const attempts = await QuranAttempt.find({
     childId: child._id,
     familyId: child.familyId,
-    status: "completed",
-    resumedFrom: null,
-  };
+    level: recitationLevelFor(currentLevel),
+    ...(since ? { createdAt: since } : {}),
+  })
+    .select("surah ayah result.decision teacherDecision")
+    .session(dbSession)
+    .lean();
 
-  if (child.quranLevelConfirmedAt) {
-    filter.startedAt = {
-      $gt: child.quranLevelConfirmedAt,
-    };
-  }
+  const finished = new Set(
+    attempts
+      .filter((attempt) => (attempt.teacherDecision ?? attempt.result?.decision) === "accepted")
+      .map(ayahKey),
+  );
 
-  const sessions = await QuranSession.find(filter).session(dbSession).lean();
+  // The ayat the child moved on from, which went to the teacher, in sessions at this level only
+  const byId = new Map(attempts.map((attempt) => [String(attempt._id), attempt]));
+  const sessions = await QuranSession.find({
+    childId: child._id,
+    familyId: child.familyId,
+    ...(since ? { startedAt: since } : {}),
+  })
+    .session(dbSession)
+    .lean();
   for (const session of sessions) {
-    const attempts = await QuranAttempt.find({
-      _id: {
-        $in: session.tries.map((item) => item.attemptId),
-      },
-      childId: child._id,
-      familyId: child.familyId,
-      surah: session.surah,
-      level: recitationLevelFor(currentLevel),
-    })
-      .session(dbSession)
-      .lean();
-
-    const byId = new Map(attempts.map((attempt) => [String(attempt._id), attempt]));
-
-    const decisions = new Map();
-
-    for (const item of session.tries) {
-      const attempt = byId.get(String(item.attemptId));
-
-      decisions.set(item.ayah, attempt?.teacherDecision ?? attempt?.result?.decision);
-    }
-
-    const totalAyat = ayatInSurah(session.surah);
-
-    const successful =
-      totalAyat > 0 &&
-      Array.from({ length: totalAyat }, (_, index) => index + 1).every(
-        (ayah) => decisions.get(ayah) === "accepted",
-      );
-
-    if (successful) {
-      result.successfulSessions += 1;
+    const tries = session.tries ?? [];
+    if (tries.some((t) => !byId.has(String(t.attemptId)))) continue;
+    const { uncertain, retryLimit, unclearAudio } = teacherAyat(session);
+    for (const ayah of [...uncertain, ...retryLimit, ...unclearAudio]) {
+      const last = tries.findLast((t) => t.ayah === ayah);
+      const verdict = last && byId.get(String(last.attemptId)).teacherDecision;
+      if (!verdict || verdict === "accepted") finished.add(ayahKey({ surah: session.surah, ayah }));
     }
   }
 
-  result.eligible = result.successfulSessions >= REQUIRED_SUCCESSFUL_SESSIONS;
-
+  result.finished = AYAT.filter((ayah) => finished.has(ayahKey(ayah))).length;
+  result.eligible = result.finished === result.required;
   return result;
 }
