@@ -318,10 +318,16 @@ export function LearningContextCard({
   level,
   focus,
   surahLine,
+  lastReview,
+  intro,
 }: {
   level: string | undefined;
   focus: FocusArea[];
-  surahLine: string;
+  surahLine?: string;
+  /** "Needs practice · 30 Nov" (My students' details). */
+  lastReview?: string;
+  /** The line under the title, when it is not the recitation review's. */
+  intro?: string;
 }) {
   const { dict, locale } = useI18n();
   const t = dict.teacher.recitation;
@@ -339,11 +345,12 @@ export function LearningContextCard({
   return (
     <section aria-labelledby={id} className={TEACHER_CARD}>
       <CardTitle id={id}>{t.context}</CardTitle>
-      <p className="text-sm leading-5 font-medium text-ink-muted">{t.contextIntro}</p>
+      <p className="text-sm leading-5 font-medium text-ink-muted">{intro ?? t.contextIntro}</p>
       <dl className="flex flex-col gap-4">
         {level && <Fact label={t.level} value={level} />}
         {focus.length > 0 && <Fact label={t.focus} value={focusLine} />}
-        <Fact label={t.currentSurah} value={surahLine} />
+        {surahLine && <Fact label={t.currentSurah} value={surahLine} />}
+        {lastReview && <Fact label={t.lastReview} value={lastReview} />}
         <Fact label={t.otherSubjects} value={notShared} />
         <Fact label={t.otherNotes} value={notShared} />
       </dl>

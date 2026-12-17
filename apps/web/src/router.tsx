@@ -250,6 +250,13 @@ export const routes: RouteObject[] = [
                 },
               ]),
 
+              // The teacher's first setup (Teacher dashboard, 6 · Onboarding): its own page, with no
+              // sidebar. Private: its loader checks the session and the role.
+              {
+                path: "teacher/onboarding",
+                handle: { bare: true },
+                lazy: () => import("@/pages/teacher/onboarding-page"),
+              },
               // FE-08: the teacher's pages (Figma "Teacher Dashboard"). Private: its frame's loader
               // checks the session and the role. It draws its own top bar and sidebar (`bare`).
               {
@@ -265,6 +272,12 @@ export const routes: RouteObject[] = [
                   { path: "dashboard", lazy: () => import("@/pages/teacher/dashboard-page") },
                   { path: "profile", lazy: () => import("@/pages/teacher/profile-page") },
                   { path: "availability", lazy: () => import("@/pages/teacher/availability-page") },
+                  { path: "students", lazy: () => import("@/pages/teacher/students-page") },
+                  // The child shown stays in the history entry, not in the address.
+                  {
+                    path: "students/details",
+                    lazy: () => import("@/pages/teacher/student-page"),
+                  },
                   { path: "sessions", lazy: () => import("@/pages/teacher/sessions-page") },
                   {
                     path: "sessions/past",
@@ -278,6 +291,10 @@ export const routes: RouteObject[] = [
                   },
                   { path: "reviews", lazy: () => import("@/pages/teacher/reviews-page") },
                   { path: "reviews/recording", lazy: () => import("@/pages/teacher/review-page") },
+                  {
+                    path: "notifications",
+                    lazy: () => import("@/pages/teacher/notifications-page"),
+                  },
                   { path: "settings", lazy: () => import("@/pages/teacher/settings-page") },
                 ],
               },

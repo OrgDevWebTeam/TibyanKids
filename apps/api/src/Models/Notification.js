@@ -46,6 +46,12 @@ const notificationSchema = new mongoose.Schema(
       ar: { type: String, required: true, maxlength: 200 },
     },
 
+    // A line under the title, where the design gives one (the teacher's notices, "9 · Notifications")
+    details: {
+      en: { type: String, maxlength: 300 },
+      ar: { type: String, maxlength: 300 },
+    },
+
     // For a daily summary: the summary it points to
     summaryId: { type: mongoose.Schema.Types.ObjectId, ref: "DailySummary", immutable: true },
 
