@@ -502,6 +502,8 @@
       "continue": "Continue",
       "startOver": "Start over",
       "leaveTitle": "Do you want to leave the Character planet?",
+      "leaveTitleGirl": "Do you want to leave the Character planet?",
+      "emptyTitle": "No lessons here yet",
       "leaveBody": "Don’t worry, {name}, I saved your progress. Come back any time!",
       "stay": "Stay here",
       "goHome": "Go home",

@@ -163,6 +163,11 @@ const contentSchema = new mongoose.Schema(
 contentSchema.pre("validate", function () {
   if (this.material?.format === "faith" && (this.domain !== "faith" || this.type !== "lesson"))
     this.invalidate("material", "Faith questions require a Faith lesson");
+  if (
+    this.material?.format === "character" &&
+    (this.domain !== "character" || this.type !== "lesson")
+  )
+    this.invalidate("material", "Character questions require a Character lesson");
   // A first version is the root of its own lineage
   if (this.isNew && !this.rootId) {
     this.rootId = this._id;
