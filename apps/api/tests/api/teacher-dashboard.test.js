@@ -25,6 +25,9 @@ import { weekdayOf } from "../../src/planner/planDay.js";
 const oid = (value) => new mongoose.Types.ObjectId(value === undefined ? undefined : String(value));
 const MINUTE = 60 * 1000;
 
+/** "HH:MM" in UTC, the time zone the tests run in. */
+const hhmm = (date) => date.toISOString().slice(11, 16);
+
 describe("GET /teacher/dashboard", () => {
   let admin;
   let teacher;
@@ -160,8 +163,10 @@ describe("GET /teacher/dashboard", () => {
     // Today at 00:00 for 1 minute: already over, and next week's is past the 7 days
     if (Date.now() - Date.parse(`${today}T00:00:00Z`) > 2 * MINUTE)
       await weekly(today, { minutes: 1 });
-    // A group session that starts in an hour
-    const startsAt = new Date(Date.now() + 60 * MINUTE);
+    // A group session that starts in an hour, on a whole minute (the API rounds to the minute), and
+    // a minute later if that is midnight, so that it never ties with tomorrow's 00:00 lesson
+    let startsAt = new Date(Math.ceil((Date.now() + 60 * MINUTE) / MINUTE) * MINUTE);
+    if (hhmm(startsAt) === "00:00") startsAt = new Date(startsAt.getTime() + MINUTE);
     await GroupSession.collection.insertOne({
       teacherId: oid(teacher.id),
       title: "Tajweed circle",
@@ -180,7 +185,14 @@ describe("GET /teacher/dashboard", () => {
     assert.deepEqual(
       sessions.map(({ kind, date, start, end }) => [kind, date, start, end]),
       [
-        ["group", dayOf(startsAt, "UTC"), sessions[0].start, sessions[0].end],
+        // After 23:00 the group starts tomorrow, after the 00:00 lesson: its times come from
+        // startsAt, never from where it is in the list
+        [
+          "group",
+          dayOf(startsAt, "UTC"),
+          hhmm(startsAt),
+          hhmm(new Date(startsAt.getTime() + 30 * MINUTE)),
+        ],
         ["one_to_one", tomorrow, "00:00", "00:30"],
         ["one_to_one", addDays(today, 6), "01:00", "01:30"],
       ].sort((a, b) => (a[1] + a[2]).localeCompare(b[1] + b[2])),
