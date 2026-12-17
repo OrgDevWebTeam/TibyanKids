@@ -61,6 +61,7 @@ export type AuditPage = { total: number; page: number; pages: number; items: Aud
 
 /** The filters the API takes. The design's search, actor and role filters have no API yet. */
 export type AuditFilters = {
+  q?: string;
   action?: AuditAction;
   result?: AuditResult;
   /** ISO times; `from` only for "the last N days". */

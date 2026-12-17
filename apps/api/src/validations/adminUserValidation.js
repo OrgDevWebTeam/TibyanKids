@@ -3,7 +3,7 @@ import { ROLES } from "../constants/index.js";
 import { email, userName } from "./authValidation.js";
 import { oneOf, text } from "./helpers.js";
 
-// The roles an admin can give. Parents sign up themselves, with their family and the policies, and a
+// Staff directory roles. Grants of platform_admin are denied and audited. Parents sign up themselves, with their family and the policies, and a
 // child has no account. analytics_support opens nothing yet.
 export const STAFF_ROLES = Object.freeze([
   "teacher",
@@ -50,6 +50,7 @@ const usersQuery = z
 
 export const listUsersQuery = z.union([
   usersQuery,
+  usersQuery.extend({ scope: z.literal("staff"), role: oneOf("Role", STAFF_ROLES).optional() }),
   usersQuery.extend({
     scope: z.literal("customers"),
     role: z.enum(["parent", "teacher", "admin"]).optional(),
@@ -69,4 +70,10 @@ export const createUserSchema = z
   .object({ name: userName, email, role: oneOf("Role", STAFF_ROLES), password })
   .strict();
 
-export const changeRoleSchema = z.object({ role: oneOf("Role", STAFF_ROLES), password }).strict();
+export const changeRoleSchema = z
+  .object({
+    fromRole: oneOf("Current role", STAFF_ROLES).optional(),
+    role: oneOf("Role", STAFF_ROLES),
+    password,
+  })
+  .strict();

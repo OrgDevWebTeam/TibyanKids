@@ -3,6 +3,7 @@
 // gate 2). A family sees how many seats are left, never who has the others.
 import mongoose from "mongoose";
 import AppError from "../utils/AppError.js";
+import User from "../Models/User.js";
 import Family from "../Models/Family.js";
 import GroupEnrollment from "../Models/GroupEnrollment.js";
 import GroupSession, { GROUP_LIMITS } from "../Models/GroupSession.js";
@@ -109,16 +110,31 @@ export async function createGroupSession(req, res) {
     throw new AppError(409, "You already have a lesson at this time");
   }
 
-  const session = await GroupSession.create({
-    teacherId: req.user._id,
-    title,
-    description,
-    subject,
-    ageBand,
-    startsAt,
-    minutes,
-    endsAt,
-    seats,
+  const session = await inTransaction(async (dbSession) => {
+    // A concurrent role change must see the new group, or this request must fail.
+    const teacher = await User.updateOne(
+      { _id: req.user._id, role: "teacher", status: "active" },
+      { $set: { updatedAt: new Date() } },
+      { session: dbSession },
+    );
+    if (!teacher.matchedCount) throw new AppError(403, "Teacher access required");
+    const [group] = await GroupSession.create(
+      [
+        {
+          teacherId: req.user._id,
+          title,
+          description,
+          subject,
+          ageBand,
+          startsAt,
+          minutes,
+          endsAt,
+          seats,
+        },
+      ],
+      { session: dbSession },
+    );
+    return group;
   });
   const [shown] = await teacherViews(req.user._id, [session]);
   res.status(201).json({ status: "success", session: shown });

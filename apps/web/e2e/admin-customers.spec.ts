@@ -97,11 +97,57 @@ test("staff setup excludes parent and child, and surfaces email delivery failure
   );
   await page.getByRole("button", { name: "Create user" }).click();
   const dialog = page.getByRole("dialog");
-  await expect(dialog.getByRole("option")).toHaveCount(5);
+  await expect(dialog.getByRole("option")).toHaveCount(4);
   await dialog.getByLabel("Name").fill("Example");
   await dialog.getByLabel("Email").fill("example@example.org");
   await dialog.getByRole("combobox").selectOption("reviewer");
   await dialog.locator("input[type=password]").fill("example");
   await dialog.getByRole("button", { name: "Send setup code" }).click();
   await expect(page.getByText(/The email failed/)).toBeVisible();
+});
+test("Staff uses exact roles, keeps owner grants unavailable and blocks assigned teachers", async ({
+  page,
+}) => {
+  const staff = users.slice(1);
+  await page.route(list, (route) =>
+    route.fulfill({
+      json: {
+        ...data,
+        accounts: 3,
+        total: 3,
+        users: staff,
+        roleCounts: { teacher: 1, reviewer: 1, platform_admin: 1, content_admin: 0 },
+      },
+    }),
+  );
+  await page.route("**/admin/users/*?scope=staff", (route) =>
+    route.fulfill({ json: { user: { ...users[1], children: 2, upcomingGroups: 1 } } }),
+  );
+  await page.getByRole("link", { name: "Staff", exact: true }).click();
+  const main = page.locator("main");
+  const matrix = main.getByRole("table", { name: "Roles and permissions" });
+  await expect(matrix.getByRole("row")).toHaveCount(13);
+  await expect(matrix.getByRole("columnheader", { name: "Child" })).toBeVisible();
+  await expect(matrix.getByRole("row", { name: /Manage users/ })).toContainText(
+    "No Platform Admin grants",
+  );
+  const select = main.getByRole("combobox", { name: /Change role test1/ });
+  await select.selectOption("platform_admin");
+  const dialog = page.getByRole("dialog");
+  await expect(dialog).toContainText("Only the platform owner");
+  await dialog.getByRole("button", { name: "Back" }).click();
+  await select.selectOption("reviewer");
+  await expect(dialog.getByRole("button", { name: "Review change" })).toBeDisabled();
+  await expect(dialog.getByRole("link")).toHaveAttribute("href", "/en/admin/users/assignments");
+  await page.keyboard.press("Escape");
+  await main.getByRole("button", { name: "Assign role" }).click();
+  await expect(dialog.getByText(/test1@/)).toBeVisible();
+  await expect(dialog.getByText(/test3@/)).toHaveCount(0);
+  await page.keyboard.press("Escape");
+  await page.setViewportSize({ width: 768, height: 1024 });
+  await page.getByRole("button", { name: "Dark mode" }).first().click();
+  await page.getByRole("link", { name: "العربية" }).first().click();
+  await expect(page.locator("html")).toHaveAttribute("dir", "rtl");
+  await expect(main.getByRole("table", { name: "الأدوار والصلاحيات" })).toBeVisible();
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
 });

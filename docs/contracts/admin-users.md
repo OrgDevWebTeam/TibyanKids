@@ -51,9 +51,23 @@ most).
 ones or a parent's own. Use it for the warning before suspending. For the account's recent activity
 use `GET /admin/audit-events?actorId=`.
 
+## Staff workspace
+
+`GET /admin/users?scope=staff` supports the same search, status and pagination and an exact
+staff role. It returns filtered `total`, unfiltered `accounts` and `roleCounts` for teacher,
+content_admin, reviewer and platform_admin. `GET /admin/users/:id?scope=staff` excludes
+nonstaff and adds `invitedBy`, the latest five audit summaries (action, result, timestamp),
+`upcomingGroups` (active group sessions still to end), and a teacher profile with public
+experience fields. Held sessions are unknown. The children count covers active assignments only.
+
+Role PATCH accepts an optional `fromRole` precondition (409 if stale). Neither the invitation nor
+the role endpoint can grant platform_admin. Verified attempts return 403 with `owner_required`
+and a denied audit reference. Successful role and status changes include `auditId`.
+No assignment moves automatically.
+
 ## New accounts and roles
 
-`role` is `teacher`, `content_admin`, `reviewer` or `platform_admin`. Parents sign up themselves, and a
+`role` for invitations and role changes is `teacher`, `content_admin` or `reviewer`. Parents sign up themselves, and a
 parent's account cannot become a staff account. `password` is the **admin's own** password, for both.
 
 A new account:

@@ -109,11 +109,24 @@ export function Component() {
   const { dict, locale } = useI18n();
   const t = dict.admin.audit;
   const navigate = useNavigate();
-  const { pathname } = useLocation();
+  const { pathname, state } = useLocation();
   const navigation = useNavigation();
   // A new filter or page reads the log again: the table shows its loading rows meanwhile.
   const loading = navigation.state === "loading" && navigation.location.pathname === pathname;
   const [shown, setShown] = useState<AuditEvent | null>(null);
+  const ref = state?.auditId;
+  useEffect(() => {
+    const session = getSession();
+    if (session.status !== "signed-in" || typeof ref !== "string" || !/^[a-f0-9]{24}$/i.test(ref))
+      return;
+    let live = true;
+    void listAuditEvents(session.token, { q: ref }, 1, 1).then((result) => {
+      if (live && result.ok && result.data.items[0]?._id === ref) setShown(result.data.items[0]);
+    });
+    return () => {
+      live = false;
+    };
+  }, [ref]);
   const [exporting, setExporting] = useState(false);
 
   function open(next: Partial<Params>) {

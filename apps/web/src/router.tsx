@@ -304,7 +304,7 @@ export const routes: RouteObject[] = [
                           replace("/" + params.locale + "/admin/users/customers"),
                       },
                       { path: "customers", lazy: () => import("@/pages/admin/customers-page") },
-                      { path: "staff", lazy: () => import("@/pages/admin/users-pending") },
+                      { path: "staff", lazy: () => import("@/pages/admin/staff-page") },
                       { path: "assignments", lazy: () => import("@/pages/admin/assignments-page") },
                     ],
                   },

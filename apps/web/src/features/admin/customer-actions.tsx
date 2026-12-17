@@ -4,7 +4,7 @@ import { apiRequest, type ApiError } from "@/lib/api/client";
 import { getSession } from "@/lib/session/session-store";
 import { useI18n } from "@/i18n/locale-data";
 
-const staff = ["teacher", "content_admin", "reviewer", "platform_admin"] as const;
+export const staffRoles = ["teacher", "content_admin", "reviewer", "platform_admin"] as const;
 const reasons = [
   "shared_login",
   "security",
@@ -20,19 +20,21 @@ export type Customer = {
   id: string;
   name: string | null;
   email: string;
-  role: "parent" | (typeof staff)[number];
+  role: "parent" | (typeof staffRoles)[number];
   status: "pending" | "active" | "suspended";
 };
 export type Action = { kind: "create" | "suspend" | "reactivate"; rows: Customer[] };
-export type Outcome = { ok: boolean; text: string };
+export type Outcome = { ok: boolean; text: string; auditId?: string; reassign?: boolean };
 
 export function CustomerActions({
   action,
   token,
   close,
+  staff = false,
   finish,
 }: {
   action: Action;
+  staff?: boolean;
   token: string;
   close: () => void;
   finish: (result: Outcome) => void;
@@ -43,6 +45,7 @@ export function CustomerActions({
   const [dialogKey, reopen] = useState(0);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
+  const [groups, setGroups] = useState(0);
   const [linked, setLinked] = useState<number[] | null>();
   const [revision, retry] = useState(0);
   useEffect(() => {
@@ -50,7 +53,10 @@ export function CustomerActions({
     let live = true;
     void Promise.all(
       rows.map((row) =>
-        apiRequest<{ user: Customer & { children: number } }>(usersPath + "/" + row.id, { token }),
+        apiRequest<{ user: Customer & { children: number; upcomingGroups?: number } }>(
+          usersPath + "/" + row.id + (staff ? "?scope=staff" : ""),
+          { token },
+        ),
       ),
     ).then((results) => {
       if (!live) return;
@@ -62,12 +68,13 @@ export function CustomerActions({
           ? r.data.user.children
           : -1,
       );
+      if (results[0]?.ok) setGroups(results[0].data.user.upcomingGroups ?? 0);
       setLinked(counts.every((n) => Number.isInteger(n) && n >= 0) ? counts : null);
     });
     return () => {
       live = false;
     };
-  }, [kind, rows, token, revision]);
+  }, [kind, rows, token, revision, staff]);
   function problem(e: ApiError) {
     if (e.code === "wrong_password") return t.wrong;
     if (e.kind === "rate-limited") return t.limited;
@@ -104,11 +111,12 @@ export function CustomerActions({
       }
       return;
     }
+    let auditId: string | undefined;
     const done: string[] = [];
     for (const row of rows) {
       const session = getSession();
       if (session.status !== "signed-in" || session.token !== token) return;
-      const res = await apiRequest(usersPath + "/" + row.id + "/" + kind, {
+      const res = await apiRequest<{ auditId: string }>(usersPath + "/" + row.id + "/" + kind, {
         token,
         method: "POST",
         body: { password, ...(kind === "suspend" ? { reason: fields.get("reason") } : {}) },
@@ -134,7 +142,23 @@ export function CustomerActions({
         });
         return;
       }
+      auditId = res.data.auditId;
       done.push(row.email);
+    }
+    if (staff && rows[0]) {
+      const teacher = kind === "suspend" && rows[0].role === "teacher";
+      const s = dict.admin.staffModule;
+      finish({
+        ok: true,
+        auditId,
+        reassign: teacher && !!linked?.[0],
+        text: [
+          rows[0].name || rows[0].email,
+          kind === "suspend" ? s.revoked : t.active,
+          teacher ? [t.teacherImpact, linked?.[0], s.groups, groups].join(" ") : "",
+        ].join(" · "),
+      });
+      return;
     }
     finish({ ok: true, text: t.changed + " " + done.length.toLocaleString(locale) });
   }
@@ -166,11 +190,13 @@ export function CustomerActions({
                 <option value="" disabled>
                   {t.select}
                 </option>
-                {staff.map((role) => (
-                  <option key={role} value={role}>
-                    {role === "reviewer" ? t.reviewer : audit.roles[role]}
-                  </option>
-                ))}
+                {staffRoles
+                  .filter((role) => role !== "platform_admin")
+                  .map((role) => (
+                    <option key={role} value={role}>
+                      {role === "reviewer" ? t.reviewer : audit.roles[role]}
+                    </option>
+                  ))}
               </select>
             </label>
             <p className="font-medium text-ink-muted">{t.inviteHelp}</p>
@@ -189,7 +215,13 @@ export function CustomerActions({
                   )}
                   {linked && row.role === "teacher" && (
                     <p className="text-warning">
-                      {t.teacherImpact} {linked[i]}
+                      {t.teacherImpact} {linked[i]}{" "}
+                      {staff && (
+                        <span className="block">
+                          {dict.admin.staffModule.groups} {groups}{" "}
+                          {!!(linked[i] || groups) && dict.admin.staffModule.impact}
+                        </span>
+                      )}
                     </p>
                   )}
                 </li>

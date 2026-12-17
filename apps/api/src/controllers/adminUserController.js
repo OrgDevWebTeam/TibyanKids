@@ -6,16 +6,18 @@ import { randomBytes } from "node:crypto";
 import bcrypt from "bcrypt";
 import mongoose from "mongoose";
 import AppError from "../utils/AppError.js";
+import AuditEvent from "../Models/AuditEvent.js";
+import { showProfile } from "../teaching/teacherProfile.js";
 import Child from "../Models/Child.js";
 import Family from "../Models/Family.js";
 import GroupSession from "../Models/GroupSession.js";
 import TeacherAssignment from "../Models/TeacherAssignment.js";
 import User from "../Models/User.js";
 import { invalidInput } from "../middlewares/validate.js";
-import { recordAudit } from "../utils/audit.js";
+import { recordAudit, AUDIT_ACTIONS } from "../utils/audit.js";
 import { inTransaction } from "../utils/inTransaction.js";
 import { sendResetCode } from "./passwordResetController.js";
-import { CUSTOMER_ROLES, listUsersQuery } from "../validations/adminUserValidation.js";
+import { STAFF_ROLES, CUSTOMER_ROLES, listUsersQuery } from "../validations/adminUserValidation.js";
 
 const FIELDS = "name email role status emailVerifiedAt createdAt";
 
@@ -65,14 +67,27 @@ async function customerCounts() {
   return { accounts, needAttention: attention.total };
 }
 
+async function staffCounts() {
+  const counts = await User.aggregate([
+    { $match: { role: { $in: STAFF_ROLES } } },
+    { $group: { _id: "$role", count: { $sum: 1 } } },
+  ]);
+  const roleCounts = Object.fromEntries(
+    STAFF_ROLES.map((role) => [role, counts.find((c) => c._id === role)?.count ?? 0]),
+  );
+  return { roleCounts, accounts: counts.reduce((sum, row) => sum + row.count, 0) };
+}
+
 /** GET /admin/users?search=&role=&status=&page=&limit=, the newest accounts first. */
 export async function listUsers(req, res) {
   const query = listUsersQuery.safeParse(req.query);
   if (!query.success) return invalidInput(res, query.error.issues);
   const { search, role, status, page, limit, scope } = query.data;
+  const staff = scope === "staff";
   const customers = scope === "customers";
-  const roles =
-    role === "admin"
+  const roles = staff
+    ? STAFF_ROLES
+    : role === "admin"
       ? CUSTOMER_ROLES.filter((r) => r !== "parent" && r !== "teacher")
       : CUSTOMER_ROLES;
 
@@ -80,7 +95,7 @@ export async function listUsers(req, res) {
     ...(search ? searchFilter(String(search)) : {}),
     ...(role && role !== "admin"
       ? { role: { $eq: String(role) } }
-      : customers
+      : customers || staff
         ? { role: { $in: roles } }
         : {}),
     ...(status ? STATE_FILTERS[status] : {}),
@@ -93,7 +108,7 @@ export async function listUsers(req, res) {
       .limit(limit)
       .lean(),
     User.countDocuments(filter),
-    customers ? customerCounts() : null,
+    customers ? customerCounts() : staff ? staffCounts() : null,
   ]);
   res
     .set("Cache-Control", "no-store")
@@ -126,18 +141,71 @@ async function childrenOf(user) {
   return Child.countDocuments({ familyId: { $in: families }, status: { $ne: "archived" } });
 }
 
+function comingSessions(teacherId) {
+  return GroupSession.countDocuments({ teacherId, status: "active", endsAt: { $gt: new Date() } });
+}
+
+async function staffDetails(user) {
+  const target = { targetType: "User", targetId: user._id };
+  const [events, creation, profile, groups] = await Promise.all([
+    AuditEvent.find({
+      $or: [target, { actorId: user._id, actorRole: { $in: STAFF_ROLES } }],
+      action: { $in: AUDIT_ACTIONS },
+    })
+      .sort({ createdAt: -1, _id: -1 })
+      .select("action result createdAt -_id")
+      .limit(5)
+      .lean(),
+    AuditEvent.findOne({
+      ...target,
+      action: "user.created",
+      result: "success",
+      actorRole: "platform_admin",
+    })
+      .select("actorId")
+      .lean(),
+    user.role === "teacher" ? showProfile(user) : null,
+    user.role === "teacher" ? comingSessions(user._id) : 0,
+  ]);
+  const inviter = creation?.actorId
+    ? await User.findOne({ _id: creation.actorId, role: { $in: STAFF_ROLES } })
+        .select("name")
+        .lean()
+    : null;
+  return {
+    activity: events,
+    invitedBy: inviter?.name ?? null,
+    upcomingGroups: groups,
+    profile: profile
+      ? {
+          nationality: profile.nationality,
+          subjects: profile.subjects,
+          yearsOfExperience: profile.yearsOfExperience,
+          experiences: profile.experiences,
+          heldThisWeek: null,
+        }
+      : null,
+  };
+}
+
 /** GET /admin/users/:id */
 export async function getUser(req, res) {
   const user = await User.findOne({ _id: { $eq: userId(req) } })
     .select(FIELDS)
     .lean();
-  if (!user) throw new AppError(404, "Account not found");
+  const staff = req.query.scope === "staff";
+  if (!user || (staff && !STAFF_ROLES.includes(user.role)))
+    throw new AppError(404, "Account not found");
   res
     .set("Cache-Control", "no-store")
     .status(200)
     .json({
       status: "success",
-      user: { ...view(user), children: await childrenOf(user) },
+      user: {
+        ...view(user),
+        ...(staff ? await staffDetails(user) : {}),
+        children: await childrenOf(user),
+      },
     });
 }
 
@@ -196,36 +264,48 @@ async function changeStatus(req, { from, to, action, meta }) {
     if (user.role === "parent") {
       await Family.updateMany({ parentId: user._id }, { $set: { status: to } }, { session });
     }
-    await recordAudit({
+    const event = await recordAudit({
       actor: req.user,
       action,
       target: { type: "User", id: user._id },
       meta,
       session,
     });
-    return user;
+    return { user, auditId: event._id };
   });
 }
 
 /** POST /admin/users/:id/suspend, with a reason. Nothing is deleted, and lessons stay booked. */
 export async function suspendUser(req, res) {
-  const user = await changeStatus(req, {
+  const { user, auditId } = await changeStatus(req, {
     from: "active",
     to: "suspended",
     action: "user.suspended",
     meta: { reason: String(req.body.reason) },
   });
-  res.status(200).json({ status: "success", user: view(user) });
+  res.status(200).json({ status: "success", user: view(user), auditId });
 }
 
 /** POST /admin/users/:id/reactivate */
 export async function reactivateUser(req, res) {
-  const user = await changeStatus(req, {
+  const { user, auditId } = await changeStatus(req, {
     from: "suspended",
     to: "active",
     action: "user.reactivated",
   });
-  res.status(200).json({ status: "success", user: view(user) });
+  res.status(200).json({ status: "success", user: view(user), auditId });
+}
+
+// No platform owner principal exists. Never grant this role through an invitation or promotion.
+async function denyGrant(req, res, id) {
+  const event = await recordAudit({
+    actor: req.user,
+    action: "access.denied",
+    result: "denied",
+    target: id ? { type: "User", id } : undefined,
+    meta: { toRole: "platform_admin", reason: "owner_required" },
+  });
+  return res.status(403).json({ status: "fail", error: "owner_required", auditId: event._id });
 }
 
 /**
@@ -234,6 +314,7 @@ export async function reactivateUser(req, res) {
  * arrive or ran out, they ask for a new one with "Forgot password".
  */
 export async function createUser(req, res) {
+  if (req.body.role === "platform_admin") return denyGrant(req, res);
   const { name, email, role } = req.body;
   // It is replaced by the first real password
   const passwordHash = await bcrypt.hash(randomBytes(32).toString("base64url"), 10);
@@ -280,11 +361,7 @@ async function refuseBusyTeacher(teacherId, session) {
   if (children > 0) {
     throw new AppError(409, `This teacher still has children (${children}). End that first`);
   }
-  const sessions = await GroupSession.countDocuments({
-    teacherId,
-    status: "active",
-    endsAt: { $gt: new Date() },
-  }).session(session);
+  const sessions = await comingSessions(teacherId).session(session);
   if (sessions > 0) {
     throw new AppError(
       409,
@@ -301,13 +378,16 @@ export async function changeRole(req, res) {
   const id = otherUserId(req);
   const role = String(req.body.role);
 
-  const user = await asActiveAdmin(req, async (session) => {
+  if (role === "platform_admin") return denyGrant(req, res, id);
+  const { user, auditId } = await asActiveAdmin(req, async (session) => {
     const before = await User.findOne({ _id: { $eq: id } })
       .select("role")
       .session(session)
       .lean();
     if (!before) throw new AppError(404, "Account not found");
-    if (before.role === "parent") {
+    if (req.body.fromRole && before.role !== req.body.fromRole)
+      throw new AppError(409, "Refresh the current role");
+    if (!STAFF_ROLES.includes(before.role)) {
       throw new AppError(409, "A parent's account cannot become a staff account");
     }
     if (before.role === role) throw new AppError(409, "This account already has this role");
@@ -318,14 +398,14 @@ export async function changeRole(req, res) {
       { $set: { role }, $inc: { tokenVersion: 1 } },
       { returnDocument: "after", runValidators: true, session },
     ).select(FIELDS);
-    await recordAudit({
+    const event = await recordAudit({
       actor: req.user,
       action: "role.changed",
       target: { type: "User", id: before._id },
       meta: { fromRole: before.role, toRole: role },
       session,
     });
-    return changed;
+    return { user: changed, auditId: event._id };
   });
-  res.status(200).json({ status: "success", user: view(user) });
+  res.status(200).json({ status: "success", user: view(user), auditId });
 }

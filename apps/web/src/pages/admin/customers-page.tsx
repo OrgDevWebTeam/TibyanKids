@@ -1,3 +1,7 @@
+import { Link } from "react-router";
+import { StaffDetail, RoleDialog, Permissions } from "@/features/admin/staff";
+import { staffRoles } from "@/features/admin/customer-actions";
+import { EyeIcon, KeyIcon } from "@/features/dashboard/dashboard-icons";
 import { useEffect, useState } from "react";
 import { AlertBanner, Button, Skeleton } from "@tibyan/ui";
 import { PageTitle } from "@/components/page-title";
@@ -23,6 +27,7 @@ import { useSession } from "@/lib/session/session-store";
 
 type Page = {
   accounts: number;
+  roleCounts?: Record<string, number>;
   needAttention: number;
   total: number;
   page: number;
@@ -44,6 +49,9 @@ const tool =
   FOCUS_RING;
 
 export function Component() {
+  return <Accounts staff={false} />;
+}
+export function Accounts({ staff }: { staff: boolean }) {
   const session = useSession();
   if (
     session.status !== "signed-in" ||
@@ -52,13 +60,22 @@ export function Component() {
   )
     return null;
   return (
-    <Customers key={session.account.userId} token={session.token} self={session.account.userId} />
+    <Customers
+      staff={staff}
+      key={session.account.userId}
+      token={session.token}
+      self={session.account.userId}
+    />
   );
 }
 
-function Customers({ token, self }: { token: string; self: string }) {
+function Customers({ token, self, staff }: { staff: boolean; token: string; self: string }) {
   const { dict, locale } = useI18n();
   const { customers: t, audit, pages, overview } = dict.admin;
+  const s = dict.admin.staffModule;
+  const title = staff ? pages.staff : pages.customers;
+  const [detail, view] = useState<string>();
+  const [proposal, propose] = useState<{ row?: Customer; role?: string }>();
   const [filters, setFilters] = useState(empty);
   const [revision, refresh] = useState(0);
   const [result, setResult] = useState<{
@@ -81,7 +98,7 @@ function Customers({ token, self }: { token: string; self: string }) {
     const timer = setTimeout(
       () => {
         const query = new URLSearchParams({
-          scope: "customers",
+          scope: staff ? "staff" : "customers",
           page: String(page),
           limit: String(limit),
         });
@@ -103,14 +120,21 @@ function Customers({ token, self }: { token: string; self: string }) {
       live = false;
       clearTimeout(timer);
     };
-  }, [filters, invalid, page, revision, role, search, status, token]);
+  }, [filters, invalid, page, revision, role, search, status, token, staff]);
   function update(values: Partial<typeof empty>) {
     setFilters({ ...filters, page: 1, ...values });
     select([]);
     open("");
     notify(undefined);
   }
-  const roles = { parent: audit.roles.parent, teacher: audit.roles.teacher, admin: t.admin };
+  const roles: Record<string, string> = staff
+    ? {
+        teacher: audit.roles.teacher,
+        content_admin: audit.roles.content_admin,
+        reviewer: t.reviewer,
+        platform_admin: audit.roles.platform_admin,
+      }
+    : { parent: audit.roles.parent, teacher: audit.roles.teacher, admin: t.admin };
   const states = { active: t.active, pending: t.pending, suspended: t.suspended };
   const chips = [
     search,
@@ -122,25 +146,107 @@ function Customers({ token, self }: { token: string; self: string }) {
     rows.length > 0 && rows.every((row) => row.status !== "suspended" && row.id !== self);
   const range = pageRange(page, limit, data?.total ?? 0);
   const n = (v: number) => v.toLocaleString(locale);
+  function finish(outcome: Outcome) {
+    setAction(undefined);
+    propose(undefined);
+    select([]);
+    notify(outcome);
+    refresh((v) => v + 1);
+  }
+  const banner = notice && (
+    <AlertBanner tone={notice.ok ? "success" : "danger"}>
+      <span className="break-all">{notice.text}</span>
+      {notice.reassign && (
+        <Link className="mx-2 underline" to={"/" + locale + "/admin/users/assignments"}>
+          {s.reassign}
+        </Link>
+      )}
+      {notice.auditId && (
+        <Link
+          className="mx-2 underline"
+          to={"/" + locale + "/admin/audit"}
+          state={{ auditId: notice.auditId }}
+        >
+          {s.record} <bdi>{shortId(notice.auditId)}</bdi>
+        </Link>
+      )}
+    </AlertBanner>
+  );
+  const dialog = action && (
+    <CustomerActions
+      staff={staff}
+      token={token}
+      action={action}
+      close={() => setAction(undefined)}
+      finish={finish}
+    />
+  );
+  if (staff && detail)
+    return (
+      <>
+        <PageTitle title={title} />
+        {banner}
+        <StaffDetail
+          avatar={(name) => <Avatar name={name} size="top" letters={2} />}
+          key={detail + revision}
+          id={detail}
+          self={self}
+          token={token}
+          back={() => view(undefined)}
+          act={setAction}
+        />
+        {dialog}
+      </>
+    );
   return (
     <>
-      <PageTitle title={pages.customers} />
+      <PageTitle title={title} />
       <header className="flex flex-wrap items-center justify-between gap-3">
         <div>
-          <h1 className="text-[2rem] font-bold">{pages.customers}</h1>
+          <h1 className="text-[2rem] font-bold">{title}</h1>
           {data && (
             <p className="text-sm text-ink-muted">
               {t.accounts} {n(data.accounts)}
-              {dot}
-              {overview.attention} {n(data.needAttention)}
+              {staff ? (
+                s.subtitle
+              ) : (
+                <>
+                  {dot}
+                  {overview.attention} {n(data.needAttention)}
+                </>
+              )}
             </p>
           )}
         </div>
-        <Button onClick={() => setAction({ kind: "create", rows: [] })}>
-          <UserPlusIcon className="size-5" />
-          {t.create}
-        </Button>
+        {staff ? (
+          <Button onClick={() => propose({})}>
+            <KeyIcon className="size-5" />
+            {s.assign}
+          </Button>
+        ) : (
+          <Button onClick={() => setAction({ kind: "create", rows: [] })}>
+            <UserPlusIcon className="size-5" />
+            {t.create}
+          </Button>
+        )}
       </header>
+      {banner}
+      {staff && (
+        <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+          {staffRoles.map((r) => (
+            <section key={r} className="rounded-card border border-line bg-surface p-4">
+              <h2 className="font-bold">{roles[r]}</h2>
+              {data === undefined ? (
+                <Skeleton className="mt-2 h-4 w-14" />
+              ) : (
+                <p className="text-sm text-ink-muted">
+                  {data?.roleCounts ? n(data.roleCounts[r] ?? 0) : dash}
+                </p>
+              )}
+            </section>
+          ))}
+        </div>
+      )}
       <div className="grid grid-cols-2 gap-3 text-sm font-bold xl:grid-cols-[3fr_1fr_1fr_1fr]">
         <label>
           {t.search}
@@ -204,14 +310,10 @@ function Customers({ token, self }: { token: string; self: string }) {
         </div>
       )}
       {invalid && <p role="alert">{t.min}</p>}
-      {notice && (
-        <AlertBanner tone={notice.ok ? "success" : "danger"}>
-          <span className="[overflow-wrap:anywhere]">{notice.text}</span>
-        </AlertBanner>
-      )}
+
       {data === null && (
         <AlertBanner tone="danger">
-          <strong>{t.error}</strong>
+          <strong>{staff ? s.error : t.error}</strong>
           <button className={tool} onClick={() => refresh((v) => v + 1)}>
             {audit.retry}
           </button>
@@ -248,7 +350,9 @@ function Customers({ token, self }: { token: string; self: string }) {
             <span className="rounded-full bg-secondary p-4 text-primary">
               <InboxIcon className="size-8" />
             </span>
-            <h2 className="text-xl font-bold">{chips.length ? t.empty : t.none}</h2>
+            <h2 className="text-xl font-bold">
+              {staff ? s.empty : chips.length ? t.empty : t.none}
+            </h2>
             {chips.length > 0 && <Button onClick={() => update(empty)}>{t.clear}</Button>}
           </section>
         ) : (
@@ -260,10 +364,20 @@ function Customers({ token, self }: { token: string; self: string }) {
               <table className="w-full min-w-[640px] text-start [&_td]:px-2 [&_td]:py-4 xl:[&_td]:px-4 [&_th]:px-2 [&_th]:py-3 [&_th]:text-start xl:[&_th]:px-4">
                 <thead className="bg-surface-muted text-xs text-ink-muted">
                   <tr>
-                    <th>
-                      <span className="sr-only">{t.select}</span>
-                    </th>
-                    {[t.id, t.name, t.role, t.state, t.last, t.flag].map((label) => (
+                    {!staff && (
+                      <th>
+                        <span className="sr-only">{t.select}</span>
+                      </th>
+                    )}
+                    {[
+                      t.id,
+                      t.name,
+                      t.role,
+                      t.state,
+                      t.last,
+                      t.flag,
+                      ...(staff ? [s.change, s.details] : []),
+                    ].map((label) => (
                       <th key={label}>{label}</th>
                     ))}
                   </tr>
@@ -272,7 +386,7 @@ function Customers({ token, self }: { token: string; self: string }) {
                   {data === undefined &&
                     Array.from({ length: limit }, (_, i) => (
                       <tr key={i}>
-                        <td colSpan={7}>
+                        <td colSpan={staff ? 8 : 7}>
                           <Skeleton className="h-7 w-full" />
                         </td>
                       </tr>
@@ -286,22 +400,24 @@ function Customers({ token, self }: { token: string; self: string }) {
                         key={row.id}
                         className={checked ? "bg-secondary" : "hover:bg-surface-muted"}
                       >
-                        <td>
-                          <input
-                            type="checkbox"
-                            aria-label={t.select + " " + row.email}
-                            className="size-5 accent-primary"
-                            disabled={own}
-                            checked={checked}
-                            onChange={() =>
-                              select(
-                                checked
-                                  ? selected.filter((id) => id !== row.id)
-                                  : [...selected, row.id],
-                              )
-                            }
-                          />
-                        </td>
+                        {!staff && (
+                          <td>
+                            <input
+                              type="checkbox"
+                              aria-label={t.select + " " + row.email}
+                              className="size-5 accent-primary"
+                              disabled={own}
+                              checked={checked}
+                              onChange={() =>
+                                select(
+                                  checked
+                                    ? selected.filter((id) => id !== row.id)
+                                    : [...selected, row.id],
+                                )
+                              }
+                            />
+                          </td>
+                        )}
                         <td>
                           <details>
                             <summary className="cursor-pointer list-none">
@@ -320,9 +436,11 @@ function Customers({ token, self }: { token: string; self: string }) {
                           </div>
                         </td>
                         <td>
-                          {row.role === "parent" || row.role === "teacher"
+                          {staff
                             ? roles[row.role]
-                            : t.admin}
+                            : row.role === "parent" || row.role === "teacher"
+                              ? roles[row.role]
+                              : t.admin}
                         </td>
                         <td>
                           <div
@@ -371,6 +489,40 @@ function Customers({ token, self }: { token: string; self: string }) {
                         </td>
                         <td title={t.unavailable}>{dash}</td>
                         <td title={t.unavailable}>{dash}</td>
+                        {staff && (
+                          <>
+                            <td>
+                              <select
+                                disabled={own}
+                                aria-label={s.change + " " + row.email}
+                                className="max-w-28 rounded-control bg-surface py-2 text-xs"
+                                value=""
+                                onChange={(e) => propose({ row, role: e.target.value })}
+                              >
+                                <option value="" disabled>
+                                  {s.change}
+                                </option>
+                                {staffRoles.map((r) => (
+                                  <option key={r} value={r} disabled={r === row.role}>
+                                    {roles[r]}
+                                  </option>
+                                ))}
+                              </select>
+                            </td>
+                            <td>
+                              <button
+                                className={tool}
+                                aria-label={s.details + " " + row.email}
+                                onClick={() => {
+                                  notify(undefined);
+                                  view(row.id);
+                                }}
+                              >
+                                <EyeIcon className="size-5" />
+                              </button>
+                            </td>
+                          </>
+                        )}
                       </tr>
                     );
                   })}
@@ -416,17 +568,15 @@ function Customers({ token, self }: { token: string; self: string }) {
             )}
           </section>
         ))}
-      {action && (
-        <CustomerActions
+      {staff && <Permissions />}
+      {dialog}
+      {staff && proposal && (
+        <RoleDialog
           token={token}
-          action={action}
-          close={() => setAction(undefined)}
-          finish={(outcome) => {
-            setAction(undefined);
-            select([]);
-            notify(outcome);
-            refresh((v) => v + 1);
-          }}
+          self={self}
+          initial={proposal}
+          close={() => propose(undefined)}
+          finish={finish}
         />
       )}
     </>
