@@ -15,7 +15,7 @@ import { invalidInput } from "../middlewares/validate.js";
 import { recordAudit } from "../utils/audit.js";
 import { inTransaction } from "../utils/inTransaction.js";
 import { sendResetCode } from "./passwordResetController.js";
-import { listUsersQuery } from "../validations/adminUserValidation.js";
+import { CUSTOMER_ROLES, listUsersQuery } from "../validations/adminUserValidation.js";
 
 const FIELDS = "name email role status emailVerifiedAt createdAt";
 
@@ -48,18 +48,44 @@ function searchFilter(search) {
   return { $or: [{ name: letters }, { email: letters }] };
 }
 
+// Provisional dashboard definition, scoped to accounts managed by Customers.
+export async function attentionCounts() {
+  const role = { $in: CUSTOMER_ROLES };
+  const [pending, suspended] = await Promise.all(
+    ["pending", "suspended"].map((state) => User.countDocuments({ role, ...STATE_FILTERS[state] })),
+  );
+  return { pending, suspended, total: pending + suspended };
+}
+
+async function customerCounts() {
+  const [accounts, attention] = await Promise.all([
+    User.countDocuments({ role: { $in: CUSTOMER_ROLES } }),
+    attentionCounts(),
+  ]);
+  return { accounts, needAttention: attention.total };
+}
+
 /** GET /admin/users?search=&role=&status=&page=&limit=, the newest accounts first. */
 export async function listUsers(req, res) {
   const query = listUsersQuery.safeParse(req.query);
   if (!query.success) return invalidInput(res, query.error.issues);
-  const { search, role, status, page, limit } = query.data;
+  const { search, role, status, page, limit, scope } = query.data;
+  const customers = scope === "customers";
+  const roles =
+    role === "admin"
+      ? CUSTOMER_ROLES.filter((r) => r !== "parent" && r !== "teacher")
+      : CUSTOMER_ROLES;
 
   const filter = {
     ...(search ? searchFilter(String(search)) : {}),
-    ...(role ? { role: { $eq: String(role) } } : {}),
+    ...(role && role !== "admin"
+      ? { role: { $eq: String(role) } }
+      : customers
+        ? { role: { $in: roles } }
+        : {}),
     ...(status ? STATE_FILTERS[status] : {}),
   };
-  const [users, total] = await Promise.all([
+  const [users, total, counts] = await Promise.all([
     User.find(filter)
       .select(FIELDS)
       .sort({ createdAt: -1, _id: -1 })
@@ -67,14 +93,19 @@ export async function listUsers(req, res) {
       .limit(limit)
       .lean(),
     User.countDocuments(filter),
+    customers ? customerCounts() : null,
   ]);
-  res.status(200).json({
-    status: "success",
-    total,
-    page,
-    pages: Math.ceil(total / limit),
-    users: users.map(view),
-  });
+  res
+    .set("Cache-Control", "no-store")
+    .status(200)
+    .json({
+      status: "success",
+      total,
+      page,
+      pages: Math.ceil(total / limit),
+      ...counts,
+      users: users.map(view),
+    });
 }
 
 const userId = (req) => {
@@ -101,10 +132,13 @@ export async function getUser(req, res) {
     .select(FIELDS)
     .lean();
   if (!user) throw new AppError(404, "Account not found");
-  res.status(200).json({
-    status: "success",
-    user: { ...view(user), children: await childrenOf(user) },
-  });
+  res
+    .set("Cache-Control", "no-store")
+    .status(200)
+    .json({
+      status: "success",
+      user: { ...view(user), children: await childrenOf(user) },
+    });
 }
 
 /** The id in the address, when it is not the admin's own account. */
@@ -124,7 +158,12 @@ function otherUserId(req) {
 function asActiveAdmin(req, work) {
   return inTransaction(async (session) => {
     const { matchedCount } = await User.updateOne(
-      { _id: req.user._id, role: "platform_admin", status: "active" },
+      {
+        _id: req.user._id,
+        role: "platform_admin",
+        status: "active",
+        emailVerifiedAt: { $ne: null },
+      },
       { $set: { updatedAt: new Date() } },
       { session },
     );

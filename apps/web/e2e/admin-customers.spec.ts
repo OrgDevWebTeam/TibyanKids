@@ -1,0 +1,107 @@
+import { test, expect } from "@playwright/test";
+
+const users = ["parent", "teacher", "reviewer", "platform_admin"].map((role, i) => ({
+  id: i === 3 ? "test" : String(i + 1).repeat(24),
+  name: "Example " + i,
+  email: "test" + i + "@example.org",
+  role,
+  status: "active",
+}));
+const list = "**/api/v1/admin/users?**";
+const data = { accounts: 4, total: 4, needAttention: 0, pages: 1, page: 1, users };
+test.beforeEach(async ({ page }) => {
+  await page.route("**/api/v1/auth/login", (route) =>
+    route.fulfill({
+      json: {
+        status: "success",
+        token: "test-admin",
+        user: { id: "test", role: "platform_admin" },
+      },
+    }),
+  );
+  await page.route("**/api/v1/admin/shell", (route) =>
+    route.fulfill({ json: { status: "success", openReports: 0, unread: 0 } }),
+  );
+  await page.route("**/api/v1/health", (route) => route.fulfill({ json: { status: "ok" } }));
+  await page.route("**/api/v1/admin/dashboard?**", (route) =>
+    route.fulfill({ status: 503, json: {} }),
+  );
+  await page.route(list, (route) => route.fulfill({ json: data }));
+  await page.route(/\/api\/v1\/admin\/users\/[a-f0-9]{24}$/, (route) => {
+    const row = users.find((u) => route.request().url().endsWith(u.id));
+    return route.fulfill({ json: { user: { ...row, children: 2 } } });
+  });
+  await page.goto("/en/dev/session");
+  await page.getByRole("textbox").fill("test-admin");
+  await page.getByRole("button", { name: "Start session" }).click();
+  await page.locator("aside:visible").getByRole("link", { name: "Users" }).click();
+});
+
+test("role categories, filter requests, empty state, retry and RTL tablet", async ({ page }) => {
+  const main = page.locator("main");
+  await expect(main.locator("tbody tr")).toHaveCount(4);
+  await expect(main.getByRole("option", { name: "Child" })).toHaveCount(0);
+  await expect(main.getByRole("cell", { name: "Admin", exact: true })).toHaveCount(2);
+  await expect(main.getByRole("checkbox").last()).toBeDisabled();
+  let offline = true;
+  await page.route(list, (route) =>
+    offline
+      ? route.fulfill({ status: 503, json: {} })
+      : route.fulfill({ json: { ...data, users: [], total: 0, pages: 0 } }),
+  );
+  await main.locator("select").first().selectOption("admin");
+  await expect(main.getByText("Couldn’t load customers")).toBeVisible();
+  offline = false;
+  const pending = page.waitForRequest((r) => r.url().includes("role=admin"));
+  await main.getByText("Try again").click();
+  expect((await pending).url()).toContain("scope=customers");
+  await expect(main.getByText("No customers match these filters")).toBeVisible();
+  await main.getByRole("searchbox").fill("test0");
+  await expect(main.locator("[aria-busy=true]")).toBeVisible();
+  await expect(main.getByText("No customers match these filters")).toBeVisible();
+  expect(page.url()).not.toContain("test0");
+  await page.setViewportSize({ width: 768, height: 1024 });
+  await page.getByRole("button", { name: "Dark mode" }).first().click();
+  await page.getByRole("link", { name: "العربية" }).first().click();
+  await expect(page.locator("html")).toHaveAttribute("dir", "rtl");
+  await expect(main.getByRole("heading", { name: "العملاء", exact: true })).toBeVisible();
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+});
+test("bulk suspension checks linked counts, confirms each request and stops on failure", async ({
+  page,
+}) => {
+  const ids: string[] = [];
+  await page.route("**/admin/users/*/suspend", async (route) => {
+    const request = route.request();
+    expect(request.postDataJSON()).toEqual({ password: "example", reason: "security" });
+    ids.push(request.url().split("/").at(-2)!);
+    await route.fulfill({ status: ids.length === 1 ? 200 : 409, json: {} });
+  });
+  const main = page.locator("main");
+  for (const index of [0, 1, 2]) await main.getByRole("checkbox").nth(index).check();
+  await expect(main.getByRole("button", { name: "Add support flag" })).toBeDisabled();
+  await main.getByRole("button", { name: "Suspend", exact: true }).click();
+  const dialog = page.getByRole("dialog");
+  await expect(dialog.getByText(/Children who will lose access/)).toContainText("2");
+  await dialog.getByRole("combobox").selectOption("security");
+  await dialog.locator("input[type=password]").fill("example");
+  await dialog.getByRole("button", { name: "Suspend", exact: true }).click();
+  await expect(main.getByText(/Stopped at this account/)).toContainText("Not attempted 1");
+  expect(ids).toEqual(users.slice(0, 2).map((row) => row.id));
+});
+test("staff setup excludes parent and child, and surfaces email delivery failure", async ({
+  page,
+}) => {
+  await page.route("**/api/v1/admin/users", (route) =>
+    route.fulfill({ status: 201, json: { codeSent: false } }),
+  );
+  await page.getByRole("button", { name: "Create user" }).click();
+  const dialog = page.getByRole("dialog");
+  await expect(dialog.getByRole("option")).toHaveCount(5);
+  await dialog.getByLabel("Name").fill("Example");
+  await dialog.getByLabel("Email").fill("example@example.org");
+  await dialog.getByRole("combobox").selectOption("reviewer");
+  await dialog.locator("input[type=password]").fill("example");
+  await dialog.getByRole("button", { name: "Send setup code" }).click();
+  await expect(page.getByText(/The email failed/)).toBeVisible();
+});

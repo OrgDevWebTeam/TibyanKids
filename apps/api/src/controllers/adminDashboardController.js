@@ -3,6 +3,7 @@
 // actions, never a child.
 import config from "../config/env.js";
 import { AUDIT_ACTIONS } from "../utils/audit.js";
+import { attentionCounts } from "./adminUserController.js";
 import { z } from "zod";
 import AuditEvent from "../Models/AuditEvent.js";
 import Child from "../Models/Child.js";
@@ -153,10 +154,9 @@ export async function getDashboard(req, res) {
   const now = new Date();
   const period = days * DAY_MS;
 
-  const [rows, pending, suspended, openReports, reports, highRisk, recent] = await Promise.all([
+  const [rows, needAttention, openReports, reports, highRisk, recent] = await Promise.all([
     overview ? recentAudit(now) : peopleByRole(new Date(now.getTime() - period)),
-    User.countDocuments({ status: "active", emailVerifiedAt: null }),
-    User.countDocuments({ status: "suspended" }),
+    attentionCounts(),
     overview ? openGeneralReports() : ContentReport.countDocuments({ status: "open" }),
     newAndBefore(ContentReport, overview ? GENERAL_REPORTS : {}, now, period),
     newAndBefore(AuditEvent, { action: { $in: HIGH_RISK } }, now, DAY_MS),
@@ -167,7 +167,7 @@ export async function getDashboard(req, res) {
   res.status(200).json({
     status: "success",
     days,
-    needAttention: { total: pending + suspended, pending, suspended },
+    needAttention,
     reports: { open: openReports, new: reports.recent, newBefore: reports.earlier },
     highRisk: { last24Hours: highRisk.recent, dayBefore: highRisk.earlier, recent },
     ...(overview

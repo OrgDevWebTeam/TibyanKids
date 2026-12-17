@@ -5,6 +5,11 @@ import { test, expect, type Page, type Route } from "@playwright/test";
 // without real teachers and children.
 
 test.beforeEach(async ({ page }) => {
+  await page.route("**/api/v1/admin/users?**", (route) =>
+    route.fulfill({
+      json: { accounts: 0, needAttention: 0, total: 0, page: 1, pages: 0, users: [] },
+    }),
+  );
   await page.route("**/api/v1/admin/shell", (route) =>
     route.fulfill({ json: { status: "success", unread: 0, openReports: 0 } }),
   );

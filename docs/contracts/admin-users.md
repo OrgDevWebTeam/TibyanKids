@@ -26,6 +26,18 @@ Platform admins only. All routes are under `/api/v1`.
 }
 ```
 
+## Customers tab
+
+`GET /api/v1/admin/users?scope=customers` accepts the same search, status and paging fields
+with an optional display filter `role=parent|teacher|admin`. Admin covers content_admin,
+reviewer and platform_admin. Rows keep their actual roles. Child profiles and analytics
+support are excluded. `accounts` and `needAttention` are unfiltered totals in this scope.
+`total` is the filtered count. The provisional attention rule matches Dashboard.
+
+Bulk suspension uses the existing password-confirmed suspension endpoint once per selected
+account, stopping on the first error. Earlier successes remain committed and are reported.
+Refresh before retrying an uncertain outcome. There is no customer export permission.
+
 ## The list
 
 `GET /admin/users?search=&role=&status=&page=&limit=`, the newest accounts first, 20 at a time (100 at

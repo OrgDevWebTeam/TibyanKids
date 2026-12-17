@@ -12,6 +12,7 @@ export const STAFF_ROLES = Object.freeze([
   "platform_admin",
 ]);
 
+export const CUSTOMER_ROLES = Object.freeze(["parent", ...STAFF_ROLES]);
 export const ACCOUNT_STATES = Object.freeze(["active", "pending", "suspended"]);
 
 // Why an account is suspended. A fixed list and no free text: the reason goes to the audit log, which
@@ -33,7 +34,7 @@ const page = (label, max) =>
     .max(max);
 
 // The Users page: search, filters and pagination. Unknown parameters are refused.
-export const listUsersQuery = z
+const usersQuery = z
   .object({
     search: text("Search")
       .trim()
@@ -46,6 +47,14 @@ export const listUsersQuery = z
     limit: page("Limit", 100).default(20),
   })
   .strict();
+
+export const listUsersQuery = z.union([
+  usersQuery,
+  usersQuery.extend({
+    scope: z.literal("customers"),
+    role: z.enum(["parent", "teacher", "admin"]).optional(),
+  }),
+]);
 
 // The admin's own password, asked again for each change
 const password = text("Password").min(1, "Password is required").max(72, "Password is too long");
