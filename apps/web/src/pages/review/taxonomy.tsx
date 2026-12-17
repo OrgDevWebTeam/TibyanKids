@@ -20,8 +20,8 @@ type Rule = Entry & {
   domain: Domain;
   active: boolean;
   ageBands?: string[];
-  levels?: number[];
-  mapped: { id: string; title: string; ageBand: string; level: number; type: Kind }[];
+  levels?: string[];
+  mapped: { id: string; title: string; ageBand: string; level: string; type: Kind }[];
 };
 type Data = { domains: Domain[]; ageBands: string[]; entries: Rule[] };
 export function Taxonomy() {
@@ -96,7 +96,7 @@ export function Taxonomy() {
               aria-hidden
               className="mx-1 inline-block size-1 rounded-full bg-ink-muted align-middle"
             />{" "}
-            {t.levels} {(entry.levels ?? levels).join(", ")}
+            {t.levels} {(entry.levels ?? levels).map((n) => t[n as keyof typeof t] ?? n).join(", ")}
           </p>
           <div className="mt-3 flex flex-wrap items-start gap-2">
             <details className="me-auto">
@@ -120,7 +120,7 @@ export function Taxonomy() {
                     aria-hidden
                     className="mx-1 inline-block size-1 rounded-full bg-ink-muted align-middle"
                   />{" "}
-                  {t.level} {m.level}
+                  {t.level} {t[m.level as keyof typeof t] ?? m.level}
                 </p>
               ))}
             </details>
@@ -279,7 +279,7 @@ function Editor({
                     setAllowed(e.target.checked ? [...allowed, n] : allowed.filter((x) => x !== n))
                   }
                 />{" "}
-                {n}
+                {t[n as keyof typeof t] ?? n}
               </label>
             ))}
           </fieldset>

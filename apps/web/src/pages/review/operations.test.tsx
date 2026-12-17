@@ -9,7 +9,7 @@ const mission = {
   id: "task",
   title: "Mission",
   domain: "faith" as const,
-  level: 1,
+  level: "beginner",
   codes: [],
   total: 4,
   outcomes: {

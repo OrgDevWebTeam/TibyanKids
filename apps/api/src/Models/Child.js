@@ -1,4 +1,5 @@
 import mongoose from "mongoose";
+import { LEVELS } from "../content/contentLevels.js";
 import {
   CHILD_NAME_MAX_LENGTH,
   CHILD_PETS,
@@ -55,6 +56,13 @@ const childSchema = new mongoose.Schema(
     interests: [{ type: String, trim: true }],
 
     learningGoals: [{ type: String, trim: true }],
+
+    // The child's level on every planet: beginner, intermediate or advanced. The placement tests
+    // set the first one; it moves up once the level's tasks are done and a teacher has confirmed
+    // the Quran and Arabic level-ups (src/learner/childLevel.js). Null: worked out from the tests.
+    level: { type: String, enum: [...LEVELS, null], default: null },
+    // When the child last moved up a level; null while still at the first one.
+    levelReachedAt: { type: Date, default: null },
 
     arabicLevel: { type: Number, min: 0, max: 5 },
     // When, and by which teacher, the most recent Arabic level-up was confirmed.

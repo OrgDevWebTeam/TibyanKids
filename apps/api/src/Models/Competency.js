@@ -1,5 +1,6 @@
 import mongoose from "mongoose";
 import { DOMAINS } from "../constants/index.js";
+import { LEVELS, levelName } from "../content/contentLevels.js";
 
 const competencySchema = new mongoose.Schema(
   {
@@ -23,7 +24,12 @@ const competencySchema = new mongoose.Schema(
     },
 
     ageBands: { type: [String], default: undefined },
-    levels: { type: [Number], default: undefined },
+    // The content levels it maps to, by name (src/content/contentLevels.js)
+    levels: {
+      type: [{ type: String, enum: LEVELS }],
+      default: undefined,
+      set: (levels) => (Array.isArray(levels) ? levels.map(levelName) : levels),
+    },
     active: { type: Boolean, default: true },
   },
   { timestamps: true },

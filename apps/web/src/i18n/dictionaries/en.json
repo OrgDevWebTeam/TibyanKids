@@ -103,6 +103,9 @@
 
     "domain": "Planet",
     "level": "Level",
+    "beginner": "Beginner",
+    "intermediate": "Intermediate",
+    "advanced": "Advanced",
     "bands": "Allowed age bands",
     "levels": "Allowed levels",
     "active": "Active",
@@ -776,6 +779,13 @@
     "greatJob": "Great job!",
     "oneMeal": "Yum! +1 meal",
     "xp": "{n} XP",
+    "levelBar": "{level}: {xp} of {needed} XP",
+    "levelXp": "{xp} / {needed} XP",
+    "levelNames": {
+      "beginner": "Beginner",
+      "intermediate": "Intermediate",
+      "advanced": "Advanced"
+    },
     "continue": "Continue",
     "planetTitle": "{name} planet",
     "mannersWords": ["Respect", "Kindness", "Honest"],

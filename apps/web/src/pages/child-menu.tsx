@@ -20,11 +20,6 @@ export const FOCUS_RING =
 /** How long the goodbye shows before the child's PIN screen opens. */
 const GOODBYE_MS = 2000;
 
-/** "Level 3": in Arabic the design writes the number as a word, which the dictionary has up to 10. */
-function levelText(level: number, words: Record<string, string>, other: string): string {
-  return words[String(level)] ?? other.replace("{n}", String(level));
-}
-
 /** The text with the child's name in its `{name}` slot; bdi keeps the name's own direction. */
 function withName(text: string, name: string): ReactNode {
   const [before, after] = text.split("{name}");
@@ -159,7 +154,7 @@ export function ChildMenu({ child, summary }: { child: ActiveChild; summary: Chi
             </bdi>
             {rewards && (
               <span className="text-[13px] leading-[18px] font-bold text-[#a99bdb] tablet:text-sm tablet:leading-5">
-                {levelText(rewards.level, t.levels, t.level)}
+                {dict.spaceHome.levelNames[rewards.level]}
               </span>
             )}
           </span>

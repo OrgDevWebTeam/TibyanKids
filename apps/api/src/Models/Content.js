@@ -8,6 +8,7 @@ import {
   REVIEW_NOTE_MAX_LENGTH,
 } from "../content/reviewRules.js";
 import { CHALLENGE_TYPE, EDITOR_LIMITS } from "../content/editorLimits.js";
+import { LEVELS, levelName } from "../content/contentLevels.js";
 
 // Why a reviewer sent the content back. Only the content team may see it.
 const rejectionSchema = new mongoose.Schema(
@@ -74,7 +75,8 @@ const contentSchema = new mongoose.Schema(
       required: true,
     },
 
-    level: { type: Number, min: 1, max: 5, required: true },
+    // beginner, intermediate or advanced; an older number becomes its name (contentLevels.js)
+    level: { type: String, enum: LEVELS, required: true, set: levelName },
 
     estimatedMinutes: { type: Number, min: 1, required: true },
 

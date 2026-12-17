@@ -29,7 +29,7 @@ async function mockFamily(page: Page, ageBand: string, more: Record<string, obje
     [`/api/v1/children/${LAYLA}/rewards`]: {
       rewards: {
         xp: { total: 1240, today: 0, dailyLimit: 150 },
-        level: { number: 3 },
+        level: { name: "intermediate", xp: 15, xpNeeded: 60 },
         streak: { current: 5, best: 5 },
         badges: [],
       },
@@ -126,13 +126,19 @@ test.describe("Space home, ages 9–11", () => {
   test("shows the level, XP and streak, and switches the language", async ({ page }) => {
     await mockFamily(page, "9-11");
     await openSpaceHome(page, "en", "Start session");
-    await expect(page.getByRole("button", { name: "Layla’s menu" })).toContainText("Level 3");
-    await expect(page.getByText("1,240 XP")).toBeVisible();
+    await expect(page.getByRole("button", { name: "Layla’s menu" })).toContainText("Intermediate");
+    // Figma "Progress/XP bar": the level's XP of its tasks (docs/contracts/child-level.md)
+    await expect(page.getByText("15 / 60 XP")).toBeVisible();
+    const bar = page.getByRole("progressbar", { name: "Intermediate: 15 of 60 XP" });
+    await expect(bar).toHaveAttribute("aria-valuenow", "15");
     await expect(page.getByText("5 days")).toBeVisible();
 
     await page.getByRole("link", { name: "العربية", exact: true }).click();
     await expect(page).toHaveURL(/\/ar\/today$/);
-    await expect(page.getByText("المستوى الثالث")).toBeVisible();
+    await expect(page.getByText("15 / 60 نقطة خبرة")).toBeVisible();
+    await expect(
+      page.getByRole("progressbar", { name: "متوسط: 15 من 60 نقطة خبرة" }),
+    ).toBeVisible();
     await expect(page.getByText("5 أيام")).toBeVisible();
   });
 

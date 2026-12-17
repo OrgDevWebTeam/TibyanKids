@@ -16,6 +16,7 @@ import { invalidInput } from "../middlewares/validate.js";
 import AppError from "../utils/AppError.js";
 import { recordAudit } from "../utils/audit.js";
 import { findChildInFamily } from "../utils/findChildInFamily.js";
+import { LEVEL_DOMAINS, childLevel } from "../learner/childLevel.js";
 import {
   contentChildQuery,
   contentHistoryQuery,
@@ -133,6 +134,10 @@ export async function listContent(req, res) {
       return res.json({ status: "success", total: 0, page, pages: 0, items: [] });
     }
     filter.ageBand = child.ageBand;
+    // The planets' lessons and stories: only the child's level (src/learner/childLevel.js)
+    if (filter.type === "story" || LEVEL_DOMAINS.includes(filter.domain)) {
+      filter.level = (await childLevel(child)).name;
+    }
   }
 
   const { items, total } = await readContent(req.user, ["list", filter, page, limit], async () => {

@@ -7,80 +7,22 @@ import { activeChild } from "../utils/findMyChild.js";
 import AppError from "../utils/AppError.js";
 import { inTransaction } from "../utils/inTransaction.js";
 import { rewardJustNow } from "../rewards/rewardService.js";
-import { characterMaterial, faithMaterial } from "../validations/contentMaterialValidation.js";
+import { childLevel } from "../learner/childLevel.js";
+import { PLANETS, catalog, codeFor, mine, published, root } from "../planets/planetCatalog.js";
 
-// The Faith and Character planets play the same kind of lesson: questions with choices and one
-// answer each. Faith lessons also need a reviewer's approval (the Quran and Islamic content rule).
-const PLANETS = {
-  faith: {
-    filter: {
-      type: "lesson",
-      domain: "faith",
-      reviewedBy: { $ne: null },
-      approvedAt: { $ne: null },
-      "material.format": "faith",
-    },
-    material: faithMaterial,
-    pinned: "faithLessonId",
-    reward: "faith_question",
-  },
-  character: {
-    filter: { type: "lesson", domain: "character", "material.format": "character" },
-    material: characterMaterial,
-    pinned: "characterLessonId",
-    reward: "character_question",
-  },
-};
+// The planets open only the lessons and stories of the child's level (src/learner/childLevel.js).
 
-const mine = (child) => ({ childId: child._id, familyId: child.familyId });
-const root = (item) => String(item.rootId ?? item._id);
-const published = (child) => ({ status: "published", ageBand: child.ageBand });
-// Keep the code unique across lessons, even when authors reuse local question codes.
-const codeFor = (lesson, q) => lesson._id + "_" + q.code;
-
-// The Story planet opens only these. Counting the others would keep its ring from closing.
-const opensOnStoryPlanet = (item) =>
-  item.domain === "future_skills" && item.material?.format === "video";
-
-// Count a published lineage once, including completion of an older edition.
-async function catalog(child, only) {
-  const [items, ids] = await Promise.all([
-    Content.find({
-      ...published(child),
-      $or: only
-        ? [PLANETS[only].filter]
-        : [PLANETS.faith.filter, PLANETS.character.filter, { type: "story" }],
-    })
-      .select("rootId type domain material competencies")
-      .sort({ level: 1, createdAt: 1, _id: 1 })
-      .lean(),
-    Progress.distinct("contentId", { ...mine(child), status: "completed" }),
-  ]);
-  const finished = new Set(
-    (
-      await Content.find({ _id: { $in: ids } })
-        .select("rootId")
-        .lean()
-    ).map(root),
-  );
-  const planets = { character: new Map(), story: new Map(), faith: new Map() };
-  for (const item of items) {
-    if (item.type === "story" && !opensOnStoryPlanet(item)) continue;
-    const name = item.type === "story" ? "story" : item.domain;
-    if (PLANETS[name] && !PLANETS[name].material.safeParse(item.material).success) continue;
-    planets[name].set(root(item), item);
-  }
-  return { planets, finished };
-}
-
+/** Each planet's lessons at the child's level, and the level with its XP bar. */
 export async function getPlanets(req, res) {
-  const { planets, finished } = await catalog(await activeChild(req));
+  const child = await activeChild(req);
+  const level = await childLevel(child);
+  const { planets, finished } = await catalog(child, { level: level.name });
   const progress = {};
   for (const [name, lessons] of Object.entries(planets)) {
     const completed = [...lessons.keys()].filter((id) => finished.has(id)).length;
     progress[name] = { completed, total: lessons.size };
   }
-  res.json({ progress });
+  res.json({ progress, level });
 }
 
 /** The value the lesson teaches ("Kindness"), from its first competency. */
@@ -95,7 +37,8 @@ const getLesson = (planet) =>
   async function (req, res) {
     const { pinned } = PLANETS[planet];
     const child = await activeChild(req);
-    const { planets, finished } = await catalog(child, planet);
+    const { name } = await childLevel(child);
+    const { planets, finished } = await catalog(child, { only: planet, level: name });
     const available = [...planets[planet].values()].filter((item) => !finished.has(root(item)));
     if (!available.length) return res.json({ lesson: null });
     // A new publication cannot move a child away from a lesson already opened.

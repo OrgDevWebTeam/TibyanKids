@@ -30,7 +30,7 @@ async function mockFamily(page: Page, { done, streak = 0, gender = "female" }: D
     [`/api/v1/children/${LAYLA}/rewards`]: {
       rewards: {
         xp: { total: 1290, today: 50, dailyLimit: 100 },
-        level: { number: 12, xp: 90, xpNeeded: 100 },
+        level: { name: "advanced", xp: 90, xpNeeded: 100 },
         streak: { current: streak, longest: streak, activeToday: streak > 0 },
         week: Array.from({ length: 7 }, (_, index) => ({
           date: `2026-12-${12 + index}`,

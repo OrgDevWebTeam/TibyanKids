@@ -7,7 +7,7 @@ const task = (id, extra = {}) => ({
   id,
   ageBand: "9-11",
   domain: "character",
-  level: 1,
+  level: "beginner",
   estimatedMinutes: 10,
   competencyCodes: ["CHAR-HONESTY"],
   ...extra,
@@ -69,28 +69,34 @@ describe("selectTask", () => {
     });
 
     it("works at the child's level or one above in a domain with a level", () => {
-      const tasks = [1, 2, 3, 4, 5].map((level) => task(`q${level}`, { domain: "quran", level }));
+      const tasks = ["beginner", "intermediate", "advanced"].map((level) =>
+        task(`q-${level}`, { domain: "quran", level }),
+      );
       const allowed = (level) =>
         tasks
           .filter((m) => pick({ tasks: [m], levels: { quran: level } }).contentId)
           .map((m) => m.level);
-      assert.deepEqual(allowed(0), [1]);
-      assert.deepEqual(allowed(2), [2, 3]);
-      assert.deepEqual(allowed(5), [5]);
+      // The child's 0-5 level read by name (src/content/contentLevels.js)
+      assert.deepEqual(allowed(0), ["beginner", "intermediate"]);
+      assert.deepEqual(allowed(2), ["intermediate", "advanced"]);
+      assert.deepEqual(allowed(5), ["advanced"]);
     });
 
     it("uses the arabic level for arabic tasks", () => {
       const tasks = [
-        task("a1", { domain: "arabic", level: 1 }),
-        task("a4", { domain: "arabic", level: 4 }),
+        task("a1", { domain: "arabic", level: "beginner" }),
+        task("a4", { domain: "arabic", level: "advanced" }),
       ];
       assert.equal(pick({ tasks, levels: { arabic: 3 } }).contentId, "a4");
     });
 
     it("allows any level where the child has none, lower first", () => {
-      const tasks = [task("c3", { level: 3 }), task("c1", { level: 1 })];
+      const tasks = [task("c3", { level: "intermediate" }), task("c1", { level: "beginner" })];
       assert.equal(pick({ tasks, levels: { quran: 5 } }).contentId, "c1");
-      assert.equal(pick({ tasks: [task("q4", { domain: "quran", level: 4 })] }).contentId, "q4");
+      assert.equal(
+        pick({ tasks: [task("q4", { domain: "quran", level: "advanced" })] }).contentId,
+        "q4",
+      );
     });
   });
 
@@ -143,10 +149,10 @@ describe("selectTask", () => {
 
     it("breaks ties by level, then length, then content id", () => {
       const tied = [
-        task("b", { level: 2 }),
-        task("c", { level: 1, estimatedMinutes: 8 }),
-        task("a", { level: 1, estimatedMinutes: 8 }),
-        task("d", { level: 1, estimatedMinutes: 5 }),
+        task("b", { level: "intermediate" }),
+        task("c", { level: "beginner", estimatedMinutes: 8 }),
+        task("a", { level: "beginner", estimatedMinutes: 8 }),
+        task("d", { level: "beginner", estimatedMinutes: 5 }),
       ];
       assert.equal(pick({ tasks: tied }).contentId, "d");
       assert.equal(pick({ tasks: tied.filter((m) => m.id !== "d") }).contentId, "a");

@@ -37,7 +37,7 @@ const fields = {
   title: "Lesson",
   domain: "faith",
   type: "lesson",
-  level: 2,
+  level: "beginner", // the level of a child without a placement test (src/learner/childLevel.js)
   estimatedMinutes: 5,
   ageBand: "9-11",
   material,
@@ -92,6 +92,7 @@ describe("Child Dashboard", () => {
       status: "published",
       type: "story",
       domain: "character",
+      level: "beginner",
       ...fields,
     });
     return String(_id);
@@ -323,7 +324,12 @@ describe("Child Dashboard", () => {
       assert.equal(read.status, 200);
       assert.equal(JSON.stringify(read.json).includes('"answer":'), false);
     }
-    const next = await insert({ ...fields, level: 1, reviewedBy: oid(), approvedAt: new Date() });
+    const next = await insert({
+      ...fields,
+      level: "beginner",
+      reviewedBy: oid(),
+      approvedAt: new Date(),
+    });
     assert.equal((await lesson()).json.lesson.id, id);
     const [one, two] = first.questions;
     const answer = (q, choice = "a", clientAttemptId = randomUUID()) =>
