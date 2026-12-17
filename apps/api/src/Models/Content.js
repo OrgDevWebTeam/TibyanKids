@@ -108,6 +108,9 @@ const contentSchema = new mongoose.Schema(
       maxlength: EDITOR_LIMITS.taskTextLength,
       default: null,
     },
+    publishDate: String,
+    publishedAt: Date,
+    publishedBy: { type: mongoose.Schema.Types.ObjectId, ref: "User" },
     taskDate: { type: String, match: /^\d{4}-\d{2}-\d{2}$/, default: null },
 
     status: {

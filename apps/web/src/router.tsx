@@ -299,6 +299,19 @@ export const routes: RouteObject[] = [
                 ],
               },
 
+              {
+                path: "review",
+                handle: { bare: true },
+                lazy: () => import("@/pages/review/review-layout"),
+                children: [
+                  { index: true, lazy: () => import("@/pages/review/dashboard") },
+                  ...["taxonomy", "publish", "statistics"].map((path) => ({
+                    path,
+                    lazy: () => import("@/pages/review/operations"),
+                  })),
+                  { path: "notifications", lazy: () => import("@/pages/review/notifications") },
+                ],
+              },
               // FE-14: the platform admin's console (Figma "Platform Admin"). Private like the
               // teacher's pages: its frame's loader checks the session and the role.
               {

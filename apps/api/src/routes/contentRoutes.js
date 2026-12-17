@@ -2,6 +2,8 @@ import { getAdminWeeklyValue, setAdminWeeklyValue } from "../controllers/weeklyV
 
 import { weeklyValueSchema } from "../validations/weeklyValueValidation.js";
 
+import { publicationQueue, schedule, missions, taxonomy } from "../controllers/reviewOperations.js";
+import { reviewDashboard } from "../controllers/reviewDashboardController.js";
 import { Router } from "express";
 import authenticate from "../middlewares/authenticate.js";
 import authorize from "../middlewares/authorize.js";
@@ -72,6 +74,12 @@ router.post(
   reportContent,
 );
 // Who can be chosen as the reviewer. Before "/:id" as well.
+const reviewer = authorize("reviewer");
+router.get("/publication-queue", reviewer, publicationQueue);
+router.get("/mission-statistics", reviewer, missions);
+router.get("/taxonomy", staffAndReviewers, taxonomy);
+router.patch("/:id/publication-date", reviewer, schedule);
+router.get("/review-dashboard", authorize("reviewer"), reviewDashboard);
 router.get("/reviewers", staffAndReviewers, listReviewers);
 router.get("/weekly-value", staff, getAdminWeeklyValue);
 
@@ -88,7 +96,7 @@ router.patch("/:id/submit-review", staff, submitForReview);
 router.patch("/:id/reviewer", staff, validate(assignReviewerSchema), assignReviewer);
 router.patch("/:id/approve", reviewers, approveContent);
 router.patch("/:id/reject", reviewers, validate(rejectContentSchema), rejectContent);
-router.patch("/:id/publish", staff, publishContent);
+router.patch("/:id/publish", staffAndReviewers, publishContent);
 router.post("/:id/new-version", staff, createContentVersion);
 router.delete("/:id", staff, archiveContent);
 router.put("/:id/media", staff, uploadLimiter, contentMediaUpload, uploadContentMedia);
