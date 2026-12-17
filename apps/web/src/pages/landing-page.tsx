@@ -56,17 +56,21 @@ import { type Theme, useTheme } from "@/lib/theme";
 
 type Text = Dictionary["landing"];
 
-/** The ages the platform serves, and each band's range. */
-const AGES = { min: 6, max: 14 };
+/** The ages the platform serves, and each band's range; the last is open: 12 and over (Osama, 17/12). */
+const AGES = { min: 6, max: null };
 const BANDS = [
   { id: "explorer", min: 6, max: 8 },
   { id: "navigator", min: 9, max: 11 },
-  { id: "captain", min: 12, max: 14 },
+  { id: "captain", min: 12, max: null },
 ] as const;
 
-/** An age range as the design writes it: "6–8", and in Arabic "من 6 إلى 8 سنوات". */
-function ageRange(locale: Locale, t: Text, min: number, max: number): string {
-  const form = new Intl.PluralRules(locale).select(max) === "few" ? "few" : "other";
+/**
+ * An age range as the design writes it: "6–8", and in Arabic "من 6 إلى 8 سنوات". Without an end it
+ * is open: "12+", and in Arabic "من 12 سنة فما فوق".
+ */
+function ageRange(locale: Locale, t: Text, min: number, max: number | null): string {
+  const form = new Intl.PluralRules(locale).select(max ?? min) === "few" ? "few" : "other";
+  if (max === null) return formatTemplate(locale, t.rangeOpen[form], { min });
   return formatTemplate(locale, t.rangeFormat[form], { min, max });
 }
 type BandId = (typeof BANDS)[number]["id"];

@@ -113,6 +113,19 @@ describe("content that suits a child's age (API-006)", () => {
       assert.deepEqual(titles(res), ["young activity"]);
     });
 
+    it("puts a child of 17 in the last band, 12 and over, and refuses 19 (Osama, 17/12)", async () => {
+      const born = (age) => `${new Date().getFullYear() - age}-01-01`;
+      const older = await createChild(parent.token, { name: "Older", dateOfBirth: born(17) });
+      assert.equal((await Child.findById(older._id)).ageBand, "12-14");
+      const refused = await api("/children", {
+        method: "POST",
+        token: parent.token,
+        body: { name: "Grown", dateOfBirth: born(19) },
+      });
+      assert.equal(refused.status, 400, JSON.stringify(refused.json));
+      await Child.deleteOne({ _id: older._id });
+    });
+
     it("it still combines with the other filters and with paging", async () => {
       const stories = await list(parent.token, `?childId=${child._id}&type=story`);
       assert.deepEqual(titles(stories), ["mid story"]);

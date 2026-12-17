@@ -180,7 +180,7 @@ export function Queue() {
               {[
                 t[item.type],
                 t[item.domain],
-                item.ageBand,
+                t[item.ageBand as keyof typeof t] ?? item.ageBand,
                 t.level + " " + (t[item.level as keyof typeof t] ?? item.level),
                 ...item.codes,
               ].join(" · ")}

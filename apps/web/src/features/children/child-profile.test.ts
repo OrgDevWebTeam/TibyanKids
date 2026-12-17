@@ -79,14 +79,15 @@ describe("validateChildForm", () => {
     );
   });
 
-  it("needs a child aged 6 to 14", () => {
+  it("needs a child aged 6 to 18: the last band is 12 and over (Osama, 17/12)", () => {
     expect(validateChildForm({ ...valid, dateOfBirth: "2020-11-15" }, TODAY).dateOfBirth).toBe(
       "ageRange",
     );
-    expect(validateChildForm({ ...valid, dateOfBirth: "2011-11-14" }, TODAY).dateOfBirth).toBe(
+    expect(validateChildForm({ ...valid, dateOfBirth: "2007-11-14" }, TODAY).dateOfBirth).toBe(
       "ageRange",
     );
-    expect(validateChildForm({ ...valid, dateOfBirth: "2011-11-15" }, TODAY)).toEqual({});
+    expect(validateChildForm({ ...valid, dateOfBirth: "2011-11-14" }, TODAY)).toEqual({});
+    expect(validateChildForm({ ...valid, dateOfBirth: "2007-11-15" }, TODAY)).toEqual({});
   });
 });
 

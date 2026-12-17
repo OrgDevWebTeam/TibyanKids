@@ -91,7 +91,12 @@ export function Taxonomy() {
             {t[entry.domain]}
           </p>
           <p>
-            {t.bands} <bdi>{(entry.ageBands ?? data?.ageBands)?.join(", ")}</bdi>{" "}
+            {t.bands}{" "}
+            <bdi>
+              {(entry.ageBands ?? data?.ageBands)
+                ?.map((b) => t[b as keyof typeof t] ?? b)
+                .join(", ")}
+            </bdi>{" "}
             <span
               aria-hidden
               className="mx-1 inline-block size-1 rounded-full bg-ink-muted align-middle"
@@ -115,7 +120,7 @@ export function Taxonomy() {
                     aria-hidden
                     className="mx-1 inline-block size-1 rounded-full bg-ink-muted align-middle"
                   />{" "}
-                  <bdi>{m.ageBand}</bdi>{" "}
+                  <bdi>{t[m.ageBand as keyof typeof t] ?? m.ageBand}</bdi>{" "}
                   <span
                     aria-hidden
                     className="mx-1 inline-block size-1 rounded-full bg-ink-muted align-middle"
@@ -264,7 +269,7 @@ function Editor({
                     setBands(e.target.checked ? [...bands, b] : bands.filter((x) => x !== b))
                   }
                 />{" "}
-                <bdi>{b}</bdi>
+                <bdi>{t[b as keyof typeof t] ?? b}</bdi>
               </label>
             ))}
           </fieldset>

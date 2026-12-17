@@ -106,6 +106,7 @@
     "beginner": "Beginner",
     "intermediate": "Intermediate",
     "advanced": "Advanced",
+    "12-14": "12+",
     "bands": "Allowed age bands",
     "levels": "Allowed levels",
     "active": "Active",
@@ -367,6 +368,10 @@
       "few": "{min}–{max}",
       "other": "{min}–{max}"
     },
+    "rangeOpen": {
+      "few": "{min}+",
+      "other": "{min}+"
+    },
     "rail": {
       "label": "Page sections",
       "hero": "Welcome"
@@ -456,7 +461,7 @@
     "errors": {
       "required": "Please fill in this field.",
       "tooLong": "Use 50 characters or fewer.",
-      "ageRange": "Tibyan Kids is for children aged 6 to 14."
+      "ageRange": "Tibyan Kids is for children aged 6 and over."
     },
     "saveFailed": "We could not save. What you typed is still here; please try again."
   },
@@ -1228,7 +1233,7 @@
       "ages": {
         "6-8": "Ages 6–8",
         "9-11": "Ages 9–11",
-        "12-14": "Ages 12–14"
+        "12-14": "Ages 12+"
       },
       "book": "Book your seat",
       "full": "Session is full",

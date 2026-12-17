@@ -7,6 +7,8 @@ import {
   CHILD_NICKNAME_MAX_LENGTH,
   GENDERS,
   LANGUAGES,
+  MAX_CHILD_AGE,
+  MIN_CHILD_AGE,
 } from "../constants/index.js";
 
 const getAgeBand = (dob) => {
@@ -15,9 +17,10 @@ const getAgeBand = (dob) => {
   const m = now.getUTCMonth() - dob.getUTCMonth();
   if (m < 0 || (m === 0 && now.getUTCDate() < dob.getUTCDate())) age -= 1;
 
-  if (age >= 6 && age <= 8) return "6-8";
+  if (age >= MIN_CHILD_AGE && age <= 8) return "6-8";
   if (age >= 9 && age <= 11) return "9-11";
-  if (age >= 12 && age <= 14) return "12-14";
+  // 12 and over: the band keeps its stored name (src/constants/index.js)
+  if (age >= 12 && age <= MAX_CHILD_AGE) return "12-14";
   return null;
 };
 
@@ -167,7 +170,10 @@ childSchema.virtual("ageBand").get(function () {
 childSchema.pre("validate", function () {
   if ((this.isNew || this.isModified("dateOfBirth")) && this.dateOfBirth) {
     if (!getAgeBand(this.dateOfBirth)) {
-      this.invalidate("dateOfBirth", "Child age must be between 6 and 14");
+      this.invalidate(
+        "dateOfBirth",
+        `Child age must be between ${MIN_CHILD_AGE} and ${MAX_CHILD_AGE}`,
+      );
     }
   }
 });

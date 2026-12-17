@@ -197,7 +197,7 @@ function Detail({ id }: { id: string }) {
       <p>
         {[
           t[c.type],
-          c.ageBand,
+          t[c.ageBand as keyof typeof t] ?? c.ageBand,
           t.level + " " + (t[c.level as keyof typeof t] ?? c.level),
           t.version + " " + c.version,
         ].join(" · ")}

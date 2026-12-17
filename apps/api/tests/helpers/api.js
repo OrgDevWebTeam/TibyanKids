@@ -111,7 +111,7 @@ export async function makeStaff(role) {
 
 /** Creates a child for the given parent and returns the child. */
 export async function createChild(token, overrides = {}) {
-  const year = new Date().getFullYear() - 9; // 9 years old, inside the allowed 6-14 range
+  const year = new Date().getFullYear() - 9; // 9 years old, inside the allowed ages (6 and over)
   const res = await api("/children", {
     method: "POST",
     token,
