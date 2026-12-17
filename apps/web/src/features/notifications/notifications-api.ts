@@ -101,17 +101,10 @@ export async function listNotifications(token: string, before?: string): Promise
   };
 }
 
-/**
- * Marks the newest notification on the screen and every older one as read (PATCH
- * /api/v1/notifications/read); one that comes meanwhile stays unread. Answers how many are left.
- */
-export function markAllRead(
-  token: string,
-  lastNotificationId: string,
-): Promise<ApiResult<{ unread: number }>> {
+export function markAllRead(token: string, lastNotificationId: string) {
   return apiRequest<{ unread: number }>("/api/v1/notifications/read", {
-    method: "PATCH",
     token,
+    method: "PATCH",
     body: { lastNotificationId },
   });
 }

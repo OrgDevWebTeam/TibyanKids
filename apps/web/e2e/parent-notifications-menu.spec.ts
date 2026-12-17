@@ -202,6 +202,11 @@ async function mockReadAll(page: Page) {
     sent.push(route.request().postDataJSON());
     return route.fulfill({ json: { status: "success", read: 2, unread: 0 } });
   });
+  await page.route("**/api/v1/notifications", (route) => {
+    if (sent.length === 0) return route.fulfill({ json: INBOX });
+    const notifications = INBOX.notifications.map((item) => ({ ...item, read: true }));
+    return route.fulfill({ json: { ...INBOX, unread: 0, notifications } });
+  });
   return sent;
 }
 

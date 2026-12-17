@@ -142,6 +142,7 @@ export function Component() {
             emptyBody={dict.notifications.teacherEmpty}
             onOpenItem={openNotice}
             buttonClassName={BELL_LOOK}
+            bulkRead
           />
         }
       />
