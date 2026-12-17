@@ -21,12 +21,15 @@ const CLIPS = import.meta.glob<string>("../../assets/quran-voice/*.mp3", {
   import: "default",
 });
 
+/** The Arabic planet's words and sentences, said from one clip for everyone (word-W-BAYT). */
+const SHARED_CLIP = /^(word-W|sentence-S)-[A-Z]+$/;
+
 /**
- * A line's clip: the version's, or the one clip of an Arabic word or sentence (word-<code>,
- * sentence-<code>) for everyone.
+ * A line's clip: the version's (also the Quran planet's "word-2", the second word to practise), or
+ * the one clip of an Arabic word or sentence for everyone.
  */
 export const clipName = (version: VoiceVersion, key: string) =>
-  key.startsWith("word-") || key.startsWith("sentence-") ? key : `${version}-${key}`;
+  SHARED_CLIP.test(key) ? key : `${version}-${key}`;
 
 /** Which version the child hears: English, or Arabic for a boy or a girl (a boy's without one). */
 export function voiceVersion(locale: Locale, gender: "male" | "female" | undefined): VoiceVersion {

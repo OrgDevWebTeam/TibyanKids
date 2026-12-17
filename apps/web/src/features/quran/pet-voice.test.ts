@@ -113,6 +113,11 @@ describe("clipName", () => {
     expect(clipName("en", "word-W-BAYT")).toBe("word-W-BAYT");
     expect(clipName("ar-m", "sentence-S-BAYT")).toBe("sentence-S-BAYT");
   });
+
+  it("keeps each version's clip for the Quran planet's word to practise", () => {
+    expect(clipName("en", "word-2")).toBe("en-word-2");
+    expect(clipName("ar-f", "word-10")).toBe("ar-f-word-10");
+  });
 });
 
 describe("voiceVersion", () => {
