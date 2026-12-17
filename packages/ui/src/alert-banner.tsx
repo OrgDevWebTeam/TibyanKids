@@ -8,25 +8,26 @@ export type BannerTone = "info" | "success" | "warning" | "danger";
 // deep text shade, and an icon with its own shape per tone, so the type never depends on colour.
 const TONES: Record<BannerTone, { box: string; badge: string; title: string; icon: ReactNode }> = {
   info: {
-    box: "border-info-fill",
+    box: "border-info-fill bg-surface",
     badge: "bg-info-fill",
     title: "text-info",
     icon: <InfoIcon className="size-5" />,
   },
   success: {
-    box: "border-success-fill",
+    // As in Figma (Alert 1849:208500): a tinted box with a darker green edge
+    box: "border-success-line bg-success-tint",
     badge: "bg-success-fill",
     title: "text-success",
     icon: <CircleCheckIcon className="size-5" />,
   },
   warning: {
-    box: "border-warning-fill",
+    box: "border-warning-fill bg-surface",
     badge: "bg-warning-fill",
     title: "text-warning",
     icon: <TriangleAlertIcon className="size-5" />,
   },
   danger: {
-    box: "border-danger-fill",
+    box: "border-danger-fill bg-surface",
     badge: "bg-danger-fill",
     title: "text-danger",
     icon: <CircleXIcon className="size-5" />,
@@ -54,7 +55,7 @@ export function AlertBanner({ tone = "info", title, children, action }: AlertBan
     <div
       role={urgent ? "alert" : "status"}
       className={cx(
-        "flex items-start gap-3 rounded-control border border-s-4 bg-surface p-4 text-ink",
+        "flex items-start gap-3 rounded-control border border-s-4 p-4 text-ink",
         "shadow-[0_1px_3px_color-mix(in_srgb,var(--tibyan-shadow)_10%,transparent)]",
         style.box,
       )}
