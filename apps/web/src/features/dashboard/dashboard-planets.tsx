@@ -42,6 +42,8 @@ export type PlanetPage =
   | "report"
   | "sessions"
   | "quran"
+  /** The teacher's settings (Teacher dashboard, 10 · Settings). */
+  | "teacherSettings"
   | "weekly"
   | "weeklyPending"
   /** The teacher's home (Teacher dashboard, 13 · Dashboard). */
@@ -187,6 +189,39 @@ const PLANETS: Record<PlanetPage, Planet[]> = {
       size: 200,
       className: "-start-15 -bottom-13.5 size-50 lg:hidden",
       turn: "[--spin:100s] [--turn:reverse]",
+    },
+  ],
+  // Teacher dashboard, 10 · Settings, at 35%, from the page's top (below the top bar). Desktop: pink
+  // half behind the Language card's far corner, and green and the yellow saturn at the bottom,
+  // mostly below the frame. Phone: the moon beside the Language and Theme cards, past the far edge.
+  teacherSettings: [
+    {
+      src: pinkUrl,
+      size: 112,
+      className: "end-3.5 top-[214px] hidden size-28 lg:block",
+      turn: "[--spin:100s]",
+      opacity: "opacity-35",
+    },
+    {
+      src: greenUrl,
+      size: 76,
+      className: "end-1 top-[912px] hidden size-19 lg:block",
+      turn: "[--spin:110s]",
+      opacity: "opacity-35",
+    },
+    {
+      src: saturnUrl,
+      size: 64,
+      className: "end-[280px] top-[937px] hidden size-16 lg:block",
+      turn: "[--spin:130s] [--turn:reverse]",
+      opacity: "opacity-35",
+    },
+    {
+      src: moonUrl,
+      size: 100,
+      className: "-end-19.5 top-[177px] size-25 lg:hidden",
+      turn: "[--spin:120s] [--turn:reverse]",
+      opacity: "opacity-35",
     },
   ],
   // Section 2, Family Tasks: saturn on desktop (green lies outside), blue on phones (pink lies
