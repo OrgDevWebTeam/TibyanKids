@@ -5,6 +5,7 @@ import config from "../config/env.js";
 import QuranSession from "../Models/QuranSession.js";
 import TeacherNote from "../Models/TeacherNote.js";
 import { tellRecitationsToReview } from "../teaching/teacherNotices.js";
+import { dropUnreviewedRecordings } from "../utils/recordingRemoval.js";
 import { notesFor } from "./noteRules.js";
 
 const EVERY_MS = 5 * 60 * 1000;
@@ -32,6 +33,8 @@ async function noteSession(session, percent) {
   // Before the session is marked, so a run that stops here tells them the next time. A session that
   // only ran out of time has no recitation to review.
   if (notes.some((note) => note.attemptId)) await tellRecitationsToReview(session);
+  // Only the recordings a teacher reviews are kept. It never throws.
+  await dropUnreviewedRecordings(session);
   await QuranSession.updateOne({ _id: session._id }, { $set: { notesMadeAt: new Date() } });
   return made;
 }

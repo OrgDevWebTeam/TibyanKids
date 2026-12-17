@@ -1,8 +1,10 @@
 // Deletes recordings (the file and its record) and the voices of messages (the file only, SEC-006)
 import AudioRecording from "../Models/AudioRecording.js";
 import Child from "../Models/Child.js";
+import TeacherNote from "../Models/TeacherNote.js";
 import TeacherMessage from "../Models/TeacherMessage.js";
 import config from "../config/env.js";
+import { WAITING_SOURCES } from "../notes/noteRules.js";
 import { audioStorage } from "./childRecordings.js";
 
 const HOUR_MS = 60 * 60 * 1000;
@@ -67,6 +69,43 @@ export async function discardChildRecordings(childId) {
   );
 }
 
+// The attempts, out of these, that a teacher reviews: only their recordings may stay
+async function reviewedAttempts(attemptIds) {
+  const ids = await TeacherNote.distinct("attemptId", {
+    attemptId: { $in: attemptIds },
+    source: { $in: WAITING_SOURCES },
+  });
+  return new Set(ids.map(String));
+}
+
+/**
+ * After a session's notes are made: deletes the recordings of its tries that did not become a
+ * review (only those are kept, Mohammad and Qussai, 2026-12-17). It never throws.
+ */
+export async function dropUnreviewedRecordings(session) {
+  await safely(`remove the unreviewed recordings of session ${session._id}`, async () => {
+    const attemptIds = session.tries.map((t) => t.attemptId).filter(Boolean);
+    const reviewed = await reviewedAttempts(attemptIds);
+    await removeWhere({ attemptId: { $in: attemptIds.filter((id) => !reviewed.has(String(id))) } });
+  });
+}
+
+// A day is far more than a session lasts (10 minutes) and the notes job takes (every 5)
+const UNREVIEWED_AFTER_MS = DAY_MS;
+
+// Recordings that never became a review: a try outside a session, or a session whose clean-up
+// failed
+async function removeUnreviewed() {
+  const old = await AudioRecording.find({
+    createdAt: { $lte: new Date(Date.now() - UNREVIEWED_AFTER_MS) },
+  })
+    .select("attemptId")
+    .lean();
+  const reviewed = await reviewedAttempts(old.map((r) => r.attemptId));
+  const unreviewed = old.filter((r) => !reviewed.has(String(r.attemptId))).map((r) => r._id);
+  if (unreviewed.length > 0) await removeWhere({ _id: { $in: unreviewed } });
+}
+
 // Recordings past their delete date
 async function removeExpired() {
   await removeWhere({ expiresAt: { $lte: new Date() } });
@@ -107,6 +146,7 @@ async function removeLostFiles() {
 export async function cleanUpRecordings() {
   await safely("remove expired recordings", removeExpired);
   await safely("remove recordings of inactive children", removeOfInactiveChildren);
+  await safely("remove recordings that were not reviewed", removeUnreviewed);
   await safely("remove lost recording files", removeLostFiles);
 }
 

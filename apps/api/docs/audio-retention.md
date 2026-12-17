@@ -1,7 +1,7 @@
 # Audio Recordings: Purpose, Retention and Deletion (SEC-006)
 
-Date: 2026-12-07 (first written 2026-11-22)
-Status: **decided by the PM (Mohammad) on 2026-12-14: children's recordings are not saved.** `AUDIO_RETENTION_DAYS` stays at `0` everywhere. The code can store recordings, but that part stays off. How the storage works, its threat review and its backups are in `audio-storage.md`.
+Date: 2026-12-17 (first written 2026-11-22)
+Status: **decided by Mohammad and Qussai on 2026-12-17: only the recordings a teacher reviews are kept, for 30 days.** This replaces the decision of 2026-12-14 (nothing saved). The code still defaults to `0` (nothing kept): the host turns it on with `AUDIO_RETENTION_DAYS=30` and `TEACHER_RECORDING_ACCESS=on`. How the storage works, its threat review and its backups are in `audio-storage.md`.
 
 SEC-006: "Audio recitations shall have an explicit purpose, a retention class and a deletion pathway."
 
@@ -9,18 +9,19 @@ SEC-006: "Audio recitations shall have an explicit purpose, a retention class an
 
 A child's recording of one ayah is analysed to give the child preliminary feedback on their recitation (FR-QUR-003 and FR-QUR-004).
 
-When storing is turned on, the recording is also kept so that the child's parent can listen to it again, and later a teacher can review it (FR-QUR-005, FR-QUR-006). It is used for nothing else: not to train a model, not to profile the child, and not for advertising (SEC-009).
+When storing is turned on, a recording is kept only so that the child's teacher can review it (FR-QUR-006): one the AI was not sure about (`uncertain_ayah`), or the last wrong try after the retry limit (`retry_limit`). A correct try is never kept, and the other tries are deleted when the session's notes are made. It is used for nothing else: not to train a model, not to profile the child, and not for advertising (SEC-009).
 
 ## What happens to a recording
 
-| Step                                         | Where                             | What happens                                                                                                                                             |
-| -------------------------------------------- | --------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| 1. The parent's app uploads it               | API (`audioUpload.js`)            | Allowed only for an active child with active consent. At most 5 MB, one file. Held in memory, never written to disk as it is.                            |
-| 2. The API sends it to the AI service        | API to AI service (`aiClient.js`) | Sent with an attempt id, the surah, the ayah and the level. No name, date of birth, child id or family id.                                               |
-| 3. The AI service decodes it                 | AI service (`app/audio.py`)       | Written to a temporary folder so that `ffmpeg` can read it. The folder is removed as soon as decoding ends.                                              |
-| 4. The AI service analyses it                | AI service (`app/pipeline.py`)    | Held in memory. The log entry has the attempt id, surah, ayah, level and timings only. It never has audio or a child id.                                 |
-| 5. The API saves the result                  | API (`QuranAttempt`)              | Only the result: findings, model name and version, decision, quality and timing. `QuranAttempt` has no audio field.                                      |
-| 6. Only when storing is on: the API keeps it | API (`childRecordings.js`)        | Encrypted (AES-256-GCM) and stored in a private bucket or folder under a random name. `AudioRecording` keeps the owner, the attempt and the delete date. |
+| Step                                         | Where                             | What happens                                                                                                                                                                              |
+| -------------------------------------------- | --------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 1. The parent's app uploads it               | API (`audioUpload.js`)            | Allowed only for an active child with active consent. At most 5 MB, one file. Held in memory, never written to disk as it is.                                                             |
+| 2. The API sends it to the AI service        | API to AI service (`aiClient.js`) | Sent with an attempt id, the surah, the ayah and the level. No name, date of birth, child id or family id.                                                                                |
+| 3. The AI service decodes it                 | AI service (`app/audio.py`)       | Written to a temporary folder so that `ffmpeg` can read it. The folder is removed as soon as decoding ends.                                                                               |
+| 4. The AI service analyses it                | AI service (`app/pipeline.py`)    | Held in memory. The log entry has the attempt id, surah, ayah, level and timings only. It never has audio or a child id.                                                                  |
+| 5. The API saves the result                  | API (`QuranAttempt`)              | Only the result: findings, model name and version, decision, quality and timing. `QuranAttempt` has no audio field.                                                                       |
+| 6. Only when storing is on: the API keeps it | API (`childRecordings.js`)        | Only an `uncertain` or `error` try. Encrypted (AES-256-GCM), stored under a random name in a private bucket or folder. `AudioRecording` keeps the owner, the attempt and the delete date. |
+| 7. The session ends                          | API (`sessionNotes.js`)           | Its notes are made, then every kept try that did not become an `uncertain_ayah` or `retry_limit` note is deleted (`dropUnreviewedRecordings`).                                            |
 
 ## Retention class
 
@@ -31,12 +32,14 @@ It depends on `AUDIO_RETENTION_DAYS`:
 | `0` (the default) | **Not retained**                         | Steps 1 to 5 only. The recording exists only for the length of the request.                                                    |
 | 1 to 365          | **Retained for a fixed time, encrypted** | Kept until `expiresAt`, set when it is saved and never extended. A later change of the setting applies to new recordings only. |
 
-The decision is `0` (OD-04, the PM, 2026-12-14): class **Not retained**, in every environment that holds real family data.
+The decision is `30` (OD-04, Mohammad and Qussai, 2026-12-17): class **Retained for a fixed time, encrypted**, for the recordings a teacher reviews only. Every other recording is **Not retained**.
 
 ## Deletion pathway
 
 | When                                       | What deletes it                                                                              |
 | ------------------------------------------ | -------------------------------------------------------------------------------------------- |
+| The try did not become a review            | When the session's notes are made (`sessionNotes.js`, every 5 minutes)                       |
+| A kept try is a day old with no review     | The hourly cleanup: a try outside a session, or a session whose clean-up failed              |
 | The delete date has passed                 | The cleanup, which runs when the API starts and then every hour (`recordingRemoval.js`)      |
 | Consent is withdrawn                       | The consent route, at once. Existing listening links stop working                            |
 | The child is archived                      | The archive route, at once                                                                   |
@@ -49,23 +52,23 @@ The file is deleted before its record, so a failure never leaves a file that not
 
 ## What must stay true
 
-1. With the days at `0`, the API keeps no recording: uploads stay in memory and `QuranAttempt` gets no audio field.
+1. Only a try a teacher reviews is kept; a correct try never is. With the days at `0`, the API keeps no recording: uploads stay in memory and `QuranAttempt` gets no audio field.
 2. A stored recording is always encrypted before it is written, under a name the API made, and its key is kept apart from the files and the database.
-3. The child's parent can listen, through a short-lived link, and every listening is audited. An assigned teacher can listen too only when `TEACHER_RECORDING_ACCESS=on` (off by default), from one of their session notes, audited with the reason `recitation recording, teacher review`. Neither applies while recordings are not saved.
+3. The child's parent can listen, through a short-lived link, and every listening is audited. An assigned teacher can listen too only when `TEACHER_RECORDING_ACCESS=on` (off by default), from one of their session notes, audited with the reason `recitation recording, teacher review`. The web app has no player for parents: only the teacher's review page plays a recording.
 4. The AI service removes its temporary file when decoding ends, including when decoding fails or times out.
 5. No log, error report or analytics event contains audio, a file name, or a child or family id next to an attempt.
 6. The AI service is reachable only from the API (finding S-13 in `security-review.md`).
 
 ## Decided
 
-1. How many days is a recording kept (OD-04)? **None: children's recordings are not saved** (Mohammad, 2026-12-14). So nobody can listen later, and storing needs no consent of its own.
+1. How many days is a recording kept (OD-04)? **30 days, and only the recordings a teacher reviews** (Mohammad and Qussai, 2026-12-17). It replaces "none" (Mohammad, 2026-12-14). Parents are told in the consent text and the privacy policy.
+2. How does a teacher decide an ayah the AI was not sure about? **By listening to the kept recording.** One the browser cannot play goes back to the family through Cannot assess ("The recording can't be played").
 
 ## Open decisions
 
-1. How does a teacher decide an ayah the AI was not sure about, with no recording to hear (FR-QUR-006)? Proposed: the child recites it again in the next lesson.
+1. Parents who agreed before 2026-12-17 agreed to text that did not say recordings are kept. Does the consent's `policyVersion` move to `v2`, and must they agree again before storing is turned on? There is no flow for asking again yet.
 2. May the voice of a parent or a teacher be kept (voice messages and comments)? It uses the same setting today, so it is off too.
-3. The consent text in the web app still says that recordings are collected, that a teacher may listen, and that live sessions are recorded. It must match the decision.
-4. Does the AI team confirm that the AI service keeps no copy of a recording (for example in a cache, a crash dump or a request log)?
+3. Does the AI team confirm that the AI service keeps no copy of a recording (for example in a cache, a crash dump or a request log)?
 
 ## BE-15 close-out (2026-12-07)
 

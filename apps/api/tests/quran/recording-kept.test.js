@@ -58,7 +58,8 @@ describe("keeping the recording of a recitation (SEC-003, SEC-006)", () => {
       result: {
         model: "test",
         modelVersion: "1",
-        decision: "accepted",
+        // Only a try a teacher may review is kept
+        decision: "uncertain",
         quality: "ok",
         findings: [],
         processingMs: 1,
@@ -76,9 +77,9 @@ describe("keeping the recording of a recitation (SEC-003, SEC-006)", () => {
       body: { childId: child.id, status, policyVersion: "v1" },
     });
 
-  const upload = () => {
+  const upload = (clientAttemptId = "rec-1") => {
     const form = new FormData();
-    const fields = { clientAttemptId: "rec-1", surah: "1", ayah: "1", level: "beginner" };
+    const fields = { clientAttemptId, surah: "1", ayah: "1", level: "beginner" };
     for (const [name, value] of Object.entries(fields)) form.set(name, value);
     form.set("audio", new Blob([audio], { type: "audio/webm;codecs=opus" }), "a.webm");
     return fetch(apiUrl(`/children/${child.id}/recitation-attempts`), {
@@ -125,6 +126,16 @@ describe("keeping the recording of a recitation (SEC-003, SEC-006)", () => {
 
     assert.equal((await keptFiles()).length, 1);
     assert.equal(await AudioRecording.countDocuments(), 1);
+  });
+
+  it("never keeps a correct try, and keeps a wrong one", async () => {
+    outcome.result.decision = "accepted";
+    assert.equal((await upload()).status, 201);
+    await nothingIsKept();
+
+    outcome.result.decision = "error";
+    assert.equal((await upload("rec-2")).status, 201);
+    assert.equal((await keptFiles()).length, 1);
   });
 
   it("keeps nothing when the child must record again", async () => {

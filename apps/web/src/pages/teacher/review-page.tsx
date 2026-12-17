@@ -48,8 +48,8 @@ import {
 
 // Recitation review (Figma "Teacher dashboard", 11 · Recitation review). The teacher reads what
 // the AI found in one recited ayah and decides (POST /teacher/notes/:id/decision), with a note
-// the child's parent reads. Children's recordings are never kept, so there is no player; the
-// voice message waits for a decision, so it is left out too.
+// the child's parent reads. The child's recording plays when the note has one (only recordings a
+// teacher reviews are kept, for 30 days); the voice message waits for a decision, so it is left out.
 
 type Data = { ayat: Ayah[] };
 
@@ -180,6 +180,8 @@ export function Component() {
   // Review sent (for the child named) or Report sent, at the top of the page.
   const [toast, setToast] = useState<{ sentFor: string } | "report">();
   const closeToast = useCallback(() => setToast(undefined), []);
+  // Cannot assess, open with this reason first (the player's "Request a new recording" too)
+  const [assessing, setAssessing] = useState<Reason | null>(null);
 
   const back = (
     <Link
@@ -265,7 +267,23 @@ export function Component() {
 
         <div className="grid items-start gap-6 xl:grid-cols-[minmax(0,1fr)_356px]">
           <div className="flex min-w-0 flex-col gap-6">
-            <ListenCard ayahLine={fill(t.ayah, { surah, ayah: String(item.ayah) })} text={text} />
+            <ListenCard
+              ayahLine={fill(t.ayah, { surah, ayah: String(item.ayah) })}
+              text={text}
+              recording={
+                item.hasRecording
+                  ? {
+                      noteId: item.id,
+                      childName: name,
+                      // "Request a new recording" is Cannot assess, with its reason chosen
+                      onAskAgain:
+                        open && item.decisions.includes("poor_audio")
+                          ? () => setAssessing("unplayable")
+                          : undefined,
+                    }
+                  : undefined
+              }
+            />
             {item.hasRecording && <AiCard note={item} text={text} />}
             {open && item.hasRecording && (
               <NoteCard
@@ -301,6 +319,8 @@ export function Component() {
             note={item}
             childName={name}
             comment={draft.text}
+            assessing={assessing}
+            onAssessing={setAssessing}
             onSent={() => {
               draft.clear();
               setToast({ sentFor: name });
@@ -325,18 +345,24 @@ export function Component() {
   );
 }
 
-const REASONS = ["noise", "quiet", "cut", "otherAyah"] as const;
+const REASONS = ["noise", "quiet", "cut", "otherAyah", "unplayable"] as const;
+type Reason = (typeof REASONS)[number];
 
 /** Reviewed, Needs practice, or Cannot assess (with its dialog); Mark as noted with no recording. */
 function ReviewActions({
   note,
   childName,
   comment,
+  assessing: openWith,
+  onAssessing,
   onSent,
 }: {
   note: NoteDetail;
   childName: string;
   comment: string;
+  /** The Cannot assess dialog is open, with this reason first; null: closed. */
+  assessing: Reason | null;
+  onAssessing: (reason: Reason | null) => void;
   onSent: () => void;
 }) {
   const { dict } = useI18n();
@@ -344,8 +370,13 @@ function ReviewActions({
   const formId = useId();
   const [busy, setBusy] = useState<NoteDecision>();
   const [problem, setProblem] = useState<Exclude<DecideResult, "sent">>();
-  const [assessing, setAssessing] = useState(false);
-  const [reason, setReason] = useState<(typeof REASONS)[number]>("noise");
+  const assessing = openWith !== null;
+  const setAssessing = (open: boolean) => onAssessing(open ? "noise" : null);
+  const [reason, setReason] = useState<Reason>("noise");
+  // Each opening starts with the reason it was opened for
+  useEffect(() => {
+    if (openWith) setReason(openWith);
+  }, [openWith]);
   const [childNote, setChildNote] = useState("");
   const offers = (decision: NoteDecision) => note.decisions.includes(decision);
 
@@ -461,7 +492,7 @@ function ReviewActions({
             id={`${formId}-reason`}
             label={t.assess.reason}
             value={reason}
-            onChange={(event) => setReason(event.target.value as (typeof REASONS)[number])}
+            onChange={(event) => setReason(event.target.value as Reason)}
             options={REASONS.map((value) => ({ value, label: t.assess.reasons[value] }))}
           />
           <TextField
