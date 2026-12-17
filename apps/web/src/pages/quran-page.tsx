@@ -429,6 +429,13 @@ function Session({
       say(["almost-there"], () => sayWords(words, tryAgainLines(lastTry, qalqala)));
       return;
     }
+    const [suspected] = practisedWords(findings);
+    if (screen === "read-again" && suspected !== undefined) {
+      // "I'm not sure about the coloured word", the word from the recitation, then read it again.
+      const [named, ...rest] = linesFor(screen, { failed, lastTry, words: [suspected] });
+      say([named ?? "read-again-word"], () => void playWord(suspected, () => say(rest)));
+      return;
+    }
     if (screen === "listen-first") {
       say(linesFor(screen, { failed, tapToListen }), tapToListen ? undefined : listenByItself);
       return;
@@ -444,6 +451,7 @@ function Session({
     tapToListen,
     say,
     sayWords,
+    playWord,
     listenByItself,
   ]);
 
@@ -573,7 +581,11 @@ function Session({
               <h1 className="sr-only">{t.plate.replace("{surah}", surahName)}</h1>
               <AyahText
                 text={ayah?.text ?? ""}
-                practise={state.screen === "incorrect" ? state.findings : []}
+                practise={
+                  state.screen === "incorrect" || state.screen === "read-again"
+                    ? state.findings
+                    : []
+                }
                 lit={listening ? lit : -1}
                 onPractise={source ? (index) => void playWord(index) : undefined}
               />

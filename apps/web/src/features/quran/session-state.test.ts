@@ -117,7 +117,7 @@ describe("sessionReducer", () => {
     expect(sessionReducer(wrong, { type: "record-started" }).screen).toBe("recording");
   });
 
-  it("asks for the ayah again when the checker is not sure, with no word marked", () => {
+  it("asks for the ayah again when the checker is not sure, with no word it is not sure enough of", () => {
     const stayed = {
       ...SESSION,
       tries: [{ ayah: 1, decision: "uncertain" as const, aiFailed: false }],
@@ -129,6 +129,32 @@ describe("sessionReducer", () => {
     expect(unsure).toMatchObject({ screen: "read-again", ayah: 1, findings: [] });
     expect(sessionReducer(unsure, { type: "next" }).screen).toBe("read-again");
     expect(sessionReducer(unsure, { type: "record-started" }).screen).toBe("recording");
+  });
+
+  it("marks the one word the checker suspects most on an unsure try", () => {
+    const stayed = {
+      ...SESSION,
+      tries: [{ ayah: 1, decision: "uncertain" as const, aiFailed: false }],
+    };
+    const word = (wordIndex: number, confidence: number): AiFinding => ({
+      ...FINDING,
+      wordIndex,
+      confidence,
+      category: "memorization",
+      code: "ERR_MEM_SUBSTITUTION",
+      messageKey: "FEEDBACK_WORD_DIFFERENT",
+    });
+    const unsure = run([
+      ...RECORDED,
+      {
+        type: "checked",
+        decision: "uncertain",
+        findings: [word(1, 0.85), word(3, 0.93), word(4, 0.5), FINDING],
+        session: stayed,
+      },
+    ]);
+    expect(unsure.screen).toBe("read-again");
+    expect(unsure.findings).toEqual([word(3, 0.93)]);
   });
 
   it("sends the ayah to the teacher and moves on when the AI gave no answer", () => {

@@ -63,7 +63,7 @@ export type LineContext = {
   failed: boolean;
   /** The recitation could not play by itself: the child taps Listen. */
   tapToListen?: boolean;
-  /** "incorrect": the words to practise, by index from 0. */
+  /** "incorrect": the words to practise, by index from 0; "read-again": the word most suspected. */
   words?: number[];
   /** "incorrect" and "record-again": the child's next try of the ayah is the last. */
   lastTry?: boolean;
@@ -102,8 +102,11 @@ export function linesFor(screen: SessionScreen, context: LineContext): string[] 
         ...(context.words ?? []).map(wordLine),
         ...tryAgainLines(context.lastTry ?? false, context.qalqala ?? false),
       ];
+    case "read-again": {
+      const named = context.words?.length ? ["read-again-word"] : [];
+      return [...named, screen, ...(context.lastTry ? ["one-more-try"] : [])];
+    }
     case "record-again":
-    case "read-again":
       return context.lastTry ? [screen, "one-more-try"] : [screen];
     case "ended":
       return ["finished"];

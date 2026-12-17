@@ -15,7 +15,8 @@ import { type QuranSession, type WordTiming } from "./quran-api";
 //   7  incorrect     the word to practise in yellow
 //   9  record-again  "We couldn't hear you clearly": a try, like a wrong one
 //      read-again    the checker listened and was not sure: "Let's read it once more!", a try like
-//                    a wrong one, but no word is marked (tajweed_taxonomy_and_feedback.md §4 rule 1)
+//                    a wrong one (tajweed_taxonomy_and_feedback.md §4 rule 1). The one word it most
+//                    suspects is marked and played, when it is fairly sure of it (UNSURE_WORD)
 //      not-sure      the AI gave no answer, so the API moved on: "…Your teacher will listen to your
 //                    recitation", Next ayah (kept from section 16)
 //      moved-on      the third wrong, unsure or unclear try of the ayah: "That's okay! Your teacher
@@ -154,8 +155,13 @@ export function sessionReducer(state: SessionState, action: SessionAction): Sess
         screen,
         session: action.session,
         xp: action.xp ?? 0,
-        // Only "incorrect" marks the words to practise.
-        findings: screen === "incorrect" ? action.findings : [],
+        // "incorrect" marks the words to practise, "read-again" the one word most suspected.
+        findings:
+          screen === "incorrect"
+            ? action.findings
+            : screen === "read-again"
+              ? likeliestWord(action.findings)
+              : [],
       };
     }
     case "failed":
@@ -168,6 +174,24 @@ export function sessionReducer(state: SessionState, action: SessionAction): Sess
     case "ended":
       return { ...state, screen: "ended", session: action.session ?? state.session };
   }
+}
+
+/**
+ * How sure the checker must be of a word on an unsure try to name it (the user's choice,
+ * 2026-12-17). Under the decision bar (0.95), so the try stays a read-again, never "wrong".
+ */
+export const UNSURE_WORD = 0.8;
+
+/** On an unsure try: the one word finding the checker is surest of, when it is sure enough. */
+export function likeliestWord(findings: AiFinding[]): AiFinding[] {
+  const words = findings.filter(
+    (finding) => finding.category === "memorization" && finding.confidence >= UNSURE_WORD,
+  );
+  const surest = words.reduce<AiFinding | undefined>(
+    (best, finding) => (best && best.confidence >= finding.confidence ? best : finding),
+    undefined,
+  );
+  return surest ? [surest] : [];
 }
 
 /** The words of the ayah, each marked when the checker found something to practise in it. */

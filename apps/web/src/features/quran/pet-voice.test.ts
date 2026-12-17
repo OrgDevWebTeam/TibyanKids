@@ -83,6 +83,14 @@ describe("the pet's lines", () => {
     ]);
   });
 
+  it("names the coloured word first when the checker suspects one", () => {
+    expect(linesFor("read-again", { failed: false, words: [2], lastTry: true })).toEqual([
+      "read-again-word",
+      "read-again",
+      "one-more-try",
+    ]);
+  });
+
   it("adds the qalqala reminder after the words, before trying again", () => {
     expect(linesFor("incorrect", { failed: false, words: [2], qalqala: true })).toEqual([
       "almost-there",

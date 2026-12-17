@@ -80,16 +80,22 @@ function silentWav(seconds: number): Buffer {
  */
 async function mockFamily(
   page: Page,
-  { unclear = false, unsure = false, qalqala = false, finishes = false } = {},
+  { unclear = false, unsure = false, suspects = false, qalqala = false, finishes = false } = {},
 ) {
-  const decision = unsure ? "uncertain" : "error";
-  // The advanced level (policy v2): a sure missing qalqala on word 3
+  const decision = unsure || suspects ? "uncertain" : "error";
+  // The advanced level (policy v2): a sure missing qalqala on word 3. With `suspects`, the checker
+  // is not sure, but fairly sure of word 2.
   const findings = qalqala
     ? [{ code: "ERR_TAJ_QALQALA_OMIT", wordIndex: 3, confidence: 0.97 }]
-    : [
-        { code: "word_wrong", wordIndex: 4, confidence: 0.9 },
-        { code: "word_wrong", wordIndex: 2, confidence: 0.9 },
-      ];
+    : suspects
+      ? [
+          { category: "memorization", code: "ERR_MEM_SUBSTITUTION", wordIndex: 2, confidence: 0.9 },
+          { category: "memorization", code: "ERR_MEM_SUBSTITUTION", wordIndex: 4, confidence: 0.6 },
+        ]
+      : [
+          { code: "word_wrong", wordIndex: 4, confidence: 0.9 },
+          { code: "word_wrong", wordIndex: 2, confidence: 0.9 },
+        ];
   const audio = silentWav(3);
   let wrongTries = 0;
   const unclearTries: { ayah: number }[] = [];
@@ -325,6 +331,23 @@ test("asks for the ayah again when the checker is not sure, without marking any 
   await page.getByRole("button", { name: "Stop" }).click();
   await expect(page.getByText("That's okay!", { exact: true })).toBeVisible();
   await expect(page.getByRole("button", { name: "Next ayah" })).toBeVisible();
+});
+
+test("on an unsure try, colours and plays the one word the checker suspects", async ({ page }) => {
+  test.slow();
+  await mockFamily(page, { suspects: true });
+  await prepareDevice(page, true);
+  await openQuranPlanet(page);
+  await expect(page.getByText("Your turn!", { exact: true })).toBeVisible({ timeout: PET_TALKS });
+
+  await page.getByRole("button", { name: "Record the Ayah" }).click();
+  await page.getByRole("button", { name: "Stop" }).click();
+  await expect(
+    page.getByText("I'm not sure about the coloured word.", { exact: true }),
+  ).toBeVisible();
+  // Only the word it is fairly sure of (0.9), not the other (0.6)
+  await expect(page.locator(".qp-practise")).toHaveText([WORDS[1].text]);
+  await expect(page.getByRole("button", { name: "Next ayah" })).toHaveCount(0);
 });
 
 test("reminds the child of the qalqala on the word that missed it", async ({ page }) => {
