@@ -3,7 +3,7 @@ import { NavLink, Outlet } from "react-router";
 import { FOCUS_RING } from "@/features/dashboard/parent-frame";
 import { useI18n } from "@/i18n/locale-data";
 
-const tabs = ["customers", "staff", "assignments"] as const;
+const tabs = ["customers", "staff"] as const;
 
 // Keep search terms and pagination inside the workspace, out of shared URLs.
 function useAssignmentFilters() {

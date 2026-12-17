@@ -58,7 +58,11 @@ staff role. It returns filtered `total`, unfiltered `accounts` and `roleCounts` 
 content_admin, reviewer and platform_admin. `GET /admin/users/:id?scope=staff` excludes
 nonstaff and adds `invitedBy`, the latest five audit summaries (action, result, timestamp),
 `upcomingGroups` (active group sessions still to end), and a teacher profile with public
-experience fields. Held sessions are unknown. The children count covers active assignments only.
+experience fields and qualifications (name, institution, year and subjects). Customers uses
+`scope=customers&role=teacher` to filter accounts and shares the Staff detail request.
+Only Customers and Staff appear in Users. Both legacy Platform Admin bookmarks remain protected.
+`/:locale/admin/assignments` redirects to `/:locale/admin/users/assignments`, which retains
+the existing assignment tools for compatibility. Held sessions are unknown. The children count covers active assignments only.
 
 Role PATCH accepts an optional `fromRole` precondition (409 if stale). Neither the invitation nor
 the role endpoint can grant platform_admin. Verified attempts return 403 with `owner_required`

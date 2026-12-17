@@ -1,4 +1,4 @@
-import { Link } from "react-router";
+import { Link, useLocation, useNavigate } from "react-router";
 import { StaffDetail, RoleDialog, Permissions } from "@/features/admin/staff";
 import { staffRoles } from "@/features/admin/customer-actions";
 import { EyeIcon, KeyIcon } from "@/features/dashboard/dashboard-icons";
@@ -74,7 +74,15 @@ function Customers({ token, self, staff }: { staff: boolean; token: string; self
   const { customers: t, audit, pages, overview } = dict.admin;
   const s = dict.admin.staffModule;
   const title = staff ? pages.staff : pages.customers;
-  const [detail, view] = useState<string>();
+  const { state, pathname } = useLocation();
+  const navigate = useNavigate();
+  const detail =
+    typeof state?.accountDetail === "string" && /^[a-f0-9]{24}$/i.test(state.accountDetail)
+      ? state.accountDetail
+      : undefined;
+  function view(id: string) {
+    void navigate(pathname, { state: { accountDetail: id } });
+  }
   const [proposal, propose] = useState<{ row?: Customer; role?: string }>();
   const [filters, setFilters] = useState(empty);
   const [revision, refresh] = useState(0);
@@ -156,11 +164,7 @@ function Customers({ token, self, staff }: { staff: boolean; token: string; self
   const banner = notice && (
     <AlertBanner tone={notice.ok ? "success" : "danger"}>
       <span className="break-all">{notice.text}</span>
-      {notice.reassign && (
-        <Link className="mx-2 underline" to={"/" + locale + "/admin/users/assignments"}>
-          {s.reassign}
-        </Link>
-      )}
+      {notice.hasDependencies && <span className="block">{s.impact}</span>}
       {notice.auditId && (
         <Link
           className="mx-2 underline"
@@ -181,7 +185,7 @@ function Customers({ token, self, staff }: { staff: boolean; token: string; self
       finish={finish}
     />
   );
-  if (staff && detail)
+  if (detail)
     return (
       <>
         <PageTitle title={title} />
@@ -192,7 +196,9 @@ function Customers({ token, self, staff }: { staff: boolean; token: string; self
           id={detail}
           self={self}
           token={token}
-          back={() => view(undefined)}
+          origin={title}
+          teacherOnly={!staff}
+          back={() => void navigate(-1)}
           act={setAction}
         />
         {dialog}
@@ -432,6 +438,20 @@ function Customers({ token, self, staff }: { staff: boolean; token: string; self
                             <div className="max-w-60 [overflow-wrap:anywhere]">
                               <bdi className="font-bold">{row.name || dash}</bdi>
                               <bdi className="block text-xs text-ink-muted">{row.email}</bdi>
+                              {!staff && row.role === "teacher" && (
+                                <button
+                                  className={
+                                    "text-xs font-bold text-primary underline " + FOCUS_RING
+                                  }
+                                  aria-label={s.view + " " + row.email}
+                                  onClick={() => {
+                                    notify(undefined);
+                                    view(row.id);
+                                  }}
+                                >
+                                  {s.view}
+                                </button>
+                              )}
                             </div>
                           </div>
                         </td>

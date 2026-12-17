@@ -77,7 +77,18 @@ describe("admin staff accounts (FR-ADM-001)", () => {
   it("scopes counts, results and profile fields to staff", async () => {
     const parent = await registerParent();
     const teacher = await makeStaff("teacher");
-    await TeacherProfile.create({ teacherId: teacher.id, nationality: "JO", subjects: ["arabic"] });
+    const qualification = {
+      name: "Diploma",
+      institution: "College",
+      year: 2020,
+      subjects: ["arabic"],
+    };
+    await TeacherProfile.create({
+      teacherId: teacher.id,
+      nationality: "JO",
+      subjects: ["arabic"],
+      qualifications: [qualification],
+    });
     const page = await read("?scope=staff&limit=1&page=2");
     assert.equal(page.status, 200);
     assert.equal(page.json.users.length, 1);
@@ -93,6 +104,9 @@ describe("admin staff accounts (FR-ADM-001)", () => {
     assert.equal((await read("/" + parent.userId + "?scope=staff")).status, 404);
     assert.equal((await read("?scope=staff", teacher)).status, 403);
     const detail = (await read("/" + teacher.id + "?scope=staff")).json.user;
+    assert.deepEqual(detail.profile.qualifications, [qualification]);
+    assert.equal((await read("/" + teacher.id + "?scope=staff", parent)).status, 403);
+    assert.equal((await read("?scope=customers&role=teacher&search=" + teacher.id)).json.total, 1);
     assert.equal(detail.profile.nationality, "JO");
     assert.equal(detail.profile.heldThisWeek, null);
     assert.equal(detail.passwordHash, undefined);
@@ -244,7 +258,9 @@ describe("admin staff accounts (FR-ADM-001)", () => {
         familyId: parent.familyId,
         assignedBy: admin.id,
       });
-      assert.equal((await read("/" + teacher.id + "?scope=staff")).json.user.children, 1);
+      const impact = (await read("/" + teacher.id + "?scope=staff")).json.user;
+      assert.equal(impact.children, 1);
+      assert.ok(!JSON.stringify(impact).includes(String(assignment.childId)));
       const refused = await changeRole(teacher.id);
       assert.equal(refused.status, 409);
       assert.match(refused.json.message, /children \(1\)/);

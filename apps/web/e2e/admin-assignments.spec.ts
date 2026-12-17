@@ -100,7 +100,7 @@ function twoAssignments(): Item[] {
   ];
 }
 
-/** Signs the synthetic admin in, then opens Teacher assignments from Users. */
+/** Signs the synthetic admin in, then opens the legacy bookmarked URL. */
 async function openAssignments(page: Page) {
   await page.route("**/api/v1/auth/login", (route) =>
     route.fulfill({ status: 200, json: { status: "success", ...ADMIN } }),
@@ -115,7 +115,8 @@ async function openAssignments(page: Page) {
   await expect(page.getByRole("heading", { name: "Dashboard", exact: true })).toBeVisible();
   await page.getByRole("link", { name: "Users", exact: true }).first().click();
   await expect(page).toHaveURL(/\/admin\/users\/customers$/);
-  await page.getByRole("link", { name: "Teacher Assignments" }).click();
+  await expect(page.getByRole("link", { name: "Teacher Assignments" })).toHaveCount(0);
+  await page.goto("/en/admin/users/assignments");
   await expect(page).toHaveURL(/\/en\/admin\/users\/assignments/);
   await expect(
     page.getByRole("heading", { name: "Teacher assignments", exact: true }),
@@ -138,7 +139,7 @@ test("Users keeps active navigation and assignment filters across tab history", 
   await page.goForward();
   await expect(page.getByRole("heading", { name: "Staff" })).toBeVisible();
   await users.click();
-  await expect(page.getByRole("heading", { name: "Customers" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Customers", exact: true })).toBeVisible();
   await page.goto("/en/admin/assignments");
   await expect(page).toHaveURL(/\/users\/assignments$/);
   await expect(page.getByRole("row")).toHaveCount(3);

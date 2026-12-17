@@ -1,5 +1,5 @@
 import { useEffect, useState, type FormEvent } from "react";
-import { Link } from "react-router";
+
 import { Button, Dialog, AlertBanner, Skeleton } from "@tibyan/ui";
 import { useI18n } from "@/i18n/locale-data";
 import { apiRequest } from "@/lib/api/client";
@@ -34,6 +34,12 @@ type Detail = Customer & {
     nationality: string | null;
     subjects: ("arabic" | "quran")[];
     yearsOfExperience: number | null;
+    qualifications?: {
+      name: string;
+      institution: string;
+      year: number;
+      subjects: ("arabic" | "quran")[];
+    }[];
     experiences: Experience[];
     heldThisWeek: null;
   };
@@ -146,6 +152,8 @@ function useDetail(token: string, id?: string) {
   };
 }
 export function StaffDetail({
+  origin,
+  teacherOnly,
   token,
   id,
   self,
@@ -157,16 +165,19 @@ export function StaffDetail({
   id: string;
   self: string;
   back: () => void;
+  origin: string;
+  teacherOnly: boolean;
   avatar: (name: string) => ReactNode;
   act: (a: Action) => void;
 }) {
   const { s, t, audit, roles, locale, pages } = useLabels();
-  const { user: u, retry } = useDetail(token, id);
+  const { user, retry } = useDetail(token, id);
+  const u = teacherOnly && user && user.role !== "teacher" ? null : user;
   if (!u)
     return (
       <>
         <button className="text-start text-primary underline" onClick={back}>
-          {pages.staff}
+          {origin}
         </button>
         {u === null ? (
           <AlertBanner tone="danger">
@@ -198,6 +209,7 @@ export function StaffDetail({
           [s.subjects, p.subjects.map((v) => s[v]).join(dot)],
           [s.years, p.yearsOfExperience],
           [s.held, p.heldThisWeek],
+          [t.last, null],
           [t.teacherImpact, u.children],
           [s.groups, u.upcomingGroups],
           [s.inviter, u.invitedBy],
@@ -209,7 +221,7 @@ export function StaffDetail({
     <>
       <div>
         <button onClick={back} className="text-primary underline">
-          {pages.staff}
+          {origin}
         </button>
         {dot}
         <bdi>{name}</bdi>
@@ -243,6 +255,20 @@ export function StaffDetail({
       </section>
       {p && (
         <>
+          <section className={card}>
+            <h2 className="text-lg font-bold">{s.qualifications}</h2>
+            {!p.qualifications?.length && t.unavailable}
+            {p.qualifications?.map((q, i) => (
+              <article key={i} className="border-t border-line pt-3">
+                <h3 className="font-bold">{q.name}</h3>
+                <p>
+                  {[q.institution, q.year, ...q.subjects.map((v) => s[v])]
+                    .filter(Boolean)
+                    .join(dot)}
+                </p>
+              </article>
+            ))}
+          </section>
           <section className={card}>
             <h2 className="text-lg font-bold">{s.experience}</h2>
             {!p.experiences.length && t.unavailable}
@@ -451,14 +477,7 @@ export function RoleDialog({
               {t.teacherImpact} {user.children}
               {dot}
               {s.groups} {user.upcomingGroups}
-              {blocked && (
-                <AlertBanner tone="warning">
-                  {s.busy}{" "}
-                  <Link className="underline" to={"/" + locale + "/admin/users/assignments"}>
-                    {s.reassign}
-                  </Link>
-                </AlertBanner>
-              )}
+              {blocked && <AlertBanner tone="warning">{s.busy}</AlertBanner>}
             </div>
           )}
           {role && (

@@ -8,7 +8,6 @@ import {
   CircleHelpIcon,
   TriangleAlertIcon,
   ShieldCheckIcon,
-  GraduationCapIcon,
   ListChecksIcon,
   SettingsIcon,
   UserIcon,
@@ -37,7 +36,6 @@ const roleKeys = ["children", "parents", "teachers", "authors", "reviewers", "ad
 const shortcuts = [
   ["customers", UsersIcon, "users/customers"],
   ["staff", ShieldCheckIcon, "users/staff"],
-  ["assignments", GraduationCapIcon, "users/assignments"],
   ["supportFlags", CircleHelpIcon, null],
   ["audit", ListChecksIcon, "audit"],
   ["reported", TriangleAlertIcon, null],

@@ -182,6 +182,7 @@ async function staffDetails(user) {
           subjects: profile.subjects,
           yearsOfExperience: profile.yearsOfExperience,
           experiences: profile.experiences,
+          qualifications: profile.qualifications,
           heldThisWeek: null,
         }
       : null,

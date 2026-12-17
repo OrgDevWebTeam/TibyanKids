@@ -27,9 +27,9 @@ test.beforeEach(async ({ page }) => {
     route.fulfill({ status: 503, json: {} }),
   );
   await page.route(list, (route) => route.fulfill({ json: data }));
-  await page.route(/\/api\/v1\/admin\/users\/[a-f0-9]{24}$/, (route) => {
-    const row = users.find((u) => route.request().url().endsWith(u.id));
-    return route.fulfill({ json: { user: { ...row, children: 2 } } });
+  await page.route(/\/api\/v1\/admin\/users\/[a-f0-9]{24}(?:\?scope=staff)?$/, (route) => {
+    const row = users.find((u) => new URL(route.request().url()).pathname.endsWith(u.id));
+    return route.fulfill({ json: { user: { ...row, children: 2, upcomingGroups: 3 } } });
   });
   await page.goto("/en/dev/session");
   await page.getByRole("textbox").fill("test-admin");
@@ -105,6 +105,62 @@ test("staff setup excludes parent and child, and surfaces email delivery failure
   await dialog.getByRole("button", { name: "Send setup code" }).click();
   await expect(page.getByText(/The email failed/)).toBeVisible();
 });
+test("Customers and Staff share the teacher profile and preserve teacher filter history", async ({
+  page,
+}) => {
+  const main = page.locator("main");
+  await expect(main.getByRole("navigation", { name: "Users" }).getByRole("link")).toHaveCount(2);
+  await page.route(list, (route) =>
+    route.fulfill({ json: { ...data, users: [users[1]], total: 1, roleCounts: { teacher: 1 } } }),
+  );
+  const request = page.waitForRequest(
+    (r) => r.url().includes("scope=customers") && r.url().includes("role=teacher"),
+  );
+  await main.getByRole("combobox", { name: "Role", exact: true }).selectOption("teacher");
+  await request;
+  const row = users[1]!;
+  let offline = true;
+  await page.route("**/admin/users/*?scope=staff", (route) =>
+    offline
+      ? route.fulfill({ status: 503, json: {} })
+      : route.fulfill({
+          json: {
+            user: {
+              ...row,
+              children: 2,
+              upcomingGroups: 3,
+              joinedAt: "2024-01-01",
+              activity: [],
+              profile: {
+                subjects: ["arabic"],
+                experiences: [],
+                qualifications: [
+                  { name: "Diploma", institution: "College", year: 2020, subjects: ["arabic"] },
+                ],
+              },
+            },
+          },
+        }),
+  );
+  const details = main.getByRole("button", { name: /View details test1/ });
+  await details.click();
+  await expect(main.getByRole("button", { name: "Try again" })).toBeVisible();
+  offline = false;
+  await main.getByRole("button", { name: "Try again" }).click();
+  await expect(main.getByText("Diploma")).toBeVisible();
+  await main.getByRole("button", { name: "Suspend", exact: true }).click();
+  await expect(page.getByRole("dialog")).toContainText("Current and upcoming group sessions 3");
+  await page.keyboard.press("Escape");
+  await page.goBack();
+  await expect(main.getByRole("combobox", { name: "Role", exact: true })).toHaveValue("teacher");
+  await page.goForward();
+  await expect(main.getByText("Diploma")).toBeVisible();
+  await main.getByRole("button", { name: "Customers", exact: true }).click();
+  await main.getByRole("link", { name: "Staff", exact: true }).click();
+  await main.getByRole("button", { name: /Details test1/ }).click();
+  await expect(main.getByText("Diploma")).toBeVisible();
+  await expect(main.locator('a[href*="assignments"]')).toHaveCount(0);
+});
 test("Staff uses exact roles, keeps owner grants unavailable and blocks assigned teachers", async ({
   page,
 }) => {
@@ -138,7 +194,8 @@ test("Staff uses exact roles, keeps owner grants unavailable and blocks assigned
   await dialog.getByRole("button", { name: "Back" }).click();
   await select.selectOption("reviewer");
   await expect(dialog.getByRole("button", { name: "Review change" })).toBeDisabled();
-  await expect(dialog.getByRole("link")).toHaveAttribute("href", "/en/admin/users/assignments");
+  await expect(dialog.getByRole("link")).toHaveCount(0);
+  await expect(dialog).toContainText("End active assignments");
   await page.keyboard.press("Escape");
   await main.getByRole("button", { name: "Assign role" }).click();
   await expect(dialog.getByText(/test1@/)).toBeVisible();

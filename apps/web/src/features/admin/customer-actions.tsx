@@ -24,7 +24,7 @@ export type Customer = {
   status: "pending" | "active" | "suspended";
 };
 export type Action = { kind: "create" | "suspend" | "reactivate"; rows: Customer[] };
-export type Outcome = { ok: boolean; text: string; auditId?: string; reassign?: boolean };
+export type Outcome = { ok: boolean; text: string; auditId?: string; hasDependencies?: boolean };
 
 export function CustomerActions({
   action,
@@ -45,7 +45,7 @@ export function CustomerActions({
   const [dialogKey, reopen] = useState(0);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
-  const [groups, setGroups] = useState(0);
+  const [groups, setGroups] = useState<number[]>([]);
   const [linked, setLinked] = useState<number[] | null>();
   const [revision, retry] = useState(0);
   useEffect(() => {
@@ -54,7 +54,7 @@ export function CustomerActions({
     void Promise.all(
       rows.map((row) =>
         apiRequest<{ user: Customer & { children: number; upcomingGroups?: number } }>(
-          usersPath + "/" + row.id + (staff ? "?scope=staff" : ""),
+          usersPath + "/" + row.id + (row.role === "teacher" ? "?scope=staff" : ""),
           { token },
         ),
       ),
@@ -68,13 +68,18 @@ export function CustomerActions({
           ? r.data.user.children
           : -1,
       );
-      if (results[0]?.ok) setGroups(results[0].data.user.upcomingGroups ?? 0);
-      setLinked(counts.every((n) => Number.isInteger(n) && n >= 0) ? counts : null);
+      const groupCounts = results.map((r, i) =>
+        rows[i]?.role !== "teacher" ? 0 : r.ok ? (r.data.user.upcomingGroups ?? -1) : -1,
+      );
+      setGroups(groupCounts);
+      setLinked(
+        [...groupCounts, ...counts].every((n) => Number.isInteger(n) && n >= 0) ? counts : null,
+      );
     });
     return () => {
       live = false;
     };
-  }, [kind, rows, token, revision, staff]);
+  }, [kind, rows, token, revision]);
   function problem(e: ApiError) {
     if (e.code === "wrong_password") return t.wrong;
     if (e.kind === "rate-limited") return t.limited;
@@ -145,17 +150,17 @@ export function CustomerActions({
       auditId = res.data.auditId;
       done.push(row.email);
     }
-    if (staff && rows[0]) {
+    if ((staff || (rows.length === 1 && rows[0]?.role === "teacher")) && rows[0]) {
       const teacher = kind === "suspend" && rows[0].role === "teacher";
       const s = dict.admin.staffModule;
       finish({
         ok: true,
         auditId,
-        reassign: teacher && !!linked?.[0],
+        hasDependencies: teacher && !!(linked?.[0] || groups[0]),
         text: [
           rows[0].name || rows[0].email,
           kind === "suspend" ? s.revoked : t.active,
-          teacher ? [t.teacherImpact, linked?.[0], s.groups, groups].join(" ") : "",
+          teacher ? [t.teacherImpact, linked?.[0], s.groups, groups[0]].join(" ") : "",
         ].join(" · "),
       });
       return;
@@ -216,12 +221,12 @@ export function CustomerActions({
                   {linked && row.role === "teacher" && (
                     <p className="text-warning">
                       {t.teacherImpact} {linked[i]}{" "}
-                      {staff && (
+                      {
                         <span className="block">
-                          {dict.admin.staffModule.groups} {groups}{" "}
-                          {!!(linked[i] || groups) && dict.admin.staffModule.impact}
+                          {dict.admin.staffModule.groups} {groups[i]}{" "}
+                          {!!(linked[i] || groups[i]) && dict.admin.staffModule.impact}
                         </span>
-                      )}
+                      }
                     </p>
                   )}
                 </li>
