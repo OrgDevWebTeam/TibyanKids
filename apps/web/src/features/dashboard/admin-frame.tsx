@@ -31,6 +31,7 @@ type PageKey = (typeof PAGES)[number]["key"];
 const PAGE_PATHS: Partial<Record<PageKey, string>> = {
   dashboard: "admin",
   users: "admin/users",
+  sessions: "admin/sessions",
   audit: "admin/audit",
 };
 

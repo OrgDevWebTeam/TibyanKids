@@ -293,6 +293,7 @@ export const routes: RouteObject[] = [
                     index: true,
                     lazy: () => import("@/pages/admin/dashboard-page"),
                   },
+                  { path: "sessions", lazy: () => import("@/pages/admin/sessions-page") },
                   { path: "audit", lazy: () => import("@/pages/admin/audit-page") },
                   {
                     path: "users",
