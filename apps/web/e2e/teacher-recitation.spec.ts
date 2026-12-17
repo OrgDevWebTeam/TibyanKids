@@ -13,8 +13,34 @@ const AYAT = [1, 2, 3, 4].map((ayah) => ({
   text: ayah === 3 ? "لَمْ يَلِدْ وَلَمْ يُولَدْ" : "قُلْ",
 }));
 
-/** The teacher's API: one recording waiting, and the decisions sent. */
-async function mockTeacher(page: Page) {
+/** One second of a made-up tone as a WAV file: a sound for the player, never a voice. */
+function toneWav() {
+  const rate = 8000;
+  const data = Buffer.alloc(rate * 2);
+  for (let i = 0; i < rate; i += 1) {
+    data.writeInt16LE(Math.round(Math.sin((2 * Math.PI * 220 * i) / rate) * 8000), i * 2);
+  }
+  const head = Buffer.alloc(44);
+  head.write("RIFF", 0);
+  head.writeUInt32LE(36 + data.length, 4);
+  head.write("WAVEfmt ", 8);
+  head.writeUInt32LE(16, 16);
+  head.writeUInt16LE(1, 20);
+  head.writeUInt16LE(1, 22);
+  head.writeUInt32LE(rate, 24);
+  head.writeUInt32LE(rate * 2, 28);
+  head.writeUInt16LE(2, 32);
+  head.writeUInt16LE(16, 34);
+  head.write("data", 36);
+  head.writeUInt32LE(data.length, 40);
+  return Buffer.concat([head, data]);
+}
+
+/**
+ * The teacher's API: one recording waiting, and the decisions sent. With `recording`, the note's
+ * recording is open to the teacher and served with that content type.
+ */
+async function mockTeacher(page: Page, { recording }: { recording?: string } = {}) {
   const note = {
     id: "n1",
     childId: LAYLA.id,
@@ -58,6 +84,17 @@ async function mockTeacher(page: Page) {
       return ok({ open: note.status === "open" ? { uncertain_ayah: 1 } : {}, notes: listed });
     }
     if (url.pathname === "/api/v1/teacher/notes/n1") return ok({ note });
+    if (recording && url.pathname === "/api/v1/teacher/notes/n1/recording-link") {
+      return route.fulfill({
+        status: 201,
+        json: { status: "success", token: "e2e-link", expiresInSeconds: 300 },
+      });
+    }
+    if (recording && url.pathname === "/api/v1/recordings") {
+      // A file type the browser cannot play: bytes that are not a sound it knows
+      const body = recording === "audio/wav" ? toneWav() : Buffer.from("not a sound");
+      return route.fulfill({ status: 200, contentType: recording, body });
+    }
     if (url.pathname === `/api/v1/teacher/children/${LAYLA.id}`) {
       return ok({
         child: LAYLA,
@@ -115,8 +152,8 @@ test.describe("Teacher's recitation review", () => {
     await expect(page.getByRole("heading", { name: "Prior attempts (1)" })).toBeVisible();
     await expect(page.getByText("Al-Ikhlas (ayahs 1–4)")).toBeVisible();
     await expect(page.getByText("Madd", { exact: true })).toBeVisible();
-    // Children's recordings are never kept: nothing to play
-    await expect(page.getByText("The recording isn’t open to teachers yet.")).toBeVisible();
+    // No recording is open to the teacher here (the link answers 404): nothing to play
+    await expect(page.getByText("This recording is no longer available.")).toBeVisible();
     await expect(page.getByRole("button", { name: /Play/ })).toHaveCount(0);
 
     await page.getByRole("textbox", { name: /Your note for/ }).fill("Hold the madd for 4 counts.");
@@ -177,5 +214,41 @@ test.describe("Teacher's recitation review", () => {
         },
       },
     ]);
+  });
+
+  test("plays the child's recording, at a slower speed too", async ({ page }) => {
+    await mockTeacher(page, { recording: "audio/wav" });
+    await openRecording(page);
+
+    const play = page.getByRole("button", { name: "Play the recording" });
+    await expect(play).toBeEnabled();
+    await expect(page.getByText("0:00 / 0:01")).toBeVisible();
+    await expect(page.getByText("This recording is no longer available.")).toHaveCount(0);
+
+    await page.getByRole("button", { name: /Playback speed 1×/ }).click();
+    await expect(page.getByRole("button", { name: /Playback speed 0\.75×/ })).toBeVisible();
+    await play.click();
+    // A second of sound: it ends, and Play comes back
+    await expect(page.getByRole("button", { name: "Play the recording" })).toBeVisible({
+      timeout: 5000,
+    });
+  });
+
+  test("a recording the browser can't play asks for a new one through Cannot assess", async ({
+    page,
+  }) => {
+    const sent = await mockTeacher(page, { recording: "audio/3gpp" });
+    await openRecording(page);
+
+    const problem = page.getByRole("alert").filter({ hasText: "We can’t play this recording" });
+    await expect(problem).toContainText("The file type (.3gp) isn’t supported");
+    await expect(page.getByRole("button", { name: "Play the recording" })).toBeDisabled();
+
+    await problem.getByRole("button", { name: "Request a new recording" }).click();
+    const dialog = page.getByRole("dialog", { name: "Can’t assess this recording?" });
+    await expect(dialog.getByRole("combobox", { name: "Reason" })).toHaveValue("unplayable");
+    await dialog.getByRole("button", { name: "Request re-recording" }).click();
+    await expect(page.getByText("Reviewed", { exact: true }).first()).toBeVisible();
+    expect(sent).toEqual([{ decision: "poor_audio", comment: "The recording can’t be played" }]);
   });
 });

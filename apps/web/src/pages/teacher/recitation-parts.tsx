@@ -26,10 +26,11 @@ import {
 } from "@/features/teacher/teacher-api";
 import { useI18n } from "@/i18n/locale-data";
 import { getSession } from "@/lib/session/session-store";
+import { RecordingPlayer } from "./recording-player";
 
-// The cards of the recitation review (Figma "Teacher dashboard", 11 · Recitation review). Parts
-// that need the child's recording (the player, its waveform and the flags' times in it) and the
-// teacher's voice message are left out: children's recordings are never kept.
+// The cards of the recitation review (Figma "Teacher dashboard", 11 · Recitation review). The
+// flags' times in the child's recording are left out (the AI gives none), and so is the teacher's
+// voice message, which waits for a decision.
 
 /** The longest note to the parent the API takes (TEACHER_COMMENT_MAX). */
 export const NOTE_MAX = 500;
@@ -55,8 +56,16 @@ function CardTitle({ id, children }: { id: string; children: ReactNode }) {
   );
 }
 
-/** Listen: the ayah as the API serves it. The child's recording is never kept, so nothing plays. */
-export function ListenCard({ ayahLine, text }: { ayahLine: string; text: string | undefined }) {
+/** Listen: the ayah as the API serves it, and the child's recording when the note has one. */
+export function ListenCard({
+  ayahLine,
+  text,
+  recording,
+}: {
+  ayahLine: string;
+  text: string | undefined;
+  recording?: { noteId: string; childName: string; onAskAgain?: () => void };
+}) {
   const { dict } = useI18n();
   const t = dict.teacher.recitation;
   const id = useId();
@@ -77,9 +86,13 @@ export function ListenCard({ ayahLine, text }: { ayahLine: string; text: string 
           </p>
         )}
       </div>
-      <p className="rounded-card bg-surface-muted p-4 text-sm leading-[22px] font-medium text-ink-muted">
-        {t.recordingClosed}
-      </p>
+      {recording ? (
+        <RecordingPlayer {...recording} />
+      ) : (
+        <p className="rounded-card bg-surface-muted p-4 text-sm leading-[22px] font-medium text-ink-muted">
+          {t.recordingClosed}
+        </p>
+      )}
     </section>
   );
 }

@@ -387,6 +387,7 @@ describe("Child Dashboard", () => {
       ["approve", reviewer],
       ["publish", admin],
     ]) {
+      // Content is published only once it has a date (#211)
       if (step === "publish") await scheduleToday(id, reviewer);
       const result = await api("/content/" + id + "/" + step, {
         token: who.token,
