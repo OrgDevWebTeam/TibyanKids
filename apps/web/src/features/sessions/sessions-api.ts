@@ -1,4 +1,5 @@
 import { type ApiResult, apiRequest } from "@/lib/api/client";
+import { type Subject } from "@/lib/api/teacher-profile";
 
 // Weekly lessons with a teacher (BE-08, FE-09): a parent books a lesson for their child with one of
 // the child's teachers, on the same weekday and time every week, until it is cancelled. Times are
@@ -23,6 +24,11 @@ export type Teacher = {
   windows: TeachingWindow[];
   /** Times booked by any family. They say nothing about who booked them. */
   taken: WeeklySlot[];
+  /** ISO 3166-1 two-letter code; null until the teacher saves a profile, like the years. */
+  nationality: string | null;
+  yearsOfExperience: number | null;
+  /** Empty until the teacher saves a profile. */
+  subjects: Subject[];
 };
 
 /** A child's teachers, and how long every lesson lasts. */
@@ -69,12 +75,21 @@ export type Booking = {
 /** A lesson's Google Meet room, given only from 15 minutes before it until it ends. */
 export type Room = { url: string; opensAt: string; startsAt: string; closesAt: string };
 
-type ApiTeacher = Omit<Teacher, "name"> & { name: string | null };
+type TeacherDetails = "nationality" | "yearsOfExperience" | "subjects";
+type ApiTeacher = Omit<Teacher, "name" | TeacherDetails> & { name: string | null } & Partial<
+    Pick<Teacher, TeacherDetails>
+  >;
 
 const childPath = (childId: string) => `/api/v1/children/${encodeURIComponent(childId)}`;
 
 function toTeacher({ name, ...teacher }: ApiTeacher): Teacher {
-  return name ? { ...teacher, name } : teacher;
+  return {
+    ...teacher,
+    ...(name ? { name } : {}),
+    nationality: teacher.nationality ?? null,
+    yearsOfExperience: teacher.yearsOfExperience ?? null,
+    subjects: teacher.subjects ?? [],
+  };
 }
 
 const text = (value: unknown) => (typeof value === "string" && value.trim() ? value : null);
@@ -142,13 +157,21 @@ export async function listBookings(token: string, childId: string): Promise<ApiR
   return result.ok ? { ok: true, data: result.data.bookings.map(toBooking) } : result;
 }
 
-/** What a parent books: the teacher, the weekly time, and the topic (null: the teacher decides). */
-export type NewBooking = WeeklySlot & { teacherId: string; topic: string | null };
+/**
+ * What a parent books: the teacher, the weekly time, and the subject and the topic (null: the
+ * teacher decides).
+ */
+export type NewBooking = WeeklySlot & {
+  teacherId: string;
+  subject: Subject | null;
+  topic: string | null;
+};
 
 /**
  * Books a weekly lesson (POST /api/v1/children/:id/bookings). The API answers 409 when the time is
  * taken or the teacher no longer teaches then, and 404 when the teacher is no longer the child's.
- * The topic is for every week and cannot be changed afterwards; blank sends null.
+ * The topic is for every week and cannot be changed afterwards; blank sends null. The subject has
+ * to be one the teacher gives (409 otherwise), so it is left out when there is none.
  */
 export async function createBooking(
   token: string,
@@ -159,7 +182,13 @@ export async function createBooking(
   const result = await apiRequest<{ booking: ApiBooking }>(`${childPath(childId)}/bookings`, {
     method: "POST",
     token,
-    body: { teacherId: slot.teacherId, weekday: slot.weekday, start: slot.start, topic },
+    body: {
+      teacherId: slot.teacherId,
+      weekday: slot.weekday,
+      start: slot.start,
+      ...(slot.subject ? { subject: slot.subject } : {}),
+      topic,
+    },
   });
   return result.ok ? { ok: true, data: toBooking(result.data.booking) } : result;
 }

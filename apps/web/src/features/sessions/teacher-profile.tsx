@@ -1,22 +1,16 @@
 import { Button } from "@tibyan/ui";
 import { type ReactNode, useEffect, useId, useState } from "react";
 import { countryName, experienceDates } from "@/i18n/profile-format";
-import {
-  type ParentTeacherProfile,
-  type Subject,
-  getChildTeacherProfile,
-} from "@/lib/api/teacher-profile";
+import { type ParentTeacherProfile, getChildTeacherProfile } from "@/lib/api/teacher-profile";
 import { useI18n } from "@/i18n/locale-data";
 import { getSession } from "@/lib/session/session-store";
 import { type FamilyTeacher } from "./family-sessions";
 import { TeacherInitials } from "./session-card";
 import { formatTime, shortDay } from "./session-format";
 import { ArrowBackIcon, BookOpenIcon, ClockIcon, GraduationCapIcon } from "./session-icons";
+import { SubjectTag } from "./subject-tag";
 import { nextFreeText } from "./teacher-card";
 import { addDays, freeTimesOn, soonestFree, zonedNow } from "./weekly-time";
-
-/** A subject as the tags below name it (the profile now lists plain subjects). */
-type ProfileSubject = { subject: Subject };
 
 // Card: radius/2xl, border/subtle, 24px padding, 16px gap, Elevation/1.
 const CARD =
@@ -224,25 +218,5 @@ function ProfileItem({ icon, title, line }: { icon: ReactNode; title: string; li
         </span>
       </span>
     </li>
-  );
-}
-
-// PD/Subject tag: color/domain/<subject>/tint behind color/domain/<subject>/text (the dark values
-// are the growth cards' Arabic pair and the green of the dark theme).
-const SUBJECT_TAG: Record<ProfileSubject["subject"], string> = {
-  quran:
-    "bg-[#d4f7e6] text-[#0f7a52] in-data-[theme=dark]:bg-[#0a5238] in-data-[theme=dark]:text-[#96eabe]",
-  arabic:
-    "bg-[#fff4de] text-[#e5a300] in-data-[theme=dark]:bg-[#604607] in-data-[theme=dark]:text-[#ffdd99]",
-};
-
-export function SubjectTag({ subject }: { subject: ProfileSubject["subject"] }) {
-  const { dict } = useI18n();
-  return (
-    <span
-      className={`inline-flex rounded-full px-3 py-1 text-sm leading-5 font-bold ${SUBJECT_TAG[subject]}`}
-    >
-      {dict.sessions.subjects[subject]}
-    </span>
   );
 }

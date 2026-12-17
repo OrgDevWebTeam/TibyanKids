@@ -11,7 +11,7 @@ import {
   nameList,
   shortDay,
 } from "@/features/sessions/session-format";
-import { SubjectTag } from "@/features/sessions/teacher-profile";
+import { SubjectTag } from "@/features/sessions/subject-tag";
 import { type useGroupSessions } from "@/features/sessions/use-group-sessions";
 import { toClock, zonedNow } from "@/features/sessions/weekly-time";
 import { useI18n } from "@/i18n/locale-data";

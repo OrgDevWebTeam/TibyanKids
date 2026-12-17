@@ -3,8 +3,10 @@ import { type ReactNode, useId, useState } from "react";
 import { type Locale } from "@/i18n/config";
 import { useI18n, type Dictionary } from "@/i18n/locale-data";
 import { type ApiResult } from "@/lib/api/client";
+import { type Subject } from "@/lib/api/teacher-profile";
 import { ChoiceChip } from "./choice-chip";
 import { type FamilyTeacher } from "./family-sessions";
+import { DayButton } from "./month-days";
 import { SessionDialog } from "./session-dialog";
 import {
   fill,
@@ -24,7 +26,10 @@ import {
   type CalendarDay,
   type DaySlot,
   daysBetween,
+  firstOfMonth,
   freeTimesOn,
+  monthWeeks,
+  nextMonth,
   sameDay,
   soonestFree,
   toClock,
@@ -46,10 +51,16 @@ function bookingError(t: T, result: ApiResult<Booking>): string | undefined {
   return result.error.kind === "conflict" ? t.confirm.taken : t.confirm.failed;
 }
 
-const slotFor = (teacherId: string, slot: DaySlot, topic: string | null): NewBooking => ({
+const slotFor = (
+  teacherId: string,
+  slot: DaySlot,
+  subject: Subject | null,
+  topic: string | null,
+): NewBooking => ({
   teacherId,
   weekday: slot.weekday,
   start: toClock(slot.start),
+  subject,
   topic,
 });
 
@@ -76,6 +87,8 @@ type ConfirmProps = {
   teacher?: FamilyTeacher;
   slot?: DaySlot;
   child?: BookableChild;
+  /** Null leaves it to the teacher. */
+  subject: Subject | null;
   minutes: number;
   onBook: BookFn;
   /** `booked` is true once the API has booked it. */
@@ -88,13 +101,14 @@ type ConfirmProps = {
  * between rows), the Session title field (Optional) with "Let the teacher choose the title" under
  * it, the joining note, then Book and Back. While the box is ticked the field is off and Title says
  * "Teacher will choose"; untick it to write the title, which Title shows as it is typed. An empty
- * title leaves it to the teacher too. The API keeps no subject for a lesson, so the Subject row
- * ("Quran · one-to-one") is left out; and it books the same time every week, so When says so.
+ * title leaves it to the teacher too. Subject says "Teacher will choose" for a teacher of both
+ * subjects when the filter names none. The API books the same time every week, so When says so.
  */
 export function ConfirmBookingDialog({
   teacher,
   slot,
   child,
+  subject,
   minutes,
   onBook,
   onClose,
@@ -115,7 +129,7 @@ export function ConfirmBookingDialog({
     if (!teacher || !slot || !child) return;
     setBusy(true);
     setError(undefined);
-    const result = await onBook(child.id, slotFor(teacher.id, slot, written || null));
+    const result = await onBook(child.id, slotFor(teacher.id, slot, subject, written || null));
     setBusy(false);
     if (result.ok) onClose(true);
     else setError(bookingError(t, result));
@@ -138,6 +152,11 @@ export function ConfirmBookingDialog({
           <dl className="flex flex-col gap-3 rounded-2xl bg-surface-muted p-4">
             <SummaryRow label={t.confirm.teacher}>
               <bdi>{teacher.name ?? t.teacherFallback}</bdi>
+            </SummaryRow>
+            <SummaryRow label={t.confirm.subject}>
+              {fill(t.confirm.oneToOne, {
+                subject: subject ? t.subjects[subject] : t.teacherChooses,
+              })}
             </SummaryRow>
             <SummaryRow label={t.confirm.titleRow}>
               {written ? <bdi>{written}</bdi> : t.teacherChooses}
@@ -200,29 +219,13 @@ export function ConfirmBookingDialog({
   );
 }
 
-/** The month's days as weeks from Monday, with empty places before the 1st and after the last. */
-function monthWeeks(month: CalendarDay): (CalendarDay | undefined)[][] {
-  const first = { ...month, day: 1 };
-  const length = daysBetween(first, { year: month.year, month: month.month + 1, day: 1 });
-  const cells: (CalendarDay | undefined)[] = [
-    ...Array.from({ length: (weekdayOf(first) + 6) % 7 }, () => undefined),
-    ...Array.from({ length }, (_, index) => addDays(first, index)),
-  ];
-  while (cells.length % 7 !== 0) cells.push(undefined);
-  return Array.from({ length: cells.length / 7 }, (_, week) => cells.slice(week * 7, week * 7 + 7));
-}
-
-const firstOfMonth = (day: CalendarDay): CalendarDay => ({ ...day, day: 1 });
-const nextMonth = (month: CalendarDay, step: 1 | -1): CalendarDay => {
-  const index = month.year * 12 + month.month - 1 + step;
-  return { year: Math.floor(index / 12), month: (index % 12) + 1, day: 1 };
-};
-
 type PickProps = {
   teacher?: FamilyTeacher;
   kids: BookableChild[];
   /** The child chosen first: the one chosen in the sidebar, when the teacher teaches them. */
   firstChildId?: string;
+  /** Null leaves it to the teacher. */
+  subject: Subject | null;
   minutes: number;
   onBook: BookFn;
   onClose: (booked: boolean) => void;
@@ -248,6 +251,7 @@ function PickTime({
   teacher,
   kids,
   firstChildId,
+  subject,
   minutes,
   onBook,
   onClose,
@@ -286,7 +290,7 @@ function PickTime({
     // Pick another time has no Session title in the design: the teacher chooses.
     const result = await onBook(
       child.id,
-      slotFor(teacher.id, { day, weekday: weekdayOf(day), start: chosen }, null),
+      slotFor(teacher.id, { day, weekday: weekdayOf(day), start: chosen }, subject, null),
     );
     setBusy(false);
     if (result.ok) onClose(true);
@@ -517,46 +521,5 @@ function Calendar({
             })}
       </p>
     </div>
-  );
-}
-
-function DayButton({
-  locale,
-  cell,
-  today,
-  chosen,
-  free,
-  onDay,
-}: {
-  locale: Locale;
-  cell: CalendarDay;
-  today: boolean;
-  chosen: boolean;
-  free: boolean;
-  onDay: (day: CalendarDay) => void;
-}) {
-  return (
-    <button
-      type="button"
-      disabled={!free}
-      aria-pressed={chosen}
-      aria-current={today ? "date" : undefined}
-      aria-label={shortDay(locale, cell)}
-      onClick={() => onDay(cell)}
-      className={[
-        "mx-auto grid size-10 place-items-center rounded-full",
-        "focus-visible:outline-3 focus-visible:outline-offset-2 focus-visible:outline-focus",
-        // Chosen: filled primary. Today: a 2px primary ring, Label. Others: Body Small.
-        chosen
-          ? "bg-primary leading-6 font-bold"
-          : today
-            ? "border-2 border-primary leading-6 font-bold"
-            : "text-sm leading-[22px] font-medium",
-        chosen ? "text-on-primary" : free ? "text-ink" : "text-ink-disabled",
-        free ? (chosen ? "" : "hover:bg-surface-muted") : "cursor-not-allowed",
-      ].join(" ")}
-    >
-      {new Intl.NumberFormat(locale === "ar" ? "ar-u-nu-latn" : locale).format(cell.day)}
-    </button>
   );
 }

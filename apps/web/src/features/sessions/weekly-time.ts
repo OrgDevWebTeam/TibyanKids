@@ -141,3 +141,29 @@ export function soonestFree(teacher: Teacher, minutes: number, now: ZonedNow): D
 export function minutesUntil(slot: DaySlot, now: ZonedNow): number {
   return daysBetween(now.today, slot.day) * DAY_MINUTES + slot.start - now.minute;
 }
+
+export const firstOfMonth = (day: CalendarDay): CalendarDay => ({ ...day, day: 1 });
+
+/** The first day of the month before or after. */
+export function nextMonth(month: CalendarDay, step: 1 | -1): CalendarDay {
+  const index = month.year * 12 + month.month - 1 + step;
+  return { year: Math.floor(index / 12), month: (index % 12) + 1, day: 1 };
+}
+
+/**
+ * The month's days as weeks, with empty places before the 1st and after the last. Weeks start on
+ * Monday, or on the weekday given (0 = Sunday).
+ */
+export function monthWeeks(
+  month: CalendarDay,
+  startsOn: Weekday = 1,
+): (CalendarDay | undefined)[][] {
+  const first = firstOfMonth(month);
+  const length = daysBetween(first, nextMonth(first, 1));
+  const cells: (CalendarDay | undefined)[] = [
+    ...Array.from({ length: (weekdayOf(first) - startsOn + 7) % 7 }, () => undefined),
+    ...Array.from({ length }, (_, index) => addDays(first, index)),
+  ];
+  while (cells.length % 7 !== 0) cells.push(undefined);
+  return Array.from({ length: cells.length / 7 }, (_, week) => cells.slice(week * 7, week * 7 + 7));
+}

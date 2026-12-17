@@ -24,6 +24,9 @@ const teacher = (id: string, overrides: Partial<Teacher> = {}): Teacher => ({
   timeZone: "Asia/Amman",
   windows: [{ weekday: 5, start: "16:00", end: "18:00" }],
   taken: [],
+  nationality: null,
+  yearsOfExperience: null,
+  subjects: [],
   ...overrides,
 });
 

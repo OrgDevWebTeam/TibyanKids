@@ -5,7 +5,7 @@ import { DateTile, TeacherInitials } from "@/features/sessions/session-card";
 import { fill, formatTimeRange, happenedAt, isolate } from "@/features/sessions/session-format";
 import { ClockIcon, UserIcon } from "@/features/sessions/session-icons";
 import { type PastSession, SESSION_NOTE_MAX_LENGTH } from "@/features/sessions/sessions-api";
-import { SubjectTag } from "@/features/sessions/teacher-profile";
+import { SubjectTag } from "@/features/sessions/subject-tag";
 import { toClock, zonedNow } from "@/features/sessions/weekly-time";
 import { ReplyForm, SentReply } from "./home-cards";
 

@@ -25,6 +25,9 @@ const teacher = (overrides: Partial<Teacher> = {}): Teacher => ({
     { weekday: 6, start: "09:15", end: "10:30" },
   ],
   taken: [],
+  nationality: null,
+  yearsOfExperience: null,
+  subjects: [],
   ...overrides,
 });
 
