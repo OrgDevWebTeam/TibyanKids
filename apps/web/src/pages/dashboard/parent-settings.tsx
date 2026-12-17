@@ -1,6 +1,6 @@
 import { AlertBanner, Button, SelectField, Skeleton, TextField } from "@tibyan/ui";
 import { type FormEvent, type ReactNode, useEffect, useId, useMemo, useRef, useState } from "react";
-import { useLocation, useNavigate } from "react-router";
+import { Link, useLocation, useNavigate } from "react-router";
 import {
   type FamilyAccount,
   NOTIFICATION_KEYS,
@@ -22,6 +22,7 @@ import {
 import { countryOptions } from "@/features/auth/countries";
 import {
   CheckIcon,
+  ChevronDownIcon,
   KeyIcon,
   MoonIcon,
   PencilIcon,
@@ -44,14 +45,24 @@ import { DashboardDialog } from "./dashboard-dialog";
 // password, so that pop-up follows Delete profile's (noted for Ola).
 
 export const CARD = "rounded-card border border-line bg-surface p-6";
+// 16px on a phone, for every card but the details.
+export const PHONE_PADDING = "max-lg:p-4";
 // Elevation/1: the details, security and notifications cards.
 export const RAISED =
   "shadow-[0_2px_6px_color-mix(in_srgb,var(--tibyan-shadow)_10%,transparent),0_1px_2px_color-mix(in_srgb,var(--tibyan-shadow)_10%,transparent)]";
 
 const TITLE = "text-lg leading-6 font-bold text-ink rtl:leading-7";
 
+/** Link · Change: always underlined, 44px to touch. */
+const LINK = `min-h-11 rounded-sm px-1 leading-6 font-bold text-link underline underline-offset-4 hover:no-underline disabled:text-ink-disabled ${FOCUS_RING}`;
+
 /** The design's checkbox: 24px, border/strong, the brand fill and a white check when ticked. */
 const CHECKBOX = `peer size-6 cursor-pointer appearance-none rounded-lg border-2 border-control bg-surface checked:border-primary checked:bg-primary hover:border-control-hover aria-disabled:cursor-wait ${FOCUS_RING}`;
+
+// Inputs/Text field: 64px with border/input at rest. The hover, editing, error and disabled looks
+// stay the shared field's.
+const FIELD =
+  "h-16 [&:not(:hover,:focus,:disabled,[aria-invalid=true])]:border-[#9c8eff] in-data-[theme=dark]:[&:not(:hover,:focus,:disabled,[aria-invalid=true])]:border-[#7c5cff]";
 
 const THEME_ICONS: Record<ThemeChoice, typeof SunIcon> = {
   light: SunIcon,
@@ -97,8 +108,11 @@ export function PersonalInfoCard({ account, keep }: CardProps) {
   }
 
   return (
-    <section aria-labelledby="parent-info" className={`flex flex-col ${CARD} ${RAISED}`}>
-      <div className={`flex items-center justify-between gap-2 pb-4 ${editing ? "" : "min-h-11"}`}>
+    <section
+      aria-labelledby="parent-info"
+      className={`flex flex-col ${CARD} ${editing ? PHONE_PADDING : ""} ${RAISED}`}
+    >
+      <div className={`flex items-center justify-between gap-2 ${editing ? "pb-4" : "pb-2"}`}>
         <h2 id="parent-info" className={TITLE}>
           {p.info}
         </h2>
@@ -109,7 +123,7 @@ export function PersonalInfoCard({ account, keep }: CardProps) {
             aria-label={p.edit}
             aria-disabled={account ? undefined : "true"}
             onClick={() => account && startEditing()}
-            className={`grid size-11 place-items-center rounded-full text-link hover:bg-secondary aria-disabled:cursor-not-allowed aria-disabled:text-ink-disabled ${FOCUS_RING}`}
+            className={`grid size-14 place-items-center rounded-full text-link hover:bg-secondary aria-disabled:cursor-not-allowed aria-disabled:text-ink-disabled ${FOCUS_RING}`}
           >
             <PencilIcon className="size-6" />
           </button>
@@ -158,7 +172,7 @@ export function PersonalInfoCard({ account, keep }: CardProps) {
 /** A row of Personal information: a Caption label over a Label value, 16px above and below. */
 function Detail({ label, children }: { label: string; children: ReactNode }) {
   return (
-    <div className="flex flex-col gap-1 py-4 last:pb-0">
+    <div className="flex flex-col gap-1 py-4">
       <dt className="text-caption font-medium text-ink-muted">{label}</dt>
       <dd className="leading-6 font-bold break-words text-ink">{children}</dd>
     </div>
@@ -222,7 +236,8 @@ function AccountForm({ account, onCancel, onSaved }: AccountFormProps) {
     onSaved(saved, accountChanged || theme !== savedTheme);
     if (changes.locale) {
       rememberLocale(changes.locale);
-      void navigate(localizedPath(pathname, changes.locale));
+      // keepPage: the card, with its "Changes saved", stays while the other language loads.
+      void navigate(localizedPath(pathname, changes.locale), { state: { keepPage: true } });
     }
   }
 
@@ -231,6 +246,7 @@ function AccountForm({ account, onCancel, onSaved }: AccountFormProps) {
       <TextField
         id={`${id}-name`}
         label={p.fullName}
+        className={FIELD}
         autoComplete="name"
         maxLength={NAME_MAX_LENGTH}
         value={name}
@@ -240,25 +256,31 @@ function AccountForm({ account, onCancel, onSaved }: AccountFormProps) {
       <TextField
         id={`${id}-email`}
         label={p.email}
+        className={FIELD}
         type="email"
         dir="ltr"
         value={account.email}
         readOnly
         disabled
       />
-      <SelectField
-        id={`${id}-country`}
-        label={p.country}
-        note={p.optional}
-        autoComplete="country"
-        value={country}
-        onChange={(event) => setCountry(event.target.value)}
-        options={
-          account.country
-            ? countries
-            : [{ value: "", label: dict.auth.countryPlaceholder }, ...countries]
-        }
-      />
+      <div className="relative">
+        <SelectField
+          id={`${id}-country`}
+          label={p.country}
+          note={p.optional}
+          className={`appearance-none pe-12! ${FIELD}`}
+          autoComplete="country"
+          value={country}
+          onChange={(event) => setCountry(event.target.value)}
+          options={
+            account.country
+              ? countries
+              : [{ value: "", label: dict.auth.countryPlaceholder }, ...countries]
+          }
+        />
+        {/* The design's chevron, in place of the browser's. */}
+        <ChevronDownIcon className="pointer-events-none absolute end-4 bottom-5.5 size-5 text-ink-muted" />
+      </div>
       <hr className="border-line" />
       <fieldset>
         <legend className="mb-3 leading-6 font-bold text-ink">{p.language}</legend>
@@ -266,7 +288,7 @@ function AccountForm({ account, onCancel, onSaved }: AccountFormProps) {
           {languages.map((code) => (
             <label
               key={code}
-              className="group flex min-h-[78px] cursor-pointer items-center gap-3 rounded-2xl border border-line bg-surface p-4 has-[:checked]:border-primary has-[:checked]:bg-secondary has-[:checked]:ring-1 has-[:checked]:ring-primary has-[:checked]:ring-inset has-[:focus-visible]:outline-3 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-focus"
+              className="group flex min-h-[78px] cursor-pointer items-center gap-3 rounded-2xl border border-[var(--tibyan-border)] bg-surface p-4 has-[:checked]:border-primary has-[:checked]:bg-secondary has-[:checked]:ring-1 has-[:checked]:ring-primary has-[:checked]:ring-inset has-[:focus-visible]:outline-3 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-focus"
             >
               <span
                 aria-hidden="true"
@@ -283,7 +305,7 @@ function AccountForm({ account, onCancel, onSaved }: AccountFormProps) {
                 value={code}
                 checked={language === code}
                 onChange={() => setLanguage(code)}
-                className="size-5 shrink-0 cursor-pointer appearance-none rounded-full border-2 border-control bg-surface checked:border-[6px] checked:border-primary focus-visible:outline-none"
+                className="size-5.5 shrink-0 cursor-pointer appearance-none rounded-full border-2 border-control bg-surface checked:border-[6px] checked:border-primary focus-visible:outline-none"
               />
             </label>
           ))}
@@ -293,13 +315,13 @@ function AccountForm({ account, onCancel, onSaved }: AccountFormProps) {
         <legend className="mb-6 leading-6 font-bold text-ink">{p.theme}</legend>
         {/* The segmented control: a pill on bg/raised, the chosen mode on the surface. On a
             phone it takes the whole width, the three modes sharing it. */}
-        <div className="flex gap-1 rounded-full bg-raised p-1.5 sm:inline-flex sm:p-3">
+        <div className="flex items-center gap-1 rounded-full bg-raised p-1.5 sm:inline-flex sm:p-3">
           {(["light", "dark", "system"] as const).map((choice) => {
             const Icon = THEME_ICONS[choice];
             return (
               <label
                 key={choice}
-                className="flex h-14 flex-1 cursor-pointer items-center justify-center gap-2 rounded-full px-3 leading-6 font-bold text-ink-muted has-[:checked]:bg-surface has-[:checked]:text-link has-[:checked]:shadow-[0_2px_6px_color-mix(in_srgb,var(--tibyan-shadow)_10%,transparent)] has-[:focus-visible]:outline-3 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-focus sm:flex-none sm:px-5"
+                className="flex h-12 flex-1 cursor-pointer items-center justify-center gap-2 rounded-full px-3 leading-6 font-bold text-ink-muted has-[:checked]:h-14 has-[:checked]:bg-surface has-[:checked]:text-link has-[:checked]:shadow-[0_2px_6px_color-mix(in_srgb,var(--tibyan-shadow)_10%,transparent)] has-[:focus-visible]:outline-3 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-focus sm:flex-none sm:px-4 sm:has-[:checked]:gap-4"
               >
                 <input
                   type="radio"
@@ -309,7 +331,7 @@ function AccountForm({ account, onCancel, onSaved }: AccountFormProps) {
                   onChange={() => setTheme(choice)}
                   className="sr-only"
                 />
-                <Icon className="size-4" />
+                <Icon className="size-4 text-primary" />
                 {p.themes[choice]}
               </label>
             );
@@ -335,7 +357,11 @@ function AccountForm({ account, onCancel, onSaved }: AccountFormProps) {
   );
 }
 
-/** Safety and security: when the password last changed, and Change. */
+/**
+ * Safety and security: when the password last changed, and Change. A parent who signed up with
+ * Google has no password to type as the current one, so theirs is set with an emailed code
+ * ("Forgot password"); the design has no look for that.
+ */
 export function SecurityCard({ account, keep }: CardProps) {
   const { dict, locale } = useI18n();
   const p = dict.parentProfile;
@@ -345,15 +371,16 @@ export function SecurityCard({ account, keep }: CardProps) {
   const [changed, setChanged] = useState(false);
   const changeButton = useRef<HTMLButtonElement>(null);
   // Never changed: the password is the one chosen at sign-up.
-  const since =
-    account &&
-    fill(p.passwordChanged, {
-      when: formatSince(
-        locale,
-        new Date(account.passwordChangedAt ?? account.joinedAt),
-        new Date(),
-      ),
-    });
+  const since = account?.passwordUnset
+    ? p.passwordUnset
+    : account &&
+      fill(p.passwordChanged, {
+        when: formatSince(
+          locale,
+          new Date(account.passwordChangedAt ?? account.joinedAt),
+          new Date(),
+        ),
+      });
 
   function close() {
     setOpen(false);
@@ -361,13 +388,16 @@ export function SecurityCard({ account, keep }: CardProps) {
   }
 
   return (
-    <section aria-labelledby={`${id}-title`} className={`flex flex-col gap-6 ${CARD} ${RAISED}`}>
+    <section
+      aria-labelledby={`${id}-title`}
+      className={`flex flex-col gap-3 lg:gap-4 ${CARD} ${PHONE_PADDING} ${RAISED}`}
+    >
       <h2 id={`${id}-title`} className={TITLE}>
         {p.security}
       </h2>
-      <div className="flex items-center gap-3">
+      <div className="flex items-center gap-3 py-3">
         <KeyIcon className="size-5 shrink-0 text-primary" />
-        <div className="flex min-w-0 flex-1 flex-col">
+        <div className="flex min-w-0 flex-1 flex-col lg:gap-1">
           <p className="leading-6 font-bold text-ink">{p.password}</p>
           {since ? (
             <p className="text-caption font-medium text-ink-muted">{since}</p>
@@ -375,19 +405,29 @@ export function SecurityCard({ account, keep }: CardProps) {
             <Skeleton className="h-5 w-40" />
           )}
         </div>
-        <button
-          ref={changeButton}
-          type="button"
-          aria-label={p.changePassword}
-          disabled={!account}
-          onClick={() => {
-            setChanged(false);
-            setOpen(true);
-          }}
-          className={`min-h-11 rounded-sm px-1 leading-6 font-bold text-link underline underline-offset-4 hover:no-underline disabled:text-ink-disabled ${FOCUS_RING}`}
-        >
-          {p.change}
-        </button>
+        {account?.passwordUnset ? (
+          <Link
+            to={`/${locale}/forgot-password`}
+            state={{ email: account.email }}
+            className={`inline-flex items-center ${LINK}`}
+          >
+            {p.setPassword}
+          </Link>
+        ) : (
+          <button
+            ref={changeButton}
+            type="button"
+            aria-label={p.changePassword}
+            disabled={!account}
+            onClick={() => {
+              setChanged(false);
+              setOpen(true);
+            }}
+            className={LINK}
+          >
+            {p.change}
+          </button>
+        )}
       </div>
       {changed && <AlertBanner tone="success">{p.passwordDialog.done}</AlertBanner>}
       <DashboardDialog
@@ -543,15 +583,18 @@ export function NotificationsCard({ account, keep }: CardProps) {
   }
 
   return (
-    <section aria-labelledby={`${id}-title`} className={`flex flex-col gap-6 ${CARD} ${RAISED}`}>
+    <section
+      aria-labelledby={`${id}-title`}
+      className={`flex flex-col gap-3 lg:gap-4 ${CARD} ${PHONE_PADDING} ${RAISED}`}
+    >
       <h2 id={`${id}-title`} className={TITLE}>
         {p.notifications}
       </h2>
       {account ? (
-        <ul className="flex flex-col gap-6">
+        <ul className="flex flex-col gap-3 lg:gap-4">
           {NOTIFICATION_KEYS.map((key) => (
             <li key={key}>
-              <label className="flex min-h-12 cursor-pointer items-center gap-3 leading-6 font-bold text-ink">
+              <label className="flex min-h-14 cursor-pointer items-center gap-3 leading-6 font-bold text-ink">
                 <span className="relative grid size-6 shrink-0">
                   <input
                     type="checkbox"

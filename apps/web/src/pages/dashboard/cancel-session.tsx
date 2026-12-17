@@ -4,12 +4,7 @@ import { SummaryRow } from "@/features/sessions/booking-dialogs";
 import { InfoIcon, RotateCcwIcon } from "@/features/dashboard/dashboard-icons";
 import { useI18n } from "@/i18n/locale-data";
 import { type ApiResult } from "@/lib/api/client";
-import { DashboardDialog } from "./dashboard-dialog";
-
-// Button, Variant Danger (1849:207915): the error tint and text, the 4px bottom edge in the text's
-// colour; 56px tall, 24px at each side.
-const DANGER =
-  "inline-flex min-h-control items-center justify-center gap-2 rounded-button bg-danger-tint px-6 pb-1 leading-5 font-bold text-danger shadow-[inset_0_-4px_0_var(--tibyan-danger)] hover:brightness-[0.98] disabled:cursor-not-allowed focus-visible:outline-3 focus-visible:outline-offset-2 focus-visible:outline-focus";
+import { DANGER_BUTTON, DashboardDialog } from "./dashboard-dialog";
 
 /** What the dialog says of the session. */
 export type CancelDetails = {
@@ -115,7 +110,7 @@ function CancelForm({ details, titleId, busy, onBusy, onCancel, onClose }: Cance
           onClick={() => void confirm()}
           disabled={busy}
           aria-busy={busy || undefined}
-          className={DANGER}
+          className={DANGER_BUTTON}
         >
           {busy ? (
             <span

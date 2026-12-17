@@ -2533,6 +2533,8 @@
     "security": "Safety and security",
     "password": "Password",
     "passwordChanged": "Last changed {when}",
+    "passwordUnset": "You log in with Google",
+    "setPassword": "Set a password",
     "change": "Change",
     "changePassword": "Change password",
     "notifications": "Notifications",

@@ -101,7 +101,12 @@ export function shouldRevalidate({
 export function Component() {
   const data = useLoaderData<LayoutData>();
   const session = useSession();
-  const isLoading = useNavigation().state === "loading";
+  const navigation = useNavigation();
+  // A page that only changes its language can stay while it loads, so what it was saying is kept
+  // (Parent Profile's "Changes saved").
+  const keepsPage =
+    (navigation.location?.state as { keepPage?: boolean } | null)?.keepPage === true;
+  const isLoading = navigation.state === "loading" && !keepsPage;
   const parentName = session.status === "signed-in" ? session.name : undefined;
 
   const { locale, dict } = useI18n();

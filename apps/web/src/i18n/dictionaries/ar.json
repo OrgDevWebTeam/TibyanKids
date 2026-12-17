@@ -2533,6 +2533,8 @@
     "security": "الأمان والحماية",
     "password": "كلمة المرور",
     "passwordChanged": "آخر تغيير {when}",
+    "passwordUnset": "تسجّلون الدخول بحساب Google",
+    "setPassword": "تعيين كلمة مرور",
     "change": "تغيير",
     "changePassword": "تغيير كلمة المرور",
     "notifications": "الإشعارات",
