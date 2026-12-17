@@ -10,6 +10,12 @@ export const BILLING_NOTICES = ["payment_failed", "renewal_soon", "subscription_
 export type BillingNotice = (typeof BILLING_NOTICES)[number];
 
 export type NotificationType =
+  | "content_review_requested"
+  | "content_approved"
+  | "content_rejected"
+  | "content_published"
+  | "content_reported"
+  | "report_resolved"
   | "daily_summary"
   | "quran_session_incomplete"
   | "weekly_insight"
@@ -30,6 +36,7 @@ export type ParentNotification = {
   id: string;
   type: NotificationType;
   title: Words;
+  contentId?: string;
   childId?: string;
   summaryId?: string;
   /** A weekly lesson's notice: its booking. */
@@ -59,8 +66,9 @@ export type DailySummary = {
 
 type ApiNotification = Omit<
   ParentNotification,
-  "childId" | "summaryId" | "bookingId" | "groupSessionId"
+  "contentId" | "childId" | "summaryId" | "bookingId" | "groupSessionId"
 > & {
+  contentId?: string | null;
   childId?: string | null;
   summaryId?: string | null;
   bookingId?: string | null;
@@ -73,6 +81,7 @@ function toNotification(item: ApiNotification): ParentNotification {
     id,
     type,
     title,
+    ...(item.contentId ? { contentId: item.contentId } : {}),
     ...(childId ? { childId } : {}),
     ...(summaryId ? { summaryId } : {}),
     ...(bookingId ? { bookingId } : {}),
@@ -83,8 +92,15 @@ function toNotification(item: ApiNotification): ParentNotification {
 }
 
 /** One page of the inbox (GET /api/v1/notifications?before=). */
-export async function listNotifications(token: string, before?: string): Promise<ApiResult<Inbox>> {
-  const query = before ? `?${new URLSearchParams({ before })}` : "";
+export async function listNotifications(
+  token: string,
+  before?: string,
+  read?: boolean,
+): Promise<ApiResult<Inbox>> {
+  const params = new URLSearchParams();
+  if (before) params.set("before", before);
+  if (read !== undefined) params.set("read", String(read));
+  const query = params.size ? "?" + params.toString() : "";
   const result = await apiRequest<{
     unread: number;
     notifications: ApiNotification[];
@@ -99,6 +115,14 @@ export async function listNotifications(token: string, before?: string): Promise
       next: result.data.next,
     },
   };
+}
+
+export function markAllRead(token: string, lastNotificationId: string) {
+  return apiRequest<{ unread: number }>("/api/v1/notifications/read", {
+    token,
+    method: "PATCH",
+    body: { lastNotificationId },
+  });
 }
 
 /** Marks one notification as read (PATCH /api/v1/notifications/:id/read). */

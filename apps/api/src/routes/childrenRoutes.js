@@ -1,4 +1,10 @@
-import { getPlanets, getFaithLesson, answerFaith } from "../controllers/faithController.js";
+import {
+  getPlanets,
+  getFaithLesson,
+  answerFaith,
+  getCharacterLesson,
+  answerCharacter,
+} from "../controllers/faithController.js";
 import { faithAnswerSchema } from "../validations/contentMaterialValidation.js";
 import { Router } from "express";
 import authenticate from "../middlewares/authenticate.js";
@@ -39,6 +45,7 @@ import {
   countAttempt,
 } from "../controllers/quranSessionController.js";
 import {
+  getPlanetTask,
   markTaskDone,
   listChildTasks,
   observeChildTask,
@@ -78,6 +85,7 @@ import {
 
 import {
   observeTaskSchema,
+  planetTaskSchema,
   reflectTaskSchema,
   additionalNoteSchema,
 } from "../validations/taskValidation.js";
@@ -147,11 +155,15 @@ router.get("/:id/status", getChildStatus);
 router.get("/:id/rewards", getChildRewards);
 // The family loop: tasks, a parent's observation, the child's reflection (FR-FAM-001 to FR-FAM-003, API-005)
 router.get("/:id/tasks", listChildTasks);
+// The task shown after a planet's lesson
+router.post("/:id/tasks/after-planet", validate(planetTaskSchema), getPlanetTask);
 router.post("/:id/tasks/:assignmentId/done", markTaskDone);
 router.put("/:id/pet", validate(petSchema), setPet);
 router.get("/:id/planet-progress", getPlanets);
 router.get("/:id/faith/lesson", getFaithLesson);
 router.post("/:id/faith/questions/:code/answer", validate(faithAnswerSchema), answerFaith);
+router.get("/:id/character/lesson", getCharacterLesson);
+router.post("/:id/character/questions/:code/answer", validate(faithAnswerSchema), answerCharacter);
 router.post("/:id/tasks/:assignmentId/observe", validate(observeTaskSchema), observeChildTask);
 router.patch(
   "/:id/tasks/:assignmentId/observation",
@@ -259,6 +271,7 @@ router.post(
   readSentence,
 );
 router.post("/:id/arabic/meanings/:code/answer", validate(arabicMeaningSchema), answerMeaning);
+// A letter's question from the content file, or a question of the day the app makes
 router.post("/:id/arabic/questions/:code/answer", validate(arabicQuestionSchema), answerQuestion);
 // The child's daily summaries (BE-11, FR-PAR-004)
 router.get("/:id/summaries", listChildSummaries);

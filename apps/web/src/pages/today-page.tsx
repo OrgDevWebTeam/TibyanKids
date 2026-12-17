@@ -21,7 +21,13 @@ import {
   planetMissions,
 } from "./home/home-world";
 import { OrbitHome, type PlanetStop } from "./home/orbit-home";
-import { type PlanetProgress, loadPlanetProgress } from "./home/planet-progress";
+import { PlanetMapHome } from "./home/planet-map-home";
+import {
+  type PlanetLessons,
+  type PlanetProgress,
+  currentLesson,
+  loadPlanetProgress,
+} from "./home/planet-progress";
 import { SpaceHome } from "./home/space-home";
 import { todaysMissions } from "@/features/missions/mission-day";
 import {
@@ -31,11 +37,13 @@ import {
   useMissionFlow,
 } from "@/features/missions/mission-flow";
 import { type FamilyMission, type Meals, listMissions } from "@/features/missions/missions-api";
-import { PET_SHIP_ART, type Pet, chosenPet } from "@/features/pet/pet-choice";
+import { syncPet } from "@/features/pet/pet-api";
+import { PET_SHIP_ART, type Pet } from "@/features/pet/pet-choice";
 import { listPlacements } from "@/features/placement/placement-api";
 import { tracksToPlace } from "@/features/placement/placement-needed";
 import { PROTOTYPE_SURAHS, listAyat } from "@/features/quran/quran-api";
 import { openQuran } from "@/features/quran/quran-choice";
+import { shouldShowLearningDone } from "@/features/learning-day/learning-day";
 import "@/features/story/child-world.css";
 import { SpaceBackground } from "@/features/story/space-background";
 import { RotatePrompt } from "@/features/story/rotate-prompt";
@@ -50,13 +58,13 @@ import { type ApiError } from "@/lib/api/client";
 import { getSession } from "@/lib/session/session-store";
 
 // C01 — the child's home (FE-02, BE-04): Figma "Child World · 6–8", by age: section "5· home space
-// 9-11" (the planets on one orbit) for ages 9–11, else "9· Space home 6–8 · Journey map" (section 14,
-// ages 12–14, is not built yet), both in pages/home, and section "6 · Mission flow",
+// 9-11" (the planets on one orbit) for ages 9–11, section "14· Space home 12–14 · planet map" for ages
+// 12–14, else "9· Space home 6–8 · Journey map", all in pages/home, and section "6 · Mission flow",
 // the missions pop-up opened from its missions button. Each item the planner chose for today is one
 // mission: an ayah to recite (continue or review) or a lesson. After them come the real-life
 // missions given today, which the child marks Done. A story opens the lesson journey and
 // an ayah the Quran session (FE-01); the other lessons have no screen yet (no design), so their
-// missions say "Soon". The pet's meals and "1 / 2" show once the API has them. A new child first
+// missions say "Soon". Each one Done feeds the pet. A new child first
 // takes the placement tests (section 2, "Welcome + placement assessment"), then chooses a pet
 // (section 4), then sees the planets. The plan needs the parent's consent (403). Tapping the planet the
 // rocket is parked by opens it, as its mission would (the design has no frame for this tap).
@@ -73,6 +81,7 @@ type TodayData =
       pet?: Pet;
       summary: ChildSummary;
       progress: PlanetProgress;
+      lessons: PlanetLessons;
     }
   | { error: ApiError };
 
@@ -88,7 +97,7 @@ export async function loader({ params }: LoaderFunctionArgs): Promise<TodayData 
   if (placements.ok && tracksToPlace(child.id, placements.data).length > 0) {
     return redirect(`/${params.locale}/placement`);
   }
-  const [plan, ayat, summary, family, progress] = await Promise.all([
+  const [plan, ayat, summary, family, planets] = await Promise.all([
     getToday(session.token, child.id),
     listAyat(session.token),
     loadChildSummary(session.token, child.id),
@@ -96,13 +105,18 @@ export async function loader({ params }: LoaderFunctionArgs): Promise<TodayData 
     loadPlanetProgress(session.token, child.id),
   ]);
   if (!plan.ok) return { error: plan.error };
-  // The space buddy, once on this device (section 4 · Pet).
-  const pet = chosenPet(child.id);
+  // The space buddy, chosen once (section 4 · Pet).
+  const pet = syncPet(session.token, child.id, summary.details?.pet);
   if (!pet) return redirect(`/${params.locale}/pet`);
   // Back with the first activity of the day: the streak celebration, whose button opens this page.
   if (shouldCelebrate(child.id, summary.rewards)) return redirect(`/${params.locale}/streak`);
+  const rows = planRows(plan.data, ayat.ok ? ayat.data : []);
+  // Back with the whole plan done: "Today's learning complete!", after the streak's page.
+  if (summary.rewards && shouldShowLearningDone(child.id, plan.data.date, rows)) {
+    return redirect(`/${params.locale}/learning-complete`);
+  }
   return {
-    rows: planRows(plan.data, ayat.ok ? ayat.data : []),
+    rows,
     family: family.ok ? todaysMissions(family.data.missions, new Date()) : [],
     ...(family.ok && family.data.meals ? { meals: family.data.meals } : {}),
     date: plan.data.date,
@@ -110,7 +124,7 @@ export async function loader({ params }: LoaderFunctionArgs): Promise<TodayData 
     childName: child.displayName,
     pet,
     summary,
-    progress,
+    ...planets,
   };
 }
 
@@ -207,7 +221,23 @@ function Day({ data, reminder }: DayProps) {
       <SpaceBackground />
       <PageTitle title={dict.screens.today} />
       {data.summary.details?.ageBand === "9-11" ? (
-        <OrbitHome {...home} stopFor={(planet) => planetStop(planet, data.rows, locale, t, go)} />
+        <OrbitHome
+          {...home}
+          progress={data.progress}
+          stopFor={(planet) => ({
+            ...planetStop(planet, data.rows, locale, t, go),
+            lesson: currentLesson(data.lessons[planet]),
+          })}
+        />
+      ) : data.summary.details?.ageBand === "12-14" ? (
+        <PlanetMapHome
+          {...home}
+          progress={data.progress}
+          stopFor={(planet) => ({
+            ...planetStop(planet, data.rows, locale, t, go),
+            lesson: currentLesson(data.lessons[planet]),
+          })}
+        />
       ) : (
         <SpaceHome
           {...home}
@@ -285,7 +315,7 @@ const DEFAULT_SURAH = 112;
 /**
  * What a planet offers: its first mission of today that has a screen, else its first mission. The
  * Quran planet always opens (a running session goes on, else the design's surah), and so do the
- * Arabic and Faith planets, on the child's next lesson; the others have nothing to open without a
+ * Arabic, Faith and Manners planets, on the child’s next lesson; the others have nothing to open without a
  * mission.
  */
 function planetStop(
@@ -305,7 +335,7 @@ function planetStop(
     if (start) return { line: line(row), start };
   }
   // Its own lessons, not the mission's: the card names the planet only.
-  if (planet === "arabic" || planet === "faith") {
+  if (planet === "arabic" || planet === "faith" || planet === "manners") {
     return { start: () => go(`/${locale}/${planet}`) };
   }
   // No story today: the planet plays the newest one.

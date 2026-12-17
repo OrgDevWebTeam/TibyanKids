@@ -1,17 +1,18 @@
 // The Arabic track's content (BE-07): packages/contracts/data/arabic_items.json. Four stages:
-// letters (heard and seen; the AI never scores a letter, D-017), words (read aloud, checked by the
-// AI word check, FR-ARB-002), meanings (choose what a word means) and sentences (fill the gap with
-// a word, then read the whole sentence, checked by the AI sentence check). This file checks the
-// format when the API starts.
+// letters (heard and seen, with any questions the content team adds; the AI never scores a letter,
+// D-017), words (read aloud, checked by the AI word check, FR-ARB-002), meanings (choose what a word
+// means) and sentences (fill the gap with a word, then read the whole sentence, checked by the AI
+// sentence check). This file checks the format when the API starts.
 import { readFileSync } from "node:fs";
 import { createRequire } from "node:module";
 import path from "node:path";
 import { z } from "zod";
 
 export const ARABIC_STAGES = ["letters", "words", "meanings", "sentences"];
-// A step can also answer a question that is not in the content file: "Which letter do you hear?"
-// (one for each letter, among the letters of the child's day) and "Which word fills the gap?" (one
-// for each sentence, among the words of the child's day).
+// A step can also answer a question: one the content team wrote inside a letter, or one that is not
+// in the content file: "Which letter do you hear?" (one for each letter, among the letters of the
+// child's day) and "Which word fills the gap?" (one for each sentence, among the words of the
+// child's day).
 export const QUESTIONS = "questions";
 export const ATTEMPT_STAGES = [...ARABIC_STAGES, QUESTIONS];
 
@@ -51,6 +52,26 @@ const lettersOf = (word) => [...word].filter((ch) => isLetter(ch.codePointAt(0))
 /** The gap's letters are the word's, with at most the alif of a tanween fath after them (كِتَابًا). */
 const fillsTheGap = (gapWord, word) =>
   [lettersOf(word), `${lettersOf(word)}ا`].includes(lettersOf(gapWord));
+// A sound the app plays, from the content team's own host
+const audioUrl = z
+  .url({ protocol: /^https$/ })
+  .max(2048)
+  .optional();
+
+const choices = z
+  .array(text.extend({ id: z.string().regex(/^[a-z]$/) }).strict())
+  .min(2)
+  .max(6);
+
+const oneAnswer = (q) => q.choices.some((c) => c.id === q.answer);
+const distinctIds = (q) => new Set(q.choices.map((c) => c.id)).size === q.choices.length;
+
+// A question about a letter, after it is seen and heard
+const letterQuestion = z
+  .object({ code: code("Q"), prompt: text, audioUrl, choices, answer: z.string() })
+  .strict()
+  .refine(oneAnswer, { message: "The answer must be one of the choices" })
+  .refine(distinctIds, { message: "Choice ids must be different" });
 
 export const arabicFileSchema = z
   .object({
@@ -65,6 +86,8 @@ export const arabicFileSchema = z
           name: text,
           // The file name of Ismail's recordings, without "_name.mp3" or "_sound.mp3"
           audio: z.string().regex(/^\d{2}_[a-z]{1,10}$/),
+          audioUrl,
+          questions: z.array(letterQuestion).max(10).optional(),
         })
         .strict(),
     ),
@@ -82,19 +105,13 @@ export const arabicFileSchema = z
         .object({
           code: code("M"),
           wordCode: code("W"),
-          choices: z
-            .array(text.extend({ id: z.string().regex(/^[a-z]$/) }).strict())
-            .min(2)
-            .max(6),
+          audioUrl,
+          choices,
           answer: z.string(),
         })
         .strict()
-        .refine((q) => q.choices.some((c) => c.id === q.answer), {
-          message: "The answer must be one of the choices",
-        })
-        .refine((q) => new Set(q.choices.map((c) => c.id)).size === q.choices.length, {
-          message: "Choice ids must be different",
-        }),
+        .refine(oneAnswer, { message: "The answer must be one of the choices" })
+        .refine(distinctIds, { message: "Choice ids must be different" }),
     ),
     sentences: z.array(
       z
@@ -111,9 +128,13 @@ export const arabicFileSchema = z
   })
   .strict()
   .superRefine((file, ctx) => {
-    const codes = [...file.letters, ...file.words, ...file.meanings, ...file.sentences].map(
-      (item) => item.code,
-    );
+    const codes = [
+      ...file.letters,
+      ...file.letters.flatMap((letter) => letter.questions ?? []),
+      ...file.words,
+      ...file.meanings,
+      ...file.sentences,
+    ].map((item) => item.code);
     if (new Set(codes).size !== codes.length) {
       ctx.addIssue({ code: "custom", message: "Item codes must be different" });
     }
@@ -158,21 +179,34 @@ export const ARABIC = Object.freeze(arabicFileSchema.parse(JSON.parse(readFileSy
 
 const byCode = (items) => new Map(items.map((item) => [item.code, item]));
 const LETTERS = byCode(ARABIC.letters);
+const LETTER_QUESTIONS = byCode(ARABIC.letters.flatMap((letter) => letter.questions ?? []));
 const WORDS = byCode(ARABIC.words);
 const MEANINGS = byCode(ARABIC.meanings);
 const SENTENCES = byCode(ARABIC.sentences);
 
 /** One item of a stage, or undefined. The code comes from the URL, so it is compared as text. */
 export function findItem(stage, itemCode) {
-  const items = { letters: LETTERS, words: WORDS, meanings: MEANINGS, sentences: SENTENCES }[stage];
+  const items = {
+    letters: LETTERS,
+    questions: LETTER_QUESTIONS,
+    words: WORDS,
+    meanings: MEANINGS,
+    sentences: SENTENCES,
+  }[stage];
   return items?.get(String(itemCode));
 }
 
-/** A meaning question as the app sees it: never its answer. */
-const meaningForApp = ({ code: itemCode, wordCode, choices }) => ({
+const withoutAnswer = ({ code: itemCode, prompt, audioUrl: sound, choices: options }) => ({
   code: itemCode,
-  word: WORDS.get(wordCode).word,
-  choices,
+  ...(prompt && { prompt }),
+  ...(sound && { audioUrl: sound }),
+  choices: options,
+});
+
+/** A meaning question as the app sees it: its word, never its answer. */
+const meaningForApp = (question) => ({
+  ...withoutAnswer(question),
+  word: WORDS.get(question.wordCode).word,
 });
 
 /**
@@ -185,9 +219,14 @@ export const sentenceForApp = ({ code: itemCode, sentence, gap }) => ({
   gap,
 });
 
-/** The items of a stage as the app sees them: never the answer of a meaning or gap question. */
+/** The items of a stage as the app sees them: never the answer of a question. */
 export function itemsForApp(stage) {
-  if (stage === "letters") return ARABIC.letters;
+  if (stage === "letters") {
+    return ARABIC.letters.map(({ questions, ...letter }) => ({
+      ...letter,
+      ...(questions && { questions: questions.map(withoutAnswer) }),
+    }));
+  }
   if (stage === "words") return ARABIC.words;
   if (stage === "sentences") return ARABIC.sentences.map(sentenceForApp);
   return ARABIC.meanings.map(meaningForApp);

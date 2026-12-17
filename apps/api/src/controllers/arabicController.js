@@ -125,19 +125,19 @@ export async function completeLetter(req, res) {
   res.status(201).json({ status: "success", attempt: show(attempt), reward });
 }
 
-/** A meaning chosen. The answer is checked here and never sent to the app before. */
-export async function answerMeaning(req, res) {
+/** A choice made. The answer is checked here and never sent to the app before. */
+async function answerChoice(req, res, stage) {
   const child = await myActiveChild(req);
-  const item = itemOf("meanings", req);
+  const item = itemOf(stage, req);
   const choice = String(req.body.choice);
   if (!item.choices.some((c) => c.id === choice)) {
     return invalidInput(res, [{ path: ["choice"], message: "Not one of the choices" }]);
   }
-  const saved = await savedStep(child, req, "meanings", item.code);
+  const saved = await savedStep(child, req, stage, item.code);
   if (saved) return res.status(200).json({ status: "success", attempt: show(saved) });
 
   const attempt = await saveStep(child, {
-    stage: "meanings",
+    stage,
     itemCode: item.code,
     clientAttemptId: String(req.body.clientAttemptId),
     choice,
@@ -146,6 +146,8 @@ export async function answerMeaning(req, res) {
   const reward = await rewardJustNow(child);
   res.status(201).json({ status: "success", attempt: show(attempt), reward });
 }
+
+export const answerMeaning = (req, res) => answerChoice(req, res, "meanings");
 
 /**
  * A word or a sentence read aloud, checked by the AI (FR-ARB-002). The audio is never stored.
@@ -465,11 +467,13 @@ export async function arabicItemsToday(child, level) {
 }
 
 /**
- * A question of the day answered. "Which letter do you hear?": right when the choice is the letter
- * whose sound played. "Which word fills the gap?": right when the choice is the sentence's word;
- * then the answer holds the whole sentence, for the child to read.
+ * A question answered. One the content team wrote inside a letter: right when the choice is its
+ * answer. "Which letter do you hear?": right when the choice is the letter whose sound played.
+ * "Which word fills the gap?": right when the choice is the sentence's word; then the answer holds
+ * the whole sentence, for the child to read.
  */
 export async function answerQuestion(req, res) {
+  if (findItem(QUESTIONS, req.params.code)) return answerChoice(req, res, QUESTIONS);
   const child = await myActiveChild(req);
   const letter = questionLetter(req.params.code);
   const sentence = gapSentence(req.params.code);

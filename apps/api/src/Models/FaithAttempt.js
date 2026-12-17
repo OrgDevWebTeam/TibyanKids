@@ -16,6 +16,8 @@ const schema = new mongoose.Schema(
     code: { type: String, required: true, immutable: true },
     choice: { type: String, required: true, immutable: true },
     correct: { type: Boolean, required: true, immutable: true },
+    // Which planet's lesson: the Character planet uses the same questions (older rows are Faith).
+    planet: { type: String, enum: ["faith", "character"], default: "faith", immutable: true },
   },
   { timestamps: true },
 );

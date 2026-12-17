@@ -34,7 +34,8 @@ const arabicAttemptSchema = new mongoose.Schema(
     // Words: the AI accepted the reading.
     correct: { type: Boolean, required: true, immutable: true },
 
-    // Meanings and questions only: the choice made (a letter's code for a question)
+    // Meanings and questions only: the choice made (a choice's id, or a letter's or a word's code
+    // for a question the app makes)
     choice: { type: String, maxlength: 20, immutable: true },
 
     // Words only: the AI's result, without findings (a word check has none)

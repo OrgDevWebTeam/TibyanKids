@@ -14,6 +14,11 @@
   --ap-accent-edge: rgb(0 0 0 / 0.25);
 }
 
+.ap-cockpit.is-manners {
+  --ap-accent: var(--tibyan-fun);
+  --ap-accent-edge: var(--tibyan-fun-edge);
+}
+
 .ap-cockpit .mp-progress-step.is-current {
   border-color: var(--ap-accent);
 }

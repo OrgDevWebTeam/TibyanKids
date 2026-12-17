@@ -21,6 +21,7 @@ export const arabicMeaningSchema = z
 export const arabicQuestionSchema = z
   .object({
     clientAttemptId,
-    choice: text("Choice").regex(/^[LW]-[A-Z]{1,10}$/, "Choice is not valid"),
+    // A choice's id (a question of the content file), or a letter's or a word's code
+    choice: text("Choice").regex(/^([a-z]|[LW]-[A-Z]{1,10})$/, "Choice is not valid"),
   })
   .strict();

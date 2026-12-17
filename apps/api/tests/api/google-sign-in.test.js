@@ -8,6 +8,7 @@ import { startTestApp, stopTestApp, api, registerParent, makeStaff } from "../he
 import AuditEvent from "../../src/Models/AuditEvent.js";
 import Family from "../../src/Models/Family.js";
 import User from "../../src/Models/User.js";
+import { createResetCode } from "../../src/utils/resetCode.js";
 import { createGoogleVerifier } from "../../src/utils/googleToken.js";
 
 const CLIENT_ID = "test.apps.googleusercontent.com";
@@ -208,6 +209,60 @@ describe("Google sign-in", () => {
     assert.equal(await User.exists({ _id: user.id }), null);
     assert.equal(await Family.countDocuments({ parentId: user.id }), 0);
     assert.equal((await login(tokenOf(amina))).status, 404);
+  });
+
+  it("confirms the parent with the same Google account, confirmed just now", async () => {
+    const amina = person();
+    const { token, user } = (await signUp(tokenOf(amina))).json;
+    const confirm = (body, who = token) =>
+      api("/families/me/confirm", { method: "POST", token: who, body });
+
+    const old = Math.floor(Date.now() / 1000) - 6 * 60;
+    const refused = {
+      google_mismatch: tokenOf(person()),
+      google_expired: tokenOf({ ...amina, iat: old }),
+    };
+    for (const [error, credential] of Object.entries(refused)) {
+      const res = await confirm({ credential });
+      assert.deepEqual([res.status, res.json.error], [403, error]);
+    }
+    assert.equal((await confirm({})).status, 400);
+    assert.equal((await confirm({ password: "Password123!" })).status, 400);
+    assert.equal((await confirm({ credential: tokenOf(amina) }, null)).status, 401);
+
+    const res = await confirm({ credential: tokenOf(amina) });
+    assert.deepEqual([res.status, res.json], [200, { status: "success" }]);
+    assert.ok(await User.exists({ _id: user.id }));
+  });
+
+  it("says when the account has no password, until the parent chooses one", async () => {
+    const account = async (token) => (await api("/families/me", { token })).json.account;
+    const amina = person();
+    const { token } = (await signUp(tokenOf(amina))).json;
+    assert.equal((await account(token)).passwordUnset, true);
+
+    const parent = await registerParent();
+    assert.equal("passwordUnset" in (await account(parent.token)), false);
+
+    // "Forgot password?" sets one
+    const user = await User.findOne({ email: amina.email });
+    const { code, hash } = createResetCode(user._id);
+    await User.updateOne(
+      { _id: user._id },
+      {
+        passwordResetHash: hash,
+        passwordResetExpiresAt: new Date(Date.now() + 60_000),
+        passwordResetAttempts: 0,
+      },
+    );
+    const reset = await api("/auth/reset-password", {
+      method: "POST",
+      body: { email: amina.email, code, newPassword: "Another-pass-1" },
+    });
+    assert.equal(reset.status, 200);
+    const again = (await login(tokenOf(amina))).json.token;
+    const now = await account(again);
+    assert.deepEqual([now.googleLinked, "passwordUnset" in now], [true, false]);
   });
 
   it("does not delete an account that is not joined to Google", async () => {

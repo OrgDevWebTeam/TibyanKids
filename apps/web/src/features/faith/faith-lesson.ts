@@ -1,14 +1,19 @@
 import { keepPlace, keptPlace } from "@/lib/kept-lessons";
 import { type FaithLesson } from "./faith-api";
 
-// Where a child stopped in a Faith lesson, kept on this device ("Welcome back").
+// Where a child stopped in a Faith or Character lesson, kept on this device ("Welcome back").
 
 /** Where the lessons under way are kept: child id to lesson. */
 export const FAITH_STORAGE_NAME = "tibyan.faith.v1";
+export const CHARACTER_STORAGE_NAME = "tibyan.character.v1";
 
 /** The place to open a lesson on: the kept one, or its first step when it is another lesson. */
-export function faithPlace(childId: string, lesson: FaithLesson): { step: number; xp: number } {
-  const kept = keptPlace(FAITH_STORAGE_NAME, childId);
+export function faithPlace(
+  childId: string,
+  lesson: FaithLesson,
+  storage = FAITH_STORAGE_NAME,
+): { step: number; xp: number } {
+  const kept = keptPlace(storage, childId);
   // The content may have changed since: a step that is gone starts the lesson again.
   return kept?.lesson === lesson.id && kept.step < lesson.questions.length
     ? { step: kept.step, xp: kept.xp }
@@ -20,6 +25,7 @@ export function keepFaithPlace(
   childId: string,
   lesson: FaithLesson,
   place: { step: number; xp: number } | undefined,
+  storage = FAITH_STORAGE_NAME,
 ): void {
-  keepPlace(FAITH_STORAGE_NAME, childId, place && { lesson: lesson.id, ...place });
+  keepPlace(storage, childId, place && { lesson: lesson.id, ...place });
 }

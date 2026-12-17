@@ -5,7 +5,7 @@ import { type ApiResult, apiRequest } from "@/lib/api/client";
 // Arabic planet's day (GET .../arabic/today) gives the child's level and today's items: letters,
 // each with its question ("Which letter do you hear?") and Ismail's recordings of its name and sound
 // once the API has them (LETTER_AUDIO_DIR); words, spelled by their letters; or sentences, each
-// with a gap to fill.
+// with a gap to fill. A letter can also have questions the content team wrote; it has none yet.
 
 /** A text in both interface languages. */
 export type Words = { ar: string; en: string };

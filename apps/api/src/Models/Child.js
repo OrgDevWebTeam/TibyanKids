@@ -39,6 +39,7 @@ const childSchema = new mongoose.Schema(
     gender: { type: String, enum: GENDERS },
 
     faithLessonId: { type: mongoose.Schema.Types.ObjectId, ref: "Content", select: false },
+    characterLessonId: { type: mongoose.Schema.Types.ObjectId, ref: "Content", select: false },
     mealRevision: { type: Number, select: false },
     pet: { type: String, enum: CHILD_PETS, default: null },
     avatarId: {

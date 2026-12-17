@@ -6,7 +6,8 @@ import { type ChildSummary, loadChildSummary } from "./child-summary";
 import { ChildWorldBar } from "./child-world-bar";
 import { useChildLesson } from "./use-child-lesson";
 import { CheckIcon } from "@/features/dashboard/dashboard-icons";
-import { PETS, PET_ART, type Pet, choosePet, chosenPet } from "@/features/pet/pet-choice";
+import { savePet, syncPet } from "@/features/pet/pet-api";
+import { PETS, PET_ART, type Pet } from "@/features/pet/pet-choice";
 import "@/features/story/child-world.css";
 import { RotatePrompt } from "@/features/story/rotate-prompt";
 import { SpaceBackground } from "@/features/story/space-background";
@@ -15,8 +16,8 @@ import { getSession } from "@/lib/session/session-store";
 
 // "Choose your space buddy!" (Figma "Child World · 6–8", section 4 · Pet), in Phone landscape
 // (844×390), Tablet (1024×768) and Desktop (1440×1024), English and Arabic. The first time the
-// child reaches their day, they pick one of four pets; the choice is
-// kept on this device until the API has a field for it (`pet-choice`). Nothing is selected at
+// child reaches their day, they pick one of four pets; the API
+// keeps the choice, with a copy on this device (`pet-api`). Nothing is selected at
 // first (the frames show the cat selected as a sample), so the button waits for a choice. The nav
 // bar is the Child World's (`ChildWorldBar`). The design has no portrait layout, on purpose (Ola, 09/12: a game does not work upright):
 // a phone held upright gets the rotate prompt, as on the Welcome and the home, and behind it the
@@ -29,10 +30,11 @@ export async function loader({ params }: LoaderFunctionArgs): Promise<PetData | 
   if (session.status !== "signed-in") return redirect(`/${params.locale}/sign-in`);
   const child = session.activeChild;
   if (!child) return redirect(`/${params.locale}/dashboard`);
+  const summary = await loadChildSummary(session.token, child.id);
   return {
     childId: child.id,
-    chosen: chosenPet(child.id),
-    summary: await loadChildSummary(session.token, child.id),
+    chosen: syncPet(session.token, child.id, summary.details?.pet),
+    summary,
   };
 }
 
@@ -61,15 +63,22 @@ export function Component() {
   const navigate = useNavigate();
   const reminder = useChildLesson();
   const [pet, setPet] = useState<Pet | undefined>(data.chosen);
+  const [saving, setSaving] = useState(false);
+  const [failed, setFailed] = useState(false);
   const heading = useRef<HTMLHeadingElement>(null);
   const headingId = useId();
   const arabic = locale === "ar";
 
   useLayoutEffect(() => heading.current?.focus(), []);
 
-  function choose() {
-    if (!pet) return;
-    choosePet(data.childId, pet);
+  async function choose() {
+    const session = getSession();
+    if (!pet || session.status !== "signed-in") return;
+    setSaving(true);
+    setFailed(false);
+    const result = await savePet(session.token, data.childId, pet);
+    setSaving(false);
+    if (!result.ok) return setFailed(true);
     void navigate(`/${locale}/today`);
   }
 
@@ -158,10 +167,17 @@ export function Component() {
           })}
         </div>
 
+        {/* Not in the design: the text is ours. */}
+        {failed && (
+          <p role="alert" className="text-center font-medium text-[#ffb4a2]">
+            {t.saveFailed}
+          </p>
+        )}
         <Button
           variant="fun"
           disabled={!pet}
-          onClick={choose}
+          loading={saving}
+          onClick={() => void choose()}
           className="w-[280px] phone-landscape:min-h-12 tablet:w-[378px]"
         >
           {pet ? t.choose[pet] : t.pickOne}

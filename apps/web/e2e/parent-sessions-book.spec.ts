@@ -1,4 +1,5 @@
 import { test, expect, type Page } from "@playwright/test";
+import { freeSlotsIn } from "./free-slots";
 
 // Booking a one-to-one session with its title (Figma "Parent Dashboard", 14 · Sessions: Confirm
 // booking · Teacher chooses title, and Title written). The parent writes what the lesson is about,
@@ -50,7 +51,15 @@ async function mockParent(page: Page) {
       }));
       return ok({
         bookingMinutes: 30,
-        teachers: [{ id: TEACHER, name: "Mariam", timeZone: "Asia/Amman", windows, taken: [] }],
+        familyTimeZone: "Asia/Amman",
+        teachers: [
+          {
+            id: TEACHER,
+            name: "Mariam",
+            timeZone: "Asia/Amman",
+            freeSlots: freeSlotsIn(windows, NOW),
+          },
+        ],
       });
     }
     if (path === `/api/v1/children/${LAYLA}/bookings`) {

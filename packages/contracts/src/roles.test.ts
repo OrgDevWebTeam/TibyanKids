@@ -23,11 +23,21 @@ describe("permissions", () => {
     expect(hasPermission(["content_admin"], "child:read")).toBe(false);
   });
 
+  it("limits reviewers to reviewing content", () => {
+    expect(hasPermission(["reviewer"], "content:review")).toBe(true);
+    expect(hasPermission(["reviewer"], "content:manage")).toBe(false);
+    expect(hasPermission(["reviewer"], "child:read")).toBe(false);
+  });
   it("grants nothing without roles", () => {
     expect(hasPermission([], "child:read")).toBe(false);
   });
 
   it("treats every role except parent as staff", () => {
-    expect(ROLES.filter(isStaffRole)).toEqual(["teacher", "content_admin", "platform_admin"]);
+    expect(ROLES.filter(isStaffRole)).toEqual([
+      "teacher",
+      "content_admin",
+      "reviewer",
+      "platform_admin",
+    ]);
   });
 });

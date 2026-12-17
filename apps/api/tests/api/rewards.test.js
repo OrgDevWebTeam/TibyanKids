@@ -114,7 +114,7 @@ describe("a child's rewards (FR-GAM-001)", () => {
     assert.equal((await answer(item.answer)).json.reward.xp, 5);
   });
 
-  it("gives 20 XP when a surah is completed, not for each ayah", async () => {
+  it("gives 10 XP for each ayah the first time it is right, and 20 when the surah is completed", async () => {
     const { session } = (await post("/quran-sessions", { surah: 112 })).json;
     let last;
     for (const ayah of [1, 2, 3, 4]) {
@@ -129,9 +129,40 @@ describe("a child's rewards (FR-GAM-001)", () => {
       });
       last = await post(`/quran-sessions/${session.id}/attempts`, { attemptId: insertedId });
       assert.equal(last.status, 200);
+      assert.equal(last.json.ayahReward.xp, 10);
       assert.equal("reward" in last.json, ayah === 4);
     }
     assert.equal(last.json.reward.xp, 20);
+    assert.equal((await rewards()).xp.total, 60);
+  });
+
+  it("gives an ayah's XP once, and none for a wrong or uncertain one", async () => {
+    const { session } = (await post("/quran-sessions", { surah: 108 })).json;
+    const recite = async (id, ayah, decision) => {
+      const { insertedId } = await QuranAttempt.collection.insertOne({
+        ...owner(),
+        clientAttemptId: randomUUID(),
+        surah: 108,
+        ayah,
+        level: "beginner",
+        result: { decision, findings: [] },
+        createdAt: new Date(),
+      });
+      return (await post(`/quran-sessions/${id}/attempts`, { attemptId: insertedId })).json;
+    };
+    assert.equal("ayahReward" in (await recite(session.id, 1, "error")), false);
+    assert.equal((await recite(session.id, 1, "accepted")).ayahReward.xp, 10);
+    // An uncertain try keeps the child on the ayah: the next try is the one that counts
+    assert.equal("ayahReward" in (await recite(session.id, 2, "uncertain")), false);
+    assert.equal((await recite(session.id, 2, "accepted")).ayahReward.xp, 10);
+    const last = await recite(session.id, 3, "accepted");
+    assert.equal(last.ayahReward.xp, 10);
+    assert.equal(last.reward.xp, 20);
+
+    const again = (await post("/quran-sessions", { surah: 108 })).json.session;
+    assert.equal((await recite(again.id, 1, "accepted")).ayahReward.xp, 0);
+    assert.equal((await recite(again.id, 2, "accepted")).ayahReward.xp, 0);
+    assert.equal((await rewards()).xp.total, 50);
   });
 
   it("gives XP for the same surah again on another day, not on the same day", async () => {

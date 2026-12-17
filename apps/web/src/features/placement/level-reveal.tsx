@@ -31,7 +31,7 @@ const SPARKLES = Array.from({ length: 8 }, (_, index) => `${index * 45}deg`);
 const COUNT_STEPS_MS: readonly number[] = [4300, 4400, 4550, 4700, 4800];
 
 /** The bolt of the XP badges, in the text's colour. */
-function XpBolt({ className }: { className: string }) {
+export function XpBolt({ className }: { className: string }) {
   return (
     <svg
       aria-hidden="true"

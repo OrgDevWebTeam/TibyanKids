@@ -68,7 +68,10 @@ async function linkGoogle(user, googleId) {
         googleId: { $exists: false },
       },
       {
-        $set: { googleId, ...(unverified && { emailVerifiedAt: new Date(), passwordHash }) },
+        $set: {
+          googleId,
+          ...(unverified && { emailVerifiedAt: new Date(), passwordHash, passwordUnset: true }),
+        },
         ...(unverified && {
           $inc: { tokenVersion: 1 },
           $unset: {
@@ -139,6 +142,7 @@ export async function googleRegister(req, res) {
             email,
             googleId,
             passwordHash,
+            passwordUnset: true,
             role: "parent",
             country,
             termsAcceptedVersion: policyVersion,

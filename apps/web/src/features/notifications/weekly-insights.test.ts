@@ -53,12 +53,13 @@ describe("getWeeklyInsight", () => {
         contentId: "c1",
         minutes: null,
         domain: null,
+        competencies: [],
       },
     ]);
     expect(result.ok && result.data?.averageMinutes).toBeNull();
   });
 
-  it("keeps the minutes a day and each activity's minutes and domain", async () => {
+  it("keeps the minutes a day and each activity's minutes, domain and competencies", async () => {
     answer({
       status: "success",
       insight: {
@@ -71,7 +72,14 @@ describe("getWeeklyInsight", () => {
         consistency: [],
         reinforcement: [],
         recommendedActions: [
-          { en: "Letters", ar: "الحروف", contentId: "c1", minutes: 5, domain: "arabic" },
+          {
+            en: "Letters",
+            ar: "الحروف",
+            contentId: "c1",
+            minutes: 5,
+            domain: "arabic",
+            competencies: [{ code: "AR-1", name: { en: "Letters", ar: "الحروف" } }],
+          },
           { en: "Gone", ar: "محذوف", contentId: "c2", minutes: null, domain: null },
         ],
         message: null,
@@ -80,8 +88,22 @@ describe("getWeeklyInsight", () => {
     const result = await getWeeklyInsight("t", "c");
     expect(result.ok && result.data?.averageMinutes).toBe(18);
     expect(result.ok && result.data?.recommendedActions).toEqual([
-      { en: "Letters", ar: "الحروف", contentId: "c1", minutes: 5, domain: "arabic" },
-      { en: "Gone", ar: "محذوف", contentId: "c2", minutes: null, domain: null },
+      {
+        en: "Letters",
+        ar: "الحروف",
+        contentId: "c1",
+        minutes: 5,
+        domain: "arabic",
+        competencies: [{ en: "Letters", ar: "الحروف" }],
+      },
+      {
+        en: "Gone",
+        ar: "محذوف",
+        contentId: "c2",
+        minutes: null,
+        domain: null,
+        competencies: [],
+      },
     ]);
   });
 

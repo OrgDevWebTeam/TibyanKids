@@ -1,0 +1,257 @@
+/*
+ * "Today's learning complete!" (Figma "Child World · 6–8", section 15): Phone landscape first, then
+ * Tablet and Desktop. As in the frames' Motion timelines: everything comes in at once (0–0.4s), the
+ * XP counts (0.7–1.8s, in the page), then the pet's bubble pops (1.9s).
+ */
+.cw-day {
+  --cw-day-gap: 6px;
+  --cw-day-lift: 12px;
+  --cw-day-number: 64px;
+  --cw-day-unit: 29px;
+  --cw-day-bolt: 39.68px;
+  --cw-day-xp-gap: 9px;
+  --cw-day-glow-w: 252.65px;
+  --cw-day-glow-h: 105px;
+  --cw-day-glow-blur: 45px;
+  --cw-day-shadow: 19px;
+  --cw-day-pet: 90px;
+  --cw-day-pet-x: 40px;
+  --cw-day-pet-bottom: 6px;
+
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 100dvh;
+  padding: 16px 16px calc(16px + var(--cw-day-lift));
+  overflow: hidden;
+}
+
+.cw-day-content {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--cw-day-gap);
+  text-align: center;
+  animation: cw-day-in 400ms ease-out both;
+}
+
+@keyframes cw-day-in {
+  from {
+    opacity: 0;
+  }
+}
+
+.cw-day-title {
+  color: #f3f0ff;
+  font-size: 1.5rem;
+  font-weight: 700;
+  line-height: 2rem;
+}
+
+.cw-day-title:lang(ar) {
+  line-height: 1.5;
+}
+
+/* "XP hero": the number's row with 10px over and under it, on its soft glow. */
+.cw-day-xp {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: var(--cw-day-xp-gap);
+  padding: 10px 20px;
+  color: #ffc53d;
+  font-weight: 800;
+  white-space: nowrap;
+}
+
+.cw-day-xp::before {
+  content: "";
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  width: var(--cw-day-glow-w);
+  height: var(--cw-day-glow-h);
+  border-radius: 50%;
+  background: #ffc53d;
+  opacity: 0.28;
+  filter: blur(var(--cw-day-glow-blur));
+  translate: -50% -50%;
+}
+
+.cw-day-xp > * {
+  position: relative;
+}
+
+.cw-day-xp > .sr-only {
+  position: absolute;
+}
+
+.cw-day-bolt {
+  flex: none;
+  width: var(--cw-day-bolt);
+  height: var(--cw-day-bolt);
+}
+
+.cw-day-number {
+  display: grid;
+  font-size: var(--cw-day-number);
+  line-height: 1.1;
+  text-shadow: 0 0 var(--cw-day-shadow) rgb(255 199 51 / 0.55);
+}
+
+.cw-day-number > * {
+  grid-area: 1 / 1;
+}
+
+.cw-day-unit {
+  font-size: var(--cw-day-unit);
+  line-height: 1;
+}
+
+.cw-day-line {
+  color: #a99bdb;
+  font-size: 1rem;
+  font-weight: 700;
+  line-height: 2rem;
+}
+
+.cw-day-line:lang(ar) {
+  line-height: 2.25rem;
+}
+
+.cw-day-action {
+  height: 48px;
+  min-height: 48px;
+  padding-inline: 20px;
+  font-size: 0.85rem;
+  white-space: nowrap;
+}
+
+/* The pet is there from the start; only its words come later. */
+.cw-day-pet {
+  position: absolute;
+  bottom: var(--cw-day-pet-bottom);
+  inset-inline-start: var(--cw-day-pet-x);
+  width: var(--cw-day-pet);
+  height: var(--cw-day-pet);
+}
+
+.cw-day-pet img {
+  width: 100%;
+  height: 100%;
+}
+
+/* Centred over the pet. */
+.cw-day-bubble {
+  position: absolute;
+  bottom: calc(100% + 6px);
+  left: 50%;
+  padding: 10px 18px;
+  border-radius: 20px;
+  background: #fff;
+  box-shadow: 0 4px 12px rgb(0 0 0 / 0.18);
+  color: #1a1238;
+  font-size: 1.5rem;
+  font-weight: 700;
+  line-height: 2rem;
+  white-space: nowrap;
+  translate: -50% 0;
+  transform-origin: 39px 100%;
+  animation: cw-day-pop 240ms ease-out 1900ms both;
+}
+
+.cw-day-bubble:lang(ar) {
+  line-height: 2.25rem;
+}
+
+.cw-day-bubble-tail {
+  position: absolute;
+  top: calc(100% - 2px);
+  left: 28px;
+  width: 22px;
+  height: 12px;
+  background: #fff;
+  clip-path: polygon(0 0, 100% 0, 50% 100%);
+}
+
+@keyframes cw-day-pop {
+  from {
+    opacity: 0;
+    scale: 0.6;
+  }
+}
+
+@media (min-width: 768px) and (min-height: 501px) {
+  .cw-day {
+    --cw-day-gap: 16px;
+    --cw-day-lift: 32px;
+    --cw-day-number: 102px;
+    --cw-day-unit: 46px;
+    --cw-day-bolt: 63.24px;
+    --cw-day-xp-gap: 14px;
+    --cw-day-glow-w: 401.76px;
+    --cw-day-glow-h: 168px;
+    --cw-day-glow-blur: 71px;
+    --cw-day-shadow: 30px;
+    --cw-day-pet: 144px;
+    --cw-day-pet-x: 48px;
+    --cw-day-pet-bottom: 24px;
+  }
+
+  .cw-day-title {
+    font-size: 2.5rem;
+    font-weight: 800;
+    line-height: 3rem;
+  }
+
+  .cw-day-title:lang(ar) {
+    line-height: 1.5;
+  }
+
+  .cw-day-line {
+    font-size: 1.3125rem;
+    line-height: 2.5rem;
+  }
+
+  .cw-day-line:lang(ar) {
+    line-height: 3rem;
+  }
+
+  .cw-day-action {
+    height: 56px;
+    padding-inline: 24px;
+    font-size: 1rem;
+  }
+}
+
+@media (min-width: 1280px) and (min-height: 501px) {
+  .cw-day {
+    --cw-day-gap: 20px;
+    --cw-day-lift: 39px;
+    --cw-day-number: 128px;
+    --cw-day-unit: 58px;
+    --cw-day-bolt: 79.36px;
+    --cw-day-xp-gap: 18px;
+    --cw-day-glow-w: 504.2px;
+    --cw-day-glow-h: 211.5px;
+    --cw-day-glow-blur: 90px;
+    --cw-day-shadow: 38px;
+    --cw-day-pet: 180px;
+    --cw-day-pet-x: 60px;
+    --cw-day-pet-bottom: 30px;
+  }
+
+  .cw-day-line {
+    font-size: 1.625rem;
+  }
+}
+
+/* Reduced motion: everything is in place at once. */
+@media (prefers-reduced-motion: reduce) {
+  .cw-day-content,
+  .cw-day-bubble {
+    animation: none;
+  }
+}

@@ -5,6 +5,7 @@ import loadFamily from "../middlewares/loadFamily.js";
 import validate from "../middlewares/validate.js";
 import confirmGoogle from "../middlewares/confirmGoogle.js";
 import { apiLimiter, loginLimiter } from "../middlewares/rateLimiter.js";
+import { googleLoginSchema } from "../validations/googleValidation.js";
 import {
   deleteFamilySchema,
   familyAccountSchema,
@@ -13,6 +14,7 @@ import {
 import subscriptionRoutes from "./subscriptionRoutes.js";
 import { exportFamilyData, deleteFamily } from "../controllers/familyDataController.js";
 import {
+  confirmMe,
   getMyAccount,
   saveMyAccount,
   saveMyNotifications,
@@ -39,5 +41,9 @@ router.get("/me/export", exportFamilyData);
 // BE-13: delete the account, the family and all the children's data, for good.
 // loginLimiter counts wrong passwords, so the password cannot be guessed here either.
 router.delete("/me", loginLimiter, validate(deleteFamilySchema), confirmGoogle, deleteFamily);
+
+// A parent with no password leaves the child's screens with their Google account. Only refusals count
+// in loginLimiter.
+router.post("/me/confirm", loginLimiter, validate(googleLoginSchema), confirmGoogle, confirmMe);
 
 export default router;

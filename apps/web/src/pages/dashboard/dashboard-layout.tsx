@@ -220,6 +220,7 @@ export function Component() {
         bell={
           <NotificationsMenu
             unread={data.unread}
+            bulkRead
             counted={lessonNotices.inbox}
             historyPath="dashboard/notifications"
             onOpenItem={openNotice}

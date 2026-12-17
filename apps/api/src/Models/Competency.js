@@ -22,6 +22,8 @@ const competencySchema = new mongoose.Schema(
       en: { type: String, required: true, trim: true },
     },
 
+    ageBands: { type: [String], default: undefined },
+    levels: { type: [Number], default: undefined },
     active: { type: Boolean, default: true },
   },
   { timestamps: true },
