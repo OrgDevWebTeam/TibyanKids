@@ -6,6 +6,9 @@ import { type ApiResult, apiRequest } from "@/lib/api/client";
 // the fields the screens use.
 
 // Lessons and messages (BE-15, BE-19) reach the parent and the teacher; their title says it all.
+export const BILLING_NOTICES = ["payment_failed", "renewal_soon", "subscription_ended"] as const;
+export type BillingNotice = (typeof BILLING_NOTICES)[number];
+
 export type NotificationType =
   | "content_review_requested"
   | "content_approved"
@@ -18,6 +21,8 @@ export type NotificationType =
   | "weekly_insight"
   | "lesson_cancelled"
   | "lesson_starting"
+  // The family's plan: about no child
+  | BillingNotice
   // The teacher's only: a parent booked, and the day before a lesson.
   | "lesson_booked"
   | "lesson_tomorrow"

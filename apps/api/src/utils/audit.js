@@ -52,6 +52,13 @@ export const AUDIT_ACTIONS = Object.freeze([
   "family.deleted",
   // A teacher cancelled one of their weekly lessons with a family
   "booking.cancelled",
+  // The family's plan and its saved PayPal accounts
+  "billing.plan_changed",
+  "billing.cancelled",
+  "billing.paused",
+  "billing.resumed",
+  "billing.method_added",
+  "billing.method_removed",
   "group_session.cancelled",
 ]);
 

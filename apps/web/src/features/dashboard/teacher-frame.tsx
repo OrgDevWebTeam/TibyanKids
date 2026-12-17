@@ -17,8 +17,8 @@ import { plural } from "@/i18n/format";
 import { useI18n } from "@/i18n/locale-data";
 
 // The frame of the teacher's pages (Figma "Teacher Dashboard", section 0, TD/Sidebar): the same
-// pattern as the parent's sidebar. My students and Notifications are drawn as designed and wait for
-// their pages; the others lead to theirs.
+// pattern as the parent's sidebar. Notifications is drawn as designed and waits for its page; the
+// others lead to theirs.
 
 /** Card: radius/2xl, border/subtle, 24px padding (16px on phones), Elevation/1. */
 export const TEACHER_CARD =
@@ -38,13 +38,15 @@ const PAGES = [
 
 type PageKey = (typeof PAGES)[number]["key"];
 
-/** The teacher's pages that exist; My students and Notifications wait for theirs. */
+/** The teacher's pages that exist; Notifications waits for its page. */
 const PAGE_PATHS: Partial<Record<PageKey, string>> = {
   dashboard: "teacher/dashboard",
+  notifications: "teacher/notifications",
   profile: "teacher/profile",
   availability: "teacher/availability",
   sessions: "teacher/sessions",
   reviews: "teacher/reviews",
+  students: "teacher/students",
   settings: "teacher/settings",
 };
 
@@ -150,14 +152,17 @@ export function TeacherPageHeader({
   children,
 }: {
   title: string;
-  subtitle: string;
+  /** Left out where the design has none, as under Quran reviews' "Review sent". */
+  subtitle?: string;
   children?: ReactNode;
 }) {
   return (
     <header className="flex flex-col gap-4 lg:flex-row lg:items-center">
       <div className="flex min-w-0 flex-1 flex-col gap-1">
         <h1 className="text-[2rem] leading-10 font-bold text-ink">{title}</h1>
-        <p className="leading-6 font-medium text-ink-muted">{subtitle}</p>
+        {subtitle !== undefined && (
+          <p className="leading-6 font-medium text-ink-muted">{subtitle}</p>
+        )}
       </div>
       {children}
     </header>
@@ -173,24 +178,28 @@ export function TabLink({
   children,
   to,
   onSelect,
+  tall = false,
 }: {
   current: boolean;
   children: ReactNode;
   to?: string;
   /** Missing while the tab's list has no API. */
   onSelect?: () => void;
+  /** About 60px high, as Quran reviews' tabs are; else 44px. */
+  tall?: boolean;
 }) {
+  const pad = tall ? "py-4.5" : "py-3";
   if (current) {
     return (
       <span
         aria-current="page"
-        className="flex min-h-11 items-center border-b-3 border-primary px-4 py-3 leading-5 font-bold text-link"
+        className={`flex min-h-11 items-center border-b-3 border-primary px-4 ${pad} leading-5 font-bold text-link`}
       >
         {children}
       </span>
     );
   }
-  const className = `flex min-h-11 items-center rounded-t-sm border-b border-line px-4 py-3 leading-6 font-medium text-ink-muted hover:text-ink ${FOCUS_RING}`;
+  const className = `flex min-h-11 items-center rounded-t-sm border-b border-line px-4 ${pad} leading-6 font-medium text-ink-muted hover:text-ink ${FOCUS_RING}`;
   if (to) {
     return (
       <Link to={to} className={className}>
@@ -220,11 +229,17 @@ export function SuccessToast({
   body,
   closeLabel,
   onClose,
+  inline = false,
 }: {
   title: string;
   body: string;
   closeLabel: string;
   onClose: () => void;
+  /**
+   * In the page, full width above its title, as in Quran reviews' "Review sent"; else it floats
+   * under the top bar.
+   */
+  inline?: boolean;
 }) {
   useEffect(() => {
     const timer = window.setTimeout(onClose, 6000);
@@ -232,14 +247,20 @@ export function SuccessToast({
   }, [onClose]);
 
   return (
-    <div className="pointer-events-none fixed inset-x-0 top-20 z-40 flex justify-center px-4 lg:top-24">
+    <div
+      className={
+        inline
+          ? "flex"
+          : "pointer-events-none fixed inset-x-0 top-20 z-40 flex justify-center px-4 lg:top-24"
+      }
+    >
       <div
         role="status"
-        className="pointer-events-auto flex w-full max-w-[480px] items-start gap-3 rounded-card border border-line bg-surface p-4 shadow-[0_12px_24px_-4px_color-mix(in_srgb,var(--tibyan-shadow)_18%,transparent),0_2px_6px_color-mix(in_srgb,var(--tibyan-shadow)_10%,transparent)]"
+        className={`pointer-events-auto flex w-full ${inline ? "items-center px-4 py-4.5" : "max-w-[480px] items-start p-4"} gap-3 rounded-card border border-line bg-surface shadow-[0_12px_24px_-4px_color-mix(in_srgb,var(--tibyan-shadow)_18%,transparent),0_2px_6px_color-mix(in_srgb,var(--tibyan-shadow)_10%,transparent)]`}
       >
         <span
           aria-hidden="true"
-          className="grid size-8 shrink-0 place-items-center rounded-full bg-success-fill text-on-fill"
+          className={`grid size-8 shrink-0 place-items-center rounded-full ${inline ? "bg-success-tint text-success" : "bg-success-fill text-on-fill"}`}
         >
           <CircleCheckIcon className="size-5" />
         </span>
@@ -251,7 +272,7 @@ export function SuccessToast({
           type="button"
           aria-label={closeLabel}
           onClick={onClose}
-          className={`-me-1 -mt-1 grid size-10 shrink-0 place-items-center rounded-control text-ink-muted hover:bg-surface-muted ${FOCUS_RING}`}
+          className={`-me-1 grid size-10 shrink-0 place-items-center rounded-control hover:bg-surface-muted ${inline ? "text-link" : "-mt-1 text-ink-muted"} ${FOCUS_RING}`}
         >
           <CloseIcon className="size-5" />
         </button>

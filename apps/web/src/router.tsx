@@ -151,6 +151,46 @@ export const routes: RouteObject[] = [
                   { path: "report", lazy: () => import("@/pages/dashboard/report-page") },
                   { path: "privacy", lazy: () => import("@/pages/dashboard/privacy-policy-page") },
                   { path: "add-child", lazy: () => import("@/pages/dashboard/add-child-page") },
+                  // Sections 12 and 12A: the family's plan, its payments and its PayPal accounts. The
+                  // plan being looked at is in the address, so it is still there after PayPal.
+                  {
+                    path: "subscription",
+                    lazy: () => import("@/pages/dashboard/subscription/subscription-layout"),
+                    children: [
+                      {
+                        index: true,
+                        lazy: () => import("@/pages/dashboard/subscription/overview-page"),
+                      },
+                      {
+                        path: "plans",
+                        lazy: () => import("@/pages/dashboard/subscription/plans-page"),
+                      },
+                      {
+                        path: "custom",
+                        lazy: () => import("@/pages/dashboard/subscription/custom-page"),
+                      },
+                      {
+                        path: "review",
+                        lazy: () => import("@/pages/dashboard/subscription/review-page"),
+                      },
+                      {
+                        path: "payment-methods",
+                        lazy: () => import("@/pages/dashboard/subscription/methods-page"),
+                      },
+                      {
+                        path: "paypal",
+                        lazy: () => import("@/pages/dashboard/subscription/paypal-page"),
+                      },
+                      {
+                        path: "receipts",
+                        lazy: () => import("@/pages/dashboard/subscription/receipts-page"),
+                      },
+                      {
+                        path: "cancel",
+                        lazy: () => import("@/pages/dashboard/subscription/cancel-page"),
+                      },
+                    ],
+                  },
                   // FE-09, section 14: the family's sessions, and booking a one-to-one session.
                   // The teacher shown in About stays in the history entry, not in the address.
                   { path: "sessions", lazy: () => import("@/pages/dashboard/sessions-page") },
@@ -210,6 +250,13 @@ export const routes: RouteObject[] = [
                 },
               ]),
 
+              // The teacher's first setup (Teacher dashboard, 6 · Onboarding): its own page, with no
+              // sidebar. Private: its loader checks the session and the role.
+              {
+                path: "teacher/onboarding",
+                handle: { bare: true },
+                lazy: () => import("@/pages/teacher/onboarding-page"),
+              },
               // FE-08: the teacher's pages (Figma "Teacher Dashboard"). Private: its frame's loader
               // checks the session and the role. It draws its own top bar and sidebar (`bare`).
               {
@@ -225,6 +272,12 @@ export const routes: RouteObject[] = [
                   { path: "dashboard", lazy: () => import("@/pages/teacher/dashboard-page") },
                   { path: "profile", lazy: () => import("@/pages/teacher/profile-page") },
                   { path: "availability", lazy: () => import("@/pages/teacher/availability-page") },
+                  { path: "students", lazy: () => import("@/pages/teacher/students-page") },
+                  // The child shown stays in the history entry, not in the address.
+                  {
+                    path: "students/details",
+                    lazy: () => import("@/pages/teacher/student-page"),
+                  },
                   { path: "sessions", lazy: () => import("@/pages/teacher/sessions-page") },
                   {
                     path: "sessions/past",
@@ -238,6 +291,10 @@ export const routes: RouteObject[] = [
                   },
                   { path: "reviews", lazy: () => import("@/pages/teacher/reviews-page") },
                   { path: "reviews/recording", lazy: () => import("@/pages/teacher/review-page") },
+                  {
+                    path: "notifications",
+                    lazy: () => import("@/pages/teacher/notifications-page"),
+                  },
                   { path: "settings", lazy: () => import("@/pages/teacher/settings-page") },
                 ],
               },

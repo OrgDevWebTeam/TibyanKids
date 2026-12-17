@@ -3,6 +3,7 @@ import { type ApiError } from "@/lib/api/client";
 import {
   toDashboard,
   toDecideResult,
+  toMeetingLinkResult,
   toNote,
   toPastLesson,
   toSaveResult,
@@ -53,6 +54,13 @@ describe("toSaveResult", () => {
         end: "17:30",
         minutes: 30,
         timeZone: "Asia/Amman",
+        topic: null,
+        topics: [],
+        nextLesson: null,
+        subject: null,
+        biggestGap: null,
+        levels: { quran: null, arabic: null },
+        meetingUrl: null,
       },
     ]);
   });
@@ -61,6 +69,26 @@ describe("toSaveResult", () => {
     expect(toSaveResult(failure({ kind: "conflict", status: 409 }))).toEqual({ status: "failed" });
     expect(toSaveResult(failure({ kind: "invalid", status: 400 }))).toEqual({ status: "failed" });
     expect(toSaveResult(failure({ kind: "network" }))).toEqual({ status: "failed" });
+  });
+});
+
+describe("toMeetingLinkResult", () => {
+  const url = "https://meet.google.com/abc-defg-hij";
+
+  it("keeps the saved link", () => {
+    expect(
+      toMeetingLinkResult({ ok: true, data: { booking: { ...apiBooking, meetingUrl: url } } }),
+    ).toEqual({ status: "saved", meetingUrl: url });
+  });
+
+  it("tells a link another session uses (409) apart from a failure", () => {
+    expect(toMeetingLinkResult(failure({ kind: "conflict", status: 409 }))).toEqual({
+      status: "taken",
+    });
+    expect(toMeetingLinkResult(failure({ kind: "invalid", status: 400 }))).toEqual({
+      status: "failed",
+    });
+    expect(toMeetingLinkResult(failure({ kind: "network" }))).toEqual({ status: "failed" });
   });
 });
 
@@ -147,9 +175,32 @@ describe("toPastLesson", () => {
         date: "2026-12-02",
         start: "17:00",
         end: "17:30",
+        topic: null,
+        subject: null,
+        note: null,
+        newReply: false,
         child: { id: "c1", name: "Layla" },
       },
     );
+  });
+
+  it("keeps the title and the note, with the parent's reply and whether it is new", () => {
+    const note = {
+      id: "n1",
+      text: "Great work",
+      createdAt: "2026-12-02T15:00:00.000Z",
+      reply: { text: "Thank you", createdAt: "2026-12-02T18:00:00.000Z" },
+      replyReadAt: null,
+    };
+    expect(toPastLesson({ ...lesson, topic: "Al-Ikhlas", subject: "quran", note })).toMatchObject({
+      topic: "Al-Ikhlas",
+      subject: "quran",
+      note,
+      newReply: true,
+    });
+    const read = { ...note, replyReadAt: "2026-12-03T08:00:00.000Z" };
+    expect(toPastLesson({ ...lesson, note: read }).newReply).toBe(false);
+    expect(toPastLesson({ ...lesson, note: { ...note, reply: null } }).newReply).toBe(false);
   });
 
   it("leaves the child out when the API has none", () => {

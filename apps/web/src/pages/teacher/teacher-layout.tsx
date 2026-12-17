@@ -5,6 +5,7 @@ import {
   redirect,
   useLoaderData,
   useLocation,
+  useMatches,
   useNavigate,
   useNavigation,
   type LoaderFunctionArgs,
@@ -12,6 +13,7 @@ import {
 } from "react-router";
 import { BELL_LOOK, ParentTopBar, SidebarDrawer } from "@/features/dashboard/parent-frame";
 import { NotificationsMenu } from "@/pages/notifications-menu";
+import type { ReviewsData } from "@/pages/teacher/reviews-page";
 import { SessionsLoading } from "@/pages/teacher/sessions-states";
 import {
   WAITING_SOURCES,
@@ -25,6 +27,7 @@ import {
   listNotifications,
 } from "@/features/notifications/notifications-api";
 import { TeacherSidebar } from "@/features/dashboard/teacher-frame";
+import { shouldOnboard } from "@/features/teacher/onboarding";
 import { useI18n } from "@/i18n/locale-data";
 import { areaRedirect } from "@/lib/session/area-access";
 import { getSession, useSession } from "@/lib/session/session-store";
@@ -48,6 +51,8 @@ export async function loader({ params }: LoaderFunctionArgs): Promise<LayoutData
   const target = areaRedirect("teacher", session);
   if (target) return redirect(`/${params.locale}/${target}`);
   if (session.status !== "signed-in") return redirect(`/${params.locale}/sign-in`);
+  // A teacher who has never saved a profile is set up first (tibyan v2, 6 · Onboarding).
+  if (await shouldOnboard(session.token)) return redirect(`/${params.locale}/teacher/onboarding`);
 
   const [result, replies, inbox] = await Promise.all([
     listNotes(session.token, { status: "open", source: WAITING_SOURCES }),
@@ -80,6 +85,7 @@ export function Component() {
   const [menuOpen, setMenuOpen] = useState(false);
   const menuId = useId();
   const { pathname } = useLocation();
+  const matches = useMatches();
 
   // A new page closes the phone menu.
   useEffect(() => setMenuOpen(false), [pathname]);
@@ -93,14 +99,32 @@ export function Component() {
     return true;
   }
 
+  // Quran reviews' planets change with the page's state.
+  const location = useLocation();
+  const reviewsPage = /\/teacher\/reviews\/?$/.test(pathname)
+    ? reviewsPlanets(matches, location.state)
+    : undefined;
   const sidebar = <TeacherSidebar name={name} waiting={data.waiting} replies={data.replies} />;
   const onDashboard = /\/teacher\/dashboard\/?$/.test(pathname);
+  // Reserved sessions with no booking at all has the Empty frame's planets.
+  const page = matches.at(-1)?.data as { ok?: boolean; data?: unknown } | undefined;
+  const noBookings = page?.ok === true && Array.isArray(page.data) && page.data.length === 0;
   // The pages whose design has planets behind the cards.
   const planets: PlanetPage | undefined = onDashboard
     ? "teacherHome"
     : /\/teacher\/profile\/?$/.test(pathname)
       ? "teacherProfile"
-      : undefined;
+      : /\/teacher\/sessions\/?$/.test(pathname)
+        ? noBookings
+          ? "teacherNoSessions"
+          : "teacherSessions"
+        : /\/teacher\/sessions\/past\/?$/.test(pathname)
+          ? "teacherPastSessions"
+          : /\/teacher\/sessions\/details\/?$/.test(pathname)
+            ? "teacherSession"
+            : /\/teacher\/availability\/?$/.test(pathname)
+              ? "teacherAvailability"
+              : undefined;
 
   return (
     <div
@@ -114,10 +138,10 @@ export function Component() {
         onOpenMenu={() => setMenuOpen(true)}
         menuId={menuId}
         homePath="teacher"
-        // The teacher's history page (tibyan v2, 9 · Notifications) is still to build: no "View all".
         bell={
           <NotificationsMenu
             unread={data.unread}
+            historyPath={`/${locale}/teacher/notifications`}
             emptyBody={dict.notifications.teacherEmpty}
             onOpenItem={openNotice}
             buttonClassName={BELL_LOOK}
@@ -136,6 +160,7 @@ export function Component() {
         {sidebar}
       </SidebarDrawer>
       {planets && <DashboardPlanets page={planets} />}
+      {reviewsPage && <DashboardPlanets page={reviewsPage} />}
       <div className="relative z-10 flex flex-1">
         {/* TD/Sidebar: 264px, full height, border/subtle at its end. */}
         <aside className="hidden w-66 shrink-0 border-e border-line bg-surface px-4 py-6 lg:block">
@@ -159,4 +184,17 @@ export function Component() {
       </div>
     </div>
   );
+}
+
+/**
+ * Quran reviews' planets: Review sent while its toast shows (the address keeps who it was for),
+ * Empty when the list has nothing, else the Waiting list's.
+ */
+function reviewsPlanets(matches: ReturnType<typeof useMatches>, state: unknown): PlanetPage {
+  if ((state as { sentFor?: string } | null)?.sentFor !== undefined) return "teacherReviewSent";
+  const data = matches.find((match) => /\/teacher\/reviews\/?$/.test(match.pathname))?.data as
+    ReviewsData | undefined;
+  return data?.notes.ok && data.notes.data.notes.length === 0
+    ? "teacherNoReviews"
+    : "teacherReviews";
 }

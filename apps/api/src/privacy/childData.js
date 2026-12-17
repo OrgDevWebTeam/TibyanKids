@@ -26,6 +26,7 @@ import Progress from "../Models/Progress.js";
 import QuranAttempt from "../Models/QuranAttempt.js";
 import QuranSession from "../Models/QuranSession.js";
 import RewardEvent from "../Models/RewardEvent.js";
+import SessionNote from "../Models/SessionNote.js";
 import TaskAssignment from "../Models/TaskAssignment.js";
 import TeacherAssignment from "../Models/TeacherAssignment.js";
 import TeacherMessage from "../Models/TeacherMessage.js";
@@ -66,6 +67,7 @@ export const CHILD_DATA = Object.freeze([
 
   // Teachers
   { Model: TeacherAssignment, hide: [], onDelete: "delete" },
+  { Model: SessionNote, hide: [], onDelete: "delete" },
   { Model: TeacherNote, hide: [], onDelete: "delete" },
   // The voice files go first, as for recordings
   { Model: TeacherMessage, hide: ["voice.storageKey", "voice.sha256"], onDelete: "delete" },

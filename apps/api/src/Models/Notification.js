@@ -7,6 +7,10 @@ export const NOTIFICATION_TYPES = [
   "report_resolved",
   "lesson_cancelled",
   "lesson_starting",
+  // For the parent, about the family's plan (src/billing)
+  "payment_failed",
+  "renewal_soon",
+  "subscription_ended",
   // For the teacher (src/teaching/teacherNotices.js)
   "lesson_booked",
   "lesson_tomorrow",
@@ -40,6 +44,12 @@ const notificationSchema = new mongoose.Schema(
     title: {
       en: { type: String, required: true, maxlength: 200 },
       ar: { type: String, required: true, maxlength: 200 },
+    },
+
+    // A line under the title, where the design gives one (the teacher's notices, "9 · Notifications")
+    details: {
+      en: { type: String, maxlength: 300 },
+      ar: { type: String, maxlength: 300 },
     },
 
     // For a daily summary: the summary it points to

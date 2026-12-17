@@ -1,7 +1,14 @@
 import { EmptyState } from "@tibyan/ui";
-import { useLoaderData } from "react-router";
-import { CalendarIcon, ClockIcon } from "@/features/dashboard/dashboard-icons";
-import { Avatar } from "@/features/dashboard/parent-frame";
+import { Link, useLoaderData } from "react-router";
+import {
+  CalendarIcon,
+  CheckIcon,
+  ChevronForwardIcon,
+  CircleCheckIcon,
+  ClockIcon,
+  MessageCircleIcon,
+} from "@/features/dashboard/dashboard-icons";
+import { Avatar, FOCUS_RING } from "@/features/dashboard/parent-frame";
 import { TEACHER_CARD } from "@/features/dashboard/teacher-frame";
 import { fill, lessonHours, shortDay } from "@/features/sessions/session-format";
 import { upcomingDays } from "@/features/sessions/teacher-week";
@@ -20,9 +27,9 @@ import { FAMILY_TIME_ZONE, SessionsHeader, SessionsLoadFailed } from "./sessions
 
 // Reserved sessions · Past (Figma "tibyan v2", Teacher section 3): the lessons the teacher already
 // had in the last four weeks (GET /teacher/lessons/past), newest first, grouped by day. Each row
-// is the child, the day and the hours. The design's status of each row (New reply, Note sent, No
-// note yet), the After-session follow-up panel and the session's page after it are about notes to
-// the parent, which have no API yet, so they wait. Upcoming keeps its count in the tab.
+// is the child, the day and the hours, and where the note to the parent stands (New reply, Note
+// sent, No note yet); it opens the session. On desktop the After-session follow-up panel counts
+// them. Upcoming keeps its count in the tab.
 
 type Data = { past: ApiResult<PastLesson[]>; upcoming: ApiResult<TeacherBooking[]> };
 
@@ -88,7 +95,7 @@ export function Component() {
         </section>
       )}
       {groups.length > 0 && (
-        // The same column as Upcoming's list; the follow-up panel beside it waits for its API.
+        // The same column as Upcoming's list, with the follow-up panel beside it on desktop.
         <div className="grid gap-4 lg:gap-6 xl:grid-cols-[minmax(0,1fr)_328px] xl:items-start">
           <div className="flex flex-col gap-6">
             {groups.map((group) => {
@@ -113,19 +120,93 @@ export function Component() {
               );
             })}
           </div>
+          {past.ok && <FollowUp lessons={past.data} />}
         </div>
       )}
     </>
   );
 }
 
-/** TD/Session row · Past: the child, then the day and the hours. */
+type Follow = "reply" | "sent" | "none";
+
+/** Where the note to the parent stands: they wrote back, it was sent, or there is none yet. */
+const followOf = (lesson: PastLesson): Follow =>
+  lesson.newReply ? "reply" : lesson.note ? "sent" : "none";
+
+const CHIP =
+  "items-center gap-1.5 self-start rounded-full px-2.5 py-0.5 text-xs leading-5 font-bold whitespace-nowrap";
+
+/** Under the hours on the phone, at the end of the row from the tablet up (`place`). */
+function FollowChip({ follow, place }: { follow: Follow; place: string }) {
+  const t = useI18n().dict.teacher.sessions;
+  const chip = `${CHIP} ${place}`;
+  if (follow === "reply") {
+    return (
+      <span className={`${chip} bg-danger-tint text-danger`}>
+        <span aria-hidden="true" className="size-2 rounded-full bg-danger" />
+        {t.newReply}
+      </span>
+    );
+  }
+  if (follow === "sent") {
+    return (
+      <span className={`${chip} bg-success-tint text-success`}>
+        <CheckIcon className="size-4" />
+        {t.noteSent}
+      </span>
+    );
+  }
+  return <span className={`${chip} bg-surface-muted text-ink-muted`}>{t.noNote}</span>;
+}
+
+/** Side panel · After-session follow-up (desktop only): how many sessions are in each state. */
+function FollowUp({ lessons }: { lessons: PastLesson[] }) {
+  const { dict, locale } = useI18n();
+  const t = dict.teacher.sessions;
+  const count = (follow: Follow) => lessons.filter((lesson) => followOf(lesson) === follow).length;
+  const rows = [
+    { follow: "reply", label: t.followReplies, icon: <MessageCircleIcon className="size-5" /> },
+    { follow: "none", label: t.followNoNote, icon: <ClockIcon className="size-5" /> },
+    { follow: "sent", label: t.followSent, icon: <CircleCheckIcon className="size-5" /> },
+  ] as const;
+  return (
+    <section aria-labelledby="follow-up" className={`${TEACHER_CARD} hidden xl:flex`}>
+      <h2 id="follow-up" className="leading-6 font-bold text-ink">
+        {t.followUp}
+      </h2>
+      <dl className="flex flex-col gap-3">
+        {rows.map((row) => (
+          <div key={row.follow} className="flex items-center gap-3">
+            <span
+              aria-hidden="true"
+              className="grid size-10 shrink-0 place-items-center rounded-full bg-secondary text-on-secondary"
+            >
+              {row.icon}
+            </span>
+            <div className="flex min-w-0 flex-col">
+              <dt className="text-sm leading-6 font-medium text-ink-muted">{row.label}</dt>
+              <dd className="leading-6 font-bold text-ink">
+                {plural(locale, count(row.follow), t.count)}
+              </dd>
+            </div>
+          </div>
+        ))}
+      </dl>
+    </section>
+  );
+}
+
+/** TD/Session row · Past: the child, the day and the hours, and the note's state. */
 function PastRow({ lesson, day }: { lesson: PastLesson; day: CalendarDay }) {
   const { dict, locale } = useI18n();
   const t = dict.teacher.sessions;
   const name = lesson.child?.name ?? "";
   return (
-    <div className="flex min-h-16 items-center gap-4 rounded-card border border-line bg-surface px-4 py-3 shadow-[0_1px_3px_color-mix(in_srgb,var(--tibyan-shadow)_10%,transparent)]">
+    <Link
+      to={`/${locale}/teacher/sessions/details`}
+      state={{ bookingId: lesson.bookingId, date: lesson.date }}
+      className={`flex min-h-16 items-center gap-4 rounded-card border border-line bg-surface px-4 py-3 shadow-[0_1px_3px_color-mix(in_srgb,var(--tibyan-shadow)_10%,transparent)] hover:bg-surface-muted ${FOCUS_RING}`}
+    >
       <Avatar name={name} size="row" />
       <div className="flex min-w-0 flex-1 flex-col">
         <span className="truncate leading-6 font-bold text-ink">
@@ -138,7 +219,10 @@ function PastRow({ lesson, day }: { lesson: PastLesson; day: CalendarDay }) {
             time: lessonHours(locale, lesson.start, lesson.end),
           })}
         </span>
+        <FollowChip follow={followOf(lesson)} place="mt-1 inline-flex sm:hidden" />
       </div>
-    </div>
+      <FollowChip follow={followOf(lesson)} place="hidden sm:inline-flex" />
+      <ChevronForwardIcon className="size-5 shrink-0 text-ink-muted" />
+    </Link>
   );
 }

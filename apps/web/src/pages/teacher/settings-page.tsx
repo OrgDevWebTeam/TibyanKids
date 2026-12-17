@@ -3,6 +3,7 @@ import { useId, useState } from "react";
 import { useLoaderData, useLocation, useNavigate } from "react-router";
 import { LoadFailed } from "@/components/load-failed";
 import { PageTitle } from "@/components/page-title";
+import { DashboardPlanets } from "@/features/dashboard/dashboard-planets";
 import { TEACHER_CARD } from "@/features/dashboard/teacher-frame";
 import { fill, isolate, zoneName } from "@/features/sessions/session-format";
 import { getSettings, saveLocale, type TeacherSettings } from "@/features/teacher/teacher-api";
@@ -36,8 +37,14 @@ export function Component() {
   return (
     <>
       <PageTitle title={t.title} />
-      <h1 className="text-[2rem] leading-10 font-bold text-ink">{t.title}</h1>
-      {data.settings.ok ? <SettingsCards settings={data.settings.data} /> : <LoadFailed />}
+      <DashboardPlanets page="teacherSettings" />
+      {/* Above the planets, which sit behind the cards. The title is H3 on phones, H2 above. */}
+      <div className="relative z-10 flex flex-col gap-8">
+        <h1 className="text-2xl leading-8 font-bold text-ink lg:text-[2rem] lg:leading-10">
+          {t.title}
+        </h1>
+        {data.settings.ok ? <SettingsCards settings={data.settings.data} /> : <LoadFailed />}
+      </div>
     </>
   );
 }

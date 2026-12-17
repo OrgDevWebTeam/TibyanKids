@@ -4,6 +4,7 @@ import path from "node:path";
 import { audioSettingProblems } from "./audioRules.js";
 import { mailSettingProblems } from "./mailRules.js";
 import { photoSettingProblems } from "./photoRules.js";
+import { paypalSettingProblems } from "./paypalRules.js";
 import { isTimeZone } from "../summaries/days.js";
 
 const schema = z
@@ -103,6 +104,14 @@ const schema = z
     TEACHER_RECORDING_ACCESS: z.enum(["off", "on"]).default("off"),
     // The share of accepted ayat a teacher checks too, in percent (BE-10 review sample)
     REVIEW_SAMPLE_PERCENT: z.coerce.number().int().min(0).max(100).default(10),
+    // Payments with PayPal. off: no plan can be bought. mock: development only, nothing leaves the
+    // server. The keys come from developer.paypal.com and are secrets.
+    PAYPAL_MODE: z.enum(["off", "mock", "sandbox", "live"]).default("off"),
+    PAYPAL_CLIENT_ID: z.string().min(1).optional(),
+    PAYPAL_CLIENT_SECRET: z.string().min(1).optional(),
+    PAYPAL_WEBHOOK_ID: z.string().min(1).optional(),
+    // Free days before a family's first payment, once per family. 0: no trial
+    BILLING_TRIAL_DAYS: z.coerce.number().int().min(0).max(90).default(0),
     // How many proxies sit in front of the API (0 = none). Needed behind a load balancer, so that
     // each client has its own rate limit instead of all sharing the proxy's address.
     TRUST_PROXY: z.coerce.number().int().min(0).max(5).default(0),
@@ -139,6 +148,7 @@ const schema = z
       ...audioSettingProblems(env),
       ...photoSettingProblems(env),
       ...mailSettingProblems(env),
+      ...paypalSettingProblems(env),
     ]) {
       ctx.addIssue({ code: "custom", path: [setting], message });
     }
@@ -198,6 +208,11 @@ const config = Object.freeze({
   audioEncryptionKey: env.AUDIO_ENCRYPTION_KEY,
   audioTokenSecret: env.AUDIO_TOKEN_SECRET,
   audioLinkSeconds: env.AUDIO_LINK_SECONDS,
+  paypalMode: env.PAYPAL_MODE,
+  paypalClientId: env.PAYPAL_CLIENT_ID,
+  paypalClientSecret: env.PAYPAL_CLIENT_SECRET,
+  paypalWebhookId: env.PAYPAL_WEBHOOK_ID,
+  billingTrialDays: env.BILLING_TRIAL_DAYS,
   audioStore: env.AUDIO_STORE,
   audioS3Bucket: env.AUDIO_S3_BUCKET,
   audioS3Region: env.AUDIO_S3_REGION,
