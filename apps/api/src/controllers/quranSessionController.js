@@ -9,6 +9,7 @@ import QuranSession from "../Models/QuranSession.js";
 import { findMyChild } from "../utils/findMyChild.js";
 import { rewardJustNow } from "../rewards/rewardService.js";
 import { endTimedOutSession } from "../quran/quranSessions.js";
+import { planOf } from "../quran/childPlan.js";
 import {
   afterAttempt,
   attemptProblem,
@@ -16,6 +17,7 @@ import {
   continuingSurah,
   deadlineFrom,
   isTimeUp,
+  lastAyahOf,
   needsTeacherCheck,
   startingAyah,
   teacherAyat,
@@ -37,6 +39,8 @@ export function showSession(session, now = new Date()) {
     id: session._id,
     surah: session.surah,
     ayatInSurah: ayatInSurah(session.surah),
+    firstAyah: session.firstAyah ?? 1,
+    lastAyah: lastAyahOf(session),
     status: session.status,
     currentAyah: session.currentAyah,
     startedAt: session.startedAt,
@@ -92,7 +96,8 @@ export async function startSession(req, res) {
 
 /**
  * "Continue" after a session (the end screen, or a Quran mission already done): the running
- * session, or a new one of the surah that follows on from the last session (continuingSurah).
+ * session, or a new one of the surah that follows on from the last session (continuingSurah), or
+ * of the plan's surah when the child's level has one.
  */
 export async function continueSession(req, res) {
   const child = await myActiveChild(req);
@@ -104,8 +109,14 @@ export async function continueSession(req, res) {
   return openSession(child, continuingSurah(last), res);
 }
 
-/** Starts a session of this surah, or gives the running one of it (409 for another surah). */
-async function openSession(child, surah, res) {
+/**
+ * Starts a session of this surah, or gives the running one of it (409 for another surah). When the
+ * child's level has a plan (src/quran/quranPlan.js), the session is of the plan's surah and ayat,
+ * whatever surah was asked for: a day planned before the plan changed still opens the plan.
+ */
+async function openSession(child, asked, res) {
+  const plan = await planOf(child);
+  const surah = plan ? plan.surah : asked;
   const running = await activeSession(child._id);
   if (running) {
     // Asking again for the same surah gives the same session
@@ -119,15 +130,19 @@ async function openSession(child, surah, res) {
     .sort({ createdAt: -1, _id: -1 })
     .lean();
   const startedAt = new Date();
+  const currentAyah = startingAyah(previous, plan?.fromAyah, plan?.toAyah);
+  const resumed = previous?.status === "incomplete" && previous.currentAyah === currentAyah;
   try {
     const session = await QuranSession.create({
       familyId: child.familyId,
       childId: child._id,
       surah,
-      currentAyah: startingAyah(previous),
+      currentAyah,
+      firstAyah: plan?.fromAyah ?? null,
+      lastAyah: plan?.toAyah ?? null,
       startedAt,
       deadlineAt: deadlineFrom(startedAt),
-      resumedFrom: previous?.status === "incomplete" ? previous._id : null,
+      resumedFrom: resumed ? previous._id : null,
     });
     res.status(201).json({ status: "success", session: showSession(session) });
   } catch (error) {

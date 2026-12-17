@@ -1,6 +1,12 @@
 import { getAdminWeeklyValue, setAdminWeeklyValue } from "../controllers/weeklyValueController.js";
 
 import { weeklyValueSchema } from "../validations/weeklyValueValidation.js";
+import {
+  clearQuranPlan,
+  listQuranPlans,
+  saveQuranPlan,
+} from "../controllers/quranPlanController.js";
+import { quranPlanSchema } from "../validations/quranPlanValidation.js";
 
 import { Router } from "express";
 import authenticate from "../middlewares/authenticate.js";
@@ -76,6 +82,10 @@ router.get("/reviewers", staffAndReviewers, listReviewers);
 router.get("/weekly-value", staff, getAdminWeeklyValue);
 
 router.put("/weekly-value", staff, validate(weeklyValueSchema), setAdminWeeklyValue);
+// The Quran plan of each checker level (src/quran/quranPlan.js). Before "/:id" too.
+router.get("/quran-plans", staff, listQuranPlans);
+router.put("/quran-plans/:level", staff, validate(quranPlanSchema), saveQuranPlan);
+router.delete("/quran-plans/:level", staff, clearQuranPlan);
 router.get("/:id/problems", staffAndReviewers, getContentProblems);
 router.get("/:id/history", staffAndReviewers, listContentHistory);
 router.get("/:id/versions", staffAndReviewers, listContentVersions);

@@ -38,12 +38,17 @@ export const deadlineFrom = (startedAt) =>
 /** True when the session's time is over. */
 export const isTimeUp = (session, now) => now.getTime() >= session.deadlineAt.getTime();
 
+/** The last ayah of the session: its plan's, or the surah's. */
+export const lastAyahOf = (session) => session.lastAyah ?? ayatInSurah(session.surah);
+
 /**
  * The ayah a new session starts at: where the last session of this surah stopped if it was
- * incomplete (FR-QUR-007), otherwise the first ayah.
+ * incomplete (FR-QUR-007) and that ayah is in the range, otherwise the range's first ayah.
  */
-export const startingAyah = (previous) =>
-  previous?.status === "incomplete" ? previous.currentAyah : 1;
+export function startingAyah(previous, firstAyah = 1, lastAyah = Infinity) {
+  const stopped = previous?.status === "incomplete" ? previous.currentAyah : null;
+  return stopped !== null && stopped >= firstAyah && stopped <= lastAyah ? stopped : firstAyah;
+}
 
 /** The prototype's surahs in the planner's order (the reference file's). */
 export const SURAH_ORDER = Object.freeze(
@@ -152,7 +157,7 @@ export function afterAttempt(session, decision, aiFailed = false) {
   if (again && !lastTry) {
     return { status: "active", currentAyah: session.currentAyah };
   }
-  if (session.currentAyah >= ayatInSurah(session.surah)) {
+  if (session.currentAyah >= lastAyahOf(session)) {
     return { status: "completed", currentAyah: session.currentAyah };
   }
   return { status: "active", currentAyah: session.currentAyah + 1 };

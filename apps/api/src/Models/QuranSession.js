@@ -56,6 +56,11 @@ const quranSessionSchema = new mongoose.Schema(
     // The ayah the child is on. Never goes back.
     currentAyah: { type: Number, min: 1, required: true },
 
+    // The content admin's plan when the session began (src/quran/quranPlan.js): the session ends
+    // after lastAyah. Null: the whole surah.
+    firstAyah: { type: Number, min: 1, default: null, immutable: true },
+    lastAyah: { type: Number, min: 1, default: null, immutable: true },
+
     startedAt: { type: Date, required: true, immutable: true },
 
     // startedAt + 10 minutes (FR-QUR-007)

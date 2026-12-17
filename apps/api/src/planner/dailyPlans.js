@@ -10,6 +10,8 @@ import { buildProfile, rebuildLearnerProfile } from "../learner/learnerProfile.j
 import { addDays, dayOf, startOfDay } from "../summaries/days.js";
 import { planDay, weekdayOf } from "./planDay.js";
 import { arabicLevelFor } from "../arabic/arabicDay.js";
+import { planOf } from "../quran/childPlan.js";
+import { planAyat } from "../quran/quranPlan.js";
 
 const HOUR_MS = 60 * 60 * 1000;
 
@@ -61,6 +63,7 @@ export async function planFor(child, { date, timeZone = config.familyTimeZone } 
     },
     lessonInProgress: resume,
     arabicLevel: arabicLevelFor(child.arabicLevel),
+    ayat: planAyat(await planOf(child)),
   });
 
   try {
