@@ -50,6 +50,8 @@
   --tibyan-info-fill: #6cb6ff;
   --tibyan-danger-tint: #ffe8e8;
   --tibyan-success-tint: #e3faf0;
+  /* The success alert's edge (Feedback/Alert, Figma 1849:208500). */
+  --tibyan-success-line: #11a56b;
   --tibyan-warning-tint: #fff4dc;
   --tibyan-info-tint: #e5f1ff;
   /* text/onFill: the icon on a bright fill (an alert's or a toast's circle), dark in both themes. */
@@ -127,6 +129,7 @@
   --tibyan-danger: #ffb49f;
   --tibyan-success: #3ddc97;
   --tibyan-success-edge: #0f7a52;
+  --tibyan-success-line: #3ddc97;
   /* feedback/warning text (the Teacher Dashboard's dark frames). */
   --tibyan-warning: #ffb020;
   /* feedback/info text and tint (the Family Tasks tip card in the Parent Dashboard's dark frames). */
@@ -184,6 +187,7 @@
   --color-link: var(--tibyan-link);
   --color-danger-fill: var(--tibyan-danger-fill);
   --color-success-fill: var(--tibyan-success-fill);
+  --color-success-line: var(--tibyan-success-line);
   --color-warning-fill: var(--tibyan-warning-fill);
   --color-info-fill: var(--tibyan-info-fill);
   --color-danger-tint: var(--tibyan-danger-tint);
