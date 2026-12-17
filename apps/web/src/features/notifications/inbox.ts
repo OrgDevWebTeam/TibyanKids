@@ -43,6 +43,18 @@ export function noticeAge(createdAt: Date, now: Date): NoticeAge {
   return localDay(createdAt) === localDay(yesterday) ? { unit: "yesterday" } : { unit: "date" };
 }
 
+/**
+ * How the page dates a notice of an earlier day (Figma, section 13): "Yesterday", the weekday for
+ * the last six days ("Mon"), then its date ("22 Nov").
+ */
+export function pastDay(createdAt: Date, now: Date): "yesterday" | "weekday" | "date" {
+  const daysAgo = (days: number) =>
+    localDay(new Date(now.getFullYear(), now.getMonth(), now.getDate() - days));
+  const day = localDay(createdAt);
+  if (day === daysAgo(1)) return "yesterday";
+  return day > daysAgo(7) && day < daysAgo(1) ? "weekday" : "date";
+}
+
 /** The page after more notifications were loaded, without one twice (a page can overlap). */
 export function appendPage(
   shown: ParentNotification[],

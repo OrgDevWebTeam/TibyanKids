@@ -1,4 +1,5 @@
 import mongoose from "mongoose";
+import { SUBJECTS } from "./TeacherProfile.js";
 
 export const NOTIFICATION_TYPES = [
   "daily_summary",
@@ -11,6 +12,8 @@ export const NOTIFICATION_TYPES = [
   "payment_failed",
   "renewal_soon",
   "subscription_ended",
+  // For the parent: the teacher wrote about a session (src/teaching/noteNotices.js)
+  "session_note",
   // For the teacher (src/teaching/teacherNotices.js)
   "lesson_booked",
   "lesson_tomorrow",
@@ -75,8 +78,13 @@ const notificationSchema = new mongoose.Schema(
     // For the author or the reviewer of content: the content it is about
     contentId: { type: mongoose.Schema.Types.ObjectId, ref: "Content", immutable: true },
 
+    // For session_note: the note it points to, and what the session taught
+    noteId: { type: mongoose.Schema.Types.ObjectId, ref: "SessionNote", immutable: true },
+    subject: { type: String, enum: SUBJECTS, immutable: true },
+
     // What this notice is about, so each person is told once: the lesson and its day for
-    // lesson_starting and lesson_tomorrow, the Quran session for recitation_to_review
+    // lesson_starting and lesson_tomorrow, the Quran session for recitation_to_review, the note for
+    // session_note
     reminderKey: { type: String, maxlength: 80, immutable: true },
 
     // For lesson_starting, to a parent: when the same reminder was sent by email. null: not yet

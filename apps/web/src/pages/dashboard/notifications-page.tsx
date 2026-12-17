@@ -18,11 +18,11 @@ import { useI18n } from "@/i18n/locale-data";
 import { getSession } from "@/lib/session/session-store";
 import { useDashboard } from "./dashboard-context";
 import { LessonNoticeRow } from "./lesson-notice-row";
-import { noticePage } from "./notice-page";
+import { noticePage, noticeState } from "./notice-page";
 
 // Notifications (FE-11, BE-11): Figma "Parent Dashboard", section 13, "Notifications" and
 // "Notifications · Empty". The parent's inbox, newest first, in "Today" and "Past": each child's
-// daily summary (its 3 lines, facts only) and a Quran session that ran out of time. Opening one
+// daily summary (its 3 lines, facts only), a Quran session that ran out of time, a teacher's note. Opening one
 // marks it read (the unread row's tint and dot go). "Mark all as read" marks them all, the
 // older pages too. Older pages load on demand. A notice opens its
 // page for that child: the dashboard, the weekly report, Quran progress or the sessions.
@@ -83,7 +83,7 @@ export function Component() {
   async function open(item: ParentNotification) {
     const session = getSession();
     const page = noticePage(locale, item, kids);
-    if (page) void navigate(page);
+    if (page) void navigate(page, { state: noticeState(item) });
     if (item.read || session.status !== "signed-in") return;
     const result = await markRead(session.token, item.id);
     if (result.ok) showRead(item);
@@ -157,9 +157,11 @@ export function Component() {
   return (
     <>
       <PageTitle title={t.title} />
-      <div className="flex flex-wrap items-end justify-between gap-3">
+      <div className="flex flex-wrap items-center justify-between gap-3">
         <div className="flex flex-col">
-          <h1 className="text-[32px] leading-10 font-bold text-ink">{t.title}</h1>
+          <h1 className="text-2xl leading-8 font-bold text-ink lg:text-[32px] lg:leading-10">
+            {t.title}
+          </h1>
           <p className="leading-6 font-medium text-ink-muted">
             {ready && ready.unread > 0 ? plural(locale, ready.unread, t.unread) : t.nothingNew}
           </p>

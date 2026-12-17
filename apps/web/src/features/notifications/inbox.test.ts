@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { appendPage, groupByDay, noticeAge } from "./inbox";
+import { appendPage, groupByDay, noticeAge, pastDay } from "./inbox";
 import { type ParentNotification } from "./notifications-api";
 
 const item = (id: string, createdAt: string): ParentNotification => ({
@@ -23,6 +23,19 @@ describe("groupByDay", () => {
     );
     expect(groups.today.map((n) => n.id)).toEqual(["a"]);
     expect(groups.past.map((n) => n.id)).toEqual(["b", "c"]);
+  });
+});
+
+describe("pastDay", () => {
+  it("names yesterday, then the weekday for six days, then the date", () => {
+    const now = new Date(2026, 11, 17, 0, 30);
+    const on = (day: number) => pastDay(new Date(2026, 11, day, 23, 0), now);
+    expect(on(16)).toBe("yesterday");
+    expect(on(15)).toBe("weekday");
+    expect(on(11)).toBe("weekday");
+    // The same weekday as today would read as today.
+    expect(on(10)).toBe("date");
+    expect(pastDay(new Date(2025, 11, 15, 12, 0), now)).toBe("date");
   });
 });
 

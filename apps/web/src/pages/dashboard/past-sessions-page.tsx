@@ -53,7 +53,8 @@ export function Component() {
 
   useEffect(() => {
     void load();
-  }, [load]);
+    // Also for a notice of a newer note, opened while this page is already here.
+  }, [load, link?.noteId]);
 
   /** Sends the reply and shows it. One sent on another device (409) is read again and shown. */
   async function reply({ childId, note }: PastSession, text: string): Promise<boolean> {

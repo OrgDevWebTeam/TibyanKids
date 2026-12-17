@@ -21,6 +21,8 @@ export type NotificationType =
   | "weekly_insight"
   | "lesson_cancelled"
   | "lesson_starting"
+  // The teacher wrote a note about a session.
+  | "session_note"
   // The family's plan: about no child
   | BillingNotice
   // The teacher's only: a parent booked, and the day before a lesson.
@@ -36,6 +38,8 @@ export type ParentNotification = {
   id: string;
   type: NotificationType;
   title: Words;
+  /** A line under the title, for the types the API writes one for. */
+  details?: Words;
   contentId?: string;
   childId?: string;
   summaryId?: string;
@@ -43,6 +47,9 @@ export type ParentNotification = {
   bookingId?: string;
   /** A group session's notice: the session. */
   groupSessionId?: string;
+  /** A teacher's note: the note, and what its session taught. */
+  noteId?: string;
+  subject?: "quran" | "arabic";
   read: boolean;
   /** ISO time. */
   createdAt: string;
@@ -66,13 +73,23 @@ export type DailySummary = {
 
 type ApiNotification = Omit<
   ParentNotification,
-  "contentId" | "childId" | "summaryId" | "bookingId" | "groupSessionId"
+  | "details"
+  | "contentId"
+  | "childId"
+  | "summaryId"
+  | "bookingId"
+  | "groupSessionId"
+  | "noteId"
+  | "subject"
 > & {
+  details?: Words | null;
   contentId?: string | null;
   childId?: string | null;
   summaryId?: string | null;
   bookingId?: string | null;
   groupSessionId?: string | null;
+  noteId?: string | null;
+  subject?: "quran" | "arabic" | null;
 };
 
 function toNotification(item: ApiNotification): ParentNotification {
@@ -81,11 +98,14 @@ function toNotification(item: ApiNotification): ParentNotification {
     id,
     type,
     title,
+    ...(item.details?.en ? { details: item.details } : {}),
     ...(item.contentId ? { contentId: item.contentId } : {}),
     ...(childId ? { childId } : {}),
     ...(summaryId ? { summaryId } : {}),
     ...(bookingId ? { bookingId } : {}),
     ...(groupSessionId ? { groupSessionId } : {}),
+    ...(item.noteId ? { noteId: item.noteId } : {}),
+    ...(item.subject ? { subject: item.subject } : {}),
     read,
     createdAt,
   };

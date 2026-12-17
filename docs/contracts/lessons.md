@@ -263,6 +263,11 @@ For the parent, `note` also has `readAt`: the note is new while it is `null` and
 `{ read }`, how many were new. The first time is kept; a note of another child is left alone. The
 teacher does not see `readAt`.
 
+The first save of a note sends the parent a `session_note` notification, unless they turned
+`teacherNotes` off; a change to the note sends nothing new. It has `childId`, `noteId`, `subject`
+(when the session has one) and a `details` line with the session's topic, never the note's text.
+Marking the note as read marks its notification too.
+
 `GET /teacher/lessons/past` has each weekly lesson's `subject` and `note`. For the teacher, `note` also
 has `replyReadAt`: the reply is new while there is a `reply` and `replyReadAt` is `null`. A group
 session is not in that list.

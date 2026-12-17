@@ -44,7 +44,7 @@ import { areaRedirect } from "@/lib/session/area-access";
 import { getSession, useSession } from "@/lib/session/session-store";
 import { useTheme } from "@/lib/theme";
 import { NotificationsMenu } from "../notifications-menu";
-import { noticePage } from "./notice-page";
+import { noticePage, noticeState } from "./notice-page";
 import { LessonNoticeRow } from "./lesson-notice-row";
 import { useLessonNotices } from "./use-lesson-notices";
 import { ChildQrDialog } from "./child-qr-dialog";
@@ -181,7 +181,7 @@ export function Component() {
   function openNotice(item: ParentNotification) {
     const page = noticePage(locale, item, kids);
     if (!page) return false;
-    void navigate(page);
+    void navigate(page, { state: noticeState(item) });
     return true;
   }
 
