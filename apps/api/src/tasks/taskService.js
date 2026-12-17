@@ -245,7 +245,7 @@ async function waitingTask(child, domain, session) {
       _id: { $in: open.map((item) => item.taskId) },
       type: "task",
       status: "published",
-      domain,
+      domain: { $eq: domain },
     })
       .select("_id")
       .lean(),
