@@ -18,6 +18,8 @@ type TraceLetterProps = {
   /** The whole letter is traced: it stays yellow. */
   done: boolean;
   onTraced: () => void;
+  /** The pet is speaking or the letter's sound plays: tracing waits. */
+  locked?: boolean;
 };
 
 /** A stroke as an SVG path. A tap is a dot: a line of no length, drawn by its round cap. */
@@ -33,7 +35,7 @@ function strokePath(points: readonly Point[]): string {
  * lift and go on (a dot is a stroke of its own). Without a pointer, the button in the panel (it
  * shows when it has the focus) does the step.
  */
-export function TraceLetter({ letter, done, onTraced }: TraceLetterProps) {
+export function TraceLetter({ letter, done, onTraced, locked = false }: TraceLetterProps) {
   const { dict } = useI18n();
   const t = dict.arabicPlanet;
   const maskId = `ap-${useId().replace(/[^a-zA-Z0-9]/g, "")}`;
@@ -99,7 +101,7 @@ export function TraceLetter({ letter, done, onTraced }: TraceLetterProps) {
         viewBox={`0 0 ${PANEL.width} ${PANEL.height}`}
         className="ap-trace-panel"
         onPointerDown={(event) => {
-          if (done || !shape || !event.isPrimary) return;
+          if (done || locked || !shape || !event.isPrimary) return;
           event.currentTarget.setPointerCapture(event.pointerId);
           const point = at(event);
           last.current = point;
@@ -108,7 +110,7 @@ export function TraceLetter({ letter, done, onTraced }: TraceLetterProps) {
         }}
         onPointerMove={(event) => {
           const from = last.current;
-          if (done || !from || !event.isPrimary) return;
+          if (done || locked || !from || !event.isPrimary) return;
           const point = at(event);
           last.current = point;
           setStrokes((now) => [...now.slice(0, -1), [...(now.at(-1) ?? []), point]]);
@@ -154,7 +156,7 @@ export function TraceLetter({ letter, done, onTraced }: TraceLetterProps) {
           </g>
         )}
       </svg>
-      <button type="button" className="ap-trace-keys" disabled={done} onClick={onTraced}>
+      <button type="button" className="ap-trace-keys" disabled={done || locked} onClick={onTraced}>
         {t.traced}
       </button>
     </div>

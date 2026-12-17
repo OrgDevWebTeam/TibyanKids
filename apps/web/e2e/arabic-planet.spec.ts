@@ -307,6 +307,8 @@ test.describe("Arabic planet", () => {
   test("greets, meets the day's letter, then goes through its steps to the celebration", async ({
     page,
   }) => {
+    // With the pet's clips in the app, it talks before each sound.
+    test.slow();
     const { saved, played } = await mockFamily(page);
     await prepareDevice(page, false);
     await openSpaceHome(page, "en");
@@ -331,7 +333,14 @@ test.describe("Arabic planet", () => {
 
     // A wrong answer locks nothing: the pet encourages, and another tap answers.
     await expect(page.getByRole("heading", { level: 1, name: /which letter/ })).toBeFocused();
-    await expect(page.locator(".ap-audio")).toBeVisible();
+    // Strict like the Quran planet: the answers wait until the letter's sound has played.
+    await expect(page.getByRole("radio", { name: "حرف التاء ت" })).toHaveAttribute(
+      "aria-disabled",
+      "true",
+    );
+    await expect(page.getByRole("button", { name: "Play again" })).toBeVisible({
+      timeout: PET_TALKS,
+    });
     await page.getByRole("radio", { name: "حرف التاء ت" }).click();
     await expect(page.getByText("Try again, Layla!")).toBeVisible();
     await expect(
@@ -352,6 +361,11 @@ test.describe("Arabic planet", () => {
     await expect(page.getByText("You can do it!")).toBeVisible();
     await expect(page.locator(".ap-finger")).toBeVisible();
     expect(saved).toHaveLength(3);
+    // Tracing waits for the letter's sound.
+    await expect(page.getByRole("button", { name: "I traced it" })).toBeDisabled();
+    await expect(page.getByRole("button", { name: "Play again" })).toBeVisible({
+      timeout: PET_TALKS,
+    });
     await traceLetter(page);
 
     await expect(page.getByText("Arabic planet · Word meaning")).toBeVisible();
@@ -391,6 +405,8 @@ test.describe("Arabic planet", () => {
     await expect(page.locator(".mp-progress-step")).toHaveCount(3);
     await expect(page.locator(".ap-audio")).toHaveCount(0);
     await page.getByRole("button", { name: "Next" }).click();
+    // Tracing waits until the pet has said what to do.
+    await expect(page.locator(".ap-trace-keys")).toBeEnabled({ timeout: PET_TALKS });
     await page.locator(".ap-trace-keys").focus();
     await page.keyboard.press("Enter");
     await page.getByRole("button", { name: "Try again" }).click();

@@ -64,8 +64,11 @@ export function useReadAloud({
     const next = afterReading(tries.current, reading, nextLine);
     tries.current = next.tries;
     if (!next.done) {
-      setPhase("turn");
-      speak(next.lines);
+      // The child's turn comes once the pet has said what it says: never two voices at once.
+      setPhase("listening");
+      speak(next.lines, () => {
+        if (alive.current) setPhase("turn");
+      });
       return;
     }
     setPhase("done");
@@ -80,8 +83,14 @@ export function useReadAloud({
   async function record() {
     speak([]);
     const started = await recorder.start();
-    if (started === "recording") setPhase("recording");
-    else speak(["mic-off"]);
+    if (started === "recording") {
+      setPhase("recording");
+      return;
+    }
+    setPhase("listening");
+    speak(["mic-off"], () => {
+      if (alive.current) setPhase("turn");
+    });
   }
 
   async function stop() {

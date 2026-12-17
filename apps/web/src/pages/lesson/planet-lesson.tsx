@@ -118,13 +118,17 @@ export function PlanetLesson({
   const greetingId = useId();
   const questionId = useId();
   const reminder = useChildLesson();
-  const { say } = usePetVoice(
+  const { say, speaking } = usePetVoice(
     voice?.version ?? "en",
     !voice || mutedChoice(),
     voice?.nameClip ? { "welcome-name": voice.nameClip } : {},
   );
   /** The pet has said the step's lines: its sound may play. */
   const [ready, setReady] = useState(false);
+  /** The step's sound is playing. */
+  const [sounding, setSounding] = useState(false);
+  /** The step's sound has played to its end once (or could not play). */
+  const [heard, setHeard] = useState(false);
   /** What the pet said last while a word or a sentence is read: its bubble shows it. */
   const [said, setSaid] = useState<string[]>([]);
   const speak = useCallback(
@@ -188,6 +192,8 @@ export function PlanetLesson({
     setAnswer(undefined);
     setTraced(false);
     setFailed(false);
+    setSounding(false);
+    setHeard(false);
     setXp(total);
     setIndex(next);
   };
@@ -261,6 +267,16 @@ export function PlanetLesson({
     return at < index ? "done" : "current";
   });
   const labels = lesson.steps.map((item) => stepName(item, t));
+  // Strict like the Quran planet: nothing can be tapped while the pet speaks or the step's sound
+  // plays, and a step with a sound waits until it was heard once.
+  const busy = !ready || speaking || sounding;
+  const waitsForSound = Boolean(stepSound(step)) && !heard;
+  const sound = {
+    start: ready,
+    locked: speaking,
+    onPlaying: setSounding,
+    onHeard: () => setHeard(true),
+  };
 
   return (
     <main className={`mp-cockpit ap-cockpit is-${planet}`}>
@@ -304,6 +320,7 @@ export function PlanetLesson({
                 childId={childId}
                 sentence={step.sentence}
                 ready={ready}
+                speaking={speaking}
                 speak={speak}
                 onDone={(earned) => goTo(index + 1, xp + earned)}
                 headingRef={heading}
@@ -312,12 +329,7 @@ export function PlanetLesson({
               />
             ) : step.kind === "meet" ? (
               <div className="ap-lesson is-meet">
-                <StepHeading
-                  audioUrl={[step.letter.nameAudioUrl, step.letter.audioUrl].filter(
-                    (url): url is string => Boolean(url),
-                  )}
-                  start={ready}
-                >
+                <StepHeading audioUrl={stepSound(step)} {...sound}>
                   <h1 ref={heading} tabIndex={-1} className="ap-prompt">
                     {words.meet}
                   </h1>
@@ -328,13 +340,18 @@ export function PlanetLesson({
                   </span>
                   <span className="ap-meet-name">{step.letter.name[locale]}</span>
                 </p>
-                <Button variant="fun" className="self-center" onClick={() => goTo(index + 1, xp)}>
+                <Button
+                  variant="fun"
+                  className="self-center"
+                  disabled={busy || waitsForSound}
+                  onClick={() => goTo(index + 1, xp)}
+                >
                   {t.next}
                 </Button>
               </div>
             ) : step.kind === "trace" ? (
               <div className="ap-lesson is-trace">
-                <StepHeading audioUrl={step.letter.audioUrl} start={ready}>
+                <StepHeading audioUrl={stepSound(step)} {...sound}>
                   <h1 ref={heading} tabIndex={-1} className="ap-prompt">
                     {words.trace.replace("{letter}", step.letter.letter)}
                   </h1>
@@ -342,6 +359,7 @@ export function PlanetLesson({
                 <TraceLetter
                   letter={step.letter.letter}
                   done={traced}
+                  locked={busy}
                   onTraced={() => void finishTrace()}
                 />
                 {failed && (
@@ -356,10 +374,7 @@ export function PlanetLesson({
               </div>
             ) : (
               <div className="ap-lesson">
-                <StepHeading
-                  audioUrl={step.kind === "question" ? step.question.audioUrl : step.item.audioUrl}
-                  start={ready}
-                >
+                <StepHeading audioUrl={stepSound(step)} {...sound}>
                   <h1 ref={heading} tabIndex={-1} id={questionId} className="ap-prompt">
                     {step.kind === "question" ? (
                       step.question.prompt[locale]
@@ -377,6 +392,7 @@ export function PlanetLesson({
                   labelledBy={questionId}
                   choices={step.kind === "question" ? step.question.choices : step.item.choices}
                   answer={answer}
+                  locked={busy || waitsForSound}
                   onAnswer={(id) => void choose(id)}
                 />
                 {failed && <AlertBanner tone="danger">{dict.story.saveFailed}</AlertBanner>}
@@ -455,20 +471,34 @@ function stepName(step: LessonStep, t: ReturnType<typeof useI18n>["dict"]["arabi
   return t.meaning;
 }
 
+/** The sound a step plays after the pet: a letter's name then its sound, or the question's. */
+function stepSound(step: LessonStep): string[] | undefined {
+  let urls: (string | null | undefined)[] = [];
+  if (step.kind === "meet") urls = [step.letter.nameAudioUrl, step.letter.audioUrl];
+  else if (step.kind === "trace") urls = [step.letter.audioUrl];
+  else if (step.kind === "question") urls = [step.question.audioUrl];
+  else if (step.kind === "meaning") urls = [step.item.audioUrl];
+  const found = urls.filter((url): url is string => Boolean(url));
+  return found.length > 0 ? found : undefined;
+}
+
 type StepHeadingProps = {
   /** The step's sound, or sounds said one after the other; none for a step without. */
-  audioUrl?: string | string[];
+  audioUrl?: string[];
   /** The pet has spoken: the sound plays by itself. */
   start: boolean;
+  /** The pet is speaking: Play waits. */
+  locked: boolean;
+  onPlaying: (playing: boolean) => void;
+  onHeard: () => void;
   children: ReactNode;
 };
 
 /** The step's yellow sound button, when it has a sound, and its words. */
-function StepHeading({ audioUrl, start, children }: StepHeadingProps) {
-  const has = Array.isArray(audioUrl) ? audioUrl.length > 0 : Boolean(audioUrl);
+function StepHeading({ audioUrl, children, ...sound }: StepHeadingProps) {
   return (
     <div className="ap-heading">
-      {has && audioUrl && <AudioButton src={audioUrl} start={start} />}
+      {audioUrl && <AudioButton src={audioUrl.length === 1 ? audioUrl[0]! : audioUrl} {...sound} />}
       {children}
     </div>
   );

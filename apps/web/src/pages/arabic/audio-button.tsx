@@ -8,6 +8,12 @@ type AudioButtonProps = {
   src: string | readonly string[];
   /** Plays by itself once this is true: after the pet has spoken. True by default. */
   start?: boolean;
+  /** The pet is speaking: Play waits, so two voices never overlap. */
+  locked?: boolean;
+  /** Told when the sound starts and stops playing. */
+  onPlaying?: (playing: boolean) => void;
+  /** Told once the last sound has played to its end, or could not play at all. */
+  onHeard?: () => void;
 };
 
 const address = (src: string) => (src.startsWith("/") ? apiUrl(src) : src);
@@ -17,7 +23,13 @@ const address = (src: string) => (src.startsWith("/") ? apiUrl(src) : src);
  * Play and Play again. The browser may block a sound the child did not ask for: the button then
  * waits on Play.
  */
-export function AudioButton({ src, start = true }: AudioButtonProps) {
+export function AudioButton({
+  src,
+  start = true,
+  locked = false,
+  onPlaying,
+  onHeard,
+}: AudioButtonProps) {
   const { dict } = useI18n();
   const t = dict.arabicPlanet;
   const sources = typeof src === "string" ? [src] : src;
@@ -27,6 +39,13 @@ export function AudioButton({ src, start = true }: AudioButtonProps) {
   const [state, setState] = useState<"waiting" | "playing" | "ended">("waiting");
   /** Play when the next sound is loaded: true while the sounds follow each other. */
   const following = useRef(false);
+  const told = useRef({ onPlaying, onHeard });
+  told.current = { onPlaying, onHeard };
+
+  useEffect(() => {
+    told.current.onPlaying?.(state === "playing");
+    if (state === "ended") told.current.onHeard?.();
+  }, [state]);
 
   useEffect(() => {
     const element = player.current;
@@ -61,11 +80,16 @@ export function AudioButton({ src, start = true }: AudioButtonProps) {
             setState("ended");
           }
         }}
-        onError={() => setState("waiting")}
+        onError={() => {
+          setState("waiting");
+          // A sound that cannot play never keeps the step waiting.
+          told.current.onHeard?.();
+        }}
       />
       <button
         type="button"
         className="ap-audio"
+        disabled={locked && !playing}
         aria-label={playing ? t.pause : state === "ended" ? t.repeat : t.play}
         onClick={() => {
           if (playing) {

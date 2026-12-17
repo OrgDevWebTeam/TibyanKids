@@ -16,6 +16,8 @@ type ReadSentenceProps = {
   sentence: ArabicSentence;
   /** The pet has said what to do: the child may choose, or the pet reads the sentence. */
   ready: boolean;
+  /** The pet is speaking: the gap's words wait. */
+  speaking: boolean;
   /** The pet says lines (its bubble shows them), then `then`. */
   speak: (keys: string[], then?: () => void) => void;
   /** The sentence is done: read right, or read three times. */
@@ -36,6 +38,7 @@ export function ReadSentence({
   childId,
   sentence,
   ready,
+  speaking,
   speak,
   onDone,
   headingRef,
@@ -153,6 +156,7 @@ export function ReadSentence({
           labelledBy={questionId}
           choices={sentence.question.choices}
           answer={answer}
+          locked={!ready || speaking}
           onAnswer={(id) => void choose(id)}
         />
       )}

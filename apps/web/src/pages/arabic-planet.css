@@ -52,6 +52,11 @@
   cursor: pointer;
 }
 
+.ap-audio:disabled {
+  cursor: default;
+  opacity: 0.55;
+}
+
 .ap-audio:hover {
   filter: brightness(1.06);
 }
@@ -99,6 +104,11 @@
 
 .ap-answer[aria-disabled="true"] {
   cursor: default;
+}
+
+/* Locked while the pet speaks or the sound plays: dimmed until the child may choose. */
+.ap-answer[aria-disabled="true"]:not(.is-selected, .is-correct, .is-wrong) {
+  opacity: 0.6;
 }
 
 .ap-answer.is-selected,
