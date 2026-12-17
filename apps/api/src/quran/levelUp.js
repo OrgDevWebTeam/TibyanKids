@@ -3,8 +3,9 @@
 //
 // Quran: the plan is the prototype's 25 ayat, each accepted at the child's checker level (the
 // teacher's decision overrides the AI's) or passed to the teacher after its tries (unless the
-// teacher then marked it wrong or unclear), since the last confirmed level-up. The move is to the next checker level: beginner (0-1) to intermediate
-// (2), intermediate (2-3) to advanced (4); there is none after advanced.
+// teacher then marked it wrong or unclear), since the last confirmed level-up. The move is to
+// the next checker level: beginner (0-1) to intermediate (2), intermediate (2-3) to advanced (4);
+// there is none after advanced.
 import QuranSession from "../Models/QuranSession.js";
 import QuranAttempt from "../Models/QuranAttempt.js";
 import { AYAT } from "./referenceAyat.js";
