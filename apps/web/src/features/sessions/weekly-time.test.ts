@@ -1,10 +1,12 @@
 import { describe, expect, it } from "vitest";
-import { type Teacher } from "./sessions-api";
+import { type FreeSlot } from "./sessions-api";
 import {
   addDays,
-  freeStarts,
+  type CalendarDay,
   freeTimesOn,
+  instantOf,
   minutesUntil,
+  type Openings,
   nextLessonDay,
   soonestFree,
   toClock,
@@ -16,15 +18,24 @@ import {
 // Thursday 3 December 2026, 17:10 in Amman (UTC+3).
 const NOW = zonedNow(new Date(Date.UTC(2026, 11, 3, 14, 10)), "Asia/Amman");
 
-const teacher = (overrides: Partial<Teacher> = {}): Teacher => ({
-  id: "t1",
-  name: "Mariam Saleh",
+// Thursday 17:10 in Amman, as an instant.
+const AT = new Date(Date.UTC(2026, 11, 3, 14, 10));
+
+/** A slot as the API sends it: the teacher's weekday, hour and date, and the instant. */
+const slot = (
+  weekday: FreeSlot["weekday"],
+  start: string,
+  date: string,
+  startsAt: string,
+): FreeSlot => ({ weekday, start, date, startsAt });
+
+const teacher = (overrides: Partial<Openings> = {}): Openings => ({
   timeZone: "Asia/Amman",
-  windows: [
-    { weekday: 4, start: "16:00", end: "18:00" },
-    { weekday: 6, start: "09:15", end: "10:30" },
+  familyTimeZone: "Asia/Amman",
+  freeSlots: [
+    slot(4, "17:30", "2026-12-03", "2026-12-03T14:30:00.000Z"),
+    slot(4, "16:00", "2026-12-10", "2026-12-10T13:00:00.000Z"),
   ],
-  taken: [],
   ...overrides,
 });
 
@@ -80,48 +91,80 @@ describe("nextLessonDay", () => {
   });
 });
 
-describe("freeStarts", () => {
-  it("starts on a multiple of the lesson length, inside the hours, and skips taken times", () => {
-    const busy = teacher({ taken: [{ weekday: 4, start: "16:30" }] });
-    expect(freeStarts(busy, 30, 4).map(toClock)).toEqual(["16:00", "17:00", "17:30"]);
-    // 09:15 is not a multiple of 30 minutes; the first start is 09:30, the last one ends at 10:30.
-    expect(freeStarts(busy, 30, 6).map(toClock)).toEqual(["09:30", "10:00"]);
-    expect(freeStarts(busy, 30, 0)).toEqual([]);
+describe("minutesUntil", () => {
+  it("counts from now to a day and a time", () => {
+    expect(minutesUntil({ day: NOW.today, weekday: 4, start: 1050 }, NOW)).toBe(20);
+  });
+});
+
+describe("instantOf", () => {
+  it("is the instant of a wall clock time, on both sides of a clock change", () => {
+    const at = (month: number, day: number, minute: number, zone: string) =>
+      new Date(instantOf({ year: 2027, month, day }, minute, zone)).toISOString();
+    expect(at(1, 4, 0, "Asia/Amman")).toBe("2027-01-03T21:00:00.000Z");
+    // London moves to summer time on 28 March 2027 at 01:00 UTC.
+    expect(at(3, 28, 0, "Europe/London")).toBe("2027-03-28T00:00:00.000Z");
+    expect(at(3, 28, 180, "Europe/London")).toBe("2027-03-28T02:00:00.000Z");
+    expect(at(3, 29, 0, "Europe/London")).toBe("2027-03-28T23:00:00.000Z");
   });
 });
 
 describe("freeTimesOn", () => {
-  it("keeps only the times still ahead today, and none on past days", () => {
-    expect(freeTimesOn(teacher(), 30, NOW.today, NOW).map(toClock)).toEqual(["17:30"]);
-    expect(freeTimesOn(teacher(), 30, addDays(NOW.today, 7), NOW).map(toClock)).toEqual([
-      "16:00",
-      "16:30",
-      "17:00",
-      "17:30",
+  const starts = (from: Openings, day: CalendarDay, now = AT) =>
+    freeTimesOn(from, day, now).map(({ start }) => toClock(start));
+
+  it("repeats the slots every week, and keeps only the times still ahead", () => {
+    expect(starts(teacher(), NOW.today)).toEqual(["17:30"]);
+    expect(starts(teacher(), addDays(NOW.today, 7))).toEqual(["16:00", "17:30"]);
+    expect(starts(teacher(), addDays(NOW.today, 8))).toEqual([]);
+    expect(starts(teacher(), addDays(NOW.today, -7))).toEqual([]);
+  });
+
+  it("shows the family's hour, and keeps the teacher's to book", () => {
+    const [first] = freeTimesOn(teacher({ familyTimeZone: "UTC" }), NOW.today, AT);
+    expect(first).toEqual({
+      day: NOW.today,
+      start: 14 * 60 + 30,
+      at: Date.UTC(2026, 11, 3, 14, 30),
+      slot: { weekday: 4, start: "17:30" },
+    });
+  });
+
+  it("moves to the family's day when it is another one", () => {
+    // Friday 01:00 in Amman is Thursday 17:00 in New York.
+    const early = teacher({
+      familyTimeZone: "America/New_York",
+      freeSlots: [slot(5, "01:00", "2026-12-04", "2026-12-03T22:00:00.000Z")],
+    });
+    expect(freeTimesOn(early, NOW.today, AT)).toMatchObject([
+      { day: NOW.today, start: 17 * 60, slot: { weekday: 5, start: "01:00" } },
     ]);
-    expect(freeTimesOn(teacher(), 30, addDays(NOW.today, -7), NOW)).toEqual([]);
+    expect(starts(early, addDays(NOW.today, 1))).toEqual([]);
+    expect(starts(early, addDays(NOW.today, 7))).toEqual(["17:00"]);
+  });
+
+  it("moves the family's hour when the clocks change in one country only", () => {
+    const london = teacher({ familyTimeZone: "Europe/London" });
+    const now = new Date(Date.UTC(2027, 2, 20));
+    expect(starts(london, { year: 2027, month: 3, day: 25 }, now)).toEqual(["13:00", "14:30"]);
+    expect(starts(london, { year: 2027, month: 4, day: 1 }, now)).toEqual(["14:00", "15:30"]);
   });
 });
 
 describe("soonestFree", () => {
   it("finds the next free time from now", () => {
-    const slot = soonestFree(teacher(), 30, NOW);
-    expect(slot).toEqual({ day: NOW.today, weekday: 4, start: 1050 });
-    expect(slot && minutesUntil(slot, NOW)).toBe(20);
+    expect(soonestFree(teacher(), AT)).toMatchObject({ day: NOW.today, start: 1050 });
   });
 
   it("looks into the coming week, up to the same weekday next week", () => {
-    const today = teacher({
-      windows: [{ weekday: 4, start: "08:00", end: "09:00" }],
-    });
-    expect(soonestFree(today, 30, NOW)).toEqual({
+    const later = new Date(Date.UTC(2026, 11, 3, 14, 40));
+    expect(soonestFree(teacher(), later)).toMatchObject({
       day: addDays(NOW.today, 7),
-      weekday: 4,
-      start: 480,
+      start: 16 * 60,
     });
   });
 
   it("has nothing when the teacher has no free time", () => {
-    expect(soonestFree(teacher({ windows: [] }), 30, NOW)).toBeUndefined();
+    expect(soonestFree(teacher({ freeSlots: [] }), AT)).toBeUndefined();
   });
 });

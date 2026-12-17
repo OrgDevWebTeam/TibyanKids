@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from "react";
 import { getSession } from "@/lib/session/session-store";
 import {
+  addMissionNote,
   type FamilyMission,
   listMissions,
   observeMission,
@@ -18,6 +19,9 @@ export type ObservationAnswer = {
   note?: string;
   clientObservationId: string;
 };
+
+/** What adding a note came to; "closed": the 24 hours are over, or it already has one. */
+export type AddNoteResult = "saved" | "closed" | "failed";
 
 /**
  * A child's missions and the parent's observations (P03, FR-FAM-002), for Family Tasks and the
@@ -72,5 +76,28 @@ export function useChildMissions(childId: string, savedText: string, week?: stri
     [childId, savedText],
   );
 
-  return { state, announcement, reload, observe };
+  const addNote = useCallback(
+    async (mission: FamilyMission, note: string): Promise<AddNoteResult> => {
+      const session = getSession();
+      if (session.status !== "signed-in") return "failed";
+      setAnnouncement("");
+      const result = await addMissionNote(session.token, childId, mission.id, note);
+      if (!result.ok) return result.error.kind === "conflict" ? "closed" : "failed";
+      setState((current) =>
+        current.status === "ready"
+          ? {
+              ...current,
+              missions: current.missions.map((item) =>
+                item.id === mission.id ? { ...item, additionalNote: note } : item,
+              ),
+            }
+          : current,
+      );
+      setAnnouncement(savedText);
+      return "saved";
+    },
+    [childId, savedText],
+  );
+
+  return { state, announcement, reload, observe, addNote };
 }

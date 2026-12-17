@@ -1,22 +1,16 @@
 import { Button } from "@tibyan/ui";
 import { type ReactNode, useEffect, useId, useState } from "react";
 import { countryName, experienceDates } from "@/i18n/profile-format";
-import {
-  type ParentTeacherProfile,
-  type Subject,
-  getChildTeacherProfile,
-} from "@/lib/api/teacher-profile";
+import { type ParentTeacherProfile, getChildTeacherProfile } from "@/lib/api/teacher-profile";
 import { useI18n } from "@/i18n/locale-data";
 import { getSession } from "@/lib/session/session-store";
 import { type FamilyTeacher } from "./family-sessions";
 import { TeacherInitials } from "./session-card";
 import { formatTime, shortDay } from "./session-format";
 import { ArrowBackIcon, BookOpenIcon, ClockIcon, GraduationCapIcon } from "./session-icons";
+import { SubjectTag } from "./subject-tag";
 import { nextFreeText } from "./teacher-card";
 import { addDays, freeTimesOn, soonestFree, zonedNow } from "./weekly-time";
-
-/** A subject as the tags below name it (the profile now lists plain subjects). */
-type ProfileSubject = { subject: Subject };
 
 // Card: radius/2xl, border/subtle, 24px padding, 16px gap, Elevation/1.
 const CARD =
@@ -26,7 +20,6 @@ type Props = {
   teacher: FamilyTeacher;
   /** One of the family's children this teacher teaches: the profile is read through them. */
   childId?: string;
-  minutes: number;
   onBack: () => void;
   onBook: () => void;
   onPick: () => void;
@@ -46,7 +39,7 @@ type Props = {
  * headings are not gendered ("Teaching experience" for "What she has taught"): the API does not
  * say the teacher's gender.
  */
-export function TeacherProfile({ teacher, childId, minutes, onBack, onBook, onPick }: Props) {
+export function TeacherProfile({ teacher, childId, onBack, onBook, onPick }: Props) {
   const { dict, locale } = useI18n();
   const t = dict.sessions;
   const p = t.profile;
@@ -55,11 +48,12 @@ export function TeacherProfile({ teacher, childId, minutes, onBack, onBook, onPi
   const place = details?.nationality
     ? p.nationality.replace("{country}", countryName(locale, details.nationality))
     : "";
-  const now = zonedNow(new Date(), teacher.timeZone);
-  const soonest = soonestFree(teacher, minutes, now);
+  const now = new Date();
+  const { today } = zonedNow(now, teacher.familyTimeZone);
+  const soonest = soonestFree(teacher, now);
   // The coming seven days that still have a free time.
-  const week = Array.from({ length: 7 }, (_, index) => addDays(now.today, index))
-    .map((day) => ({ day, times: freeTimesOn(teacher, minutes, day, now) }))
+  const week = Array.from({ length: 7 }, (_, index) => addDays(today, index))
+    .map((day) => ({ day, times: freeTimesOn(teacher, day, now) }))
     .filter(({ times }) => times.length > 0);
 
   return (
@@ -151,7 +145,7 @@ export function TeacherProfile({ teacher, childId, minutes, onBack, onBook, onPi
                     </span>
                     <span className="flex min-w-0 flex-1 items-start gap-1 text-sm leading-[22px] font-medium text-ink-muted">
                       <ClockIcon className="mt-[3px] size-4 shrink-0" />
-                      {times.map((time) => formatTime(locale, time)).join(" · ")}
+                      {times.map(({ start }) => formatTime(locale, start)).join(" · ")}
                     </span>
                   </li>
                 ))}
@@ -224,25 +218,5 @@ function ProfileItem({ icon, title, line }: { icon: ReactNode; title: string; li
         </span>
       </span>
     </li>
-  );
-}
-
-// PD/Subject tag: color/domain/<subject>/tint behind color/domain/<subject>/text (the dark values
-// are the growth cards' Arabic pair and the green of the dark theme).
-const SUBJECT_TAG: Record<ProfileSubject["subject"], string> = {
-  quran:
-    "bg-[#d4f7e6] text-[#0f7a52] in-data-[theme=dark]:bg-[#0a5238] in-data-[theme=dark]:text-[#96eabe]",
-  arabic:
-    "bg-[#fff4de] text-[#e5a300] in-data-[theme=dark]:bg-[#604607] in-data-[theme=dark]:text-[#ffdd99]",
-};
-
-export function SubjectTag({ subject }: { subject: ProfileSubject["subject"] }) {
-  const { dict } = useI18n();
-  return (
-    <span
-      className={`inline-flex rounded-full px-3 py-1 text-sm leading-5 font-bold ${SUBJECT_TAG[subject]}`}
-    >
-      {dict.sessions.subjects[subject]}
-    </span>
   );
 }

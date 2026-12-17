@@ -1,7 +1,7 @@
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
 import en from "@/i18n/dictionaries/en.json";
-import { type FamilyMission } from "./missions-api";
+import { canAddNote, type FamilyMission } from "./missions-api";
 import { TaskCard } from "./task-card";
 
 const t = en.familyTasks;
@@ -42,7 +42,39 @@ describe("TaskCard", () => {
     expect(markup).not.toContain(t.confirm);
   });
 
+  it("shows a note added after the answer with the first one", () => {
+    const markup = render({
+      ...base,
+      status: "completed",
+      observation: { status: "reminder", note: "First." },
+      additionalNote: "Second.",
+    });
+    expect(markup).toContain("First.");
+    expect(markup).toContain("Second.");
+  });
+
   it("says when a task ended without an answer", () => {
     expect(render({ ...base, status: "expired" })).toContain(t.endedBody);
+  });
+});
+
+describe("canAddNote", () => {
+  const done: FamilyMission = {
+    ...base,
+    status: "completed",
+    completedAt: "2026-11-25T08:00:00.000Z",
+    observation: { status: "independent" },
+  };
+  const at = (time: string) => new Date(time);
+
+  it("takes one note in the 24 hours after the answer", () => {
+    expect(canAddNote(done, at("2026-11-26T07:59:59.000Z"))).toBe(true);
+    expect(canAddNote(done, at("2026-11-26T08:00:00.000Z"))).toBe(false);
+  });
+
+  it("takes none on an open task or one that already has it", () => {
+    const now = at("2026-11-25T09:00:00.000Z");
+    expect(canAddNote(base, now)).toBe(false);
+    expect(canAddNote({ ...done, additionalNote: "x" }, now)).toBe(false);
   });
 });

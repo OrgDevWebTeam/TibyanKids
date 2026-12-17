@@ -10,6 +10,7 @@ import {
   type ParentNotification,
   listNotifications,
   listSummaries,
+  markAllRead,
   markRead,
 } from "@/features/notifications/notifications-api";
 import { plural } from "@/i18n/format";
@@ -22,8 +23,8 @@ import { noticePage } from "./notice-page";
 // Notifications (FE-11, BE-11): Figma "Parent Dashboard", section 13, "Notifications" and
 // "Notifications · Empty". The parent's inbox, newest first, in "Today" and "Past": each child's
 // daily summary (its 3 lines, facts only) and a Quran session that ran out of time. Opening one
-// marks it read (the unread row's tint and dot go). "Mark all as read" marks the loaded ones: the
-// API has no call for all of them. Older pages load on demand. A notice opens its
+// marks it read (the unread row's tint and dot go). "Mark all as read" marks them all, the
+// older pages too. Older pages load on demand. A notice opens its
 // page for that child: the dashboard, the weekly report, Quran progress or the sessions.
 
 const CARD =
@@ -120,11 +121,17 @@ export function Component() {
   async function markAll() {
     const session = getSession();
     if (state.status !== "ready" || session.status !== "signed-in") return;
+    const newest = state.items[0];
+    if (!newest) return;
     setBusy(true);
-    const unread = state.items.filter((item) => !item.read);
-    await Promise.all(unread.map((item) => markRead(session.token, item.id)));
+    const result = await markAllRead(session.token, newest.id);
     setBusy(false);
-    await load();
+    if (!result.ok) return load();
+    setState({
+      ...state,
+      unread: result.data.unread,
+      items: state.items.map((item) => ({ ...item, read: true })),
+    });
     void revalidator.revalidate();
   }
 
@@ -157,7 +164,7 @@ export function Component() {
             {ready && ready.unread > 0 ? plural(locale, ready.unread, t.unread) : t.nothingNew}
           </p>
         </div>
-        {ready && ready.items.some((item) => !item.read) && (
+        {ready && ready.unread > 0 && (
           <button
             type="button"
             disabled={busy}

@@ -3,7 +3,7 @@ import { formatDate } from "@/i18n/format";
 import { type CalendarDay, dayAsDate, sameDay, toMinute, zonedNow } from "./weekly-time";
 
 // Days and hours as the Sessions design writes them ("Thu 3 Dec", "5:00–5:30 PM"), in the page
-// language. Days and minutes are already in the family time zone (weekly-time.ts), so they are
+// language. Days and minutes are already in their time zone (weekly-time.ts), so they are
 // formatted as they are, in UTC, never moved into the browser's time zone.
 
 const UTC = { timeZone: "UTC" } as const;
@@ -51,9 +51,12 @@ export function formatTime(locale: Locale, minute: number): string {
 
 /** "5:00–5:30 PM": a lesson from its start to its end ("HH:MM"). */
 export function formatTimeRange(locale: Locale, start: string, end: string): string {
-  return timeFormat(locale)
-    .formatRange(timeAsDate(toMinute(start)), timeAsDate(toMinute(end)))
-    .replace(/\s*–\s*/, "–");
+  return (
+    timeFormat(locale)
+      // Midnight is 0, not 1440: a range over two dates would write the dates too.
+      .formatRange(timeAsDate(toMinute(start)), timeAsDate(toMinute(end) % (24 * 60)))
+      .replace(/\s*–\s*/, "–")
+  );
 }
 
 /** The parts of a day's date tile: "FRI", "4", "Dec" ("جمعة", "4", "ديسمبر" in Arabic). */

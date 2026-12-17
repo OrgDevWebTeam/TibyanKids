@@ -770,6 +770,9 @@
     "noteCount": "{count} / {max}",
     "noteTooLong": "Use {max} characters or fewer.",
     "yourNote": "Your note",
+    "saveNote": "Save note",
+    "noteFailed": "We couldn't save your note. It is still here, try again.",
+    "noteClosed": "A note can't be added to this task anymore.",
     "confirm": "Confirm task",
     "saving": "Saving…",
     "saved": "Saved. Thank you!",
@@ -1146,6 +1149,59 @@
         "one": "Showing {count} teacher",
         "other": "Showing all {count} teachers"
       },
+      "filterBy": {
+        "subject": "Subject",
+        "anySubject": "All subjects",
+        "nationality": "Nationality",
+        "anyNationality": "Any nationality",
+        "teacher": "Teacher",
+        "anyTeacher": "All teachers",
+        "when": "Date and time",
+        "anyWhen": "Any day, any time",
+        "dayAndTime": "{day} · {time}",
+        "clearAll": "Clear all",
+        "matches": {
+          "zero": "{count} teachers match your filter",
+          "one": "{count} teacher matches your filter",
+          "two": "{count} teachers match your filter",
+          "few": "{count} teachers match your filter",
+          "many": "{count} teachers match your filter",
+          "other": "{count} teachers match your filter"
+        },
+        "show": {
+          "zero": "Show {count} teachers",
+          "one": "Show {count} teacher",
+          "two": "Show {count} teachers",
+          "few": "Show {count} teachers",
+          "many": "Show {count} teachers",
+          "other": "Show {count} teachers"
+        },
+        "pickDay": "1 · Pick a day",
+        "pickTime": "2 · Pick a time",
+        "freeTimes": "Free times on {day}",
+        "length": "{minutes}-minute sessions · your local time",
+        "morning": "Morning",
+        "afternoon": "Afternoon",
+        "evening": "Evening",
+        "hint": "Pick a day to see its free times.",
+        "clear": "Clear",
+        "apply": "Apply"
+      },
+      "experience": {
+        "zero": "{count} years teaching experience",
+        "one": "{count} year teaching experience",
+        "two": "{count} years teaching experience",
+        "few": "{count} years teaching experience",
+        "many": "{count} years teaching experience",
+        "other": "{count} years teaching experience"
+      },
+      "filtered": {
+        "one": "Showing {count} teacher",
+        "two": "Showing {count} teachers",
+        "few": "Showing {count} teachers",
+        "many": "Showing {count} teachers",
+        "other": "Showing {count} teachers"
+      },
       "sorted": "Sorted by soonest free time",
       "about": "About",
       "book": "Book",
@@ -1171,6 +1227,8 @@
     "confirm": {
       "title": "Confirm your booking",
       "teacher": "Teacher",
+      "subject": "Subject",
+      "oneToOne": "{subject} · one-to-one",
       "titleRow": "Title",
       "for": "For",
       "when": "When",

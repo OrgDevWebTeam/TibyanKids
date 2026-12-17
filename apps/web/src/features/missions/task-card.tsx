@@ -4,11 +4,13 @@ import { type Locale } from "@/i18n/config";
 import { formatTemplate } from "@/i18n/format";
 import { type Dictionary } from "@/i18n/locale-data";
 import {
+  canAddNote,
   type FamilyMission,
   NOTE_MAX_LENGTH,
   type Observation,
   OBSERVATIONS,
 } from "./missions-api";
+import { type AddNoteResult } from "./use-child-missions";
 
 // The design's family task (Figma "Parent Dashboard"): PD/Family task card on Family Tasks, and
 // the shorter rows of Today's tasks and Pending observations on the dashboard home. Both carry
@@ -221,6 +223,123 @@ function useObservation({ mission, onObserve }: Omit<ObserveProps, "t">) {
   };
 }
 
+type NoteBoxProps = {
+  t: Text;
+  locale: Locale;
+  id: string;
+  note: string;
+  tooLong: boolean;
+  disabled?: boolean;
+  onChange: (note: string) => void;
+};
+
+/** Note field: the label and "Optional", the 120px box, then the count. */
+function NoteBox({ t, locale, id, note, tooLong, disabled, onChange }: NoteBoxProps) {
+  const box = useRef<HTMLTextAreaElement>(null);
+
+  // "Add a note" gives way to this box, so the cursor goes there (Note box · Focus).
+  useEffect(() => box.current?.focus(), []);
+
+  return (
+    <div className="flex flex-col gap-2">
+      <div className="flex items-center justify-between gap-2">
+        <label htmlFor={`${id}-note`} className="text-sm leading-6 font-bold text-ink">
+          {t.noteLabel}
+        </label>
+        <span className="text-sm leading-6 font-bold text-ink-muted">{t.optional}</span>
+      </div>
+      <textarea
+        ref={box}
+        id={`${id}-note`}
+        value={note}
+        dir="auto"
+        disabled={disabled}
+        placeholder={t.notePlaceholder}
+        aria-invalid={tooLong || undefined}
+        aria-describedby={`${id}-note-count${tooLong ? ` ${id}-note-error` : ""}`}
+        onChange={(event) => onChange(event.target.value)}
+        className="h-30 resize-none rounded-xl border-2 border-control bg-surface p-4 leading-6 font-medium text-ink placeholder:text-ink-muted hover:border-control-hover focus:border-primary focus-visible:outline-3 focus-visible:outline-offset-2 focus-visible:outline-focus aria-[invalid=true]:border-danger"
+      />
+      <p
+        id={`${id}-note-count`}
+        className={`text-end text-xs leading-5 font-medium ${tooLong ? "text-danger" : "text-ink-muted"}`}
+      >
+        {/* "0 / 200" reads the same way in Arabic. */}
+        <span dir="ltr">
+          {formatTemplate(locale, t.noteCount, { count: note.trim().length, max: NOTE_LIMIT })}
+        </span>
+      </p>
+      {tooLong && (
+        <p id={`${id}-note-error`} className="text-caption font-medium text-danger">
+          {formatTemplate(locale, t.noteTooLong, { max: NOTE_LIMIT })}
+        </p>
+      )}
+    </div>
+  );
+}
+
+function AddNoteButton({ t, onClick }: { t: Text; onClick: () => void }) {
+  return (
+    <button
+      type="button"
+      onClick={onClick}
+      className="inline-flex min-h-8 items-center gap-2 self-start rounded-control leading-6 font-bold text-link underline decoration-2 underline-offset-[3px] focus-visible:outline-3 focus-visible:outline-offset-2 focus-visible:outline-focus"
+    >
+      <PencilGlyph />
+      {t.addNote}
+    </button>
+  );
+}
+
+type LateNoteProps = {
+  t: Text;
+  locale: Locale;
+  id: string;
+  onSave: (note: string) => Promise<AddNoteResult>;
+};
+
+/** "Add a note" on a done task (the designer, 14/12: for 24 hours after the answer), sent once. */
+function LateNote({ t, locale, id, onSave }: LateNoteProps) {
+  const [open, setOpen] = useState(false);
+  const [note, setNote] = useState("");
+  const [state, setState] = useState<"idle" | "saving" | Exclude<AddNoteResult, "saved">>("idle");
+  const tooLong = note.trim().length > NOTE_LIMIT;
+
+  // Once saved, the card shows the note instead of this.
+  async function save() {
+    const text = note.trim();
+    if (!text || tooLong || state === "saving") return;
+    setState("saving");
+    const result = await onSave(text);
+    setState(result === "saved" ? "idle" : result);
+  }
+
+  if (state === "closed") return <AlertBanner tone="danger">{t.noteClosed}</AlertBanner>;
+  if (!open) return <AddNoteButton t={t} onClick={() => setOpen(true)} />;
+  return (
+    <>
+      <NoteBox
+        t={t}
+        locale={locale}
+        id={id}
+        note={note}
+        tooLong={tooLong}
+        disabled={state === "saving"}
+        onChange={setNote}
+      />
+      {state === "failed" && <AlertBanner tone="danger">{t.noteFailed}</AlertBanner>}
+      <Button
+        className="self-start"
+        loading={state === "saving"}
+        disabled={!note.trim() || tooLong}
+        onClick={() => void save()}
+      >
+        {state === "saving" ? t.saving : t.saveNote}
+      </Button>
+    </>
+  );
+}
+
 type ObservationFieldsProps = {
   t: Text;
   locale: Locale;
@@ -239,13 +358,6 @@ function ObservationFields({
   observation: o,
   saveOnTap,
 }: ObservationFieldsProps) {
-  const noteBox = useRef<HTMLTextAreaElement>(null);
-
-  // "Add a note" gives way to the note box, so the cursor goes there (Note box · Focus).
-  useEffect(() => {
-    if (o.noteOpen) noteBox.current?.focus();
-  }, [o.noteOpen]);
-
   return (
     <>
       <fieldset className="flex flex-col gap-2">
@@ -280,52 +392,16 @@ function ObservationFields({
 
       {isOpen &&
         (o.noteOpen ? (
-          // Note field: the label and "Optional", the 120px box, then the count.
-          <div className="flex flex-col gap-2">
-            <div className="flex items-center justify-between gap-2">
-              <label htmlFor={`${id}-note`} className="text-sm leading-6 font-bold text-ink">
-                {t.noteLabel}
-              </label>
-              <span className="text-sm leading-6 font-bold text-ink-muted">{t.optional}</span>
-            </div>
-            <textarea
-              ref={noteBox}
-              id={`${id}-note`}
-              value={o.note}
-              dir="auto"
-              placeholder={t.notePlaceholder}
-              aria-invalid={o.noteTooLong || undefined}
-              aria-describedby={`${id}-note-count${o.noteTooLong ? ` ${id}-note-error` : ""}`}
-              onChange={(event) => o.setNote(event.target.value)}
-              className="h-30 resize-none rounded-xl border-2 border-control bg-surface p-4 leading-6 font-medium text-ink placeholder:text-ink-muted hover:border-control-hover focus:border-primary focus-visible:outline-3 focus-visible:outline-offset-2 focus-visible:outline-focus aria-[invalid=true]:border-danger"
-            />
-            <p
-              id={`${id}-note-count`}
-              className={`text-end text-xs leading-5 font-medium ${o.noteTooLong ? "text-danger" : "text-ink-muted"}`}
-            >
-              {/* "0 / 200" reads the same way in Arabic. */}
-              <span dir="ltr">
-                {formatTemplate(locale, t.noteCount, {
-                  count: o.note.trim().length,
-                  max: NOTE_LIMIT,
-                })}
-              </span>
-            </p>
-            {o.noteTooLong && (
-              <p id={`${id}-note-error`} className="text-caption font-medium text-danger">
-                {formatTemplate(locale, t.noteTooLong, { max: NOTE_LIMIT })}
-              </p>
-            )}
-          </div>
+          <NoteBox
+            t={t}
+            locale={locale}
+            id={id}
+            note={o.note}
+            tooLong={o.noteTooLong}
+            onChange={o.setNote}
+          />
         ) : (
-          <button
-            type="button"
-            onClick={() => o.setNoteOpen(true)}
-            className="inline-flex min-h-8 items-center gap-2 self-start rounded-control leading-6 font-bold text-link underline decoration-2 underline-offset-[3px] focus-visible:outline-3 focus-visible:outline-offset-2 focus-visible:outline-focus"
-          >
-            <PencilGlyph />
-            {t.addNote}
-          </button>
+          <AddNoteButton t={t} onClick={() => o.setNoteOpen(true)} />
         ))}
 
       {o.state === "failed" && <AlertBanner tone="danger">{t.saveFailed}</AlertBanner>}
@@ -335,16 +411,26 @@ function ObservationFields({
 
 type TaskCardProps = ObserveProps & {
   locale: Locale;
+  /** Adds the one note a done task still takes, for 24 hours after the answer. */
+  onAddNote?: (mission: FamilyMission, note: string) => Promise<AddNoteResult>;
   /** The title's heading level, so the page outline stays correct (h3 by default). */
   headingLevel?: 3 | 4;
 };
 
 /** PD/Family task card: the time chip, status, title, the parent tip and the observation. */
-export function TaskCard({ t, locale, mission, onObserve, headingLevel = 3 }: TaskCardProps) {
+export function TaskCard({
+  t,
+  locale,
+  mission,
+  onObserve,
+  onAddNote,
+  headingLevel = 3,
+}: TaskCardProps) {
   const id = useId();
   const Heading = `h${headingLevel}` as const;
   const observation = useObservation({ mission, onObserve });
   const isOpen = mission.status === "pending";
+  const notes = [mission.observation?.note, mission.additionalNote].filter(Boolean);
 
   return (
     <article
@@ -393,13 +479,19 @@ export function TaskCard({ t, locale, mission, onObserve, headingLevel = 3 }: Ta
         />
       )}
 
-      {!isOpen && mission.observation?.note && (
+      {!isOpen && notes.length > 0 && (
         <div className="flex flex-col gap-1">
           <span className="text-caption font-bold text-ink-muted">{t.yourNote}</span>
-          <p dir="auto" className="text-start text-ink">
-            {mission.observation.note}
-          </p>
+          {notes.map((note, index) => (
+            <p key={index} dir="auto" className="text-start text-ink">
+              {note}
+            </p>
+          ))}
         </div>
+      )}
+
+      {onAddNote && canAddNote(mission, new Date()) && (
+        <LateNote t={t} locale={locale} id={id} onSave={(note) => onAddNote(mission, note)} />
       )}
 
       {isOpen && (
