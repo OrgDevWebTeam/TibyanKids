@@ -8,6 +8,7 @@ import mongoose from "mongoose";
 import { startTestApp, stopTestApp, api, registerParent, createChild } from "../helpers/api.js";
 import AudioRecording from "../../src/Models/AudioRecording.js";
 import Child from "../../src/Models/Child.js";
+import TeacherNote from "../../src/Models/TeacherNote.js";
 
 const DAY_MS = 24 * 60 * 60 * 1000;
 const daysFromNow = (days) => new Date(Date.now() + days * DAY_MS);
@@ -61,16 +62,29 @@ describe("deleting recordings (SEC-006)", () => {
 
   // Saves a file and its record, and returns the name of the file. Written directly, because no
   // attempt is needed here.
-  const record = async (childId = child.id, expiresAt = daysFromNow(30)) => {
+  const record = async (
+    childId = child.id,
+    expiresAt = daysFromNow(30),
+    { attemptId = new mongoose.Types.ObjectId(), createdAt } = {},
+  ) => {
     const storageKey = await audioStorage.save(Buffer.from("voice"));
     await AudioRecording.collection.insertOne({
       childId: new mongoose.Types.ObjectId(childId),
-      attemptId: new mongoose.Types.ObjectId(),
+      attemptId,
       storageKey,
       expiresAt,
+      ...(createdAt ? { createdAt } : {}),
     });
     return storageKey;
   };
+
+  // A teacher note on this attempt. Written directly: only its source and attempt matter here.
+  const noteOn = (attemptId, source) =>
+    TeacherNote.collection.insertOne({
+      childId: new mongoose.Types.ObjectId(child.id),
+      attemptId,
+      source,
+    });
 
   // Makes a file look as if it was saved some days ago
   const makeOld = (key, days) =>
@@ -126,6 +140,34 @@ describe("deleting recordings (SEC-006)", () => {
     t.mock.restoreAll();
     await removal.cleanUpRecordings();
     await assertLeft(kept);
+  });
+
+  it("deletes a session's recordings that did not become a review, when its notes are made", async () => {
+    const [reviewed, sampled, other] = [1, 2, 3].map(() => new mongoose.Types.ObjectId());
+    await noteOn(reviewed, "retry_limit");
+    await noteOn(sampled, "review_sample");
+    const keep = await record(child.id, daysFromNow(30), { attemptId: reviewed });
+    await record(child.id, daysFromNow(30), { attemptId: sampled });
+    await record(child.id, daysFromNow(30), { attemptId: other });
+
+    await removal.dropUnreviewedRecordings({
+      _id: new mongoose.Types.ObjectId(),
+      tries: [{ attemptId: reviewed }, { attemptId: sampled }, { attemptId: other }],
+    });
+    await assertLeft(kept, keep);
+  });
+
+  it("the cleanup deletes day-old recordings that never became a review", async () => {
+    const [reviewed, lone] = [1, 2].map(() => new mongoose.Types.ObjectId());
+    await noteOn(reviewed, "uncertain_ayah");
+    const old = { createdAt: daysFromNow(-2) };
+    const keep = await record(child.id, daysFromNow(30), { ...old, attemptId: reviewed });
+    await record(child.id, daysFromNow(30), { ...old, attemptId: lone });
+    // A newer one may still become a review: its session has not ended yet
+    const newer = await record(child.id, daysFromNow(30), { createdAt: new Date() });
+
+    await removal.cleanUpRecordings();
+    await assertLeft(kept, keep, newer);
   });
 
   it("the cleanup deletes expired recordings, also when one of them fails", async (t) => {

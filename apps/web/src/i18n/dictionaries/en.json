@@ -2079,7 +2079,20 @@
       "aiBody": "It couldn’t tell if this ayah was recited right. Your review decides what {child}’s parent sees.",
       "listen": "Listen",
       "ayah": "Surah {surah} · Ayah {ayah}",
-      "recordingClosed": "The recording isn’t open to teachers yet.",
+      "recordingClosed": "This recording is no longer available.",
+      "player": {
+        "play": "Play the recording",
+        "pause": "Pause the recording",
+        "loading": "Loading…",
+        "loadingRecording": "Loading the recording…",
+        "speed": "Speed {speed}",
+        "speedLabel": "Playback speed {speed}. Change speed",
+        "position": "Position in the recording",
+        "unsupportedTitle": "We can’t play this recording",
+        "unsupportedBody": "The file type ({type}) isn’t supported, so it can’t be assessed. Ask {child} for a new recording.",
+        "unsupportedBodyPlain": "This recording can’t be played, so it can’t be assessed. Ask {child} for a new recording.",
+        "askAgain": "Request a new recording"
+      },
       "aiOutput": "AI output and flags ({count})",
       "aiOutputPlain": "AI output",
       "result": "Result",
@@ -2182,7 +2195,8 @@
           "noise": "Background noise covers the recitation",
           "quiet": "The recording is too quiet",
           "cut": "The recording is cut off",
-          "otherAyah": "A different ayah was recited"
+          "otherAyah": "A different ayah was recited",
+          "unplayable": "The recording can’t be played"
         },
         "note": "Note for the child",
         "optional": "Optional",
@@ -2240,7 +2254,7 @@
       },
       "who": {
         "title": "Who can see or hear it",
-        "text": "You and your children. An AI tool listens first; the teacher may listen to give feedback and sends you booked session recordings. Never sold or used for ads."
+        "text": "You and your children. An AI tool listens first. Only a recitation it sends to the teacher is kept, for 30 days, so the teacher can listen and give feedback; other recordings are deleted once checked. The teacher sends you booked session recordings. Never sold or used for ads."
       },
       "keep": {
         "title": "How long we keep it",
@@ -2360,7 +2374,7 @@
         "lead": "With your consent, we collect three kinds of information about your child:",
         "items": [
           "Your child’s photo: only the photo you add to the profile.",
-          "Your child’s recorded audio: voice answers and Quran recitation recorded during lessons.",
+          "Your child’s recorded audio: voice answers and Quran recitation recorded during lessons. We keep only the Quran recitations our AI sends to the teacher for review, for 30 days, then delete them. Other recordings are deleted as soon as they are checked.",
           "Live session recordings: a live session happens only when you or your child book one. During a booked session, the camera and microphone are on, and the teacher records the session. Sessions run on Google Meet, an external platform with its own privacy policy."
         ]
       },
