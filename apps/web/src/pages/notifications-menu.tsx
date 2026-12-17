@@ -7,6 +7,7 @@ import { getSession } from "@/lib/session/session-store";
 import {
   type ParentNotification,
   listNotifications,
+  markAllRead,
   markRead,
 } from "@/features/notifications/notifications-api";
 import { NotificationRow } from "./notification-row";
@@ -143,12 +144,14 @@ export function NotificationsMenu({
   async function markAll() {
     const session = getSession();
     if (state.status !== "ready" || session.status !== "signed-in") return;
+    const newest = state.items[0];
+    if (!newest) return;
     setBusy(true);
-    // The API has no call for all of them: the ones in the list.
-    const unreadItems = state.items.filter((item) => !item.read);
-    await Promise.all(unreadItems.map((item) => markRead(session.token, item.id)));
+    const result = await markAllRead(session.token, newest.id);
     setBusy(false);
-    await load();
+    if (!result.ok) return load();
+    setState({ status: "ready", items: state.items.map((item) => ({ ...item, read: true })) });
+    setCount(result.data.unread);
     onRead?.();
   }
 
@@ -202,7 +205,7 @@ export function NotificationsMenu({
           <h2 id={titleId} className="text-xl leading-7 font-bold text-ink rtl:leading-8">
             {t.title}
           </h2>
-          {items.some((item) => !item.read) && (
+          {items.length > 0 && count > 0 && (
             <button type="button" disabled={busy} onClick={() => void markAll()} className={LINK}>
               {t.markAll}
             </button>

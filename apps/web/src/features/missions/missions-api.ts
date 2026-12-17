@@ -24,6 +24,8 @@ export type FamilyMission = {
   description: string;
   estimatedMinutes?: number;
   domain?: MissionDomain;
+  /** The one note the parent can add after the answer (#186). */
+  additionalNote?: string;
   /** When the mission was given (ISO time). */
   assignedAt: string;
   /** When the parent answered (ISO time), if they did. */
@@ -72,7 +74,11 @@ type ApiMission = {
     estimatedMinutes?: number;
     domain?: MissionDomain;
   } | null;
-  observation: { status: Observation; note?: string } | null;
+  observation: {
+    status: Observation;
+    note?: string | null;
+    additionalNote?: string | null;
+  } | null;
   childDoneAt?: string | null;
 };
 
@@ -86,7 +92,13 @@ function toFamilyMission(item: ApiMission): FamilyMission {
     domain: item.task?.domain,
     assignedAt: item.assignedAt,
     completedAt: item.completedAt ?? undefined,
-    observation: item.observation ?? undefined,
+    observation: item.observation
+      ? {
+          status: item.observation.status,
+          note: item.observation.note ?? undefined,
+        }
+      : undefined,
+    additionalNote: item.observation?.additionalNote ?? undefined,
     ...(item.childDoneAt !== undefined ? { childDoneAt: item.childDoneAt } : {}),
   };
 }
@@ -129,6 +141,35 @@ function toWeeklyValue(value: ApiWeeklyValue | undefined): WeeklyValue | undefin
     total: value.totalTasks,
     done: value.completedTasks,
   };
+}
+
+const NOTE_WINDOW_MS = 24 * 60 * 60 * 1000;
+
+/** Whether a note can still be added: once, in the 24 hours after the answer (the designer, 14/12). */
+export function canAddNote(mission: FamilyMission, now: Date): boolean {
+  return (
+    mission.status === "completed" &&
+    mission.observation !== undefined &&
+    !mission.additionalNote &&
+    mission.completedAt !== undefined &&
+    now.getTime() - new Date(mission.completedAt).getTime() < NOTE_WINDOW_MS
+  );
+}
+
+/**
+ * Adds a note to an answered mission (PATCH /api/v1/children/:id/tasks/:assignmentId/observation).
+ * 409 when the 24 hours are over or it already has one; the same note again is saved only once.
+ */
+export function addMissionNote(
+  token: string,
+  childId: string,
+  missionId: string,
+  note: string,
+): Promise<ApiResult<unknown>> {
+  return apiRequest<unknown>(
+    `/api/v1/children/${encodeURIComponent(childId)}/tasks/${encodeURIComponent(missionId)}/observation`,
+    { method: "PATCH", token, body: { note } },
+  );
 }
 
 export type NewObservation = {

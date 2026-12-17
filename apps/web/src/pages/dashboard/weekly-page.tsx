@@ -496,7 +496,10 @@ function dayCounts(
 
 type Dictionary = ReturnType<typeof useI18n>["dict"];
 
-/** An activity's minutes and domain, as the design writes them: "5 min · Arabic" ("5 دقائق · العربية"). */
+/**
+ * An activity's minutes and domain, as the design writes them: "5 min · Arabic" ("5 دقائق · العربية").
+ * A Character activity names its value instead ("Patience"). The design's "Nightly" has no field.
+ */
 function actionDetails(
   locale: ReturnType<typeof useI18n>["locale"],
   dict: Dictionary,
@@ -505,8 +508,9 @@ function actionDetails(
   const parts: string[] = [];
   if (action.minutes !== null)
     parts.push(plural(locale, action.minutes, dict.weekly.actionMinutes));
-  const domain = domainName(dict, action.domain);
-  if (domain) parts.push(domain);
+  const value = action.domain === "character" ? action.competencies[0]?.[locale] : undefined;
+  const subject = value ?? domainName(dict, action.domain);
+  if (subject) parts.push(subject);
   return parts.join(" · ");
 }
 

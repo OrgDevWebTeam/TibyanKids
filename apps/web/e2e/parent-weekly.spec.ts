@@ -507,6 +507,21 @@ test("says about how many minutes a day, and each activity's minutes and domain"
   await expect(actions.nth(1).getByText(/min ·|·/)).toHaveCount(0);
 });
 
+test("names a Character activity's value instead of its domain", async ({ page }) => {
+  const patience = { code: "CH-1", name: { en: "Patience", ar: "الصبر" } };
+  const recommendedActions = SUMMARISED.recommendedActions.map((action) => ({
+    ...action,
+    minutes: 5,
+    domain: "character",
+    competencies: [patience],
+  }));
+  await mockParent(page, { [LAST_WEEK.from]: report({ ...SUMMARISED, recommendedActions }) });
+  await openWeekly(page);
+
+  const actions = page.getByRole("region", { name: "Recommended actions" }).getByRole("listitem");
+  await expect(actions.first().getByText("5 min · Patience")).toBeVisible();
+});
+
 test("says the minutes in Arabic", async ({ page }) => {
   await mockParent(page, { [LAST_WEEK.from]: report(WITH_MINUTES) });
   await openDashboard(page, "ar");

@@ -1,9 +1,7 @@
 import { type ApiResult, apiRequest } from "@/lib/api/client";
 
 // A parent's report (Figma "Parent Dashboard", section 9): what it holds, what the form checks and
-// how it is sent. The API has no route for it yet: POST /content/:id/reports needs a content item
-// and has no technical type, subject or reference (docs/contracts/content-reports.md). Until
-// POST /api/v1/reports exists, sending fails and the page shows the design's "wasn't sent" state.
+// how it is sent (POST /api/v1/reports, docs/contracts/content-reports.md).
 
 export const PROBLEM_TYPES = ["technical", "content", "other"] as const;
 export type ProblemType = (typeof PROBLEM_TYPES)[number];
@@ -19,7 +17,7 @@ export type ReportField = keyof ReportValues;
 
 export const EMPTY_REPORT: ReportValues = { type: "", problem: "", subject: "", description: "" };
 
-/** The longest text of each field. The description's is the limit content reports already have. */
+/** The longest text of each field. The same limits as the API's. */
 export const REPORT_LIMITS = { problem: 100, subject: 120, description: 500 } as const;
 
 /** The required fields left empty. */

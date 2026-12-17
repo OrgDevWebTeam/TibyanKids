@@ -64,7 +64,7 @@ function ChildTasks({ childId, childName }: { childId: string; childName: string
   const start = weekStart(now, offset);
   // This week shows the latest missions, so one still open from last week waits under Pending
   // observations; another week shows exactly its own.
-  const { state, announcement, reload, observe } = useChildMissions(
+  const { state, announcement, reload, observe, addNote } = useChildMissions(
     childId,
     t.saved,
     current ? undefined : dayKey(start),
@@ -257,6 +257,7 @@ function ChildTasks({ childId, childName }: { childId: string; childName: string
                     locale={locale}
                     mission={mission}
                     onObserve={observe}
+                    onAddNote={addNote}
                   />
                 ))}
             </section>
