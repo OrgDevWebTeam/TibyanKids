@@ -11,13 +11,12 @@ import { type QuranSession, type WordTiming } from "./quran-api";
 //   5  recording     "I'm listening… recite at your own pace", Stop
 //      mic-off       "Ask a parent to turn on the microphone" (kept from section 16)
 //      checking      "Checking your recitation…" (kept from section 16)
-//   6  correct       "Masha'Allah! That sounded right", Next ayah; a sure haraka finding (policy v3)
-//                    is shown on its word as a hint, and the teacher gets the ayah
-//   7  incorrect     the word to practise in yellow
+//   6  correct       "Masha'Allah! That sounded right", Next ayah
+//   7  incorrect     the words to practise in yellow, a sure haraka among them (policy v4)
 //   9  record-again  "We couldn't hear you clearly": a try, like a wrong one
 //      read-again    the checker listened and was not sure: "Let's read it once more!", a try like
-//                    a wrong one (tajweed_taxonomy_and_feedback.md §4 rule 1). The one word it most
-//                    suspects is marked and played, when it is fairly sure of it (UNSURE_WORD)
+//                    a wrong one (tajweed_taxonomy_and_feedback.md §4 rule 1). Every word it
+//                    suspects (UNSURE_WORD) and every sure haraka is marked and played
 //      not-sure      the AI gave no answer, so the API moved on: "…Your teacher will listen to your
 //                    recitation", Next ayah (kept from section 16)
 //      moved-on      the third wrong, unsure or unclear try of the ayah: "That's okay! Your teacher
@@ -156,16 +155,13 @@ export function sessionReducer(state: SessionState, action: SessionAction): Sess
         screen,
         session: action.session,
         xp: action.xp ?? 0,
-        // "incorrect" marks the words to practise, "read-again" the one word most suspected,
-        // "correct" the harakat to look at next time.
+        // "incorrect" marks the words to practise, "read-again" the words the checker suspects.
         findings:
           screen === "incorrect"
             ? action.findings
             : screen === "read-again"
-              ? likeliestWord(action.findings)
-              : screen === "correct"
-                ? harakaHints(action.findings)
-                : [],
+              ? suspectedWords(action.findings)
+              : [],
       };
     }
     case "failed":
@@ -186,24 +182,22 @@ export function sessionReducer(state: SessionState, action: SessionAction): Sess
  */
 export const UNSURE_WORD = 0.8;
 
-/** On an unsure try: the one word finding the checker is surest of, when it is sure enough. */
-export function likeliestWord(findings: AiFinding[]): AiFinding[] {
-  const words = findings.filter(
-    (finding) => finding.category === "memorization" && finding.confidence >= UNSURE_WORD,
-  );
-  const surest = words.reduce<AiFinding | undefined>(
-    (best, finding) => (best && best.confidence >= finding.confidence ? best : finding),
-    undefined,
-  );
-  return surest ? [surest] : [];
-}
-
-/** A haraka the checker is fairly sure of (policy v3): never "wrong", the AI sends it for the teacher. */
+/** A haraka finding: the AI sends one only when it is sure (policy v4, HARAKA_STOP). */
 export const HARAKA = "ERR_PRON_HARAKA";
 
-/** On an accepted try: the haraka findings, shown as a hint on their words. */
-export const harakaHints = (findings: AiFinding[]): AiFinding[] =>
-  findings.filter((finding) => finding.code === HARAKA);
+/** The AI's bar for a haraka mistake (services/ai/app/policy.py HARAKA_STOP). */
+export const SURE_HARAKA = 0.98;
+
+/**
+ * On an unsure try: every word finding the checker is fairly sure of (UNSURE_WORD), and every sure
+ * haraka (the user's choice, 2026-12-17: all of them, not only the likeliest).
+ */
+export const suspectedWords = (findings: AiFinding[]): AiFinding[] =>
+  findings.filter(
+    (finding) =>
+      (finding.category === "memorization" && finding.confidence >= UNSURE_WORD) ||
+      (finding.code === HARAKA && finding.confidence >= SURE_HARAKA),
+  );
 
 /** The words of the ayah, each marked when the checker found something to practise in it. */
 export function ayahWords(text: string, findings: AiFinding[]) {

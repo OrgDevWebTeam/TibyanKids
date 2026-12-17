@@ -107,16 +107,18 @@ describe("sessionReducer", () => {
     expect(sessionReducer(correct, { type: "next" })).toMatchObject({ screen: "ayah", ayah: 2 });
   });
 
-  it("keeps a haraka on a correct recitation as a hint, and nothing else", () => {
+  it("marks nothing on a correct recitation, even a finding for the teacher", () => {
     const moved = { ...SESSION, currentAyah: 2 };
-    const teacher = { ...FINDING, messageKey: "FEEDBACK_TEACHER_REVIEW" };
-    const letter = { ...teacher, code: "ERR_PRON_LETTER_SUB" as const, wordIndex: 3 };
+    const teacher = {
+      ...FINDING,
+      code: "ERR_PRON_LETTER_SUB" as const,
+      messageKey: "FEEDBACK_TEACHER_REVIEW",
+    };
     const correct = run([
       ...RECORDED,
-      { type: "checked", decision: "accepted", findings: [teacher, letter], session: moved },
+      { type: "checked", decision: "accepted", findings: [teacher], session: moved },
     ]);
-    expect(correct).toMatchObject({ screen: "correct", findings: [teacher] });
-    expect(sessionReducer(correct, { type: "next" }).findings).toEqual([]);
+    expect(correct).toMatchObject({ screen: "correct", findings: [] });
   });
 
   it("stays on the ayah and marks the words to practise after an error", () => {
@@ -143,7 +145,7 @@ describe("sessionReducer", () => {
     expect(sessionReducer(unsure, { type: "record-started" }).screen).toBe("recording");
   });
 
-  it("marks the one word the checker suspects most on an unsure try", () => {
+  it("marks every word the checker suspects, and every sure haraka, on an unsure try", () => {
     const stayed = {
       ...SESSION,
       tries: [{ ayah: 1, decision: "uncertain" as const, aiFailed: false }],
@@ -156,17 +158,18 @@ describe("sessionReducer", () => {
       code: "ERR_MEM_SUBSTITUTION",
       messageKey: "FEEDBACK_WORD_DIFFERENT",
     });
+    const haraka = { ...FINDING, wordIndex: 5, confidence: 0.99 };
     const unsure = run([
       ...RECORDED,
       {
         type: "checked",
         decision: "uncertain",
-        findings: [word(1, 0.85), word(3, 0.93), word(4, 0.5), FINDING],
+        findings: [word(1, 0.85), word(3, 0.93), word(4, 0.5), FINDING, haraka],
         session: stayed,
       },
     ]);
     expect(unsure.screen).toBe("read-again");
-    expect(unsure.findings).toEqual([word(3, 0.93)]);
+    expect(unsure.findings).toEqual([word(1, 0.85), word(3, 0.93), haraka]);
   });
 
   it("sends the ayah to the teacher and moves on when the AI gave no answer", () => {

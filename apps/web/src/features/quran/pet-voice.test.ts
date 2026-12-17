@@ -83,19 +83,31 @@ describe("the pet's lines", () => {
     ]);
   });
 
-  it("adds the haraka hint after the praise on a correct recitation", () => {
-    expect(linesFor("correct", { failed: false })).toEqual(["correct"]);
-    expect(linesFor("correct", { failed: false, haraka: true })).toEqual([
-      "correct",
-      "haraka-hint",
+  it("praises a correct recitation, with nothing to look at", () => {
+    expect(linesFor("correct", { failed: false, haraka: true })).toEqual(["correct"]);
+  });
+
+  it("names each coloured word when the checker suspects some", () => {
+    expect(linesFor("read-again", { failed: false, words: [2], lastTry: true })).toEqual([
+      "read-again-word",
+      "word-3",
+      "read-again",
+      "one-more-try",
+    ]);
+    expect(linesFor("read-again", { failed: false, words: [0, 3] })).toEqual([
+      "read-again-words",
+      "word-1",
+      "word-4",
+      "read-again",
     ]);
   });
 
-  it("names the coloured word first when the checker suspects one", () => {
-    expect(linesFor("read-again", { failed: false, words: [2], lastTry: true })).toEqual([
-      "read-again-word",
-      "read-again",
-      "one-more-try",
+  it("adds the haraka reminder after the words when a haraka was not read right", () => {
+    expect(linesFor("incorrect", { failed: false, words: [1], haraka: true })).toEqual([
+      "almost-there",
+      "word-2",
+      "haraka-reminder",
+      "incorrect-after",
     ]);
   });
 
