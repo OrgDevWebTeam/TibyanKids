@@ -109,7 +109,7 @@ export function Avatar({
  * bar: the globe alone in a light 32px circle (as the profile's), in a 40px target, the language's
  * name for assistive tech.
  */
-function LanguagePill({ look = "glass", compact }: { look?: PillStyle; compact?: boolean }) {
+export function LanguagePill({ look = "glass", compact }: { look?: PillStyle; compact?: boolean }) {
   const { dict, locale } = useI18n();
   const { pathname, search } = useLocation();
   const other = LOCALES.find((item) => item !== locale) ?? locale;
