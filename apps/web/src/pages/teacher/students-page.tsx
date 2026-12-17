@@ -1,0 +1,103 @@
+import { AlertBanner } from "@tibyan/ui";
+import { Link, useLoaderData } from "react-router";
+import { LoadFailed } from "@/components/load-failed";
+import { PageTitle } from "@/components/page-title";
+import { ChevronForwardIcon } from "@/features/dashboard/dashboard-icons";
+import { DashboardPlanets } from "@/features/dashboard/dashboard-planets";
+import { FOCUS_RING } from "@/features/dashboard/parent-frame";
+import { TEACHER_CARD, TeacherPageHeader } from "@/features/dashboard/teacher-frame";
+import { fill, isolate } from "@/features/sessions/session-format";
+import { subjectOf } from "@/features/teacher/student-format";
+import { type MyStudent, listMyStudents } from "@/features/teacher/teacher-api";
+import { useI18n } from "@/i18n/locale-data";
+import { type ApiResult } from "@/lib/api/client";
+import { getSession } from "@/lib/session/session-store";
+import { Fact, Initial, levelLine, reviewLine } from "./students-parts";
+
+// My students (Figma "Teacher dashboard", 12 · My students, Assigned only): the children assigned
+// to the teacher now, each with what helps teach them (GET /teacher/children). "Request support
+// access" waits for its design and API, so it is left out.
+
+type Data = { students: ApiResult<MyStudent[]> };
+
+export async function loader(): Promise<Data> {
+  const session = getSession();
+  if (session.status !== "signed-in") throw new Response("", { status: 401 });
+  return { students: await listMyStudents(session.token) };
+}
+
+export function Component() {
+  const { students } = useLoaderData<Data>();
+  const { dict } = useI18n();
+  const t = dict.teacher.students;
+
+  return (
+    <>
+      <PageTitle title={t.title} />
+      <DashboardPlanets page="teacherStudents" />
+      {/* Above the planets, which sit behind the cards. */}
+      <div className="relative z-10 flex flex-col gap-6 lg:gap-8">
+        <TeacherPageHeader title={t.title} subtitle={t.subtitle} />
+        <AlertBanner tone="info" title={t.bannerTitle}>
+          <p className="leading-6 font-medium">{t.bannerBody}</p>
+        </AlertBanner>
+        {!students.ok ? (
+          <LoadFailed />
+        ) : students.data.length === 0 ? (
+          <p className={`${TEACHER_CARD} leading-6 font-medium text-ink-muted`}>{t.empty}</p>
+        ) : (
+          <ul className="flex flex-col gap-4 lg:gap-6">
+            {students.data.map((child) => (
+              <li key={child.id}>
+                <StudentCard child={child} />
+              </li>
+            ))}
+          </ul>
+        )}
+      </div>
+    </>
+  );
+}
+
+/** One child: name, then Level, Current surah (or Subject), Last review and Session notes. */
+function StudentCard({ child }: { child: MyStudent }) {
+  const { dict, locale } = useI18n();
+  const t = dict.teacher.students;
+  const arabic = subjectOf(child) === "arabic";
+  const surah = child.current && (locale === "ar" ? child.current.name.ar : child.current.name.en);
+
+  return (
+    <Link
+      to={`/${locale}/teacher/students/details`}
+      state={{ childId: child.id }}
+      aria-label={fill(t.open, { child: isolate(child.name) })}
+      className={`${TEACHER_CARD} grid grid-cols-[1fr_auto] items-center gap-x-4 gap-y-5 hover:border-primary lg:grid-cols-[minmax(180px,1.2fr)_repeat(4,minmax(0,1fr))_auto] ${FOCUS_RING}`}
+    >
+      <div className="flex min-w-0 items-center gap-4">
+        <Initial name={child.name} />
+        <div className="flex min-w-0 flex-col">
+          <p className="truncate leading-6 font-bold text-ink">{child.name}</p>
+          <p className="text-sm leading-5 font-medium text-ink-muted">{t.assigned}</p>
+        </div>
+      </div>
+      <ChevronForwardIcon className="col-start-2 row-start-1 size-6 shrink-0 text-ink lg:col-start-6 rtl:-scale-x-100" />
+      <dl className="col-span-2 grid grid-cols-2 gap-x-4 gap-y-5 lg:col-span-4 lg:col-start-2 lg:row-start-1 lg:grid-cols-4">
+        <Fact label={t.level} value={levelLine(t, child)} />
+        {arabic ? (
+          <Fact label={t.subject} value={t.subjects.arabic} />
+        ) : (
+          <Fact label={t.currentSurah} value={surah ?? t.noneYet} />
+        )}
+        <Fact label={t.lastReview} value={reviewLine(t, locale, child)} />
+        <Fact
+          label={t.sessionNotes}
+          value={
+            child.messagesSent > 0
+              ? fill(t.notesFromYou, { count: String(child.messagesSent) })
+              : t.noneYet
+          }
+        />
+      </dl>
+    </Link>
+  );
+}

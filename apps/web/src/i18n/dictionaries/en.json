@@ -1928,6 +1928,7 @@
       "close": "Close"
     },
     "recitation": {
+      "lastReview": "Last review",
       "flag": {
         "title": "Flagging content",
         "body": "Use this if the Quran content itself is wrong, like an error in the ayah or surah text, the tashkeel or the reference audio. Our content team checks every report.",
@@ -2076,6 +2077,41 @@
         "cancel": "Cancel",
         "send": "Request re-recording"
       }
+    },
+    "students": {
+      "title": "My students",
+      "subtitle": "Only the children assigned to you. You see what helps you teach them, nothing more.",
+      "bannerTitle": "You only see children assigned to you",
+      "bannerBody": "Other children’s data stays hidden.",
+      "assigned": "Assigned to you",
+      "assignedSubject": "Assigned to you · {subject}",
+      "subjects": {
+        "quran": "Quran",
+        "arabic": "Arabic"
+      },
+      "open": "Open {child}’s details",
+      "level": "Level",
+      "currentSurah": "Current surah",
+      "subject": "Subject",
+      "lastReview": "Last review",
+      "sessionNotes": "Session notes",
+      "levels": {
+        "juzAmma": "Juz’ Amma · Level {level}",
+        "quran": "Level {level}",
+        "letters": "Letters · Stage {level}"
+      },
+      "reviews": {
+        "correct": "Reviewed · {day}",
+        "needs_practice": "Needs practice · {day}",
+        "poor_audio": "Couldn’t assess · {day}"
+      },
+      "notesFromYou": "{count} from you",
+      "noneYet": "None yet",
+      "empty": "No children are assigned to you yet.",
+      "back": "Back to my students",
+      "detailsIntro": "Only what helps you teach {child}. Other children’s data and other subjects stay hidden.",
+      "blockedTitle": "You can’t see this child’s learning data",
+      "blockedBody": "This child isn’t assigned to you, so their learning data stays hidden."
     }
   },
   "consent": {

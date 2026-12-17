@@ -225,6 +225,12 @@ export const routes: RouteObject[] = [
                   { path: "dashboard", lazy: () => import("@/pages/teacher/dashboard-page") },
                   { path: "profile", lazy: () => import("@/pages/teacher/profile-page") },
                   { path: "availability", lazy: () => import("@/pages/teacher/availability-page") },
+                  { path: "students", lazy: () => import("@/pages/teacher/students-page") },
+                  // The child shown stays in the history entry, not in the address.
+                  {
+                    path: "students/details",
+                    lazy: () => import("@/pages/teacher/student-page"),
+                  },
                   { path: "sessions", lazy: () => import("@/pages/teacher/sessions-page") },
                   {
                     path: "sessions/past",
