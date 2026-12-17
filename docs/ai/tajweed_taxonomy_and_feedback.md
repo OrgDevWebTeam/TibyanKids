@@ -105,14 +105,43 @@ the child does not move on until the reading is correct (FR-QUR-005), for 3 wron
 (§4.1).
 
 - **Beginner:**
-  - **Stops on:** `ERR_MEM_OMISSION` and `ERR_MEM_SUBSTITUTION`.
-  - **Reminder only, no stop:** pronunciation and tajweed errors.
+  - **Stops on:** `ERR_MEM_OMISSION`, `ERR_MEM_SUBSTITUTION`, and a haraka finding at 0.98 or more
+    (`ERR_PRON_HARAKA` with `FEEDBACK_CHECK_HARAKA`, policy v4).
+  - **Reminder only, no stop:** other pronunciation and tajweed errors.
 - **Intermediate:**
-  - **Stops on:** memorization errors and pronunciation errors (`ERR_PRON_*`).
-  - **Reminder only, no stop:** tajweed errors.
+  - **Stops on:** memorization errors.
+  - **To the teacher, not the child:** a sure pronunciation finding (`ERR_PRON_*`): the ayah is
+    accepted and the teacher listens to it. A haraka at 0.98 or more stops the child, as at
+    beginner.
 - **Advanced:**
-  - **Stops on:** memorization and pronunciation errors, and only the tajweed rules **targeted in
-    the lesson** (`ERR_TAJ_*`).
+  - **Stops on:** memorization errors, a haraka at 0.98 or more, a sure missing qalqala
+    (`ERR_TAJ_QALQALA_OMIT`, with `FEEDBACK_QALQALA_REMINDER`), and the other tajweed rules
+    **targeted in the lesson**.
+  - **To the teacher, not the child:** a sure pronunciation finding, as at intermediate.
+
+Changed on 2026-12-15 (policy v2, awaiting Ismail's sign-off). Before, intermediate and advanced
+also stopped on pronunciation errors. Measured on the 149 dev recordings, quran-muaalem's sure
+pronunciation findings (`ERR_PRON_HARAKA`, `ERR_PRON_LETTER_SUB`) matched the teacher about 1 time in
+3, so most would tell a child a correct word was wrong. A sure missing qalqala matched 94% of the
+time (16 of 17 words at 0.9) and catches about half of them. Ghunna was never caught, by the
+model's sounds or by its sound qualities (sifat), and madd was never right, so neither stops a
+child. With v2 the share of correct readings called wrong is 6% at beginner and intermediate and
+8% at advanced.
+
+Changed on 2026-12-17 (policy v3, the product owner's choice, awaiting Ismail's sign-off): harakat
+are part of every level, beginner included, but only as a hint and a teacher check, never a stop,
+since quran-muaalem's haraka findings matched the teacher only about 1 time in 3.
+
+Changed again on 2026-12-17 (policy v4, the product owner's choice after testing, awaiting Ismail's
+sign-off): a hint was not enough, and some hints were wrong. A haraka is now a mistake at a higher
+bar, 0.98, at every level. Measured on the dev recordings, 0.98 catches every haraka slip that 0.9
+caught (8 of 9) and stops no correct reading; on the test recordings it stops 2% of correct
+readings (0.9: 5%) and catches 4 of 6. A sure haraka is also shown when the try is unsure or wrong
+for its words, so every suspected word is coloured.
+
+On a try the checker is not sure of (§4 rule 1), every word it suspects at 0.8 or more, and every
+sure haraka, is coloured, and the pet plays each one from the reciter after "I'm not sure about the
+coloured words. Listen to them carefully." It stays a read-again, never "wrong".
 
 Notes:
 
@@ -161,22 +190,22 @@ Writing rules:
 6. 🔶 The messages are spoken by Adeeb, the agent (`docs/ai/genai_and_safety_boundaries.md` §1.1),
    but do not use the name. A message that needs a person names the child's teacher, never Adeeb.
 
-| Key                               | English text                                                                                  | Used for                                                               |
-| :-------------------------------- | :-------------------------------------------------------------------------------------------- | :--------------------------------------------------------------------- |
-| `FEEDBACK_CORRECT_EXCELLENT`      | Masha'Allah! Beautiful recitation. Let's keep going.                                          | `decision = accepted`                                                  |
-| `FEEDBACK_LISTEN_AND_REPEAT_WORD` | Good try! Let's listen to the colored word together, then say it again.                       | `ERR_PRON_LETTER_SUB`                                                  |
-| `FEEDBACK_CHECK_HARAKA`           | Good try! Let's listen to the vowel sound on the colored letter once more.                    | `ERR_PRON_HARAKA`                                                      |
-| `FEEDBACK_WORD_MISSED`            | Let's listen to the colored word, we skipped it. Then we'll read the verse again.             | `ERR_MEM_OMISSION`                                                     |
-| `FEEDBACK_WORD_DIFFERENT`         | Let's listen to the verse once more exactly as it is, then read it together.                  | `ERR_MEM_SUBSTITUTION`, `ERR_MEM_INSERTION`                            |
-| `FEEDBACK_MADD_REMINDER`          | Let's stretch the sound of the colored letter a little. Let's hear it together.               | `ERR_TAJ_MADD_SHORT`                                                   |
-| `FEEDBACK_GHUNNA_REMINDER`        | Let's add the soft nasal 'ghunna' sound on the colored letter.                                | `ERR_TAJ_GHONNA_OMIT`                                                  |
-| `FEEDBACK_QALQALA_REMINDER`       | Let's give the colored letter its little bounce, called qalqala.                              | `ERR_TAJ_QALQALA_OMIT`                                                 |
-| `FEEDBACK_AUDIO_UNCLEAR`          | We couldn't hear a clear voice. Let's move closer to the microphone and record again, calmly. | `quality` is not `ok` (not counted as an attempt)                      |
-| `FEEDBACK_AUDIO_TOO_LONG`         | That recording is too long. Let's read just this verse, then press stop.                      | `quality = too_long` (not counted as an attempt; wording in review)    |
-| `FEEDBACK_TEACHER_REVIEW`         | Blessed effort! Your teacher will listen to your recitation.                                  | `decision = uncertain` (the ayah goes to the teacher)                  |
-| `FEEDBACK_RETRY_LIMIT_MOVE_ON`    | That's okay! Your teacher will help us with this verse. Let's move on to the next verse.      | The third wrong try of an ayah in a session (§4.1)                     |
-| `FEEDBACK_ANALYSIS_DELAYED`       | We're still listening to your recitation. We can go on to the next verse.                     | API fallback: `model = none`, AI down or timed out (Architecture §8.5) |
-| `FEEDBACK_SESSION_TIMEOUT`        | Thank you for your effort today! We'll continue tomorrow from where we stopped.               | Session `INCOMPLETE` after 10 minutes (FR-QUR-007)                     |
+| Key                               | English text                                                                                  | Used for                                                                |
+| :-------------------------------- | :-------------------------------------------------------------------------------------------- | :---------------------------------------------------------------------- |
+| `FEEDBACK_CORRECT_EXCELLENT`      | Masha'Allah! Beautiful recitation. Let's keep going.                                          | `decision = accepted`                                                   |
+| `FEEDBACK_LISTEN_AND_REPEAT_WORD` | Good try! Let's listen to the colored word together, then say it again.                       | `ERR_PRON_LETTER_SUB`                                                   |
+| `FEEDBACK_CHECK_HARAKA`           | Good try! Let's listen to the vowel sound on the colored letter once more.                    | `ERR_PRON_HARAKA`                                                       |
+| `FEEDBACK_WORD_MISSED`            | Let's listen to the colored word, we skipped it. Then we'll read the verse again.             | `ERR_MEM_OMISSION`                                                      |
+| `FEEDBACK_WORD_DIFFERENT`         | Let's listen to the verse once more exactly as it is, then read it together.                  | `ERR_MEM_SUBSTITUTION`, `ERR_MEM_INSERTION`                             |
+| `FEEDBACK_MADD_REMINDER`          | Let's stretch the sound of the colored letter a little. Let's hear it together.               | `ERR_TAJ_MADD_SHORT`                                                    |
+| `FEEDBACK_GHUNNA_REMINDER`        | Let's add the soft nasal 'ghunna' sound on the colored letter.                                | `ERR_TAJ_GHONNA_OMIT`                                                   |
+| `FEEDBACK_QALQALA_REMINDER`       | Let's give the colored letter its little bounce, called qalqala.                              | `ERR_TAJ_QALQALA_OMIT`                                                  |
+| `FEEDBACK_AUDIO_UNCLEAR`          | We couldn't hear a clear voice. Let's move closer to the microphone and record again, calmly. | `quality` is not `ok` (not counted as an attempt)                       |
+| `FEEDBACK_AUDIO_TOO_LONG`         | That recording is too long. Let's read just this verse, then press stop.                      | `quality = too_long` (not counted as an attempt; wording in review)     |
+| `FEEDBACK_TEACHER_REVIEW`         | Blessed effort! Your teacher will listen to your recitation.                                  | `decision = uncertain` from a failed AI (§4 rule 4): the child moves on |
+| `FEEDBACK_RETRY_LIMIT_MOVE_ON`    | That's okay! Your teacher will help us with this verse. Let's move on to the next verse.      | The third wrong try of an ayah in a session (§4.1)                      |
+| `FEEDBACK_ANALYSIS_DELAYED`       | We're still listening to your recitation. We can go on to the next verse.                     | API fallback: `model = none`, AI down or timed out (Architecture §8.5)  |
+| `FEEDBACK_SESSION_TIMEOUT`        | Thank you for your effort today! We'll continue tomorrow from where we stopped.               | Session `INCOMPLETE` after 10 minutes (FR-QUR-007)                      |
 
 Every message will later need an audio file id, in Arabic and in English, in the script library.
 
@@ -189,25 +218,35 @@ stage has its own wording, confirmed by Ismail, most of it in a male and a femal
 
 ## 4. Teacher escalation rules
 
-1. **Low confidence:** a result below `CONFIDENCE_THRESHOLD` → `decision = uncertain` (the ayah
-   goes to the teacher), and the child **moves on** (FR-QUR-006, VAL-006).
+1. **Low confidence:** a result below `CONFIDENCE_THRESHOLD` → `decision = uncertain`. The child
+   **reads the ayah once more**: the pet says "Let's read it once more!" and marks no word, because
+   the model is not sure of any. It is one of the 3 tries of §4.1, so the child still moves on after
+   the third and is never stuck (FR-QUR-006, VAL-006); the ayah then goes to the teacher.
+   - Changed on 2026-12-15, approved by Ismail the same day, with the new line in Arabic for a boy and a
+     girl. Before, the child moved on at once and the ayah went to the teacher. Tested with the real
+     models, nearly every try was `uncertain`, so a child who stopped halfway or made a mistake was
+     moved on without hearing it, and never tried again.
    - The current value is **0.95**, chosen in week 4 on the dev children (OD-02). It is fixed in week
-     7 and may differ by category and level.
+     7 and may differ by category and level. Measured again on 2026-12-15 on the 150 dev recordings:
+     a lower value, or deciding word by word, raises the share of correct readings called wrong from
+     6% (0.95) to 15-27% (0.80 or word by word), so the value stays and rule 1 changed instead.
 2. **The two models disagree:** muaalem's result differs from whisper-quran's word comparison →
    `uncertain`, sent to the teacher (Architecture §8.4). Since week 4 (OD-02) the service decides on
    whisper-quran alone and logs muaalem's findings, so this rule is used only in the evaluation.
 3. **Time is up (10 minutes):** the session is `INCOMPLETE`, the parent is told, a note is created
    for the teacher, and the next session resumes from the same ayah (FR-QUR-007).
 4. **The AI is down, slow, or switched off:** the attempt is saved, the ayah is marked `uncertain`,
-   and the session continues (Architecture §8.4). When switched off, every ayah goes to the
-   teacher's notes.
+   and the session continues to the next ayah (Architecture §8.4): nothing listened, so reading it
+   again would not help. The session's try keeps `aiFailed`. When switched off, every ayah goes to
+   the teacher's notes.
 5. **Quality-gate rejection:** not saved as an attempt; the child is asked to record again
    (`FEEDBACK_AUDIO_UNCLEAR`). It counts as one of the 3 tries of §4.1.
 
 ### 4.1 Attempt limit (in force since 2026-12-15)
 
 The change request to FR-QUR-005 is approved: after **3 tries** of the same ayah in one session
-that were wrong (`decision = error`) or unclear ("record again"), the child moves on with
+that were wrong (`decision = error`), unsure (`decision = uncertain`, rule 1) or unclear ("record
+again"), the child moves on with
 `FEEDBACK_RETRY_LIMIT_MOVE_ON`, so the child is never stuck. Before that, the child stays on the
 ayah as before.
 
@@ -215,16 +254,17 @@ Changed on 2026-12-15 (awaiting Ismail's sign-off): unclear recordings now count
 wrong tries counted, so a child in a noisy room or with a weak microphone could be asked to record
 again without end.
 
-- Wrong tries and unclear tries share the one limit: 2 unclear and 1 wrong, or any other mix, move
-  on. An unclear try is every "record again" answer: a quality-gate rejection (too quiet, noisy,
-  short or long) and audio the AI service could not read. It is still not saved as an attempt; the
-  session keeps only its ayah, reason and time (`unclearTries`). `uncertain` moves on anyway. The
-  count starts again in each session.
+- Wrong, unsure and unclear tries share the one limit: 2 unclear and 1 wrong, or any other mix,
+  move on. An unclear try is every "record again" answer: a quality-gate rejection (too quiet,
+  noisy, short or long) and audio the AI service could not read. It is still not saved as an
+  attempt; the session keeps only its ayah, reason and time (`unclearTries`). An `uncertain` from a
+  failed AI (rule 4) is not a try: it moves on at once. The count starts again in each session.
 - Before the last try, the pet tells the child "You have one more try!".
-- With at least one wrong try, the ayah goes to the teacher as a note of its own kind,
-  `retry_limit`, with the last wrong try and the model's real decision (`error`), not as
-  `uncertain`. The teacher's label on it shows when the model rejected a correct reading
-  (`falseRejects` in the label export).
+- Nothing goes to the teacher while the child is still trying, and nothing when a later try is
+  accepted. At the limit, the last try with a recording decides the note: wrong → a note of its own
+  kind, `retry_limit`, with the model's real decision (`error`), so the teacher's label on it shows
+  when the model rejected a correct reading (`falseRejects` in the label export); unsure → an
+  `uncertain_ayah` note with that recording, as before rule 1 changed.
 - When all 3 tries were unclear there is no recording to judge, so the ayah goes to the teacher as
   an `unclear_audio` note with no recording. The teacher can only mark it `noted` (as for a session
   that ran out of time); the microphone or the room may be the problem. It is not in the parent's

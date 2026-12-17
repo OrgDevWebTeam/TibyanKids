@@ -9,16 +9,19 @@ import QuranSession from "../Models/QuranSession.js";
 import { findMyChild } from "../utils/findMyChild.js";
 import { ayahRewardKey, rewardJustNow } from "../rewards/rewardService.js";
 import { endTimedOutSession } from "../quran/quranSessions.js";
+import { planOf } from "../quran/childPlan.js";
 import {
   afterAttempt,
   attemptProblem,
   ayatInSurah,
+  continuingSurah,
   deadlineFrom,
   isTimeUp,
-  retryLimitAyat,
+  lastAyahOf,
+  needsTeacherCheck,
   startingAyah,
+  teacherAyat,
   UNCLEAR,
-  unclearAudioAyat,
   unclearTryCounts,
 } from "../quran/sessionRules.js";
 
@@ -36,6 +39,8 @@ export function showSession(session, now = new Date()) {
     id: session._id,
     surah: session.surah,
     ayatInSurah: ayatInSurah(session.surah),
+    firstAyah: session.firstAyah ?? 1,
+    lastAyah: lastAyahOf(session),
     status: session.status,
     currentAyah: session.currentAyah,
     startedAt: session.startedAt,
@@ -46,10 +51,11 @@ export function showSession(session, now = new Date()) {
         : 0,
     endedAt: session.endedAt,
     resumedFrom: session.resumedFrom,
-    tries: session.tries.map(({ attemptId, ayah, decision, at }) => ({
+    tries: session.tries.map(({ attemptId, ayah, decision, aiFailed, at }) => ({
       attemptId,
       ayah,
       decision,
+      aiFailed: aiFailed ?? false,
       at,
     })),
     unclearTries: (session.unclearTries ?? []).map(({ ayah, reason, at }) => ({
@@ -57,15 +63,8 @@ export function showSession(session, now = new Date()) {
       reason,
       at,
     })),
-    // The ayat the teacher checks: the checker was not sure (FR-QUR-006), or the child moved on
-    // after RETRY_LIMIT wrong or unclear tries
-    forTeacher: [
-      ...new Set([
-        ...session.tries.filter((t) => t.decision === "uncertain").map((t) => t.ayah),
-        ...retryLimitAyat(session),
-        ...unclearAudioAyat(session),
-      ]),
-    ],
+    // The ayat the teacher checks: the child moved on after RETRY_LIMIT tries, or the AI failed
+    forTeacher: Object.values(teacherAyat(session)).flat(),
   };
 }
 
@@ -92,8 +91,32 @@ export async function startSession(req, res) {
   const child = await myActiveChild(req);
   // Already checked to be a whole number; turned into one again, so a query can never receive an
   // object from the request (CodeQL: database query built from user-controlled sources)
-  const surah = Number(req.body.surah);
+  return openSession(child, Number(req.body.surah), res);
+}
 
+/**
+ * "Continue" after a session (the end screen, or a Quran mission already done): the running
+ * session, or a new one of the surah that follows on from the last session (continuingSurah), or
+ * of the plan's surah when the child's level has one.
+ */
+export async function continueSession(req, res) {
+  const child = await myActiveChild(req);
+  const running = await activeSession(child._id);
+  if (running) return res.status(200).json({ status: "success", session: showSession(running) });
+  const last = await QuranSession.findOne({ childId: child._id })
+    .sort({ createdAt: -1, _id: -1 })
+    .lean();
+  return openSession(child, continuingSurah(last), res);
+}
+
+/**
+ * Starts a session of this surah, or gives the running one of it (409 for another surah). When the
+ * child's level has a plan (src/quran/quranPlan.js), the session is of the plan's surah and ayat,
+ * whatever surah was asked for: a day planned before the plan changed still opens the plan.
+ */
+async function openSession(child, asked, res) {
+  const plan = await planOf(child);
+  const surah = plan ? plan.surah : asked;
   const running = await activeSession(child._id);
   if (running) {
     // Asking again for the same surah gives the same session
@@ -107,15 +130,19 @@ export async function startSession(req, res) {
     .sort({ createdAt: -1, _id: -1 })
     .lean();
   const startedAt = new Date();
+  const currentAyah = startingAyah(previous, plan?.fromAyah, plan?.toAyah);
+  const resumed = previous?.status === "incomplete" && previous.currentAyah === currentAyah;
   try {
     const session = await QuranSession.create({
       familyId: child.familyId,
       childId: child._id,
       surah,
-      currentAyah: startingAyah(previous),
+      currentAyah,
+      firstAyah: plan?.fromAyah ?? null,
+      lastAyah: plan?.toAyah ?? null,
       startedAt,
       deadlineAt: deadlineFrom(startedAt),
-      resumedFrom: previous?.status === "incomplete" ? previous._id : null,
+      resumedFrom: resumed ? previous._id : null,
     });
     res.status(201).json({ status: "success", session: showSession(session) });
   } catch (error) {
@@ -153,7 +180,7 @@ export async function countAttempt(req, res) {
     _id: { $eq: String(req.body.attemptId) },
     childId: child._id,
   })
-    .select("childId surah ayah result.decision createdAt")
+    .select("childId surah ayah result.decision result.findings aiFailure createdAt")
     .lean();
   if (!attempt) throw new AppError(404, "Attempt not found");
 
@@ -164,7 +191,9 @@ export async function countAttempt(req, res) {
   }
 
   const decision = attempt.result.decision;
-  const next = afterAttempt(session, decision);
+  const aiFailed = Boolean(attempt.aiFailure);
+  const teacherCheck = needsTeacherCheck(attempt.result);
+  const next = afterAttempt(session, decision, aiFailed);
   const now = new Date();
   // Only from the state the rules were applied to: two attempts at the same moment cannot both
   // move the session, and nothing counts once the time is over
@@ -177,7 +206,16 @@ export async function countAttempt(req, res) {
       "tries.attemptId": { $ne: attempt._id },
     },
     {
-      $push: { tries: { attemptId: attempt._id, ayah: attempt.ayah, decision, at: now } },
+      $push: {
+        tries: {
+          attemptId: attempt._id,
+          ayah: attempt.ayah,
+          decision,
+          aiFailed,
+          teacherCheck,
+          at: now,
+        },
+      },
       $set: {
         status: next.status,
         currentAyah: next.currentAyah,

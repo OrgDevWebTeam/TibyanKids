@@ -6,6 +6,7 @@ import assert from "node:assert/strict";
 import { randomUUID } from "node:crypto";
 import mongoose from "mongoose";
 import { startTestApp, stopTestApp, api, registerParent, createChild } from "../helpers/api.js";
+import ArabicAttempt from "../../src/Models/ArabicAttempt.js";
 import Child from "../../src/Models/Child.js";
 import Content from "../../src/Models/Content.js";
 import DailyPlan from "../../src/Models/DailyPlan.js";
@@ -32,7 +33,15 @@ describe("the child's day (BE-04)", () => {
   after(stopTestApp);
 
   beforeEach(async () => {
-    for (const Model of [DailyPlan, LearnerProfile, QuranAttempt, Progress, Content, Child]) {
+    for (const Model of [
+      DailyPlan,
+      LearnerProfile,
+      QuranAttempt,
+      Progress,
+      Content,
+      ArabicAttempt,
+      Child,
+    ]) {
       await Model.deleteMany({});
     }
     child = await activeChild(parent);
@@ -80,7 +89,7 @@ describe("the child's day (BE-04)", () => {
   it("a new child starts at the first ayah, and the plan says why", async () => {
     const { status, json } = await today(parent);
     assert.equal(status, 200);
-    assert.equal(json.plan.rulesVersion, 3);
+    assert.equal(json.plan.rulesVersion, 4);
     assert.deepEqual(json.plan.items, [
       {
         kind: "ayah",
@@ -93,36 +102,49 @@ describe("the child's day (BE-04)", () => {
     ]);
   });
 
-  it("resumes the unfinished lesson, then the next Arabic lesson not done yet", async () => {
+  it("resumes the unfinished lesson", async () => {
     const started = await lesson({ title: "Started", domain: "quran" });
     await progress(started, "in_progress");
-    // The child finished version 2 of a lesson: versions 1 and 3 count as finished too
-    const done = await lesson({ title: "Done v1", status: "archived" });
-    const doneV2 = await lesson({ title: "Done v2", rootId: done, version: 2 });
-    await progress(doneV2, "completed");
-    await lesson({ title: "Done v3", rootId: done, version: 3 });
-    await lesson({ title: "Level 3", level: 3 });
-    await lesson({ title: "Draft", status: "draft" });
-    await lesson({ title: "Other age", ageBand: child.ageBand === "6-8" ? "9-11" : "6-8" });
-    const next = await lesson({ title: "Next" });
 
     const { json } = await today(parent);
     const lessons = json.plan.items.filter((item) => item.kind === "content");
     assert.deepEqual(
       lessons.map(({ reasonRule, contentId, title }) => [reasonRule, contentId, title]),
-      [
-        ["resume_lesson", String(started), "Started"],
-        ["next_arabic", String(next), "Next"],
-      ],
+      [["resume_lesson", String(started), "Started"]],
     );
   });
 
-  it("follows the child's Arabic level", async () => {
-    await Child.updateOne({ _id: child._id }, { arabicLevel: 3 });
-    await lesson({ title: "Level 1" });
-    const three = await lesson({ title: "Level 3", level: 3 });
+  it("gives the Arabic planet's day at the child's level, done once each item is finished", async () => {
+    await Child.updateOne({ _id: child._id }, { arabicLevel: 0 });
     const { json } = await today(parent);
-    assert.equal(json.plan.items.at(-1).contentId, String(three));
+    assert.deepEqual(json.plan.items.at(-1), {
+      kind: "arabic",
+      done: false,
+      reasonRule: "arabic_day",
+      level: "letters",
+      count: 3,
+    });
+
+    // Today's three letters traced: the mission is done, and the plan is the same
+    for (const itemCode of ["L-ALIF", "L-BA", "L-TA"]) {
+      await ArabicAttempt.create({
+        familyId: child.familyId,
+        childId: child._id,
+        stage: "letters",
+        itemCode,
+        clientAttemptId: randomUUID(),
+        correct: true,
+      });
+    }
+    const after = await today(parent);
+    assert.deepEqual(after.json.plan.items.at(-1), { ...json.plan.items.at(-1), done: true });
+  });
+
+  it("follows the child's Arabic level", async () => {
+    await Child.updateOne({ _id: child._id }, { arabicLevel: 4 });
+    const { json } = await today(parent);
+    const arabic = json.plan.items.at(-1);
+    assert.deepEqual([arabic.level, arabic.count], ["sentences", 5]);
   });
 
   it("continues after the last accepted ayah", async () => {
@@ -200,7 +222,7 @@ describe("the child's day (BE-04)", () => {
     assert.ok(review);
     assert.equal(review.surah, 1);
     assert.equal(review.ayah, 3);
-    assert.equal(plan.rulesVersion, 3);
+    assert.equal(plan.rulesVersion, 4);
   });
 
   it("does not review old mistakes when the previous week has no attempts", async () => {

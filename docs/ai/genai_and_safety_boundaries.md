@@ -121,8 +121,11 @@ model (AP-11, Architecture §5 and §8.2).
 ### 2.4 Levels and mastery
 
 - **No automatic demotion:** levels never go down automatically (FR-AGT-006).
-- Levels go up after a set number of successful sessions; Quran level-ups need **teacher
-  confirmation**.
+- The placement test sets the first level. A level goes up once the child finishes its plan (the
+  Quran: all 25 ayat accepted, or passed to the teacher, at the child's checker level; Arabic:
+  every letter, word or sentence of the stage), and only with a **teacher's confirmation**. It
+  moves a whole step (beginner to intermediate to advanced; letters to words to sentences), and
+  never inside a session.
 - AI alone never marks a child as having mastered a rule or skill (CRS §5.2, Architecture §8.7).
 
 ### 2.5 Parent reports

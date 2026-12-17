@@ -164,3 +164,24 @@ describe("AI client: the Arabic word check (BE-07)", () => {
     assert.equal((await check(answering(200, other).fetchFn)).failure, "invalid_result");
   });
 });
+
+describe("AI client: the Arabic sentence check", () => {
+  it("posts to /v1/arabic/sentence with only the attempt id, the sentence and the audio", async () => {
+    const result = validResult({ model: "faster-whisper", decision: "uncertain", findings: [] });
+    const { fetchFn, calls } = answering(200, result);
+    const outcome = await createAiClient({
+      baseUrl: "http://ai.test:8000",
+      timeoutMs: 1000,
+      fetchFn,
+    }).checkSentence({
+      attemptId: ATTEMPT_ID,
+      expectedSentence: "هَذَا قَلَمٌ جَمِيلٌ",
+      audio: { buffer: Buffer.from("fake audio"), mimeType: "audio/webm" },
+    });
+    assert.equal(outcome.kind, "result");
+    assert.equal(calls[0].url, "http://ai.test:8000/v1/arabic/sentence");
+    const form = calls[0].options.body;
+    assert.deepEqual([...form.keys()].sort(), ["attemptId", "audio", "expectedSentence"]);
+    assert.equal(form.get("expectedSentence"), "هَذَا قَلَمٌ جَمِيلٌ");
+  });
+});

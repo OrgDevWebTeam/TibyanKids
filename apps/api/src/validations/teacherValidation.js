@@ -111,6 +111,8 @@ export const noteDecisionSchema = z
 
 export const levelUpConfirmationSchema = z
   .object({
+    // The Quran planet's level, unless the Arabic planet's is named
+    track: z.enum(["quran", "arabic"]).optional(),
     currentLevel: whole("Current level", 0, 4),
     confirm: z.literal(true),
   })

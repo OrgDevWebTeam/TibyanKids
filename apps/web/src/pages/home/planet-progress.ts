@@ -7,7 +7,7 @@ import { type HomePlanet } from "./home-world";
  * How much of each planet the child has done, 1 to 100, for its ring on the journey map: "In
  * progress" (an arc and the percentage) and "Completed" (100, the full ring). A planet that is not
  * here rests as "Not started": nothing done yet, or no progress from the API. Arabic counts its
- * letters, words and meanings, Quran the ayat of its surahs, and the others their lessons.
+ * letters, words, meanings and sentences, Quran the ayat of its surahs, and the others their lessons.
  */
 export type PlanetProgress = Partial<Record<HomePlanet, number>>;
 

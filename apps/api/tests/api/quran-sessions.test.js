@@ -40,7 +40,12 @@ describe("Quran sessions (BE-02)", () => {
   }
 
   // A saved attempt with its saved AI result, as the upload endpoint leaves it
-  async function saved(surah, ayah, decision, { owner = child, createdAt = new Date() } = {}) {
+  async function saved(
+    surah,
+    ayah,
+    decision,
+    { owner = child, createdAt = new Date(), aiFailure = null, findings = [] } = {},
+  ) {
     const { insertedId } = await QuranAttempt.collection.insertOne({
       familyId: owner.familyId,
       childId: owner._id,
@@ -48,7 +53,8 @@ describe("Quran sessions (BE-02)", () => {
       surah,
       ayah,
       level: "beginner",
-      result: { decision, findings: [] },
+      result: { decision, findings },
+      aiFailure,
       createdAt,
     });
     return String(insertedId);
@@ -87,7 +93,9 @@ describe("Quran sessions (BE-02)", () => {
       [1, "accepted"],
       [2, "error"], // stays
       [2, "accepted"],
-      [3, "uncertain"], // moves on, for the teacher
+      [3, "uncertain"], // stays: read it once more
+      [3, "error"], // stays
+      [3, "uncertain"], // the third try: moves on, for the teacher
       [4, "accepted"],
     ]) {
       last = await count(session.id, await saved(112, ayah, decision));
@@ -95,9 +103,43 @@ describe("Quran sessions (BE-02)", () => {
     }
     assert.equal(last.json.session.status, "completed");
     assert.ok(last.json.session.endedAt);
-    assert.equal(last.json.session.tries.length, 5);
+    assert.equal(last.json.session.tries.length, 7);
     assert.deepEqual(last.json.session.forTeacher, [3]);
     assert.equal((await current()).json.session, null);
+  });
+
+  it("continues after a session: the next surah once one is finished, or where time ran out", async () => {
+    const goOn = () => api(`${base()}/continue`, { method: "POST", token: parent.token });
+    // No session yet: the first surah
+    const first = await goOn();
+    assert.equal(first.status, 201);
+    assert.deepEqual([first.json.session.surah, first.json.session.currentAyah], [1, 1]);
+    // Asked again while it runs: the same session
+    assert.equal((await goOn()).json.session.id, first.json.session.id);
+
+    // Al-Ikhlas finished: Al-Falaq next, from its first ayah
+    await QuranSession.deleteMany({});
+    const ikhlas = (await start(112)).json.session;
+    for (const ayah of [1, 2, 3, 4]) await count(ikhlas.id, await saved(112, ayah, "accepted"));
+    const falaq = await goOn();
+    assert.deepEqual([falaq.json.session.surah, falaq.json.session.currentAyah], [113, 1]);
+
+    // Time ran out on Al-Falaq's second ayah: it resumes there
+    await count(falaq.json.session.id, await saved(113, 1, "accepted"));
+    await startedAgo(falaq.json.session.id, 11);
+    const resumed = await goOn();
+    assert.deepEqual([resumed.json.session.surah, resumed.json.session.currentAyah], [113, 2]);
+
+    // After the last surah, the first again
+    await QuranSession.deleteMany({});
+    const nas = (await start(114)).json.session;
+    for (const ayah of [1, 2, 3, 4, 5, 6]) await count(nas.id, await saved(114, ayah, "accepted"));
+    assert.equal((await goOn()).json.session.surah, 1);
+  });
+
+  it("does not let another family continue a child's sessions", async () => {
+    const res = await api(`${base()}/continue`, { method: "POST", token: other.token });
+    assert.equal(res.status, 404);
   });
 
   it("does not move on after an error", async () => {
@@ -106,6 +148,34 @@ describe("Quran sessions (BE-02)", () => {
     assert.equal(res.json.decision, "error");
     assert.equal(res.json.session.currentAyah, 1);
     assert.equal(res.json.session.status, "active");
+  });
+
+  it("asks for the ayah again when the model is unsure, but moves on when the AI failed", async () => {
+    const { session } = (await start()).json;
+    const unsure = await count(session.id, await saved(112, 1, "uncertain"));
+    assert.equal(unsure.json.session.currentAyah, 1);
+    assert.deepEqual(unsure.json.session.forTeacher, []);
+    assert.equal(unsure.json.session.tries[0].aiFailed, false);
+
+    const failed = await count(
+      session.id,
+      await saved(112, 1, "uncertain", { aiFailure: "timeout" }),
+    );
+    assert.equal(failed.json.session.currentAyah, 2);
+    assert.deepEqual(failed.json.session.forTeacher, [1]);
+    assert.equal(failed.json.session.tries[1].aiFailed, true);
+  });
+
+  it("moves on after an accepted try, and sends it to the teacher when the AI asks", async () => {
+    const { session } = (await start()).json;
+    const teacher = {
+      wordIndex: 2,
+      code: "ERR_PRON_HARAKA",
+      messageKey: "FEEDBACK_TEACHER_REVIEW",
+    };
+    const res = await count(session.id, await saved(112, 1, "accepted", { findings: [teacher] }));
+    assert.equal(res.json.session.currentAyah, 2);
+    assert.deepEqual(res.json.session.forTeacher, [1]);
   });
 
   it("moves on after the third wrong try of an ayah, and sends it to the teacher", async () => {

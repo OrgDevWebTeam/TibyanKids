@@ -1,7 +1,7 @@
 # The decision rules (app/policy.py).
 import pytest
 
-from app.policy import CODES, DEFAULT_THRESHOLD, check_pronunciation, decide, make_finding
+from app.policy import CODES, DEFAULT_THRESHOLD, HARAKA_STOP, check_muaalem, decide, make_finding
 
 SURE = 0.95
 UNSURE = 0.40
@@ -70,12 +70,13 @@ def test_some_codes_always_go_to_the_teacher(code, level):
         ("ERR_PRON_HARAKA", "beginner", "accepted"),
         ("ERR_TAJ_MADD_SHORT", "beginner", "accepted"),
         ("ERR_MEM_OMISSION", "intermediate", "error"),
-        ("ERR_PRON_LETTER_SUB", "intermediate", "error"),
-        ("ERR_PRON_HARAKA", "intermediate", "error"),
+        ("ERR_PRON_LETTER_SUB", "intermediate", "accepted"),
+        ("ERR_PRON_HARAKA", "intermediate", "accepted"),
         ("ERR_TAJ_MADD_SHORT", "intermediate", "accepted"),
         ("ERR_TAJ_QALQALA_OMIT", "intermediate", "accepted"),
         ("ERR_MEM_OMISSION", "advanced", "error"),
-        ("ERR_PRON_HARAKA", "advanced", "error"),
+        ("ERR_PRON_HARAKA", "advanced", "accepted"),
+        ("ERR_TAJ_QALQALA_OMIT", "advanced", "error"),
         ("ERR_TAJ_MADD_SHORT", "advanced", "accepted"),
     ],
 )
@@ -121,37 +122,85 @@ def test_the_threshold_comes_from_the_setting(monkeypatch):
     assert decide([finding("ERR_MEM_OMISSION", SURE)], "beginner")[0] == "uncertain"
 
 
-def test_a_sure_muaalem_pronunciation_error_sends_an_accepted_ayah_to_the_teacher():
-    """muaalem sure of a pronunciation error at intermediate: uncertain, in word order, teacher review."""
+def test_a_sure_muaalem_pronunciation_finding_keeps_the_ayah_accepted_for_the_teacher():
+    """Intermediate and advanced: accepted, the finding marked for the teacher, in word order."""
     whisper = [finding("ERR_MEM_INSERTION", word=3)]
-    muaalem = [finding("ERR_PRON_HARAKA", word=2)]
-    decision, findings = check_pronunciation("accepted", whisper, muaalem, "intermediate")
-    assert decision == "uncertain"
-    assert [(f.wordIndex, f.code) for f in findings] == [(2, "ERR_PRON_HARAKA"), (3, "ERR_MEM_INSERTION")]
-    assert {f.messageKey for f in findings} == {"FEEDBACK_TEACHER_REVIEW"}
+    muaalem = [finding("ERR_PRON_LETTER_SUB", word=2)]
+    for level in ["intermediate", "advanced"]:
+        decision, findings = check_muaalem("accepted", whisper, muaalem, level)
+        assert decision == "accepted"
+        assert [(f.wordIndex, f.code, f.messageKey) for f in findings] == [
+            (2, "ERR_PRON_LETTER_SUB", "FEEDBACK_TEACHER_REVIEW"),
+            (3, "ERR_MEM_INSERTION", "FEEDBACK_WORD_DIFFERENT"),
+        ]
 
 
-def test_muaalem_pronunciation_does_not_matter_at_beginner():
-    """Pronunciation does not stop a beginner, so muaalem's finding changes nothing."""
+def test_muaalem_letters_do_not_matter_at_beginner():
+    """A beginner is checked on the words; a letter finding changes nothing."""
     muaalem = [finding("ERR_PRON_LETTER_SUB")]
-    assert check_pronunciation("accepted", [], muaalem, "beginner") == ("accepted", [])
+    assert check_muaalem("accepted", [], muaalem, "beginner") == ("accepted", [])
 
 
-def test_an_unsure_muaalem_pronunciation_finding_changes_nothing():
+def test_a_sure_haraka_is_a_mistake_at_every_level():
+    """Policy v4: a haraka at HARAKA_STOP or more makes an accepted ayah an error, beginner too."""
+    muaalem = [finding("ERR_PRON_HARAKA", HARAKA_STOP, word=2), finding("ERR_PRON_HARAKA", 0.97, word=4)]
+    for level in ["beginner", "intermediate", "advanced"]:
+        decision, findings = check_muaalem("accepted", [], muaalem, level)
+        assert decision == "error"
+        assert [(f.wordIndex, f.messageKey) for f in findings] == [(2, "FEEDBACK_CHECK_HARAKA")]
+
+
+def test_a_haraka_under_the_bar_changes_nothing():
+    """A haraka at 0.97 is neither a mistake nor a teacher check."""
+    muaalem = [finding("ERR_PRON_HARAKA", 0.97, word=2)]
+    for level in ["beginner", "intermediate", "advanced"]:
+        assert check_muaalem("accepted", [], muaalem, level) == ("accepted", [])
+
+
+def test_a_sure_haraka_is_added_to_an_unsure_or_wrong_try():
+    """The try keeps its decision; the haraka's word is shown with the words' findings, in order."""
+    whisper = [finding("ERR_MEM_SUBSTITUTION", 0.8, word=3)]
+    muaalem = [finding("ERR_PRON_HARAKA", 0.99, word=1), finding("ERR_PRON_LETTER_SUB", 0.99, word=2)]
+    for decision in ["uncertain", "error"]:
+        kept, findings = check_muaalem(decision, whisper, muaalem, "beginner")
+        assert kept == decision
+        expected = [(1, "ERR_PRON_HARAKA"), (3, "ERR_MEM_SUBSTITUTION")]
+        assert [(f.wordIndex, f.code) for f in findings] == expected
+
+
+def test_a_sure_missing_qalqala_stops_the_advanced_level_only():
+    """Advanced: an error on its word with the qalqala reminder; lower levels: nothing."""
+    muaalem = [finding("ERR_TAJ_QALQALA_OMIT", word=4)]
+    decision, findings = check_muaalem("accepted", [], muaalem, "advanced")
+    assert decision == "error"
+    assert [(f.wordIndex, f.messageKey) for f in findings] == [(4, "FEEDBACK_QALQALA_REMINDER")]
+    for level in ["beginner", "intermediate"]:
+        assert check_muaalem("accepted", [], muaalem, level) == ("accepted", [])
+
+
+def test_a_missing_qalqala_comes_before_a_pronunciation_finding():
+    """Advanced with both: the child practises the qalqala; nothing goes to the teacher."""
+    muaalem = [finding("ERR_PRON_HARAKA", word=1), finding("ERR_TAJ_QALQALA_OMIT", word=4)]
+    decision, findings = check_muaalem("accepted", [], muaalem, "advanced")
+    assert decision == "error"
+    assert [f.code for f in findings] == ["ERR_TAJ_QALQALA_OMIT"]
+
+
+def test_an_unsure_muaalem_finding_changes_nothing():
     """A muaalem finding below the threshold changes nothing."""
-    muaalem = [finding("ERR_PRON_HARAKA", UNSURE)]
-    assert check_pronunciation("accepted", [], muaalem, "intermediate") == ("accepted", [])
+    muaalem = [finding("ERR_PRON_HARAKA", UNSURE), finding("ERR_TAJ_QALQALA_OMIT", UNSURE)]
+    assert check_muaalem("accepted", [], muaalem, "advanced") == ("accepted", [])
 
 
-@pytest.mark.parametrize("code", ["ERR_PRON_MADD_ASLI_SHORT", "ERR_MEM_OMISSION", "ERR_TAJ_GHONNA_OMIT"])
-def test_only_approved_pronunciation_codes_from_muaalem_count(code):
-    """Unapproved codes and other categories from muaalem change nothing."""
-    assert check_pronunciation("accepted", [], [finding(code)], "advanced") == ("accepted", [])
+@pytest.mark.parametrize("code", ["ERR_PRON_MADD_ASLI_SHORT", "ERR_TAJ_GHONNA_OMIT", "ERR_TAJ_MADD_SHORT"])
+def test_unapproved_or_unreliable_muaalem_codes_change_nothing(code):
+    """Unapproved codes, ghunna and madd from muaalem change nothing."""
+    assert check_muaalem("accepted", [], [finding(code)], "advanced") == ("accepted", [])
 
 
 @pytest.mark.parametrize("decision", ["error", "uncertain"])
 def test_muaalem_never_changes_an_error_or_an_uncertain_ayah(decision):
     """Only whisper-quran's accepted is checked again."""
     whisper = [finding("ERR_MEM_OMISSION")]
-    muaalem = [finding("ERR_PRON_HARAKA")]
-    assert check_pronunciation(decision, whisper, muaalem, "intermediate") == (decision, whisper)
+    muaalem = [finding("ERR_PRON_HARAKA"), finding("ERR_TAJ_QALQALA_OMIT")]
+    assert check_muaalem(decision, whisper, muaalem, "advanced") == (decision, whisper)

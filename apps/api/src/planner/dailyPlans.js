@@ -2,7 +2,6 @@
 // only reads what they need from the database and saves the result.
 import config from "../config/env.js";
 import Child from "../Models/Child.js";
-import Content from "../Models/Content.js";
 import DailyPlan from "../Models/DailyPlan.js";
 import LearnerProfile from "../Models/LearnerProfile.js";
 import Progress from "../Models/Progress.js";
@@ -10,10 +9,11 @@ import QuranAttempt from "../Models/QuranAttempt.js";
 import { buildProfile, rebuildLearnerProfile } from "../learner/learnerProfile.js";
 import { addDays, dayOf, startOfDay } from "../summaries/days.js";
 import { planDay, weekdayOf } from "./planDay.js";
+import { arabicLevelFor } from "../arabic/arabicDay.js";
+import { planOf } from "../quran/childPlan.js";
+import { planAyat } from "../quran/quranPlan.js";
 
 const HOUR_MS = 60 * 60 * 1000;
-
-const clampLevel = (level) => Math.min(5, Math.max(1, level ?? 1));
 
 /** The lesson the child touched last and has not finished, or null. */
 async function lessonInProgress(childId) {
@@ -22,37 +22,6 @@ async function lessonInProgress(childId) {
     .select("contentId")
     .lean();
   return progress?.contentId ?? null;
-}
-
-/**
- * The first published Arabic lesson for the child's age band and level that the child has not
- * completed. A lesson counts as completed in any of its versions (they share a rootId).
- */
-async function nextArabicLesson(child, profile, skip) {
-  if (!child.ageBand) return null;
-  const finished = await Progress.find({ childId: child._id, status: "completed" })
-    .select("contentId")
-    .lean();
-  const touched = [...finished.map((p) => p.contentId), ...(skip ? [skip] : [])];
-  const roots = (
-    await Content.find({ _id: { $in: touched } })
-      .select("rootId")
-      .lean()
-  ).map((content) => content.rootId ?? content._id);
-
-  const lesson = await Content.findOne({
-    status: "published",
-    type: "lesson",
-    domain: "arabic",
-    ageBand: child.ageBand,
-    level: clampLevel(profile?.levels?.arabic),
-    _id: { $nin: roots },
-    rootId: { $nin: roots },
-  })
-    .sort({ createdAt: 1, _id: 1 })
-    .select("_id")
-    .lean();
-  return lesson?._id ?? null;
 }
 
 /** Repeated Quran mistakes from the previous completed week. */
@@ -93,7 +62,8 @@ export async function planFor(child, { date, timeZone = config.familyTimeZone } 
       repeatedErrors: weeklyErrors,
     },
     lessonInProgress: resume,
-    nextArabicLesson: await nextArabicLesson(child, profile, resume),
+    arabicLevel: arabicLevelFor(child.arabicLevel),
+    ayat: planAyat(await planOf(child)),
   });
 
   try {

@@ -8,3 +8,5 @@ chatterbox-tts==0.1.7
 # Adds the vowel marks to an Arabic name, so the voice reads it right (MIT, ONNX, CPU)
 ichkil==1.1.0
 huggingface-hub>=0.30
+# Chatterbox's watermarker (resemble-perth) imports pkg_resources, which setuptools 81 removed
+setuptools<81

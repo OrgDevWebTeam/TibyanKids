@@ -1,25 +1,443 @@
 {
-  "version": "0.1",
+  "version": "0.4",
   "sample": true,
-  "note": "SAMPLE content to build and test the Arabic module (BE-07). The real letters, words and meaning questions come from the content and AI team.",
+  "note": "The 28 letters are in alphabet order, the order a child learns them; each one's audio is Ismail's recording (<audio>_name.mp3 and <audio>_sound.mp3, kept out of git). The 20 words (everyday nouns, in the order a child reads them, only the 28 letters so each can be spelled by their names) and their meaning questions are a SAMPLE draft for Ismail to review.",
   "letters": [
-    { "code": "L-ALIF", "letter": "ا", "name": { "ar": "ألف", "en": "Alif" } },
-    { "code": "L-BA", "letter": "ب", "name": { "ar": "باء", "en": "Ba" } },
-    { "code": "L-TA", "letter": "ت", "name": { "ar": "تاء", "en": "Ta" } }
+    {
+      "code": "L-ALIF",
+      "letter": "ا",
+      "name": {
+        "ar": "ألف",
+        "en": "Alif"
+      },
+      "audio": "01_alif"
+    },
+    {
+      "code": "L-BA",
+      "letter": "ب",
+      "name": {
+        "ar": "باء",
+        "en": "Ba"
+      },
+      "audio": "02_baa"
+    },
+    {
+      "code": "L-TA",
+      "letter": "ت",
+      "name": {
+        "ar": "تاء",
+        "en": "Ta"
+      },
+      "audio": "03_taa"
+    },
+    {
+      "code": "L-THA",
+      "letter": "ث",
+      "name": {
+        "ar": "ثاء",
+        "en": "Tha"
+      },
+      "audio": "04_thaa"
+    },
+    {
+      "code": "L-JEEM",
+      "letter": "ج",
+      "name": {
+        "ar": "جيم",
+        "en": "Jeem"
+      },
+      "audio": "05_jeem"
+    },
+    {
+      "code": "L-HHA",
+      "letter": "ح",
+      "name": {
+        "ar": "حاء",
+        "en": "Ḥa"
+      },
+      "audio": "06_hhaa"
+    },
+    {
+      "code": "L-KHA",
+      "letter": "خ",
+      "name": {
+        "ar": "خاء",
+        "en": "Kha"
+      },
+      "audio": "07_khaa"
+    },
+    {
+      "code": "L-DAL",
+      "letter": "د",
+      "name": {
+        "ar": "دال",
+        "en": "Dal"
+      },
+      "audio": "08_dal"
+    },
+    {
+      "code": "L-THAL",
+      "letter": "ذ",
+      "name": {
+        "ar": "ذال",
+        "en": "Dhal"
+      },
+      "audio": "09_thal"
+    },
+    {
+      "code": "L-RA",
+      "letter": "ر",
+      "name": {
+        "ar": "راء",
+        "en": "Ra"
+      },
+      "audio": "10_raa"
+    },
+    {
+      "code": "L-ZAY",
+      "letter": "ز",
+      "name": {
+        "ar": "زاي",
+        "en": "Zay"
+      },
+      "audio": "11_zay"
+    },
+    {
+      "code": "L-SEEN",
+      "letter": "س",
+      "name": {
+        "ar": "سين",
+        "en": "Seen"
+      },
+      "audio": "12_seen"
+    },
+    {
+      "code": "L-SHEEN",
+      "letter": "ش",
+      "name": {
+        "ar": "شين",
+        "en": "Sheen"
+      },
+      "audio": "13_sheen"
+    },
+    {
+      "code": "L-SAD",
+      "letter": "ص",
+      "name": {
+        "ar": "صاد",
+        "en": "Ṣad"
+      },
+      "audio": "14_sad"
+    },
+    {
+      "code": "L-DAD",
+      "letter": "ض",
+      "name": {
+        "ar": "ضاد",
+        "en": "Ḍad"
+      },
+      "audio": "15_dad"
+    },
+    {
+      "code": "L-TTA",
+      "letter": "ط",
+      "name": {
+        "ar": "طاء",
+        "en": "Ṭa"
+      },
+      "audio": "16_ttaa"
+    },
+    {
+      "code": "L-DHA",
+      "letter": "ظ",
+      "name": {
+        "ar": "ظاء",
+        "en": "Ẓa"
+      },
+      "audio": "17_dhaa"
+    },
+    {
+      "code": "L-AYN",
+      "letter": "ع",
+      "name": {
+        "ar": "عين",
+        "en": "Ayn"
+      },
+      "audio": "18_ayn"
+    },
+    {
+      "code": "L-GHAYN",
+      "letter": "غ",
+      "name": {
+        "ar": "غين",
+        "en": "Ghayn"
+      },
+      "audio": "19_ghayn"
+    },
+    {
+      "code": "L-FA",
+      "letter": "ف",
+      "name": {
+        "ar": "فاء",
+        "en": "Fa"
+      },
+      "audio": "20_faa"
+    },
+    {
+      "code": "L-QAF",
+      "letter": "ق",
+      "name": {
+        "ar": "قاف",
+        "en": "Qaf"
+      },
+      "audio": "21_qaf"
+    },
+    {
+      "code": "L-KAF",
+      "letter": "ك",
+      "name": {
+        "ar": "كاف",
+        "en": "Kaf"
+      },
+      "audio": "22_kaf"
+    },
+    {
+      "code": "L-LAM",
+      "letter": "ل",
+      "name": {
+        "ar": "لام",
+        "en": "Lam"
+      },
+      "audio": "23_lam"
+    },
+    {
+      "code": "L-MEEM",
+      "letter": "م",
+      "name": {
+        "ar": "ميم",
+        "en": "Meem"
+      },
+      "audio": "24_meem"
+    },
+    {
+      "code": "L-NOON",
+      "letter": "ن",
+      "name": {
+        "ar": "نون",
+        "en": "Noon"
+      },
+      "audio": "25_noon"
+    },
+    {
+      "code": "L-HA",
+      "letter": "ه",
+      "name": {
+        "ar": "هاء",
+        "en": "Ha"
+      },
+      "audio": "26_ha"
+    },
+    {
+      "code": "L-WAW",
+      "letter": "و",
+      "name": {
+        "ar": "واو",
+        "en": "Waw"
+      },
+      "audio": "27_waw"
+    },
+    {
+      "code": "L-YA",
+      "letter": "ي",
+      "name": {
+        "ar": "ياء",
+        "en": "Ya"
+      },
+      "audio": "28_yaa"
+    }
   ],
   "words": [
-    { "code": "W-BAYT", "word": "بَيْت", "meaning": { "ar": "مكان نسكن فيه", "en": "house" } },
-    { "code": "W-QALAM", "word": "قَلَم", "meaning": { "ar": "نكتب به", "en": "pen" } },
-    { "code": "W-SHAMS", "word": "شَمْس", "meaning": { "ar": "تضيء النهار", "en": "sun" } }
+    {
+      "code": "W-BAYT",
+      "word": "بَيْت",
+      "meaning": {
+        "ar": "مكان نسكن فيه",
+        "en": "house"
+      }
+    },
+    {
+      "code": "W-QALAM",
+      "word": "قَلَم",
+      "meaning": {
+        "ar": "نكتب به",
+        "en": "pen"
+      }
+    },
+    {
+      "code": "W-SHAMS",
+      "word": "شَمْس",
+      "meaning": {
+        "ar": "تضيء النهار",
+        "en": "sun"
+      }
+    },
+    {
+      "code": "W-BAB",
+      "word": "بَاب",
+      "meaning": {
+        "ar": "نفتحه لندخل",
+        "en": "door"
+      }
+    },
+    {
+      "code": "W-NAHR",
+      "word": "نَهْر",
+      "meaning": {
+        "ar": "ماء عذب يجري",
+        "en": "river"
+      }
+    },
+    {
+      "code": "W-KITAB",
+      "word": "كِتَاب",
+      "meaning": {
+        "ar": "نقرأ فيه",
+        "en": "book"
+      }
+    },
+    {
+      "code": "W-WALAD",
+      "word": "وَلَد",
+      "meaning": {
+        "ar": "طفل صغير",
+        "en": "boy"
+      }
+    },
+    {
+      "code": "W-BINT",
+      "word": "بِنْت",
+      "meaning": {
+        "ar": "طفلة صغيرة",
+        "en": "girl"
+      }
+    },
+    {
+      "code": "W-SAMAK",
+      "word": "سَمَك",
+      "meaning": {
+        "ar": "يعيش في الماء",
+        "en": "fish"
+      }
+    },
+    {
+      "code": "W-JAMAL",
+      "word": "جَمَل",
+      "meaning": {
+        "ar": "يعيش في الصحراء",
+        "en": "camel"
+      }
+    },
+    {
+      "code": "W-FIL",
+      "word": "فِيل",
+      "meaning": {
+        "ar": "حيوان كبير له خرطوم",
+        "en": "elephant"
+      }
+    },
+    {
+      "code": "W-ZAYT",
+      "word": "زَيْت",
+      "meaning": {
+        "ar": "نطبخ به",
+        "en": "oil"
+      }
+    },
+    {
+      "code": "W-BAHR",
+      "word": "بَحْر",
+      "meaning": {
+        "ar": "ماء كثير مالح",
+        "en": "sea"
+      }
+    },
+    {
+      "code": "W-NAJM",
+      "word": "نَجْم",
+      "meaning": {
+        "ar": "يلمع في السماء ليلًا",
+        "en": "star"
+      }
+    },
+    {
+      "code": "W-WARD",
+      "word": "وَرْد",
+      "meaning": {
+        "ar": "زهور جميلة",
+        "en": "roses"
+      }
+    },
+    {
+      "code": "W-JABAL",
+      "word": "جَبَل",
+      "meaning": {
+        "ar": "عالٍ من الصخر",
+        "en": "mountain"
+      }
+    },
+    {
+      "code": "W-DIK",
+      "word": "دِيك",
+      "meaning": {
+        "ar": "يصيح في الصباح",
+        "en": "rooster"
+      }
+    },
+    {
+      "code": "W-QITT",
+      "word": "قِطّ",
+      "meaning": {
+        "ar": "حيوان أليف يموء",
+        "en": "cat"
+      }
+    },
+    {
+      "code": "W-KALB",
+      "word": "كَلْب",
+      "meaning": {
+        "ar": "حيوان ينبح",
+        "en": "dog"
+      }
+    },
+    {
+      "code": "W-MAWZ",
+      "word": "مَوْز",
+      "meaning": {
+        "ar": "فاكهة صفراء",
+        "en": "bananas"
+      }
+    }
   ],
   "meanings": [
     {
       "code": "M-BAYT",
       "wordCode": "W-BAYT",
       "choices": [
-        { "id": "a", "ar": "بيت", "en": "house" },
-        { "id": "b", "ar": "شمس", "en": "sun" },
-        { "id": "c", "ar": "قلم", "en": "pen" }
+        {
+          "id": "a",
+          "ar": "مكان نسكن فيه",
+          "en": "house"
+        },
+        {
+          "id": "b",
+          "ar": "نكتب به",
+          "en": "pen"
+        },
+        {
+          "id": "c",
+          "ar": "تضيء النهار",
+          "en": "sun"
+        }
       ],
       "answer": "a"
     },
@@ -27,11 +445,561 @@
       "code": "M-QALAM",
       "wordCode": "W-QALAM",
       "choices": [
-        { "id": "a", "ar": "شمس", "en": "sun" },
-        { "id": "b", "ar": "قلم", "en": "pen" },
-        { "id": "c", "ar": "بيت", "en": "house" }
+        {
+          "id": "a",
+          "ar": "تضيء النهار",
+          "en": "sun"
+        },
+        {
+          "id": "b",
+          "ar": "نكتب به",
+          "en": "pen"
+        },
+        {
+          "id": "c",
+          "ar": "نفتحه لندخل",
+          "en": "door"
+        }
       ],
       "answer": "b"
+    },
+    {
+      "code": "M-SHAMS",
+      "wordCode": "W-SHAMS",
+      "choices": [
+        {
+          "id": "a",
+          "ar": "نفتحه لندخل",
+          "en": "door"
+        },
+        {
+          "id": "b",
+          "ar": "ماء عذب يجري",
+          "en": "river"
+        },
+        {
+          "id": "c",
+          "ar": "تضيء النهار",
+          "en": "sun"
+        }
+      ],
+      "answer": "c"
+    },
+    {
+      "code": "M-BAB",
+      "wordCode": "W-BAB",
+      "choices": [
+        {
+          "id": "a",
+          "ar": "نفتحه لندخل",
+          "en": "door"
+        },
+        {
+          "id": "b",
+          "ar": "ماء عذب يجري",
+          "en": "river"
+        },
+        {
+          "id": "c",
+          "ar": "نقرأ فيه",
+          "en": "book"
+        }
+      ],
+      "answer": "a"
+    },
+    {
+      "code": "M-NAHR",
+      "wordCode": "W-NAHR",
+      "choices": [
+        {
+          "id": "a",
+          "ar": "نقرأ فيه",
+          "en": "book"
+        },
+        {
+          "id": "b",
+          "ar": "ماء عذب يجري",
+          "en": "river"
+        },
+        {
+          "id": "c",
+          "ar": "طفل صغير",
+          "en": "boy"
+        }
+      ],
+      "answer": "b"
+    },
+    {
+      "code": "M-KITAB",
+      "wordCode": "W-KITAB",
+      "choices": [
+        {
+          "id": "a",
+          "ar": "طفل صغير",
+          "en": "boy"
+        },
+        {
+          "id": "b",
+          "ar": "طفلة صغيرة",
+          "en": "girl"
+        },
+        {
+          "id": "c",
+          "ar": "نقرأ فيه",
+          "en": "book"
+        }
+      ],
+      "answer": "c"
+    },
+    {
+      "code": "M-WALAD",
+      "wordCode": "W-WALAD",
+      "choices": [
+        {
+          "id": "a",
+          "ar": "طفل صغير",
+          "en": "boy"
+        },
+        {
+          "id": "b",
+          "ar": "طفلة صغيرة",
+          "en": "girl"
+        },
+        {
+          "id": "c",
+          "ar": "يعيش في الماء",
+          "en": "fish"
+        }
+      ],
+      "answer": "a"
+    },
+    {
+      "code": "M-BINT",
+      "wordCode": "W-BINT",
+      "choices": [
+        {
+          "id": "a",
+          "ar": "يعيش في الماء",
+          "en": "fish"
+        },
+        {
+          "id": "b",
+          "ar": "طفلة صغيرة",
+          "en": "girl"
+        },
+        {
+          "id": "c",
+          "ar": "يعيش في الصحراء",
+          "en": "camel"
+        }
+      ],
+      "answer": "b"
+    },
+    {
+      "code": "M-SAMAK",
+      "wordCode": "W-SAMAK",
+      "choices": [
+        {
+          "id": "a",
+          "ar": "يعيش في الصحراء",
+          "en": "camel"
+        },
+        {
+          "id": "b",
+          "ar": "حيوان كبير له خرطوم",
+          "en": "elephant"
+        },
+        {
+          "id": "c",
+          "ar": "يعيش في الماء",
+          "en": "fish"
+        }
+      ],
+      "answer": "c"
+    },
+    {
+      "code": "M-JAMAL",
+      "wordCode": "W-JAMAL",
+      "choices": [
+        {
+          "id": "a",
+          "ar": "يعيش في الصحراء",
+          "en": "camel"
+        },
+        {
+          "id": "b",
+          "ar": "حيوان كبير له خرطوم",
+          "en": "elephant"
+        },
+        {
+          "id": "c",
+          "ar": "نطبخ به",
+          "en": "oil"
+        }
+      ],
+      "answer": "a"
+    },
+    {
+      "code": "M-FIL",
+      "wordCode": "W-FIL",
+      "choices": [
+        {
+          "id": "a",
+          "ar": "نطبخ به",
+          "en": "oil"
+        },
+        {
+          "id": "b",
+          "ar": "حيوان كبير له خرطوم",
+          "en": "elephant"
+        },
+        {
+          "id": "c",
+          "ar": "ماء كثير مالح",
+          "en": "sea"
+        }
+      ],
+      "answer": "b"
+    },
+    {
+      "code": "M-ZAYT",
+      "wordCode": "W-ZAYT",
+      "choices": [
+        {
+          "id": "a",
+          "ar": "ماء كثير مالح",
+          "en": "sea"
+        },
+        {
+          "id": "b",
+          "ar": "يلمع في السماء ليلًا",
+          "en": "star"
+        },
+        {
+          "id": "c",
+          "ar": "نطبخ به",
+          "en": "oil"
+        }
+      ],
+      "answer": "c"
+    },
+    {
+      "code": "M-BAHR",
+      "wordCode": "W-BAHR",
+      "choices": [
+        {
+          "id": "a",
+          "ar": "ماء كثير مالح",
+          "en": "sea"
+        },
+        {
+          "id": "b",
+          "ar": "يلمع في السماء ليلًا",
+          "en": "star"
+        },
+        {
+          "id": "c",
+          "ar": "زهور جميلة",
+          "en": "roses"
+        }
+      ],
+      "answer": "a"
+    },
+    {
+      "code": "M-NAJM",
+      "wordCode": "W-NAJM",
+      "choices": [
+        {
+          "id": "a",
+          "ar": "زهور جميلة",
+          "en": "roses"
+        },
+        {
+          "id": "b",
+          "ar": "يلمع في السماء ليلًا",
+          "en": "star"
+        },
+        {
+          "id": "c",
+          "ar": "عالٍ من الصخر",
+          "en": "mountain"
+        }
+      ],
+      "answer": "b"
+    },
+    {
+      "code": "M-WARD",
+      "wordCode": "W-WARD",
+      "choices": [
+        {
+          "id": "a",
+          "ar": "عالٍ من الصخر",
+          "en": "mountain"
+        },
+        {
+          "id": "b",
+          "ar": "يصيح في الصباح",
+          "en": "rooster"
+        },
+        {
+          "id": "c",
+          "ar": "زهور جميلة",
+          "en": "roses"
+        }
+      ],
+      "answer": "c"
+    },
+    {
+      "code": "M-JABAL",
+      "wordCode": "W-JABAL",
+      "choices": [
+        {
+          "id": "a",
+          "ar": "عالٍ من الصخر",
+          "en": "mountain"
+        },
+        {
+          "id": "b",
+          "ar": "يصيح في الصباح",
+          "en": "rooster"
+        },
+        {
+          "id": "c",
+          "ar": "حيوان أليف يموء",
+          "en": "cat"
+        }
+      ],
+      "answer": "a"
+    },
+    {
+      "code": "M-DIK",
+      "wordCode": "W-DIK",
+      "choices": [
+        {
+          "id": "a",
+          "ar": "حيوان أليف يموء",
+          "en": "cat"
+        },
+        {
+          "id": "b",
+          "ar": "يصيح في الصباح",
+          "en": "rooster"
+        },
+        {
+          "id": "c",
+          "ar": "حيوان ينبح",
+          "en": "dog"
+        }
+      ],
+      "answer": "b"
+    },
+    {
+      "code": "M-QITT",
+      "wordCode": "W-QITT",
+      "choices": [
+        {
+          "id": "a",
+          "ar": "حيوان ينبح",
+          "en": "dog"
+        },
+        {
+          "id": "b",
+          "ar": "فاكهة صفراء",
+          "en": "bananas"
+        },
+        {
+          "id": "c",
+          "ar": "حيوان أليف يموء",
+          "en": "cat"
+        }
+      ],
+      "answer": "c"
+    },
+    {
+      "code": "M-KALB",
+      "wordCode": "W-KALB",
+      "choices": [
+        {
+          "id": "a",
+          "ar": "حيوان ينبح",
+          "en": "dog"
+        },
+        {
+          "id": "b",
+          "ar": "فاكهة صفراء",
+          "en": "bananas"
+        },
+        {
+          "id": "c",
+          "ar": "مكان نسكن فيه",
+          "en": "house"
+        }
+      ],
+      "answer": "a"
+    },
+    {
+      "code": "M-MAWZ",
+      "wordCode": "W-MAWZ",
+      "choices": [
+        {
+          "id": "a",
+          "ar": "مكان نسكن فيه",
+          "en": "house"
+        },
+        {
+          "id": "b",
+          "ar": "فاكهة صفراء",
+          "en": "bananas"
+        },
+        {
+          "id": "c",
+          "ar": "نكتب به",
+          "en": "pen"
+        }
+      ],
+      "answer": "b"
+    }
+  ],
+  "sentences": [
+    {
+      "code": "S-BAYT",
+      "sentence": "أَسْكُنُ فِي بَيْتٍ كَبِيرٍ",
+      "gap": 2,
+      "wordCode": "W-BAYT",
+      "en": "I live in a big house."
+    },
+    {
+      "code": "S-QALAM",
+      "sentence": "هَذَا قَلَمٌ جَمِيلٌ",
+      "gap": 1,
+      "wordCode": "W-QALAM",
+      "en": "This is a nice pen."
+    },
+    {
+      "code": "S-SHAMS",
+      "sentence": "فِي السَّمَاءِ شَمْسٌ سَاطِعَةٌ",
+      "gap": 2,
+      "wordCode": "W-SHAMS",
+      "en": "There is a bright sun in the sky."
+    },
+    {
+      "code": "S-BAB",
+      "sentence": "لِلْبَيْتِ بَابٌ كَبِيرٌ",
+      "gap": 1,
+      "wordCode": "W-BAB",
+      "en": "The house has a big door."
+    },
+    {
+      "code": "S-NAHR",
+      "sentence": "فِي الْقَرْيَةِ نَهْرٌ جَمِيلٌ",
+      "gap": 2,
+      "wordCode": "W-NAHR",
+      "en": "There is a beautiful river in the village."
+    },
+    {
+      "code": "S-KITAB",
+      "sentence": "أَقْرَأُ كِتَابًا مُفِيدًا",
+      "gap": 1,
+      "wordCode": "W-KITAB",
+      "en": "I read a useful book."
+    },
+    {
+      "code": "S-WALAD",
+      "sentence": "هَذَا وَلَدٌ نَشِيطٌ",
+      "gap": 1,
+      "wordCode": "W-WALAD",
+      "en": "This is an active boy."
+    },
+    {
+      "code": "S-BINT",
+      "sentence": "هَذِهِ بِنْتٌ ذَكِيَّةٌ",
+      "gap": 1,
+      "wordCode": "W-BINT",
+      "en": "This is a clever girl."
+    },
+    {
+      "code": "S-SAMAK",
+      "sentence": "فِي الْبَحْرِ سَمَكٌ كَثِيرٌ",
+      "gap": 2,
+      "wordCode": "W-SAMAK",
+      "en": "There are many fish in the sea."
+    },
+    {
+      "code": "S-JAMAL",
+      "sentence": "يَمْشِي جَمَلٌ فِي الصَّحْرَاءِ",
+      "gap": 1,
+      "wordCode": "W-JAMAL",
+      "en": "A camel walks in the desert."
+    },
+    {
+      "code": "S-FIL",
+      "sentence": "رَأَيْتُ فِيلًا ضَخْمًا",
+      "gap": 1,
+      "wordCode": "W-FIL",
+      "en": "I saw a huge elephant."
+    },
+    {
+      "code": "S-ZAYT",
+      "sentence": "زَيْتُ الزَّيْتُونِ مُفِيدٌ",
+      "gap": 0,
+      "wordCode": "W-ZAYT",
+      "en": "Olive oil is good for you."
+    },
+    {
+      "code": "S-BAHR",
+      "sentence": "رَأَيْنَا بَحْرًا وَاسِعًا",
+      "gap": 1,
+      "wordCode": "W-BAHR",
+      "en": "We saw a wide sea."
+    },
+    {
+      "code": "S-NAJM",
+      "sentence": "فِي السَّمَاءِ نَجْمٌ لَامِعٌ",
+      "gap": 2,
+      "wordCode": "W-NAJM",
+      "en": "There is a shining star in the sky."
+    },
+    {
+      "code": "S-WARD",
+      "sentence": "فِي الْحَدِيقَةِ وَرْدٌ أَحْمَرُ",
+      "gap": 2,
+      "wordCode": "W-WARD",
+      "en": "There are red roses in the garden."
+    },
+    {
+      "code": "S-JABAL",
+      "sentence": "صَعِدْنَا جَبَلًا عَالِيًا",
+      "gap": 1,
+      "wordCode": "W-JABAL",
+      "en": "We climbed a high mountain."
+    },
+    {
+      "code": "S-DIK",
+      "sentence": "يَصِيحُ دِيكٌ فِي الصَّبَاحِ",
+      "gap": 1,
+      "wordCode": "W-DIK",
+      "en": "A rooster crows in the morning."
+    },
+    {
+      "code": "S-QITT",
+      "sentence": "عِنْدِي قِطٌّ صَغِيرٌ",
+      "gap": 1,
+      "wordCode": "W-QITT",
+      "en": "I have a small cat."
+    },
+    {
+      "code": "S-KALB",
+      "sentence": "يَحْرُسُ كَلْبٌ الْبَيْتَ",
+      "gap": 1,
+      "wordCode": "W-KALB",
+      "en": "A dog guards the house."
+    },
+    {
+      "code": "S-MAWZ",
+      "sentence": "آكُلُ مَوْزًا لَذِيذًا",
+      "gap": 1,
+      "wordCode": "W-MAWZ",
+      "en": "I eat tasty bananas."
     }
   ]
 }

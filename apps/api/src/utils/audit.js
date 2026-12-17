@@ -42,6 +42,10 @@ export const AUDIT_ACTIONS = Object.freeze([
   "lesson.joined",
   "note.decided",
   "child.quran_level_confirmed",
+  "child.arabic_level_confirmed",
+  // The content admin's Quran plan of a checker level (src/quran/quranPlan.js)
+  "quran_plan.saved",
+  "quran_plan.cleared",
   "access.denied",
   "audit.exported",
   // A parent downloaded all their family's data (BE-13)

@@ -27,14 +27,20 @@ export type QuranSession = {
   id: string;
   surah: number;
   ayatInSurah: number;
+  /** The content admin's plan for the child's level: the session's first and last ayah. */
+  firstAyah?: number;
+  lastAyah?: number;
   status: SessionStatus;
   currentAyah: number;
   /** 0 once the session is over. */
   secondsLeft: number;
-  /** Ayat the teacher will check: the checker was not sure, or the tries ran out. */
+  /** Ayat the teacher will check: the tries ran out, or the AI gave no answer. */
   forTeacher: number[];
-  /** Every counted recording of the session, oldest first. */
-  tries: { ayah: number; decision: AiDecision }[];
+  /**
+   * Every counted recording of the session, oldest first. `aiFailed`: the AI gave no answer, so its
+   * "uncertain" moved on instead of asking for the ayah again.
+   */
+  tries: { ayah: number; decision: AiDecision; aiFailed: boolean }[];
   /** Every recording the checker could not hear clearly, oldest first. They count as tries. */
   unclearTries: { ayah: number }[];
 };
@@ -68,12 +74,20 @@ const childPath = (childId: string) => `/api/v1/children/${encodeURIComponent(ch
 
 export function toSession(session: QuranSession): QuranSession {
   const { id, surah, ayatInSurah, status, currentAyah, secondsLeft, forTeacher } = session;
-  const tries = (session.tries ?? []).map(({ ayah, decision }) => ({ ayah, decision }));
+  const firstAyah = session.firstAyah ?? 1;
+  const lastAyah = session.lastAyah ?? ayatInSurah;
+  const tries = (session.tries ?? []).map(({ ayah, decision, aiFailed }) => ({
+    ayah,
+    decision,
+    aiFailed: aiFailed ?? false,
+  }));
   const unclearTries = (session.unclearTries ?? []).map(({ ayah }) => ({ ayah }));
   return {
     id,
     surah,
     ayatInSurah,
+    firstAyah,
+    lastAyah,
     status,
     currentAyah,
     secondsLeft,
@@ -112,6 +126,21 @@ export async function startQuranSession(
   const result = await apiRequest<{ session: QuranSession }>(
     `${childPath(childId)}/quran-sessions`,
     { method: "POST", token, body: { surah } },
+  );
+  return result.ok ? { ok: true, data: toSession(result.data.session) } : result;
+}
+
+/**
+ * "Continue" after a session (POST /children/:id/quran-sessions/continue): the running session, or
+ * a new one of the surah that follows on from the last (the same one when its time ran out).
+ */
+export async function continueQuranSession(
+  token: string,
+  childId: string,
+): Promise<ApiResult<QuranSession>> {
+  const result = await apiRequest<{ session: QuranSession }>(
+    `${childPath(childId)}/quran-sessions/continue`,
+    { method: "POST", token },
   );
   return result.ok ? { ok: true, data: toSession(result.data.session) } : result;
 }

@@ -4,7 +4,7 @@ from operator import attrgetter
 
 from app.schemas import Finding
 
-POLICY_VERSION = "v1"
+POLICY_VERSION = "v4"
 DEFAULT_THRESHOLD = 0.95
 
 CODES = {
@@ -25,11 +25,22 @@ CATEGORY_ORDER = ["memorization", "pronunciation", "tajweed", "technical"]
 ALWAYS_UNCERTAIN = {"ERR_TAJ_UNMAPPED", "ERR_TECH_MODELS_DISAGREE"}
 NOT_YET_APPROVED = {"ERR_MEM_INSERTION", "ERR_PRON_MADD_ASLI_SHORT", "ERR_TAJ_GHONNA_OMIT", "ERR_TAJ_MADD_SHORT"}
 
+# Policy v2 (2026-12-15, measured on the dev recordings): every level stops on the words.
+# quran-muaalem's pronunciation findings were right about 1 time in 3, so they stop no level.
 STOPS = {
     "beginner": {"memorization"},
-    "intermediate": {"memorization", "pronunciation"},
-    "advanced": {"memorization", "pronunciation"},
+    "intermediate": {"memorization"},
+    "advanced": {"memorization"},
 }
+# The advanced level also stops on these quran-muaalem codes: a sure missing qalqala agreed with the
+# teacher 94% of the time. Ghunna and madd were never right, so they are not here.
+ADVANCED_STOPS = {"ERR_TAJ_QALQALA_OMIT"}
+# At these levels a sure quran-muaalem pronunciation finding sends an accepted ayah to the teacher
+TEACHER_CHECK_LEVELS = {"intermediate", "advanced"}
+TEACHER_CHECK = "FEEDBACK_TEACHER_REVIEW"
+# Policy v4 (2026-12-17): a haraka finding this sure is a mistake at every level, beginner included,
+# and is shown on its word also when the try is unsure or wrong for its words.
+HARAKA_STOP = 0.98
 
 
 def confidence_threshold():
@@ -57,7 +68,7 @@ def stops_child(finding, level, targeted_tajweed_codes=()):
         return False
     if finding.category in STOPS[level]:
         return True
-    return level == "advanced" and finding.code in targeted_tajweed_codes
+    return level == "advanced" and (finding.code in ADVANCED_STOPS or finding.code in targeted_tajweed_codes)
 
 
 def decide(findings, level, targeted_tajweed_codes=(), threshold=None):
@@ -76,21 +87,30 @@ def decide(findings, level, targeted_tajweed_codes=(), threshold=None):
     return "accepted", findings
 
 
-def check_pronunciation(decision, findings, muaalem_findings, level, threshold=None):
-    """(decision, findings): accepted goes to the teacher if muaalem is sure of a stopping pron. error."""
+def check_muaalem(decision, findings, muaalem_findings, level, threshold=None):
+    """(decision, findings) once quran-muaalem's sure findings are added.
+
+    A haraka at HARAKA_STOP or more, at every level, is shown on its word: it makes an accepted ayah
+    an error, and is added to an unsure or wrong one. On an accepted ayah a sure missing qalqala
+    stops the advanced level too. Otherwise the ayah stays accepted, with any other sure
+    pronunciation finding at intermediate or advanced marked for the teacher (FEEDBACK_TEACHER_REVIEW).
+    """
     if threshold is None:
         threshold = confidence_threshold()
+    harakat = [f for f in muaalem_findings if f.code == "ERR_PRON_HARAKA" and f.confidence >= HARAKA_STOP]
     if decision != "accepted":
-        return decision, findings
+        return decision, sorted(findings + harakat, key=attrgetter("wordIndex"))
 
-    sure = []
-    for finding in muaalem_findings:
-        is_pronunciation = finding.category == "pronunciation"
-        if is_pronunciation and finding.confidence >= threshold and stops_child(finding, level):
-            sure.append(finding)
-    if not sure:
-        return decision, findings
+    sure = [f for f in muaalem_findings if f.confidence >= threshold and f.code not in NOT_YET_APPROVED]
+    # Only the advanced codes: words are whisper-quran's to judge (OD-02)
+    stopping = harakat + [f for f in sure if level == "advanced" and f.code in ADVANCED_STOPS]
+    if stopping:
+        return "error", sorted(findings + stopping, key=attrgetter("wordIndex"))
 
-    together = sorted(findings + sure, key=attrgetter("wordIndex"))
-    teacher = [f.model_copy(update={"messageKey": "FEEDBACK_TEACHER_REVIEW"}) for f in together]
-    return "uncertain", teacher
+    others = []
+    if level in TEACHER_CHECK_LEVELS:
+        others = [f for f in sure if f.category == "pronunciation" and f.code != "ERR_PRON_HARAKA"]
+    checks = [f.model_copy(update={"messageKey": TEACHER_CHECK}) for f in others]
+    if not checks:
+        return decision, findings
+    return "accepted", sorted(findings + checks, key=attrgetter("wordIndex"))

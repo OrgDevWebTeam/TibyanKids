@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import LINES from "./pet-lines.json";
-import { bubbleParts, lineText, linesFor, voiceVersion, welcomeLines } from "./pet-voice";
+import { bubbleParts, clipName, lineText, linesFor, voiceVersion, welcomeLines } from "./pet-voice";
 import { type SessionScreen } from "./session-state";
 
 const SCREENS: SessionScreen[] = [
@@ -13,6 +13,7 @@ const SCREENS: SessionScreen[] = [
   "correct",
   "incorrect",
   "record-again",
+  "read-again",
   "not-sure",
   "moved-on",
   "ended",
@@ -26,7 +27,12 @@ describe("the pet's lines", () => {
       ...linesFor(screen, { failed: true }),
       ...linesFor(screen, { failed: false, tapToListen: true }),
       // The longest ayah of the prototype has 9 words; there are lines for 10.
-      ...linesFor(screen, { failed: false, words: [0, 1, 2, 3, 4, 5, 6, 7, 8, 9], lastTry: true }),
+      ...linesFor(screen, {
+        failed: false,
+        words: [0, 1, 2, 3, 4, 5, 6, 7, 8, 9],
+        lastTry: true,
+        qalqala: true,
+      }),
     ]);
     const shown = [
       "listening",
@@ -69,6 +75,51 @@ describe("the pet's lines", () => {
     ]);
   });
 
+  it("asks for the ayah once more when the checker is not sure, and says when it is the last try", () => {
+    expect(linesFor("read-again", { failed: false })).toEqual(["read-again"]);
+    expect(linesFor("read-again", { failed: false, lastTry: true })).toEqual([
+      "read-again",
+      "one-more-try",
+    ]);
+  });
+
+  it("praises a correct recitation, with nothing to look at", () => {
+    expect(linesFor("correct", { failed: false, haraka: true })).toEqual(["correct"]);
+  });
+
+  it("names each coloured word when the checker suspects some", () => {
+    expect(linesFor("read-again", { failed: false, words: [2], lastTry: true })).toEqual([
+      "read-again-word",
+      "word-3",
+      "read-again",
+      "one-more-try",
+    ]);
+    expect(linesFor("read-again", { failed: false, words: [0, 3] })).toEqual([
+      "read-again-words",
+      "word-1",
+      "word-4",
+      "read-again",
+    ]);
+  });
+
+  it("adds the haraka reminder after the words when a haraka was not read right", () => {
+    expect(linesFor("incorrect", { failed: false, words: [1], haraka: true })).toEqual([
+      "almost-there",
+      "word-2",
+      "haraka-reminder",
+      "incorrect-after",
+    ]);
+  });
+
+  it("adds the qalqala reminder after the words, before trying again", () => {
+    expect(linesFor("incorrect", { failed: false, words: [2], qalqala: true })).toEqual([
+      "almost-there",
+      "word-3",
+      "qalqala-reminder",
+      "incorrect-after",
+    ]);
+  });
+
   it("says before the last try that it is the last", () => {
     expect(linesFor("incorrect", { failed: false, words: [0], lastTry: true })).toEqual([
       "almost-there",
@@ -81,6 +132,19 @@ describe("the pet's lines", () => {
   it("tells a failed sending apart from the child's turn", () => {
     expect(linesFor("ayah", { failed: false })).toEqual(["your-turn"]);
     expect(linesFor("ayah", { failed: true })).toEqual(["send-failed"]);
+  });
+});
+
+describe("clipName", () => {
+  it("gives each version its own clip, and an Arabic word or sentence one clip for everyone", () => {
+    expect(clipName("ar-f", "arabic-read-word")).toBe("ar-f-arabic-read-word");
+    expect(clipName("en", "word-W-BAYT")).toBe("word-W-BAYT");
+    expect(clipName("ar-m", "sentence-S-BAYT")).toBe("sentence-S-BAYT");
+  });
+
+  it("keeps each version's clip for the Quran planet's word to practise", () => {
+    expect(clipName("en", "word-2")).toBe("en-word-2");
+    expect(clipName("ar-f", "word-10")).toBe("ar-f-word-10");
   });
 });
 

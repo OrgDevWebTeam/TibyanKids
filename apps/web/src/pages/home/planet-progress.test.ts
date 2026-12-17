@@ -33,7 +33,12 @@ describe("loadPlanetProgress", () => {
   it("reads the Arabic stages, the Quran's ayat and the other planets' lessons", async () => {
     vi.mocked(getArabicProgress).mockResolvedValue({
       ok: true,
-      data: { letters: stage(4, 4), words: stage(2, 2), meanings: stage(2, 2) },
+      data: {
+        letters: stage(4, 4),
+        words: stage(2, 2),
+        meanings: stage(2, 2),
+        sentences: stage(2, 2),
+      },
     });
     vi.mocked(getQuranAyat).mockResolvedValue({ ok: true, data: { done: 12, items: 20 } });
     vi.mocked(apiRequest).mockResolvedValue({
@@ -58,12 +63,17 @@ describe("loadPlanetProgress", () => {
   it("leaves out a planet whose progress the API refuses", async () => {
     vi.mocked(getArabicProgress).mockResolvedValue({
       ok: true,
-      data: { letters: stage(1, 4), words: stage(0, 2), meanings: stage(0, 2) },
+      data: {
+        letters: stage(1, 4),
+        words: stage(0, 2),
+        meanings: stage(0, 2),
+        sentences: stage(0, 2),
+      },
     });
     vi.mocked(getQuranAyat).mockResolvedValue(refused);
     vi.mocked(apiRequest).mockResolvedValue(refused);
     const { progress, lessons } = await loadPlanetProgress("t", "c1");
-    expect(progress).toEqual({ arabic: 12 });
+    expect(progress).toEqual({ arabic: 10 });
     expect(Object.keys(lessons)).toEqual(["arabic"]);
   });
 });

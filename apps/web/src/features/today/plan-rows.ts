@@ -1,4 +1,4 @@
-import { type DailyPlan, type PlanRule } from "./today-api";
+import { type ArabicDayLevel, type DailyPlan, type PlanRule } from "./today-api";
 
 /** What a row needs from the 25 ayat of the prototype (GET /quran/ayat): the surah's names. */
 type SurahNames = { surah: number; surahNameAr: string; surahNameEn: string };
@@ -19,6 +19,13 @@ export type PlanRow = {
       ayah: number;
       /** The surah's name in both languages, from the 25 ayat of the prototype. */
       surahName?: { ar: string; en: string };
+    }
+  | {
+      kind: "arabic";
+      key: string;
+      rule: PlanRule;
+      level: ArabicDayLevel;
+      count: number;
     }
   | {
       kind: "content";
@@ -47,6 +54,15 @@ export function planRows(plan: DailyPlan, ayat: SurahNames[]): PlanRow[] {
         ayah: item.ayah,
         ...(item.done !== undefined ? { done: item.done } : {}),
         ...(found ? { surahName: { ar: found.surahNameAr, en: found.surahNameEn } } : {}),
+      });
+    } else if (item.kind === "arabic") {
+      rows.push({
+        kind: "arabic",
+        key: `${item.reasonRule}:${item.level}`,
+        rule: item.reasonRule,
+        level: item.level,
+        count: item.count,
+        ...(item.done !== undefined ? { done: item.done } : {}),
       });
     } else if (item.title) {
       rows.push({

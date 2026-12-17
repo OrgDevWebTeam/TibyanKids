@@ -10,6 +10,11 @@ const trySchema = new mongoose.Schema(
     attemptId: { type: mongoose.Schema.Types.ObjectId, ref: "QuranAttempt", required: true },
     ayah: { type: Number, required: true },
     decision: { type: String, enum: AI_DECISIONS, required: true },
+    // The AI gave no answer (down, slow or off): its "uncertain" moved the child on (sessionRules.js)
+    aiFailed: { type: Boolean, default: false },
+    // Accepted, but the AI marked a finding for the teacher (policy v2: a sure quran-muaalem
+    // pronunciation finding at intermediate or advanced). The ayah goes to the teacher
+    teacherCheck: { type: Boolean, default: false },
     at: { type: Date, required: true },
   },
   { _id: false },
@@ -50,6 +55,11 @@ const quranSessionSchema = new mongoose.Schema(
 
     // The ayah the child is on. Never goes back.
     currentAyah: { type: Number, min: 1, required: true },
+
+    // The content admin's plan when the session began (src/quran/quranPlan.js): the session ends
+    // after lastAyah. Null: the whole surah.
+    firstAyah: { type: Number, min: 1, default: null, immutable: true },
+    lastAyah: { type: Number, min: 1, default: null, immutable: true },
 
     startedAt: { type: Date, required: true, immutable: true },
 

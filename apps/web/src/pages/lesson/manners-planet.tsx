@@ -151,6 +151,9 @@ type CelebrationProps = {
   planet?: "manners" | "quran" | "arabic" | "faith" | "story";
   /** The XP the lesson gave, above the planet: no badge for 0. */
   xp?: number;
+  /** Goes on on the same planet (the Quran planet's next session), before the next planet. */
+  onContinue?: () => void;
+  continueLabel?: string;
 };
 
 /**
@@ -164,6 +167,8 @@ export function Celebration({
   headingRef,
   planet = "manners",
   xp = 0,
+  onContinue,
+  continueLabel,
 }: CelebrationProps) {
   const { dict, locale } = useI18n();
   const t = dict.story;
@@ -196,8 +201,13 @@ export function Celebration({
             {t.complete}
           </h1>
           <div className="mp-cel-actions">
+            {onContinue && (
+              <Button variant="fun" onClick={onContinue}>
+                {continueLabel}
+              </Button>
+            )}
             <Button
-              variant="fun"
+              variant={onContinue ? "ghost" : "fun"}
               onClick={() => {
                 if (next) setHomePlanet(childId, next);
                 void navigate(home);

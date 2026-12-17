@@ -377,6 +377,30 @@
       "other": "{count} tasks — do them any time today"
     },
     "quranMission": "Quran task",
+    "arabicMission": "Arabic task",
+    "arabicDay": {
+      "letters": {
+        "one": "{count} new letter",
+        "two": "{count} new letters",
+        "few": "{count} new letters",
+        "many": "{count} new letters",
+        "other": "{count} new letters"
+      },
+      "words": {
+        "one": "{count} word to read",
+        "two": "{count} words to read",
+        "few": "{count} words to read",
+        "many": "{count} words to read",
+        "other": "{count} words to read"
+      },
+      "sentences": {
+        "one": "{count} sentence to read",
+        "two": "{count} sentences to read",
+        "few": "{count} sentences to read",
+        "many": "{count} sentences to read",
+        "other": "{count} sentences to read"
+      }
+    },
     "reviewMission": "Review task",
     "ayahLine": "{surah} · ayah {ayah}",
     "types": {
@@ -528,6 +552,22 @@
     "leaveTitle": "Do you want to leave the Arabic planet?",
     "question": "Question",
     "trace": "Trace the letter {letter} with your finger",
+    "meet": "Here is a new letter. Listen to its name, then its sound.",
+    "meetPanel": "Meet the letter {letter}",
+    "next": "Next",
+    "readWord": "Read the word",
+    "readPanel": "Read {word}",
+    "plateWord": "Arabic planet · Reading",
+    "hearAgain": "Hear it again",
+    "recordWord": "Read it aloud",
+    "readSentence": "Read the sentence",
+    "doneTitle": "You finished today's Arabic, {name}!",
+    "doneBody": "Well done! Come back tomorrow for new ones.",
+    "doneList": "What you learnt today",
+    "sentencePanel": "Complete and read a sentence",
+    "plateSentence": "Arabic planet · Sentences",
+    "gap": "the missing word",
+    "stopRecording": "Stop",
     "tracePanel": "The letter {letter}, to trace",
     "traced": "I traced it",
     "meaning": "What does this word mean?",
@@ -557,7 +597,14 @@
         "wellDone": "Well done, {name}!",
         "amazing": "Excellent! You’re amazing, {name}!",
         "tryAgain": "Try again, {name}!"
-      }
+      },
+      "meet": "Here is a new letter. Listen to its name, then its sound.",
+      "readWord": "Read the word",
+      "recordWord": "Read it aloud",
+      "readSentence": "Read the sentence",
+      "doneTitle": "You finished today's Arabic, {name}!",
+      "doneBody": "Well done! Come back tomorrow for new ones.",
+      "doneList": "What you learnt today"
     }
   },
   "faithPlanet": {
@@ -1796,6 +1843,7 @@
     "reciterCredit": "Recitation: Sheikh Mahmoud Khalil Al-Husary",
     "hearWord": "Hear the word {word}",
     "nextAyah": "Next ayah",
+    "continue": "Continue",
     "ayahXp": "+{xp} XP",
     "leaveTitle": "Do you want to leave the Quran planet?"
   },
@@ -3172,6 +3220,7 @@
       "users": "Users",
       "roles": "Roles and Access",
       "assignments": "Teacher Assignments",
+      "quranPlan": "Quran plan",
       "supportFlags": "Support Flags",
       "audit": "Audit Log",
       "rewardRules": "Reward Rules",
@@ -3409,6 +3458,29 @@
         "body": "Their weekly lessons together are cancelled, and the change is written to the audit log.",
         "confirm": "Remove"
       }
+    },
+    "quranPlan": {
+      "title": "Quran plan",
+      "subtitle": "Choose what children practise at each level: one surah, or part of it. Finishing the plan lets the teacher confirm the next level.",
+      "levels": {
+        "beginner": "Beginner",
+        "intermediate": "Intermediate",
+        "advanced": "Advanced"
+      },
+      "planOf": "{surah}, ayat {from} to {to}",
+      "noPlan": "No plan: all the app's ayat",
+      "surah": "Surah",
+      "fromAyah": "From ayah",
+      "toAyah": "To ayah",
+      "save": "Save plan",
+      "clear": "Use all ayat",
+      "saved": "The plan is saved. Children at this level start it in their next session.",
+      "cleared": "This level practises all the app's ayat again.",
+      "failed": "The plan was not saved. Try again.",
+      "deniedTitle": "The Quran plan is for content admins and platform admins only",
+      "errorTitle": "The Quran plan did not load",
+      "errorBody": "The service did not answer. Try again in a moment.",
+      "retry": "Try again"
     }
   },
   "datePicker": {

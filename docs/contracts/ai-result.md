@@ -57,8 +57,12 @@ Checks one recorded ayah.
 ### `POST /v1/arabic/word`
 
 Checks one read word of the Arabic words stage (FR-ARB-002, ADR-0010). Added in week 5. It returns
-**the same result** as the recitation check (NFR-AI-002), with `model: "faster-whisper"` and
-`findings` always empty.
+**the same result** as the recitation check (NFR-AI-002), with `model: "faster-whisper"`. An
+`accepted` word has no findings. A word not recognised has at most one finding (`wordIndex: 1`):
+`ERR_PRON_LETTER_SUB` with `letterIndexes`, the word's letters (1 = first) not heard as written, or
+`ERR_MEM_OMISSION` when nothing was heard. Its `confidence` is Whisper's own probability for what it
+wrote. Positions only: what Whisper heard never leaves the AI service. A word heard with only extra
+letters is not recognised and has no finding.
 
 | Form field     | Type | Meaning                                                                                                     |
 | -------------- | ---- | ----------------------------------------------------------------------------------------------------------- |
@@ -83,6 +87,25 @@ The child-safe texts for these cases, in a male and a female form, are in
 doubt must not be called the child's mistake (ADR-0010 §4). The rule is "exact letters, otherwise
 uncertain" until the children's word evaluation (ADR-0010 §6).
 
+### `POST /v1/arabic/sentence`
+
+Checks one read sentence of the Arabic planet's sentences level (the child filled its gap, then
+reads it whole). The same model, gate, rules and result as `/v1/arabic/word`: `accepted` only when
+the same words were heard, in order, each with exactly the expected letters; anything else is
+`uncertain`, never `error`. Whisper may write up to 40 new tokens here (10 for a word). A sentence
+not recognised has a finding for each of its words (`wordIndex`, 1 = first) heard as another word
+(`ERR_MEM_SUBSTITUTION`) or not heard (`ERR_MEM_OMISSION`); an extra word has none.
+
+| Form field         | Type | Meaning                                                                                       |
+| ------------------ | ---- | --------------------------------------------------------------------------------------------- |
+| `audio`            | file | The child's recording. Same rules as a word                                                   |
+| `attemptId`        | text | Tibyan Kids attempt id made by the API. No child or family id is ever sent                    |
+| `expectedSentence` | text | The vowelled sentence: 2 to 8 Arabic words, one space between them, no punctuation, ≤ 80 long |
+
+In mock mode a sentence of 3, 6 … words is `uncertain` (its first word `ERR_MEM_SUBSTITUTION`) and
+any other is `accepted`, so both cases can be built without a GPU. A mock word that is `uncertain`
+names its first letter.
+
 ### Errors from the AI service
 
 Same shape as the API:
@@ -91,16 +114,16 @@ Same shape as the API:
 { "error": { "code": "AYAH_NOT_SUPPORTED", "message": "2:255 is not a prototype ayah" } }
 ```
 
-| Status | Code                 | When                                                                                                    |
-| ------ | -------------------- | ------------------------------------------------------------------------------------------------------- |
-| 400    | `VALIDATION_ERROR`   | A form field is missing or wrong (for a word: `expectedWord` is not one Arabic word of 1–30 characters) |
-| 400    | `AYAH_NOT_SUPPORTED` | The surah and ayah are not one of the 25 prototype ayat. Checked first, also in `MOCK_MODE`             |
-| 400    | `FILE_TOO_LARGE`     | Audio over 5 MB                                                                                         |
-| 400    | `EMPTY_AUDIO`        | The file has no bytes. Not an attempt: the child records again                                          |
-| 400    | `DECODE_FAILED`      | ffmpeg cannot read the file (not audio). Not an attempt: the child records again                        |
-| 400    | `DECODE_TIMEOUT`     | ffmpeg took longer than 15 s. Not an attempt: the child records again                                   |
-| 500    | `MODEL_FAILED`       | A model raised an unexpected error. The API saves the fallback result below and the teacher sees it     |
-| 500    | `INTERNAL_ERROR`     | Any other unexpected error in the AI service. Handled like `MODEL_FAILED`                               |
+| Status | Code                 | When                                                                                                                                                                 |
+| ------ | -------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 400    | `VALIDATION_ERROR`   | A form field is missing or wrong (for a word: `expectedWord` is not one Arabic word of 1–30 characters; for a sentence: `expectedSentence` is not 2 to 8 such words) |
+| 400    | `AYAH_NOT_SUPPORTED` | The surah and ayah are not one of the 25 prototype ayat. Checked first, also in `MOCK_MODE`                                                                          |
+| 400    | `FILE_TOO_LARGE`     | Audio over 5 MB                                                                                                                                                      |
+| 400    | `EMPTY_AUDIO`        | The file has no bytes. Not an attempt: the child records again                                                                                                       |
+| 400    | `DECODE_FAILED`      | ffmpeg cannot read the file (not audio). Not an attempt: the child records again                                                                                     |
+| 400    | `DECODE_TIMEOUT`     | ffmpeg took longer than 15 s. Not an attempt: the child records again                                                                                                |
+| 500    | `MODEL_FAILED`       | A model raised an unexpected error. The API saves the fallback result below and the teacher sees it                                                                  |
+| 500    | `INTERNAL_ERROR`     | Any other unexpected error in the AI service. Handled like `MODEL_FAILED`                                                                                            |
 
 A recording the quality gate rejects (silent, too short, too noisy, too long) is **not** an error: it
 is a `200` result with that `quality`, `decision: "uncertain"` and no findings.
@@ -119,15 +142,16 @@ is a `200` result with that `quality`, `decision: "uncertain"` and no findings.
 
 ### A finding
 
-| Field         | Type    | Meaning                                                                          |
-| ------------- | ------- | -------------------------------------------------------------------------------- |
-| `wordIndex`   | integer | Which word of the ayah. **1 = first word**                                       |
-| `category`    | text    | `memorization`, `pronunciation`, `tajweed` or `technical`                        |
-| `code`        | text    | Tibyan Kids error code from the table below. Raw model codes go to the logs only |
-| `confidence`  | number  | 0 to 1                                                                           |
-| `wordStartMs` | integer | Start of this word in the **reference** recitation (to replay it)                |
-| `wordEndMs`   | integer | End of this word in the reference recitation (not before `wordStartMs`)          |
-| `messageKey`  | text    | Child-safe message key from `packages/contracts/schemas/safe_messages_v1_1.json` |
+| Field           | Type    | Meaning                                                                                                                          |
+| --------------- | ------- | -------------------------------------------------------------------------------------------------------------------------------- |
+| `wordIndex`     | integer | Which word of the ayah. **1 = first word**                                                                                       |
+| `category`      | text    | `memorization`, `pronunciation`, `tajweed` or `technical`                                                                        |
+| `code`          | text    | Tibyan Kids error code from the table below. Raw model codes go to the logs only                                                 |
+| `confidence`    | number  | 0 to 1                                                                                                                           |
+| `wordStartMs`   | integer | Start of this word in the **reference** recitation (to replay it)                                                                |
+| `wordEndMs`     | integer | End of this word in the reference recitation (not before `wordStartMs`)                                                          |
+| `letterIndexes` | list    | Arabic word check only, and only when it names letters: the word's letters not heard as written, **1 = first**. Absent otherwise |
+| `messageKey`    | text    | Child-safe message key from `packages/contracts/schemas/safe_messages_v1_1.json`                                                 |
 
 ### Error codes
 

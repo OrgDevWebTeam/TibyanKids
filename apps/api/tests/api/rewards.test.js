@@ -152,12 +152,16 @@ describe("a child's rewards (FR-GAM-001)", () => {
     };
     assert.equal("ayahReward" in (await recite(session.id, 1, "error")), false);
     assert.equal((await recite(session.id, 1, "accepted")).ayahReward.xp, 10);
+    // An uncertain try keeps the child on the ayah: the next try is the one that counts
     assert.equal("ayahReward" in (await recite(session.id, 2, "uncertain")), false);
-    assert.equal((await recite(session.id, 3, "accepted")).reward.xp, 20);
+    assert.equal((await recite(session.id, 2, "accepted")).ayahReward.xp, 10);
+    const last = await recite(session.id, 3, "accepted");
+    assert.equal(last.ayahReward.xp, 10);
+    assert.equal(last.reward.xp, 20);
 
     const again = (await post("/quran-sessions", { surah: 108 })).json.session;
     assert.equal((await recite(again.id, 1, "accepted")).ayahReward.xp, 0);
-    assert.equal((await recite(again.id, 2, "accepted")).ayahReward.xp, 10);
+    assert.equal((await recite(again.id, 2, "accepted")).ayahReward.xp, 0);
     assert.equal((await rewards()).xp.total, 50);
   });
 
