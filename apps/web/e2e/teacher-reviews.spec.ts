@@ -109,26 +109,24 @@ test.describe("Teacher's Quran reviews", () => {
     await expect(page.getByText("Ayah 3")).toHaveCount(0);
   });
 
-  test("a sent review says so above the title, without the subtitle", async ({ page }) => {
+  test("a sent review says so on its page, and leaves the Waiting list", async ({ page }) => {
     const sent = await mockTeacher(page);
     await openReviews(page);
 
     await page.getByRole("link", { name: /Ayah 1/ }).click();
     await page.waitForURL(/\/teacher\/reviews\/recording$/);
-    await page.getByRole("radio", { name: "correct" }).check();
-    await page.getByRole("button", { name: "Send review" }).click();
-
-    await page.waitForURL(/\/teacher\/reviews$/);
+    // The recitation review sends a decision with its own button, and stays on the page.
+    await page.getByRole("button", { name: "Reviewed" }).click();
     const toast = page.getByRole("status").filter({ hasText: "Review sent" });
-    await expect(toast).toContainText(/Layla.*’s parent will see it in Quran progress\./);
-    await expect(page.getByText(SUBTITLE)).toHaveCount(0);
+    await expect(toast).toContainText(/Layla.*’s parent will see your note\./);
+    expect(sent).toEqual([{ id: "n1", decision: "correct" }]);
+
+    // Back to the list, on Reviewed: one recording still waits.
+    await page.getByRole("link", { name: "Back to Quran reviews" }).click();
+    await page.waitForURL(/\/teacher\/reviews\?tab=reviewed$/);
     await expect(page.getByRole("navigation", { name: "Review lists" })).toContainText(
       "Waiting · 1",
     );
-    expect(sent).toEqual([{ id: "n1", decision: "correct" }]);
-
-    await toast.getByRole("button", { name: "Close" }).click();
-    await expect(toast).toBeHidden();
     await expect(page.getByText(SUBTITLE)).toBeVisible();
   });
 
