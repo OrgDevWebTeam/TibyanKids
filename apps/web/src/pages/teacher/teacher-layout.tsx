@@ -25,6 +25,7 @@ import {
   listNotifications,
 } from "@/features/notifications/notifications-api";
 import { TeacherSidebar } from "@/features/dashboard/teacher-frame";
+import { shouldOnboard } from "@/features/teacher/onboarding";
 import { useI18n } from "@/i18n/locale-data";
 import { areaRedirect } from "@/lib/session/area-access";
 import { getSession, useSession } from "@/lib/session/session-store";
@@ -48,6 +49,8 @@ export async function loader({ params }: LoaderFunctionArgs): Promise<LayoutData
   const target = areaRedirect("teacher", session);
   if (target) return redirect(`/${params.locale}/${target}`);
   if (session.status !== "signed-in") return redirect(`/${params.locale}/sign-in`);
+  // A teacher who has never saved a profile is set up first (tibyan v2, 6 · Onboarding).
+  if (await shouldOnboard(session.token)) return redirect(`/${params.locale}/teacher/onboarding`);
 
   const [result, replies, inbox] = await Promise.all([
     listNotes(session.token, { status: "open", source: WAITING_SOURCES }),

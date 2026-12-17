@@ -1903,6 +1903,49 @@
       "yourDecision": "Your review: {decision}",
       "gone": "This recording is no longer waiting for you."
     },
+    "onboarding": {
+      "title": "Set up your profile",
+      "steps": {
+        "about": "About you",
+        "teaching": "Teaching",
+        "zone": "Time zone",
+        "done": "All set"
+      },
+      "stepOf": "Step {step} of {count}",
+      "about": {
+        "title": "About you",
+        "body": "This is what parents see first on your profile.",
+        "fullName": "Full name",
+        "nationality": "Nationality",
+        "notSet": "Choose a country"
+      },
+      "teaching": {
+        "title": "What you teach",
+        "body": "Pick your subjects. You can add experience and qualifications from your profile any time.",
+        "subjects": "Teaching subjects",
+        "subjectsHint": "Pick one or both.",
+        "pickSubject": "Pick at least one subject.",
+        "years": "Years of teaching experience",
+        "yearsHint": "Whole years only."
+      },
+      "zone": {
+        "title": "Your time zone",
+        "body": "Your availability and sessions use this time zone.",
+        "label": "Time zone",
+        "now": "Your local time now: {time}",
+        "nowHint": "Times show in 12-hour format. Parents in other countries see your hours in their own time."
+      },
+      "done": {
+        "title": "You’re all set",
+        "body": "Your profile is ready. Next, choose the hours you can teach so parents can book you.",
+        "availability": "Set my availability",
+        "profile": "View my profile"
+      },
+      "back": "Back",
+      "continue": "Continue",
+      "finish": "Finish setup",
+      "saveFailed": "Your profile couldn’t be saved. Try again."
+    },
     "settings": {
       "title": "Settings",
       "language": "Language",

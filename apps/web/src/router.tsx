@@ -210,6 +210,13 @@ export const routes: RouteObject[] = [
                 },
               ]),
 
+              // The teacher's first setup (Teacher dashboard, 6 · Onboarding): its own page, with no
+              // sidebar. Private: its loader checks the session and the role.
+              {
+                path: "teacher/onboarding",
+                handle: { bare: true },
+                lazy: () => import("@/pages/teacher/onboarding-page"),
+              },
               // FE-08: the teacher's pages (Figma "Teacher Dashboard"). Private: its frame's loader
               // checks the session and the role. It draws its own top bar and sidebar (`bare`).
               {
