@@ -7,7 +7,16 @@ const past = (id: string, startsAt: string): ApiResult<FamilyPast> => ({
   data: {
     familyTimeZone: "Asia/Amman",
     sessions: [
-      { id, kind: "weekly", childId: id, startsAt, endsAt: startsAt, title: null, subject: null },
+      {
+        id,
+        kind: "weekly",
+        childId: id,
+        startsAt,
+        endsAt: startsAt,
+        title: null,
+        subject: null,
+        note: null,
+      },
     ],
   },
 });

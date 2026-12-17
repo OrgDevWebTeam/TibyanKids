@@ -39,8 +39,11 @@ const longDay = (date) => {
   return { en: write("en-GB"), ar: write("ar-u-nu-latn") };
 };
 
-/** Tells the parent that the teacher cancelled. `date` is missing for the weekly lesson. */
-async function tellParent(booking, date, session) {
+/**
+ * Tells the parent that a lesson was cancelled, by the teacher or by themselves (so it stays in
+ * their inbox). `date` is missing for the weekly lesson.
+ */
+async function tellParent(booking, date, session, by = "teacher") {
   const family = await Family.findById(booking.familyId)
     .select("parentId timeZone")
     .session(session)
@@ -49,6 +52,12 @@ async function tellParent(booking, date, session) {
   const child = await Child.findById(booking.childId).select("name").session(session).lean();
   // `date` is the teacher's day. Where the family lives it can be the day before or after.
   const day = date && longDay(dayOf(lessonTimes(booking, date).startsAt, familyZone(family)));
+  if (by === "parent") {
+    return tell(booking, family.parentId, session, {
+      en: `${child?.name ?? "Your child"}: you cancelled ${day ? `the lesson on ${day.en}` : "a weekly lesson"}.`,
+      ar: `${child?.name ?? "طفلك"}: ألغيت ${day ? `درس ${day.ar}` : "درسًا أسبوعيًا"}.`,
+    });
+  }
   await tell(booking, family.parentId, session, {
     en: `${child?.name ?? "Your child"}: the teacher cancelled ${day ? `the lesson on ${day.en}` : "a weekly lesson"}.`,
     ar: `${child?.name ?? "طفلك"}: ألغى المعلم ${day ? `درس ${day.ar}` : "درسًا أسبوعيًا"}.`,
@@ -82,7 +91,7 @@ const tell = (booking, userId, session, title) =>
   );
 
 /** Too late for a parent: less than 24 hours before the lesson starts, or it has started. */
-function tooLate(res, startsAt, now) {
+export function tooLate(res, startsAt, now) {
   const cancelBefore = new Date(startsAt.getTime() - PARENT_NOTICE_HOURS * HOUR_MS);
   if (now <= cancelBefore) return false;
   res.status(409).json({
@@ -141,9 +150,10 @@ export async function cancelBooking(req, res) {
   const now = new Date();
   if (tooLate(res, lessonWindow(found, now).startsAt, now)) return;
 
-  const booking = await endWeekly(mine, "parent", (ended, session) =>
-    tellTeacher(ended, null, session),
-  );
+  const booking = await endWeekly(mine, "parent", async (ended, session) => {
+    await tellTeacher(ended, null, session);
+    await tellParent(ended, null, session, "parent");
+  });
   if (!booking) throw new AppError(404, "Booking not found");
   res.status(200).json({ status: "success", booking: showBooking(booking) });
 }
@@ -160,9 +170,10 @@ export async function cancelLesson(req, res) {
   const { date, startsAt } = comingLesson(req, found, now);
   if (tooLate(res, startsAt, now)) return;
 
-  const booking = await skipOnce(mine, { date, by: "parent" }, (updated, session) =>
-    tellTeacher(updated, date, session),
-  );
+  const booking = await skipOnce(mine, { date, by: "parent" }, async (updated, session) => {
+    await tellTeacher(updated, date, session);
+    await tellParent(updated, date, session, "parent");
+  });
   res.status(200).json({ status: "success", booking: showBooking(booking) });
 }
 

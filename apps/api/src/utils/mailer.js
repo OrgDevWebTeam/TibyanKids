@@ -1,5 +1,6 @@
 import config from "../config/env.js";
 import { passwordResetEmail, verificationEmail } from "../mail/codeEmails.js";
+import { paymentFailedEmail, receiptEmail } from "../mail/billingEmails.js";
 import { lessonBookedEmail, lessonStartingEmail } from "../mail/lessonEmails.js";
 import { RESET_CODE_MINUTES } from "./resetCode.js";
 import { sendWithResend } from "./resend.js";
@@ -39,6 +40,9 @@ async function send({ to, code, email, idempotencyKey }) {
 const sessionsUrl = (language) =>
   new URL(`/${language}/dashboard/sessions`, config.clientOrigin).href;
 
+const subscriptionUrl = (language) =>
+  new URL(`/${language}/dashboard/subscription`, config.clientOrigin).href;
+
 // All mail goes through this object, so the provider is in one place, and tests can replace a
 // single method. The code is in the text only, never in the subject: a phone shows that when locked.
 export const mailer = {
@@ -64,6 +68,24 @@ export const mailer = {
       to,
       email: lessonBookedEmail({ ...lesson, sessionsUrl }),
       idempotencyKey: `lesson-booked/${bookingId}`,
+    });
+  },
+
+  /** Once for each payment. `receipt` is what receiptEmail takes. */
+  async sendReceiptEmail({ to, paymentId, ...receipt }) {
+    await send({
+      to,
+      email: receiptEmail({ ...receipt, url: subscriptionUrl }),
+      idempotencyKey: `receipt/${paymentId}`,
+    });
+  },
+
+  /** Once for each payment that failed. */
+  async sendPaymentFailedEmail({ to, paymentId, ...notice }) {
+    await send({
+      to,
+      email: paymentFailedEmail({ ...notice, url: subscriptionUrl }),
+      idempotencyKey: `payment-failed/${paymentId}`,
     });
   },
 

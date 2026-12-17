@@ -27,6 +27,12 @@ const PAST: Record<string, object[]> = {
       title: "Reading short words",
       subject: null,
       joined: null,
+      note: {
+        id: "n1",
+        text: "Layla reads short words smoothly now.",
+        createdAt: "2026-12-10T15:05:00.000Z",
+        reply: null,
+      },
       teacher: { id: "t1", name: "Ustadha Mariam" },
     },
     {
@@ -56,7 +62,7 @@ const PAST: Record<string, object[]> = {
 };
 
 async function openPast(page: Page, locale: "en" | "ar", past = PAST, fail = false) {
-  const state = { fail };
+  const state = { fail, replies: [] as object[] };
   await page.route("**/api/v1/**", async (route) => {
     const path = new URL(route.request().url()).pathname;
     const ok = (body: object) => route.fulfill({ json: { status: "success", ...body } });
@@ -76,6 +82,20 @@ async function openPast(page: Page, locale: "en" | "ar", past = PAST, fail = fal
     if (path.endsWith("/sessions/past")) {
       if (state.fail) return route.fulfill({ status: 500, json: { message: "Failed" } });
       return ok({ familyTimeZone: "Asia/Amman", sessions: past[path.split("/")[4] ?? ""] ?? [] });
+    }
+    if (path === `/api/v1/children/${LAYLA}/session-notes/n1/reply`) {
+      const body = route.request().postDataJSON() as { text: string };
+      state.replies.push(body);
+      if (state.replies.length === 1)
+        return route.fulfill({ status: 500, json: { message: "Failed" } });
+      return ok({
+        note: {
+          id: "n1",
+          text: "Layla reads short words smoothly now.",
+          createdAt: "2026-12-10T15:05:00.000Z",
+          reply: { text: body.text, createdAt: "2026-12-10T16:10:00.000Z" },
+        },
+      });
     }
     return route.fulfill({ status: 404, json: { message: "Not found" } });
   });
@@ -123,4 +143,24 @@ test("offers to try again when they cannot be read", async ({ page }) => {
   state.fail = false;
   await retry.click();
   await expect(cards(page)).toHaveCount(3);
+});
+
+test("shows the teacher's note and sends the parent's one reply", async ({ page }) => {
+  const state = await openPast(page, "en");
+  const card = cards(page).nth(0);
+  await expect(card).toContainText("Teacher’s note");
+  await expect(card).toContainText("Layla reads short words smoothly now.");
+  await expect(cards(page).nth(1)).not.toContainText("Teacher’s note");
+
+  const box = card.getByRole("textbox", { name: "Your reply to Ustadha Mariam" });
+  await box.fill("  Thank you!  ");
+  await card.getByRole("button", { name: "Send reply" }).click();
+  // The first try fails: what the parent wrote stays.
+  await expect(card.getByRole("alert")).toBeVisible();
+  await expect(box).toHaveValue("  Thank you!  ");
+  await card.getByRole("button", { name: "Send reply" }).click();
+  await expect(card).toContainText("Your reply");
+  await expect(card).toContainText("Thank you!");
+  await expect(box).toHaveCount(0);
+  expect(state.replies).toEqual([{ text: "Thank you!" }, { text: "Thank you!" }]);
 });

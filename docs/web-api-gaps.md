@@ -36,7 +36,6 @@ the contract, and the API refuses unknown fields (400). The fields today are in
 | The new notices: new lesson, session tomorrow, recitation to review (after this branch is merged) | `lesson_booked`, `lesson_tomorrow`, `recitation_to_review` in `GET /notifications` |
 | My students                                                                                       | `GET /teacher/children`, `GET /teacher/children/:childId`                          |
 | The surah, last review and messages of each student (after this branch is merged)                 | `current`, `lastReview`, `messagesSent` in `GET /teacher/children`                 |
-| Teacher home: replies from parents (after this branch is merged)                                  | `GET /teacher/messages`                                                            |
 | What the AI suspects in a recitation                                                              | `findings` and `level` in `GET /teacher/notes/:noteId`                             |
 | How sure the AI was, and the earlier tries of the ayah (after this branch is merged)              | `confidence`, `aiChecked`, `earlierAttempts` in `GET /teacher/notes/:noteId`       |
 | The comment and the mistakes in a review                                                          | `comment` and `errors` in `POST /teacher/notes/:noteId/decision`                   |
@@ -70,17 +69,17 @@ Reported content (`/content/reports`), the content editor and review (`/content`
 
 | #   | Screen          | What is missing                                                                                         |
 | --- | --------------- | ------------------------------------------------------------------------------------------------------- |
-| 1   | Quran reviews   | "Requested by parent" and "Requested by child", with a reason: today only the AI sends a recitation     |
-| 2   | Session details | a note that belongs to one session, with one reply from the parent (messages are one long conversation) |
-| 3   | Session details | uploading the recording of a session, which only the child's parent can watch                           |
-| 4   | Sessions        | the subject of a session (Quran or Arabic)                                                              |
-| 5   | My students     | "Request support access" to another child                                                               |
+| 1   | Session details | a note that belongs to one session, with one reply from the parent (messages are one long conversation) |
+| 2   | Session details | uploading the recording of a session, which only the child's parent can watch                           |
+| 3   | Sessions        | the subject of a session (Quran or Arabic)                                                              |
+| 4   | My students     | "Request support access" to another child                                                               |
 
 ## 4. Where the design and a decision do not agree
 
-| Screen             | The design                                     | The decision                                         |
-| ------------------ | ---------------------------------------------- | ---------------------------------------------------- |
-| Recitation review  | the teacher listens to the child's recording   | children's recitations are never saved               |
-| Notes and messages | voice notes between the teacher and the parent | off until the number of days to keep them is decided |
-| The teacher's card | a city and ages                                | the teacher's form has no field for them             |
-| The teacher        | initials only                                  | the API has a picture now                            |
+| Screen             | The design                                     | The decision                                          |
+| ------------------ | ---------------------------------------------- | ----------------------------------------------------- |
+| Recitation review  | the teacher listens to the child's recording   | children's recitations are never saved                |
+| Quran reviews      | "Requested by parent" and "Requested by child" | only the AI sends a recitation (Mohammad, 2026-12-16) |
+| Notes and messages | voice notes between the teacher and the parent | off until the number of days to keep them is decided  |
+| The teacher's card | a city and ages                                | the teacher's form has no field for them              |
+| The teacher        | initials only                                  | the API has a picture now                             |

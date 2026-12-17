@@ -1,12 +1,13 @@
-import { UsersIcon } from "@/features/dashboard/dashboard-icons";
+import { MessageCircleIcon, UsersIcon } from "@/features/dashboard/dashboard-icons";
 import { type Locale } from "@/i18n/config";
 import { type Dictionary } from "@/i18n/locale-data";
 import { DateTile, TeacherInitials } from "@/features/sessions/session-card";
-import { fill, formatTimeRange, isolate } from "@/features/sessions/session-format";
+import { fill, formatTimeRange, happenedAt, isolate } from "@/features/sessions/session-format";
 import { ClockIcon, UserIcon } from "@/features/sessions/session-icons";
-import { type PastSession } from "@/features/sessions/sessions-api";
+import { type PastSession, SESSION_NOTE_MAX_LENGTH } from "@/features/sessions/sessions-api";
 import { SubjectTag } from "@/features/sessions/teacher-profile";
 import { toClock, zonedNow } from "@/features/sessions/weekly-time";
+import { ReplyForm, SentReply } from "./home-cards";
 
 type Props = {
   t: Dictionary["sessions"];
@@ -14,42 +15,75 @@ type Props = {
   session: PastSession;
   timeZone: string;
   childName: string;
+  /** Sends the parent's reply to the note; whether it went. */
+  onReply: (text: string) => Promise<boolean>;
 };
 
 /**
  * PD/Session card, Past: the date tile, the subject, the session, its teacher, its hours and its
- * child, 16px padding, radius/xl, border/subtle. The teacher's note, the recording and the parent's
- * reply under them wait for their API, and a weekly lesson has no subject yet.
+ * child, 16px padding, 12px gap, radius/xl, border/subtle. Under them, once the teacher wrote one,
+ * their note (bg/sunken) and the parent's one reply: the box, then what they sent. The recording of
+ * the design waits for its API.
  */
-export function PastSessionCard({ t, locale, session, timeZone, childName }: Props) {
+export function PastSessionCard({ t, locale, session, timeZone, childName, onReply }: Props) {
   const start = zonedNow(new Date(session.startsAt), timeZone);
   const end = zonedNow(new Date(session.endsAt), timeZone);
   const teacher = session.teacherName ?? t.teacherFallback;
   const group = session.kind === "group";
   const Audience = group ? UsersIcon : UserIcon;
+  const { note } = session;
+  const written = note && happenedAt(locale, note.createdAt, timeZone, new Date());
   return (
-    <li className="flex gap-4 rounded-button border border-line bg-surface p-4">
-      <DateTile locale={locale} day={start.today} />
-      <div className="flex min-w-0 flex-1 flex-col items-start gap-1">
-        {session.subject && <SubjectTag subject={session.subject} />}
-        <h3 className="leading-[22px] font-bold text-ink">
-          <bdi>{session.title ?? t.past.untitled}</bdi>
-        </h3>
-        <div className="flex max-w-full flex-col">
-          <div className="flex items-center gap-2 py-1">
-            <TeacherInitials name={teacher} size="small" />
-            <bdi className="truncate text-sm leading-5 font-bold text-ink">{teacher}</bdi>
+    <li className="flex flex-col gap-3 rounded-button border border-line bg-surface p-4">
+      <div className="flex gap-4">
+        <DateTile locale={locale} day={start.today} />
+        <div className="flex min-w-0 flex-1 flex-col items-start gap-1">
+          {session.subject && <SubjectTag subject={session.subject} />}
+          <h3 className="leading-[22px] font-bold text-ink">
+            <bdi>{session.title ?? t.past.untitled}</bdi>
+          </h3>
+          <div className="flex max-w-full flex-col">
+            <div className="flex items-center gap-2 py-1">
+              <TeacherInitials name={teacher} size="small" />
+              <bdi className="truncate text-sm leading-5 font-bold text-ink">{teacher}</bdi>
+            </div>
+            <p className="flex items-center gap-1 text-sm leading-[22px] font-medium text-ink-muted">
+              <ClockIcon className="size-4 shrink-0" />
+              {formatTimeRange(locale, toClock(start.minute), toClock(end.minute))}
+            </p>
           </div>
-          <p className="flex items-center gap-1 text-sm leading-[22px] font-medium text-ink-muted">
-            <ClockIcon className="size-4 shrink-0" />
-            {formatTimeRange(locale, toClock(start.minute), toClock(end.minute))}
+          <p className="flex items-center gap-2 text-sm leading-[22px] font-medium text-ink-muted">
+            <Audience className="size-4 shrink-0" />
+            {fill(group ? t.past.joined : t.forChild, { child: isolate(childName) })}
           </p>
         </div>
-        <p className="flex items-center gap-2 text-sm leading-[22px] font-medium text-ink-muted">
-          <Audience className="size-4 shrink-0" />
-          {fill(group ? t.past.joined : t.forChild, { child: isolate(childName) })}
-        </p>
       </div>
+      {note && written && (
+        <>
+          <div className="flex flex-col gap-1 rounded-2xl bg-surface-muted p-3">
+            <p className="flex flex-wrap items-center gap-x-2 text-sm leading-6">
+              <MessageCircleIcon className="size-4 shrink-0 text-link" />
+              <span className="font-bold text-ink">{t.past.note}</span>
+              <span className="font-medium text-ink-muted">
+                {fill(t.past.noteTime, { day: written.day, time: written.time })}
+              </span>
+            </p>
+            <p className="text-sm leading-[22px] font-medium whitespace-pre-line text-ink rtl:leading-6">
+              <bdi>{note.text}</bdi>
+            </p>
+          </div>
+          {note.reply ? (
+            <SentReply reply={note.reply} timeZone={timeZone} />
+          ) : (
+            <ReplyForm
+              id={`reply-${note.id}`}
+              name={teacher}
+              maxLength={SESSION_NOTE_MAX_LENGTH}
+              send={onReply}
+            />
+          )}
+        </>
+      )}
     </li>
   );
 }

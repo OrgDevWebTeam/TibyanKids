@@ -107,13 +107,14 @@ import {
   createBooking,
 } from "../controllers/bookingController.js";
 import { cancelBooking, cancelLesson } from "../controllers/lessonCancelController.js";
-import { createBookingSchema } from "../validations/teacherValidation.js";
+import { createBookingSchema, sessionNoteSchema } from "../validations/teacherValidation.js";
 import {
   listChildGroupSessions,
   enrollChild,
   leaveGroupSession,
   childGroupRoom,
 } from "../controllers/groupSessionController.js";
+import { replyToSessionNote } from "../controllers/sessionNoteController.js";
 import { listPastSessions } from "../controllers/childHistoryController.js";
 import {
   listParentMessages,
@@ -218,6 +219,13 @@ router.get("/:id/teachers/:teacherId/messages/:messageId/voice", playParentVoice
 router.get("/:id/bookings", listChildBookings);
 // The lessons and group sessions the child already had
 router.get("/:id/sessions/past", listPastSessions);
+// The parent's one reply to a teacher's note about a session
+router.post(
+  "/:id/session-notes/:noteId/reply",
+  authorize("parent"),
+  validate(sessionNoteSchema),
+  replyToSessionNote,
+);
 router.post("/:id/bookings", validate(createBookingSchema), createBooking);
 // The weekly lesson for good, or only the lesson of one date; until 24 hours before
 router.patch("/:id/bookings/:bookingId/cancel", cancelBooking);

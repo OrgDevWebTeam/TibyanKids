@@ -137,10 +137,17 @@ export async function listChildBookings(req, res) {
   const bookings = await Booking.find({ childId: child._id, status: "active" })
     .sort({ weekday: 1, start: 1 })
     .lean();
+  const teachers = await User.find({ _id: { $in: bookings.map((item) => item.teacherId) } })
+    .select("name")
+    .lean();
+  const names = new Map(teachers.map((teacher) => [String(teacher._id), teacher.name ?? null]));
   res.status(200).json({
     status: "success",
     familyTimeZone: familyZone(req.family),
-    bookings: bookings.map(showBooking),
+    bookings: bookings.map((booking) => ({
+      ...showBooking(booking),
+      teacher: { id: booking.teacherId, name: names.get(String(booking.teacherId)) ?? null },
+    })),
   });
 }
 
@@ -167,6 +174,13 @@ export async function createBooking(req, res) {
     throw new AppError(409, "The teacher is not available at this time");
   }
 
+  // The subject has to be one the teacher gives
+  const { subjects } = (await profileSummaries([match.teacher._id]))(match.teacher._id);
+  if (req.body.subject && subjects.length > 0 && !subjects.includes(req.body.subject)) {
+    throw new AppError(409, "The teacher does not teach this subject");
+  }
+  const subject = req.body.subject ?? (subjects.length === 1 ? subjects[0] : null);
+
   let booking;
   try {
     booking = await Booking.create({
@@ -176,6 +190,7 @@ export async function createBooking(req, res) {
       assignmentId: match.assignment._id,
       ...slot,
       timeZone: availability.timeZone,
+      subject,
       topic: req.body.topic === null ? null : String(req.body.topic),
       bookedBy: req.user._id,
     });

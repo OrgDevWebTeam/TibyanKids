@@ -49,6 +49,8 @@ export type Booking = {
   end: string;
   minutes: number;
   timeZone: string;
+  /** Missing when the teacher's account has no name. The family's lessons only. */
+  teacherName?: string;
   /**
    * Whether the teacher has saved the lesson's Google Meet link; the link itself comes from
    * `openRoom`. The family's lessons always say; the teacher's pages do not use it.
@@ -86,8 +88,10 @@ function toNextLesson(value: unknown): NextLesson | null {
   return { date, startsAt, endsAt, topic: text(topic) };
 }
 
-function toBooking(booking: Booking): Booking {
-  const { id, teacherId, childId, weekday, start, end, minutes, timeZone } = booking;
+type ApiBooking = Booking & { teacher?: { name: string | null } | null };
+
+function toBooking(booking: ApiBooking): Booking {
+  const { id, teacherId, childId, weekday, start, end, minutes, timeZone, teacher } = booking;
   const hasMeetingLink = booking.hasMeetingLink === true;
   return {
     id,
@@ -98,6 +102,7 @@ function toBooking(booking: Booking): Booking {
     end,
     minutes,
     timeZone,
+    ...(teacher?.name ? { teacherName: teacher.name } : {}),
     hasMeetingLink,
     topic: text(booking.topic),
     nextLesson: toNextLesson(booking.nextLesson),
@@ -131,7 +136,7 @@ export async function listTeachers(
 
 /** The child's weekly lessons that are on (GET /api/v1/children/:id/bookings). */
 export async function listBookings(token: string, childId: string): Promise<ApiResult<Booking[]>> {
-  const result = await apiRequest<{ bookings: Booking[] }>(`${childPath(childId)}/bookings`, {
+  const result = await apiRequest<{ bookings: ApiBooking[] }>(`${childPath(childId)}/bookings`, {
     token,
   });
   return result.ok ? { ok: true, data: result.data.bookings.map(toBooking) } : result;
@@ -151,7 +156,7 @@ export async function createBooking(
   slot: NewBooking,
 ): Promise<ApiResult<Booking>> {
   const topic = slot.topic?.trim() ? slot.topic.trim().slice(0, TOPIC_MAX_LENGTH) : null;
-  const result = await apiRequest<{ booking: Booking }>(`${childPath(childId)}/bookings`, {
+  const result = await apiRequest<{ booking: ApiBooking }>(`${childPath(childId)}/bookings`, {
     method: "POST",
     token,
     body: { teacherId: slot.teacherId, weekday: slot.weekday, start: slot.start, topic },
@@ -173,7 +178,7 @@ export async function cancelLesson(
   bookingId: string,
   date: string,
 ): Promise<ApiResult<Booking>> {
-  const result = await apiRequest<{ booking: Booking }>(
+  const result = await apiRequest<{ booking: ApiBooking }>(
     `${childPath(childId)}/bookings/${encodeURIComponent(bookingId)}/lessons/${encodeURIComponent(date)}/cancel`,
     { method: "PATCH", token },
   );
@@ -189,7 +194,7 @@ export async function readLesson(
   childId: string,
   bookingId: string,
 ): Promise<ApiResult<{ booking: Booking; familyTimeZone: string }>> {
-  const result = await apiRequest<{ bookings: Booking[]; familyTimeZone?: string }>(
+  const result = await apiRequest<{ bookings: ApiBooking[]; familyTimeZone?: string }>(
     `${childPath(childId)}/bookings`,
     { token },
   );
@@ -203,6 +208,17 @@ export async function readLesson(
   };
 }
 
+/** What the teacher wrote to the parent after a session, and the parent's one reply to it. */
+export type SessionNote = {
+  id: string;
+  text: string;
+  createdAt: string;
+  reply: { text: string; createdAt: string } | null;
+};
+
+/** The longest note and the longest reply the API takes. */
+export const SESSION_NOTE_MAX_LENGTH = 1000;
+
 /** One session a child already had: a weekly lesson, or a group session with its subject. */
 export type PastSession = {
   id: string;
@@ -213,9 +229,12 @@ export type PastSession = {
   title: string | null;
   subject: "quran" | "arabic" | null;
   teacherName?: string;
+  /** Null until the teacher writes one. */
+  note: SessionNote | null;
 };
 
 type ApiPastSession = Pick<PastSession, "kind" | "startsAt" | "endsAt" | "title" | "subject"> & {
+  note?: SessionNote | null;
   bookingId?: string;
   groupSessionId?: string;
   teacher: { name: string | null };
@@ -223,8 +242,8 @@ type ApiPastSession = Pick<PastSession, "kind" | "startsAt" | "endsAt" | "title"
 
 /**
  * The sessions a child had in the last 28 days, newest first, and the family's time zone to show
- * them in (GET /api/v1/children/:id/sessions/past). The teacher's note, the recording and the
- * parent's reply of the design have no API yet.
+ * them in (GET /api/v1/children/:id/sessions/past), with the teacher's note about each and the
+ * parent's reply. The recording of the design has no API yet.
  */
 export async function listPastSessions(
   token: string,
@@ -240,7 +259,7 @@ export async function listPastSessions(
     data: {
       familyTimeZone: result.data.familyTimeZone,
       sessions: result.data.sessions.map(
-        ({ kind, startsAt, endsAt, title, subject, teacher, ...ids }) => ({
+        ({ kind, startsAt, endsAt, title, subject, teacher, note, ...ids }) => ({
           id: `${ids.bookingId ?? ids.groupSessionId ?? ""}-${startsAt}`,
           kind,
           childId,
@@ -248,11 +267,29 @@ export async function listPastSessions(
           endsAt,
           title: text(title),
           subject,
+          note: note ?? null,
           ...(teacher.name ? { teacherName: teacher.name } : {}),
         }),
       ),
     },
   };
+}
+
+/**
+ * The parent's one reply to a teacher's note (POST
+ * /api/v1/children/:id/session-notes/:noteId/reply). The API answers 409 when there is one already.
+ */
+export async function replyToNote(
+  token: string,
+  childId: string,
+  noteId: string,
+  reply: string,
+): Promise<ApiResult<SessionNote>> {
+  const result = await apiRequest<{ note: SessionNote }>(
+    `${childPath(childId)}/session-notes/${encodeURIComponent(noteId)}/reply`,
+    { method: "POST", token, body: { text: reply } },
+  );
+  return result.ok ? { ok: true, data: result.data.note } : result;
 }
 
 /**

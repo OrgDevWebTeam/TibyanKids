@@ -24,6 +24,28 @@ type Booking = {
   end: string;
   minutes: number;
   timeZone: string;
+  /** What the parent asked for when booking; null leaves the title to the teacher. */
+  topic?: string | null;
+  /** The titles the teacher set for coming dates. */
+  topics?: { date: string; topic: string }[];
+  /** The next lesson that will happen, with its title (the teacher's, else the parent's). */
+  nextLesson?: { date: string; startsAt: string; endsAt: string; topic: string | null } | null;
+  /** What the lesson teaches; null when the parent did not choose (a teacher of both). */
+  subject?: Subject | null;
+  /** The ayah the child repeated the same mistake on most often, or null. */
+  biggestGap?: BiggestGap | null;
+  /** The child's levels, for "Teacher sets title". */
+  levels?: { quran: number | null; arabic: number | null };
+};
+
+export type Subject = "quran" | "arabic";
+
+/** Where the child keeps making the same mistake: the surah's names, the ayah, how often. */
+export type BiggestGap = {
+  surah: number;
+  name: { en: string; ar: string } | null;
+  ayah: number;
+  count: number;
 };
 
 /** What a teacher sees of a child: never the date of birth, photo or family. */
@@ -33,7 +55,11 @@ export type TeacherChild = { id: string; name: string; nickname?: string };
 export type Availability = { timeZone: string; windows: TeachingWindow[] };
 
 /** A weekly lesson with one of the teacher's children. */
-export type TeacherBooking = Booking & { child?: TeacherChild };
+export type TeacherBooking = Booking & {
+  child?: TeacherChild;
+  /** The lesson's Google Meet link ("https://meet.google.com/abc-defg-hij"), or null before one is saved. */
+  meetingUrl: string | null;
+};
 
 /**
  * Why a note was made: an ayah the checker was not sure about, an ayah the child moved on from after
@@ -85,7 +111,13 @@ export type TeacherNote = {
 /** The notes of one status, and how many are open of each kind (for the tabs). */
 export type NoteList = { open: Partial<Record<NoteSource, number>>; notes: TeacherNote[] };
 
-type ApiChild = { id: string; name: string; nickname: string | null };
+type ApiChild = {
+  id: string;
+  name: string;
+  nickname: string | null;
+  quranLevel?: number | null;
+  arabicLevel?: number | null;
+};
 
 type ApiNote = Omit<TeacherNote, "decision" | "decidedAt" | "child" | "hasRecording"> & {
   attemptId: string | null;
@@ -116,7 +148,9 @@ export function toNote(note: ApiNote): TeacherNote {
   };
 }
 
-function toBooking(booking: Booking & { child?: ApiChild | null }): TeacherBooking {
+type ApiBooking = Booking & { child?: ApiChild | null; meetingUrl?: string | null };
+
+function toBooking(booking: ApiBooking): TeacherBooking {
   const { id, teacherId, childId, weekday, start, end, minutes, timeZone } = booking;
   return {
     id,
@@ -127,6 +161,30 @@ function toBooking(booking: Booking & { child?: ApiChild | null }): TeacherBooki
     end,
     minutes,
     timeZone,
+    topic: booking.topic ?? null,
+    topics: (booking.topics ?? []).map(({ date, topic }) => ({ date, topic })),
+    nextLesson: booking.nextLesson
+      ? {
+          date: booking.nextLesson.date,
+          startsAt: booking.nextLesson.startsAt,
+          endsAt: booking.nextLesson.endsAt,
+          topic: booking.nextLesson.topic ?? null,
+        }
+      : null,
+    subject: booking.subject ?? null,
+    biggestGap: booking.biggestGap
+      ? {
+          surah: booking.biggestGap.surah,
+          name: booking.biggestGap.name ?? null,
+          ayah: booking.biggestGap.ayah,
+          count: booking.biggestGap.count,
+        }
+      : null,
+    levels: {
+      quran: booking.child?.quranLevel ?? null,
+      arabic: booking.child?.arabicLevel ?? null,
+    },
+    meetingUrl: typeof booking.meetingUrl === "string" ? booking.meetingUrl : null,
     ...(booking.child ? { child: toChild(booking.child) } : {}),
   };
 }
@@ -156,7 +214,7 @@ export function toSaveResult(result: ApiResult<Availability>): SaveAvailability 
   }
   const bookings = result.error.body?.bookings;
   if (result.error.status === 409 && Array.isArray(bookings)) {
-    return { status: "lessons-outside", bookings: (bookings as Booking[]).map(toBooking) };
+    return { status: "lessons-outside", bookings: (bookings as ApiBooking[]).map(toBooking) };
   }
   return { status: "failed" };
 }
@@ -176,10 +234,7 @@ export async function saveAvailability(
 
 /** The teacher's weekly lessons that are on (GET /api/v1/teacher/bookings). */
 export async function listBookings(token: string): Promise<ApiResult<TeacherBooking[]>> {
-  const result = await apiRequest<{ bookings: (Booking & { child?: ApiChild | null })[] }>(
-    `${BASE}/bookings`,
-    { token },
-  );
+  const result = await apiRequest<{ bookings: ApiBooking[] }>(`${BASE}/bookings`, { token });
   return result.ok ? { ok: true, data: result.data.bookings.map(toBooking) } : result;
 }
 
@@ -195,20 +250,115 @@ export async function cancelLesson(token: string, bookingId: string): Promise<Ap
   return result.ok ? { ok: true, data: undefined } : result;
 }
 
+/** What saving a lesson's Google Meet link came to. */
+export type SaveMeetingLink =
+  | { status: "saved"; meetingUrl: string | null }
+  /** Another lesson already uses this link: every lesson needs a link of its own. */
+  | { status: "taken" }
+  | { status: "failed" };
+
+/** Reads the API's answer to saving a Meet link. Pure, so it is easy to test. */
+export function toMeetingLinkResult(
+  result: ApiResult<{ booking?: { meetingUrl?: string | null } }>,
+): SaveMeetingLink {
+  if (result.ok) {
+    const url = result.data.booking?.meetingUrl;
+    return { status: "saved", meetingUrl: typeof url === "string" ? url : null };
+  }
+  return result.error.status === 409 ? { status: "taken" } : { status: "failed" };
+}
+
+/**
+ * Saves the Google Meet link of one of the teacher's weekly lessons
+ * (PUT /api/v1/teacher/bookings/:id/meeting-link). The child and the parent see it from then on.
+ */
+export async function saveMeetingLink(
+  token: string,
+  bookingId: string,
+  url: string,
+): Promise<SaveMeetingLink> {
+  const result = await apiRequest<{ booking?: { meetingUrl?: string | null } }>(
+    `${BASE}/bookings/${encodeURIComponent(bookingId)}/meeting-link`,
+    { method: "PUT", token, body: { url } },
+  );
+  return toMeetingLinkResult(result);
+}
+
 /** A lesson the teacher already had: its day ("YYYY-MM-DD"), its hours and its child. */
 export type PastLesson = {
   bookingId: string;
   date: string;
   start: string;
   end: string;
+  /** The lesson's title, or null. */
+  topic: string | null;
+  /** What the lesson teaches, or null. */
+  subject: Subject | null;
+  /** The note the teacher sent the parent about this lesson, or null (No note yet). */
+  note: LessonNote | null;
+  /** The parent replied and the teacher has not read it yet (New reply). */
+  newReply: boolean;
   child?: TeacherChild;
 };
 
-type ApiPastLesson = Omit<PastLesson, "child"> & { child?: ApiChild | null };
+/**
+ * A teacher's note to the parent about one lesson (SessionNote, Osama's #216), with the parent's one
+ * reply and when the teacher read it.
+ */
+export type LessonNote = {
+  id: string;
+  text: string;
+  createdAt: string;
+  reply: { text: string; createdAt: string } | null;
+  replyReadAt: string | null;
+};
 
-/** Only the fields the Past list shows: who joined (`joined`) has no place in the design yet. */
-export function toPastLesson({ bookingId, date, start, end, child }: ApiPastLesson): PastLesson {
-  const lesson = { bookingId, date, start, end };
+export type ApiLessonNote = {
+  id: string;
+  text?: string | null;
+  createdAt: string;
+  reply?: { text?: string | null; createdAt: string } | null;
+  replyReadAt?: string | null;
+};
+
+export const toLessonNote = (note: ApiLessonNote): LessonNote => ({
+  id: note.id,
+  text: typeof note.text === "string" ? note.text : "",
+  createdAt: note.createdAt,
+  reply: note.reply
+    ? {
+        text: typeof note.reply.text === "string" ? note.reply.text : "",
+        createdAt: note.reply.createdAt,
+      }
+    : null,
+  replyReadAt: note.replyReadAt ?? null,
+});
+
+/** "New reply": the parent replied and the teacher has not read it. */
+export const hasNewReply = (note: LessonNote | null): boolean =>
+  Boolean(note?.reply) && note?.replyReadAt === null;
+
+type ApiPastLesson = Omit<PastLesson, "child" | "topic" | "subject" | "note" | "newReply"> & {
+  topic?: string | null;
+  subject?: Subject | null;
+  note?: ApiLessonNote | null;
+  child?: ApiChild | null;
+};
+
+/** Only the fields the Past screens show: who joined (`joined`) has no place in the design. */
+export function toPastLesson(api: ApiPastLesson): PastLesson {
+  const { bookingId, date, start, end, child } = api;
+  const note = api.note ? toLessonNote(api.note) : null;
+  const lesson = {
+    bookingId,
+    date,
+    start,
+    end,
+    topic: api.topic ?? null,
+    subject: api.subject ?? null,
+    note,
+    newReply: hasNewReply(note),
+  };
   return child ? { ...lesson, child: toChild(child) } : lesson;
 }
 
@@ -221,6 +371,128 @@ export async function listPastLessons(token: string): Promise<ApiResult<PastLess
     token,
   });
   return result.ok ? { ok: true, data: result.data.lessons.map(toPastLesson) } : result;
+}
+
+/** A lesson on the teacher's home: a weekly one-to-one lesson, or a group session. */
+export type DashboardSession = {
+  kind: "one_to_one" | "group";
+  /** The booking, or the group session. */
+  id: string;
+  /** "YYYY-MM-DD" in the dashboard's time zone. */
+  date: string;
+  start: string;
+  end: string;
+  /** One-to-one: the lesson's topic, if any. Group: the session's title. */
+  topic: string | null;
+  child?: TeacherChild;
+};
+
+/** A recitation waiting for the teacher, as the dashboard lists it. */
+export type DashboardRecitation = {
+  id: string;
+  source: NoteSource;
+  surah: number;
+  ayah: number;
+  /** ISO time. */
+  createdAt: string;
+  child?: TeacherChild;
+};
+
+/** The newest message of a child's parent. */
+export type ParentReply = {
+  child?: TeacherChild;
+  /** How many of the parent's messages the teacher has not read. */
+  unread: number;
+  text: string;
+  hasVoice: boolean;
+  /** ISO time. */
+  createdAt: string;
+};
+
+/** The teacher's home (GET /api/v1/teacher/dashboard, docs/contracts/teacher-dashboard.md). */
+export type TeacherDashboard = {
+  timeZone: string;
+  /** "YYYY-MM-DD" */
+  today: string;
+  counts: {
+    sessionsToday: number;
+    sessionsThisWeek: number;
+    recitations: number;
+    newReplies: number;
+    openMinutes: number;
+    students: number;
+  };
+  /** Today's and the next 6 days' lessons that have not ended, soonest first. */
+  sessions: DashboardSession[];
+  /** The 3 oldest recitations waiting. */
+  recitations: DashboardRecitation[];
+  /** The 2 newest parent replies. */
+  replies: ParentReply[];
+};
+
+type ApiDashboard = Omit<TeacherDashboard, "sessions" | "recitations" | "replies"> & {
+  sessions: (Omit<DashboardSession, "child"> & { child: ApiChild | null })[];
+  recitations: (Omit<DashboardRecitation, "child"> & { child: ApiChild | null })[];
+  replies: {
+    child: ApiChild | null;
+    unread: number;
+    message: { text: string; voice: unknown; createdAt: string };
+  }[];
+};
+
+const withChild = (child: ApiChild | null | undefined) => (child ? { child: toChild(child) } : {});
+
+/** Only the fields the dashboard uses. Pure, so it is easy to test. */
+export function toDashboard(data: ApiDashboard): TeacherDashboard {
+  const { counts } = data;
+  return {
+    timeZone: data.timeZone,
+    today: data.today,
+    counts: {
+      sessionsToday: counts.sessionsToday,
+      sessionsThisWeek: counts.sessionsThisWeek,
+      recitations: counts.recitations,
+      newReplies: counts.newReplies,
+      openMinutes: counts.openMinutes,
+      students: counts.students,
+    },
+    sessions: data.sessions.map(({ kind, id, date, start, end, topic, child }) => ({
+      kind,
+      id,
+      date,
+      start,
+      end,
+      topic,
+      ...withChild(child),
+    })),
+    recitations: data.recitations.map(({ id, source, surah, ayah, createdAt, child }) => ({
+      id,
+      source,
+      surah,
+      ayah,
+      createdAt,
+      ...withChild(child),
+    })),
+    replies: data.replies.map(({ child, unread, message }) => ({
+      unread,
+      text: message.text,
+      hasVoice: Boolean(message.voice),
+      createdAt: message.createdAt,
+      ...withChild(child),
+    })),
+  };
+}
+
+/** The teacher's home in one request (GET /api/v1/teacher/dashboard). */
+export async function getDashboard(token: string): Promise<ApiResult<TeacherDashboard>> {
+  const result = await apiRequest<ApiDashboard>(`${BASE}/dashboard`, { token });
+  return result.ok ? { ok: true, data: toDashboard(result.data) } : result;
+}
+
+/** How many parent messages the teacher has not read (GET /api/v1/teacher/messages). */
+export async function unreadReplies(token: string): Promise<ApiResult<number>> {
+  const result = await apiRequest<{ unread: number }>(`${BASE}/messages`, { token });
+  return result.ok ? { ok: true, data: result.data.unread } : result;
 }
 
 /** The teacher's notes of one status, optionally of some kinds (GET /api/v1/teacher/notes). */
@@ -238,13 +510,81 @@ export async function listNotes(
     : result;
 }
 
+/** How the AI (or later a teacher) judged one recited ayah. */
+export type AttemptDecision = "accepted" | "error" | "uncertain" | "poor_audio";
+
+/** What the AI found in one word of the recitation: codes and numbers only, never its text. */
+export type NoteFinding = { wordIndex: number; code: string; confidence: number };
+
+/** One of the child's earlier tries of the same ayah, newest first. */
+export type EarlierAttempt = { at: string; decision: AttemptDecision | null; flags: number };
+
+/** One note with what the recitation review shows about it (GET /teacher/notes/:id). */
+export type NoteDetail = TeacherNote & {
+  aiDecision: AttemptDecision | null;
+  /** False when the AI service failed and nothing was checked; null with no recording. */
+  aiChecked: boolean | null;
+  level: "beginner" | "intermediate" | "advanced" | null;
+  findings: NoteFinding[];
+  earlierAttempts: EarlierAttempt[];
+  /** What the teacher wrote to the parent with the decision. */
+  comment: string | null;
+};
+
+type ApiNoteDetail = ApiNote & {
+  aiDecision?: AttemptDecision | null;
+  aiChecked?: boolean | null;
+  level?: NoteDetail["level"];
+  findings?: NoteFinding[];
+  earlierAttempts?: { at: string; decision: AttemptDecision | null; findings: unknown[] }[];
+  comment?: string | null;
+};
+
+/** Reads one note of GET /teacher/notes/:id. Pure, so it is easy to test. */
+export function toNoteDetail(note: ApiNoteDetail): NoteDetail {
+  return {
+    ...toNote(note),
+    aiDecision: note.aiDecision ?? null,
+    aiChecked: note.aiChecked ?? null,
+    level: note.level ?? null,
+    findings: (note.findings ?? []).map(({ wordIndex, code, confidence }) => ({
+      wordIndex,
+      code,
+      confidence,
+    })),
+    earlierAttempts: (note.earlierAttempts ?? []).map(({ at, decision, findings }) => ({
+      at,
+      decision,
+      flags: findings.length,
+    })),
+    comment: note.comment ?? null,
+  };
+}
+
 /** One note (GET /api/v1/teacher/notes/:id). */
-export async function getNote(token: string, noteId: string): Promise<ApiResult<TeacherNote>> {
-  const result = await apiRequest<{ note: ApiNote }>(
+export async function getNote(token: string, noteId: string): Promise<ApiResult<NoteDetail>> {
+  const result = await apiRequest<{ note: ApiNoteDetail }>(
     `${BASE}/notes/${encodeURIComponent(noteId)}`,
     { token },
   );
-  return result.ok ? { ok: true, data: toNote(result.data.note) } : result;
+  return result.ok ? { ok: true, data: toNoteDetail(result.data.note) } : result;
+}
+
+/**
+ * The mistake codes a child keeps making (GET /teacher/children/:id, profile.repeatedErrors), for
+ * the review's focus areas. Empty when the child has no profile yet.
+ */
+export async function repeatedErrorCodes(
+  token: string,
+  childId: string,
+): Promise<ApiResult<string[]>> {
+  const result = await apiRequest<{ profile: { repeatedErrors: { code: string }[] } | null }>(
+    `${BASE}/children/${encodeURIComponent(childId)}`,
+    { token },
+  );
+  return result.ok
+    ? { ok: true, data: (result.data.profile?.repeatedErrors ?? []).map(({ code }) => code) }
+    : result;
 }
 
 /** What deciding a note came to. */
@@ -262,11 +602,14 @@ export async function decideNote(
   token: string,
   noteId: string,
   decision: NoteDecision,
+  /** What the teacher writes to the parent; a blank one is not sent. */
+  comment?: string,
 ): Promise<DecideResult> {
+  const text = comment?.trim();
   const result = await apiRequest<unknown>(`${BASE}/notes/${encodeURIComponent(noteId)}/decision`, {
     method: "POST",
     token,
-    body: { decision },
+    body: text ? { decision, comment: text } : { decision },
   });
   return toDecideResult(result);
 }
@@ -319,4 +662,35 @@ export async function saveLocale(
     body: { locale },
   });
   return result.ok ? { ok: true, data: toSettings(result.data.settings) } : result;
+}
+
+/** What is wrong with an ayah's Quran content (Flag content on the recitation review). */
+export type QuranReportReason = "verse_text" | "reference_audio" | "inappropriate" | "other";
+
+/** What sending a report came to: 409 means this teacher already has one open on the ayah. */
+export type ReportResult = "sent" | "already-reported" | "failed";
+
+/** Reads the API's answer to a report. Pure, so it is easy to test. */
+export function toReportResult(result: ApiResult<unknown>): ReportResult {
+  if (result.ok) return "sent";
+  return result.error.status === 409 ? "already-reported" : "failed";
+}
+
+/** Reports an ayah's Quran content (POST /api/v1/teacher/quran-reports). */
+export async function reportQuranAyah(
+  token: string,
+  report: { surah: number; ayah: number; reason: QuranReportReason; details?: string },
+): Promise<ReportResult> {
+  const details = report.details?.trim();
+  const result = await apiRequest<unknown>(`${BASE}/quran-reports`, {
+    method: "POST",
+    token,
+    body: {
+      surah: report.surah,
+      ayah: report.ayah,
+      reason: report.reason,
+      ...(details ? { details } : {}),
+    },
+  });
+  return toReportResult(result);
 }

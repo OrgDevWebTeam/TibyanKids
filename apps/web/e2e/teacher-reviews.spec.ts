@@ -1,8 +1,8 @@
 import { test, expect, type Page } from "@playwright/test";
 
-// The teacher's Quran reviews: the "To note" tab, with the notes that have nothing to listen to
-// (every recording of an ayah was unclear, or a session ran out of time). Synthetic data: the API
-// answers are mocked, and calls the test does not answer get a 404.
+// The teacher's Quran reviews, as in Ola's frames (Teacher dashboard, 7): the Waiting list with the
+// "AI wasn't sure" banner, Review sent, and Empty. Synthetic data: the API answers are mocked, and
+// calls the test does not answer get a 404.
 
 const LAYLA = { id: "c00000000000000000000001", name: "Layla", nickname: null };
 const AYAT = [
@@ -27,13 +27,15 @@ const apiNote = ({ id, source, ayah, status, decision }: Note) => ({
   child: LAYLA,
 });
 
-/** The teacher's API: three open notes, and the decisions sent (or a failure). */
-async function mockTeacher(page: Page, decisionStatus = 200) {
-  const notes: Note[] = [
+/** The teacher's API: the open notes given, and the decisions sent. */
+async function mockTeacher(
+  page: Page,
+  notes: Note[] = [
     { id: "n1", source: "uncertain_ayah", ayah: 1, status: "open", decision: null },
-    { id: "n2", source: "unclear_audio", ayah: 2, status: "open", decision: null },
-    { id: "n3", source: "incomplete_session", ayah: 3, status: "open", decision: null },
-  ];
+    { id: "n2", source: "retry_limit", ayah: 2, status: "open", decision: null },
+    { id: "n3", source: "unclear_audio", ayah: 3, status: "open", decision: null },
+  ],
+) {
   const sent: unknown[] = [];
   await page.route("**/api/v1/**", async (route) => {
     const request = route.request();
@@ -57,14 +59,14 @@ async function mockTeacher(page: Page, decisionStatus = 200) {
       const listed = notes.filter((n) => n.status === status && sources.includes(n.source));
       return ok({ open, notes: listed.map(apiNote) });
     }
+    const one = notes.find((n) => url.pathname === `/api/v1/teacher/notes/${n.id}`);
+    if (one) return ok({ note: apiNote(one) });
     const decided = url.pathname.match(/^\/api\/v1\/teacher\/notes\/(\w+)\/decision$/);
     if (decided && request.method() === "POST") {
-      sent.push({ id: decided[1], ...(request.postDataJSON() as object) });
-      if (decisionStatus !== 200) {
-        return route.fulfill({ status: decisionStatus, json: { message: "No" } });
-      }
+      const body = request.postDataJSON() as { decision: string };
+      sent.push({ id: decided[1], ...body });
       const note = notes.find((n) => n.id === decided[1]);
-      if (note) Object.assign(note, { status: "closed", decision: "noted" });
+      if (note) Object.assign(note, { status: "closed", decision: body.decision });
       return ok({});
     }
     return route.fulfill({ status: 404, json: { message: "Not found" } });
@@ -72,49 +74,70 @@ async function mockTeacher(page: Page, decisionStatus = 200) {
   return sent;
 }
 
-/** Signs the synthetic teacher in, then opens the "To note" tab of Quran reviews. */
-async function openToNote(page: Page) {
+/** Signs the synthetic teacher in, then opens Quran reviews. */
+async function openReviews(page: Page, locale = "en") {
   await page.goto("/en/dev/session");
   await page.getByRole("textbox").fill("e2e-teacher");
   await page.getByRole("button", { name: "Start session" }).click();
   await page.waitForURL(/\/en\/teacher\//);
-  await page.goto("/en/teacher/reviews?tab=to-note");
-  await expect(page.getByRole("heading", { level: 1, name: "Quran reviews" })).toBeVisible();
+  await page.goto(`/${locale}/teacher/reviews`);
+  await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
 }
 
-test.describe("Teacher's Quran reviews: To note", () => {
-  test("lists the notes with nothing to listen to, and marks one noted", async ({ page }) => {
-    const sent = await mockTeacher(page);
-    await openToNote(page);
+const SUBTITLE =
+  "Recordings our AI wasn’t sure about. Listen, then tell the child’s parent how it went.";
 
+test.describe("Teacher's Quran reviews", () => {
+  test("the Waiting list: the banner, and only what our AI wasn't sure about", async ({ page }) => {
+    await mockTeacher(page);
+    await openReviews(page);
+
+    await expect(page.getByText(SUBTITLE)).toBeVisible();
+    await expect(page.getByRole("alert")).toContainText("Our AI wasn’t sure about these");
+    await expect(page.getByRole("alert")).toContainText(
+      "It couldn’t tell if these recitations were right. Your review decides what each child’s parent sees.",
+    );
     const tabs = page.getByRole("navigation", { name: "Review lists" });
-    await expect(tabs.getByText("Waiting · 1")).toBeVisible();
-    await expect(tabs.getByText("To note · 2")).toBeVisible();
-    await expect(page.getByText("3 unclear recordings")).toBeVisible();
-    await expect(page.getByText("Time ran out here")).toBeVisible();
+    await expect(tabs).toHaveText(/^Waiting · 2\s*Reviewed$/);
 
-    await page
-      .getByRole("button", { name: "Mark as noted: Layla, Surah Al-Ikhlas, Ayah 2" })
-      .click();
-    await expect(page.getByText("3 unclear recordings")).toHaveCount(0);
-    await expect(tabs.getByText("To note · 1")).toBeVisible();
-    expect(sent).toEqual([{ id: "n2", decision: "noted" }]);
-
-    // Reviewed shows it as noted, as a row that opens nothing
-    await tabs.getByText("Reviewed").click();
-    await expect(page.getByText("Surah Al-Ikhlas · Ayah 2")).toBeVisible();
-    await expect(page.getByText("Noted", { exact: true })).toBeVisible();
-    await expect(page.getByRole("link", { name: /Ayah 2/ })).toHaveCount(0);
+    // Two recordings, both "AI not sure" (three wrong tries too); the note with nothing to listen
+    // to is not on this page.
+    const rows = page.getByRole("main").getByRole("link", { name: /Surah/ });
+    await expect(rows).toHaveCount(2);
+    await expect(rows.getByText("AI not sure").filter({ visible: true })).toHaveCount(2);
+    await expect(page.getByText("3 wrong tries")).toHaveCount(0);
+    await expect(page.getByText("Ayah 3")).toHaveCount(0);
   });
 
-  test("keeps the note and says so when marking it fails", async ({ page }) => {
-    await mockTeacher(page, 500);
-    await openToNote(page);
+  test("a sent review says so on its page, and leaves the Waiting list", async ({ page }) => {
+    const sent = await mockTeacher(page);
+    await openReviews(page);
 
-    await page
-      .getByRole("button", { name: "Mark as noted: Layla, Surah Al-Ikhlas, Ayah 3" })
-      .click();
-    await expect(page.getByRole("alert")).toHaveText("We couldn’t save that. Try again.");
-    await expect(page.getByText("Time ran out here")).toBeVisible();
+    await page.getByRole("link", { name: /Ayah 1/ }).click();
+    await page.waitForURL(/\/teacher\/reviews\/recording$/);
+    // The recitation review sends a decision with its own button, and stays on the page.
+    await page.getByRole("button", { name: "Reviewed" }).click();
+    const toast = page.getByRole("status").filter({ hasText: "Review sent" });
+    await expect(toast).toContainText(/Layla.*’s parent will see your note\./);
+    expect(sent).toEqual([{ id: "n1", decision: "correct" }]);
+
+    // Back to the list, on Reviewed: one recording still waits.
+    await page.getByRole("link", { name: "Back to Quran reviews" }).click();
+    await page.waitForURL(/\/teacher\/reviews\?tab=reviewed$/);
+    await expect(page.getByRole("navigation", { name: "Review lists" })).toContainText(
+      "Waiting · 1",
+    );
+    await expect(page.getByText(SUBTITLE)).toBeVisible();
+  });
+
+  test("says so when nothing waits, in Arabic too", async ({ page }) => {
+    await mockTeacher(page, []);
+    await openReviews(page, "ar");
+
+    await expect(page.getByRole("heading", { name: "لا توجد تلاوات للمراجعة" })).toBeVisible();
+    await expect(page.getByRole("alert")).toHaveCount(0);
+    await expect(page.getByRole("navigation", { name: "قوائم المراجعة" })).toHaveText(
+      /^بانتظار المراجعة\s*تمت مراجعتها$/,
+    );
   });
 });

@@ -1,0 +1,24 @@
+// The teacher's note about a past session, as the parent and the teacher read it (FE-08).
+import SessionNote from "../Models/SessionNote.js";
+
+const key = ({ childId, sessionId, date }) => `${childId} ${sessionId} ${date ?? ""}`;
+
+export const showSessionNote = (note) => ({
+  id: note._id,
+  text: note.text,
+  createdAt: note.createdAt,
+  reply: note.reply ? { text: note.reply.text, createdAt: note.reply.createdAt } : null,
+});
+
+/** The same for the teacher, who also sees whether they have read the reply. */
+export const showTeacherNote = (note) => ({
+  ...showSessionNote(note),
+  replyReadAt: note.replyReadAt ?? null,
+});
+
+/** The notes of these sessions, read once: a function that gives one session's note, or null. */
+export async function sessionNotes(filter, show = showSessionNote) {
+  const notes = await SessionNote.find(filter).lean();
+  const byKey = new Map(notes.map((note) => [key(note), show(note)]));
+  return (session) => byKey.get(key(session)) ?? null;
+}

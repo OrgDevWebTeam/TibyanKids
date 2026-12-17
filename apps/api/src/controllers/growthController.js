@@ -1,7 +1,7 @@
 import { storyParticipation } from "../summaries/storyParticipation.js";
 import Child from "../Models/Child.js";
 import Competency from "../Models/Competency.js";
-import EvidenceEvent from "../Models/EvidenceEvent.js";
+import EvidenceEvent, { EVIDENCE_SOURCES } from "../Models/EvidenceEvent.js";
 import GrowthState from "../Models/GrowthState.js";
 import { DOMAINS } from "../constants/index.js";
 import { chooseNextGoal, summarizeDomain } from "../growth/growthRules.js";
@@ -73,6 +73,28 @@ function buildGrowthNarrative(history) {
     ar: "حافظت مستويات النمو على استقرارها خلال الفترة المحددة.",
   };
 }
+/** One sentence on where the child stands in a domain, or null before anything is assessed. */
+function domainSummary({ status, assessedCompetencies, totalCompetencies, level }) {
+  if (status !== "assessed") return null;
+  return {
+    en: `${assessedCompetencies} of ${totalCompetencies} skills assessed so far, at level ${level} of 5.`,
+    ar: `قُيّمت ${assessedCompetencies} من ${totalCompetencies} مهارات حتى الآن، والمستوى ${level} من 5.`,
+  };
+}
+
+/** How many pieces of evidence came from each source, by domain. */
+async function evidenceBySource(childId) {
+  const rows = await EvidenceEvent.aggregate([
+    { $match: { childId } },
+    { $group: { _id: { domain: "$domain", source: "$sourceType" }, count: { $sum: 1 } } },
+  ]);
+  const counts = new Map(rows.map(({ _id, count }) => [`${_id.domain} ${_id.source}`, count]));
+  return (domain) =>
+    Object.fromEntries(
+      EVIDENCE_SOURCES.map((source) => [source, counts.get(`${domain} ${source}`) ?? 0]),
+    );
+}
+
 export async function getGrowth(req, res) {
   const parsed = growthQuerySchema.safeParse(req.query);
 
@@ -94,7 +116,7 @@ export async function getGrowth(req, res) {
     throw new AppError(404, "Child not found");
   }
 
-  const [competencies, states, recent] = await Promise.all([
+  const [competencies, states, recent, sourcesOf] = await Promise.all([
     Competency.find({ active: true }).sort({ domain: 1, code: 1 }).lean(),
     GrowthState.find({ childId: child._id }).lean(),
     EvidenceEvent.find({ childId: child._id })
@@ -102,6 +124,7 @@ export async function getGrowth(req, res) {
       .limit(5)
       .select("competencyId domain sourceType result occurredAt")
       .lean(),
+    evidenceBySource(child._id),
   ]);
 
   const stateById = new Map(states.map((s) => [String(s.competencyId), s]));
@@ -113,9 +136,12 @@ export async function getGrowth(req, res) {
     const goalId = inDomain.length > 0 ? chooseNextGoal(inDomain, stateById) : null;
     const goal = goalId ? inDomain.find((c) => String(c._id) === String(goalId)) : null;
 
+    const state = summarizeDomain(inDomain, domainStates);
     return {
       domain,
-      ...summarizeDomain(inDomain, domainStates),
+      ...state,
+      summary: domainSummary(state),
+      evidenceBySource: sourcesOf(domain),
       nextGoal: goal ? { id: goal._id, code: goal.code, name: goal.name } : null,
       competencies: inDomain.map((c) => {
         const state = stateById.get(String(c._id));

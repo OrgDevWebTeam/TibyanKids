@@ -15,6 +15,7 @@ import AuditEvent from "../../src/Models/AuditEvent.js";
 import Booking from "../../src/Models/Booking.js";
 import TeacherAssignment from "../../src/Models/TeacherAssignment.js";
 import TeacherAvailability from "../../src/Models/TeacherAvailability.js";
+import LearnerProfile from "../../src/Models/LearnerProfile.js";
 import { addDays, dayOf, startOfDay } from "../../src/summaries/days.js";
 import { weekdayOf } from "../../src/planner/planDay.js";
 
@@ -48,6 +49,7 @@ describe("the teacher's past lessons", () => {
     }
     // The model refuses deletes (the log is append-only), so the test clears the collection itself
     await AuditEvent.collection.deleteMany({});
+    await LearnerProfile.collection.deleteMany({});
 
     teacher = await makeStaff("teacher");
     otherTeacher = await makeStaff("teacher");
@@ -246,5 +248,40 @@ describe("the teacher's past lessons", () => {
     await joined("teacher", new Date(lastStart + 31 * MINUTE));
     const [last] = (await past()).json.lessons;
     assert.deepEqual(last.joined, { teacher: false, child: false });
+  });
+
+  describe("the child's biggest gap (Session details · Teacher sets title)", () => {
+    const bookings = () => api("/teacher/bookings", { token: teacher.token });
+    const mistake = (surah, ayah, count, lastAt) => ({
+      surah,
+      ayah,
+      wordIndex: 0,
+      code: "wrong",
+      count,
+      lastAt: new Date(lastAt),
+    });
+
+    it("is null before the child repeats a mistake", async () => {
+      assert.equal((await bookings()).json.bookings[0].biggestGap, null);
+    });
+
+    it("names the mistake the child repeated most, the newest of a tie", async () => {
+      await LearnerProfile.collection.insertOne({
+        familyId: new mongoose.Types.ObjectId(),
+        childId: oid(child.id),
+        repeatedErrors: [
+          mistake(112, 2, 3, "2026-11-01"),
+          mistake(112, 3, 4, "2026-11-02"),
+          mistake(112, 1, 4, "2026-11-05"),
+        ],
+      });
+      const [{ biggestGap }] = (await bookings()).json.bookings;
+      assert.deepEqual(biggestGap, {
+        surah: 112,
+        name: { en: "Al-Ikhlas", ar: "الإخلاص" },
+        ayah: 1,
+        count: 4,
+      });
+    });
   });
 });

@@ -1,0 +1,94 @@
+import mongoose from "mongoose";
+import { planSchema } from "./BillingAccount.js";
+
+const id = mongoose.Schema.Types.ObjectId;
+
+// One charge of a family. It is saved before PayPal is asked, so a charge whose answer was lost can
+// still be found and settled. Kept for the accounts when the family is deleted, without who paid.
+const paymentSchema = new mongoose.Schema(
+  {
+    // Removed when the family is deleted
+    familyId: { type: id, ref: "Family", default: null },
+
+    // What was paid: start | upgrade | switch | due | resume | renewal (src/billing/quote.js)
+    kind: {
+      type: String,
+      enum: ["start", "upgrade", "switch", "due", "resume", "renewal"],
+      required: true,
+      immutable: true,
+    },
+
+    // The same key is the same payment: the app's id for one press of the button, or the renewal
+    requestKey: { type: String, required: true, immutable: true, maxlength: 100 },
+
+    amountCents: { type: Number, min: 1, required: true, immutable: true },
+    currency: { type: String, required: true, immutable: true },
+    plan: { type: planSchema, required: true, immutable: true },
+
+    // pending: PayPal has not said yet whether the money was taken
+    status: { type: String, enum: ["pending", "paid", "failed", "refunded"], default: "pending" },
+    // Why it failed, for the team (PayPal's own code)
+    failure: { type: String, maxlength: 100, default: null },
+    refundedCents: { type: Number, min: 0, default: 0 },
+
+    // What the subscription becomes once this is paid, and whether that was done
+    change: {
+      type: new mongoose.Schema(
+        {
+          status: { type: String, required: true },
+          plan: { type: planSchema, required: true },
+          periodStart: { type: Date, required: true },
+          periodEnd: { type: Date, required: true },
+          anchorDay: { type: Number, required: true },
+        },
+        { _id: false },
+      ),
+      required: true,
+      immutable: true,
+    },
+    appliedAt: { type: Date, default: null },
+
+    // Copies, so an old receipt never changes
+    receiptNumber: { type: String },
+    paidAt: { type: Date, default: null },
+    paidWith: { type: String, default: null },
+    billedTo: { type: Object, default: null },
+
+    methodId: { type: id, default: null },
+    orderId: { type: String, select: false },
+    captureId: { type: String, select: false },
+  },
+  { timestamps: true },
+);
+
+paymentSchema.index(
+  { familyId: 1, requestKey: 1 },
+  { unique: true, partialFilterExpression: { familyId: { $type: "objectId" } } },
+);
+paymentSchema.index(
+  { receiptNumber: 1 },
+  { unique: true, partialFilterExpression: { receiptNumber: { $exists: true } } },
+);
+paymentSchema.index({ familyId: 1, createdAt: -1 });
+paymentSchema.index({ status: 1, createdAt: 1 });
+paymentSchema.index({ captureId: 1 }, { sparse: true });
+
+const Payment = mongoose.model("Payment", paymentSchema);
+export default Payment;
+
+// The last receipt number of each year. Numbers are never reused, also after a deletion.
+const ReceiptCounter = mongoose.model(
+  "ReceiptCounter",
+  new mongoose.Schema({ _id: Number, last: { type: Number, default: 0 } }),
+);
+
+/** The next receipt number: "TK-2026-000001". */
+export async function nextReceiptNumber(date) {
+  const year = date.getUTCFullYear();
+  const { last } = await ReceiptCounter.findOneAndUpdate(
+    { _id: year },
+    { $inc: { last: 1 } },
+    { upsert: true, returnDocument: "after" },
+  );
+  return `TK-${year}-${String(last).padStart(6, "0")}`;
+}

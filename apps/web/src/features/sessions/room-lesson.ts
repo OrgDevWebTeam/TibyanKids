@@ -8,7 +8,7 @@ import { type Booking, type Room, openRoom } from "./sessions-api";
  */
 export type RoomLesson = Pick<
   Booking,
-  "id" | "teacherId" | "childId" | "hasMeetingLink" | "nextLesson"
+  "id" | "teacherId" | "teacherName" | "childId" | "hasMeetingLink" | "nextLesson"
 > & {
   /** A group session: `id` is the session's, and its room has its own route. */
   group?: true;
@@ -18,6 +18,7 @@ export type RoomLesson = Pick<
 export const groupAsLesson = (session: GroupSession, childId: string): RoomLesson => ({
   id: session.id,
   teacherId: session.teacherId,
+  ...(session.teacherName ? { teacherName: session.teacherName } : {}),
   childId,
   hasMeetingLink: session.hasMeetingLink,
   nextLesson: {

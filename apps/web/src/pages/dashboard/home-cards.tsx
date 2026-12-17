@@ -32,7 +32,7 @@ import { getQuranProgress, type QuranProgress } from "@/features/quran/quran-pro
 import { listTeachers, type Teacher } from "@/features/sessions/sessions-api";
 import { formatAgo, formatDate, formatNumber, plural } from "@/i18n/format";
 import { useI18n } from "@/i18n/locale-data";
-import { getChildTeacherProfile, type ProfileSubject } from "@/lib/api/teacher-profile";
+import { getChildTeacherProfile, type Subject } from "@/lib/api/teacher-profile";
 import { getSession } from "@/lib/session/session-store";
 import { HOME_CARD, HOME_LINK, HomeCardHeader } from "./home-card";
 
@@ -106,7 +106,7 @@ type Latest = {
   teacher: Teacher;
   message: TeacherMessage;
   /** What the teacher teaches, from their profile ("Quran teacher"); empty when it cannot load. */
-  subjects: ProfileSubject["subject"][];
+  subjects: Subject[];
   /** The parent's one reply to the message, or null before they reply. */
   reply: TeacherMessage | null;
 };
@@ -141,7 +141,7 @@ function useLatestMessage(childId: string) {
       const newest = latestFromTeacher(found.flat());
       if (!newest) return;
       const profile = await getChildTeacherProfile(session.token, childId, newest.teacher.id);
-      const subjects = profile.ok ? profile.data.subjects.map((item) => item.subject) : [];
+      const subjects = profile.ok ? profile.data.subjects : [];
       if (!live) return;
       setLatest({ ...newest, subjects });
       if (newest.message.readAt === null) {
@@ -175,28 +175,14 @@ export function ReplyComposer({
   onSent: (reply: TeacherMessage) => void;
 }) {
   const { dict } = useI18n();
-  const t = dict.dashboard.teacherCard;
   const [open, setOpen] = useState(false);
-  const [text, setText] = useState("");
-  const [sending, setSending] = useState(false);
-  const [failed, setFailed] = useState(false);
-  const box = useRef<HTMLTextAreaElement | null>(null);
-  const id = `reply-${teacherId}`;
 
-  useEffect(() => {
-    if (open) box.current?.focus();
-  }, [open]);
-
-  async function send() {
+  async function send(text: string) {
     const session = getSession();
-    const reply = text.trim();
-    if (session.status !== "signed-in" || !reply) return box.current?.focus();
-    setSending(true);
-    setFailed(false);
-    const result = await sendReply(session.token, childId, teacherId, reply);
-    setSending(false);
+    if (session.status !== "signed-in") return false;
+    const result = await sendReply(session.token, childId, teacherId, text);
     if (result.ok) onSent(result.data);
-    else setFailed(true);
+    return result.ok;
   }
 
   if (!open) {
@@ -207,9 +193,58 @@ export function ReplyComposer({
         onClick={() => setOpen(true)}
         className={`${HOME_LINK} self-start`}
       >
-        {t.reply}
+        {dict.dashboard.teacherCard.reply}
       </button>
     );
+  }
+  return (
+    <ReplyForm
+      id={`reply-${teacherId}`}
+      name={name}
+      maxLength={REPLY_LIMIT}
+      focusFirst
+      send={send}
+    />
+  );
+}
+
+/**
+ * The reply box of PD/Session card: "Your reply to" the teacher, Optional, the text, that it is
+ * once, and Send reply. `send` says whether the reply went; its owner then shows it.
+ */
+export function ReplyForm({
+  id,
+  name,
+  maxLength,
+  focusFirst = false,
+  send,
+}: {
+  id: string;
+  name: string;
+  maxLength: number;
+  /** When the parent opened the box themselves. */
+  focusFirst?: boolean;
+  send: (text: string) => Promise<boolean>;
+}) {
+  const { dict } = useI18n();
+  const t = dict.dashboard.teacherCard;
+  const [text, setText] = useState("");
+  const [sending, setSending] = useState(false);
+  const [failed, setFailed] = useState(false);
+  const box = useRef<HTMLTextAreaElement | null>(null);
+
+  useEffect(() => {
+    if (focusFirst) box.current?.focus();
+  }, [focusFirst]);
+
+  async function submit() {
+    const reply = text.trim();
+    if (!reply) return box.current?.focus();
+    setSending(true);
+    setFailed(false);
+    const sent = await send(reply);
+    setSending(false);
+    setFailed(!sent);
   }
 
   return (
@@ -217,7 +252,7 @@ export function ReplyComposer({
       className="flex flex-col gap-2"
       onSubmit={(event) => {
         event.preventDefault();
-        void send();
+        void submit();
       }}
     >
       <div className="flex items-center justify-between gap-2">
@@ -231,7 +266,7 @@ export function ReplyComposer({
         id={id}
         value={text}
         dir="auto"
-        maxLength={REPLY_LIMIT}
+        maxLength={maxLength}
         placeholder={t.placeholder}
         aria-describedby={`${id}-once`}
         onChange={(event) => setText(event.target.value)}
@@ -256,15 +291,24 @@ export function ReplyComposer({
 const REPLY_LIMIT = 1000;
 
 /** "Your reply" with when it was sent, the reply, and that each note takes one reply. */
-export function SentReply({ reply }: { reply: TeacherMessage }) {
+export function SentReply({
+  reply,
+  timeZone,
+}: {
+  reply: Pick<TeacherMessage, "text" | "createdAt">;
+  /** The family's, where the page has it; else the device's. */
+  timeZone?: string;
+}) {
   const { dict, locale } = useI18n();
   const t = dict.dashboard.teacherCard;
   // "Mon 14 Dec, 8:30 AM" / "الاثنين 14 ديسمبر، 8:30 ص", as the design writes it.
   const date = new Date(reply.createdAt);
   const day = (["weekday", "day", "month"] as const)
-    .map((part) => formatDate(locale, date, { [part]: part === "day" ? "numeric" : "short" }))
+    .map((part) =>
+      formatDate(locale, date, { timeZone, [part]: part === "day" ? "numeric" : "short" }),
+    )
     .join(" ");
-  const time = formatDate(locale, date, { hour: "numeric", minute: "2-digit" });
+  const time = formatDate(locale, date, { timeZone, hour: "numeric", minute: "2-digit" });
   const when = `${day}${locale === "ar" ? "، " : ", "}${time}`;
   return (
     <div className="flex flex-col gap-1 rounded-2xl bg-secondary p-4">

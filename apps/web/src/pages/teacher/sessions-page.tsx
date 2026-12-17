@@ -13,6 +13,7 @@ import {
 } from "@/pages/teacher/sessions-states";
 import { type Occurrence, upcomingDays } from "@/features/sessions/teacher-week";
 import { plural } from "@/i18n/format";
+import { JoinBlock, lessonState } from "./session-parts";
 import { useI18n } from "@/i18n/locale-data";
 import { type ApiResult } from "@/lib/api/client";
 import { getSession } from "@/lib/session/session-store";
@@ -96,13 +97,16 @@ export function Component() {
               );
             })}
           </div>
-          {/* Side panel · Sessions is on desktop only (the tablet and phone frames have none). */}
+          {/* Next session: first on the phone and tablet, beside the list on desktop. */}
           <NextSession lesson={next} today={daysBetween(zoned.today, next.day) === 0} zone={zone} />
         </div>
       )}
     </>
   );
 }
+
+const KIND_CHIP =
+  "self-start rounded-full bg-surface-muted px-2.5 py-0.5 text-xs leading-5 font-bold whitespace-nowrap text-ink-muted sm:self-center";
 
 /** A lesson in the list: the child, the day and hours, and its kind. It opens the session. */
 function SessionRow({ lesson: { booking, day } }: { lesson: Occurrence<TeacherBooking> }) {
@@ -127,19 +131,19 @@ function SessionRow({ lesson: { booking, day } }: { lesson: Occurrence<TeacherBo
             time: lessonHours(locale, booking.start, booking.end),
           })}
         </span>
+        {/* Under the hours on the phone, at the end of the row from the tablet up. */}
+        <span className={`${KIND_CHIP} mt-1 sm:hidden`}>{t.oneToOne}</span>
       </div>
-      <span className="rounded-full bg-surface-muted px-2.5 py-1 text-sm leading-5 font-bold whitespace-nowrap text-ink-muted">
-        {t.oneToOne}
-      </span>
+      <span className={`${KIND_CHIP} hidden sm:inline`}>{t.oneToOne}</span>
       <ChevronForwardIcon className="size-5 shrink-0 text-ink-muted" />
     </Link>
   );
 }
 
 const NEXT_PANEL =
-  "hidden xl:flex flex-col gap-5 rounded-card border border-line bg-surface p-4 lg:p-6 shadow-[0_1px_3px_color-mix(in_srgb,var(--tibyan-shadow)_10%,transparent)]";
+  "order-first xl:order-none flex flex-col gap-5 rounded-card border border-line bg-surface p-4 lg:p-6 shadow-[0_1px_3px_color-mix(in_srgb,var(--tibyan-shadow)_10%,transparent)]";
 
-/** The next session, beside the list: the child, its date and hours, and View session. */
+/** The next session: the child, its date and hours, and Join (pressable once it starts). */
 function NextSession({
   lesson: { booking, day },
   today,
@@ -160,7 +164,7 @@ function NextSession({
         {t.next}
       </h2>
       <div className="flex items-center gap-3">
-        <Avatar name={name} size="sidebar" />
+        <Avatar name={name} size="row" />
         <div className="flex min-w-0 flex-col">
           <span className="truncate leading-6 font-bold text-ink">
             <bdi>{name}</bdi>
@@ -182,13 +186,13 @@ function NextSession({
           </dd>
         </div>
       </dl>
-      <Link
-        to={`/${locale}/teacher/sessions/details`}
-        state={{ bookingId: booking.id }}
-        className={buttonClasses("primary", "md", true)}
-      >
-        {t.view}
-      </Link>
+      {booking.nextLesson && (
+        <JoinBlock
+          bookingId={booking.id}
+          start={booking.start}
+          state={lessonState(booking.nextLesson.startsAt, booking.nextLesson.endsAt)}
+        />
+      )}
     </section>
   );
 }

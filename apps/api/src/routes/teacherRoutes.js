@@ -5,6 +5,8 @@ import validate from "../middlewares/validate.js";
 import { apiLimiter, messageLimiter, uploadLimiter } from "../middlewares/rateLimiter.js";
 import audioUpload from "../middlewares/audioUpload.js";
 import photoUpload from "../middlewares/photoUpload.js";
+import { reportQuranAyah } from "../controllers/quranReportController.js";
+import { quranReportSchema } from "../validations/quranReportValidation.js";
 import {
   availabilitySchema,
   noteDecisionSchema,
@@ -14,6 +16,7 @@ import {
   meetingLinkSchema,
   lessonTopicSchema,
   groupSessionSchema,
+  sessionNoteSchema,
 } from "../validations/teacherValidation.js";
 import {
   listMyNotes,
@@ -52,9 +55,15 @@ import { messageSchema, readMessagesSchema } from "../validations/messageValidat
 import { deleteMyPhoto, getMyPhoto, saveMyPhoto } from "../controllers/teacherPhotoController.js";
 import { cancelMyBooking, cancelMyLesson } from "../controllers/lessonCancelController.js";
 import { saveLessonTopic } from "../controllers/lessonTopicController.js";
+import {
+  readNoteReply,
+  saveGroupNote,
+  saveLessonNote,
+} from "../controllers/sessionNoteController.js";
 import { teacherRoom } from "../controllers/lessonRoomController.js";
 
 import { getLevelUp, confirmLevelUp } from "../controllers/levelUpController.js";
+import { getTeacherDashboard } from "../controllers/teacherDashboardController.js";
 
 const router = Router();
 router.use(apiLimiter);
@@ -62,6 +71,9 @@ router.use(apiLimiter);
 // Teachers only. A refused request is audited by authorize. Children are reached only through an
 // active assignment (src/teaching/assignedChild.js, security gate 2).
 router.use(authenticate, authorize("teacher"));
+
+// The teacher's home: today's and this week's lessons, what waits for them and the tile numbers
+router.get("/dashboard", getTeacherDashboard);
 
 // The teacher's weekly hours (BE-08)
 router.get("/availability", getAvailability);
@@ -89,6 +101,10 @@ router.put(
   validate(lessonTopicSchema),
   saveLessonTopic,
 );
+// What the teacher tells the parent about a lesson that is over
+router.put("/bookings/:bookingId/lessons/:date/note", validate(sessionNoteSchema), saveLessonNote);
+// The teacher opened the parent's reply to a note, so it is no longer new on any device
+router.patch("/session-notes/:noteId/read", readNoteReply);
 // The teacher cancels a weekly lesson for good, or only the lesson of one date; the parent is told
 router.patch("/bookings/:bookingId/cancel", cancelMyBooking);
 router.patch("/bookings/:bookingId/lessons/:date/cancel", cancelMyLesson);
@@ -114,6 +130,11 @@ router.put(
   saveGroupMeetingLink,
 );
 router.patch("/group-sessions/:sessionId/cancel", cancelGroupSession);
+router.put(
+  "/group-sessions/:sessionId/children/:childId/note",
+  validate(sessionNoteSchema),
+  saveGroupNote,
+);
 router.post("/group-sessions/:sessionId/room", teacherGroupRoom);
 // The teacher's past lessons, worked out from their weekly bookings (FE-08)
 router.get("/lessons/past", listPastLessons);
@@ -133,5 +154,7 @@ router.get("/notes/:noteId", getMyNote);
 router.post("/notes/:noteId/decision", validate(noteDecisionSchema), decideNote);
 // A short-lived link to the note's recording, when TEACHER_RECORDING_ACCESS is on (FR-QUR-006)
 router.post("/notes/:noteId/recording-link", noteRecordingLink);
+// The Quran content of an ayah is wrong (Flag content on the recitation review)
+router.post("/quran-reports", validate(quranReportSchema), reportQuranAyah);
 
 export default router;

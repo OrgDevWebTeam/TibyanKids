@@ -31,6 +31,10 @@ When a host is chosen:
 6. Email goes through Resend (CRS 9.1, OPS-009, BE-20). Add `RESEND_API_KEY` as an environment
    secret, one key for each environment, and set `MAIL_FROM` to an address on the verified domain.
    Without email, no parent can verify their address, so no parent can create a child (FR-AUTH-001).
+7. Payments go through PayPal (`docs/contracts/subscription.md`) and are off until `PAYPAL_MODE` is set:
+   `sandbox` on staging, `live` on production. Both need `PAYPAL_CLIENT_ID`, `PAYPAL_CLIENT_SECRET`
+   and `PAYPAL_WEBHOOK_ID`, from a webhook on `<API>/api/v1/webhooks/paypal`. The business account must
+   have "Save payment methods".
 
 ## Environments
 
