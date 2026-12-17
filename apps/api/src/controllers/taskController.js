@@ -3,7 +3,13 @@ import Child from "../Models/Child.js";
 import TaskAssignment from "../Models/TaskAssignment.js";
 import { invalidInput } from "../middlewares/validate.js";
 import { rewardJustNow } from "../rewards/rewardService.js";
-import { listTasks, observeTask, reflectOnTask, addTaskNote } from "../tasks/taskService.js";
+import {
+  addTaskNote,
+  listTasks,
+  observeTask,
+  reflectOnTask,
+  taskAfterPlanet,
+} from "../tasks/taskService.js";
 import AppError from "../utils/AppError.js";
 import { auditIfOtherFamily } from "../utils/auditCrossFamily.js";
 import { doneTask, mealsFor } from "../tasks/taskMeals.js";
@@ -58,6 +64,12 @@ async function childOfAssignment(req) {
 export async function markTaskDone(req, res) {
   const child = await activeChild(req);
   res.json(await doneTask(child, req.params.assignmentId));
+}
+
+// The task of the planet whose lesson the child just finished, or null
+export async function getPlanetTask(req, res) {
+  const child = await activeChild(req);
+  res.json({ status: "success", task: await taskAfterPlanet(child, req.body.domain) });
 }
 
 async function sendTasks(res, child, week) {

@@ -193,3 +193,44 @@ test("a notice says what happened after the child's name, and opens its page", a
   await expect(page).toHaveURL(new RegExp(`/en/dashboard/sessions\\?child=${LAYLA}$`));
   await expect(menu).toBeHidden();
 });
+
+/** Answers "Mark all as read" and keeps what was sent. */
+async function mockReadAll(page: Page) {
+  const sent: unknown[] = [];
+  await page.route("**/api/v1/notifications/read", (route) => {
+    expect(route.request().method()).toBe("PATCH");
+    sent.push(route.request().postDataJSON());
+    return route.fulfill({ json: { status: "success", read: 2, unread: 0 } });
+  });
+  await page.route("**/api/v1/notifications", (route) => {
+    if (sent.length === 0) return route.fulfill({ json: INBOX });
+    const notifications = INBOX.notifications.map((item) => ({ ...item, read: true }));
+    return route.fulfill({ json: { ...INBOX, unread: 0, notifications } });
+  });
+  return sent;
+}
+
+test("the dropdown marks all as read in one call", async ({ page }) => {
+  const { bell, menu } = await openBell(page, "en");
+  const sent = await mockReadAll(page);
+
+  await menu.getByRole("button", { name: "Mark all as read" }).click();
+  await expect(menu.getByRole("button", { name: /, unread$/ })).toHaveCount(0);
+  await expect(menu.getByRole("button", { name: "Mark all as read" })).toHaveCount(0);
+  await expect(menu.getByRole("listitem")).toHaveCount(4);
+  await expect(bell).toBeVisible();
+  expect(sent).toEqual([{ lastNotificationId: "n1" }]);
+});
+
+test("the Notifications page marks all as read in one call", async ({ page }) => {
+  const { menu } = await openBell(page, "en");
+  const sent = await mockReadAll(page);
+  await menu.getByRole("link", { name: "See more" }).click();
+
+  const main = page.getByRole("main");
+  await expect(main.getByText("What your child did on 11 Dec.")).toBeVisible();
+  await main.getByRole("button", { name: "Mark all as read" }).click();
+  await expect(main.getByRole("button", { name: /, unread$/ })).toHaveCount(0);
+  await expect(main.getByRole("button", { name: "Mark all as read" })).toHaveCount(0);
+  expect(sent).toEqual([{ lastNotificationId: "n1" }]);
+});

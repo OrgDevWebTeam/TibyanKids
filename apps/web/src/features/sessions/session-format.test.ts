@@ -1,5 +1,23 @@
 import { describe, expect, it } from "vitest";
-import { dayAndMonth, happenedAt, isolate, lessonHours, longDay, zoneName } from "./session-format";
+import {
+  dayAndMonth,
+  formatTimeRange,
+  happenedAt,
+  isolate,
+  lessonHours,
+  longDay,
+  zoneName,
+} from "./session-format";
+
+describe("formatTimeRange", () => {
+  it("writes the hours only, for a lesson that ends at midnight or after it", () => {
+    const range = (start: string, end: string) =>
+      formatTimeRange("en", start, end).replace(/\s/g, " ");
+    expect(range("17:00", "17:30")).toBe("5:00–5:30 PM");
+    expect(range("23:30", "24:00")).toBe("11:30 PM–12:00 AM");
+    expect(range("23:45", "24:15")).toBe("11:45 PM–12:15 AM");
+  });
+});
 
 describe("lessonHours", () => {
   it("writes the hours with spaces around the dash", () => {

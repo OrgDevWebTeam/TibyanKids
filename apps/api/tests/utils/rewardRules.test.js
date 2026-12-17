@@ -39,10 +39,12 @@ describe("the reward rules (FR-GAM-001, FR-GAM-002)", () => {
   it("rewards learning and effort only", () => {
     assert.deepEqual(REWARD_SOURCES, [
       "quran_session",
+      "quran_ayah",
       "activity",
       "family_task",
       "placement",
       "faith_question",
+      "character_question",
       "arabic_item",
       "practice",
     ]);

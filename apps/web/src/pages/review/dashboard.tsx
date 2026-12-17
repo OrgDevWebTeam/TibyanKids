@@ -1,0 +1,217 @@
+import { useDayRefresh } from "./controls";
+import { PublishAction } from "./publish";
+import { useCallback, useEffect, useState } from "react";
+import { Link, useLocation } from "react-router";
+import { Skeleton, AlertBanner } from "@tibyan/ui";
+import {
+  InboxIcon,
+  ArrowBackIcon,
+  ClockIcon,
+  CircleCheckIcon,
+  TriangleAlertIcon,
+  RotateCcwIcon,
+} from "@/features/dashboard/dashboard-icons";
+import { FOCUS_RING } from "@/features/dashboard/parent-frame";
+import { useI18n } from "@/i18n/locale-data";
+import { apiRequest, type ApiResult } from "@/lib/api/client";
+import { useReview } from "./review-layout";
+
+const sections = [
+  ["review", ClockIcon, "bg-primary/10 text-primary"],
+  ["publish", CircleCheckIcon, "bg-emerald-500/15 text-emerald-700 dark:text-emerald-300"],
+  ["reported", TriangleAlertIcon, "bg-orange-500/15 text-orange-700 dark:text-orange-300"],
+] as const;
+type Data = { refreshAfterMs: number; date: string; timeZone: string } & Record<
+  (typeof sections)[number][0],
+  { total: number; items: Array<{ id: string; title: string | null; at: string }> }
+>;
+
+export function Component() {
+  const { locale, dict } = useI18n();
+  const t = dict.reviewAdmin;
+  const { token, name, setCounts } = useReview();
+  const { hash } = useLocation();
+  const [published, setPublished] = useState("");
+  const [revision, setRevision] = useState(0);
+  const [result, setResult] = useState<ApiResult<Data>>();
+  const refresh = useCallback(() => {
+    setResult(undefined);
+    setRevision((v) => v + 1);
+  }, []);
+  useEffect(() => {
+    let current = true;
+    void apiRequest<Data>("/api/v1/content/review-dashboard", { token }).then((r) => {
+      if (current) {
+        setResult(r);
+        setCounts(r.ok ? { review: r.data.review.total, reported: r.data.reported.total } : {});
+      }
+    });
+    return () => {
+      current = false;
+    };
+  }, [token, revision, setCounts]);
+  useEffect(() => {
+    if (result?.ok && sections.some(([key]) => hash === "#" + key))
+      document.getElementById(hash.slice(1))?.scrollIntoView({ block: "nearest" });
+  }, [hash, result]);
+  const data = result?.ok ? result.data : null;
+  useDayRefresh(data?.refreshAfterMs, refresh);
+  return (
+    <>
+      {published && (
+        <p role="status">
+          {t.published} {published}
+        </p>
+      )}
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <div>
+          <h1 className="text-3xl font-bold">
+            {name ? (
+              <>
+                {t.welcome} <bdi>{name}</bdi>
+              </>
+            ) : (
+              t.dashboard
+            )}
+          </h1>
+          {data && (
+            <p className="mt-1 flex flex-wrap items-center gap-2 text-sm text-ink-muted">
+              {t.role} <span aria-hidden className="size-1 rounded-full bg-ink-muted" />
+              {new Intl.DateTimeFormat(locale, { dateStyle: "full", timeZone: "UTC" }).format(
+                new Date(data.date),
+              )}
+              <span aria-hidden className="size-1 rounded-full bg-ink-muted" />
+              {t.intro}
+            </p>
+          )}
+        </div>
+        <button
+          type="button"
+          disabled={!result}
+          className={
+            "flex min-h-11 items-center gap-2 rounded-control border border-line bg-surface px-4 font-bold text-primary hover:bg-secondary " +
+            FOCUS_RING
+          }
+          onClick={refresh}
+        >
+          <RotateCcwIcon className="size-4" />
+          {result && !result.ok ? t.retry : t.refresh}
+        </button>
+      </div>
+      {result && !result.ok && (
+        <AlertBanner tone="danger">
+          {result.error.kind === "forbidden" ? t.denied : t.fail}
+        </AlertBanner>
+      )}
+      <section aria-label={t.today} aria-busy={!result} className="grid gap-4 md:grid-cols-3">
+        {sections.map(([key, Icon, color]) => (
+          <Link
+            key={key}
+            to={key === "publish" ? "publish" : "#" + key}
+            className={
+              "rounded-[20px] border border-line bg-surface p-5 hover:border-primary " + FOCUS_RING
+            }
+          >
+            <div className="flex items-center justify-between">
+              <span className={"grid size-10 place-items-center rounded-xl " + color}>
+                <Icon className="size-5" />
+              </span>
+              <ArrowBackIcon className="size-5 ltr:rotate-180" />
+            </div>
+            {!result ? (
+              <Skeleton className="my-3 h-8 w-2/3" />
+            ) : (
+              <strong className="mt-2 block text-3xl tabular-nums">
+                {data?.[key].total.toLocaleString(locale) ?? "—"}
+              </strong>
+            )}
+            <div className="text-sm text-ink-muted">{t[`${key}Count`]}</div>
+          </Link>
+        ))}
+      </section>
+      <div className="grid gap-5 lg:grid-cols-2">
+        {sections.map(([key, Icon, color]) => (
+          <section
+            key={key}
+            id={key}
+            className={
+              "scroll-mt-24 rounded-[20px] border border-line bg-surface p-6 target:ring-2 target:ring-primary " +
+              (key === "publish" ? "order-last lg:col-span-2" : "")
+            }
+          >
+            <h2 className="mb-3 flex items-center gap-2 font-bold">
+              {t[`${key}Count`]}
+              <span className="text-sm font-normal text-ink-muted">
+                {data?.[key].total.toLocaleString(locale)}
+              </span>
+            </h2>
+            {!result ? (
+              <div aria-busy="true" className="grid gap-3">
+                {[1, 2, 3, 4, 5, 6].map((n) => (
+                  <Skeleton key={n} className={n % 2 ? "h-3 w-1/2" : "h-3 w-2/3"} />
+                ))}
+              </div>
+            ) : !data ? (
+              <button className={"text-primary underline " + FOCUS_RING} onClick={refresh}>
+                {t.retry}
+              </button>
+            ) : data[key].items.length ? (
+              <ul className="divide-y divide-line">
+                {data[key].items.map((item) => (
+                  <li key={item.id} className="flex items-center gap-3 py-3">
+                    <span
+                      aria-hidden
+                      className="grid size-9 shrink-0 place-items-center rounded-full bg-secondary text-xs font-bold text-on-secondary"
+                    >
+                      {<Icon className="size-4" />}
+                    </span>
+                    <div className="min-w-0 flex-1 text-sm">
+                      <bdi className="block font-bold [overflow-wrap:anywhere]">
+                        {item.title ?? t.unavailable}
+                      </bdi>
+                      <time dateTime={item.at} className="text-xs text-ink-muted">
+                        {new Intl.DateTimeFormat(locale, {
+                          timeZone: data.timeZone,
+                          timeStyle: "short",
+                        }).format(new Date(item.at))}
+                      </time>
+                    </div>
+                    {key === "publish" && (
+                      <PublishAction
+                        item={{
+                          id: item.id,
+                          title: item.title ?? t.unavailable,
+                          publishDate: data.date,
+                        }}
+                        done={() => {
+                          setPublished(item.title ?? t.unavailable);
+                          refresh();
+                        }}
+                      />
+                    )}
+                    {key === "review" && (
+                      <span
+                        className={"flex items-center gap-1 rounded-lg px-2 py-1 text-xs " + color}
+                      >
+                        <Icon className="size-4" />
+                        {t.inReview}
+                      </span>
+                    )}
+                  </li>
+                ))}
+              </ul>
+            ) : (
+              <div className="flex min-h-44 flex-col items-center justify-center gap-3 text-center">
+                <span className="grid size-16 place-items-center rounded-full bg-secondary text-on-secondary">
+                  <InboxIcon className="size-8" />
+                </span>
+                <strong>{t[`${key}Empty`]}</strong>
+                <p className="text-sm text-ink-muted">{t[`${key}Hint`]}</p>
+              </div>
+            )}
+          </section>
+        ))}
+      </div>
+    </>
+  );
+}

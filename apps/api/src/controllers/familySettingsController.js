@@ -10,7 +10,7 @@ const SWITCHES = ["dailyReminder", "weeklyReport", "teacherNotes", "productNews"
 async function showAccount({ userId, familyId }) {
   // Not lean: an account from before these settings gets their defaults
   const [user, family] = await Promise.all([
-    User.findById(userId).select("+googleId"),
+    User.findById(userId).select("+googleId +passwordUnset"),
     Family.findById(familyId),
   ]);
   const { notifications } = user.preferences;
@@ -21,6 +21,8 @@ async function showAccount({ userId, familyId }) {
     emailVerified: Boolean(user.emailVerifiedAt),
     // Only when it is so: the account can also be confirmed with Google
     ...(user.googleId && { googleLinked: true }),
+    // Only when it is so: the parent has no password to type, Google is their only way to confirm
+    ...(user.googleId && user.passwordUnset && { passwordUnset: true }),
     country: user.country ?? null,
     locale: family.locale,
     timeZone: family.timeZone ?? null,
@@ -35,6 +37,14 @@ const mine = (req) => ({ userId: req.user._id, familyId: req.family._id });
 /** GET /families/me */
 export async function getMyAccount(req, res) {
   res.status(200).json({ status: "success", account: await showAccount(mine(req)) });
+}
+
+/**
+ * POST /families/me/confirm: "it's me" with Google, for the way out of the child's screens
+ * (confirmGoogle.js has checked the token). It changes nothing and gives no new login.
+ */
+export function confirmMe(_req, res) {
+  res.status(200).json({ status: "success" });
 }
 
 /** PATCH /families/me: the name, country, site language and time zone. Only the fields sent change. */

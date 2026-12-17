@@ -221,3 +221,49 @@ test("reads today's progress and the value in Arabic", async ({ page }) => {
   await expect(value).toContainText("3 من 5 مهام للكرم");
   await expect(main.getByRole("button", { name: "ملاحظة أخرى من السبت" })).toBeVisible();
 });
+
+test("a done task takes one more note for 24 hours after the answer", async ({ page }) => {
+  await mockParent(page);
+  const sent: unknown[] = [];
+  let status = 500;
+  await page.route("**/tasks/a5/observation", (route) => {
+    expect(route.request().method()).toBe("PATCH");
+    sent.push(route.request().postDataJSON());
+    return route.fulfill({ status, json: { status: status === 200 ? "success" : "error" } });
+  });
+  await openTasks(page);
+
+  const card = page.getByRole("main").getByRole("article", { name: "Make your bed and tidy up" });
+  await card.getByRole("button", { name: "Add a note" }).click();
+  const box = card.getByRole("textbox", { name: "Note for this task" });
+  await expect(box).toBeFocused();
+  await expect(card.getByRole("button", { name: "Save note" })).toBeDisabled();
+  await box.fill("  She started on her own.  ");
+
+  // A failed save keeps the words.
+  await card.getByRole("button", { name: "Save note" }).click();
+  await expect(card.getByText("We couldn't save your note.")).toBeVisible();
+  await expect(box).toHaveValue("  She started on her own.  ");
+
+  status = 200;
+  await card.getByRole("button", { name: "Save note" }).click();
+  await expect(card.getByText("She started on her own.", { exact: true })).toBeVisible();
+  await expect(card.getByRole("button", { name: "Add a note" })).toHaveCount(0);
+  await expect(box).toHaveCount(0);
+  expect(sent).toEqual([{ note: "She started on her own." }, { note: "She started on her own." }]);
+});
+
+test("says when a note can no longer be added", async ({ page }) => {
+  await mockParent(page);
+  await page.route("**/tasks/a5/observation", (route) =>
+    route.fulfill({ status: 409, json: { message: "The note window has expired" } }),
+  );
+  await openTasks(page);
+
+  const card = page.getByRole("main").getByRole("article", { name: "Make your bed and tidy up" });
+  await card.getByRole("button", { name: "Add a note" }).click();
+  await card.getByRole("textbox", { name: "Note for this task" }).fill("Late");
+  await card.getByRole("button", { name: "Save note" }).click();
+  await expect(card.getByText("A note can't be added to this task anymore.")).toBeVisible();
+  await expect(card.getByRole("button", { name: "Save note" })).toHaveCount(0);
+});

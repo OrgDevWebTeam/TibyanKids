@@ -7,7 +7,7 @@ import ConsentRecord from "../Models/ConsentRecord.js";
 import QuranAttempt from "../Models/QuranAttempt.js";
 import QuranSession from "../Models/QuranSession.js";
 import { findMyChild } from "../utils/findMyChild.js";
-import { rewardJustNow } from "../rewards/rewardService.js";
+import { ayahRewardKey, rewardJustNow } from "../rewards/rewardService.js";
 import { endTimedOutSession } from "../quran/quranSessions.js";
 import {
   afterAttempt,
@@ -189,10 +189,16 @@ export async function countAttempt(req, res) {
   if (!updated) {
     throw new AppError(409, "The session changed meanwhile. Read it again and retry.");
   }
+  // The ayah's own XP first, so the surah's reward below is the surah's only
+  const ayahReward =
+    decision === "accepted"
+      ? await rewardJustNow(child, ayahRewardKey(attempt.surah, attempt.ayah))
+      : undefined;
   res.status(200).json({
     status: "success",
     decision,
     session: showSession(updated),
+    ...(ayahReward === undefined ? {} : { ayahReward }),
     ...(updated.status === "completed" ? { reward: await rewardJustNow(child) } : {}),
   });
 }

@@ -14,8 +14,8 @@ const SENTENCES = {
     ar: `مطلوب تعديلات على "${title}" (عدد الملاحظات: ${notes})`,
   }),
   content_approved: (title) => ({
-    en: `"${title}" was approved and is ready to publish`,
-    ar: `تمت الموافقة على "${title}" وهو جاهز للنشر`,
+    en: `"${title}" was approved`,
+    ar: `تمت الموافقة على "${title}"`,
   }),
   content_published: (title) => ({
     en: `"${title}" is live`,

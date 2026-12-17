@@ -18,6 +18,7 @@ import { invalidInput } from "../middlewares/validate.js";
 import { findMyChild } from "../utils/findMyChild.js";
 import { keepRecording } from "../utils/childRecordings.js";
 import { refreshLearnerProfile } from "../learner/learnerProfile.js";
+import { rewardJustNow } from "../rewards/rewardService.js";
 import { countUnclearTry } from "./quranSessionController.js";
 
 // The attempt a child already saved under this id. The id comes from the request, so it is turned
@@ -27,14 +28,20 @@ const attemptOf = (childId, clientAttemptId) => ({
   clientAttemptId: { $eq: String(clientAttemptId) },
 });
 
-/** The "record again" answer, with the session when it counted this unclear recording. */
+/**
+ * The "record again" answer, with the session when it counted this unclear recording, and the
+ * surah's reward when that was the last try of its last ayah.
+ */
 async function recordAgain(res, httpStatus, child, body, reason) {
   const session = body.sessionId
     ? await countUnclearTry(child._id, body.sessionId, body, reason)
     : null;
-  return res
-    .status(httpStatus)
-    .json({ status: "record_again", reason, ...(session ? { session } : {}) });
+  return res.status(httpStatus).json({
+    status: "record_again",
+    reason,
+    ...(session ? { session } : {}),
+    ...(session?.status === "completed" ? { reward: await rewardJustNow(child) } : {}),
+  });
 }
 
 // True when a saved attempt is for the same ayah and level as this upload

@@ -1,0 +1,282 @@
+/*
+ * The task after a planet's lesson (Figma "Child World · 6–8", section 17). Phone landscape first
+ * (844×390), then the tablet (1024×768) and the desktop (1440×1024). --pt-k is the bubble's size
+ * next to the desktop's.
+ */
+.pt-screen {
+  --pt-k: 0.437;
+  --pt-pet: 150px;
+  --pt-pet-gap: 3px;
+  --pt-pet-shift: 0px;
+  --pt-start: 28px;
+  --pt-end: 28px;
+  --pt-between: 28px;
+
+  position: relative;
+  display: grid;
+  align-items: center;
+  justify-items: center;
+  min-height: 100dvh;
+  padding-block: 32px 0;
+  overflow: hidden;
+  animation: tibyan-fade-in 300ms ease-out;
+}
+
+.pt-row {
+  position: relative;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) var(--pt-pet);
+  gap: var(--pt-between);
+  align-items: center;
+  width: min(100%, 1440px);
+  padding-inline: var(--pt-start) var(--pt-end);
+}
+
+.pt-card {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 10px;
+  padding: 16px;
+  border: 1px solid var(--cw-glass-border);
+  border-radius: 24px;
+  background: linear-gradient(rgb(255 255 255 / 0.03), rgb(255 255 255 / 0.03)), #120c2b;
+}
+
+.pt-kind {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  font-size: 1.0625rem;
+  font-weight: 500;
+  line-height: 1.625rem;
+}
+
+.pt-planet {
+  width: 44px;
+  height: 44px;
+  object-fit: contain;
+}
+
+.pt-title {
+  width: 100%;
+  font-size: 1.75rem;
+  font-weight: 800;
+  line-height: 2.25rem;
+  overflow-wrap: anywhere;
+  text-align: start;
+}
+
+.pt-title:focus {
+  outline: none;
+}
+
+.pt-text {
+  width: 100%;
+  font-size: 1.0625rem;
+  font-weight: 500;
+  line-height: 1.625rem;
+  overflow-wrap: anywhere;
+  text-align: start;
+}
+
+.pt-screen:lang(ar) .pt-title {
+  line-height: 2.625rem;
+}
+
+.pt-screen:lang(ar) .pt-text {
+  line-height: 1.75rem;
+}
+
+.pt-continue {
+  width: min(100%, 260px);
+  height: 56px;
+  font-size: 1.1875rem;
+  animation: pt-continue-in 400ms ease-out 3600ms both;
+}
+
+/* The pet comes up from under the screen with its bubble's words after it (3.6–4.3s). */
+.pt-pet {
+  position: relative;
+  top: var(--pt-pet-shift);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--pt-pet-gap);
+}
+
+.pt-ship {
+  width: var(--pt-pet);
+  height: var(--pt-pet);
+  animation: pt-pet-in 700ms ease-out 3600ms both;
+}
+
+.pt-bubble {
+  position: relative;
+  margin-bottom: calc(17px * var(--pt-k));
+  margin-inline-end: calc(10px * var(--pt-k));
+  padding: calc(17px * var(--pt-k)) calc(30.6px * var(--pt-k));
+  border-radius: calc(34px * var(--pt-k));
+  background: #fff;
+  box-shadow: 0 calc(6.8px * var(--pt-k)) calc(20.4px * var(--pt-k)) rgb(0 0 0 / 0.18);
+  color: #1a1238;
+  font-size: calc(40.8px * var(--pt-k));
+  font-weight: 700;
+  line-height: calc(54.4px * var(--pt-k));
+  white-space: nowrap;
+  transform-origin: 70% 100%;
+  animation: pt-bubble-in 240ms ease-out 4300ms both;
+}
+
+.pt-bubble:dir(rtl) {
+  transform-origin: 30% 100%;
+}
+
+.pt-bubble-tail {
+  position: absolute;
+  top: calc(100% - 1px);
+  inset-inline-end: calc(47.6px * var(--pt-k));
+  width: calc(37.4px * var(--pt-k));
+  height: calc(18px * var(--pt-k));
+  background: #fff;
+  clip-path: polygon(0 0, 100% 0, 50% 100%);
+}
+
+/* Hidden, so not in the keyboard's way, until it comes in. */
+@keyframes pt-continue-in {
+  from {
+    visibility: hidden;
+    opacity: 0;
+    transform: translateY(24px);
+  }
+}
+
+@keyframes pt-pet-in {
+  from {
+    opacity: 0;
+    transform: translateY(100dvh);
+  }
+}
+
+@keyframes pt-bubble-in {
+  from {
+    opacity: 0;
+    transform: scale(0.6);
+  }
+}
+
+@media (min-width: 768px) and (min-height: 501px) {
+  .pt-screen {
+    --pt-k: 0.797;
+    --pt-pet: 270px;
+    --pt-pet-gap: 6.5px;
+    --pt-pet-shift: 6.5px;
+    --pt-start: 40px;
+    --pt-end: 44px;
+    --pt-between: 36px;
+
+    padding-block: 24px;
+  }
+
+  .pt-card {
+    gap: 24px;
+    padding: 32px;
+    border-radius: 28px;
+  }
+
+  .pt-kind,
+  .pt-text {
+    font-size: 1.5rem;
+    font-weight: 700;
+    line-height: 2rem;
+  }
+
+  .pt-planet {
+    width: 88px;
+    height: 88px;
+  }
+
+  .pt-title {
+    font-size: 2.5rem;
+    line-height: 3rem;
+  }
+
+  .pt-screen:lang(ar) .pt-title {
+    line-height: 3.75rem;
+  }
+
+  .pt-screen:lang(ar) .pt-text {
+    line-height: 2.25rem;
+  }
+
+  .pt-continue {
+    width: min(100%, 340px);
+    height: 72px;
+    font-size: 1.5rem;
+  }
+}
+
+@media (min-width: 1280px) and (min-height: 501px) {
+  .pt-screen {
+    --pt-k: 1;
+    --pt-pet: 380px;
+    --pt-pet-gap: 8px;
+    --pt-pet-shift: 9px;
+    --pt-start: 87px;
+    --pt-end: 69px;
+    --pt-between: 120px;
+  }
+
+  .pt-card {
+    gap: 28px;
+    padding: 48px;
+    border-radius: 32px;
+  }
+
+  .pt-kind {
+    font-size: 2rem;
+    line-height: 2.5rem;
+  }
+
+  .pt-planet {
+    width: 112px;
+    height: 112px;
+  }
+
+  .pt-title {
+    font-size: 3.5rem;
+    line-height: 4rem;
+  }
+
+  .pt-screen:lang(ar) .pt-title {
+    line-height: 5.25rem;
+  }
+
+  .pt-continue {
+    width: min(100%, 400px);
+    height: 80px;
+  }
+}
+
+/* Not in the design: a phone held upright has no room for the two side by side. */
+@media (max-width: 639.98px) {
+  .pt-row {
+    grid-template-columns: minmax(0, 1fr);
+    justify-items: center;
+    gap: 16px;
+    padding-inline: 16px;
+  }
+
+  .pt-card {
+    width: 100%;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .pt-screen,
+  .pt-continue,
+  .pt-ship,
+  .pt-bubble {
+    animation: none;
+  }
+}

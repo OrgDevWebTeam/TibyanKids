@@ -1,4 +1,4 @@
-# Rewards contract (v1.0)
+# Rewards contract (v1.1)
 
 - Owners: Mousa (the API), Osama (the screens), Ola (the design).
 - Status: proposed on 2026-12-13, for Qussai to agree. The numbers are for Mohammad to confirm.
@@ -32,18 +32,22 @@ The server works everything out. The app never sends points.
 
 These answers also have a `reward`, to show "+20 XP" at once:
 
-| Route                                            | When                                |
-| ------------------------------------------------ | ----------------------------------- |
-| `POST /children/:id/stories/:storyId/complete`   | always                              |
-| `POST /children/:id/quran-sessions/:id/attempts` | when the session became `completed` |
-| `POST /children/:id/arabic/...` (the 3 stages)   | when a step was saved               |
-| `POST /children/:id/placement/:id/answers`       | always                              |
-| `POST .../tasks/:assignmentId/observe`           | always                              |
+| Route                                            | When                                               |
+| ------------------------------------------------ | -------------------------------------------------- |
+| `POST /children/:id/stories/:storyId/complete`   | always                                             |
+| `POST /children/:id/quran-sessions/:id/attempts` | when the session became `completed`                |
+| `POST /children/:id/recitation-attempts`         | with `record_again`, when it completed the session |
+| `POST /children/:id/arabic/...` (the 3 stages)   | when a step was saved                              |
+| `POST /children/:id/placement/:id/answers`       | always                                             |
+| `POST .../tasks/:assignmentId/observe`           | always                                             |
 
 ```json
 { "reward": { "xp": 20, "totalXp": 240, "level": 3, "levelUp": true, "streak": 4 } }
 ```
 
+- `POST /children/:id/quran-sessions/:id/attempts` also has an `ayahReward` of the same shape when the
+  ayah was `accepted`: the ayah's own XP. On the last ayah it comes beside `reward`, which is then the
+  surah's only.
 - `xp` is 0 when nothing new was earned: done before, or the day's limit is reached.
 - `reward` is `null` when it could not be worked out. The activity is still saved, and the XP appears
   at the next `GET /rewards`. Show no XP then.
@@ -53,6 +57,7 @@ These answers also have a `reward`, to show "+20 XP" at once:
 | Finished                                                      | XP  | How often                                              |
 | ------------------------------------------------------------- | --- | ------------------------------------------------------ |
 | A Quran session (the surah is completed)                      | 20  | once a day for each surah                              |
+| An ayah the checker accepted in a session                     | 10  | once for each ayah                                     |
 | A story                                                       | 15  | once                                                   |
 | A family task the parent saw (`independent` or `reminder`)    | 15  | once for each task                                     |
 | A placement test, whatever the score                          | 10  | once for each track                                    |

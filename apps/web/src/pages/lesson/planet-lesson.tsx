@@ -15,7 +15,8 @@ import { type AnswerMark, AnswerTiles } from "@/pages/arabic/answer-tiles";
 import { AudioButton } from "@/pages/arabic/audio-button";
 import { ChildLessonBubble, ChildLessonStatus } from "@/pages/child-lesson-bubble";
 import { useChildLesson } from "@/pages/use-child-lesson";
-import { Celebration, LeaveDialog, MissionProgress, ResumeCard } from "./manners-planet";
+import { LeaveDialog, MissionProgress, ResumeCard } from "./manners-planet";
+import { LessonEnd } from "./planet-task";
 import "@/pages/arabic-planet.css";
 
 /** The pet says hi for 3s, docks in the console (700ms), and the step opens 0.8s after that. */
@@ -29,7 +30,7 @@ const PRAISE_MS = 1400;
 const wait = (ms: number) => new Promise<void>((resolve) => setTimeout(resolve, ms));
 
 type PlanetLessonProps = {
-  planet: "arabic" | "faith";
+  planet: "arabic" | "faith" | "manners";
   childId: string;
   childName: string;
   girl: boolean;
@@ -55,8 +56,8 @@ type PlanetLessonProps = {
 
 /**
  * A planet's lesson in the cockpit of the Manners planet: the greeting or "Welcome back", its
- * steps one by one, then the celebration. The Arabic planet (section 7) and the Faith planet
- * (section 8) share it, in their own colours.
+ * steps one by one, then the celebration. The Arabic planet (section 7), the Faith planet
+ * (section 8) and the Manners planet (section 13) share it, in their own colours.
  */
 export function PlanetLesson({
   planet,
@@ -123,7 +124,7 @@ export function PlanetLesson({
 
   const step = lesson.steps[index];
   if (!step) {
-    return <Celebration childId={childId} pet={pet} headingRef={heading} planet={planet} xp={xp} />;
+    return <LessonEnd childId={childId} pet={pet} planet={planet} xp={xp} />;
   }
 
   /** Moves on, and keeps the place on this device; past the last step the lesson is finished. */

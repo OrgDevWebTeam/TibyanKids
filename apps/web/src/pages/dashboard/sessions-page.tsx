@@ -119,7 +119,7 @@ export function Component() {
     if (!opened) setJoinFailed(true);
   }
 
-  function cancelDetails({ booking, day }: UpcomingLesson) {
+  function cancelDetails({ booking, day, start, end }: UpcomingLesson) {
     const teacher = teacherName(booking.teacherId);
     const child = childName(booking.childId);
     return {
@@ -127,7 +127,7 @@ export function Component() {
       forWhom: child,
       when: fill(t.cancelDialog.whenValue, {
         day: shortDay(locale, day),
-        time: formatTimeRange(locale, booking.start, booking.end),
+        time: formatTimeRange(locale, start, end),
       }),
       note: fill(t.cancelDialog.note, { teacher: isolate(teacher), child: isolate(child) }),
     };
@@ -138,10 +138,12 @@ export function Component() {
   const lessons =
     state.status === "ready"
       ? [
-          ...upcomingFirst(state.family.bookings, now).map((lesson) => ({
-            ...lesson,
-            cancelled: false,
-          })),
+          ...upcomingFirst(state.family.bookings, now, state.family.familyTimeZone).map(
+            (lesson) => ({
+              ...lesson,
+              cancelled: false,
+            }),
+          ),
           ...cancelled.map((lesson) => ({ ...lesson, cancelled: true })),
         ].sort((a, b) => a.until - b.until)
       : [];
@@ -159,7 +161,7 @@ export function Component() {
               child: isolate(childName(lastCancelled.booking.childId)),
               when: fill(t.cancelDialog.doneWhen, {
                 day: shortDay(locale, lastCancelled.day),
-                time: formatTime(locale, toMinute(lastCancelled.booking.start)),
+                time: formatTime(locale, toMinute(lastCancelled.start)),
               }),
             })}
           </AlertBanner>
@@ -239,6 +241,8 @@ export function Component() {
                     locale={locale}
                     booking={lesson.booking}
                     day={lesson.day}
+                    start={lesson.start}
+                    end={lesson.end}
                     teacherName={teacherName(lesson.booking.teacherId)}
                     childName={childName(lesson.booking.childId)}
                     canCancel={canCancel(lesson)}

@@ -1,8 +1,8 @@
 import { type ApiResult, apiRequest } from "@/lib/api/client";
 
 // The Arabic track (BE-07): letters and the meanings of words. The content comes from the API, never
-// from this app. The right answer stays in the API, which marks each answer. The letters' questions
-// and every `audioUrl` are not in the API yet: the planet shows them once it sends them.
+// from this app. The right answer stays in the API, which marks each answer. A letter
+// without questions, or an item without a sound, has none from the admin yet.
 
 /** A text in both interface languages. */
 export type Words = { ar: string; en: string };

@@ -240,6 +240,12 @@ export const routes: RouteObject[] = [
                 },
                 // The Faith planet (section 8), from the Space home. Bare.
                 { path: "faith", handle: { bare: true }, lazy: () => import("@/pages/faith-page") },
+                // The Manners (Character) planet (section 13), from the Space home. Bare.
+                {
+                  path: "manners",
+                  handle: { bare: true },
+                  lazy: () => import("@/pages/manners-page"),
+                },
                 // The Story planet (section 11), from the Space home or a story's mission. Bare.
                 { path: "story", handle: { bare: true }, lazy: () => import("@/pages/story-page") },
                 // The streak celebration (section 10), once a day before the Space home. Bare.
@@ -247,6 +253,12 @@ export const routes: RouteObject[] = [
                   path: "streak",
                   handle: { bare: true },
                   lazy: () => import("@/pages/streak-page"),
+                },
+                // "Today's learning complete!" (section 15), once the day's plan is done. Bare.
+                {
+                  path: "learning-complete",
+                  handle: { bare: true },
+                  lazy: () => import("@/pages/learning-complete-page"),
                 },
               ]),
 
@@ -299,6 +311,19 @@ export const routes: RouteObject[] = [
                 ],
               },
 
+              {
+                path: "review",
+                handle: { bare: true },
+                lazy: () => import("@/pages/review/review-layout"),
+                children: [
+                  { index: true, lazy: () => import("@/pages/review/dashboard") },
+                  ...["taxonomy", "publish", "statistics"].map((path) => ({
+                    path,
+                    lazy: () => import("@/pages/review/operations"),
+                  })),
+                  { path: "notifications", lazy: () => import("@/pages/review/notifications") },
+                ],
+              },
               // FE-14: the platform admin's console (Figma "Platform Admin"). Private like the
               // teacher's pages: its frame's loader checks the session and the role.
               {

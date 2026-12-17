@@ -1,4 +1,5 @@
 import { test, expect, type Page } from "@playwright/test";
+import { freeSlotsIn } from "./free-slots";
 
 // The teacher's profile as a parent reads it before booking (FE-08, Figma "Parent Dashboard"
 // section 14, Teacher profile (About)), from Mousa's teacher-profile contract. Synthetic data: the
@@ -79,7 +80,15 @@ async function mockParent(page: Page, profileStatus = 200) {
       }));
       return ok({
         bookingMinutes: 30,
-        teachers: [{ id: TEACHER, name: "Mariam", timeZone: "Asia/Amman", windows, taken: [] }],
+        familyTimeZone: "Asia/Amman",
+        teachers: [
+          {
+            id: TEACHER,
+            name: "Mariam",
+            timeZone: "Asia/Amman",
+            freeSlots: freeSlotsIn(windows, new Date()),
+          },
+        ],
       });
     }
     if (path === `/api/v1/children/${LAYLA}/bookings`) return ok({ bookings: [] });

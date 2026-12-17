@@ -126,3 +126,12 @@ export const CircleXIcon = ({ className = "size-4 shrink-0" }: IconProps) => (
     <path d="m9 9 6 6" />
   </Icon>
 );
+
+/** Glyph/globe: a teacher's nationality. */
+export const GlobeIcon = ({ className = "size-4 shrink-0" }: IconProps) => (
+  <Icon className={className}>
+    <circle cx="12" cy="12" r="10" />
+    <path d="M12 2a14.5 14.5 0 0 0 0 20 14.5 14.5 0 0 0 0-20" />
+    <path d="M2 12h20" />
+  </Icon>
+);

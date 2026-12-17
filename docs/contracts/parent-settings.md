@@ -15,6 +15,7 @@ signed-in user.
 | `GET /families/me`                 | none                                                                                                 | `{ account }`                           |
 | `PATCH /families/me`               | `name?`, `country?`, `locale?`, `timeZone?` (at least one)                                           | `{ account }`                           |
 | `PATCH /families/me/notifications` | `dailyReminder?`, `weeklyReport?`, `teacherNotes?`, `productNews?` (at least one, `true` or `false`) | `{ account }`                           |
+| `POST /families/me/confirm`        | `credential` (`google-sign-in.md`)                                                                   | `{ status }`                            |
 | `PATCH /auth/password`             | `currentPassword`, `newPassword`                                                                     | `{ message, token, passwordChangedAt }` |
 
 Both `/families/me` changes save **only the fields sent** and answer with the whole account:

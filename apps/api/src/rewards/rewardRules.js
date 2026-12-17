@@ -6,10 +6,12 @@ export const REWARD_RULES = Object.freeze({
   // Rewards are for learning and effort only: there is no source for buying, inviting or logging in
   POINTS: Object.freeze({
     quran_session: 20,
+    quran_ayah: 10, // an ayah the checker found right, the first time
     activity: 15, // a story or a lesson
     family_task: 15,
     placement: 10,
     faith_question: 5,
+    character_question: 5,
     arabic_item: 5,
     practice: 0, // trying counts for the streak, not for XP
   }),

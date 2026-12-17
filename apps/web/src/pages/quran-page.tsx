@@ -70,7 +70,8 @@ import { useI18n } from "@/i18n/locale-data";
 import { type ApiError } from "@/lib/api/client";
 import { getSession } from "@/lib/session/session-store";
 // The cockpit's styles (mp-*) come with the Manners planet.
-import { Celebration, LeaveDialog } from "./lesson/manners-planet";
+import { LeaveDialog } from "./lesson/manners-planet";
+import { LessonEnd } from "./lesson/planet-task";
 import { ChildLessonBubble, ChildLessonStatus } from "./child-lesson-bubble";
 import { useChildLesson } from "./use-child-lesson";
 import "./quran-planet.css";
@@ -89,8 +90,8 @@ import "./quran-planet.css";
 // each time the child taps it; before the last try, the pet says it is the last. The pet speaks
 // (pet-voice.ts): it welcomes the child, reads the AI notice, and says on each screen what to tap
 // next, in English or in Arabic to a boy or a girl; its bubble shows the same words, and Listen and
-// Record wait while it speaks (muting it ends that). The design's XP, stars and "Send to teacher
-// for review" have no API.
+// Record wait while it speaks (muting it ends that). The design's "Send to teacher
+// for review" was dropped (only the checker sends an ayah to the teacher).
 
 type QuranData =
   | {
@@ -270,7 +271,8 @@ function Session({
       if (!checked.ok) {
         dispatch({ type: "failed" });
       } else if (checked.data.kind === "record-again") {
-        dispatch({ type: "record-again", session: checked.data.session });
+        const { session, xp } = checked.data;
+        dispatch({ type: "record-again", session, xp });
       } else {
         const counted = await countAttempt(
           token.token,
@@ -482,8 +484,9 @@ function Session({
     dispatch({ type: "ended" });
   }, [secondsLeft, state.screen, cancel]);
 
-  // "1 minute left", said once when it shows.
-  const reminding = secondsLeft > 0 && secondsLeft <= 60 && REMINDED.includes(state.screen);
+  // "1 minute left", said once when it shows, after the welcome of a session reopened that late.
+  const reminding =
+    !welcoming && secondsLeft > 0 && secondsLeft <= 60 && REMINDED.includes(state.screen);
   // It cuts "First, listen to the ayah", so the recitation plays after it.
   useEffect(() => {
     if (reminding) say(["one-minute"], listenByItself);
@@ -496,7 +499,7 @@ function Session({
   }
 
   if (state.screen === "ended") {
-    return <Celebration childId={childId} pet={pet} planet="quran" xp={state.xp} />;
+    return <LessonEnd childId={childId} pet={pet} planet="quran" xp={state.xp} />;
   }
 
   const warn = secondsLeft > 0 && secondsLeft <= 60;
@@ -510,11 +513,7 @@ function Session({
 
   return (
     <>
-      <main
-        className="mp-cockpit qp-cockpit"
-        aria-hidden={showNotice || undefined}
-        inert={showNotice || undefined}
-      >
+      <main className="mp-cockpit qp-cockpit">
         <span aria-hidden="true" className="mp-side mp-side-start" />
         <span aria-hidden="true" className="mp-side mp-side-end" />
 
@@ -524,7 +523,7 @@ function Session({
           <span aria-hidden="true" className="mp-streak mp-streak-2" />
           <span aria-hidden="true" className="mp-streak mp-streak-3" />
 
-          <div className="qp-top">
+          <div className="qp-top" inert={showNotice || undefined}>
             <p className={warn ? "qp-timer is-warn" : "qp-timer"}>
               <ClockIcon className="qp-timer-glyph" />
               <span className="sr-only">{t.timeLeft} </span>
@@ -554,7 +553,7 @@ function Session({
             </button>
           </div>
 
-          <div className="qp-content">
+          <div className={showNotice ? "qp-content invisible" : "qp-content"}>
             <div className="qp-ayah-card">
               <h1 className="sr-only">{t.plate.replace("{surah}", surahName)}</h1>
               <AyahText
@@ -565,6 +564,7 @@ function Session({
               />
               {source && <p className="qp-credit">{t.reciterCredit}</p>}
             </div>
+            {state.screen === "correct" && <AyahStars xp={state.ayahXp} />}
             {answered && (
               <div className="qp-after">
                 <Button
@@ -581,6 +581,11 @@ function Session({
               </div>
             )}
           </div>
+          {showNotice && (
+            <AiNotice
+              onAccept={state.screen === "notice" ? acceptNotice : () => setAboutOpen(false)}
+            />
+          )}
         </div>
 
         <p className="mp-plate qp-plate">
@@ -593,7 +598,7 @@ function Session({
             <HouseGlyph className="mp-home-glyph" />
             {dict.story.manners.home}
           </button>
-          <div className="qp-controls">
+          <div className="qp-controls" inert={showNotice || undefined}>
             <AyahControl
               caption={listening ? t.listeningCaption : t.listen}
               icon={
@@ -630,7 +635,10 @@ function Session({
         <img className="mp-pet" src={PET_SHIP_ART[pet].quiet} alt="" width={256} height={256} />
         <ChildLessonStatus reminder={reminder} />
         {lessonSaid && <ChildLessonBubble reminder={reminder} className="cw-lesson-cockpit" />}
-        <div role="status" className={lessonSaid ? "qp-say invisible" : "qp-say"}>
+        <div
+          role="status"
+          className={`qp-say${lessonSaid ? "invisible" : ""}${showNotice ? "is-noted" : ""}`}
+        >
           <PetMessage
             version={version}
             welcome={welcoming ? welcome : undefined}
@@ -669,9 +677,6 @@ function Session({
 
         <LeaveDialog dialogRef={leave} pet={pet} childName={childName} title={t.leaveTitle} />
       </main>
-      {showNotice ? (
-        <AiNotice onAccept={state.screen === "notice" ? acceptNotice : () => setAboutOpen(false)} />
-      ) : null}
       {/* The cockpit is drawn for a phone held sideways, as the map is. */}
       <RotatePrompt />
     </>
@@ -762,6 +767,21 @@ function AyahText({ text, practise, lit, onPractise }: AyahTextProps) {
   );
 }
 
+/** 6: three stars over the Ayah card, and the XP when the ayah gave some (the first time only). */
+function AyahStars({ xp }: { xp: number }) {
+  const { dict } = useI18n();
+  return (
+    <p className="qp-stars">
+      {[0, 1, 2].map((star) => (
+        <svg key={star} aria-hidden="true" viewBox="0 0 36 36" className="qp-star">
+          <path d="M18 1c1.2 0 2 .9 2.300 2.300 1.500 7.700 3.700 10.600 12.400 12.400C34.100 16 35 16.800 35 18s-.9 2-2.300 2.300c-8.700 1.800-10.900 4.700-12.400 12.400C20 34.100 19.200 35 18 35s-2-.9-2.300-2.300C14.200 25 12 22.100 3.300 20.300 1.900 20 1 19.200 1 18s.9-2 2.300-2.300C12 13.900 14.200 11 15.700 3.300 16 1.900 16.800 1 18 1z" />
+        </svg>
+      ))}
+      {xp > 0 && <span dir="ltr">{dict.quran.ayahXp.replace("{xp}", String(xp))}</span>}
+    </p>
+  );
+}
+
 type AyahControlProps = {
   caption: string;
   icon: ReactNode;
@@ -817,6 +837,7 @@ function PetMessage({
 }: PetMessageProps) {
   const { dict } = useI18n();
   const sparkles = <SparklesIcon className="qp-say-glyph" />;
+  const volume = <Volume2Icon className="qp-say-glyph" />;
   const words = (keys: string[]) =>
     bubbleParts(keys.map((key) => lineText(version, key, name)).join(" "));
 
@@ -831,10 +852,12 @@ function PetMessage({
     );
   }
   if (screen === "listen-first" && listening) {
-    return <Bubble lead={<Volume2Icon className="qp-say-glyph" />} {...words(["listening"])} />;
+    return <Bubble lead={volume} {...words(["listening"])} />;
   }
   if (welcome) return <Bubble lead={sparkles} {...words(welcome)} />;
-  if (reminder) return <Bubble lead={sparkles} {...words(["one-minute"])} />;
+  if (reminder) {
+    return <Bubble lead={<ClockIcon className="qp-say-glyph" />} {...words(["one-minute"])} />;
+  }
 
   const said = words(linesFor(screen, context));
   switch (screen) {
@@ -853,7 +876,7 @@ function PetMessage({
     case "record-again":
     case "not-sure":
     case "moved-on":
-      return <Bubble lead={sparkles} {...said} />;
+      return <Bubble lead={screen === "record-again" ? volume : sparkles} {...said} />;
     default:
       return null;
   }
@@ -890,7 +913,7 @@ function Waveform() {
   );
 }
 
-/** 1: the AI notice, word for word, in the page's language, over a dark scrim. */
+/** 1: the AI notice, word for word, in the page's language: a card in the cockpit's window. */
 function AiNotice({ onAccept }: { onAccept: () => void }) {
   const { dict, locale } = useI18n();
   const t = dict.quran;
@@ -900,13 +923,8 @@ function AiNotice({ onAccept }: { onAccept: () => void }) {
   useEffect(() => button.current?.focus(), []);
 
   return (
-    <div className="fixed inset-0 z-10 grid place-items-center bg-[rgb(5_3_19/0.8)] p-4">
-      <div
-        role="dialog"
-        aria-modal="true"
-        aria-labelledby={titleId}
-        className="flex max-h-full w-full max-w-[822px] flex-col gap-2.5 overflow-y-auto rounded-[28px] border border-[rgb(255_255_255/0.16)] bg-[#120c2b] px-7 py-5"
-      >
+    <div className="qp-note">
+      <div role="dialog" aria-labelledby={titleId} className="qp-note-card">
         <h2
           id={titleId}
           className="flex items-center justify-center gap-2 text-xl leading-7 font-bold"
@@ -914,7 +932,7 @@ function AiNotice({ onAccept }: { onAccept: () => void }) {
           <InfoIcon className="size-6" />
           {t.noticeTitle}
         </h2>
-        <p className="text-start leading-7 font-medium">{AI_NOTICE[locale]}</p>
+        <p className="qp-note-text">{AI_NOTICE[locale]}</p>
         <button
           ref={button}
           type="button"

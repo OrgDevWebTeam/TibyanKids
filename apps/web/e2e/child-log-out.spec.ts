@@ -250,3 +250,47 @@ test.describe("Return to Dashboard", () => {
     await expect(page).toHaveURL(new RegExp(`/en/dashboard\\?child=${LAYLA}$`));
   });
 });
+
+// Size Compact of CW/Parent gate dialog: the phone held sideways, 844×390.
+test.describe("Return to Dashboard on a phone", () => {
+  for (const [locale, start, menu, item, hint, body] of [
+    [
+      "en",
+      "Start session",
+      "Layla’s menu",
+      /Return to Dashboard/,
+      /you use to sign in/,
+      /^Grown-ups only/,
+    ],
+    ["ar", "ابدأ الجلسة", "قائمة Layla", /العودة إلى لوحة التحكم/, /تدخلون بها/, /^للكبار فقط/],
+  ] as const) {
+    test(`${locale}: the locked pop-up fits with no scrolling`, async ({ page }) => {
+      await mockFamily(page);
+      await openSpaceHome(page, locale, start);
+      await takeOnly(page, "synthetic-right-1");
+      await page.setViewportSize({ width: 844, height: 390 });
+
+      await page.getByRole("button", { name: menu }).click();
+      const entry = page.getByRole("button", { name: item });
+      // The hint under the name stays on one line, inside the item.
+      expect(await entry.evaluate((el) => el.scrollHeight - el.clientHeight)).toBeLessThanOrEqual(
+        0,
+      );
+      await entry.click();
+
+      const gate = page.getByRole("dialog");
+      const field = gate.getByRole("textbox");
+      await expect(gate.getByText(body)).toBeVisible();
+      await expect(gate.getByText(hint)).toBeVisible();
+      for (let tries = 0; tries < 5; tries += 1) {
+        await expect(field).toHaveValue("");
+        await field.fill("synthetic-wrong");
+        await page.keyboard.press("Enter");
+      }
+      await expect(gate.getByRole("alert")).toBeVisible();
+      await expect(gate.getByText(body)).toBeHidden();
+      await expect(gate.getByText(hint)).toBeHidden();
+      expect(await gate.evaluate((el) => el.scrollHeight - el.clientHeight)).toBe(0);
+    });
+  }
+});
