@@ -23,13 +23,19 @@ type Account = {
   passwordChangedAt: string | null;
   passwordUnset?: true;
   notifications: Record<string, boolean>;
+  timeZone: string | null;
 };
 
 /** What the parent's API was sent: each PATCH body, each account DELETE body, and the token of every call after login. */
 type Calls = { patches: { path: string; body: unknown }[]; deletes: unknown[]; tokens: string[] };
 
 /** The parent's API: one child with consent, the account and its three changes. */
-async function mockParent(page: Page, failWeeklyReport = false, passwordUnset = false) {
+async function mockParent(
+  page: Page,
+  failWeeklyReport = false,
+  passwordUnset = false,
+  timeZone: string | null = "Asia/Amman",
+) {
   const calls: Calls = { patches: [], deletes: [], tokens: [] };
   const account: Account = {
     name: "Amina Al-Hassan",
@@ -39,6 +45,7 @@ async function mockParent(page: Page, failWeeklyReport = false, passwordUnset = 
     joinedAt: "2026-09-01T09:00:00.000Z",
     passwordChangedAt: null,
     ...(passwordUnset ? { passwordUnset } : {}),
+    timeZone,
     notifications: {
       dailyReminder: true,
       weeklyReport: true,
@@ -210,6 +217,21 @@ test("edits the details, changes the password and saves each notification", asyn
     body: { productNews: true },
   });
   expect(calls.tokens.at(-1)).toBe("Bearer e2e-new-token");
+});
+
+test.describe("a family that never sent its time zone", () => {
+  test.use({ timezoneId: "Asia/Amman" });
+
+  test("saves the browser's zone once, and never changes one already there", async ({ page }) => {
+    const calls = await mockParent(page, false, false, null);
+    await openProfile(page);
+    await expect
+      .poll(() => calls.patches)
+      .toEqual([{ path: "/api/v1/families/me", body: { timeZone: "Asia/Amman" } }]);
+    await page.reload();
+    await expect(page.getByRole("region", { name: "Notifications" })).toBeVisible();
+    expect(calls.patches).toHaveLength(1);
+  });
 });
 
 test("puts a notification back when it cannot be saved", async ({ page }) => {

@@ -23,6 +23,9 @@ export type NotificationType =
   | "lesson_starting"
   // The teacher wrote a note about a session.
   | "session_note"
+  // A home task: the child finished it (the parent says how it went), and the day's open tasks.
+  | "task_done"
+  | "task_reminder"
   // The family's plan: about no child
   | BillingNotice
   // The teacher's only: a parent booked, and the day before a lesson.
@@ -49,6 +52,8 @@ export type ParentNotification = {
   groupSessionId?: string;
   /** A teacher's note: the note, and what its session taught. */
   noteId?: string;
+  /** task_done: the task the child finished. */
+  assignmentId?: string;
   subject?: "quran" | "arabic";
   read: boolean;
   /** ISO time. */
@@ -71,7 +76,7 @@ export type DailySummary = {
   lines: Words[];
 };
 
-type ApiNotification = Omit<
+export type ApiNotification = Omit<
   ParentNotification,
   | "details"
   | "contentId"
@@ -80,6 +85,7 @@ type ApiNotification = Omit<
   | "bookingId"
   | "groupSessionId"
   | "noteId"
+  | "assignmentId"
   | "subject"
 > & {
   details?: Words | null;
@@ -89,10 +95,12 @@ type ApiNotification = Omit<
   bookingId?: string | null;
   groupSessionId?: string | null;
   noteId?: string | null;
+  assignmentId?: string | null;
   subject?: "quran" | "arabic" | null;
 };
 
-function toNotification(item: ApiNotification): ParentNotification {
+/** The API's notice with only the fields the screens use; null and empty ones are left out. */
+export function toNotification(item: ApiNotification): ParentNotification {
   const { id, type, title, childId, summaryId, bookingId, groupSessionId, read, createdAt } = item;
   return {
     id,
@@ -105,6 +113,7 @@ function toNotification(item: ApiNotification): ParentNotification {
     ...(bookingId ? { bookingId } : {}),
     ...(groupSessionId ? { groupSessionId } : {}),
     ...(item.noteId ? { noteId: item.noteId } : {}),
+    ...(item.assignmentId ? { assignmentId: item.assignmentId } : {}),
     ...(item.subject ? { subject: item.subject } : {}),
     read,
     createdAt,

@@ -435,6 +435,7 @@ export function TaskCard({
   return (
     <article
       aria-labelledby={`${id}-title`}
+      data-mission={mission.id}
       className={[
         "flex flex-col gap-4 rounded-button bg-surface p-6",
         // Open: border/selected and Elevation/2; otherwise border/subtle and Elevation/1.
@@ -548,7 +549,11 @@ export function TaskRow({
 
   if (plain && isOpen) {
     return (
-      <article aria-labelledby={`${id}-title`} className="flex flex-col gap-3">
+      <article
+        aria-labelledby={`${id}-title`}
+        data-mission={mission.id}
+        className="flex flex-col gap-3"
+      >
         <div className="flex items-start gap-2">
           <ClockGlyph className="mt-0.5 size-5 text-link" />
           {title}
@@ -567,7 +572,11 @@ export function TaskRow({
 
   if (!isOpen) {
     return (
-      <article aria-labelledby={`${id}-title`} className="flex items-center gap-3 rounded-2xl p-3">
+      <article
+        aria-labelledby={`${id}-title`}
+        data-mission={mission.id}
+        className="flex items-center gap-3 rounded-2xl p-3"
+      >
         <CircleCheckGlyph
           className={`size-5 ${mission.status === "completed" ? "text-success" : "text-ink-muted"}`}
         />
@@ -580,6 +589,7 @@ export function TaskRow({
   return (
     <article
       aria-labelledby={`${id}-title`}
+      data-mission={mission.id}
       className="flex flex-col gap-3 rounded-2xl border-2 border-primary bg-background p-4"
     >
       <div className="flex items-start gap-2">

@@ -26,6 +26,7 @@ const view = (n) => ({
   teacherId: n.teacherId,
   contentId: n.contentId,
   noteId: n.noteId,
+  assignmentId: n.assignmentId,
   subject: n.subject,
   read: Boolean(n.readAt),
   createdAt: n.createdAt,

@@ -11,6 +11,7 @@ import Content from "../Models/Content.js";
 import GrowthState from "../Models/GrowthState.js";
 import TaskAssignment from "../Models/TaskAssignment.js";
 import ParentObservation from "../Models/ParentObservation.js";
+import Notification from "../Models/Notification.js";
 import StoryTask from "../Models/StoryTask.js";
 import { recordObservationEvidence } from "../growth/growthService.js";
 import {
@@ -482,7 +483,7 @@ export async function observeTask({
   if (current === "expired") throw new AppError(409, "This task has expired");
 
   try {
-    return await inTransaction(async (session) => {
+    const saved = await inTransaction(async (session) => {
       const [observation] = await ParentObservation.create(
         [
           {
@@ -504,6 +505,12 @@ export async function observeTask({
       const evidence = await recordObservationEvidence(observation, { session });
       return { observation, evidence, duplicate: false };
     });
+    // The parent answered: the question about this task is read
+    await Notification.updateMany(
+      { userId, type: "task_done", assignmentId: assignment._id, readAt: null },
+      { $set: { readAt: new Date() } },
+    ).catch((error) => console.error(`Task notice for ${assignment._id}: ${error.message}`));
+    return saved;
   } catch (error) {
     if (error.code !== 11000) throw error;
     // Two requests arrived together: the other one won

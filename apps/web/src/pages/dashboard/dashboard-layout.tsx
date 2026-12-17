@@ -29,6 +29,7 @@ import {
   type PlanetPage,
   planetPageFor,
 } from "@/features/dashboard/dashboard-planets";
+import { fillTimeZone } from "@/features/account/family-account";
 import { EmptyDashboard } from "@/features/dashboard/empty-dashboard";
 import {
   ParentSidebar,
@@ -80,6 +81,8 @@ export async function loader({ params }: LoaderFunctionArgs): Promise<LayoutData
   if (target) return redirect(`/${params.locale}/${target}`);
   if (session.status !== "signed-in") return redirect(`/${params.locale}/sign-in`);
 
+  // In the background: the page never waits for it, and a failure is tried on the next visit.
+  void fillTimeZone(session.token).catch(() => undefined);
   const [result, inbox] = await Promise.all([
     listChildDetails(session.token),
     listNotifications(session.token),
