@@ -49,6 +49,9 @@ const sessionNoteSchema = new mongoose.Schema(
       default: null,
     },
 
+    // When the parent first saw the note. null: the note is new to them
+    readAt: { type: Date, default: null },
+
     // When the teacher first opened the parent's reply. null: the reply is new, or there is none
     replyReadAt: { type: Date, default: null },
   },

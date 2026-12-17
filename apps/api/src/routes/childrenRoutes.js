@@ -99,14 +99,18 @@ import {
   createBooking,
 } from "../controllers/bookingController.js";
 import { cancelBooking, cancelLesson } from "../controllers/lessonCancelController.js";
-import { createBookingSchema, sessionNoteSchema } from "../validations/teacherValidation.js";
+import {
+  createBookingSchema,
+  readSessionNotesSchema,
+  sessionNoteSchema,
+} from "../validations/teacherValidation.js";
 import {
   listChildGroupSessions,
   enrollChild,
   leaveGroupSession,
   childGroupRoom,
 } from "../controllers/groupSessionController.js";
-import { replyToSessionNote } from "../controllers/sessionNoteController.js";
+import { readSessionNotes, replyToSessionNote } from "../controllers/sessionNoteController.js";
 import { listPastSessions } from "../controllers/childHistoryController.js";
 import {
   listParentMessages,
@@ -210,6 +214,13 @@ router.get("/:id/teachers/:teacherId/messages/:messageId/voice", playParentVoice
 router.get("/:id/bookings", listChildBookings);
 // The lessons and group sessions the child already had
 router.get("/:id/sessions/past", listPastSessions);
+// The parent saw the teachers' notes about the child's sessions
+router.patch(
+  "/:id/session-notes/read",
+  authorize("parent"),
+  validate(readSessionNotesSchema),
+  readSessionNotes,
+);
 // The parent's one reply to a teacher's note about a session
 router.post(
   "/:id/session-notes/:noteId/reply",

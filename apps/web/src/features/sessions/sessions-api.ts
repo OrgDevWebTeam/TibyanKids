@@ -69,6 +69,8 @@ export type Booking = {
   hasMeetingLink?: boolean;
   /** What the parent asked for when booking; null leaves it to the teacher. The family's only. */
   topic?: string | null;
+  /** What the lesson teaches; null when the teacher has both and none was chosen. The family's. */
+  subject?: Subject | null;
   /**
    * The next lesson that will happen (docs/contracts/lessons.md): its date in the teacher's time
    * zone, as the cancel route takes it, its start and end, and its topic (the teacher's for that
@@ -126,6 +128,7 @@ function toBooking(booking: ApiBooking): Booking {
     ...(teacher?.name ? { teacherName: teacher.name } : {}),
     hasMeetingLink,
     topic: text(booking.topic),
+    subject: booking.subject ?? null,
     nextLesson: toNextLesson(booking.nextLesson),
   };
 }
@@ -249,7 +252,13 @@ export type SessionNote = {
   text: string;
   createdAt: string;
   reply: { text: string; createdAt: string } | null;
+  /** When the parent first saw it; null while it is new. */
+  readAt?: string | null;
 };
+
+/** A note the parent has neither seen nor answered. */
+export const isNewNote = (note: SessionNote | null): note is SessionNote =>
+  note !== null && note.readAt === null && note.reply === null;
 
 /** The longest note and the longest reply the API takes. */
 export const SESSION_NOTE_MAX_LENGTH = 1000;
@@ -308,6 +317,15 @@ export async function listPastSessions(
       ),
     },
   };
+}
+
+/** Marks a child's notes as seen (PATCH /api/v1/children/:id/session-notes/read), 100 at most. */
+export function markNotesRead(token: string, childId: string, noteIds: string[]) {
+  return apiRequest(`${childPath(childId)}/session-notes/read`, {
+    method: "PATCH",
+    token,
+    body: { noteIds: noteIds.slice(0, 100) },
+  });
 }
 
 /**

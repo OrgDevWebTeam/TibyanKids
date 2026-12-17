@@ -1,3 +1,4 @@
+import { useEffect, useRef } from "react";
 import { MessageCircleIcon, UsersIcon } from "@/features/dashboard/dashboard-icons";
 import { type Locale } from "@/i18n/config";
 import { type Dictionary } from "@/i18n/locale-data";
@@ -17,6 +18,8 @@ type Props = {
   childName: string;
   /** Sends the parent's reply to the note; whether it went. */
   onReply: (text: string) => Promise<boolean>;
+  /** Teacher notes led here: the card comes into view, on its reply box with "reply". */
+  opened?: "read" | "reply";
 };
 
 /**
@@ -25,7 +28,21 @@ type Props = {
  * their note (bg/sunken) and the parent's one reply: the box, then what they sent. The recording of
  * the design waits for its API.
  */
-export function PastSessionCard({ t, locale, session, timeZone, childName, onReply }: Props) {
+export function PastSessionCard({
+  t,
+  locale,
+  session,
+  timeZone,
+  childName,
+  onReply,
+  opened,
+}: Props) {
+  const card = useRef<HTMLLIElement>(null);
+  useEffect(() => {
+    if (!opened) return;
+    card.current?.scrollIntoView({ block: "center" });
+    if (opened === "read") card.current?.focus({ preventScroll: true });
+  }, [opened]);
   const start = zonedNow(new Date(session.startsAt), timeZone);
   const end = zonedNow(new Date(session.endsAt), timeZone);
   const teacher = session.teacherName ?? t.teacherFallback;
@@ -34,8 +51,12 @@ export function PastSessionCard({ t, locale, session, timeZone, childName, onRep
   const { note } = session;
   const written = note && happenedAt(locale, note.createdAt, timeZone, new Date());
   return (
-    <li className="flex flex-col gap-3 rounded-button border border-line bg-surface p-4">
-      <div className="flex gap-4">
+    <li
+      ref={card}
+      tabIndex={-1}
+      className="flex flex-col gap-3 rounded-button border border-line bg-surface p-4 focus:outline-none"
+    >
+      <div className="flex items-start gap-4">
         <DateTile locale={locale} day={start.today} />
         <div className="flex min-w-0 flex-1 flex-col items-start gap-1">
           {session.subject && <SubjectTag subject={session.subject} />}
@@ -79,6 +100,7 @@ export function PastSessionCard({ t, locale, session, timeZone, childName, onRep
               id={`reply-${note.id}`}
               name={teacher}
               maxLength={SESSION_NOTE_MAX_LENGTH}
+              focusFirst={opened === "reply"}
               send={onReply}
             />
           )}

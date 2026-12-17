@@ -6,6 +6,7 @@ import { topicOf } from "./family-sessions";
 import { type Booking } from "./sessions-api";
 import { dateTile, fill, formatTimeRange, initials, isolate } from "./session-format";
 import { CircleXIcon, ClockIcon, UserIcon, VideoIcon } from "./session-icons";
+import { SubjectTag } from "./subject-tag";
 import { type CalendarDay } from "./weekly-time";
 
 /**
@@ -88,8 +89,8 @@ export const DANGER_GHOST =
  * Join opens the lesson's Google Meet link in a new tab, from 15 minutes before the lesson until it
  * ends, once the teacher has saved the link; before that it is locked (Join locked). The title is
  * the lesson's topic ("Surah Al-Fil · recitation"), or "Teacher will choose" while it is left to the
- * teacher (Confirm booking's Title). The API keeps no subject for a lesson, so the subject tag is
- * left out.
+ * teacher (Confirm booking's Title). The design also writes the Meet link on the card; the API gives
+ * it only to Join, around the lesson, so it is left out.
  *
  * Cancel is a real disabled button from 24 hours before the lesson, with its rule right under it
  * (Dev note · Cancel session availability).
@@ -114,9 +115,14 @@ export function SessionCard({
   const title = topicOf(booking) ?? t.teacherChooses;
   return (
     <li className="flex flex-col gap-3 rounded-button border border-line bg-surface p-4 lg:flex-row lg:items-center lg:gap-4">
-      <div className="flex min-w-0 flex-1 gap-4">
+      <div className="flex min-w-0 flex-1 items-start gap-4 lg:items-center">
         <DateTile locale={locale} day={day} />
         <div className="flex min-w-0 flex-1 flex-col gap-1">
+          {booking.subject && (
+            <div className="flex">
+              <SubjectTag subject={booking.subject} />
+            </div>
+          )}
           <h3 className="leading-[22px] font-bold text-ink">
             <bdi>{title}</bdi>
           </h3>
@@ -130,23 +136,25 @@ export function SessionCard({
               {formatTimeRange(locale, start, end)}
             </p>
           </div>
-          <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
-            <p className="flex items-center gap-2 text-sm leading-[22px] font-medium text-ink-muted">
-              <UserIcon className="size-4 shrink-0" />
-              {fill(t.forChild, { child: isolate(childName) })}
-            </p>
-            {bookAgain && (
-              // Tag · Cancelled: the error tone, radius/sm, 4px by 8px, the circle-x glyph.
-              <span className="inline-flex items-center gap-1 rounded-sm bg-danger-tint px-2 py-1 text-xs leading-4 font-bold text-danger">
-                <CircleXIcon />
-                {t.cancelledTag}
-              </span>
-            )}
-          </div>
+          <p className="flex items-center gap-2 text-sm leading-[22px] font-medium text-ink-muted">
+            <UserIcon className="size-4 shrink-0" />
+            {fill(t.forChild, { child: isolate(childName) })}
+          </p>
         </div>
       </div>
-      <div className="flex shrink-0 flex-col gap-2 lg:w-[194px]">
-        {bookAgain ?? (
+      <div
+        className={`flex shrink-0 flex-col gap-2 ${bookAgain ? "items-center" : "lg:w-[194px]"}`}
+      >
+        {bookAgain ? (
+          <>
+            {/* Tag · Cancelled: the error tone, 4px by 8px, the circle-x glyph. */}
+            <span className="inline-flex items-center gap-1 rounded-lg bg-danger-tint px-2 py-1 text-sm leading-5 font-medium text-danger">
+              <CircleXIcon />
+              {t.cancelledTag}
+            </span>
+            {bookAgain}
+          </>
+        ) : (
           <>
             <Button
               disabled={!canJoin}
