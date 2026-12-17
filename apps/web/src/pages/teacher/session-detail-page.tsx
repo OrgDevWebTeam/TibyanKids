@@ -1,152 +1,287 @@
-import { type ReactNode } from "react";
+import { useEffect, useRef, useState } from "react";
 import { AlertBanner } from "@tibyan/ui";
 import { Link, useLoaderData, useLocation } from "react-router";
 import { LoadFailed } from "@/components/load-failed";
 import { PageTitle } from "@/components/page-title";
-import {
-  ArrowBackIcon,
-  CalendarIcon,
-  ClockIcon,
-  MicIcon,
-  PencilIcon,
-} from "@/features/dashboard/dashboard-icons";
+import { ArrowBackIcon, CalendarIcon, ClockIcon } from "@/features/dashboard/dashboard-icons";
 import { Avatar, FOCUS_RING } from "@/features/dashboard/parent-frame";
-import { daysBetween, nextLessonDay, zonedNow } from "@/features/sessions/weekly-time";
-import { type TeacherBooking, listBookings } from "@/features/teacher/teacher-api";
-import { fill, lessonHours, longDay, zoneName } from "@/features/sessions/session-format";
 import { TEACHER_CARD } from "@/features/dashboard/teacher-frame";
+import { fill, isolate, lessonHours, longDay, zoneName } from "@/features/sessions/session-format";
+import { type CalendarDay, daysBetween, zonedNow } from "@/features/sessions/weekly-time";
+import {
+  type LessonNote,
+  type PastLesson,
+  type TeacherBooking,
+  listBookings,
+  listPastLessons,
+} from "@/features/teacher/teacher-api";
+import { markReplyRead } from "@/features/teacher/lesson-api";
 import { useI18n } from "@/i18n/locale-data";
 import { type ApiResult } from "@/lib/api/client";
 import { getSession } from "@/lib/session/session-store";
+import {
+  Detail,
+  JoinBlock,
+  type LessonState,
+  NotesCard,
+  StatusChip,
+  SummaryCard,
+  TitleDetail,
+  type TitleSource,
+  lessonState,
+} from "./session-parts";
+import { FAMILY_TIME_ZONE } from "./sessions-states";
 
-// Session details, Upcoming (Figma "Teacher Dashboard", section 3). One weekly lesson on the next
-// day it falls on, and what is left to do after it. The note to the parent and the recording
-// upload come after the session (sections 4 and 8), with their APIs.
+// Session details (Figma "tibyan v2", Teacher section 3): an upcoming session (Upcoming, Teacher
+// sets title, Title set by you, Live now) or a past one (No notes yet, the note, Note sent). The
+// recording upload waits for the decision on keeping session videos, so it is not here yet.
 
-export async function loader(): Promise<ApiResult<TeacherBooking[]>> {
+type Data = { bookings: ApiResult<TeacherBooking[]>; past: ApiResult<PastLesson[]> };
+
+export async function loader(): Promise<Data> {
   const session = getSession();
   if (session.status !== "signed-in") throw new Response("", { status: 401 });
-  return listBookings(session.token);
+  const [bookings, past] = await Promise.all([
+    listBookings(session.token),
+    listPastLessons(session.token),
+  ]);
+  return { bookings, past };
+}
+
+/** The session chosen in a list, kept in the history entry: a past one has its date too. */
+type Chosen = { bookingId?: string; date?: string } | null;
+
+/** "2026-12-02" as a calendar day. */
+function dayOf(date: string): CalendarDay {
+  const [year = 0, month = 1, day = 1] = date.split("-").map(Number);
+  return { year, month, day };
+}
+
+/** Who set the title of the booking's lesson on `date`. */
+function titleSource(booking: TeacherBooking, date: string): TitleSource {
+  if (booking.topics?.some((item) => item.date === date)) return "you";
+  return booking.topic ? "parent" : "none";
 }
 
 export function Component() {
-  const result = useLoaderData<ApiResult<TeacherBooking[]>>();
-  // The session chosen in the list, kept in the history entry (`location.state`).
-  const bookingId = (useLocation().state as { bookingId?: string } | null)?.bookingId;
+  const { bookings, past } = useLoaderData<Data>();
+  const chosen = useLocation().state as Chosen;
   const { dict, locale } = useI18n();
   const t = dict.teacher.sessions;
-  const booking = result.ok ? result.data.find((item) => item.id === bookingId) : undefined;
 
   const back = (
     <Link
-      to={`/${locale}/teacher/sessions`}
+      to={`/${locale}/teacher/sessions${chosen?.date ? "/past" : ""}`}
       className={`inline-flex items-center gap-2 self-start rounded-control leading-6 font-bold text-link underline decoration-2 underline-offset-3 ${FOCUS_RING}`}
     >
       <ArrowBackIcon className="size-5 shrink-0 rtl:-scale-x-100" />
       {t.back}
     </Link>
   );
+  const header = (
+    <div className="flex flex-col gap-2">
+      {back}
+      <h1 className="text-[2rem] leading-12 font-bold text-ink">{t.detailTitle}</h1>
+    </div>
+  );
 
-  if (!result.ok || !booking) {
+  const pastLesson =
+    chosen?.date && past.ok
+      ? past.data.find((item) => item.bookingId === chosen.bookingId && item.date === chosen.date)
+      : undefined;
+  const booking =
+    !chosen?.date && bookings.ok
+      ? bookings.data.find((item) => item.id === chosen?.bookingId && item.nextLesson)
+      : undefined;
+  const loaded = chosen?.date ? past.ok : bookings.ok;
+
+  if (!pastLesson && !booking) {
     return (
       <>
         <PageTitle title={t.detailTitle} />
-        {back}
-        {result.ok ? <AlertBanner tone="info">{t.gone}</AlertBanner> : <LoadFailed />}
+        {header}
+        {loaded ? <AlertBanner tone="info">{t.gone}</AlertBanner> : <LoadFailed />}
       </>
     );
   }
 
-  const now = new Date();
-  const zoned = zonedNow(now, booking.timeZone);
-  const day = nextLessonDay(booking, zoned);
-  const date = longDay(locale, day);
-  const name = booking.child?.name ?? "";
-  const zone = zoneName(locale, dict.teacher.zone, booking.timeZone, now);
-
   return (
     <>
       <PageTitle title={t.detailTitle} />
-      <div className="flex flex-col gap-2">
-        {back}
-        <h1 className="text-[2rem] leading-12 font-bold text-ink">{t.detailTitle}</h1>
-      </div>
-
-      <div className="grid gap-4 lg:gap-6 xl:grid-cols-[minmax(0,1fr)_328px] xl:items-start">
-        <section aria-labelledby="session-child" className={TEACHER_CARD}>
-          <div className="flex items-center gap-3">
-            <Avatar name={name} size="sidebar" />
-            <div className="flex min-w-0 flex-col">
-              <bdi
-                id="session-child"
-                className="max-w-full self-start truncate text-xl leading-7 font-bold text-ink"
-              >
-                {name}
-              </bdi>
-              <span className="text-sm leading-[22px] font-medium text-ink-muted">{t.kind}</span>
-            </div>
-          </div>
-          <dl className="flex flex-col gap-4 border-t border-line pt-4">
-            <Detail icon={<CalendarIcon className="size-5" />} label={t.date}>
-              {daysBetween(zoned.today, day) === 0 ? fill(t.todayDate, { date }) : date}
-            </Detail>
-            <Detail icon={<ClockIcon className="size-5" />} label={t.hour}>
-              {fill(t.hourValue, { time: lessonHours(locale, booking.start, booking.end), zone })}
-            </Detail>
-          </dl>
-        </section>
-
-        {/* Side panel · Session summary: the status, then what is left after the session. */}
-        <section aria-labelledby="session-summary" className={TEACHER_CARD}>
-          <div className="flex items-center gap-3">
-            <h2 id="session-summary" className="flex-1 leading-6 font-bold text-ink">
-              {t.summary}
-            </h2>
-          </div>
-          <div className="flex items-center gap-3">
-            <span className="flex-1 text-sm leading-[22px] font-medium text-ink-muted">
-              {t.status}
-            </span>
-            <span className="rounded-full bg-secondary px-3 py-0.5 text-sm leading-[22px] font-bold text-on-secondary">
-              {t.upcomingTag}
-            </span>
-          </div>
-          <dl className="flex flex-col gap-3">
-            <Detail icon={<PencilIcon className="size-5" />} label={t.noteToParent}>
-              {t.afterSession}
-            </Detail>
-            <Detail icon={<MicIcon className="size-5" />} label={t.recording}>
-              {t.afterSession}
-            </Detail>
-          </dl>
-          <p className="text-sm leading-6 font-medium text-ink-muted">{t.afterHelp}</p>
-        </section>
-      </div>
+      {header}
+      {pastLesson && <PastSession lesson={pastLesson} />}
+      {booking && <UpcomingSession booking={booking} />}
     </>
   );
 }
 
-function Detail({
-  icon,
-  label,
+const GRID = "grid gap-4 lg:gap-6 xl:grid-cols-[minmax(0,1fr)_328px] xl:items-start";
+
+/** The child, the date and hour, and the title: the first card of both kinds of session. */
+function SessionCard({
+  name,
+  day,
+  start,
+  end,
+  timeZone,
+  state,
   children,
 }: {
-  icon: ReactNode;
-  label: string;
-  children: ReactNode;
+  name: string;
+  day: CalendarDay;
+  start: string;
+  end: string;
+  timeZone: string;
+  /** Shown beside the child only once the session is over, as in the Past frames. */
+  state?: LessonState;
+  children: React.ReactNode;
 }) {
+  const { dict, locale } = useI18n();
+  const t = dict.teacher.sessions;
+  const now = new Date();
+  const date = longDay(locale, day);
+  const today = daysBetween(zonedNow(now, timeZone).today, day) === 0;
+  const zone = zoneName(locale, dict.teacher.zone, timeZone, now);
   return (
-    <div className="flex items-center gap-3">
-      <span
-        aria-hidden="true"
-        className="grid size-10 shrink-0 place-items-center rounded-full bg-secondary text-on-secondary"
-      >
-        {icon}
-      </span>
-      <div className="flex min-w-0 flex-col">
-        <dt className="text-sm leading-6 font-medium text-ink-muted">{label}</dt>
-        <dd className="leading-6 font-bold text-ink">{children}</dd>
+    <section aria-labelledby="session-child" className={TEACHER_CARD}>
+      <div className="flex items-center gap-3">
+        <Avatar name={name} size="header" />
+        <div className="flex min-w-0 flex-1 flex-col">
+          <bdi
+            id="session-child"
+            className="max-w-full self-start truncate text-xl leading-7 font-bold text-ink"
+          >
+            {name}
+          </bdi>
+          <span className="text-sm leading-[22px] font-medium text-ink-muted">{t.kind}</span>
+        </div>
+        {state && <StatusChip state={state} />}
       </div>
+      <dl className="flex flex-col gap-4 border-t border-line pt-4">
+        <Detail icon={<CalendarIcon className="size-5" />} label={t.date}>
+          {today ? fill(t.todayDate, { date }) : date}
+        </Detail>
+        <Detail icon={<ClockIcon className="size-5" />} label={t.hour}>
+          {fill(t.hourValue, { time: lessonHours(locale, start, end), zone })}
+        </Detail>
+        {children}
+      </dl>
+    </section>
+  );
+}
+
+/** An upcoming or live session: its title (set or edited here), and Join. */
+/** "Set it from Layla's level (Quran: Level 1) and biggest gap: Al-Ikhlas · ayah 3." */
+function useTitleHint(booking: TeacherBooking, name: string): string | undefined {
+  const { dict, locale } = useI18n();
+  const t = dict.teacher.sessions;
+  const subject = booking.subject ?? "quran";
+  const number = booking.levels?.[subject];
+  const level =
+    number === null || number === undefined
+      ? undefined
+      : fill(t.levelValue, { subject: dict.sessions.subjects[subject], level: String(number) });
+  // The gap is a Quran ayah, so an Arabic session leaves it out
+  const found = subject === "quran" ? booking.biggestGap : null;
+  const gap = found
+    ? fill(t.gapValue, {
+        surah: found.name?.[locale] ?? String(found.surah),
+        ayah: String(found.ayah),
+      })
+    : undefined;
+  const who = isolate(name);
+  if (level && gap) return fill(t.titleFrom, { name: who, level, gap });
+  if (level) return fill(t.titleFromLevel, { name: who, level });
+  if (gap) return fill(t.titleFromGap, { name: who, gap });
+  return undefined;
+}
+
+function UpcomingSession({ booking }: { booking: TeacherBooking }) {
+  // Only bookings with a next lesson come here
+  const next = booking.nextLesson!;
+  const name = booking.child?.name ?? "";
+  const [title, setTitle] = useState(next.topic);
+  const [source, setSource] = useState(() => titleSource(booking, next.date));
+  const state = lessonState(next.startsAt, next.endsAt);
+  const hint = useTitleHint(booking, name);
+
+  return (
+    <div className={GRID}>
+      <SessionCard
+        name={name}
+        day={dayOf(next.date)}
+        start={booking.start}
+        end={booking.end}
+        timeZone={booking.timeZone}
+      >
+        <TitleDetail
+          title={title}
+          subject={booking.subject}
+          source={title ? source : "none"}
+          hint={hint}
+          childName={name}
+          lesson={{ bookingId: booking.id, date: next.date }}
+          onSaved={(saved) => {
+            setTitle(saved);
+            setSource("you");
+          }}
+        />
+      </SessionCard>
+      <SummaryCard state={state} note={null} card={TEACHER_CARD}>
+        <JoinBlock bookingId={booking.id} start={booking.start} state={state} />
+      </SummaryCard>
+    </div>
+  );
+}
+
+/** A session that is over: its title, the note to the parent, and the summary. */
+function PastSession({ lesson }: { lesson: PastLesson }) {
+  const [note, setNote] = useState<LessonNote | null>(lesson.note);
+  const name = lesson.child?.name ?? "";
+  const timeZone = FAMILY_TIME_ZONE;
+
+  // Opening the session reads the parent's new reply: Past stops showing "New reply"
+  const unread = lesson.newReply ? lesson.note?.id : undefined;
+  const marked = useRef<string | undefined>(undefined);
+  useEffect(() => {
+    const session = getSession();
+    if (!unread || marked.current === unread || session.status !== "signed-in") return;
+    marked.current = unread;
+    void markReplyRead(session.token, unread);
+  }, [unread]);
+
+  return (
+    <div className={GRID}>
+      <div className="flex flex-col gap-4 lg:gap-6">
+        <SessionCard
+          name={name}
+          day={dayOf(lesson.date)}
+          start={lesson.start}
+          end={lesson.end}
+          timeZone={timeZone}
+          state="ended"
+        >
+          {lesson.topic && (
+            <TitleDetail
+              title={lesson.topic}
+              subject={lesson.subject}
+              source={null}
+              childName={name}
+            />
+          )}
+        </SessionCard>
+        {lesson.child && (
+          <NotesCard
+            lesson={{ bookingId: lesson.bookingId, date: lesson.date }}
+            childName={name}
+            note={note}
+            timeZone={timeZone}
+            card={TEACHER_CARD}
+            onSent={setNote}
+          />
+        )}
+      </div>
+      <SummaryCard state="ended" note={note} card={TEACHER_CARD} />
     </div>
   );
 }

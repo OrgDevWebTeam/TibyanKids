@@ -16,6 +16,7 @@ import {
   meetingLinkSchema,
   lessonTopicSchema,
   groupSessionSchema,
+  sessionNoteSchema,
 } from "../validations/teacherValidation.js";
 import {
   listMyNotes,
@@ -54,6 +55,11 @@ import { messageSchema, readMessagesSchema } from "../validations/messageValidat
 import { deleteMyPhoto, getMyPhoto, saveMyPhoto } from "../controllers/teacherPhotoController.js";
 import { cancelMyBooking, cancelMyLesson } from "../controllers/lessonCancelController.js";
 import { saveLessonTopic } from "../controllers/lessonTopicController.js";
+import {
+  readNoteReply,
+  saveGroupNote,
+  saveLessonNote,
+} from "../controllers/sessionNoteController.js";
 import { teacherRoom } from "../controllers/lessonRoomController.js";
 
 import { getLevelUp, confirmLevelUp } from "../controllers/levelUpController.js";
@@ -95,6 +101,10 @@ router.put(
   validate(lessonTopicSchema),
   saveLessonTopic,
 );
+// What the teacher tells the parent about a lesson that is over
+router.put("/bookings/:bookingId/lessons/:date/note", validate(sessionNoteSchema), saveLessonNote);
+// The teacher opened the parent's reply to a note, so it is no longer new on any device
+router.patch("/session-notes/:noteId/read", readNoteReply);
 // The teacher cancels a weekly lesson for good, or only the lesson of one date; the parent is told
 router.patch("/bookings/:bookingId/cancel", cancelMyBooking);
 router.patch("/bookings/:bookingId/lessons/:date/cancel", cancelMyLesson);
@@ -120,6 +130,11 @@ router.put(
   saveGroupMeetingLink,
 );
 router.patch("/group-sessions/:sessionId/cancel", cancelGroupSession);
+router.put(
+  "/group-sessions/:sessionId/children/:childId/note",
+  validate(sessionNoteSchema),
+  saveGroupNote,
+);
 router.post("/group-sessions/:sessionId/room", teacherGroupRoom);
 // The teacher's past lessons, worked out from their weekly bookings (FE-08)
 router.get("/lessons/past", listPastLessons);

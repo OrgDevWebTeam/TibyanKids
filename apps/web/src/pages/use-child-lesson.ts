@@ -1,9 +1,9 @@
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { type ChildLesson, childLessonNow } from "@/features/sessions/child-lesson";
 import { openMeet } from "@/features/sessions/open-meet";
 import { listGroupSessions } from "@/features/sessions/group-sessions-api";
 import { type RoomLesson, groupAsLesson, openLessonRoom } from "@/features/sessions/room-lesson";
-import { listBookings, listTeachers } from "@/features/sessions/sessions-api";
+import { listBookings } from "@/features/sessions/sessions-api";
 import { getSession } from "@/lib/session/session-store";
 
 // The child's reminder of a booked lesson or group session, 15 minutes before it (Osama, 15/12). A child's login may
@@ -19,7 +19,7 @@ const closed = new Set<string>();
 
 export type ChildLessonReminder = {
   lesson: ChildLesson;
-  /** Missing when the API does not tell: a child's own login may not read the teachers. */
+  /** Missing when the teacher's account has no name. */
   teacherName?: string;
   /** Whether the pet says it; once closed, it stays in the bell. */
   speaking: boolean;
@@ -33,8 +33,6 @@ export function useChildLesson(): ChildLessonReminder | undefined {
   const [bookings, setBookings] = useState<RoomLesson[]>([]);
   const [groups, setGroups] = useState<RoomLesson[]>([]);
   const [now, setNow] = useState(() => new Date());
-  const [teachers, setTeachers] = useState<ReadonlyMap<string, string>>(new Map());
-  const [groupTeachers, setGroupTeachers] = useState<ReadonlyMap<string, string>>(new Map());
   const [closedKey, setClosedKey] = useState<string>();
   const [joining, setJoining] = useState(false);
   const [failed, setFailed] = useState(false);
@@ -53,14 +51,6 @@ export function useChildLesson(): ChildLessonReminder | undefined {
     if (group.ok) {
       const mine = group.data.filter((item) => item.enrolled);
       setGroups(mine.map((item) => groupAsLesson(item, childId)));
-      // The group's teacher comes with it: a child's own login may not read the teachers.
-      setGroupTeachers(
-        new Map(
-          mine.flatMap((item) =>
-            item.teacherName ? [[item.teacherId, item.teacherName] as const] : [],
-          ),
-        ),
-      );
     }
     setNow(new Date());
   }, []);
@@ -79,26 +69,10 @@ export function useChildLesson(): ChildLessonReminder | undefined {
   }, [read]);
 
   const lesson = childLessonNow([...bookings, ...groups], now);
-  const teacherId = lesson?.booking.teacherId;
-  const asked = useRef(new Set<string>());
-  useEffect(() => {
-    const session = getSession();
-    if (!teacherId || session.status !== "signed-in" || !session.activeChild) return;
-    if (asked.current.has(teacherId)) return;
-    asked.current.add(teacherId);
-    void listTeachers(session.token, session.activeChild.id).then((result) => {
-      if (!result.ok) return;
-      setTeachers(
-        new Map(
-          result.data.teachers.flatMap(({ id, name }) => (name ? [[id, name] as const] : [])),
-        ),
-      );
-    });
-  }, [teacherId]);
 
   if (!lesson) return undefined;
   const { booking, next, minutesLeft } = lesson;
-  const teacherName = teachers.get(booking.teacherId) ?? groupTeachers.get(booking.teacherId);
+  const { teacherName } = booking;
   // Closed early, the pet says it once more when the link is there and when the lesson starts.
   const day = `${booking.id}:${next.date}`;
   const key = `${day}:${booking.hasMeetingLink ? "link" : ""}:${minutesLeft > 0 ? "soon" : "on"}`;

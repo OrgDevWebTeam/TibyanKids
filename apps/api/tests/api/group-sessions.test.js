@@ -145,6 +145,22 @@ describe("group sessions (FE-08)", () => {
     assert.equal((await enroll(session, waiting)).status, 201);
   });
 
+  it("a seat can be given back until 24 hours before, and the teacher is told", async () => {
+    const session = await made();
+    await enroll(session, families[0]);
+    await moveTo(session, new Date(Date.now() + DAY - MINUTE));
+    const late = await leave(session, families[0]);
+    assert.deepEqual([late.status, late.json.error], [409, "too_late"]);
+    assert.ok(late.json.cancelBefore);
+    assert.equal(await Notification.countDocuments({ userId: teacher.id }), 0);
+
+    await moveTo(session, new Date(Date.now() + DAY + MINUTE));
+    assert.equal((await leave(session, families[0])).status, 200);
+    const [notice] = await Notification.find({ userId: teacher.id }).lean();
+    assert.equal(notice.type, "lesson_cancelled");
+    assert.match(notice.title.en, /left the group session/);
+  });
+
   it("is only for the teacher's own children, of the right age", async () => {
     const stranger = await makeFamily({ assign: false });
     const session = await made();

@@ -140,6 +140,35 @@ describe("one lesson of a weekly booking", () => {
     assert.equal(events[0].meta.reason, `one lesson, ${date}`);
   });
 
+  it("the parent keeps a notice of what they cancelled", async () => {
+    const { id, date } = await lessonIn(48);
+    assert.equal((await byParent(id, date)).status, 200);
+    const [notice] = await notices(parent);
+    assert.match(notice.title.en, /you cancelled the lesson on/);
+    assert.equal((await weekly(id)).status, 200);
+    assert.equal((await notices(parent)).length, 2);
+  });
+
+  it("says who gives each lesson and which subject", async () => {
+    await lessonIn(30);
+    const [booking] = await listed();
+    assert.deepEqual(booking.teacher, { id: teacher.id, name: "teacher" });
+    assert.equal(booking.subject, null);
+    await api("/teacher/profile", {
+      method: "PUT",
+      token: teacher.token,
+      body: { name: "teacher", subjects: ["arabic"] },
+    });
+    await lessonIn(60);
+    assert.ok((await listed()).some((item) => item.subject === "arabic"));
+    const res = await api(`/children/${child.id}/bookings`, {
+      method: "POST",
+      token: parent.token,
+      body: { teacherId: teacher.id, weekday: 1, start: "03:00", subject: "quran" },
+    });
+    assert.equal(res.status, 409);
+  });
+
   it("the parent can cancel the weekly lesson in time, and the teacher is told", async () => {
     const { id } = await lessonIn(25);
     assert.equal((await weekly(id)).status, 200);
@@ -163,7 +192,9 @@ describe("one lesson of a weekly booking", () => {
     assert.equal((await byParent(id, date)).status, 409);
     const saved = await Booking.findById(id).lean();
     assert.equal(saved.skipped.length, 1);
-    assert.equal(await Notification.countDocuments({ type: "lesson_cancelled" }), 1);
+    // One cancel: each side is told once at most
+    const told = await Notification.find({ type: "lesson_cancelled" }).lean();
+    assert.equal(new Set(told.map((item) => String(item.userId))).size, told.length);
   });
 
   it("refuses a date with no lesson, in the past, too far away, or not a date", async () => {

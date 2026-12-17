@@ -14,15 +14,16 @@ This file explains where secrets live, how they are kept out of source control, 
 
 ## Current secrets
 
-| Name                                         | What it is                                                                                                                                                                                           | Where it is used               |
-| -------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------ |
-| `DATABASE_PASSWORD`                          | Password of the MongoDB Atlas database user                                                                                                                                                          | `src/config/env.js`            |
-| `JWT_SECRET`                                 | Key used to sign login tokens. Anyone who has it can create a valid token for any user                                                                                                               | `src/config/env.js`            |
-| `AUDIO_ENCRYPTION_KEY`                       | Key that encrypts stored recordings (64 hex characters). Anyone with it and the files can play every recording. **Back it up apart from the bucket**: without it every recording is lost             | `src/utils/childRecordings.js` |
-| `AUDIO_TOKEN_SECRET`                         | Signs the short-lived links to a recording. Must differ from `JWT_SECRET`                                                                                                                            | `src/utils/childRecordings.js` |
-| `PHOTO_ENCRYPTION_KEY`                       | Key that encrypts the children's and teachers' profile pictures (64 hex characters). Must differ from `AUDIO_ENCRYPTION_KEY`. **Back it up apart from the bucket**: without it every picture is lost | `src/utils/childPhotos.js`     |
-| `AWS_ACCESS_KEY_ID`, `AWS_SECRET_ACCESS_KEY` | Access to the recordings and the photos bucket (for R2, a token with Object Read and Write on those two buckets only). Read by the AWS SDK                                                           | `src/utils/s3ObjectStore.js`   |
-| `RESEND_API_KEY`                             | Key that sends email from our domain with Resend. Anyone who has it can send email as us. Permission: sending only. One key for each environment                                                     | `src/config/env.js`            |
+| Name                                         | What it is                                                                                                                                                                                                       | Where it is used               |
+| -------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------ |
+| `DATABASE_PASSWORD`                          | Password of the MongoDB Atlas database user                                                                                                                                                                      | `src/config/env.js`            |
+| `JWT_SECRET`                                 | Key used to sign login tokens. Anyone who has it can create a valid token for any user                                                                                                                           | `src/config/env.js`            |
+| `AUDIO_ENCRYPTION_KEY`                       | Key that encrypts stored recordings (64 hex characters). Anyone with it and the files can play every recording. **Back it up apart from the bucket**: without it every recording is lost                         | `src/utils/childRecordings.js` |
+| `AUDIO_TOKEN_SECRET`                         | Signs the short-lived links to a recording. Must differ from `JWT_SECRET`                                                                                                                                        | `src/utils/childRecordings.js` |
+| `PHOTO_ENCRYPTION_KEY`                       | Key that encrypts the children's and teachers' profile pictures (64 hex characters). Must differ from `AUDIO_ENCRYPTION_KEY`. **Back it up apart from the bucket**: without it every picture is lost             | `src/utils/childPhotos.js`     |
+| `AWS_ACCESS_KEY_ID`, `AWS_SECRET_ACCESS_KEY` | Access to the recordings and the photos bucket (for R2, a token with Object Read and Write on those two buckets only). Read by the AWS SDK                                                                       | `src/utils/s3ObjectStore.js`   |
+| `RESEND_API_KEY`                             | Key that sends email from our domain with Resend. Anyone who has it can send email as us. Permission: sending only. One key for each environment                                                                 | `src/config/env.js`            |
+| `PAYPAL_CLIENT_ID`, `PAYPAL_CLIENT_SECRET`   | The PayPal app that charges the families' saved accounts. Anyone who has them can take and refund payments. One app for each environment; the live one in production only. `PAYPAL_WEBHOOK_ID` is kept with them | `src/config/paypalRules.js`    |
 
 `MAIL_FROM`, the address emails are sent from, is not a secret, but it stays out of the repository too, because the repository is public.
 
@@ -72,7 +73,7 @@ Future secrets must be added to `.env.example` as names only, and listed in the 
 
 If a secret is shared by mistake (chat, screenshot, commit, log):
 
-1. Replace it: for the database password, change it in MongoDB Atlas (Database Access, edit the user's password). For `JWT_SECRET`, generate a new random value. For `RESEND_API_KEY`, create a new key in Resend and delete the old one.
+1. Replace it: for the database password, change it in MongoDB Atlas (Database Access, edit the user's password). For `JWT_SECRET`, generate a new random value. For `PAYPAL_CLIENT_SECRET`, add a new secret to the app in PayPal's developer site and turn the old one off. For `RESEND_API_KEY`, create a new key in Resend and delete the old one.
 2. Update `apps/api/.env` on every machine that uses it.
 3. Tell the team.
 4. If it was committed to git, treat it as exposed even after the file is deleted, because it stays in the git history.

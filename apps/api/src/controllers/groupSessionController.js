@@ -11,11 +11,12 @@ import TeacherAssignment from "../Models/TeacherAssignment.js";
 import { recordAudit } from "../utils/audit.js";
 import { inTransaction } from "../utils/inTransaction.js";
 import { findMyChild } from "../utils/findMyChild.js";
-import { reachableChildren, teacherView } from "../teaching/assignedChild.js";
+import { assignedChildFor, reachableChildren, teacherView } from "../teaching/assignedChild.js";
 import { childIsBusy, teacherIsBusy } from "../teaching/busyTimes.js";
 import { sessionWindow } from "../teaching/lessonRoom.js";
 import { linkIsTaken } from "../teaching/meetingLink.js";
 import { activeTeachers, myActiveChild } from "./bookingController.js";
+import { tooLate } from "./lessonCancelController.js";
 import { giveRoom } from "./lessonRoomController.js";
 
 const MINUTE_MS = 60 * 1000;
@@ -320,14 +321,47 @@ export async function enrollChild(req, res) {
   res.status(201).json({ status: "success", session: { ...view(found, taken), enrolled: true } });
 }
 
-/** PATCH /children/:id/group-sessions/:sessionId/leave: gives the seat back. Needs no consent. */
+/**
+ * PATCH /children/:id/group-sessions/:sessionId/leave: gives the seat back until 24 hours
+ * before, like a weekly lesson, and tells the teacher. Needs no consent.
+ */
 export async function leaveGroupSession(req, res) {
   const child = await findMyChild(req);
   if (!child) throw new AppError(404, "Child not found");
-  const left = await GroupEnrollment.findOneAndUpdate(
-    { sessionId: sessionId(req), childId: child._id, status: "active" },
-    { $set: { status: "cancelled", cancelledAt: new Date() } },
-  );
+  const mine = { sessionId: sessionId(req), childId: child._id, status: "active" };
+  const seat = await GroupEnrollment.findOne(mine).lean();
+  const session = seat && (await GroupSession.findById(seat.sessionId).lean());
+  if (!session) throw notFound();
+  if (tooLate(res, session.startsAt, new Date())) return;
+
+  // The teacher may no longer see the child, when the consent was withdrawn: then no notice
+  const known = await assignedChildFor(session.teacherId, child._id);
+  const left = await inTransaction(async (dbSession) => {
+    const given = await GroupEnrollment.findOneAndUpdate(
+      mine,
+      { $set: { status: "cancelled", cancelledAt: new Date() } },
+      { session: dbSession },
+    );
+    if (given && known) {
+      await Notification.create(
+        [
+          {
+            userId: session.teacherId,
+            familyId: seat.familyId,
+            childId: child._id,
+            type: "lesson_cancelled",
+            groupSessionId: session._id,
+            title: {
+              en: `${known.child.name} left the group session "${session.title}".`,
+              ar: `${known.child.name}: أُلغي المقعد في جلسة المجموعة "${session.title}".`,
+            },
+          },
+        ],
+        { session: dbSession },
+      );
+    }
+    return given;
+  });
   if (!left) throw notFound();
   res.status(200).json({ status: "success" });
 }

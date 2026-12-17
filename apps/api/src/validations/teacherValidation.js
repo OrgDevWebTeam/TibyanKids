@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { TOPIC_MAX_LENGTH } from "../Models/Booking.js";
+import { SESSION_NOTE_MAX } from "../Models/SessionNote.js";
 import { MAX_WINDOWS } from "../Models/TeacherAvailability.js";
 import { PROFILE_LIMITS, SUBJECTS } from "../Models/TeacherProfile.js";
 import { GROUP_LIMITS } from "../Models/GroupSession.js";
@@ -68,6 +69,8 @@ export const createBookingSchema = z
     start: clock("Start"),
     // null, or left out: the teacher decides
     topic: filled("Topic", TOPIC_MAX_LENGTH).nullable().default(null),
+    // Left out: the teacher's only subject, when they teach one
+    subject: oneOf("Subject", SUBJECTS).optional(),
   })
   .strict();
 
@@ -197,6 +200,9 @@ export const meetingLinkSchema = z
 export const lessonTopicSchema = z
   .object({ topic: filled("Topic", TOPIC_MAX_LENGTH).nullable() })
   .strict();
+
+// The teacher's note about a session, and the parent's reply
+export const sessionNoteSchema = z.object({ text: filled("Text", SESSION_NOTE_MAX) }).strict();
 
 // POST /teacher/group-sessions
 export const groupSessionSchema = z

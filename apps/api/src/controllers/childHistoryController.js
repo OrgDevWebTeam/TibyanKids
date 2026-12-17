@@ -1,6 +1,6 @@
 // The parent's "Past sessions" (FE-08): the lessons and group sessions one child already had. Only
-// the family's own child, and only the teacher's name. The teachers' notes and the recording of each
-// session, which the design shows here too, are not built yet.
+// the family's own child, and only the teacher's name. The recording of each session, which the
+// design shows here too, waits for the PM's decision.
 import Booking from "../Models/Booking.js";
 import GroupEnrollment from "../Models/GroupEnrollment.js";
 import GroupSession from "../Models/GroupSession.js";
@@ -10,6 +10,7 @@ import { addDays, startOfDay } from "../summaries/days.js";
 import { historyRange, withJoined } from "../teaching/lessonHistory.js";
 import { topicOf } from "../teaching/lessonRoom.js";
 import { pastLessons } from "../teaching/pastLessons.js";
+import { sessionNotes } from "../teaching/sessionNotes.js";
 import { familyZone } from "../utils/familyZone.js";
 import { pastLessonsQuerySchema } from "../validations/teacherValidation.js";
 import { myActiveChild } from "./bookingController.js";
@@ -33,7 +34,7 @@ async function weeklyHistory(childId, { from, to, since, until }) {
         opensAt,
         endsAt,
         title: topicOf(booking, date),
-        subject: null,
+        subject: booking.subject ?? null,
         teacherId: booking.teacherId,
       })),
   );
@@ -96,6 +97,8 @@ export async function listPastSessions(req, res) {
     .lean();
   const names = new Map(teachers.map((teacher) => [String(teacher._id), teacher.name ?? null]));
 
+  const noteOf = await sessionNotes({ childId: child._id });
+
   res.status(200).json({
     status: "success",
     familyTimeZone: timeZone,
@@ -103,6 +106,11 @@ export async function listPastSessions(req, res) {
     to,
     sessions: sessions.map(({ teacherId, ...session }) => ({
       ...session,
+      note: noteOf({
+        childId: child._id,
+        sessionId: session.bookingId ?? session.groupSessionId,
+        date: session.date,
+      }),
       teacher: { id: teacherId, name: names.get(String(teacherId)) ?? null },
     })),
   });

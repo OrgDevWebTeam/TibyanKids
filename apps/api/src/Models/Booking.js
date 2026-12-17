@@ -1,6 +1,7 @@
 import mongoose from "mongoose";
 import { DAY_MINUTES } from "../teaching/weeklyTime.js";
 import { MEETING_URL } from "../teaching/meetingUrl.js";
+import { SUBJECTS } from "./TeacherProfile.js";
 import { assertChildInFamily } from "../utils/assertChildInFamily.js";
 
 export const TOPIC_MAX_LENGTH = 100;
@@ -62,6 +63,9 @@ const bookingSchema = new mongoose.Schema(
         { _id: false },
       ),
     ],
+
+    // What the lesson teaches. null: the teacher has both subjects and none was chosen
+    subject: { type: String, enum: [...SUBJECTS, null], default: null, immutable: true },
 
     // What the parent asked for when booking, or null when it is left to the teacher
     topic: {
