@@ -17,8 +17,8 @@ import { plural } from "@/i18n/format";
 import { useI18n } from "@/i18n/locale-data";
 
 // The frame of the teacher's pages (Figma "Teacher Dashboard", section 0, TD/Sidebar): the same
-// pattern as the parent's sidebar. My students and Notifications are drawn as designed and wait for
-// their pages; the others lead to theirs.
+// pattern as the parent's sidebar. Notifications is drawn as designed and waits for its page; the
+// others lead to theirs.
 
 /** Card: radius/2xl, border/subtle, 24px padding (16px on phones), Elevation/1. */
 export const TEACHER_CARD =
@@ -38,13 +38,14 @@ const PAGES = [
 
 type PageKey = (typeof PAGES)[number]["key"];
 
-/** The teacher's pages that exist; My students and Notifications wait for theirs. */
+/** The teacher's pages that exist; Notifications waits for its page. */
 const PAGE_PATHS: Partial<Record<PageKey, string>> = {
   dashboard: "teacher/dashboard",
   profile: "teacher/profile",
   availability: "teacher/availability",
   sessions: "teacher/sessions",
   reviews: "teacher/reviews",
+  students: "teacher/students",
   settings: "teacher/settings",
 };
 
