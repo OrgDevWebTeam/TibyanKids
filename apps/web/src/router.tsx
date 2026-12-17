@@ -238,6 +238,10 @@ export const routes: RouteObject[] = [
                   },
                   { path: "reviews", lazy: () => import("@/pages/teacher/reviews-page") },
                   { path: "reviews/recording", lazy: () => import("@/pages/teacher/review-page") },
+                  {
+                    path: "notifications",
+                    lazy: () => import("@/pages/teacher/notifications-page"),
+                  },
                   { path: "settings", lazy: () => import("@/pages/teacher/settings-page") },
                 ],
               },

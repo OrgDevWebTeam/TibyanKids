@@ -1599,6 +1599,29 @@
       "other": "{count} new parent replies"
     },
     "zone": "{city} ({offset})",
+    "notifications": {
+      "title": "Notifications",
+      "markAll": "Mark all as read",
+      "groups": {
+        "today": "Today",
+        "past": "Earlier"
+      },
+      "now": "Now",
+      "join": "Join session",
+      "emptyTitle": "No notifications yet",
+      "emptyBody": "New bookings, parent replies and recordings to review will show here.",
+      "headings": {
+        "starting": "Your session starts now",
+        "startingNamed": "Your session with {child} starts now",
+        "recording": "New recording to review",
+        "reply": "New reply from a parent",
+        "replyNamed": "New reply from {child}’s parent",
+        "replyDetail": "{child}’s parent replied to your note.",
+        "booked": "New booking",
+        "tomorrow": "Session tomorrow",
+        "cancelled": "Booking cancelled"
+      }
+    },
     "dashboard": {
       "title": "Dashboard",
       "subtitle": "{date} · Here’s what needs you today.",

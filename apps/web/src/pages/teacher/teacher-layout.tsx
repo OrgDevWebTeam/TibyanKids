@@ -116,10 +116,10 @@ export function Component() {
         onOpenMenu={() => setMenuOpen(true)}
         menuId={menuId}
         homePath="teacher"
-        // The teacher's history page (tibyan v2, 9 · Notifications) is still to build: no "View all".
         bell={
           <NotificationsMenu
             unread={data.unread}
+            historyPath={`/${locale}/teacher/notifications`}
             emptyBody={dict.notifications.teacherEmpty}
             onOpenItem={openNotice}
             buttonClassName={BELL_LOOK}

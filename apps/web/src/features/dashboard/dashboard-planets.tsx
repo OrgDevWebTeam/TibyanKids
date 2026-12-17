@@ -46,6 +46,9 @@ export type PlanetPage =
   | "weeklyPending"
   /** The teacher's home (Teacher dashboard, 13 · Dashboard). */
   | "teacherHome"
+  /** Teacher dashboard, 9 · Notifications: the list and the empty page. */
+  | "teacherNotifications"
+  | "teacherNotificationsEmpty"
   /** The teacher's own profile (Teacher dashboard, 1 · Profile). */
   | "teacherProfile"
   /** The teacher's weekly hours (Teacher dashboard, 2 · Availability). */
@@ -145,6 +148,77 @@ const PLANETS: Record<PlanetPage, Planet[]> = {
       size: 80,
       className: "-end-7 top-[690px] size-20 lg:hidden",
       turn: "[--spin:110s] [--turn:reverse]",
+    },
+  ],
+  // Teacher dashboard, 9 · Notifications, at 35%, from the page's top (below the top bar). List,
+  // desktop: violet half past the far edge and the yellow saturn beside it, below the cards. Empty,
+  // desktop: violet below the card, yellow saturn and pink past the far edge. Phones: two by the
+  // cards, half past the edges.
+  teacherNotifications: [
+    {
+      src: violetUrl,
+      size: 120,
+      className: "-end-8 top-[778px] hidden size-30 lg:block",
+      turn: "[--spin:120s] [--turn:reverse]",
+      opacity: "opacity-35",
+    },
+    {
+      src: saturnUrl,
+      size: 86,
+      className: "end-56 top-[860px] hidden size-21.5 lg:block",
+      turn: "[--spin:130s]",
+      opacity: "opacity-35",
+    },
+    {
+      src: pinkUrl,
+      size: 56,
+      className: "-start-6 top-[640px] size-14 lg:hidden",
+      turn: "[--spin:100s]",
+      opacity: "opacity-35",
+    },
+    {
+      src: saturnUrl,
+      size: 48,
+      className: "-end-5 top-[640px] size-12 lg:hidden",
+      turn: "[--spin:130s] [--turn:reverse]",
+      opacity: "opacity-35",
+    },
+  ],
+  teacherNotificationsEmpty: [
+    {
+      src: violetUrl,
+      size: 119,
+      className: "end-63.5 top-[412px] hidden size-30 lg:block",
+      turn: "[--spin:120s] [--turn:reverse]",
+      opacity: "opacity-35",
+    },
+    {
+      src: saturnUrl,
+      size: 84,
+      className: "-end-5 top-[418px] hidden size-21 lg:block",
+      turn: "[--spin:130s]",
+      opacity: "opacity-35",
+    },
+    {
+      src: pinkUrl,
+      size: 104,
+      className: "-end-6.5 top-[769px] hidden size-26 lg:block",
+      turn: "[--spin:100s]",
+      opacity: "opacity-35",
+    },
+    {
+      src: violetUrl,
+      size: 64,
+      className: "-start-4 top-[430px] size-16 lg:hidden",
+      turn: "[--spin:120s] [--turn:reverse]",
+      opacity: "opacity-35",
+    },
+    {
+      src: greenUrl,
+      size: 72,
+      className: "-end-6 top-[360px] size-18 lg:hidden",
+      turn: "[--spin:110s]",
+      opacity: "opacity-35",
     },
   ],
   // Section 1, Dashboard. Desktop: saturn at the top, past the far edge, and lilac at the bottom by

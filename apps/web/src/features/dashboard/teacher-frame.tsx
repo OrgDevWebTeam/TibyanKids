@@ -41,6 +41,7 @@ type PageKey = (typeof PAGES)[number]["key"];
 /** The teacher's pages that exist; My students and Notifications wait for theirs. */
 const PAGE_PATHS: Partial<Record<PageKey, string>> = {
   dashboard: "teacher/dashboard",
+  notifications: "teacher/notifications",
   profile: "teacher/profile",
   availability: "teacher/availability",
   sessions: "teacher/sessions",
