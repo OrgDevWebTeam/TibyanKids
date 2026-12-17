@@ -11,7 +11,8 @@ import { type QuranSession, type WordTiming } from "./quran-api";
 //   5  recording     "I'm listening… recite at your own pace", Stop
 //      mic-off       "Ask a parent to turn on the microphone" (kept from section 16)
 //      checking      "Checking your recitation…" (kept from section 16)
-//   6  correct       "Masha'Allah! That sounded right", Next ayah
+//   6  correct       "Masha'Allah! That sounded right", Next ayah; a sure haraka finding (policy v3)
+//                    is shown on its word as a hint, and the teacher gets the ayah
 //   7  incorrect     the word to practise in yellow
 //   9  record-again  "We couldn't hear you clearly": a try, like a wrong one
 //      read-again    the checker listened and was not sure: "Let's read it once more!", a try like
@@ -155,13 +156,16 @@ export function sessionReducer(state: SessionState, action: SessionAction): Sess
         screen,
         session: action.session,
         xp: action.xp ?? 0,
-        // "incorrect" marks the words to practise, "read-again" the one word most suspected.
+        // "incorrect" marks the words to practise, "read-again" the one word most suspected,
+        // "correct" the harakat to look at next time.
         findings:
           screen === "incorrect"
             ? action.findings
             : screen === "read-again"
               ? likeliestWord(action.findings)
-              : [],
+              : screen === "correct"
+                ? harakaHints(action.findings)
+                : [],
       };
     }
     case "failed":
@@ -193,6 +197,13 @@ export function likeliestWord(findings: AiFinding[]): AiFinding[] {
   );
   return surest ? [surest] : [];
 }
+
+/** A haraka the checker is fairly sure of (policy v3): never "wrong", the AI sends it for the teacher. */
+export const HARAKA = "ERR_PRON_HARAKA";
+
+/** On an accepted try: the haraka findings, shown as a hint on their words. */
+export const harakaHints = (findings: AiFinding[]): AiFinding[] =>
+  findings.filter((finding) => finding.code === HARAKA);
 
 /** The words of the ayah, each marked when the checker found something to practise in it. */
 export function ayahWords(text: string, findings: AiFinding[]) {

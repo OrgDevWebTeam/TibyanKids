@@ -83,6 +83,14 @@ describe("the pet's lines", () => {
     ]);
   });
 
+  it("adds the haraka hint after the praise on a correct recitation", () => {
+    expect(linesFor("correct", { failed: false })).toEqual(["correct"]);
+    expect(linesFor("correct", { failed: false, haraka: true })).toEqual([
+      "correct",
+      "haraka-hint",
+    ]);
+  });
+
   it("names the coloured word first when the checker suspects one", () => {
     expect(linesFor("read-again", { failed: false, words: [2], lastTry: true })).toEqual([
       "read-again-word",

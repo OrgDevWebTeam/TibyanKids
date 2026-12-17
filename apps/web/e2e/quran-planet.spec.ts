@@ -80,7 +80,14 @@ function silentWav(seconds: number): Buffer {
  */
 async function mockFamily(
   page: Page,
-  { unclear = false, unsure = false, suspects = false, qalqala = false, finishes = false } = {},
+  {
+    unclear = false,
+    unsure = false,
+    suspects = false,
+    qalqala = false,
+    finishes = false,
+    haraka = false,
+  } = {},
 ) {
   const decision = unsure || suspects ? "uncertain" : "error";
   // The advanced level (policy v2): a sure missing qalqala on word 3. With `suspects`, the checker
@@ -141,13 +148,28 @@ async function mockFamily(
           status: "success",
           attempt: {
             _id: "a00000000000000000000001",
-            result: finishes ? { decision: "accepted", findings: [] } : { decision, findings },
+            result: finishes
+              ? { decision: "accepted", findings: [] }
+              : haraka
+                ? {
+                    decision: "accepted",
+                    findings: [
+                      {
+                        category: "pronunciation",
+                        code: "ERR_PRON_HARAKA",
+                        wordIndex: 3,
+                        confidence: 0.92,
+                        messageKey: "FEEDBACK_TEACHER_REVIEW",
+                      },
+                    ],
+                  }
+                : { decision, findings },
           },
         },
       });
     }
     if (path === `/api/v1/children/${LAYLA}/quran-sessions/${SESSION_ID}/attempts`) {
-      if (finishes) {
+      if (finishes || haraka) {
         const tries = [{ ayah: 1, decision: "accepted" }];
         return ok({ session: { ...SESSION, status: "completed", tries }, reward: { xp: 20 } });
       }
@@ -348,6 +370,21 @@ test("on an unsure try, colours and plays the one word the checker suspects", as
   // Only the word it is fairly sure of (0.9), not the other (0.6)
   await expect(page.locator(".qp-practise")).toHaveText([WORDS[1].text]);
   await expect(page.getByRole("button", { name: "Next ayah" })).toHaveCount(0);
+});
+
+test("on a correct recitation, shows a haraka to look at next time", async ({ page }) => {
+  test.slow();
+  await mockFamily(page, { haraka: true });
+  await prepareDevice(page, true);
+  await openQuranPlanet(page);
+  await expect(page.getByText("Your turn!", { exact: true })).toBeVisible({ timeout: PET_TALKS });
+
+  await page.getByRole("button", { name: "Record the Ayah" }).click();
+  await page.getByRole("button", { name: "Stop" }).click();
+  await expect(page.getByText("Masha'Allah!", { exact: true })).toBeVisible();
+  await expect(page.getByText(/look closely at the harakat of the coloured word/)).toBeVisible();
+  await expect(page.locator(".qp-practise.is-hint")).toHaveText([WORDS[2].text]);
+  await expect(page.getByRole("button", { name: "Next ayah" })).toBeVisible();
 });
 
 test("reminds the child of the qalqala on the word that missed it", async ({ page }) => {

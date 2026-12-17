@@ -135,10 +135,19 @@ def test_a_sure_muaalem_pronunciation_finding_keeps_the_ayah_accepted_for_the_te
         ]
 
 
-def test_muaalem_pronunciation_does_not_matter_at_beginner():
-    """A beginner is checked on the words only, so muaalem's finding changes nothing."""
+def test_muaalem_letters_do_not_matter_at_beginner():
+    """A beginner is checked on the words; a letter finding changes nothing."""
     muaalem = [finding("ERR_PRON_LETTER_SUB")]
     assert check_muaalem("accepted", [], muaalem, "beginner") == ("accepted", [])
+
+
+def test_a_haraka_at_0_9_is_kept_for_the_teacher_at_every_level():
+    """Policy v3: a haraka at 0.9 or more stays on the accepted ayah for the teacher, beginner too."""
+    muaalem = [finding("ERR_PRON_HARAKA", 0.91, word=2), finding("ERR_PRON_HARAKA", 0.85, word=4)]
+    for level in ["beginner", "intermediate", "advanced"]:
+        decision, findings = check_muaalem("accepted", [], muaalem, level)
+        assert decision == "accepted"
+        assert [(f.wordIndex, f.messageKey) for f in findings] == [(2, "FEEDBACK_TEACHER_REVIEW")]
 
 
 def test_a_sure_missing_qalqala_stops_the_advanced_level_only():

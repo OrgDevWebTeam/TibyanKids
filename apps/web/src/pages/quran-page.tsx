@@ -422,6 +422,7 @@ function Session({
   const { screen, findings, failed } = state;
   const lastTry = lastTryNext(state.session, state.ayah);
   const qalqala = findings.some((finding) => finding.code === QALQALA);
+  const haraka = screen === "correct" && findings.length > 0;
   useEffect(() => {
     if (welcoming) return;
     if (screen === "incorrect") {
@@ -440,7 +441,7 @@ function Session({
       say(linesFor(screen, { failed, tapToListen }), tapToListen ? undefined : listenByItself);
       return;
     }
-    say(linesFor(screen, { failed, lastTry }));
+    say(linesFor(screen, { failed, lastTry, haraka }));
   }, [
     welcoming,
     screen,
@@ -448,6 +449,7 @@ function Session({
     findings,
     lastTry,
     qalqala,
+    haraka,
     tapToListen,
     say,
     sayWords,
@@ -582,10 +584,13 @@ function Session({
               <AyahText
                 text={ayah?.text ?? ""}
                 practise={
-                  state.screen === "incorrect" || state.screen === "read-again"
+                  state.screen === "incorrect" ||
+                  state.screen === "read-again" ||
+                  state.screen === "correct"
                     ? state.findings
                     : []
                 }
+                hint={state.screen === "correct"}
                 lit={listening ? lit : -1}
                 onPractise={source ? (index) => void playWord(index) : undefined}
               />
@@ -668,6 +673,7 @@ function Session({
               words: practisedWords(state.findings),
               lastTry,
               qalqala,
+              haraka,
             }}
             listening={listening}
             reminder={reminding}
@@ -757,9 +763,11 @@ type AyahTextProps = {
   lit: number;
   /** Plays a word to practise; without it the word is only marked. */
   onPractise?: (index: number) => void;
+  /** The marked words are a hint for next time (a haraka on an accepted ayah), not mistakes. */
+  hint?: boolean;
 };
 
-function AyahText({ text, practise, lit, onPractise }: AyahTextProps) {
+function AyahText({ text, practise, lit, onPractise, hint = false }: AyahTextProps) {
   const { dict } = useI18n();
   const words = ayahWords(text, practise);
   return (
@@ -772,14 +780,16 @@ function AyahText({ text, practise, lit, onPractise }: AyahTextProps) {
           {mark && onPractise ? (
             <button
               type="button"
-              className={index === lit ? "qp-practise is-lit" : "qp-practise"}
+              className={["qp-practise", hint ? "is-hint" : "", index === lit ? "is-lit" : ""]
+                .filter(Boolean)
+                .join(" ")}
               aria-label={dict.quran.hearWord.replace("{word}", word)}
               onClick={() => onPractise(index)}
             >
               {word}
             </button>
           ) : mark ? (
-            <mark className="qp-practise">{word}</mark>
+            <mark className={hint ? "qp-practise is-hint" : "qp-practise"}>{word}</mark>
           ) : (
             <span className={index === lit ? "qp-word is-lit" : "qp-word"}>{word}</span>
           )}

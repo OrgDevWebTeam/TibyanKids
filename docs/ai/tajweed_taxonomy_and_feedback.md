@@ -106,11 +106,15 @@ the child does not move on until the reading is correct (FR-QUR-005), for 3 wron
 
 - **Beginner:**
   - **Stops on:** `ERR_MEM_OMISSION` and `ERR_MEM_SUBSTITUTION`.
-  - **Reminder only, no stop:** pronunciation and tajweed errors.
+  - **Hint, no stop, and to the teacher:** a haraka finding at 0.9 or more (`ERR_PRON_HARAKA`,
+    policy v3). The ayah is accepted, the word is shown in blue with "Next time, look closely at
+    the harakat of the coloured word", and the teacher listens to it.
+  - **Reminder only, no stop:** other pronunciation and tajweed errors.
 - **Intermediate:**
   - **Stops on:** memorization errors.
   - **To the teacher, not the child:** a sure pronunciation finding (`ERR_PRON_*`): the ayah is
-    accepted and the teacher listens to it.
+    accepted and the teacher listens to it. A haraka at 0.9 or more is also shown as the hint, as
+    at beginner.
 - **Advanced:**
   - **Stops on:** memorization errors, a sure missing qalqala (`ERR_TAJ_QALQALA_OMIT`, with
     `FEEDBACK_QALQALA_REMINDER`), and the other tajweed rules **targeted in the lesson**.
@@ -124,6 +128,14 @@ time (16 of 17 words at 0.9) and catches about half of them. Ghunna was never ca
 model's sounds or by its sound qualities (sifat), and madd was never right, so neither stops a
 child. With v2 the share of correct readings called wrong is 6% at beginner and intermediate and
 8% at advanced.
+
+Changed on 2026-12-17 (policy v3, the product owner's choice, awaiting Ismail's sign-off): harakat
+are part of every level, beginner included, but only as a hint and a teacher check, never a stop,
+since quran-muaalem's haraka findings matched the teacher only about 1 time in 3.
+
+On a try the checker is not sure of (§4 rule 1), the one word finding it is surest of, at 0.8 or
+more, is coloured and played with "I'm not sure about the coloured word. Listen to it carefully."
+It stays a read-again, never "wrong".
 
 Notes:
 

@@ -108,13 +108,25 @@ def test_a_sure_muaalem_pronunciation_error_sends_the_ayah_to_the_teacher(monkey
     assert result.findings[0].messageKey == "FEEDBACK_TEACHER_REVIEW"
 
 
-def test_a_muaalem_pronunciation_error_is_only_logged_at_beginner(monkeypatch):
-    """Pronunciation does not stop a beginner, so the ayah stays accepted."""
-    use_models(monkeypatch, fake_model("quran-muaalem", [make_finding(2, "ERR_PRON_HARAKA", 0.99, 0, 0)]))
+def test_a_muaalem_letter_error_is_only_logged_at_beginner(monkeypatch):
+    """A letter finding does not stop a beginner nor go to the teacher: the ayah stays accepted."""
+    use_models(monkeypatch, fake_model("quran-muaalem", [make_finding(2, "ERR_PRON_LETTER_SUB", 0.99, 0, 0)]))
 
     result = pipeline.analyze_recording(b"audio", 1, 1, "beginner", ATTEMPT)
 
     assert (result.decision, result.findings) == ("accepted", [])
+
+
+def test_a_sure_haraka_stays_on_a_beginner_s_accepted_ayah_for_the_teacher(monkeypatch):
+    """Policy v3: the ayah stays accepted, with the haraka marked for the teacher (and the app's hint)."""
+    use_models(monkeypatch, fake_model("quran-muaalem", [make_finding(2, "ERR_PRON_HARAKA", 0.92, 0, 0)]))
+
+    result = pipeline.analyze_recording(b"audio", 1, 1, "beginner", ATTEMPT)
+
+    assert result.decision == "accepted"
+    assert [(f.wordIndex, f.code, f.messageKey) for f in result.findings] == [
+        (2, "ERR_PRON_HARAKA", "FEEDBACK_TEACHER_REVIEW")
+    ]
 
 
 def test_a_gate_rejection_never_reaches_the_models(monkeypatch):

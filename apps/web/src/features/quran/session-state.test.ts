@@ -107,6 +107,18 @@ describe("sessionReducer", () => {
     expect(sessionReducer(correct, { type: "next" })).toMatchObject({ screen: "ayah", ayah: 2 });
   });
 
+  it("keeps a haraka on a correct recitation as a hint, and nothing else", () => {
+    const moved = { ...SESSION, currentAyah: 2 };
+    const teacher = { ...FINDING, messageKey: "FEEDBACK_TEACHER_REVIEW" };
+    const letter = { ...teacher, code: "ERR_PRON_LETTER_SUB" as const, wordIndex: 3 };
+    const correct = run([
+      ...RECORDED,
+      { type: "checked", decision: "accepted", findings: [teacher, letter], session: moved },
+    ]);
+    expect(correct).toMatchObject({ screen: "correct", findings: [teacher] });
+    expect(sessionReducer(correct, { type: "next" }).findings).toEqual([]);
+  });
+
   it("stays on the ayah and marks the words to practise after an error", () => {
     const wrong = run([
       ...RECORDED,

@@ -69,6 +69,8 @@ export type LineContext = {
   lastTry?: boolean;
   /** "incorrect": a word missed its qalqala (the advanced level, policy v2). */
   qalqala?: boolean;
+  /** "correct": a word has a haraka to look at next time (policy v3). */
+  haraka?: boolean;
 };
 
 /** The code of a missing qalqala: the pet adds its reminder (FEEDBACK_QALQALA_REMINDER). */
@@ -108,6 +110,8 @@ export function linesFor(screen: SessionScreen, context: LineContext): string[] 
     }
     case "record-again":
       return context.lastTry ? [screen, "one-more-try"] : [screen];
+    case "correct":
+      return context.haraka ? ["correct", "haraka-hint"] : ["correct"];
     case "ended":
       return ["finished"];
     case "recording":

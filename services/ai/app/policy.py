@@ -4,7 +4,7 @@ from operator import attrgetter
 
 from app.schemas import Finding
 
-POLICY_VERSION = "v2"
+POLICY_VERSION = "v3"
 DEFAULT_THRESHOLD = 0.95
 
 CODES = {
@@ -38,6 +38,9 @@ ADVANCED_STOPS = {"ERR_TAJ_QALQALA_OMIT"}
 # At these levels a sure quran-muaalem pronunciation finding sends an accepted ayah to the teacher
 TEACHER_CHECK_LEVELS = {"intermediate", "advanced"}
 TEACHER_CHECK = "FEEDBACK_TEACHER_REVIEW"
+# Policy v3 (2026-12-17): a haraka finding this sure, at every level beginner included, is shown to
+# the child as a hint and sent to the teacher; it never stops the child.
+HARAKA_HINT = 0.9
 
 
 def confidence_threshold():
@@ -88,9 +91,10 @@ def check_muaalem(decision, findings, muaalem_findings, level, threshold=None):
     """(decision, findings) once quran-muaalem's sure findings are added, for an accepted ayah only.
 
     A sure finding that stops the child at this level (a missing qalqala at advanced) makes it an
-    error, shown on its word. Otherwise a sure pronunciation finding at intermediate or advanced keeps
-    it accepted, with the finding marked for the teacher (FEEDBACK_TEACHER_REVIEW): the API sends the
-    ayah to the teacher, and the child is not told about a finding that is so often wrong.
+    error, shown on its word. Otherwise the ayah stays accepted, with these findings marked for the
+    teacher (FEEDBACK_TEACHER_REVIEW), so the API sends it to the teacher: a haraka at HARAKA_HINT or
+    more at every level (the app shows it as a hint), and any other sure pronunciation finding at
+    intermediate or advanced.
     """
     if threshold is None:
         threshold = confidence_threshold()
@@ -103,9 +107,11 @@ def check_muaalem(decision, findings, muaalem_findings, level, threshold=None):
     if stopping:
         return "error", sorted(findings + stopping, key=attrgetter("wordIndex"))
 
-    if level not in TEACHER_CHECK_LEVELS:
-        return decision, findings
-    checks = [f.model_copy(update={"messageKey": TEACHER_CHECK}) for f in sure if f.category == "pronunciation"]
+    harakat = [f for f in muaalem_findings if f.code == "ERR_PRON_HARAKA" and f.confidence >= HARAKA_HINT]
+    others = []
+    if level in TEACHER_CHECK_LEVELS:
+        others = [f for f in sure if f.category == "pronunciation" and f.code != "ERR_PRON_HARAKA"]
+    checks = [f.model_copy(update={"messageKey": TEACHER_CHECK}) for f in harakat + others]
     if not checks:
         return decision, findings
     return "accepted", sorted(findings + checks, key=attrgetter("wordIndex"))
