@@ -10,7 +10,7 @@ import {
   endAssignment,
   listAssignments,
 } from "../controllers/teacherAssignmentController.js";
-import { getDashboard } from "../controllers/adminDashboardController.js";
+import { getDashboard, getShellCounts } from "../controllers/adminDashboardController.js";
 import { createAssignmentSchema } from "../validations/teacherValidation.js";
 import {
   changeRole,
@@ -70,6 +70,7 @@ router.get("/audit-events", listAuditEvents);
 router.get("/audit-events/export", exportAuditEvents);
 
 // The numbers on the admin's first page
+router.get("/shell", getShellCounts);
 router.get("/dashboard", getDashboard);
 
 // Which teacher teaches which child (BE-08). Each change is audited.

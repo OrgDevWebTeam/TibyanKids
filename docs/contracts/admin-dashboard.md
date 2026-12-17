@@ -4,6 +4,31 @@
 - Status: proposed on 2026-12-15, for Qussai to agree.
 - Code: `apps/api/src/controllers/adminDashboardController.js`.
 
+### Platform navigation
+
+`GET /api/v1/admin/shell` requires a Platform Admin session. Returns only
+`{ status: "success", unread: number, openReports: number }` with caching disabled.
+Unread notifications belong to the caller. Open general parent reports exclude reports
+linked to specific content in Review Admin. No support flag source exists.
+
+### Dashboard overview
+
+The console uses `GET /api/v1/admin/dashboard?view=overview&days=7` with the same
+authorization, period validation and high-risk classification as the default view.
+`reports` uses the general-report scope of the shell. Open is a snapshot. New submissions
+in the rolling period are compared to the immediately preceding equal period, including
+reports subsequently closed. Intervals include their start and exclude their end (`asOf`).
+High-risk comparison windows are always 24 hours. Timestamps render in `timeZone`, the
+configured platform default. No percentage is available for a zero baseline.
+
+The overview omits `people`. Both `activeUsers` and `supportFlags` are null until supported.
+`recentAudit` contains up to four events with action, result and at only. Unknown actions
+return null. High-risk rows add only the Platform Admin actor's display name when available.
+No target, IDs, notes or metadata are sent. The header checks `GET /api/v1/health` for API
+availability only.
+
+### Dashboard
+
 `GET /api/v1/admin/dashboard?days=7`, platform admins only. `days` is the page's "Period": `7` (the
 default), `30` or `90`. Anything else is a 400.
 

@@ -4,6 +4,12 @@ import { test, expect, type Page, type Route } from "@playwright/test";
 // Figma section (Default, Event detail, Export, Large result set, Empty, Error, No permission)
 // can be shown without a real platform admin or thousands of events.
 
+test.beforeEach(async ({ page }) => {
+  await page.route("**/api/v1/admin/shell", (route) =>
+    route.fulfill({ json: { status: "success", unread: 0, openReports: 0 } }),
+  );
+});
+
 const ADMIN = { token: "e2e-admin-token", user: { id: "e2e-admin-0001", role: "platform_admin" } };
 
 const EVENTS = [
@@ -56,13 +62,58 @@ async function signInAsAdmin(page: Page) {
   await page.route("**/api/v1/auth/login", (route) =>
     route.fulfill({ status: 200, json: { status: "success", ...ADMIN } }),
   );
+  await page.route("**/api/v1/health", (route) => route.fulfill({ json: { status: "ok" } }));
+  await page.route("**/api/v1/admin/dashboard?**", (route) =>
+    route.fulfill({ status: 503, json: { status: "error" } }),
+  );
   await page.goto("/en/dev/session");
   await page.getByRole("textbox").fill("e2e-admin");
   await page.getByRole("button", { name: "Start session" }).click();
+  await page.locator("aside:visible").getByRole("link", { name: "Audit Log" }).click();
   await expect(page).toHaveURL(/\/en\/admin\/audit/);
   // The address changes a moment before the page shows: wait for the page itself.
   await expect(page.getByRole("heading", { name: "Audit log", exact: true })).toBeVisible();
 }
+
+test("platform shell shows scoped counters and collapses the navigation on tablet", async ({
+  page,
+}) => {
+  await mockAudit(page, () => list(2));
+  await page.route("**/api/v1/admin/shell", (route) =>
+    route.fulfill({ json: { status: "success", unread: 7, openReports: 3 } }),
+  );
+  await signInAsAdmin(page);
+  const nav = page.locator("aside nav:visible");
+  await expect(nav.locator("li")).toHaveText([
+    "Dashboard",
+    "Users",
+    "Sessions",
+    "Support Flags",
+    "Audit Log",
+    "Subscriptions",
+    "Revenue",
+    "Reports3",
+    "Settings",
+  ]);
+  await expect(nav.locator("a[aria-current=page]")).toHaveText("Audit Log");
+  await expect(nav.getByRole("button", { name: /Reports/ })).toContainText("3");
+  await expect(nav.getByRole("button", { name: "Support Flags", exact: true })).toBeDisabled();
+  await expect(page.locator("main")).toHaveCSS("padding-left", "32px");
+  await page.locator("header").getByRole("button", { name: "Notifications" }).click();
+  await expect(page.getByText("Unread notifications 7")).toBeVisible();
+  await page.keyboard.press("Escape");
+  await page.setViewportSize({ width: 768, height: 1024 });
+  await expect(page.locator("main")).toHaveCSS("padding-left", "24px");
+  await expect(page.locator("aside:visible")).toHaveCSS("width", "64px");
+  await page.getByRole("button", { name: "Dark mode" }).first().click();
+  await expect(page.getByRole("button", { name: "Dark mode" }).first()).toHaveAttribute(
+    "aria-pressed",
+    "true",
+  );
+  await page.getByRole("link", { name: "العربية" }).first().click();
+  await expect(page.locator("html")).toHaveAttribute("dir", "rtl");
+  await expect(nav.locator("a[aria-current=page]")).toHaveText("سجل التدقيق");
+});
 
 test("lists the events and filters them by result", async ({ page }) => {
   const asked = await mockAudit(page, (url) =>

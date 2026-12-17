@@ -1,4 +1,4 @@
-import { redirect, type RouteObject } from "react-router";
+import { redirect, replace, type RouteObject } from "react-router";
 import { AreaShell } from "@/components/area-shell";
 import { LocaleLayout } from "@/components/locale-layout";
 import { LOCALE_ROUTE_ID, loadLocale } from "@/i18n/locale-data";
@@ -291,13 +291,27 @@ export const routes: RouteObject[] = [
                 children: [
                   {
                     index: true,
-                    loader: ({ params }) => redirect(`/${params.locale}/admin/audit`),
-                    Component: LoadingPage,
+                    lazy: () => import("@/pages/admin/dashboard-page"),
                   },
                   { path: "audit", lazy: () => import("@/pages/admin/audit-page") },
                   {
+                    path: "users",
+                    lazy: () => import("@/pages/admin/users-layout"),
+                    children: [
+                      {
+                        index: true,
+                        loader: ({ params }) =>
+                          replace("/" + params.locale + "/admin/users/customers"),
+                      },
+                      { path: "customers", lazy: () => import("@/pages/admin/users-pending") },
+                      { path: "staff", lazy: () => import("@/pages/admin/users-pending") },
+                      { path: "assignments", lazy: () => import("@/pages/admin/assignments-page") },
+                    ],
+                  },
+                  {
                     path: "assignments",
-                    lazy: () => import("@/pages/admin/assignments-page"),
+                    loader: ({ params }) =>
+                      replace("/" + params.locale + "/admin/users/assignments"),
                   },
                 ],
               },

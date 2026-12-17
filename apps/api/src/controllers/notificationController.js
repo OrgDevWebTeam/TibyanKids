@@ -42,7 +42,7 @@ export async function listNotifications(req, res) {
     .limit(PAGE_SIZE + 1)
     .lean();
   const page = found.slice(0, PAGE_SIZE);
-  const unread = await Notification.countDocuments({ userId: req.user._id, readAt: null });
+  const unread = await Notification.countUnread(req.user._id);
 
   res.status(200).json({
     status: "success",
@@ -74,7 +74,7 @@ export async function readAllNotifications(req, res) {
     { userId, _id: { $lte: upTo }, readAt: null },
     { $set: { readAt: new Date() } },
   );
-  const unread = await Notification.countDocuments({ userId, readAt: null });
+  const unread = await Notification.countUnread(userId);
   res.status(200).json({ status: "success", read: modifiedCount, unread });
 }
 

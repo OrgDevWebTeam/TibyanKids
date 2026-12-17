@@ -14,6 +14,7 @@ import AuditEvent from "../../src/Models/AuditEvent.js";
 import Child from "../../src/Models/Child.js";
 import ContentReport from "../../src/Models/ContentReport.js";
 import Family from "../../src/Models/Family.js";
+import Notification from "../../src/Models/Notification.js";
 import User from "../../src/Models/User.js";
 
 const HOUR = 60 * 60 * 1000;
@@ -55,6 +56,78 @@ describe("admin dashboard", () => {
       status,
       createdAt: ago(hours),
     });
+
+  it("returns only general open reports and the signed-in admin's unread count", async () => {
+    const shell = () => api("/admin/shell", { token: admin.token });
+    assert.deepEqual((await shell()).json, { status: "success", unread: 0, openReports: 0 });
+    await report(1);
+    await ContentReport.collection.insertMany(
+      ["open", "fixed", "dismissed"].map((status) => ({
+        type: "technical",
+        status,
+        description: "private",
+      })),
+    );
+    const userId = new mongoose.Types.ObjectId(admin.id);
+    await Notification.collection.insertMany([
+      { userId, readAt: null },
+      { userId, readAt: new Date() },
+      { userId: newId(), readAt: null },
+    ]);
+    assert.deepEqual((await shell()).json, { status: "success", unread: 1, openReports: 1 });
+  });
+  it("restricts shell counts to platform administrators", async () => {
+    assert.equal((await api("/admin/shell")).status, 401);
+    for (const role of ["teacher", "content_admin", "reviewer"]) {
+      const { token } = await makeStaff(role);
+      assert.equal((await api("/admin/shell", { token })).status, 403);
+    }
+    const { token } = await registerParent();
+    assert.equal((await api("/admin/shell", { token })).status, 403);
+  });
+
+  it("scopes the overview, compares adjacent periods and never includes private audit data", async () => {
+    const overview = (days) => dashboard("?view=overview&days=" + days);
+    const empty = (await overview(7)).json;
+    assert.equal(empty.activeUsers, null);
+    assert.equal(empty.supportFlags, null);
+    assert.deepEqual(empty.recentAudit, []);
+    assert.ok(empty.timeZone && Date.parse(empty.asOf));
+    await report(1);
+    for (const hours of [1, 10 * 24, 11 * 24])
+      await ContentReport.collection.insertOne({
+        type: "technical",
+        status: "open",
+        createdAt: ago(hours),
+      });
+    await event("user.suspended", 1, { meta: { reason: "private note" } });
+    await event("role.changed", 25, { actorRole: "child" });
+    await event("audit.exported", 26);
+    await event("audit.exported", -1);
+    await event("child.data_accessed", 2, { targetId: newId(), meta: { reason: "private" } });
+    const data = (await overview(7)).json;
+    assert.deepEqual(data.reports, { open: 3, new: 1, newBefore: 2 });
+    assert.equal(
+      data.reports.open,
+      (await api("/admin/shell", { token: admin.token })).json.openReports,
+    );
+    assert.equal(data.highRisk.recent[0].by, "platform_admin");
+    assert.equal(data.highRisk.recent[1].by, null);
+    assert.deepEqual(Object.keys(data.recentAudit[0]).sort(), ["action", "at", "result"]);
+    assert.equal(data.recentAudit.length, 4);
+    assert.doesNotMatch(
+      JSON.stringify(data),
+      /private|actorId|targetId|reason|people|account|meta/,
+    );
+    for (const days of [7, 30, 90]) {
+      const other = (await overview(days)).json;
+      assert.equal(other.highRisk.last24Hours, 1);
+      assert.equal(other.highRisk.dayBefore, 2);
+      if (days !== 7) assert.deepEqual(other.reports, { open: 3, new: 3, newBefore: 0 });
+    }
+    assert.equal((await overview(8)).status, 400);
+    assert.equal((await dashboard("?view=overview", await makeStaff("reviewer"))).status, 403);
+  });
 
   it("answers with zeros when there is nothing yet", async () => {
     const { status, json } = await dashboard();

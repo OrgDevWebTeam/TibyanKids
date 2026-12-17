@@ -1,9 +1,9 @@
 import { NavLink } from "react-router";
 import {
-  AwardIcon,
   CircleHelpIcon,
-  GraduationCapIcon,
-  KeyIcon,
+  CalendarIcon,
+  CreditCardIcon,
+  ChartColumnIcon,
   LayoutDashboardIcon,
   ListChecksIcon,
   SettingsIcon,
@@ -13,20 +13,14 @@ import {
 import { FOCUS_RING } from "./parent-frame";
 import { useI18n } from "@/i18n/locale-data";
 
-// The frame of the platform admin's pages (Figma "Platform Admin", section 1 · Admin shell, FE-14):
-// the same pattern as the teacher's sidebar. The audit log and the teacher assignments lead to their
-// pages; the pages without an API (users, roles, support flags, reward rules, reported content,
-// settings) are drawn as designed and wait for theirs. The design's badges on Support flags and Reported content count
-// items that have no API either, so they are not drawn.
-
 const PAGES = [
   { key: "dashboard", Icon: LayoutDashboardIcon },
   { key: "users", Icon: UsersIcon },
-  { key: "roles", Icon: KeyIcon },
-  { key: "assignments", Icon: GraduationCapIcon },
+  { key: "sessions", Icon: CalendarIcon },
   { key: "supportFlags", Icon: CircleHelpIcon },
   { key: "audit", Icon: ListChecksIcon },
-  { key: "rewardRules", Icon: AwardIcon },
+  { key: "subscriptions", Icon: CreditCardIcon },
+  { key: "revenue", Icon: ChartColumnIcon },
   { key: "reported", Icon: TriangleAlertIcon },
   { key: "settings", Icon: SettingsIcon },
 ] as const;
@@ -35,7 +29,8 @@ type PageKey = (typeof PAGES)[number]["key"];
 
 /** The admin's pages that exist; the others wait for their APIs. */
 const PAGE_PATHS: Partial<Record<PageKey, string>> = {
-  assignments: "admin/assignments",
+  dashboard: "admin",
+  users: "admin/users",
   audit: "admin/audit",
 };
 
@@ -46,13 +41,24 @@ const ROW = `relative flex min-h-14 w-full items-center gap-3 rounded-control px
  * pages (56px rows, radius/md, 12px between the icon and Body). The current page is a secondary
  * pill with a 3px primary bar at its start.
  */
-export function AdminSidebar() {
+export function AdminSidebar({
+  collapsed = false,
+  openReports,
+}: {
+  collapsed?: boolean;
+  openReports?: number;
+}) {
   const { dict, locale } = useI18n();
   const t = dict.admin;
 
+  const label = collapsed ? "md:max-lg:sr-only" : undefined;
   return (
     <div className="flex flex-col gap-4">
-      <div className="flex flex-col border-b border-line px-1 pb-4">
+      <div
+        className={
+          "flex flex-col border-b border-line px-1 pb-4 " + (collapsed ? "md:max-lg:hidden" : "")
+        }
+      >
         <span className="leading-6 font-bold text-ink">{t.console}</span>
         <span className="text-sm leading-[22px] font-medium text-ink-muted">{t.consoleSub}</span>
       </div>
@@ -64,6 +70,8 @@ export function AdminSidebar() {
               <li key={key}>
                 {path ? (
                   <NavLink
+                    end={key === "dashboard"}
+                    title={t.pages[key]}
                     to={`/${locale}/${path}`}
                     className={({ isActive }) =>
                       [
@@ -79,18 +87,29 @@ export function AdminSidebar() {
                         <Icon
                           className={`size-6 shrink-0 ${isActive ? "text-primary" : "text-ink-muted"}`}
                         />
-                        {t.pages[key]}
+                        <span className={label}>{t.pages[key]}</span>
                       </>
                     )}
                   </NavLink>
                 ) : (
                   <button
                     type="button"
-                    aria-disabled="true"
-                    className={`${ROW} leading-6 font-medium text-ink`}
+                    disabled
+                    title={t.pages[key] + " · " + t.unavailable}
+                    className={`${ROW} cursor-not-allowed leading-6 font-medium text-ink-muted`}
                   >
                     <Icon className="size-6 shrink-0 text-ink-muted" />
-                    {t.pages[key]}
+                    <span className={label}>{t.pages[key]}</span>
+                    {key === "reported" && !!openReports && (
+                      <span
+                        className={
+                          "ms-auto rounded-full bg-danger px-1.5 text-xs font-bold text-white " +
+                          (collapsed ? "md:max-lg:absolute md:max-lg:end-0 md:max-lg:top-1" : "")
+                        }
+                      >
+                        {openReports.toLocaleString(locale)}
+                      </span>
+                    )}
                   </button>
                 )}
               </li>

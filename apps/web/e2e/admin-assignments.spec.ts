@@ -4,6 +4,12 @@ import { test, expect, type Page, type Route } from "@playwright/test";
 // the Figma section (Default, Assign dialog, Conflict, Success, Empty) and the errors can be shown
 // without real teachers and children.
 
+test.beforeEach(async ({ page }) => {
+  await page.route("**/api/v1/admin/shell", (route) =>
+    route.fulfill({ json: { status: "success", unread: 0, openReports: 0 } }),
+  );
+});
+
 const ADMIN = { token: "e2e-admin-token", user: { id: "e2e-admin-0001", role: "platform_admin" } };
 
 const OMAR = "7e0000000000000000000001";
@@ -89,25 +95,49 @@ function twoAssignments(): Item[] {
   ];
 }
 
-/** Signs the synthetic admin in, then opens Teacher assignments from the sidebar. */
+/** Signs the synthetic admin in, then opens Teacher assignments from Users. */
 async function openAssignments(page: Page) {
   await page.route("**/api/v1/auth/login", (route) =>
     route.fulfill({ status: 200, json: { status: "success", ...ADMIN } }),
   );
-  // The admin's home is the audit log: answer it too.
-  await page.route("**/api/v1/admin/audit-events?**", (route) =>
-    route.fulfill({ json: { status: "success", total: 0, page: 1, pages: 0, items: [] } }),
+  await page.route("**/api/v1/health", (route) => route.fulfill({ json: { status: "ok" } }));
+  await page.route("**/api/v1/admin/dashboard?**", (route) =>
+    route.fulfill({ status: 503, json: { status: "error" } }),
   );
   await page.goto("/en/dev/session");
   await page.getByRole("textbox").fill("e2e-admin");
   await page.getByRole("button", { name: "Start session" }).click();
-  await expect(page.getByRole("heading", { name: "Audit log", exact: true })).toBeVisible();
-  await page.getByRole("link", { name: "Teacher Assignments" }).first().click();
-  await expect(page).toHaveURL(/\/en\/admin\/assignments/);
+  await expect(page.getByRole("heading", { name: "Dashboard", exact: true })).toBeVisible();
+  await page.getByRole("link", { name: "Users", exact: true }).first().click();
+  await expect(page).toHaveURL(/\/admin\/users\/customers$/);
+  await page.getByRole("link", { name: "Teacher Assignments" }).click();
+  await expect(page).toHaveURL(/\/en\/admin\/users\/assignments/);
   await expect(
     page.getByRole("heading", { name: "Teacher assignments", exact: true }),
   ).toBeVisible();
 }
+
+test("Users keeps active navigation and assignment filters across tab history", async ({
+  page,
+}) => {
+  await mockAssignments(page, twoAssignments());
+  await openAssignments(page);
+  const users = page.locator("aside:visible").getByRole("link", { name: "Users" });
+  await expect(users).toHaveAttribute("aria-current", "page");
+  await page.getByLabel("Search").fill("sara");
+  await page.getByRole("link", { name: "Staff", exact: true }).click();
+  await expect(page).toHaveURL(/\/users\/staff$/);
+  await expect(users).toHaveAttribute("aria-current", "page");
+  await page.goBack();
+  await expect(page.getByLabel("Search")).toHaveValue("sara");
+  await page.goForward();
+  await expect(page.getByRole("heading", { name: "Staff" })).toBeVisible();
+  await users.click();
+  await expect(page.getByRole("heading", { name: "Customers" })).toBeVisible();
+  await page.goto("/en/admin/assignments");
+  await expect(page).toHaveURL(/\/users\/assignments$/);
+  await expect(page.getByRole("row")).toHaveCount(3);
+});
 
 test("lists the assignments, searches them and orders them by teacher", async ({ page }) => {
   await mockAssignments(page, twoAssignments());
@@ -254,7 +284,7 @@ test("reads right to left in Arabic", async ({ page }) => {
   await openAssignments(page);
   await page.getByRole("link", { name: "العربية" }).first().click();
 
-  await expect(page).toHaveURL(/\/ar\/admin\/assignments/);
+  await expect(page).toHaveURL(/\/ar\/admin\/users\/assignments/);
   await expect(page.locator("html")).toHaveAttribute("dir", "rtl");
   await expect(page.getByRole("heading", { name: "إسناد المعلّمين", exact: true })).toBeVisible();
   await expect(page.getByRole("button", { name: "حسب المعلّم" })).toBeVisible();
