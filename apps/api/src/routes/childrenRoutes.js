@@ -34,6 +34,7 @@ import {
 } from "../validations/recitationValidation.js";
 import {
   startSession,
+  continueSession,
   getCurrentSession,
   countAttempt,
 } from "../controllers/quranSessionController.js";
@@ -170,6 +171,7 @@ router.post(
 );
 // A Quran session: a surah ayah by ayah, 10 minutes at most, with saved attempts (BE-02)
 router.post("/:id/quran-sessions", validate(startSessionSchema), startSession);
+router.post("/:id/quran-sessions/continue", continueSession);
 router.get("/:id/quran-sessions/current", getCurrentSession);
 router.post("/:id/quran-sessions/:sessionId/attempts", validate(countAttemptSchema), countAttempt);
 // A short-lived token to listen to the recording of one attempt (SEC-003)

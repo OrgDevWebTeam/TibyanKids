@@ -331,6 +331,8 @@ type MissionCardProps = {
   done?: boolean;
   /** The button at the card's end, given the planet's colour; a check mark takes its place. */
   action: (button: CSSProperties) => ReactNode;
+  /** Done, the mission can still go on (the Quran): a button beside the check mark. */
+  again?: (button: CSSProperties) => ReactNode;
   error?: string;
 };
 
@@ -340,10 +342,23 @@ type MissionCardProps = {
  * the Fun button's dark label (#1A1238). Done ("Checked"): the card takes a 12% tint of the colour
  * and the button becomes a 40px check mark.
  */
-function MissionCard({ title, subtitle, planet, icon, done, action, error }: MissionCardProps) {
+function MissionCard({
+  title,
+  subtitle,
+  planet,
+  icon,
+  done,
+  action,
+  again,
+  error,
+}: MissionCardProps) {
   const { dict } = useI18n();
   // A mission on no planet takes the violet of the design's habit mission.
   const color = planet ? PLANET_COLOR[planet] : "#8b7cf6";
+  const button = {
+    "--tibyan-fun": color,
+    "--tibyan-fun-edge": `color-mix(in srgb, ${color} 80%, #000)`,
+  } as CSSProperties;
   return (
     <li
       className="flex flex-col rounded-[20px] border border-[rgb(255_255_255/0.16)] bg-[rgb(255_255_255/0.03)] p-3 transition-colors duration-300"
@@ -371,6 +386,7 @@ function MissionCard({ title, subtitle, planet, icon, done, action, error }: Mis
             </span>
           )}
         </span>
+        {done && again?.(button)}
         {done ? (
           <span className="grid size-14 shrink-0 place-items-center">
             <span
@@ -383,10 +399,7 @@ function MissionCard({ title, subtitle, planet, icon, done, action, error }: Mis
             </span>
           </span>
         ) : (
-          action({
-            "--tibyan-fun": color,
-            "--tibyan-fun-edge": `color-mix(in srgb, ${color} 80%, #000)`,
-          } as CSSProperties)
+          action(button)
         )}
       </div>
       {error && (
@@ -419,6 +432,24 @@ function MissionRow({ row }: { row: PlanRow }) {
       planet={missionPlanet(row)}
       icon={icon}
       done={row.done}
+      again={
+        row.kind === "ayah" && start
+          ? (button) => (
+              <button
+                type="button"
+                onClick={() => {
+                  openQuran("continue");
+                  void navigate(`/${locale}/quran`);
+                }}
+                className={`${buttonClasses("fun")} shrink-0`}
+                style={button}
+                aria-label={`${dict.quran.continue}: ${title}`}
+              >
+                {dict.quran.continue}
+              </button>
+            )
+          : undefined
+      }
       action={(button) =>
         start ? (
           <button

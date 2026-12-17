@@ -108,6 +108,40 @@ describe("Quran sessions (BE-02)", () => {
     assert.equal((await current()).json.session, null);
   });
 
+  it("continues after a session: the next surah once one is finished, or where time ran out", async () => {
+    const goOn = () => api(`${base()}/continue`, { method: "POST", token: parent.token });
+    // No session yet: the first surah
+    const first = await goOn();
+    assert.equal(first.status, 201);
+    assert.deepEqual([first.json.session.surah, first.json.session.currentAyah], [1, 1]);
+    // Asked again while it runs: the same session
+    assert.equal((await goOn()).json.session.id, first.json.session.id);
+
+    // Al-Ikhlas finished: Al-Falaq next, from its first ayah
+    await QuranSession.deleteMany({});
+    const ikhlas = (await start(112)).json.session;
+    for (const ayah of [1, 2, 3, 4]) await count(ikhlas.id, await saved(112, ayah, "accepted"));
+    const falaq = await goOn();
+    assert.deepEqual([falaq.json.session.surah, falaq.json.session.currentAyah], [113, 1]);
+
+    // Time ran out on Al-Falaq's second ayah: it resumes there
+    await count(falaq.json.session.id, await saved(113, 1, "accepted"));
+    await startedAgo(falaq.json.session.id, 11);
+    const resumed = await goOn();
+    assert.deepEqual([resumed.json.session.surah, resumed.json.session.currentAyah], [113, 2]);
+
+    // After the last surah, the first again
+    await QuranSession.deleteMany({});
+    const nas = (await start(114)).json.session;
+    for (const ayah of [1, 2, 3, 4, 5, 6]) await count(nas.id, await saved(114, ayah, "accepted"));
+    assert.equal((await goOn()).json.session.surah, 1);
+  });
+
+  it("does not let another family continue a child's sessions", async () => {
+    const res = await api(`${base()}/continue`, { method: "POST", token: other.token });
+    assert.equal(res.status, 404);
+  });
+
   it("does not move on after an error", async () => {
     const { session } = (await start()).json;
     const res = await count(session.id, await saved(112, 1, "error"));

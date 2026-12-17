@@ -13,6 +13,7 @@ import {
   afterAttempt,
   attemptProblem,
   ayatInSurah,
+  continuingSurah,
   deadlineFrom,
   isTimeUp,
   needsTeacherCheck,
@@ -86,8 +87,25 @@ export async function startSession(req, res) {
   const child = await myActiveChild(req);
   // Already checked to be a whole number; turned into one again, so a query can never receive an
   // object from the request (CodeQL: database query built from user-controlled sources)
-  const surah = Number(req.body.surah);
+  return openSession(child, Number(req.body.surah), res);
+}
 
+/**
+ * "Continue" after a session (the end screen, or a Quran mission already done): the running
+ * session, or a new one of the surah that follows on from the last session (continuingSurah).
+ */
+export async function continueSession(req, res) {
+  const child = await myActiveChild(req);
+  const running = await activeSession(child._id);
+  if (running) return res.status(200).json({ status: "success", session: showSession(running) });
+  const last = await QuranSession.findOne({ childId: child._id })
+    .sort({ createdAt: -1, _id: -1 })
+    .lean();
+  return openSession(child, continuingSurah(last), res);
+}
+
+/** Starts a session of this surah, or gives the running one of it (409 for another surah). */
+async function openSession(child, surah, res) {
   const running = await activeSession(child._id);
   if (running) {
     // Asking again for the same surah gives the same session

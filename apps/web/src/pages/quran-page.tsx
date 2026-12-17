@@ -1,7 +1,7 @@
 import { type AiFinding } from "@tibyan/contracts/ai";
 import { Button, buttonClasses } from "@tibyan/ui";
 import { type ReactNode, useCallback, useEffect, useId, useReducer, useRef, useState } from "react";
-import { redirect, useLoaderData, type LoaderFunctionArgs } from "react-router";
+import { redirect, useLoaderData, useNavigate, type LoaderFunctionArgs } from "react-router";
 import violetUrl from "@/assets/dashboard/planet-violet.webp";
 import { LoadFailed } from "@/components/load-failed";
 import { PageTitle } from "@/components/page-title";
@@ -26,6 +26,7 @@ import {
   type QuranSession,
   type Recitation,
   type RecitationLevel,
+  continueQuranSession,
   countAttempt,
   getCurrentQuranSession,
   getNameClip,
@@ -35,7 +36,7 @@ import {
   startQuranSession,
   uploadRecitation,
 } from "@/features/quran/quran-api";
-import { chosenSurah } from "@/features/quran/quran-choice";
+import { chosenSurah, openQuran } from "@/features/quran/quran-choice";
 import {
   type SessionScreen,
   ayahWords,
@@ -119,7 +120,12 @@ export async function loader({ params }: LoaderFunctionArgs): Promise<QuranData 
   const today = `/${params.locale}/today`;
 
   const surah = chosenSurah();
-  let started = surah ? await startQuranSession(session.token, child.id, surah) : undefined;
+  let started =
+    surah === "continue"
+      ? await continueQuranSession(session.token, child.id)
+      : surah
+        ? await startQuranSession(session.token, child.id, surah)
+        : undefined;
   // No surah chosen in this tab (a reload), or a session of another surah is still running:
   // the running one goes on.
   if (!started || (!started.ok && started.error.kind === "conflict")) {
@@ -214,6 +220,7 @@ function Session({
 }: Exclude<QuranData, { error: ApiError }>) {
   const { dict, locale } = useI18n();
   const t = dict.quran;
+  const navigate = useNavigate();
   const hasAudio = ayat.some(({ ayah }) => Boolean(audio[ayah]));
   const [state, dispatch] = useReducer(
     sessionReducer,
@@ -520,7 +527,19 @@ function Session({
   }
 
   if (state.screen === "ended") {
-    return <Celebration childId={childId} pet={pet} planet="quran" xp={state.xp} />;
+    return (
+      <Celebration
+        childId={childId}
+        pet={pet}
+        planet="quran"
+        xp={state.xp}
+        onContinue={() => {
+          openQuran("continue");
+          void navigate(`/${locale}/quran`, { replace: true });
+        }}
+        continueLabel={t.continue}
+      />
+    );
   }
 
   const warn = secondsLeft > 0 && secondsLeft <= 60;

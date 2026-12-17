@@ -45,6 +45,24 @@ export const isTimeUp = (session, now) => now.getTime() >= session.deadlineAt.ge
 export const startingAyah = (previous) =>
   previous?.status === "incomplete" ? previous.currentAyah : 1;
 
+/** The prototype's surahs in the planner's order (the reference file's). */
+export const SURAH_ORDER = Object.freeze(
+  Object.keys(PROTOTYPE_AYAT)
+    .map(Number)
+    .sort((a, b) => a - b),
+);
+
+/**
+ * The surah "Continue" opens after a session: the same one when it was cut short (it resumes where
+ * it stopped), the next one when it was finished (the first after the last), the first without any.
+ */
+export function continuingSurah(last, order = SURAH_ORDER) {
+  if (!last) return order[0];
+  if (last.status !== "completed") return last.surah;
+  const at = order.indexOf(last.surah);
+  return order[(at + 1) % order.length];
+}
+
 /**
  * Why this attempt cannot count in this session, or null when it can. The attempt must be the
  * child's, for the ayah the session is on, made during the session, and not counted already.
