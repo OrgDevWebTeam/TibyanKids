@@ -5,6 +5,8 @@ import validate from "../middlewares/validate.js";
 import { apiLimiter, messageLimiter, uploadLimiter } from "../middlewares/rateLimiter.js";
 import audioUpload from "../middlewares/audioUpload.js";
 import photoUpload from "../middlewares/photoUpload.js";
+import { reportQuranAyah } from "../controllers/quranReportController.js";
+import { quranReportSchema } from "../validations/quranReportValidation.js";
 import {
   availabilitySchema,
   noteDecisionSchema,
@@ -137,5 +139,7 @@ router.get("/notes/:noteId", getMyNote);
 router.post("/notes/:noteId/decision", validate(noteDecisionSchema), decideNote);
 // A short-lived link to the note's recording, when TEACHER_RECORDING_ACCESS is on (FR-QUR-006)
 router.post("/notes/:noteId/recording-link", noteRecordingLink);
+// The Quran content of an ayah is wrong (Flag content on the recitation review)
+router.post("/quran-reports", validate(quranReportSchema), reportQuranAyah);
 
 export default router;
