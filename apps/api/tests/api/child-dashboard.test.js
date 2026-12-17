@@ -387,6 +387,7 @@ describe("Child Dashboard", () => {
       ["approve", reviewer],
       ["publish", admin],
     ]) {
+      if (step === "publish") await scheduleToday(id, reviewer);
       const result = await api("/content/" + id + "/" + step, {
         token: who.token,
         method: "PATCH",
