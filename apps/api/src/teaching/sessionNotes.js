@@ -10,6 +10,12 @@ export const showSessionNote = (note) => ({
   reply: note.reply ? { text: note.reply.text, createdAt: note.reply.createdAt } : null,
 });
 
+/** The same for the parent, who also sees whether they have read the note. */
+export const showParentNote = (note) => ({
+  ...showSessionNote(note),
+  readAt: note.readAt ?? null,
+});
+
 /** The same for the teacher, who also sees whether they have read the reply. */
 export const showTeacherNote = (note) => ({
   ...showSessionNote(note),

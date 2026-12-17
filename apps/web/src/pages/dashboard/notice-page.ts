@@ -4,6 +4,7 @@ import {
   type ParentNotification,
 } from "@/features/notifications/notifications-api";
 import { type Locale } from "@/i18n/config";
+import { type NoteLink } from "./teacher-notes-card";
 
 /**
  * The page a parent's notice opens; undefined when it has none: messages have no page yet, and a
@@ -16,6 +17,7 @@ export function noticePage(
 ): string | undefined {
   if (BILLING_NOTICES.some((type) => type === item.type))
     return `/${locale}/dashboard/subscription`;
+  if (item.type === "report_resolved") return `/${locale}/dashboard/report`;
   if (!item.childId || !kids.some((kid) => kid.id === item.childId)) return undefined;
   switch (item.type) {
     case "daily_summary":
@@ -27,7 +29,14 @@ export function noticePage(
     case "lesson_starting":
     case "lesson_cancelled":
       return childPage(locale, "sessions", item.childId);
+    case "session_note":
+      return childPage(locale, "sessions/past", item.childId);
     default:
       return undefined;
   }
+}
+
+/** What that page opens on: a teacher's notice leads to its note. */
+export function noticeState(item: ParentNotification): NoteLink | undefined {
+  return item.noteId ? { noteId: item.noteId, reply: false } : undefined;
 }

@@ -1,7 +1,7 @@
 import {
   BookOpenIcon,
   CalendarIcon,
-  ChartColumnIcon,
+  CircleAlertIcon,
   CreditCardIcon,
   InboxIcon,
   ListChecksIcon,
@@ -9,7 +9,7 @@ import {
 import { type Locale } from "@/i18n/config";
 import { formatDate, plural } from "@/i18n/format";
 import { type Dictionary, useI18n } from "@/i18n/locale-data";
-import { noticeAge } from "@/features/notifications/inbox";
+import { noticeAge, pastDay } from "@/features/notifications/inbox";
 import { parentNotice } from "@/features/notifications/parent-notice";
 import {
   type DailySummary,
@@ -28,6 +28,22 @@ type RowProps = {
   onOpen: () => void;
 };
 
+/** "2 Dec" and "2 ديسمبر", as the design writes them. */
+function dayMonth(locale: Locale, created: Date) {
+  return locale === "en"
+    ? new Intl.DateTimeFormat("en-GB", { day: "numeric", month: "short" }).format(created)
+    : formatDate(locale, created, { day: "numeric", month: "long" });
+}
+
+/** The day of an earlier notice on the page: "Yesterday", "Mon", "22 Nov". */
+function pastText(locale: Locale, t: Dictionary["notifications"], created: Date) {
+  const day = pastDay(created, new Date());
+  if (day === "yesterday") return t.ago.yesterday;
+  return day === "weekday"
+    ? formatDate(locale, created, { weekday: locale === "en" ? "short" : "long" })
+    : dayMonth(locale, created);
+}
+
 /** The dropdown's age (tibyan v2 "10 · Notifications"): "10 min ago", "Yesterday", "2 Dec". */
 function ageText(locale: Locale, t: Dictionary["notifications"], created: Date, now: Date) {
   const age = noticeAge(created, now);
@@ -41,10 +57,7 @@ function ageText(locale: Locale, t: Dictionary["notifications"], created: Date, 
     case "yesterday":
       return t.ago.yesterday;
     case "date":
-      // The design's "2 Dec" and "2 ديسمبر".
-      return locale === "en"
-        ? new Intl.DateTimeFormat("en-GB", { day: "numeric", month: "short" }).format(created)
-        : formatDate(locale, created, { day: "numeric", month: "long" });
+      return dayMonth(locale, created);
   }
 }
 
@@ -52,9 +65,11 @@ function ageText(locale: Locale, t: Dictionary["notifications"], created: Date, 
 function KindIcon({ type }: { type: ParentNotification["type"] }) {
   switch (type) {
     case "quran_session_incomplete":
+    case "session_note":
       return <BookOpenIcon className="size-5" />;
+    case "report_resolved":
+      return <CircleAlertIcon className="size-5" />;
     case "weekly_insight":
-      return <ChartColumnIcon className="size-5" />;
     case "lesson_starting":
     case "lesson_cancelled":
     case "lesson_booked":
@@ -72,11 +87,20 @@ function KindIcon({ type }: { type: ParentNotification["type"] }) {
   }
 }
 
+/** The icon bubble: the colours of the domain it is about, or the brand. */
+const BUBBLE = {
+  quran:
+    "bg-[#d4f7e6] text-[#1f9968] in-data-[theme=dark]:bg-[#0a5238] in-data-[theme=dark]:text-[#96eabe]",
+  arabic:
+    "bg-[#fff4de] text-[#e5a300] in-data-[theme=dark]:bg-[#604607] in-data-[theme=dark]:text-[#ffdd99]",
+  brand: "bg-[rgb(91_46_255/0.12)] text-primary",
+};
+
 /**
- * PD/Notification item: 16px radius, 14px by 16px, 12px gaps. Unread: a brand tint at 8%, a bold
- * title and an 8px brand dot. The icon bubble takes the domain colour (Quran) or the brand. The
- * same row on the Notifications page (the history) and in the bell's dropdown, where the design
- * gives the age instead of the time and a 5% tint.
+ * PD/Notification item: 16px radius, 14px by 16px, 12px gaps. Unread: a brand tint at 5%, a bold
+ * title and an 8px brand dot after the text, level with the title's first line. The same row on the
+ * Notifications page (the history) and in the bell's dropdown, where the design gives the age
+ * instead of the time.
  */
 export function NotificationRow({
   item,
@@ -93,19 +117,19 @@ export function NotificationRow({
     ? ageText(locale, t, created, now)
     : today
       ? formatDate(locale, created, { timeStyle: "short" })
-      : formatDate(locale, created, { day: "numeric", month: "short" });
-  const unreadTint = now
-    ? "bg-[rgb(91_46_255/0.05)] hover:bg-[rgb(91_46_255/0.11)]"
-    : "bg-[rgb(91_46_255/0.08)] hover:bg-[rgb(91_46_255/0.14)]";
+      : pastText(locale, t, created);
+  const unreadTint = "bg-[rgb(91_46_255/0.05)] hover:bg-[rgb(91_46_255/0.11)]";
   // The dropdown's row keeps 72px even with a one-line title.
   const minHeight = now ? "min-h-18" : "";
-  const quran = item.type === "quran_session_incomplete";
+  const domain = item.type === "quran_session_incomplete" ? "quran" : item.subject;
   // The teacher's notices, and one about a child no longer in the list, keep the API's title.
   const notice = childName ? parentNotice(item, childName, locale, t, summary) : undefined;
   const title = notice?.title ?? item.title[locale];
   // About the family's plan, so no child's name and the API's own title.
   const billing: Partial<Record<ParentNotification["type"], string>> = t.billing;
-  const description = notice?.details ?? billing[item.type];
+  // Only a note's: the other areas that share this row show their notices without the line.
+  const noteLine = item.type === "session_note" ? item.details?.[locale] : undefined;
+  const description = notice?.details ?? noteLine ?? billing[item.type];
 
   return (
     <button
@@ -119,13 +143,13 @@ export function NotificationRow({
       <span
         aria-hidden="true"
         className={`grid size-10 shrink-0 place-items-center rounded-full ${
-          quran ? "bg-[#e3faf0] text-[#1f9968]" : "bg-[rgb(91_46_255/0.12)] text-primary"
+          BUBBLE[domain ?? "brand"]
         }`}
       >
         <KindIcon type={item.type} />
       </span>
       <span className="flex min-w-0 flex-1 flex-col gap-0.5">
-        <span className="flex items-baseline gap-2">
+        <span className="flex items-center gap-2">
           {/* The page's direction: a Latin name first in an Arabic title must not turn it around. */}
           <bdi
             dir={locale === "ar" ? "rtl" : "ltr"}
@@ -134,17 +158,14 @@ export function NotificationRow({
             {title}
           </bdi>
           <span className="shrink-0 text-sm leading-5 font-medium text-ink-muted">{time}</span>
-          {!item.read && (
-            <span
-              aria-hidden="true"
-              className="size-2 shrink-0 self-center rounded-full bg-primary"
-            />
-          )}
         </span>
         {description && (
           <span className="text-sm leading-[22px] font-medium text-ink-muted">{description}</span>
         )}
       </span>
+      {!item.read && (
+        <span aria-hidden="true" className="mt-2 size-2 shrink-0 rounded-full bg-primary" />
+      )}
     </button>
   );
 }

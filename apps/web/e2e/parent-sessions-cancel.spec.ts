@@ -44,13 +44,16 @@ const SOON = lesson(
   { date: "2026-12-03", start: "15:00" },
   null,
 );
-const LATER = lesson(
-  "b00000000000000000000002",
-  6,
-  { start: "16:00", end: "16:30" },
-  { date: "2026-12-05", start: "13:00" },
-  "Surah Al-Fil · recitation",
-);
+const LATER = {
+  ...lesson(
+    "b00000000000000000000002",
+    6,
+    { start: "16:00", end: "16:30" },
+    { date: "2026-12-05", start: "13:00" },
+    "Surah Al-Fil · recitation",
+  ),
+  subject: "quran",
+};
 // Saturday's lesson once the 5th is cancelled: the 12th comes next.
 const LATER_NEXT = {
   ...LATER,
@@ -143,6 +146,9 @@ test.describe("Cancelling a session", () => {
     // The title is the topic, or the teacher's to choose.
     await expect(soon.getByRole("heading", { name: "Teacher will choose" })).toBeVisible();
     await expect(later.getByRole("heading", { name: "Surah Al-Fil · recitation" })).toBeVisible();
+    // The subject, once one was chosen.
+    await expect(later.getByText("Quran", { exact: true })).toBeVisible();
+    await expect(soon.getByText(/^(Quran|Arabic)$/)).toHaveCount(0);
     await expect(soon.getByRole("button", { name: "Cancel session" })).toBeDisabled();
     await expect(soon).toContainText("Cancellation closes 24 hours before the session.");
     await expect(later).toContainText("Free cancellation up to 24 hours before.");
@@ -151,6 +157,7 @@ test.describe("Cancelling a session", () => {
     await later.getByRole("button", { name: "Cancel session" }).click();
     const dialog = page.getByRole("dialog", { name: "Cancel this session?" });
     await expect(dialog).toContainText("Mariam");
+    await expect(dialog).toContainText("Quran · one-to-one");
     await expect(dialog).toContainText("Layla");
     await expect(dialog).toContainText("Sat 5 Dec · 4:00–4:30 PM");
     await expect(dialog).toContainText(

@@ -11,7 +11,14 @@ import { signOut, useSession } from "@/lib/session/session-store";
 import { ConsentStatus } from "./consent-parts";
 import { useDashboard } from "./dashboard-context";
 import { DeleteAccount } from "./delete-account";
-import { CARD, NotificationsCard, PersonalInfoCard, RAISED, SecurityCard } from "./parent-settings";
+import {
+  CARD,
+  NotificationsCard,
+  PHONE_PADDING,
+  PersonalInfoCard,
+  RAISED,
+  SecurityCard,
+} from "./parent-settings";
 
 // Parent Profile (Figma "Parent Dashboard", section 8): the parent's header, Personal information
 // (with its edit form), Safety and security, Notifications, logging out and deleting the account.
@@ -61,11 +68,13 @@ export function Component() {
         <p className="leading-6 font-medium text-ink-muted rtl:leading-7">{p.intro}</p>
       </div>
 
-      {/* Parent header: the 96px avatar with the initials in H2, the name and the account. */}
-      <section className={`flex items-center gap-4 ${CARD} ${RAISED}`}>
+      {/* Parent header: the 96px avatar with the initials in H2, over the name on a phone. */}
+      <section
+        className={`flex flex-col gap-4 lg:flex-row lg:items-center ${CARD} ${PHONE_PADDING} ${RAISED}`}
+      >
         <span
           aria-hidden="true"
-          className="grid size-16 shrink-0 place-items-center rounded-full bg-secondary text-2xl font-bold text-on-secondary lg:size-24 lg:text-[2rem]"
+          className="grid size-24 shrink-0 place-items-center rounded-full bg-secondary text-[2rem] font-bold text-on-secondary"
         >
           {initials(name ?? account?.email ?? email ?? "", 2)}
         </span>
@@ -95,26 +104,26 @@ export function Component() {
       )}
 
       {/* Two columns from 1280px: at 1024 the first one was left about 256px wide. */}
-      <div className="grid items-start gap-6 xl:grid-cols-[minmax(0,1fr)_420px]">
-        <div className="flex min-w-0 flex-col gap-6">
+      <div className="grid items-start gap-4 lg:gap-6 xl:grid-cols-[minmax(0,1fr)_420px]">
+        <div className="flex min-w-0 flex-col gap-4 lg:gap-6">
           <PersonalInfoCard account={account} keep={family.keep} />
           <AcceptPolicyCard />
         </div>
 
-        <div className="flex min-w-0 flex-col gap-6">
+        <div className="flex min-w-0 flex-col gap-4 lg:gap-6">
           <SecurityCard account={account} keep={family.keep} />
           <NotificationsCard account={account} keep={family.keep} />
           {/* Log out: no shadow; the outlined button (border/strong, 48px). */}
-          <section aria-labelledby="parent-log-out" className={CARD}>
-            <div className="flex flex-wrap items-center gap-6">
+          <section aria-labelledby="parent-log-out" className={`${CARD} ${PHONE_PADDING}`}>
+            <div className="flex flex-wrap items-center gap-4 lg:gap-6">
               <span
                 aria-hidden="true"
                 className="grid size-10 shrink-0 place-items-center rounded-full bg-primary/12 text-primary"
               >
                 <LogOutIcon className="size-5 rtl:-scale-x-100" />
               </span>
-              {/* At least 12rem, so the button goes under it rather than squeezing it. */}
-              <div className="flex min-w-0 flex-1 basis-48 flex-col gap-1">
+              {/* At least 5rem, so on a very narrow phone the button goes under it. */}
+              <div className="flex min-w-0 flex-1 basis-20 flex-col gap-1">
                 <h2 id="parent-log-out" className="leading-6 font-bold text-ink">
                   {p.logOutTitle}
                 </h2>

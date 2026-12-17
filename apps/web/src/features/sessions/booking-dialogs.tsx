@@ -72,10 +72,12 @@ function whenText(t: T, locale: Locale, slot: FreeTime, minutes: number): string
 }
 
 /** A row of the booking summary: a 96px Body Small label, then the value in Label Small. */
-function SummaryRow({ label, children }: { label: string; children: ReactNode }) {
+export function SummaryRow({ label, children }: { label: string; children: ReactNode }) {
   return (
     <div className="flex gap-3">
-      <dt className="w-24 shrink-0 text-sm leading-[22px] font-medium text-ink-muted">{label}</dt>
+      <dt className="w-18 shrink-0 text-sm leading-[22px] font-medium text-ink-muted sm:w-24">
+        {label}
+      </dt>
       <dd className="min-w-0 flex-1 py-px text-sm leading-5 font-bold text-ink">{children}</dd>
     </div>
   );

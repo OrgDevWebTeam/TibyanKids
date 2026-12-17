@@ -22,12 +22,14 @@ import {
 import { VideoIcon } from "@/features/sessions/session-icons";
 import { useFamilySessions } from "@/features/sessions/use-family-sessions";
 import { useGroupSessions } from "@/features/sessions/use-group-sessions";
+import { useNewNotes } from "@/features/sessions/use-new-notes";
 import { toMinute } from "@/features/sessions/weekly-time";
 import { useI18n } from "@/i18n/locale-data";
 import { CancelSession } from "./cancel-session";
 import { GroupSessionsSection } from "./group-sessions-section";
 import { SESSIONS_CARD, SessionsHeader } from "./sessions-header";
 import { useDashboard } from "./dashboard-context";
+import { TeacherNotesCard } from "./teacher-notes-card";
 
 // Sessions (Figma "Parent Dashboard", section 14: Overview (Upcoming), FE-09): the family's
 // group sessions and one-to-one sessions, every child's together, with the way to book one and how
@@ -47,6 +49,7 @@ export function Component() {
   const { state, reload, cancel, join } = useFamilySessions(kids);
   const groups = useGroupSessions(kids);
   const reloadGroups = groups.reload;
+  const notes = useNewNotes(kids);
   const [now, setNow] = useState(() => new Date());
   // A new notice can be the teacher's cancelling: the lessons are read again.
   const unread = lessonNotices.inbox?.unread;
@@ -124,6 +127,9 @@ export function Component() {
     const child = childName(booking.childId);
     return {
       teacherName: teacher,
+      ...(booking.subject
+        ? { subject: fill(t.confirm.oneToOne, { subject: t.subjects[booking.subject] }) }
+        : {}),
       forWhom: child,
       when: fill(t.cancelDialog.whenValue, {
         day: shortDay(locale, day),
@@ -254,7 +260,7 @@ export function Component() {
                       lesson.cancelled ? (
                         <Link
                           to={`/${locale}/dashboard/sessions/book`}
-                          className={buttonClasses("secondary", "md", true)}
+                          className={`${buttonClasses("secondary", "md", true)} lg:w-auto`}
                         >
                           {t.bookAgain}
                         </Link>
@@ -283,7 +289,9 @@ export function Component() {
             </Link>
           </section>
 
-          {/* On phones How joining works comes first, as in the Mobile frames. */}
+          <TeacherNotesCard notes={notes} nameOf={childName} />
+
+          {/* On phones How joining works comes first, after the notes, as in the Mobile frames. */}
           <section
             aria-labelledby="how-joining-works"
             className={`${SESSIONS_CARD} max-xl:order-first`}

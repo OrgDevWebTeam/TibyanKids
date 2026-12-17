@@ -25,6 +25,8 @@ const view = (n) => ({
   groupSessionId: n.groupSessionId,
   teacherId: n.teacherId,
   contentId: n.contentId,
+  noteId: n.noteId,
+  subject: n.subject,
   read: Boolean(n.readAt),
   createdAt: n.createdAt,
 });

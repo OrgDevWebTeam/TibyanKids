@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { type ParentNotification } from "@/features/notifications/notifications-api";
-import { noticePage } from "./notice-page";
+import { noticePage, noticeState } from "./notice-page";
 
 const notice = (type: ParentNotification["type"]): ParentNotification => ({
   id: "n1",
@@ -21,7 +21,21 @@ describe("noticePage", () => {
     expect(page("quran_session_incomplete")).toBe("/en/dashboard/quran?child=c1");
     expect(page("lesson_starting")).toBe("/en/dashboard/sessions?child=c1");
     expect(page("lesson_cancelled")).toBe("/en/dashboard/sessions?child=c1");
+    expect(page("session_note")).toBe("/en/dashboard/sessions/past?child=c1");
     expect(page("teacher_message")).toBeUndefined();
+  });
+
+  it("opens the parent's reports for an answer to one, which is about no child", () => {
+    const answer = { ...notice("report_resolved"), childId: undefined };
+    expect(noticePage("ar", answer, kids)).toBe("/ar/dashboard/report");
+  });
+
+  it("leads a teacher's notice to its note", () => {
+    expect(noticeState({ ...notice("session_note"), noteId: "s1" })).toEqual({
+      noteId: "s1",
+      reply: false,
+    });
+    expect(noticeState(notice("weekly_insight"))).toBeUndefined();
   });
 
   it("opens nothing for a child no longer in the list", () => {

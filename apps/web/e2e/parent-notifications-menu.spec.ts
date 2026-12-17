@@ -234,3 +234,69 @@ test("the Notifications page marks all as read in one call", async ({ page }) =>
   await expect(main.getByRole("button", { name: "Mark all as read" })).toHaveCount(0);
   expect(sent).toEqual([{ lastNotificationId: "n1" }]);
 });
+
+test("a teacher's note has its own notice, which opens it on Past sessions", async ({ page }) => {
+  const { menu } = await openBell(page, "en");
+  const note = {
+    ...notice(
+      "n9",
+      "session_note",
+      "Layla: new note from Mariam",
+      "Layla: ملاحظة جديدة من Mariam",
+      "2026-12-13T06:00:00.000Z",
+      false,
+    ),
+    noteId: "s9",
+    subject: "quran",
+    details: {
+      en: "On the Short words session · reply there if you like.",
+      ar: "على جلسة Short words · الرد اختياري ويمكنك كتابته على الجلسة.",
+    },
+  };
+  await page.route("**/api/v1/notifications", (route) =>
+    route.fulfill({
+      json: { ...INBOX, notifications: [note, ...INBOX.notifications.slice(2)] },
+    }),
+  );
+  await page.route(`**/api/v1/children/${LAYLA}/sessions/past**`, (route) =>
+    route.fulfill({
+      json: {
+        status: "success",
+        familyTimeZone: "Asia/Amman",
+        sessions: [
+          {
+            kind: "weekly",
+            bookingId: "b1",
+            date: "2026-12-12",
+            startsAt: "2026-12-12T14:00:00.000Z",
+            endsAt: "2026-12-12T14:30:00.000Z",
+            title: "Short words",
+            subject: "quran",
+            joined: { teacher: true, child: true },
+            note: {
+              id: "s9",
+              text: "Layla reads short words smoothly now.",
+              createdAt: "2026-12-13T06:00:00.000Z",
+              reply: null,
+              readAt: null,
+            },
+            teacher: { id: "t1", name: "Mariam" },
+          },
+        ],
+      },
+    }),
+  );
+  await menu.getByRole("link", { name: "See more" }).click();
+
+  const main = page.getByRole("main");
+  const row = main.getByRole("button", { name: "Layla: new note from Mariam, unread" });
+  await expect(row).toContainText("On the Short words session · reply there if you like.");
+  // Earlier days: yesterday, then the date for one older than a week.
+  await expect(main.getByText("Yesterday", { exact: true })).toBeVisible();
+  await expect(main.getByText("2 Dec", { exact: true })).toBeVisible();
+
+  await row.click();
+  await expect(page).toHaveURL(new RegExp(`/en/dashboard/sessions/past\\?child=${LAYLA}$`));
+  await expect(main.getByText("Layla reads short words smoothly now.")).toBeVisible();
+  await expect(main.getByRole("listitem").filter({ hasText: "Short words" })).toBeFocused();
+});

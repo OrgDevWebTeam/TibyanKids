@@ -1,5 +1,6 @@
 import { AlertBanner, Button } from "@tibyan/ui";
 import { useId, useState } from "react";
+import { SummaryRow } from "@/features/sessions/booking-dialogs";
 import { InfoIcon, RotateCcwIcon } from "@/features/dashboard/dashboard-icons";
 import { useI18n } from "@/i18n/locale-data";
 import { type ApiResult } from "@/lib/api/client";
@@ -8,6 +9,8 @@ import { DANGER_BUTTON, DashboardDialog } from "./dashboard-dialog";
 /** What the dialog says of the session. */
 export type CancelDetails = {
   teacherName: string;
+  /** "Quran · one-to-one"; left out while no subject was chosen. */
+  subject?: string;
   /** Who it is for: a child, or the children with a seat. */
   forWhom: string;
   when: string;
@@ -25,7 +28,7 @@ type Props = {
 /**
  * Cancel this session? (Figma "Parent Dashboard", 14 · Sessions: Cancel session pop-up and Cancel
  * session failed): 560px, radius/2xl, 24px padding, 20px between its parts; the summary on
- * bg/sunken (Teacher, For, When), the 24-hour note, then Cancel session (danger) and Keep session
+ * bg/sunken (Teacher, Subject, For, When), the 24-hour note, then Cancel session (danger) and Keep session
  * (ghost). When cancelling fails, the error alert and Try again and Close.
  */
 export function CancelSession({ details, onCancel, onClose }: Props) {
@@ -65,6 +68,7 @@ function CancelForm({ details, titleId, busy, onBusy, onCancel, onClose }: Cance
   const [failed, setFailed] = useState(false);
   const rows = [
     { label: t.teacher, value: details.teacherName },
+    ...(details.subject ? [{ label: dict.sessions.confirm.subject, value: details.subject }] : []),
     { label: t.child, value: details.forWhom },
     { label: t.when, value: details.when },
   ];
@@ -81,7 +85,7 @@ function CancelForm({ details, titleId, busy, onBusy, onCancel, onClose }: Cance
 
   return (
     <div className="flex flex-col gap-5">
-      <h2 id={titleId} className="text-2xl leading-8 font-bold text-ink rtl:leading-9">
+      <h2 id={titleId} className="text-lg leading-6 font-bold text-ink rtl:leading-7">
         {t.title}
       </h2>
       {failed && (
@@ -91,12 +95,9 @@ function CancelForm({ details, titleId, busy, onBusy, onCancel, onClose }: Cance
       )}
       <dl className="flex flex-col gap-3 rounded-2xl bg-surface-muted p-4">
         {rows.map((row) => (
-          <div key={row.label} className="flex flex-wrap items-baseline justify-between gap-x-4">
-            <dt className="text-sm leading-[22px] font-medium text-ink-muted">{row.label}</dt>
-            <dd className="text-sm leading-[22px] font-bold text-ink">
-              <bdi>{row.value}</bdi>
-            </dd>
-          </div>
+          <SummaryRow key={row.label} label={row.label}>
+            <bdi>{row.value}</bdi>
+          </SummaryRow>
         ))}
       </dl>
       <p className="flex gap-2 text-sm leading-[22px] font-medium text-ink-muted rtl:leading-6">

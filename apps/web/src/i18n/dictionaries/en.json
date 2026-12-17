@@ -1097,6 +1097,14 @@
       "note": "Teacher’s note",
       "noteTime": "{day}, {time}"
     },
+    "notes": {
+      "title": "Teacher notes",
+      "count": "{count} new",
+      "from": "{teacher} · for {child}",
+      "quote": "“{text}”",
+      "read": "Read",
+      "reply": "Reply"
+    },
     "yourSessions": "Your one-to-one sessions",
     "noSessions": "No one-to-one sessions yet. Book one with a teacher and it shows here.",
     "teacherChooses": "Teacher will choose",
@@ -2587,6 +2595,8 @@
     "security": "Safety and security",
     "password": "Password",
     "passwordChanged": "Last changed {when}",
+    "passwordUnset": "You log in with Google",
+    "setPassword": "Set a password",
     "change": "Change",
     "changePassword": "Change password",
     "notifications": "Notifications",

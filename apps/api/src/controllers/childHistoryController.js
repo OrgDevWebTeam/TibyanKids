@@ -10,7 +10,7 @@ import { addDays, startOfDay } from "../summaries/days.js";
 import { historyRange, withJoined } from "../teaching/lessonHistory.js";
 import { topicOf } from "../teaching/lessonRoom.js";
 import { pastLessons } from "../teaching/pastLessons.js";
-import { sessionNotes } from "../teaching/sessionNotes.js";
+import { sessionNotes, showParentNote } from "../teaching/sessionNotes.js";
 import { familyZone } from "../utils/familyZone.js";
 import { pastLessonsQuerySchema } from "../validations/teacherValidation.js";
 import { myActiveChild } from "./bookingController.js";
@@ -97,7 +97,7 @@ export async function listPastSessions(req, res) {
     .lean();
   const names = new Map(teachers.map((teacher) => [String(teacher._id), teacher.name ?? null]));
 
-  const noteOf = await sessionNotes({ childId: child._id });
+  const noteOf = await sessionNotes({ childId: child._id }, showParentNote);
 
   res.status(200).json({
     status: "success",

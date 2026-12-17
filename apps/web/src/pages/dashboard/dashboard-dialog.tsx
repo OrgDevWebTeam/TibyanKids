@@ -2,8 +2,11 @@ import { type ReactNode, useEffect, useRef } from "react";
 import { CloseIcon } from "@/features/dashboard/dashboard-icons";
 import { FOCUS_RING } from "@/features/dashboard/parent-frame";
 
-/** The design's Danger button (error fill, on-fill text), grey when it may not be pressed yet. */
-export const DANGER_BUTTON = `inline-flex min-h-control items-center justify-center gap-2 rounded-button bg-danger-fill px-4 leading-5 font-bold text-on-fill hover:brightness-105 disabled:cursor-not-allowed [&:disabled:not([aria-busy=true])]:bg-action-disabled [&:disabled:not([aria-busy=true])]:text-action-disabled-text ${FOCUS_RING}`;
+/**
+ * Button, Variant Danger (1849:207915): the error tint and text, the 4px bottom edge in the text's
+ * colour; 56px tall, 24px at each side. Grey, with no edge, when it may not be pressed yet.
+ */
+export const DANGER_BUTTON = `inline-flex min-h-control items-center justify-center gap-2 rounded-button bg-danger-tint px-6 pb-1 leading-5 font-bold text-danger shadow-[inset_0_-4px_0_var(--tibyan-danger)] hover:brightness-[0.98] disabled:cursor-not-allowed [&:disabled:not([aria-busy=true])]:bg-action-disabled [&:disabled:not([aria-busy=true])]:text-action-disabled-text [&:disabled:not([aria-busy=true])]:shadow-none ${FOCUS_RING}`;
 
 /** A pop-up's close button: ghost, round, the touch target, a 24px brand x at the top end. */
 export function DialogClose({ label, onClick }: { label: string; onClick: () => void }) {

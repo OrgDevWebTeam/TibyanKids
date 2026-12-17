@@ -1097,6 +1097,14 @@
       "note": "ملاحظة المعلّم",
       "noteTime": "{day}، {time}"
     },
+    "notes": {
+      "title": "ملاحظات المعلمين",
+      "count": "{count} جديدة",
+      "from": "{teacher} · لـ{child}",
+      "quote": "«{text}»",
+      "read": "اقرأ",
+      "reply": "رد"
+    },
     "yourSessions": "جلساتك الفردية",
     "noSessions": "لا توجد جلسات فردية بعد. احجز جلسة مع معلّم وستظهر هنا.",
     "teacherChooses": "يختاره المعلّم",
@@ -2587,6 +2595,8 @@
     "security": "الأمان والحماية",
     "password": "كلمة المرور",
     "passwordChanged": "آخر تغيير {when}",
+    "passwordUnset": "تسجّلون الدخول بحساب Google",
+    "setPassword": "تعيين كلمة مرور",
     "change": "تغيير",
     "changePassword": "تغيير كلمة المرور",
     "notifications": "الإشعارات",
