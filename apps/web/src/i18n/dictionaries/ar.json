@@ -1606,6 +1606,29 @@
       "other": "{count} ردّ جديد من الأهل"
     },
     "zone": "{city} ({offset})",
+    "notifications": {
+      "title": "الإشعارات",
+      "markAll": "تعليم الكل كمقروء",
+      "groups": {
+        "today": "اليوم",
+        "past": "سابقًا"
+      },
+      "now": "الآن",
+      "join": "انضمي إلى الجلسة",
+      "emptyTitle": "لا توجد إشعارات بعد",
+      "emptyBody": "ستظهر هنا الحجوزات الجديدة وردود أولياء الأمور والتسجيلات التي تنتظر المراجعة.",
+      "headings": {
+        "starting": "جلستك تبدأ الآن",
+        "startingNamed": "جلستك مع {child} تبدأ الآن",
+        "recording": "تسجيل جديد للمراجعة",
+        "reply": "رد جديد من ولي أمر",
+        "replyNamed": "رد جديد من ولي أمر {child}",
+        "replyDetail": "ردّ ولي أمر {child} على ملاحظتك.",
+        "booked": "حجز جديد",
+        "tomorrow": "جلسة غدًا",
+        "cancelled": "أُلغي حجز"
+      }
+    },
     "dashboard": {
       "title": "لوحة التحكم",
       "subtitle": "{date} · هذا ما ينتظرك اليوم.",

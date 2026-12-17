@@ -16,6 +16,7 @@ const view = (n) => ({
   id: n._id,
   type: n.type,
   title: n.title,
+  details: n.details?.en ? n.details : undefined,
   childId: n.childId,
   summaryId: n.summaryId,
   weeklyInsightId: n.weeklyInsightId,
