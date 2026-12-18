@@ -65,7 +65,6 @@ type Detail = {
   report: Row & {
     version: number;
     description: string | null;
-    reporterName: string | null;
     note: string | null;
     activity: Activity[];
   };
@@ -632,8 +631,6 @@ function Report({
             <h2 className="flex items-center gap-2 font-bold">
               <RoleIcon role={report.reporterRole} />
               {role(report.reporterRole)}
-              {dot}
-              <bdi>{report.reporterName ?? admin.customers.unavailable}</bdi>
             </h2>
             <p className="whitespace-pre-wrap" dir="auto">
               {report.description ?? t.removed}

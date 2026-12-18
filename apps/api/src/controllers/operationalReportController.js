@@ -2,7 +2,6 @@
 // parents send with POST /reports. Reports about content stay with the Review Admin and are not
 // found here, not even by id.
 import ContentReport from "../Models/ContentReport.js";
-import Family from "../Models/Family.js";
 import User from "../Models/User.js";
 import AppError from "../utils/AppError.js";
 import { invalidInput } from "../middlewares/validate.js";
@@ -89,19 +88,15 @@ function reportId(req) {
   return String(req.params.id);
 }
 
-/** GET /admin/reports/:id. Names the person who reported, so that they can be helped. */
+/** GET /admin/reports/:id. It says the role of the person who reported, never who. */
 export async function operationalReport(req, res) {
   const report = await ContentReport.findOne({ ...OPERATIONAL, _id: reportId(req) })
-    .select("+familyId +assignments")
+    .select("+assignments")
     .lean();
   if (!report) throw new AppError(404, "Report not found");
   const assignments = report.assignments ?? [];
-  const [family, owners] = await Promise.all([
-    report.familyId ? Family.findById(report.familyId).select("parentId").lean() : null,
-    User.find(eligible).sort({ name: 1, _id: 1 }).select("name").lean(),
-  ]);
+  const owners = await User.find(eligible).sort({ name: 1, _id: 1 }).select("name").lean();
   const person = await namesOf([
-    family?.parentId,
     report.assignedTo,
     report.decidedBy,
     ...assignments.flatMap(({ by, to }) => [by, to]),
@@ -113,7 +108,6 @@ export async function operationalReport(req, res) {
       ...row(report),
       version: report.version ?? 0,
       description: report.description ?? null,
-      reporterName: person(family?.parentId)?.name ?? null,
       assignedTo: person(report.assignedTo),
       note: report.decisionNote || null,
       activity: [

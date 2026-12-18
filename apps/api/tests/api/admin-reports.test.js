@@ -106,19 +106,21 @@ it("searches, filters and pages with a stable order", async () => {
     assert.equal((await get("?" + bad)).status, 400);
 });
 
-it("shows the list without the reporter and the details with a name only", async () => {
+it("says the role of the reporter and never who, in the list and the details", async () => {
   const id = await submit();
   const list = JSON.stringify((await get()).json);
   assert.doesNotMatch(list, /Parent \d|It stops/);
   const { report, owners } = (await get("/" + id)).json;
-  assert.match(report.reporterName, /^Parent/);
+  assert.equal(report.reporterRole, "parent");
+  assert.ok(!("reporterName" in report));
+  const { name } = await User.findById(parent.userId).lean();
   assert.equal(report.description, "It stops");
   assert.deepEqual(
     report.activity.map((a) => a.kind),
     ["received"],
   );
   assert.equal(owners.length, 2);
-  for (const value of [parent.userId, parent.familyId, parent.email])
+  for (const value of [parent.userId, parent.familyId, parent.email, name])
     assert.ok(!(list + JSON.stringify(report)).includes(value));
 });
 

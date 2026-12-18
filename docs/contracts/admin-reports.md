@@ -57,9 +57,8 @@ Admin, and were counted on the dashboard before.
 
 ## Privacy
 
-- The list says the reporter's role only. The details add their **name**, as in the design, so that
-  the administrator can help them. No email, id or family. The review team's routes still give
-  no name.
+- The list and the details say the reporter's **role** only: no name, email, id or family, as
+  [content-reports.md](content-reports.md) requires. The design shows a name in the details.
 - The note and the text stay in the report. Audit events (`report.assigned`, `report.decided` with
   `fixed` or `dismissed`) hold neither.
 - The parent gets the existing `report_resolved` notice, for a dismissal too, as the reports contract

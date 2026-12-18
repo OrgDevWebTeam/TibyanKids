@@ -31,7 +31,6 @@ async function openReports(page: Page, locale = "en") {
     ...row,
     version: 0,
     description: "It closes after the first lesson.",
-    reporterName: "Huda Khalil",
     note: null,
     activity: [{ kind: "received", at: row.createdAt }],
   };
