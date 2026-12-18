@@ -146,6 +146,30 @@ test("keeps the count private during loading and retries a custom date range", a
   await page.locator("input[type=date]").last().fill("2026-12-03");
   await expect.poll(() => asked.at(-1)?.searchParams.get("to")).toMatch(/^2026-12-0[34]/);
 });
+test("keeps a filter that is followed by another before the page has rendered", async ({
+  page,
+}) => {
+  await mockAudit(page, () => list(2));
+  await signInAsAdmin(page);
+  await expect(page.getByRole("row")).toHaveCount(3);
+  await page.evaluate(() => {
+    const choose = (id: string, value: string) => {
+      const select = document.querySelector<HTMLSelectElement>(id)!;
+      select.value = value;
+      select.dispatchEvent(new Event("change", { bubbles: true }));
+    };
+    // The router writes the address first and React renders it later. This is the moment between.
+    const push = history.pushState.bind(history);
+    history.pushState = (...args) => {
+      push(...args);
+      history.pushState = push;
+      queueMicrotask(() => choose("#audit-result", "denied"));
+    };
+    choose("#audit-type", "role.changed");
+  });
+  await expect(page).toHaveURL(/result=denied/);
+  await expect(page).toHaveURL(/type=role.changed/);
+});
 test("lists the events and filters them by result", async ({ page }) => {
   const asked = await mockAudit(page, (url) =>
     url.searchParams.get("result") === "denied" ? list(1, [EVENTS[1]!]) : list(2),
