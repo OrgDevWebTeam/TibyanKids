@@ -14,8 +14,27 @@ const RULES = [
     field: "competencies",
     message: "Add at least one competency",
     stops: ["submit", "publish"],
-    found: (content) => !content.competencies?.length,
+    // A mission's competencies are its pillars (Ola's Add content: Arabic, Quran, Faith, Manners)
+    found: (content) => content.type !== "task" && !content.competencies?.length,
   },
+  // A mission is read aloud in both languages, on a day (Add content · "Fix 3 things")
+  ...[
+    ["task_text_missing", "taskText", "Add what the child should do", (c) => !c.taskText],
+    ["arabic_title_missing", "arabic.title", "Add the Arabic title", (c) => !c.arabic?.title],
+    [
+      "arabic_task_text_missing",
+      "arabic.taskText",
+      "Add what the child should do in Arabic",
+      (c) => !c.arabic?.taskText,
+    ],
+    ["task_date_missing", "taskDate", "Choose a day and date", (c) => !c.taskDate],
+  ].map(([code, field, message, missing]) => ({
+    code,
+    field,
+    message,
+    stops: ["submit", "publish"],
+    found: (content) => content.type === "task" && missing(content),
+  })),
   // The child watches a Future skills story, so it has nothing to open without its video
   {
     code: "video_missing",

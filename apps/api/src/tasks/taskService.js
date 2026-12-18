@@ -21,6 +21,7 @@ import {
 } from "./familyLoopRules.js";
 import { eligibleForChild } from "./contentLinking.js";
 import { selectTask, toTaskInput } from "./selectTask.js";
+import { familyDay, showsOn, showsOnFilter } from "./missionSchedule.js";
 
 const RECENT_TASKS_LOOKED_AT = 20;
 // The reason written on a task that a story's package linked, instead of a rule's choice
@@ -64,7 +65,12 @@ export async function assignTask(child, { sourceProgressId, domain, session } = 
   if (!(await hasRoomForAnotherTask(child, session))) return null;
 
   const tasks = await inSession(
-    Content.find({ type: "task", status: "published", ageBand: child.ageBand }).lean(),
+    Content.find({
+      type: "task",
+      status: "published",
+      ageBand: child.ageBand,
+      ...showsOnFilter(familyDay()),
+    }).lean(),
     session,
   );
   if (tasks.length === 0) return null;
@@ -306,7 +312,7 @@ export async function assignWeeklyTask(child, report, recommendation) {
     approvedAt: { $lte: new Date() },
   });
 
-  if (!task || !eligibleForChild(task, child)) {
+  if (!task || !eligibleForChild(task, child) || !showsOn(task, familyDay())) {
     throw new AppError(409, "Recommended task is no longer available");
   }
 

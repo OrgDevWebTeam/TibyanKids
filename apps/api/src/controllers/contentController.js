@@ -106,7 +106,7 @@ const teamViewOne = async (content) => (await teamView([content]))[0];
 // Families and teachers read published content, but never who on the team worked on it. The task has
 // a day, and nothing holds it back until that day yet, so it is hidden too.
 const HIDDEN_FROM_READERS =
-  "-material.questions.answer -updatedBy -assignedReviewer -rejection -taskText -taskDate -publishDate -publishedBy -publishedAt";
+  "-material.questions.answer -updatedBy -assignedReviewer -rejection -taskText -taskDate -daily -arabic.taskText -publishDate -publishedBy -publishedAt";
 
 // The author can still change these. Rejected content is fixed, then sent to review again.
 const EDITABLE = ["draft", "rejected"];
@@ -333,6 +333,8 @@ export async function createContentVersion(req, res) {
           challenge: source.challenge,
           taskText: source.taskText,
           taskDate: source.taskDate,
+          daily: source.daily,
+          arabic: source.arabic,
           reviewRequired: Boolean(correction) || source.reviewRequired,
           status: "draft",
           version: latest.version + 1,

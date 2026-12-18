@@ -36,6 +36,8 @@ function fitsLevel(task, levels) {
   }
   // At the child's level or one above: the child's 0-5 level read as a named one
   const child = levelIndex(recitationLevelFor(level));
+  // A mission with no level fits every level
+  if (!task.level) return true;
   const own = levelIndex(levelName(task.level));
   return own >= child && own <= child + 1;
 }
@@ -57,7 +59,7 @@ function compare(a, b) {
   return (
     a.rank - b.rank ||
     levelIndex(levelName(a.task.level)) - levelIndex(levelName(b.task.level)) ||
-    a.task.estimatedMinutes - b.task.estimatedMinutes ||
+    (a.task.estimatedMinutes ?? 0) - (b.task.estimatedMinutes ?? 0) ||
     (a.task.id < b.task.id ? -1 : a.task.id > b.task.id ? 1 : 0)
   );
 }
@@ -79,7 +81,8 @@ function answer(choice, reasonRule) {
  * @param {{quran?: number, arabic?: number}} [input.levels] Levels 0-5 per domain
  * @param {Record<string, string>} [input.competencyStatus] Status per competency code; missing = not_assessed
  * @param {Array<{id: string, ageBand: string, domain: string, level: number, estimatedMinutes: number,
- *   competencyCodes: string[]}>} input.tasks Published tasks only
+ *   competencyCodes: string[]}>} input.tasks Published tasks only; a
+ *   mission may have no level and no estimatedMinutes
  * @param {string[]} [input.recentTaskIds] Newest first
  * @param {string} [input.domain] Only tasks of this domain
  * @param {string} [input.focusCompetency] For example the value of a wrong Asia & Sham answer
@@ -105,7 +108,8 @@ export function selectTask({
     .filter(
       (m) =>
         m.ageBand === ageBand &&
-        m.estimatedMinutes <= band.maxMinutes &&
+        // A mission has no time: Ola's Add content does not ask for one
+        (m.estimatedMinutes ?? 0) <= band.maxMinutes &&
         (!domain || m.domain === domain) &&
         fitsLevel(m, levels),
     )

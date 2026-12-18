@@ -41,6 +41,11 @@ const challengeSchema = new mongoose.Schema(
   { _id: false },
 );
 
+/** Everything but a mission has a level and a time. */
+function needsLevel() {
+  return this.type !== "task";
+}
+
 const contentSchema = new mongoose.Schema(
   {
     title: { type: String, required: true, trim: true },
@@ -77,9 +82,11 @@ const contentSchema = new mongoose.Schema(
     },
 
     // beginner, intermediate or advanced; an older number becomes its name (contentLevels.js)
-    level: { type: String, enum: LEVELS, required: true, set: levelName },
+    // A mission (type task) has neither: Ola's Add content form asks for no level and no time, and
+    // the task picker reads a mission without a level as fitting every level.
+    level: { type: String, enum: LEVELS, required: needsLevel, set: levelName },
 
-    estimatedMinutes: { type: Number, min: 1, required: true },
+    estimatedMinutes: { type: Number, min: 1, required: needsLevel },
 
     competencies: [{ type: mongoose.Schema.Types.ObjectId, ref: "Competency" }],
 
@@ -126,6 +133,27 @@ const contentSchema = new mongoose.Schema(
     publishedAt: Date,
     publishedBy: { type: mongoose.Schema.Types.ObjectId, ref: "User" },
     taskDate: { type: String, match: /^\d{4}-\d{2}-\d{2}$/, default: null },
+    // A daily mission shows every day from taskDate; otherwise only on taskDate. With no taskDate,
+    // whenever the task picker chooses it, as before.
+    daily: { type: Boolean, default: false },
+
+    // The Arabic side of a piece written in both languages (Add content: "Write it in Arabic and
+    // English"). title and taskText above are the English side.
+    arabic: {
+      type: new mongoose.Schema(
+        {
+          title: { type: String, trim: true, maxlength: 200, default: null },
+          taskText: {
+            type: String,
+            trim: true,
+            maxlength: EDITOR_LIMITS.taskTextLength,
+            default: null,
+          },
+        },
+        { _id: false },
+      ),
+      default: undefined,
+    },
 
     status: {
       type: String,

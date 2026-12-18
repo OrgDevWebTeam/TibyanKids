@@ -1,0 +1,362 @@
+import { AlertBanner, Button, TextField } from "@tibyan/ui";
+import { useRef, useState } from "react";
+import { Link, useNavigate } from "react-router";
+import { PageTitle } from "@/components/page-title";
+import {
+  AGE_BANDS,
+  COMPETENCIES,
+  CONTENT_TYPES,
+  type ContentType,
+  EMPTY_MISSION,
+  type Missing,
+  type MissionForm,
+  draftProblems,
+  missionProblems,
+  saveMission,
+  sendToReview,
+} from "@/features/content-admin/add-content";
+import { DateField, FormSelect, Switch } from "./form-parts";
+import { PencilIcon } from "@/features/dashboard/dashboard-icons";
+import { FOCUS_RING } from "@/features/dashboard/parent-frame";
+import { formatDate, plural } from "@/i18n/format";
+import { useI18n } from "@/i18n/locale-data";
+import { getSession } from "@/lib/session/session-store";
+import { zonedNow } from "@/features/sessions/weekly-time";
+
+// Add content (tibyan v2, "content admin" · 16 · Add content, /admin/content/new): choose the type,
+// then its form. "Save draft" keeps it; "Send to review" checks everything first and lists what is
+// missing ("Fix 3 things"). This step builds the Task (mission) form; the other five types follow.
+
+/** Card: radius/2xl on the page's lavender, 24px inside. */
+const CARD = "flex flex-col gap-4 rounded-card bg-surface p-4 md:p-6";
+const SUBTITLE = "text-[13px] leading-5 font-medium text-ink-muted";
+
+type Saving = "idle" | "draft" | "review";
+
+/** The breadcrumb sign: it turns round by itself in Arabic. */
+const CRUMB_SIGN = "›";
+
+export function Component() {
+  const { dict, locale } = useI18n();
+  const t = dict.contentAdmin.add;
+  const navigate = useNavigate();
+  const [type, setType] = useState<ContentType | null>(null);
+  const [form, setForm] = useState<MissionForm>(EMPTY_MISSION);
+  const [shown, setShown] = useState<Missing[]>([]);
+  const [banner, setBanner] = useState(false);
+  const [id, setId] = useState<string | null>(null);
+  const [savedAt, setSavedAt] = useState<string | null>(null);
+  const [saving, setSaving] = useState<Saving>("idle");
+  const [failed, setFailed] = useState(false);
+  const top = useRef<HTMLDivElement>(null);
+
+  const mission = type === "task";
+  const set = (patch: Partial<MissionForm>) => {
+    const next = { ...form, ...patch };
+    setForm(next);
+    // A fixed field loses its error at once; the others wait for the next press
+    if (shown.length > 0) setShown(missionProblems(next).filter((key) => shown.includes(key)));
+  };
+  const errorOf = (key: Missing, text: string) => (shown.includes(key) ? text : undefined);
+
+  async function save(next: "draft" | "review") {
+    const problems = next === "review" ? missionProblems(form) : draftProblems(form);
+    setShown(problems);
+    setBanner(next === "review" && problems.length > 0);
+    setFailed(false);
+    if (problems.length > 0) {
+      top.current?.scrollIntoView({ block: "start" });
+      return;
+    }
+    const session = getSession();
+    if (session.status !== "signed-in") return;
+    setSaving(next);
+    const saved = await saveMission(session.token, form, id);
+    if (saved.ok) {
+      setId(saved.data.id);
+      setSavedAt(saved.data.savedAt);
+      if (next === "review" && (await sendToReview(session.token, saved.data.id)).ok) {
+        void navigate(`/${locale}/admin/content`);
+        return;
+      }
+    }
+    setSaving("idle");
+    if (!saved.ok || next === "review") setFailed(true);
+  }
+
+  // Ola's list of what is missing: "Arabic title, planet, and day and date."
+  const names = shown.map((key) => t.missing[key]);
+  const listed =
+    names.length > 1
+      ? locale === "ar"
+        ? `${names[0]}، ${names
+            .slice(1)
+            .map((name) => `${t.and}${name}`)
+            .join("، ")}.`
+        : `${names.slice(0, -1).join(", ")}, ${t.and} ${names.at(-1)}.`
+      : `${names[0] ?? ""}.`;
+  const capital = locale === "en" ? listed.charAt(0).toUpperCase() + listed.slice(1) : listed;
+  const actions = (
+    <>
+      <Button
+        variant="secondary"
+        disabled={!mission || saving !== "idle"}
+        aria-busy={saving === "draft"}
+        onClick={() => void save("draft")}
+      >
+        {t.saveDraft}
+      </Button>
+      <Button
+        disabled={!mission || saving !== "idle"}
+        aria-busy={saving === "review"}
+        onClick={() => void save("review")}
+      >
+        {t.sendToReview}
+      </Button>
+    </>
+  );
+  const today = zonedNow(new Date(), Intl.DateTimeFormat().resolvedOptions().timeZone).today;
+
+  return (
+    <>
+      <PageTitle title={t.title} />
+      <div ref={top} className="flex scroll-mt-24 flex-col gap-4 md:flex-row md:items-center">
+        <header className="flex min-w-0 flex-1 flex-col gap-1">
+          <nav aria-label={dict.contentAdmin.pagesLabel}>
+            <ol className="flex items-center gap-1.5 text-[13px] leading-5 font-medium text-ink-muted">
+              <li>
+                <Link
+                  to={`/${locale}/admin/content`}
+                  className={`rounded-sm hover:text-ink ${FOCUS_RING}`}
+                >
+                  {dict.contentAdmin.pages.content}
+                </Link>
+              </li>
+              <li aria-hidden="true">{CRUMB_SIGN}</li>
+              <li aria-current="page">{t.crumb}</li>
+            </ol>
+          </nav>
+          <h1 className="text-[2rem] leading-10 font-bold text-ink">{t.title}</h1>
+          {savedAt ? (
+            <p className="flex items-center gap-2 text-[13px] leading-5 font-medium text-ink-muted">
+              <span className="inline-flex items-center gap-1 rounded-sm bg-surface-muted px-2 py-0.5">
+                <PencilIcon className="size-3.5" />
+                {t.draft}
+              </span>
+              {t.savedAt.replace(
+                "{time}",
+                formatDate(locale, new Date(savedAt), { hour: "2-digit", minute: "2-digit" }),
+              )}
+            </p>
+          ) : (
+            <p className="text-[13px] leading-5 font-medium text-ink-muted">{t.subtitle}</p>
+          )}
+        </header>
+        <div className="hidden gap-3 md:flex">{actions}</div>
+      </div>
+
+      {banner && shown.length > 0 && (
+        <AlertBanner tone="danger" title={plural(locale, shown.length, t.fixTitle)}>
+          {capital}
+        </AlertBanner>
+      )}
+      {failed && <AlertBanner tone="danger">{t.failed}</AlertBanner>}
+
+      <section className={CARD}>
+        <FormSelect
+          label={t.typeLabel}
+          placeholder={t.typePlaceholder}
+          value={type}
+          options={CONTENT_TYPES.map((value) => ({
+            value,
+            label: dict.contentAdmin.content.kinds[value],
+          }))}
+          onChange={setType}
+          hint={type ? t.typeHints[type] : undefined}
+        />
+      </section>
+
+      {mission && (
+        <>
+          <section className={CARD} aria-labelledby="mission-details">
+            <div className="flex flex-col gap-1">
+              <h2 id="mission-details" className="text-xl leading-7 font-bold text-ink">
+                {t.details}
+              </h2>
+              <p className={SUBTITLE}>{t.detailsSub}</p>
+            </div>
+            {/* English stays on the left in Arabic too, as in the design */}
+            <div className="grid gap-4 md:grid-cols-2">
+              {(locale === "ar" ? (["ar", "en"] as const) : (["en", "ar"] as const)).map((lang) =>
+                lang === "en" ? (
+                  <LanguagePanel
+                    key={lang}
+                    lang="en"
+                    title={form.title}
+                    task={form.taskText}
+                    onTitle={(title) => set({ title })}
+                    onTask={(taskText) => set({ taskText })}
+                    titleError={shown.includes("title")}
+                    taskError={shown.includes("taskText")}
+                  />
+                ) : (
+                  <LanguagePanel
+                    key={lang}
+                    lang="ar"
+                    title={form.arabicTitle}
+                    task={form.arabicTask}
+                    onTitle={(arabicTitle) => set({ arabicTitle })}
+                    onTask={(arabicTask) => set({ arabicTask })}
+                    titleError={shown.includes("arabicTitle")}
+                    taskError={shown.includes("arabicTask")}
+                  />
+                ),
+              )}
+            </div>
+          </section>
+
+          <section className={CARD} aria-labelledby="mission-placing">
+            <h2 id="mission-placing" className="text-xl leading-7 font-bold text-ink">
+              {t.placing}
+            </h2>
+            <fieldset className="flex flex-col gap-2">
+              <legend className="mb-2 leading-6 font-bold text-ink">{t.competencies}</legend>
+              <div className="flex flex-wrap gap-2">
+                {COMPETENCIES.map((item) => {
+                  const on = form.competencies.includes(item);
+                  return (
+                    <button
+                      key={item}
+                      type="button"
+                      aria-pressed={on}
+                      onClick={() =>
+                        set({
+                          competencies: on
+                            ? form.competencies.filter((other) => other !== item)
+                            : [...form.competencies, item],
+                        })
+                      }
+                      className={`min-h-14 rounded-full border-2 px-4 leading-6 font-bold ${FOCUS_RING} ${
+                        on
+                          ? "border-primary bg-secondary text-on-secondary"
+                          : "border-control bg-surface text-ink hover:border-control-hover"
+                      }`}
+                    >
+                      {dict.contentAdmin.content.pillars[item]}
+                    </button>
+                  );
+                })}
+              </div>
+            </fieldset>
+            <div className="grid gap-4 md:grid-cols-2">
+              <FormSelect
+                label={t.age}
+                value={form.age}
+                options={AGE_BANDS.map((value) => ({ value, label: value.replace("-", "–") }))}
+                onChange={(age) => set({ age })}
+                hint={t.ageHint}
+              />
+              <FormSelect
+                label={t.planet}
+                placeholder={t.planetPlaceholder}
+                value={form.planet}
+                options={COMPETENCIES.map((value) => ({
+                  value,
+                  label: dict.contentAdmin.content.pillars[value],
+                }))}
+                onChange={(planet) => set({ planet })}
+                hint={t.planetHint}
+                error={errorOf("planet", t.planetError)}
+              />
+            </div>
+          </section>
+
+          <section className={`${CARD} md:gap-6`} aria-labelledby="mission-schedule">
+            <div className="flex flex-col gap-1">
+              <h2 id="mission-schedule" className="text-xl leading-7 font-bold text-ink">
+                {t.schedule}
+              </h2>
+              <p className={SUBTITLE}>{form.daily ? t.dailyOn : t.dailyOff}</p>
+            </div>
+            <Switch label={t.daily} checked={form.daily} onChange={(daily) => set({ daily })} />
+            <DateField
+              locale={locale}
+              label={form.daily ? t.startDate : t.dayDate}
+              value={form.date}
+              today={today}
+              onChange={(date) => set({ date })}
+              hint={form.daily ? t.startHint : t.dayHint}
+              error={errorOf("date", t.dateError)}
+              labels={t}
+            />
+          </section>
+        </>
+      )}
+      {/* On phones the design puts them under the form */}
+      <div className="flex flex-col-reverse gap-3 md:hidden">{actions}</div>
+    </>
+  );
+}
+
+/**
+ * One language of the mission (Aa English · ع العربية). Its labels are always in its own language,
+ * whatever the app's language, as in the design; the Arabic one is written right to left.
+ */
+function LanguagePanel({
+  lang,
+  title,
+  task,
+  onTitle,
+  onTask,
+  titleError,
+  taskError,
+}: {
+  lang: "en" | "ar";
+  title: string;
+  task: string;
+  onTitle: (value: string) => void;
+  onTask: (value: string) => void;
+  titleError: boolean;
+  taskError: boolean;
+}) {
+  const { dict } = useI18n();
+  const p = dict.contentAdmin.add.panels[lang];
+  const dir = lang === "ar" ? "rtl" : "ltr";
+  return (
+    <fieldset
+      lang={lang}
+      dir={dir}
+      className="flex min-w-0 flex-col gap-4 rounded-card border border-line p-4"
+    >
+      <legend className="sr-only">{p.name}</legend>
+      <div aria-hidden="true" className="flex items-center gap-3">
+        <span className="grid size-10 place-items-center rounded-lg bg-secondary leading-6 font-bold text-on-secondary">
+          {p.badge}
+        </span>
+        <span className="flex-1 leading-6 font-bold text-ink">{p.name}</span>
+        <span className="text-[13px] leading-5 font-medium text-ink-muted">{p.required}</span>
+      </div>
+      <TextField
+        id={`mission-title-${lang}`}
+        label={p.missionTitle}
+        value={title}
+        dir={dir}
+        maxLength={200}
+        onChange={(event) => onTitle(event.target.value)}
+        error={titleError ? p.titleError : undefined}
+        className="min-h-16!"
+      />
+      <TextField
+        id={`mission-task-${lang}`}
+        label={p.task}
+        value={task}
+        dir={dir}
+        maxLength={500}
+        onChange={(event) => onTask(event.target.value)}
+        hint={taskError ? undefined : p.taskHint}
+        error={taskError ? p.taskError : undefined}
+        className="min-h-16!"
+      />
+    </fieldset>
+  );
+}
