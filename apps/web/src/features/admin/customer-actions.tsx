@@ -2,7 +2,7 @@ import type { Summary } from "./support-flags";
 import { useEffect, useState, type FormEvent } from "react";
 import { AlertBanner, Button, Dialog, Skeleton } from "@tibyan/ui";
 import { apiRequest, type ApiError } from "@/lib/api/client";
-import { getSession } from "@/lib/session/session-store";
+import { ReauthDialog } from "./reauth-dialog";
 import { useI18n } from "@/i18n/locale-data";
 
 export const staffRoles = ["teacher", "content_admin", "reviewer", "platform_admin"] as const;
@@ -44,9 +44,7 @@ export function CustomerActions({
   const { dict, locale } = useI18n();
   const { customers: t, audit } = dict.admin;
   const { kind, rows } = action;
-  const [dialogKey, reopen] = useState(0);
-  const [busy, setBusy] = useState(false);
-  const [error, setError] = useState("");
+  const [values, confirm] = useState<Record<string, string>>();
   const [groups, setGroups] = useState<number[]>([]);
   const [linked, setLinked] = useState<number[] | null>();
   const [revision, retry] = useState(0);
@@ -89,97 +87,82 @@ export function CustomerActions({
     if (e.kind === "conflict") return t.conflict;
     return t.failed;
   }
-  const enabled = !busy && (kind !== "suspend" || !!linked);
-  async function submit(e: FormEvent<HTMLFormElement>) {
+  const enabled = kind !== "suspend" || !!linked;
+  function submit(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
-    if (!enabled) return;
-    const form = e.currentTarget;
-    const fields = new FormData(form);
-    const password = fields.get("password");
-    const input = form.elements.namedItem("password");
-    if (input instanceof HTMLInputElement) input.value = "";
-    setBusy(true);
-    setError("");
-    if (kind === "create") {
-      const res = await apiRequest<{ codeSent: boolean }>(usersPath, {
-        token,
-        method: "POST",
-        body: {
-          name: fields.get("name"),
-          email: fields.get("email"),
-          role: fields.get("role"),
-          password,
-        },
-      });
-      if (res.ok) finish({ ok: res.data.codeSent, text: res.data.codeSent ? t.sent : t.unsent });
-      else {
-        setError(problem(res.error));
-        setBusy(false);
-      }
-      return;
-    }
-    let auditId: string | undefined;
-    const done: string[] = [];
-    for (const row of rows) {
-      const session = getSession();
-      if (session.status !== "signed-in" || session.token !== token) return;
-      const res = await apiRequest<{ auditId: string }>(usersPath + "/" + row.id + "/" + kind, {
-        token,
-        method: "POST",
-        body: { password, ...(kind === "suspend" ? { reason: fields.get("reason") } : {}) },
-      });
-      if (!res.ok) {
-        if (!done.length && res.error.code === "wrong_password") {
-          setError(t.wrong);
-          setBusy(false);
-          return;
-        }
-        finish({
-          ok: false,
-          text: [
-            t.changed,
-            done.length.toLocaleString(locale),
-            done.join(", "),
-            t.stopped,
-            row.email,
-            problem(res.error),
-            t.remaining,
-            (rows.length - done.length - 1).toLocaleString(locale),
-          ].join(" "),
-        });
-        return;
-      }
-      auditId = res.data.auditId;
-      done.push(row.email);
-    }
-    if ((staff || (rows.length === 1 && rows[0]?.role === "teacher")) && rows[0]) {
-      const teacher = kind === "suspend" && rows[0].role === "teacher";
-      const s = dict.admin.staffModule;
-      finish({
-        ok: true,
-        auditId,
-        hasDependencies: teacher && !!(linked?.[0] || groups[0]),
-        text: [
-          rows[0].name || rows[0].email,
-          kind === "suspend" ? s.revoked : t.active,
-          teacher ? [t.teacherImpact, linked?.[0], s.groups, groups[0]].join(" ") : "",
-        ].join(" · "),
-      });
-      return;
-    }
-    finish({ ok: true, text: t.changed + " " + done.length.toLocaleString(locale) });
+    if (enabled)
+      confirm(Object.fromEntries(new FormData(e.currentTarget)) as Record<string, string>);
   }
+  if (values)
+    return (
+      <ReauthDialog
+        token={token}
+        close={close}
+        operations={
+          kind === "create"
+            ? [{ path: "/users", values }]
+            : rows.map((row) => ({ path: "/users/" + row.id + "/" + kind, values }))
+        }
+        title={t[kind]}
+        summary={
+          kind === "create"
+            ? [
+                values.name,
+                values.email,
+                audit.roles[values.role as keyof typeof audit.roles],
+              ].join(" · ")
+            : rows.map((r) => r.name || r.email).join(", ")
+        }
+        risk={kind === "create" ? t.inviteHelp : kind === "suspend" ? t.warning : t.restore}
+        success={
+          kind === "create"
+            ? dict.admin.reauth.created
+            : t.changed + " " + rows.length.toLocaleString(locale)
+        }
+        partial={(count, error) =>
+          finish({
+            ok: false,
+            text: [
+              t.changed,
+              count.toLocaleString(locale),
+              rows
+                .slice(0, count)
+                .map((r) => r.email)
+                .join(", "),
+              t.stopped,
+              rows[count]?.email,
+              error.kind === "network" ? dict.admin.reauth.unknown : problem(error),
+              t.remaining,
+              (rows.length - count - 1).toLocaleString(locale),
+            ].join(" "),
+          })
+        }
+        finish={({ auditId, codeSent }) => {
+          if (kind === "create") {
+            finish({ ok: !!codeSent, text: codeSent ? t.sent : t.unsent });
+            return;
+          }
+          if ((staff || (rows.length === 1 && rows[0]?.role === "teacher")) && rows[0]) {
+            const teacher = kind === "suspend" && rows[0].role === "teacher";
+            const s = dict.admin.staffModule;
+            finish({
+              ok: true,
+              auditId,
+              hasDependencies: teacher && !!(linked?.[0] || groups[0]),
+              text: [
+                rows[0].name || rows[0].email,
+                kind === "suspend" ? s.revoked : t.active,
+                teacher ? [t.teacherImpact, linked?.[0], s.groups, groups[0]].join(" ") : "",
+              ].join(" · "),
+            });
+            return;
+          }
+          finish({ ok: true, text: t.changed + " " + rows.length.toLocaleString(locale) });
+        }}
+      />
+    );
   return (
-    <Dialog
-      key={dialogKey}
-      open
-      title={t[kind]}
-      closeLabel={t.cancel}
-      onClose={() => {
-        if (busy) reopen((v) => v + 1);
-        else close();
-      }}
-    >
+    <Dialog open title={t[kind]} closeLabel={t.cancel} onClose={close}>
       <form onSubmit={(e) => void submit(e)} className="grid gap-4 text-sm font-bold">
         {kind === "create" ? (
           <>
@@ -271,24 +254,12 @@ export function CustomerActions({
             )}
           </>
         )}
-        <label>
-          {t.password}
-          <input
-            type="password"
-            required
-            name="password"
-            className={field}
-            maxLength={72}
-            autoComplete="current-password"
-          />
-        </label>
-        {error && <AlertBanner tone="danger">{error}</AlertBanner>}
         <div className="flex flex-wrap justify-end gap-4">
-          <button type="button" disabled={busy} onClick={close}>
+          <button type="button" onClick={close}>
             {t.cancel}
           </button>
-          <Button type="submit" loading={busy} disabled={!enabled}>
-            {kind === "create" ? t.invite : t[kind]}
+          <Button type="submit" disabled={!enabled}>
+            {dict.admin.reauth.next}
           </Button>
         </div>
       </form>

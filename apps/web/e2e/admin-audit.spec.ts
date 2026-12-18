@@ -139,7 +139,9 @@ test("keeps the count private during loading and retries a custom date range", a
   await expect(page.getByRole("row")).toHaveCount(3);
   await page.locator("#audit-range").selectOption("custom");
   await page.locator("input[type=date]").first().fill("2026-12-02");
+  await expect(page).toHaveURL(/start=2026-12-02/);
   await page.locator("input[type=date]").last().fill("2026-12-01");
+  await expect(page).toHaveURL(/end=2026-12-01/);
   await expect(page.getByRole("alert")).toBeVisible();
   await page.locator("input[type=date]").last().fill("2026-12-03");
   await expect.poll(() => asked.at(-1)?.searchParams.get("to")).toMatch(/^2026-12-0[34]/);
@@ -205,9 +207,18 @@ test("warns about a large result set and exports the newest 5,000 as CSV", async
 
   await expect(dialog.getByRole("button", { name: "Export 5,000 events" })).toBeDisabled();
   await dialog.locator("#audit-export-reason").selectOption("incident");
-  await dialog.locator("input[type=password]").fill("example");
-  const download = page.waitForEvent("download");
+  await page.route("**/admin/reauthentication", (r) =>
+    r.fulfill({ json: { confirmationId: "context", remainingMs: 300000 } }),
+  );
   await dialog.getByRole("button", { name: "Export 5,000 events" }).click();
+  const verification = page.getByRole("dialog", { name: "Confirm it’s you" });
+  await verification.locator("input[type=password]").fill("example");
+  const download = page.waitForEvent("download");
+  await verification.getByRole("button", { name: "Confirm and apply" }).click();
+  await page
+    .getByRole("dialog", { name: "Identity confirmed" })
+    .getByRole("button", { name: "Done" })
+    .click();
   expect((await download).suggestedFilename()).toBe("audit-events-2026-12-06.csv");
   await expect(dialog).toBeHidden();
   await expect(page.getByText(/last download contains only/)).toBeVisible();

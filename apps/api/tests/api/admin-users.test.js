@@ -1,4 +1,5 @@
 // The platform admin's Users page (FR-ADM-001): find accounts, suspend them and open them again
+import { confirmed } from "../helpers/adminConfirmation.js";
 import { describe, it, before, after, beforeEach } from "node:test";
 import assert from "node:assert/strict";
 import bcrypt from "bcrypt";
@@ -59,16 +60,128 @@ describe("admin users (FR-ADM-001)", () => {
       token: parent.token,
       body: { childId: child.id, status, policyVersion: "v1" },
     });
+  it("binds one use to the administrator, target and values, including across restarts", async () => {
+    const { start } = await import("../helpers/adminConfirmation.js");
+    const { AdminConfirmation } = await import("../../src/Models/AdminConfirmation.js");
+    const path = "/admin/users/" + teacher.id + "/suspend";
+    const issue = async () =>
+      (await start(path, admin.token, { reason: "security" })).json.confirmationId;
+    const apply = (
+      confirmationId,
+      token = admin.token,
+      route = path,
+      reason = "security",
+      password = PASSWORD,
+    ) => api(route, { method: "POST", token, body: { password, confirmationId, reason } });
+    const id = await issue();
+    const { signToken } = await import("../../src/utils/token.js");
+    const secondSession = signToken(await User.findById(admin.id));
+    assert.notEqual(secondSession, admin.token);
+    assert.equal((await apply(id, secondSession)).status, 409);
+    assert.equal((await start(path, undefined, { reason: "security" })).status, 401);
+    assert.equal((await start(path, teacher.token, { reason: "security" })).status, 403);
+    assert.equal(
+      (
+        await api(path.replace("suspend", "reactivate"), {
+          method: "POST",
+          token: admin.token,
+          body: { password: PASSWORD, confirmationId: id },
+        })
+      ).json.error,
+      "confirmation_expired",
+    );
+    assert.equal((await apply(undefined)).status, 409);
+    assert.equal((await apply(id, (await makeAdmin()).token)).status, 409);
+    assert.equal((await apply(id, admin.token, path.replace(teacher.id, parent.id))).status, 409);
+    assert.equal((await apply(id, admin.token, path, "other")).status, 409);
+    assert.equal((await apply(id, admin.token, path, "security", "incorrect")).json.remaining, 9);
+    await AdminConfirmation.updateMany({}, { $set: { expiresAt: new Date(0) } });
+    assert.equal((await apply(id)).json.error, "confirmation_expired");
+    const fresh = await issue();
+    assert.equal(
+      (await apply(fresh, admin.token, path, "security", "incorrect")).json.remaining,
+      8,
+    );
+    const results = await Promise.all([apply(fresh), apply(fresh)]);
+    assert.deepEqual(results.map((x) => x.status).sort(), [200, 409]);
+    assert.equal((await apply(fresh)).status, 409);
+    const event = await AuditEvent.findOne({ action: "user.suspended" }).lean();
+    assert.ok(event.passwordConfirmedAt);
+    for (const secret of [id, fresh, PASSWORD, "incorrect"])
+      assert.ok(!JSON.stringify(event).includes(secret));
+  });
+  it("respects current administrator token version and rejects previous sessions", async () => {
+    const { signToken } = await import("../../src/utils/token.js");
+    const current = await User.findByIdAndUpdate(
+      admin.id,
+      { $inc: { tokenVersion: 1 } },
+      { new: true },
+    );
+    assert.equal((await suspend(teacher.id)).status, 401);
+    assert.equal((await suspend(teacher.id, {}, { token: signToken(current) })).status, 200);
+  });
+  it("requires a confirmation on every protected endpoint even with a valid password", async () => {
+    const user = "/admin/users/" + teacher.id;
+    for (const [path, method, values] of [
+      [
+        "/admin/users",
+        "POST",
+        { name: "Test Teacher", email: "example@example.org", role: "teacher" },
+      ],
+      [user + "/role", "PATCH", { fromRole: "teacher", role: "reviewer" }],
+      [user + "/suspend", "POST", { reason: "security" }],
+      [user + "/reactivate", "POST", {}],
+      ["/admin/audit-events/export", "POST", { reason: "incident", format: "csv" }],
+    ]) {
+      const result = await api(path, {
+        method,
+        token: admin.token,
+        body: { ...values, password: PASSWORD },
+      });
+      assert.equal(result.status, 409, path);
+      assert.equal(result.json.error, "confirmation_expired", path);
+    }
+  });
+  it("rechecks admin access after issue and uses TTL indexes for cleanup", async () => {
+    const { start } = await import("../helpers/adminConfirmation.js");
+    const { AdminConfirmation, AdminAttempts } =
+      await import("../../src/Models/AdminConfirmation.js");
+    const path = "/admin/users/" + teacher.id + "/suspend";
+    for (const [change, status] of [
+      [{ status: "suspended" }, 401],
+      [{ role: "reviewer" }, 403],
+      [{ tokenVersion: 1 }, 401],
+    ]) {
+      const actor = await makeAdmin();
+      const ctx = await start(path, actor.token, { reason: "security" });
+      assert.equal(ctx.status, 201);
+      await User.updateOne({ _id: actor.id }, { $set: change });
+      const response = await api(path, {
+        method: "POST",
+        token: actor.token,
+        body: { reason: "security", password: PASSWORD, confirmationId: ctx.json.confirmationId },
+      });
+      assert.equal(response.status, status);
+      assert.equal(await statusOf(teacher.id), "active");
+    }
+    for (const model of [AdminConfirmation, AdminAttempts]) {
+      await model.init();
+      const indexes = await model.collection.indexes();
+      assert.ok(
+        indexes.some((index) => index.key.expiresAt === 1 && index.expireAfterSeconds === 0),
+      );
+    }
+  });
   const list = (query = "", who = admin) => api(`/admin/users${query}`, { token: who.token });
   const one = (id, who = admin) => api(`/admin/users/${id}`, { token: who.token });
   const suspend = (id, body = {}, who = admin) =>
-    api(`/admin/users/${id}/suspend`, {
+    confirmed(`/admin/users/${id}/suspend`, {
       method: "POST",
       token: who.token,
       body: { reason: "security", password: PASSWORD, ...body },
     });
   const reactivate = (id, body = {}, who = admin) =>
-    api(`/admin/users/${id}/reactivate`, {
+    confirmed(`/admin/users/${id}/reactivate`, {
       method: "POST",
       token: who.token,
       body: { password: PASSWORD, ...body },
@@ -246,7 +359,13 @@ describe("admin users (FR-ADM-001)", () => {
       for (let i = 0; i < 10; i += 1) {
         assert.equal((await suspend(teacher.id, { password: "wrong" })).status, 403);
       }
-      assert.equal((await suspend(teacher.id)).status, 429);
+      const locked = await suspend(teacher.id);
+      assert.equal(locked.status, 429);
+      assert.equal(locked.json.error, "confirmation_locked");
+      assert.ok(locked.json.retryAfter > 0 && locked.json.retryAfter <= 900);
+      const { AdminAttempts } = await import("../../src/Models/AdminConfirmation.js");
+      await AdminAttempts.updateOne({ _id: admin.id }, { $set: { expiresAt: new Date(0) } });
+      assert.equal((await suspend(teacher.id, { password: "bad" })).json.remaining, 9);
       // Another admin is not held up
       assert.equal((await suspend(teacher.id, {}, await makeAdmin())).status, 200);
     });
@@ -262,7 +381,7 @@ describe("admin users (FR-ADM-001)", () => {
       assert.equal((await suspend(admin.id)).status, 409);
       assert.equal((await suspend(admin.id.toUpperCase())).status, 409);
       assert.equal((await suspend("a".repeat(24))).status, 404);
-      assert.equal((await suspend("not-an-id")).status, 404);
+      assert.equal((await suspend("not-an-id")).status, 400);
       assert.equal((await suspend(teacher.id)).status, 200);
       assert.equal((await suspend(teacher.id)).status, 409);
       assert.equal(await AuditEvent.countDocuments({ action: "user.suspended" }), 1);

@@ -37,6 +37,52 @@ test.beforeEach(async ({ page }) => {
   await page.locator("aside:visible").getByRole("link", { name: "Users" }).click();
 });
 
+test("verification clears credentials, expires, restarts and shows operation failure", async ({
+  page,
+}) => {
+  let issued = 0,
+    calls = 0;
+  await page.route("**/admin/reauthentication", (r) =>
+    r.fulfill({ json: { confirmationId: String(++issued), remainingMs: 300000 } }),
+  );
+  await page.route("**/api/v1/admin/users", async (r) => {
+    const body = r.request().postDataJSON();
+    expect(body.confirmationId).toBe(String(issued));
+    calls++;
+    if (calls === 1)
+      return r.fulfill({
+        status: 403,
+        json: { error: "wrong_password", remaining: 7, lockSeconds: 900 },
+      });
+    if (calls === 2) return r.fulfill({ status: 409, json: { error: "confirmation_expired" } });
+    return r.fulfill({ status: 409, json: { status: "fail" } });
+  });
+  await page.getByRole("button", { name: "Create user" }).click();
+  const modal = page.getByRole("dialog");
+  await modal.getByLabel("Name").fill("Example");
+  await modal.getByLabel("Email").fill("example@example.org");
+  await modal.getByRole("combobox").selectOption("reviewer");
+  await modal.getByRole("button", { name: "Continue" }).click();
+  const field = modal.getByLabel("Your password", { exact: true });
+  await expect(modal.getByRole("button", { name: "Verification code" })).toBeDisabled();
+  await expect(field).toHaveAttribute("type", "password");
+  await modal.getByRole("button", { name: "Show password" }).click();
+  await expect(field).toHaveAttribute("type", "text");
+  const submit = async () => {
+    await field.fill("example");
+    await modal.getByRole("button", { name: "Confirm and apply" }).click();
+  };
+  await submit();
+  await expect(modal).toContainText("lockout 7");
+  await expect(field).toHaveValue("");
+  await expect(field).toHaveAttribute("type", "password");
+  await submit();
+  await modal.getByRole("button", { name: "Start again" }).click();
+  await submit();
+  await expect(modal.getByRole("button", { name: "Done" })).toBeVisible();
+  await expect(modal).not.toContainText("Identity confirmed");
+  expect(calls).toBe(3);
+});
 test("role categories, filter requests, empty state, retry and RTL tablet", async ({ page }) => {
   const main = page.locator("main");
   await expect(main.locator("tbody tr")).toHaveCount(4);
@@ -70,10 +116,28 @@ test("role categories, filter requests, empty state, retry and RTL tablet", asyn
 test("bulk suspension checks linked counts, confirms each request and stops on failure", async ({
   page,
 }) => {
+  await page.route("**/admin/reauthentication", (r) =>
+    r.fulfill({
+      json: {
+        confirmationId: "bulk-context-" + r.request().postDataJSON().path.split("/")[2],
+        remainingMs: 300000,
+      },
+    }),
+  );
   const ids: string[] = [];
+  let leaked = false;
+  function inspect(value: string) {
+    if (/bulk-context-|bulk-test-credential/.test(value)) leaked = true;
+  }
+  page.on("request", (req) => inspect(req.url()));
+  page.on("console", (msg) => inspect(msg.text()));
   await page.route("**/admin/users/*/suspend", async (route) => {
     const request = route.request();
-    expect(request.postDataJSON()).toEqual({ password: "example", reason: "security" });
+    expect(request.postDataJSON()).toEqual({
+      password: "bulk-test-credential",
+      reason: "security",
+      confirmationId: "bulk-context-" + request.url().split("/").at(-2),
+    });
     ids.push(request.url().split("/").at(-2)!);
     await route.fulfill({ status: ids.length === 1 ? 200 : 409, json: {} });
   });
@@ -84,10 +148,19 @@ test("bulk suspension checks linked counts, confirms each request and stops on f
   const dialog = page.getByRole("dialog");
   await expect(dialog.getByText(/Children who will lose access/)).toContainText("2");
   await dialog.getByRole("combobox").selectOption("security");
-  await dialog.locator("input[type=password]").fill("example");
-  await dialog.getByRole("button", { name: "Suspend", exact: true }).click();
+  await dialog.getByRole("button", { name: "Continue" }).click();
+  await dialog.locator("input[type=password]").fill("bulk-test-credential");
+  await dialog.getByRole("button", { name: "Confirm and apply" }).click();
   await expect(main.getByText(/Stopped at this account/)).toContainText("Not attempted 1");
   expect(ids).toEqual(users.slice(0, 2).map((row) => row.id));
+  expect(leaked).toBe(false);
+  expect(
+    await page.evaluate(() =>
+      /bulk-context-|bulk-test-credential/.test(
+        JSON.stringify([localStorage, sessionStorage, location.href]),
+      ),
+    ),
+  ).toBe(false);
 });
 test("staff setup excludes parent and child, and surfaces email delivery failure", async ({
   page,
@@ -101,8 +174,13 @@ test("staff setup excludes parent and child, and surfaces email delivery failure
   await dialog.getByLabel("Name").fill("Example");
   await dialog.getByLabel("Email").fill("example@example.org");
   await dialog.getByRole("combobox").selectOption("reviewer");
+  await page.route("**/admin/reauthentication", (r) =>
+    r.fulfill({ json: { confirmationId: "context", remainingMs: 300000 } }),
+  );
+  await dialog.getByRole("button", { name: "Continue" }).click();
   await dialog.locator("input[type=password]").fill("example");
-  await dialog.getByRole("button", { name: "Send setup code" }).click();
+  await dialog.getByRole("button", { name: "Confirm and apply" }).click();
+  await dialog.getByRole("button", { name: "Done" }).click();
   await expect(page.getByText(/The email failed/)).toBeVisible();
 });
 test("Customers and Staff share the teacher profile and preserve teacher filter history", async ({

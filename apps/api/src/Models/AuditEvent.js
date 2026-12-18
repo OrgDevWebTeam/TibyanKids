@@ -10,6 +10,7 @@ const auditEventSchema = new mongoose.Schema(
       immutable: true,
     },
 
+    passwordConfirmedAt: { type: Date, immutable: true },
     actorRole: { type: String, trim: true, immutable: true },
 
     targetType: { type: String, trim: true, immutable: true },

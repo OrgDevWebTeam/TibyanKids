@@ -136,7 +136,7 @@ export type AuditExport = ApiFile & {
 export async function exportAuditEvents(
   token: string,
   filters: AuditFilters,
-  options: { format: string; reason: string; password: string },
+  options: { format: string; reason: string; password: string; confirmationId: string },
 ): Promise<ApiResult<AuditExport>> {
   const result = await apiDownload("/api/v1/admin/audit-events/export", token, {
     ...filters,

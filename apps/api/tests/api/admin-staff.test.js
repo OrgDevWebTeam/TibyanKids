@@ -1,4 +1,5 @@
 // A platform admin makes accounts for teachers and staff, and changes their role (FR-ADM-001)
+import { confirmed } from "../helpers/adminConfirmation.js";
 import { describe, it, before, after, beforeEach } from "node:test";
 import assert from "node:assert/strict";
 import bcrypt from "bcrypt";
@@ -53,13 +54,13 @@ describe("admin staff accounts (FR-ADM-001)", () => {
   const reset = (email, code, newPassword = FIRST) =>
     post("reset-password", { email, code, newPassword });
   const create = (body = {}, who = admin) =>
-    api("/admin/users", {
+    confirmed("/admin/users", {
       method: "POST",
       token: who.token,
       body: { name: "Omar", email: newEmail(), role: "teacher", password: PASSWORD, ...body },
     });
   const changeRole = (id, body = {}, who = admin) =>
-    api(`/admin/users/${id}/role`, {
+    confirmed(`/admin/users/${id}/role`, {
       method: "PATCH",
       token: who.token,
       body: { role: "content_admin", password: PASSWORD, ...body },
@@ -179,7 +180,7 @@ describe("admin staff accounts (FR-ADM-001)", () => {
     it("cannot be opened when it was suspended before its first password", async () => {
       const email = newEmail();
       const { json } = await create({ email });
-      const suspended = await api(`/admin/users/${json.user.id}/suspend`, {
+      const suspended = await confirmed(`/admin/users/${json.user.id}/suspend`, {
         method: "POST",
         token: admin.token,
         body: { reason: "other", password: PASSWORD },
@@ -304,7 +305,7 @@ describe("admin staff accounts (FR-ADM-001)", () => {
       assert.equal((await changeRole(admin.id)).status, 409);
       assert.equal((await changeRole(admin.id.toUpperCase())).status, 409);
       assert.equal((await changeRole("a".repeat(24))).status, 404);
-      assert.equal((await changeRole("not-an-id")).status, 404);
+      assert.equal((await changeRole("not-an-id")).status, 400);
       for (const role of ["parent", "child", "analytics_support", { $ne: "x" }]) {
         assert.equal((await changeRole(reviewer.id, { role })).status, 400);
       }

@@ -6,14 +6,14 @@
 
 Platform admins only. All routes are under `/api/v1`.
 
-| Route                              | Body                              | Answer                          |
-| ---------------------------------- | --------------------------------- | ------------------------------- |
-| `GET /admin/users`                 | none                              | `{ total, page, pages, users }` |
-| `GET /admin/users/:id`             | none                              | `{ user }`, with `children`     |
-| `POST /admin/users/:id/suspend`    | `{ reason, password }`            | `{ user }`                      |
-| `POST /admin/users/:id/reactivate` | `{ password }`                    | `{ user }`                      |
-| `POST /admin/users`                | `{ name, email, role, password }` | 201, `{ user, codeSent }`       |
-| `PATCH /admin/users/:id/role`      | `{ role, password }`              | `{ user }`                      |
+| Route                              | Body                                              | Answer                          |
+| ---------------------------------- | ------------------------------------------------- | ------------------------------- |
+| `GET /admin/users`                 | none                                              | `{ total, page, pages, users }` |
+| `GET /admin/users/:id`             | none                                              | `{ user }`, with `children`     |
+| `POST /admin/users/:id/suspend`    | `{ reason, password, confirmationId }`            | `{ user }`                      |
+| `POST /admin/users/:id/reactivate` | `{ password, confirmationId }`                    | `{ user }`                      |
+| `POST /admin/users`                | `{ name, email, role, password, confirmationId }` | 201, `{ user, codeSent }`       |
+| `PATCH /admin/users/:id/role`      | `{ role, password, confirmationId }`              | `{ user }`                      |
 
 ```json
 {

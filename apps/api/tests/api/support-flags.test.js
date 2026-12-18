@@ -1,3 +1,4 @@
+import { confirmed } from "../helpers/adminConfirmation.js";
 import { it, after, beforeEach } from "node:test";
 import assert from "node:assert/strict";
 import bcrypt from "bcrypt";
@@ -225,7 +226,7 @@ it("minimizes child references and keeps children out of Customers", async () =>
 it("retains the open flag on protected account suspension and rejects suspended owners", async () => {
   const id = await create();
   const suspend = (target, secret) =>
-    api("/admin/users/" + target + "/suspend", {
+    confirmed("/admin/users/" + target + "/suspend", {
       method: "POST",
       token: admin.token,
       body: { reason: "security", password: secret },

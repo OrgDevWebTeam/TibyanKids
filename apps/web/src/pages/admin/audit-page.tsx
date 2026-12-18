@@ -1,3 +1,4 @@
+import { ReauthDialog } from "@/features/admin/reauth-dialog";
 import {
   AlertBanner,
   Button,
@@ -1122,37 +1123,45 @@ function ExportDialog({
   const { dict, locale } = useI18n();
   const t = dict.admin.audit;
   const e = t.exportDialog;
-  const [working, setWorking] = useState(false);
-  const [failed, setFailed] = useState(false);
-  const [format, choose] = useState("csv"),
-    [reason, setReason] = useState(""),
-    [password, setPassword] = useState("");
+  const [confirm, request] = useState(false),
+    [format, choose] = useState("csv"),
+    [reason, setReason] = useState("");
   const count = formatNumber(locale, Math.min(total, MAX_EXPORT_ROWS));
 
-  async function download() {
-    const session = getSession();
-    if (session.status !== "signed-in") return;
-    setWorking(true);
-    setFailed(false);
-    const result = await exportAuditEvents(session.token, filters, { format, reason, password });
-    setPassword("");
-    setWorking(false);
-    if (!result.ok) {
-      setFailed(true);
-      return;
-    }
-    const url = URL.createObjectURL(result.data.blob);
-    const link = document.createElement("a");
-    link.href = url;
-    link.download = result.data.fileName;
-    link.click();
-    // Some browsers cancel the download when its address goes away in the same moment.
-    setTimeout(() => URL.revokeObjectURL(url), 1000);
-    onClose();
-    // The export is itself an audit event: read the log again so it shows.
-    refresh(result.data.truncated);
-  }
-
+  const session = getSession();
+  if (confirm && session.status === "signed-in")
+    return (
+      <ReauthDialog
+        token={session.token}
+        close={onClose}
+        title={fill(e.confirm, { count })}
+        summary={[rangeLabel, format.toUpperCase()].join(" · ")}
+        risk={dict.admin.reauth.sensitive}
+        success={format.toUpperCase()}
+        operations={[{ path: "/audit-events/export", values: { ...filters, format, reason } }]}
+        finish={({ truncated }) => {
+          onClose();
+          refresh(!!truncated);
+        }}
+        download={async (password, confirmationId) => {
+          const result = await exportAuditEvents(session.token, filters, {
+            format,
+            reason,
+            password,
+            confirmationId,
+          });
+          if (!result.ok) return result;
+          const url = URL.createObjectURL(result.data.blob);
+          const link = document.createElement("a");
+          link.href = url;
+          link.download = result.data.fileName;
+          link.click();
+          // Some browsers cancel the download when its address goes away in the same moment.
+          setTimeout(() => URL.revokeObjectURL(url), 1000);
+          return { ok: true, data: { truncated: result.data.truncated } };
+        }}
+      />
+    );
   return (
     <Dialog
       open
@@ -1164,7 +1173,7 @@ function ExportDialog({
           <Button variant="ghost" onClick={onClose}>
             {e.cancel}
           </Button>
-          <Button disabled={!password || !reason} loading={working} onClick={() => void download()}>
+          <Button disabled={!reason} onClick={() => request(true)}>
             <DownloadIcon className="size-5 shrink-0" />
             {fill(e.confirm, { count })}
           </Button>
@@ -1211,18 +1220,6 @@ function ExportDialog({
           ...Object.entries(t.reasons).map(([value, label]) => ({ value, label })),
         ]}
       />
-      <label className="font-bold">
-        {dict.admin.customers.password}
-        <input
-          className="mt-1 block w-full rounded-control border bg-surface p-3"
-          autoComplete="current-password"
-          type="password"
-          required
-          maxLength={72}
-          value={password}
-          onChange={(ev) => setPassword(ev.target.value)}
-        />
-      </label>
       {total > MAX_EXPORT_ROWS && (
         <AlertBanner tone="warning" title={e.cappedTitle}>
           {fill(e.cappedBody, {
@@ -1231,8 +1228,6 @@ function ExportDialog({
           })}
         </AlertBanner>
       )}
-
-      {failed && <AlertBanner tone="danger">{t.failed}</AlertBanner>}
     </Dialog>
   );
 }

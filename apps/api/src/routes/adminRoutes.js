@@ -12,9 +12,12 @@ import {
   exportAuditEvents,
   listPaymentActivity,
 } from "../controllers/adminController.js";
-import { apiLimiter, reauthLimiter } from "../middlewares/rateLimiter.js";
+import { apiLimiter } from "../middlewares/rateLimiter.js";
 import validate from "../middlewares/validate.js";
-import confirmPassword from "../middlewares/confirmPassword.js";
+import confirmPassword, {
+  startConfirmation,
+  reauthLimiter,
+} from "../middlewares/confirmPassword.js";
 import {
   createAssignment,
   endAssignment,
@@ -48,6 +51,7 @@ router.use(apiLimiter);
 
 // Platform admin only (authorization matrix: AuditEvent). A refused request is audited by authorize.
 router.use(authenticate, authorize("platform_admin"));
+router.post("/reauthentication", startConfirmation);
 
 router.use("/support-flags", (_req, res, next) => {
   res.set("Cache-Control", "no-store");

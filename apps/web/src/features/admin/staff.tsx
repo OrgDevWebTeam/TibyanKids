@@ -1,3 +1,4 @@
+import { ReauthDialog } from "./reauth-dialog";
 import { FlagLinks } from "./support-flags";
 import { useEffect, useState, type FormEvent } from "react";
 
@@ -330,8 +331,9 @@ export function RoleDialog({
   const [id, select] = useState(initial.row?.id);
   const [role, choose] = useState(initial.role || "");
   const [review, setReview] = useState(false);
-  const [error, fail] = useState("");
-  const [busy, send] = useState(false);
+  const [confirm, request] = useState(false);
+  const { dict } = useI18n();
+  const auth = dict.admin.reauth;
   const [revision, reload] = useState(0);
   const { user, retry } = useDetail(token, id);
   useEffect(() => {
@@ -349,10 +351,10 @@ export function RoleDialog({
       clearTimeout(timer);
     };
   }, [search, id, token, self, revision]);
-  const [dialogKey, reopen] = useState(0);
+
   const denied = role === "platform_admin";
   const blocked = user?.role === "teacher" && (user.children > 0 || user.upcomingGroups > 0);
-  const ready = user && role && role !== user.role && !blocked && !denied && !busy && id !== self;
+  const ready = user && role && role !== user.role && !blocked && !denied && id !== self;
   async function submit(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
     if (!ready || !user) return;
@@ -360,45 +362,64 @@ export function RoleDialog({
       setReview(true);
       return;
     }
-    const form = e.currentTarget;
-    const password = new FormData(form).get("password");
-    form.reset();
-    send(true);
-    fail("");
-    const r = await apiRequest<{ auditId: string }>(usersPath + "/" + user.id + "/role", {
-      token,
-      method: "PATCH",
-      body: { role, fromRole: user.role, password },
-    });
-    if (r.ok) {
-      finish({
-        ok: true,
-        text: [user.name || user.email, s.success, roles[role as Role]].join(dot),
-        auditId: r.data.auditId,
-      });
-      return;
-    }
-    send(false);
-    fail(
-      r.error.code === "wrong_password"
-        ? t.wrong
-        : r.error.kind === "conflict"
-          ? t.conflict
-          : t.failed,
-    );
+    request(true);
   }
   const from = user ? columns.indexOf(user.role) + 1 : 0;
   const to = columns.indexOf(role as Role) + 1;
+  if (confirm && user)
+    return (
+      <ReauthDialog
+        token={token}
+        close={close}
+        operations={[
+          { path: "/users/" + user.id + "/role", values: { role, fromRole: user.role } },
+        ]}
+        title={[auth.role, user.name || user.email].join(dot)}
+        summary={
+          <>
+            {roles[user.role]}
+            {locale === "ar" ? " ← " : arrow}
+            {roles[role as Role]}
+          </>
+        }
+        risk={
+          <>
+            {auth.revoke}
+            <div className="max-h-28 overflow-auto">
+              {" "}
+              {rules.map((row) => {
+                const before = row[from],
+                  after = row[to];
+                return before && after && before !== after ? (
+                  <p key={row[0]}>
+                    {s[row[0]]}
+                    {dot}
+                    {s[before]}
+                    {locale === "ar" ? " ← " : arrow}
+                    {s[after]}
+                  </p>
+                ) : null;
+              })}
+            </div>
+          </>
+        }
+        success={[user.name || user.email, s.success, roles[role as Role]].join(dot)}
+        finish={({ auditId }) =>
+          finish({
+            ok: true,
+            auditId,
+            text: [user.name || user.email, s.success, roles[role as Role]].join(dot),
+          })
+        }
+      />
+    );
   return (
     <Dialog
       open
-      key={String(review) + String(denied) + dialogKey}
+      key={String(review) + String(denied)}
       title={denied ? s.forbidden : review ? s.confirm : s.assign}
       closeLabel={t.cancel}
-      onClose={() => {
-        if (busy) reopen((v) => v + 1);
-        else close();
-      }}
+      onClose={close}
     >
       {denied ? (
         <>
@@ -511,27 +532,16 @@ export function RoleDialog({
                   {v}
                 </label>
               ))}
-              <label>
-                {t.password}
-                <input
-                  className={field}
-                  type="password"
-                  name="password"
-                  required
-                  autoComplete="current-password"
-                />
-              </label>
             </>
           )}
-          {error && <AlertBanner tone="danger">{error}</AlertBanner>}
+
           <div className="flex items-center justify-end gap-4">
             <button
               type="button"
-              disabled={busy}
+
               onClick={() => {
                 if (review) {
                   setReview(false);
-                  fail("");
                 } else close();
               }}
             >

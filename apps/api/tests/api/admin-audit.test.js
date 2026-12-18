@@ -1,3 +1,4 @@
+import { confirmed, start } from "../helpers/adminConfirmation.js";
 import { describe, it, before, after } from "node:test";
 import assert from "node:assert/strict";
 import bcrypt from "bcrypt";
@@ -20,6 +21,7 @@ const { recordAudit } = await import("../../src/utils/audit.js");
 const password = "Test-only-audit";
 async function download(url, { token, credential = password } = {}) {
   const [path, query] = url.split("?");
+  const ctx = await start(path, token, Object.fromEntries(new URLSearchParams(query)));
   const res = await fetch(apiUrl(path), {
     method: "POST",
     headers: {
@@ -28,6 +30,7 @@ async function download(url, { token, credential = password } = {}) {
     },
     body: JSON.stringify({
       password: credential,
+      confirmationId: ctx.json.confirmationId,
       ...Object.fromEntries(new URLSearchParams(query)),
     }),
   });
@@ -443,8 +446,13 @@ describe("admin audit view (FR-ADM-002)", () => {
       400,
     );
     assert.equal(
-      (await api(url, { method: "POST", token, body: { password: "bad", reason: "incident" } }))
-        .status,
+      (
+        await confirmed(url, {
+          method: "POST",
+          token,
+          body: { password: "bad", reason: "incident" },
+        })
+      ).status,
       403,
     );
     const result = await download(url + "?reason=incident&format=json&" + query, { token });

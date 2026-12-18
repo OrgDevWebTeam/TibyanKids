@@ -244,6 +244,9 @@ export function asActiveAdmin(req, work) {
         role: "platform_admin",
         status: "active",
         emailVerifiedAt: { $ne: null },
+        ...(req.user.passwordConfirmedAt
+          ? { tokenVersion: req.authenticatedVersion || { $in: [0, null] } }
+          : {}),
       },
       { $set: { updatedAt: new Date() } },
       { session },
@@ -284,29 +287,33 @@ async function changeStatus(req, { from, to, action, meta }) {
       meta,
       session,
     });
-    return { user, auditId: event._id };
+    return { user, auditId: event._id, auditedAt: event.createdAt };
   });
 }
 
 /** POST /admin/users/:id/suspend, with a reason. Nothing is deleted, and lessons stay booked. */
 export async function suspendUser(req, res) {
-  const { user, auditId } = await changeStatus(req, {
+  const { user, auditId, auditedAt } = await changeStatus(req, {
     from: "active",
     to: "suspended",
     action: "user.suspended",
     meta: { reason: String(req.body.reason) },
   });
-  res.status(200).json({ status: "success", user: view(user), auditId });
+  res
+    .status(200)
+    .json({ status: "success", user: view(user), auditId, auditedAt, sessionsRevoked: true });
 }
 
 /** POST /admin/users/:id/reactivate */
 export async function reactivateUser(req, res) {
-  const { user, auditId } = await changeStatus(req, {
+  const { user, auditId, auditedAt } = await changeStatus(req, {
     from: "suspended",
     to: "active",
     action: "user.reactivated",
   });
-  res.status(200).json({ status: "success", user: view(user), auditId });
+  res
+    .status(200)
+    .json({ status: "success", user: view(user), auditId, auditedAt, sessionsRevoked: false });
 }
 
 // No platform owner principal exists. Never grant this role through an invitation or promotion.
@@ -392,7 +399,7 @@ export async function changeRole(req, res) {
   const role = String(req.body.role);
 
   if (role === "platform_admin") return denyGrant(req, res, id);
-  const { user, auditId } = await asActiveAdmin(req, async (session) => {
+  const { user, auditId, auditedAt } = await asActiveAdmin(req, async (session) => {
     const before = await User.findOne({ _id: { $eq: id } })
       .select("role")
       .session(session)
@@ -418,7 +425,9 @@ export async function changeRole(req, res) {
       meta: { fromRole: before.role, toRole: role },
       session,
     });
-    return { user: changed, auditId: event._id };
+    return { user: changed, auditId: event._id, auditedAt: event.createdAt };
   });
-  res.status(200).json({ status: "success", user: view(user), auditId });
+  res
+    .status(200)
+    .json({ status: "success", user: view(user), auditId, auditedAt, sessionsRevoked: true });
 }

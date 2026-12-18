@@ -42,7 +42,7 @@ describe("exportAuditEvents", () => {
     const result = await exportAuditEvents(
       "t",
       { result: "denied" },
-      { format: "csv", reason: "incident", password: "example" },
+      { format: "csv", reason: "incident", password: "example", confirmationId: "context" },
     );
 
     expect(result.ok && result.data.fileName).toBe("audit-events-2026-12-09.csv");

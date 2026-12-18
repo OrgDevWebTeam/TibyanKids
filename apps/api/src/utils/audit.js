@@ -77,6 +77,7 @@ export async function recordAudit({ actor, action, target, result = "success", m
       {
         actorId: actor?._id,
         actorRole: actor?.role,
+        passwordConfirmedAt: actor?.passwordConfirmedAt,
         targetType: target?.type,
         targetId: target?.id,
         action,

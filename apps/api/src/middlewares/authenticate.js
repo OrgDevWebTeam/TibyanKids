@@ -80,6 +80,7 @@ async function checkToken(req, res, next, { allowUnverified }) {
     role: user.role,
     emailVerified: Boolean(user.emailVerifiedAt),
   };
+  req.authenticatedVersion = user.tokenVersion ?? 0;
   return allowUnverified ? next() : requireVerifiedEmail(req, res, next);
 }
 

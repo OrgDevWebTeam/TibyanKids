@@ -142,7 +142,17 @@ export async function apiDownload(
   }
   if (!response.ok) {
     if (response.status === 401) onUnauthorized?.(token);
-    return { ok: false, error: { kind: errorKind(response.status), status: response.status } };
+    const details = await errorBody(response);
+    return {
+      ok: false,
+      error: {
+        kind: errorKind(response.status),
+        status: response.status,
+        ...(details && typeof details.error === "string"
+          ? { code: details.error, body: details }
+          : {}),
+      },
+    };
   }
   return { ok: true, data: { blob: await response.blob(), headers: response.headers } };
 }
