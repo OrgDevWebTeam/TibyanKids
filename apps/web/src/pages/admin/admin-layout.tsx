@@ -16,7 +16,7 @@ import { areaRedirect } from "@/lib/session/area-access";
 import { getSession, useSession } from "@/lib/session/session-store";
 import { useTheme } from "@/lib/theme";
 
-type Counts = { unread: number; openReports: number };
+type Counts = { unread: number; openFlags: number; openReports: number };
 function useCounts(token: string, path: string) {
   const [state, setState] = useState<{ token: string; counts: Counts | null }>();
   useEffect(() => {
@@ -32,9 +32,11 @@ function useCounts(token: string, path: string) {
     }
     void refresh();
     window.addEventListener("focus", refresh);
+    window.addEventListener("support-flags-changed", refresh);
     return () => {
       live = false;
       window.removeEventListener("focus", refresh);
+      window.removeEventListener("support-flags-changed", refresh);
     };
   }, [path, token]);
   return state?.token === token ? state.counts : undefined;
@@ -131,13 +133,17 @@ export function Component() {
         theme={theme}
         onThemeChange={changeTheme}
       >
-        <AdminSidebar openReports={counts?.openReports} />
+        <AdminSidebar openFlags={counts?.openFlags} openReports={counts?.openReports} />
       </SidebarDrawer>
       <div className="flex flex-1">
         {/* Sidebar: 264px, full height, border/subtle at its end. */}
         <aside className="hidden w-16 shrink-0 border-e border-line bg-surface px-2 py-4 md:block lg:w-66 lg:px-4 lg:py-6">
           <div className="sticky top-20 max-h-[calc(100dvh-6rem)] overflow-y-auto">
-            <AdminSidebar collapsed openReports={counts?.openReports} />
+            <AdminSidebar
+              collapsed
+              openFlags={counts?.openFlags}
+              openReports={counts?.openReports}
+            />
           </div>
         </aside>
         {/* Main: 32px around, 24px between blocks. */}

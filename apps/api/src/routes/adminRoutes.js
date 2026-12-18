@@ -36,12 +36,28 @@ import { getAiStats } from "../controllers/aiStatsController.js";
 import { listAdminObservations } from "../controllers/adminObservationController.js";
 import { listChildren } from "../controllers/adminChildrenController.js";
 
+import * as flags from "../controllers/supportFlagController.js";
+import * as flagInput from "../validations/supportFlagValidation.js";
 const router = Router();
 router.use(apiLimiter);
 
 // Platform admin only (authorization matrix: AuditEvent). A refused request is audited by authorize.
 router.use(authenticate, authorize("platform_admin"));
 
+router.use("/support-flags", (_req, res, next) => {
+  res.set("Cache-Control", "no-store");
+  next();
+});
+router.get("/support-flags", flags.listFlags);
+router.post("/support-flags", validate(flagInput.createFlags), flags.createFlags);
+router.get("/support-flags/:id", flags.flagDetail);
+router.patch("/support-flags/:id", validate(flagInput.manageFlag), flags.changeFlag("updated"));
+router.post("/support-flags/:id/notes", validate(flagInput.addNote), flags.changeFlag("noted"));
+router.post(
+  "/support-flags/:id/resolve",
+  validate(flagInput.resolveFlag),
+  flags.changeFlag("resolved"),
+);
 router.get("/sessions", listSessions);
 router.get("/sessions/:id", sessionDetails);
 router.post("/sessions/:id/room", sessionRoom);

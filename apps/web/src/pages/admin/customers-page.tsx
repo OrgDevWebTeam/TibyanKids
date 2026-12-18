@@ -1,4 +1,5 @@
 import { Link, useLocation, useNavigate } from "react-router";
+import { FlagLinks, NewFlag } from "@/features/admin/support-flags";
 import { StaffDetail, RoleDialog, Permissions } from "@/features/admin/staff";
 import { staffRoles } from "@/features/admin/customer-actions";
 import { EyeIcon, KeyIcon } from "@/features/dashboard/dashboard-icons";
@@ -36,7 +37,7 @@ type Page = {
 };
 const limit = 8;
 const divider = " / ";
-const empty = { search: "", role: "", status: "", page: 1 };
+const empty = { flag: "", search: "", role: "", status: "", page: 1 };
 const tones = {
   active: "bg-success-tint text-success",
   pending: "bg-warning-tint text-warning",
@@ -84,6 +85,8 @@ function Customers({ token, self, staff }: { staff: boolean; token: string; self
     void navigate(pathname, { state: { accountDetail: id } });
   }
   const [proposal, propose] = useState<{ row?: Customer; role?: string }>();
+  const [adding, add] = useState(false);
+  const f = dict.admin.flags;
   const [filters, setFilters] = useState(empty);
   const [revision, refresh] = useState(0);
   const [result, setResult] = useState<{
@@ -111,6 +114,7 @@ function Customers({ token, self, staff }: { staff: boolean; token: string; self
           limit: String(limit),
         });
         if (search.trim()) query.set("search", search.trim());
+        if (filters.flag) query.set("flag", filters.flag);
         if (role) query.set("role", role);
         if (status) query.set("status", status);
         void apiRequest<Page>(usersPath + "?" + query, { token }).then((res) => {
@@ -148,6 +152,7 @@ function Customers({ token, self, staff }: { staff: boolean; token: string; self
     search,
     roles[role as keyof typeof roles],
     states[status as keyof typeof states],
+    filters.flag && f[filters.flag as "open" | "in_progress" | "none"],
   ].filter(Boolean);
   const rows = data?.users.filter((row) => selected.includes(row.id)) ?? [];
   const canSuspend =
@@ -197,7 +202,8 @@ function Customers({ token, self, staff }: { staff: boolean; token: string; self
           self={self}
           token={token}
           origin={title}
-          teacherOnly={!staff}
+          teacherOnly={!staff && !state?.parentDetail}
+          customer={!staff && !!state?.parentDetail}
           back={() => void navigate(-1)}
           act={setAction}
         />
@@ -295,8 +301,15 @@ function Customers({ token, self, staff }: { staff: boolean; token: string; self
         </label>
         <label>
           {t.flag}
-          <select className={field + " opacity-60"} disabled>
-            <option>{t.unavailable}</option>
+          <select
+            className={field}
+            value={filters.flag}
+            onChange={(e) => update({ flag: e.target.value })}
+          >
+            <option value="">{f.any}</option>
+            <option value="open">{f.open}</option>
+            <option value="in_progress">{f.in_progress}</option>
+            <option value="none">{f.none}</option>
           </select>
         </label>
       </div>
@@ -333,7 +346,7 @@ function Customers({ token, self, staff }: { staff: boolean; token: string; self
           <button className={tool + " me-auto"} onClick={() => select([])}>
             {t.clearSelection}
           </button>
-          <button className={tool} title={t.unavailable} disabled>
+          <button className={tool} onClick={() => add(true)}>
             {t.addFlag}
           </button>
           <button
@@ -508,7 +521,9 @@ function Customers({ token, self, staff }: { staff: boolean; token: string; self
                           </div>
                         </td>
                         <td title={t.unavailable}>{dash}</td>
-                        <td title={t.unavailable}>{dash}</td>
+                        <td>
+                          <FlagLinks flags={row.flags} />
+                        </td>
                         {staff && (
                           <>
                             <td>
@@ -588,6 +603,17 @@ function Customers({ token, self, staff }: { staff: boolean; token: string; self
             )}
           </section>
         ))}
+      {adding && rows.length > 0 && (
+        <NewFlag
+          token={token}
+          rows={rows}
+          close={() => add(false)}
+          finish={() => {
+            add(false);
+            finish({ ok: true, text: f.added });
+          }}
+        />
+      )}
       {staff && <Permissions />}
       {dialog}
       {staff && proposal && (

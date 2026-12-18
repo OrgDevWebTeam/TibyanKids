@@ -1,3 +1,4 @@
+import { FlagLinks } from "./support-flags";
 import { useEffect, useState, type FormEvent } from "react";
 
 import { Button, Dialog, AlertBanner, Skeleton } from "@tibyan/ui";
@@ -131,21 +132,22 @@ export function Permissions() {
     </section>
   );
 }
-function useDetail(token: string, id?: string) {
+function useDetail(token: string, id?: string, customer = false) {
   const [revision, retry] = useState(0);
   const [loaded, set] = useState<{ id: string; revision: number; value: Detail | null }>();
   useEffect(() => {
     if (!id) return;
     let live = true;
-    void apiRequest<{ user: Detail }>(usersPath + "/" + id + "?scope=staff", { token }).then(
-      (r) => {
-        if (live) set({ id, revision, value: r.ok && r.data.user.id === id ? r.data.user : null });
-      },
-    );
+    void apiRequest<{ user: Detail }>(
+      usersPath + "/" + id + (customer ? "?scope=customers" : "?scope=staff"),
+      { token },
+    ).then((r) => {
+      if (live) set({ id, revision, value: r.ok && r.data.user.id === id ? r.data.user : null });
+    });
     return () => {
       live = false;
     };
-  }, [token, id, revision]);
+  }, [token, id, revision, customer]);
   return {
     user: loaded && loaded.id === id && loaded.revision === revision ? loaded.value : undefined,
     retry: () => retry((v) => v + 1),
@@ -154,6 +156,7 @@ function useDetail(token: string, id?: string) {
 export function StaffDetail({
   origin,
   teacherOnly,
+  customer = false,
   token,
   id,
   self,
@@ -167,11 +170,12 @@ export function StaffDetail({
   back: () => void;
   origin: string;
   teacherOnly: boolean;
+  customer?: boolean;
   avatar: (name: string) => ReactNode;
   act: (a: Action) => void;
 }) {
   const { s, t, audit, roles, locale, pages } = useLabels();
-  const { user, retry } = useDetail(token, id);
+  const { user, retry } = useDetail(token, id, customer);
   const u = teacherOnly && user && user.role !== "teacher" ? null : user;
   if (!u)
     return (
@@ -253,6 +257,10 @@ export function StaffDetail({
           ))}
         </dl>
       </section>
+      <section className={card}>
+        <h2 className="text-lg font-bold">{pages.supportFlags}</h2>
+        <FlagLinks flags={u.flags} />
+      </section>
       {p && (
         <>
           <section className={card}>
@@ -283,10 +291,7 @@ export function StaffDetail({
               </article>
             ))}
           </section>
-          <section className={card}>
-            <h2 className="text-lg font-bold">{pages.supportFlags}</h2>
-            {t.unavailable}
-          </section>
+
           <section className={card}>
             <h2 className="text-lg font-bold">{s.activity}</h2>
             {!u.activity.length && t.unavailable}

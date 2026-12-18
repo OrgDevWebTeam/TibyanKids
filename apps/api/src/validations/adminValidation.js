@@ -68,6 +68,7 @@ export const auditExportQuery = z
 // children is never sent.
 export const adminChildrenQuery = z
   .object({
+    scope: z.literal("support").optional(),
     search: text("Search")
       .trim()
       .min(2, "Search needs at least 2 characters")

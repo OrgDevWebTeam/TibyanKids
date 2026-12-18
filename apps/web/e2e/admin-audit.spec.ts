@@ -97,7 +97,10 @@ test("platform shell shows scoped counters and collapses the navigation on table
   ]);
   await expect(nav.locator("a[aria-current=page]")).toHaveText("Audit Log");
   await expect(nav.getByRole("button", { name: /Reports/ })).toContainText("3");
-  await expect(nav.getByRole("button", { name: "Support Flags", exact: true })).toBeDisabled();
+  await expect(nav.getByRole("link", { name: "Support Flags", exact: true })).toHaveAttribute(
+    "href",
+    "/en/admin/support-flags",
+  );
   await expect(page.locator("main")).toHaveCSS("padding-left", "32px");
   await page.locator("header").getByRole("button", { name: "Notifications" }).click();
   await expect(page.getByText("Unread notifications 7")).toBeVisible();

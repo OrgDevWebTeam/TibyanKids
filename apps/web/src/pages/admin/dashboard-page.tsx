@@ -19,6 +19,7 @@ import { useSession } from "@/lib/session/session-store";
 
 type EventRow = { action: string | null; result: AuditResult; at: string; by?: string | null };
 type Overview = {
+  supportFlags: number;
   asOf: string;
   timeZone: string;
   needAttention: { total: number; pending: number; suspended: number };
@@ -36,7 +37,7 @@ const roleKeys = ["children", "parents", "teachers", "authors", "reviewers", "ad
 const shortcuts = [
   ["customers", UsersIcon, "users/customers"],
   ["staff", ShieldCheckIcon, "users/staff"],
-  ["supportFlags", CircleHelpIcon, null],
+  ["supportFlags", CircleHelpIcon, "support-flags"],
   ["audit", ListChecksIcon, "audit"],
   ["reported", TriangleAlertIcon, null],
   ["settings", SettingsIcon, null],
@@ -143,7 +144,7 @@ function Events({ data, risk = false }: { data: Overview | null | undefined; ris
 
 export function Component() {
   const { dict, locale } = useI18n();
-  const { audit, overview: t, pages, unavailable } = dict.admin;
+  const { audit, overview: t, pages } = dict.admin;
   const session = useSession();
   const token =
     session.status === "signed-in" &&
@@ -211,7 +212,7 @@ export function Component() {
           )
         : null,
     ],
-    [t.flags, CircleHelpIcon, undefined, unavailable],
+    [t.flags, CircleHelpIcon, data?.supportFlags, dict.admin.flags.counts],
     [
       t.reports,
       TriangleAlertIcon,

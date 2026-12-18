@@ -1,3 +1,4 @@
+import type { Summary } from "./support-flags";
 import { useEffect, useState, type FormEvent } from "react";
 import { AlertBanner, Button, Dialog, Skeleton } from "@tibyan/ui";
 import { apiRequest, type ApiError } from "@/lib/api/client";
@@ -17,6 +18,7 @@ export const usersPath = "/api/v1/admin/users";
 export const field =
   "block mt-1 min-w-0 w-full rounded-control border border-ink-muted bg-surface px-3 py-3 font-medium text-ink";
 export type Customer = {
+  flags?: Summary[];
   id: string;
   name: string | null;
   email: string;

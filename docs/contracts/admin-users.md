@@ -114,4 +114,6 @@ without anyone seeing it. The audit log gets `user.created` and `role.changed`, 
 2. **The email about the suspension.** Email is used only for codes, sessions and payments.
 3. **Children in the list.** A child has no account. They are found through their parent.
 4. **"Last seen".** It is not saved anywhere.
-5. **Deactivate, account recovery and support flags.**
+5. **Deactivate and account recovery.
+
+See [Support Flags](admin-support-flags.md) for account filtering and flag summaries.**

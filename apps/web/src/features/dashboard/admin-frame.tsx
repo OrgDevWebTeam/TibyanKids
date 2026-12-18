@@ -31,6 +31,7 @@ type PageKey = (typeof PAGES)[number]["key"];
 const PAGE_PATHS: Partial<Record<PageKey, string>> = {
   dashboard: "admin",
   users: "admin/users",
+  supportFlags: "admin/support-flags",
   sessions: "admin/sessions",
   audit: "admin/audit",
 };
@@ -45,9 +46,11 @@ const ROW = `relative flex min-h-14 w-full items-center gap-3 rounded-control px
 export function AdminSidebar({
   collapsed = false,
   openReports,
+  openFlags,
 }: {
   collapsed?: boolean;
   openReports?: number;
+  openFlags?: number;
 }) {
   const { dict, locale } = useI18n();
   const t = dict.admin;
@@ -89,6 +92,18 @@ export function AdminSidebar({
                           className={`size-6 shrink-0 ${isActive ? "text-primary" : "text-ink-muted"}`}
                         />
                         <span className={label}>{t.pages[key]}</span>
+                        {key === "supportFlags" && !!openFlags && (
+                          <span
+                            className={
+                              "ms-auto rounded-full bg-danger px-1.5 text-xs font-bold text-white " +
+                              (collapsed
+                                ? "md:max-lg:absolute md:max-lg:end-0 md:max-lg:top-1"
+                                : "")
+                            }
+                          >
+                            {openFlags.toLocaleString(locale)}
+                          </span>
+                        )}
                       </>
                     )}
                   </NavLink>

@@ -48,11 +48,17 @@ const usersQuery = z
   })
   .strict();
 
+const flag = z.enum(["open", "in_progress", "none"]).optional();
 export const listUsersQuery = z.union([
   usersQuery,
-  usersQuery.extend({ scope: z.literal("staff"), role: oneOf("Role", STAFF_ROLES).optional() }),
+  usersQuery.extend({
+    scope: z.literal("staff"),
+    flag,
+    role: oneOf("Role", STAFF_ROLES).optional(),
+  }),
   usersQuery.extend({
     scope: z.literal("customers"),
+    flag,
     role: z.enum(["parent", "teacher", "admin"]).optional(),
   }),
 ]);

@@ -59,7 +59,12 @@ describe("admin dashboard", () => {
 
   it("returns only general open reports and the signed-in admin's unread count", async () => {
     const shell = () => api("/admin/shell", { token: admin.token });
-    assert.deepEqual((await shell()).json, { status: "success", unread: 0, openReports: 0 });
+    assert.deepEqual((await shell()).json, {
+      status: "success",
+      unread: 0,
+      openReports: 0,
+      openFlags: 0,
+    });
     await report(1);
     await ContentReport.collection.insertMany(
       ["open", "fixed", "dismissed"].map((status) => ({
@@ -74,7 +79,12 @@ describe("admin dashboard", () => {
       { userId, readAt: new Date() },
       { userId: newId(), readAt: null },
     ]);
-    assert.deepEqual((await shell()).json, { status: "success", unread: 1, openReports: 1 });
+    assert.deepEqual((await shell()).json, {
+      status: "success",
+      unread: 1,
+      openReports: 1,
+      openFlags: 0,
+    });
   });
   it("restricts shell counts to platform administrators", async () => {
     assert.equal((await api("/admin/shell")).status, 401);
@@ -90,7 +100,7 @@ describe("admin dashboard", () => {
     const overview = (days) => dashboard("?view=overview&days=" + days);
     const empty = (await overview(7)).json;
     assert.equal(empty.activeUsers, null);
-    assert.equal(empty.supportFlags, null);
+    assert.equal(empty.supportFlags, 0);
     assert.deepEqual(empty.recentAudit, []);
     assert.ok(empty.timeZone && Date.parse(empty.asOf));
     await report(1);

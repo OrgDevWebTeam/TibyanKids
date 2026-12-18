@@ -2,6 +2,7 @@
 // Counts only, computed on request. The one list names the staff behind the latest high-risk
 // actions, never a child.
 import config from "../config/env.js";
+import { openCount } from "../services/supportFlags.js";
 import { AUDIT_ACTIONS } from "../utils/audit.js";
 import { attentionCounts } from "./adminUserController.js";
 import { z } from "zod";
@@ -138,11 +139,12 @@ async function recentAudit(now) {
 
 // Navigation never needs audit entries, notification payloads or reporter identities.
 export async function getShellCounts(req, res) {
-  const [unread, openReports] = await Promise.all([
+  const [openFlags, unread, openReports] = await Promise.all([
+    openCount(),
     Notification.countUnread(req.user._id),
     openGeneralReports(),
   ]);
-  res.set("Cache-Control", "no-store").json({ status: "success", unread, openReports });
+  res.set("Cache-Control", "no-store").json({ status: "success", unread, openReports, openFlags });
 }
 
 /** GET /admin/dashboard?days=7 */
@@ -154,14 +156,16 @@ export async function getDashboard(req, res) {
   const now = new Date();
   const period = days * DAY_MS;
 
-  const [rows, needAttention, openReports, reports, highRisk, recent] = await Promise.all([
-    overview ? recentAudit(now) : peopleByRole(new Date(now.getTime() - period)),
-    attentionCounts(),
-    overview ? openGeneralReports() : ContentReport.countDocuments({ status: "open" }),
-    newAndBefore(ContentReport, overview ? GENERAL_REPORTS : {}, now, period),
-    newAndBefore(AuditEvent, { action: { $in: HIGH_RISK } }, now, DAY_MS),
-    recentHighRisk(overview, now),
-  ]);
+  const [rows, needAttention, openReports, reports, highRisk, recent, supportFlags] =
+    await Promise.all([
+      overview ? recentAudit(now) : peopleByRole(new Date(now.getTime() - period)),
+      attentionCounts(),
+      overview ? openGeneralReports() : ContentReport.countDocuments({ status: "open" }),
+      newAndBefore(ContentReport, overview ? GENERAL_REPORTS : {}, now, period),
+      newAndBefore(AuditEvent, { action: { $in: HIGH_RISK } }, now, DAY_MS),
+      recentHighRisk(overview, now),
+      overview ? openCount() : null,
+    ]);
 
   res.set("Cache-Control", "no-store");
   res.status(200).json({
@@ -176,7 +180,7 @@ export async function getDashboard(req, res) {
           timeZone: config.familyTimeZone,
           recentAudit: rows,
           activeUsers: null,
-          supportFlags: null,
+          supportFlags,
         }
       : { people: rows }),
   });

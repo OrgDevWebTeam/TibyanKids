@@ -79,7 +79,7 @@ test("bulk suspension checks linked counts, confirms each request and stops on f
   });
   const main = page.locator("main");
   for (const index of [0, 1, 2]) await main.getByRole("checkbox").nth(index).check();
-  await expect(main.getByRole("button", { name: "Add support flag" })).toBeDisabled();
+  await expect(main.getByRole("button", { name: "Add support flag" })).toBeEnabled();
   await main.getByRole("button", { name: "Suspend", exact: true }).click();
   const dialog = page.getByRole("dialog");
   await expect(dialog.getByText(/Children who will lose access/)).toContainText("2");

@@ -2,6 +2,7 @@
 // an account for a teacher or a staff member, and change their role. Every change is written to the
 // audit log in the same transaction: no change without its audit event. An account is never deleted
 // here, and no child is listed: a child has no account of their own.
+import { summaries, flagSubjects } from "../services/supportFlags.js";
 import { randomBytes } from "node:crypto";
 import bcrypt from "bcrypt";
 import mongoose from "mongoose";
@@ -100,6 +101,10 @@ export async function listUsers(req, res) {
         : {}),
     ...(status ? STATE_FILTERS[status] : {}),
   };
+  if (query.data.flag) {
+    const ids = await flagSubjects(query.data.flag);
+    filter.$and = [{ _id: query.data.flag === "none" ? { $nin: ids } : { $in: ids } }];
+  }
   const [users, total, counts] = await Promise.all([
     User.find(filter)
       .select(FIELDS)
@@ -110,6 +115,7 @@ export async function listUsers(req, res) {
     User.countDocuments(filter),
     customers ? customerCounts() : staff ? staffCounts() : null,
   ]);
+  const flags = scope ? await summaries(users.map((u) => u._id)) : null;
   res
     .set("Cache-Control", "no-store")
     .status(200)
@@ -119,7 +125,10 @@ export async function listUsers(req, res) {
       page,
       pages: Math.ceil(total / limit),
       ...counts,
-      users: users.map(view),
+      users: users.map((u) => ({
+        ...view(u),
+        ...(flags ? { flags: flags.get(String(u._id)) ?? [] } : {}),
+      })),
     });
 }
 
@@ -205,6 +214,9 @@ export async function getUser(req, res) {
       user: {
         ...view(user),
         ...(staff ? await staffDetails(user) : {}),
+        ...(["staff", "customers"].includes(req.query.scope)
+          ? { flags: (await summaries([user._id])).get(String(user._id)) ?? [] }
+          : {}),
         children: await childrenOf(user),
       },
     });
@@ -224,7 +236,7 @@ function otherUserId(req) {
  * admin's own account makes two admins who change each other at the same moment wait for each other:
  * the second one is no longer an admin, so one always remains.
  */
-function asActiveAdmin(req, work) {
+export function asActiveAdmin(req, work) {
   return inTransaction(async (session) => {
     const { matchedCount } = await User.updateOne(
       {

@@ -9,7 +9,7 @@
 `GET /api/v1/admin/shell` requires a Platform Admin session. Returns only
 `{ status: "success", unread: number, openReports: number }` with caching disabled.
 Unread notifications belong to the caller. Open general parent reports exclude reports
-linked to specific content in Review Admin. No support flag source exists.
+linked to specific content in Review Admin. `openFlags` counts open support flags only.
 
 ### Dashboard overview
 
@@ -21,7 +21,7 @@ reports subsequently closed. Intervals include their start and exclude their end
 High-risk comparison windows are always 24 hours. Timestamps render in `timeZone`, the
 configured platform default. No percentage is available for a zero baseline.
 
-The overview omits `people`. Both `activeUsers` and `supportFlags` are null until supported.
+The overview omits `people`. `activeUsers` remains unavailable. `supportFlags` counts open flags only, excluding cases in progress.
 `recentAudit` contains up to four events with action, result and at only. Unknown actions
 return null. High-risk rows add only the Platform Admin actor's display name when available.
 No target, IDs, notes or metadata are sent. The header checks `GET /api/v1/health` for API
@@ -78,7 +78,6 @@ default), `30` or `90`. Anything else is a 400.
 
 1. **"Active users".** Nothing saves when a person was last active, so `people` counts accounts. Saving
    the day of the last visit is new personal data: to decide with Mohammad.
-2. **"Open support flags".** Support flags do not exist.
-3. **A trend for "Need attention".** Yesterday's number is not saved.
-4. **Opening a child's data** in the high-risk list. It is written for every recording that is played,
+2. **A trend for "Need attention".** Yesterday's number is not saved.
+3. **Opening a child's data** in the high-risk list. It is written for every recording that is played,
    so it would hide the rest. It is in the audit log.
