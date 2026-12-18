@@ -32,7 +32,10 @@ async function settleLater(resource, outcome) {
   if (!found.familyId) {
     // The family was deleted meanwhile: only the books
     if (outcome.status === "paid") {
-      await Payment.updateOne({ _id: found._id }, { $set: { status: "paid", paidAt: new Date() } });
+      await Payment.updateOne(
+        { _id: found._id, status: { $in: ["pending", "failed"] } },
+        { $set: { status: "paid", paidAt: new Date() } },
+      );
     }
     return;
   }
@@ -52,21 +55,33 @@ async function refunded(resource, { whole = false } = {}) {
     resource.seller_payable_breakdown?.total_refunded_amount?.value ?? resource.amount?.value;
   const cents = whole ? payment.amountCents : toCents(total);
   if (!Number.isFinite(cents)) return;
-  // The largest wins, so an old message that comes late changes nothing
-  const before = payment.refundedCents;
-  payment.refundedCents = Math.min(payment.amountCents, Math.max(before, cents));
-  if (payment.refundedCents > before) {
-    const at = new Date(resource.create_time);
-    payment.refunds = [
-      ...(payment.refunds ?? []),
+  // Compute the delta against the stored total in the same write as the history entry.
+  const next = Math.min(payment.amountCents, cents);
+  if (next <= 0) return;
+  const at = new Date(resource.create_time);
+  await Payment.updateOne(
+    { _id: payment._id, $or: [{ refundedCents: { $lt: next } }, { refundedCents: null }] },
+    [
       {
-        amountCents: payment.refundedCents - before,
-        at: Number.isNaN(at.getTime()) ? new Date() : at,
+        $set: {
+          refundedCents: next,
+          ...(next === payment.amountCents ? { status: "refunded" } : {}),
+          refunds: {
+            $concatArrays: [
+              { $ifNull: ["$refunds", []] },
+              [
+                {
+                  amountCents: { $subtract: [next, { $ifNull: ["$refundedCents", 0] }] },
+                  at: Number.isNaN(at.getTime()) ? new Date() : at,
+                },
+              ],
+            ],
+          },
+        },
       },
-    ];
-  }
-  if (payment.refundedCents === payment.amountCents) payment.status = "refunded";
-  await payment.save();
+    ],
+    { updatePipeline: true },
+  );
 }
 
 async function methodGone(vaultId) {

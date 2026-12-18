@@ -69,6 +69,45 @@ const get = (query = "", who = admin) => api("/admin/revenue" + query, { token: 
 const custom = async (from, to) => (await get(`?from=${from}&to=${to}`)).json;
 const sumOf = (points) => points.reduce((sum, point) => sum + point.amount, 0);
 
+it("keeps historical paid dates and refunds when captures repeat after family deletion", async () => {
+  const paidAt = daysAgo(5);
+  for (const status of ["paid", "refunded"]) {
+    const payment = await pay(null, 1900, paidAt, {
+      status,
+      refundedCents: status === "paid" ? 0 : 1900,
+      billedTo: null,
+    });
+    await onPayPalEvent({
+      event_type: "PAYMENT.CAPTURE.COMPLETED",
+      resource: { custom_id: String(payment) },
+    });
+    const saved = await Payment.findById(payment);
+    assert.equal(+saved.paidAt, +paidAt);
+    assert.equal(saved.status, status);
+  }
+});
+
+it("applies concurrent cumulative refund notices only once without losing the larger total", async () => {
+  const payment = await pay(await parent(), 1900, daysAgo(5));
+  const refund = (value) =>
+    onPayPalEvent({
+      event_type: "PAYMENT.CAPTURE.REFUNDED",
+      resource: {
+        custom_id: String(payment),
+        create_time: daysAgo(1).toISOString(),
+        seller_payable_breakdown: { total_refunded_amount: { value } },
+      },
+    });
+  await Promise.all(["5.00", "19.00", "5.00", "19.00"].map(refund));
+  const saved = await Payment.findById(payment);
+  assert.equal(saved.status, "refunded");
+  assert.equal(saved.refundedCents, 1900);
+  assert.equal(
+    saved.refunds.reduce((sum, item) => sum + item.amountCents, 0),
+    1900,
+  );
+});
+
 beforeEach(async () => {
   await Promise.all([
     User.deleteMany({ role: "parent" }),
