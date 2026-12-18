@@ -1,0 +1,87 @@
+import { afterEach, describe, expect, it, vi } from "vitest";
+import {
+  filterCount,
+  filtersFrom,
+  kindOf,
+  levelNumber,
+  listContent,
+  paramsOf,
+} from "./content-list";
+
+afterEach(() => vi.unstubAllGlobals());
+
+describe("the Content page's filters in the address", () => {
+  it("reads the known values and drops the rest", () => {
+    const filters = filtersFrom(
+      new URLSearchParams("q=  wudu &type=story&age=6-8&competency=moon&level=beginner&edited=3"),
+    );
+    expect(filters).toEqual({
+      search: "wudu",
+      kind: "story",
+      age: "6-8",
+      pillar: undefined,
+      level: "beginner",
+      edited: undefined,
+    });
+  });
+
+  it("writes them back, with the page only after the first", () => {
+    const filters = { search: "CW-0119", kind: "task", edited: "7" } as const;
+    expect(paramsOf(filters).toString()).toBe("q=CW-0119&type=task&edited=7");
+    expect(paramsOf(filters, 3).get("page")).toBe("3");
+    expect(filtersFrom(paramsOf(filters))).toMatchObject(filters);
+  });
+
+  it("counts the five filters, not the search", () => {
+    expect(filterCount({ search: "x" })).toBe(0);
+    expect(filterCount({ kind: "story", age: "6-8" })).toBe(2);
+  });
+});
+
+describe("a row's kind and level", () => {
+  it("names tasks, stories and the planets", () => {
+    expect(kindOf({ type: "task", domain: "arabic" })).toBe("task");
+    expect(kindOf({ type: "story", domain: "character" })).toBe("story");
+    expect(kindOf({ type: "lesson", domain: "character" })).toBe("manners");
+    expect(kindOf({ type: "lesson", domain: "faith" })).toBe("faith");
+    expect(kindOf({ type: "lesson", domain: "future_skills" })).toBeUndefined();
+  });
+
+  it("shows the levels as 1 to 3", () => {
+    expect(levelNumber("beginner")).toBe(1);
+    expect(levelNumber("advanced")).toBe(3);
+    expect(levelNumber("4")).toBe(0);
+  });
+});
+
+describe("listContent", () => {
+  it("asks for published content, newest edit first, with the kind as type and domain", async () => {
+    const fetch = vi.fn().mockResolvedValue(
+      new Response(
+        JSON.stringify({
+          status: "success",
+          total: 1,
+          pages: 1,
+          items: [{ _id: "c1", code: "CW-0101", title: "Kind words", type: "lesson" }],
+        }),
+        { status: 200, headers: { "Content-Type": "application/json" } },
+      ),
+    );
+    vi.stubGlobal("fetch", fetch);
+
+    const result = await listContent("token", { kind: "manners", search: "kind", edited: "30" }, 2);
+
+    const query = new URL(String(fetch.mock.calls[0]?.[0]), "http://localhost").searchParams;
+    expect(Object.fromEntries(query)).toEqual({
+      status: "published",
+      sort: "edited",
+      page: "2",
+      limit: "8",
+      type: "lesson",
+      domain: "character",
+      search: "kind",
+      editedWithinDays: "30",
+    });
+    expect(result.ok && result.data.items[0]).toMatchObject({ id: "c1", code: "CW-0101" });
+  });
+});

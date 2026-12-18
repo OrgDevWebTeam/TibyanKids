@@ -3620,7 +3620,93 @@
     },
     "content": {
       "title": "Content",
-      "subtitle": "Your published content · open an item to edit it, then send it to review"
+      "subtitle": "Your published content · open an item to edit it, then send it to review",
+      "add": "Add content",
+      "search": "Search",
+      "searchHint": "Title or ID",
+      "type": "Content type",
+      "age": "Age band",
+      "competency": "Competency",
+      "level": "Level",
+      "edited": "Last edited",
+      "allTypes": "All types",
+      "allAges": "All ages",
+      "allCompetencies": "All competencies",
+      "allLevels": "All levels",
+      "anyTime": "Any time",
+      "kinds": {
+        "task": "Task",
+        "faith": "Faith",
+        "manners": "Manners",
+        "story": "Story",
+        "quran": "Quran",
+        "arabic": "Arabic"
+      },
+      "pillars": {
+        "faith": "Faith",
+        "character": "Manners",
+        "arabic": "Arabic",
+        "quran": "Quran"
+      },
+      "editedOptions": {
+        "1": "Today",
+        "7": "Last 7 days",
+        "30": "Last 30 days"
+      },
+      "levelShort": "L{n}",
+      "columns": {
+        "title": "Title",
+        "type": "Type",
+        "age": "Age band",
+        "level": "Level",
+        "status": "Status",
+        "edited": "Last edited"
+      },
+      "published": "Published",
+      "edit": "Edit",
+      "editLabel": "Edit {title}",
+      "showing": "Showing {from}–{to} of {total}",
+      "previous": "Previous page",
+      "next": "Next page",
+      "pagesLabel": "Pages",
+      "filtersOn": "{filters} · {results}",
+      "filtersCount": {
+        "zero": "{count} filters on",
+        "one": "{count} filter on",
+        "two": "{count} filters on",
+        "few": "{count} filters on",
+        "many": "{count} filters on",
+        "other": "{count} filters on"
+      },
+      "results": {
+        "zero": "{count} results",
+        "one": "{count} result",
+        "two": "{count} results",
+        "few": "{count} results",
+        "many": "{count} results",
+        "other": "{count} results"
+      },
+      "clear": "Clear filters",
+      "emptyTitle": "Nothing published yet",
+      "emptyBody": "Content you create appears here once a Review admin publishes it. Find unfinished work in Drafts and sent items in In review.",
+      "noResultsTitle": "No content matches these filters",
+      "noResultsBody": "Try another content type or age band, or clear the filters.",
+      "errorTitle": "We couldn’t load content",
+      "errorBody": "Check your connection and try again. Your drafts are safe.",
+      "retry": "Try again",
+      "errorTable": "Nothing to show until the list loads.",
+      "loading": "Loading content…",
+      "filters": "Filters",
+      "filtersButton": "Filters · {count}",
+      "show": {
+        "zero": "Show {count} results",
+        "one": "Show {count} result",
+        "two": "Show {count} results",
+        "few": "Show {count} results",
+        "many": "Show {count} results",
+        "other": "Show {count} results"
+      },
+      "closeFilters": "Close filters"
     }
   },
   "datePicker": {

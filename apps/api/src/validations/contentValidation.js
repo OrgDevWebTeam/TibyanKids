@@ -122,6 +122,9 @@ export const assignReviewerSchema = z
   .object({ reviewerId: objectId("Reviewer id").nullable() })
   .strict();
 
+/** "Last edited": today, this week or this month, counted back from now. */
+export const EDITED_WITHIN_DAYS = [1, 7, 30];
+
 export const listContentQuery = z.object({
   // A parent asks for what suits one of their children (API-006)
   childId: objectId("childId").optional(),
@@ -130,6 +133,17 @@ export const listContentQuery = z.object({
   language: oneOf("Language", LANGUAGES).optional(),
   domain: oneOf("Domain", DOMAINS).optional(),
   status: oneOf("Status", CONTENT_STATUSES).optional(),
+  // The content team's list (tibyan v2, "content admin" · Content): a title or a code, the level,
+  // a competency (one of the pillars), edited in the last days, and the newest edit first.
+  search: z.string().trim().min(1).max(100, "Search can be at most 100 characters").optional(),
+  level: oneOf("Level", LEVELS).optional(),
+  pillar: oneOf("Competency", DOMAINS).optional(),
+  editedWithinDays: z.coerce
+    .number({ error: "Days must be a number" })
+    .int()
+    .refine((days) => EDITED_WITHIN_DAYS.includes(days), "Days must be 1, 7 or 30")
+    .optional(),
+  sort: oneOf("Sort", ["created", "edited"]).default("created"),
   page: z.coerce.number({ error: "Page must be a number" }).int().min(1).default(1),
   limit: z.coerce
     .number({ error: "Limit must be a number" })

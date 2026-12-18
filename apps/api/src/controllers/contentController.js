@@ -112,10 +112,22 @@ const HIDDEN_FROM_READERS =
 const EDITABLE = ["draft", "rejected"];
 
 export async function listContent(req, res) {
-  const { page, limit, status, childId, ...filters } = listContentQuery.parse(req.query);
+  const { page, limit, status, childId, search, pillar, editedWithinDays, sort, ...filters } =
+    listContentQuery.parse(req.query);
   const child = await childForRequest(req, childId);
 
   const filter = { ...filters };
+  if (pillar) filter.pillars = pillar;
+  if (editedWithinDays) {
+    filter.updatedAt = { $gte: new Date(Date.now() - editedWithinDays * 24 * 60 * 60 * 1000) };
+  }
+  // A title that has the words, or the code itself (CW-0124, any case)
+  if (search) {
+    const letters = search.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+    filter.$and = [
+      { $or: [{ title: { $regex: letters, $options: "i" } }, { code: search.toUpperCase() }] },
+    ];
+  }
   const isTeam = CAN_SEE_ALL.includes(req.user.role);
 
   if (isTeam) {
@@ -144,7 +156,7 @@ export async function listContent(req, res) {
     const [found, count] = await Promise.all([
       Content.find(filter)
         .select(isTeam ? "" : HIDDEN_FROM_READERS)
-        .sort({ createdAt: -1 })
+        .sort(sort === "edited" ? { updatedAt: -1, _id: -1 } : { createdAt: -1 })
         .skip((page - 1) * limit)
         .limit(limit),
       Content.countDocuments(filter),
@@ -306,6 +318,7 @@ export async function createContentVersion(req, res) {
       [
         {
           title: source.title,
+          code: source.code,
           type: source.type,
           description: source.description,
           material: source.material,

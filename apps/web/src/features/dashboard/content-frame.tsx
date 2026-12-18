@@ -38,15 +38,20 @@ const ROW = `relative flex min-h-14 w-full items-center gap-3 rounded-control px
 /**
  * Content workspace sidebar: the workspace's name over its scope, then the pages (56px rows 8px
  * apart, radius/md, 12px between the icon and Body). The current page is a secondary pill with a
- * 3px primary bar at its start. In the phone's drawer a divider sits under the name.
+ * 3px primary bar at its start. In the phone's drawer a divider sits under the name. On tablets
+ * (17 · Tablet 1024, up to 1279px) it is a rail of the icons alone, their names kept for screen readers.
  */
 export function ContentSidebar({ inDrawer = false }: { inDrawer?: boolean }) {
+  // Only the page's own sidebar becomes a rail; the drawer keeps the names.
+  const rail = !inDrawer;
   const { dict, locale } = useI18n();
   const t = dict.contentAdmin;
 
   return (
     <div className="flex flex-col gap-4">
-      <div className={`flex flex-col px-1 ${inDrawer ? "border-b border-line pb-4" : ""}`}>
+      <div
+        className={`flex flex-col px-3 ${inDrawer ? "border-b border-line pb-4" : "md:max-xl:hidden"}`}
+      >
         <span className="leading-6 font-bold text-ink">{t.workspace}</span>
         <span className="text-sm leading-[22px] font-medium text-ink-muted">{t.workspaceSub}</span>
       </div>
@@ -60,6 +65,7 @@ export function ContentSidebar({ inDrawer = false }: { inDrawer?: boolean }) {
                   className={({ isActive }) =>
                     [
                       ROW,
+                      rail ? "md:max-xl:justify-center md:max-xl:px-0" : "",
                       isActive
                         ? "bg-secondary leading-5 font-bold text-on-secondary before:absolute before:start-0 before:h-6 before:w-[3px] before:rounded-full before:bg-primary"
                         : "leading-6 font-medium text-ink hover:bg-surface-muted",
@@ -71,7 +77,7 @@ export function ContentSidebar({ inDrawer = false }: { inDrawer?: boolean }) {
                       <Icon
                         className={`size-6 shrink-0 ${isActive ? "text-primary" : "text-ink-muted"}`}
                       />
-                      {t.pages[key]}
+                      <span className={rail ? "md:max-xl:sr-only" : undefined}>{t.pages[key]}</span>
                     </>
                   )}
                 </NavLink>
@@ -79,10 +85,10 @@ export function ContentSidebar({ inDrawer = false }: { inDrawer?: boolean }) {
                 <button
                   type="button"
                   aria-disabled="true"
-                  className={`${ROW} leading-6 font-medium text-ink`}
+                  className={`${ROW} leading-6 font-medium text-ink ${rail ? "md:max-xl:justify-center md:max-xl:px-0" : ""}`}
                 >
                   <Icon className="size-6 shrink-0 text-ink-muted" />
-                  {t.pages[key]}
+                  <span className={rail ? "md:max-xl:sr-only" : undefined}>{t.pages[key]}</span>
                 </button>
               )}
             </li>
