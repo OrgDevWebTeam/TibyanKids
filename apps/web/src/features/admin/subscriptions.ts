@@ -19,7 +19,7 @@ export type AccountRow = {
   pays: { amount: number; currency: string; cycle: Cycle | null } | null;
   payer: { type: "parent"; name: string | null } | null;
 };
-export type Totals = { accounts: number; paid: number; types: Record<AccountType, number> };
+export type Totals = { accounts: number; onPlan: number; types: Record<AccountType, number> };
 export type AccountPage = {
   totals: Totals;
   items: AccountRow[];

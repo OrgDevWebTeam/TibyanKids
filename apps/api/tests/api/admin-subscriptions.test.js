@@ -124,7 +124,7 @@ it("gives every parent one type by the rules of the plan, and the totals add up"
   assert.deepEqual(types, ["free", "starter", "family", "family_plus", "custom"]);
   assert.deepEqual(totals, {
     accounts: 12,
-    paid: 7,
+    onPlan: 7,
     types: { free: 5, starter: 1, family: 4, family_plus: 1, custom: 1 },
   });
   assert.equal(total, 12);
@@ -186,7 +186,7 @@ it("searches names, emails and ids in both languages, with the type", async () =
   assert.deepEqual(await found({ search: "khalil", type: "family" }), [layla]);
   assert.deepEqual(await found({ search: "khalil", type: "starter" }), []);
   const { json } = await search({ search: "khalil" });
-  assert.deepEqual([json.total, json.totals.accounts, json.totals.paid], [1, 3, 2]);
+  assert.deepEqual([json.total, json.totals.accounts, json.totals.onPlan], [1, 3, 2]);
   assert.equal((await found({ search: "   " })).length, 3);
 });
 
@@ -279,7 +279,7 @@ it("stays quick with ten thousand parents", async () => {
   const { json } = await search({ search: "parent 99", type: "family", page: 2 });
   const ms = performance.now() - started;
   assert.equal(json.totals.accounts, 10000);
-  assert.equal(json.totals.paid, billing.length);
+  assert.equal(json.totals.onPlan, billing.length);
   assert.ok(json.total > 8);
   console.error(`10,000 parents: ${Math.round(ms)} ms`);
   assert.ok(ms < 2000, `${ms} ms`);

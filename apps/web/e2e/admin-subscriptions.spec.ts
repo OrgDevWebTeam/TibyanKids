@@ -22,7 +22,7 @@ const free = row({
 });
 const totals = {
   accounts: 8718,
-  paid: 3078,
+  onPlan: 3078,
   types: { free: 5640, starter: 1420, family: 1236, family_plus: 400, custom: 22 },
 };
 const full = { totals, items: [row(), free], total: 8718, pages: 1090, timeZone: "Asia/Amman" };
@@ -68,7 +68,7 @@ test("shows the totals, plans, amounts and payers", async ({ page }) => {
     json: { ...full, items: [row(), free, incomplete] },
   }));
   const main = page.locator("main");
-  await expect(main.getByText("8,718 accounts · 3,078 paid")).toBeVisible();
+  await expect(main.getByText("8,718 accounts · 3,078 on a plan")).toBeVisible();
   await expect(main.locator("dl > div")).toHaveText([
     "Free5,640 accounts",
     "Starter1,420 accounts",
@@ -121,7 +121,7 @@ test("keeps the type and page in the address, and the search out of it", async (
 
   await main.getByRole("button", { name: "Clear filters" }).click();
   await expect(main.getByRole("searchbox")).toHaveValue("");
-  await expect(main.getByText("8,718 accounts · 3,078 paid")).toBeVisible();
+  await expect(main.getByText("8,718 accounts · 3,078 on a plan")).toBeVisible();
   await page.goBack();
   await expect(main.getByLabel("Account type")).toHaveValue("family_plus");
   await main.getByRole("button", { name: "Remove filter: Family+" }).click();
@@ -186,7 +186,7 @@ test("only the latest filter changes the page, and a lost page goes to the last 
 test("has another message when nobody signed up yet", async ({ page }) => {
   const none = {
     accounts: 0,
-    paid: 0,
+    onPlan: 0,
     types: { free: 0, starter: 0, family: 0, family_plus: 0, custom: 0 },
   };
   await openSubscriptions(page, () => ({
@@ -211,7 +211,7 @@ test("fits a tablet in Arabic and the dark theme", async ({ page }) => {
   await page.setViewportSize({ width: 768, height: 1024 });
   await page.getByRole("button", { name: "الوضع الداكن" }).first().click();
   const main = page.locator("main");
-  await expect(main.getByText("8,718 حسابًا · 3,078 مدفوعًا")).toBeVisible();
+  await expect(main.getByText("8,718 حسابًا · 3,078 حسابًا لديه خطة")).toBeVisible();
   await expect(main.getByRole("row", { name: /Huda/ })).toContainText("19 $");
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
 });

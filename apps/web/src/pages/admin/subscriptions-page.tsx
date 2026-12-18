@@ -139,7 +139,7 @@ function Subscriptions({ token }: { token: string }) {
       ? plural(locale, totals.accounts, t.match)
           .replace("{found}", n(data.total))
           .replace("{all}", n(totals.accounts))
-      : plural(locale, totals.accounts, t.accounts) + dot + plural(locale, totals.paid, t.paid);
+      : plural(locale, totals.accounts, t.accounts) + dot + plural(locale, totals.onPlan, t.onPlan);
 
   return (
     <>

@@ -44,7 +44,7 @@ export async function atOneMoment(work) {
 
 /**
  * The parents who ever had a plan that has not ended, as a Map by their id, and the platform's
- * totals: { accounts, paid, types: { free, starter, ... } }. Everyone else is free.
+ * totals: { accounts, onPlan, types: { free, starter, ... } }. Everyone else is free.
  */
 export async function readAccounts(session, now = new Date()) {
   const billing = await BillingAccount.find({
@@ -73,7 +73,8 @@ export async function readAccounts(session, now = new Date()) {
 
   const plans = new Map();
   const types = Object.fromEntries(ACCOUNT_TYPES.map((type) => [type, 0]));
-  let paid = 0;
+  // Not "paid": a trial and an overdue plan are here too
+  let onPlan = 0;
   for (const { familyId, subscription, methods, details } of billing) {
     const parentId = parents.get(String(familyId));
     if (!known.has(parentId)) continue;
@@ -87,8 +88,8 @@ export async function readAccounts(session, now = new Date()) {
     });
     if (type === FREE) continue;
     types[type] += 1;
-    paid += 1;
+    onPlan += 1;
   }
-  types[FREE] = accounts - paid;
-  return { plans, totals: { accounts, paid, types } };
+  types[FREE] = accounts - onPlan;
+  return { plans, totals: { accounts, onPlan, types } };
 }

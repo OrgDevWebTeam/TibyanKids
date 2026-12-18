@@ -4413,13 +4413,13 @@
         "few": "{count} accounts",
         "many": "{count} accounts"
       },
-      "paid": {
-        "one": "{count} paid",
-        "other": "{count} paid",
-        "zero": "{count} paid",
-        "two": "{count} paid",
-        "few": "{count} paid",
-        "many": "{count} paid"
+      "onPlan": {
+        "zero": "{count} on a plan",
+        "one": "{count} on a plan",
+        "two": "{count} on a plan",
+        "few": "{count} on a plan",
+        "many": "{count} on a plan",
+        "other": "{count} on a plan"
       },
       "match": {
         "one": "{found} of {all} account matches",

@@ -16,7 +16,8 @@ Who is on which plan, to read only. It uses the plans and payments of
   test accounts, so they are counted.
 - **Account type:** the plan the account has now: `free`, `starter`, `family`, `family_plus` or
   `custom`. A plan belongs to the family and a family has one parent, so each account has one type.
-- **Paid account:** any type but free. Free and paid together are always all accounts.
+- **On a plan:** any type but free. Free and on a plan together are always all accounts. It is not
+  called "paid", because a trial and an overdue plan are in it.
 - **Profile activated:** when the parent verified their email, which is when they can first use the
   account. The day is in the platform's time zone.
 
@@ -31,8 +32,8 @@ Who is on which plan, to read only. It uses the plans and payments of
 | Paused                          | free     | `paused`    |
 
 These follow the parent's own page and the billing job: a paused plan has no payments and no lessons.
-Complimentary plans do not exist. **For Revenue:** a paid account is one that has a plan, and not one
-that paid. A trial pays nothing yet, and an overdue plan is waiting for its money.
+Complimentary plans do not exist. Who has paid is another question, and Revenue answers it from the
+payments themselves.
 
 ## Amounts and payers
 
@@ -64,7 +65,7 @@ at most 50. Anything else is a 400.
   "status": "success",
   "totals": {
     "accounts": 3,
-    "paid": 1,
+    "onPlan": 1,
     "types": { "free": 2, "starter": 0, "family": 1, "family_plus": 0, "custom": 0 }
   },
   "types": ["free", "starter", "family", "family_plus", "custom"],
@@ -106,10 +107,10 @@ needed.
 | `U-30112`                     | The end of the account's id, as in Customers. It opens to all of it |
 | "or check the service status" | Left out: there is no status page                                   |
 
-## To approve
+## Decided
 
-1. The definitions above, above all that a paused plan counts as free and a trial as paid.
-2. Whether the plans should become Light, Premium and Pro, in dinars. The prices in
-   `apps/api/src/billing/plans.js` are not approved yet either.
-3. A designer's review of the fifth card, the note under a plan ("Payment overdue"), and the versions
-   that were not designed.
+1. Parents only. A paused plan is free, and "Profile activated" is the day the email was verified.
+2. The plan names, the prices and dollars stay as they are for now. The business decision is open.
+
+Still to come: a designer's review of the fifth card, the note under a plan ("Payment overdue") and
+the versions that were not designed.
