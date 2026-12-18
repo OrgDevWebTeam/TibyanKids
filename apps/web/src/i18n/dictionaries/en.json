@@ -3262,7 +3262,8 @@
         "recovery.email_code_sent": "Recovery email code sent",
         "recovery.email_verified": "Recovery email verified",
         "recovery.completed": "Account recovered",
-        "recovery.stopped": "Account recovery stopped"
+        "recovery.stopped": "Account recovery stopped",
+        "report.assigned": "Report assigned"
       },
       "roles": {
         "parent": "Parent",
@@ -3629,6 +3630,68 @@
         "same_email": "This is already the account’s email.",
         "note_required": "Add a resolution note for the support flag."
       }
+    },
+    "reports": {
+      "subtitle": "From parents and teachers · content reports go straight to the Review admin",
+      "quiet": "No reports right now",
+      "new": "New",
+      "in_progress": "In progress",
+      "resolved": "Resolved",
+      "dismissed": "Dismissed",
+      "active": "All active",
+      "median": "Median time to resolve",
+      "noChange": "No change this week",
+      "noEvidence": "Nothing to compare yet",
+      "up": "Up",
+      "down": "Down",
+      "week": "this week",
+      "search": "Subject or type",
+      "reporter": "Reporter",
+      "anyRole": "Any role",
+      "subject": "Subject",
+      "type": "Type",
+      "types": {
+        "technical": "Technical problem",
+        "other": "Other"
+      },
+      "assigned": "Assigned to",
+      "open": "Open report",
+      "showing": "Showing",
+      "of": "of",
+      "removed": "Removed with the account",
+      "empty": "No reports",
+      "emptyHelp": "When parents or teachers report a problem, it shows up here.",
+      "noMatch": "No reports match these filters",
+      "error": "Couldn’t load reports.",
+      "trail": "Breadcrumb",
+      "what": "What was reported",
+      "activity": "Activity",
+      "system": "System",
+      "events": {
+        "received": "Report received",
+        "assigned": "Assigned to",
+        "resolved": "Resolved",
+        "dismissed": "Dismissed"
+      },
+      "actions": "Actions",
+      "assignTo": "Assign to",
+      "assign": "Assign",
+      "assignedNow": "Report assigned",
+      "dismiss": "Dismiss",
+      "dismissAsk": "Dismiss this report?",
+      "dismissHelp": "It leaves the active list and can’t be reopened. It’s kept in the history and doesn’t count as resolved. The reporter is told it was reviewed and dismissed.",
+      "resolve": "Resolve with note",
+      "needNote": "Add a note to resolve",
+      "private": "Only Platform Admins and the review team see this note.",
+      "stale": "This report changed on another page. Check the latest state and try again.",
+      "ownerGone": "This administrator can’t take reports now. Choose another one.",
+      "failed": "Couldn’t confirm the change. The report was reloaded, so check it before trying again.",
+      "resolvedTitle": "resolved",
+      "dismissedTitle": "dismissed",
+      "resolvedHelp": "It was removed from the list automatically and still counts in Resolved.",
+      "dismissedHelp": "It was removed from the list automatically.",
+      "notified": "The reporter was notified in the app.",
+      "notNotified": "The reporter wasn’t notified because their account is no longer available."
     }
   },
   "datePicker": {

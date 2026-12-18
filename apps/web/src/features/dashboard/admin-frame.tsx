@@ -34,6 +34,7 @@ const PAGE_PATHS: Partial<Record<PageKey, string>> = {
   supportFlags: "admin/support-flags",
   sessions: "admin/sessions",
   audit: "admin/audit",
+  reported: "admin/reports",
 };
 
 const ROW = `relative flex min-h-14 w-full items-center gap-3 rounded-control px-3 py-2 text-start ${FOCUS_RING}`;
@@ -45,11 +46,11 @@ const ROW = `relative flex min-h-14 w-full items-center gap-3 rounded-control px
  */
 export function AdminSidebar({
   collapsed = false,
-  openReports,
+  newReports,
   openFlags,
 }: {
   collapsed?: boolean;
-  openReports?: number;
+  newReports?: number;
   openFlags?: number;
 }) {
   const { dict, locale } = useI18n();
@@ -70,6 +71,8 @@ export function AdminSidebar({
         <ul className="flex flex-col gap-1">
           {PAGES.map(({ key, Icon }) => {
             const path = PAGE_PATHS[key];
+            const badge =
+              key === "supportFlags" ? openFlags : key === "reported" ? newReports : undefined;
             return (
               <li key={key}>
                 {path ? (
@@ -92,7 +95,7 @@ export function AdminSidebar({
                           className={`size-6 shrink-0 ${isActive ? "text-primary" : "text-ink-muted"}`}
                         />
                         <span className={label}>{t.pages[key]}</span>
-                        {key === "supportFlags" && !!openFlags && (
+                        {!!badge && (
                           <span
                             className={
                               "ms-auto rounded-full bg-danger px-1.5 text-xs font-bold text-white " +
@@ -101,7 +104,7 @@ export function AdminSidebar({
                                 : "")
                             }
                           >
-                            {openFlags.toLocaleString(locale)}
+                            {badge.toLocaleString(locale)}
                           </span>
                         )}
                       </>
@@ -116,16 +119,6 @@ export function AdminSidebar({
                   >
                     <Icon className="size-6 shrink-0 text-ink-muted" />
                     <span className={label}>{t.pages[key]}</span>
-                    {key === "reported" && !!openReports && (
-                      <span
-                        className={
-                          "ms-auto rounded-full bg-danger px-1.5 text-xs font-bold text-white " +
-                          (collapsed ? "md:max-lg:absolute md:max-lg:end-0 md:max-lg:top-1" : "")
-                        }
-                      >
-                        {openReports.toLocaleString(locale)}
-                      </span>
-                    )}
                   </button>
                 )}
               </li>

@@ -63,6 +63,7 @@ describe("admin dashboard", () => {
       status: "success",
       unread: 0,
       openReports: 0,
+      newReports: 0,
       openFlags: 0,
     });
     await report(1);
@@ -83,6 +84,7 @@ describe("admin dashboard", () => {
       status: "success",
       unread: 1,
       openReports: 1,
+      newReports: 1,
       openFlags: 0,
     });
   });

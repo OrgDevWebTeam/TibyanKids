@@ -1,0 +1,238 @@
+// The Platform Admin's operational reports (docs/contracts/admin-reports.md)
+import { it, after, beforeEach } from "node:test";
+import assert from "node:assert/strict";
+import mongoose from "mongoose";
+import { startTestApp, stopTestApp, api, registerParent, makeStaff } from "../helpers/api.js";
+import AuditEvent from "../../src/Models/AuditEvent.js";
+import ContentReport from "../../src/Models/ContentReport.js";
+import Notification from "../../src/Models/Notification.js";
+import User from "../../src/Models/User.js";
+
+await startTestApp();
+after(stopTestApp);
+await Promise.all([ContentReport.init(), Notification.init()]);
+const admin = await makeStaff("platform_admin");
+const sami = await makeStaff("platform_admin");
+const reviewer = await makeStaff("reviewer");
+await User.updateOne({ _id: sami.id }, { name: "Sami" });
+const parent = await registerParent();
+const base = "/admin/reports";
+const get = (path = "", who = admin) => api(base + path, { token: who.token });
+const post = (path, body, who = admin) =>
+  api(base + path, { method: "POST", token: who.token, body });
+const submit = async (body = {}, who = parent) =>
+  (
+    await api("/reports", {
+      method: "POST",
+      token: who.token,
+      body: { type: "technical", subject: "The player", description: "It stops", ...body },
+    })
+  ).json.report.id;
+const shell = async () => (await api("/admin/shell", { token: admin.token })).json;
+const HOUR = 3600000;
+const ago = (hours) => new Date(Date.now() - hours * HOUR);
+const past = (created, more = {}) =>
+  ContentReport.collection.insertOne({
+    type: "technical",
+    reporterRole: "parent",
+    subject: "Old",
+    status: "open",
+    createdAt: ago(created),
+    ...more,
+  });
+const contentReport = () =>
+  ContentReport.collection.insertOne({
+    contentId: new mongoose.Types.ObjectId(),
+    reporterRole: "parent",
+    reason: "incorrect",
+    status: "open",
+    createdAt: new Date(),
+  });
+
+beforeEach(async () => {
+  await Promise.all([ContentReport.deleteMany({}), Notification.deleteMany({})]);
+  await AuditEvent.collection.deleteMany({});
+});
+
+it("is for platform admins and never shows or changes a report about content", async () => {
+  for (const who of [
+    reviewer,
+    await makeStaff("teacher"),
+    await makeStaff("content_admin"),
+    parent,
+  ])
+    assert.equal((await get("", who)).status, 403);
+  assert.equal((await api(base)).status, 401);
+  const { insertedId } = await contentReport();
+  const general = await submit({ type: "content" });
+  const mine = await submit();
+  const { json } = await get();
+  assert.deepEqual(
+    json.items.map((r) => r.id),
+    [mine],
+  );
+  assert.equal(json.metrics.current.new, 1);
+  const counts = await shell();
+  assert.deepEqual([counts.openReports, counts.newReports], [1, 1]);
+  for (const id of [insertedId, general]) {
+    assert.equal((await get("/" + id)).status, 404);
+    assert.equal((await post(`/${id}/assign`, { version: 0, owner: sami.id })).status, 404);
+    assert.equal((await post(`/${id}/resolve`, { version: 0, note: "x" })).status, 404);
+    assert.equal((await post(`/${id}/dismiss`, { version: 0 })).status, 404);
+  }
+  // They are still in the review team's list
+  const queue = await api("/content/reports", { token: reviewer.token });
+  assert.ok(queue.json.reports.some((r) => r.id === general));
+});
+
+it("searches, filters and pages with a stable order", async () => {
+  await submit({ subject: "Charged twice (a+b)", type: "other", problem: "Payment" });
+  await submit({ subject: "Sound" });
+  const same = new Date();
+  for (let i = 0; i < 5; i++) await past(0, { createdAt: same, subject: "Same " + i });
+  await past(1, { reporterRole: "teacher", subject: "Class 3A" });
+  const total = async (query) => (await get("?" + query)).json.total;
+  assert.equal(await total("search=" + encodeURIComponent("(A+B)")), 1);
+  assert.equal(await total("search=payment"), 1);
+  assert.equal(await total("search=" + encodeURIComponent("تقنية")), 7);
+  assert.equal(await total("search=.*"), 0);
+  assert.equal(await total("role=teacher"), 1);
+  assert.equal(await total("role=teacher&status=in_progress"), 0);
+  const seen = [];
+  for (const page of [1, 2, 3])
+    seen.push(...(await get(`?limit=3&page=${page}`)).json.items.map((r) => r.id));
+  assert.equal(new Set(seen).size, 8);
+  for (const bad of ["days=8", "role=child", "status=open", "page=0", "extra=1"])
+    assert.equal((await get("?" + bad)).status, 400);
+});
+
+it("shows the list without the reporter and the details with a name only", async () => {
+  const id = await submit();
+  const list = JSON.stringify((await get()).json);
+  assert.doesNotMatch(list, /Parent \d|It stops/);
+  const { report, owners } = (await get("/" + id)).json;
+  assert.match(report.reporterName, /^Parent/);
+  assert.equal(report.description, "It stops");
+  assert.deepEqual(
+    report.activity.map((a) => a.kind),
+    ["received"],
+  );
+  assert.equal(owners.length, 2);
+  for (const value of [parent.userId, parent.familyId, parent.email])
+    assert.ok(!(list + JSON.stringify(report)).includes(value));
+});
+
+it("assigns to active platform admins only, keeps the history and refuses old pages", async () => {
+  const id = await submit();
+  for (const owner of [reviewer.id, parent.userId, "0".repeat(24)])
+    assert.equal((await post(`/${id}/assign`, { version: 0, owner })).status, 409);
+  assert.equal((await post(`/${id}/assign`, { version: 0, owner: "x" })).status, 400);
+  const both = await Promise.all([
+    post(`/${id}/assign`, { version: 0, owner: sami.id }),
+    post(`/${id}/assign`, { version: 0, owner: admin.id }, sami),
+  ]);
+  assert.deepEqual(both.map((r) => r.status).sort(), [200, 409]);
+  assert.equal((await post(`/${id}/assign`, { version: 1, owner: sami.id })).status, 200);
+  const { report } = (await get("/" + id)).json;
+  assert.deepEqual(
+    [report.status, report.version, report.assignedTo.name],
+    ["in_progress", 2, "Sami"],
+  );
+  assert.equal(report.activity.length, 3);
+  assert.equal(await AuditEvent.countDocuments({ action: "report.assigned", targetId: id }), 2);
+  const counts = await shell();
+  assert.deepEqual([counts.openReports, counts.newReports], [1, 0]);
+  assert.equal((await get("?status=new")).json.total, 0);
+  assert.equal((await get("?status=in_progress")).json.items[0].assignedTo.name, "Sami");
+});
+
+it("resolves once with a private note and tells the parent", async () => {
+  const id = await submit();
+  for (const body of [{}, { note: "" }, { note: "  " }, { note: "x".repeat(501) }])
+    assert.equal((await post(`/${id}/resolve`, { version: 0, ...body })).status, 400);
+  const both = await Promise.all([
+    post(`/${id}/resolve`, { version: 0, note: "Private finding" }),
+    post(`/${id}/dismiss`, { version: 0 }, sami),
+  ]);
+  assert.deepEqual(both.map((r) => r.status).sort(), [200, 409]);
+  await ContentReport.deleteMany({});
+  await Notification.deleteMany({});
+
+  const next = await submit();
+  const done = await post(`/${next}/resolve`, { version: 0, note: " Private finding " });
+  assert.deepEqual([done.json.notified, done.json.report.status], [true, "resolved"]);
+  const inbox = (await api("/notifications", { token: parent.token })).json.notifications;
+  assert.equal(inbox.length, 1);
+  assert.doesNotMatch(JSON.stringify(inbox), /Private/);
+  const { json } = await get();
+  assert.equal(json.total, 0);
+  assert.deepEqual([json.metrics.current.new, json.metrics.current.resolved], [0, 1]);
+  assert.equal((await shell()).newReports, 0);
+  const { report } = (await get("/" + next)).json;
+  assert.deepEqual([report.note, report.activity.at(-1).kind], ["Private finding", "resolved"]);
+  const event = await AuditEvent.findOne({ action: "report.decided", targetId: next }).lean();
+  assert.deepEqual([String(event.actorId), event.meta.reason], [admin.id, "fixed"]);
+  assert.doesNotMatch(JSON.stringify(event), /Private/);
+  for (const path of ["assign", "dismiss", "resolve"])
+    assert.equal(
+      (
+        await post(`/${next}/${path}`, {
+          version: 1,
+          ...(path === "assign" ? { owner: sami.id } : {}),
+          ...(path === "resolve" ? { note: "again" } : {}),
+        })
+      ).status,
+      409,
+    );
+});
+
+it("says that nobody was told when the family is gone", async () => {
+  const { insertedId } = await past(1);
+  const { json } = await post(`/${insertedId}/resolve`, { version: 0, note: "Done" });
+  assert.equal(json.notified, false);
+  assert.equal(await Notification.countDocuments(), 0);
+});
+
+it("dismisses without deleting and without counting as resolved", async () => {
+  const id = await submit();
+  const { json } = await post(`/${id}/dismiss`, { version: 0 });
+  assert.equal(json.report.status, "dismissed");
+  assert.equal((await shell()).newReports, 0);
+  const page = (await get()).json;
+  assert.deepEqual([page.total, page.metrics.current.resolved], [0, 0]);
+  assert.equal(page.metrics.current.medianMs, null);
+  assert.equal((await get("?status=dismissed")).json.total, 1);
+  const audit = await api("/admin/audit-events?action=report.decided", { token: admin.token });
+  assert.equal(audit.json.items[0].meta.reason, "dismissed");
+});
+
+it("calculates the numbers of the period and of a week before", async () => {
+  assert.equal((await get()).json.metrics.before, null);
+  const day = 24;
+  const fixed = (decided, took) =>
+    past(decided + took, { status: "fixed", decidedAt: ago(decided) });
+  await past(1);
+  assert.equal((await get()).json.metrics.before, null);
+  await past(10 * day, {
+    assignedTo: new mongoose.Types.ObjectId(sami.id),
+    assignments: [{ at: ago(2 * day) }],
+  });
+  await fixed(1, 12);
+  await fixed(2, 36);
+  await fixed(20, 60);
+  await fixed(10 * day, 24);
+  await fixed(60 * day, 1);
+  await past(3 * day, { status: "dismissed", decidedAt: ago(1) });
+  const { current, before } = (await get()).json.metrics;
+  assert.deepEqual([current.new, current.inProgress, current.resolved], [1, 1, 4]);
+  // The middle of 12, 24, 36 and 60 hours
+  assert.equal(Math.round(current.medianMs / HOUR), 30);
+  // A week ago the assigned report was still new, and only one was resolved in the 30 days before
+  assert.deepEqual([before.new, before.inProgress, before.resolved], [1, 0, 1]);
+  assert.equal(Math.round(before.medianMs / HOUR), 24);
+  const week = (await get("?days=7")).json.metrics;
+  assert.deepEqual([week.current.new, week.current.resolved], [1, 3]);
+  assert.equal(Math.round(week.current.medianMs / HOUR), 36);
+  const dashboard = await api("/admin/dashboard?view=overview", { token: admin.token });
+  assert.equal(dashboard.json.reports.open, current.new + current.inProgress);
+});

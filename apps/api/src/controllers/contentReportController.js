@@ -75,10 +75,11 @@ export async function submitParentReport(req, res) {
   res.status(201).json({ report: { id: report._id, reference, status: report.status } });
 }
 
-async function notifyParent(report, session) {
-  if (!report.familyId) return;
+/** Tells the parent that their report was closed. False when there is nobody left to tell. */
+export async function notifyParent(report, session) {
+  if (!report.familyId) return false;
   const family = await Family.findById(report.familyId).select("parentId").session(session).lean();
-  if (!family) return;
+  if (!family) return false;
   const fixed = report.status === "fixed";
   await Notification.create(
     [
@@ -99,6 +100,7 @@ async function notifyParent(report, session) {
     ],
     { session },
   );
+  return true;
 }
 
 /** POST /content/:id/reports: a parent, a teacher or the content team reports one piece. */

@@ -1,0 +1,79 @@
+# Platform Admin reports
+
+- Code: `apps/api/src/controllers/operationalReportController.js`,
+  `apps/api/src/services/operationalReports.js`, `apps/web/src/pages/admin/reports-page.tsx`.
+
+The Platform Admin handles reports about the app. They are the general reports of
+[content-reports.md](content-reports.md) (`POST /api/v1/reports`, the `ContentReport` collection), of
+the types `technical` and `other`. A report linked to content, and a general one of the type
+`content`, belongs to the Review Admin. Those are not listed, counted or found by id here (404).
+
+## Status
+
+| Here          | Stored                                |
+| ------------- | ------------------------------------- |
+| `new`         | `status: "open"` with no `assignedTo` |
+| `in_progress` | `status: "open"` with `assignedTo`    |
+| `resolved`    | `status: "fixed"`                     |
+| `dismissed`   | `status: "dismissed"`                 |
+
+The stored values did not change, so the review team's routes keep working. A closed report cannot be
+opened again.
+
+## Routes
+
+All under `/api/v1/admin/reports`. Platform Admin only, `Cache-Control: no-store`.
+
+| Route               | Body               | Answer                                                    |
+| ------------------- | ------------------ | --------------------------------------------------------- |
+| `GET /`             |                    | `metrics`, `items`, `total`, `page`, `pages`              |
+| `GET /:id`          |                    | `report` with its `activity`, and `owners` to choose from |
+| `POST /:id/assign`  | `version`, `owner` | `report`. An active, verified Platform Admin, else 409    |
+| `POST /:id/resolve` | `version`, `note`  | `report`, `notified`. The note is 1 to 500 characters     |
+| `POST /:id/dismiss` | `version`          | `report`, `notified`                                      |
+
+`GET /` takes `days` (7, 30 or 90, default 30), `search` (subject, the reporter's own name for the
+problem, type or reference), `role` (`parent` or `teacher`), `status` (one of the four; without it new
+and in progress), `page` and `limit`. Newest first, then by id.
+
+Each change needs the `version` that was read. An old one, or a closed report, gets 409 `stale`. The
+change, its audit event and the notice are one transaction.
+
+## The numbers
+
+- **New** and **In progress**: all such reports now. The period does not hide an old open report.
+- **Resolved**: resolved in the last `days` days, by the time of the decision. Dismissed ones are
+  never in it.
+- **Median time to resolve**: from submission to decision, for exactly those. `null` without any.
+- **This week**: `before` holds the same four numbers as they were 7 days ago, worked out from the
+  saved dates. Resolved and the median then look back `days` days from that moment. `before` is `null`
+  when no report was 7 days old yet, and the page then says there is nothing to compare.
+- The search and filters change the list only.
+
+`GET /admin/shell` adds `newReports` for the sidebar badge. `openReports` and the dashboard's
+"Pending reports" still mean every report without a decision, so new plus in progress. All of them now
+use the same scope, which **leaves out general reports of the type `content`**: those go to the Review
+Admin, and were counted on the dashboard before.
+
+## Privacy
+
+- The list says the reporter's role only. The details add their **name**, as in the design, so that
+  the administrator can help them. No email, id or family. The review team's routes still give
+  no name.
+- The note and the text stay in the report. Audit events (`report.assigned`, `report.decided` with
+  `fixed` or `dismissed`) hold neither.
+- The parent gets the existing `report_resolved` notice, for a dismissal too, as the reports contract
+  already says. It has the reference and outcome and never the note. `notified` is `true` only when
+  the notice was saved, and `false` when the family is gone.
+
+## Not here
+
+1. **Reports from teachers.** The page can show and filter them, but `POST /reports` accepts parents
+   only and the teacher's app has no form.
+2. **"Session problem", "Payment" and "Account access" as types.** Reporters choose technical, content
+   or other. For "other" the page shows their own words.
+3. **A link to the session.** A report does not save which session it is about, so no related
+   resource is shown.
+4. **One way to close a report.** `PATCH /api/v1/content/reports/:id` can still close these reports,
+   without a required note. On this branch the whole review team can. On `main` (#218) only a Platform
+   Admin can. Closing it there too should be agreed with the Review Admin's owners.

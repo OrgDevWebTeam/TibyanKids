@@ -16,7 +16,7 @@ import { areaRedirect } from "@/lib/session/area-access";
 import { getSession, useSession } from "@/lib/session/session-store";
 import { useTheme } from "@/lib/theme";
 
-type Counts = { unread: number; openFlags: number; openReports: number };
+type Counts = { unread: number; openFlags: number; newReports: number };
 function useCounts(token: string, path: string) {
   const [state, setState] = useState<{ token: string; counts: Counts | null }>();
   useEffect(() => {
@@ -133,17 +133,13 @@ export function Component() {
         theme={theme}
         onThemeChange={changeTheme}
       >
-        <AdminSidebar openFlags={counts?.openFlags} openReports={counts?.openReports} />
+        <AdminSidebar openFlags={counts?.openFlags} newReports={counts?.newReports} />
       </SidebarDrawer>
       <div className="flex flex-1">
         {/* Sidebar: 264px, full height, border/subtle at its end. */}
         <aside className="hidden w-16 shrink-0 border-e border-line bg-surface px-2 py-4 md:block lg:w-66 lg:px-4 lg:py-6">
           <div className="sticky top-20 max-h-[calc(100dvh-6rem)] overflow-y-auto">
-            <AdminSidebar
-              collapsed
-              openFlags={counts?.openFlags}
-              openReports={counts?.openReports}
-            />
+            <AdminSidebar collapsed openFlags={counts?.openFlags} newReports={counts?.newReports} />
           </div>
         </aside>
         {/* Main: 32px around, 24px between blocks. */}

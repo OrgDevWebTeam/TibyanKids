@@ -39,7 +39,7 @@ const shortcuts = [
   ["staff", ShieldCheckIcon, "users/staff"],
   ["supportFlags", CircleHelpIcon, "support-flags"],
   ["audit", ListChecksIcon, "audit"],
-  ["reported", TriangleAlertIcon, null],
+  ["reported", TriangleAlertIcon, "reports"],
   ["settings", SettingsIcon, null],
 ] as const;
 

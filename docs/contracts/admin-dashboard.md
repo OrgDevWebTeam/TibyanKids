@@ -7,9 +7,9 @@
 ### Platform navigation
 
 `GET /api/v1/admin/shell` requires a Platform Admin session. Returns only
-`{ status: "success", unread: number, openReports: number }` with caching disabled.
-Unread notifications belong to the caller. Open general parent reports exclude reports
-linked to specific content in Review Admin. `openFlags` counts open support flags only.
+`{ status: "success", unread, openReports, newReports, openFlags }` (numbers) with caching disabled.
+Unread notifications belong to the caller. `openReports` and `newReports` count reports about the app
+only, never about content ([admin-reports.md](admin-reports.md)). The sidebar shows `newReports`. `openFlags` counts open support flags only.
 
 ### Dashboard overview
 

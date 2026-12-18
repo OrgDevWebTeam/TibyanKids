@@ -3,21 +3,20 @@
 // actions, never a child.
 import config from "../config/env.js";
 import { openCount } from "../services/supportFlags.js";
+import { OPERATIONAL, REPORT_STATES, countReports } from "../services/operationalReports.js";
 import { AUDIT_ACTIONS } from "../utils/audit.js";
 import { attentionCounts } from "./adminUserController.js";
 import { z } from "zod";
 import AuditEvent from "../Models/AuditEvent.js";
 import Child from "../Models/Child.js";
-import ContentReport, { REPORT_TYPES } from "../Models/ContentReport.js";
+import ContentReport from "../Models/ContentReport.js";
 import Notification from "../Models/Notification.js";
 import User from "../Models/User.js";
 import { invalidInput } from "../middlewares/validate.js";
 
 const DAY_MS = 24 * 60 * 60 * 1000;
 const RECENT = 5;
-const GENERAL_REPORTS = { contentId: null, type: { $in: REPORT_TYPES } };
-const openGeneralReports = () =>
-  ContentReport.countDocuments({ ...GENERAL_REPORTS, status: "open" });
+const openGeneralReports = () => countReports({ status: "open" });
 
 // The roles in the order of the design's chart. Children are counted apart: they have no account.
 const ACCOUNT_ROLES = ["parent", "teacher", "content_admin", "reviewer", "platform_admin"];
@@ -140,12 +139,15 @@ async function recentAudit(now) {
 
 // Navigation never needs audit entries, notification payloads or reporter identities.
 export async function getShellCounts(req, res) {
-  const [openFlags, unread, openReports] = await Promise.all([
+  const [openFlags, unread, openReports, newReports] = await Promise.all([
     openCount(),
     Notification.countUnread(req.user._id),
     openGeneralReports(),
+    countReports(REPORT_STATES.new),
   ]);
-  res.set("Cache-Control", "no-store").json({ status: "success", unread, openReports, openFlags });
+  res
+    .set("Cache-Control", "no-store")
+    .json({ status: "success", unread, openReports, newReports, openFlags });
 }
 
 /** GET /admin/dashboard?days=7 */
@@ -162,7 +164,7 @@ export async function getDashboard(req, res) {
       overview ? recentAudit(now) : peopleByRole(new Date(now.getTime() - period)),
       attentionCounts(),
       overview ? openGeneralReports() : ContentReport.countDocuments({ status: "open" }),
-      newAndBefore(ContentReport, overview ? GENERAL_REPORTS : {}, now, period),
+      newAndBefore(ContentReport, overview ? OPERATIONAL : {}, now, period),
       newAndBefore(AuditEvent, { action: { $in: HIGH_RISK } }, now, DAY_MS),
       recentHighRisk(overview, now),
       overview ? openCount() : null,

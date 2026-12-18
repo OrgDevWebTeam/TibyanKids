@@ -96,6 +96,8 @@ function safeEvent(row) {
     const code = meta.reason.split(";")[0];
     if (EXPORT_REASONS.includes(code)) safe.reason = code;
   }
+  if (event.action === "report.decided" && ["fixed", "dismissed"].includes(meta?.reason))
+    safe.reason = meta.reason;
   if (["name", "meeting", "recording"].includes(meta?.field)) safe.field = meta.field;
   if (
     typeof meta?.requestId === "string" &&

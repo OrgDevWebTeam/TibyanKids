@@ -80,7 +80,7 @@ test("platform shell shows scoped counters and collapses the navigation on table
 }) => {
   await mockAudit(page, () => list(2));
   await page.route("**/api/v1/admin/shell", (route) =>
-    route.fulfill({ json: { status: "success", unread: 7, openReports: 3 } }),
+    route.fulfill({ json: { status: "success", unread: 7, openReports: 5, newReports: 3 } }),
   );
   await signInAsAdmin(page);
   const nav = page.locator("aside nav:visible");
@@ -96,7 +96,7 @@ test("platform shell shows scoped counters and collapses the navigation on table
     "Settings",
   ]);
   await expect(nav.locator("a[aria-current=page]")).toHaveText("Audit Log");
-  await expect(nav.getByRole("button", { name: /Reports/ })).toContainText("3");
+  await expect(nav.getByRole("link", { name: /Reports/ })).toContainText("3");
   await expect(nav.getByRole("link", { name: "Support Flags", exact: true })).toHaveAttribute(
     "href",
     "/en/admin/support-flags",

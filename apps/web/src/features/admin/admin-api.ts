@@ -63,6 +63,7 @@ export const AUDIT_ACTIONS = [
   "content.report_decided",
   "report.submitted",
   "report.decided",
+  "report.assigned",
   "child.login_created",
   "child.signed_in",
   "child.signed_out",

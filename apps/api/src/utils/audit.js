@@ -30,6 +30,7 @@ export const AUDIT_ACTIONS = Object.freeze([
   "content.report_decided",
   "report.submitted",
   "report.decided",
+  "report.assigned",
   "child.data_accessed",
   "child.pin_locked",
   // The child's own login by QR. The child has no account: its events carry the parent's id and the

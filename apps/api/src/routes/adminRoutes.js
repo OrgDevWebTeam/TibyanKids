@@ -48,6 +48,8 @@ import * as flags from "../controllers/supportFlagController.js";
 import * as flagInput from "../validations/supportFlagValidation.js";
 import * as recovery from "../controllers/recoveryController.js";
 import * as recoveryInput from "../validations/recoveryValidation.js";
+import * as reports from "../controllers/operationalReportController.js";
+import * as reportInput from "../validations/operationalReportValidation.js";
 const router = Router();
 router.use(apiLimiter);
 
@@ -93,6 +95,29 @@ router.post(
   validate(recoveryInput.confirmRecovery),
   confirmPassword,
   recovery.confirmRecovery,
+);
+
+// Reports about the app. The ones about content are under /content/reports.
+router.use("/reports", (_req, res, next) => {
+  res.set("Cache-Control", "no-store");
+  next();
+});
+router.get("/reports", reports.listOperationalReports);
+router.get("/reports/:id", reports.operationalReport);
+router.post(
+  "/reports/:id/assign",
+  validate(reportInput.assignReport),
+  reports.assignOperationalReport,
+);
+router.post(
+  "/reports/:id/resolve",
+  validate(reportInput.resolveReport),
+  reports.closeOperationalReport("fixed"),
+);
+router.post(
+  "/reports/:id/dismiss",
+  validate(reportInput.dismissReport),
+  reports.closeOperationalReport("dismissed"),
 );
 
 router.get("/sessions", listSessions);
