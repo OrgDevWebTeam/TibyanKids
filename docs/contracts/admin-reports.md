@@ -74,5 +74,5 @@ Admin, and were counted on the dashboard before.
 3. **A link to the session.** A report does not save which session it is about, so no related
    resource is shown.
 4. **One way to close a report.** `PATCH /api/v1/content/reports/:id` can still close these reports,
-   without a required note. On this branch the whole review team can. On `main` (#218) only a Platform
-   Admin can. Closing it there too should be agreed with the Review Admin's owners.
+   now only with a note (400 `note_required`), also to dismiss one. On this page a dismissal needs no
+   note.

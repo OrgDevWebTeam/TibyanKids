@@ -190,8 +190,35 @@ describe("content reports (SEC-013)", () => {
     assert.ok(!JSON.stringify(notices).includes(issue.description));
     assert.deepEqual(await inbox(other), []);
     const next = (await submit(issue, owner)).json.report;
-    assert.equal((await decide(next.id, { status: "dismissed" })).status, 200);
+    assert.equal((await decide(next.id, { status: "dismissed", note: "Not a fault" })).status, 200);
     assert.match((await inbox(owner))[0].title.en, /dismissed/);
+  });
+
+  it("does not close a report about the app without a note", async () => {
+    const owner = await registerParent();
+    for (const type of ["technical", "other"]) {
+      const body = type === "other" ? { ...issue, type, problem: "Payment" } : issue;
+      const { id } = (await submit(body, owner)).json.report;
+      for (const status of ["fixed", "dismissed"])
+        for (const note of [undefined, "", "   "]) {
+          const refused = await decide(id, { status, note });
+          assert.deepEqual([refused.status, refused.json.error], [400, "note_required"]);
+        }
+      assert.equal((await ContentReport.findById(id)).status, "open");
+      assert.equal((await inbox(owner)).length, 0);
+      assert.equal(await AuditEvent.countDocuments({ action: "report.decided", targetId: id }), 0);
+      assert.equal((await decide(id, { status: "fixed", note: "Restarted" })).status, 200);
+      // Closed already, whatever is missing
+      assert.equal((await decide(id, { status: "fixed" })).status, 409);
+      await Notification.deleteMany({ userId: owner.userId });
+    }
+  });
+
+  it("still closes reports about content without a note", async () => {
+    const linked = (await report(await makeContent(), { reason: "incorrect" })).json.report;
+    const general = (await submit({ ...issue, type: "content" })).json.report;
+    assert.equal((await decide(linked.id, { status: "fixed" })).status, 200);
+    assert.equal((await decide(general.id, { status: "dismissed" })).status, 200);
   });
 
   it("a parent and a teacher report content, and the team sees what is wrong, not who", async () => {
@@ -323,7 +350,7 @@ describe("content reports (SEC-013)", () => {
     const anonymous = await ContentReport.findById(general.id).select("+familyId").lean();
     for (const key of ["familyId", "problem", "description", "subject"])
       assert.equal(anonymous[key], undefined);
-    assert.equal((await decide(general.id, { status: "fixed" })).status, 200);
+    assert.equal((await decide(general.id, { status: "fixed", note: "Restarted" })).status, 200);
     assert.equal(await Notification.countDocuments({ userId: leaving.userId }), 0);
   });
 });

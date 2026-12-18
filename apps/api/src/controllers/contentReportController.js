@@ -8,6 +8,7 @@ import Family from "../Models/Family.js";
 import Notification from "../Models/Notification.js";
 import ContentReport from "../Models/ContentReport.js";
 import { tellAuthor } from "../content/contentNotices.js";
+import { OPERATIONAL } from "../services/operationalReports.js";
 import AppError from "../utils/AppError.js";
 import { recordAudit } from "../utils/audit.js";
 import { inTransaction } from "../utils/inTransaction.js";
@@ -200,6 +201,10 @@ export async function decideReport(req, res) {
   if (!mongoose.isValidObjectId(reportId)) throw new AppError(404, "Report not found");
   const id = { $eq: String(reportId) };
   const { status, note } = req.body;
+  // A report about the app is the Platform Admin's, whose Reports page asks for a note. This route
+  // cannot be a way around it. What a report is about never changes, so it can be read first.
+  if (!note && (await ContentReport.exists({ ...OPERATIONAL, _id: id, status: "open" })))
+    throw new AppError(400, "Add a resolution note", "note_required");
 
   const report = await inTransaction(async (session) => {
     const decided = await ContentReport.findOneAndUpdate(
