@@ -119,7 +119,7 @@ export async function saveSettings(req, res) {
         events.push({ setting: key, auditId: event._id });
       }
       const next = await PlatformSettings.findOneAndUpdate(
-        { _id: SETTINGS_ID, version },
+        { _id: SETTINGS_ID, version: { $eq: Number(version) } },
         { $set: { values, version: version + 1 } },
         { upsert: version === 0, returnDocument: "after", session },
       ).lean();

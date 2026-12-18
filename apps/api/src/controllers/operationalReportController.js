@@ -135,11 +135,11 @@ export async function operationalReport(req, res) {
 
 /** Changes an open report that nobody changed since the administrator opened it. */
 async function change(req, update, session) {
-  const { version } = req.body;
-  const filter = { ...OPERATIONAL, _id: reportId(req) };
+  const version = Number(req.body.version);
+  const filter = { ...OPERATIONAL, _id: { $eq: reportId(req) } };
   const report = await ContentReport.findOneAndUpdate(
     // Reports from before this page have no version
-    { ...filter, status: "open", version: version || { $in: [0, null] } },
+    { ...filter, status: "open", version: version ? { $eq: version } : { $in: [0, null] } },
     { ...update, $inc: { version: 1 } },
     { returnDocument: "after", runValidators: true, session },
   ).select("+familyId");

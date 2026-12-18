@@ -147,9 +147,13 @@ function caseId(req) {
   return String(req.params.id);
 }
 
+const casesOf = (userId) => ({ userId: { $eq: String(userId) } });
 const pausedCase = (userId) =>
-  RecoveryCase.findOne({ userId, pausedUntil: { $gt: new Date() } }).select("pausedUntil");
-const latestCase = (userId) => RecoveryCase.findOne({ userId }).sort({ createdAt: -1, _id: -1 });
+  RecoveryCase.findOne({ ...casesOf(userId), pausedUntil: { $gt: new Date() } }).select(
+    "pausedUntil",
+  );
+const latestCase = (userId) =>
+  RecoveryCase.findOne(casesOf(userId)).sort({ createdAt: -1, _id: -1 });
 
 /** GET /admin/recovery?userId= : whether recovery can start, and the latest case. */
 export async function recoveryStatus(req, res) {
@@ -183,13 +187,15 @@ export async function openRecovery(req, res) {
   let made;
   try {
     made = await asActiveAdmin(req, async (session) => {
-      const user = await User.findOne({ ...eligible, _id: userId }).session(session);
+      const user = await User.findOne({ ...eligible, _id: { $eq: String(userId) } }).session(
+        session,
+      );
       if (!user) throw refuse("not_eligible", "This account cannot be recovered here");
       if (flagId) {
         const flag = await SupportFlag.exists({
-          _id: flagId,
+          _id: { $eq: String(flagId) },
           targetType: "User",
-          targetId: userId,
+          targetId: { $eq: String(userId) },
           status: { $ne: "resolved" },
         }).session(session);
         if (!flag) throw refuse("flag_unavailable", "This flag is not open for the account");

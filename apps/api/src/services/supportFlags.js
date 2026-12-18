@@ -14,7 +14,7 @@ export const openCount = () => SupportFlag.countDocuments({ status: "open" });
 export async function checkOwner(owner, session) {
   if (!owner) return;
   const valid = await User.updateOne(
-    { ...eligible, _id: owner },
+    { ...eligible, _id: { $eq: String(owner) } },
     { $set: { updatedAt: new Date() } },
     { session },
   );

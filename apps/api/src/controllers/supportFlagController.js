@@ -144,20 +144,29 @@ export async function applyFlagChange(req, id, action, { version, ...input }, se
     actor = req.user._id;
   const update = { $inc: { version: 1 } };
   if (action === "noted") {
-    update.$push = { notes: { author: actor, text: input.text, at } };
+    update.$push = { notes: { author: actor, text: String(input.text), at } };
   } else {
     if (action === "updated") {
       if (input.status && flag.status !== "open")
         throw new AppError(409, "Flag already in progress");
-      if (input.owner !== undefined) await checkOwner(input.owner, session);
-      update.$set = input;
+      const { owner, priority, status } = input;
+      if (owner !== undefined) await checkOwner(owner, session);
+      update.$set = {
+        ...(owner === undefined ? {} : { owner: owner && String(owner) }),
+        ...(priority ? { priority: String(priority) } : {}),
+        ...(status ? { status: "in_progress" } : {}),
+      };
     } else {
-      update.$set = { status: "resolved", resolution: { by: actor, at, ...input } };
+      const { outcome, note } = input;
+      update.$set = {
+        status: "resolved",
+        resolution: { by: actor, at, outcome: String(outcome), note: String(note) },
+      };
     }
     update.$push = { history: snapshot(actor, { ...flag, ...update.$set }, at) };
   }
   const result = await SupportFlag.findOneAndUpdate(
-    { _id: id, version, status: { $ne: "resolved" } },
+    { _id: { $eq: String(id) }, version: { $eq: Number(version) }, status: { $ne: "resolved" } },
     update,
     { session, runValidators: true, returnDocument: "after" },
   ).select("version status");

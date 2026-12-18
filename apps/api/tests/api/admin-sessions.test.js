@@ -167,7 +167,8 @@ it("audits historical links separately, checks both authorizations and never sub
   const detail = (await read("/" + done.id)).json;
   assert.equal(detail.session.recordingAvailable, true);
   assert.equal((await read("?state=completed")).json.items[0].recordingAvailable, true);
-  assert.ok(!JSON.stringify(detail).includes(recording));
+  // Nothing of the recording's address, not even its site
+  assert.doesNotMatch(JSON.stringify(detail), /playback/);
   assert.equal((await history(done.id)).json.url, done.meetingUrl);
   assert.equal((await history(done.id, "recording")).json.url, recording);
   const logs = await AuditEvent.find({
