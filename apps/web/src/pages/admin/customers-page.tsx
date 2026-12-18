@@ -597,7 +597,7 @@ function Customers({ token, self, staff }: { staff: boolean; token: string; self
                   aria-label={audit.previous}
                   onClick={() => update({ page: page - 1 })}
                 >
-                  <ChevronBackIcon className="size-4 rtl:rotate-180" />
+                  <ChevronBackIcon className="size-4" />
                 </button>
                 {pageList(page, data.pages).map((p, i) =>
                   p === "gap" ? (
@@ -619,7 +619,7 @@ function Customers({ token, self, staff }: { staff: boolean; token: string; self
                   aria-label={audit.next}
                   onClick={() => update({ page: page + 1 })}
                 >
-                  <ChevronForwardIcon className="size-4 rtl:rotate-180" />
+                  <ChevronForwardIcon className="size-4" />
                 </button>
               </nav>
             )}

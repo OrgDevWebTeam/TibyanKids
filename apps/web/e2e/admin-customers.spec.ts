@@ -286,3 +286,34 @@ test("Staff uses exact roles, keeps owner grants unavailable and blocks assigned
   await expect(main.getByRole("table", { name: "الأدوار والصلاحيات" })).toBeVisible();
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
 });
+
+for (const path of ["users/customers", "sessions", "support-flags"])
+  test("the paging arrows of " + path + " follow the reading direction", async ({ page }) => {
+    const paged = { total: 60, pages: 8, page: 1, items: [] };
+    await page.route(list, (r) => r.fulfill({ json: { ...data, ...paged } }));
+    await page.route("**/api/v1/admin/sessions?**", (r) =>
+      r.fulfill({ json: { ...paged, filtered: 60, timeZone: "UTC" } }),
+    );
+    await page.route("**/api/v1/admin/support-flags?**", (r) =>
+      r.fulfill({
+        json: { ...paged, owners: [], counts: { all: 60, open: 60, in_progress: 0, resolved: 0 } },
+      }),
+    );
+    for (const [locale, mirrored] of [
+      ["en", false],
+      ["ar", true],
+    ] as const) {
+      await page.goto("/" + locale + "/admin/" + path);
+      const pages = page.locator("main nav").filter({ has: page.locator("[aria-current=page]") });
+      const arrows = pages.last().locator("button svg");
+      await expect(arrows).toHaveCount(2);
+      for (const arrow of await arrows.all()) {
+        // scale and rotate are the two ways these icons could turn
+        const turn = await arrow.evaluate((icon) => {
+          const { scale, rotate } = getComputedStyle(icon);
+          return { mirrored: scale.startsWith("-1"), rotated: rotate !== "none" };
+        });
+        expect(turn).toEqual({ mirrored, rotated: false });
+      }
+    }
+  });

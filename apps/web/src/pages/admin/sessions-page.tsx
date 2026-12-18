@@ -438,7 +438,7 @@ function Sessions({ token }: { token: string }) {
                 aria-label={audit.previous}
                 onClick={() => apply({ ...filters, page: page - 1 })}
               >
-                <ChevronBackIcon className="size-4 rtl:rotate-180" />
+                <ChevronBackIcon className="size-4" />
               </button>
               {pageList(page, data.pages).map((p, i) =>
                 p === "gap" ? (
@@ -460,7 +460,7 @@ function Sessions({ token }: { token: string }) {
                 aria-label={audit.next}
                 onClick={() => apply({ ...filters, page: page + 1 })}
               >
-                <ChevronForwardIcon className="size-4 rtl:rotate-180" />
+                <ChevronForwardIcon className="size-4" />
               </button>
             </nav>
           )}

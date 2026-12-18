@@ -330,7 +330,7 @@ function Flags({ token, self }: { token: string; self: string }) {
                           void navigate(pathname, { state: { flagId: row.id } });
                         }}
                       >
-                        <ChevronForwardIcon className="size-4 rtl:rotate-180" />
+                        <ChevronForwardIcon className="size-4" />
                       </button>
                     </td>
                   </tr>
@@ -349,7 +349,7 @@ function Flags({ token, self }: { token: string; self: string }) {
                 aria-label={audit.previous}
                 onClick={() => update({ page: page - 1 })}
               >
-                <ChevronBackIcon className="size-4 rtl:rotate-180" />
+                <ChevronBackIcon className="size-4" />
               </button>
               {pageList(page, data.pages).map((p, i) =>
                 p === "gap" ? (
@@ -371,7 +371,7 @@ function Flags({ token, self }: { token: string; self: string }) {
                 aria-label={audit.next}
                 onClick={() => update({ page: page + 1 })}
               >
-                <ChevronForwardIcon className="size-4 rtl:rotate-180" />
+                <ChevronForwardIcon className="size-4" />
               </button>
             </nav>
           )}
