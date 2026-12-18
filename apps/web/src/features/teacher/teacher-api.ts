@@ -587,6 +587,15 @@ export async function repeatedErrorCodes(
     : result;
 }
 
+/** Says why this teacher opens the child's progress. The reason is sent in the body only. */
+export function openStudentProgress(token: string, childId: string, reason: string) {
+  return apiRequest<unknown>(`${BASE}/children/${encodeURIComponent(childId)}/access`, {
+    method: "POST",
+    token,
+    body: { reason },
+  });
+}
+
 /** What deciding a note came to. */
 export type DecideResult = "sent" | "already-closed" | "failed";
 
@@ -711,6 +720,8 @@ export type MyStudent = TeacherChild & {
   } | null;
   /** How many messages this teacher wrote to the parent ("Session notes · 2 from you"). */
   messagesSent: number;
+  /** The platform asks why before it shows this child's progress, which is empty until then. */
+  reasonRequired?: boolean;
 };
 
 type ApiStudent = ApiChild & Partial<Omit<MyStudent, keyof TeacherChild>>;
@@ -722,6 +733,7 @@ export function toStudent(child: ApiStudent): MyStudent {
     quranLevel: child.quranLevel ?? null,
     arabicLevel: child.arabicLevel ?? null,
     current: child.current ?? null,
+    ...(child.reasonRequired ? { reasonRequired: true } : {}),
     lastReview: child.lastReview
       ? { decision: child.lastReview.decision, reviewedAt: child.lastReview.reviewedAt }
       : null,

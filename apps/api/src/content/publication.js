@@ -1,9 +1,9 @@
 import Competency from "../Models/Competency.js";
 import { contentProblems } from "./contentProblems.js";
 import { startOfDay } from "../summaries/days.js";
-import config from "../config/env.js";
+import { settings } from "../config/platformSettings.js";
 import { levelName } from "./contentLevels.js";
-export const zone = config.familyTimeZone;
+
 export function matchesMapping(c, item) {
   return (
     c.active &&
@@ -36,6 +36,6 @@ export function publicationBlock(item, map, now = new Date()) {
   )
     return "mapping";
   if (!item.publishDate) return "unscheduled";
-  if (startOfDay(item.publishDate, zone) > now) return "future";
+  if (startOfDay(item.publishDate, settings.timeZone) > now) return "future";
   return null;
 }

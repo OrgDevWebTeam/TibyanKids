@@ -1,7 +1,7 @@
 // What a teacher is told in their inbox (FE-08, design "9 · Notifications"): a new weekly lesson, a
 // recitation to review, and a session tomorrow. The notice 15 minutes before a lesson is in
 // lessonReminders.js, and a parent's message in messageController.js.
-import config from "../config/env.js";
+import { settings } from "../config/platformSettings.js";
 import Booking from "../Models/Booking.js";
 import ConsentRecord from "../Models/ConsentRecord.js";
 import GroupEnrollment from "../Models/GroupEnrollment.js";
@@ -189,7 +189,7 @@ async function groupsTomorrow(now) {
     .lean();
   const zones = new Map(hours.map(({ teacherId, timeZone }) => [String(teacherId), timeZone]));
   return sessions.flatMap((session) => {
-    const timeZone = zones.get(String(session.teacherId)) ?? config.familyTimeZone;
+    const timeZone = zones.get(String(session.teacherId)) ?? settings.timeZone;
     const { startsAt } = sessionWindow(session, now);
     if (!isTomorrow(startsAt, timeZone, now)) return [];
     return {

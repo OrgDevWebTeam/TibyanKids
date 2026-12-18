@@ -1,7 +1,7 @@
 // The numbers on the platform admin's first page (Ola's design, "Platform admin", section 2).
 // Counts only, computed on request. The one list names the staff behind the latest high-risk
 // actions, never a child.
-import config from "../config/env.js";
+import { settings } from "../config/platformSettings.js";
 import { openCount } from "../services/supportFlags.js";
 import { OPERATIONAL, REPORT_STATES, countReports } from "../services/operationalReports.js";
 import { AUDIT_ACTIONS } from "../utils/audit.js";
@@ -30,6 +30,7 @@ const HIGH_RISK = [
   "user.reactivated",
   "audit.exported",
   "recovery.completed",
+  "settings.updated",
 ];
 
 // The page's "Period"
@@ -180,7 +181,7 @@ export async function getDashboard(req, res) {
     ...(overview
       ? {
           asOf: now,
-          timeZone: config.familyTimeZone,
+          timeZone: settings.timeZone,
           recentAudit: rows,
           activeUsers: null,
           supportFlags,

@@ -1,7 +1,7 @@
 // Gives a child their rewards (FR-GAM-001). The rewards are found by looking at what the child has
 // really finished, as saved in the database, and never at what a request says. So a missed reward is
 // found again the next time, and what was done before this feature counts too.
-import config from "../config/env.js";
+import { settings } from "../config/platformSettings.js";
 import FaithAttempt from "../Models/FaithAttempt.js";
 import ArabicAttempt from "../Models/ArabicAttempt.js";
 import Assessment from "../Models/Assessment.js";
@@ -26,7 +26,7 @@ import {
 // After an activity only the last minutes are read. GET /rewards reads everything.
 const JUST_NOW_MS = 10 * 60 * 1000;
 
-const familyDay = (instant) => dayOf(instant, config.familyTimeZone);
+const familyDay = (instant) => dayOf(instant, settings.timeZone);
 
 /** The first task finished on each family day, as one task_done fact a day. */
 function tasksDone(instants) {
@@ -42,7 +42,7 @@ function tasksDone(instants) {
 async function finishedSince(childId, since) {
   const after = { $gte: since };
   const dayOfField = (field) => ({
-    $dateToString: { date: field, format: "%Y-%m-%d", timezone: config.familyTimeZone },
+    $dateToString: { date: field, format: "%Y-%m-%d", timezone: settings.timeZone },
   });
 
   const [

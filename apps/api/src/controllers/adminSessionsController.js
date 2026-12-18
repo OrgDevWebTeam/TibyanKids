@@ -1,5 +1,5 @@
 import { z } from "zod";
-import config from "../config/env.js";
+import { settings } from "../config/platformSettings.js";
 import Booking from "../Models/Booking.js";
 import GroupSession from "../Models/GroupSession.js";
 import GroupEnrollment from "../Models/GroupEnrollment.js";
@@ -208,7 +208,7 @@ export async function listSessions(req, res) {
   const items = await present(matches.slice((page - 1) * limit, page * limit), req);
   res.set("Cache-Control", "no-store").json({
     status: "success",
-    timeZone: config.familyTimeZone,
+    timeZone: settings.timeZone,
     total,
     filtered,
     page,
@@ -268,7 +268,7 @@ export async function sessionDetails(req, res) {
   }
   res.set("Cache-Control", "no-store").json({
     status: "success",
-    timeZone: config.familyTimeZone,
+    timeZone: settings.timeZone,
     session,
     activity: activity.sort((a, b) => b.at - a.at),
   });

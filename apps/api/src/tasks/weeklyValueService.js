@@ -1,13 +1,13 @@
 import WeeklyValue from "../Models/WeeklyValue.js";
 import TaskAssignment from "../Models/TaskAssignment.js";
-import config from "../config/env.js";
+import { settings } from "../config/platformSettings.js";
 import { dayOf } from "../summaries/days.js";
 import { weekOf, weekRange } from "../summaries/weeks.js";
 
 export async function getWeeklyValue(child, week) {
   const now = new Date();
 
-  const period = weekOf(week ?? dayOf(now, config.familyTimeZone));
+  const period = weekOf(week ?? dayOf(now, settings.timeZone));
 
   const value = await WeeklyValue.findOne({
     week: period.from,

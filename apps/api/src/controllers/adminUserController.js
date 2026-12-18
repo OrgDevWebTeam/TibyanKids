@@ -2,6 +2,7 @@
 // an account for a teacher or a staff member, and change their role. Every change is written to the
 // audit log in the same transaction: no change without its audit event. An account is never deleted
 // here, and no child is listed: a child has no account of their own.
+import { settings } from "../config/platformSettings.js";
 import { summaries, flagSubjects } from "../services/supportFlags.js";
 import { randomBytes } from "node:crypto";
 import bcrypt from "bcrypt";
@@ -343,7 +344,16 @@ export async function createUser(req, res) {
   try {
     user = await asActiveAdmin(req, async (session) => {
       const [made] = await User.create(
-        [{ name, email: String(email), role, passwordHash, invitedAt: new Date() }],
+        [
+          {
+            name,
+            email: String(email),
+            role,
+            passwordHash,
+            invitedAt: new Date(),
+            preferences: { locale: settings.defaultLanguage },
+          },
+        ],
         { session },
       );
       await recordAudit({

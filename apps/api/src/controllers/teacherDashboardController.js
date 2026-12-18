@@ -7,7 +7,7 @@ import GroupSession from "../Models/GroupSession.js";
 import TeacherAssignment from "../Models/TeacherAssignment.js";
 import TeacherAvailability from "../Models/TeacherAvailability.js";
 import TeacherNote from "../Models/TeacherNote.js";
-import config from "../config/env.js";
+import { settings } from "../config/platformSettings.js";
 import { reachableChildren, teacherView } from "../teaching/assignedChild.js";
 import { addDays, dayOf, startOfDay } from "../summaries/days.js";
 import { weekdayOf } from "../planner/planDay.js";
@@ -81,7 +81,7 @@ function openMinutes(windows, bookings) {
 export async function getTeacherDashboard(req, res) {
   const teacherId = req.user._id;
   const now = new Date();
-  const timeZone = config.familyTimeZone;
+  const timeZone = settings.timeZone;
   const today = dayOf(now, timeZone);
   const lastDay = addDays(today, WEEK_DAYS - 1);
 

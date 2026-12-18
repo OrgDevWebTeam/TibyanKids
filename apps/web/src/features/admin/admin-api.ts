@@ -54,6 +54,7 @@ export const AUDIT_ACTIONS = [
   "recovery.stopped",
   "booking.cancelled",
   "audit.exported",
+  "settings.updated",
   "access.denied",
   "account.password_reset",
   "account.google_linked",
@@ -95,7 +96,12 @@ export type AuditEvent = {
   targetType?: string;
   targetId?: string;
   /** Short text only: fromRole, toRole, reason, requestId, field. */
-  meta?: Partial<Record<"fromRole" | "toRole" | "reason" | "requestId" | "field", string>>;
+  meta?: Partial<
+    Record<
+      "fromRole" | "toRole" | "reason" | "requestId" | "field" | "oldValue" | "newValue" | "method",
+      string
+    >
+  >;
   createdAt: string;
 };
 

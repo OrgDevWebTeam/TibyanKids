@@ -1,6 +1,16 @@
 import mongoose from "mongoose";
 
-export const ALLOWED_META_KEYS = ["fromRole", "toRole", "reason", "requestId", "field"];
+export const ALLOWED_META_KEYS = [
+  "fromRole",
+  "toRole",
+  "reason",
+  "requestId",
+  "field",
+  // A platform setting: its values before and after, and how the admin confirmed it
+  "oldValue",
+  "newValue",
+  "method",
+];
 
 const auditEventSchema = new mongoose.Schema(
   {

@@ -5,7 +5,7 @@ import Notification from "../Models/Notification.js";
 import AppError from "../utils/AppError.js";
 import { findMyChild } from "../utils/findMyChild.js";
 import { addDays, dayOf } from "../summaries/days.js";
-import config from "../config/env.js";
+import { settings } from "../config/platformSettings.js";
 import { invalidInput } from "../middlewares/validate.js";
 import { summaryRangeSchema } from "../validations/summaryValidation.js";
 
@@ -93,7 +93,7 @@ export async function listChildSummaries(req, res) {
   const query = summaryRangeSchema.safeParse(req.query);
   if (!query.success) return invalidInput(res, query.error.issues);
 
-  const today = dayOf(new Date(), config.familyTimeZone);
+  const today = dayOf(new Date(), settings.timeZone);
   const { from = addDays(today, -7), to = today } = query.data;
   if (from > to) throw new AppError(400, "from must not be after to");
   if (addDays(from, MAX_SUMMARY_DAYS) < to) {

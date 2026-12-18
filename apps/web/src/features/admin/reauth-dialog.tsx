@@ -46,6 +46,8 @@ type Props = {
   summary: ReactNode;
   risk: ReactNode;
   riskTitle?: string;
+  /** What to say when someone else changed the same thing first. */
+  conflict?: string;
   close: () => void;
   finish: (receipt: Receipt) => void;
   success: ReactNode;
@@ -59,6 +61,7 @@ export function ReauthDialog({
   summary,
   risk,
   riskTitle,
+  conflict,
   close,
   finish,
   success,
@@ -202,7 +205,7 @@ export function ReauthDialog({
             e.kind === "rate-limited"
               ? locked(e)
               : e.kind === "conflict"
-                ? c.conflict
+                ? (conflict ?? c.conflict)
                 : e.kind === "invalid"
                   ? c.invalid
                   : e.kind === "network" || !e.status || e.status >= 500

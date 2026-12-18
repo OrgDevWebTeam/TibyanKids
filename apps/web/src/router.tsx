@@ -2,7 +2,7 @@ import { redirect, replace, type RouteObject } from "react-router";
 import { AreaShell } from "@/components/area-shell";
 import { LocaleLayout } from "@/components/locale-layout";
 import { LOCALE_ROUTE_ID, loadLocale } from "@/i18n/locale-data";
-import { preferredLocale } from "@/i18n/preferred-locale";
+import { visitorLocale } from "@/i18n/visitor-locale";
 import { areaRedirect, type Area } from "@/lib/session/area-access";
 import { entryPage, isEntering } from "@/lib/session/entry";
 import { getSession } from "@/lib/session/session-store";
@@ -42,9 +42,9 @@ export const routes: RouteObject[] = [
       // leaf route to have a component.
       {
         index: true,
-        loader: () => {
+        loader: async () => {
           const page = entryPage();
-          return redirect(`/${preferredLocale()}${page ? `/${page}` : ""}`);
+          return redirect(`/${await visitorLocale()}${page ? `/${page}` : ""}`);
         },
         Component: LoadingPage,
       },
@@ -340,6 +340,7 @@ export const routes: RouteObject[] = [
                   },
                   { path: "sessions", lazy: () => import("@/pages/admin/sessions-page") },
                   { path: "reports", lazy: () => import("@/pages/admin/reports-page") },
+                  { path: "settings", lazy: () => import("@/pages/admin/settings-page") },
                   { path: "support-flags", lazy: () => import("@/pages/admin/support-flags-page") },
                   {
                     path: "reviews",

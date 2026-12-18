@@ -3,9 +3,9 @@ import { createHash, randomBytes } from "node:crypto";
 import User from "../Models/User.js";
 import { AdminConfirmation, AdminAttempts } from "../Models/AdminConfirmation.js";
 import { recordAudit } from "../utils/audit.js";
+import { settings } from "../config/platformSettings.js";
 const limit = 10,
-  windowMs = 15 * 60 * 1000,
-  lifetime = 5 * 60 * 1000;
+  windowMs = 15 * 60 * 1000;
 const hash = (value) => createHash("sha256").update(value).digest("hex");
 // Bind wire values before validation normalizes dates and defaults.
 function binding(req, path, values) {
@@ -40,7 +40,7 @@ export async function startConfirmation(req, res) {
   const { path, values } = req.body ?? {};
   if (
     typeof path !== "string" ||
-    !/^\/(users(\/[a-f\d]{24}\/(role|suspend|reactivate))?|audit-events\/export|recovery\/[a-f\d]{24}\/confirm)$/i.test(
+    !/^\/(users(\/[a-f\d]{24}\/(role|suspend|reactivate))?|audit-events\/export|recovery\/[a-f\d]{24}\/confirm|settings)$/i.test(
       path,
     ) ||
     !values ||
@@ -51,7 +51,7 @@ export async function startConfirmation(req, res) {
   )
     return res.status(400).json({ error: "invalid_confirmation" });
   const confirmationId = randomBytes(32).toString("hex");
-  const expiresAt = new Date(Date.now() + lifetime);
+  const expiresAt = new Date(Date.now() + settings.reauthMinutes * 60 * 1000);
   await AdminConfirmation.create({
     _id: hash(confirmationId),
     binding: binding(req, path, values),

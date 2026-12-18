@@ -1,4 +1,5 @@
 import config from "../config/env.js";
+import { settings } from "../config/platformSettings.js";
 import { addDays, dayOf, startOfDay } from "./days.js";
 
 export function weekOf(date, weekStartsOn = config.weekStartsOn) {
@@ -13,14 +14,14 @@ export function weekOf(date, weekStartsOn = config.weekStartsOn) {
   };
 }
 
-export function weekRange(from, timeZone = config.familyTimeZone) {
+export function weekRange(from, timeZone = settings.timeZone) {
   return {
     from: startOfDay(from, timeZone),
     to: startOfDay(addDays(from, 7), timeZone),
   };
 }
 
-export function previousWeek(now = new Date(), timeZone = config.familyTimeZone) {
+export function previousWeek(now = new Date(), timeZone = settings.timeZone) {
   const today = dayOf(now, timeZone);
   const current = weekOf(today);
 

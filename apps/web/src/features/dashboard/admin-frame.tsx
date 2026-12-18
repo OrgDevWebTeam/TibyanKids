@@ -36,6 +36,7 @@ const PAGE_PATHS: Partial<Record<PageKey, string>> = {
   sessions: "admin/sessions",
   audit: "admin/audit",
   reported: "admin/reports",
+  settings: "admin/settings",
 };
 
 const ROW = `relative flex min-h-14 w-full items-center gap-3 rounded-control px-3 py-2 text-start ${FOCUS_RING}`;
@@ -49,7 +50,10 @@ export function AdminSidebar({
   collapsed = false,
   newReports,
   openFlags,
+  denied = false,
 }: {
+  /** For staff of another role: only the page they are on, which says so, is a link. */
+  denied?: boolean;
   collapsed?: boolean;
   newReports?: number;
   openFlags?: number;
@@ -71,7 +75,7 @@ export function AdminSidebar({
       <nav aria-label={t.pagesLabel}>
         <ul className="flex flex-col gap-1">
           {PAGES.map(({ key, Icon }) => {
-            const path = PAGE_PATHS[key];
+            const path = denied && key !== "settings" ? undefined : PAGE_PATHS[key];
             const badge =
               key === "supportFlags" ? openFlags : key === "reported" ? newReports : undefined;
             return (

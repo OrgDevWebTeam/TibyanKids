@@ -3,6 +3,7 @@
 // the AI (POST /v1/arabic/word, POST /v1/arabic/sentence).
 import mongoose from "mongoose";
 import config from "../config/env.js";
+import { settings } from "../config/platformSettings.js";
 import AppError from "../utils/AppError.js";
 import ArabicAttempt from "../Models/ArabicAttempt.js";
 import ConsentRecord from "../Models/ConsentRecord.js";
@@ -314,8 +315,7 @@ function choicesFor(todayCodes) {
 }
 
 /** When today started for families (FAMILY_TIME_ZONE). */
-const todayStarts = () =>
-  startOfDay(dayOf(new Date(), config.familyTimeZone), config.familyTimeZone);
+const todayStarts = () => startOfDay(dayOf(new Date(), settings.timeZone), settings.timeZone);
 
 /** Today's letters: each with its recordings and its question among the day's letters. */
 async function lettersToday(child) {

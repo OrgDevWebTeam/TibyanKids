@@ -13,7 +13,7 @@ import { apiRequest } from "@/lib/api/client";
 import { BELL_LOOK, ParentTopBar, SidebarDrawer } from "@/features/dashboard/parent-frame";
 import { useI18n } from "@/i18n/locale-data";
 import { areaRedirect } from "@/lib/session/area-access";
-import { getSession, useSession } from "@/lib/session/session-store";
+import { getSession, useSession, type Session } from "@/lib/session/session-store";
 import { useTheme } from "@/lib/theme";
 
 type Counts = { unread: number; openFlags: number; newReports: number };
@@ -85,9 +85,21 @@ function AdminBell({ counts }: { counts: Counts | null | undefined }) {
   );
 }
 
-export function loader({ params }: LoaderFunctionArgs): Response | null {
-  const target = areaRedirect("admin", getSession());
-  return target ? redirect(`/${params.locale}/${target}`) : null;
+const STAFF = ["teacher", "content_admin", "reviewer", "analytics_support"];
+/** Staff of another role on the Settings page, which tells them who can change it. */
+function deniedRole(session: Session, pathname: string): string | undefined {
+  if (session.status !== "signed-in" || session.childLogin) return undefined;
+  if (!/^\/[^/]+\/admin\/settings\/?$/.test(pathname) || !areaRedirect("admin", session))
+    return undefined;
+  return session.account.roles.find((role) => STAFF.includes(role));
+}
+
+export function loader({ params, request }: LoaderFunctionArgs): Response | null {
+  const session = getSession();
+  const target = areaRedirect("admin", session);
+  return target && !deniedRole(session, new URL(request.url).pathname)
+    ? redirect(`/${params.locale}/${target}`)
+    : null;
 }
 
 export function Component() {
@@ -105,6 +117,8 @@ export function Component() {
     session.status === "signed-in" && !areaRedirect("admin", session) ? session.token : "",
     pathname,
   );
+  const other = deniedRole(session, pathname);
+  const denied = other !== undefined;
   // A new page closes the phone menu.
   useEffect(() => setMenuOpen(false), [pathname]);
 
@@ -122,7 +136,14 @@ export function Component() {
         menuId={menuId}
         homePath="admin"
         areaLabel={dict.admin.area}
-        roleLabel={dict.admin.role}
+        roleLabel={
+          other
+            ? dict.admin.settings.role.replace(
+                "{role}",
+                dict.admin.audit.roles[other as keyof typeof dict.admin.audit.roles],
+              )
+            : dict.admin.role
+        }
       />
       <SidebarDrawer
         id={menuId}
@@ -133,13 +154,22 @@ export function Component() {
         theme={theme}
         onThemeChange={changeTheme}
       >
-        <AdminSidebar openFlags={counts?.openFlags} newReports={counts?.newReports} />
+        <AdminSidebar
+          denied={denied}
+          openFlags={counts?.openFlags}
+          newReports={counts?.newReports}
+        />
       </SidebarDrawer>
       <div className="flex flex-1">
         {/* Sidebar: 264px, full height, border/subtle at its end. */}
         <aside className="hidden w-16 shrink-0 border-e border-line bg-surface px-2 py-4 md:block lg:w-66 lg:px-4 lg:py-6">
           <div className="sticky top-20 max-h-[calc(100dvh-6rem)] overflow-y-auto">
-            <AdminSidebar collapsed openFlags={counts?.openFlags} newReports={counts?.newReports} />
+            <AdminSidebar
+              collapsed
+              denied={denied}
+              openFlags={counts?.openFlags}
+              newReports={counts?.newReports}
+            />
           </div>
         </aside>
         {/* Main: 32px around, 24px between blocks. */}

@@ -74,5 +74,11 @@ Admin, and were counted on the dashboard before.
 3. **A link to the session.** A report does not save which session it is about, so no related
    resource is shown.
 4. **One way to close a report.** `PATCH /api/v1/content/reports/:id` can still close these reports,
-   now only with a note (400 `note_required`), also to dismiss one. On this page a dismissal needs no
-   note.
+   now only with a note (400 `note_required`).
+
+| Closing a report about the app         | Resolve     | Dismiss         |
+| -------------------------------------- | ----------- | --------------- |
+| Reports page, `/admin/reports/:id/...` | note needed | no note         |
+| Review route, `/content/reports/:id`   | note needed | **note needed** |
+
+Reports about content are closed on the review route, and their note stays optional.

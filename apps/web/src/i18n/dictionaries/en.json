@@ -2624,7 +2624,16 @@
       "back": "Back to my students",
       "detailsIntro": "Only what helps you teach {child}. Other children’s data and other subjects stay hidden.",
       "blockedTitle": "You can’t see this child’s learning data",
-      "blockedBody": "This child isn’t assigned to you, so their learning data stays hidden."
+      "blockedBody": "This child isn’t assigned to you, so their learning data stays hidden.",
+      "reason": {
+        "title": "Why are you opening this?",
+        "help": "The platform keeps your reason in the audit log with your name and the time. Don’t write the child’s name or other private details.",
+        "label": "Reason",
+        "cancel": "Cancel",
+        "open": "Open progress",
+        "failed": "Couldn’t open the progress. Try again.",
+        "needed": "Give a reason to see it"
+      }
     }
   },
   "consent": {
@@ -3455,7 +3464,8 @@
         "report.assigned": "Report assigned",
         "child.arabic_level_confirmed": "Arabic level confirmed",
         "quran_plan.saved": "Quran plan saved",
-        "quran_plan.cleared": "Quran plan cleared"
+        "quran_plan.cleared": "Quran plan cleared",
+        "settings.updated": "Platform setting changed"
       },
       "roles": {
         "parent": "Parent",
@@ -3471,7 +3481,8 @@
         "User": "User",
         "Content": "Content",
         "Booking": "Booking",
-        "Family": "Family"
+        "Family": "Family",
+        "PlatformSettings": "Platform settings"
       },
       "system": "System",
       "columns": {
@@ -3513,7 +3524,12 @@
         "readOnlyTag": "Read-only",
         "readOnly": "This record is read-only. It can't be edited or deleted.",
         "close": "Close",
-        "roleChange": "Role: {from} → {to}"
+        "roleChange": "Role: {from} → {to}",
+        "confirmed": "Confirmed with",
+        "methods": {
+          "password": "Password",
+          "none": "Not needed"
+        }
       },
       "exportDialog": {
         "title": "Export {count} events?",
@@ -3888,7 +3904,7 @@
       "locked": "Verification locked. Try again in",
       "seconds": "seconds",
       "expired": "Verification timed out",
-      "timeout": "The five-minute window has closed or this confirmation is no longer valid. Start again to continue.",
+      "timeout": "The time to confirm has passed or this confirmation is no longer valid. Start again to continue.",
       "restart": "Start again",
       "success": "Identity confirmed",
       "applied": "Change applied",
@@ -4224,6 +4240,168 @@
       "dismissedHelp": "It was removed from the list automatically.",
       "notified": "The reporter was notified in the app.",
       "notNotified": "The reporter wasn’t notified because their account is no longer available."
+    },
+    "settings": {
+      "subtitle": "Platform-wide settings · changes apply to every school and family",
+      "intro": "Settings marked High risk need you to confirm your identity before they’re saved. Every change is logged in the audit trail with who changed it, when, and the old and new values.",
+      "deniedTitle": "Only Platform Admins can change platform settings",
+      "deniedRole": "Your role is {role}. Ask a Platform Admin if a setting needs to change.",
+      "role": "Role: {role}",
+      "loadError": "Couldn’t load the settings.",
+      "sectionsTitle": "Sections",
+      "sections": {
+        "general": "General",
+        "safety": "Child safety and privacy",
+        "security": "Admin security"
+      },
+      "about": {
+        "general": "Time zone, support email and language",
+        "safety": "Protects children’s data across every school and family",
+        "security": "Sign-in rules for Content Admins, Review Admins and Platform Admins"
+      },
+      "labels": {
+        "timeZone": "Time zone",
+        "supportEmail": "Support email",
+        "defaultLanguage": "Default language",
+        "parentConsent": "Parent consent before a child starts",
+        "childDataReason": "Ask for a reason to open child data",
+        "auditRetentionDays": "Keep audit and activity records (days)",
+        "inactiveChildMonths": "Delete inactive child accounts after",
+        "adminTwoStep": "2-step verification for all admins",
+        "adminIdleMinutes": "Sign admins out after inactivity",
+        "reauthMinutes": "Re-authentication is valid for"
+      },
+      "help": {
+        "parentConsent": "A child can’t use Child World until a parent agrees.",
+        "childDataReason": "Staff must say why before they see a child’s progress report.",
+        "adminTwoStep": "Required at every sign-in."
+      },
+      "locked": "This is always on and can’t be changed.",
+      "unavailable": "The platform doesn’t support 2-step verification yet, so it isn’t in force.",
+      "notAvailable": "Unavailable",
+      "savedOnly": {
+        "supportEmail": "Saved only. No page or email shows a support contact yet.",
+        "auditRetentionDays": "Saved only. No records are deleted until the retention policy is approved.",
+        "inactiveChildMonths": "Saved only. No child account is deleted until the policy is approved."
+      },
+      "errors": {
+        "email": "Enter a full email address, like help@school.org",
+        "tooShort": "Keep records for at least 30 days",
+        "days": "Use a whole number of days, up to 3650"
+      },
+      "highRisk": "High risk",
+      "on": "On",
+      "off": "Off",
+      "notSet": "Not set",
+      "noLimit": "No limit",
+      "zones": {
+        "Asia/Amman": "Amman",
+        "Asia/Riyadh": "Riyadh",
+        "Asia/Kuwait": "Kuwait",
+        "Asia/Qatar": "Doha",
+        "Asia/Dubai": "Dubai",
+        "Asia/Baghdad": "Baghdad",
+        "Asia/Beirut": "Beirut",
+        "Africa/Cairo": "Cairo",
+        "Europe/Istanbul": "Istanbul",
+        "Europe/London": "London"
+      },
+      "languages": {
+        "en": "English",
+        "ar": "Arabic"
+      },
+      "days": {
+        "one": "{count} day",
+        "other": "{count} days",
+        "two": "{count} days",
+        "few": "{count} days",
+        "many": "{count} days"
+      },
+      "months": {
+        "one": "{count} month",
+        "other": "{count} months",
+        "two": "{count} months",
+        "few": "{count} months",
+        "many": "{count} months"
+      },
+      "minutes": {
+        "one": "{count} minute",
+        "other": "{count} minutes",
+        "two": "{count} minutes",
+        "few": "{count} minutes",
+        "many": "{count} minutes"
+      },
+      "allSaved": "All changes saved",
+      "unsaved": {
+        "one": "{count} unsaved change",
+        "other": "{count} unsaved changes",
+        "two": "{count} unsaved changes",
+        "few": "{count} unsaved changes",
+        "many": "{count} unsaved changes"
+      },
+      "needReauth": {
+        "one": "{count} needs re-authentication",
+        "other": "{count} need re-authentication",
+        "two": "{count} need re-authentication",
+        "few": "{count} need re-authentication",
+        "many": "{count} need re-authentication"
+      },
+      "needFixing": {
+        "one": "{count} setting needs fixing",
+        "other": "{count} settings need fixing",
+        "two": "{count} settings need fixing",
+        "few": "{count} settings need fixing",
+        "many": "{count} settings need fixing"
+      },
+      "fixBefore": {
+        "one": "{count} setting needs fixing before you can save",
+        "other": "{count} settings need fixing before you can save",
+        "two": "{count} settings need fixing before you can save",
+        "few": "{count} settings need fixing before you can save",
+        "many": "{count} settings need fixing before you can save"
+      },
+      "check": "Check:",
+      "discard": "Discard",
+      "save": "Save changes",
+      "saveRisky": {
+        "one": "Save {count} high-risk setting",
+        "other": "Save {count} high-risk settings",
+        "two": "Save {count} high-risk settings",
+        "few": "Save {count} high-risk settings",
+        "many": "Save {count} high-risk settings"
+      },
+      "savedTitle": "Settings saved",
+      "savedCount": {
+        "one": "{count} change was saved and logged as",
+        "other": "{count} changes were saved and logged as",
+        "two": "{count} changes were saved and logged as",
+        "few": "{count} changes were saved and logged as",
+        "many": "{count} changes were saved and logged as"
+      },
+      "stale": "Another admin changed the settings. The latest values are loaded and your changes are kept. Check them, then save again.",
+      "invalid": "One of the values isn’t allowed. Nothing was saved.",
+      "unknown": "Couldn’t confirm the result. The saved values were loaded again and your changes are kept.",
+      "leaveTitle": "Leave without saving?",
+      "leaveHelp": {
+        "one": "You have {count} unsaved change. It will be lost.",
+        "other": "You have {count} unsaved changes. They will be lost.",
+        "two": "You have {count} unsaved changes. They will be lost.",
+        "few": "You have {count} unsaved changes. They will be lost.",
+        "many": "You have {count} unsaved changes. They will be lost."
+      },
+      "leave": "Leave",
+      "stay": "Stay",
+      "risks": {
+        "reasonOn": "Teachers will need to give a reason before they open a child’s progress.",
+        "reasonOff": "Teachers will open a child’s progress without saying why, and it won’t be logged.",
+        "retention": "This sets how long records should be kept. Nothing is deleted now.",
+        "inactive": "This sets when inactive child accounts should be deleted. Nothing is deleted now.",
+        "idleShorter": "Admins are signed out sooner. Sessions already idle for longer end at once.",
+        "idleLonger": "Admins stay signed in longer, also on shared devices.",
+        "reauthLonger": "A started confirmation stays open longer before it must be repeated.",
+        "reauthShorter": "Admins will have less time to finish a confirmation.",
+        "other": "This affects the whole platform."
+      }
     }
   },
   "datePicker": {

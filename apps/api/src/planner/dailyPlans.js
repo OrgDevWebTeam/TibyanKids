@@ -1,6 +1,7 @@
 // Making and keeping the daily plans (BE-04). The rules themselves are in planDay.js; this file
 // only reads what they need from the database and saves the result.
 import config from "../config/env.js";
+import { settings } from "../config/platformSettings.js";
 import Child from "../Models/Child.js";
 import DailyPlan from "../Models/DailyPlan.js";
 import LearnerProfile from "../Models/LearnerProfile.js";
@@ -42,7 +43,7 @@ async function weeklyRepeatedErrors(child, date, timeZone) {
 }
 
 /** Makes the plan of one child for one day, or gives back the one that exists. */
-export async function planFor(child, { date, timeZone = config.familyTimeZone } = {}) {
+export async function planFor(child, { date, timeZone = settings.timeZone } = {}) {
   const day = date ?? dayOf(new Date(), timeZone);
   const existing = await DailyPlan.findOne({ childId: child._id, date: day }).lean();
   if (existing) return existing;
@@ -85,7 +86,7 @@ export async function planFor(child, { date, timeZone = config.familyTimeZone } 
  * Makes today's plans for every active child who has none yet, and returns how many were made.
  * Only active children: no plan for a child without consent.
  */
-export async function makeDailyPlans({ now = new Date(), timeZone = config.familyTimeZone } = {}) {
+export async function makeDailyPlans({ now = new Date(), timeZone = settings.timeZone } = {}) {
   const date = dayOf(now, timeZone);
   const planned = await DailyPlan.distinct("childId", { date });
   const children = await Child.find({ status: "active", _id: { $nin: planned } });

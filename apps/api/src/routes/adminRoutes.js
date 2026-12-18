@@ -50,6 +50,7 @@ import * as recovery from "../controllers/recoveryController.js";
 import * as recoveryInput from "../validations/recoveryValidation.js";
 import * as reports from "../controllers/operationalReportController.js";
 import * as reportInput from "../validations/operationalReportValidation.js";
+import * as platform from "../controllers/platformSettingsController.js";
 const router = Router();
 router.use(apiLimiter);
 
@@ -118,6 +119,17 @@ router.post(
   "/reports/:id/dismiss",
   validate(reportInput.dismissReport),
   reports.closeOperationalReport("dismissed"),
+);
+
+// The platform's settings. Only a high-risk change asks for the admin's password.
+router.get("/settings", platform.getSettings);
+router.post(
+  "/settings",
+  platform.whenHighRisk(reauthLimiter),
+  platform.checkSettings,
+  platform.whenHighRisk(platform.needPassword),
+  platform.whenHighRisk(confirmPassword),
+  platform.saveSettings,
 );
 
 router.get("/sessions", listSessions);

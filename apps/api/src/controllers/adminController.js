@@ -98,6 +98,14 @@ function safeEvent(row) {
   }
   if (event.action === "report.decided" && ["fixed", "dismissed"].includes(meta?.reason))
     safe.reason = meta.reason;
+  if (event.action === "settings.updated")
+    for (const key of ["field", "oldValue", "newValue", "method"])
+      if (typeof meta?.[key] === "string") safe[key] = meta[key];
+  // The reason a teacher gave, for the platform admins
+  if (event.action === "child.data_accessed" && meta?.field === "progress") {
+    safe.field = "progress";
+    if (typeof meta.reason === "string") safe.reason = meta.reason;
+  }
   if (["name", "meeting", "recording"].includes(meta?.field)) safe.field = meta.field;
   if (
     typeof meta?.requestId === "string" &&

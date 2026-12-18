@@ -44,7 +44,7 @@ const shortcuts = [
   ["reported", TriangleAlertIcon, "reports"],
   ["reviews", GraduationCapIcon, "reviews"],
   ["quranPlan", BookOpenIcon, "quran-plan"],
-  ["settings", SettingsIcon, null],
+  ["settings", SettingsIcon, "settings"],
 ] as const;
 
 function Shortcuts() {

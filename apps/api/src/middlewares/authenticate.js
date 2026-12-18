@@ -2,6 +2,7 @@ import jwt from "jsonwebtoken";
 import config from "../config/env.js";
 import Child from "../Models/Child.js";
 import User from "../Models/User.js";
+import { ADMIN_ROLES, keepAdminSession } from "../utils/adminActivity.js";
 import { recordAudit } from "../utils/audit.js";
 import { childMayCall } from "../utils/childAccess.js";
 import requireVerifiedEmail from "./requireVerifiedEmail.js";
@@ -70,6 +71,12 @@ async function checkToken(req, res, next, { allowUnverified }) {
   // version and count as 0, like an account whose password never changed.
   if ((payload.tokenVersion ?? 0) !== (user.tokenVersion ?? 0)) {
     return res.status(401).json({ status: "fail", message: "Invalid or expired token" });
+  }
+
+  if (ADMIN_ROLES.includes(user.role) && !(await keepAdminSession(token, payload))) {
+    return res
+      .status(401)
+      .json({ status: "fail", error: "session_idle", message: "Signed out after inactivity" });
   }
 
   // Present at all, whatever its value: such a token can never count as the parent's

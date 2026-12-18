@@ -86,9 +86,15 @@ function StudentCard({ child }: { child: MyStudent }) {
         {arabic ? (
           <Fact label={t.subject} value={t.subjects.arabic} />
         ) : (
-          <Fact label={t.currentSurah} value={surah ?? t.noneYet} />
+          <Fact
+            label={t.currentSurah}
+            value={child.reasonRequired ? t.reason.needed : (surah ?? t.noneYet)}
+          />
         )}
-        <Fact label={t.lastReview} value={reviewLine(t, locale, child)} />
+        <Fact
+          label={t.lastReview}
+          value={child.reasonRequired ? t.reason.needed : reviewLine(t, locale, child)}
+        />
         <Fact
           label={t.sessionNotes}
           value={

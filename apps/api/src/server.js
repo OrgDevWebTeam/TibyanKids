@@ -2,6 +2,7 @@ import mongoose from "mongoose";
 import dns from "node:dns";
 import app from "./app.js";
 import config from "./config/env.js";
+import { startSettings } from "./config/platformSettings.js";
 import { startRecordingCleanup } from "./utils/recordingRemoval.js";
 import { startDailySummaries } from "./summaries/dailySummaries.js";
 import { startWeeklyInsights } from "./summaries/weeklyInsights.js";
@@ -23,8 +24,10 @@ process.on("uncaughtException", (err) => {
 });
 
 dns.setServers(["8.8.8.8", "1.1.1.1"]);
-mongoose.connect(config.databaseUrl).then(() => {
+mongoose.connect(config.databaseUrl).then(async () => {
   console.log("CONNECTED TO DB ✅");
+  // Before the jobs: they follow the platform's time zone
+  await startSettings();
   startRecordingCleanup();
   startDailySummaries();
   startWeeklyInsights();

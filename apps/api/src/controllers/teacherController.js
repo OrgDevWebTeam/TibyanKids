@@ -1,5 +1,6 @@
 // The teacher's side (BE-08): their weekly hours, their children and their bookings. Children are
 // only ever reached through src/teaching/assignedChild.js (security gate 2).
+import { childrenNeedingReason, requireReason } from "../teaching/progressAccess.js";
 import mongoose from "mongoose";
 import AppError from "../utils/AppError.js";
 import Booking from "../Models/Booking.js";
@@ -8,7 +9,7 @@ import TeacherAvailability from "../Models/TeacherAvailability.js";
 import TeacherAssignment from "../Models/TeacherAssignment.js";
 import TeacherProfile from "../Models/TeacherProfile.js";
 import User from "../Models/User.js";
-import config from "../config/env.js";
+import { settings } from "../config/platformSettings.js";
 import { inTransaction } from "../utils/inTransaction.js";
 import { findAssignedChild, reachableChildren, teacherView } from "../teaching/assignedChild.js";
 import { fitsIn, showWindow, toClock, toMinute } from "../teaching/weeklyTime.js";
@@ -64,7 +65,7 @@ export async function getAvailability(req, res) {
   const availability = await TeacherAvailability.findOne({ teacherId: req.user._id }).lean();
   res.status(200).json({
     status: "success",
-    timeZone: availability?.timeZone ?? config.familyTimeZone,
+    timeZone: availability?.timeZone ?? settings.timeZone,
     windows: (availability?.windows ?? []).map(showWindow),
   });
 }
@@ -94,7 +95,8 @@ export async function setAvailability(req, res) {
 
   const availability = await TeacherAvailability.findOneAndUpdate(
     { teacherId: req.user._id },
-    { $set: { windows, timeZone: config.familyTimeZone } },
+    // The hours keep the zone they were made in: booked lessons follow it
+    { $set: { windows }, $setOnInsert: { timeZone: settings.timeZone } },
     { upsert: true, returnDocument: "after", runValidators: true },
   );
   res.status(200).json({
@@ -114,11 +116,18 @@ export async function listMyChildren(req, res) {
     req.user._id,
     children.map((child) => child._id),
   );
+  const locked = await childrenNeedingReason(
+    req,
+    children.map((child) => child._id),
+  );
   res.status(200).json({
     status: "success",
     children: children.map((child) => ({
       ...teacherView(child),
       ...summaries.get(String(child._id)),
+      ...(locked.has(String(child._id))
+        ? { current: null, lastReview: null, reasonRequired: true }
+        : {}),
     })),
   });
 }
@@ -127,6 +136,7 @@ export async function listMyChildren(req, res) {
 export async function getMyChild(req, res) {
   const found = await findAssignedChild(req, req.params.childId);
   if (!found) throw new AppError(404, "Child not found");
+  await requireReason(req, found.child._id);
 
   const profile = await LearnerProfile.findOne({ childId: found.child._id }).lean();
   res.status(200).json({
@@ -209,7 +219,7 @@ export async function listPastLessons(req, res) {
   const query = pastLessonsQuerySchema.safeParse(req.query);
   if (!query.success) return invalidInput(res, query.error.issues);
 
-  const timeZone = config.familyTimeZone;
+  const timeZone = settings.timeZone;
   const { from, to } = historyRange(query.data, timeZone);
 
   // 2. Only children the teacher may still see (security gate 2), as in listMyBookings
@@ -296,7 +306,7 @@ async function showSettings(teacherId) {
   ]);
   return {
     locale: user?.preferences?.locale ?? "ar",
-    timeZone: availability?.timeZone ?? config.familyTimeZone,
+    timeZone: availability?.timeZone ?? settings.timeZone,
   };
 }
 

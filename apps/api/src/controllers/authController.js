@@ -1,3 +1,4 @@
+import { settings } from "../config/platformSettings.js";
 import bcrypt from "bcrypt";
 import mongoose from "mongoose";
 import User from "../Models/User.js";
@@ -36,6 +37,7 @@ export async function registerParent(req, res) {
             email,
             passwordHash,
             role: "parent",
+            preferences: { locale: settings.defaultLanguage },
             country,
             termsAcceptedVersion: policyVersion,
             termsAcceptedAt: new Date(),
@@ -44,9 +46,12 @@ export async function registerParent(req, res) {
         ],
         { session },
       );
-      [family] = await Family.create([{ name: `${name}'s Family`, parentId: user._id }], {
-        session,
-      });
+      [family] = await Family.create(
+        [{ name: `${name}'s Family`, parentId: user._id, locale: settings.defaultLanguage }],
+        {
+          session,
+        },
+      );
     });
   } finally {
     await session.endSession();

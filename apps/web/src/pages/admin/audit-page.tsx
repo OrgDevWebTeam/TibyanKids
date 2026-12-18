@@ -1046,7 +1046,18 @@ function EventDetail({
     ]);
   }
   if (meta.reason) rows.push([d.reason, <bdi key="reason">{meta.reason}</bdi>]);
-  if (meta.field) rows.push([d.field, <bdi key="field">{meta.field}</bdi>]);
+  const setting = (dict.admin.settings.labels as Record<string, string>)[meta.field ?? ""];
+  if (meta.field) rows.push([d.field, <bdi key="field">{setting ?? meta.field}</bdi>]);
+  if (meta.oldValue !== undefined && meta.newValue !== undefined)
+    rows.push([
+      d.change,
+      <span key="values">
+        <bdi>{meta.oldValue}</bdi> {locale === "ar" ? "←" : "→"} <bdi>{meta.newValue}</bdi>
+      </span>,
+      true,
+    ]);
+  if (meta.method)
+    rows.push([d.confirmed, (d.methods as Record<string, string>)[meta.method] ?? meta.method]);
   if (meta.requestId) rows.push([d.request, <bdi key="request">{meta.requestId}</bdi>]);
 
   return (

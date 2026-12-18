@@ -1,3 +1,4 @@
+import { settings } from "../config/platformSettings.js";
 import { z } from "zod";
 import Content from "../Models/Content.js";
 import Competency from "../Models/Competency.js";
@@ -5,14 +6,14 @@ import ParentObservation from "../Models/ParentObservation.js";
 import TaskAssignment from "../Models/TaskAssignment.js";
 import { OBSERVATION_STATUSES } from "../tasks/familyLoopRules.js";
 import { AGE_BANDS, DOMAINS } from "../constants/index.js";
-import { publicationBlock, mappingsFor, zone } from "../content/publication.js";
+import { publicationBlock, mappingsFor } from "../content/publication.js";
 import { dayOf, startOfDay, addDays } from "../summaries/days.js";
 import AppError from "../utils/AppError.js";
 import { recordAudit } from "../utils/audit.js";
 import { LEVELS, levelName } from "../content/contentLevels.js";
 
 export const date = z.iso.date().refine((v) => Number(v.slice(0, 4)) >= 100 && v < "9999-12-31");
-export const today = () => dayOf(new Date(), zone);
+export const today = () => dayOf(new Date(), settings.timeZone);
 export async function schedule(req, res) {
   const input = z.object({ publishDate: date }).strict().safeParse(req.body);
   if (!input.success || input.data.publishDate < today())
@@ -33,7 +34,7 @@ export async function schedule(req, res) {
       session,
     });
   });
-  res.json({ publishDate, timeZone: zone });
+  res.json({ publishDate, timeZone: settings.timeZone });
 }
 export async function publicationQueue(req, res) {
   const rows = await Content.find({ status: { $in: ["approved", "published"] } })
@@ -47,8 +48,11 @@ export async function publicationQueue(req, res) {
   const day = today();
   res.set("Cache-Control", "no-store").json({
     today: day,
-    refreshAfterMs: Math.max(0, startOfDay(addDays(day, 1), zone).getTime() - Date.now()),
-    timeZone: zone,
+    refreshAfterMs: Math.max(
+      0,
+      startOfDay(addDays(day, 1), settings.timeZone).getTime() - Date.now(),
+    ),
+    timeZone: settings.timeZone,
     items: rows.map((item) => {
       const {
         _id,
@@ -128,8 +132,8 @@ export async function missions(req, res) {
   const { from, to, q, domain, level, competency, sort, order } = parsed.data;
   if (from && to && from > to) throw new AppError(400, "Invalid range");
   const period = {
-    ...(from && { $gte: startOfDay(from, zone) }),
-    ...(to && { $lt: startOfDay(addDays(to, 1), zone) }),
+    ...(from && { $gte: startOfDay(from, settings.timeZone) }),
+    ...(to && { $lt: startOfDay(addDays(to, 1), settings.timeZone) }),
   };
   const tasks = await Content.find({
     type: "task",
@@ -211,5 +215,7 @@ export async function missions(req, res) {
       (value(a) - value(b)) * (order === "asc" ? 1 : -1) ||
       String(a.id).localeCompare(String(b.id)),
   );
-  res.set("Cache-Control", "no-store").json({ items, options, domains: DOMAINS, timeZone: zone });
+  res
+    .set("Cache-Control", "no-store")
+    .json({ items, options, domains: DOMAINS, timeZone: settings.timeZone });
 }

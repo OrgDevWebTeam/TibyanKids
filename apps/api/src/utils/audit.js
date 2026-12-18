@@ -64,6 +64,8 @@ export const AUDIT_ACTIONS = Object.freeze([
   "quran_plan.cleared",
   "access.denied",
   "audit.exported",
+  // One for each platform setting that was changed
+  "settings.updated",
   // A parent downloaded all their family's data (BE-13)
   "family.data_exported",
   // A parent deleted a child and all the child's data (BE-13)
