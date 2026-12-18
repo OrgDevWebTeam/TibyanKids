@@ -53,6 +53,7 @@ import * as reportInput from "../validations/operationalReportValidation.js";
 import * as platform from "../controllers/platformSettingsController.js";
 import { searchSubscriptions } from "../controllers/adminSubscriptionsController.js";
 import { searchSubscriptionsSchema } from "../validations/adminSubscriptionsValidation.js";
+import { getRevenue } from "../controllers/adminRevenueController.js";
 const router = Router();
 router.use(apiLimiter);
 
@@ -125,6 +126,8 @@ router.post(
 
 // Parents and their plans. Read only: a POST keeps the search out of every address.
 router.post("/subscriptions/search", validate(searchSubscriptionsSchema), searchSubscriptions);
+
+router.get("/revenue", getRevenue);
 
 // The platform's settings. Only a high-risk change asks for the admin's password.
 router.get("/settings", platform.getSettings);

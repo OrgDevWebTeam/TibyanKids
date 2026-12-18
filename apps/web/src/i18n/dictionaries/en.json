@@ -4460,6 +4460,66 @@
       "errorHelp": "Something went wrong on our side. No payments were affected.",
       "denied": "Only Platform Admins can see subscriptions",
       "deniedHelp": "Your role is {role}. Ask a Platform Admin if you need this information."
+    },
+    "revenue": {
+      "periods": {
+        "all": "All time",
+        "week": "This week",
+        "month": "This month",
+        "year": "This year"
+      },
+      "from": "From date",
+      "to": "To date",
+      "showAll": "Show all time",
+      "reversed": "The To date is before the From date.",
+      "future": "Choose dates up to today.",
+      "revenue": "Total revenue",
+      "newUsers": "New users",
+      "subscribedUsers": "Subscribed users",
+      "payments": "Payments received",
+      "up": "Up {share} on {when}",
+      "down": "Down {share} on {when}",
+      "same": "No change on {when}",
+      "little": "less than 1%",
+      "lastWeek": "last week",
+      "chart": "Revenue over time",
+      "chartLabel": "Revenue over time. Use the arrow keys to move between periods.",
+      "when": "Period",
+      "by": {
+        "day": "Revenue by day, in {currency}",
+        "week": "Revenue by week, in {currency}",
+        "month": "Revenue by month, in {currency}"
+      },
+      "weekOf": "Week of {day}",
+      "inProgress": "{name} is still in progress",
+      "loading": "Loading revenue…",
+      "error": "Couldn’t load revenue",
+      "errorHelp": "Something went wrong on our side. No payments were affected.",
+      "empty": "No revenue in these dates",
+      "emptyHelp": "Choose different dates, or show all time.",
+      "early": "The platform opened on {day}. Choose later dates, or show all time.",
+      "never": "No revenue yet",
+      "neverHelp": "Revenue shows up here after the first payment.",
+      "leftOut": "Not in these numbers",
+      "other": {
+        "one": "{count} payment in another currency, in these dates: {amount}",
+        "other": "{count} payments in another currency, in these dates: {amount}",
+        "zero": "{count} payments in another currency, in these dates: {amount}",
+        "two": "{count} payments in another currency, in these dates: {amount}",
+        "few": "{count} payments in another currency, in these dates: {amount}",
+        "many": "{count} payments in another currency, in these dates: {amount}"
+      },
+      "unknown": {
+        "one": "{count} older payment, from any date. The platform didn’t record whether it was real or a test.",
+        "other": "{count} older payments, from any date. The platform didn’t record whether they were real or tests.",
+        "zero": "{count} older payments, from any date. The platform didn’t record whether they were real or tests.",
+        "two": "{count} older payments, from any date. The platform didn’t record whether they were real or tests.",
+        "few": "{count} older payments, from any date. The platform didn’t record whether they were real or tests.",
+        "many": "{count} older payments, from any date. The platform didn’t record whether they were real or tests."
+      },
+      "denied": "Only Platform Admins can see revenue",
+      "deniedHelp": "Your role is {role}. Ask a Platform Admin if you need this information.",
+      "long": "Choose at most ten years."
     }
   },
   "datePicker": {

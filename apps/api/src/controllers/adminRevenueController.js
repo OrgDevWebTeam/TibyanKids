@@ -1,0 +1,110 @@
+// The Platform Admin's Revenue page (docs/contracts/admin-revenue.md). Totals only: the answer names
+// nobody. It never changes a payment.
+import { z } from "zod";
+import Payment from "../Models/Payment.js";
+import { atOneMoment } from "../billing/accountTypes.js";
+import { CURRENCY } from "../billing/plans.js";
+import { RECEIVED, moneyByDay, newUsers, openedOn, subscribedUsers } from "../billing/revenue.js";
+import {
+  MAX_DAYS,
+  PERIODS,
+  comparedWith,
+  daysIn,
+  groupingOf,
+  groupsOf,
+  lastIsOpen,
+  periodDays,
+} from "../billing/revenuePeriods.js";
+import { settings } from "../config/platformSettings.js";
+import { invalidInput } from "../middlewares/validate.js";
+import { dayOf } from "../summaries/days.js";
+
+const query = z.union([
+  z.strictObject({ period: z.enum(PERIODS).default("all") }),
+  z.strictObject({ from: z.iso.date(), to: z.iso.date() }),
+]);
+
+/** The four numbers of one range, and the days they come from. */
+async function figures(session, range, timeZone) {
+  const money = await moneyByDay(session, range, timeZone);
+  const own = money.filter((row) => row.currency === CURRENCY);
+  const sum = (rows, field) => rows.reduce((total, row) => total + row[field], 0);
+  return {
+    money,
+    own,
+    values: {
+      revenue: sum(own, "amount"),
+      newUsers: await newUsers(session, range, timeZone),
+      subscribedUsers: await subscribedUsers(session, range, timeZone),
+      payments: sum(own, "payments"),
+    },
+  };
+}
+
+/** The other currencies of a range: how many payments, and what they come to. */
+function otherCurrencies(money) {
+  const others = new Map();
+  for (const { currency, amount, payments } of money) {
+    if (currency === CURRENCY) continue;
+    const so = others.get(currency) ?? { currency, payments: 0, amount: 0 };
+    so.payments += payments;
+    so.amount += amount;
+    others.set(currency, so);
+  }
+  return [...others.values()].sort((a, b) => a.currency.localeCompare(b.currency));
+}
+
+/**
+ * GET /admin/revenue?period=all|week|month|year, or ?from=&to= with two days. Everything in an
+ * answer is read at one moment, and every day is the platform's.
+ */
+export async function getRevenue(req, res) {
+  const parsed = query.safeParse(req.query);
+  if (!parsed.success) return invalidInput(res, parsed.error.issues);
+  const { timeZone } = settings;
+  const today = dayOf(new Date(), timeZone);
+  const { period = "custom", from, to } = parsed.data;
+  const refuse = (field, message) => invalidInput(res, [{ path: [field], message }]);
+  if (period === "custom") {
+    if (to < from) return refuse("to", "The last day is before the first");
+    if (to > today) return refuse("to", "The last day is in the future");
+    if (daysIn({ from, to }) > MAX_DAYS) return refuse("from", "At most ten years");
+  }
+
+  const answer = await atOneMoment(async (session) => {
+    const opened = await openedOn(session, timeZone);
+    const range = period === "custom" ? { from, to } : periodDays(period, today, opened ?? today);
+    const now = await figures(session, range, timeZone);
+    const before = comparedWith(period, range);
+    // Half a period would make the growth look bigger than it is
+    const known = before && opened !== null && opened <= before.from;
+    const previous = known ? (await figures(session, before, timeZone)).values : null;
+
+    const grouping = groupingOf(period, range, today);
+    const groups = groupsOf(grouping, range);
+    const points = groups.map((group) => ({ ...group, amount: 0 }));
+    for (const { day, amount } of now.own)
+      points.find((point) => point.from <= day && day <= point.to).amount += amount;
+
+    return {
+      range,
+      openedOn: opened,
+      values: now.values,
+      comparison: before && { ...before, values: previous },
+      grouping,
+      points,
+      lastIsOpen: lastIsOpen(grouping, groups, today),
+      empty: now.own.length === 0,
+      otherCurrencies: otherCurrencies(now.money),
+      hasRevenue: !!(await Payment.exists({ ...RECEIVED, currency: CURRENCY }).session(session)),
+      // Payments from before the platform noted whether the money was real
+      unknownPayments: await Payment.countDocuments({
+        status: { $in: ["paid", "refunded"] },
+        mode: null,
+      }).session(session),
+    };
+  });
+  res
+    .set("Cache-Control", "no-store")
+    .json({ status: "success", period, today, timeZone, currency: CURRENCY, ...answer });
+}

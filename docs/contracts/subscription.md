@@ -73,6 +73,8 @@ PayPal sends the parent back to `/{language}/dashboard/subscription/paypal?resul
 
 - `PAYPAL_MODE`: `off` (the default), `mock` (a laptop only: nothing reaches PayPal), `sandbox` or `live`.
 - The webhook is `POST /api/v1/webhooks/paypal`. Each event's signature is checked with PayPal before it is used. Refunds are made on PayPal's site; the webhook marks the payment.
+  Each refund is kept with its amount and PayPal's time, and each payment with the mode it was made in, for
+  [Revenue](admin-revenue.md).
 - **The business account needs "Save payment methods".** PayPal does not offer it to merchants in every country: check it before going live.
 
 ## Privacy

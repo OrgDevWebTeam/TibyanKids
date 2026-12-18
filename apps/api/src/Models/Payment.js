@@ -30,6 +30,22 @@ const paymentSchema = new mongoose.Schema(
     // Why it failed, for the team (PayPal's own code)
     failure: { type: String, maxlength: 100, default: null },
     refundedCents: { type: Number, min: 0, default: 0 },
+    // Each refund and when PayPal made it. One from before this was kept is in refundedCents only
+    refunds: {
+      type: [
+        new mongoose.Schema(
+          {
+            amountCents: { type: Number, min: 1, required: true },
+            at: { type: Date, required: true },
+          },
+          { _id: false },
+        ),
+      ],
+      default: undefined,
+    },
+
+    // PAYPAL_MODE when it was made. Only "live" moved real money: Revenue counts no other
+    mode: { type: String, enum: ["off", "mock", "sandbox", "live"], immutable: true },
 
     // What the subscription becomes once this is paid, and whether that was done
     change: {

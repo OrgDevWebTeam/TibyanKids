@@ -53,7 +53,18 @@ async function refunded(resource, { whole = false } = {}) {
   const cents = whole ? payment.amountCents : toCents(total);
   if (!Number.isFinite(cents)) return;
   // The largest wins, so an old message that comes late changes nothing
-  payment.refundedCents = Math.min(payment.amountCents, Math.max(payment.refundedCents, cents));
+  const before = payment.refundedCents;
+  payment.refundedCents = Math.min(payment.amountCents, Math.max(before, cents));
+  if (payment.refundedCents > before) {
+    const at = new Date(resource.create_time);
+    payment.refunds = [
+      ...(payment.refunds ?? []),
+      {
+        amountCents: payment.refundedCents - before,
+        at: Number.isNaN(at.getTime()) ? new Date() : at,
+      },
+    ];
+  }
   if (payment.refundedCents === payment.amountCents) payment.status = "refunded";
   await payment.save();
 }

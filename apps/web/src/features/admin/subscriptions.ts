@@ -48,19 +48,24 @@ export function writeFilters({ type, page }: AccountFilters): string {
 export const searchAccounts = (token: string, body: object) =>
   apiRequest<AccountPage>("/api/v1/admin/subscriptions/search", { token, method: "POST", body });
 
+const digitsOf = (currency: string) =>
+  new Intl.NumberFormat("en", { style: "currency", currency }).resolvedOptions()
+    .maximumFractionDigits ?? 2;
+/** How many of the smallest unit make one: 100 cents, 1,000 fils. */
+export const minorUnit = (currency: string) => 10 ** digitsOf(currency);
+
 /**
  * An amount in its own currency, with decimals only when it is not whole: "$19", "12 JOD", and
  * "1.250 JOD", because a dinar has 1,000 fils. Left to right inside Arabic text.
  */
 export function formatAmount(locale: Locale, amount: number, currency: string): string {
-  const digits =
-    new Intl.NumberFormat("en", { style: "currency", currency }).resolvedOptions()
-      .maximumFractionDigits ?? 2;
-  const unit = 10 ** digits;
-  const number = formatNumber(locale, amount / unit, {
+  const digits = digitsOf(currency);
+  const unit = minorUnit(currency);
+  const number = formatNumber(locale, Math.abs(amount) / unit, {
     minimumFractionDigits: amount % unit === 0 ? 0 : digits,
     maximumFractionDigits: digits,
   });
-  if (currency !== "USD") return `⁦${number} ${currency}⁩`;
-  return locale === "ar" ? `⁦${number} $⁩` : `$${number}`;
+  const sign = amount < 0 ? "−" : "";
+  if (currency !== "USD") return `⁦${sign}${number} ${currency}⁩`;
+  return locale === "ar" ? `⁦${sign}${number} $⁩` : `${sign}$${number}`;
 }

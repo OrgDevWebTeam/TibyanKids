@@ -38,6 +38,7 @@ const PAGE_PATHS: Partial<Record<PageKey, string>> = {
   reported: "admin/reports",
   settings: "admin/settings",
   subscriptions: "admin/subscriptions",
+  revenue: "admin/revenue",
 };
 
 const ROW = `relative flex min-h-14 w-full items-center gap-3 rounded-control px-3 py-2 text-start ${FOCUS_RING}`;
@@ -54,7 +55,7 @@ export function AdminSidebar({
   denied,
 }: {
   /** For staff of another role: only the page they are on, which says so, is a link. */
-  denied?: "settings" | "subscriptions";
+  denied?: "settings" | "subscriptions" | "revenue";
   collapsed?: boolean;
   newReports?: number;
   openFlags?: number;

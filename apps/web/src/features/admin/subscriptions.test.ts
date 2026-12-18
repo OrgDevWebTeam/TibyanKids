@@ -8,6 +8,7 @@ describe("subscriptions", () => {
     expect(formatAmount("en", 1900, "USD")).toBe("$19");
     expect(formatAmount("en", 17150, "USD")).toBe("$171.50");
     expect(formatAmount("en", 0, "USD")).toBe("$0");
+    expect(formatAmount("en", -700, "USD")).toBe("−$7");
     expect(plain(formatAmount("ar", 1900, "USD"))).toBe("19 $");
     // 1 dinar is 1,000 fils
     expect(plain(formatAmount("en", 12000, "JOD"))).toBe("12 JOD");

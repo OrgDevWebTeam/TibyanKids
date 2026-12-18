@@ -90,12 +90,12 @@ const STAFF = ["teacher", "content_admin", "reviewer", "analytics_support"];
 function deniedRole(
   session: Session,
   pathname: string,
-): { role: string; page: "settings" | "subscriptions" } | undefined {
+): { role: string; page: "settings" | "subscriptions" | "revenue" } | undefined {
   if (session.status !== "signed-in" || session.childLogin) return undefined;
-  const page = /^\/[^/]+\/admin\/(settings|subscriptions)\/?$/.exec(pathname)?.[1];
+  const page = /^\/[^/]+\/admin\/(settings|subscriptions|revenue)\/?$/.exec(pathname)?.[1];
   if (!page || !areaRedirect("admin", session)) return undefined;
   const role = session.account.roles.find((name) => STAFF.includes(name));
-  return role ? { role, page: page as "settings" | "subscriptions" } : undefined;
+  return role ? { role, page: page as "settings" | "subscriptions" | "revenue" } : undefined;
 }
 
 export function loader({ params, request }: LoaderFunctionArgs): Response | null {

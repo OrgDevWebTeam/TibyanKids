@@ -1,6 +1,7 @@
 // One payment from start to end: saved first, then asked from PayPal, then applied to the plan. Each
 // step can be done again safely, because the server or the network can stop between any two of them.
 import Payment, { nextReceiptNumber } from "../Models/Payment.js";
+import config from "../config/env.js";
 import AppError from "../utils/AppError.js";
 import { tellPaid } from "./billingNotices.js";
 import { PayPalUnclear } from "./paypalClient.js";
@@ -131,6 +132,7 @@ export async function pay(client, account, { quote, requestKey, now = new Date()
     requestKey,
     amountCents: quote.todayCents,
     currency: CURRENCY,
+    mode: config.paypalMode,
     plan: quote.change.plan,
     change: quote.change,
     methodId: method._id,
