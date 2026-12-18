@@ -9,6 +9,7 @@ import { publicationBlock, mappingsFor, zone } from "../content/publication.js";
 import { dayOf, startOfDay, addDays } from "../summaries/days.js";
 import AppError from "../utils/AppError.js";
 import { recordAudit } from "../utils/audit.js";
+import { LEVELS, levelName } from "../content/contentLevels.js";
 
 export const date = z.iso.date().refine((v) => Number(v.slice(0, 4)) >= 100 && v < "9999-12-31");
 export const today = () => dayOf(new Date(), zone);
@@ -112,7 +113,7 @@ const query = z
     to: date.optional(),
     q: z.string().trim().max(150).optional(),
     domain: z.enum(DOMAINS).optional(),
-    level: z.coerce.number().int().min(1).max(5).optional(),
+    level: z.preprocess(levelName, z.enum(LEVELS)).optional(),
     competency: z
       .string()
       .regex(/^[a-f0-9]{24}$/i)

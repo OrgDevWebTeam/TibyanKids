@@ -71,7 +71,7 @@ export async function createChild(
   return result.ok ? { ok: true, data: toChildProfile(result.data.child) } : result;
 }
 
-/** The API's age bands (6–8, 9–11, 12–14). It works the band out from the date of birth. */
+/** The API's age bands (6–8, 9–11, 12 and over, still named "12-14"). It works the band out from the date of birth. */
 export type AgeBand = "6-8" | "9-11" | "12-14";
 
 /** The language spoken at home, as the API stores it. */

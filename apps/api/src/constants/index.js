@@ -1,5 +1,11 @@
 export const DOMAINS = ["faith", "quran", "arabic", "character", "future_skills"];
+// The last band is 12 and over, up to MAX_CHILD_AGE (Osama, 17/12). Its stored name stays "12-14",
+// as content, competencies and sessions already hold it.
 export const AGE_BANDS = ["6-8", "9-11", "12-14"];
+
+// The ages a parent can add a child at (Osama, 17/12: up to 18, the CRS said 14)
+export const MIN_CHILD_AGE = 6;
+export const MAX_CHILD_AGE = 18;
 export const LANGUAGES = ["ar", "en"];
 export const ROLES = [
   "child",

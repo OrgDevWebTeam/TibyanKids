@@ -9,6 +9,7 @@ import { activeChild, findMyChild } from "../utils/findMyChild.js";
 import { recordAssessmentEvidence } from "../growth/growthService.js";
 import { rewardJustNow } from "../rewards/rewardService.js";
 import { refreshLearnerProfile } from "../learner/learnerProfile.js";
+import { setStartingLevel } from "../learner/childLevel.js";
 import {
   PLACEMENT_TRACKS,
   findItem,
@@ -181,6 +182,8 @@ export async function answerPlacement(req, res) {
     },
     { $set: { [PLACEMENT_TRACKS[finished.domain]]: level } },
   );
+  // The first level of the planets, from both tests (src/learner/childLevel.js)
+  await setStartingLevel(child._id);
   await refreshLearnerProfile(child._id);
 
   // Evidence for the Growth Map, as when an assessment is saved. It must not undo the placement.

@@ -40,6 +40,8 @@ Each domain in the growth answer also has `summary: { ar, en }`, or null before 
 
 Of the stories, only those the Story planet opens are counted: Future skills with a video.
 
+Only the child's level is counted and opened (`docs/contracts/child-level.md`), and the answer has the level with its XP bar as `level`. `GET /faith/lesson` and `GET /character/lesson` open only a lesson of that level.
+
 ## Faith lessons
 
 Content Admin uses the existing content creation and editing routes with `type: "lesson"`, `domain: "faith"`, normal metadata, competencies and the following material shape. Each bilingual value has nonempty `ar` and `en` strings.
@@ -61,7 +63,7 @@ type Material = {
 
 Use 1?30 questions, 2?6 choices, distinct local codes of 1?30 letters, digits, underscores or hyphens, and an answer matching a choice code. Audio is an optional HTTPS URL. The existing reviewer approval and publication steps apply.
 
-`GET /faith/lesson` returns `{ lesson: null }` or a lesson with `id`, bilingual `title` and `questions`. Questions have a lesson-specific opaque code, prompt, optional audio URL and choices. Each choice also provides `id`, `ar` and `en` for the existing web client. Only staff can read answer keys. The selected lesson stays current until finished or unavailable. New selections follow level, creation time and ID.
+`GET /faith/lesson` returns `{ lesson: null }` or a lesson with `id`, bilingual `title` and `questions`. Questions have a lesson-specific opaque code, prompt, optional audio URL and choices. Each choice also provides `id`, `ar` and `en` for the existing web client. Only staff can read answer keys. The selected lesson stays current until finished or unavailable. New selections follow creation time and ID.
 
 `POST /faith/questions/:code/answer` takes `{ "clientAttemptId": "<uuid>", "choice": "a" }`. Use the returned question code. A successful response contains `attempt.correct` and `reward.xp`. The first correct answer per question earns 5 XP subject to the existing daily cap. Replaying the same UUID returns the recorded correctness and zero new XP. Changing its question or choice returns 409. An unknown choice returns 400. A question outside the current lesson returns 404. Every question must be answered correctly to complete the lesson. No extra generic activity XP is added.
 

@@ -23,7 +23,7 @@ type Item = {
   description?: string;
   domain: Domain;
   type: Kind;
-  level: number;
+  level: string;
   ageBand: string;
   codes: string[];
   version: number;
@@ -180,8 +180,8 @@ export function Queue() {
               {[
                 t[item.type],
                 t[item.domain],
-                item.ageBand,
-                t.level + " " + item.level,
+                t[item.ageBand as keyof typeof t] ?? item.ageBand,
+                t.level + " " + (t[item.level as keyof typeof t] ?? item.level),
                 ...item.codes,
               ].join(" · ")}
             </p>

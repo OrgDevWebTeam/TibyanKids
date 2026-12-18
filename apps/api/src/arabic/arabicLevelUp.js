@@ -24,6 +24,16 @@ function finishedCodes(stage, attempts) {
   return new Set([...reads].filter(([, read]) => isFinished(read)).map(([code]) => code));
 }
 
+/** How many of a stage's items the child finished. The child's level bar counts these too. */
+export async function finishedItems(child, stage, dbSession = null) {
+  const attempts = await ArabicAttempt.find({ childId: child._id, stage })
+    .select("itemCode correct")
+    .session(dbSession)
+    .lean();
+  const done = finishedCodes(stage, attempts);
+  return ARABIC[stage].filter((item) => done.has(item.code)).length;
+}
+
 export async function getArabicLevelUpEligibility(child, dbSession = null) {
   const currentLevel = child.arabicLevel ?? null;
   const stage = arabicLevelFor(currentLevel);
@@ -40,13 +50,7 @@ export async function getArabicLevelUpEligibility(child, dbSession = null) {
 
   if (result.nextLevel === null) return result;
 
-  const attempts = await ArabicAttempt.find({ childId: child._id, stage })
-    .select("itemCode correct")
-    .session(dbSession)
-    .lean();
-  const done = finishedCodes(stage, attempts);
-
-  result.finished = ARABIC[stage].filter((item) => done.has(item.code)).length;
+  result.finished = await finishedItems(child, stage, dbSession);
   result.eligible = result.finished === result.required;
   return result;
 }

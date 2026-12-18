@@ -20,8 +20,8 @@ type Rule = Entry & {
   domain: Domain;
   active: boolean;
   ageBands?: string[];
-  levels?: number[];
-  mapped: { id: string; title: string; ageBand: string; level: number; type: Kind }[];
+  levels?: string[];
+  mapped: { id: string; title: string; ageBand: string; level: string; type: Kind }[];
 };
 type Data = { domains: Domain[]; ageBands: string[]; entries: Rule[] };
 export function Taxonomy() {
@@ -91,12 +91,17 @@ export function Taxonomy() {
             {t[entry.domain]}
           </p>
           <p>
-            {t.bands} <bdi>{(entry.ageBands ?? data?.ageBands)?.join(", ")}</bdi>{" "}
+            {t.bands}{" "}
+            <bdi>
+              {(entry.ageBands ?? data?.ageBands)
+                ?.map((b) => t[b as keyof typeof t] ?? b)
+                .join(", ")}
+            </bdi>{" "}
             <span
               aria-hidden
               className="mx-1 inline-block size-1 rounded-full bg-ink-muted align-middle"
             />{" "}
-            {t.levels} {(entry.levels ?? levels).join(", ")}
+            {t.levels} {(entry.levels ?? levels).map((n) => t[n as keyof typeof t] ?? n).join(", ")}
           </p>
           <div className="mt-3 flex flex-wrap items-start gap-2">
             <details className="me-auto">
@@ -115,12 +120,12 @@ export function Taxonomy() {
                     aria-hidden
                     className="mx-1 inline-block size-1 rounded-full bg-ink-muted align-middle"
                   />{" "}
-                  <bdi>{m.ageBand}</bdi>{" "}
+                  <bdi>{t[m.ageBand as keyof typeof t] ?? m.ageBand}</bdi>{" "}
                   <span
                     aria-hidden
                     className="mx-1 inline-block size-1 rounded-full bg-ink-muted align-middle"
                   />{" "}
-                  {t.level} {m.level}
+                  {t.level} {t[m.level as keyof typeof t] ?? m.level}
                 </p>
               ))}
             </details>
@@ -264,7 +269,7 @@ function Editor({
                     setBands(e.target.checked ? [...bands, b] : bands.filter((x) => x !== b))
                   }
                 />{" "}
-                <bdi>{b}</bdi>
+                <bdi>{t[b as keyof typeof t] ?? b}</bdi>
               </label>
             ))}
           </fieldset>
@@ -279,7 +284,7 @@ function Editor({
                     setAllowed(e.target.checked ? [...allowed, n] : allowed.filter((x) => x !== n))
                   }
                 />{" "}
-                {n}
+                {t[n as keyof typeof t] ?? n}
               </label>
             ))}
           </fieldset>

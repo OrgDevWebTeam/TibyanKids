@@ -20,7 +20,7 @@ type Content = {
   title: string;
   type: Kind;
   ageBand: string;
-  level: number;
+  level: string;
   version: number;
   status: "approved" | "rejected" | "in_review" | "published" | "draft" | "archived";
   description?: string;
@@ -195,7 +195,12 @@ function Detail({ id }: { id: string }) {
       </div>
       <h1 className="text-3xl font-bold">{c.title}</h1>
       <p>
-        {[t[c.type], c.ageBand, t.level + " " + c.level, t.version + " " + c.version].join(" · ")}
+        {[
+          t[c.type],
+          t[c.ageBand as keyof typeof t] ?? c.ageBand,
+          t.level + " " + (t[c.level as keyof typeof t] ?? c.level),
+          t.version + " " + c.version,
+        ].join(" · ")}
       </p>
       <div className="grid items-start gap-5 lg:grid-cols-[2fr_1fr]">
         <article

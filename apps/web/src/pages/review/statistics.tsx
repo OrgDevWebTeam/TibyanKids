@@ -20,7 +20,7 @@ type Mission = {
   id: string;
   title: string;
   domain: Domain;
-  level: number;
+  level: string;
   codes: string[];
   total: number;
   outcomes: Record<(typeof keys)[number], { count: number; percent: number | null }>;
@@ -100,12 +100,7 @@ export function Statistics() {
           value={filters.domain}
           change={change("domain")}
         />
-        <Select
-          title={t.level}
-          options={levels.map(String)}
-          value={filters.level}
-          change={change("level")}
-        />
+        <Select title={t.level} options={levels} value={filters.level} change={change("level")} />
         <Select
           required
           title={t.sort}
@@ -137,7 +132,12 @@ export function Statistics() {
             </button>
           </div>
           <p className="mb-4 text-sm text-ink-muted">
-            {[m.id, t[m.domain], t.level + " " + m.level, ...m.codes].join(" · ")}
+            {[
+              m.id,
+              t[m.domain],
+              t.level + " " + (t[m.level as keyof typeof t] ?? m.level),
+              ...m.codes,
+            ].join(" · ")}
           </p>
           <Results item={m} />
         </article>

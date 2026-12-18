@@ -82,10 +82,17 @@ describe("a child's rewards (FR-GAM-001)", () => {
       tries: [],
     });
 
-  it("starts with level 1, no XP and no streak", async () => {
+  it("starts as a beginner, no XP and no streak", async () => {
     const start = await rewards();
     assert.deepEqual(start.xp, { total: 0, today: 0, dailyLimit: 100 });
-    assert.deepEqual(start.level, { number: 1, xp: 0, xpNeeded: 100 });
+    assert.deepEqual(start.level, {
+      name: "beginner",
+      xp: 0,
+      xpNeeded: 0,
+      complete: false,
+      waitingForTeacher: false,
+      last: false,
+    });
     assert.deepEqual(start.streak, { current: 0, longest: 0, activeToday: false });
     assert.equal(start.week.length, 7);
     assert.equal(start.week.at(-1).date, dayOf(new Date(), "UTC"));
@@ -96,21 +103,23 @@ describe("a child's rewards (FR-GAM-001)", () => {
     assert.deepEqual(first.json.reward, {
       xp: 5,
       totalXp: 5,
-      level: 1,
+      level: "beginner",
       levelUp: false,
-      streak: 1,
+      levelXp: { xp: 0, xpNeeded: 0 },
+      // One letter is not the day's Arabic task (three letters)
+      streak: 0,
     });
     assert.equal((await letter("L-BA")).json.reward.xp, 0);
     assert.equal((await rewards()).xp.total, 5);
   });
 
-  it("counts a wrong meaning for the streak, and gives the XP once it is right", async () => {
+  it("never counts a try for the streak, and gives the XP once it is right", async () => {
     const item = ARABIC.meanings[0];
     const wrong = item.choices.find((choice) => choice.id !== item.answer).id;
     const answer = (choice) =>
       post(`/arabic/meanings/${item.code}/answer`, { clientAttemptId: randomUUID(), choice });
     const { reward } = (await answer(wrong)).json;
-    assert.deepEqual([reward.xp, reward.streak], [0, 1]);
+    assert.deepEqual([reward.xp, reward.streak], [0, 0]);
     assert.equal((await answer(item.answer)).json.reward.xp, 5);
   });
 
@@ -240,7 +249,7 @@ describe("a child's rewards (FR-GAM-001)", () => {
     assert.equal(await ParentObservation.countDocuments({ childId: child._id }), 3);
   });
 
-  it("stops at 100 XP a day and says when the level goes up", async () => {
+  it("stops at 100 XP a day, and XP alone never moves the level", async () => {
     const surahs = [1, 108, 112, 113];
     for (const surah of surahs) await surahDone(new Date(), surah);
     assert.equal((await rewards()).xp.today, 80);
@@ -259,23 +268,28 @@ describe("a child's rewards (FR-GAM-001)", () => {
     );
     assert.deepEqual(
       given.map((reward) => reward.levelUp),
-      [false, false, false, true, false],
+      [false, false, false, false, false],
     );
     const { xp, level } = await rewards();
-    assert.deepEqual([xp.total, xp.today, level.number, level.xp], [100, 100, 2, 0]);
+    assert.deepEqual([xp.total, xp.today, level.name], [100, 100, "beginner"]);
   });
 
-  it("counts what was done before, on its own day, and trying is enough for the streak", async () => {
+  it("counts what was done before, on its own day, and only a task done lights the streak", async () => {
     await recited(daysAgo(2), "error");
     await surahDone(daysAgo(1));
     const { xp, streak, week } = await rewards();
     assert.deepEqual([xp.total, xp.today], [20, 0]);
-    assert.deepEqual(streak, { current: 2, longest: 2, activeToday: false });
+    assert.deepEqual(streak, { current: 1, longest: 1, activeToday: false });
+    assert.equal(week.at(-3).active, false);
     const yesterday = addDays(dayOf(new Date(), "UTC"), -1);
     assert.deepEqual(week.at(-2), { date: yesterday, active: true, xp: 20 });
 
+    // Opening the planet and trying is not enough (Osama, 17/12)
     await recited(new Date(), "uncertain");
-    assert.deepEqual((await rewards()).streak, { current: 3, longest: 3, activeToday: true });
+    assert.deepEqual((await rewards()).streak, { current: 1, longest: 1, activeToday: false });
+    // The first ayah accepted finishes the day's ayah task
+    await recited(new Date(), "accepted");
+    assert.deepEqual((await rewards()).streak, { current: 2, longest: 2, activeToday: true });
   });
 
   it("gives one reward when requests arrive together", async () => {
@@ -283,7 +297,9 @@ describe("a child's rewards (FR-GAM-001)", () => {
     const all = await Promise.all([rewards(), rewards(), rewards()]);
     assert.ok(all.every((view) => view.xp.total <= 20));
     assert.equal((await rewards()).xp.total, 20);
-    assert.equal(await RewardEvent.countDocuments({ childId: child._id }), 1);
+    const saved = await RewardEvent.find({ childId: child._id }).distinct("source");
+    assert.deepEqual(saved.sort(), ["quran_session", "task_done"]);
+    assert.equal(await RewardEvent.countDocuments({ childId: child._id }), 2);
 
     const answers = await Promise.all([letter("L-BA"), letter("L-BA"), letter("L-BA")]);
     assert.equal(

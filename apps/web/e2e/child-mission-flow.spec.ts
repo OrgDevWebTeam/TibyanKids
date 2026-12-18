@@ -30,7 +30,7 @@ async function mockFamily(page: Page, { ready }: { ready: boolean }) {
     [`/api/v1/children/${LAYLA}/rewards`]: {
       rewards: {
         xp: { total: 1240, today: 0, dailyLimit: 150 },
-        level: { number: 3 },
+        level: { name: "intermediate" },
         streak: { current: 5, best: 5 },
         badges: [],
       },

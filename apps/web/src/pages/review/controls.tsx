@@ -14,7 +14,8 @@ export const link =
 export type Domain = "faith" | "arabic" | "quran" | "character" | "future_skills";
 export type Kind = "lesson" | "story" | "task" | "quran_task" | "activity";
 export type Entry = { _id: string; code: string; name: { ar: string; en: string } };
-export const levels = [1, 2, 3, 4, 5];
+// The content levels by name, as the API gives them (docs/contracts/child-level.md)
+export const levels = ["beginner", "intermediate", "advanced"];
 export function Select({
   title,
   value,

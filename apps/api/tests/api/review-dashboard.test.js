@@ -156,7 +156,7 @@ describe("Review Admin", () => {
       type: "task",
       title: "Care",
       domain: "character",
-      level: 3,
+      level: "intermediate", // the query still sends 3, read by name
       competencies: [comp],
     });
     for (const status of ["independent", "reminder", "reminder", "not_observed", null]) {

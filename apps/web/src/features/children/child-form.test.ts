@@ -19,8 +19,8 @@ describe("ageOn", () => {
 });
 
 describe("dateOfBirthRange", () => {
-  it("covers ages 6 to 14 on the given day", () => {
-    expect(dateOfBirthRange(TODAY)).toEqual({ min: "2011-11-15", max: "2020-11-14" });
+  it("covers ages 6 to 18 on the given day (the screens say 12 and over)", () => {
+    expect(dateOfBirthRange(TODAY)).toEqual({ min: "2007-11-15", max: "2020-11-14" });
   });
 });
 

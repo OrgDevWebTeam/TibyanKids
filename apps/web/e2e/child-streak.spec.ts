@@ -37,7 +37,7 @@ async function mockFamily(page: Page, streak: number, activeToday = true) {
     [`/api/v1/children/${LAYLA}/rewards`]: {
       rewards: {
         xp: { total: 240, today: 20, dailyLimit: 100 },
-        level: { number: 3, xp: 40, xpNeeded: 100 },
+        level: { name: "intermediate", xp: 40, xpNeeded: 100 },
         streak: { current: streak, longest: Math.max(streak, 9), activeToday },
         week: lastDays(Math.min(streak, 7)),
       },

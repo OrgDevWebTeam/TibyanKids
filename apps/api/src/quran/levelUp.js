@@ -22,21 +22,14 @@ export function nextQuranLevel(level) {
 
 const ayahKey = ({ surah, ayah }) => `${surah}:${ayah}`;
 
-export async function getLevelUpEligibility(child, dbSession = null) {
+/**
+ * How many of the plan's ayat the child finished at their checker level since the last confirmed
+ * level-up: accepted (the teacher's decision overrides the AI's), or passed to the teacher after
+ * the tries and not marked wrong or unclear. The child's level bar counts these too
+ * (src/learner/childLevel.js).
+ */
+export async function finishedAyat(child, ayat, dbSession = null) {
   const currentLevel = child.quranLevel ?? null;
-
-  const ayat = planAyat(await planOf(child, dbSession));
-  const result = {
-    track: "quran",
-    currentLevel,
-    nextLevel: currentLevel === null ? null : nextQuranLevel(currentLevel),
-    finished: 0,
-    required: ayat.length,
-    eligible: false,
-  };
-
-  if (result.nextLevel === null) return result;
-
   const since = child.quranLevelConfirmedAt ? { $gt: child.quranLevelConfirmedAt } : null;
   const attempts = await QuranAttempt.find({
     childId: child._id,
@@ -74,7 +67,25 @@ export async function getLevelUpEligibility(child, dbSession = null) {
     }
   }
 
-  result.finished = ayat.filter((ayah) => finished.has(ayahKey(ayah))).length;
+  return ayat.filter((ayah) => finished.has(ayahKey(ayah))).length;
+}
+
+export async function getLevelUpEligibility(child, dbSession = null) {
+  const currentLevel = child.quranLevel ?? null;
+
+  const ayat = planAyat(await planOf(child, dbSession));
+  const result = {
+    track: "quran",
+    currentLevel,
+    nextLevel: currentLevel === null ? null : nextQuranLevel(currentLevel),
+    finished: 0,
+    required: ayat.length,
+    eligible: false,
+  };
+
+  if (result.nextLevel === null) return result;
+
+  result.finished = await finishedAyat(child, ayat, dbSession);
   result.eligible = result.finished === result.required;
   return result;
 }

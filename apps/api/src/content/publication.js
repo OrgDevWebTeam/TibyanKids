@@ -2,12 +2,13 @@ import Competency from "../Models/Competency.js";
 import { contentProblems } from "./contentProblems.js";
 import { startOfDay } from "../summaries/days.js";
 import config from "../config/env.js";
+import { levelName } from "./contentLevels.js";
 export const zone = config.familyTimeZone;
 export function matchesMapping(c, item) {
   return (
     c.active &&
     (!c.ageBands?.length || c.ageBands.includes(item.ageBand)) &&
-    (!c.levels?.length || c.levels.includes(item.level))
+    (!c.levels?.length || c.levels.map(levelName).includes(levelName(item.level)))
   );
 }
 export async function mappingsFor(items, session = null) {
