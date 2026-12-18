@@ -311,6 +311,18 @@ export const routes: RouteObject[] = [
                 ],
               },
 
+              // The content admin's workspace (tibyan v2, "content admin"), next to the platform
+              // admin's console under /admin. Private like the teacher's pages: its frame's loader
+              // checks the session and the role.
+              {
+                path: "admin",
+                handle: { bare: true },
+                lazy: () => import("@/pages/content-admin/content-layout"),
+                children: [
+                  { path: "content", lazy: () => import("@/pages/content-admin/content-page") },
+                ],
+              },
+
               {
                 path: "review",
                 handle: { bare: true },

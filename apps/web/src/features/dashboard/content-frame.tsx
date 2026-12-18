@@ -1,0 +1,94 @@
+import { NavLink } from "react-router";
+import {
+  BellIcon,
+  BookOpenIcon,
+  ClockIcon,
+  GlobeIcon,
+  PencilIcon,
+  PlayIcon,
+  TargetIcon,
+  UserIcon,
+} from "./dashboard-icons";
+import { FOCUS_RING } from "./parent-frame";
+import { useI18n } from "@/i18n/locale-data";
+
+// The frame of the content admin's pages (tibyan v2, "content admin": the sidebar of every frame,
+// and "Navigation drawer open" on phones): "Content workspace" over "Child World CMS · ages 6–14",
+// then the 8 pages. The same pattern as the platform admin's sidebar. Each page leads to its own
+// page once it is built; until then its row is drawn as designed and does nothing.
+
+export const CONTENT_PAGES = [
+  { key: "content", path: "content", Icon: BookOpenIcon },
+  { key: "planets", path: "planets-content", Icon: GlobeIcon },
+  { key: "missions", path: "missions", Icon: TargetIcon },
+  { key: "story", path: "building-a-story", Icon: PlayIcon },
+  { key: "drafts", path: "drafts", Icon: PencilIcon },
+  { key: "inReview", path: "in-review", Icon: ClockIcon },
+  { key: "notifications", path: "notifications", Icon: BellIcon },
+  { key: "profile", path: "profile", Icon: UserIcon },
+] as const;
+
+type PageKey = (typeof CONTENT_PAGES)[number]["key"];
+
+/** The content admin's pages that are built; the others come with their steps. */
+const BUILT: ReadonlySet<PageKey> = new Set(["content"]);
+
+const ROW = `relative flex min-h-14 w-full items-center gap-3 rounded-control px-3 py-2 text-start ${FOCUS_RING}`;
+
+/**
+ * Content workspace sidebar: the workspace's name over its scope, then the pages (56px rows 8px
+ * apart, radius/md, 12px between the icon and Body). The current page is a secondary pill with a
+ * 3px primary bar at its start. In the phone's drawer a divider sits under the name.
+ */
+export function ContentSidebar({ inDrawer = false }: { inDrawer?: boolean }) {
+  const { dict, locale } = useI18n();
+  const t = dict.contentAdmin;
+
+  return (
+    <div className="flex flex-col gap-4">
+      <div className={`flex flex-col px-1 ${inDrawer ? "border-b border-line pb-4" : ""}`}>
+        <span className="leading-6 font-bold text-ink">{t.workspace}</span>
+        <span className="text-sm leading-[22px] font-medium text-ink-muted">{t.workspaceSub}</span>
+      </div>
+      <nav aria-label={t.pagesLabel}>
+        <ul className="flex flex-col gap-2">
+          {CONTENT_PAGES.map(({ key, path, Icon }) => (
+            <li key={key}>
+              {BUILT.has(key) ? (
+                <NavLink
+                  to={`/${locale}/admin/${path}`}
+                  className={({ isActive }) =>
+                    [
+                      ROW,
+                      isActive
+                        ? "bg-secondary leading-5 font-bold text-on-secondary before:absolute before:start-0 before:h-6 before:w-[3px] before:rounded-full before:bg-primary"
+                        : "leading-6 font-medium text-ink hover:bg-surface-muted",
+                    ].join(" ")
+                  }
+                >
+                  {({ isActive }) => (
+                    <>
+                      <Icon
+                        className={`size-6 shrink-0 ${isActive ? "text-primary" : "text-ink-muted"}`}
+                      />
+                      {t.pages[key]}
+                    </>
+                  )}
+                </NavLink>
+              ) : (
+                <button
+                  type="button"
+                  aria-disabled="true"
+                  className={`${ROW} leading-6 font-medium text-ink`}
+                >
+                  <Icon className="size-6 shrink-0 text-ink-muted" />
+                  {t.pages[key]}
+                </button>
+              )}
+            </li>
+          ))}
+        </ul>
+      </nav>
+    </div>
+  );
+}
