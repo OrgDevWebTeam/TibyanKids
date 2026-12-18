@@ -69,6 +69,33 @@ describe("areaRedirect", () => {
   });
 });
 
+describe("the content admin", () => {
+  const contentAdmin: Session = {
+    status: "signed-in",
+    token: "t",
+    account: { userId: "u4", roles: ["content_admin"], familyId: null },
+  };
+
+  it("opens the content workspace", () => {
+    expect(homeOf(contentAdmin)).toBe("admin/content");
+    expect(areaRedirect("content", contentAdmin)).toBeNull();
+  });
+
+  it.each<Area>(["family", "child", "teacher", "review", "admin"])(
+    "is sent from %s to the content workspace",
+    (area) => {
+      expect(areaRedirect(area, contentAdmin)).toBe("admin/content");
+    },
+  );
+
+  it("keeps the other roles out of the content workspace", () => {
+    expect(areaRedirect("content", signedOut)).toBe("sign-in");
+    expect(areaRedirect("content", admin)).toBe("admin");
+    expect(areaRedirect("content", teacher)).toBe("teacher");
+    expect(areaRedirect("content", parent)).toBe("dashboard");
+  });
+});
+
 describe("homeOf", () => {
   it("opens each role's own pages, and the dashboard for a parent", () => {
     expect(homeOf(admin)).toBe("admin");

@@ -3601,6 +3601,28 @@
       "retry": "Try again"
     }
   },
+  "contentAdmin": {
+    "area": "Child World · Admin",
+    "role": "Role: Content Admin",
+    "menuLabel": "Content menu",
+    "pagesLabel": "Content pages",
+    "workspace": "Content workspace",
+    "workspaceSub": "Child World CMS · ages 6–14",
+    "pages": {
+      "content": "Content",
+      "planets": "Planets Content",
+      "missions": "Missions",
+      "story": "Building a Story",
+      "drafts": "Drafts",
+      "inReview": "In review",
+      "notifications": "Notifications",
+      "profile": "Admin profile"
+    },
+    "content": {
+      "title": "Content",
+      "subtitle": "Your published content · open an item to edit it, then send it to review"
+    }
+  },
   "datePicker": {
     "start": "Start",
     "end": "End",
