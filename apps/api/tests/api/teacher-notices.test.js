@@ -116,12 +116,19 @@ describe("teacher notices (FE-08)", () => {
       assert.match(en, /new weekly lesson, Wednesday at 4:00\sPM\. Add the Meet link\.$/);
       assert.match(ar, /درس أسبوعي جديد، الأربعاء الساعة 4:00/);
       assert.match(ar, /أضف رابط Meet\.$/);
+      // The design's line under the title: who booked, and the first lesson's day and time
+      assert.match(
+        notices[0].details.en,
+        /'s parent booked Wed \d{1,2} [A-Z][a-z]{2}, 4:00\sPM\.$/,
+      );
+      assert.match(notices[0].details.ar, /^حجز ولي أمر .* موعد الأربعاء \d{1,2} /);
       // The parent booked it: nothing to tell them
       assert.equal(await Notification.countDocuments({ userId: parent.userId }), 0);
 
       const { json } = await api("/notifications", { token: teacher.token });
       assert.equal(json.notifications[0].type, "lesson_booked");
       assert.equal(json.notifications[0].bookingId, booking.id);
+      assert.deepEqual(json.notifications[0].details, notices[0].details);
     });
 
     it("a refused booking tells nobody", async () => {
@@ -173,6 +180,8 @@ describe("teacher notices (FE-08)", () => {
         assert.equal(others.length, 0);
         assert.equal(String(notice.childId), child.id);
         assert.match(notice.title.en, /has a new recitation to review\.$/);
+        assert.match(notice.details.en, /sent Surah Al-Ikhlas, Ayah 1\. Our AI wasn't sure\.$/);
+        assert.match(notice.details.ar, /سورة الإخلاص، الآية 1\./);
       }
       assert.equal((await told("recitation_to_review", stranger)).length, 0);
       assert.equal(await Notification.countDocuments({ userId: parent.userId }), 0);
@@ -214,6 +223,8 @@ describe("teacher notices (FE-08)", () => {
       assert.equal(String(notice.bookingId), booking.id);
       assert.match(notice.title.en, /^Tomorrow: your lesson with .*, Wednesday at 4:00\sPM\./);
       assert.match(notice.title.ar, /^غدًا: درسك مع /);
+      assert.match(notice.details.en, / · Wed 8 Jan, 4:00\sPM\.$/);
+      assert.match(notice.details.ar, / · الأربعاء 8 يناير، 4:00/);
       // The next week is another lesson
       assert.equal(await tellTomorrowsLessons(new Date(tuesday(16).getTime() + 168 * HOUR)), 1);
     });

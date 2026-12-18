@@ -16,8 +16,10 @@ import Child from "../../src/Models/Child.js";
 import Family from "../../src/Models/Family.js";
 import GroupEnrollment from "../../src/Models/GroupEnrollment.js";
 import GroupSession from "../../src/Models/GroupSession.js";
+import Notification from "../../src/Models/Notification.js";
 import SessionNote from "../../src/Models/SessionNote.js";
 import TeacherAssignment from "../../src/Models/TeacherAssignment.js";
+import User from "../../src/Models/User.js";
 import { addDays, dayOf, startOfDay } from "../../src/summaries/days.js";
 import { weekdayOf } from "../../src/planner/planDay.js";
 
@@ -36,6 +38,7 @@ describe("the parent's past sessions (FE-08)", () => {
   before(async () => {
     await startTestApp();
     await SessionNote.init();
+    await Notification.init();
   });
   after(stopTestApp);
 
@@ -290,6 +293,87 @@ describe("the parent's past sessions (FE-08)", () => {
       assert.equal((await write(path, "Changed")).status, 409);
       const lessons = await api("/teacher/lessons/past", { token: teacher.token });
       assert.ok(lessons.json.lessons[0].note.reply.text);
+    });
+
+    it("tells the parent once, and the notice is read with the note", async () => {
+      const bookingId = await weekly({ subject: "quran" });
+      await assign();
+      const path = `bookings/${bookingId}/lessons/${yesterday()}/note`;
+      const inbox = async (who = parent) => {
+        const { json } = await api("/notifications", { token: who.token });
+        return json.notifications.filter(({ type }) => type === "session_note");
+      };
+      const { note } = (await write(path, "Well read")).json;
+      await write(path, "Very well read");
+
+      const [notice, ...more] = await inbox();
+      assert.equal(more.length, 0);
+      assert.equal(notice.childId, child.id);
+      assert.equal(notice.noteId, note.id);
+      assert.equal(notice.subject, "quran");
+      assert.equal(notice.read, false);
+      assert.match(notice.title.en, new RegExp(`^${child.name}: new note from `));
+      assert.equal(notice.details.en, "On the Short surahs session · reply there if you like.");
+      assert.match(notice.details.ar, /Short surahs/);
+      // The note itself stays on the session
+      assert.doesNotMatch(JSON.stringify(notice), /well read/i);
+      assert.equal((await inbox(teacher)).length, 0);
+
+      const seen = { method: "PATCH", token: parent.token, body: { noteIds: [note.id] } };
+      await api(`/children/${child.id}/session-notes/read`, seen);
+      assert.equal((await inbox())[0].read, true);
+    });
+
+    it("tells nothing to a parent who turned teacher notes off", async () => {
+      await User.updateOne(
+        { _id: parent.userId },
+        { $set: { "preferences.notifications.teacherNotes": false } },
+      );
+      await assign();
+      const groupId = await group();
+      const path = `group-sessions/${groupId}/children/${child.id}/note`;
+      assert.equal((await write(path, "Joined in")).status, 200);
+      assert.equal(await Notification.countDocuments({ userId: oid(parent.userId) }), 0);
+      assert.equal((await past()).json.sessions[0].note.text, "Joined in");
+    });
+
+    it("is new until the parent has seen it", async () => {
+      const bookingId = await weekly();
+      await assign();
+      const path = `bookings/${bookingId}/lessons/${yesterday()}/note`;
+      const { note } = (await write(path, "Well read")).json;
+      // The teacher is not told when the parent read it
+      assert.equal("readAt" in note, false);
+      const read = (noteIds, who = parent, c = child) =>
+        api(`/children/${c.id}/session-notes/read`, {
+          method: "PATCH",
+          token: who.token,
+          body: { noteIds },
+        });
+      const seen = async () => (await past()).json.sessions[0].note.readAt;
+      assert.equal(await seen(), null);
+
+      // Another family's child, and a child of the family who does not have this note
+      const stranger = await registerParent();
+      const other = await activeChild(stranger);
+      const sibling = await activeChild(parent);
+      assert.equal((await read([note.id], stranger)).status, 404);
+      assert.equal((await read([note.id], stranger, other)).json.read, 0);
+      assert.equal((await read([note.id], parent, sibling)).json.read, 0);
+      assert.equal((await read([note.id], teacher)).status, 403);
+      for (const ids of [[], ["soon"], [{ $ne: null }], note.id, Array(101).fill(note.id)]) {
+        assert.equal((await read(ids)).status, 400, JSON.stringify(ids).slice(0, 40));
+      }
+      assert.equal(await seen(), null);
+
+      const first = await read([note.id]);
+      assert.equal(first.status, 200);
+      assert.equal(first.json.read, 1);
+      const at = await seen();
+      assert.ok(at);
+      // Seen again: the first time stays
+      assert.equal((await read([note.id])).json.read, 0);
+      assert.equal(await seen(), at);
     });
 
     it("has a new reply until the teacher reads it", async () => {

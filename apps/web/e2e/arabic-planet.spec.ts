@@ -1,8 +1,8 @@
 import { test, expect, type Page } from "@playwright/test";
 
 // The Arabic planet (Figma "Child World · 6–8", section 7) with synthetic data: the API answers are
-// mocked. The letter's questions and sounds are not in the API yet, so one mock has them, as the
-// design draws them, and one has only what the API sends today. Other calls get a 404.
+// mocked. One mock gives the day's letter its questions, as the design draws them, and its
+// recordings; one has neither. Other calls get a 404.
 
 const LAYLA = "c00000000000000000000001";
 const both = (text: string) => ({ ar: text, en: text });
@@ -37,11 +37,72 @@ const MEANING = {
   ],
 };
 
+/** How long the pet may talk before the child's turn, when its clips are in the app. */
+const PET_TALKS = 20000;
+
+/** A word of the words level, spelled by its letters' names. */
+const BAYT = {
+  code: "W-BAYT",
+  word: "بَيْت",
+  meaning: { ar: "مكان نسكن فيه", en: "house" },
+  letters: [
+    ["L-BA", "ب", "Ba"],
+    ["L-YA", "ي", "Ya"],
+    ["L-TA", "ت", "Ta"],
+  ].map(([code, letter, en]) => ({
+    code,
+    letter,
+    name: { ar: en, en },
+    nameAudioUrl: `/api/v1/arabic/letters/${code}/name`,
+  })),
+  meaningQuestion: {
+    code: "M-BAYT",
+    word: "بَيْت",
+    choices: [
+      { id: "a", ar: "مكان نسكن فيه", en: "house" },
+      { id: "b", ar: "نكتب به", en: "pen" },
+    ],
+  },
+  tries: 0,
+  finished: false,
+};
+
+/** A sentence of the sentences level, its gap's word left out. */
+const SENTENCE = {
+  code: "S-BAYT",
+  words: ["أَسْكُنُ", "فِي", null, "كَبِيرٍ"],
+  gap: 2,
+  question: {
+    code: "Q-GAP-BAYT",
+    prompt: {
+      ar: "اختاري الكلمة التي تكمل الجملة",
+      en: "Choose the word that completes the sentence",
+    },
+    choices: [
+      { id: "W-BAYT", ar: "بَيْت", en: "بَيْت" },
+      { id: "W-QALAM", ar: "قَلَم", en: "قَلَم" },
+      { id: "W-SHAMS", ar: "شَمْس", en: "شَمْس" },
+    ],
+  },
+  tries: 0,
+  finished: false,
+};
+
 type Saved = { path: string; body: { clientAttemptId: string; choice?: string } };
 
 /** The family's API. "a" is always the right answer, and every new right step gives 5 XP. */
-async function mockFamily(page: Page, { questions = true, failOnce = "" } = {}) {
+async function mockFamily(
+  page: Page,
+  {
+    questions = true,
+    failOnce = "",
+    level = "letters" as "letters" | "words" | "sentences",
+    finished = false,
+  } = {},
+) {
   const saved: Saved[] = [];
+  const played: string[] = [];
+  let readings = 0;
   let failing = failOnce;
   const child = {
     id: LAYLA,
@@ -52,7 +113,18 @@ async function mockFamily(page: Page, { questions = true, failOnce = "" } = {}) 
     status: "active",
     hasPin: true,
   };
-  const letter = { code: "L-BA", letter: "ب", name: { ar: "باء", en: "Ba" } };
+  const letter = {
+    code: "L-BA",
+    letter: "ب",
+    name: { ar: "باء", en: "Ba" },
+    finished: false,
+    ...(questions
+      ? {
+          nameAudioUrl: "/api/v1/arabic/letters/L-BA/name",
+          audioUrl: "/api/v1/arabic/letters/L-BA/sound",
+        }
+      : {}),
+  };
   const stage = { items: 1, done: 0, tries: 0 };
   const answers: Record<string, object> = {
     "/api/v1/auth/login": {
@@ -72,14 +144,64 @@ async function mockFamily(page: Page, { questions = true, failOnce = "" } = {}) 
       plan: { date: "2026-12-16", timeZone: "Asia/Amman", items: [] },
     },
     [`/api/v1/children/${LAYLA}/arabic/progress`]: {
-      progress: { letters: stage, words: stage, meanings: stage },
+      progress: { letters: stage, words: stage, meanings: stage, sentences: stage },
     },
-    letters: { items: [questions ? { ...letter, questions: QUESTIONS } : letter] },
+    [`/api/v1/children/${LAYLA}/arabic/today`]:
+      level === "words"
+        ? { level, items: [{ ...BAYT, finished }] }
+        : level === "sentences"
+          ? { level, items: [SENTENCE] }
+          : { level, items: [questions ? { ...letter, questions: QUESTIONS } : letter] },
     meanings: { items: [MEANING] },
   };
   await page.route("**/api/v1/**", async (route) => {
     const url = new URL(route.request().url());
+    // Ismail's recordings of the letter, and the letter's question's sound
+    if (
+      url.pathname.startsWith("/api/v1/arabic/letters/") ||
+      url.pathname.startsWith("/api/v1/sounds/")
+    ) {
+      played.push(url.pathname);
+      return route.fulfill({ body: silentWav(1), headers: { "Content-Type": "audio/wav" } });
+    }
     const path = url.pathname.split("/arabic/")[1];
+    // The gap: W-BAYT fills it, and the right answer gives the whole sentence
+    if (path === "questions/Q-GAP-BAYT/answer") {
+      const body = route.request().postDataJSON() as Saved["body"];
+      saved.push({ path, body });
+      const correct = body.choice === "W-BAYT";
+      return route.fulfill({
+        status: 201,
+        json: {
+          status: "success",
+          attempt: { correct },
+          reward: { xp: correct ? 5 : 0 },
+          ...(correct
+            ? { filled: { sentence: "أَسْكُنُ فِي بَيْتٍ كَبِيرٍ", en: "I live in a big house." } }
+            : {}),
+        },
+      });
+    }
+    // A word or a sentence read aloud: not recognised the first time (the word's second letter,
+    // or the sentence's last word, not heard as written), then right
+    if (path === "words/W-BAYT/attempts" || path === "sentences/S-BAYT/attempts") {
+      readings += 1;
+      saved.push({ path, body: { clientAttemptId: `reading-${readings}` } });
+      const accepted = readings > 1;
+      const marks = path.startsWith("words/")
+        ? { words: [], letters: [1] }
+        : { words: [3], letters: [] };
+      return route.fulfill({
+        status: 201,
+        json: {
+          status: "success",
+          attempt: { decision: accepted ? "accepted" : "uncertain" },
+          tries: readings,
+          reward: { xp: accepted ? 5 : 0 },
+          ...(accepted ? {} : { marks }),
+        },
+      });
+    }
     if (path && route.request().method() === "POST") {
       if (path === failing) {
         failing = "";
@@ -97,7 +219,28 @@ async function mockFamily(page: Page, { questions = true, failOnce = "" } = {}) 
     if (answer) return route.fulfill({ json: { status: "success", ...answer } });
     return route.fulfill({ status: 404, json: { message: "Not found" } });
   });
-  return saved;
+  return { saved, played };
+}
+
+/** A silent mono WAV of `seconds`, 8 kHz, 16-bit. */
+function silentWav(seconds: number): Buffer {
+  const rate = 8000;
+  const data = rate * seconds * 2;
+  const wav = Buffer.alloc(44 + data);
+  wav.write("RIFF", 0);
+  wav.writeUInt32LE(36 + data, 4);
+  wav.write("WAVE", 8);
+  wav.write("fmt ", 12);
+  wav.writeUInt32LE(16, 16);
+  wav.writeUInt16LE(1, 20);
+  wav.writeUInt16LE(1, 22);
+  wav.writeUInt32LE(rate, 24);
+  wav.writeUInt32LE(rate * 2, 28);
+  wav.writeUInt16LE(2, 32);
+  wav.writeUInt16LE(16, 34);
+  wav.write("data", 36);
+  wav.writeUInt32LE(data, 40);
+  return wav;
 }
 
 /** Layla's pet is the cat on this device; `greeted` says the planet greeted her today. */
@@ -157,9 +300,21 @@ async function traceLetter(page: Page) {
   await page.mouse.up();
 }
 
+// The words level records: a fake microphone.
+test.use({
+  permissions: ["microphone"],
+  launchOptions: {
+    args: ["--use-fake-ui-for-media-stream", "--use-fake-device-for-media-stream"],
+  },
+});
+
 test.describe("Arabic planet", () => {
-  test("greets, then goes through the four steps to the celebration", async ({ page }) => {
-    const saved = await mockFamily(page);
+  test("greets, meets the day's letter, then goes through its steps to the celebration", async ({
+    page,
+  }) => {
+    // With the pet's clips in the app, it talks before each sound.
+    test.slow();
+    const { saved, played } = await mockFamily(page);
     await prepareDevice(page, false);
     await openSpaceHome(page, "en");
     await openPlanet(page, "en");
@@ -168,11 +323,29 @@ test.describe("Arabic planet", () => {
     await expect(page.getByRole("heading", { level: 1, name: "Hi Layla!" })).toBeVisible();
     await expect(page.getByText("Let’s start learning on the Arabic planet!")).toBeVisible();
 
+    // The pet shows the new letter and plays its name, then its sound; nothing is saved.
+    await expect(page.getByRole("heading", { level: 1, name: /Here is a new letter/ })).toBeFocused(
+      {
+        timeout: 8000,
+      },
+    );
+    await expect(page.locator(".ap-meet-letter")).toHaveText("ب");
+    await expect(page.getByText("Ba", { exact: true })).toBeVisible();
+    await expect
+      .poll(() => played)
+      .toEqual(["/api/v1/arabic/letters/L-BA/name", "/api/v1/arabic/letters/L-BA/sound"]);
+    await page.getByRole("button", { name: "Next" }).click();
+
     // A wrong answer locks nothing: the pet encourages, and another tap answers.
-    await expect(page.getByRole("heading", { level: 1, name: /which letter/ })).toBeFocused({
-      timeout: 8000,
+    await expect(page.getByRole("heading", { level: 1, name: /which letter/ })).toBeFocused();
+    // Strict like the Quran planet: the answers wait until the letter's sound has played.
+    await expect(page.getByRole("radio", { name: "حرف التاء ت" })).toHaveAttribute(
+      "aria-disabled",
+      "true",
+    );
+    await expect(page.getByRole("button", { name: "Play again" })).toBeVisible({
+      timeout: PET_TALKS,
     });
-    await expect(page.locator(".ap-audio")).toBeVisible();
     await page.getByRole("radio", { name: "حرف التاء ت" }).click();
     await expect(page.getByText("Try again, Layla!")).toBeVisible();
     await expect(
@@ -193,6 +366,11 @@ test.describe("Arabic planet", () => {
     await expect(page.getByText("You can do it!")).toBeVisible();
     await expect(page.locator(".ap-finger")).toBeVisible();
     expect(saved).toHaveLength(3);
+    // Tracing waits for the letter's sound.
+    await expect(page.getByRole("button", { name: "I traced it" })).toBeDisabled();
+    await expect(page.getByRole("button", { name: "Play again" })).toBeVisible({
+      timeout: PET_TALKS,
+    });
     await traceLetter(page);
 
     await expect(page.getByText("Arabic planet · Word meaning")).toBeVisible();
@@ -219,13 +397,21 @@ test.describe("Arabic planet", () => {
   });
 
   test("shows what the API has today, and resumes where the child stopped", async ({ page }) => {
-    const saved = await mockFamily(page, { questions: false, failOnce: "letters/L-BA/complete" });
+    const { saved } = await mockFamily(page, {
+      questions: false,
+      failOnce: "letters/L-BA/complete",
+    });
     await prepareDevice(page, true);
     await openSpaceHome(page, "en");
     await openPlanet(page, "en");
 
-    // The tracing comes first, without a pointer too. A failed save is sent again as the same step.
-    await expect(page.locator(".mp-progress-step")).toHaveCount(2);
+    // Without questions the tracing follows the letter, without a pointer too. A failed save is
+    // sent again as the same step.
+    await expect(page.locator(".mp-progress-step")).toHaveCount(3);
+    await expect(page.locator(".ap-audio")).toHaveCount(0);
+    await page.getByRole("button", { name: "Next" }).click();
+    // Tracing waits until the pet has said what to do.
+    await expect(page.locator(".ap-trace-keys")).toBeEnabled({ timeout: PET_TALKS });
     await page.locator(".ap-trace-keys").focus();
     await page.keyboard.press("Enter");
     await page.getByRole("button", { name: "Try again" }).click();
@@ -238,9 +424,9 @@ test.describe("Arabic planet", () => {
     await leave.getByRole("button", { name: "Go home" }).click();
     await expect(page).toHaveURL(/\/en\/today$/);
     await openPlanet(page, "en");
-    await expect(page.getByText("You stopped at step 2. Shall we carry on?")).toBeVisible();
+    await expect(page.getByText("You stopped at step 3. Shall we carry on?")).toBeVisible();
     await page.getByRole("button", { name: "Start over" }).click();
-    await expect(page.locator(".ap-trace-panel")).toBeVisible();
+    await expect(page.locator(".ap-meet-letter")).toBeVisible();
   });
 
   test("speaks to a girl in Arabic, mirrored, and moves between answers with the arrows", async ({
@@ -252,6 +438,10 @@ test.describe("Arabic planet", () => {
     await openPlanet(page, "ar");
 
     await expect(page.getByText("كوكب العربية · حرف ب")).toBeVisible();
+    await expect(
+      page.getByRole("heading", { level: 1, name: "هذا حرف جديد. استمعي إلى اسمه، ثم إلى صوته." }),
+    ).toBeVisible();
+    await page.getByRole("button", { name: "التالي" }).click();
     const tiles = page.getByRole("radio");
     await tiles.first().focus();
     await page.keyboard.press("ArrowLeft");
@@ -265,5 +455,121 @@ test.describe("Arabic planet", () => {
     const leave = page.getByRole("dialog", { name: "هل تريدين مغادرة كوكب العربية؟" });
     await leave.getByRole("button", { name: "ابقَي هنا" }).click();
     await expect(leave).toBeHidden();
+  });
+});
+
+test.describe("Arabic planet, words level", () => {
+  test("spells the word by its letters, then the child reads it, then its meaning", async ({
+    page,
+  }) => {
+    // With the pet's clips in the app, it talks between the steps.
+    test.slow();
+    const { saved, played } = await mockFamily(page, { level: "words" });
+    await prepareDevice(page, true);
+    await openSpaceHome(page, "en");
+    await openPlanet(page, "en");
+
+    await expect(page.getByText("Arabic planet · Reading")).toBeVisible();
+    await expect(page.getByRole("heading", { level: 1, name: "Read the word" })).toBeVisible();
+    // Each letter's name is said in order, then the child's turn comes.
+    await expect
+      .poll(() => played)
+      .toEqual([
+        "/api/v1/arabic/letters/L-BA/name",
+        "/api/v1/arabic/letters/L-YA/name",
+        "/api/v1/arabic/letters/L-TA/name",
+      ]);
+    const read = page.getByRole("button", { name: "Read it aloud" });
+    await expect(read).toBeEnabled({ timeout: PET_TALKS });
+    await expect(page.getByText("Now you read it! Tap the microphone.")).toBeVisible();
+
+    // Not recognised: the letter not heard as written is coloured, and the pet says the word again.
+    await read.click();
+    await page.getByRole("button", { name: "Stop" }).click();
+    await expect(page.getByText("Look at the coloured part, and listen once more.")).toBeVisible();
+    await expect(page.locator(".ap-spelled.is-wrong")).toHaveText("ي");
+    await expect(read).toBeEnabled({ timeout: PET_TALKS });
+    await read.click();
+    await expect(page.locator(".ap-spelled.is-wrong")).toHaveCount(0);
+    await page.getByRole("button", { name: "Stop" }).click();
+    await expect(page.getByText("Nice reading! Let's continue!")).toBeVisible();
+
+    // Then the word's meaning, and the lesson is over.
+    await expect(page.getByText("Arabic planet · Word meaning")).toBeVisible({
+      timeout: PET_TALKS,
+    });
+    await page.getByRole("radio", { name: "house" }).click();
+    await expect(page.getByRole("heading", { level: 1, name: "Lesson complete!" })).toBeVisible();
+    expect(saved.map(({ path }) => path)).toEqual([
+      "words/W-BAYT/attempts",
+      "words/W-BAYT/attempts",
+      "meanings/M-BAYT/answer",
+    ]);
+  });
+});
+
+test.describe("Arabic planet, sentences level", () => {
+  test("the child fills the gap, the pet reads the sentence, then the child reads it", async ({
+    page,
+  }) => {
+    test.slow();
+    const { saved } = await mockFamily(page, { level: "sentences" });
+    await prepareDevice(page, true);
+    await openSpaceHome(page, "en");
+    await openPlanet(page, "en");
+
+    await expect(page.getByText("Arabic planet · Sentences")).toBeVisible();
+    await expect(
+      page.getByRole("heading", { level: 1, name: "Choose the word that completes the sentence" }),
+    ).toBeVisible();
+    await expect(page.getByText("Which word completes the sentence? Tap it!")).toBeVisible();
+
+    // A wrong word: try again, and the gap stays empty.
+    await page.getByRole("radio", { name: "قَلَم" }).click();
+    await expect(page.getByText("Try again!", { exact: true })).toBeVisible();
+    await page.getByRole("radio", { name: "بَيْت" }).click();
+
+    // The gap is filled, the pet reads it, then it is the child's turn.
+    await expect(page.getByRole("heading", { level: 1, name: "Read the sentence" })).toBeVisible();
+    await expect(page.locator(".ap-gap.is-filled")).toHaveText("بَيْتٍ");
+    await expect(page.getByText("I live in a big house.")).toBeVisible();
+    const read = page.getByRole("button", { name: "Read it aloud" });
+    await expect(read).toBeEnabled({ timeout: PET_TALKS });
+
+    // Not recognised (the last word coloured), then read right: the lesson is over.
+    await read.click();
+    await page.getByRole("button", { name: "Stop" }).click();
+    await expect(page.getByText("Look at the coloured part, and listen once more.")).toBeVisible();
+    await expect(page.locator(".ap-sentence .is-wrong")).toHaveText("كَبِيرٍ");
+    await expect(read).toBeEnabled({ timeout: PET_TALKS });
+    await read.click();
+    await page.getByRole("button", { name: "Stop" }).click();
+    await expect(page.getByText("Nice reading! Let's continue!")).toBeVisible();
+    await expect(page.getByRole("heading", { level: 1, name: "Lesson complete!" })).toBeVisible({
+      timeout: PET_TALKS,
+    });
+    expect(saved.map(({ path, body }) => [path, body.choice])).toEqual([
+      ["questions/Q-GAP-BAYT/answer", "W-QALAM"],
+      ["questions/Q-GAP-BAYT/answer", "W-BAYT"],
+      ["sentences/S-BAYT/attempts", undefined],
+      ["sentences/S-BAYT/attempts", undefined],
+    ]);
+  });
+});
+
+test.describe("Arabic planet, the day finished", () => {
+  test("says well done and come back tomorrow, with what was learnt today", async ({ page }) => {
+    await mockFamily(page, { level: "words", finished: true });
+    await prepareDevice(page, true);
+    await openSpaceHome(page, "en");
+    await openPlanet(page, "en");
+
+    await expect(
+      page.getByRole("heading", { level: 1, name: "You finished today's Arabic, Layla!" }),
+    ).toBeVisible();
+    await expect(page.getByText("Well done! Come back tomorrow for new ones.")).toBeVisible();
+    await expect(page.getByRole("list", { name: "What you learnt today" })).toHaveText("بَيْت");
+    await page.getByRole("link", { name: "Back to space" }).click();
+    await expect(page).toHaveURL(/\/en\/today$/);
   });
 });

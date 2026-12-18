@@ -1,25 +1,29 @@
 // The rules of a Quran session (BE-02): one sitting where a child recites a surah ayah by ayah,
 // for at most 10 minutes. Pure functions: no database, so every rule is easy to test and read.
 //
-//   active ──(the last ayah accepted or uncertain)──▶ completed
+//   active ──(the last ayah moved on from)──▶ completed
 //     │
 //     └──(10 minutes are over)──▶ incomplete ──(next start of the same surah)──▶ resumes there
 //
-// accepted or uncertain → the next ayah. "uncertain" goes to the teacher, so the child is never
-//                          stuck because the checker is not sure (FR-QUR-006, VAL-006)
+// accepted              → the next ayah. With a finding the AI marked for the teacher
+//                          (FEEDBACK_TEACHER_REVIEW), it also goes to the teacher (teacherCheck)
 // error                 → the same ayah again (FR-QUR-005)
+// uncertain             → the same ayah again: the model listened and was not sure, so the child
+//                          reads it once more (tajweed_taxonomy_and_feedback.md §4 rule 1)
+// uncertain, AI failed  → the next ayah: the AI was down, slow or off, so nothing listened and
+//                          reading again would not help. It goes to the teacher (§4 rule 4)
 // unclear               → the same ayah again: the audio could not be checked (too quiet, noisy,
 //                          short or long, or unreadable). Not an attempt, nothing is saved, but the
 //                          session keeps it in unclearTries
-// Wrong and unclear tries share one limit: RETRY_LIMIT tries of an ayah in one session, and the
-// last one moves on. The ayah goes to the teacher: with a wrong try's recording when there was one
-// (retry_limit), else as unclear audio (tajweed_taxonomy_and_feedback.md §4.1)
+// Wrong, unsure and unclear tries share one limit: RETRY_LIMIT tries of an ayah in one session, and
+// the last one moves on, so the child is never stuck (FR-QUR-006, VAL-006). The ayah goes to the
+// teacher with the last try that has a recording: as retry_limit when it was wrong, as
+// uncertain_ayah when it was unsure, else as unclear audio (§4.1)
 import { PROTOTYPE_AYAT } from "../validations/recitationValidation.js";
 
 export const SESSION_MINUTES = 10;
 export const SESSION_STATES = ["active", "completed", "incomplete"];
-export const MOVES_ON = ["accepted", "uncertain"];
-/** Wrong and unclear tries of one ayah in a session before the child moves on. */
+/** Wrong, unsure and unclear tries of one ayah in a session before the child moves on. */
 export const RETRY_LIMIT = 3;
 /** The decision of a try whose audio could not be checked. Not one of the AI's decisions. */
 export const UNCLEAR = "unclear";
@@ -34,12 +38,35 @@ export const deadlineFrom = (startedAt) =>
 /** True when the session's time is over. */
 export const isTimeUp = (session, now) => now.getTime() >= session.deadlineAt.getTime();
 
+/** The last ayah of the session: its plan's, or the surah's. */
+export const lastAyahOf = (session) => session.lastAyah ?? ayatInSurah(session.surah);
+
 /**
  * The ayah a new session starts at: where the last session of this surah stopped if it was
- * incomplete (FR-QUR-007), otherwise the first ayah.
+ * incomplete (FR-QUR-007) and that ayah is in the range, otherwise the range's first ayah.
  */
-export const startingAyah = (previous) =>
-  previous?.status === "incomplete" ? previous.currentAyah : 1;
+export function startingAyah(previous, firstAyah = 1, lastAyah = Infinity) {
+  const stopped = previous?.status === "incomplete" ? previous.currentAyah : null;
+  return stopped !== null && stopped >= firstAyah && stopped <= lastAyah ? stopped : firstAyah;
+}
+
+/** The prototype's surahs in the planner's order (the reference file's). */
+export const SURAH_ORDER = Object.freeze(
+  Object.keys(PROTOTYPE_AYAT)
+    .map(Number)
+    .sort((a, b) => a - b),
+);
+
+/**
+ * The surah "Continue" opens after a session: the same one when it was cut short (it resumes where
+ * it stopped), the next one when it was finished (the first after the last), the first without any.
+ */
+export function continuingSurah(last, order = SURAH_ORDER) {
+  if (!last) return order[0];
+  if (last.status !== "completed") return last.surah;
+  const at = order.indexOf(last.surah);
+  return order[(at + 1) % order.length];
+}
 
 /**
  * Why this attempt cannot count in this session, or null when it can. The attempt must be the
@@ -73,37 +100,64 @@ export function unclearTryCounts(session, { surah, ayah, clientAttemptId }, now)
   );
 }
 
-/** How many tries of this ayah the checker found wrong in the session. */
-const wrongTries = (session, ayah) =>
-  (session.tries ?? []).filter((t) => t.ayah === ayah && t.decision === "error").length;
+/** True for a try that keeps the child on the ayah: wrong, or unsure while the AI worked. */
+const triesAgain = (decision, aiFailed) =>
+  decision === "error" || decision === UNCLEAR || (decision === "uncertain" && !aiFailed);
 
-/** How many tries of this ayah count toward the limit: the wrong ones and the unclear ones. */
+/** How many tries of this ayah count toward the limit: the wrong, unsure and unclear ones. */
 const triesUsed = (session, ayah) =>
-  wrongTries(session, ayah) + (session.unclearTries ?? []).filter((t) => t.ayah === ayah).length;
+  (session.tries ?? []).filter((t) => t.ayah === ayah && triesAgain(t.decision, t.aiFailed))
+    .length + (session.unclearTries ?? []).filter((t) => t.ayah === ayah).length;
 
-/** The ayat of the session the child moved on from after RETRY_LIMIT wrong or unclear tries. */
-function limitAyat(session) {
-  const tried = [...(session.tries ?? []), ...(session.unclearTries ?? [])];
-  const ayat = new Set(tried.map((t) => t.ayah));
-  return [...ayat].filter((ayah) => triesUsed(session, ayah) >= RETRY_LIMIT);
+/** The message of a finding the AI marked for the teacher, not for the child. */
+export const TEACHER_CHECK = "FEEDBACK_TEACHER_REVIEW";
+
+/** True when an accepted result still asks the teacher to listen (policy v2). */
+export const needsTeacherCheck = (result) =>
+  result.decision === "accepted" &&
+  (result.findings ?? []).some((f) => f.messageKey === TEACHER_CHECK);
+
+/** True when the child has left this ayah: a later ayah, or the session is completed. */
+const movedOnFrom = (session, ayah) => ayah < session.currentAyah || session.status === "completed";
+
+/**
+ * The ayat the teacher gets, by note kind (tajweed_taxonomy_and_feedback.md §4, §4.1):
+ *   uncertain     the last try with a recording was unsure (at the limit, or the AI failed), or
+ *                 accepted with a finding for the teacher (teacherCheck)
+ *   retryLimit    the last try with a recording was wrong, at the limit
+ *   unclearAudio  the limit with no recording at all: every try was unclear
+ * Nothing while the child is still on the ayah, and nothing when a later try was accepted.
+ */
+export function teacherAyat(session) {
+  const lastRecorded = new Map();
+  for (const t of session.tries ?? []) lastRecorded.set(t.ayah, t);
+
+  const uncertain = [];
+  const retryLimit = [];
+  for (const [ayah, t] of lastRecorded) {
+    if (!movedOnFrom(session, ayah)) continue;
+    if (t.decision === "uncertain" || (t.decision === "accepted" && t.teacherCheck)) {
+      uncertain.push(ayah);
+    }
+    if (t.decision === "error" && triesUsed(session, ayah) >= RETRY_LIMIT) retryLimit.push(ayah);
+  }
+  const unclearAudio = [...new Set((session.unclearTries ?? []).map((t) => t.ayah))].filter(
+    (ayah) => !lastRecorded.has(ayah) && triesUsed(session, ayah) >= RETRY_LIMIT,
+  );
+  return { uncertain, retryLimit, unclearAudio };
 }
 
-/** The ayat moved on from after the retry limit with at least one wrong try: retry_limit notes. */
-export const retryLimitAyat = (session) =>
-  limitAyat(session).filter((ayah) => wrongTries(session, ayah) > 0);
-
-/** The ayat moved on from after the retry limit with only unclear tries: unclear_audio notes. */
-export const unclearAudioAyat = (session) =>
-  limitAyat(session).filter((ayah) => wrongTries(session, ayah) === 0);
-
-/** Where the session goes after a try with this decision (an AI decision, or UNCLEAR). */
-export function afterAttempt(session, decision) {
-  const counts = decision === "error" || decision === UNCLEAR;
-  const lastTry = counts && triesUsed(session, session.currentAyah) + 1 >= RETRY_LIMIT;
-  if (!MOVES_ON.includes(decision) && !lastTry) {
+/**
+ * Where the session goes after a try with this decision (an AI decision, or UNCLEAR). `aiFailed`:
+ * the AI gave no answer, so its "uncertain" moves on.
+ */
+export function afterAttempt(session, decision, aiFailed = false) {
+  const again = triesAgain(decision, aiFailed);
+  const lastTry = again && triesUsed(session, session.currentAyah) + 1 >= RETRY_LIMIT;
+  if (again && !lastTry) {
     return { status: "active", currentAyah: session.currentAyah };
   }
-  if (session.currentAyah >= ayatInSurah(session.surah)) {
+  if (session.currentAyah >= lastAyahOf(session)) {
     return { status: "completed", currentAyah: session.currentAyah };
   }
   return { status: "active", currentAyah: session.currentAyah + 1 };

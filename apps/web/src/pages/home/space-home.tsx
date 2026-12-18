@@ -399,7 +399,7 @@ export function SpaceHome({
  * A resting planet's progress: "In progress" is an arc in the planet's colour, clockwise from the top
  * of a glass track, with the percentage above it; "Completed" is the full ring alone.
  */
-function ProgressRing({ percent }: { percent: number }) {
+export function ProgressRing({ percent }: { percent: number }) {
   // 142.27px in the frames, at 80% of these units.
   const size = 177.84;
   const stroke = 5.125;

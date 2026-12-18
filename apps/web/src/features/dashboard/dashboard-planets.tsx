@@ -44,6 +44,9 @@ export type PlanetPage =
   | "growth"
   /** One recited ayah to review (Teacher dashboard, 11 · Recitation review). */
   | "teacherRecitation"
+  /** The teacher's students and one student (Teacher dashboard, 12 · My students). */
+  | "teacherStudents"
+  | "teacherStudent"
   | "addChild"
   | "profile"
   | "parentProfile"
@@ -51,6 +54,8 @@ export type PlanetPage =
   | "subscription"
   | "sessions"
   | "quran"
+  /** The teacher's settings (Teacher dashboard, 10 · Settings). */
+  | "teacherSettings"
   | "weekly"
   | "weeklyPending"
   /** Quran reviews (Teacher dashboard, 7): Waiting list, Review sent and Empty. */
@@ -59,6 +64,9 @@ export type PlanetPage =
   | "teacherNoReviews"
   /** The teacher's home (Teacher dashboard, 13 · Dashboard). */
   | "teacherHome"
+  /** Teacher dashboard, 9 · Notifications: the list and the empty page. */
+  | "teacherNotifications"
+  | "teacherNotificationsEmpty"
   /** The teacher's own profile (Teacher dashboard, 1 · Profile). */
   | "teacherProfile"
   /** The teacher's weekly hours (Teacher dashboard, 2 · Availability). */
@@ -456,6 +464,77 @@ const PLANETS: Record<PlanetPage, Planet[]> = {
       turn: "[--spin:110s] [--turn:reverse]",
     },
   ],
+  // Teacher dashboard, 9 · Notifications, at 35%, from the page's top (below the top bar). List,
+  // desktop: violet half past the far edge and the yellow saturn beside it, below the cards. Empty,
+  // desktop: violet below the card, yellow saturn and pink past the far edge. Phones: two by the
+  // cards, half past the edges.
+  teacherNotifications: [
+    {
+      src: violetUrl,
+      size: 120,
+      className: "-end-8 top-[778px] hidden size-30 lg:block",
+      turn: "[--spin:120s] [--turn:reverse]",
+      opacity: "opacity-35",
+    },
+    {
+      src: saturnUrl,
+      size: 86,
+      className: "end-56 top-[860px] hidden size-21.5 lg:block",
+      turn: "[--spin:130s]",
+      opacity: "opacity-35",
+    },
+    {
+      src: pinkUrl,
+      size: 56,
+      className: "-start-6 top-[640px] size-14 lg:hidden",
+      turn: "[--spin:100s]",
+      opacity: "opacity-35",
+    },
+    {
+      src: saturnUrl,
+      size: 48,
+      className: "-end-5 top-[640px] size-12 lg:hidden",
+      turn: "[--spin:130s] [--turn:reverse]",
+      opacity: "opacity-35",
+    },
+  ],
+  teacherNotificationsEmpty: [
+    {
+      src: violetUrl,
+      size: 119,
+      className: "end-63.5 top-[412px] hidden size-30 lg:block",
+      turn: "[--spin:120s] [--turn:reverse]",
+      opacity: "opacity-35",
+    },
+    {
+      src: saturnUrl,
+      size: 84,
+      className: "-end-5 top-[418px] hidden size-21 lg:block",
+      turn: "[--spin:130s]",
+      opacity: "opacity-35",
+    },
+    {
+      src: pinkUrl,
+      size: 104,
+      className: "-end-6.5 top-[769px] hidden size-26 lg:block",
+      turn: "[--spin:100s]",
+      opacity: "opacity-35",
+    },
+    {
+      src: violetUrl,
+      size: 64,
+      className: "-start-4 top-[430px] size-16 lg:hidden",
+      turn: "[--spin:120s] [--turn:reverse]",
+      opacity: "opacity-35",
+    },
+    {
+      src: greenUrl,
+      size: 72,
+      className: "-end-6 top-[360px] size-18 lg:hidden",
+      turn: "[--spin:110s]",
+      opacity: "opacity-35",
+    },
+  ],
   // Section 1, Dashboard. Desktop: saturn at the top, past the far edge, and lilac at the bottom by
   // the sidebar. Phone: violet by the child's header, past the far edge (the frame's coral planet
   // lies outside the frame, so it does not show).
@@ -496,6 +575,39 @@ const PLANETS: Record<PlanetPage, Planet[]> = {
       size: 200,
       className: "-start-15 -bottom-13.5 size-50 lg:hidden",
       turn: "[--spin:100s] [--turn:reverse]",
+    },
+  ],
+  // Teacher dashboard, 10 · Settings, at 35%, from the page's top (below the top bar). Desktop: pink
+  // half behind the Language card's far corner, and green and the yellow saturn at the bottom,
+  // mostly below the frame. Phone: the moon beside the Language and Theme cards, past the far edge.
+  teacherSettings: [
+    {
+      src: pinkUrl,
+      size: 112,
+      className: "end-3.5 top-[214px] hidden size-28 lg:block",
+      turn: "[--spin:100s]",
+      opacity: "opacity-35",
+    },
+    {
+      src: greenUrl,
+      size: 76,
+      className: "end-1 top-[912px] hidden size-19 lg:block",
+      turn: "[--spin:110s]",
+      opacity: "opacity-35",
+    },
+    {
+      src: saturnUrl,
+      size: 64,
+      className: "end-[280px] top-[937px] hidden size-16 lg:block",
+      turn: "[--spin:130s] [--turn:reverse]",
+      opacity: "opacity-35",
+    },
+    {
+      src: moonUrl,
+      size: 100,
+      className: "-end-19.5 top-[177px] size-25 lg:hidden",
+      turn: "[--spin:120s] [--turn:reverse]",
+      opacity: "opacity-35",
     },
   ],
   // Section 2, Family Tasks: saturn on desktop (green lies outside), blue on phones (pink lies
@@ -734,6 +846,83 @@ const PLANETS: Record<PlanetPage, Planet[]> = {
       src: violetUrl,
       size: 64,
       className: "-end-7 bottom-[230px] size-16 lg:hidden",
+      turn: "[--spin:130s] [--turn:reverse]",
+      opacity: "opacity-35",
+    },
+  ],
+  // Teacher dashboard, 12 · My students, at 35%, from the page's top (below the top bar). List,
+  // desktop: pink below the cards, peach and a small pink past the far edge. Details, desktop:
+  // pink by the name, peach past the far edge, green at the bottom. Phones: two beside the cards.
+  teacherStudents: [
+    {
+      src: pinkUrl,
+      size: 62,
+      className: "end-[282px] top-[720px] hidden size-[62px] lg:block",
+      turn: "[--spin:100s]",
+      opacity: "opacity-35",
+    },
+    {
+      src: saturnUrl,
+      size: 100,
+      className: "-end-5 top-[638px] hidden size-25 lg:block",
+      turn: "[--spin:130s] [--turn:reverse]",
+      opacity: "opacity-35",
+    },
+    {
+      src: pinkUrl,
+      size: 40,
+      className: "-end-1 top-[895px] hidden size-10 lg:block",
+      turn: "[--spin:110s] [--turn:reverse]",
+      opacity: "opacity-35",
+    },
+    {
+      src: pinkUrl,
+      size: 48,
+      className: "-end-5 top-[520px] size-12 lg:hidden",
+      turn: "[--spin:100s]",
+      opacity: "opacity-35",
+    },
+    {
+      src: saturnUrl,
+      size: 56,
+      className: "-end-6 top-[780px] size-14 lg:hidden",
+      turn: "[--spin:130s] [--turn:reverse]",
+      opacity: "opacity-35",
+    },
+  ],
+  teacherStudent: [
+    {
+      src: pinkUrl,
+      size: 100,
+      className: "end-[263px] top-[53px] hidden size-25 lg:block",
+      turn: "[--spin:100s]",
+      opacity: "opacity-35",
+    },
+    {
+      src: saturnUrl,
+      size: 88,
+      className: "-end-6 top-24 hidden size-22 lg:block",
+      turn: "[--spin:130s] [--turn:reverse]",
+      opacity: "opacity-35",
+    },
+    {
+      src: greenUrl,
+      size: 112,
+      className: "end-4.5 top-[807px] hidden size-28 lg:block",
+      turn: "[--spin:110s]",
+      opacity: "opacity-35",
+    },
+    {
+      src: pinkUrl,
+      size: 56,
+      className: "-end-2 top-[100px] size-14 lg:hidden",
+      turn: "[--spin:100s]",
+      opacity: "opacity-35",
+    },
+    {
+      src: saturnUrl,
+      size: 48,
+      className: "-start-4 top-[420px] size-12 lg:hidden",
       turn: "[--spin:130s] [--turn:reverse]",
       opacity: "opacity-35",
     },

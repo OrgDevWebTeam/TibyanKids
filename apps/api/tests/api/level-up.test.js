@@ -12,9 +12,11 @@ import {
 import Child from "../../src/Models/Child.js";
 import QuranAttempt from "../../src/Models/QuranAttempt.js";
 import QuranSession from "../../src/Models/QuranSession.js";
+import ArabicAttempt from "../../src/Models/ArabicAttempt.js";
+import { ARABIC } from "../../src/arabic/arabicItems.js";
 import AuditEvent from "../../src/Models/AuditEvent.js";
 
-describe("Quran level-up (BE-16)", () => {
+describe("Quran and Arabic level-up (BE-16)", () => {
   let admin;
   let teacher;
   let otherTeacher;
@@ -65,164 +67,166 @@ describe("Quran level-up (BE-16)", () => {
     assert.ok(assignment.status < 300);
   });
 
-  async function completedSession({
-    decision = "accepted",
-    teacherDecision = null,
-    level = "beginner",
-    status = "completed",
-  } = {}) {
-    const tries = [];
-    const now = new Date();
+  /** The prototype's surahs and their ayat: 25 in all. */
+  const SURAHS = { 1: 7, 108: 3, 112: 4, 113: 5, 114: 6 };
 
-    for (let ayah = 1; ayah <= 4; ayah += 1) {
-      const { insertedId } = await QuranAttempt.collection.insertOne({
+  /** One session per surah, each ayah tried once with `decision`; an active one is on its last. */
+  async function recite(
+    surahs = SURAHS,
+    {
+      decision = "accepted",
+      teacherDecision = null,
+      level = "beginner",
+      status = "completed",
+    } = {},
+  ) {
+    const now = new Date();
+    for (const [surah, count] of Object.entries(surahs)) {
+      const tries = [];
+      for (let ayah = 1; ayah <= count; ayah += 1) {
+        const { insertedId } = await QuranAttempt.collection.insertOne({
+          familyId: child.familyId,
+          childId: child._id,
+          clientAttemptId: randomUUID(),
+          surah: Number(surah),
+          ayah,
+          level,
+          result: { decision, findings: [] },
+          teacherDecision,
+          createdAt: now,
+        });
+        tries.push({ attemptId: insertedId, ayah, decision, at: now });
+      }
+      await QuranSession.collection.insertOne({
         familyId: child.familyId,
         childId: child._id,
-        clientAttemptId: randomUUID(),
-        surah: 112,
-        ayah,
-        level,
-        result: {
-          decision,
-          findings: [],
-        },
-        teacherDecision,
-        createdAt: now,
+        surah: Number(surah),
+        status,
+        currentAyah: count,
+        startedAt: now,
+        deadlineAt: new Date(now.getTime() + 600000),
+        endedAt: now,
+        resumedFrom: null,
+        tries,
       });
-
-      tries.push({
-        attemptId: insertedId,
-        ayah,
-        decision,
-        at: now,
-      });
-    }
-
-    await QuranSession.collection.insertOne({
-      familyId: child.familyId,
-      childId: child._id,
-      surah: 112,
-      status,
-      currentAyah: 4,
-      startedAt: now,
-      deadlineAt: new Date(now.getTime() + 600000),
-      endedAt: now,
-      resumedFrom: null,
-      tries,
-    });
-  }
-
-  async function successfulSessions(count = 3) {
-    for (let i = 0; i < count; i += 1) {
-      await completedSession();
     }
   }
 
-  const eligibility = (who = teacher) =>
-    api(`/teacher/children/${child._id}/level-up`, {
+  /** Readings of the Arabic items of a stage: `correct` and how many times each. */
+  async function practise(stage, codes, { correct = true, times = 1 } = {}) {
+    for (const itemCode of codes) {
+      for (let i = 0; i < times; i += 1) {
+        await ArabicAttempt.collection.insertOne({
+          familyId: child.familyId,
+          childId: child._id,
+          stage,
+          itemCode,
+          clientAttemptId: randomUUID(),
+          correct,
+          createdAt: new Date(),
+        });
+      }
+    }
+  }
+
+  const codesOf = (stage) => ARABIC[stage].map((item) => item.code);
+
+  const eligibility = (who = teacher, track = "quran") =>
+    api(`/teacher/children/${child._id}/level-up?track=${track}`, {
       token: who.token,
     });
 
-  const confirm = (who = teacher, currentLevel = 0) =>
+  const confirm = (who = teacher, currentLevel = 0, track = undefined) =>
     api(`/teacher/children/${child._id}/level-up/confirm`, {
       method: "POST",
       token: who.token,
-      body: {
-        currentLevel,
-        confirm: true,
-      },
+      body: { ...(track ? { track } : {}), currentLevel, confirm: true },
     });
 
-  it("AI results establish eligibility but never promote automatically", async () => {
-    await successfulSessions();
+  it("all 25 ayat accepted make the child eligible, but never promote automatically", async () => {
+    await recite();
 
     const response = await eligibility();
 
     assert.equal(response.status, 200);
     assert.equal(response.json.eligibility.eligible, true);
-    assert.equal(response.json.eligibility.successfulSessions, 3);
+    assert.equal(response.json.eligibility.finished, 25);
+    assert.equal(response.json.eligibility.required, 25);
+    assert.equal(response.json.eligibility.nextLevel, 2);
 
     const saved = await Child.findById(child._id);
     assert.equal(saved.quranLevel, 0);
   });
 
-  it("refuses promotion with insufficient sessions", async () => {
-    await successfulSessions(2);
+  it("refuses promotion before every ayah is finished", async () => {
+    await recite({ 1: 7, 108: 3, 112: 4, 113: 5 });
 
-    const response = await confirm();
-
-    assert.equal(response.status, 409);
+    assert.equal((await eligibility()).json.eligibility.finished, 19);
+    assert.equal((await confirm()).status, 409);
     assert.equal((await Child.findById(child._id)).quranLevel, 0);
   });
 
-  it("does not count unresolved uncertain sessions", async () => {
-    await successfulSessions(2);
-    await completedSession({ decision: "uncertain" });
+  it("counts the ayat passed to the teacher, unless the teacher marks them wrong", async () => {
+    await recite({ 1: 7, 108: 3, 112: 4, 113: 5 });
+    await recite({ 114: 6 }, { decision: "uncertain" });
 
-    const response = await eligibility();
+    assert.equal((await eligibility()).json.eligibility.eligible, true);
 
-    assert.equal(response.status, 200);
-    assert.equal(response.json.eligibility.eligible, false);
-    assert.equal(response.json.eligibility.successfulSessions, 2);
+    await QuranAttempt.updateMany(
+      { childId: child._id, surah: 114, ayah: 1 },
+      { $set: { teacherDecision: "error" } },
+    );
+    assert.equal((await eligibility()).json.eligibility.finished, 24);
   });
 
-  it("counts uncertain results accepted by a teacher", async () => {
-    await successfulSessions(2);
+  it("an unsure ayah still being tried does not count", async () => {
+    await recite({ 1: 7, 108: 3, 112: 4, 113: 5 });
+    await recite({ 114: 1 }, { decision: "uncertain", status: "active" });
 
-    await completedSession({
-      decision: "uncertain",
-      teacherDecision: "accepted",
-    });
+    assert.equal((await eligibility()).json.eligibility.finished, 19);
+  });
 
-    const response = await eligibility();
+  it("counts unsure results accepted by a teacher", async () => {
+    await recite({ 1: 7, 108: 3, 112: 4, 113: 5 });
+    await recite({ 114: 6 }, { decision: "uncertain", teacherDecision: "accepted" });
 
-    assert.equal(response.status, 200);
-    assert.equal(response.json.eligibility.eligible, true);
+    assert.equal((await eligibility()).json.eligibility.eligible, true);
   });
 
   it("teacher errors and poor audio override AI acceptance", async () => {
-    await successfulSessions(2);
-
-    await completedSession({
-      teacherDecision: "error",
-    });
-
-    await completedSession({
-      teacherDecision: "poor_audio",
-    });
+    await recite({ 1: 7, 108: 3, 112: 4 });
+    await recite({ 113: 5 }, { teacherDecision: "error" });
+    await recite({ 114: 6 }, { teacherDecision: "poor_audio" });
 
     const response = await eligibility();
 
     assert.equal(response.status, 200);
-    assert.equal(response.json.eligibility.successfulSessions, 2);
+    assert.equal(response.json.eligibility.finished, 14);
     assert.equal(response.json.eligibility.eligible, false);
   });
 
-  it("excludes incomplete sessions and incorrect difficulty", async () => {
-    await successfulSessions(2);
-
-    await completedSession({ status: "incomplete" });
-    await completedSession({ level: "advanced" });
+  it("counts only recitations at the child's checker level", async () => {
+    await recite({ 1: 7, 108: 3, 112: 4, 113: 5 });
+    await recite({ 114: 6 }, { level: "advanced" });
 
     const response = await eligibility();
 
-    assert.equal(response.status, 200);
-    assert.equal(response.json.eligibility.successfulSessions, 2);
+    assert.equal(response.json.eligibility.finished, 19);
     assert.equal(response.json.eligibility.eligible, false);
   });
 
-  it("allows the assigned teacher to confirm and audits the promotion", async () => {
-    await successfulSessions();
+  it("allows the assigned teacher to confirm, moves up a checker level and audits it", async () => {
+    await recite();
 
     const response = await confirm();
 
     assert.equal(response.status, 200);
     assert.equal(response.json.previousLevel, 0);
-    assert.equal(response.json.quranLevel, 1);
+    assert.equal(response.json.quranLevel, 2);
 
     const saved = await Child.findById(child._id);
 
-    assert.equal(saved.quranLevel, 1);
+    assert.equal(saved.quranLevel, 2);
     assert.ok(saved.quranLevelConfirmedAt);
     assert.equal(String(saved.quranLevelConfirmedBy), String(teacher.id));
 
@@ -236,7 +240,7 @@ describe("Quran level-up (BE-16)", () => {
   });
 
   it("refuses an unassigned teacher", async () => {
-    await successfulSessions();
+    await recite();
 
     assert.equal((await eligibility(otherTeacher)).status, 404);
 
@@ -244,41 +248,98 @@ describe("Quran level-up (BE-16)", () => {
   });
 
   it("refuses parent access", async () => {
-    await successfulSessions();
+    await recite();
 
     assert.equal((await confirm(parent)).status, 403);
   });
 
   it("rejects duplicate confirmation", async () => {
-    await successfulSessions();
+    await recite();
 
     assert.equal((await confirm()).status, 200);
     assert.equal((await confirm()).status, 409);
 
-    assert.equal((await Child.findById(child._id)).quranLevel, 1);
+    assert.equal((await Child.findById(child._id)).quranLevel, 2);
   });
 
-  it("does not reuse sessions after promotion", async () => {
-    await successfulSessions();
+  it("does not reuse recitations after promotion", async () => {
+    await recite();
 
     assert.equal((await confirm()).status, 200);
 
     const response = await eligibility();
 
     assert.equal(response.status, 200);
-    assert.equal(response.json.eligibility.successfulSessions, 0);
+    assert.equal(response.json.eligibility.finished, 0);
     assert.equal(response.json.eligibility.eligible, false);
+    assert.equal(response.json.eligibility.nextLevel, 4);
 
-    assert.equal((await confirm(teacher, 1)).status, 409);
+    assert.equal((await confirm(teacher, 2)).status, 409);
   });
 
-  it("does not promote beyond level five", async () => {
-    await Child.updateOne({ _id: child._id }, { $set: { quranLevel: 5 } });
+  it("has no level-up after the advanced checker level", async () => {
+    for (const quranLevel of [4, 5]) {
+      await Child.updateOne({ _id: child._id }, { $set: { quranLevel } });
 
-    const response = await eligibility();
+      const response = await eligibility();
 
+      assert.equal(response.status, 200);
+      assert.equal(response.json.eligibility.nextLevel, null);
+      assert.equal(response.json.eligibility.eligible, false);
+    }
+  });
+
+  it("Arabic: every letter traced makes the child eligible for words, and the teacher confirms", async () => {
+    await Child.updateOne({ _id: child._id }, { $set: { arabicLevel: 0 } });
+    await practise("letters", codesOf("letters").slice(1));
+
+    let response = await eligibility(teacher, "arabic");
     assert.equal(response.status, 200);
-    assert.equal(response.json.eligibility.nextLevel, null);
+    assert.equal(response.json.eligibility.stage, "letters");
+    assert.equal(response.json.eligibility.finished, 27);
+    assert.equal(response.json.eligibility.required, 28);
+    assert.equal((await confirm(teacher, 0, "arabic")).status, 409);
+
+    await practise("letters", codesOf("letters").slice(0, 1));
+    response = await eligibility(teacher, "arabic");
+    assert.equal(response.json.eligibility.eligible, true);
+    assert.equal((await Child.findById(child._id)).arabicLevel, 0);
+
+    const confirmed = await confirm(teacher, 0, "arabic");
+    assert.equal(confirmed.status, 200);
+    assert.equal(confirmed.json.arabicLevel, 2);
+
+    const saved = await Child.findById(child._id);
+    assert.equal(saved.arabicLevel, 2);
+    assert.equal(saved.quranLevel, 0);
+    assert.equal(String(saved.arabicLevelConfirmedBy), String(teacher.id));
+    assert.ok(
+      await AuditEvent.findOne({ targetId: child._id, action: "child.arabic_level_confirmed" }),
+    );
+    assert.equal((await eligibility(teacher, "arabic")).json.eligibility.stage, "words");
+  });
+
+  it("Arabic: a word is finished once read right or read three times", async () => {
+    await Child.updateOne({ _id: child._id }, { $set: { arabicLevel: 2 } });
+    const [last, ...rest] = codesOf("words");
+    await practise("words", rest);
+    await practise("words", [last], { correct: false, times: 2 });
+
+    assert.equal((await eligibility(teacher, "arabic")).json.eligibility.finished, 19);
+
+    await practise("words", [last], { correct: false });
+    const response = await eligibility(teacher, "arabic");
+    assert.equal(response.json.eligibility.eligible, true);
+    assert.equal(response.json.eligibility.nextLevel, 4);
+  });
+
+  it("Arabic: no level-up after sentences, nor before placement", async () => {
+    await Child.updateOne({ _id: child._id }, { $set: { arabicLevel: 4 } });
+    assert.equal((await eligibility(teacher, "arabic")).json.eligibility.nextLevel, null);
+
+    await Child.updateOne({ _id: child._id }, { $unset: { arabicLevel: 1 } });
+    const response = await eligibility(teacher, "arabic");
+    assert.equal(response.json.eligibility.stage, null);
     assert.equal(response.json.eligibility.eligible, false);
   });
 
@@ -305,7 +366,7 @@ describe("Quran level-up (BE-16)", () => {
   });
 
   it("prevents Quran placement after teacher confirmation", async () => {
-    await successfulSessions();
+    await recite();
     assert.equal((await confirm()).status, 200);
 
     const res = await api(`/children/${child._id}/placement`, {
@@ -315,16 +376,16 @@ describe("Quran level-up (BE-16)", () => {
     });
 
     assert.equal(res.status, 409);
-    assert.equal((await Child.findById(child._id)).quranLevel, 1);
+    assert.equal((await Child.findById(child._id)).quranLevel, 2);
   });
 
   it("allows only one concurrent level-up confirmation", async () => {
-    await successfulSessions();
+    await recite();
 
     const results = await Promise.all([confirm(), confirm()]);
 
     assert.equal(results.filter((r) => r.status === 200).length, 1);
     assert.equal(results.filter((r) => r.status === 409).length, 1);
-    assert.equal((await Child.findById(child._id)).quranLevel, 1);
+    assert.equal((await Child.findById(child._id)).quranLevel, 2);
   });
 });

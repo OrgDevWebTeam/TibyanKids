@@ -15,6 +15,7 @@ signed-in user.
 | `GET /families/me`                 | none                                                                                                 | `{ account }`                           |
 | `PATCH /families/me`               | `name?`, `country?`, `locale?`, `timeZone?` (at least one)                                           | `{ account }`                           |
 | `PATCH /families/me/notifications` | `dailyReminder?`, `weeklyReport?`, `teacherNotes?`, `productNews?` (at least one, `true` or `false`) | `{ account }`                           |
+| `POST /families/me/confirm`        | `credential` (`google-sign-in.md`)                                                                   | `{ status }`                            |
 | `PATCH /auth/password`             | `currentPassword`, `newPassword`                                                                     | `{ message, token, passwordChangedAt }` |
 
 Both `/families/me` changes save **only the fields sent** and answer with the whole account:
@@ -42,14 +43,16 @@ Both `/families/me` changes save **only the fields sent** and answer with the wh
 }
 ```
 
-| Field               | Notes                                                           |
-| ------------------- | --------------------------------------------------------------- |
-| `name`              | 1 to 80 characters                                              |
-| `country`           | a two-letter code (ISO 3166-1), or `null` if never given        |
-| `locale`            | the site language, `ar` or `en`; starts as `ar`                 |
-| `timeZone`          | an IANA name such as `Europe/London`, or `null` if never chosen |
-| `joinedAt`          | read only                                                       |
-| `passwordChangedAt` | read only; `null` = never changed since sign-up                 |
+| Field               | Notes                                                                                                                                            |
+| ------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `name`              | 1 to 80 characters                                                                                                                               |
+| `country`           | a two-letter code (ISO 3166-1), or `null` if never given                                                                                         |
+| `locale`            | the site language, `ar` or `en`; starts as `ar`                                                                                                  |
+| `timeZone`          | an IANA name such as `Europe/London`, or `null` if never chosen                                                                                  |
+| `joinedAt`          | read only                                                                                                                                        |
+| `passwordChangedAt` | read only; `null` = never changed since sign-up                                                                                                  |
+| `googleLinked`      | read only; `true` when a Google account signs in to this one too, else left out                                                                  |
+| `passwordUnset`     | read only; `true` when the parent has no password of their own (signed up with Google), else left out. They set one through `forgot-password.md` |
 
 ## The time zone
 
@@ -70,12 +73,12 @@ working at once, on every device, and that includes the token that made the requ
 
 ## What each switch does today
 
-| Switch          | Starts | Today                                                                                      |
-| --------------- | ------ | ------------------------------------------------------------------------------------------ |
-| `weeklyReport`  | on     | **Works.** Off = no notice about a new weekly report. The report itself is still made.     |
-| `dailyReminder` | on     | Saved only: the app sends no daily task reminder yet                                       |
-| `teacherNotes`  | on     | **Works.** Off = no notice about a new message from a teacher. The message is still there. |
-| `productNews`   | off    | Saved only, with the date the parent agreed. Nothing is sent yet                           |
+| Switch          | Starts | Today                                                                                               |
+| --------------- | ------ | --------------------------------------------------------------------------------------------------- |
+| `weeklyReport`  | on     | **Works.** Off = no notice about a new weekly report. The report itself is still made.              |
+| `dailyReminder` | on     | Saved only: the app sends no daily task reminder yet                                                |
+| `teacherNotes`  | on     | **Works.** Off = no notice about a new message or lesson note from a teacher. Both are still there. |
+| `productNews`   | off    | Saved only, with the date the parent agreed. Nothing is sent yet                                    |
 
 Whoever builds one of those notices must check its switch first. A cancelled lesson, a
 lesson that starts soon, the daily summary and an unfinished Quran session have no switch: they are always sent.

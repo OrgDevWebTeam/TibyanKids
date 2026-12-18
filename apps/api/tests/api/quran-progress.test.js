@@ -453,7 +453,7 @@ describe("Quran progress", () => {
 
   it("gives no ids of sessions or notes: only the waiting attempts and the teacher", async () => {
     const tries = [await recite(108, 1, "uncertain"), await recite(108, 2, "uncertain")];
-    await session(108, 2, "incomplete", tries);
+    await session(108, 3, "incomplete", tries);
     await decide(tries[0].attemptId, { decision: "correct" });
     const ids = JSON.stringify(await progress()).match(/[0-9a-f]{24}/g);
     assert.deepEqual(ids.sort(), [String(tries[1].attemptId), teacher.id].sort());

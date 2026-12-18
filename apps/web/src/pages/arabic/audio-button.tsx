@@ -3,21 +3,62 @@ import { PlayGlyph } from "@/features/story/story-icons";
 import { useI18n } from "@/i18n/locale-data";
 import { apiUrl } from "@/lib/api/client";
 
+type AudioButtonProps = {
+  /** The sound, or sounds said one after the other (a letter's name, then its sound). */
+  src: string | readonly string[];
+  /** Plays by itself once this is true: after the pet has spoken. True by default. */
+  start?: boolean;
+  /** The pet is speaking: Play waits, so two voices never overlap. */
+  locked?: boolean;
+  /** Told when the sound starts and stops playing. */
+  onPlaying?: (playing: boolean) => void;
+  /** Told once the last sound has played to its end, or could not play at all. */
+  onHeard?: () => void;
+};
+
+const address = (src: string) => (src.startsWith("/") ? apiUrl(src) : src);
+
 /**
- * Learning/Audio button: says the step's sound when it opens, then Pause, Play and Play again. The
- * browser may block a sound the child did not ask for: the button then waits on Play.
+ * Learning/Audio button: says the step's sound when it opens (once `start` is true), then Pause,
+ * Play and Play again. The browser may block a sound the child did not ask for: the button then
+ * waits on Play.
  */
-export function AudioButton({ src }: { src: string }) {
+export function AudioButton({
+  src,
+  start = true,
+  locked = false,
+  onPlaying,
+  onHeard,
+}: AudioButtonProps) {
   const { dict } = useI18n();
   const t = dict.arabicPlanet;
+  const sources = typeof src === "string" ? [src] : src;
   const player = useRef<HTMLAudioElement>(null);
+  /** The sound playing, or to play next, from 0. */
+  const [at, setAt] = useState(0);
   const [state, setState] = useState<"waiting" | "playing" | "ended">("waiting");
+  /** Play when the next sound is loaded: true while the sounds follow each other. */
+  const following = useRef(false);
+  const told = useRef({ onPlaying, onHeard });
+  told.current = { onPlaying, onHeard };
+
+  useEffect(() => {
+    told.current.onPlaying?.(state === "playing");
+    if (state === "ended") told.current.onHeard?.();
+  }, [state]);
 
   useEffect(() => {
     const element = player.current;
-    element?.play().catch(() => undefined);
+    if (start) element?.play().catch(() => undefined);
     return () => element?.pause();
-  }, []);
+  }, [start]);
+
+  // The next sound of a row plays once its file is set.
+  useEffect(() => {
+    if (!following.current) return;
+    following.current = false;
+    player.current?.play().catch(() => setState("waiting"));
+  }, [at]);
 
   const playing = state === "playing";
   return (
@@ -26,19 +67,40 @@ export function AudioButton({ src }: { src: string }) {
       {/* eslint-disable-next-line jsx-a11y/media-has-caption */}
       <audio
         ref={player}
-        src={src.startsWith("/") ? apiUrl(src) : src}
+        src={address(sources[at] ?? "")}
         onPlay={() => setState("playing")}
-        onPause={() => setState("waiting")}
-        onEnded={() => setState("ended")}
-        onError={() => setState("waiting")}
+        onPause={() => {
+          if (!following.current) setState("waiting");
+        }}
+        onEnded={() => {
+          if (at + 1 < sources.length) {
+            following.current = true;
+            setAt(at + 1);
+          } else {
+            setState("ended");
+          }
+        }}
+        onError={() => {
+          setState("waiting");
+          // A sound that cannot play never keeps the step waiting.
+          told.current.onHeard?.();
+        }}
       />
       <button
         type="button"
         className="ap-audio"
+        disabled={locked && !playing}
         aria-label={playing ? t.pause : state === "ended" ? t.repeat : t.play}
         onClick={() => {
-          if (playing) player.current?.pause();
-          else player.current?.play().catch(() => undefined);
+          if (playing) {
+            player.current?.pause();
+          } else if (state === "ended" && at > 0) {
+            // Play again: from the first sound of the row.
+            following.current = true;
+            setAt(0);
+          } else {
+            player.current?.play().catch(() => undefined);
+          }
         }}
       >
         {playing ? (

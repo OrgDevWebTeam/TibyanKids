@@ -1,3 +1,4 @@
+import { approvalBody, scheduleToday } from "../helpers/schedule.js";
 import { describe, it, before, after } from "node:test";
 import assert from "node:assert/strict";
 import mongoose from "mongoose";
@@ -34,7 +35,12 @@ describe("who edited content last", () => {
     return res.json.content;
   };
   const patch = (id, body, token) => api(`/content/${id}`, { method: "PATCH", token, body });
-  const act = (id, action, token) => api(`/content/${id}/${action}`, { method: "PATCH", token });
+  const act = (id, action, token) =>
+    api(`/content/${id}/${action}`, {
+      method: "PATCH",
+      body: action === "approve" ? approvalBody() : undefined,
+      token,
+    });
 
   before(async () => {
     await startTestApp();
@@ -76,6 +82,7 @@ describe("who edited content last", () => {
       ["approve", reviewer.token],
       ["publish", editor.token],
     ]) {
+      if (action === "publish") await scheduleToday(content._id, reviewer);
       const res = await act(content._id, action, token);
       assert.equal(res.status, 200, action);
       assert.deepEqual(res.json.content.updatedBy, expected, action);

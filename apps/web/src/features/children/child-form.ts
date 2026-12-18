@@ -1,6 +1,9 @@
-/** Ages the prototype serves (CRS: children aged 6 to 14). */
+/**
+ * Ages a parent can add a child at, as the API (src/constants/index.js). The last band is 12 and over
+ * (Osama, 17/12); the screens never write the top age.
+ */
 export const MIN_CHILD_AGE = 6;
-export const MAX_CHILD_AGE = 14;
+export const MAX_CHILD_AGE = 18;
 
 /** Same limit as the API (CHILD_NAME_MAX_LENGTH). */
 export const DISPLAY_NAME_MAX_LENGTH = 50;
@@ -29,7 +32,7 @@ export function ageOn(dateOfBirth: Date, today: Date): number {
   return age;
 }
 
-/** The earliest and latest dates of birth for a child aged 6 to 14 today, for the date input. */
+/** The earliest and latest dates of birth a child can have today, for the date input. */
 export function dateOfBirthRange(today: Date): { min: string; max: string } {
   const latest = new Date(today);
   latest.setUTCFullYear(today.getUTCFullYear() - MIN_CHILD_AGE);

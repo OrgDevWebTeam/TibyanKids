@@ -16,6 +16,17 @@ const RULES = [
     stops: ["submit", "publish"],
     found: (content) => !content.competencies?.length,
   },
+  // The child watches a Future skills story, so it has nothing to open without its video
+  {
+    code: "video_missing",
+    field: "material",
+    message: "Add the story's video",
+    stops: ["publish"],
+    found: (content) =>
+      content.type === "story" &&
+      content.domain === "future_skills" &&
+      content.material?.format !== "video",
+  },
   {
     code: "approval_missing",
     field: null,

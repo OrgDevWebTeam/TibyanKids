@@ -1,9 +1,10 @@
 import { type ApiResult, apiRequest } from "@/lib/api/client";
+import { type Subject } from "@/lib/api/teacher-profile";
 
 // Weekly lessons with a teacher (BE-08, FE-09): a parent books a lesson for their child with one of
 // the child's teachers, on the same weekday and time every week, until it is cancelled. Times are
-// "HH:MM" in the family time zone that the API sends with them (`timeZone`). Only the fields the
-// screens use.
+// "HH:MM" in the teacher's time zone (`timeZone`); a family is shown the instants instead, in its own
+// (docs/contracts/lessons.md). Only the fields the screens use.
 
 /** 0 = Sunday ... 6 = Saturday, as the API counts. */
 export type Weekday = 0 | 1 | 2 | 3 | 4 | 5 | 6;
@@ -14,15 +15,25 @@ export type WeeklySlot = { weekday: Weekday; start: string };
 /** When a teacher teaches each week: from `start` to `end` ("24:00" is the end of the day). */
 export type TeachingWindow = { weekday: Weekday; start: string; end: string };
 
-/** One of the child's teachers, with their weekly hours and the times already taken. */
+/**
+ * A weekly time the child can still book, in the teacher's time zone, with the next date it falls on
+ * and that start as an instant.
+ */
+export type FreeSlot = WeeklySlot & { date: string; startsAt: string };
+
+/** One of the child's teachers, with the times this child can still book. */
 export type Teacher = {
   id: string;
   /** Missing when the teacher's account has no name. */
   name?: string;
   timeZone: string;
-  windows: TeachingWindow[];
-  /** Times booked by any family. They say nothing about who booked them. */
-  taken: WeeklySlot[];
+  /** Soonest first. Without the child's own lessons with other teachers. */
+  freeSlots: FreeSlot[];
+  /** ISO 3166-1 two-letter code; null until the teacher saves a profile, like the years. */
+  nationality: string | null;
+  yearsOfExperience: number | null;
+  /** Empty until the teacher saves a profile. */
+  subjects: Subject[];
 };
 
 /** A child's teachers, and how long every lesson lasts. */
@@ -58,6 +69,8 @@ export type Booking = {
   hasMeetingLink?: boolean;
   /** What the parent asked for when booking; null leaves it to the teacher. The family's only. */
   topic?: string | null;
+  /** What the lesson teaches; null when the teacher has both and none was chosen. The family's. */
+  subject?: Subject | null;
   /**
    * The next lesson that will happen (docs/contracts/lessons.md): its date in the teacher's time
    * zone, as the cancel route takes it, its start and end, and its topic (the teacher's for that
@@ -69,12 +82,22 @@ export type Booking = {
 /** A lesson's Google Meet room, given only from 15 minutes before it until it ends. */
 export type Room = { url: string; opensAt: string; startsAt: string; closesAt: string };
 
-type ApiTeacher = Omit<Teacher, "name"> & { name: string | null };
+type TeacherDetails = "freeSlots" | "nationality" | "yearsOfExperience" | "subjects";
+type ApiTeacher = Omit<Teacher, "name" | TeacherDetails> & { name: string | null } & Partial<
+    Pick<Teacher, TeacherDetails>
+  >;
 
 const childPath = (childId: string) => `/api/v1/children/${encodeURIComponent(childId)}`;
 
 function toTeacher({ name, ...teacher }: ApiTeacher): Teacher {
-  return name ? { ...teacher, name } : teacher;
+  return {
+    ...teacher,
+    ...(name ? { name } : {}),
+    freeSlots: teacher.freeSlots ?? [],
+    nationality: teacher.nationality ?? null,
+    yearsOfExperience: teacher.yearsOfExperience ?? null,
+    subjects: teacher.subjects ?? [],
+  };
 }
 
 const text = (value: unknown) => (typeof value === "string" && value.trim() ? value : null);
@@ -105,6 +128,7 @@ function toBooking(booking: ApiBooking): Booking {
     ...(teacher?.name ? { teacherName: teacher.name } : {}),
     hasMeetingLink,
     topic: text(booking.topic),
+    subject: booking.subject ?? null,
     nextLesson: toNextLesson(booking.nextLesson),
   };
 }
@@ -112,7 +136,7 @@ function toBooking(booking: ApiBooking): Booking {
 // The only links Join opens: a Google Meet meeting, as the API accepts them from the teacher.
 const MEET_LINK = /^https:\/\/meet\.google\.com\/[a-z]{3}-[a-z]{4}-[a-z]{3}$/;
 
-/** The child's teachers and their weekly hours (GET /api/v1/children/:id/teachers). */
+/** The child's teachers and their free times (GET /api/v1/children/:id/teachers). */
 export async function listTeachers(
   token: string,
   childId: string,
@@ -142,13 +166,21 @@ export async function listBookings(token: string, childId: string): Promise<ApiR
   return result.ok ? { ok: true, data: result.data.bookings.map(toBooking) } : result;
 }
 
-/** What a parent books: the teacher, the weekly time, and the topic (null: the teacher decides). */
-export type NewBooking = WeeklySlot & { teacherId: string; topic: string | null };
+/**
+ * What a parent books: the teacher, the weekly time, and the subject and the topic (null: the
+ * teacher decides).
+ */
+export type NewBooking = WeeklySlot & {
+  teacherId: string;
+  subject: Subject | null;
+  topic: string | null;
+};
 
 /**
  * Books a weekly lesson (POST /api/v1/children/:id/bookings). The API answers 409 when the time is
  * taken or the teacher no longer teaches then, and 404 when the teacher is no longer the child's.
- * The topic is for every week and cannot be changed afterwards; blank sends null.
+ * The topic is for every week and cannot be changed afterwards; blank sends null. The subject has
+ * to be one the teacher gives (409 otherwise), so it is left out when there is none.
  */
 export async function createBooking(
   token: string,
@@ -159,7 +191,13 @@ export async function createBooking(
   const result = await apiRequest<{ booking: ApiBooking }>(`${childPath(childId)}/bookings`, {
     method: "POST",
     token,
-    body: { teacherId: slot.teacherId, weekday: slot.weekday, start: slot.start, topic },
+    body: {
+      teacherId: slot.teacherId,
+      weekday: slot.weekday,
+      start: slot.start,
+      ...(slot.subject ? { subject: slot.subject } : {}),
+      topic,
+    },
   });
   return result.ok ? { ok: true, data: toBooking(result.data.booking) } : result;
 }
@@ -214,7 +252,13 @@ export type SessionNote = {
   text: string;
   createdAt: string;
   reply: { text: string; createdAt: string } | null;
+  /** When the parent first saw it; null while it is new. */
+  readAt?: string | null;
 };
+
+/** A note the parent has neither seen nor answered. */
+export const isNewNote = (note: SessionNote | null): note is SessionNote =>
+  note !== null && note.readAt === null && note.reply === null;
 
 /** The longest note and the longest reply the API takes. */
 export const SESSION_NOTE_MAX_LENGTH = 1000;
@@ -273,6 +317,15 @@ export async function listPastSessions(
       ),
     },
   };
+}
+
+/** Marks a child's notes as seen (PATCH /api/v1/children/:id/session-notes/read), 100 at most. */
+export function markNotesRead(token: string, childId: string, noteIds: string[]) {
+  return apiRequest(`${childPath(childId)}/session-notes/read`, {
+    method: "PATCH",
+    token,
+    body: { noteIds: noteIds.slice(0, 100) },
+  });
 }
 
 /**

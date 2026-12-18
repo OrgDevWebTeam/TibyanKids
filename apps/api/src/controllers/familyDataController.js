@@ -28,7 +28,9 @@ export async function exportFamilyData(req, res) {
   // tokenVersion is how the app ends old logins, not data about the parent
   const account = await User.findById(req.user._id).select("-tokenVersion").lean();
   // Archived children too: their data still exists, so it belongs in the file
-  const children = await Child.find({ familyId: req.family._id }).select("+faithLessonId").lean();
+  const children = await Child.find({ familyId: req.family._id })
+    .select("+faithLessonId +characterLessonId")
+    .lean();
   const childIds = children.map((child) => child._id);
 
   // Every collection of child data, from the one list. The ids come from the database.

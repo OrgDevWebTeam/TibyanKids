@@ -27,14 +27,20 @@ export type QuranSession = {
   id: string;
   surah: number;
   ayatInSurah: number;
+  /** The content admin's plan for the child's level: the session's first and last ayah. */
+  firstAyah?: number;
+  lastAyah?: number;
   status: SessionStatus;
   currentAyah: number;
   /** 0 once the session is over. */
   secondsLeft: number;
-  /** Ayat the teacher will check: the checker was not sure, or the tries ran out. */
+  /** Ayat the teacher will check: the tries ran out, or the AI gave no answer. */
   forTeacher: number[];
-  /** Every counted recording of the session, oldest first. */
-  tries: { ayah: number; decision: AiDecision }[];
+  /**
+   * Every counted recording of the session, oldest first. `aiFailed`: the AI gave no answer, so its
+   * "uncertain" moved on instead of asking for the ayah again.
+   */
+  tries: { ayah: number; decision: AiDecision; aiFailed: boolean }[];
   /** Every recording the checker could not hear clearly, oldest first. They count as tries. */
   unclearTries: { ayah: number }[];
 };
@@ -44,9 +50,10 @@ export type RecitationCheck =
   | { kind: "checked"; attemptId: string; decision: AiDecision; findings: AiFinding[] }
   /**
    * Too quiet, too short, too noisy or too long: not an attempt, record again. `session` when the
-   * session counted it as a try (it may have moved on).
+   * session counted it as a try (it may have moved on), and `xp` what the surah gave when that
+   * completed it.
    */
-  | { kind: "record-again"; reason: string; session?: QuranSession };
+  | { kind: "record-again"; reason: string; session?: QuranSession; xp?: number };
 
 /** The level the checker is strict at; the app sends it until the session engine decides it. */
 export type RecitationLevel = "beginner" | "intermediate" | "advanced";
@@ -67,12 +74,20 @@ const childPath = (childId: string) => `/api/v1/children/${encodeURIComponent(ch
 
 export function toSession(session: QuranSession): QuranSession {
   const { id, surah, ayatInSurah, status, currentAyah, secondsLeft, forTeacher } = session;
-  const tries = (session.tries ?? []).map(({ ayah, decision }) => ({ ayah, decision }));
+  const firstAyah = session.firstAyah ?? 1;
+  const lastAyah = session.lastAyah ?? ayatInSurah;
+  const tries = (session.tries ?? []).map(({ ayah, decision, aiFailed }) => ({
+    ayah,
+    decision,
+    aiFailed: aiFailed ?? false,
+  }));
   const unclearTries = (session.unclearTries ?? []).map(({ ayah }) => ({ ayah }));
   return {
     id,
     surah,
     ayatInSurah,
+    firstAyah,
+    lastAyah,
     status,
     currentAyah,
     secondsLeft,
@@ -115,6 +130,21 @@ export async function startQuranSession(
   return result.ok ? { ok: true, data: toSession(result.data.session) } : result;
 }
 
+/**
+ * "Continue" after a session (POST /children/:id/quran-sessions/continue): the running session, or
+ * a new one of the surah that follows on from the last (the same one when its time ran out).
+ */
+export async function continueQuranSession(
+  token: string,
+  childId: string,
+): Promise<ApiResult<QuranSession>> {
+  const result = await apiRequest<{ session: QuranSession }>(
+    `${childPath(childId)}/quran-sessions/continue`,
+    { method: "POST", token },
+  );
+  return result.ok ? { ok: true, data: toSession(result.data.session) } : result;
+}
+
 /** The running session, or null (GET /children/:id/quran-sessions/current). */
 export async function getCurrentQuranSession(
   token: string,
@@ -132,6 +162,7 @@ type UploadedAttempt = {
   status: string;
   reason?: string;
   session?: QuranSession;
+  reward?: { xp: number } | null;
   attempt?: { _id: string; result: { decision: AiDecision; findings: AiFinding[] } };
 };
 
@@ -173,15 +204,21 @@ export async function uploadRecitation(
 }
 
 /** "Record again", with the session when it counted the recording. */
-function recordAgain(reason: unknown, session: unknown): ApiResult<RecitationCheck> {
+function recordAgain(
+  reason: unknown,
+  session: unknown,
+  reward: unknown,
+): ApiResult<RecitationCheck> {
   const counted =
     session && typeof session === "object" ? toSession(session as QuranSession) : null;
+  const xp = (reward as { xp?: number } | null | undefined)?.xp;
   return {
     ok: true,
     data: {
       kind: "record-again",
       reason: typeof reason === "string" ? reason : "",
       ...(counted ? { session: counted } : {}),
+      ...(xp ? { xp } : {}),
     },
   };
 }
@@ -190,11 +227,11 @@ function recordAgain(reason: unknown, session: unknown): ApiResult<RecitationChe
 export function toRecitationCheck(result: ApiResult<UploadedAttempt>): ApiResult<RecitationCheck> {
   if (!result.ok) {
     const { body } = result.error;
-    if (body?.status === "record_again") return recordAgain(body.reason, body.session);
+    if (body?.status === "record_again") return recordAgain(body.reason, body.session, body.reward);
     return result;
   }
-  const { status, reason, attempt, session } = result.data;
-  if (status === "record_again" || !attempt) return recordAgain(reason, session);
+  const { status, reason, attempt, session, reward } = result.data;
+  if (status === "record_again" || !attempt) return recordAgain(reason, session, reward);
   return {
     ok: true,
     data: {
@@ -208,21 +245,30 @@ export function toRecitationCheck(result: ApiResult<UploadedAttempt>): ApiResult
 
 /**
  * Counts a checked attempt in the session, which moves it on or not (POST .../attempts). `xp` is
- * what the session earned when this attempt completed it, and 0 otherwise.
+ * what the session earned when this attempt completed it, and 0 otherwise; `ayahXp` is the ayah's
+ * own, the first time it is right.
  */
 export async function countAttempt(
   token: string,
   childId: string,
   sessionId: string,
   attemptId: string,
-): Promise<ApiResult<{ session: QuranSession; xp: number }>> {
-  const result = await apiRequest<{ session: QuranSession; reward?: { xp: number } | null }>(
-    `${childPath(childId)}/quran-sessions/${encodeURIComponent(sessionId)}/attempts`,
-    { method: "POST", token, body: { attemptId } },
-  );
+): Promise<ApiResult<{ session: QuranSession; xp: number; ayahXp: number }>> {
+  const result = await apiRequest<{
+    session: QuranSession;
+    reward?: { xp: number } | null;
+    ayahReward?: { xp: number } | null;
+  }>(`${childPath(childId)}/quran-sessions/${encodeURIComponent(sessionId)}/attempts`, {
+    method: "POST",
+    token,
+    body: { attemptId },
+  });
   if (!result.ok) return result;
-  const { session, reward } = result.data;
-  return { ok: true, data: { session: toSession(session), xp: reward?.xp ?? 0 } };
+  const { session, reward, ayahReward } = result.data;
+  return {
+    ok: true,
+    data: { session: toSession(session), xp: reward?.xp ?? 0, ayahXp: ayahReward?.xp ?? 0 },
+  };
 }
 
 /** When one word of the ayah is said in the reference recitation, in milliseconds. */

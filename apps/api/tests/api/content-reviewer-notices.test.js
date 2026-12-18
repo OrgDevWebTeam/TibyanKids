@@ -1,3 +1,4 @@
+import { approvalBody, scheduleToday } from "../helpers/schedule.js";
 import { describe, it, before, after } from "node:test";
 import assert from "node:assert/strict";
 import AuditEvent from "../../src/Models/AuditEvent.js";
@@ -111,7 +112,7 @@ describe("the chosen reviewer, and what the author is told", () => {
       const { _id } = await create();
       await ok(choose(_id, reviewer.id));
       await ok(act(_id, "submit-review", author));
-      const approved = await ok(act(_id, "approve", secondReviewer));
+      const approved = await ok(act(_id, "approve", secondReviewer, approvalBody()));
       assert.equal(approved.reviewedBy, secondReviewer.id);
       assert.equal(approved.assignedReviewer.id, reviewer.id);
       assert.equal((await choose(_id, secondReviewer.id)).status, 409);
@@ -197,7 +198,8 @@ describe("the chosen reviewer, and what the author is told", () => {
       await ok(act(_id, "submit-review", author));
       await ok(act(_id, "reject", reviewer, { notes: ["A private note", "Another"] }));
       await ok(act(_id, "submit-review", author));
-      await ok(act(_id, "approve", reviewer));
+      await ok(act(_id, "approve", reviewer, approvalBody()));
+      await scheduleToday(_id, reviewer);
       await ok(act(_id, "publish", otherAdmin));
 
       const notices = await inbox(_id);
@@ -205,7 +207,7 @@ describe("the chosen reviewer, and what the author is told", () => {
         notices.map((notice) => [notice.type, notice.title.en, notice.read]),
         [
           ["content_published", '"Honesty challenge" is live', false],
-          ["content_approved", '"Honesty challenge" was approved and is ready to publish', false],
+          ["content_approved", '"Honesty challenge" was approved', false],
           ["content_rejected", 'Changes requested on "Honesty challenge" (notes: 2)', false],
         ],
       );
@@ -247,7 +249,7 @@ describe("the chosen reviewer, and what the author is told", () => {
     it("gets a short notice for a very long title", async () => {
       const { _id } = await create({ title: "ط".repeat(200) });
       await ok(act(_id, "submit-review", author));
-      await ok(act(_id, "approve", reviewer));
+      await ok(act(_id, "approve", reviewer, approvalBody()));
       const [notice] = await inbox(_id);
       assert.ok(notice.title.ar.length <= 200);
       assert.ok(notice.title.ar.includes("…"));

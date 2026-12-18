@@ -79,13 +79,13 @@ describe("the daily planner rules (BE-04)", () => {
       weekStartsOn: 0,
       profile: { lastAyah: last(0, "accepted"), repeatedErrors: [mistake(1, 5, 2)] },
       lessonInProgress: "lesson-a",
-      nextArabicLesson: "lesson-b",
+      arabicLevel: "words",
     });
     assert.deepEqual(plan.items, [
       { kind: "content", reasonRule: RULES.RESUME_LESSON, contentId: "lesson-a" },
       { kind: "ayah", reasonRule: RULES.REVIEW_ERRORS, surah: 1, ayah: 5 },
       { kind: "ayah", reasonRule: RULES.CONTINUE_QURAN, ...pos(AYAT[1]) },
-      { kind: "content", reasonRule: RULES.NEXT_ARABIC, contentId: "lesson-b" },
+      { kind: "arabic", reasonRule: RULES.ARABIC_DAY, level: "words" },
     ]);
   });
 
@@ -110,16 +110,17 @@ describe("the daily planner rules (BE-04)", () => {
     ]);
   });
 
-  it("does not list the same lesson twice", () => {
-    const plan = planDay({
+  it("has no Arabic day before the placement test gives a level", () => {
+    const plan = planDay({ ageBand: OLDEST, date: MONDAY, weekStartsOn: 0, profile: null });
+    assert.deepEqual(rules(plan), ["continue_quran"]);
+    const placed = planDay({
       ageBand: OLDEST,
       date: MONDAY,
       weekStartsOn: 0,
       profile: null,
-      lessonInProgress: "same",
-      nextArabicLesson: "same",
+      arabicLevel: "letters",
     });
-    assert.deepEqual(rules(plan), ["resume_lesson", "continue_quran"]);
+    assert.deepEqual(rules(placed), ["continue_quran", "arabic_day"]);
   });
   describe("the size of the day by age band (ADR-0008 §2)", () => {
     const fullDay = (ageBand) =>
@@ -129,7 +130,7 @@ describe("the daily planner rules (BE-04)", () => {
         weekStartsOn: 0,
         profile: { lastAyah: last(0, "accepted"), repeatedErrors: [mistake(1, 5, 2)] },
         lessonInProgress: "lesson-a",
-        nextArabicLesson: "lesson-b",
+        arabicLevel: "sentences",
       });
 
     it("gives a younger child fewer items, keeping the first rules", () => {

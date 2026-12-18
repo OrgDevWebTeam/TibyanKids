@@ -1,3 +1,4 @@
+import { approvalBody, scheduleToday } from "../helpers/schedule.js";
 import { describe, it, before, after } from "node:test";
 import assert from "node:assert/strict";
 import mongoose from "mongoose";
@@ -87,13 +88,15 @@ describe("what stops content, and its history", () => {
       assert.deepEqual(await problems(_id), { submit: [], publish: [APPROVAL] });
 
       await ok(patch(`${_id}/submit-review`, admin));
-      await ok(patch(`${_id}/approve`, reviewer));
+      await ok(patch(`${_id}/approve`, reviewer, approvalBody()));
+      assert.deepEqual((await problems(_id)).publish, []);
+      await scheduleToday(_id, reviewer);
       assert.deepEqual(await problems(_id), { submit: [], publish: [] });
       await ok(patch(`${_id}/publish`, admin));
       assert.deepEqual(await problems(_id), { submit: [], publish: [] });
     });
 
-    it("come with the refusal to submit or publish, which changes nothing", async () => {
+    it("leave refused content in draft and audit the failed publication", async () => {
       const { _id } = await create({ domain: "faith", competencies: [] });
 
       const submitted = await patch(`${_id}/submit-review`, admin);
@@ -106,8 +109,14 @@ describe("what stops content, and its history", () => {
 
       assert.equal((await Content.findById(_id)).status, "draft");
       assert.deepEqual(
-        (await AuditEvent.find({ targetId: _id })).map((event) => event.action),
-        ["content.created"],
+        (await AuditEvent.find({ targetId: _id }).sort({ _id: 1 })).map((event) => [
+          event.action,
+          event.result,
+        ]),
+        [
+          ["content.created", "success"],
+          ["content.published", "failure"],
+        ],
       );
     });
   });
@@ -120,7 +129,8 @@ describe("what stops content, and its history", () => {
       await ok(patch(`${first._id}/submit-review`, admin));
       await ok(patch(`${first._id}/reject`, reviewer, { notes: ["A private note"] }));
       await ok(patch(`${first._id}/submit-review`, admin));
-      await ok(patch(`${first._id}/approve`, reviewer));
+      await ok(patch(`${first._id}/approve`, reviewer, approvalBody()));
+      await scheduleToday(first._id, reviewer);
       await ok(patch(`${first._id}/publish`, admin));
       const made = await api(`/content/${first._id}/new-version`, {
         method: "POST",
@@ -136,6 +146,7 @@ describe("what stops content, and its history", () => {
           [
             ["content.version_created", 2, "Test Admin", "content_admin"],
             ["content.published", 1, "Test Admin", "content_admin"],
+            ["content.updated", 1, "Test Reviewer", "reviewer"],
             ["content.approved", 1, "Test Reviewer", "reviewer"],
             ["content.submitted", 1, "Test Admin", "content_admin"],
             ["content.rejected", 1, "Test Reviewer", "reviewer"],

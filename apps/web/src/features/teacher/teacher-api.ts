@@ -694,3 +694,43 @@ export async function reportQuranAyah(
   });
   return toReportResult(result);
 }
+
+/** A surah's name in both languages, as the API sends it. */
+type SurahNameBoth = { en: string; ar: string };
+
+/** One child of "My students" (GET /teacher/children, docs/contracts/teacher-students.md). */
+export type MyStudent = TeacherChild & {
+  quranLevel: number | null;
+  arabicLevel: number | null;
+  /** Where the child is in the Quran, or null before they start. */
+  current: { surah: number; name: SurahNameBoth; ayah: number } | null;
+  /** The newest decided recitation, by any of the child's teachers, or null. */
+  lastReview: {
+    decision: "correct" | "needs_practice" | "poor_audio";
+    reviewedAt: string;
+  } | null;
+  /** How many messages this teacher wrote to the parent ("Session notes · 2 from you"). */
+  messagesSent: number;
+};
+
+type ApiStudent = ApiChild & Partial<Omit<MyStudent, keyof TeacherChild>>;
+
+/** Reads one child of GET /teacher/children. Pure, so it is easy to test. */
+export function toStudent(child: ApiStudent): MyStudent {
+  return {
+    ...toChild(child),
+    quranLevel: child.quranLevel ?? null,
+    arabicLevel: child.arabicLevel ?? null,
+    current: child.current ?? null,
+    lastReview: child.lastReview
+      ? { decision: child.lastReview.decision, reviewedAt: child.lastReview.reviewedAt }
+      : null,
+    messagesSent: child.messagesSent ?? 0,
+  };
+}
+
+/** The children assigned to this teacher now (GET /api/v1/teacher/children). */
+export async function listMyStudents(token: string): Promise<ApiResult<MyStudent[]>> {
+  const result = await apiRequest<{ children: ApiStudent[] }>(`${BASE}/children`, { token });
+  return result.ok ? { ok: true, data: result.data.children.map(toStudent) } : result;
+}

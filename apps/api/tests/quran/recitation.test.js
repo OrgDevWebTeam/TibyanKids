@@ -289,6 +289,24 @@ describe("recitation attempts", () => {
     assert.equal(session.unclearTries.length, 3);
   });
 
+  it("gives the surah's XP when the last try of its last ayah is unclear", async () => {
+    const owner = await makeParent("a@test.dev");
+    const child = await makeChild(owner);
+    const session = await runningSession(child);
+    const sessionId = String(session._id);
+    await QuranSession.updateOne({ _id: session._id }, { $set: { currentAyah: 7 } });
+    nextOutcome = { kind: "result", result: aiResult({ quality: "too_quiet" }) };
+    const last = (clientAttemptId) =>
+      upload(owner.token, child._id, { sessionId, clientAttemptId, ayah: "7" });
+
+    assert.equal("reward" in (await (await last("u1")).json()), false);
+    await last("u2");
+    const body = await (await last("u3")).json();
+
+    assert.equal(body.session.status, "completed");
+    assert.equal(body.reward.xp, 20);
+  });
+
   it("counts the same unclear recording once, and none for another ayah", async () => {
     const owner = await makeParent("a@test.dev");
     const child = await makeChild(owner);

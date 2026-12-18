@@ -1,5 +1,5 @@
 # The AI result format (docs/contracts/ai-result.md), kept in line with the JSON Schema by tests.
-from typing import List, Literal
+from typing import Annotated, List, Literal, Optional
 
 from pydantic import BaseModel, Field, model_validator
 
@@ -39,6 +39,7 @@ class Finding(BaseModel):
     wordStartMs: int = Field(ge=0)
     wordEndMs: int = Field(ge=0)
     messageKey: str = Field(pattern=r"^FEEDBACK_[A-Z_]+$")
+    letterIndexes: Optional[List[Annotated[int, Field(ge=1)]]] = Field(default=None, min_length=1)
 
     @model_validator(mode="after")
     def check_finding(self):

@@ -13,78 +13,125 @@ import TaskAssignment from "../Models/TaskAssignment.js";
 import RewardEvent from "../Models/RewardEvent.js";
 import { dayOf } from "../summaries/days.js";
 import { OBSERVATION_RESULT } from "../tasks/familyLoopRules.js";
-import { REWARD_RULES, levelFor, rewardsView, streakFor } from "./rewardRules.js";
+import { childLevel } from "../learner/childLevel.js";
+import {
+  REWARD_RULES,
+  STREAK_SOURCES,
+  arabicDaysDone,
+  rewardsView,
+  streakFor,
+  totalXp,
+} from "./rewardRules.js";
 
 // After an activity only the last minutes are read. GET /rewards reads everything.
 const JUST_NOW_MS = 10 * 60 * 1000;
 
 const familyDay = (instant) => dayOf(instant, config.familyTimeZone);
 
+/** The first task finished on each family day, as one task_done fact a day. */
+function tasksDone(instants) {
+  const first = new Map();
+  for (const at of instants) {
+    const day = familyDay(at);
+    if (!first.has(day) || at < first.get(day)) first.set(day, at);
+  }
+  return [...first].map(([day, at]) => ({ source: "task_done", key: day, at }));
+}
+
 /** Everything the child finished since then, as { source, key, at }. */
 async function finishedSince(childId, since) {
   const after = { $gte: since };
-  const firstOfDay = (Model) =>
-    Model.aggregate([
-      { $match: { childId, createdAt: after } },
+  const dayOfField = (field) => ({
+    $dateToString: { date: field, format: "%Y-%m-%d", timezone: config.familyTimeZone },
+  });
+
+  const [
+    faith,
+    sessions,
+    ayat,
+    activities,
+    observations,
+    placements,
+    arabic,
+    rightAyat,
+    arabicDays,
+  ] = await Promise.all([
+    FaithAttempt.aggregate([
+      { $match: { childId, correct: true, createdAt: after } },
       {
         $group: {
-          _id: {
-            $dateToString: {
-              date: "$createdAt",
-              format: "%Y-%m-%d",
-              timezone: config.familyTimeZone,
-            },
-          },
+          _id: { code: "$code", planet: { $ifNull: ["$planet", "faith"] } },
           at: { $min: "$createdAt" },
         },
       },
-    ]);
-
-  const [faith, sessions, activities, observations, placements, arabic, recitedOn, arabicOn] =
-    await Promise.all([
-      FaithAttempt.aggregate([
-        { $match: { childId, correct: true, createdAt: after } },
-        { $group: { _id: "$code", at: { $min: "$createdAt" } } },
-      ]),
-      QuranSession.find({ childId, status: "completed", endedAt: after })
-        .select("surah endedAt")
-        .lean(),
-      Progress.find({
-        childId,
-        faithLesson: { $ne: true },
-        status: "completed",
-        completedAt: after,
-      })
-        .select("completedAt")
-        .lean(),
-      // "Not observed" earns nothing, and is not held against the child
-      ParentObservation.find({
-        childId,
-        status: { $in: Object.keys(OBSERVATION_RESULT) },
-        createdAt: after,
-      })
-        .select("assignmentId createdAt")
-        .lean(),
-      Assessment.find({
-        childId,
-        kind: "baseline",
-        status: "completed",
-        completedAt: after,
-      })
-        .select("domain completedAt")
-        .lean(),
-      ArabicAttempt.aggregate([
-        { $match: { childId, correct: true, createdAt: after } },
-        {
-          $group: {
-            _id: { stage: "$stage", itemCode: "$itemCode" },
-            at: { $min: "$createdAt" },
-          },
+    ]),
+    QuranSession.find({ childId, status: "completed", endedAt: after })
+      .select("surah endedAt")
+      .lean(),
+    // Only what a session counted: a recording sent outside one earns nothing
+    QuranSession.aggregate([
+      { $match: { childId, "tries.at": after } },
+      { $unwind: "$tries" },
+      { $match: { "tries.decision": "accepted", "tries.at": after } },
+      {
+        $group: {
+          _id: { surah: "$surah", ayah: "$tries.ayah" },
+          at: { $min: "$tries.at" },
         },
-      ]),
-      firstOfDay(QuranAttempt),
-      firstOfDay(ArabicAttempt),
-    ]);
+      },
+    ]),
+    // Every finished lesson or story. Question lessons earn per question, so not as an activity.
+    Progress.find({ childId, status: "completed", completedAt: after })
+      .select("completedAt faithLesson")
+      .lean(),
+    // "Not observed" earns nothing, and is not held against the child
+    ParentObservation.find({
+      childId,
+      status: { $in: Object.keys(OBSERVATION_RESULT) },
+      createdAt: after,
+    })
+      .select("assignmentId createdAt")
+      .lean(),
+    Assessment.find({
+      childId,
+      kind: "baseline",
+      status: "completed",
+      completedAt: after,
+    })
+      .select("domain completedAt")
+      .lean(),
+    ArabicAttempt.aggregate([
+      { $match: { childId, correct: true, createdAt: after } },
+      {
+        $group: {
+          _id: { stage: "$stage", itemCode: "$itemCode" },
+          at: { $min: "$createdAt" },
+        },
+      },
+    ]),
+    // The day's ayah task is done once an ayah is accepted (the teacher's decision wins)
+    QuranAttempt.aggregate([
+      { $match: { childId, createdAt: after } },
+      {
+        $match: {
+          $expr: { $eq: [{ $ifNull: ["$teacherDecision", "$result.decision"] }, "accepted"] },
+        },
+      },
+      { $group: { _id: dayOfField("$createdAt"), at: { $min: "$createdAt" } } },
+    ]),
+    // Each item tried in a day: right once, or tried enough, finishes it (src/arabic/arabicDay.js)
+    ArabicAttempt.aggregate([
+      { $match: { childId, createdAt: after } },
+      {
+        $group: {
+          _id: { day: dayOfField("$createdAt"), stage: "$stage", itemCode: "$itemCode" },
+          accepted: { $max: "$correct" },
+          tries: { $sum: 1 },
+          at: { $max: "$createdAt" },
+        },
+      },
+    ]),
+  ]);
 
   const assignments = await TaskAssignment.find({
     childId,
@@ -101,8 +148,11 @@ async function finishedSince(childId, since) {
       key: `${s.surah}:${familyDay(s.endedAt)}`,
       at: s.endedAt,
     })),
-    ...faith.map(({ _id, at }) => ({ source: "faith_question", key: _id, at })),
-    ...activities.map((a) => ({ source: "activity", key: a._id, at: a.completedAt })),
+    ...faith.map(({ _id, at }) => ({ source: _id.planet + "_question", key: _id.code, at })),
+    ...activities
+      .filter((a) => !a.faithLesson)
+      .map((a) => ({ source: "activity", key: a._id, at: a.completedAt })),
+    ...ayat.map(({ _id, at }) => ({ source: "quran_ayah", key: `${_id.surah}:${_id.ayah}`, at })),
     ...observations.map((o) => {
       const assignedAt = assignedById.get(String(o.assignmentId));
       const late = assignedAt && familyDay(assignedAt) < familyDay(o.createdAt);
@@ -119,9 +169,18 @@ async function finishedSince(childId, since) {
       key: `${_id.stage}:${_id.itemCode}`,
       at,
     })),
-    ...[...recitedOn, ...arabicOn].map(({ _id, at }) => ({ source: "practice", key: _id, at })),
+    ...tasksDone([
+      ...sessions.map((s) => s.endedAt),
+      ...activities.map((a) => a.completedAt),
+      ...observations.map((o) => o.createdAt),
+      ...rightAyat.map((day) => day.at),
+      ...arabicDaysDone(arabicDays),
+    ]),
   ].map((fact) => ({ ...fact, key: `${fact.source}:${fact.key}` }));
 }
+
+/** The key of the reward for one ayah, for rewardJustNow. */
+export const ayahRewardKey = (surah, ayah) => `quran_ayah:${surah}:${ayah}`;
 
 /** Saves the rewards that are not saved yet. Gives back the ones this call saved. */
 async function saveRewards(child, since, onlyKey) {
@@ -129,7 +188,10 @@ async function saveRewards(child, since, onlyKey) {
   if (child.status !== "active") return [];
 
   const facts = await finishedSince(child._id, since);
-  const finished = onlyKey ? facts.filter((fact) => fact.key === onlyKey) : facts;
+  // task_done gives no XP, so it is saved beside the one reward asked for: it may light the streak
+  const finished = onlyKey
+    ? facts.filter((fact) => fact.key === onlyKey || fact.source === "task_done")
+    : facts;
   const known = await RewardEvent.find({
     childId: child._id,
     key: { $in: finished.map((fact) => fact.key) },
@@ -167,10 +229,20 @@ async function pointsByDay(childId) {
   return new Map(days.map(({ _id, points }) => [_id, points]));
 }
 
+/** The days with a task done, as a Set: the streak's days. */
+async function taskDaysOf(childId) {
+  return new Set(await RewardEvent.distinct("day", { childId, source: { $in: STREAK_SOURCES } }));
+}
+
 /** The child's rewards for the screen, after looking for any that are missing. */
 export async function getRewards(child) {
   await saveRewards(child, new Date(0));
-  return rewardsView(await pointsByDay(child._id), familyDay(new Date()));
+  const [days, taskDays, level] = await Promise.all([
+    pointsByDay(child._id),
+    taskDaysOf(child._id),
+    childLevel(child),
+  ]);
+  return rewardsView(days, familyDay(new Date()), { taskDays, level });
 }
 
 /**
@@ -180,20 +252,26 @@ export async function getRewards(child) {
 export async function rewardJustNow(child, onlyKey) {
   try {
     const saved = await saveRewards(child, new Date(Date.now() - JUST_NOW_MS), onlyKey);
-    const days = await pointsByDay(child._id);
-    const now = levelFor(days);
+    const [days, taskDays, level] = await Promise.all([
+      pointsByDay(child._id),
+      taskDaysOf(child._id),
+      childLevel(child),
+    ]);
+    const now = totalXp(days);
 
     // The same days without what was just saved: the limit of the day may have taken a part of it
     const earlier = new Map(days);
     for (const { day, points } of saved) earlier.set(day, earlier.get(day) - points);
-    const before = levelFor(earlier);
+    const before = totalXp(earlier);
 
     return {
-      xp: now.total - before.total,
-      totalXp: now.total,
-      level: now.number,
-      levelUp: now.number > before.number,
-      streak: streakFor(days, familyDay(new Date())).current,
+      xp: now - before,
+      totalXp: now,
+      // The child's level, and whether this finished the one before (src/learner/childLevel.js)
+      level: level.name,
+      levelUp: level.from !== undefined,
+      levelXp: { xp: level.xp, xpNeeded: level.xpNeeded },
+      streak: streakFor(taskDays, familyDay(new Date())).current,
     };
   } catch (error) {
     // Ids only in the log

@@ -1,0 +1,162 @@
+import { useRef } from "react";
+import { type LoaderFunctionArgs, redirect, useLoaderData } from "react-router";
+import planet6Url from "@/assets/child/planet6.webp";
+import { LoadFailed } from "@/components/load-failed";
+import { PageTitle } from "@/components/page-title";
+import { getChildDetails } from "@/features/children/children-api";
+import { type FaithLesson, answerFaith, getFaithLesson } from "@/features/faith/faith-api";
+import { CHARACTER_STORAGE_NAME, faithPlace, keepFaithPlace } from "@/features/faith/faith-lesson";
+import { PET_SHIP_ART, type Pet, chosenPet } from "@/features/pet/pet-choice";
+import "@/features/story/child-world.css";
+import { RotatePrompt } from "@/features/story/rotate-prompt";
+import { SpaceBackground } from "@/features/story/space-background";
+import { HouseGlyph } from "@/features/story/story-icons";
+import { useI18n } from "@/i18n/locale-data";
+import { type ApiError } from "@/lib/api/client";
+import { getSession } from "@/lib/session/session-store";
+import { ChildLessonBubble, ChildLessonStatus } from "@/pages/child-lesson-bubble";
+import { useChildLesson } from "@/pages/use-child-lesson";
+import { LeaveDialog } from "./lesson/manners-planet";
+import { PlanetLesson } from "./lesson/planet-lesson";
+import "./lesson/manners-planet.css";
+
+// The Manners planet (Figma "Child World · 6–8", section "13· Manners planet"), named the
+// Character planet after the CRS: the questions of the child's next Character lesson, in the
+// cockpit, in coral. The Content admin writes the lessons; until there is one, the cockpit's
+// window stays empty, as the design's "Default · no content yet".
+
+type MannersData =
+  | {
+      childId: string;
+      childName: string;
+      girl: boolean;
+      pet: Pet;
+      lesson: FaithLesson | null;
+    }
+  | { error: ApiError };
+
+export async function loader({ params }: LoaderFunctionArgs): Promise<MannersData | Response> {
+  const session = getSession();
+  if (session.status !== "signed-in") return redirect(`/${params.locale}/sign-in`);
+  const child = session.activeChild;
+  if (!child) return redirect(`/${params.locale}/dashboard`);
+
+  const [lesson, details] = await Promise.all([
+    getFaithLesson(session.token, child.id, "character"),
+    getChildDetails(session.token, child.id),
+  ]);
+  if (!lesson.ok) return { error: lesson.error };
+  return {
+    childId: child.id,
+    childName: child.displayName,
+    girl: details.ok && details.data.gender === "female",
+    pet: chosenPet(child.id) ?? "cat",
+    lesson: lesson.data,
+  };
+}
+
+export function Component() {
+  const data = useLoaderData<MannersData>();
+  const { dict } = useI18n();
+  const m = dict.story.manners;
+
+  if ("error" in data) {
+    return (
+      <div className="child-world" data-theme="dark">
+        <SpaceBackground />
+        <PageTitle title={m.planet} />
+        <main className="mx-auto flex min-h-dvh w-full max-w-xl flex-col justify-center gap-6 px-4 py-8">
+          <LoadFailed />
+        </main>
+      </div>
+    );
+  }
+
+  return (
+    <div className="child-world" data-theme="dark">
+      <PageTitle title={m.planet} />
+      {data.lesson && data.lesson.questions.length > 0 ? (
+        <MannersLesson {...data} lesson={data.lesson} />
+      ) : (
+        <NoLessonYet {...data} />
+      )}
+      <RotatePrompt />
+    </div>
+  );
+}
+
+type ChildProps = { childId: string; childName: string; girl: boolean; pet: Pet };
+
+function MannersLesson({ lesson, ...child }: ChildProps & { lesson: FaithLesson }) {
+  const { dict, locale } = useI18n();
+  const m = dict.story.manners;
+  // The design's plate names the value the lesson teaches ("Manners planet · Kindness").
+  const plate = m.plate.replace("{title}", (lesson.value ?? lesson.title)[locale]);
+
+  return (
+    <PlanetLesson
+      {...child}
+      planet="manners"
+      lesson={{
+        steps: lesson.questions.map((question) => ({ kind: "question", question })),
+        ...faithPlace(child.childId, lesson, CHARACTER_STORAGE_NAME),
+      }}
+      art={planet6Url}
+      plate={() => plate}
+      words={{
+        letsStart: m.letsStart,
+        leaveTitle: child.girl ? m.leaveTitleGirl : m.leaveTitle,
+      }}
+      send={(step, choice, token, attemptId) => {
+        // Every step of a Character lesson is a question.
+        const code = step.kind === "question" ? step.question.code : "";
+        return answerFaith(token, child.childId, code, choice ?? "", attemptId, "character");
+      }}
+      keep={(place) => keepFaithPlace(child.childId, lesson, place, CHARACTER_STORAGE_NAME)}
+    />
+  );
+}
+
+/** "2 · Default · no content yet": the cockpit with an empty window, Home and the pet. */
+function NoLessonYet({ childName, girl, pet }: ChildProps) {
+  const { dict } = useI18n();
+  const m = dict.story.manners;
+  const leave = useRef<HTMLDialogElement>(null);
+  const reminder = useChildLesson();
+
+  return (
+    <main className="mp-cockpit">
+      <span aria-hidden="true" className="mp-side mp-side-start" />
+      <span aria-hidden="true" className="mp-side mp-side-end" />
+      <div className="mp-window">
+        <SpaceBackground />
+        <span aria-hidden="true" className="mp-streak mp-streak-1" />
+        <span aria-hidden="true" className="mp-streak mp-streak-2" />
+        <span aria-hidden="true" className="mp-streak mp-streak-3" />
+        <h1 className="sr-only">{m.emptyTitle}</h1>
+      </div>
+      <p className="mp-plate">
+        <img src={planet6Url} alt="" width={36} height={36} />
+        <bdi>{m.planet}</bdi>
+      </p>
+      <div className="mp-console">
+        <button type="button" className="mp-home" onClick={() => leave.current?.showModal()}>
+          <HouseGlyph className="mp-home-glyph" />
+          {m.home}
+        </button>
+      </div>
+      <img className="mp-pet" src={PET_SHIP_ART[pet].quiet} alt="" width={256} height={256} />
+      {reminder?.speaking && (
+        <ChildLessonBubble reminder={reminder} className="cw-lesson-cockpit" />
+      )}
+      <ChildLessonStatus reminder={reminder} />
+      <LeaveDialog
+        dialogRef={leave}
+        pet={pet}
+        childName={childName}
+        title={girl ? m.leaveTitleGirl : m.leaveTitle}
+        words={girl ? dict.arabicPlanet.girl : undefined}
+      />
+    </main>
+  );
+}

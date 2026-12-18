@@ -86,6 +86,7 @@ export function currentPlace(session, attempt) {
     const { currentAyah } = afterAttempt(
       { surah: attempt.surah, currentAyah: attempt.ayah },
       decisionOf(attempt),
+      Boolean(attempt.aiFailure),
     );
     return { surah: attempt.surah, ayah: currentAyah };
   }

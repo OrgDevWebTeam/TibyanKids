@@ -8,6 +8,7 @@ import {
   REVIEW_NOTE_MAX_LENGTH,
 } from "../content/reviewRules.js";
 import { CHALLENGE_TYPE, EDITOR_LIMITS } from "../content/editorLimits.js";
+import { LEVELS, levelName } from "../content/contentLevels.js";
 
 // Why a reviewer sent the content back. Only the content team may see it.
 const rejectionSchema = new mongoose.Schema(
@@ -74,7 +75,8 @@ const contentSchema = new mongoose.Schema(
       required: true,
     },
 
-    level: { type: Number, min: 1, max: 5, required: true },
+    // beginner, intermediate or advanced; an older number becomes its name (contentLevels.js)
+    level: { type: String, enum: LEVELS, required: true, set: levelName },
 
     estimatedMinutes: { type: Number, min: 1, required: true },
 
@@ -108,6 +110,20 @@ const contentSchema = new mongoose.Schema(
       maxlength: EDITOR_LIMITS.taskTextLength,
       default: null,
     },
+    reviewComments: {
+      type: [
+        {
+          body: { type: String, required: true },
+          by: { type: mongoose.Schema.Types.ObjectId, ref: "User" },
+          at: { type: Date, default: Date.now },
+        },
+      ],
+      default: undefined,
+      select: false,
+    },
+    publishDate: String,
+    publishedAt: Date,
+    publishedBy: { type: mongoose.Schema.Types.ObjectId, ref: "User" },
     taskDate: { type: String, match: /^\d{4}-\d{2}-\d{2}$/, default: null },
 
     status: {
@@ -160,6 +176,11 @@ const contentSchema = new mongoose.Schema(
 contentSchema.pre("validate", function () {
   if (this.material?.format === "faith" && (this.domain !== "faith" || this.type !== "lesson"))
     this.invalidate("material", "Faith questions require a Faith lesson");
+  if (
+    this.material?.format === "character" &&
+    (this.domain !== "character" || this.type !== "lesson")
+  )
+    this.invalidate("material", "Character questions require a Character lesson");
   // A first version is the root of its own lineage
   if (this.isNew && !this.rootId) {
     this.rootId = this._id;

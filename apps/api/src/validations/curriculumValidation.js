@@ -1,6 +1,7 @@
 import { z } from "zod";
-import { DOMAINS } from "../constants/index.js";
+import { AGE_BANDS, DOMAINS } from "../constants/index.js";
 import { text } from "./helpers.js";
+import { LEVELS, levelName } from "../content/contentLevels.js";
 
 const domain = z.enum(DOMAINS, {
   error: `Domain must be one of: ${DOMAINS.join(", ")}`,
@@ -35,7 +36,20 @@ export const createCompetencySchema = z
   .strict();
 
 export const updateCompetencySchema = z
-  .object({ domain, name })
+  .object({
+    domain,
+    name,
+    ageBands: z
+      .array(z.enum(AGE_BANDS))
+      .min(1)
+      .max(AGE_BANDS.length)
+      .refine((a) => new Set(a).size === a.length),
+    levels: z
+      .array(z.preprocess(levelName, z.enum(LEVELS)))
+      .min(1)
+      .max(LEVELS.length)
+      .refine((a) => new Set(a).size === a.length),
+  })
   .partial()
   .strict()
   .refine((data) => Object.keys(data).length > 0, {

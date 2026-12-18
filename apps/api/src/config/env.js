@@ -88,6 +88,9 @@ const schema = z
     // of docs/ai/model-register.md §4. Without it the API serves the text and the word timings,
     // and no audio.
     REFERENCE_AUDIO_DIR: z.string().min(1).optional(),
+    // The folder with Ismail's letter recordings (asmaa_al_huruf/ and aswat_al_huruf/, kept out of
+    // git). Without it the Arabic planet's letters have no sound.
+    LETTER_AUDIO_DIR: z.string().min(1).optional(),
     // "Today" for families: the day of the daily summary (BE-11) and of the daily plan (BE-04)
     // is a day in this time zone, for example Asia/Amman
     FAMILY_TIME_ZONE: z
@@ -205,6 +208,7 @@ const config = Object.freeze({
   reviewSamplePercent: env.REVIEW_SAMPLE_PERCENT,
   teacherRecordingAccess: env.TEACHER_RECORDING_ACCESS === "on",
   referenceAudioDir: env.REFERENCE_AUDIO_DIR ? path.resolve(env.REFERENCE_AUDIO_DIR) : null,
+  letterAudioDir: env.LETTER_AUDIO_DIR ? path.resolve(env.LETTER_AUDIO_DIR) : null,
   audioEncryptionKey: env.AUDIO_ENCRYPTION_KEY,
   audioTokenSecret: env.AUDIO_TOKEN_SECRET,
   audioLinkSeconds: env.AUDIO_LINK_SECONDS,

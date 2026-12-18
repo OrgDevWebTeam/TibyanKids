@@ -4,12 +4,14 @@
 import { AYAT } from "../quran/referenceAyat.js";
 
 // Raised whenever a rule changes, so an old plan can be told apart from a new one
-export const RULES_VERSION = 3;
+export const RULES_VERSION = 4;
 
 export const RULES = Object.freeze({
   RESUME_LESSON: "resume_lesson",
   REVIEW_ERRORS: "review_errors",
   CONTINUE_QURAN: "continue_quran",
+  ARABIC_DAY: "arabic_day",
+  // Plans made before rules version 4 only: the next Arabic lesson of the content editor
   NEXT_ARABIC: "next_arabic",
 });
 
@@ -23,6 +25,7 @@ export const weekdayOf = (date) => new Date(`${date}T00:00:00Z`).getUTCDay();
 const sameAyah = (a, b) => a.surah === b.surah && a.ayah === b.ayah;
 const ayahItem = (rule, { surah, ayah }) => ({ kind: "ayah", reasonRule: rule, surah, ayah });
 const contentItem = (rule, contentId) => ({ kind: "content", reasonRule: rule, contentId });
+const arabicItem = (level) => ({ kind: "arabic", reasonRule: RULES.ARABIC_DAY, level });
 
 /**
  * The ayah to recite next: the one after the last ayah if it was accepted, otherwise the same one
@@ -57,7 +60,8 @@ export function ayahToReview(repeatedErrors = []) {
  *   1. resume_lesson   a lesson the child started and has not finished
  *   2. review_errors   on the first day of the week, the ayah with the most repeated mistakes
  *   3. continue_quran  the next ayah (see nextAyah)
- *   4. next_arabic     the next Arabic lesson at the child's level
+ *   4. arabic_day      today's portion of the Arabic planet at the child's level: three new
+ *                      letters, five words or five sentences (src/arabic/arabicDay.js)
  *
  * @param {object} input
  * @param {string} input.date                 YYYY-MM-DD, the family's day
@@ -65,7 +69,8 @@ export function ayahToReview(repeatedErrors = []) {
  * @param {number} input.weekStartsOn         0 = Sunday ... 6 = Saturday
  * @param {object|null} input.profile         The learner profile (BE-03): lastAyah, repeatedErrors
  * @param {string|null} input.lessonInProgress  The content id of an unfinished lesson
- * @param {string|null} input.nextArabicLesson  The content id of the next Arabic lesson
+ * @param {"letters"|"words"|"sentences"|null} input.arabicLevel  The Arabic planet's level, null
+ *   before the placement test
  */
 export function planDay({
   date,
@@ -73,7 +78,7 @@ export function planDay({
   weekStartsOn,
   profile,
   lessonInProgress = null,
-  nextArabicLesson = null,
+  arabicLevel = null,
   ayat = AYAT,
 }) {
   const maxItems = MAX_ITEMS_BY_AGE_BAND[ageBand];
@@ -91,9 +96,7 @@ export function planDay({
 
   items.push(ayahItem(RULES.CONTINUE_QURAN, next));
 
-  if (nextArabicLesson && String(nextArabicLesson) !== String(lessonInProgress)) {
-    items.push(contentItem(RULES.NEXT_ARABIC, nextArabicLesson));
-  }
+  if (arabicLevel) items.push(arabicItem(arabicLevel));
 
   return { date, rulesVersion: RULES_VERSION, items: items.slice(0, maxItems) };
 }

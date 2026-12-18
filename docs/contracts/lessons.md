@@ -228,7 +228,8 @@ out, 90 at most.
         "id": "665f1c2ab7e4d20012a3b4c9",
         "text": "Great focus today.",
         "createdAt": "2026-12-09T14:00:00.000Z",
-        "reply": null
+        "reply": null,
+        "readAt": null
       },
       "joined": { "teacher": true, "child": true },
       "teacher": { "id": "665f1c2ab7e4d20012a3b4c6", "name": "Mariam" }
@@ -247,14 +248,25 @@ out, 90 at most.
 
 ### The teacher's note and the parent's reply
 
-| Route                                                           | Who     | Body       |
-| --------------------------------------------------------------- | ------- | ---------- |
-| `PUT /teacher/bookings/:bookingId/lessons/:date/note`           | teacher | `{ text }` |
-| `PUT /teacher/group-sessions/:sessionId/children/:childId/note` | teacher | `{ text }` |
-| `POST /children/:id/session-notes/:noteId/reply`                | parent  | `{ text }` |
+| Route                                                           | Who     | Body          |
+| --------------------------------------------------------------- | ------- | ------------- |
+| `PUT /teacher/bookings/:bookingId/lessons/:date/note`           | teacher | `{ text }`    |
+| `PUT /teacher/group-sessions/:sessionId/children/:childId/note` | teacher | `{ text }`    |
+| `POST /children/:id/session-notes/:noteId/reply`                | parent  | `{ text }`    |
+| `PATCH /children/:id/session-notes/read`                        | parent  | `{ noteIds }` |
 
 Only for a session that is over (409). The teacher can change the note until the parent replies, and
 the parent replies once.
+
+For the parent, `note` also has `readAt`: the note is new while it is `null` and there is no `reply`.
+`PATCH /children/:id/session-notes/read` marks up to 100 of the child's notes as read and answers
+`{ read }`, how many were new. The first time is kept; a note of another child is left alone. The
+teacher does not see `readAt`.
+
+The first save of a note sends the parent a `session_note` notification, unless they turned
+`teacherNotes` off; a change to the note sends nothing new. It has `childId`, `noteId`, `subject`
+(when the session has one) and a `details` line with the session's topic, never the note's text.
+Marking the note as read marks its notification too.
 
 `GET /teacher/lessons/past` has each weekly lesson's `subject` and `note`. For the teacher, `note` also
 has `replyReadAt`: the reply is new while there is a `reply` and `replyReadAt` is `null`. A group

@@ -1,3 +1,4 @@
+import { approvalBody, scheduleToday } from "../helpers/schedule.js";
 import { describe, it, before, after } from "node:test";
 import assert from "node:assert/strict";
 import Competency from "../../src/Models/Competency.js";
@@ -137,7 +138,8 @@ describe("the editor fields of content", () => {
     assert.equal(edited.reviewRequired, true);
     assert.equal((await patch(`${_id}/publish`)).status, 409);
     assert.equal((await patch(`${_id}/submit-review`)).status, 200);
-    assert.equal((await patch(`${_id}/approve`, undefined, reviewer)).status, 200);
+    assert.equal((await patch(`${_id}/approve`, approvalBody(), reviewer)).status, 200);
+    await scheduleToday(_id, reviewer);
     assert.equal((await patch(`${_id}/publish`)).status, 200);
   });
 

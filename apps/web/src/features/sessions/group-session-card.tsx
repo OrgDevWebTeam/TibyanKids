@@ -121,7 +121,7 @@ export function GroupSessionCard({
   return (
     <li className="flex flex-col gap-4 rounded-button border border-line bg-surface p-4">
       <div className="flex flex-col gap-3 lg:flex-row lg:items-center lg:gap-4">
-        <div className="flex min-w-0 flex-1 gap-4">
+        <div className="flex min-w-0 flex-1 items-start gap-4 lg:items-center">
           <DateTile locale={locale} day={start.today} />
           <div className="flex min-w-0 flex-1 flex-col gap-1">
             <div className="flex flex-wrap gap-2">

@@ -2,6 +2,8 @@ import { describe, expect, it } from "vitest";
 import { type ApiResult } from "@/lib/api/client";
 import {
   type FamilySessions,
+  type FamilyTeacher,
+  forChild,
   mergeFamily,
   soonestFirst,
   canCancel,
@@ -13,18 +15,41 @@ import {
   withLesson,
   withoutBooking,
 } from "./family-sessions";
-import { type Booking, type ChildTeachers, type Teacher } from "./sessions-api";
+import { type Booking, type ChildTeachers, type FreeSlot, type Teacher } from "./sessions-api";
 
 // Thursday 3 December 2026, 17:10 in Amman (UTC+3).
 const NOW = new Date(Date.UTC(2026, 11, 3, 14, 10));
+
+// Friday 16:00 and Saturday 09:00 in Amman.
+const FRIDAY: FreeSlot = {
+  weekday: 5,
+  start: "16:00",
+  date: "2026-12-04",
+  startsAt: "2026-12-04T13:00:00.000Z",
+};
+const SATURDAY: FreeSlot = {
+  weekday: 6,
+  start: "09:00",
+  date: "2026-12-05",
+  startsAt: "2026-12-05T06:00:00.000Z",
+};
 
 const teacher = (id: string, overrides: Partial<Teacher> = {}): Teacher => ({
   id,
   name: `Teacher ${id}`,
   timeZone: "Asia/Amman",
-  windows: [{ weekday: 5, start: "16:00", end: "18:00" }],
-  taken: [],
+  freeSlots: [FRIDAY],
+  nationality: null,
+  yearsOfExperience: null,
+  subjects: [],
   ...overrides,
+});
+
+const familyTeacher = (id: string, childSlots: Record<string, FreeSlot[]>): FamilyTeacher => ({
+  ...teacher(id),
+  childIds: Object.keys(childSlots),
+  familyTimeZone: "Asia/Amman",
+  childSlots,
 });
 
 const booking = (id: string, overrides: Partial<Booking> = {}): Booking => ({
@@ -61,6 +86,24 @@ describe("mergeFamily", () => {
       ["t2", ["c2"]],
     ]);
     expect(family?.bookings.map((item) => item.id)).toEqual(["b1", "b2"]);
+  });
+
+  it("keeps the times each child can book, and the family's time zone", () => {
+    const answer = (childId: string, ...freeSlots: FreeSlot[]) => ({
+      childId,
+      teachers: ok({
+        bookingMinutes: 30,
+        familyTimeZone: "Europe/London",
+        teachers: [teacher("t1", { freeSlots })],
+      }),
+      bookings: ok([]),
+    });
+    const merged = mergeFamily([answer("c1", FRIDAY, SATURDAY), answer("c2", SATURDAY)]);
+    const both = merged!.teachers[0]!;
+    expect(both.familyTimeZone).toBe("Europe/London");
+    expect(forChild(both, "c1").freeSlots).toEqual([FRIDAY, SATURDAY]);
+    expect(forChild(both, "c2").freeSlots).toEqual([SATURDAY]);
+    expect(forChild(both, undefined).freeSlots).toEqual([]);
   });
 
   it("skips a child the API refuses (no active consent)", () => {
@@ -124,38 +167,35 @@ describe("canJoin", () => {
 
 describe("soonestFirst", () => {
   it("orders teachers by their soonest free time, those without one last", () => {
-    const busy = teacher("busy", { windows: [] });
-    const friday = teacher("friday");
-    const today = teacher("today", { windows: [{ weekday: 4, start: "18:00", end: "19:00" }] });
-    expect(
-      soonestFirst(
-        [
-          { ...busy, childIds: [] },
-          { ...friday, childIds: [] },
-          { ...today, childIds: [] },
-        ],
-        30,
-        NOW,
-      ).map((item) => item.id),
-    ).toEqual(["today", "friday", "busy"]);
+    const busy = { ...familyTeacher("busy", {}), freeSlots: [] };
+    const friday = familyTeacher("friday", {});
+    const saturday = { ...familyTeacher("saturday", {}), freeSlots: [SATURDAY] };
+    expect(soonestFirst([busy, saturday, friday], NOW).map((item) => item.id)).toEqual([
+      "friday",
+      "saturday",
+      "busy",
+    ]);
   });
 });
 
 describe("withBooking and withoutBooking", () => {
   const family: FamilySessions = {
     bookingMinutes: 30,
-    teachers: [{ ...teacher("t1"), childIds: ["c1"] }],
+    teachers: [
+      familyTeacher("t1", { c1: [FRIDAY, SATURDAY], c2: [FRIDAY] }),
+      familyTeacher("t2", { c1: [FRIDAY], c2: [FRIDAY] }),
+    ],
     bookings: [],
   };
 
-  it("adds the lesson and takes its time, then gives it back", () => {
+  it("adds the lesson and takes its time, from the teacher and from the child", () => {
     const booked = withBooking(family, booking("b1"));
     expect(booked.bookings.map((item) => item.id)).toEqual(["b1"]);
-    expect(booked.teachers[0]?.taken).toEqual([{ weekday: 5, start: "16:00" }]);
-
-    const cancelled = withoutBooking(booked, booking("b1"));
-    expect(cancelled.bookings).toEqual([]);
-    expect(cancelled.teachers[0]?.taken).toEqual([]);
+    expect(booked.teachers.map((item) => item.childSlots)).toEqual([
+      { c1: [SATURDAY], c2: [] },
+      { c1: [], c2: [FRIDAY] },
+    ]);
+    expect(withoutBooking(booked, booking("b1")).bookings).toEqual([]);
   });
 });
 
@@ -173,6 +213,27 @@ describe("the API's next lesson", () => {
     expect(lesson?.day).toEqual({ year: 2026, month: 12, day: 11 });
     // 7 days, 22 hours and 50 minutes ahead.
     expect(lesson?.until).toBe(7 * 1440 + 22 * 60 + 50);
+  });
+
+  it("is shown on the family's day and hour", () => {
+    // Saturday 01:00 in Amman is Friday 22:00 in London.
+    const late = booking("b1", {
+      weekday: 6,
+      start: "01:00",
+      end: "01:30",
+      nextLesson: {
+        date: "2026-12-05",
+        startsAt: "2026-12-04T22:00:00.000Z",
+        endsAt: "2026-12-04T22:30:00.000Z",
+        topic: null,
+      },
+    });
+    expect(upcomingFirst([late], NOW, "Europe/London")[0]).toMatchObject({
+      day: { year: 2026, month: 12, day: 4 },
+      start: "22:00",
+      end: "22:30",
+    });
+    expect(upcomingFirst([late], NOW)[0]).toMatchObject({ start: "01:00", end: "01:30" });
   });
 
   it("closes cancelling exactly 24 hours before the start", () => {

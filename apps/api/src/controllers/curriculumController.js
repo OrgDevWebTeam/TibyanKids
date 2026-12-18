@@ -76,6 +76,19 @@ export async function updateCompetency(req, res) {
     competency.name = name;
   }
 
+  const { ageBands, levels } = req.body;
+  if (ageBands || levels) {
+    const conflicts = await Content.exists({
+      competencies: competency._id,
+      $or: [
+        ...(ageBands ? [{ ageBand: { $nin: ageBands } }] : []),
+        ...(levels ? [{ level: { $nin: levels } }] : []),
+      ],
+    });
+    if (conflicts) throw new AppError(409, "Rules conflict with mapped content");
+    if (ageBands) competency.ageBands = ageBands;
+    if (levels) competency.levels = levels;
+  }
   await competency.save();
   competencyCache.clear();
 

@@ -12,18 +12,26 @@ type AnswerTilesProps = {
   /** The tapped choice and what the API said of it. */
   answer?: { id: string; mark: AnswerMark };
   onAnswer: (id: string) => void;
+  /** The pet is speaking or the question's sound plays: no tile can be chosen yet. */
+  locked?: boolean;
 };
 
 /**
  * The answers as Learning/Word tiles: a radio group of 2 to 4, in a new order on every load. The
  * arrow keys move between them, Enter or Space chooses. A wrong one locks nothing.
  */
-export function AnswerTiles({ labelledBy, choices, answer, onAnswer }: AnswerTilesProps) {
+export function AnswerTiles({
+  labelledBy,
+  choices,
+  answer,
+  onAnswer,
+  locked = false,
+}: AnswerTilesProps) {
   const { locale } = useI18n();
   const [tiles] = useState(() => shuffled(choices));
   const [focused, setFocused] = useState(0);
   const group = useRef<HTMLDivElement>(null);
-  const busy = answer?.mark === "selected" || answer?.mark === "correct";
+  const busy = locked || answer?.mark === "selected" || answer?.mark === "correct";
 
   const move = (event: KeyboardEvent) => {
     const forward = locale === "ar" ? "ArrowLeft" : "ArrowRight";

@@ -14,6 +14,11 @@
   --ap-accent-edge: rgb(0 0 0 / 0.25);
 }
 
+.ap-cockpit.is-manners {
+  --ap-accent: var(--tibyan-fun);
+  --ap-accent-edge: var(--tibyan-fun-edge);
+}
+
 .ap-cockpit .mp-progress-step.is-current {
   border-color: var(--ap-accent);
 }
@@ -50,6 +55,11 @@
   box-shadow: inset 0 3px 0 var(--ap-accent-edge);
   color: #1a1238;
   cursor: pointer;
+}
+
+.ap-audio:disabled {
+  cursor: default;
+  opacity: 0.55;
 }
 
 .ap-audio:hover {
@@ -99,6 +109,11 @@
 
 .ap-answer[aria-disabled="true"] {
   cursor: default;
+}
+
+/* Locked while the pet speaks or the sound plays: dimmed until the child may choose. */
+.ap-answer[aria-disabled="true"]:not(.is-selected, .is-correct, .is-wrong) {
+  opacity: 0.6;
 }
 
 .ap-answer.is-selected,
@@ -469,5 +484,178 @@
 @media (prefers-reduced-motion: reduce) {
   .ap-finger.is-waiting .ap-finger-glow {
     animation: none;
+  }
+}
+
+/* Meeting a new letter: the letter, large, and its name under it. */
+.ap-meet {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+}
+
+.ap-meet-letter {
+  color: var(--ap-accent);
+  font-size: 6rem;
+  font-weight: 700;
+  line-height: 1.2;
+}
+
+.ap-meet-name {
+  color: #f3f0ff;
+  font-size: 1.25rem;
+  font-weight: 700;
+}
+
+/* Reading a word: its letters light up one by one while their names are said, then the word. */
+.ap-spelling {
+  display: flex;
+  justify-content: center;
+  gap: 12px;
+}
+
+.ap-spelled {
+  display: grid;
+  place-items: center;
+  width: 56px;
+  height: 56px;
+  border: 2px solid rgb(255 255 255 / 0.16);
+  border-radius: 16px;
+  color: #f3f0ff;
+  font-size: 1.75rem;
+  font-weight: 700;
+  transition:
+    background 150ms,
+    border-color 150ms;
+}
+
+.ap-spelled.is-lit {
+  border-color: var(--ap-accent);
+  background: var(--ap-accent);
+  color: #1a1238;
+}
+
+/* Not heard as written: the letter, or the sentence's word, in the wrong-answer colour */
+.ap-spelled.is-wrong {
+  border-color: #ff7a59;
+  color: #ff7a59;
+}
+
+.ap-sentence .is-wrong {
+  color: #ff7a59;
+  text-decoration: underline wavy;
+  text-underline-offset: 10px;
+}
+
+.ap-gap.is-filled.is-wrong {
+  border-color: #ff7a59;
+  background: #ff7a59;
+  color: #1a1238;
+  text-decoration: none;
+}
+
+.ap-read-word {
+  color: var(--ap-accent);
+  font-size: 4rem;
+  font-weight: 700;
+  line-height: 1.3;
+  text-align: center;
+}
+
+/* The sentences level: the sentence, its gap (a dashed box until it is filled), what it means */
+.ap-sentence {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  align-items: center;
+  gap: 12px;
+  color: #f3f0ff;
+  font-size: 2.5rem;
+  font-weight: 700;
+  line-height: 1.5;
+}
+
+.ap-gap {
+  display: inline-grid;
+  place-items: center;
+  min-width: 112px;
+  min-height: 64px;
+  padding-inline: 12px;
+  border: 2px dashed var(--ap-accent);
+  border-radius: 16px;
+}
+
+.ap-gap.is-filled {
+  border-style: solid;
+  background: var(--ap-accent);
+  color: #1a1238;
+}
+
+.ap-sentence-meaning {
+  color: rgb(243 240 255 / 0.8);
+  font-size: 1.125rem;
+  text-align: center;
+}
+
+/* Today's Arabic is finished: what the child learnt, as yellow chips */
+.ap-done-items {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 12px;
+}
+
+.ap-done-items > li {
+  padding: 8px 16px;
+  border-radius: 16px;
+  background: var(--ap-accent, #ffc53d);
+  color: #1a1238;
+  font-size: 1.5rem;
+  font-weight: 700;
+}
+
+.ap-word-controls {
+  display: flex;
+  justify-content: center;
+  gap: 16px;
+}
+
+.ap-word-control {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 48px;
+  padding-inline: 20px;
+  border-radius: 9999px;
+  background: var(--ap-accent);
+  box-shadow: inset 0 -3px 0 var(--ap-accent-edge);
+  color: #1a1238;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.ap-word-control:disabled {
+  opacity: 0.45;
+  cursor: default;
+}
+
+.ap-word-control.is-recording {
+  background: #ff7a59;
+}
+
+.ap-word-control:focus-visible {
+  outline: 3px solid var(--tibyan-focus);
+  outline-offset: 2px;
+}
+
+.ap-word-glyph {
+  width: 22px;
+  height: 22px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .ap-spelled {
+    transition: none;
   }
 }

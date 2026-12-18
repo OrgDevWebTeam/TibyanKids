@@ -4,10 +4,13 @@ import AppError from "../utils/AppError.js";
 import Booking from "../Models/Booking.js";
 import GroupEnrollment from "../Models/GroupEnrollment.js";
 import GroupSession from "../Models/GroupSession.js";
+import Notification from "../Models/Notification.js";
 import SessionNote from "../Models/SessionNote.js";
 import { findAssignedChild } from "../teaching/assignedChild.js";
+import { topicOf } from "../teaching/lessonRoom.js";
+import { tellSessionNote } from "../teaching/noteNotices.js";
 import { pastLessons } from "../teaching/pastLessons.js";
-import { showSessionNote, showTeacherNote } from "../teaching/sessionNotes.js";
+import { showParentNote, showTeacherNote } from "../teaching/sessionNotes.js";
 import { lessonDateSchema } from "../validations/teacherValidation.js";
 import { myActiveChild } from "./bookingController.js";
 
@@ -46,9 +49,8 @@ export async function saveLessonNote(req, res) {
     _id: idOf(req.params.bookingId, "Lesson"),
     teacherId: req.user._id,
   }).lean();
-  if (!booking || !(await findAssignedChild(req, booking.childId))) {
-    throw new AppError(404, "Lesson not found");
-  }
+  const found = booking && (await findAssignedChild(req, booking.childId));
+  if (!found) throw new AppError(404, "Lesson not found");
   if (pastLessons(booking, { from: date.data, to: date.data }).length === 0) {
     throw new AppError(409, "A note is for a lesson that is over");
   }
@@ -63,6 +65,12 @@ export async function saveLessonNote(req, res) {
     },
     req.body.text,
   );
+  await tellSessionNote(note, {
+    child: found.child,
+    teacher: req.user,
+    topic: topicOf(booking, date.data),
+    subject: booking.subject,
+  });
   res.status(200).json({ status: "success", note: showTeacherNote(note) });
 }
 
@@ -93,6 +101,12 @@ export async function saveGroupNote(req, res) {
     },
     req.body.text,
   );
+  await tellSessionNote(note, {
+    child: found.child,
+    teacher: req.user,
+    topic: session.title,
+    subject: session.subject,
+  });
   res.status(200).json({ status: "success", note: showTeacherNote(note) });
 }
 
@@ -113,6 +127,21 @@ export async function readNoteReply(req, res) {
   res.status(200).json({ status: "success", note: showTeacherNote(read) });
 }
 
+/** PATCH /children/:id/session-notes/read: the parent saw these notes. The first time is kept. */
+export async function readSessionNotes(req, res) {
+  const child = await myActiveChild(req);
+  const { modifiedCount } = await SessionNote.updateMany(
+    { _id: { $in: req.body.noteIds }, childId: child._id, readAt: null },
+    { $set: { readAt: new Date() } },
+  );
+  // Their notices in the inbox say nothing new any more
+  await Notification.updateMany(
+    { userId: req.user._id, childId: child._id, noteId: { $in: req.body.noteIds }, readAt: null },
+    { $set: { readAt: new Date() } },
+  );
+  res.status(200).json({ status: "success", read: modifiedCount });
+}
+
 /** POST /children/:id/session-notes/:noteId/reply: the parent answers once. */
 export async function replyToSessionNote(req, res) {
   const child = await myActiveChild(req);
@@ -126,5 +155,5 @@ export async function replyToSessionNote(req, res) {
     if (await SessionNote.exists(mine)) throw new AppError(409, "You already replied to this note");
     throw new AppError(404, "Note not found");
   }
-  res.status(201).json({ status: "success", note: showSessionNote(note) });
+  res.status(201).json({ status: "success", note: showParentNote(note) });
 }

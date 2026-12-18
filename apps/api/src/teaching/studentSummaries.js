@@ -41,6 +41,7 @@ export async function studentSummaries(teacherId, childIds) {
       "ayah",
       "result.decision",
       "teacherDecision",
+      "aiFailure",
     ]),
     newestOf(TeacherNote, { ...theirs, status: "closed", attemptId: { $ne: null } }, "decidedAt", [
       "surah",

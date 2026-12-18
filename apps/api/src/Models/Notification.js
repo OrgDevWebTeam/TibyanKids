@@ -1,4 +1,5 @@
 import mongoose from "mongoose";
+import { SUBJECTS } from "./TeacherProfile.js";
 
 export const NOTIFICATION_TYPES = [
   "daily_summary",
@@ -11,6 +12,8 @@ export const NOTIFICATION_TYPES = [
   "payment_failed",
   "renewal_soon",
   "subscription_ended",
+  // For the parent: the teacher wrote about a session (src/teaching/noteNotices.js)
+  "session_note",
   // For the teacher (src/teaching/teacherNotices.js)
   "lesson_booked",
   "lesson_tomorrow",
@@ -19,6 +22,8 @@ export const NOTIFICATION_TYPES = [
   "parent_message",
   // For the author of a piece of content
   "content_rejected",
+  "content_review_comment",
+  "content_approval_undone",
   "content_approved",
   "content_published",
   "content_reported",
@@ -46,6 +51,12 @@ const notificationSchema = new mongoose.Schema(
       ar: { type: String, required: true, maxlength: 200 },
     },
 
+    // A line under the title, where the design gives one (the teacher's notices, "9 · Notifications")
+    details: {
+      en: { type: String, maxlength: 300 },
+      ar: { type: String, maxlength: 300 },
+    },
+
     // For a daily summary: the summary it points to
     summaryId: { type: mongoose.Schema.Types.ObjectId, ref: "DailySummary", immutable: true },
 
@@ -69,8 +80,13 @@ const notificationSchema = new mongoose.Schema(
     // For the author or the reviewer of content: the content it is about
     contentId: { type: mongoose.Schema.Types.ObjectId, ref: "Content", immutable: true },
 
+    // For session_note: the note it points to, and what the session taught
+    noteId: { type: mongoose.Schema.Types.ObjectId, ref: "SessionNote", immutable: true },
+    subject: { type: String, enum: SUBJECTS, immutable: true },
+
     // What this notice is about, so each person is told once: the lesson and its day for
-    // lesson_starting and lesson_tomorrow, the Quran session for recitation_to_review
+    // lesson_starting and lesson_tomorrow, the Quran session for recitation_to_review, the note for
+    // session_note
     reminderKey: { type: String, maxlength: 80, immutable: true },
 
     // For lesson_starting, to a parent: when the same reminder was sent by email. null: not yet

@@ -6,12 +6,14 @@ import { RULES } from "../planner/planDay.js";
 // only: the lesson titles are read from the content when the plan is shown.
 const planItemSchema = new mongoose.Schema(
   {
-    kind: { type: String, enum: ["ayah", "content"], required: true },
+    kind: { type: String, enum: ["ayah", "content", "arabic"], required: true },
     // The rule that chose this item (src/planner/planDay.js)
     reasonRule: { type: String, enum: Object.values(RULES), required: true },
     surah: { type: Number },
     ayah: { type: Number },
     contentId: { type: mongoose.Schema.Types.ObjectId, ref: "Content" },
+    // The Arabic planet's level for an "arabic" item (src/arabic/arabicDay.js)
+    level: { type: String, enum: ["letters", "words", "sentences"] },
   },
   { _id: false },
 );

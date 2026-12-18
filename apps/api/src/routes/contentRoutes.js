@@ -1,7 +1,23 @@
 import { getAdminWeeklyValue, setAdminWeeklyValue } from "../controllers/weeklyValueController.js";
 
 import { weeklyValueSchema } from "../validations/weeklyValueValidation.js";
+import {
+  clearQuranPlan,
+  listQuranPlans,
+  saveQuranPlan,
+} from "../controllers/quranPlanController.js";
+import { quranPlanSchema } from "../validations/quranPlanValidation.js";
 
+import { publicationQueue, schedule, missions, taxonomy } from "../controllers/reviewOperations.js";
+import {
+  approval,
+  commentSchema,
+  emptySchema,
+  comment,
+  undo,
+  reviewQueue,
+} from "../controllers/moderation.js";
+import { reviewDashboard } from "../controllers/reviewDashboardController.js";
 import { Router } from "express";
 import authenticate from "../middlewares/authenticate.js";
 import authorize from "../middlewares/authorize.js";
@@ -60,7 +76,15 @@ const familyWhenAskingForAChild = (req, res, next) =>
     ? loadFamily(req, res, next)
     : next();
 
-router.get("/", familyWhenAskingForAChild, listContent);
+router.get(
+  "/",
+  (req, res, next) =>
+    req.query.queue === undefined
+      ? next()
+      : staffAndReviewers(req, res, () => reviewQueue(req, res)),
+  familyWhenAskingForAChild,
+  listContent,
+);
 // Content that is wrong or not suitable (SEC-013). Before "/:id", so "reports" is not read as an id.
 router.get("/reports", staffAndReviewers, listReports);
 router.patch("/reports/:reportId", staffAndReviewers, validate(decideReportSchema), decideReport);
@@ -72,10 +96,20 @@ router.post(
   reportContent,
 );
 // Who can be chosen as the reviewer. Before "/:id" as well.
+const reviewer = authorize("reviewer");
+router.get("/publication-queue", reviewer, publicationQueue);
+router.get("/mission-statistics", reviewer, missions);
+router.get("/taxonomy", staffAndReviewers, taxonomy);
+router.patch("/:id/publication-date", reviewer, schedule);
+router.get("/review-dashboard", authorize("reviewer"), reviewDashboard);
 router.get("/reviewers", staffAndReviewers, listReviewers);
 router.get("/weekly-value", staff, getAdminWeeklyValue);
 
 router.put("/weekly-value", staff, validate(weeklyValueSchema), setAdminWeeklyValue);
+// The Quran plan of each checker level (src/quran/quranPlan.js). Before "/:id" too.
+router.get("/quran-plans", staff, listQuranPlans);
+router.put("/quran-plans/:level", staff, validate(quranPlanSchema), saveQuranPlan);
+router.delete("/quran-plans/:level", staff, clearQuranPlan);
 router.get("/:id/problems", staffAndReviewers, getContentProblems);
 router.get("/:id/history", staffAndReviewers, listContentHistory);
 router.get("/:id/versions", staffAndReviewers, listContentVersions);
@@ -86,9 +120,11 @@ router.post("/", staff, validate(createContentSchema), createContent);
 router.patch("/:id", staff, validate(updateContentSchema), updateContent);
 router.patch("/:id/submit-review", staff, submitForReview);
 router.patch("/:id/reviewer", staff, validate(assignReviewerSchema), assignReviewer);
-router.patch("/:id/approve", reviewers, approveContent);
+router.patch("/:id/approve", reviewers, validate(approval), approveContent);
+router.patch("/:id/undo-approval", reviewers, validate(emptySchema), undo);
+router.post("/:id/review-comments", reviewers, validate(commentSchema), comment);
 router.patch("/:id/reject", reviewers, validate(rejectContentSchema), rejectContent);
-router.patch("/:id/publish", staff, publishContent);
+router.patch("/:id/publish", staffAndReviewers, publishContent);
 router.post("/:id/new-version", staff, createContentVersion);
 router.delete("/:id", staff, archiveContent);
 router.put("/:id/media", staff, uploadLimiter, contentMediaUpload, uploadContentMedia);

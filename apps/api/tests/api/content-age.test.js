@@ -1,5 +1,7 @@
 import { describe, it, before, after } from "node:test";
 import assert from "node:assert/strict";
+import Child from "../../src/Models/Child.js";
+import Progress from "../../src/Models/Progress.js";
 import mongoose from "mongoose";
 import AuditEvent from "../../src/Models/AuditEvent.js";
 import Competency from "../../src/Models/Competency.js";
@@ -82,9 +84,46 @@ describe("content that suits a child's age (API-006)", () => {
       assert.equal(res.json.total, 2);
     });
 
+    it("says what this child has already finished, also an older edition of it", async () => {
+      const done = async (token, id) => {
+        const { items: shown } = (await list(token, `?childId=${id}`)).json;
+        return Object.fromEntries(shown.map((item) => [item.title, item.done]));
+      };
+      assert.deepEqual(await done(parent.token, child._id), {
+        "mid lesson": false,
+        "mid story": false,
+      });
+      const { familyId } = await Child.findById(child._id).lean();
+      await Progress.collection.insertOne({
+        familyId,
+        childId: new mongoose.Types.ObjectId(String(child._id)),
+        contentId: new mongoose.Types.ObjectId(String(items.midStory._id)),
+        status: "completed",
+      });
+      assert.deepEqual(await done(parent.token, child._id), {
+        "mid lesson": false,
+        "mid story": true,
+      });
+      // Without a child there is nothing to say
+      assert.equal("done" in (await list(parent.token)).json.items[0], false);
+    });
+
     it("a child of another age band sees that band", async () => {
       const res = await list(parent.token, `?childId=${youngChild._id}`);
       assert.deepEqual(titles(res), ["young activity"]);
+    });
+
+    it("puts a child of 17 in the last band, 12 and over, and refuses 19 (Osama, 17/12)", async () => {
+      const born = (age) => `${new Date().getFullYear() - age}-01-01`;
+      const older = await createChild(parent.token, { name: "Older", dateOfBirth: born(17) });
+      assert.equal((await Child.findById(older._id)).ageBand, "12-14");
+      const refused = await api("/children", {
+        method: "POST",
+        token: parent.token,
+        body: { name: "Grown", dateOfBirth: born(19) },
+      });
+      assert.equal(refused.status, 400, JSON.stringify(refused.json));
+      await Child.deleteOne({ _id: older._id });
     });
 
     it("it still combines with the other filters and with paging", async () => {

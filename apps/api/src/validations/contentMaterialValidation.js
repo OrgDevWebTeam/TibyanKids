@@ -62,6 +62,8 @@ export const faithMaterial = z.strictObject({
   title: words,
   questions: z.array(faithQuestion).min(1).max(30).refine(distinctCodes),
 });
+// A Character lesson has the same questions as a Faith lesson (the Manners planet), with no review.
+export const characterMaterial = faithMaterial.extend({ format: z.literal("character") });
 export const faithAnswerSchema = z.strictObject({
   clientAttemptId: z.uuid().toLowerCase(),
   choice: code,
@@ -96,6 +98,7 @@ const fileMaterial = z
 
 export const contentMaterialInputSchema = z.discriminatedUnion("format", [
   faithMaterial,
+  characterMaterial,
   textMaterial,
   slidesMaterial,
   challengeMaterial,
@@ -106,6 +109,7 @@ export const contentMaterialSchema = z.discriminatedUnion("format", [
   slidesMaterial,
   challengeMaterial,
   faithMaterial,
+  characterMaterial,
   videoMaterial,
   fileMaterial,
 ]);

@@ -1,4 +1,4 @@
-# Rewards contract (v1.0)
+# Rewards contract (v1.1)
 
 - Owners: Mousa (the API), Osama (the screens), Ola (the design).
 - Status: proposed on 2026-12-13, for Qussai to agree. The numbers are for Mohammad to confirm.
@@ -16,34 +16,55 @@ The server works everything out. The app never sends points.
   "status": "success",
   "rewards": {
     "xp": { "total": 240, "today": 35, "dailyLimit": 100 },
-    "level": { "number": 3, "xp": 40, "xpNeeded": 100 },
+    "level": {
+      "name": "intermediate",
+      "xp": 120,
+      "xpNeeded": 300,
+      "complete": false,
+      "waitingForTeacher": false,
+      "last": false
+    },
     "streak": { "current": 4, "longest": 9, "activeToday": true },
     "week": [{ "date": "2026-12-07", "active": false, "xp": 0 }]
   }
 }
 ```
 
-- `level.xp` is the progress inside the level: 40 of the 100 needed for the next one.
+- `level` is the child's level and its XP bar (`docs/contracts/child-level.md`): 120 of the 300 XP of the level's tasks on every planet.
 - `calendarWeek` uses the same daily entries for Monday through Sunday of this learning week.
 - `week` is the last 7 days, oldest first. The last one is today.
-- A new child has level 1, no XP and a streak of 0.
+- A new child is a beginner, with no XP and a streak of 0.
+- `streak` and `week[].active` count only days with a task done (rule 4 below).
 
 ## The reward of one activity
 
 These answers also have a `reward`, to show "+20 XP" at once:
 
-| Route                                            | When                                |
-| ------------------------------------------------ | ----------------------------------- |
-| `POST /children/:id/stories/:storyId/complete`   | always                              |
-| `POST /children/:id/quran-sessions/:id/attempts` | when the session became `completed` |
-| `POST /children/:id/arabic/...` (the 3 stages)   | when a step was saved               |
-| `POST /children/:id/placement/:id/answers`       | always                              |
-| `POST .../tasks/:assignmentId/observe`           | always                              |
+| Route                                            | When                                               |
+| ------------------------------------------------ | -------------------------------------------------- |
+| `POST /children/:id/stories/:storyId/complete`   | always                                             |
+| `POST /children/:id/quran-sessions/:id/attempts` | when the session became `completed`                |
+| `POST /children/:id/recitation-attempts`         | with `record_again`, when it completed the session |
+| `POST /children/:id/arabic/...` (the 3 stages)   | when a step was saved                              |
+| `POST /children/:id/placement/:id/answers`       | always                                             |
+| `POST .../tasks/:assignmentId/observe`           | always                                             |
 
 ```json
-{ "reward": { "xp": 20, "totalXp": 240, "level": 3, "levelUp": true, "streak": 4 } }
+{
+  "reward": {
+    "xp": 20,
+    "totalXp": 240,
+    "level": "advanced",
+    "levelUp": true,
+    "levelXp": { "xp": 0, "xpNeeded": 300 },
+    "streak": 4
+  }
+}
 ```
 
+- `POST /children/:id/quran-sessions/:id/attempts` also has an `ayahReward` of the same shape when the
+  ayah was `accepted`: the ayah's own XP. On the last ayah it comes beside `reward`, which is then the
+  surah's only.
 - `xp` is 0 when nothing new was earned: done before, or the day's limit is reached.
 - `reward` is `null` when it could not be worked out. The activity is still saved, and the XP appears
   at the next `GET /rewards`. Show no XP then.
@@ -53,14 +74,15 @@ These answers also have a `reward`, to show "+20 XP" at once:
 | Finished                                                      | XP  | How often                                              |
 | ------------------------------------------------------------- | --- | ------------------------------------------------------ |
 | A Quran session (the surah is completed)                      | 20  | once a day for each surah                              |
+| An ayah the checker accepted in a session                     | 10  | once for each ayah                                     |
 | A story                                                       | 15  | once                                                   |
 | A family task the parent saw (`independent` or `reminder`)    | 15  | once for each task                                     |
 | A placement test, whatever the score                          | 10  | once for each track                                    |
 | A correct Faith question                                      | 5   | once per lesson question, without additional lesson XP |
 | An Arabic letter, word or meaning, the first time it is right | 5   | once for each item                                     |
-| Any recitation or Arabic step, right or not                   | 0   | counts for the streak only                             |
+| The first task of the day finished (`task_done`)              | 0   | once a day, for the streak only                        |
 
-At most **100 XP a day**. A level is **100 XP**.
+At most **100 XP a day**. XP alone never moves the level: the level moves once its tasks are done and a teacher confirmed the Quran and Arabic level-ups (`child-level.md`).
 
 ## Errors
 
@@ -77,7 +99,11 @@ At most **100 XP a day**. A level is **100 XP**.
 2. **A missed day only starts the streak again.** It takes no XP, and no message is sent about it. Please
    do not show words such as "you lost your streak".
 3. **Today never breaks a streak.** It counts from yesterday until the child does something today.
-4. **Effort counts.** Trying a recitation keeps the streak even when the surah is not finished.
+4. **A task done lights the day, never a try (Osama, 17/12).** The streak shows once the first task of
+   the day is finished: a lesson or a story, an ayah accepted, a surah, the Arabic day (its 3 letters
+   or 5 words or sentences, each right or tried 3 times), or a family task the parent saw. Opening the
+   app, a placement test or a wrong try does not count. Days saved before this as `practice` no
+   longer count.
 5. **What was done before this feature counts too,** on the day it was done.
 6. **A day is the family's day** (`FAMILY_TIME_ZONE`), as in the daily summary.
 7. **Children are never compared.** There is no ranking.

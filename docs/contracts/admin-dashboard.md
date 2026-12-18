@@ -21,6 +21,9 @@ reports subsequently closed. Intervals include their start and exclude their end
 High-risk comparison windows are always 24 hours. Timestamps render in `timeZone`, the
 configured platform default. No percentage is available for a zero baseline.
 
+The sidebar keeps its nine items. Reviewer assignment (`admin/reviews`) and the Quran plan
+(`admin/quran-plan`) open from the Shortcuts card.
+
 The overview omits `people`. `activeUsers` remains unavailable. `supportFlags` counts open flags only, excluding cases in progress.
 `recentAudit` contains up to four events with action, result and at only. Unknown actions
 return null. High-risk rows add only the Platform Admin actor's display name when available.

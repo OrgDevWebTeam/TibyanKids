@@ -6,7 +6,7 @@ import mongoose from "mongoose";
 import Content from "../Models/Content.js";
 import Family from "../Models/Family.js";
 import Notification from "../Models/Notification.js";
-import ContentReport from "../Models/ContentReport.js";
+import ContentReport, { CONTENT_SCOPE } from "../Models/ContentReport.js";
 import { tellAuthor } from "../content/contentNotices.js";
 import { OPERATIONAL } from "../services/operationalReports.js";
 import AppError from "../utils/AppError.js";
@@ -15,13 +15,14 @@ import { inTransaction } from "../utils/inTransaction.js";
 import { invalidInput } from "../middlewares/validate.js";
 import { listReportsQuery } from "../validations/reportValidation.js";
 
+import { moderate, reportPage } from "./reportModeration.js";
 const PAGE_SIZE = 20;
 
 // What a family or a teacher can have seen: a task may still point to a version archived since
 const SEEN = ["published", "archived"];
 const CAN_SEE_ALL = ["content_admin", "reviewer", "platform_admin"];
 
-const view = (report, content) => ({
+export const view = (report, content) => ({
   id: report._id,
   reporterRole: report.reporterRole,
   ...(report.type
@@ -39,7 +40,7 @@ const view = (report, content) => ({
         reason: report.reason,
         details: report.details,
       }),
-  status: report.status,
+  status: report.status === "open" && report.forwardedAt ? "in_review" : report.status,
   decidedAt: report.decidedAt,
   decisionNote: report.decisionNote,
   createdAt: report.createdAt,
@@ -167,11 +168,15 @@ export async function reportContent(req, res) {
  * reported, never who: the team needs the problem, not the family.
  */
 export async function listReports(req, res) {
+  if (req.query.scope !== undefined) return reportPage(req, res, view);
   const query = listReportsQuery.safeParse(req.query);
   if (!query.success) return invalidInput(res, query.error.issues);
   const { status, contentId, before } = query.data;
 
-  const filter = { status: { $eq: status } };
+  const filter = {
+    ...(req.user.role === "platform_admin" ? {} : CONTENT_SCOPE),
+    status: { $eq: status },
+  };
   if (contentId) filter.contentId = { $eq: String(contentId) };
   if (before) filter._id = { $lt: new mongoose.Types.ObjectId(String(before)) };
 
@@ -200,15 +205,18 @@ export async function decideReport(req, res) {
   const { reportId } = req.params;
   if (!mongoose.isValidObjectId(reportId)) throw new AppError(404, "Report not found");
   const id = { $eq: String(reportId) };
+  if (req.body.action) return moderate(req, res);
+  const scope = req.user.role === "platform_admin" ? {} : CONTENT_SCOPE;
   const { status, note } = req.body;
   // A report about the app is the Platform Admin's, whose Reports page asks for a note. This route
   // cannot be a way around it. What a report is about never changes, so it can be read first.
-  if (!note && (await ContentReport.exists({ ...OPERATIONAL, _id: id, status: "open" })))
+  const appReport = { $and: [scope, OPERATIONAL], _id: id, status: "open" };
+  if (!note && (await ContentReport.exists(appReport)))
     throw new AppError(400, "Add a resolution note", "note_required");
 
   const report = await inTransaction(async (session) => {
     const decided = await ContentReport.findOneAndUpdate(
-      { _id: id, status: "open" },
+      { ...scope, _id: id, status: "open" },
       {
         $set: { status, decisionNote: note, decidedBy: req.user._id, decidedAt: new Date() },
       },
@@ -229,7 +237,8 @@ export async function decideReport(req, res) {
   });
 
   if (!report) {
-    if (await ContentReport.exists({ _id: id })) throw new AppError(409, "Already decided");
+    if (await ContentReport.exists({ ...scope, _id: id }))
+      throw new AppError(409, "Already decided");
     throw new AppError(404, "Report not found");
   }
   const content = report.contentId

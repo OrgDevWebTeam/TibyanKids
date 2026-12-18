@@ -11,6 +11,7 @@ import {
   createChild,
 } from "../helpers/api.js";
 import ArabicAttempt from "../../src/Models/ArabicAttempt.js";
+import Child from "../../src/Models/Child.js";
 import { ARABIC } from "../../src/arabic/arabicItems.js";
 
 const result = (decision, extra = {}) => ({
@@ -42,6 +43,9 @@ describe("the Arabic track (BE-07)", () => {
         const outcome = structuredClone(nextOutcome);
         if (outcome.result) outcome.result.attemptId = request.attemptId;
         return outcome;
+      },
+      async checkSentence(request) {
+        return this.checkWord(request);
       },
     };
     parent = await registerParent();
@@ -81,22 +85,29 @@ describe("the Arabic track (BE-07)", () => {
     });
   async function readWord(
     code,
-    { clientAttemptId = randomUUID(), owner = parent, c = child } = {},
+    { clientAttemptId = randomUUID(), owner = parent, c = child, stage = "words" } = {},
   ) {
     const form = new FormData();
     form.set("clientAttemptId", clientAttemptId);
     form.set("audio", new Blob([Buffer.from("audio")], { type: "audio/webm" }), "w.webm");
-    const res = await fetch(apiUrl(`${base(c)}/words/${code}/attempts`), {
+    const res = await fetch(apiUrl(`${base(c)}/${stage}/${code}/attempts`), {
       method: "POST",
       headers: { authorization: `Bearer ${owner.token}` },
       body: form,
     });
     return { status: res.status, json: await res.json() };
   }
+  const readSentence = (code, options = {}) => readWord(code, { ...options, stage: "sentences" });
+  const answer = (code, choice, clientAttemptId = randomUUID(), owner = parent) =>
+    api(`${base()}/questions/${code}/answer`, {
+      method: "POST",
+      token: owner.token,
+      body: { clientAttemptId, choice },
+    });
   const progress = () => api(`${base()}/progress`, { token: parent.token });
 
   it("lists each stage's items, without the answers to the meaning questions", async () => {
-    for (const stage of ["letters", "words", "meanings"]) {
+    for (const stage of ["letters", "words", "meanings", "sentences"]) {
       const res = await api(`${base()}/items?stage=${stage}`, { token: parent.token });
       assert.equal(res.status, 200);
       assert.equal(res.json.items.length, ARABIC[stage].length);
@@ -104,6 +115,14 @@ describe("the Arabic track (BE-07)", () => {
     }
     const meanings = await api(`${base()}/items?stage=meanings`, { token: parent.token });
     assert.ok(meanings.json.items.every((q) => !("answer" in q) && q.word));
+    // A sentence's gap is empty, and the word that fills it is not sent
+    const sentences = await api(`${base()}/items?stage=sentences`, { token: parent.token });
+    assert.deepEqual(sentences.json.items[0], {
+      code: "S-BAYT",
+      words: ["أَسْكُنُ", "فِي", null, "كَبِيرٍ"],
+      gap: 2,
+    });
+    assert.equal(JSON.stringify(sentences.json).includes("بَيْتٍ"), false);
     assert.equal((await api(`${base()}/items?stage=x`, { token: parent.token })).status, 400);
     assert.equal((await api(`${base()}/items?stage[$ne]=x`, { token: parent.token })).status, 400);
   });
@@ -134,6 +153,7 @@ describe("the Arabic track (BE-07)", () => {
     assert.equal(res.json.messageKey, "FEEDBACK_ARABIC_WORD_CORRECT");
     assert.equal(res.json.attempt.correct, true);
     assert.equal(res.json.tries, 1);
+    assert.equal("marks" in res.json, false);
 
     assert.equal(calls.length, 1);
     assert.deepEqual(Object.keys(calls[0]).sort(), ["attemptId", "audio", "expectedWord"]);
@@ -151,6 +171,39 @@ describe("the Arabic track (BE-07)", () => {
     assert.equal(first.json.attempt.correct, false);
     const second = await readWord("W-BAYT");
     assert.equal(second.json.tries, 2);
+    assert.deepEqual(second.json.marks, { words: [], letters: [] });
+  });
+
+  it("marks the word's letters, and the sentence's words, that were not heard as written", async () => {
+    const finding = (wordIndex, code, extra = {}) => ({
+      wordIndex,
+      category: code === "ERR_PRON_LETTER_SUB" ? "pronunciation" : "memorization",
+      code,
+      confidence: 0.6,
+      wordStartMs: 0,
+      wordEndMs: 0,
+      messageKey: "FEEDBACK_WORD_DIFFERENT",
+      ...extra,
+    });
+    nextOutcome = {
+      kind: "result",
+      result: result("uncertain", {
+        findings: [finding(1, "ERR_PRON_LETTER_SUB", { letterIndexes: [3, 1] })],
+      }),
+    };
+    const word = await readWord("W-BAYT");
+    // Counted from 0, as the app shows the letters
+    assert.deepEqual(word.json.marks, { words: [], letters: [0, 2] });
+
+    await Child.updateOne({ _id: child.id }, { arabicLevel: 5 });
+    nextOutcome = {
+      kind: "result",
+      result: result("uncertain", {
+        findings: [finding(4, "ERR_MEM_OMISSION"), finding(2, "ERR_MEM_SUBSTITUTION")],
+      }),
+    };
+    const sentence = await readSentence("S-BAYT");
+    assert.deepEqual(sentence.json.marks, { words: [1, 3], letters: [] });
   });
 
   it("AI down: an uncertain result is saved, so the child is never stuck", async () => {
@@ -195,9 +248,10 @@ describe("the Arabic track (BE-07)", () => {
 
     const { json } = await progress();
     assert.deepEqual(json.progress, {
-      letters: { items: 3, done: 1, tries: 2 },
-      words: { items: 3, done: 1, tries: 2 },
-      meanings: { items: 2, done: 1, tries: 2 },
+      letters: { items: ARABIC.letters.length, done: 1, tries: 2 },
+      words: { items: ARABIC.words.length, done: 1, tries: 2 },
+      meanings: { items: ARABIC.meanings.length, done: 1, tries: 2 },
+      sentences: { items: ARABIC.sentences.length, done: 0, tries: 0 },
     });
   });
 
@@ -207,5 +261,308 @@ describe("the Arabic track (BE-07)", () => {
     const waiting = await createChild(parent.token);
     assert.equal((await readWord("W-BAYT", { c: waiting })).status, 403);
     assert.equal(calls.length, 0);
+  });
+
+  describe("the Arabic planet's day", () => {
+    const today = () => api(`${base()}/today`, { token: parent.token });
+    const placeAt = (arabicLevel) => Child.updateOne({ _id: child.id }, { arabicLevel });
+
+    it("has no level and nothing to learn before the placement test", async () => {
+      const { status, json } = await today();
+      assert.equal(status, 200);
+      assert.equal(json.level, null);
+      assert.deepEqual(json.items, []);
+    });
+
+    it("gives the first three letters to a beginner, without the file names", async () => {
+      await placeAt(1);
+      const { json } = await today();
+      assert.equal(json.level, "letters");
+      assert.deepEqual(
+        json.items.map((item) => [item.code, item.letter, item.name.en, item.finished]),
+        [
+          ["L-ALIF", "ا", "Alif", false],
+          ["L-BA", "ب", "Ba", false],
+          ["L-TA", "ت", "Ta", false],
+        ],
+      );
+      assert.equal(JSON.stringify(json).includes("01_alif"), false);
+    });
+
+    it("keeps today's letters for the day, and brings the next ones the next day", async () => {
+      await placeAt(0);
+      const yesterday = new Date(Date.now() - 36 * 60 * 60 * 1000);
+      // Alif was matched before today: it is learnt
+      await ArabicAttempt.collection.insertOne({
+        familyId: (await Child.findById(child.id)).familyId,
+        childId: (await Child.findById(child.id))._id,
+        stage: "letters",
+        itemCode: "L-ALIF",
+        clientAttemptId: "yesterday",
+        correct: true,
+        createdAt: yesterday,
+      });
+      // Ba is matched today: it stays in today's set, finished
+      await letter("L-BA");
+      const { json } = await today();
+      assert.deepEqual(
+        json.items.map((item) => [item.code, item.finished]),
+        [
+          ["L-BA", true],
+          ["L-TA", false],
+          ["L-THA", false],
+        ],
+      );
+    });
+
+    it("maps the placement level as the Quran planet does", async () => {
+      await placeAt(2);
+      assert.equal((await today()).json.level, "words");
+      await placeAt(4);
+      assert.equal((await today()).json.level, "sentences");
+    });
+
+    it("gives five words, each spelled by its letters, with its meaning question", async () => {
+      await placeAt(3);
+      const { json } = await today();
+      assert.deepEqual(
+        json.items.map((item) => item.code),
+        ["W-BAYT", "W-QALAM", "W-SHAMS", "W-BAB", "W-NAHR"],
+      );
+      const [bayt] = json.items;
+      assert.equal(bayt.word, "بَيْت");
+      assert.deepEqual(
+        bayt.letters.map((letter) => letter.code),
+        ["L-BA", "L-YA", "L-TA"],
+      );
+      assert.equal(bayt.meaningQuestion.code, "M-BAYT");
+      assert.equal(bayt.meaningQuestion.choices.length, 3);
+      assert.equal(JSON.stringify(json).includes("answer"), false);
+      assert.deepEqual([bayt.tries, bayt.finished], [0, false]);
+    });
+
+    it("finishes a word read right, or read three times, and moves on the next day", async () => {
+      await placeAt(2);
+      await readWord("W-BAYT");
+      nextOutcome = { kind: "result", result: result("uncertain") };
+      for (let i = 0; i < 2; i += 1) await readWord("W-QALAM");
+      for (let i = 0; i < 3; i += 1) await readWord("W-SHAMS");
+      const { json } = await today();
+      assert.deepEqual(
+        json.items.map((item) => [item.code, item.tries, item.finished]),
+        [
+          ["W-BAYT", 1, true],
+          ["W-QALAM", 2, false],
+          ["W-SHAMS", 3, true],
+          ["W-BAB", 0, false],
+          ["W-NAHR", 0, false],
+        ],
+      );
+
+      // Read before today: the finished words make room for the next ones
+      await ArabicAttempt.collection.updateMany(
+        {},
+        { $set: { createdAt: new Date(Date.now() - 36 * 60 * 60 * 1000) } },
+      );
+      const tomorrow = await today();
+      assert.deepEqual(
+        tomorrow.json.items.map((item) => item.code),
+        ["W-QALAM", "W-BAB", "W-NAHR", "W-KITAB", "W-WALAD"],
+      );
+    });
+
+    it("gives five sentences, each with its gap question among three of the day's words", async () => {
+      await placeAt(4);
+      const { json } = await today();
+      assert.equal(json.level, "sentences");
+      assert.deepEqual(
+        json.items.map((item) => item.code),
+        ["S-BAYT", "S-QALAM", "S-SHAMS", "S-BAB", "S-NAHR"],
+      );
+      const [bayt, , , , nahr] = json.items;
+      assert.deepEqual(bayt.words, ["أَسْكُنُ", "فِي", null, "كَبِيرٍ"]);
+      assert.equal(bayt.question.code, "Q-GAP-BAYT");
+      assert.equal(bayt.question.prompt.ar, "اختر الكلمة التي تكمل الجملة");
+      assert.deepEqual(
+        bayt.question.choices.map((choice) => [choice.id, choice.ar]),
+        [
+          ["W-BAYT", "بَيْت"],
+          ["W-QALAM", "قَلَم"],
+          ["W-SHAMS", "شَمْس"],
+        ],
+      );
+      // Round the end of the day's words
+      assert.deepEqual(
+        nahr.question.choices.map((choice) => choice.id),
+        ["W-NAHR", "W-BAYT", "W-QALAM"],
+      );
+      // Not read yet: neither the whole sentence nor what it means (they give the gap away)
+      assert.equal("sentence" in bayt || "en" in bayt, false);
+      assert.deepEqual([bayt.tries, bayt.finished], [0, false]);
+    });
+
+    it("finishes a sentence read right, or read three times, and shows it whole once read", async () => {
+      await placeAt(5);
+      await readSentence("S-BAYT");
+      nextOutcome = { kind: "result", result: result("uncertain") };
+      for (let i = 0; i < 3; i += 1) await readSentence("S-QALAM");
+      const { json } = await today();
+      assert.deepEqual(
+        json.items.slice(0, 3).map((item) => [item.code, item.tries, item.finished]),
+        [
+          ["S-BAYT", 1, true],
+          ["S-QALAM", 3, true],
+          ["S-SHAMS", 0, false],
+        ],
+      );
+      assert.deepEqual(
+        [json.items[0].sentence, json.items[0].en],
+        ["أَسْكُنُ فِي بَيْتٍ كَبِيرٍ", "I live in a big house."],
+      );
+
+      await ArabicAttempt.collection.updateMany(
+        {},
+        { $set: { createdAt: new Date(Date.now() - 36 * 60 * 60 * 1000) } },
+      );
+      const tomorrow = await today();
+      assert.deepEqual(
+        tomorrow.json.items.map((item) => item.code),
+        ["S-SHAMS", "S-BAB", "S-NAHR", "S-KITAB", "S-WALAD"],
+      );
+    });
+
+    it("is not given to another family", async () => {
+      const res = await api(`${base()}/today`, { token: other.token });
+      assert.equal(res.status, 404);
+    });
+
+    it("asks which letter is heard, among today's letters, without the answer", async () => {
+      await placeAt(0);
+      const { json } = await today();
+      const [question] = json.items[1].questions;
+      assert.equal(question.code, "Q-HEAR-BA");
+      assert.equal(question.prompt.en, "Listen… which letter do you hear?");
+      assert.deepEqual(
+        question.choices.map((choice) => [choice.id, choice.ar]),
+        [
+          ["L-ALIF", "حرف الألف ا"],
+          ["L-BA", "حرف الباء ب"],
+          ["L-TA", "حرف التاء ت"],
+        ],
+      );
+      assert.equal(JSON.stringify(json).includes("answer"), false);
+      // Without LETTER_AUDIO_DIR the letters have no sound
+      assert.equal(question.audioUrl, undefined);
+      assert.equal(json.items[1].audioUrl, undefined);
+    });
+
+    it("speaks to a girl in her own words", async () => {
+      await placeAt(0);
+      await Child.updateOne({ _id: child.id }, { gender: "female" });
+      const { json } = await today();
+      assert.equal(json.items[0].questions[0].prompt.ar, "استمعي… أي حرف تسمعين؟");
+    });
+
+    it("fills the last day's choices with the letters before it", async () => {
+      await placeAt(0);
+      const { familyId, _id: childId } = await Child.findById(child.id);
+      const learnt = ARABIC.letters.slice(0, -1).map((item, index) => ({
+        familyId,
+        childId,
+        stage: "letters",
+        itemCode: item.code,
+        clientAttemptId: `old-${index}`,
+        correct: true,
+        createdAt: new Date(Date.now() - 48 * 60 * 60 * 1000),
+      }));
+      await ArabicAttempt.collection.insertMany(learnt);
+      const { json } = await today();
+      assert.deepEqual(
+        json.items.map((item) => item.code),
+        ["L-YA"],
+      );
+      assert.deepEqual(
+        json.items[0].questions[0].choices.map((choice) => choice.id),
+        ["L-HA", "L-WAW", "L-YA"],
+      );
+    });
+  });
+
+  describe("a letter's question: which letter do you hear?", () => {
+    it("marks the letter whose sound played as right, and rewards it once", async () => {
+      const wrong = await answer("Q-HEAR-BA", "L-TA");
+      assert.equal(wrong.status, 201);
+      assert.equal(wrong.json.attempt.correct, false);
+      assert.equal(wrong.json.attempt.choice, "L-TA");
+      const right = await answer("Q-HEAR-BA", "L-BA");
+      assert.equal(right.json.attempt.correct, true);
+      assert.equal(right.json.reward.xp > 0, true);
+      assert.equal((await answer("Q-HEAR-BA", "L-BA")).json.reward.xp, 0);
+      assert.equal(await ArabicAttempt.countDocuments({ stage: "questions" }), 3);
+    });
+
+    it("is one step for one clientAttemptId", async () => {
+      assert.equal((await answer("Q-HEAR-BA", "L-BA", "same")).status, 201);
+      assert.equal((await answer("Q-HEAR-BA", "L-BA", "same")).status, 200);
+      assert.equal((await answer("Q-HEAR-TA", "L-TA", "same")).status, 409);
+    });
+
+    it("refuses an unknown question or a choice that is not a letter", async () => {
+      assert.equal((await answer("Q-HEAR-NOPE", "L-BA")).status, 404);
+      assert.equal((await answer("L-BA", "L-BA")).status, 404);
+      assert.equal((await answer("Q-HEAR-BA", "L-NOPE")).status, 400);
+      assert.equal((await answer("Q-HEAR-BA", "b")).status, 400);
+    });
+
+    it("is not given to another family", async () => {
+      assert.equal((await answer("Q-HEAR-BA", "L-BA", randomUUID(), other)).status, 404);
+    });
+  });
+
+  describe("a sentence: which word fills the gap, then read it aloud", () => {
+    it("marks the sentence's word as right, and only then gives the whole sentence", async () => {
+      const wrong = await answer("Q-GAP-BAYT", "W-QALAM");
+      assert.equal(wrong.status, 201);
+      assert.equal(wrong.json.attempt.correct, false);
+      assert.equal("filled" in wrong.json, false);
+      const right = await answer("Q-GAP-BAYT", "W-BAYT", "same");
+      assert.equal(right.json.attempt.correct, true);
+      assert.deepEqual(right.json.filled, {
+        sentence: "أَسْكُنُ فِي بَيْتٍ كَبِيرٍ",
+        en: "I live in a big house.",
+      });
+      assert.equal(right.json.reward.xp > 0, true);
+      // The same answer again gives the same sentence
+      const again = await answer("Q-GAP-BAYT", "W-BAYT", "same");
+      assert.equal(again.status, 200);
+      assert.equal(again.json.filled.sentence, "أَسْكُنُ فِي بَيْتٍ كَبِيرٍ");
+    });
+
+    it("refuses an unknown sentence or a choice that is not a word", async () => {
+      assert.equal((await answer("Q-GAP-NOPE", "W-BAYT")).status, 404);
+      assert.equal((await answer("Q-GAP-BAYT", "L-BA")).status, 400);
+      assert.equal((await answer("Q-GAP-BAYT", "W-NOPE")).status, 400);
+      assert.equal((await answer("Q-HEAR-BA", "W-BAYT")).status, 400);
+    });
+
+    it("sends the read sentence to the AI sentence check with only the attempt id", async () => {
+      const res = await readSentence("S-KITAB");
+      assert.equal(res.status, 201);
+      assert.equal(res.json.attempt.stage, "sentences");
+      assert.equal(res.json.attempt.correct, true);
+      assert.equal(res.json.tries, 1);
+      assert.deepEqual(Object.keys(calls[0]).sort(), ["attemptId", "audio", "expectedSentence"]);
+      assert.equal(calls[0].expectedSentence, "أَقْرَأُ كِتَابًا مُفِيدًا");
+      assert.equal(calls[0].attemptId, res.json.attempt.id);
+    });
+
+    it("unclear audio is not a try, and another family gets nothing", async () => {
+      nextOutcome = { kind: "record_again", code: "DECODE_FAILED" };
+      const unclear = await readSentence("S-BAYT");
+      assert.deepEqual([unclear.status, unclear.json.status], [200, "record_again"]);
+      assert.equal(await ArabicAttempt.countDocuments({ stage: "sentences" }), 0);
+      assert.equal((await readSentence("S-BAYT", { owner: other })).status, 404);
+      assert.equal((await readSentence("S-NOPE")).status, 404);
+    });
   });
 });

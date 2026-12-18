@@ -12,7 +12,12 @@ import {
 } from "../../src/notes/noteRules.js";
 
 const KEY = randomBytes(32);
-const t = (ayah, decision, attemptId = `${ayah}-${decision}`) => ({ ayah, decision, attemptId });
+const t = (ayah, decision, attemptId = `${ayah}-${decision}`, aiFailed = false) => ({
+  ayah,
+  decision,
+  attemptId,
+  aiFailed,
+});
 const session = (tries, fields = {}) => ({
   _id: "s1",
   surah: 112,
@@ -24,12 +29,39 @@ const session = (tries, fields = {}) => ({
 const pick = (notes) => notes.map((n) => [n.source, n.ayah, n.attemptId]);
 
 describe("teacher note rules (BE-10)", () => {
-  it("one note for each uncertain ayah, with its last uncertain attempt", () => {
+  it("an ayah moved on from after three tries, the last unsure, gets an uncertain_ayah note", () => {
     const notes = notesFor(
-      session([t(1, "accepted"), t(2, "uncertain", "a"), t(2, "uncertain", "b"), t(3, "error")]),
+      session([
+        t(1, "accepted"),
+        t(2, "uncertain", "a"),
+        t(2, "error", "b"),
+        t(2, "uncertain", "c"),
+        t(3, "accepted"),
+      ]),
       { percent: 0, key: KEY },
     );
-    assert.deepEqual(pick(notes), [["uncertain_ayah", 2, "b"]]);
+    // Not retry_limit, although one try was wrong: there a "correct" counts as a false reject
+    assert.deepEqual(pick(notes), [["uncertain_ayah", 2, "c"]]);
+    assert.equal(notes[0].aiDecision, "uncertain");
+  });
+
+  it("an accepted ayah with a finding for the teacher gets an uncertain_ayah note, never a sample", () => {
+    const flagged = { ...t(1, "accepted", "a"), teacherCheck: true };
+    const notes = notesFor(session([flagged, t(2, "accepted")]), { percent: 100, key: KEY });
+    assert.deepEqual(pick(notes), [
+      ["uncertain_ayah", 1, "a"],
+      ["review_sample", 2, "2-accepted"],
+    ]);
+    // As before policy v2, when the same try was "uncertain"
+    assert.equal(notes[0].aiDecision, "uncertain");
+  });
+
+  it("an ayah the AI failed on goes to the teacher at once", () => {
+    const notes = notesFor(session([t(1, "uncertain", "a", true), t(2, "accepted")]), {
+      percent: 0,
+      key: KEY,
+    });
+    assert.deepEqual(pick(notes), [["uncertain_ayah", 1, "a"]]);
   });
 
   it("an ayah moved on from after three wrong tries gets a note with its last try", () => {
@@ -71,14 +103,20 @@ describe("teacher note rules (BE-10)", () => {
     assert.deepEqual(pick(notes), [["incomplete_session", 1, null]]);
   });
 
-  it("the review sample takes accepted ayat only, never one already sent as uncertain", () => {
+  it("the review sample takes accepted ayat only; unsure tries before an accepted one give no note", () => {
     const all = notesFor(
-      session([t(1, "accepted"), t(2, "uncertain"), t(2, "accepted"), t(3, "error")]),
+      session([
+        t(1, "accepted"),
+        t(2, "uncertain", "a", true),
+        t(3, "uncertain"),
+        t(3, "accepted"),
+      ]),
       { percent: 100, key: KEY },
     );
     assert.deepEqual(pick(all), [
       ["review_sample", 1, "1-accepted"],
-      ["uncertain_ayah", 2, "2-uncertain"],
+      ["uncertain_ayah", 2, "a"],
+      ["review_sample", 3, "3-accepted"],
     ]);
     assert.equal(notesFor(session([t(1, "accepted")]), { percent: 0, key: KEY }).length, 0);
   });

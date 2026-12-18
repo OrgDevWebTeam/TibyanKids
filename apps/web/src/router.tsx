@@ -240,6 +240,12 @@ export const routes: RouteObject[] = [
                 },
                 // The Faith planet (section 8), from the Space home. Bare.
                 { path: "faith", handle: { bare: true }, lazy: () => import("@/pages/faith-page") },
+                // The Manners (Character) planet (section 13), from the Space home. Bare.
+                {
+                  path: "manners",
+                  handle: { bare: true },
+                  lazy: () => import("@/pages/manners-page"),
+                },
                 // The Story planet (section 11), from the Space home or a story's mission. Bare.
                 { path: "story", handle: { bare: true }, lazy: () => import("@/pages/story-page") },
                 // The streak celebration (section 10), once a day before the Space home. Bare.
@@ -248,8 +254,21 @@ export const routes: RouteObject[] = [
                   handle: { bare: true },
                   lazy: () => import("@/pages/streak-page"),
                 },
+                // "Today's learning complete!" (section 15), once the day's plan is done. Bare.
+                {
+                  path: "learning-complete",
+                  handle: { bare: true },
+                  lazy: () => import("@/pages/learning-complete-page"),
+                },
               ]),
 
+              // The teacher's first setup (Teacher dashboard, 6 · Onboarding): its own page, with no
+              // sidebar. Private: its loader checks the session and the role.
+              {
+                path: "teacher/onboarding",
+                handle: { bare: true },
+                lazy: () => import("@/pages/teacher/onboarding-page"),
+              },
               // FE-08: the teacher's pages (Figma "Teacher Dashboard"). Private: its frame's loader
               // checks the session and the role. It draws its own top bar and sidebar (`bare`).
               {
@@ -265,6 +284,12 @@ export const routes: RouteObject[] = [
                   { path: "dashboard", lazy: () => import("@/pages/teacher/dashboard-page") },
                   { path: "profile", lazy: () => import("@/pages/teacher/profile-page") },
                   { path: "availability", lazy: () => import("@/pages/teacher/availability-page") },
+                  { path: "students", lazy: () => import("@/pages/teacher/students-page") },
+                  // The child shown stays in the history entry, not in the address.
+                  {
+                    path: "students/details",
+                    lazy: () => import("@/pages/teacher/student-page"),
+                  },
                   { path: "sessions", lazy: () => import("@/pages/teacher/sessions-page") },
                   {
                     path: "sessions/past",
@@ -278,10 +303,30 @@ export const routes: RouteObject[] = [
                   },
                   { path: "reviews", lazy: () => import("@/pages/teacher/reviews-page") },
                   { path: "reviews/recording", lazy: () => import("@/pages/teacher/review-page") },
+                  {
+                    path: "notifications",
+                    lazy: () => import("@/pages/teacher/notifications-page"),
+                  },
                   { path: "settings", lazy: () => import("@/pages/teacher/settings-page") },
                 ],
               },
 
+              {
+                path: "review",
+                handle: { bare: true },
+                lazy: () => import("@/pages/review/review-layout"),
+                children: [
+                  { index: true, lazy: () => import("@/pages/review/dashboard") },
+                  { path: "reports", lazy: () => import("@/pages/review/reports") },
+                  { path: "queue", lazy: () => import("@/pages/review/queue") },
+                  { path: "queue/detail", lazy: () => import("@/pages/review/review-detail") },
+                  ...["taxonomy", "publish", "statistics"].map((path) => ({
+                    path,
+                    lazy: () => import("@/pages/review/operations"),
+                  })),
+                  { path: "notifications", lazy: () => import("@/pages/review/notifications") },
+                ],
+              },
               // FE-14: the platform admin's console (Figma "Platform Admin"). Private like the
               // teacher's pages: its frame's loader checks the session and the role.
               {
@@ -296,6 +341,12 @@ export const routes: RouteObject[] = [
                   { path: "sessions", lazy: () => import("@/pages/admin/sessions-page") },
                   { path: "reports", lazy: () => import("@/pages/admin/reports-page") },
                   { path: "support-flags", lazy: () => import("@/pages/admin/support-flags-page") },
+                  {
+                    path: "reviews",
+                    lazy: async () => ({
+                      Component: (await import("@/pages/review/queue")).Assignments,
+                    }),
+                  },
                   { path: "audit", lazy: () => import("@/pages/admin/audit-page") },
                   {
                     path: "users",
@@ -316,6 +367,8 @@ export const routes: RouteObject[] = [
                     loader: ({ params }) =>
                       replace("/" + params.locale + "/admin/users/assignments"),
                   },
+                  // The Quran plan of each level: no design yet
+                  { path: "quran-plan", lazy: () => import("@/pages/admin/quran-plan-page") },
                 ],
               },
 

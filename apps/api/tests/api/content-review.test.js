@@ -1,3 +1,4 @@
+import { approvalBody, scheduleToday } from "../helpers/schedule.js";
 import { describe, it, before, after } from "node:test";
 import assert from "node:assert/strict";
 import AuditEvent from "../../src/Models/AuditEvent.js";
@@ -35,7 +36,7 @@ describe("content review: approve, reject with notes, fix and send again", () =>
   };
   const patch = (path, token, body) => api(`/content/${path}`, { method: "PATCH", token, body });
   const submit = (id) => patch(`${id}/submit-review`, admin.token);
-  const approve = (id, token = reviewer.token) => patch(`${id}/approve`, token);
+  const approve = (id, token = reviewer.token) => patch(`${id}/approve`, token, approvalBody());
   const reject = (id, notes = ["Fix the title"], token = reviewer.token) =>
     patch(`${id}/reject`, token, { notes });
   const publish = (id) => patch(`${id}/publish`, admin.token);
@@ -80,6 +81,7 @@ describe("content review: approve, reject with notes, fix and send again", () =>
 
     const list = await api("/content?status=approved", { token: admin.token });
     assert.ok(list.json.items.some((item) => item._id === _id));
+    await scheduleToday(_id, reviewer);
     assert.equal((await ok(publish(_id))).status, "published");
   });
 
@@ -102,6 +104,7 @@ describe("content review: approve, reject with notes, fix and send again", () =>
     assert.deepEqual(again.rejection.notes, notes);
 
     assert.equal((await ok(approve(_id))).rejection, null);
+    await scheduleToday(_id, reviewer);
     assert.equal((await ok(publish(_id))).title, "Honesty");
   });
 
@@ -116,6 +119,7 @@ describe("content review: approve, reject with notes, fix and send again", () =>
     await ok(submit(_id));
     assert.equal((await publish(_id)).status, 409);
     await ok(approve(_id));
+    await scheduleToday(_id, reviewer);
     await ok(publish(_id));
     assert.equal((await reject(_id)).status, 409);
   });
@@ -245,6 +249,7 @@ describe("content review: approve, reject with notes, fix and send again", () =>
     await ok(submit(_id));
     await ok(approve(_id));
     assert.equal((await api(`/content/${_id}`, { token: parent.token })).status, 404);
+    await scheduleToday(_id, reviewer);
     await ok(publish(_id));
 
     for (const reader of [parent, teacher]) {

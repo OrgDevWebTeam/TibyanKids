@@ -8,9 +8,15 @@ import Content from "../Models/Content.js";
 import { activeChild } from "../utils/findMyChild.js";
 import { findAyah } from "../quran/referenceAyat.js";
 import { planFor } from "../planner/dailyPlans.js";
+import { arabicItemsToday } from "./arabicController.js";
+import { PER_DAY } from "../arabic/arabicDay.js";
 
-/** Each item with what the app shows: the ayah text, or the content's title and type. */
-async function showItems({ items, childId, familyId, date, timeZone }) {
+/**
+ * Each item with what the app shows: the ayah text, the content's title and type, or the Arabic
+ * planet's level and how many items its day brings. An Arabic day is done when each of today's
+ * items is finished.
+ */
+async function showItems(child, { items, childId, familyId, date, timeZone }) {
   const today = { $gte: startOfDay(date, timeZone), $lt: startOfDay(addDays(date, 1), timeZone) };
   const ids = items.filter((item) => item.kind === "content").map((item) => item.contentId);
   const [completed, attempts] = await Promise.all([
@@ -26,6 +32,8 @@ async function showItems({ items, childId, familyId, date, timeZone }) {
       .lean(),
   ]);
   const finished = new Set(completed.map(String));
+  const arabic = items.find((item) => item.kind === "arabic");
+  const arabicItems = arabic ? await arabicItemsToday(child, arabic.level) : [];
   const contents = new Map(
     (
       await Content.find({ _id: { $in: ids } })
@@ -35,6 +43,15 @@ async function showItems({ items, childId, familyId, date, timeZone }) {
   );
 
   return items.map((item) => {
+    if (item.kind === "arabic") {
+      return {
+        kind: "arabic",
+        done: arabicItems.every((arabicItem) => arabicItem.finished),
+        reasonRule: item.reasonRule,
+        level: item.level,
+        count: PER_DAY[item.level],
+      };
+    }
     if (item.kind === "ayah") {
       const ayah = findAyah(item.surah, item.ayah);
       return {
@@ -72,7 +89,7 @@ export async function getToday(req, res) {
       date: plan.date,
       timeZone: plan.timeZone,
       rulesVersion: plan.rulesVersion,
-      items: await showItems(plan),
+      items: await showItems(child, plan),
     },
   });
 }

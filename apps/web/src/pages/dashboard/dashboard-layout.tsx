@@ -44,7 +44,7 @@ import { areaRedirect } from "@/lib/session/area-access";
 import { getSession, useSession } from "@/lib/session/session-store";
 import { useTheme } from "@/lib/theme";
 import { NotificationsMenu } from "../notifications-menu";
-import { noticePage } from "./notice-page";
+import { noticePage, noticeState } from "./notice-page";
 import { LessonNoticeRow } from "./lesson-notice-row";
 import { useLessonNotices } from "./use-lesson-notices";
 import { ChildQrDialog } from "./child-qr-dialog";
@@ -101,7 +101,12 @@ export function shouldRevalidate({
 export function Component() {
   const data = useLoaderData<LayoutData>();
   const session = useSession();
-  const isLoading = useNavigation().state === "loading";
+  const navigation = useNavigation();
+  // A page that only changes its language can stay while it loads, so what it was saying is kept
+  // (Parent Profile's "Changes saved").
+  const keepsPage =
+    (navigation.location?.state as { keepPage?: boolean } | null)?.keepPage === true;
+  const isLoading = navigation.state === "loading" && !keepsPage;
   const parentName = session.status === "signed-in" ? session.name : undefined;
 
   const { locale, dict } = useI18n();
@@ -181,7 +186,7 @@ export function Component() {
   function openNotice(item: ParentNotification) {
     const page = noticePage(locale, item, kids);
     if (!page) return false;
-    void navigate(page);
+    void navigate(page, { state: noticeState(item) });
     return true;
   }
 
@@ -220,6 +225,7 @@ export function Component() {
         bell={
           <NotificationsMenu
             unread={data.unread}
+            bulkRead
             counted={lessonNotices.inbox}
             historyPath="dashboard/notifications"
             onOpenItem={openNotice}

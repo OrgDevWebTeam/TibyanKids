@@ -62,6 +62,7 @@ async function remindBooking(booking, window, emails) {
     reminderKey: `${booking._id}:${window.startsAt.toISOString()}`,
   };
   const link = addLink(booking.meetingUrl);
+  const topic = topicOf(booking, window.date);
   const parent = await remind({
     ...about,
     userId: found.parentId,
@@ -75,7 +76,7 @@ async function remindBooking(booking, window, emails) {
       teacherName: owner.name,
       startsAt: window.startsAt,
       minutes: booking.minutes,
-      topic: topicOf(booking, window.date),
+      topic,
       meetingUrl: booking.meetingUrl,
     },
   });
@@ -86,6 +87,8 @@ async function remindBooking(booking, window, emails) {
       en: `Your lesson with ${found.child.name} starts soon.${link.en}`,
       ar: `درسك مع ${found.child.name} سيبدأ قريبًا.${link.ar}`,
     },
+    // The lesson's topic, when the teacher wrote one
+    ...(topic && { details: { en: topic, ar: topic } }),
   });
   return parent + teacher;
 }

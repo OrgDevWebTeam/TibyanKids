@@ -12,6 +12,10 @@ export type Words = { ar: string; en: string };
 export type PlacementQuestion = {
   code: string;
   prompt: Words;
+  /** The text to read above the choices ("Placement · Quran"). */
+  passage?: Words;
+  /** The question's sound (HTTPS). */
+  audioUrl?: string;
   choices: (Words & { id: string })[];
 };
 
@@ -21,8 +25,13 @@ export type TrackPlacement =
   | { track: PlacementTrack; status: "in_progress"; id: string }
   | { track: PlacementTrack; status: "completed"; id: string; score: number; level: number };
 
-/** An open test: its questions, in order. */
-export type OpenPlacement = { id: string; track: PlacementTrack; questions: PlacementQuestion[] };
+/** An open test: its questions, in order, and the answers given before the child left it. */
+export type OpenPlacement = {
+  id: string;
+  track: PlacementTrack;
+  questions: PlacementQuestion[];
+  savedAnswers: PlacementAnswer[];
+};
 
 /** A finished test: the share of right answers (0–100) and the starting level (0–5). */
 export type PlacementResult = {
@@ -56,14 +65,53 @@ export async function startPlacement(
   childId: string,
   track: PlacementTrack,
 ): Promise<ApiResult<OpenPlacement>> {
-  const result = await apiRequest<{ placement: OpenPlacement }>(placementPath(childId), {
+  const result = await apiRequest<{
+    placement: Omit<OpenPlacement, "savedAnswers"> & { savedAnswers?: PlacementAnswer[] };
+  }>(placementPath(childId), { method: "POST", token, body: { track } });
+  if (!result.ok) return result;
+  const { id, questions, savedAnswers } = result.data.placement;
+  return {
+    ok: true,
+    data: {
+      id,
+      track: result.data.placement.track,
+      questions,
+      savedAnswers: savedAnswers ?? [],
+    },
+  };
+}
+
+/**
+ * Keeps one answer of the open test, so leaving it loses nothing (POST /children/:id/placement with
+ * the answer, docs/contracts/child-dashboard.md). It is not marked until the test is sent.
+ */
+export const savePlacementAnswer = (
+  token: string,
+  childId: string,
+  { id, track }: Pick<OpenPlacement, "id" | "track">,
+  answer: PlacementAnswer,
+): Promise<ApiResult<unknown>> =>
+  apiRequest<unknown>(placementPath(childId), {
     method: "POST",
     token,
-    body: { track },
+    body: { track, answer: { assessmentId: id, ...answer } },
   });
-  if (!result.ok) return result;
-  const { id, questions } = result.data.placement;
-  return { ok: true, data: { id, track: result.data.placement.track, questions } };
+
+/**
+ * The answers of the questions before the first open one: where the child goes on from. An answer
+ * after a question they skipped is asked for again.
+ */
+export function givenAnswers({
+  questions,
+  savedAnswers,
+}: Pick<OpenPlacement, "questions" | "savedAnswers">): PlacementAnswer[] {
+  const given: PlacementAnswer[] = [];
+  for (const { code, choices } of questions) {
+    const saved = savedAnswers.find((answer) => answer.code === code);
+    if (!saved || !choices.some((choice) => choice.id === saved.choice)) break;
+    given.push({ code, choice: saved.choice });
+  }
+  return given;
 }
 
 /** Sends every answer once and finishes the test (POST .../placement/:id/answers). */

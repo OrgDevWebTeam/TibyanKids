@@ -1,4 +1,10 @@
-import { getPlanets, getFaithLesson, answerFaith } from "../controllers/faithController.js";
+import {
+  getPlanets,
+  getFaithLesson,
+  answerFaith,
+  getCharacterLesson,
+  answerCharacter,
+} from "../controllers/faithController.js";
 import { faithAnswerSchema } from "../validations/contentMaterialValidation.js";
 import { Router } from "express";
 import authenticate from "../middlewares/authenticate.js";
@@ -34,10 +40,12 @@ import {
 } from "../validations/recitationValidation.js";
 import {
   startSession,
+  continueSession,
   getCurrentSession,
   countAttempt,
 } from "../controllers/quranSessionController.js";
 import {
+  getPlanetTask,
   markTaskDone,
   listChildTasks,
   observeChildTask,
@@ -77,6 +85,7 @@ import {
 
 import {
   observeTaskSchema,
+  planetTaskSchema,
   reflectTaskSchema,
   additionalNoteSchema,
 } from "../validations/taskValidation.js";
@@ -88,10 +97,17 @@ import {
   listArabicItems,
   completeLetter,
   readWord,
+  readSentence,
   answerMeaning,
   getArabicProgress,
+  getArabicToday,
+  answerQuestion,
 } from "../controllers/arabicController.js";
-import { arabicStepSchema, arabicMeaningSchema } from "../validations/arabicValidation.js";
+import {
+  arabicStepSchema,
+  arabicMeaningSchema,
+  arabicQuestionSchema,
+} from "../validations/arabicValidation.js";
 import {
   listChildTeachers,
   getChildTeacherProfile,
@@ -99,14 +115,18 @@ import {
   createBooking,
 } from "../controllers/bookingController.js";
 import { cancelBooking, cancelLesson } from "../controllers/lessonCancelController.js";
-import { createBookingSchema, sessionNoteSchema } from "../validations/teacherValidation.js";
+import {
+  createBookingSchema,
+  readSessionNotesSchema,
+  sessionNoteSchema,
+} from "../validations/teacherValidation.js";
 import {
   listChildGroupSessions,
   enrollChild,
   leaveGroupSession,
   childGroupRoom,
 } from "../controllers/groupSessionController.js";
-import { replyToSessionNote } from "../controllers/sessionNoteController.js";
+import { readSessionNotes, replyToSessionNote } from "../controllers/sessionNoteController.js";
 import { listPastSessions } from "../controllers/childHistoryController.js";
 import {
   listParentMessages,
@@ -139,11 +159,15 @@ router.get("/:id/status", getChildStatus);
 router.get("/:id/rewards", getChildRewards);
 // The family loop: tasks, a parent's observation, the child's reflection (FR-FAM-001 to FR-FAM-003, API-005)
 router.get("/:id/tasks", listChildTasks);
+// The task shown after a planet's lesson
+router.post("/:id/tasks/after-planet", validate(planetTaskSchema), getPlanetTask);
 router.post("/:id/tasks/:assignmentId/done", markTaskDone);
 router.put("/:id/pet", validate(petSchema), setPet);
 router.get("/:id/planet-progress", getPlanets);
 router.get("/:id/faith/lesson", getFaithLesson);
 router.post("/:id/faith/questions/:code/answer", validate(faithAnswerSchema), answerFaith);
+router.get("/:id/character/lesson", getCharacterLesson);
+router.post("/:id/character/questions/:code/answer", validate(faithAnswerSchema), answerCharacter);
 router.post("/:id/tasks/:assignmentId/observe", validate(observeTaskSchema), observeChildTask);
 router.patch(
   "/:id/tasks/:assignmentId/observation",
@@ -164,6 +188,7 @@ router.post(
 );
 // A Quran session: a surah ayah by ayah, 10 minutes at most, with saved attempts (BE-02)
 router.post("/:id/quran-sessions", validate(startSessionSchema), startSession);
+router.post("/:id/quran-sessions/continue", continueSession);
 router.get("/:id/quran-sessions/current", getCurrentSession);
 router.post("/:id/quran-sessions/:sessionId/attempts", validate(countAttemptSchema), countAttempt);
 // A short-lived token to listen to the recording of one attempt (SEC-003)
@@ -210,6 +235,13 @@ router.get("/:id/teachers/:teacherId/messages/:messageId/voice", playParentVoice
 router.get("/:id/bookings", listChildBookings);
 // The lessons and group sessions the child already had
 router.get("/:id/sessions/past", listPastSessions);
+// The parent saw the teachers' notes about the child's sessions
+router.patch(
+  "/:id/session-notes/read",
+  authorize("parent"),
+  validate(readSessionNotesSchema),
+  readSessionNotes,
+);
 // The parent's one reply to a teacher's note about a session
 router.post(
   "/:id/session-notes/:noteId/reply",
@@ -228,8 +260,10 @@ router.get("/:id/group-sessions", listChildGroupSessions);
 router.post("/:id/group-sessions/:sessionId/enroll", enrollChild);
 router.patch("/:id/group-sessions/:sessionId/leave", leaveGroupSession);
 router.post("/:id/group-sessions/:sessionId/room", childGroupRoom);
-// The Arabic track: letters, words read aloud (AI word check), meanings (BE-07)
+// The Arabic track: letters, words and sentences read aloud (AI checks), meanings (BE-07)
 router.get("/:id/arabic/items", listArabicItems);
+// The Arabic planet's day: the child's level and today's items
+router.get("/:id/arabic/today", getArabicToday);
 router.get("/:id/arabic/progress", getArabicProgress);
 router.post("/:id/arabic/letters/:code/complete", validate(arabicStepSchema), completeLetter);
 router.post(
@@ -238,8 +272,18 @@ router.post(
   audioUpload,
   validate(arabicStepSchema),
   readWord,
+  readSentence,
+);
+router.post(
+  "/:id/arabic/sentences/:code/attempts",
+  uploadLimiter,
+  audioUpload,
+  validate(arabicStepSchema),
+  readSentence,
 );
 router.post("/:id/arabic/meanings/:code/answer", validate(arabicMeaningSchema), answerMeaning);
+// A letter's question from the content file, or a question of the day the app makes
+router.post("/:id/arabic/questions/:code/answer", validate(arabicQuestionSchema), answerQuestion);
 // The child's daily summaries (BE-11, FR-PAR-004)
 router.get("/:id/summaries", listChildSummaries);
 

@@ -1,17 +1,22 @@
+import { today } from "./reviewOperations.js";
+import { zone } from "../content/publication.js";
 import mongoose from "mongoose";
-import Competency from "../Models/Competency.js";
+import { mappingsFor, matchesMapping, publicationBlock } from "../content/publication.js";
 import AuditEvent from "../Models/AuditEvent.js";
 import Content from "../Models/Content.js";
+import ContentReport from "../Models/ContentReport.js";
 import User from "../Models/User.js";
 import { eligibleForChild } from "../tasks/contentLinking.js";
 import { CONTENT_HISTORY_ACTIONS, historyView } from "../content/contentHistory.js";
 import { tellAuthor, tellReviewer } from "../content/contentNotices.js";
+import { finishedRoots, rootOf } from "../content/finishedContent.js";
 import { contentProblems } from "../content/contentProblems.js";
 import { REVIEWER_ROLES } from "../content/reviewRules.js";
 import { invalidInput } from "../middlewares/validate.js";
 import AppError from "../utils/AppError.js";
 import { recordAudit } from "../utils/audit.js";
 import { findChildInFamily } from "../utils/findChildInFamily.js";
+import { LEVEL_DOMAINS, childLevel } from "../learner/childLevel.js";
 import {
   contentChildQuery,
   contentHistoryQuery,
@@ -21,14 +26,13 @@ import { publishedContentCache } from "../utils/readCaches.js";
 
 const CAN_SEE_ALL = ["content_admin", "platform_admin", "reviewer"];
 
-async function assertCompetenciesUsable(ids) {
-  const unique = [...new Set(ids)];
-  const found = await Competency.countDocuments({
-    _id: { $in: unique },
-    active: true,
-  });
-
-  if (found !== unique.length) {
+async function assertCompetenciesUsable(item) {
+  const map = await mappingsFor([item]);
+  if (
+    !item.competencies.every(
+      (id) => map.has(String(id)) && matchesMapping(map.get(String(id)), item),
+    )
+  ) {
     throw new AppError(400, "One or more competencies do not exist or are inactive");
   }
 }
@@ -102,7 +106,7 @@ const teamViewOne = async (content) => (await teamView([content]))[0];
 // Families and teachers read published content, but never who on the team worked on it. The task has
 // a day, and nothing holds it back until that day yet, so it is hidden too.
 const HIDDEN_FROM_READERS =
-  "-material.questions.answer -updatedBy -assignedReviewer -rejection -taskText -taskDate";
+  "-material.questions.answer -updatedBy -assignedReviewer -rejection -taskText -taskDate -publishDate -publishedBy -publishedAt";
 
 // The author can still change these. Rejected content is fixed, then sent to review again.
 const EDITABLE = ["draft", "rejected"];
@@ -130,6 +134,10 @@ export async function listContent(req, res) {
       return res.json({ status: "success", total: 0, page, pages: 0, items: [] });
     }
     filter.ageBand = child.ageBand;
+    // The planets' lessons and stories: only the child's level (src/learner/childLevel.js)
+    if (filter.type === "story" || LEVEL_DOMAINS.includes(filter.domain)) {
+      filter.level = (await childLevel(child)).name;
+    }
   }
 
   const { items, total } = await readContent(req.user, ["list", filter, page, limit], async () => {
@@ -144,12 +152,18 @@ export async function listContent(req, res) {
     return { items: found, total: count };
   });
 
+  // After the cache, which every family shares: only this child's own progress is added
+  const finished = child && (await finishedRoots({ childId: child._id, familyId: child.familyId }));
+  const shown = finished
+    ? items.map((item) => ({ ...item.toJSON(), done: finished.has(rootOf(item)) }))
+    : items;
+
   res.json({
     status: "success",
     total,
     page,
     pages: Math.ceil(total / limit),
-    items: isTeam ? await teamView(items) : items,
+    items: isTeam ? await teamView(items) : shown,
   });
 }
 
@@ -158,7 +172,7 @@ export async function getContent(req, res) {
   const child = await childForRequest(req, childId);
   const isTeam = CAN_SEE_ALL.includes(req.user.role);
   const content = await readContent(req.user, ["one", req.params.id], () =>
-    Content.findById(req.params.id).select(isTeam ? "" : HIDDEN_FROM_READERS),
+    Content.findById(req.params.id).select(isTeam ? "+reviewComments" : HIDDEN_FROM_READERS),
   );
 
   const visible =
@@ -172,12 +186,16 @@ export async function getContent(req, res) {
     throw new AppError(404, "Content not found");
   }
 
-  res.json({ status: "success", content: isTeam ? await teamViewOne(content) : content });
+  res.json({
+    ...(isTeam ? { today: today(), timeZone: zone } : {}),
+    status: "success",
+    content: isTeam ? await teamViewOne(content) : content,
+  });
 }
 
 export async function createContent(req, res) {
   if (req.body.competencies) {
-    await assertCompetenciesUsable(req.body.competencies);
+    await assertCompetenciesUsable(req.body);
   }
 
   const content = await inTransaction(async (session) => {
@@ -200,10 +218,6 @@ export async function createContent(req, res) {
 }
 
 export async function updateContent(req, res) {
-  if (req.body.competencies) {
-    await assertCompetenciesUsable(req.body.competencies);
-  }
-
   const content = await inTransaction(async (session) => {
     const found = await Content.findById(req.params.id).session(session);
 
@@ -225,6 +239,8 @@ export async function updateContent(req, res) {
     }
 
     found.set({ ...req.body, pillars });
+    if (req.body.competencies || req.body.ageBand || req.body.level)
+      await assertCompetenciesUsable(found);
     found.updatedBy = req.user._id;
     await found.save({ session });
 
@@ -242,6 +258,11 @@ export async function updateContent(req, res) {
   res.json({ status: "success", content: await teamViewOne(content) });
 }
 
+// Only moderation withdrawals may be corrected from the archive. A closed report
+// still records the withdrawal, even after the reporter account is deleted.
+const withdrawn = (contentId, session) =>
+  ContentReport.exists({ contentId, unpublishedAt: { $type: "date" } }).session(session);
+
 // Published content is never edited. A new draft version is made from it instead (FR-CMS-001).
 export async function createContentVersion(req, res) {
   const content = await inTransaction(async (session) => {
@@ -251,11 +272,21 @@ export async function createContentVersion(req, res) {
       throw new AppError(404, "Content not found");
     }
 
-    if (source.status !== "published") {
-      throw new AppError(409, "Only published content can get a new version");
-    }
-
     const rootId = source.rootId ?? source._id;
+    const correction = source.status === "archived" && (await withdrawn(source._id, session));
+    if (source.status !== "published" && !correction) {
+      throw new AppError(409, "Only published or withdrawn content can get a new version");
+    }
+    if (
+      correction &&
+      (await Content.exists({
+        ...lineageFilter(rootId),
+        version: { $gt: source.version },
+        $and: [{ $or: [{ status: "published" }, { publishedAt: { $ne: null } }] }],
+      }).session(session))
+    ) {
+      throw new AppError(409, "Use the most recent published version");
+    }
     const open = await Content.exists({
       ...lineageFilter(rootId),
       status: { $in: ["draft", "in_review", "approved", "rejected"] },
@@ -265,6 +296,11 @@ export async function createContentVersion(req, res) {
       throw new AppError(409, "A newer version of this content is already in progress");
     }
 
+    // Discarded drafts can already occupy the next version number.
+    const latest = await Content.findOne(lineageFilter(rootId))
+      .sort({ version: -1 })
+      .select("version")
+      .session(session);
     // The approval is not copied: review-required content must be approved again
     const [created] = await Content.create(
       [
@@ -284,9 +320,9 @@ export async function createContentVersion(req, res) {
           challenge: source.challenge,
           taskText: source.taskText,
           taskDate: source.taskDate,
-          reviewRequired: source.reviewRequired,
+          reviewRequired: Boolean(correction) || source.reviewRequired,
           status: "draft",
-          version: source.version + 1,
+          version: latest.version + 1,
           rootId,
           previousVersion: source._id,
           createdBy: req.user._id,
@@ -344,10 +380,20 @@ export async function getContentProblems(req, res) {
 
   // Nothing is missing from content that is, or was, published
   const done = ["published", "archived"].includes(content.status);
+  const publish = done ? [] : contentProblems(content, "publish");
+  if (content.status === "approved" && !publish.length) {
+    const block = publicationBlock(content, await mappingsFor([content]));
+    if (block)
+      publish.push({
+        code: block,
+        field: block === "mapping" ? "competencies" : "publishDate",
+        message: "Publication blocked: " + block,
+      });
+  }
   res.json({
     status: "success",
     submit: done ? [] : contentProblems(content, "submit"),
-    publish: done ? [] : contentProblems(content, "publish"),
+    publish,
   });
 }
 
@@ -493,12 +539,24 @@ export async function approveContent(req, res) {
     found.status = "approved";
     found.reviewedBy = req.user._id;
     found.approvedAt = new Date();
+    found.publishDate = req.body.publishDate;
+    if (req.body.note)
+      await Content.updateOne(
+        { _id: found._id },
+        {
+          $push: {
+            reviewComments: { body: req.body.note, by: req.user._id, at: found.approvedAt },
+          },
+        },
+        { session, timestamps: false },
+      );
     found.rejection = undefined;
     await found.save({ session });
 
     await recordAudit({
       actor: req.user,
       action: "content.approved",
+      meta: { field: "publishDate", reason: req.body.publishDate },
       target: { type: "Content", id: found._id },
       session,
     });
@@ -543,6 +601,7 @@ export async function rejectContent(req, res) {
     found.status = "rejected";
     found.reviewedBy = undefined;
     found.approvedAt = undefined;
+    found.publishDate = undefined;
     found.rejection = { notes: req.body.notes, by: req.user._id, at: new Date() };
     await found.save({ session });
 
@@ -589,8 +648,27 @@ export async function publishContent(req, res) {
       }
 
       problems = contentProblems(content, "publish");
-      if (problems.length > 0) return;
-
+      if (problems.length > 0) {
+        await recordAudit({
+          actor: req.user,
+          action: "content.published",
+          target: { type: "Content", id: content._id },
+          result: "failure",
+          session,
+        });
+        return;
+      }
+      if (content.status === "approved" || req.user.role === "reviewer" || content.publishDate) {
+        const block = publicationBlock(content, await mappingsFor([content], session));
+        if (block) throw new AppError(409, "Publication blocked: " + block);
+      } else if (content.status === "in_review" && !content.approvedAt)
+        throw new AppError(409, "Review is pending");
+      else {
+        // Also protect a draft already in progress when its source was withdrawn.
+        if (content.previousVersion && (await withdrawn(content.previousVersion, session)))
+          throw new AppError(409, "Withdrawn content requires a fresh approval");
+        await assertCompetenciesUsable(content);
+      }
       // Only one version is live: older published versions of the same content are archived
       const older = await Content.find({
         ...lineageFilter(content.rootId ?? content._id),
@@ -610,6 +688,8 @@ export async function publishContent(req, res) {
       }
 
       content.status = "published";
+      content.publishedAt = new Date();
+      content.publishedBy = req.user._id;
       await content.save({ session });
 
       await recordAudit({
@@ -625,6 +705,15 @@ export async function publishContent(req, res) {
         session,
       });
     });
+  } catch (error) {
+    if (content)
+      await recordAudit({
+        actor: req.user,
+        action: "content.published",
+        result: "failure",
+        target: { type: "Content", id: content._id },
+      });
+    throw error;
   } finally {
     await session.endSession();
   }
@@ -635,6 +724,16 @@ export async function publishContent(req, res) {
   publishedContentCache.clear();
 
   res.json({ status: "success", content: await teamViewOne(content) });
+}
+export async function archiveVersion(found, actor, session) {
+  found.status = "archived";
+  await found.save({ session });
+  await recordAudit({
+    actor,
+    action: "content.archived",
+    target: { type: "Content", id: found._id },
+    session,
+  });
 }
 export async function archiveContent(req, res) {
   const content = await inTransaction(async (session) => {
@@ -648,15 +747,7 @@ export async function archiveContent(req, res) {
       return found;
     }
 
-    found.status = "archived";
-    await found.save({ session });
-
-    await recordAudit({
-      actor: req.user,
-      action: "content.archived",
-      target: { type: "Content", id: found._id },
-      session,
-    });
+    await archiveVersion(found, req.user, session);
 
     return found;
   });

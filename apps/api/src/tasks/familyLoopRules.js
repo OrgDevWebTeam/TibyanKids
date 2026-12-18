@@ -21,6 +21,9 @@ export const FAMILY_LOOP_RULES = Object.freeze({
   PRACTISING_LEVEL: 3,
 });
 
+// The planets whose lesson ends with a task of the same domain
+export const PLANET_TASK_DOMAINS = Object.freeze(["arabic", "quran", "faith", "character"]);
+
 // What a parent saw their child do
 export const OBSERVATION_STATUSES = Object.freeze(["independent", "reminder", "not_observed"]);
 

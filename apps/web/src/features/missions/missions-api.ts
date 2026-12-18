@@ -24,12 +24,14 @@ export type FamilyMission = {
   description: string;
   estimatedMinutes?: number;
   domain?: MissionDomain;
+  /** The one note the parent can add after the answer (#186). */
+  additionalNote?: string;
   /** When the mission was given (ISO time). */
   assignedAt: string;
   /** When the parent answered (ISO time), if they did. */
   completedAt?: string;
   observation?: { status: Observation; note?: string };
-  /** When the child said they did it (ISO time), null when not yet; missing until the API has it. */
+  /** When the child said they did it (ISO time), null when not yet. */
   childDoneAt?: string | null;
 };
 
@@ -56,7 +58,7 @@ type ApiWeeklyValue = {
 export type MissionsWeek = {
   missions: FamilyMission[];
   weeklyValue?: WeeklyValue;
-  /** Missing until the API has the pet's meals. */
+  /** The pet's meals of today. */
   meals?: Meals;
 };
 
@@ -72,7 +74,11 @@ type ApiMission = {
     estimatedMinutes?: number;
     domain?: MissionDomain;
   } | null;
-  observation: { status: Observation; note?: string } | null;
+  observation: {
+    status: Observation;
+    note?: string | null;
+    additionalNote?: string | null;
+  } | null;
   childDoneAt?: string | null;
 };
 
@@ -86,7 +92,13 @@ function toFamilyMission(item: ApiMission): FamilyMission {
     domain: item.task?.domain,
     assignedAt: item.assignedAt,
     completedAt: item.completedAt ?? undefined,
-    observation: item.observation ?? undefined,
+    observation: item.observation
+      ? {
+          status: item.observation.status,
+          note: item.observation.note ?? undefined,
+        }
+      : undefined,
+    additionalNote: item.observation?.additionalNote ?? undefined,
     ...(item.childDoneAt !== undefined ? { childDoneAt: item.childDoneAt } : {}),
   };
 }
@@ -131,6 +143,35 @@ function toWeeklyValue(value: ApiWeeklyValue | undefined): WeeklyValue | undefin
   };
 }
 
+const NOTE_WINDOW_MS = 24 * 60 * 60 * 1000;
+
+/** Whether a note can still be added: once, in the 24 hours after the answer (the designer, 14/12). */
+export function canAddNote(mission: FamilyMission, now: Date): boolean {
+  return (
+    mission.status === "completed" &&
+    mission.observation !== undefined &&
+    !mission.additionalNote &&
+    mission.completedAt !== undefined &&
+    now.getTime() - new Date(mission.completedAt).getTime() < NOTE_WINDOW_MS
+  );
+}
+
+/**
+ * Adds a note to an answered mission (PATCH /api/v1/children/:id/tasks/:assignmentId/observation).
+ * 409 when the 24 hours are over or it already has one; the same note again is saved only once.
+ */
+export function addMissionNote(
+  token: string,
+  childId: string,
+  missionId: string,
+  note: string,
+): Promise<ApiResult<unknown>> {
+  return apiRequest<unknown>(
+    `/api/v1/children/${encodeURIComponent(childId)}/tasks/${encodeURIComponent(missionId)}/observation`,
+    { method: "PATCH", token, body: { note } },
+  );
+}
+
 export type NewObservation = {
   status: Observation;
   note?: string;
@@ -152,9 +193,26 @@ export function observeMission(
 }
 
 /**
+ * The mission to show after a lesson on a planet (POST /api/v1/children/:id/tasks/after-planet): the
+ * one of that domain the child still has to do, or a new one. Null when there is none.
+ */
+export async function getPlanetMission(
+  token: string,
+  childId: string,
+  domain: MissionDomain,
+): Promise<ApiResult<FamilyMission | null>> {
+  const result = await apiRequest<{ task: ApiMission | null }>(
+    `/api/v1/children/${encodeURIComponent(childId)}/tasks/after-planet`,
+    { method: "POST", token, body: { domain } },
+  );
+  if (!result.ok) return result;
+  const { task } = result.data;
+  return { ok: true, data: task?.task ? toFamilyMission(task) : null };
+}
+
+/**
  * The child says they did a mission (POST /api/v1/children/:id/tasks/:assignmentId/done). The
- * parent's observation stays the evidence. Asked from Maya on 16/12: until the API has it, this
- * answers 404 and the mission stays open.
+ * parent's observation stays the evidence. Saying it again changes nothing.
  */
 export function markMissionDone(
   token: string,

@@ -21,6 +21,7 @@ type Account = {
   locale: "en" | "ar";
   joinedAt: string;
   passwordChangedAt: string | null;
+  passwordUnset?: true;
   notifications: Record<string, boolean>;
 };
 
@@ -28,7 +29,7 @@ type Account = {
 type Calls = { patches: { path: string; body: unknown }[]; deletes: unknown[]; tokens: string[] };
 
 /** The parent's API: one child with consent, the account and its three changes. */
-async function mockParent(page: Page, failWeeklyReport = false) {
+async function mockParent(page: Page, failWeeklyReport = false, passwordUnset = false) {
   const calls: Calls = { patches: [], deletes: [], tokens: [] };
   const account: Account = {
     name: "Amina Al-Hassan",
@@ -37,6 +38,7 @@ async function mockParent(page: Page, failWeeklyReport = false) {
     locale: "en",
     joinedAt: "2026-09-01T09:00:00.000Z",
     passwordChangedAt: null,
+    ...(passwordUnset ? { passwordUnset } : {}),
     notifications: {
       dailyReminder: true,
       weeklyReport: true,
@@ -236,6 +238,18 @@ test("switches the site language and opens the profile in Arabic", async ({ page
   await expect(page.getByRole("status").filter({ hasText: "تم حفظ التغييرات" })).toBeVisible();
   const security = page.getByRole("region", { name: "الأمان والحماية" });
   await expect(security.getByText("آخر تغيير قبل 3 أشهر")).toBeVisible();
+});
+
+test("a parent with Google only sets a password with the emailed code", async ({ page }) => {
+  await mockParent(page, false, true);
+  await openProfile(page);
+
+  const security = page.getByRole("region", { name: "Safety and security" });
+  await expect(security.getByText("You log in with Google")).toBeVisible();
+  await expect(security.getByRole("button", { name: "Change password" })).toHaveCount(0);
+  await security.getByRole("link", { name: "Set a password" }).click();
+  await expect(page).toHaveURL(/\/en\/forgot-password$/);
+  await expect(page.getByRole("textbox", { name: "Email" })).toHaveValue("amina@example.com");
 });
 
 test("says nothing was saved when nothing changed, and clears the message on the next edit", async ({

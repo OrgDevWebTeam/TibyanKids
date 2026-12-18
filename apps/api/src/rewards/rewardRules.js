@@ -1,17 +1,23 @@
 // The rules of the rewards (FR-GAM-001, FR-GAM-002): XP, level and streak. Pure values and functions
 // with no database. The CRS gives no numbers, so these are the project's chosen starting rules.
+import { PER_DAY, TRIES } from "../arabic/arabicDay.js";
 import { addDays } from "../summaries/days.js";
 
 export const REWARD_RULES = Object.freeze({
   // Rewards are for learning and effort only: there is no source for buying, inviting or logging in
   POINTS: Object.freeze({
     quran_session: 20,
+    quran_ayah: 10, // an ayah the checker found right, the first time
     activity: 15, // a story or a lesson
     family_task: 15,
     placement: 10,
     faith_question: 5,
+    character_question: 5,
     arabic_item: 5,
-    practice: 0, // trying counts for the streak, not for XP
+    // The first task of a day finished (a lesson, a story, an ayah, a surah, the Arabic day or a
+    // family task): it lights the day of the streak, and gives no XP of its own (Osama, 17/12)
+    task_done: 0,
+    practice: 0, // older days only: trying counted for the streak before 17/12
   }),
 
   // The most XP of one day. It is applied when the XP is read, so lowering it or the level size
@@ -19,27 +25,30 @@ export const REWARD_RULES = Object.freeze({
   DAILY_XP: 100,
 
   LATE_FAMILY_TASK_XP: 7,
-
-  XP_PER_LEVEL: 100,
 });
+
+// What lights a day of the streak: a task finished, never a try or a test. The first three are
+// older days, saved before task_done.
+export const STREAK_SOURCES = Object.freeze([
+  "task_done",
+  "quran_session",
+  "activity",
+  "family_task",
+]);
 
 export const REWARD_SOURCES = Object.freeze(Object.keys(REWARD_RULES.POINTS));
 
 const limited = (points) => Math.min(points, REWARD_RULES.DAILY_XP);
 
-/** The XP of all days together, and the level it gives. */
-export function levelFor(days) {
-  const { XP_PER_LEVEL } = REWARD_RULES;
-  const total = [...days.values()].reduce((sum, points) => sum + limited(points), 0);
-  return {
-    total,
-    number: 1 + Math.floor(total / XP_PER_LEVEL),
-    xp: total % XP_PER_LEVEL,
-    xpNeeded: XP_PER_LEVEL,
-  };
+/** The XP of all days together, each day within the day's limit. */
+export function totalXp(days) {
+  return [...days.values()].reduce((sum, points) => sum + limited(points), 0);
 }
 
-/** Days in a row with something done. Today only counts once something is done, and never breaks it. */
+/**
+ * Days in a row with a task done. Today only counts once a task is done, and never breaks it.
+ * `days` is a Set (or a Map) of YYYY-MM-DD.
+ */
 export function streakFor(days, today) {
   let longest = 0;
   let run = 0;
@@ -53,21 +62,35 @@ export function streakFor(days, today) {
   return { current: alive ? run : 0, longest, activeToday: days.has(today) };
 }
 
-/** Everything the rewards screen shows. `days` is a Map: YYYY-MM-DD to the points earned that day. */
-export function rewardsView(days, today) {
-  const { total, ...level } = levelFor(days);
+/**
+ * Everything the rewards screen shows. `days` is a Map: YYYY-MM-DD to the points earned that day;
+ * `taskDays` a Set of the days with a task done; `level` the child's level (childLevel).
+ */
+export function rewardsView(days, today, { taskDays, level }) {
+  const total = totalXp(days);
   const xpOn = (day) => limited(days.get(day) ?? 0);
+  const dayView = (date) => ({ date, active: taskDays.has(date), xp: xpOn(date) });
   return {
     xp: { total, today: xpOn(today), dailyLimit: REWARD_RULES.DAILY_XP },
     level,
-    streak: streakFor(days, today),
-    calendarWeek: Array.from({ length: 7 }, (_, index) => {
-      const date = addDays(today, index - ((new Date(today + "T00:00:00Z").getUTCDay() + 6) % 7));
-      return { date, active: days.has(date), xp: xpOn(date) };
-    }),
-    week: [-6, -5, -4, -3, -2, -1, 0].map((offset) => {
-      const date = addDays(today, offset);
-      return { date, active: days.has(date), xp: xpOn(date) };
-    }),
+    streak: streakFor(taskDays, today),
+    calendarWeek: Array.from({ length: 7 }, (_, index) =>
+      dayView(addDays(today, index - ((new Date(today + "T00:00:00Z").getUTCDay() + 6) % 7))),
+    ),
+    week: [-6, -5, -4, -3, -2, -1, 0].map((offset) => dayView(addDays(today, offset))),
   };
+}
+
+/** When an Arabic day was done: as many items finished in a day as the day brings (PER_DAY). */
+export function arabicDaysDone(items) {
+  const byDay = new Map();
+  for (const { _id, accepted, tries, at } of items) {
+    if (!PER_DAY[_id.stage] || !(accepted || tries >= TRIES)) continue;
+    const key = _id.day + ":" + _id.stage;
+    byDay.set(key, [...(byDay.get(key) ?? []), at]);
+  }
+  return [...byDay].flatMap(([key, times]) => {
+    const needed = PER_DAY[key.split(":")[1]];
+    return times.length >= needed ? [times.sort((a, b) => a - b)[needed - 1]] : [];
+  });
 }

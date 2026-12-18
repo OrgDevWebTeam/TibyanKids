@@ -101,6 +101,12 @@
           "type": "string",
           "pattern": "^FEEDBACK_[A-Z_]+$",
           "description": "Key in safe_messages_v1_1.json. Model text is never shown to the child."
+        },
+        "letterIndexes": {
+          "type": "array",
+          "minItems": 1,
+          "items": { "type": "integer", "minimum": 1 },
+          "description": "Arabic word stage only: the letters of the word (1 = first) not heard as written. Absent otherwise."
         }
       },
       "allOf": [

@@ -21,6 +21,16 @@ const CLIPS = import.meta.glob<string>("../../assets/quran-voice/*.mp3", {
   import: "default",
 });
 
+/** The Arabic planet's words and sentences, said from one clip for everyone (word-W-BAYT). */
+const SHARED_CLIP = /^(word-W|sentence-S)-[A-Z]+$/;
+
+/**
+ * A line's clip: the version's (also the Quran planet's "word-2", the second word to practise), or
+ * the one clip of an Arabic word or sentence for everyone.
+ */
+export const clipName = (version: VoiceVersion, key: string) =>
+  SHARED_CLIP.test(key) ? key : `${version}-${key}`;
+
 /** Which version the child hears: English, or Arabic for a boy or a girl (a boy's without one). */
 export function voiceVersion(locale: Locale, gender: "male" | "female" | undefined): VoiceVersion {
   if (locale === "en") return "en";
@@ -53,18 +63,32 @@ export type LineContext = {
   failed: boolean;
   /** The recitation could not play by itself: the child taps Listen. */
   tapToListen?: boolean;
-  /** "incorrect": the words to practise, by index from 0. */
+  /** "incorrect": the words to practise, by index from 0; "read-again": the words suspected. */
   words?: number[];
   /** "incorrect" and "record-again": the child's next try of the ayah is the last. */
   lastTry?: boolean;
+  /** "incorrect": a word missed its qalqala (the advanced level, policy v2). */
+  qalqala?: boolean;
+  /** "incorrect": a word's haraka was not read right (policy v4). */
+  haraka?: boolean;
 };
+
+/** The code of a missing qalqala: the pet adds its reminder (FEEDBACK_QALQALA_REMINDER). */
+export const QALQALA = "ERR_TAJ_QALQALA_OMIT";
 
 /** The line naming a word to practise (by index from 0): "The second word needs practice." */
 export const wordLine = (index: number) => `word-${index + 1}`;
 
-/** After the words to practise: try again, and before the last try, that it is the last. */
-export function tryAgainLines(lastTry: boolean): string[] {
-  return lastTry ? ["one-more-try", "incorrect-after"] : ["incorrect-after"];
+/**
+ * After the words to practise: the qalqala and haraka reminders, try again, and before the last
+ * try, that it is the last.
+ */
+export function tryAgainLines(lastTry: boolean, qalqala = false, haraka = false): string[] {
+  const reminder = [
+    ...(qalqala ? ["qalqala-reminder"] : []),
+    ...(haraka ? ["haraka-reminder"] : []),
+  ];
+  return [...reminder, ...(lastTry ? ["one-more-try", "incorrect-after"] : ["incorrect-after"])];
 }
 
 /**
@@ -84,10 +108,26 @@ export function linesFor(screen: SessionScreen, context: LineContext): string[] 
       return [
         "almost-there",
         ...(context.words ?? []).map(wordLine),
-        ...tryAgainLines(context.lastTry ?? false),
+        ...tryAgainLines(
+          context.lastTry ?? false,
+          context.qalqala ?? false,
+          context.haraka ?? false,
+        ),
       ];
+    case "read-again": {
+      // "I'm not sure about the coloured word(s)", then each one by its place, as on "incorrect"
+      const words = context.words ?? [];
+      const named =
+        words.length === 0 ? [] : [words.length > 1 ? "read-again-words" : "read-again-word"];
+      return [
+        ...named,
+        ...words.map(wordLine),
+        screen,
+        ...(context.lastTry ? ["one-more-try"] : []),
+      ];
+    }
     case "record-again":
-      return context.lastTry ? ["record-again", "one-more-try"] : ["record-again"];
+      return context.lastTry ? [screen, "one-more-try"] : [screen];
     case "ended":
       return ["finished"];
     case "recording":
@@ -148,12 +188,14 @@ export function usePetVoice(
           ? undefined
           : blob
             ? ownUrl.current
-            : CLIPS[`../../assets/quran-voice/${version}-${key}.mp3`];
+            : CLIPS[`../../assets/quran-voice/${clipName(version, key)}.mp3`];
         if (!clip) {
           sayFrom(index + 1);
           return;
         }
         const next = () => {
+          // Cut by a newer say() or hush(): the own clip's address is the newer one's by now.
+          if (mine !== turn.current) return;
           if (blob && ownUrl.current) URL.revokeObjectURL(ownUrl.current);
           if (blob) ownUrl.current = null;
           sayFrom(index + 1);

@@ -74,11 +74,38 @@ function silentWav(seconds: number): Buffer {
 
 /**
  * The family's API: Layla, her running session of Al-Ikhlas, and a checker that marks words 2 and 4
- * every time, or with `unclear`, cannot hear any recording. Like the API, the session moves on after
- * the third wrong or unclear try and sends the ayah to the teacher. With `finishes`, the first
- * recording is right and completes the surah.
+ * every time, or with `unsure`, is never sure, or with `unclear`, cannot hear any recording. Like the
+ * API, the session moves on after the third wrong, unsure or unclear try and sends the ayah to the
+ * teacher. With `finishes`, the first recording is right and completes the surah.
  */
-async function mockFamily(page: Page, { unclear = false, finishes = false } = {}) {
+async function mockFamily(
+  page: Page,
+  {
+    unclear = false,
+    unsure = false,
+    suspects = false,
+    qalqala = false,
+    finishes = false,
+    haraka = false,
+    ayahDone = false,
+    secondsLeft = SESSION.secondsLeft,
+  } = {},
+) {
+  const decision = unsure || suspects ? "uncertain" : "error";
+  // The advanced level (policy v2): a sure missing qalqala on word 3. With `suspects`, the checker
+  // is not sure, but fairly sure of word 2 and sure of a haraka on word 3 (policy v4).
+  const findings = qalqala
+    ? [{ code: "ERR_TAJ_QALQALA_OMIT", wordIndex: 3, confidence: 0.97 }]
+    : suspects
+      ? [
+          { category: "memorization", code: "ERR_MEM_SUBSTITUTION", wordIndex: 2, confidence: 0.9 },
+          { category: "pronunciation", code: "ERR_PRON_HARAKA", wordIndex: 3, confidence: 0.99 },
+          { category: "memorization", code: "ERR_MEM_SUBSTITUTION", wordIndex: 4, confidence: 0.6 },
+        ]
+      : [
+          { code: "word_wrong", wordIndex: 4, confidence: 0.9 },
+          { code: "word_wrong", wordIndex: 2, confidence: 0.9 },
+        ];
   const audio = silentWav(3);
   let wrongTries = 0;
   const unclearTries: { ayah: number }[] = [];
@@ -94,10 +121,30 @@ async function mockFamily(page: Page, { unclear = false, finishes = false } = {}
     if (path === `/api/v1/children/${LAYLA}/pin/verify`) return ok({ ok: true });
     if (path === `/api/v1/children/${LAYLA}/placement`) return ok({ tracks: [] });
     if (path === `/api/v1/children/${LAYLA}/today`) {
-      return ok({ plan: { date: "2026-12-15", timeZone: "Asia/Amman", items: [] } });
+      // With `ayahDone`, today's ayah is already recited: its card offers Continue
+      const items = ayahDone
+        ? [
+            {
+              kind: "ayah",
+              reasonRule: "continue_quran",
+              surah: 112,
+              ayah: 1,
+              text: AYAH.text,
+              done: true,
+            },
+          ]
+        : [];
+      return ok({ plan: { date: "2026-12-15", timeZone: "Asia/Amman", items } });
     }
     if (path === `/api/v1/children/${LAYLA}/quran-sessions/current`)
-      return ok({ session: SESSION });
+      return ok({ session: { ...SESSION, secondsLeft } });
+    // "Continue" after the session: a new session (the API picks the surah)
+    if (path === `/api/v1/children/${LAYLA}/quran-sessions/continue`) {
+      return route.fulfill({
+        status: 201,
+        json: { status: "success", session: { ...SESSION, id: "s00000000000000000000002" } },
+      });
+    }
     if (path === "/api/v1/quran/ayat") return ok({ ayat: [AYAH] });
     if (path === "/api/v1/quran/ayat/112/1") {
       return ok({ ayah: { ...AYAH, words: WORDS, audioUrl: AUDIO_PATH } });
@@ -124,15 +171,22 @@ async function mockFamily(page: Page, { unclear = false, finishes = false } = {}
           status: "success",
           attempt: {
             _id: "a00000000000000000000001",
-            result: {
-              decision: finishes ? "accepted" : "error",
-              findings: finishes
-                ? []
-                : [
-                    { code: "word_wrong", wordIndex: 4, confidence: 0.9 },
-                    { code: "word_wrong", wordIndex: 2, confidence: 0.9 },
-                  ],
-            },
+            result: finishes
+              ? { decision: "accepted", findings: [] }
+              : haraka
+                ? {
+                    decision: "error",
+                    findings: [
+                      {
+                        category: "pronunciation",
+                        code: "ERR_PRON_HARAKA",
+                        wordIndex: 3,
+                        confidence: 0.99,
+                        messageKey: "FEEDBACK_CHECK_HARAKA",
+                      },
+                    ],
+                  }
+                : { decision, findings },
           },
         },
       });
@@ -140,10 +194,18 @@ async function mockFamily(page: Page, { unclear = false, finishes = false } = {}
     if (path === `/api/v1/children/${LAYLA}/quran-sessions/${SESSION_ID}/attempts`) {
       if (finishes) {
         const tries = [{ ayah: 1, decision: "accepted" }];
-        return ok({ session: { ...SESSION, status: "completed", tries }, reward: { xp: 20 } });
+        return ok({
+          session: { ...SESSION, status: "completed", tries },
+          ayahReward: { xp: 10 },
+          reward: { xp: 20 },
+        });
       }
       wrongTries += 1;
-      const tries = Array.from({ length: wrongTries }, () => ({ ayah: 1, decision: "error" }));
+      const tries = Array.from({ length: wrongTries }, () => ({
+        ayah: 1,
+        decision,
+        aiFailed: false,
+      }));
       return ok({
         session:
           wrongTries < 3
@@ -205,6 +267,11 @@ test.describe("Quran planet", () => {
     const notice = page.getByRole("dialog");
     await expect(notice).toContainText("This Quranic Teacher is an artificial-intelligence model");
     await expect(notice).not.toContainText("هذا المعلّم القرآني");
+    // It is a card in the cockpit's window: the child can still go Home, but not listen or record
+    await expect(page.locator(".mp-window").getByRole("dialog")).toBeVisible();
+    await expect(page.getByRole("button", { name: "Record the Ayah" })).toBeDisabled();
+    await page.getByRole("button", { name: "Home", exact: true }).click();
+    await page.getByRole("button", { name: "Stay here" }).click();
     await page.getByRole("button", { name: "I understand" }).click();
     await expect(page.getByText("Recitation: Sheikh Mahmoud Khalil Al-Husary")).toBeVisible();
 
@@ -296,6 +363,79 @@ test.describe("Quran planet", () => {
   });
 });
 
+test("asks for the ayah again when the checker is not sure, without marking any word", async ({
+  page,
+}) => {
+  test.slow();
+  await mockFamily(page, { unsure: true });
+  await prepareDevice(page, true);
+  await openQuranPlanet(page);
+  await expect(page.getByText("Your turn!", { exact: true })).toBeVisible({ timeout: PET_TALKS });
+
+  for (const lastTry of [false, true]) {
+    await page.getByRole("button", { name: "Record the Ayah" }).click();
+    await page.getByRole("button", { name: "Stop" }).click();
+    await expect(page.getByText("Let's read it once more!", { exact: true })).toBeVisible();
+    await expect(page.getByText("You have one more try!")).toHaveCount(lastTry ? 1 : 0);
+    // Unsure findings are not shown to the child as mistakes
+    await expect(page.locator(".qp-practise")).toHaveCount(0);
+    await expect(page.getByRole("button", { name: "Next ayah" })).toHaveCount(0);
+  }
+  await page.getByRole("button", { name: "Record the Ayah" }).click();
+  await page.getByRole("button", { name: "Stop" }).click();
+  await expect(page.getByText("That's okay!", { exact: true })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Next ayah" })).toBeVisible();
+});
+
+test("on an unsure try, colours and plays every word the checker suspects", async ({ page }) => {
+  test.slow();
+  await mockFamily(page, { suspects: true });
+  await prepareDevice(page, true);
+  await openQuranPlanet(page);
+  await expect(page.getByText("Your turn!", { exact: true })).toBeVisible({ timeout: PET_TALKS });
+
+  await page.getByRole("button", { name: "Record the Ayah" }).click();
+  await page.getByRole("button", { name: "Stop" }).click();
+  await expect(
+    page.getByText("I'm not sure about the coloured words.", { exact: true }),
+  ).toBeVisible();
+  // The word it is fairly sure of (0.9) and the sure haraka, not the other word (0.6)
+  await expect(page.locator(".qp-practise")).toHaveText([WORDS[1].text, WORDS[2].text]);
+  await expect(page.getByRole("button", { name: "Next ayah" })).toHaveCount(0);
+});
+
+test("a haraka not read right is a mistake: its word is coloured and read again", async ({
+  page,
+}) => {
+  test.slow();
+  await mockFamily(page, { haraka: true });
+  await prepareDevice(page, true);
+  await openQuranPlanet(page);
+  await expect(page.getByText("Your turn!", { exact: true })).toBeVisible({ timeout: PET_TALKS });
+
+  await page.getByRole("button", { name: "Record the Ayah" }).click();
+  await page.getByRole("button", { name: "Stop" }).click();
+  await expect(page.locator(".qp-practise")).toHaveText([WORDS[2].text]);
+  await expect(page.getByText(/look closely at the harakat of the coloured word/)).toBeVisible({
+    timeout: PET_TALKS,
+  });
+  await expect(page.getByRole("button", { name: "Next ayah" })).toHaveCount(0);
+});
+
+test("reminds the child of the qalqala on the word that missed it", async ({ page }) => {
+  test.slow();
+  await mockFamily(page, { qalqala: true });
+  await prepareDevice(page, true);
+  await openQuranPlanet(page);
+  await expect(page.getByText("Your turn!", { exact: true })).toBeVisible({ timeout: PET_TALKS });
+
+  await page.getByRole("button", { name: "Record the Ayah" }).click();
+  await page.getByRole("button", { name: "Stop" }).click();
+  await expect(page.getByText("Almost there!", { exact: true })).toBeVisible();
+  await expect(page.getByText(/little bounce, called qalqala/)).toBeVisible();
+  await expect(page.locator(".qp-practise")).toHaveCount(1);
+});
+
 test("celebrates the finished surah with the light trails and its XP", async ({ page }) => {
   test.slow();
   await mockFamily(page, { finishes: true });
@@ -304,6 +444,8 @@ test("celebrates the finished surah with the light trails and its XP", async ({ 
   await expect(page.getByText("Your turn!", { exact: true })).toBeVisible({ timeout: PET_TALKS });
   await page.getByRole("button", { name: "Record the Ayah" }).click();
   await page.getByRole("button", { name: "Stop" }).click();
+  await expect(page.locator(".qp-star")).toHaveCount(3);
+  await expect(page.getByText("+10 XP", { exact: true })).toBeVisible();
   await page.getByRole("button", { name: "Next ayah" }).click();
 
   await expect(page.getByRole("heading", { level: 1, name: "Lesson complete!" })).toBeVisible();
@@ -311,6 +453,40 @@ test("celebrates the finished surah with the light trails and its XP", async ({ 
   await expect(page.getByRole("button", { name: "Go to the next planet" })).toBeHidden();
   await expect(page.getByText("+20", { exact: true })).toBeVisible({ timeout: 10000 });
   await expect(page.getByRole("button", { name: "Go to the next planet" })).toBeVisible();
+
+  // "Continue" starts the next session on the Quran planet
+  const continued = page.waitForRequest(
+    (request) => request.method() === "POST" && request.url().endsWith("/quran-sessions/continue"),
+  );
+  await page.getByRole("button", { name: "Continue" }).click();
+  await continued;
+  await expect(page.getByRole("heading", { level: 1, name: "Lesson complete!" })).toHaveCount(0);
+  await expect(page.getByRole("button", { name: "Record the Ayah" })).toBeVisible();
+});
+
+test("a Quran mission already done can still go on with Continue", async ({ page }) => {
+  await mockFamily(page, { ayahDone: true });
+  await prepareDevice(page, true);
+  await page.goto("/en/dev/session");
+  await page.getByRole("textbox").fill("e2e-parent");
+  await page.getByRole("button", { name: "Start session" }).click();
+  await page
+    .getByRole("link", { name: /Enter child interface/ })
+    .first()
+    .click();
+  for (const key of ["1", "2", "3", "4"]) {
+    await page.getByRole("button", { name: key, exact: true }).click();
+  }
+  await expect(page).toHaveURL(/\/en\/today$/, { timeout: 20000 });
+
+  const continued = page.waitForRequest(
+    (request) => request.method() === "POST" && request.url().endsWith("/quran-sessions/continue"),
+  );
+  await page.getByRole("button", { name: /^Tasks/ }).click();
+  await expect(page.getByRole("img", { name: /, done$/ })).toBeVisible();
+  await page.getByRole("button", { name: /^Continue: / }).click();
+  await continued;
+  await expect(page).toHaveURL(/\/en\/quran$/);
 });
 
 test("moves on after the third unclear recording, and says before it that it is the last", async ({
@@ -332,6 +508,18 @@ test("moves on after the third unclear recording, and says before it that it is 
   await page.getByRole("button", { name: "Stop" }).click();
   await expect(page.getByText("That's okay!", { exact: true })).toBeVisible();
   await expect(page.getByRole("button", { name: "Next ayah" })).toBeVisible();
+});
+
+test("says that one minute is left after the welcome, when the session is reopened that late", async ({
+  page,
+}) => {
+  await mockFamily(page, { secondsLeft: 50 });
+  await prepareDevice(page, true);
+  await openQuranPlanet(page);
+  await expect(page.getByText("Welcome, Layla!", { exact: true })).toBeVisible();
+  await expect(page.getByText("One minute left.", { exact: true })).toBeVisible({
+    timeout: PET_TALKS,
+  });
 });
 
 /** Like a browser that blocks sound until the first tap on the page. */

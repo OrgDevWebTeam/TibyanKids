@@ -47,6 +47,8 @@ export type RecommendedAction = Words & {
   minutes: number | null;
   /** faith, quran, arabic, character or future_skills, or null. */
   domain: string | null;
+  /** What the activity trains, first the main one ("Patience"); empty when the API knows none. */
+  competencies: Words[];
 };
 
 export type SubjectPercentage = {
@@ -84,6 +86,7 @@ type ApiInsight = Omit<
     contentId: string;
     minutes?: number | null;
     domain?: string | null;
+    competencies?: { code: string; name: Words }[];
     reasonRule?: string;
     rulesVersion?: string;
   })[];
@@ -144,12 +147,13 @@ export async function getWeeklyInsight(
         ? minutesOrNull(insight.learningTime.averageMinutes)
         : null,
       recommendedActions: insight.recommendedActions.map(
-        ({ en, ar, contentId, minutes, domain }) => ({
+        ({ en, ar, contentId, minutes, domain, competencies }) => ({
           en,
           ar,
           contentId,
           minutes: minutesOrNull(minutes),
           domain: domain ?? null,
+          competencies: (competencies ?? []).map(({ name }) => ({ en: name.en, ar: name.ar })),
         }),
       ),
       message,

@@ -16,6 +16,7 @@ const view = (n) => ({
   id: n._id,
   type: n.type,
   title: n.title,
+  details: n.details?.en ? n.details : undefined,
   childId: n.childId,
   summaryId: n.summaryId,
   weeklyInsightId: n.weeklyInsightId,
@@ -24,6 +25,8 @@ const view = (n) => ({
   groupSessionId: n.groupSessionId,
   teacherId: n.teacherId,
   contentId: n.contentId,
+  noteId: n.noteId,
+  subject: n.subject,
   read: Boolean(n.readAt),
   createdAt: n.createdAt,
 });
@@ -31,7 +34,11 @@ const view = (n) => ({
 /** The newest notifications first. `before` (a notification id) gives the next page. */
 export async function listNotifications(req, res) {
   const filter = { userId: req.user._id };
-  const { before } = req.query;
+  const { before, read } = req.query;
+  if (read !== undefined) {
+    if (read !== "true" && read !== "false") throw new AppError(400, "read must be true or false");
+    filter.readAt = read === "true" ? { $ne: null } : null;
+  }
   if (before !== undefined) {
     if (!mongoose.isValidObjectId(before)) throw new AppError(400, "before must be an id");
     filter._id = { $lt: new mongoose.Types.ObjectId(String(before)) };

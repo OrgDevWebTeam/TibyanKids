@@ -1,18 +1,26 @@
 import { AlertBanner, Button, Skeleton } from "@tibyan/ui";
 import { useCallback, useEffect, useState } from "react";
+import { useLocation } from "react-router";
 import { PageTitle } from "@/components/page-title";
 import { RotateCcwIcon } from "@/features/dashboard/dashboard-icons";
 import { PastSessionCard } from "./past-session-card";
 import { type FamilyPast, mergePast } from "@/features/sessions/past-sessions";
-import { type PastSession, listPastSessions, replyToNote } from "@/features/sessions/sessions-api";
+import {
+  type PastSession,
+  isNewNote,
+  listPastSessions,
+  markNotesRead,
+  replyToNote,
+} from "@/features/sessions/sessions-api";
 import { useI18n } from "@/i18n/locale-data";
 import { getSession } from "@/lib/session/session-store";
 import { useDashboard } from "./dashboard-context";
 import { SESSIONS_CARD, SessionsHeader } from "./sessions-header";
+import { type NoteLink } from "./teacher-notes-card";
 
 // Sessions · Past sessions (Figma "Parent Dashboard", section 14, 673:79892): what every child of
 // the family had in the last 4 weeks, newest first, with each teacher's note and the parent's
-// one reply. The design's recording and its "About recordings" card wait for their API.
+// one reply. The notes are shown in full, so the new ones are marked read. The design's recording and its "About recordings" card wait for their API.
 
 type State = { status: "loading" | "failed" } | { status: "ready"; past: FamilyPast };
 
@@ -20,6 +28,7 @@ export function Component() {
   const { dict, locale } = useI18n();
   const t = dict.sessions;
   const { kids } = useDashboard();
+  const link = useLocation().state as Partial<NoteLink> | null;
   const [state, setState] = useState<State>({ status: "loading" });
   const childIds = kids
     .filter((kid) => kid.status === "active")
@@ -33,11 +42,19 @@ export function Component() {
     const ids = childIds ? childIds.split(",") : [];
     const past = mergePast(await Promise.all(ids.map((id) => listPastSessions(session.token, id))));
     setState(past ? { status: "ready", past } : { status: "failed" });
+    // Not waited for: a note that could not be marked stays new, and the next visit tries again.
+    for (const id of ids) {
+      const seen = past?.sessions.flatMap(({ childId, note }) =>
+        childId === id && isNewNote(note) ? [note.id] : [],
+      );
+      if (seen?.length) void markNotesRead(session.token, id, seen);
+    }
   }, [childIds]);
 
   useEffect(() => {
     void load();
-  }, [load]);
+    // Also for a notice of a newer note, opened while this page is already here.
+  }, [load, link?.noteId]);
 
   /** Sends the reply and shows it. One sent on another device (409) is read again and shown. */
   async function reply({ childId, note }: PastSession, text: string): Promise<boolean> {
@@ -120,6 +137,13 @@ export function Component() {
                   timeZone={state.past.familyTimeZone}
                   childName={kids.find((kid) => kid.id === session.childId)?.name ?? ""}
                   onReply={(text) => reply(session, text)}
+                  opened={
+                    session.note && session.note.id === link?.noteId
+                      ? link.reply
+                        ? "reply"
+                        : "read"
+                      : undefined
+                  }
                 />
               ))}
             </ul>

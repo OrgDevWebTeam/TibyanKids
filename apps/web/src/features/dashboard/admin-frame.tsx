@@ -13,6 +13,7 @@ import {
 import { FOCUS_RING } from "./parent-frame";
 import { useI18n } from "@/i18n/locale-data";
 
+// The approved nine. Reviewer assignment and the Quran plan open from the dashboard's shortcuts.
 const PAGES = [
   { key: "dashboard", Icon: LayoutDashboardIcon },
   { key: "users", Icon: UsersIcon },

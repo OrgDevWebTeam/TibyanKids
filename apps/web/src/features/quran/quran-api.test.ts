@@ -34,6 +34,17 @@ describe("toRecitationCheck", () => {
     expect(check).toEqual({ ok: true, data: { kind: "record-again", reason: "too_short" } });
   });
 
+  it("keeps the surah's XP when an unclear recording completed it", () => {
+    const check = toRecitationCheck({
+      ok: true,
+      data: { status: "record_again", reason: "too_quiet", reward: { xp: 20 } },
+    });
+    expect(check).toEqual({
+      ok: true,
+      data: { kind: "record-again", reason: "too_quiet", xp: 20 },
+    });
+  });
+
   it("keeps the session that counted an unclear recording", () => {
     const session = {
       id: "s1",
@@ -59,7 +70,8 @@ describe("toRecitationCheck", () => {
       data: {
         kind: "record-again",
         reason: "DECODE_FAILED",
-        session: { ...session, unclearTries: [{ ayah: 1 }] },
+        // Without a plan, the session is the whole surah
+        session: { ...session, firstAyah: 1, lastAyah: 4, unclearTries: [{ ayah: 1 }] },
       },
     });
   });

@@ -1,0 +1,56 @@
+// When a child may move up an Arabic level (the Quran planet's rule, src/quran/levelUp.js): the
+// placement test sets the first level, the child finishes every item of the level's stage (each
+// letter traced; each word or sentence read right or read three times), and a teacher confirms the
+// move to the next stage: letters (0-1) to words (2), words (2-3) to sentences (4).
+import ArabicAttempt from "../Models/ArabicAttempt.js";
+import { ARABIC } from "./arabicItems.js";
+import { TRIES, arabicLevelFor, isFinished } from "./arabicDay.js";
+
+/** The first level of the next stage, by stage; none after sentences. */
+const NEXT_LEVEL = Object.freeze({ letters: 2, words: 4, sentences: null });
+
+/** The codes of a stage's items the child has finished. */
+function finishedCodes(stage, attempts) {
+  if (stage === "letters") {
+    return new Set(attempts.filter((a) => a.correct).map((a) => a.itemCode));
+  }
+  const reads = new Map();
+  for (const { itemCode, correct } of attempts) {
+    const read = reads.get(itemCode) ?? { accepted: false, tries: 0 };
+    read.accepted ||= correct;
+    read.tries = Math.min(read.tries + 1, TRIES);
+    reads.set(itemCode, read);
+  }
+  return new Set([...reads].filter(([, read]) => isFinished(read)).map(([code]) => code));
+}
+
+/** How many of a stage's items the child finished. The child's level bar counts these too. */
+export async function finishedItems(child, stage, dbSession = null) {
+  const attempts = await ArabicAttempt.find({ childId: child._id, stage })
+    .select("itemCode correct")
+    .session(dbSession)
+    .lean();
+  const done = finishedCodes(stage, attempts);
+  return ARABIC[stage].filter((item) => done.has(item.code)).length;
+}
+
+export async function getArabicLevelUpEligibility(child, dbSession = null) {
+  const currentLevel = child.arabicLevel ?? null;
+  const stage = arabicLevelFor(currentLevel);
+
+  const result = {
+    track: "arabic",
+    currentLevel,
+    stage,
+    nextLevel: stage ? NEXT_LEVEL[stage] : null,
+    finished: 0,
+    required: stage ? ARABIC[stage].length : 0,
+    eligible: false,
+  };
+
+  if (result.nextLevel === null) return result;
+
+  result.finished = await finishedItems(child, stage, dbSession);
+  result.eligible = result.finished === result.required;
+  return result;
+}

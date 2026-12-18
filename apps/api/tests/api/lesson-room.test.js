@@ -296,6 +296,24 @@ describe("lesson rooms (BE-09)", () => {
       assert.equal(await sendLessonReminders(new Date("2026-12-09T09:50:00Z")), 2);
     });
 
+    it("gives the teacher the lesson's topic under the title, and nothing without one", async () => {
+      await lesson({ ...slot, topic: "Revise Surah Al-Fil with tajweed" });
+      await sendLessonReminders(at("09:50:00"));
+      const sent = await reminders();
+      const mine = sent.find((notice) => String(notice.userId) === teacher.id);
+      assert.deepEqual(mine.details, {
+        en: "Revise Surah Al-Fil with tajweed",
+        ar: "Revise Surah Al-Fil with tajweed",
+      });
+      const theirs = sent.find((notice) => String(notice.userId) === parent.userId);
+      assert.equal(theirs.details?.en, undefined);
+
+      await Notification.deleteMany({});
+      await sendLessonReminders(new Date("2026-12-09T09:50:00Z"));
+      const next = (await reminders()).find((notice) => String(notice.userId) === teacher.id);
+      assert.equal(next.details?.en, "Revise Surah Al-Fil with tajweed");
+    });
+
     it("sends each one once when two servers run at the same moment", async () => {
       await lesson(slot);
       await Promise.all([sendLessonReminders(at("09:50:00")), sendLessonReminders(at("09:50:00"))]);

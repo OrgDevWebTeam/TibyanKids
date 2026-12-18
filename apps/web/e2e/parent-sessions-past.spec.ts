@@ -32,6 +32,7 @@ const PAST: Record<string, object[]> = {
         text: "Layla reads short words smoothly now.",
         createdAt: "2026-12-10T15:05:00.000Z",
         reply: null,
+        readAt: null,
       },
       teacher: { id: "t1", name: "Ustadha Mariam" },
     },
@@ -61,8 +62,8 @@ const PAST: Record<string, object[]> = {
   ],
 };
 
-async function openPast(page: Page, locale: "en" | "ar", past = PAST, fail = false) {
-  const state = { fail, replies: [] as object[] };
+async function openPast(page: Page, locale: "en" | "ar", past = PAST, fail = false, follow = true) {
+  const state = { fail, replies: [] as object[], read: [] as object[] };
   await page.route("**/api/v1/**", async (route) => {
     const path = new URL(route.request().url()).pathname;
     const ok = (body: object) => route.fulfill({ json: { status: "success", ...body } });
@@ -82,6 +83,10 @@ async function openPast(page: Page, locale: "en" | "ar", past = PAST, fail = fal
     if (path.endsWith("/sessions/past")) {
       if (state.fail) return route.fulfill({ status: 500, json: { message: "Failed" } });
       return ok({ familyTimeZone: "Asia/Amman", sessions: past[path.split("/")[4] ?? ""] ?? [] });
+    }
+    if (path === `/api/v1/children/${LAYLA}/session-notes/read`) {
+      state.read.push(route.request().postDataJSON() as object);
+      return ok({ read: 1 });
     }
     if (path === `/api/v1/children/${LAYLA}/session-notes/n1/reply`) {
       const body = route.request().postDataJSON() as { text: string };
@@ -106,6 +111,7 @@ async function openPast(page: Page, locale: "en" | "ar", past = PAST, fail = fal
     .click();
   await expect(page).toHaveURL(/\/dashboard/, { timeout: 20000 });
   await page.goto(`/${locale}/dashboard/sessions`);
+  if (!follow) return state;
   await page
     .getByRole("link", { name: locale === "en" ? "Past sessions" : "الجلسات السابقة" })
     .click();
@@ -163,4 +169,27 @@ test("shows the teacher's note and sends the parent's one reply", async ({ page 
   await expect(card).toContainText("Thank you!");
   await expect(box).toHaveCount(0);
   expect(state.replies).toEqual([{ text: "Thank you!" }, { text: "Thank you!" }]);
+});
+
+test("Upcoming shows the new note; Reply opens it on its box and marks it read", async ({
+  page,
+}) => {
+  const state = await openPast(page, "en", PAST, false, false);
+  const notes = page.getByRole("region", { name: "Teacher notes" });
+  await expect(notes).toContainText("1 new");
+  await expect(notes).toContainText(/Ustadha Mariam.? · for .?Layla/);
+  await expect(notes).toContainText("“Layla reads short words smoothly now.”");
+  expect(state.read).toEqual([]);
+
+  await notes.getByRole("link", { name: "Reply" }).click();
+  await expect(page).toHaveURL(/\/dashboard\/sessions\/past(\?|$)/);
+  await expect(page.getByRole("textbox", { name: "Your reply to Ustadha Mariam" })).toBeFocused();
+  await expect.poll(() => state.read).toContainEqual({ noteIds: ["n1"] });
+});
+
+test("Upcoming has no notes card once every note was seen, in Arabic too", async ({ page }) => {
+  const seen = (PAST[LAYLA] ?? []).map((item) => ({ ...item, note: null }));
+  await openPast(page, "ar", { [LAYLA]: seen }, false, false);
+  await expect(page.getByRole("region", { name: "جلساتك الفردية" })).toBeVisible();
+  await expect(page.getByRole("region", { name: "ملاحظات المعلمين" })).toHaveCount(0);
 });

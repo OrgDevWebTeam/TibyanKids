@@ -9,7 +9,9 @@ import GroupSession from "../Models/GroupSession.js";
 import Notification from "../Models/Notification.js";
 import TeacherAssignment from "../Models/TeacherAssignment.js";
 import TeacherAvailability from "../Models/TeacherAvailability.js";
+import TeacherNote from "../Models/TeacherNote.js";
 import User from "../Models/User.js";
+import { surahName } from "../quran/quranProgress.js";
 import { addDays, dayOf } from "../summaries/days.js";
 import { assignedChildFor } from "./assignedChild.js";
 import { lessonWindow, sessionWindow } from "./lessonRoom.js";
@@ -42,13 +44,33 @@ function dayAndTime(startsAt, timeZone) {
   };
 }
 
+/** "Mon 7 Dec, 10:00 AM", where the teacher is: the date and time of the design's notices. */
+export function shortDayAndTime(startsAt, timeZone) {
+  const part = (locale, options) =>
+    new Intl.DateTimeFormat(locale, { timeZone, ...options }).format(startsAt);
+  const both = (locale) =>
+    [
+      part(locale, { weekday: locale === "en-GB" ? "short" : "long" }),
+      part(locale, { day: "numeric" }),
+      part(locale, { month: locale === "en-GB" ? "short" : "long" }),
+    ].join(" ");
+  const time = { hour: "numeric", minute: "2-digit", hour12: true };
+  const arabic = "ar-u-nu-latn";
+  return {
+    en: `${both("en-GB")}, ${part("en-US", time)}`,
+    ar: `${both(arabic)}، ${part(arabic, time)}`,
+  };
+}
+
 // What the teacher still has to do before a lesson without a link
 const addLink = (meetingUrl) =>
   meetingUrl ? { en: "", ar: "" } : { en: " Add the Meet link.", ar: " أضف رابط Meet." };
 
 /** Tells the teacher that a parent booked a weekly lesson with them. */
 export async function tellNewBooking(booking, child) {
-  const when = dayAndTime(lessonWindow(booking).startsAt, booking.timeZone);
+  const { startsAt } = lessonWindow(booking);
+  const when = dayAndTime(startsAt, booking.timeZone);
+  const first = shortDayAndTime(startsAt, booking.timeZone);
   const link = addLink(booking.meetingUrl);
   await Notification.create({
     type: "lesson_booked",
@@ -60,6 +82,10 @@ export async function tellNewBooking(booking, child) {
       en: `${child.name}: new weekly lesson, ${when.en}.${link.en}`,
       ar: `${child.name}: درس أسبوعي جديد، ${when.ar}.${link.ar}`,
     },
+    details: {
+      en: `${child.name}'s parent booked ${first.en}.`,
+      ar: `حجز ولي أمر ${child.name} موعد ${first.ar}.`,
+    },
   });
 }
 
@@ -68,6 +94,11 @@ export async function tellNewBooking(booking, child) {
  * notice per child is enough: the queue has them all.
  */
 export async function tellRecitationsToReview({ _id: sessionId, childId, familyId }) {
+  // The first recitation of the session that waits, for the line under the title
+  const first = await TeacherNote.findOne({ sessionId, attemptId: { $ne: null } })
+    .sort({ ayah: 1 })
+    .select("surah ayah source")
+    .lean();
   const assignments = await TeacherAssignment.find({ childId, status: "active" })
     .select("teacherId")
     .lean();
@@ -84,8 +115,19 @@ export async function tellRecitationsToReview({ _id: sessionId, childId, familyI
         en: `${found.child.name} has a new recitation to review.`,
         ar: `${found.child.name}: تلاوة جديدة بانتظار مراجعتك.`,
       },
+      ...(first && { details: recitationLine(found.child.name, first) }),
     });
   }
+}
+
+/** "Layla sent Surah Al-Ikhlas, Ayah 3. Our AI wasn't sure." */
+function recitationLine(name, { surah, ayah, source }) {
+  const surahs = surahName(surah);
+  const unsure = source === "uncertain_ayah";
+  return {
+    en: `${name} sent Surah ${surahs.en}, Ayah ${ayah}.${unsure ? " Our AI wasn't sure." : ""}`,
+    ar: `تلاوة ${name}: سورة ${surahs.ar}، الآية ${ayah}.${unsure ? " لم يكن الذكاء الاصطناعي متأكدًا." : ""}`,
+  };
 }
 
 /** Due from 24 hours before the start, and only while the lesson is still tomorrow there. */
@@ -114,6 +156,7 @@ async function lessonsTomorrow(now) {
         if (!found?.assignment._id.equals(booking.assignmentId)) return null;
         if (!(await ConsentRecord.hasActiveConsent(booking.childId))) return null;
         const when = dayAndTime(startsAt, booking.timeZone);
+        const short = shortDayAndTime(startsAt, booking.timeZone);
         const link = addLink(booking.meetingUrl);
         return {
           familyId: booking.familyId,
@@ -122,6 +165,10 @@ async function lessonsTomorrow(now) {
           title: {
             en: `Tomorrow: your lesson with ${found.child.name}, ${when.en}.${link.en}`,
             ar: `غدًا: درسك مع ${found.child.name}، ${when.ar}.${link.ar}`,
+          },
+          details: {
+            en: `${found.child.name} · ${short.en}.`,
+            ar: `${found.child.name} · ${short.ar}.`,
           },
         };
       },

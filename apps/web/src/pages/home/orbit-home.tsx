@@ -12,8 +12,9 @@ import rocketUrl from "@/assets/home/rocket.webp";
 import { type Pet } from "@/features/pet/pet-choice";
 import { PlanetArt } from "@/features/placement/planet-art";
 import "@/features/placement/welcome.css";
+import { formatNumber } from "@/i18n/format";
 import { useI18n } from "@/i18n/locale-data";
-import { flightPath } from "./flight";
+import { flightPath, fly } from "./flight";
 import { HomeBottom, HomeSky, MissionsPopup, type TodaysCount } from "./home-parts";
 import {
   HOME_PLANETS,
@@ -22,7 +23,7 @@ import {
   homePlanet,
   setHomePlanet,
 } from "./home-world";
-import { standardEasing } from "./journey";
+import { type PlanetProgress } from "./planet-progress";
 import "./orbit-home.css";
 
 // The Space home of ages 9–11 (Figma "Child World · 6–8", section "5· home space 9-11"), in Phone
@@ -32,9 +33,10 @@ import "./orbit-home.css";
 //
 // A tap on a planet: the orbit stops, the rocket flies there if it was parked elsewhere (1.6s
 // along a dashed path, or a fade with reduced motion), the planet is chosen (ring, glow, filled
-// tag) and "Continue" opens beside it. The design's "Lesson 3 of 5" has no API, so the card names
-// the planet's mission of today. A planet with nothing today says so, and one whose mission has no
-// screen yet says "Soon". The frames' solid ring (Completed) needs the planets' progress.
+// tag) and "Continue" opens beside it. The card says the
+// child's lesson ("Lesson 3 of 5") and names the planet's mission of today. A planet with nothing
+// today says so, and one whose mission has no screen yet says "Soon". A planet that is all done
+// keeps a solid ring (Completed).
 
 /** The planets' places: 72° apart, clockwise from the front of the orbit (90°). */
 const BASE_ANGLE: Record<HomePlanet, number> = {
@@ -44,8 +46,6 @@ const BASE_ANGLE: Record<HomePlanet, number> = {
   quran: 306,
   story: 18,
 };
-
-const FLIGHT_MS = 1600;
 
 type Size = "phone" | "tablet" | "desktop";
 
@@ -59,6 +59,8 @@ const NAV_BOTTOM: Record<Size, number> = { phone: 64, tablet: 76, desktop: 88 };
 export type PlanetStop = {
   /** Its mission in one line ("Al-Ikhlas · ayah 2", or its title); missing with none today. */
   line?: string;
+  /** The lesson the child is on; missing with no lessons, or once all are done. */
+  lesson?: { number: number; total: number };
   /** Opens it; missing when it has no screen yet. */
   start?: () => void;
 };
@@ -74,6 +76,8 @@ type OrbitHomeProps = TodaysCount & {
   /** What the pet says in place of its greeting: the lesson about to start. */
   reminder?: ReactNode;
   stopFor: (planet: HomePlanet) => PlanetStop;
+  /** How much of each planet is done: 100 keeps the full ring. */
+  progress: PlanetProgress;
 };
 
 type Flight = { from: HomePlanet; to: HomePlanet; d: string; color: string };
@@ -89,6 +93,7 @@ export function OrbitHome({
   missions,
   reminder,
   stopFor,
+  progress,
 }: OrbitHomeProps) {
   const { dict, locale } = useI18n();
   const t = dict.spaceHome;
@@ -143,23 +148,7 @@ export function OrbitHome({
     const path = stage.current?.querySelector<SVGPathElement>(".cw-orbit-flight path");
     const rocket = flyer.current;
     if (!path || !rocket) return;
-    const length = path.getTotalLength();
-    let frame = 0;
-    let begin: number | undefined;
-    const step = (now: number) => {
-      begin ??= now;
-      const progress = Math.min(1, (now - begin) / FLIGHT_MS);
-      const at = length * standardEasing(progress);
-      const point = path.getPointAtLength(at);
-      const ahead = path.getPointAtLength(Math.min(length, at + 1));
-      const behind = path.getPointAtLength(Math.max(0, at - 1));
-      const angle = (Math.atan2(ahead.y - behind.y, ahead.x - behind.x) * 180) / Math.PI + 90;
-      rocket.style.transform = `translate(${point.x}px, ${point.y}px) translate(-50%, -50%) rotate(${angle}deg)`;
-      if (progress < 1) frame = requestAnimationFrame(step);
-      else land(flight.to);
-    };
-    frame = requestAnimationFrame(step);
-    return () => cancelAnimationFrame(frame);
+    return fly(path, rocket, () => land(flight.to));
     // land only changes state.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [flight]);
@@ -222,6 +211,7 @@ export function OrbitHome({
             const isSelected = selected === planet;
             const isTarget = flight?.to === planet;
             const parked = home === planet && !flight;
+            const completed = progress[planet] === 100;
             return (
               <li
                 key={planet}
@@ -236,6 +226,9 @@ export function OrbitHome({
                   } as CSSProperties
                 }
               >
+                {completed && !isSelected && !isTarget && (
+                  <span aria-hidden="true" className="cw-orbit-done" />
+                )}
                 {(isSelected || isTarget) && (
                   <>
                     <span aria-hidden="true" className="cw-orbit-glow" />
@@ -261,10 +254,16 @@ export function OrbitHome({
                     <img src={rocketUrl} alt="" width={96} height={186} />
                   </span>
                 )}
+                {completed && (
+                  <span id={`${cardId}-${planet}`} hidden>
+                    {t.planetProgress.replace("{percent}", "100%")}
+                  </span>
+                )}
                 <button
                   type="button"
                   className="cw-orbit-hit"
                   aria-label={t.planets[planet]}
+                  aria-describedby={completed ? `${cardId}-${planet}` : undefined}
                   aria-expanded={isSelected}
                   aria-controls={isSelected ? cardId : undefined}
                   onClick={() => (isSelected ? setSelected(undefined) : choose(planet))}
@@ -321,6 +320,8 @@ type ContinueCardProps = {
   stage: React.RefObject<HTMLDivElement | null>;
   rtl: boolean;
   stop: PlanetStop;
+  /** Places the card in its stage; the orbit's own place when missing (the planet map has its). */
+  placeAt?: (card: HTMLDivElement) => CSSProperties | undefined;
 };
 
 /**
@@ -332,18 +333,31 @@ type ContinueCardProps = {
  * On desktops the planet's name is its title. The line and a Fun "Continue" button (152 / 180 /
  * 220px); focus goes to the button. Offsets are desktop px, scaled with the planet.
  */
-function ContinueCard({ id, planet, stage, rtl, stop }: ContinueCardProps) {
-  const { dict } = useI18n();
+export function ContinueCard({ id, planet, stage, rtl, stop, placeAt }: ContinueCardProps) {
+  const { dict, locale } = useI18n();
   const t = dict.today;
   const home = dict.spaceHome;
   const [place, setPlace] = useState<CSSProperties>({ visibility: "hidden" });
   const card = useRef<HTMLDivElement>(null);
-  const { line, start } = stop;
+  const { start } = stop;
+  // "Lesson 3 of 5 · the letter ث": only where there is something to open.
+  const lesson =
+    start && stop.lesson
+      ? home.lesson
+          .replace("{n}", formatNumber(locale, stop.lesson.number))
+          .replace("{total}", formatNumber(locale, stop.lesson.total))
+      : undefined;
+  const line = [lesson, stop.line].filter(Boolean).join(" · ") || undefined;
   const title = home.planetTitle.replace("{name}", home.planets[planet]);
 
   useLayoutEffect(() => {
     const world = stage.current;
     const self = card.current;
+    if (placeAt) {
+      const at = self && placeAt(self);
+      if (at) setPlace(at);
+      return;
+    }
     const box = world?.getBoundingClientRect();
     const slot = world?.querySelector(`[data-planet="${planet}"]`);
     const hit = slot?.querySelector(".cw-orbit-hit")?.getBoundingClientRect();
@@ -370,7 +384,7 @@ function ContinueCard({ id, planet, stage, rtl, stop }: ContinueCardProps) {
       left: fits(after) ? after : before,
       top: Math.max(NAV_BOTTOM[size] + 8, Math.min(top, box.height - height - 8)),
     });
-  }, [planet, rtl, stage]);
+  }, [planet, rtl, stage, placeAt]);
 
   // Once placed (a hidden card takes no focus).
   const placed = place.visibility !== "hidden";

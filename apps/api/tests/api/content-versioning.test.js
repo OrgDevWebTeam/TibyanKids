@@ -1,3 +1,4 @@
+import { approvalBody, scheduleToday } from "../helpers/schedule.js";
 import { describe, it, before, after } from "node:test";
 import assert from "node:assert/strict";
 import mongoose from "mongoose";
@@ -164,12 +165,17 @@ describe("content versions and audit trail (FR-CMS-001)", () => {
   it("review-required content needs a new approval for every version", async () => {
     const task = await create({ type: "quran_task", title: "Quran task" });
     const approve = (id) =>
-      api(`/content/${id}/approve`, { method: "PATCH", token: reviewer.token });
+      api(`/content/${id}/approve`, {
+        method: "PATCH",
+        body: approvalBody(),
+        token: reviewer.token,
+      });
     const submit = (id) =>
       api(`/content/${id}/submit-review`, { method: "PATCH", token: admin.token });
 
     assert.equal((await submit(task._id)).status, 200);
     assert.equal((await approve(task._id)).status, 200);
+    await scheduleToday(task._id, reviewer);
     assert.equal((await publish(task._id)).status, 200);
 
     const res = await newVersion(task._id);
@@ -184,6 +190,7 @@ describe("content versions and audit trail (FR-CMS-001)", () => {
 
     assert.equal((await submit(next._id)).status, 200);
     assert.equal((await approve(next._id)).status, 200);
+    await scheduleToday(next._id, reviewer);
     assert.equal((await publish(next._id)).status, 200);
   });
 

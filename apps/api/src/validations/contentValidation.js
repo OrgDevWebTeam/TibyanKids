@@ -8,6 +8,7 @@ import {
 } from "../content/reviewRules.js";
 import { CHALLENGE_TYPE, EDITOR_LIMITS } from "../content/editorLimits.js";
 import { text, objectId, oneOf, whole } from "./helpers.js";
+import { LEVELS, levelName } from "../content/contentLevels.js";
 
 const TYPES = ["lesson", "story", "activity", "quran_task", "task"];
 
@@ -19,7 +20,8 @@ const contentFields = {
   ageBand: oneOf("Age band", AGE_BANDS),
   language: oneOf("Language", LANGUAGES),
   domain: oneOf("Domain", DOMAINS),
-  level: whole("Level", 1, 5),
+  // A name; an older client's number (1 to 5) is read as its name
+  level: z.preprocess(levelName, oneOf("Level", LEVELS)),
   estimatedMinutes: whole("Estimated minutes", 1, 240),
   competencies: z
     .array(objectId("Competency id"), { error: "Competencies must be a list" })

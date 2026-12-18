@@ -2,7 +2,7 @@
 // Contract: docs/contracts/ai-result.md. The result is checked with the one shared zod schema
 // (packages/contracts, aiResultSchema).
 //
-// Only the attempt id, surah, ayah, level (or the expected word) and the audio are sent: no child
+// Only the attempt id, surah, ayah, level (or the expected word or sentence) and the audio are sent: no child
 // id, family id or name crosses this boundary.
 //
 // Every call ends in one of three outcomes, so the caller never has to handle an exception:
@@ -21,6 +21,7 @@ export const AUDIO_ERROR_CODES = ["EMPTY_AUDIO", "DECODE_FAILED", "DECODE_TIMEOU
 export function createAiClient({ baseUrl, timeoutMs, fetchFn = fetch }) {
   const recitationUrl = new URL("/v1/recitation/analyze", baseUrl).toString();
   const wordUrl = new URL("/v1/arabic/word", baseUrl).toString();
+  const sentenceUrl = new URL("/v1/arabic/sentence", baseUrl).toString();
 
   // Sends one form and turns every answer into one of the three outcomes
   async function send(url, attemptId, fields, audio) {
@@ -84,5 +85,12 @@ export function createAiClient({ baseUrl, timeoutMs, fetchFn = fetch }) {
   const checkWord = ({ attemptId, expectedWord, audio }) =>
     send(wordUrl, attemptId, { expectedWord }, audio);
 
-  return { analyzeRecitation, checkWord };
+  /**
+   * One read sentence of the Arabic planet's sentences level: the same outcomes and result format,
+   * "accepted" only when every word was read with its letters, else "uncertain".
+   */
+  const checkSentence = ({ attemptId, expectedSentence, audio }) =>
+    send(sentenceUrl, attemptId, { expectedSentence }, audio);
+
+  return { analyzeRecitation, checkWord, checkSentence };
 }

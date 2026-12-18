@@ -71,7 +71,7 @@ export async function createChild(
   return result.ok ? { ok: true, data: toChildProfile(result.data.child) } : result;
 }
 
-/** The API's age bands (6–8, 9–11, 12–14). It works the band out from the date of birth. */
+/** The API's age bands (6–8, 9–11, 12 and over, still named "12-14"). It works the band out from the date of birth. */
 export type AgeBand = "6-8" | "9-11" | "12-14";
 
 /** The language spoken at home, as the API stores it. */
@@ -105,9 +105,10 @@ export type ChildDetails = {
   avatarId: AvatarId | null;
   /** Whether the API keeps a photo of the child (#166); missing when the API does not say. */
   hasPhoto?: boolean;
+  /** The space buddy the child chose, as the API names it; null before that. */
+  pet: string | null;
   /**
-   * The week of the child's journey ("Week 12 of the journey"), from 1. Not in the API yet: missing
-   * until it sends `journeyWeek`.
+   * The week of the child's journey ("Week 12 of the journey"), from 1.
    */
   journeyWeek?: number;
 };
@@ -119,6 +120,7 @@ type ApiChildDetails = {
   gender?: Gender;
   avatarId?: string | null;
   hasPhoto?: boolean;
+  pet?: string | null;
   dateOfBirth: string;
   ageBand?: AgeBand;
   homeLanguage?: HomeLanguage;
@@ -149,6 +151,7 @@ function toChildDetails(child: ApiChildDetails): ChildDetails {
     ...(child.quranLevel === undefined ? {} : { quranLevel: child.quranLevel }),
     hasPin: child.hasPin === true,
     status: child.status,
+    pet: child.pet ?? null,
     // An id this app has no picture for shows the initial, as no avatar does.
     avatarId: isAvatarId(child.avatarId) ? child.avatarId : null,
     ...(typeof child.hasPhoto === "boolean" ? { hasPhoto: child.hasPhoto } : {}),

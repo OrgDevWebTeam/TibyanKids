@@ -10,11 +10,21 @@ export const BILLING_NOTICES = ["payment_failed", "renewal_soon", "subscription_
 export type BillingNotice = (typeof BILLING_NOTICES)[number];
 
 export type NotificationType =
+  | "content_review_requested"
+  | "content_review_comment"
+  | "content_approval_undone"
+  | "content_approved"
+  | "content_rejected"
+  | "content_published"
+  | "content_reported"
+  | "report_resolved"
   | "daily_summary"
   | "quran_session_incomplete"
   | "weekly_insight"
   | "lesson_cancelled"
   | "lesson_starting"
+  // The teacher wrote a note about a session.
+  | "session_note"
   // The family's plan: about no child
   | BillingNotice
   // The teacher's only: a parent booked, and the day before a lesson.
@@ -30,12 +40,18 @@ export type ParentNotification = {
   id: string;
   type: NotificationType;
   title: Words;
+  /** A line under the title, for the types the API writes one for. */
+  details?: Words;
+  contentId?: string;
   childId?: string;
   summaryId?: string;
   /** A weekly lesson's notice: its booking. */
   bookingId?: string;
   /** A group session's notice: the session. */
   groupSessionId?: string;
+  /** A teacher's note: the note, and what its session taught. */
+  noteId?: string;
+  subject?: "quran" | "arabic";
   read: boolean;
   /** ISO time. */
   createdAt: string;
@@ -59,12 +75,23 @@ export type DailySummary = {
 
 type ApiNotification = Omit<
   ParentNotification,
-  "childId" | "summaryId" | "bookingId" | "groupSessionId"
+  | "details"
+  | "contentId"
+  | "childId"
+  | "summaryId"
+  | "bookingId"
+  | "groupSessionId"
+  | "noteId"
+  | "subject"
 > & {
+  details?: Words | null;
+  contentId?: string | null;
   childId?: string | null;
   summaryId?: string | null;
   bookingId?: string | null;
   groupSessionId?: string | null;
+  noteId?: string | null;
+  subject?: "quran" | "arabic" | null;
 };
 
 function toNotification(item: ApiNotification): ParentNotification {
@@ -73,18 +100,29 @@ function toNotification(item: ApiNotification): ParentNotification {
     id,
     type,
     title,
+    ...(item.details?.en ? { details: item.details } : {}),
+    ...(item.contentId ? { contentId: item.contentId } : {}),
     ...(childId ? { childId } : {}),
     ...(summaryId ? { summaryId } : {}),
     ...(bookingId ? { bookingId } : {}),
     ...(groupSessionId ? { groupSessionId } : {}),
+    ...(item.noteId ? { noteId: item.noteId } : {}),
+    ...(item.subject ? { subject: item.subject } : {}),
     read,
     createdAt,
   };
 }
 
 /** One page of the inbox (GET /api/v1/notifications?before=). */
-export async function listNotifications(token: string, before?: string): Promise<ApiResult<Inbox>> {
-  const query = before ? `?${new URLSearchParams({ before })}` : "";
+export async function listNotifications(
+  token: string,
+  before?: string,
+  read?: boolean,
+): Promise<ApiResult<Inbox>> {
+  const params = new URLSearchParams();
+  if (before) params.set("before", before);
+  if (read !== undefined) params.set("read", String(read));
+  const query = params.size ? "?" + params.toString() : "";
   const result = await apiRequest<{
     unread: number;
     notifications: ApiNotification[];
@@ -99,6 +137,14 @@ export async function listNotifications(token: string, before?: string): Promise
       next: result.data.next,
     },
   };
+}
+
+export function markAllRead(token: string, lastNotificationId: string) {
+  return apiRequest<{ unread: number }>("/api/v1/notifications/read", {
+    token,
+    method: "PATCH",
+    body: { lastNotificationId },
+  });
 }
 
 /** Marks one notification as read (PATCH /api/v1/notifications/:id/read). */

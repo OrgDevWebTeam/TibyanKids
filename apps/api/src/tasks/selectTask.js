@@ -5,6 +5,9 @@
 // see why. It reads only an age band, levels, competency codes and statuses, and content ids: never
 // a name, a date of birth or free text.
 
+import { levelIndex, levelName } from "../content/contentLevels.js";
+import { recitationLevelFor } from "../quran/quranPlan.js";
+
 export const RULES_VERSION = "1.0";
 
 // ADR-0008 §2 (values proposed, to confirm with Ola and Mohammad)
@@ -31,8 +34,10 @@ function fitsLevel(task, levels) {
   if (!LEVELLED_DOMAINS.has(task.domain) || level === undefined || level === null) {
     return true;
   }
-  // At the child's level or one above
-  return task.level >= Math.max(1, level) && task.level <= Math.min(5, level + 1);
+  // At the child's level or one above: the child's 0-5 level read as a named one
+  const child = levelIndex(recitationLevelFor(level));
+  const own = levelIndex(levelName(task.level));
+  return own >= child && own <= child + 1;
 }
 
 function rankOf(task, competencyStatus, focusCompetency) {
@@ -51,7 +56,7 @@ function rankOf(task, competencyStatus, focusCompetency) {
 function compare(a, b) {
   return (
     a.rank - b.rank ||
-    a.task.level - b.task.level ||
+    levelIndex(levelName(a.task.level)) - levelIndex(levelName(b.task.level)) ||
     a.task.estimatedMinutes - b.task.estimatedMinutes ||
     (a.task.id < b.task.id ? -1 : a.task.id > b.task.id ? 1 : 0)
   );
