@@ -9,6 +9,7 @@ import {
 } from "../content/reviewRules.js";
 import { CHALLENGE_TYPE, EDITOR_LIMITS } from "../content/editorLimits.js";
 import { LEVELS, levelName } from "../content/contentLevels.js";
+import { CODE_PATTERN, nextContentCode } from "../content/contentCode.js";
 
 // Why a reviewer sent the content back. Only the content team may see it.
 const rejectionSchema = new mongoose.Schema(
@@ -148,6 +149,10 @@ const contentSchema = new mongoose.Schema(
 
     version: { type: Number, default: 1, min: 1 },
 
+    // The readable code (CW-0124), the same for every version (src/content/contentCode.js). Content
+    // from before codes gets one from scripts/backfill-content-codes.js.
+    code: { type: String, match: CODE_PATTERN, immutable: true },
+
     // All versions of one piece of content share the id of its first version (FR-CMS-001).
     // Content created before versions existed has no rootId: its own _id is the root.
     rootId: { type: mongoose.Schema.Types.ObjectId, ref: "Content", immutable: true },
@@ -207,6 +212,11 @@ contentSchema.pre("validate", function () {
   }
 });
 
+// New content gets the next readable code. A new version brings its first version's code.
+contentSchema.pre("save", async function giveCode() {
+  if (this.isNew && !this.code) this.code = await nextContentCode(this.$session());
+});
+
 contentSchema.index({
   status: 1,
   ageBand: 1,
@@ -215,6 +225,7 @@ contentSchema.index({
   level: 1,
 });
 contentSchema.index({ competencies: 1 });
+contentSchema.index({ code: 1 });
 // One version number per lineage. Content from before versions existed has no rootId and is skipped.
 contentSchema.index(
   { rootId: 1, version: 1 },

@@ -22,6 +22,7 @@ import { useTheme } from "@/lib/theme";
 // "Notifications dropdown" and "Navigation drawer open"): the top bar with "Child World · Admin"
 // and the role, the workspace's sidebar, then the page. The same frame as the platform admin's
 // pages. The bell opens the content admin's newest notices (approved, sent back, live, reported).
+// The logo leads to /admin, which opens the content admin's workspace.
 
 type LayoutData = {
   /** Unread notifications, for the bell's dot (0 when they cannot be read). */
@@ -69,7 +70,7 @@ export function Component() {
         onThemeChange={changeTheme}
         onOpenMenu={() => setMenuOpen(true)}
         menuId={menuId}
-        homePath="admin/content"
+        homePath="admin"
         areaLabel={t.area}
         roleLabel={t.role}
         bell={
@@ -86,15 +87,15 @@ export function Component() {
         label={t.menuLabel}
         open={menuOpen}
         onClose={() => setMenuOpen(false)}
-        homePath="admin/content"
+        homePath="admin"
         theme={theme}
         onThemeChange={changeTheme}
       >
         <ContentSidebar inDrawer />
       </SidebarDrawer>
       <div className="flex flex-1">
-        {/* Sidebar: 264px, full height, border/subtle at its end. */}
-        <aside className="hidden w-66 shrink-0 border-e border-line bg-surface px-4 py-6 lg:block">
+        {/* Sidebar: 264px, full height, border/subtle at its end; an 88px rail on tablets. */}
+        <aside className="hidden w-22 shrink-0 border-e border-line bg-surface px-4 py-6 md:block xl:w-66">
           <div className="sticky top-24">
             <ContentSidebar />
           </div>
@@ -102,7 +103,7 @@ export function Component() {
         {/* Main: 32px around (48px below), 24px between blocks. */}
         <main
           aria-busy={navigation.state === "loading"}
-          className="flex min-w-0 flex-1 flex-col gap-6 px-4 pt-6 pb-12 lg:px-8 lg:pt-8"
+          className="flex min-w-0 flex-1 flex-col gap-6 px-4 pt-6 pb-12 md:px-6 lg:px-8 lg:pt-8"
         >
           {navigation.state === "loading" &&
           navigation.location.pathname.split("/")[3] !== pathname.split("/")[3] ? (

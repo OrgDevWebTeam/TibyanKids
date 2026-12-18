@@ -1,18 +1,705 @@
+import { AlertBanner, Button, EmptyState, Skeleton, buttonClasses } from "@tibyan/ui";
+import { type ReactNode, useEffect, useId, useRef, useState } from "react";
+import { useSearchParams } from "react-router";
 import { PageTitle } from "@/components/page-title";
+import {
+  AGE_BANDS,
+  type ContentPage as ContentList,
+  type ContentRow,
+  EDITED,
+  type Filters,
+  KINDS,
+  LEVELS,
+  PAGE_SIZE,
+  filterCount,
+  filtersFrom,
+  kindOf,
+  levelNumber,
+  listContent,
+  paramsOf,
+} from "@/features/content-admin/content-list";
+import {
+  ChevronBackIcon,
+  ChevronForwardIcon,
+  GlobeIcon,
+  InboxIcon,
+  PlusIcon,
+  SearchIcon,
+} from "@/features/dashboard/dashboard-icons";
+import { FOCUS_RING } from "@/features/dashboard/parent-frame";
 import { TeacherPageHeader } from "@/features/dashboard/teacher-frame";
+import { FilterSelect } from "@/features/sessions/filter-select";
+import { formatDate, formatNumber, plural } from "@/i18n/format";
 import { useI18n } from "@/i18n/locale-data";
+import { getSession } from "@/lib/session/session-store";
 
-// The content admin's Content page (tibyan v2, "Content dashboard", /admin/content). This step
-// draws the workspace frame around its heading; the search, filters and table come next.
+// The content admin's Content page (tibyan v2, "content admin" · Content dashboard, /admin/content):
+// the published content, newest edit first, 8 at a time. Search by title or code, five filters,
+// and Edit on each row. Phones get cards and a filter sheet ("17 · Admin filter states"). The
+// filters live in the address, so a reload or a shared link keeps them.
+
+/** The competencies Ola's design offers, in its order: the pillars as the editor names them. */
+const COMPETENCIES = ["faith", "character", "arabic", "quran"] as const;
+
+/** Card: radius/2xl, Elevation/1, on the page's lavender. */
+const CARD =
+  "rounded-card bg-surface shadow-[0_1px_3px_color-mix(in_srgb,var(--tibyan-shadow)_10%,transparent)]";
+/** Link (LinkButton): bold, underlined 2px at 3px. */
+const LINK = `rounded-sm font-bold text-link underline decoration-2 underline-offset-[3px] hover:bg-background ${FOCUS_RING}`;
+
+type State =
+  | { status: "loading" }
+  | { status: "failed" }
+  | { status: "ready"; list: ContentList; page: number };
+
+/** "2 Dec" and "2 ديسمبر", as the design writes them. */
+function dayMonth(locale: "en" | "ar", date: Date) {
+  return locale === "en"
+    ? new Intl.DateTimeFormat("en-GB", { day: "numeric", month: "short" }).format(date)
+    : formatDate(locale, date, { day: "numeric", month: "long" });
+}
+
+/** The age band with an en dash: 6–8. */
+const band = (value: string) => value.replace("-", "–");
 
 export function Component() {
   const { dict } = useI18n();
   const t = dict.contentAdmin.content;
+  const [params, setParams] = useSearchParams();
+  const filters = filtersFrom(params);
+  const page = Math.max(1, Number(params.get("page")) || 1);
+  const key = paramsOf(filters, page).toString();
+  const [state, setState] = useState<State>({ status: "loading" });
+  const [attempt, setAttempt] = useState(0);
+
+  useEffect(() => {
+    const session = getSession();
+    if (session.status !== "signed-in") return;
+    let live = true;
+    setState({ status: "loading" });
+    void listContent(session.token, filtersFrom(new URLSearchParams(key)), page).then((result) => {
+      if (live)
+        setState(result.ok ? { status: "ready", list: result.data, page } : { status: "failed" });
+    });
+    return () => {
+      live = false;
+    };
+  }, [key, page, attempt]);
+
+  const open = (next: Filters, nextPage = 1) => setParams(paramsOf(next, nextPage));
+  const filtered = filterCount(filters) > 0 || Boolean(filters.search);
+  const total = state.status === "ready" ? state.list.total : undefined;
 
   return (
     <>
       <PageTitle title={t.title} />
-      <TeacherPageHeader title={t.title} subtitle={t.subtitle} />
+      <div className="flex flex-col gap-4 md:flex-row md:items-start md:justify-between">
+        <TeacherPageHeader title={t.title} subtitle={t.subtitle} />
+        <AddContent className="w-full md:w-auto" />
+      </div>
+
+      <FilterCard filters={filters} total={total} onChange={open} />
+
+      {state.status === "failed" ? (
+        <>
+          <AlertBanner
+            tone="danger"
+            title={t.errorTitle}
+            action={
+              <button type="button" className={LINK} onClick={() => setAttempt((n) => n + 1)}>
+                {t.retry}
+              </button>
+            }
+          >
+            {t.errorBody}
+          </AlertBanner>
+          <section className={`${CARD} overflow-hidden`}>
+            <div className="hidden md:block">
+              <TableHead />
+            </div>
+            <p className="px-4 py-8 text-center text-sm leading-5 font-medium text-ink-muted">
+              {t.errorTable}
+            </p>
+          </section>
+        </>
+      ) : state.status === "ready" && state.list.total === 0 ? (
+        <section className={`${CARD} flex min-h-80 items-center justify-center p-6`}>
+          <EmptyState
+            icon={<InboxIcon />}
+            title={filtered ? t.noResultsTitle : t.emptyTitle}
+            description={filtered ? t.noResultsBody : t.emptyBody}
+            action={filtered ? <Button onClick={() => open({})}>{t.clear}</Button> : <AddContent />}
+          />
+        </section>
+      ) : (
+        <ContentTable state={state} onPage={(next) => open(filters, next)} />
+      )}
     </>
+  );
+}
+
+/** "+ Add content": its page (16 · Add content) comes with its step. */
+function AddContent({ className = "" }: { className?: string }) {
+  const { dict } = useI18n();
+  return (
+    <button
+      type="button"
+      aria-disabled="true"
+      className={`${buttonClasses("primary")} gap-2 ${className}`}
+    >
+      <PlusIcon className="size-5 shrink-0" />
+      {dict.contentAdmin.content.add}
+    </button>
+  );
+}
+
+/** Search and the five filters; on phones, search and a button that opens them in a sheet. */
+function FilterCard({
+  filters,
+  total,
+  onChange,
+}: {
+  filters: Filters;
+  total: number | undefined;
+  onChange: (next: Filters) => void;
+}) {
+  const { dict, locale } = useI18n();
+  const t = dict.contentAdmin.content;
+  const [search, setSearch] = useState(filters.search ?? "");
+  const [sheet, setSheet] = useState(false);
+  const count = filterCount(filters);
+
+  // The address changed (Clear filters, back): the field follows it.
+  useEffect(() => setSearch(filters.search ?? ""), [filters.search]);
+
+  // The search runs a moment after typing stops.
+  useEffect(() => {
+    const value = search.trim();
+    if (value === (filters.search ?? "")) return;
+    const timer = window.setTimeout(
+      () => onChange({ ...filters, search: value || undefined }),
+      300,
+    );
+    return () => window.clearTimeout(timer);
+  });
+
+  const summary =
+    count > 0 && total !== undefined
+      ? t.filtersOn
+          .replace("{filters}", plural(locale, count, t.filtersCount))
+          .replace("{results}", plural(locale, total, t.results))
+      : undefined;
+  // On phones the line names the filters that are on: "Story · 12–14".
+  const chosen = [
+    filters.kind && t.kinds[filters.kind],
+    filters.age && band(filters.age),
+    filters.pillar && t.pillars[filters.pillar as keyof typeof t.pillars],
+    filters.level && fillLevel(t.levelShort, filters.level),
+    filters.edited && t.editedOptions[filters.edited],
+  ].filter(Boolean);
+
+  return (
+    <section className={`${CARD} flex flex-col gap-4 p-4 md:p-5`}>
+      <div className="flex flex-col gap-2">
+        <label htmlFor="content-search" className="leading-6 font-bold text-ink">
+          {t.search}
+        </label>
+        <div className="relative">
+          <SearchIcon className="pointer-events-none absolute start-4 top-1/2 size-5 -translate-y-1/2 text-ink-muted" />
+          <input
+            id="content-search"
+            type="search"
+            value={search}
+            maxLength={100}
+            onChange={(event) => setSearch(event.target.value)}
+            placeholder={t.searchHint}
+            className={`min-h-16 w-full rounded-control border-2 border-control bg-surface ps-12 pe-4 leading-6 font-medium text-ink placeholder:text-ink-muted hover:border-control-hover ${FOCUS_RING}`}
+          />
+        </div>
+      </div>
+
+      <div className="hidden gap-3 md:grid md:grid-cols-6 xl:grid-cols-5">
+        <FilterFields filters={filters} onChange={onChange} />
+      </div>
+      {summary && (
+        <div className="hidden items-center justify-between gap-4 md:flex">
+          <p className="text-sm leading-5 font-medium text-ink-muted" aria-live="polite">
+            {summary}
+          </p>
+          <button
+            type="button"
+            className={`${LINK} text-sm leading-5`}
+            onClick={() => onChange({})}
+          >
+            {t.clear}
+          </button>
+        </div>
+      )}
+
+      <div className="flex flex-col gap-3 md:hidden">
+        <button
+          type="button"
+          onClick={() => setSheet(true)}
+          className={`${buttonClasses("secondary")} w-full`}
+        >
+          {count > 0 ? t.filtersButton.replace("{count}", formatNumber(locale, count)) : t.filters}
+        </button>
+        {count > 0 && (
+          <div className="flex items-center justify-between gap-4">
+            <p className="text-sm leading-5 font-medium text-ink-muted">{chosen.join(" · ")}</p>
+            <button
+              type="button"
+              className={`${LINK} text-sm leading-5`}
+              onClick={() => onChange({})}
+            >
+              {t.clear}
+            </button>
+          </div>
+        )}
+      </div>
+
+      {sheet && (
+        <FilterSheet
+          filters={filters}
+          onClose={() => setSheet(false)}
+          onApply={(next) => {
+            setSheet(false);
+            onChange(next);
+          }}
+        />
+      )}
+    </section>
+  );
+}
+
+const fillLevel = (text: string, level: string) => text.replace("{n}", String(levelNumber(level)));
+
+/** The five filters as lists: three and two on tablets, five in a row on computers. */
+function FilterFields({
+  filters,
+  onChange,
+}: {
+  filters: Filters;
+  onChange: (next: Filters) => void;
+}) {
+  const { dict } = useI18n();
+  const t = dict.contentAdmin.content;
+  const first = "md:col-span-2 xl:col-span-1";
+  const second = "md:col-span-3 xl:col-span-1";
+  return (
+    <>
+      <div className={first}>
+        <FilterSelect
+          label={t.type}
+          any={t.allTypes}
+          value={filters.kind ?? null}
+          options={KINDS.map((value) => ({ value, label: t.kinds[value] }))}
+          onChange={(kind) => onChange({ ...filters, kind: kind ?? undefined })}
+        />
+      </div>
+      <div className={first}>
+        <FilterSelect
+          label={t.age}
+          any={t.allAges}
+          value={filters.age ?? null}
+          options={AGE_BANDS.map((value) => ({ value, label: band(value) }))}
+          onChange={(age) => onChange({ ...filters, age: age ?? undefined })}
+        />
+      </div>
+      <div className={first}>
+        <FilterSelect
+          label={t.competency}
+          any={t.allCompetencies}
+          value={filters.pillar ?? null}
+          options={COMPETENCIES.map((value) => ({ value, label: t.pillars[value] }))}
+          onChange={(pillar) => onChange({ ...filters, pillar: pillar ?? undefined })}
+        />
+      </div>
+      <div className={second}>
+        <FilterSelect
+          label={t.level}
+          any={t.allLevels}
+          value={filters.level ?? null}
+          options={LEVELS.map((value) => ({ value, label: fillLevel(t.levelShort, value) }))}
+          onChange={(level) => onChange({ ...filters, level: level ?? undefined })}
+        />
+      </div>
+      <div className={second}>
+        <FilterSelect
+          label={t.edited}
+          any={t.anyTime}
+          value={filters.edited ?? null}
+          options={EDITED.map((value) => ({ value, label: t.editedOptions[value] }))}
+          onChange={(edited) => onChange({ ...filters, edited: edited ?? undefined })}
+        />
+      </div>
+    </>
+  );
+}
+
+/**
+ * Filter sheet (phones): the type as chips, then the other filters, and "Show N results", which
+ * counts what the chosen filters would show before they are applied.
+ */
+function FilterSheet({
+  filters,
+  onClose,
+  onApply,
+}: {
+  filters: Filters;
+  onClose: () => void;
+  onApply: (next: Filters) => void;
+}) {
+  const { dict, locale } = useI18n();
+  const t = dict.contentAdmin.content;
+  const ref = useRef<HTMLDialogElement>(null);
+  const titleId = useId();
+  const [draft, setDraft] = useState<Filters>(filters);
+  const [count, setCount] = useState<number | undefined>();
+  const draftKey = paramsOf(draft).toString();
+
+  useEffect(() => {
+    const dialog = ref.current;
+    if (dialog && !dialog.open) dialog.showModal();
+  }, []);
+
+  useEffect(() => {
+    const session = getSession();
+    if (session.status !== "signed-in") return;
+    let live = true;
+    setCount(undefined);
+    void listContent(session.token, filtersFrom(new URLSearchParams(draftKey)), 1, 1).then(
+      (result) => {
+        if (live && result.ok) setCount(result.data.total);
+      },
+    );
+    return () => {
+      live = false;
+    };
+  }, [draftKey]);
+
+  const chip = (selected: boolean) =>
+    `min-h-12 rounded-full border-2 px-4 leading-6 font-bold ${FOCUS_RING} ${
+      selected
+        ? "border-primary bg-secondary text-on-secondary"
+        : "border-control bg-surface text-ink"
+    }`;
+
+  return (
+    // The backdrop closes the sheet, as Escape does.
+    // eslint-disable-next-line jsx-a11y/click-events-have-key-events, jsx-a11y/no-noninteractive-element-interactions
+    <dialog
+      ref={ref}
+      aria-labelledby={titleId}
+      onClose={onClose}
+      onClick={(event) => {
+        if (event.target === event.currentTarget) ref.current?.close();
+      }}
+      className={[
+        "fixed start-0 end-0 top-auto bottom-0 m-0 max-h-[90dvh] w-full max-w-none overflow-y-auto",
+        "rounded-t-[28px] border-0 bg-surface p-0 text-ink",
+        "shadow-[0_24px_48px_-8px_color-mix(in_srgb,var(--tibyan-shadow)_18%,transparent)]",
+        "backdrop:bg-[color-mix(in_srgb,var(--tibyan-overlay)_60%,transparent)]",
+      ].join(" ")}
+    >
+      <div className="flex flex-col gap-5 p-6">
+        <span
+          aria-hidden="true"
+          className="-mt-3 h-1 w-12 self-center rounded-full bg-[var(--tibyan-border)]"
+        />
+        <h2 id={titleId} className="text-xl leading-7 font-bold">
+          {t.filters}
+        </h2>
+        <fieldset className="flex flex-col gap-2">
+          <legend className="mb-2 leading-6 font-bold text-ink">{t.type}</legend>
+          <div className="flex flex-wrap gap-2">
+            <button
+              type="button"
+              aria-pressed={!draft.kind}
+              onClick={() => setDraft({ ...draft, kind: undefined })}
+              className={chip(!draft.kind)}
+            >
+              {t.allTypes}
+            </button>
+            {KINDS.map((kind) => (
+              <button
+                key={kind}
+                type="button"
+                aria-pressed={draft.kind === kind}
+                onClick={() => setDraft({ ...draft, kind })}
+                className={chip(draft.kind === kind)}
+              >
+                {t.kinds[kind]}
+              </button>
+            ))}
+          </div>
+        </fieldset>
+        <div className="grid grid-cols-2 gap-3">
+          <FilterSelect
+            label={t.age}
+            any={t.allAges}
+            value={draft.age ?? null}
+            options={AGE_BANDS.map((value) => ({ value, label: band(value) }))}
+            onChange={(age) => setDraft({ ...draft, age: age ?? undefined })}
+          />
+          <FilterSelect
+            label={t.level}
+            any={t.allLevels}
+            value={draft.level ?? null}
+            options={LEVELS.map((value) => ({ value, label: fillLevel(t.levelShort, value) }))}
+            onChange={(level) => setDraft({ ...draft, level: level ?? undefined })}
+          />
+        </div>
+        <FilterSelect
+          label={t.competency}
+          any={t.allCompetencies}
+          value={draft.pillar ?? null}
+          options={COMPETENCIES.map((value) => ({ value, label: t.pillars[value] }))}
+          onChange={(pillar) => setDraft({ ...draft, pillar: pillar ?? undefined })}
+        />
+        <FilterSelect
+          label={t.edited}
+          any={t.anyTime}
+          value={draft.edited ?? null}
+          options={EDITED.map((value) => ({ value, label: t.editedOptions[value] }))}
+          onChange={(edited) => setDraft({ ...draft, edited: edited ?? undefined })}
+        />
+        <Button onClick={() => onApply(draft)} disabled={count === undefined}>
+          {count === undefined ? t.loading : plural(locale, count, t.show)}
+        </Button>
+      </div>
+    </dialog>
+  );
+}
+
+/** Table head: Title, Type, Age band, Level, Status, Last edited, and the Edit column. */
+function TableHead({ asRow = false }: { asRow?: boolean }) {
+  const { dict } = useI18n();
+  const c = dict.contentAdmin.content.columns;
+  const cells: [string, string][] = [
+    [c.title, ""],
+    [c.type, "w-[121px]"],
+    [c.age, "w-20"],
+    [c.level, "w-[72px] max-xl:hidden"],
+    [c.status, "w-[135px]"],
+    [c.edited, "w-[114px]"],
+  ];
+  const head = (
+    <tr>
+      {cells.map(([label, width]) => (
+        <th
+          key={label}
+          scope="col"
+          className={`h-10 px-4 text-start text-[13px] leading-5 font-bold whitespace-nowrap text-ink-muted ${width}`}
+        >
+          {label}
+        </th>
+      ))}
+      <th scope="col" className="w-[88px] px-4">
+        <span className="sr-only">{dict.contentAdmin.content.edit}</span>
+      </th>
+    </tr>
+  );
+  if (asRow) return head;
+  return (
+    <table className="w-full table-fixed border-collapse bg-surface-muted">
+      <thead>{head}</thead>
+    </table>
+  );
+}
+
+/** The published content: rows on tablets and computers, cards on phones, and the pages. */
+function ContentTable({ state, onPage }: { state: State; onPage: (page: number) => void }) {
+  const { dict, locale } = useI18n();
+  const t = dict.contentAdmin.content;
+  const rows = state.status === "ready" ? state.list.items : null;
+
+  return (
+    <section className={`${CARD} overflow-hidden max-md:bg-transparent max-md:shadow-none`}>
+      <table
+        aria-busy={rows === null}
+        aria-label={t.title}
+        className="hidden w-full table-fixed border-collapse md:table"
+      >
+        <thead className="bg-surface-muted">
+          <TableHead asRow />
+        </thead>
+        <tbody>
+          {rows === null
+            ? Array.from({ length: PAGE_SIZE }, (_, index) => (
+                <tr key={index} className="h-[70px] border-t border-line first:border-t-0">
+                  {["w-40", "w-14", "w-8", "w-6", "w-20", "w-14", "w-8"].map((width, cell) => (
+                    <td key={cell} className={`px-4 ${cell === 3 ? "max-xl:hidden" : ""}`}>
+                      <Skeleton className={`h-3 rounded-full ${width}`} />
+                    </td>
+                  ))}
+                </tr>
+              ))
+            : rows.map((row) => <Row key={row.id} row={row} />)}
+        </tbody>
+      </table>
+
+      <ul className="flex flex-col gap-3 md:hidden" aria-busy={rows === null}>
+        {rows === null
+          ? Array.from({ length: 3 }, (_, index) => (
+              <li key={index} className={`${CARD} flex flex-col gap-3 p-4`}>
+                <Skeleton className="h-4 w-2/3" />
+                <Skeleton className="h-3 w-1/3" />
+                <Skeleton className="h-3 w-1/2" />
+              </li>
+            ))
+          : rows.map((row) => <RowCard key={row.id} row={row} />)}
+      </ul>
+
+      {state.status === "ready" && (
+        <Pager
+          page={state.page}
+          pages={state.list.pages}
+          total={state.list.total}
+          shown={rows?.length ?? 0}
+          onPage={onPage}
+          locale={locale}
+        />
+      )}
+    </section>
+  );
+}
+
+function useRowText(row: ContentRow) {
+  const { dict, locale } = useI18n();
+  const t = dict.contentAdmin.content;
+  const kind = kindOf(row);
+  return {
+    kind: kind ? t.kinds[kind] : row.type,
+    level: levelNumber(row.level) > 0 ? fillLevel(t.levelShort, row.level) : "—",
+    edited: dayMonth(locale, new Date(row.updatedAt)),
+  };
+}
+
+const CELL = "px-4 text-sm leading-5 font-medium text-ink";
+
+function Row({ row }: { row: ContentRow }) {
+  const text = useRowText(row);
+  return (
+    <tr className="h-[70px] border-t border-line first:border-t-0">
+      <td className="px-4 py-3">
+        <span className="block truncate text-sm leading-5 font-bold text-ink">
+          <bdi>{row.title}</bdi>
+        </span>
+        {row.code && (
+          <span className="block text-[13px] leading-5 font-medium text-ink-muted">{row.code}</span>
+        )}
+      </td>
+      <td className={CELL}>{text.kind}</td>
+      <td className={CELL}>{band(row.ageBand)}</td>
+      <td className={`${CELL} max-xl:hidden`}>{text.level}</td>
+      <td className="px-4">
+        <PublishedPill />
+      </td>
+      <td className={CELL}>{text.edited}</td>
+      <td className="px-4 text-end">
+        <EditLink title={row.title} />
+      </td>
+    </tr>
+  );
+}
+
+function RowCard({ row }: { row: ContentRow }) {
+  const text = useRowText(row);
+  return (
+    <li className={`${CARD} flex flex-col gap-2 p-4`}>
+      <span className="leading-6 font-bold text-ink">
+        <bdi>{row.title}</bdi>
+      </span>
+      {row.code && <span className="text-sm leading-5 font-medium text-ink-muted">{row.code}</span>}
+      <span className="text-sm leading-5 font-medium text-ink-muted">
+        {[text.kind, band(row.ageBand), text.edited].join(" · ")}
+      </span>
+      <span className="mt-1 flex items-center justify-between gap-4">
+        <PublishedPill />
+        <EditLink title={row.title} />
+      </span>
+    </li>
+  );
+}
+
+/** Status: Published, with the globe. */
+function PublishedPill() {
+  const { dict } = useI18n();
+  return (
+    <span className="inline-flex items-center gap-1 rounded-sm bg-secondary px-2 py-1 text-[13px] leading-5 font-medium text-on-secondary">
+      <GlobeIcon className="size-4 shrink-0" />
+      {dict.contentAdmin.content.published}
+    </span>
+  );
+}
+
+/** Edit: the content editor comes with its step. */
+function EditLink({ title }: { title: string }): ReactNode {
+  const { dict } = useI18n();
+  const t = dict.contentAdmin.content;
+  return (
+    <button
+      type="button"
+      aria-disabled="true"
+      aria-label={t.editLabel.replace("{title}", title)}
+      className={`${LINK} leading-6`}
+    >
+      {t.edit}
+    </button>
+  );
+}
+
+/** "Showing 1–8 of 24" and the round arrows. */
+function Pager({
+  page,
+  pages,
+  total,
+  shown,
+  onPage,
+  locale,
+}: {
+  page: number;
+  pages: number;
+  total: number;
+  shown: number;
+  onPage: (page: number) => void;
+  locale: "en" | "ar";
+}) {
+  const { dict } = useI18n();
+  const t = dict.contentAdmin.content;
+  const from = (page - 1) * PAGE_SIZE + 1;
+  const number = (value: number) => formatNumber(locale, value);
+  const arrow = `${buttonClasses("secondary")} size-12 min-h-12 rounded-full px-0!`;
+
+  return (
+    <div className="flex items-center justify-between gap-4 border-line py-4 md:border-t md:px-4">
+      <p className="text-[13px] leading-5 font-medium text-ink-muted" aria-live="polite">
+        {t.showing
+          .replace("{from}", number(from))
+          .replace("{to}", number(from + shown - 1))
+          .replace("{total}", number(total))}
+      </p>
+      <nav aria-label={t.pagesLabel} className="flex items-center gap-2">
+        <button
+          type="button"
+          aria-label={t.previous}
+          disabled={page <= 1}
+          onClick={() => onPage(page - 1)}
+          className={arrow}
+        >
+          <ChevronBackIcon className="size-5" />
+        </button>
+        <button
+          type="button"
+          aria-label={t.next}
+          disabled={page >= pages}
+          onClick={() => onPage(page + 1)}
+          className={arrow}
+        >
+          <ChevronForwardIcon className="size-5" />
+        </button>
+      </nav>
+    </div>
   );
 }
