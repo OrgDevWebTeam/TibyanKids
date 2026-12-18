@@ -69,6 +69,7 @@ paymentSchema.index(
   { receiptNumber: 1 },
   { unique: true, partialFilterExpression: { receiptNumber: { $exists: true } } },
 );
+paymentSchema.index({ createdAt: -1, _id: -1 });
 paymentSchema.index({ familyId: 1, createdAt: -1 });
 paymentSchema.index({ status: 1, createdAt: 1 });
 paymentSchema.index({ captureId: 1 }, { sparse: true });

@@ -43,18 +43,42 @@ export const AUDIT_ACTIONS = [
   "booking.cancelled",
   "audit.exported",
   "access.denied",
+  "account.password_reset",
+  "account.google_linked",
+  "weekly_value.updated",
+  "content.submitted",
+  "content.approved",
+  "content.rejected",
+  "content.reviewer_changed",
+  "content.reported",
+  "content.report_decided",
+  "report.submitted",
+  "report.decided",
+  "child.login_created",
+  "child.signed_in",
+  "child.signed_out",
+  "billing.plan_changed",
+  "billing.cancelled",
+  "billing.paused",
+  "billing.resumed",
+  "billing.method_added",
+  "billing.method_removed",
+  "group_session.cancelled",
+  "user.created",
+  "user.reactivated",
 ] as const;
 
 export type AuditAction = (typeof AUDIT_ACTIONS)[number];
 export type AuditResult = "success" | "failure" | "denied";
 
-/** An audit event as the API stores it: ids only, no names, no free text. */
+/** An audit event with the authorized actor display name. */
 export type AuditEvent = {
   _id: string;
   action: string;
   result: AuditResult;
   actorId?: string;
   actorRole?: string;
+  actorName?: string | null;
   targetType?: string;
   targetId?: string;
   /** Short text only: fromRole, toRole, reason, requestId, field. */
@@ -64,9 +88,11 @@ export type AuditEvent = {
 
 export type AuditPage = { total: number; page: number; pages: number; items: AuditEvent[] };
 
-/** The filters the API takes. The design's search, actor and role filters have no API yet. */
+/** Shared filters for listing and exporting. */
 export type AuditFilters = {
   q?: string;
+  role?: string;
+  eventId?: string;
   action?: AuditAction;
   result?: AuditResult;
   /** ISO times; `from` only for "the last N days". */
@@ -106,12 +132,16 @@ export type AuditExport = ApiFile & {
   truncated: boolean;
 };
 
-/** The events that match the filters as a CSV file. The API records the export itself. */
+/** The events that match the filters as a CSV or JSON file. The API records the export itself. */
 export async function exportAuditEvents(
   token: string,
   filters: AuditFilters,
+  options: { format: string; reason: string; password: string },
 ): Promise<ApiResult<AuditExport>> {
-  const result = await apiDownload(`/api/v1/admin/audit-events/export${query(filters)}`, token);
+  const result = await apiDownload("/api/v1/admin/audit-events/export", token, {
+    ...filters,
+    ...options,
+  });
   if (!result.ok) return result;
   const { headers } = result.data;
   const fileName =
@@ -122,6 +152,29 @@ export async function exportAuditEvents(
   };
 }
 
+export type Charge = {
+  _id: string;
+  createdAt: string;
+  plan?: { key: string };
+  status: string;
+  kind: string;
+  amountCents: number;
+  currency: string;
+  refundedCents?: number;
+};
+export type ChargePage = Omit<AuditPage, "items"> & { items: Charge[] };
+export function listCharges(
+  token: string,
+  filters: { from?: string; to?: string; q?: string; kind?: string; state?: string },
+  page: number,
+  limit: number,
+) {
+  return apiRequest<ChargePage>(
+    "/api/v1/admin/audit-events/payments" +
+      query(filters, { page: String(page), limit: String(limit) }),
+    { token },
+  );
+}
 /** The design's event types: each action's chip. */
 export type AuditKind =
   "role" | "account" | "childData" | "consent" | "content" | "staff" | "access";

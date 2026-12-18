@@ -42,7 +42,9 @@ Each event has one new field, `actorName`:
 event with `actorRole: "child"`. A child's own login writes the parent's id, so the parent's name
 would be wrong there.
 
-## 2. `GET /api/v1/admin/audit-events/export`
+## 2. Export (superseded)
+
+The historical GET contract below is replaced by [the password-confirmed POST](admin-audit-log.md). Do not send credentials in URLs.
 
 The same filters as above, without `page` and `limit`, and:
 

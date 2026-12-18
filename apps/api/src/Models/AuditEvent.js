@@ -90,8 +90,8 @@ auditEventSchema.index({ targetType: 1, targetId: 1, createdAt: -1 });
 auditEventSchema.index({ actorId: 1, createdAt: -1 });
 // The admin dashboard: the latest events of some actions
 auditEventSchema.index({ action: 1, createdAt: -1 });
-auditEventSchema.index({ action: 1, createdAt: -1 });
-auditEventSchema.index({ createdAt: -1 });
+auditEventSchema.index({ actorRole: 1, createdAt: -1, _id: -1 });
+auditEventSchema.index({ createdAt: -1, _id: -1 });
 
 const AuditEvent = mongoose.model("AuditEvent", auditEventSchema);
 export default AuditEvent;

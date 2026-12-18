@@ -1,12 +1,15 @@
 import { describe, it, before, after } from "node:test";
 import assert from "node:assert/strict";
+import bcrypt from "bcrypt";
+import User from "../../src/Models/User.js";
+import Payment from "../../src/Models/Payment.js";
 import mongoose from "mongoose";
 import AuditEvent from "../../src/Models/AuditEvent.js";
 import {
   startTestApp,
   stopTestApp,
   api,
-  apiRaw,
+  apiUrl,
   registerParent,
   makeStaff,
 } from "../helpers/api.js";
@@ -14,6 +17,22 @@ import {
 // Loaded after the test helper, because the audit code reads the settings the helper sets.
 const { recordAudit } = await import("../../src/utils/audit.js");
 
+const password = "Test-only-audit";
+async function download(url, { token, credential = password } = {}) {
+  const [path, query] = url.split("?");
+  const res = await fetch(apiUrl(path), {
+    method: "POST",
+    headers: {
+      "content-type": "application/json",
+      ...(token ? { authorization: "Bearer " + token } : {}),
+    },
+    body: JSON.stringify({
+      password: credential,
+      ...Object.fromEntries(new URLSearchParams(query)),
+    }),
+  });
+  return { status: res.status, headers: res.headers, text: await res.text() };
+}
 const PATH = "/admin/audit-events";
 const ALLOWED_FIELDS = [
   "_id",
@@ -37,6 +56,10 @@ describe("admin audit view (FR-ADM-002)", () => {
   before(async () => {
     await startTestApp();
     platformAdmin = await makeStaff("platform_admin");
+    await User.updateOne(
+      { _id: platformAdmin.id },
+      { passwordHash: await bcrypt.hash(password, 4) },
+    );
     contentAdmin = await makeStaff("content_admin");
     parent = await registerParent();
 
@@ -132,6 +155,7 @@ describe("admin audit view (FR-ADM-002)", () => {
       "q=a",
       `q=${"a".repeat(101)}`,
       "from=yesterday",
+      "from=2026-02-30",
       "from=2026-12-01&to=2026-11-01",
       "unknown=1",
     ];
@@ -239,13 +263,13 @@ describe("admin audit view (FR-ADM-002)", () => {
 
     it("is only for a platform admin", async () => {
       const url = `${EXPORT}?reason=other`;
-      assert.equal((await apiRaw(url)).status, 401);
-      assert.equal((await apiRaw(url, { token: parent.token })).status, 403);
-      assert.equal((await apiRaw(url, { token: contentAdmin.token })).status, 403);
+      assert.equal((await download(url)).status, 401);
+      assert.equal((await download(url, { token: parent.token })).status, 403);
+      assert.equal((await download(url, { token: contentAdmin.token })).status, 403);
     });
 
     it("downloads the filtered events as a CSV file", async () => {
-      const res = await apiRaw(`${EXPORT}?action=consent.withdrawn&reason=regular_check`, {
+      const res = await download(`${EXPORT}?action=consent.withdrawn&reason=regular_check`, {
         token: platformAdmin.token,
       });
       assert.equal(res.status, 200);
@@ -261,7 +285,7 @@ describe("admin audit view (FR-ADM-002)", () => {
     });
 
     it("downloads the same events as a JSON file, without names", async () => {
-      const res = await apiRaw(
+      const res = await download(
         `${EXPORT}?action=consent.withdrawn&format=json&reason=legal_request`,
         {
           token: platformAdmin.token,
@@ -286,7 +310,7 @@ describe("admin audit view (FR-ADM-002)", () => {
 
     it("writes an audit.exported event, with the filter names and no values", async () => {
       const before = await AuditEvent.countDocuments({ action: "audit.exported" });
-      await apiRaw(`${EXPORT}?action=consent.granted&result=success&reason=incident`, {
+      await download(`${EXPORT}?action=consent.granted&result=success&reason=incident`, {
         token: platformAdmin.token,
       });
 
@@ -306,7 +330,7 @@ describe("admin audit view (FR-ADM-002)", () => {
         "action=consent.granted",
         "reason=because",
       ]) {
-        const res = await apiRaw(`${EXPORT}?${query}`, { token: platformAdmin.token });
+        const res = await download(`${EXPORT}?${query}`, { token: platformAdmin.token });
         assert.equal(res.status, 400, `${query} should be refused`);
       }
     });
@@ -317,7 +341,7 @@ describe("admin audit view (FR-ADM-002)", () => {
         action: "content.archived",
         target: { type: "Content", id: new mongoose.Types.ObjectId() },
       });
-      const res = await apiRaw(`${EXPORT}?action=content.archived&reason=other`, {
+      const res = await download(`${EXPORT}?action=content.archived&reason=other`, {
         token: platformAdmin.token,
       });
       assert.ok(res.text.includes(",'=SUM(1+1),"));
@@ -333,12 +357,136 @@ describe("admin audit view (FR-ADM-002)", () => {
       };
       await AuditEvent.insertMany(Array.from({ length: 5001 }, () => ({ ...base })));
 
-      const res = await apiRaw(`${EXPORT}?action=user.suspended&reason=other`, {
+      const res = await download(`${EXPORT}?action=user.suspended&reason=other`, {
         token: platformAdmin.token,
       });
       assert.equal(res.status, 200);
       assert.equal(res.headers.get("x-export-truncated"), "true");
+      assert.match(res.headers.get("access-control-expose-headers"), /X-Export-Truncated/i);
+      assert.match(res.headers.get("content-disposition"), /-truncated\.csv/);
+      const json = await download(EXPORT + "?action=user.suspended&reason=other&format=json", {
+        token: platformAdmin.token,
+      });
+      assert.equal(json.headers.get("cache-control"), "no-store");
+      assert.equal(json.headers.get("x-export-truncated"), "true");
+      assert.match(json.headers.get("content-disposition"), /-truncated\.json/);
+      const body = JSON.parse(json.text);
+      assert.equal(body.truncated, true);
+      assert.equal(body.items.length, 5000);
       assert.equal(res.text.trim().split("\r\n").length, 5001); // the header and 5000 rows
     });
+  });
+
+  it("never attaches files for denied exports or includes credentials or protected notes", async () => {
+    const token = platformAdmin.token;
+    const secret = "private resolution marker";
+    const invalid = "rejected password marker";
+    const { insertedId } = await AuditEvent.collection.insertOne({
+      action: "support_flag.resolved",
+      targetType: "SupportFlag",
+      createdAt: new Date(),
+      result: "success",
+      meta: { note: secret, resolution: { note: secret }, reason: secret, password },
+    });
+    for (const format of ["csv", "json"]) {
+      const path = PATH + "/export?reason=incident&eventId=" + insertedId + "&format=" + format;
+      const count = await AuditEvent.countDocuments({ action: "audit.exported" });
+      for (const [options, status] of [
+        [{}, 401],
+        [{ token: parent.token }, 403],
+        [{ token, credential: invalid }, 403],
+      ]) {
+        const denied = await download(path, options);
+        assert.equal(denied.status, status);
+        assert.equal(denied.headers.has("content-disposition"), false);
+        assert.equal(denied.headers.has("x-export-truncated"), false);
+        assert.ok(!denied.text.includes(invalid));
+      }
+      assert.equal(await AuditEvent.countDocuments({ action: "audit.exported" }), count);
+      const file = await download(path, { token });
+      assert.equal(file.status, 200);
+      assert.equal(file.headers.get("cache-control"), "no-store");
+      assert.ok(file.text.includes("support_flag.resolved"));
+      const logs = JSON.stringify(
+        await AuditEvent.find({ action: { $in: ["audit.exported", "access.denied"] } })
+          .select("meta")
+          .lean(),
+      );
+      for (const marker of [secret, invalid, password])
+        assert.ok(!file.text.includes(marker) && !logs.includes(marker));
+    }
+  });
+  it("keeps historical roles and limits detail metadata for both viewing and export", async () => {
+    const token = platformAdmin.token;
+    const { insertedId } = await AuditEvent.collection.insertOne({
+      actorId: new mongoose.Types.ObjectId(contentAdmin.id),
+      actorRole: "teacher",
+      action: "support_flag.noted",
+      result: "success",
+      createdAt: new Date(),
+      meta: {
+        note: "private case",
+        reason: "private case",
+        field: "private case",
+        requestId: "req-123",
+      },
+    });
+    const query = "eventId=" + insertedId;
+    const response = await api(PATH + "?role=teacher&" + query, { token });
+    assert.equal(response.json.total, 1);
+    assert.deepEqual(response.json.items[0].meta, { requestId: "req-123" });
+    assert.equal((await api(PATH + "?role=content_admin&" + query, { token })).json.total, 0);
+    const url = PATH + "/export";
+    assert.equal((await api(url + "?reason=incident", { token })).status, 404);
+    assert.equal(
+      (await api(url, { method: "POST", token, body: { reason: "incident" } })).status,
+      400,
+    );
+    assert.equal(
+      (await api(url, { method: "POST", token, body: { password: "bad", reason: "incident" } }))
+        .status,
+      403,
+    );
+    const result = await download(url + "?reason=incident&format=json&" + query, { token });
+    assert.equal(JSON.parse(result.text).items.length, 1);
+    assert.ok(!result.text.includes("private case"));
+  });
+  it("restricts payment snapshots, validates filters and sorts timestamp ties", async () => {
+    const token = platformAdmin.token;
+    const path = PATH + "/payments";
+    const row = {
+      createdAt: new Date(),
+      kind: "renewal",
+      status: "paid",
+      amountCents: 1234,
+      currency: "USD",
+      plan: { key: "test", trackList: ["private"] },
+      billedTo: { name: "private" },
+      captureId: "private",
+      familyId: new mongoose.Types.ObjectId(),
+    };
+    const ids = [new mongoose.Types.ObjectId(), new mongoose.Types.ObjectId()];
+    await Payment.collection.insertMany(
+      ids.map((_id) => ({ ...row, _id, requestKey: String(_id) })),
+    );
+    assert.equal((await api(path, { token: contentAdmin.token })).status, 403);
+    for (const query of ["state=unknown", "kind=bad", "limit=101", "from=2026-01-02&to=2026-01-01"])
+      assert.equal((await api(path + "?" + query, { token })).status, 400);
+    for (const page of [1, 2]) {
+      const res = await api(path + "?state=paid&kind=renewal&limit=1&page=" + page, { token });
+      assert.equal(res.json.total, 2);
+      assert.deepEqual(res.json.items, [
+        {
+          _id: String(ids[2 - page]),
+          createdAt: row.createdAt.toISOString(),
+          kind: "renewal",
+          status: "paid",
+          amountCents: 1234,
+          currency: "USD",
+          plan: { key: "test" },
+        },
+      ]);
+    }
+    assert.equal((await api(path + "?state=failed", { token })).json.total, 0);
   });
 });

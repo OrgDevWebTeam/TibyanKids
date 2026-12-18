@@ -7,7 +7,11 @@ import {
 import { Router } from "express";
 import authenticate from "../middlewares/authenticate.js";
 import authorize from "../middlewares/authorize.js";
-import { listAuditEvents, exportAuditEvents } from "../controllers/adminController.js";
+import {
+  listAuditEvents,
+  exportAuditEvents,
+  listPaymentActivity,
+} from "../controllers/adminController.js";
 import { apiLimiter, reauthLimiter } from "../middlewares/rateLimiter.js";
 import validate from "../middlewares/validate.js";
 import confirmPassword from "../middlewares/confirmPassword.js";
@@ -36,6 +40,7 @@ import { getAiStats } from "../controllers/aiStatsController.js";
 import { listAdminObservations } from "../controllers/adminObservationController.js";
 import { listChildren } from "../controllers/adminChildrenController.js";
 
+import { auditExportQuery } from "../validations/adminValidation.js";
 import * as flags from "../controllers/supportFlagController.js";
 import * as flagInput from "../validations/supportFlagValidation.js";
 const router = Router();
@@ -93,7 +98,14 @@ router.post(
 
 // Read-only: there is no route that creates, changes or deletes an audit event.
 router.get("/audit-events", listAuditEvents);
-router.get("/audit-events/export", exportAuditEvents);
+router.get("/audit-events/payments", listPaymentActivity);
+router.post(
+  "/audit-events/export",
+  reauthLimiter,
+  validate(auditExportQuery),
+  confirmPassword,
+  exportAuditEvents,
+);
 
 // The numbers on the admin's first page
 router.get("/shell", getShellCounts);

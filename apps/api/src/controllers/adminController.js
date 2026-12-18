@@ -1,8 +1,15 @@
+import Payment from "../Models/Payment.js";
+import { ROLES } from "../constants/index.js";
+import { SUSPEND_REASONS } from "../validations/adminUserValidation.js";
 import mongoose from "mongoose";
 import AuditEvent from "../Models/AuditEvent.js";
 import User from "../Models/User.js";
 import { recordAudit } from "../utils/audit.js";
-import { auditEventsQuery, auditExportQuery } from "../validations/adminValidation.js";
+import {
+  auditEventsQuery,
+  paymentActivityQuery,
+  EXPORT_REASONS,
+} from "../validations/adminValidation.js";
 
 // A search by name looks at this many accounts at most, so one search stays quick
 const MAX_SEARCH_ACCOUNTS = 200;
@@ -30,8 +37,9 @@ async function searchFilter(q) {
 }
 
 // Builds the database filter from the validated query
-async function buildFilter({ q, action, result, actorId, role, targetId, from, to }) {
+async function buildFilter({ eventId, q, action, result, actorId, role, targetId, from, to }) {
   const filter = q ? await searchFilter(q) : {};
+  if (eventId) filter._id = eventId;
   if (action) filter.action = { $eq: String(action) };
   if (result) filter.result = { $eq: String(result) };
   if (actorId) filter.actorId = { $eq: new mongoose.Types.ObjectId(String(actorId)) };
@@ -71,6 +79,51 @@ async function withActorNames(items) {
   }));
 }
 
+// Never return raw Mixed metadata, including legacy entries that predate write validation.
+const fields = "createdAt action result actorId actorRole targetType targetId meta";
+function safeEvent(row) {
+  const { meta = {}, ...event } = row;
+  const safe = {};
+  if (event.actorRole === "child") delete event.actorId;
+  if (ROLES.includes(meta?.fromRole)) safe.fromRole = meta.fromRole;
+  if (ROLES.includes(meta?.toRole)) safe.toRole = meta.toRole;
+  if (
+    SUSPEND_REASONS.includes(meta?.reason) ||
+    ["owner_required", "support child search", "admin child search"].includes(meta?.reason)
+  )
+    safe.reason = meta.reason;
+  if (event.action === "audit.exported" && typeof meta?.reason === "string") {
+    const code = meta.reason.split(";")[0];
+    if (EXPORT_REASONS.includes(code)) safe.reason = code;
+  }
+  if (["name", "meeting", "recording"].includes(meta?.field)) safe.field = meta.field;
+  if (
+    typeof meta?.requestId === "string" &&
+    /^(?:req[-_][a-z0-9_-]{1,64}|[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})$/i.test(
+      meta.requestId,
+    )
+  )
+    safe.requestId = meta.requestId;
+  return { ...event, meta: safe };
+}
+// A payment snapshot, separate from immutable audit events. No family or gateway fields.
+export async function listPaymentActivity(req, res) {
+  const { page, limit, kind, state, q, from, to } = paymentActivityQuery.parse(req.query);
+  const filter = { ...(kind && { kind }), ...(state && { status: state }), ...(q && { _id: q }) };
+  if (from || to) filter.createdAt = { ...(from && { $gte: from }), ...(to && { $lte: to }) };
+  const [items, total] = await Promise.all([
+    Payment.find(filter)
+      .select("createdAt kind status plan.key amountCents currency refundedCents")
+      .sort({ createdAt: -1, _id: -1 })
+      .skip((page - 1) * limit)
+      .limit(limit)
+      .lean(),
+    Payment.countDocuments(filter),
+  ]);
+  res
+    .set("Cache-Control", "no-store")
+    .json({ status: "success", items, total, page, pages: Math.ceil(total / limit) });
+}
 // FR-ADM-002: a platform admin inspects audit events. Read-only, newest first, paginated.
 // Audit events carry no child data, secrets or free text. The only thing added is the actor's name.
 export async function listAuditEvents(req, res) {
@@ -79,7 +132,7 @@ export async function listAuditEvents(req, res) {
 
   const [items, total] = await Promise.all([
     AuditEvent.find(filter)
-      .select("-__v")
+      .select(fields)
       .sort({ createdAt: -1, _id: -1 })
       .skip((page - 1) * limit)
       .limit(limit)
@@ -93,7 +146,7 @@ export async function listAuditEvents(req, res) {
     total,
     page,
     pages: Math.ceil(total / limit),
-    items: await withActorNames(items),
+    items: await withActorNames(items.map(safeEvent)),
   });
 }
 
@@ -120,7 +173,7 @@ function csvCell(value) {
   } else if (value != null) text = String(value);
 
   // A cell that starts like a formula would run in a spreadsheet (CSV injection): keep it as text
-  if (/^[=+\-@\t\r]/.test(text)) text = `'${text}`;
+  if (/^(?:[\t\r\n]|\s*[=+\-@])/.test(text)) text = `'${text}`;
 
   return /[",\r\n]/.test(text) ? `"${text.replace(/"/g, '""')}"` : text;
 }
@@ -144,7 +197,7 @@ function asJson(rows, truncated) {
 // administrative action, so it is written to the log first, with its reason. If that fails, nothing
 // is exported.
 export async function exportAuditEvents(req, res) {
-  const { format, reason, ...filters } = auditExportQuery.parse(req.query);
+  const { format, reason, ...filters } = req.body;
   const filter = await buildFilter(filters);
 
   const names = Object.keys(filters).join(",") || "none";
@@ -156,18 +209,20 @@ export async function exportAuditEvents(req, res) {
 
   // One more row than the cap, to know whether the export was cut short
   const rows = await AuditEvent.find(filter)
+    .select(fields)
     .sort({ createdAt: -1, _id: -1 })
     .limit(MAX_EXPORT_ROWS + 1)
     .lean();
   const truncated = rows.length > MAX_EXPORT_ROWS;
-  const exported = truncated ? rows.slice(0, MAX_EXPORT_ROWS) : rows;
+  const exported = rows.slice(0, MAX_EXPORT_ROWS).map(safeEvent);
 
   const day = new Date().toISOString().slice(0, 10);
   res.set({
     "Content-Type":
       format === "json" ? "application/json; charset=utf-8" : "text/csv; charset=utf-8",
-    "Content-Disposition": `attachment; filename="audit-events-${day}.${format}"`,
+    "Content-Disposition": `attachment; filename="audit-events-${day}${truncated ? "-truncated" : ""}.${format}"`,
     "Cache-Control": "no-store",
+    "Access-Control-Expose-Headers": "Content-Disposition, X-Export-Truncated",
     "X-Export-Truncated": String(truncated),
   });
   res.send(format === "json" ? asJson(exported, truncated) : asCsv(exported));

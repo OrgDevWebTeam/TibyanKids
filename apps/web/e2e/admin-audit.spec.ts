@@ -118,6 +118,32 @@ test("platform shell shows scoped counters and collapses the navigation on table
   await expect(nav.locator("a[aria-current=page]")).toHaveText("سجل التدقيق");
 });
 
+test("keeps the count private during loading and retries a custom date range", async ({ page }) => {
+  let release = () => {};
+  const gate = new Promise<void>((resolve) => {
+    release = resolve;
+  });
+  const asked = await mockAudit(page, () => list(2));
+  await page.route(
+    "**/api/v1/admin/audit-events?**",
+    async (route) => {
+      await gate;
+      await route.fallback();
+    },
+    { times: 1 },
+  );
+  await signInAsAdmin(page);
+  await expect(page.locator("main section[aria-busy=true]")).toBeVisible();
+  await expect(page.getByRole("button", { name: "Export", exact: true })).toBeDisabled();
+  release();
+  await expect(page.getByRole("row")).toHaveCount(3);
+  await page.locator("#audit-range").selectOption("custom");
+  await page.locator("input[type=date]").first().fill("2026-12-02");
+  await page.locator("input[type=date]").last().fill("2026-12-01");
+  await expect(page.getByRole("alert")).toBeVisible();
+  await page.locator("input[type=date]").last().fill("2026-12-03");
+  await expect.poll(() => asked.at(-1)?.searchParams.get("to")).toMatch(/^2026-12-0[34]/);
+});
 test("lists the events and filters them by result", async ({ page }) => {
   const asked = await mockAudit(page, (url) =>
     url.searchParams.get("result") === "denied" ? list(1, [EVENTS[1]!]) : list(2),
@@ -152,8 +178,15 @@ test("opens an event in a read-only sheet", async ({ page }) => {
 
 test("warns about a large result set and exports the newest 5,000 as CSV", async ({ page }) => {
   await mockAudit(page, () => list(48210));
-  await page.route("**/api/v1/admin/audit-events/export?**", (route) =>
-    route.fulfill({
+  await page.route("**/api/v1/admin/audit-events/export", (route) => {
+    expect(route.request().method()).toBe("POST");
+    expect(new URL(route.request().url()).search).toBe("");
+    expect(route.request().postDataJSON()).toMatchObject({
+      reason: "incident",
+      format: "csv",
+      password: "example",
+    });
+    return route.fulfill({
       status: 200,
       body: "createdAt,action,result,actorId,actorRole,targetType,targetId,meta\n",
       headers: {
@@ -161,8 +194,8 @@ test("warns about a large result set and exports the newest 5,000 as CSV", async
         "Content-Disposition": 'attachment; filename="audit-events-2026-12-06.csv"',
         "X-Export-Truncated": "true",
       },
-    }),
-  );
+    });
+  });
   await signInAsAdmin(page);
 
   await expect(page.getByText("Large result set")).toBeVisible();
@@ -170,10 +203,14 @@ test("warns about a large result set and exports the newest 5,000 as CSV", async
   const dialog = page.getByRole("dialog", { name: "Export 5,000 events?" });
   await expect(dialog.getByText("This is a large export")).toBeVisible();
 
+  await expect(dialog.getByRole("button", { name: "Export 5,000 events" })).toBeDisabled();
+  await dialog.locator("#audit-export-reason").selectOption("incident");
+  await dialog.locator("input[type=password]").fill("example");
   const download = page.waitForEvent("download");
   await dialog.getByRole("button", { name: "Export 5,000 events" }).click();
   expect((await download).suggestedFilename()).toBe("audit-events-2026-12-06.csv");
   await expect(dialog).toBeHidden();
+  await expect(page.getByText(/last download contains only/)).toBeVisible();
 });
 
 test("says when no events match and clears the filters", async ({ page }) => {
@@ -232,6 +269,50 @@ test("explains when the account may not read the log", async ({ page }) => {
   await expect(page.getByRole("button", { name: "Export", exact: true })).toBeDisabled();
 });
 
+test("role tabs use historical roles, private search stays out of navigation and payment filters are separate", async ({
+  page,
+}) => {
+  const asked = await mockAudit(page, () => list(2));
+  await page.route("**/api/v1/admin/audit-events/payments?**", (r) =>
+    r.fulfill({
+      json: {
+        status: "success",
+        total: 1,
+        pages: 1,
+        page: 1,
+        items: [
+          {
+            _id: "a".repeat(24),
+            createdAt: "2026-10-01T10:00:00Z",
+            amountCents: 1525,
+            currency: "USD",
+            kind: "renewal",
+            status: "paid",
+            plan: { key: "example" },
+          },
+        ],
+      },
+    }),
+  );
+  await signInAsAdmin(page);
+  await page.locator("#audit-search").fill("example");
+  for (const [label, role] of [
+    ["Content Admin", "content_admin"],
+    ["Review Admin", "reviewer"],
+    ["Teacher", "teacher"],
+  ] as const) {
+    await page.getByRole("button", { name: label, exact: true }).click();
+    await expect.poll(() => asked.at(-1)?.searchParams.get("role")).toBe(role);
+    expect(asked.at(-1)?.searchParams.get("q")).toBe("example");
+    expect(page.url()).not.toContain("example");
+  }
+  await page.getByRole("button", { name: "Payment state" }).click();
+  await page.locator("#payment-state").selectOption("paid");
+  await expect(page.getByRole("table")).toContainText("15.25");
+  await expect(page.getByRole("button", { name: "Export", exact: true })).toBeDisabled();
+  await page.getByRole("table").getByRole("button").click();
+  await expect(page.getByRole("dialog")).toContainText("USD");
+});
 test("reads right to left in Arabic", async ({ page }) => {
   await mockAudit(page, () => list(2));
   await signInAsAdmin(page);
