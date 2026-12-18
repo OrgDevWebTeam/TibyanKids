@@ -51,6 +51,8 @@ import * as recoveryInput from "../validations/recoveryValidation.js";
 import * as reports from "../controllers/operationalReportController.js";
 import * as reportInput from "../validations/operationalReportValidation.js";
 import * as platform from "../controllers/platformSettingsController.js";
+import { searchSubscriptions } from "../controllers/adminSubscriptionsController.js";
+import { searchSubscriptionsSchema } from "../validations/adminSubscriptionsValidation.js";
 const router = Router();
 router.use(apiLimiter);
 
@@ -120,6 +122,9 @@ router.post(
   validate(reportInput.dismissReport),
   reports.closeOperationalReport("dismissed"),
 );
+
+// Parents and their plans. Read only: a POST keeps the search out of every address.
+router.post("/subscriptions/search", validate(searchSubscriptionsSchema), searchSubscriptions);
 
 // The platform's settings. Only a high-risk change asks for the admin's password.
 router.get("/settings", platform.getSettings);

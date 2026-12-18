@@ -86,12 +86,16 @@ function AdminBell({ counts }: { counts: Counts | null | undefined }) {
 }
 
 const STAFF = ["teacher", "content_admin", "reviewer", "analytics_support"];
-/** Staff of another role on the Settings page, which tells them who can change it. */
-function deniedRole(session: Session, pathname: string): string | undefined {
+/** Staff of another role on a page that tells them who may use it. */
+function deniedRole(
+  session: Session,
+  pathname: string,
+): { role: string; page: "settings" | "subscriptions" } | undefined {
   if (session.status !== "signed-in" || session.childLogin) return undefined;
-  if (!/^\/[^/]+\/admin\/settings\/?$/.test(pathname) || !areaRedirect("admin", session))
-    return undefined;
-  return session.account.roles.find((role) => STAFF.includes(role));
+  const page = /^\/[^/]+\/admin\/(settings|subscriptions)\/?$/.exec(pathname)?.[1];
+  if (!page || !areaRedirect("admin", session)) return undefined;
+  const role = session.account.roles.find((name) => STAFF.includes(name));
+  return role ? { role, page: page as "settings" | "subscriptions" } : undefined;
 }
 
 export function loader({ params, request }: LoaderFunctionArgs): Response | null {
@@ -118,7 +122,7 @@ export function Component() {
     pathname,
   );
   const other = deniedRole(session, pathname);
-  const denied = other !== undefined;
+  const denied = other?.page;
   // A new page closes the phone menu.
   useEffect(() => setMenuOpen(false), [pathname]);
 
@@ -140,7 +144,7 @@ export function Component() {
           other
             ? dict.admin.settings.role.replace(
                 "{role}",
-                dict.admin.audit.roles[other as keyof typeof dict.admin.audit.roles],
+                dict.admin.audit.roles[other.role as keyof typeof dict.admin.audit.roles],
               )
             : dict.admin.role
         }

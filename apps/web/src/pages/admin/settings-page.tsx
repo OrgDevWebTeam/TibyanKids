@@ -20,7 +20,6 @@ import {
   CheckIcon,
   CircleAlertIcon,
   CircleCheckIcon,
-  LockIcon,
   ShieldCheckIcon,
 } from "@/features/dashboard/dashboard-icons";
 import { FOCUS_RING } from "@/features/dashboard/parent-frame";
@@ -28,6 +27,7 @@ import { plural } from "@/i18n/format";
 import { useI18n } from "@/i18n/locale-data";
 import { apiRequest } from "@/lib/api/client";
 import { getSession, useSession } from "@/lib/session/session-store";
+import { Denied } from "./denied";
 
 // The platform's settings (docs/contracts/admin-settings.md). What may be chosen, what is high risk
 // and what is only saved all come from the API.
@@ -46,7 +46,6 @@ export function Component() {
   const t = dict.admin.settings;
   const session = useSession();
   if (session.status !== "signed-in") return null;
-  const role = session.account.roles.find((name) => name !== "platform_admin");
   return (
     <>
       <PageTitle title={dict.admin.pages.settings} />
@@ -61,16 +60,7 @@ export function Component() {
       {session.account.roles.includes("platform_admin") && !session.childLogin ? (
         <Settings key={session.account.userId} token={session.token} />
       ) : (
-        <section className={panel + " grid justify-items-center gap-4 py-16 text-center"}>
-          <LockIcon className="size-16 rounded-full bg-surface-muted p-4 text-ink-muted" />
-          <h2 className="text-xl font-bold">{t.deniedTitle}</h2>
-          <p className="max-w-sm text-sm text-ink-muted">
-            {t.deniedRole.replace(
-              "{role}",
-              dict.admin.audit.roles[role as keyof typeof dict.admin.audit.roles] ?? "",
-            )}
-          </p>
-        </section>
+        <Denied title={t.deniedTitle} help={t.deniedRole} />
       )}
     </>
   );

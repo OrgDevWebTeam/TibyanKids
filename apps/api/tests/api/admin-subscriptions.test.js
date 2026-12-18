@@ -1,0 +1,286 @@
+// The Platform Admin's Subscriptions page (docs/contracts/admin-subscriptions.md)
+import { it, after, beforeEach } from "node:test";
+import assert from "node:assert/strict";
+import mongoose from "mongoose";
+import { startTestApp, stopTestApp, api, registerParent, makeStaff } from "../helpers/api.js";
+import AuditEvent from "../../src/Models/AuditEvent.js";
+import BillingAccount from "../../src/Models/BillingAccount.js";
+import Family from "../../src/Models/Family.js";
+import Payment from "../../src/Models/Payment.js";
+import User from "../../src/Models/User.js";
+import { planFrom } from "../../src/billing/plans.js";
+
+await startTestApp();
+after(stopTestApp);
+await Promise.all([User.init(), Family.init(), BillingAccount.init()]);
+const { atOneMoment, readAccounts } = await import("../../src/billing/accountTypes.js");
+const admin = await makeStaff("platform_admin");
+const DAY = 86400000;
+const inDays = (days) => new Date(Date.now() + days * DAY);
+const id = () => new mongoose.Types.ObjectId();
+let count = 0;
+/** A parent with a family, straight in the database. `plan` and `more` describe a subscription. */
+async function parent({
+  name = "Parent " + ++count,
+  plan,
+  more = {},
+  details,
+  methods = 1,
+  ...user
+} = {}) {
+  const userId = id();
+  const familyId = id();
+  await User.collection.insertOne({
+    _id: userId,
+    name,
+    email: `p${++count}@private.test`,
+    role: "parent",
+    status: "active",
+    emailVerifiedAt: inDays(-count),
+    ...user,
+  });
+  await Family.collection.insertOne({ _id: familyId, parentId: userId, name: "Family secret" });
+  if (plan)
+    await BillingAccount.collection.insertOne({
+      familyId,
+      details,
+      methods: Array.from({ length: methods }, () => ({
+        _id: id(),
+        vaultId: "VAULT-SECRET",
+        label: "pa•••@example.com",
+      })),
+      subscription: {
+        status: "active",
+        plan: planFrom({ cycle: "monthly", ...plan }),
+        periodStart: inDays(-10),
+        periodEnd: inDays(20),
+        ...more,
+      },
+    });
+  return String(userId);
+}
+const search = async (body = {}, who = admin) =>
+  api("/admin/subscriptions/search", { method: "POST", token: who.token, body });
+const rowOf = async (userId) =>
+  (await search({ search: userId })).json.items.find((item) => item.id === userId);
+const family = { key: "family" };
+
+beforeEach(async () => {
+  await Promise.all([
+    User.deleteMany({ role: "parent" }),
+    Family.deleteMany({}),
+    BillingAccount.deleteMany({}),
+  ]);
+});
+
+it("is for platform admins only, and can only be read", async () => {
+  await parent({ name: "Huda" });
+  for (const role of ["teacher", "content_admin", "reviewer", "analytics_support"]) {
+    const res = await search({}, await makeStaff(role));
+    assert.equal(res.status, 403);
+    assert.doesNotMatch(JSON.stringify(res.json), /Huda/);
+  }
+  assert.equal((await search({}, await registerParent())).status, 403);
+  assert.equal((await api("/admin/subscriptions/search", { method: "POST" })).status, 401);
+  for (const method of ["GET", "POST", "PATCH", "DELETE"])
+    assert.equal(
+      (await api("/admin/subscriptions", { method, token: admin.token })).status,
+      404,
+      method,
+    );
+});
+
+it("gives every parent one type by the rules of the plan, and the totals add up", async () => {
+  const cases = [
+    ["free", null, undefined],
+    ["family", "active", { plan: family }],
+    ["starter", "trialing", { plan: { key: "starter" }, more: { status: "trialing" } }],
+    ["family", "past_due", { plan: family, more: { status: "past_due", periodEnd: inDays(-2) } }],
+    [
+      "family_plus",
+      "cancelled",
+      { plan: { key: "family_plus" }, more: { cancelledAt: inDays(-1) } },
+    ],
+    ["free", null, { plan: family, more: { cancelledAt: inDays(-9), periodEnd: inDays(-1) } }],
+    ["free", "paused", { plan: family, more: { status: "paused", resumesAt: inDays(30) } }],
+    // A pause that was chosen and has not started
+    ["family", "active", { plan: family, more: { resumesAt: inDays(50) } }],
+    ["free", "paused", { plan: family, more: { resumesAt: inDays(30), periodEnd: inDays(-1) } }],
+    ["free", null, { plan: family, more: { status: "ended", endedAt: inDays(-3) } }],
+    // Due now, and the billing job has not run yet
+    ["family", "active", { plan: family, more: { periodEnd: inDays(-0.01) } }],
+    [
+      "custom",
+      "active",
+      { plan: { key: "custom", tracks: ["quran"], children: 2, sessions: 1, cycle: "six_months" } },
+    ],
+  ];
+  for (const [type, state, options] of cases) {
+    const made = await parent(options);
+    const row = await rowOf(made);
+    assert.deepEqual([row.type, row.state], [type, state], JSON.stringify(options));
+  }
+  const { totals, total, types } = (await search()).json;
+  assert.deepEqual(types, ["free", "starter", "family", "family_plus", "custom"]);
+  assert.deepEqual(totals, {
+    accounts: 12,
+    paid: 7,
+    types: { free: 5, starter: 1, family: 4, family_plus: 1, custom: 1 },
+  });
+  assert.equal(total, 12);
+  assert.deepEqual((await atOneMoment((session) => readAccounts(session))).totals, totals);
+  for (const type of types)
+    assert.equal((await search({ type })).json.total, totals.types[type], type);
+});
+
+it("counts parents only, the same ones as Customers", async () => {
+  await parent({ plan: family });
+  await parent({ status: "suspended" });
+  await parent({ emailVerifiedAt: null });
+  await makeStaff("teacher");
+  const { json } = await search();
+  assert.equal(json.totals.accounts, 3);
+  const customers = await api("/admin/users?scope=customers&role=parent", { token: admin.token });
+  assert.equal(customers.json.total, json.totals.accounts);
+  assert.equal(json.items.at(-1).activatedAt, null);
+});
+
+it("shows the agreed amount for the real period, and never zero for an unknown one", async () => {
+  const free = await rowOf(await parent());
+  assert.deepEqual(free.pays, { amount: 0, currency: "USD", cycle: null });
+  assert.equal(free.payer, null);
+  const yearly = await rowOf(await parent({ plan: { key: "family", cycle: "yearly" } }));
+  assert.deepEqual(yearly.pays, { amount: 17100, currency: "USD", cycle: "yearly" });
+  // Bought at an older price than the one sold now
+  const old = { ...planFrom({ key: "family", cycle: "monthly" }), priceCents: 1250 };
+  const earlier = await rowOf(await parent({ plan: family, more: { plan: old } }));
+  assert.equal(earlier.pays.amount, 1250);
+  const unknown = { ...old };
+  delete unknown.priceCents;
+  const lost = await rowOf(await parent({ plan: family, more: { plan: unknown } }));
+  assert.deepEqual([lost.type, lost.pays], ["family", null]);
+});
+
+it("names the payer of the billing details, or says it is not known", async () => {
+  const own = await rowOf(await parent({ name: "Huda", plan: family }));
+  assert.deepEqual(own.payer, { type: "parent", name: "Huda" });
+  const other = await rowOf(
+    await parent({ name: "Rana", plan: family, details: { name: "Yusuf", city: "Secret city" } }),
+  );
+  assert.deepEqual(other.payer, { type: "parent", name: "Yusuf" });
+  const none = await rowOf(await parent({ plan: family, methods: 0 }));
+  assert.deepEqual([none.type, none.payer], ["family", null]);
+});
+
+it("searches names, emails and ids in both languages, with the type", async () => {
+  const layla = await parent({ name: "Layla Khalil", email: "layla.k@private.test", plan: family });
+  const huda = await parent({ name: "هدى خليل", plan: { key: "starter" } });
+  await parent({ name: "Omar (a.b)", email: "omar@private.test" });
+  const found = async (body) => (await search(body)).json.items.map((item) => item.id);
+  assert.deepEqual(await found({ search: "  LAYLA " }), [layla]);
+  assert.deepEqual(await found({ search: "layla.K@" }), [layla]);
+  assert.deepEqual(await found({ search: layla }), [layla]);
+  assert.deepEqual(await found({ search: "هدى" }), [huda]);
+  assert.equal((await found({ search: "(a.b)" })).length, 1);
+  assert.equal((await found({ search: ".*" })).length, 0);
+  assert.deepEqual(await found({ search: "khalil", type: "family" }), [layla]);
+  assert.deepEqual(await found({ search: "khalil", type: "starter" }), []);
+  const { json } = await search({ search: "khalil" });
+  assert.deepEqual([json.total, json.totals.accounts, json.totals.paid], [1, 3, 2]);
+  assert.equal((await found({ search: "   " })).length, 3);
+});
+
+it("pages without repeating or missing anyone, the last activated first", async () => {
+  const same = inDays(-5);
+  for (let i = 0; i < 18; i++) await parent({ emailVerifiedAt: i % 3 ? same : inDays(-i) });
+  const seen = [];
+  for (const page of [1, 2, 3]) {
+    const { json } = await search({ page });
+    assert.deepEqual([json.pages, json.total, json.items.length], [3, 18, page === 3 ? 2 : 8]);
+    seen.push(...json.items);
+  }
+  assert.equal(new Set(seen.map((item) => item.id)).size, 18);
+  const order = seen.map((item) => [item.activatedAt, item.id].join());
+  assert.deepEqual(order, [...order].sort().reverse());
+  const beyond = (await search({ page: 9 })).json;
+  assert.deepEqual([beyond.items.length, beyond.pages], [0, 3]);
+});
+
+it("refuses bad input and a page big enough to be an export", async () => {
+  for (const body of [
+    { limit: 51 },
+    { limit: 0 },
+    { page: 0 },
+    { page: 1.5 },
+    { type: "pro" },
+    { search: { $ne: "" } },
+    { search: "x".repeat(101) },
+    { extra: 1 },
+  ])
+    assert.equal((await search(body)).status, 400, JSON.stringify(body));
+});
+
+it("answers with what the table shows and nothing else, and changes nothing", async () => {
+  await AuditEvent.collection.deleteMany({});
+  await parent({ name: "Huda", plan: family, details: { name: "Huda", street: "Secret street" } });
+  const before = JSON.stringify(await BillingAccount.find().lean());
+  const { json } = await search({ search: "huda" });
+  assert.deepEqual(Object.keys(json.items[0]).sort(), [
+    "activatedAt",
+    "id",
+    "name",
+    "payer",
+    "pays",
+    "state",
+    "type",
+  ]);
+  assert.doesNotMatch(
+    JSON.stringify(json),
+    /private\.test|secret|vault|pa•••|child|children|email|familyId/i,
+  );
+  assert.equal(JSON.stringify(await BillingAccount.find().lean()), before);
+  assert.equal(await Payment.countDocuments(), 0);
+});
+
+it("stays quick with ten thousand parents", async () => {
+  const users = [];
+  const families = [];
+  const billing = [];
+  const plans = ["starter", "family", "family_plus"].map((key) =>
+    planFrom({ key, cycle: "monthly" }),
+  );
+  for (let i = 0; i < 10000; i++) {
+    const [userId, familyId] = [id(), id()];
+    users.push({
+      _id: userId,
+      name: "Parent " + i,
+      email: `big${i}@private.test`,
+      role: "parent",
+      status: "active",
+      emailVerifiedAt: inDays(-i / 24),
+    });
+    families.push({ _id: familyId, parentId: userId, name: "F" });
+    if (i % 3 === 0)
+      billing.push({
+        familyId,
+        methods: [{ _id: id(), vaultId: "v", label: "x" }],
+        subscription: {
+          status: "active",
+          plan: plans[i % 9 ? (i % 9 === 3 ? 0 : 1) : 2],
+          periodStart: inDays(-1),
+          periodEnd: inDays(9),
+        },
+      });
+  }
+  await User.collection.insertMany(users);
+  await Family.collection.insertMany(families);
+  await BillingAccount.collection.insertMany(billing);
+  const started = performance.now();
+  const { json } = await search({ search: "parent 99", type: "family", page: 2 });
+  const ms = performance.now() - started;
+  assert.equal(json.totals.accounts, 10000);
+  assert.equal(json.totals.paid, billing.length);
+  assert.ok(json.total > 8);
+  console.error(`10,000 parents: ${Math.round(ms)} ms`);
+  assert.ok(ms < 2000, `${ms} ms`);
+});

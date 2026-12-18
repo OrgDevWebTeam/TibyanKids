@@ -4403,6 +4403,63 @@
         "reauthShorter": "Admins will have less time to finish a confirmation.",
         "other": "This affects the whole platform."
       }
+    },
+    "subscriptions": {
+      "accounts": {
+        "one": "{count} account",
+        "other": "{count} accounts",
+        "zero": "{count} accounts",
+        "two": "{count} accounts",
+        "few": "{count} accounts",
+        "many": "{count} accounts"
+      },
+      "paid": {
+        "one": "{count} paid",
+        "other": "{count} paid",
+        "zero": "{count} paid",
+        "two": "{count} paid",
+        "few": "{count} paid",
+        "many": "{count} paid"
+      },
+      "match": {
+        "one": "{found} of {all} account matches",
+        "other": "{found} of {all} accounts match",
+        "zero": "{found} of {all} accounts match",
+        "two": "{found} of {all} accounts match",
+        "few": "{found} of {all} accounts match",
+        "many": "{found} of {all} accounts match"
+      },
+      "types": {
+        "free": "Free",
+        "custom": "Custom"
+      },
+      "states": {
+        "trialing": "Free trial",
+        "past_due": "Payment overdue",
+        "cancelled": "Cancelled, still open",
+        "paused": "Plan paused"
+      },
+      "search": "Name, email or ID",
+      "type": "Account type",
+      "all": "All types",
+      "remove": "Remove filter:",
+      "id": "User ID",
+      "name": "Name",
+      "activated": "Profile activated",
+      "notActivated": "Not activated",
+      "pays": "Pays",
+      "paidBy": "Paid by",
+      "noPayment": "No payment",
+      "freeAccount": "Free account",
+      "loading": "Loading…",
+      "empty": "No subscriptions match these filters",
+      "emptyHelp": "Try another name or account type, or clear the filters.",
+      "nobody": "No accounts yet",
+      "nobodyHelp": "Parents show up here once they sign up.",
+      "error": "Couldn’t load subscriptions",
+      "errorHelp": "Something went wrong on our side. No payments were affected.",
+      "denied": "Only Platform Admins can see subscriptions",
+      "deniedHelp": "Your role is {role}. Ask a Platform Admin if you need this information."
     }
   },
   "datePicker": {

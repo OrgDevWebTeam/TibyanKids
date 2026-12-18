@@ -45,7 +45,7 @@ const view = (user) => ({
 });
 
 /** Name or email with these letters anywhere, or the account's whole id. */
-function searchFilter(search) {
+export function searchFilter(search) {
   if (/^[0-9a-f]{24}$/i.test(search)) return { _id: new mongoose.Types.ObjectId(search) };
   // Every sign that means something in a pattern is taken as the sign itself
   const letters = { $regex: search.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"), $options: "i" };
