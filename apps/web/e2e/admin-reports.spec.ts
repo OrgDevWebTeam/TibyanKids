@@ -1,4 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
+import { openSignedIn } from "./admin-session";
 
 // The Platform Admin's Reports page with a mocked API. The rules are tested in
 // apps/api/tests/api/admin-reports.test.js.
@@ -35,11 +36,6 @@ async function openReports(page: Page, locale = "en") {
     activity: [{ kind: "received", at: row.createdAt }],
   };
   counts = 4;
-  await page.route("**/api/v1/auth/login", (r) =>
-    r.fulfill({
-      json: { status: "success", token: "t", user: { id: "admin", role: "platform_admin" } },
-    }),
-  );
   await page.route("**/api/v1/admin/shell", (r) =>
     r.fulfill({ json: { openReports: 14, newReports: counts, unread: 0, openFlags: 0 } }),
   );
@@ -48,10 +44,7 @@ async function openReports(page: Page, locale = "en") {
   await page.route("**/api/v1/admin/reports/" + id, (r) =>
     r.fulfill({ json: { report, owners: [sami] } }),
   );
-  await page.goto(`/${locale}/dev/session`);
-  await page.getByRole("textbox").fill("admin");
-  await page.locator("form button").first().click();
-  await page.locator('aside:visible a[href$="/admin/reports"]').click();
+  await openSignedIn(page, `/${locale}/admin/reports`, "admin", "platform_admin");
 }
 
 test("lists, filters, empties and retries", async ({ page }) => {

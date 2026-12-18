@@ -1,4 +1,5 @@
 import { test, expect } from "@playwright/test";
+import { openSignedIn } from "./admin-session";
 
 const users = ["parent", "teacher", "reviewer", "platform_admin"].map((role, i) => ({
   id: i === 3 ? "test" : String(i + 1).repeat(24),
@@ -10,15 +11,6 @@ const users = ["parent", "teacher", "reviewer", "platform_admin"].map((role, i) 
 const list = "**/api/v1/admin/users?**";
 const data = { accounts: 4, total: 4, needAttention: 0, pages: 1, page: 1, users };
 test.beforeEach(async ({ page }) => {
-  await page.route("**/api/v1/auth/login", (route) =>
-    route.fulfill({
-      json: {
-        status: "success",
-        token: "test-admin",
-        user: { id: "test", role: "platform_admin" },
-      },
-    }),
-  );
   await page.route("**/api/v1/admin/shell", (route) =>
     route.fulfill({ json: { status: "success", openReports: 0, unread: 0 } }),
   );
@@ -31,10 +23,7 @@ test.beforeEach(async ({ page }) => {
     const row = users.find((u) => new URL(route.request().url()).pathname.endsWith(u.id));
     return route.fulfill({ json: { user: { ...row, children: 2, upcomingGroups: 3 } } });
   });
-  await page.goto("/en/dev/session");
-  await page.getByRole("textbox").fill("test-admin");
-  await page.getByRole("button", { name: "Start session" }).click();
-  await page.locator("aside:visible").getByRole("link", { name: "Users" }).click();
+  await openSignedIn(page, "/en/admin/users/customers", "test", "platform_admin");
 });
 
 test("verification clears credentials, expires, restarts and shows operation failure", async ({

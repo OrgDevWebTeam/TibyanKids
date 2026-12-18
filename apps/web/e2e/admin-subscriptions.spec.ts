@@ -1,4 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
+import { openSignedIn } from "./admin-session";
 
 // Parents and their plans with a mocked API. The rules are tested in
 // apps/api/tests/api/admin-subscriptions.test.js.
@@ -36,9 +37,6 @@ async function openSubscriptions(
 ) {
   const sent: Body[] = [];
   await page.route("**/api/v1/**", (r) => r.fulfill({ status: 503, json: {} }));
-  await page.route("**/api/v1/auth/login", (r) =>
-    r.fulfill({ json: { status: "success", token: "t", user: { id: "admin", role } } }),
-  );
   await page.route("**/api/v1/admin/subscriptions/search", async (r) => {
     const body = r.request().postDataJSON() as Body;
     sent.push(body);
@@ -46,11 +44,7 @@ async function openSubscriptions(
     await wait;
     await r.fulfill({ status, json });
   });
-  await page.goto(`/${locale}/dev/session`);
-  await page.getByRole("textbox").fill("admin");
-  await page.locator("form button").first().click();
-  await expect(page).not.toHaveURL(/dev\/session/);
-  await page.goto(`/${locale}/admin/subscriptions${at}`);
+  await openSignedIn(page, `/${locale}/admin/subscriptions${at}`, "admin", role);
   return sent;
 }
 
@@ -200,6 +194,8 @@ test("tells staff of another role, and asks for nothing", async ({ page }) => {
   for (const role of ["content_admin", "reviewer"]) {
     const sent = await openSubscriptions(page, () => ({ json: full }), { role });
     await expect(page.getByText("Only Platform Admins can see subscriptions")).toBeVisible();
+    const name = role === "reviewer" ? "Review Admin" : "Content Admin";
+    await expect(page.getByText(`Your role is ${name}.`, { exact: false })).toBeVisible();
     await expect(page.locator("aside:visible nav a")).toHaveCount(1);
     expect(sent).toEqual([]);
     await page.evaluate(() => localStorage.clear());

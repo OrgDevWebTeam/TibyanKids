@@ -1,4 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
+import { openSignedIn } from "./admin-session";
 
 // The platform's settings with a mocked API. The rules themselves are tested in
 // apps/api/tests/api/admin-settings.test.js.
@@ -33,9 +34,6 @@ async function openSettings(page: Page, role = "platform_admin", locale = "en") 
   const answers: { status: number; json: object }[] = [];
   // Nothing reaches a real API, which would refuse the token and sign the page out
   await page.route("**/api/v1/**", (r) => r.fulfill({ status: 503, json: {} }));
-  await page.route("**/api/v1/auth/login", (r) =>
-    r.fulfill({ json: { status: "success", token: "t", user: { id: "admin", role } } }),
-  );
   await page.route("**/api/v1/admin/shell", (r) =>
     r.fulfill({ json: { openReports: 0, newReports: 0, unread: 0, openFlags: 0 } }),
   );
@@ -56,11 +54,7 @@ async function openSettings(page: Page, role = "platform_admin", locale = "en") 
     }));
     return r.fulfill({ json: { ...now, events } });
   });
-  await page.goto(`/${locale}/dev/session`);
-  await page.getByRole("textbox").fill("admin");
-  await page.locator("form button").first().click();
-  if (role === "platform_admin")
-    await page.locator('aside:visible a[href$="/admin/settings"]').click();
+  await openSignedIn(page, `/${locale}/admin/settings`, "admin", role);
   return { sent, answers, replace: (next: typeof now) => (now = next) };
 }
 
@@ -197,8 +191,6 @@ for (const [role, name] of [
     const asked: string[] = [];
     page.on("request", (r) => r.url().includes("/api/v1/admin/") && asked.push(r.url()));
     await openSettings(page, role);
-    await expect(page).not.toHaveURL(/dev\/session/);
-    await page.goto("/en/admin/settings");
     const main = page.locator("main");
     await expect(main.getByText("Only Platform Admins can change platform settings")).toBeVisible();
     await expect(main.getByText(`Your role is ${name}.`, { exact: false })).toBeVisible();

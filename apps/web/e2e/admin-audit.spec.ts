@@ -1,4 +1,5 @@
 import { test, expect, type Page, type Route } from "@playwright/test";
+import { openSignedIn } from "./admin-session";
 
 // The audit log (FE-14) with synthetic data: the API answers are mocked, so every state of the
 // Figma section (Default, Event detail, Export, Large result set, Empty, Error, No permission)
@@ -10,7 +11,7 @@ test.beforeEach(async ({ page }) => {
   );
 });
 
-const ADMIN = { token: "e2e-admin-token", user: { id: "e2e-admin-0001", role: "platform_admin" } };
+const ADMIN = { id: "e2e-admin-0001", role: "platform_admin" };
 
 const EVENTS = [
   {
@@ -57,19 +58,13 @@ function list(total: number, items = EVENTS, page = 1, limit = 20) {
   };
 }
 
-/** Signs the synthetic admin in through the dev session page, which then opens the audit log. */
+/** Opens the audit log, with the synthetic admin signed in. */
 async function signInAsAdmin(page: Page) {
-  await page.route("**/api/v1/auth/login", (route) =>
-    route.fulfill({ status: 200, json: { status: "success", ...ADMIN } }),
-  );
   await page.route("**/api/v1/health", (route) => route.fulfill({ json: { status: "ok" } }));
   await page.route("**/api/v1/admin/dashboard?**", (route) =>
     route.fulfill({ status: 503, json: { status: "error" } }),
   );
-  await page.goto("/en/dev/session");
-  await page.getByRole("textbox").fill("e2e-admin");
-  await page.getByRole("button", { name: "Start session" }).click();
-  await page.locator("aside:visible").getByRole("link", { name: "Audit Log" }).click();
+  await openSignedIn(page, "/en/admin/audit", ADMIN.id, ADMIN.role);
   await expect(page).toHaveURL(/\/en\/admin\/audit/);
   // The address changes a moment before the page shows: wait for the page itself.
   await expect(page.getByRole("heading", { name: "Audit log", exact: true })).toBeVisible();

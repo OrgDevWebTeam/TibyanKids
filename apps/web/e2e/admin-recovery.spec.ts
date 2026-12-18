@@ -1,4 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
+import { openSignedIn } from "./admin-session";
 
 // Account recovery with a mocked API: the API's own tests cover the rules
 // (apps/api/tests/api/account-recovery.test.js).
@@ -45,11 +46,6 @@ const all = ["name", "child", "phone"];
 let current: ReturnType<typeof recovery> | null;
 
 async function openRecovery(page: Page, locale = "en") {
-  await page.route("**/api/v1/auth/login", (r) =>
-    r.fulfill({
-      json: { status: "success", token: "t", user: { id: "admin", role: "platform_admin" } },
-    }),
-  );
   await page.route("**/api/v1/admin/shell", (r) =>
     r.fulfill({ json: { status: "success", openReports: 0, unread: 0, openFlags: 0 } }),
   );
@@ -74,10 +70,7 @@ async function openRecovery(page: Page, locale = "en") {
       },
     }),
   );
-  await page.goto(`/${locale}/dev/session`);
-  await page.getByRole("textbox").fill("admin");
-  await page.locator("main form button, form button").first().click();
-  await page.locator('aside:visible a[href$="/admin/users"]').click();
+  await openSignedIn(page, `/${locale}/admin/users/customers`, "admin", "platform_admin");
   await page
     .locator("main")
     .getByRole("button", { name: new RegExp(parent.email) })
