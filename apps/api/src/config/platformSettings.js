@@ -1,9 +1,11 @@
 // The platform's settings (docs/contracts/admin-settings.md): what each one is, and its value now.
 // This is the only place the rest of the code reads them from. Each request reads the saved ones
-// first (loadSettings), so every server uses a change at once; the jobs read them twice a minute.
+// first (loadSettings, in authenticate), so every server uses a change at once; the jobs read them twice a minute.
+import mongoose from "mongoose";
 import { z } from "zod";
 import PlatformSettings, { SETTINGS_ID } from "../Models/PlatformSettings.js";
 import { LANGUAGES } from "../constants/index.js";
+import AppError from "../utils/AppError.js";
 import config from "./env.js";
 
 const oneOf = (options) => z.literal(options);
@@ -122,8 +124,33 @@ export async function refreshSettings() {
   Object.assign(settings, effective(saved?.values));
 }
 
-export async function loadSettings(_req, _res, next) {
-  await refreshSettings();
+const WAIT_MS = 3000;
+
+/**
+ * Reads the saved settings for a request, or refuses it with 503. Going on with old or default values
+ * could skip a rule an admin turned on, such as the idle sign-out, so it never does. Without a
+ * connection it says so at once, and with one that does not answer after three seconds.
+ */
+export async function loadSettings() {
+  let timer;
+  try {
+    if (mongoose.connection.readyState !== mongoose.ConnectionStates.connected)
+      throw new Error("no database connection");
+    const late = new Promise((_resolve, reject) => {
+      timer = setTimeout(() => reject(new Error("no answer in time")), WAIT_MS);
+    });
+    await Promise.race([refreshSettings(), late]);
+  } catch (error) {
+    console.error("Failed to read the platform settings:", error.message);
+    throw new AppError(503, "The service is not available, try again", "unavailable");
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+/** For the few routes without a sign-in that use a setting. The others get them in authenticate. */
+export async function withSettings(_req, _res, next) {
+  await loadSettings();
   next();
 }
 

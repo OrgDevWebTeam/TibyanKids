@@ -1,7 +1,7 @@
 // The Platform Admin's Settings page (docs/contracts/admin-settings.md). What a setting allows and
 // whether it is high risk is decided here, never by the page.
 import PlatformSettings, { SETTINGS_ID } from "../Models/PlatformSettings.js";
-import { SETTINGS, effective, refreshSettings } from "../config/platformSettings.js";
+import { SETTINGS, effective, refreshSettings, settings } from "../config/platformSettings.js";
 import { invalidInput } from "../middlewares/validate.js";
 import AppError from "../utils/AppError.js";
 import { recordAudit } from "../utils/audit.js";
@@ -138,7 +138,6 @@ export async function saveSettings(req, res) {
 }
 
 /** GET /platform: what a visitor without an account needs. No other setting is public. */
-export async function getPublicSettings(_req, res) {
-  const saved = await PlatformSettings.findById(SETTINGS_ID).lean();
-  res.json({ defaultLanguage: effective(saved?.values).defaultLanguage });
+export function getPublicSettings(_req, res) {
+  res.json({ defaultLanguage: settings.defaultLanguage });
 }

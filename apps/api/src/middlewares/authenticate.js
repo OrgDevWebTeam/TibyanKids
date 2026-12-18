@@ -1,5 +1,6 @@
 import jwt from "jsonwebtoken";
 import config from "../config/env.js";
+import { loadSettings } from "../config/platformSettings.js";
 import Child from "../Models/Child.js";
 import User from "../Models/User.js";
 import { ADMIN_ROLES, keepAdminSession } from "../utils/adminActivity.js";
@@ -58,6 +59,10 @@ async function checkToken(req, res, next, { allowUnverified }) {
   } catch {
     return res.status(401).json({ status: "fail", message: "Invalid or expired token" });
   }
+
+  // Only for a token of ours, so a visitor is refused without the database. Every check below can
+  // depend on a setting: when they cannot be read, the request ends here
+  await loadSettings();
 
   const user = await User.findById(payload.userId).select(
     "role status emailVerifiedAt tokenVersion",

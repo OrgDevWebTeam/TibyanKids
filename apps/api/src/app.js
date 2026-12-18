@@ -1,4 +1,4 @@
-import { loadSettings } from "./config/platformSettings.js";
+import { withSettings } from "./config/platformSettings.js";
 import { getPublicSettings } from "./controllers/platformSettingsController.js";
 import { apiLimiter } from "./middlewares/rateLimiter.js";
 import express from "express";
@@ -75,11 +75,8 @@ app.get("/api/v1/health", (req, res) => {
   res.json({ status: "ok" });
 });
 
-// Every server reads the saved settings before it answers
-app.use("/api/v1", loadSettings);
-
 // Routes
-app.get("/api/v1/platform", apiLimiter, getPublicSettings);
+app.get("/api/v1/platform", apiLimiter, withSettings, getPublicSettings);
 app.use("/api/v1/auth", authRoutes);
 app.use("/api/v1/children", childrenRoutes);
 app.use("/api/v1/tasks", taskRoutes);

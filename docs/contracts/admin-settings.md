@@ -97,8 +97,13 @@ of `GET` and `events`, one `{ setting, auditId }` for each change.
 | 409    | `stale`                                   | Someone saved first: the version or an old value differs        |
 | 429    | `confirmation_locked`                     | Too many wrong passwords                                        |
 
-Everything is saved in one transaction or nothing is. Each request to the API reads the saved settings
-first, and the jobs read them twice a minute, so every server uses a change at once.
+Everything is saved in one transaction or nothing is.
+
+Each request of a signed-in person reads the saved settings right after their token is checked, and the
+jobs read them twice a minute, so every server uses a change at once. If the settings cannot be read, the
+request ends with 503 `unavailable`: at once without a database connection, and after three seconds at
+most. It never goes on with old values, which could skip a rule such as the idle sign-out. A visitor
+without a valid token gets a 401 without the database being asked.
 
 ## Audit
 
