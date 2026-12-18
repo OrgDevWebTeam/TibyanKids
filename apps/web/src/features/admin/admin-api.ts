@@ -40,6 +40,15 @@ export const AUDIT_ACTIONS = [
   "support_flag.updated",
   "support_flag.noted",
   "support_flag.resolved",
+  "recovery.started",
+  "recovery.identity_checked",
+  "recovery.sms_code_sent",
+  "recovery.sms_verified",
+  "recovery.verification_failed",
+  "recovery.email_code_sent",
+  "recovery.email_verified",
+  "recovery.completed",
+  "recovery.stopped",
   "booking.cancelled",
   "audit.exported",
   "access.denied",
@@ -181,7 +190,8 @@ export type AuditKind =
 
 export function auditKind(action: string): AuditKind {
   if (action === "role.changed") return "role";
-  if (action.startsWith("user.") || action.startsWith("account.")) return "account";
+  if (action.startsWith("user.") || action.startsWith("account.") || action.startsWith("recovery."))
+    return "account";
   if (action.startsWith("child.")) return "childData";
   if (action.startsWith("consent.")) return "consent";
   if (action.startsWith("content.")) return "content";

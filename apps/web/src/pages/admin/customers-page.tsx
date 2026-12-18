@@ -4,6 +4,7 @@ import { StaffDetail, RoleDialog, Permissions } from "@/features/admin/staff";
 import { staffRoles } from "@/features/admin/customer-actions";
 import { EyeIcon, KeyIcon } from "@/features/dashboard/dashboard-icons";
 import { useEffect, useState } from "react";
+import { AccountRecovery } from "./account-recovery";
 import { AlertBanner, Button, Skeleton } from "@tibyan/ui";
 import { PageTitle } from "@/components/page-title";
 import { pageList, pageRange, shortId } from "@/features/admin/audit-format";
@@ -81,8 +82,8 @@ function Customers({ token, self, staff }: { staff: boolean; token: string; self
     typeof state?.accountDetail === "string" && /^[a-f0-9]{24}$/i.test(state.accountDetail)
       ? state.accountDetail
       : undefined;
-  function view(id: string) {
-    void navigate(pathname, { state: { accountDetail: id } });
+  function view(id: string, parent = false) {
+    void navigate(pathname, { state: { accountDetail: id, parentDetail: parent } });
   }
   const [proposal, propose] = useState<{ row?: Customer; role?: string }>();
   const [adding, add] = useState(false);
@@ -190,6 +191,19 @@ function Customers({ token, self, staff }: { staff: boolean; token: string; self
       finish={finish}
     />
   );
+  if (detail && !staff && state?.recovery)
+    return (
+      <>
+        <PageTitle title={dict.admin.recovery.title} />
+        <AccountRecovery
+          key={detail}
+          token={token}
+          userId={detail}
+          flagId={typeof state.flagId === "string" ? state.flagId : undefined}
+          back={() => view(detail, true)}
+        />
+      </>
+    );
   if (detail)
     return (
       <>
@@ -206,6 +220,14 @@ function Customers({ token, self, staff }: { staff: boolean; token: string; self
           customer={!staff && !!state?.parentDetail}
           back={() => void navigate(-1)}
           act={setAction}
+          recover={
+            staff
+              ? undefined
+              : () =>
+                  void navigate(pathname, {
+                    state: { accountDetail: detail, parentDetail: true, recovery: true },
+                  })
+          }
         />
         {dialog}
       </>
@@ -451,7 +473,7 @@ function Customers({ token, self, staff }: { staff: boolean; token: string; self
                             <div className="max-w-60 [overflow-wrap:anywhere]">
                               <bdi className="font-bold">{row.name || dash}</bdi>
                               <bdi className="block text-xs text-ink-muted">{row.email}</bdi>
-                              {!staff && row.role === "teacher" && (
+                              {!staff && (row.role === "teacher" || row.role === "parent") && (
                                 <button
                                   className={
                                     "text-xs font-bold text-primary underline " + FOCUS_RING
@@ -459,7 +481,7 @@ function Customers({ token, self, staff }: { staff: boolean; token: string; self
                                   aria-label={s.view + " " + row.email}
                                   onClick={() => {
                                     notify(undefined);
-                                    view(row.id);
+                                    view(row.id, row.role === "parent");
                                   }}
                                 >
                                   {s.view}

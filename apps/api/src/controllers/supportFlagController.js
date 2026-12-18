@@ -134,38 +134,42 @@ export async function createFlags(req, res) {
   res.status(201).json({ status: "success", flags });
 }
 
+/** One change of an unresolved flag, inside the caller's transaction. */
+export async function applyFlagChange(req, id, action, { version, ...input }, session) {
+  const flag = await SupportFlag.findById(id).session(session).lean();
+  if (!flag) throw new AppError(404, "Flag not found");
+  if (flag.status === "resolved" || flag.version !== version)
+    throw new AppError(409, "Refresh this flag");
+  const at = new Date(),
+    actor = req.user._id;
+  const update = { $inc: { version: 1 } };
+  if (action === "noted") {
+    update.$push = { notes: { author: actor, text: input.text, at } };
+  } else {
+    if (action === "updated") {
+      if (input.status && flag.status !== "open")
+        throw new AppError(409, "Flag already in progress");
+      if (input.owner !== undefined) await checkOwner(input.owner, session);
+      update.$set = input;
+    } else {
+      update.$set = { status: "resolved", resolution: { by: actor, at, ...input } };
+    }
+    update.$push = { history: snapshot(actor, { ...flag, ...update.$set }, at) };
+  }
+  const result = await SupportFlag.findOneAndUpdate(
+    { _id: id, version, status: { $ne: "resolved" } },
+    update,
+    { session, runValidators: true, returnDocument: "after" },
+  ).select("version status");
+  if (!result) throw new AppError(409, "Refresh this flag");
+  await audit(req, id, action, session);
+  return { id, status: result.status, version: result.version };
+}
+
 export const changeFlag = (action) => async (req, res) => {
   const id = key(req);
-  const { version, ...input } = req.body;
-  const changed = await asActiveAdmin(req, async (session) => {
-    const flag = await SupportFlag.findById(id).session(session).lean();
-    if (!flag) throw new AppError(404, "Flag not found");
-    if (flag.status === "resolved" || flag.version !== version)
-      throw new AppError(409, "Refresh this flag");
-    const at = new Date(),
-      actor = req.user._id;
-    const update = { $inc: { version: 1 } };
-    if (action === "noted") {
-      update.$push = { notes: { author: actor, text: input.text, at } };
-    } else {
-      if (action === "updated") {
-        if (input.status && flag.status !== "open")
-          throw new AppError(409, "Flag already in progress");
-        if (input.owner !== undefined) await checkOwner(input.owner, session);
-        update.$set = input;
-      } else {
-        update.$set = { status: "resolved", resolution: { by: actor, at, ...input } };
-      }
-      update.$push = { history: snapshot(actor, { ...flag, ...update.$set }, at) };
-    }
-    const result = await SupportFlag.findOneAndUpdate(
-      { _id: id, version, status: { $ne: "resolved" } },
-      update,
-      { session, runValidators: true, returnDocument: "after" },
-    ).select("version status");
-    if (!result) throw new AppError(409, "Refresh this flag");
-    await audit(req, id, action, session);
-    return { id, status: result.status, version: result.version };
-  });
+  const changed = await asActiveAdmin(req, (session) =>
+    applyFlagChange(req, id, action, req.body, session),
+  );
   res.json({ status: "success", flag: changed });
 };

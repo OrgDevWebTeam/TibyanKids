@@ -46,6 +46,8 @@ import { listChildren } from "../controllers/adminChildrenController.js";
 import { auditExportQuery } from "../validations/adminValidation.js";
 import * as flags from "../controllers/supportFlagController.js";
 import * as flagInput from "../validations/supportFlagValidation.js";
+import * as recovery from "../controllers/recoveryController.js";
+import * as recoveryInput from "../validations/recoveryValidation.js";
 const router = Router();
 router.use(apiLimiter);
 
@@ -67,6 +69,32 @@ router.post(
   validate(flagInput.resolveFlag),
   flags.changeFlag("resolved"),
 );
+
+// Account recovery for parents. The last step asks for the admin's password again.
+router.use("/recovery", (_req, res, next) => {
+  res.set("Cache-Control", "no-store");
+  next();
+});
+router.get("/recovery", recovery.recoveryStatus);
+router.post("/recovery", validate(recoveryInput.openRecovery), recovery.openRecovery);
+router.post(
+  "/recovery/:id/identity",
+  validate(recoveryInput.identityCheck),
+  recovery.checkIdentity,
+);
+router.post("/recovery/:id/sms", validate(recoveryInput.step), recovery.sendSms);
+router.post("/recovery/:id/sms/verify", validate(recoveryInput.smsCode), recovery.verifySms);
+router.post("/recovery/:id/email", validate(recoveryInput.proposedEmail), recovery.sendEmail);
+router.post("/recovery/:id/email/verify", validate(recoveryInput.emailCode), recovery.verifyEmail);
+router.post("/recovery/:id/stop", validate(recoveryInput.step), recovery.stopRecovery);
+router.post(
+  "/recovery/:id/confirm",
+  reauthLimiter,
+  validate(recoveryInput.confirmRecovery),
+  confirmPassword,
+  recovery.confirmRecovery,
+);
+
 router.get("/sessions", listSessions);
 router.get("/sessions/:id", sessionDetails);
 router.post("/sessions/:id/room", sessionRoom);

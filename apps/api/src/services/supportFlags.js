@@ -9,6 +9,7 @@ export const eligible = {
   status: "active",
   emailVerifiedAt: { $ne: null },
 };
+const RECOVERY_FAILED = "Account recovery verification failed";
 export const openCount = () => SupportFlag.countDocuments({ status: "open" });
 export async function checkOwner(owner, session) {
   if (!owner) return;
@@ -18,6 +19,37 @@ export async function checkOwner(owner, session) {
     { session },
   );
   if (!valid.matchedCount) throw new AppError(409, "Owner is unavailable");
+}
+/** The flag for a failed account recovery: the case's own, or one already raised, or a new one. */
+export async function raiseRecoveryFlag(req, { userId, flagId }, session) {
+  const open = { targetType: "User", targetId: userId, status: { $ne: "resolved" } };
+  const existing =
+    (flagId && (await SupportFlag.findOne({ ...open, _id: flagId }).session(session))) ||
+    (await SupportFlag.findOne({ ...open, reason: RECOVERY_FAILED }).session(session));
+  if (existing) return existing._id;
+  const priority = "high";
+  const [flag] = await SupportFlag.create(
+    [
+      {
+        targetType: "User",
+        targetId: userId,
+        creator: req.user._id,
+        reason: RECOVERY_FAILED,
+        description:
+          "Three wrong recovery codes. Recovery is paused for 24 hours. The account did not change.",
+        priority,
+        history: [{ actor: req.user._id, at: new Date(), status: "open", priority, owner: null }],
+      },
+    ],
+    { session },
+  );
+  await recordAudit({
+    actor: req.user,
+    action: "support_flag.created",
+    target: { type: "SupportFlag", id: flag._id },
+    session,
+  });
+  return flag._id;
 }
 export const flagSubjects = (status) =>
   SupportFlag.distinct("targetId", {

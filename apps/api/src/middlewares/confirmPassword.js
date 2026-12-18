@@ -40,7 +40,9 @@ export async function startConfirmation(req, res) {
   const { path, values } = req.body ?? {};
   if (
     typeof path !== "string" ||
-    !/^\/(users(\/[a-f\d]{24}\/(role|suspend|reactivate))?|audit-events\/export)$/i.test(path) ||
+    !/^\/(users(\/[a-f\d]{24}\/(role|suspend|reactivate))?|audit-events\/export|recovery\/[a-f\d]{24}\/confirm)$/i.test(
+      path,
+    ) ||
     !values ||
     typeof values !== "object" ||
     Array.isArray(values) ||

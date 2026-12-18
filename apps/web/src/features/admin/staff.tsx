@@ -75,6 +75,7 @@ function useLabels() {
     audit,
     locale,
     pages,
+    recovery: dict.admin.recovery,
     roles: { ...audit.roles, reviewer: t.reviewer, child: s.child },
   };
 }
@@ -164,6 +165,7 @@ export function StaffDetail({
   back,
   act,
   avatar,
+  recover,
 }: {
   token: string;
   id: string;
@@ -174,8 +176,10 @@ export function StaffDetail({
   customer?: boolean;
   avatar: (name: string) => ReactNode;
   act: (a: Action) => void;
+  /** Opens account recovery, for a parent who can sign in. */
+  recover?: () => void;
 }) {
-  const { s, t, audit, roles, locale, pages } = useLabels();
+  const { s, t, audit, roles, locale, pages, recovery } = useLabels();
   const { user, retry } = useDetail(token, id, customer);
   const u = teacherOnly && user && user.role !== "teacher" ? null : user;
   if (!u)
@@ -243,6 +247,11 @@ export function StaffDetail({
           {dot}
           <bdi>{u.id}</bdi>
         </div>
+        {recover && u.role === "parent" && u.status === "active" && (
+          <Button variant="secondary" onClick={recover}>
+            {recovery.open}
+          </Button>
+        )}
         {id !== self && <Button onClick={() => act({ kind, rows: [u] })}>{t[kind]}</Button>}
       </header>
       <section className={card}>

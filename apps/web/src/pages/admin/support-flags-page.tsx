@@ -61,7 +61,7 @@ const gapLabel = "…",
 const size = 6;
 function useLabels() {
   const { dict, locale } = useI18n();
-  const { flags: t, pages, audit, customers: c, staffModule: s } = dict.admin;
+  const { flags: t, pages, audit, customers: c, staffModule: s, recovery } = dict.admin;
   const name = (person: Person | null) =>
     person ? person.name || shortId(person.id) : t.unassigned;
   const date = (at: string) =>
@@ -74,7 +74,7 @@ function useLabels() {
         : target.role
           ? audit.roles[target.role]
           : c.unavailable;
-  return { roleOf, t, c, pages, audit, s, locale, name, date };
+  return { roleOf, t, c, pages, audit, s, locale, name, date, recovery };
 }
 function Chip({ value }: { value: Flag["priority"] | Flag["status"] }) {
   const { t } = useLabels();
@@ -394,7 +394,7 @@ function Flags({ token, self }: { token: string; self: string }) {
   );
 }
 function Case({ id, token, self }: { id: string; token: string; self: string }) {
-  const { roleOf, t, c, s, locale, audit, name, date } = useLabels();
+  const { roleOf, t, c, s, locale, audit, name, date, recovery } = useLabels();
   const base = flagsPath + "/" + id;
   const { data, reload } = useFlagsData<Result>(base, token);
   const [busy, send] = useState(false);
@@ -677,6 +677,20 @@ function Case({ id, token, self }: { id: string; token: string; self: string }) 
                   <PauseIcon className="size-4" />
                   {t.suspend}
                 </Button>
+              )}
+              {user && target.role === "parent" && target.status === "active" && (
+                <Link
+                  className={"block text-center " + link}
+                  to={"/" + locale + "/admin/users/customers"}
+                  state={{
+                    accountDetail: user,
+                    parentDetail: true,
+                    recovery: true,
+                    flagId: flag.id,
+                  }}
+                >
+                  {recovery.open}
+                </Link>
               )}
               <Button
                 disabled={busy}

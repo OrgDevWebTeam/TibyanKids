@@ -1,5 +1,5 @@
 import config from "../config/env.js";
-import { passwordResetEmail, verificationEmail } from "../mail/codeEmails.js";
+import { passwordResetEmail, recoveryEmail, verificationEmail } from "../mail/codeEmails.js";
 import { paymentFailedEmail, receiptEmail } from "../mail/billingEmails.js";
 import { lessonBookedEmail, lessonStartingEmail } from "../mail/lessonEmails.js";
 import { RESET_CODE_MINUTES } from "./resetCode.js";
@@ -60,6 +60,11 @@ export const mailer = {
       code,
       email: passwordResetEmail({ code, minutes: RESET_CODE_MINUTES }),
     });
+  },
+
+  /** Proves that a parent can open the new address during recovery (recoveryController). */
+  async sendRecoveryEmailCode({ to, code, minutes }) {
+    await send({ to, code, email: recoveryEmail({ code, minutes }) });
   },
 
   /** Once for each booking, even if it is asked twice. `lesson` is what lessonBookedEmail takes. */

@@ -30,6 +30,7 @@ const HIGH_RISK = [
   "user.suspended",
   "user.reactivated",
   "audit.exported",
+  "recovery.completed",
 ];
 
 // The page's "Period"
