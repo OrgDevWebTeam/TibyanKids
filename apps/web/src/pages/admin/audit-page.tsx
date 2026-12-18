@@ -1045,7 +1045,13 @@ function EventDetail({
       true,
     ]);
   }
-  if (meta.reason) rows.push([d.reason, <bdi key="reason">{meta.reason}</bdi>]);
+  if (meta.reason)
+    rows.push([
+      d.reason,
+      <bdi key="reason">
+        {(dict.accessReasons as Record<string, string>)[meta.reason] ?? meta.reason}
+      </bdi>,
+    ]);
   const setting = (dict.admin.settings.labels as Record<string, string>)[meta.field ?? ""];
   if (meta.field) rows.push([d.field, <bdi key="field">{setting ?? meta.field}</bdi>]);
   if (meta.oldValue !== undefined && meta.newValue !== undefined)

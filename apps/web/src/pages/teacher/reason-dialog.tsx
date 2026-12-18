@@ -1,14 +1,12 @@
 import { useState } from "react";
-import { AlertBanner, Button, Dialog } from "@tibyan/ui";
-import { openStudentProgress } from "@/features/teacher/teacher-api";
+import { AlertBanner, Button, Dialog, SelectField } from "@tibyan/ui";
+import { ACCESS_REASONS, openStudentProgress } from "@/features/teacher/teacher-api";
 import { useI18n } from "@/i18n/locale-data";
 import { getSession } from "@/lib/session/session-store";
 
-const REASON_MAX = 200;
-
 /**
  * "Why are you opening this?", before a child's progress while the platform asks for a reason (no
- * design yet). The reason goes to the audit log, so it must not name the child.
+ * design yet). The reasons are a fixed list: the audit log keeps the choice for good.
  */
 export function ReasonDialog({
   childId,
@@ -21,15 +19,15 @@ export function ReasonDialog({
 }) {
   const { dict } = useI18n();
   const t = dict.teacher.students.reason;
-  const [reason, write] = useState("");
+  const [reason, choose] = useState("");
   const [busy, send] = useState(false);
   const [failed, fail] = useState(false);
   async function submit() {
     const session = getSession();
-    if (busy || !reason.trim() || session.status !== "signed-in") return;
+    if (busy || !reason || session.status !== "signed-in") return;
     send(true);
     fail(false);
-    const result = await openStudentProgress(session.token, childId, reason.trim());
+    const result = await openStudentProgress(session.token, childId, reason);
     send(false);
     if (result.ok) opened();
     else fail(true);
@@ -43,25 +41,25 @@ export function ReasonDialog({
           void submit();
         }}
       >
-        <p id="reason-help">{t.help}</p>
-        <label className="font-bold text-ink">
-          {t.label}
-          <textarea
-            className="mt-2 block w-full rounded-control border-2 border-control bg-surface p-3 font-medium"
-            rows={2}
-            required
-            maxLength={REASON_MAX}
-            aria-describedby="reason-help"
-            value={reason}
-            onChange={(e) => write(e.target.value)}
-          />
-        </label>
+        <p>{t.help}</p>
+        <SelectField
+          id="progress-reason"
+          label={t.label}
+          required
+          disabled={busy}
+          value={reason}
+          onChange={(e) => choose(e.target.value)}
+          options={[
+            { value: "", label: t.choose },
+            ...ACCESS_REASONS.map((value) => ({ value, label: dict.accessReasons[value] })),
+          ]}
+        />
         {failed && <AlertBanner tone="danger">{t.failed}</AlertBanner>}
         <div className="flex flex-wrap justify-end gap-2">
           <Button type="button" variant="ghost" disabled={busy} onClick={cancel}>
             {t.cancel}
           </Button>
-          <Button type="submit" disabled={busy || !reason.trim()}>
+          <Button type="submit" disabled={busy || !reason}>
             {t.open}
           </Button>
         </div>

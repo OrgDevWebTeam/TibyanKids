@@ -2627,12 +2627,13 @@
       "blockedBody": "This child isn’t assigned to you, so their learning data stays hidden.",
       "reason": {
         "title": "Why are you opening this?",
-        "help": "The platform keeps your reason in the audit log with your name and the time. Don’t write the child’s name or other private details.",
+        "help": "The platform keeps your reason in the audit log with your name and the time.",
         "label": "Reason",
         "cancel": "Cancel",
         "open": "Open progress",
         "failed": "Couldn’t open the progress. Try again.",
-        "needed": "Give a reason to see it"
+        "needed": "Give a reason to see it",
+        "choose": "Choose a reason"
       }
     }
   },
@@ -4273,7 +4274,7 @@
       },
       "help": {
         "parentConsent": "A child can’t use Child World until a parent agrees.",
-        "childDataReason": "Staff must say why before they see a child’s progress report.",
+        "childDataReason": "Teachers must choose a reason before they see a child’s progress report.",
         "adminTwoStep": "Required at every sign-in."
       },
       "locked": "This is always on and can’t be changed.",
@@ -4428,5 +4429,12 @@
       "many": "{count} days: {from} to {to}",
       "other": "{count} days: {from} to {to}"
     }
+  },
+  "accessReasons": {
+    "lesson_preparation": "Preparing a lesson",
+    "progress_review": "Reviewing learning progress",
+    "parent_question": "Answering a parent’s question",
+    "support_request": "Handling a support request",
+    "child_safety": "Child safety concern"
   }
 }

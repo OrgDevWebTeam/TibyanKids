@@ -53,7 +53,9 @@ it can be changed but not cleared.
 
 While `childDataReason` is on, a teacher says why before a child's progress is shown:
 
-`POST /api/v1/teacher/children/:childId/access` with `{ "reason": "..." }`, 1 to 200 characters, 201.
+`POST /api/v1/teacher/children/:childId/access` with `{ "reason": "lesson_preparation" }`, 201. The
+reason is one of `lesson_preparation`, `progress_review`, `parent_question`, `support_request` and
+`child_safety`; there is no free text, because the audit log can never be corrected.
 It opens that child for that login for 15 minutes, and writes `child.data_accessed` with the teacher,
 the child, the time, `field: "progress"` and the reason.
 
@@ -106,13 +108,10 @@ an attempt to change consent or 2-step verification, are written as `access.deni
 
 Audit references are the events' own ids, so the page lists them. There are no `AUD-` numbers.
 
-## To approve
+## Decided
 
-1. The options of each list and the 3650-day maximum.
-2. **Audit retention.** The design limits how long records are kept, and its dialog says they can't be
-   deleted. Both can't be true. Until it is decided nothing is deleted, so the dialog is right.
-3. **Inactive children.** What inactive means, the notice to parents, the recovery time and the linked
-   data.
-4. **The reason is free text.** Until now the audit log held none, because it can never be corrected.
-   The dialog asks teachers not to write names. A fixed list would be safer.
-5. The reason dialog, and the Arabic, dark and tablet versions: no design was supplied.
+1. Nothing deletes audit records or child accounts. Both settings stay saved only.
+2. The options of each list and the 3650-day maximum are approved for now.
+3. The reason is a fixed list.
+
+Still to come: a designer's review of the reason dialog and of the Arabic, dark and tablet versions.

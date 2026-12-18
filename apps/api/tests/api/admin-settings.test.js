@@ -309,16 +309,23 @@ it("asks a teacher for a reason only while it is on, and never a parent", async 
   assert.deepEqual([locked.reasonRequired, locked.current, locked.lastReview], [true, null, null]);
   assert.equal((await read(`/children/${child._id}/quran-progress`, parent)).status, 200);
 
-  for (const body of [{}, { reason: "" }, { reason: "   " }, { reason: "x".repeat(201) }])
+  for (const body of [
+    {},
+    { reason: "" },
+    { reason: "Preparing a lesson for Sara" },
+    { reason: "child_safety", note: "Sara" },
+  ])
     assert.equal((await reason(body)).status, 400);
-  assert.equal((await reason({ reason: "x" }, await makeStaff("teacher"))).status, 404);
-  assert.equal((await reason({ reason: " Preparing the lesson " })).status, 201);
+  assert.equal((await reason({ reason: "child_safety" }, await makeStaff("teacher"))).status, 404);
+  assert.equal((await reason({ reason: "lesson_preparation" })).status, 201);
   const event = await AuditEvent.findOne({ action: "child.data_accessed" }).lean();
   assert.deepEqual(
     [String(event.actorId), String(event.targetId), event.meta.reason],
-    [teacher.id, child._id, "Preparing the lesson"],
+    [teacher.id, child._id, "lesson_preparation"],
   );
   assert.ok(event.createdAt);
+  const log = await api("/admin/audit-events?action=child.data_accessed", { token: admin.token });
+  assert.equal(log.json.items[0].meta.reason, "lesson_preparation");
   assert.equal((await read(base)).status, 200);
   assert.equal((await read("/teacher/children")).json.children[0].reasonRequired, undefined);
   // For this login and for a while only

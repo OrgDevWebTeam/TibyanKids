@@ -1,3 +1,4 @@
+import { ACCESS_REASONS } from "../validations/progressAccessValidation.js";
 import Payment from "../Models/Payment.js";
 import { ROLES } from "../constants/index.js";
 import { SUSPEND_REASONS } from "../validations/adminUserValidation.js";
@@ -104,7 +105,7 @@ function safeEvent(row) {
   // The reason a teacher gave, for the platform admins
   if (event.action === "child.data_accessed" && meta?.field === "progress") {
     safe.field = "progress";
-    if (typeof meta.reason === "string") safe.reason = meta.reason;
+    if (ACCESS_REASONS.includes(meta.reason)) safe.reason = meta.reason;
   }
   if (["name", "meeting", "recording"].includes(meta?.field)) safe.field = meta.field;
   if (

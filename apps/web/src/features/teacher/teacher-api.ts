@@ -587,6 +587,15 @@ export async function repeatedErrorCodes(
     : result;
 }
 
+/** Why a teacher may open a child's progress. The API accepts these only. */
+export const ACCESS_REASONS = [
+  "lesson_preparation",
+  "progress_review",
+  "parent_question",
+  "support_request",
+  "child_safety",
+] as const;
+
 /** Says why this teacher opens the child's progress. The reason is sent in the body only. */
 export function openStudentProgress(token: string, childId: string, reason: string) {
   return apiRequest<unknown>(`${BASE}/children/${encodeURIComponent(childId)}/access`, {
