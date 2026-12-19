@@ -67,6 +67,26 @@ const contentFields = {
     )
     .nullable(),
   taskDate: z.iso.date({ error: "Task date must be a real day, like 2026-12-14" }).nullable(),
+  daily: z.boolean({ error: "Daily must be true or false" }),
+  // The Arabic side; null empties a part. A draft may leave it out.
+  arabic: z
+    .object({
+      title: text("Arabic title")
+        .trim()
+        .min(1, "The Arabic title cannot be empty")
+        .max(200, "The Arabic title is too long")
+        .nullable(),
+      taskText: text("Arabic task text")
+        .trim()
+        .min(1, "The Arabic task text cannot be empty")
+        .max(
+          EDITOR_LIMITS.taskTextLength,
+          `The Arabic task text must be at most ${EDITOR_LIMITS.taskTextLength} characters`,
+        )
+        .nullable(),
+    })
+    .partial()
+    .strict(),
   reviewRequired: z.boolean({ error: "Review required must be true or false" }),
 };
 
@@ -78,13 +98,20 @@ export const createContentSchema = z
     type: contentFields.type,
     ageBand: contentFields.ageBand,
     domain: contentFields.domain,
-    level: contentFields.level,
-    estimatedMinutes: contentFields.estimatedMinutes,
   })
   .strict()
   .refine(({ domain, pillars }) => !pillars || pillars.includes(domain), {
     message: "The pillars must include the main domain",
     path: ["pillars"],
+  })
+  // A mission has no level and no time (Ola's Add content); everything else needs both
+  .refine(({ type, level }) => type === "task" || level !== undefined, {
+    message: "Level is required",
+    path: ["level"],
+  })
+  .refine(({ type, estimatedMinutes }) => type === "task" || estimatedMinutes !== undefined, {
+    message: "Estimated minutes is required",
+    path: ["estimatedMinutes"],
   });
 
 export const updateContentSchema = z

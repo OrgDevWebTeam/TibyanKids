@@ -320,6 +320,10 @@ export const routes: RouteObject[] = [
                 lazy: () => import("@/pages/content-admin/content-layout"),
                 children: [
                   { path: "content", lazy: () => import("@/pages/content-admin/content-page") },
+                  {
+                    path: "content/new",
+                    lazy: () => import("@/pages/content-admin/add-content-page"),
+                  },
                 ],
               },
 

@@ -1,6 +1,6 @@
 import { AlertBanner, Button, EmptyState, Skeleton, buttonClasses } from "@tibyan/ui";
 import { type ReactNode, useEffect, useId, useRef, useState } from "react";
-import { useSearchParams } from "react-router";
+import { Link, useSearchParams } from "react-router";
 import { PageTitle } from "@/components/page-title";
 import {
   AGE_BANDS,
@@ -138,18 +138,17 @@ export function Component() {
   );
 }
 
-/** "+ Add content": its page (16 · Add content) comes with its step. */
+/** "+ Add content": opens Add content (16 · Add content). */
 function AddContent({ className = "" }: { className?: string }) {
-  const { dict } = useI18n();
+  const { dict, locale } = useI18n();
   return (
-    <button
-      type="button"
-      aria-disabled="true"
+    <Link
+      to={`/${locale}/admin/content/new`}
       className={`${buttonClasses("primary")} gap-2 ${className}`}
     >
       <PlusIcon className="size-5 shrink-0" />
       {dict.contentAdmin.content.add}
-    </button>
+    </Link>
   );
 }
 

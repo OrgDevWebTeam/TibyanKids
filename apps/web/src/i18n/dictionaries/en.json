@@ -3707,6 +3707,86 @@
         "other": "Show {count} results"
       },
       "closeFilters": "Close filters"
+    },
+    "add": {
+      "title": "Add content",
+      "crumb": "Add content",
+      "subtitle": "Choose the type first. The form changes to match it.",
+      "saveDraft": "Save draft",
+      "sendToReview": "Send to review",
+      "typeLabel": "Content type",
+      "typePlaceholder": "Choose a type",
+      "typeHints": {
+        "task": "A task the child does in real life. It is not part of a story.",
+        "faith": "A Faith lesson. The video and the challenges are optional.",
+        "manners": "A Manners lesson. The video and the challenges are optional.",
+        "story": "A story with a mission after it. It always appears in the Story planet.",
+        "quran": "A Quran lesson. It appears in the Quran planet.",
+        "arabic": "An Arabic lesson. It appears in the Arabic planet."
+      },
+      "details": "Mission details",
+      "detailsSub": "Write it in Arabic and English. Children hear it in their app language.",
+      "placing": "Competency, age and planet",
+      "competencies": "Competency · choose one or more",
+      "age": "Age band",
+      "ageHint": "Only children in this age band see it.",
+      "planet": "Planet",
+      "planetPlaceholder": "Choose a planet",
+      "planetHint": "The mission appears on this planet.",
+      "planetError": "Choose the planet where the mission appears.",
+      "schedule": "Schedule",
+      "dailyOn": "Daily is on. Children see the mission every day.",
+      "dailyOff": "Daily is off. Choose the one day it appears.",
+      "daily": "Daily mission",
+      "startDate": "Start date",
+      "startHint": "The mission repeats every day from this date.",
+      "dayDate": "Day and date",
+      "dayHint": "The mission appears on this day only.",
+      "dateError": "Choose a day and date.",
+      "previousMonth": "Previous month",
+      "nextMonth": "Next month",
+      "fixTitle": {
+        "zero": "Fix {count} things before you send this to review",
+        "one": "Fix 1 thing before you send this to review",
+        "two": "Fix {count} things before you send this to review",
+        "few": "Fix {count} things before you send this to review",
+        "many": "Fix {count} things before you send this to review",
+        "other": "Fix {count} things before you send this to review"
+      },
+      "missing": {
+        "title": "English title",
+        "taskText": "what the child should do",
+        "arabicTitle": "Arabic title",
+        "arabicTask": "what the child should do in Arabic",
+        "planet": "planet",
+        "date": "day and date"
+      },
+      "and": "and",
+      "draft": "Draft",
+      "savedAt": "Saved {time}",
+      "failed": "We couldn’t save it. Check your connection and try again.",
+      "panels": {
+        "en": {
+          "name": "English",
+          "badge": "Aa",
+          "required": "Required",
+          "missionTitle": "Mission title",
+          "task": "What the child should do",
+          "taskHint": "Read aloud to the child on the mission screen.",
+          "titleError": "Add the English title.",
+          "taskError": "Add what the child should do."
+        },
+        "ar": {
+          "name": "العربية",
+          "badge": "ع",
+          "required": "مطلوب",
+          "missionTitle": "عنوان المهمة",
+          "task": "ما يجب أن يفعله الطفل",
+          "taskHint": "يُقرأ للطفل بصوت عالٍ على شاشة المهمة.",
+          "titleError": "أضف العنوان بالعربية.",
+          "taskError": "أضف ما يجب أن يفعله الطفل."
+        }
+      }
     }
   },
   "datePicker": {
