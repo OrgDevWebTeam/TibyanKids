@@ -3,7 +3,7 @@
 // zone it was booked in, so a move never changes when a family's lesson starts; what the teacher
 // reads, and what is compared with another zone's times, is worked out here.
 import TeacherAvailability from "../Models/TeacherAvailability.js";
-import config from "../config/env.js";
+import { settings } from "../config/platformSettings.js";
 import { addDays, clockAt, dayOf, instantAt, offsetAt } from "../summaries/days.js";
 import { weekdayOf } from "../planner/planDay.js";
 import { lessonWindow } from "./lessonRoom.js";
@@ -18,7 +18,7 @@ export async function teacherZones(teacherIds) {
     .select("teacherId timeZone")
     .lean();
   const zones = new Map(found.map(({ teacherId, timeZone }) => [String(teacherId), timeZone]));
-  return (teacherId) => zones.get(String(teacherId)) ?? config.familyTimeZone;
+  return (teacherId) => zones.get(String(teacherId)) ?? settings.timeZone;
 }
 
 export const teacherZone = async (teacherId) => (await teacherZones([teacherId]))(teacherId);

@@ -3,6 +3,7 @@ import {
   emailChangeEmail,
   emailChangedEmail,
   passwordResetEmail,
+  recoveryEmail,
   verificationEmail,
 } from "../mail/codeEmails.js";
 import { paymentFailedEmail, receiptEmail } from "../mail/billingEmails.js";
@@ -66,6 +67,11 @@ export const mailer = {
       code,
       email: passwordResetEmail({ code, minutes: RESET_CODE_MINUTES }),
     });
+  },
+
+  /** Proves that a parent can open the new address during recovery (recoveryController). */
+  async sendRecoveryEmailCode({ to, code, minutes }) {
+    await send({ to, code, email: recoveryEmail({ code, minutes }) });
   },
 
   /** To the new address, to prove the parent owns it. */

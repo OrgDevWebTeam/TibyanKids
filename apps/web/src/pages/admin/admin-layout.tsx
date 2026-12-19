@@ -8,19 +8,102 @@ import {
   type LoaderFunctionArgs,
 } from "react-router";
 import { AdminSidebar } from "@/features/dashboard/admin-frame";
-import { ParentTopBar, SidebarDrawer } from "@/features/dashboard/parent-frame";
+import { BellIcon } from "@/features/dashboard/dashboard-icons";
+import { apiRequest } from "@/lib/api/client";
+import { BELL_LOOK, ParentTopBar, SidebarDrawer } from "@/features/dashboard/parent-frame";
 import { useI18n } from "@/i18n/locale-data";
 import { areaRedirect } from "@/lib/session/area-access";
-import { getSession, useSession } from "@/lib/session/session-store";
+import { getSession, useSession, type Session } from "@/lib/session/session-store";
 import { useTheme } from "@/lib/theme";
 
-// The platform admin's frame (Figma "Platform Admin", section 1 · Admin shell, FE-14): the top bar
-// with the console's name and the role, the admin's sidebar, then the page. The same frame as the
-// teacher's pages. The bell is drawn as designed: the admin's inbox comes with its API.
+type Counts = { unread: number; openFlags: number; newReports: number };
+function useCounts(token: string, path: string) {
+  const [state, setState] = useState<{ token: string; counts: Counts | null }>();
+  useEffect(() => {
+    if (!token) return;
+    let live = true;
+    let pending = false;
+    async function refresh() {
+      if (pending) return;
+      pending = true;
+      const result = await apiRequest<Counts>("/api/v1/admin/shell", { token });
+      pending = false;
+      if (live) setState({ token, counts: result.ok ? result.data : null });
+    }
+    void refresh();
+    window.addEventListener("focus", refresh);
+    window.addEventListener("support-flags-changed", refresh);
+    return () => {
+      live = false;
+      window.removeEventListener("focus", refresh);
+      window.removeEventListener("support-flags-changed", refresh);
+    };
+  }, [path, token]);
+  return state?.token === token ? state.counts : undefined;
+}
+function AdminBell({ counts }: { counts: Counts | null | undefined }) {
+  const { dict, locale } = useI18n();
+  const [open, setOpen] = useState(false);
+  const id = useId();
+  const label = dict.dashboard.parentPages.notifications;
+  return (
+    <div className="relative">
+      <button
+        type="button"
+        aria-label={label}
+        aria-expanded={open}
+        aria-controls={id}
+        className={BELL_LOOK + " relative"}
+        onBlur={() => setOpen(false)}
+        onKeyDown={(e) => {
+          if (e.key === "Escape") setOpen(false);
+        }}
+        onClick={() => setOpen(!open)}
+      >
+        <BellIcon />
+        {!!counts?.unread && (
+          <span className="absolute end-1 top-1 size-3 rounded-full border-2 border-surface bg-danger" />
+        )}
+      </button>
+      <div
+        id={id}
+        hidden={!open}
+        className="absolute end-0 top-full z-40 mt-2 w-48 rounded-card border border-line bg-surface p-4 text-sm shadow-lg"
+        role="status"
+      >
+        {counts === null ? (
+          dict.admin.countsError
+        ) : counts ? (
+          <>
+            {dict.admin.unread} <strong>{counts.unread.toLocaleString(locale)}</strong>
+          </>
+        ) : (
+          <Skeleton className="h-5 w-full" />
+        )}
+      </div>
+    </div>
+  );
+}
 
-export function loader({ params }: LoaderFunctionArgs): Response | null {
-  const target = areaRedirect("admin", getSession());
-  return target ? redirect(`/${params.locale}/${target}`) : null;
+const STAFF = ["teacher", "content_admin", "reviewer", "analytics_support"];
+/** Staff of another role on a page that tells them who may use it. */
+function deniedRole(
+  session: Session,
+  pathname: string,
+): { role: string; page: "settings" | "subscriptions" | "revenue" } | undefined {
+  if (session.status !== "signed-in" || session.childLogin) return undefined;
+  const page = /^\/[^/]+\/admin\/(settings|subscriptions|revenue)\/?$/.exec(pathname)?.[1];
+  if (!page || !areaRedirect("admin", session)) return undefined;
+  const role = session.account.roles.find((name) => STAFF.includes(name));
+  return role ? { role, page: page as "settings" | "subscriptions" | "revenue" } : undefined;
+}
+
+export function loader({ params, request }: LoaderFunctionArgs): Response | null {
+  const session = getSession();
+  const target = areaRedirect("admin", session);
+  return target && !deniedRole(session, new URL(request.url).pathname)
+    ? redirect(`/${params.locale}/${target}`)
+    : null;
 }
 
 export function Component() {
@@ -34,6 +117,12 @@ export function Component() {
   const menuId = useId();
   const { pathname } = useLocation();
 
+  const counts = useCounts(
+    session.status === "signed-in" && !areaRedirect("admin", session) ? session.token : "",
+    pathname,
+  );
+  const other = deniedRole(session, pathname);
+  const denied = other?.page;
   // A new page closes the phone menu.
   useEffect(() => setMenuOpen(false), [pathname]);
 
@@ -44,13 +133,21 @@ export function Component() {
     >
       <ParentTopBar
         parentName={name}
+        bell={<AdminBell counts={counts} />}
         theme={theme}
         onThemeChange={changeTheme}
         onOpenMenu={() => setMenuOpen(true)}
         menuId={menuId}
         homePath="admin"
         areaLabel={dict.admin.area}
-        roleLabel={dict.admin.role}
+        roleLabel={
+          other
+            ? dict.admin.settings.role.replace(
+                "{role}",
+                dict.admin.audit.roles[other.role as keyof typeof dict.admin.audit.roles],
+              )
+            : dict.admin.role
+        }
       />
       <SidebarDrawer
         id={menuId}
@@ -61,19 +158,28 @@ export function Component() {
         theme={theme}
         onThemeChange={changeTheme}
       >
-        <AdminSidebar />
+        <AdminSidebar
+          denied={denied}
+          openFlags={counts?.openFlags}
+          newReports={counts?.newReports}
+        />
       </SidebarDrawer>
       <div className="flex flex-1">
         {/* Sidebar: 264px, full height, border/subtle at its end. */}
-        <aside className="hidden w-66 shrink-0 border-e border-line bg-surface px-4 py-6 lg:block">
-          <div className="sticky top-24">
-            <AdminSidebar />
+        <aside className="hidden w-16 shrink-0 border-e border-line bg-surface px-2 py-4 md:block lg:w-66 lg:px-4 lg:py-6">
+          <div className="sticky top-20 max-h-[calc(100dvh-6rem)] overflow-y-auto">
+            <AdminSidebar
+              collapsed
+              denied={denied}
+              openFlags={counts?.openFlags}
+              newReports={counts?.newReports}
+            />
           </div>
         </aside>
-        {/* Main: 32px around (48px below), 24px between blocks. */}
+        {/* Main: 32px around, 24px between blocks. */}
         <main
           aria-busy={navigation.state === "loading"}
-          className="flex min-w-0 flex-1 flex-col gap-6 px-4 pt-6 pb-12 lg:px-8 lg:pt-8"
+          className="flex min-w-0 flex-1 flex-col gap-6 p-4 md:p-6 lg:p-8"
         >
           {navigation.state === "loading" &&
           navigation.location.pathname.split("/")[3] !== pathname.split("/")[3] ? (

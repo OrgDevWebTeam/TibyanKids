@@ -1,16 +1,29 @@
+import {
+  listSessions,
+  sessionDetails,
+  sessionRoom,
+  historicalLink,
+} from "../controllers/adminSessionsController.js";
 import { Router } from "express";
 import authenticate from "../middlewares/authenticate.js";
 import authorize from "../middlewares/authorize.js";
-import { listAuditEvents, exportAuditEvents } from "../controllers/adminController.js";
-import { apiLimiter, reauthLimiter } from "../middlewares/rateLimiter.js";
+import {
+  listAuditEvents,
+  exportAuditEvents,
+  listPaymentActivity,
+} from "../controllers/adminController.js";
+import { apiLimiter } from "../middlewares/rateLimiter.js";
 import validate from "../middlewares/validate.js";
-import confirmPassword from "../middlewares/confirmPassword.js";
+import confirmAdminPassword, {
+  startConfirmation,
+  reauthLimiter,
+} from "../middlewares/adminConfirmation.js";
 import {
   createAssignment,
   endAssignment,
   listAssignments,
 } from "../controllers/teacherAssignmentController.js";
-import { getDashboard } from "../controllers/adminDashboardController.js";
+import { getDashboard, getShellCounts } from "../controllers/adminDashboardController.js";
 import { createAssignmentSchema } from "../validations/teacherValidation.js";
 import {
   changeRole,
@@ -30,46 +43,149 @@ import { getAiStats } from "../controllers/aiStatsController.js";
 import { listAdminObservations } from "../controllers/adminObservationController.js";
 import { listChildren } from "../controllers/adminChildrenController.js";
 
+import { auditExportQuery } from "../validations/adminValidation.js";
+import * as flags from "../controllers/supportFlagController.js";
+import * as flagInput from "../validations/supportFlagValidation.js";
+import * as recovery from "../controllers/recoveryController.js";
+import * as recoveryInput from "../validations/recoveryValidation.js";
+import * as reports from "../controllers/operationalReportController.js";
+import * as reportInput from "../validations/operationalReportValidation.js";
+import * as platform from "../controllers/platformSettingsController.js";
+import { searchSubscriptions } from "../controllers/adminSubscriptionsController.js";
+import { searchSubscriptionsSchema } from "../validations/adminSubscriptionsValidation.js";
+import { getRevenue } from "../controllers/adminRevenueController.js";
 const router = Router();
 router.use(apiLimiter);
 
 // Platform admin only (authorization matrix: AuditEvent). A refused request is audited by authorize.
 router.use(authenticate, authorize("platform_admin"));
+router.post("/reauthentication", startConfirmation);
 
+router.use("/support-flags", (_req, res, next) => {
+  res.set("Cache-Control", "no-store");
+  next();
+});
+router.get("/support-flags", flags.listFlags);
+router.post("/support-flags", validate(flagInput.createFlags), flags.createFlags);
+router.get("/support-flags/:id", flags.flagDetail);
+router.patch("/support-flags/:id", validate(flagInput.manageFlag), flags.changeFlag("updated"));
+router.post("/support-flags/:id/notes", validate(flagInput.addNote), flags.changeFlag("noted"));
+router.post(
+  "/support-flags/:id/resolve",
+  validate(flagInput.resolveFlag),
+  flags.changeFlag("resolved"),
+);
+
+// Account recovery for parents. The last step asks for the admin's password again.
+router.use("/recovery", (_req, res, next) => {
+  res.set("Cache-Control", "no-store");
+  next();
+});
+router.get("/recovery", recovery.recoveryStatus);
+router.post("/recovery", validate(recoveryInput.openRecovery), recovery.openRecovery);
+router.post(
+  "/recovery/:id/identity",
+  validate(recoveryInput.identityCheck),
+  recovery.checkIdentity,
+);
+router.post("/recovery/:id/sms", validate(recoveryInput.step), recovery.sendSms);
+router.post("/recovery/:id/sms/verify", validate(recoveryInput.smsCode), recovery.verifySms);
+router.post("/recovery/:id/email", validate(recoveryInput.proposedEmail), recovery.sendEmail);
+router.post("/recovery/:id/email/verify", validate(recoveryInput.emailCode), recovery.verifyEmail);
+router.post("/recovery/:id/stop", validate(recoveryInput.step), recovery.stopRecovery);
+router.post(
+  "/recovery/:id/confirm",
+  reauthLimiter,
+  validate(recoveryInput.confirmRecovery),
+  confirmAdminPassword,
+  recovery.confirmRecovery,
+);
+
+// Reports about the app. The ones about content are under /content/reports.
+router.use("/reports", (_req, res, next) => {
+  res.set("Cache-Control", "no-store");
+  next();
+});
+router.get("/reports", reports.listOperationalReports);
+router.get("/reports/:id", reports.operationalReport);
+router.post(
+  "/reports/:id/assign",
+  validate(reportInput.assignReport),
+  reports.assignOperationalReport,
+);
+router.post(
+  "/reports/:id/resolve",
+  validate(reportInput.resolveReport),
+  reports.closeOperationalReport("fixed"),
+);
+router.post(
+  "/reports/:id/dismiss",
+  validate(reportInput.dismissReport),
+  reports.closeOperationalReport("dismissed"),
+);
+
+// Parents and their plans. Read only: a POST keeps the search out of every address.
+router.post("/subscriptions/search", validate(searchSubscriptionsSchema), searchSubscriptions);
+
+router.get("/revenue", getRevenue);
+
+// The platform's settings. Only a high-risk change asks for the admin's password.
+router.get("/settings", platform.getSettings);
+router.post(
+  "/settings",
+  platform.whenHighRisk(reauthLimiter),
+  platform.checkSettings,
+  platform.whenHighRisk(platform.needPassword),
+  platform.whenHighRisk(confirmAdminPassword),
+  platform.saveSettings,
+);
+
+router.get("/sessions", listSessions);
+router.get("/sessions/:id", sessionDetails);
+router.post("/sessions/:id/room", sessionRoom);
+router.post("/sessions/:id/links/:kind", historicalLink);
 router.get("/ai-stats", getAiStats);
 router.get("/observations", listAdminObservations);
 
 // The accounts (FR-ADM-001). Each change asks for the admin's password again and is audited.
 router.get("/users", listUsers);
-router.post("/users", reauthLimiter, validate(createUserSchema), confirmPassword, createUser);
+router.post("/users", reauthLimiter, validate(createUserSchema), confirmAdminPassword, createUser);
 router.get("/users/:id", getUser);
 router.patch(
   "/users/:id/role",
   reauthLimiter,
   validate(changeRoleSchema),
-  confirmPassword,
+  confirmAdminPassword,
   changeRole,
 );
 router.post(
   "/users/:id/suspend",
   reauthLimiter,
   validate(suspendSchema),
-  confirmPassword,
+  confirmAdminPassword,
   suspendUser,
 );
 router.post(
   "/users/:id/reactivate",
   reauthLimiter,
   validate(reactivateSchema),
-  confirmPassword,
+  confirmAdminPassword,
   reactivateUser,
 );
 
 // Read-only: there is no route that creates, changes or deletes an audit event.
 router.get("/audit-events", listAuditEvents);
-router.get("/audit-events/export", exportAuditEvents);
+router.get("/audit-events/payments", listPaymentActivity);
+router.post(
+  "/audit-events/export",
+  reauthLimiter,
+  validate(auditExportQuery),
+  confirmAdminPassword,
+  exportAuditEvents,
+);
 
 // The numbers on the admin's first page
+router.get("/shell", getShellCounts);
 router.get("/dashboard", getDashboard);
 
 // Which teacher teaches which child (BE-08). Each change is audited.

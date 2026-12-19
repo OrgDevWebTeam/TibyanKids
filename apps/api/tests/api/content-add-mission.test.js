@@ -2,7 +2,8 @@ import { describe, it, before, after } from "node:test";
 import assert from "node:assert/strict";
 import { startTestApp, stopTestApp, api, makeStaff } from "../helpers/api.js";
 import { selectTask } from "../../src/tasks/selectTask.js";
-import { showsOn, showsOnFilter } from "../../src/tasks/missionSchedule.js";
+import { settings } from "../../src/config/platformSettings.js";
+import { familyDay, showsOn, showsOnFilter } from "../../src/tasks/missionSchedule.js";
 
 // Add content · Mission (tibyan v2, "content admin"): a mission is written in English and Arabic,
 // has no level and no time, and shows every day from a start date or on one day only.
@@ -32,6 +33,19 @@ describe("adding a mission", () => {
   });
 
   after(stopTestApp);
+
+  it("follows the platform's time zone, as an admin set it", () => {
+    const { timeZone } = settings;
+    try {
+      const late = new Date("2026-12-22T22:30:00Z");
+      settings.timeZone = "UTC";
+      assert.equal(familyDay(late), "2026-12-22");
+      settings.timeZone = "Asia/Amman";
+      assert.equal(familyDay(late), "2026-12-23");
+    } finally {
+      settings.timeZone = timeZone;
+    }
+  });
 
   it("saves both languages and the schedule, with no level or time", async () => {
     const res = await create(mission());

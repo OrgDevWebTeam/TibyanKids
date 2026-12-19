@@ -30,6 +30,7 @@ export const AUDIT_ACTIONS = Object.freeze([
   "content.report_decided",
   "report.submitted",
   "report.decided",
+  "report.assigned",
   "child.data_accessed",
   "child.pin_locked",
   // The child's own login by QR. The child has no account: its events carry the parent's id and the
@@ -41,6 +42,21 @@ export const AUDIT_ACTIONS = Object.freeze([
   "teacher.review_chosen",
   "teacher.unassigned",
   "lesson.joined",
+  "session.link_accessed",
+  "support_flag.created",
+  "support_flag.updated",
+  "support_flag.noted",
+  "support_flag.resolved",
+  // A platform admin helped a parent who lost access (recoveryController)
+  "recovery.started",
+  "recovery.identity_checked",
+  "recovery.sms_code_sent",
+  "recovery.sms_verified",
+  "recovery.verification_failed",
+  "recovery.email_code_sent",
+  "recovery.email_verified",
+  "recovery.completed",
+  "recovery.stopped",
   "note.decided",
   "child.quran_level_confirmed",
   "child.arabic_level_confirmed",
@@ -49,6 +65,8 @@ export const AUDIT_ACTIONS = Object.freeze([
   "quran_plan.cleared",
   "access.denied",
   "audit.exported",
+  // One for each platform setting that was changed
+  "settings.updated",
   // A parent downloaded all their family's data (BE-13)
   "family.data_exported",
   // A parent deleted a child and all the child's data (BE-13)
@@ -77,6 +95,7 @@ export async function recordAudit({ actor, action, target, result = "success", m
       {
         actorId: actor?._id,
         actorRole: actor?.role,
+        passwordConfirmedAt: actor?.passwordConfirmedAt,
         targetType: target?.type,
         targetId: target?.id,
         action,

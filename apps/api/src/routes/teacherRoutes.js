@@ -80,6 +80,8 @@ import videoUpload from "../middlewares/videoUpload.js";
 import { getLevelUp, confirmLevelUp } from "../controllers/levelUpController.js";
 import { getTeacherDashboard } from "../controllers/teacherDashboardController.js";
 
+import { openProgress } from "../teaching/progressAccess.js";
+import { progressAccessSchema } from "../validations/progressAccessValidation.js";
 const router = Router();
 router.use(apiLimiter);
 
@@ -97,6 +99,7 @@ router.put("/availability", validate(availabilitySchema), setAvailability);
 router.get("/children", listMyChildren);
 router.get("/children/:childId", getMyChild);
 // Quran level-up eligibility and teacher confirmation (BE-16)
+router.post("/children/:childId/access", validate(progressAccessSchema), openProgress);
 router.get("/children/:childId/level-up", getLevelUp);
 
 router.post(

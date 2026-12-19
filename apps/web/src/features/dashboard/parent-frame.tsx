@@ -274,7 +274,13 @@ export function ParentTopBar({
           </span>
         )}
         <span className="flex-1" />
-        <div className="hidden items-center gap-2 lg:flex">
+        <div
+          className={
+            homePath === "admin"
+              ? "hidden items-center gap-2 md:flex"
+              : "hidden items-center gap-2 lg:flex"
+          }
+        >
           <LanguagePill />
           <ThemeToggle theme={theme} onThemeChange={onThemeChange} />
         </div>
@@ -287,7 +293,9 @@ export function ParentTopBar({
         )}
         {bell ?? <QuietBell />}
         {roleLabel && (
-          <span className="hidden h-10 items-center gap-2 rounded-full bg-secondary px-4 text-sm leading-5 font-bold text-on-secondary lg:inline-flex">
+          <span
+            className={`hidden h-10 items-center gap-2 rounded-full bg-secondary px-4 text-sm leading-5 font-bold text-on-secondary ${homePath === "admin" ? "md:inline-flex" : "lg:inline-flex"}`}
+          >
             <ShieldCheckIcon className="size-4 shrink-0 text-primary" />
             {roleLabel}
           </span>

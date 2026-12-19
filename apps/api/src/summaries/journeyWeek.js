@@ -2,7 +2,7 @@ import Progress from "../Models/Progress.js";
 import ArabicAttempt from "../Models/ArabicAttempt.js";
 import QuranAttempt from "../Models/QuranAttempt.js";
 import Assessment from "../Models/Assessment.js";
-import config from "../config/env.js";
+import { settings } from "../config/platformSettings.js";
 import { dayOf } from "./days.js";
 
 // Elapsed seven-day periods, using family-local calendar dates.
@@ -22,10 +22,10 @@ export async function journeyWeeks(children, now = new Date()) {
     earliest(QuranAttempt, "createdAt"),
     earliest(Assessment, "completedAt", { status: "completed" }),
   ]);
-  const today = Date.parse(dayOf(now, config.familyTimeZone));
+  const today = Date.parse(dayOf(now, settings.timeZone));
   for (const { _id, at } of groups.flat()) {
     const key = String(_id);
-    const first = Date.parse(dayOf(at, config.familyTimeZone));
+    const first = Date.parse(dayOf(at, settings.timeZone));
     result.set(key, Math.max(result.get(key), 1 + Math.floor((today - first) / 604800000)));
   }
   return result;

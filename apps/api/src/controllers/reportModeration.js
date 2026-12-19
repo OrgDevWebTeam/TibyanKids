@@ -1,3 +1,4 @@
+import { settings } from "../config/platformSettings.js";
 import { z } from "zod";
 import ContentReport, { CONTENT_SCOPE } from "../Models/ContentReport.js";
 import Content from "../Models/Content.js";
@@ -12,7 +13,6 @@ import { invalidInput } from "../middlewares/validate.js";
 import { objectId } from "../validations/helpers.js";
 import { pageQuery } from "./moderation.js";
 import { date } from "./reviewOperations.js";
-import { zone } from "../content/publication.js";
 import { startOfDay, addDays } from "../summaries/days.js";
 
 const query = z
@@ -43,8 +43,8 @@ export async function reportPage(req, res, view) {
   if (reporterRole) filter.reporterRole = reporterRole;
   if (from || to)
     filter.createdAt = {
-      ...(from && { $gte: startOfDay(from, zone) }),
-      ...(to && { $lt: startOfDay(addDays(to, 1), zone) }),
+      ...(from && { $gte: startOfDay(from, settings.timeZone) }),
+      ...(to && { $lt: startOfDay(addDays(to, 1), settings.timeZone) }),
     };
   if (q) {
     const needle = new RegExp(q.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"), "i");
@@ -86,7 +86,7 @@ export async function reportPage(req, res, view) {
   });
   res
     .set("Cache-Control", "no-store")
-    .json({ items, total, page, pages: Math.ceil(total / limit), timeZone: zone });
+    .json({ items, total, page, pages: Math.ceil(total / limit), timeZone: settings.timeZone });
 }
 export async function moderate(req, res) {
   if (!["reviewer", "platform_admin"].includes(req.user.role))

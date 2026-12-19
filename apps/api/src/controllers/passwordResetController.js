@@ -25,10 +25,10 @@ const accountOf = (email) => ({
   $and: [{ $or: [{ role: { $in: RESETTABLE_ROLES } }, { invitedAt: { $type: "date" } }] }],
 });
 
-/** Makes and sends a code, when this email has an account that may ask for one now. */
+/** Makes and sends a code, when this email has an account that may ask for one now. True if sent. */
 export async function sendResetCode(email) {
   const account = await User.findOne(accountOf(email)).select("_id").lean();
-  if (!account) return;
+  if (!account) return false;
 
   const { code, hash } = createResetCode(account._id);
   const now = new Date();
@@ -54,6 +54,7 @@ export async function sendResetCode(email) {
     { returnDocument: "after" },
   );
   if (user) await mailer.sendPasswordResetEmail({ to: user.email, code });
+  return Boolean(user);
 }
 
 /**

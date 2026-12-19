@@ -6,6 +6,7 @@ import TeacherAssignment from "../Models/TeacherAssignment.js";
 import TeacherAvailability from "../Models/TeacherAvailability.js";
 import User from "../Models/User.js";
 import config from "../config/env.js";
+import { settings } from "../config/platformSettings.js";
 import { findMyChild } from "../utils/findMyChild.js";
 import { fitsIn, showWindow, toClock, toMinute, weeklyClash } from "../teaching/weeklyTime.js";
 import { showBooking } from "./teacherController.js";
@@ -99,7 +100,7 @@ export async function listChildTeachers(req, res) {
   const summaryOf = await profileSummaries(assigned.map(({ teacher }) => teacher._id));
   for (const { teacher } of assigned) {
     const availability = await TeacherAvailability.findOne({ teacherId: teacher._id }).lean();
-    const timeZone = availability?.timeZone ?? config.familyTimeZone;
+    const timeZone = availability?.timeZone ?? settings.timeZone;
     const here = (lesson) => inZone(lesson, timeZone);
     const taken = (
       await Booking.find({ teacherId: teacher._id, status: "active" })
@@ -166,7 +167,7 @@ export async function getChildTeacherProfile(req, res) {
   ]);
 
   // "Monday 16:00" means that time in the teacher's time zone, so the slot says which one
-  const timeZone = availability?.timeZone ?? config.familyTimeZone;
+  const timeZone = availability?.timeZone ?? settings.timeZone;
   const slot = nextFreeSlot({
     windows: availability?.windows ?? [],
     timeZone,
@@ -256,7 +257,7 @@ export async function createBooking(req, res) {
     throw new AppError(400, `Lessons start on a multiple of ${START_STEP_MINUTES} minutes`);
   }
   const availability = await TeacherAvailability.findOne({ teacherId: match.teacher._id }).lean();
-  const timeZone = availability?.timeZone ?? config.familyTimeZone;
+  const timeZone = availability?.timeZone ?? settings.timeZone;
   // The teacher moved since the parent read the times: this hour is another moment now
   if (req.body.timeZone && req.body.timeZone !== timeZone) {
     throw new AppError(409, "The teacher's times have changed. Read them again");

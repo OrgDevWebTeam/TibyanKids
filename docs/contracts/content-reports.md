@@ -69,6 +69,11 @@ parent receives one bilingual `report_resolved` inbox notification via `GET /api
 Its title identifies the reference and outcome without including report text or the team's note.
 A repeated decision returns 409. There is no automatic closure or promised response time.
 
+The Platform Admin assigns, resolves and dismisses the `technical` and `other` ones on the Reports page
+([admin-reports.md](admin-reports.md)). `PATCH /api/v1/content/reports/:reportId` closes those two types only
+with a nonblank `note`, as `fixed` or as `dismissed`: without it 400 `note_required`. For reports about
+content the note stays optional.
+
 The family export includes the parent's reports in `contentReports`. Family deletion removes
 the private family link and submitted text. The anonymized row remains reviewable, with no
 notification recipient.

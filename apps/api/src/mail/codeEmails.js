@@ -11,7 +11,7 @@ const NEVER_SHARE = {
   en: "Do not share this code with anyone. The Tibyan team will never ask you for it.",
 };
 
-function codeEmail({ code, minutes, subject, ar, en }) {
+function codeEmail({ code, minutes, subject, ar, en, share = NEVER_SHARE }) {
   const lasts = {
     ar: `يعمل هذا الرمز لمدة ${minutesText("ar", minutes)}، ومرة واحدة فقط.`,
     en: `This code works for ${minutesText("en", minutes)}, and only once.`,
@@ -24,20 +24,13 @@ function codeEmail({ code, minutes, subject, ar, en }) {
         codeBox(code) +
         `<div style="height:16px"></div>` +
         paragraph(lasts[language]) +
-        paragraph(NEVER_SHARE[language]) +
+        paragraph(share[language]) +
         paragraph(words.notYou),
     );
   const plain = (language, words) =>
-    [
-      words.title,
-      words.intro,
-      "",
-      code,
-      "",
-      lasts[language],
-      NEVER_SHARE[language],
-      words.notYou,
-    ].join("\n");
+    [words.title, words.intro, "", code, "", lasts[language], share[language], words.notYou].join(
+      "\n",
+    );
 
   return {
     subject,
@@ -87,6 +80,32 @@ export const passwordResetEmail = ({ code, minutes }) =>
       intro: "Enter this code in Tibyan Kids to set a new password:",
       notYou: "If you did not ask for this, ignore this email. Your password has not changed.",
       preview: "A request to change your password",
+    },
+  });
+
+// The one code that is read aloud, so its email says when that is right. It opens nothing by itself:
+// it only proves that this mailbox belongs to the person on the call.
+export const recoveryEmail = ({ code, minutes }) =>
+  codeEmail({
+    code,
+    minutes,
+    subject: "تأكيد البريد الجديد لحسابك · Confirm the new email for your account",
+    share: {
+      ar: "اقرأ هذا الرمز فقط لموظف دعم تبيان كيدز إذا كنت تتواصل معه الآن لاستعادة حسابك. لن نطلب منك كلمة المرور أبدًا.",
+      en: "Read this code only to the Tibyan Kids support person you are talking to now about recovering your account. We never ask for your password.",
+    },
+    ar: {
+      title: "تأكيد البريد الجديد",
+      intro: "طُلب استخدام هذا البريد لتسجيل الدخول إلى حساب في تبيان كيدز. رمز التأكيد:",
+      notYou: "إذا لم تطلب استعادة حسابك، فتجاهل هذه الرسالة ولا تشارك الرمز.",
+      preview: "طلب استعادة حساب",
+    },
+    en: {
+      title: "Confirm your new email",
+      intro: "Someone asked to use this address to sign in to a Tibyan Kids account. The code is:",
+      notYou:
+        "If you did not ask to recover an account, ignore this email and do not share the code.",
+      preview: "An account recovery request",
     },
   });
 

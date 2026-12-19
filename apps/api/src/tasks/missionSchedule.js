@@ -1,13 +1,11 @@
 // When a mission shows (Ola's Add content · Schedule): a daily one every day from its start date, any
 // other one only on its day. A task with no date shows whenever the task picker chooses it, as
-// before. The day is the family's day (FAMILY_TIME_ZONE), not the server's.
+// before. The day is the platform's (config/platformZone.js), not the server's.
+import { platformZone } from "../config/platformZone.js";
 import { dayOf } from "../summaries/days.js";
 
-/**
- * Today for the families, as YYYY-MM-DD. Reads FAMILY_TIME_ZONE as config/env.js does (it checks the
- * name at start-up, with the same default), so the task code still loads without the whole config.
- */
-export const familyDay = (now = new Date()) => dayOf(now, process.env.FAMILY_TIME_ZONE || "UTC");
+/** Today for the families, as YYYY-MM-DD, in the time zone an admin chose (or FAMILY_TIME_ZONE). */
+export const familyDay = (now = new Date()) => dayOf(now, platformZone());
 
 /** The Mongo filter for the tasks that show on this day (YYYY-MM-DD, worked out by the server). */
 export function showsOnFilter(day) {

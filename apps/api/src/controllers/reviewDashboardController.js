@@ -2,7 +2,7 @@ import AuditEvent from "../Models/AuditEvent.js";
 import Content from "../Models/Content.js";
 
 import ContentReport, { CONTENT_SCOPE } from "../Models/ContentReport.js";
-import config from "../config/env.js";
+import { settings } from "../config/platformSettings.js";
 import { publicationBlock, mappingsFor } from "../content/publication.js";
 import { dayOf, addDays, startOfDay } from "../summaries/days.js";
 
@@ -72,7 +72,7 @@ async function reports(period) {
 }
 
 export async function reviewDashboard(req, res) {
-  const timeZone = config.familyTimeZone;
+  const timeZone = settings.timeZone;
   const date = dayOf(new Date(), timeZone);
   const period = { $gte: startOfDay(date, timeZone), $lt: startOfDay(addDays(date, 1), timeZone) };
   const [review, publish, reported, pending, unresolved] = await Promise.all([

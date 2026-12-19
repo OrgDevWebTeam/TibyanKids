@@ -3,7 +3,7 @@ import Competency from "../Models/Competency.js";
 import EvidenceEvent from "../Models/EvidenceEvent.js";
 import Progress from "../Models/Progress.js";
 import QuranAttempt from "../Models/QuranAttempt.js";
-import config from "../config/env.js";
+import { settings } from "../config/platformSettings.js";
 import { DOMAINS } from "../constants/index.js";
 import {
   deriveCompetencyState,
@@ -22,7 +22,7 @@ export async function getChildStatus(req, res) {
   }
 
   const now = new Date();
-  const timeZone = config.familyTimeZone;
+  const timeZone = settings.timeZone;
   const to = dayOf(now, timeZone);
   const from = addDays(to, -6);
   const cutoff = startOfDay(from, timeZone);
