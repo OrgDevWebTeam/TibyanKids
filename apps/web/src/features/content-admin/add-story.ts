@@ -2,16 +2,22 @@ import { apiRequest, type ApiResult } from "@/lib/api/client";
 import { type AgeBand } from "./content-list";
 import { type Competency, saveContent } from "./add-content";
 
-// Add content · Story (tibyan v2, "content admin", 576-235676 and 576-235879): a story with a mission
-// after it, built in five steps. Ola has drawn step 1 (Story) and step 3 (Mission); Challenge,
-// Outcomes and Preview wait for her design, so a story is only kept as a draft for now
-// (docs/contracts/content-add.md, "Stories").
+// A story with a mission after it, built in five steps: Add content · Story (tibyan v2, "content
+// admin", 576-235676 and 576-235879) and Building a Story (233-243391). Story, Mission and Preview are
+// built. Challenge and Outcomes need fields the API does not have yet, so a story is only kept as a
+// draft for now (docs/contracts/content-add.md, "Stories").
 
 /** The five steps, in the design's order. */
 export const STORY_STEPS = ["story", "challenge", "mission", "outcomes", "preview"] as const;
 export type StoryStep = (typeof STORY_STEPS)[number];
 /** The steps that are built. */
-export const BUILT_STEPS: readonly StoryStep[] = ["story", "mission"];
+export const BUILT_STEPS: readonly StoryStep[] = ["story", "mission", "preview"];
+
+/** The built step after this one, and the one before it. */
+export const nextStep = (step: StoryStep): StoryStep | null =>
+  BUILT_STEPS[BUILT_STEPS.indexOf(step) + 1] ?? null;
+export const previousStep = (step: StoryStep): StoryStep | null =>
+  BUILT_STEPS[BUILT_STEPS.indexOf(step) - 1] ?? null;
 
 /** Every story is on the Story planet, which opens the Future skills stories. */
 const STORY_DOMAIN = "future_skills";
@@ -76,6 +82,48 @@ export function storyDraftProblems(form: StoryForm, step: StoryStep): StoryMissi
   };
   return STORY_MISSING.filter((key) => missing[key]);
 }
+
+/** What stops a story going to review (Ola's Preview, 233-244015), in the steps' order. */
+export const STORY_GAPS = [
+  "title",
+  "arabicTitle",
+  "missionTitle",
+  "missionArabicTitle",
+  "secondTitle",
+  "secondPlanet",
+  "secondDate",
+] as const;
+export type StoryGap = (typeof STORY_GAPS)[number];
+
+/** The step where each gap is filled in. */
+export const GAP_STEP: Record<StoryGap, StoryStep> = {
+  title: "story",
+  arabicTitle: "story",
+  missionTitle: "mission",
+  missionArabicTitle: "mission",
+  secondTitle: "mission",
+  secondPlanet: "mission",
+  secondDate: "mission",
+};
+
+/** Everything the story still needs before review: both titles, and both missions in full. */
+export function storyGaps(form: StoryForm): StoryGap[] {
+  const second = form.second.on;
+  const missing: Record<StoryGap, boolean> = {
+    title: blank(form.title),
+    arabicTitle: blank(form.arabicTitle),
+    missionTitle: blank(form.mission.title),
+    missionArabicTitle: blank(form.mission.arabicTitle),
+    secondTitle: second && blank(form.second.title),
+    secondPlanet: second && form.second.planet === null,
+    secondDate: second && form.second.date === null,
+  };
+  return STORY_GAPS.filter((key) => missing[key]);
+}
+
+/** The steps with something missing, each once, in the steps' order. */
+export const gapSteps = (gaps: readonly StoryGap[]): StoryStep[] =>
+  STORY_STEPS.filter((step) => gaps.some((gap) => GAP_STEP[gap] === step));
 
 /** The story itself. Its age band follows the story mission's, so the two always match. */
 export const storyBody = (form: StoryForm) => ({
