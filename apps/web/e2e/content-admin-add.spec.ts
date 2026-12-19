@@ -80,7 +80,8 @@ async function openAddContent(page: Page) {
   await page.getByRole("textbox").fill("e2e-content");
   await page.getByRole("button", { name: "Start session" }).click();
   await expect(page).toHaveURL(/\/en\/admin\/content$/);
-  await page.getByRole("link", { name: "Add content" }).click();
+  // The header button: an empty list shows a second "Add content" once it has loaded
+  await page.getByRole("link", { name: "Add content" }).first().click();
   await expect(page).toHaveURL(/\/en\/admin\/content\/new$/);
   return calls;
 }

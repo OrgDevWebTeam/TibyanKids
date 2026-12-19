@@ -246,7 +246,7 @@ export function DateField({
   value: string | null;
   today: CalendarDay;
   onChange: (value: string) => void;
-  hint: string;
+  hint?: string;
   error?: string;
   labels: { previousMonth: string; nextMonth: string };
 }): ReactNode {

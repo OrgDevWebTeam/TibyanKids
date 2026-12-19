@@ -180,6 +180,27 @@ export async function uploadPlanetVideo(req, res) {
 }
 
 /** Waits for the conversions already started (tests). */
+// Content editor: the bin on the video row. The video only leaves this draft. Its file stays, because
+// a published version made from the same draft may still play it.
+export async function removePlanetVideo(req, res) {
+  const content = await inTransaction(async (session) => {
+    const found = await editableLesson(req.params.id, session);
+    if (!found.video) return found;
+    found.set("video", undefined);
+    found.updatedBy = req.user._id;
+    await found.save({ session });
+    await recordAudit({
+      actor: req.user,
+      action: "content.updated",
+      target: { type: "Content", id: found._id },
+      meta: { field: "video" },
+      session,
+    });
+    return found;
+  });
+  res.json({ status: "success", content });
+}
+
 export const conversionsDone = () => queue;
 
 /**

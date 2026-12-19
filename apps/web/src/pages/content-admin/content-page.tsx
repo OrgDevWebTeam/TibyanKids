@@ -597,7 +597,7 @@ function Row({ row }: { row: ContentRow }) {
       </td>
       <td className={CELL}>{text.edited}</td>
       <td className="px-4 text-end">
-        <EditLink title={row.title} />
+        <EditLink row={row} />
       </td>
     </tr>
   );
@@ -616,7 +616,7 @@ function RowCard({ row }: { row: ContentRow }) {
       </span>
       <span className="mt-1 flex items-center justify-between gap-4">
         <PublishedPill />
-        <EditLink title={row.title} />
+        <EditLink row={row} />
       </span>
     </li>
   );
@@ -633,10 +633,23 @@ function PublishedPill() {
   );
 }
 
-/** Edit: the content editor comes with its step. */
-function EditLink({ title }: { title: string }): ReactNode {
-  const { dict } = useI18n();
+/** Edit: Ola's Content editor (119-4329) is drawn for a story; the other kinds wait for theirs. */
+function EditLink({ row }: { row: ContentRow }): ReactNode {
+  const { dict, locale } = useI18n();
   const t = dict.contentAdmin.content;
+  const title = row.title;
+  if (row.type === "story") {
+    return (
+      <Link
+        to={`/${locale}/admin/content/edit`}
+        state={{ id: row.id }}
+        aria-label={t.editLabel.replace("{title}", title)}
+        className={`${LINK} leading-6`}
+      >
+        {t.edit}
+      </Link>
+    );
+  }
   return (
     <button
       type="button"

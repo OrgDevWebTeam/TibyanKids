@@ -29,6 +29,18 @@ export type VideoState =
 
 export type VideoError = "tooBig" | "wrongKind" | "noConvert" | "uploadFailed" | "needsTitle";
 
+/** An AVI or MKV is made ready on the server; the browser may not play it before. */
+export const CONVERTED = /\.(avi|mkv)$/i;
+/** How often a video being made ready is asked about. */
+export const VIDEO_POLL_MS = 5000;
+
+/** Why an upload failed, from the server's answer. */
+export function uploadError(status: number | undefined, fileName: string): VideoError {
+  if (status === 413) return "tooBig";
+  if (status === 415) return CONVERTED.test(fileName) ? "noConvert" : "wrongKind";
+  return "uploadFailed";
+}
+
 const MB = 1024 * 1024;
 
 export function VideoCard({

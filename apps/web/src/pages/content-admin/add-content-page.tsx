@@ -40,7 +40,13 @@ import {
 import { DateField, FormSelect, LanguageFrame, Switch, sidesFor } from "./form-parts";
 import { StoryStepOne, StoryStepThree, StoryStepper } from "./story-form";
 import { Challenges, PlanetCard, PlanetDetails } from "./planet-form";
-import { VideoCard, type VideoError, type VideoState } from "./video-card";
+import {
+  CONVERTED,
+  VIDEO_POLL_MS,
+  VideoCard,
+  type VideoError,
+  type VideoState,
+} from "./video-card";
 import { PencilIcon } from "@/features/dashboard/dashboard-icons";
 import { FOCUS_RING } from "@/features/dashboard/parent-frame";
 import { formatDate, plural } from "@/i18n/format";
@@ -62,11 +68,6 @@ type Saving = "idle" | "draft" | "review";
 /** The planet of a Faith or Manners lesson, as the API's domain. */
 const planetOf = (type: ContentType | null): Planet | null =>
   type === "faith" ? "faith" : type === "manners" ? "character" : null;
-
-/** An AVI or MKV is made ready on the server; the browser may not play it before. */
-const CONVERTED = /\.(avi|mkv)$/i;
-/** How often a video being made ready is asked about. */
-const VIDEO_POLL_MS = 5000;
 
 /** How long to wait for the preview to say the video's length before sending it without. */
 const LENGTH_WAIT_MS = 3000;

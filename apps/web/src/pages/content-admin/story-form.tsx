@@ -237,16 +237,19 @@ export function StoryStepThree({ form, set, shown, today }: Props & { today: Cal
 }
 
 /** A mission's title and what the child does, in both languages. */
-function MissionFields({
+export function MissionFields({
   id,
   mission,
   onChange,
   titleError,
+  hints = true,
 }: {
   id: string;
   mission: StoryMission;
   onChange: (patch: Partial<StoryMission>) => void;
   titleError?: string;
+  /** "Read aloud to the child…" under what the child does: the Content editor has none. */
+  hints?: boolean;
 }) {
   const { dict, locale } = useI18n();
   const panels = dict.contentAdmin.add.panels;
@@ -278,7 +281,7 @@ function MissionFields({
               onChange={(event) =>
                 onChange(en ? { does: event.target.value } : { arabicDoes: event.target.value })
               }
-              hint={panels[lang].taskHint}
+              hint={hints ? panels[lang].taskHint : undefined}
               className="min-h-16!"
             />
           </LanguageFrame>
@@ -289,7 +292,7 @@ function MissionFields({
 }
 
 /** "Competency · choose one or more": chips that can each be on or off. */
-function Competencies({
+export function Competencies({
   chosen,
   onChange,
 }: {

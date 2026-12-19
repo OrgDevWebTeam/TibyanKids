@@ -3938,6 +3938,55 @@
         "secondTitleError": "أضف عنوان المهمة الثانية بالإنجليزية.",
         "secondPlanetError": "اختر الكوكب الذي تظهر عليه المهمة الثانية."
       }
+    },
+    "editor": {
+      "title": "محرر المحتوى",
+      "loading": "جارٍ فتح المحتوى…",
+      "loadFailed": "تعذّر فتح هذا المحتوى.",
+      "retry": "حاول مرة أخرى",
+      "statuses": {
+        "draft": "مسودة",
+        "rejected": "يحتاج تعديلات",
+        "in_review": "قيد المراجعة",
+        "approved": "معتمد",
+        "published": "منشور",
+        "archived": "مؤرشف"
+      },
+      "meta": "الإصدار {version} · حُفظ {ago} بواسطة {name}",
+      "metaNoName": "الإصدار {version} · حُفظ {ago}",
+      "readOnly": "لا يمكن تغيير المحتوى المنشور من هنا بعد.",
+      "readOnlyTitle": "للقراءة فقط",
+      "details": "تفاصيل المحتوى",
+      "titleLabel": "العنوان",
+      "required": "مطلوب",
+      "video": "الفيديو · اختياري",
+      "dropLead": "أفلت فيديو هنا أو",
+      "browse": "تصفّح",
+      "formats": "فيديو فقط: MP4 أو MOV أو WebM أو AVI أو MKV · حتى 200 ميغابايت",
+      "videoKind": "فيديو القصة",
+      "play": "تشغيل {name}",
+      "removeVideo": "إزالة {name}",
+      "removeFailed": "تعذّرت إزالة الفيديو. حاول مرة أخرى.",
+      "challenge": "التحدي · اختياري",
+      "storyMission": "مهمة القصة",
+      "second": "مهمة ثانية · اختيارية",
+      "secondSub": "تظهر على الكوكب واليوم الذي تختاره.",
+      "selected": {
+        "zero": "لم يُختر شيء",
+        "one": "اختير {count}: {names}",
+        "two": "اختير {count}: {names}",
+        "few": "اختير {count}: {names}",
+        "many": "اختير {count}: {names}",
+        "other": "اختير {count}: {names}"
+      },
+      "outcomes": "النتائج",
+      "outcomeLabel": "النتيجة {n}",
+      "removeOutcome": "إزالة النتيجة {n}",
+      "addOutcome": "+ إضافة نتيجة",
+      "tags": "الوسوم",
+      "tagsSub": "كلاهما مطلوب قبل المراجعة",
+      "levelPlaceholder": "اختر المستوى",
+      "planetLine": "الكوكب: القصص"
     }
   },
   "datePicker": {
