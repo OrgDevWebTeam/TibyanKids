@@ -247,8 +247,15 @@ describe("adding a planet lesson", () => {
     assert.match(res.json.message, /Upload MP4, MOV or WebM/);
   });
 
-  it("turns AVI and MKV into MP4 in the background", async () => {
+  it("turns AVI and MKV into MP4 in the background", async (t) => {
+    // Held until the test has seen the video "processing", so the order never depends on speed
+    let finish;
+    const held = new Promise((resolve) => {
+      finish = resolve;
+    });
+    t.after(finish);
     useVideoConverter(async ({ output }) => {
+      await held;
       await writeFile(output, MP4);
       return { durationSeconds: 75 };
     });
@@ -260,6 +267,7 @@ describe("adding a planet lesson", () => {
     assert.equal(res.json.content.video.status, "processing");
     assert.deepEqual(await problemsOf(id), ["video_not_ready"]);
 
+    finish();
     await conversionsDone();
     const { video } = (await Content.findById(id)).toObject();
     assert.equal(video.status, "ready");
