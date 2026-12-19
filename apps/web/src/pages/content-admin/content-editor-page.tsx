@@ -25,7 +25,7 @@ import { EditorVideo, OutcomeList, Required, TagsCard } from "./editor-parts";
 import { DateField, FormSelect, LanguageFrame, sidesFor } from "./form-parts";
 import { CARD } from "./planet-form";
 import { Competencies, MissionFields } from "./story-form";
-import { CONVERTED, VIDEO_POLL_MS, type VideoError, readLength, uploadError } from "./video-card";
+import { VIDEO_POLL_MS, type VideoError, uploadError } from "./video-card";
 
 // The Content editor (tibyan v2, "content admin", 119-4329, /admin/content/edit, with the content's
 // id in the link's state, so no data is in the address). Ola has drawn it for
@@ -153,15 +153,9 @@ export function Component() {
     if (problem) return setVideoError(problem);
     const session = getSession();
     if (session.status !== "signed-in") return;
-    const playable = !CONVERTED.test(file.name);
-    let length: number | null = null;
-    if (playable) {
-      const url = URL.createObjectURL(file);
-      length = await readLength(url);
-      URL.revokeObjectURL(url);
-    }
     setUploading(file.name);
-    const sent = await uploadVideo(session.token, id, file, length);
+    // Ola's file row shows no length, and the editor has no preview to read it from
+    const sent = await uploadVideo(session.token, id, file, null);
     setUploading(null);
     if (sent.ok) return setMeta({ video: sent.data });
     setVideoError(uploadError(sent.error.status, file.name));

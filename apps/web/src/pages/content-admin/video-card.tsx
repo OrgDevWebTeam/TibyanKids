@@ -34,18 +34,6 @@ export const CONVERTED = /\.(avi|mkv)$/i;
 /** How often a video being made ready is asked about. */
 export const VIDEO_POLL_MS = 5000;
 
-/** The video's length as the browser reads it, or null when it cannot. */
-export function readLength(url: string) {
-  return new Promise<number | null>((resolve) => {
-    const probe = document.createElement("video");
-    probe.preload = "metadata";
-    probe.onloadedmetadata = () =>
-      resolve(Number.isFinite(probe.duration) ? Math.round(probe.duration) : null);
-    probe.onerror = () => resolve(null);
-    probe.src = url;
-  });
-}
-
 /** Why an upload failed, from the server's answer. */
 export function uploadError(status: number | undefined, fileName: string): VideoError {
   if (status === 413) return "tooBig";
@@ -59,6 +47,7 @@ export function VideoCard({
   state,
   error,
   onPick,
+  onLength,
   title,
   dropText,
   inside = false,
@@ -66,6 +55,8 @@ export function VideoCard({
   state: VideoState;
   error: VideoError | null;
   onPick: (file: File) => void;
+  /** The preview's reading of the video's length, in whole seconds, or null when it cannot. */
+  onLength?: (seconds: number | null) => void;
   /** Another title, such as the story's "Story video · optional" (which has no line under it). */
   title?: string;
   /** Another drop line, such as "Drag and drop the story video here". */
@@ -135,7 +126,7 @@ export function VideoCard({
           onDrop={drop}
           className="grid items-center gap-6 md:grid-cols-[minmax(0,22rem)_minmax(0,1fr)]"
         >
-          <Preview state={state} />
+          <Preview state={state} onLength={onLength} />
           <Details state={state} onReplace={choose} />
         </div>
       )}
@@ -207,7 +198,13 @@ function Details({
 }
 
 /** The video itself, with Ola's round play button and its length; a picture until it is played. */
-function Preview({ state }: { state: Exclude<VideoState, { stage: "empty" }> }) {
+function Preview({
+  state,
+  onLength,
+}: {
+  state: Exclude<VideoState, { stage: "empty" }>;
+  onLength?: (seconds: number | null) => void;
+}) {
   const { dict } = useI18n();
   const v = dict.contentAdmin.add.planetLesson.video;
   const player = useRef<HTMLVideoElement>(null);
@@ -223,6 +220,11 @@ function Preview({ state }: { state: Exclude<VideoState, { stage: "empty" }> }) 
             ref={player}
             src={state.preview}
             preload="metadata"
+            onLoadedMetadata={(event) => {
+              const { duration } = event.currentTarget;
+              onLength?.(Number.isFinite(duration) ? Math.round(duration) : null);
+            }}
+            onError={() => onLength?.(null)}
             controls={playing}
             className="size-full object-cover"
           />

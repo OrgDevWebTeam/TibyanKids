@@ -4,6 +4,7 @@
 // "failed", to upload again).
 import { randomUUID } from "node:crypto";
 import { open, rm, stat } from "node:fs/promises";
+import path from "node:path";
 import config from "../config/env.js";
 import Content from "../Models/Content.js";
 import AppError from "../utils/AppError.js";
@@ -12,8 +13,27 @@ import { inTransaction } from "../utils/inTransaction.js";
 import { recordAudit } from "../utils/audit.js";
 import { canConvertVideos, convertToMp4 } from "../utils/videoConverter.js";
 import { VIDEO_KINDS, VIDEO_SNIFF_BYTES, videoKind } from "../content/planetVideos.js";
+import { VIDEO_UPLOAD_DIR } from "../middlewares/planetVideoUpload.js";
 
 const EDITABLE = ["draft", "rejected"];
+
+const UPLOAD_ROOT = path.resolve(VIDEO_UPLOAD_DIR);
+const RANDOM_NAME = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
+
+/**
+ * The upload's temporary file. The path is built here from our own folder and the random name the
+ * upload gave the file (middlewares/planetVideoUpload.js), and checked to stay in that folder, so
+ * nothing the sender wrote can lead it elsewhere.
+ */
+function uploadedFile(file) {
+  const name = String(file?.filename ?? "");
+  if (!RANDOM_NAME.test(name)) throw new AppError(400, "Invalid video upload");
+  const filePath = path.resolve(UPLOAD_ROOT, name);
+  if (!filePath.startsWith(UPLOAD_ROOT + path.sep)) {
+    throw new AppError(400, "Invalid video upload");
+  }
+  return filePath;
+}
 
 async function firstBytes(filePath) {
   const file = await open(filePath, "r");
@@ -104,7 +124,7 @@ async function convertLater({ contentId, input, kind, uploadedAt }) {
 }
 
 export async function uploadPlanetVideo(req, res) {
-  const input = req.file.path;
+  const input = uploadedFile(req.file);
   let keepInput = false;
   try {
     if (config.nodeEnv !== "development" && config.contentMediaStore !== "s3") {
