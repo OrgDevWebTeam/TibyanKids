@@ -1,6 +1,6 @@
 import { AlertBanner, Button, TextField } from "@tibyan/ui";
 import { useEffect, useRef, useState } from "react";
-import { Link, useNavigate } from "react-router";
+import { Link, useLocation, useNavigate } from "react-router";
 import { PageTitle } from "@/components/page-title";
 import {
   AGE_BANDS,
@@ -79,7 +79,9 @@ export function Component() {
   const { dict, locale } = useI18n();
   const t = dict.contentAdmin.add;
   const navigate = useNavigate();
-  const [type, setType] = useState<ContentType | null>(null);
+  // Missions' "Add mission" opens it with Task picked
+  const asked = (useLocation().state as { type?: unknown } | null)?.type;
+  const [type, setType] = useState<ContentType | null>(asked === "task" ? "task" : null);
   const [form, setForm] = useState<MissionForm>(EMPTY_MISSION);
   const [lesson, setLesson] = useState<PlanetForm>(EMPTY_PLANET);
   const [video, setVideo] = useState<VideoState>({ stage: "empty" });

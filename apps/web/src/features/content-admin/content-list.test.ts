@@ -116,3 +116,33 @@ describe("Planets Content's filters in the address", () => {
     expect(params("competency=faith").pillar).toBeUndefined();
   });
 });
+
+describe("Missions' list", () => {
+  it("asks for the tasks, on one planet when one is chosen, and has no level", async () => {
+    const fetch = vi.fn().mockImplementation(() =>
+      Promise.resolve(
+        new Response(JSON.stringify({ status: "success", total: 0, pages: 0, items: [] }), {
+          status: 200,
+          headers: { "Content-Type": "application/json" },
+        }),
+      ),
+    );
+    vi.stubGlobal("fetch", fetch);
+    const queryOf = (call: number) =>
+      new URL(String(fetch.mock.calls[call]?.[0]), "http://localhost").searchParams;
+
+    await listContent("token", {}, 1, 8, "missions");
+    expect(queryOf(0).get("type")).toBe("task");
+    expect(queryOf(0).has("domain")).toBe(false);
+
+    await listContent("token", { kind: "manners", pillar: "faith" }, 1, 8, "missions");
+    expect(queryOf(1).get("type")).toBe("task");
+    expect(queryOf(1).get("domain")).toBe("character");
+    expect(queryOf(1).get("pillar")).toBe("faith");
+
+    const filters = filtersFrom(new URLSearchParams("type=quran&level=beginner"), "missions");
+    expect(filters.kind).toBe("quran");
+    expect(filters.level).toBeUndefined();
+    expect(filtersFrom(new URLSearchParams("type=story"), "missions").kind).toBeUndefined();
+  });
+});

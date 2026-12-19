@@ -3715,6 +3715,17 @@
       "planet": "Planet",
       "allPlanets": "Faith and Manners"
     },
+    "missions": {
+      "title": "Missions",
+      "subtitle": "Your published missions · story missions are edited inside their story",
+      "add": "Add mission",
+      "allPlanets": "All planets",
+      "age": "Age",
+      "appears": "Appears on",
+      "afterStory": "After the story",
+      "daily": "Daily from {date}",
+      "story": "Story: {title}"
+    },
     "add": {
       "title": "Add content",
       "crumb": "Add content",
