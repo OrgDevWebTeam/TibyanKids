@@ -35,10 +35,13 @@ export function VideoCard({
   state,
   error,
   onPick,
+  onLength,
 }: {
   state: VideoState;
   error: VideoError | null;
   onPick: (file: File) => void;
+  /** The preview's reading of the video's length, in whole seconds, or null when it cannot. */
+  onLength?: (seconds: number | null) => void;
 }) {
   const { dict } = useI18n();
   const v = dict.contentAdmin.add.planetLesson.video;
@@ -97,7 +100,7 @@ export function VideoCard({
           onDrop={drop}
           className="grid items-center gap-6 md:grid-cols-[minmax(0,22rem)_minmax(0,1fr)]"
         >
-          <Preview state={state} />
+          <Preview state={state} onLength={onLength} />
           <Details state={state} onReplace={choose} />
         </div>
       )}
@@ -169,7 +172,13 @@ function Details({
 }
 
 /** The video itself, with Ola's round play button and its length; a picture until it is played. */
-function Preview({ state }: { state: Exclude<VideoState, { stage: "empty" }> }) {
+function Preview({
+  state,
+  onLength,
+}: {
+  state: Exclude<VideoState, { stage: "empty" }>;
+  onLength?: (seconds: number | null) => void;
+}) {
   const { dict } = useI18n();
   const v = dict.contentAdmin.add.planetLesson.video;
   const player = useRef<HTMLVideoElement>(null);
@@ -185,6 +194,11 @@ function Preview({ state }: { state: Exclude<VideoState, { stage: "empty" }> }) 
             ref={player}
             src={state.preview}
             preload="metadata"
+            onLoadedMetadata={(event) => {
+              const { duration } = event.currentTarget;
+              onLength?.(Number.isFinite(duration) ? Math.round(duration) : null);
+            }}
+            onError={() => onLength?.(null)}
             controls={playing}
             className="size-full object-cover"
           />
