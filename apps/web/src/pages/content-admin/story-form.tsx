@@ -11,7 +11,7 @@ import {
   type StoryStep,
 } from "@/features/content-admin/add-story";
 import { AGE_BANDS, ageLabel } from "@/features/content-admin/content-list";
-import { CheckIcon, GlobeIcon } from "@/features/dashboard/dashboard-icons";
+import { CheckIcon, CircleXIcon, GlobeIcon } from "@/features/dashboard/dashboard-icons";
 import { FOCUS_RING } from "@/features/dashboard/parent-frame";
 import { type CalendarDay } from "@/features/sessions/weekly-time";
 import { formatNumber } from "@/i18n/format";
@@ -19,46 +19,60 @@ import { useI18n } from "@/i18n/locale-data";
 import { DateField, FormSelect, LanguageFrame, Switch, sidesFor } from "./form-parts";
 import { CARD, CardHeading, SUBTITLE } from "./planet-form";
 
-// The Story form of Add content (tibyan v2, "content admin" · Story, 576-235676 and 576-235879): the
-// step bar, step 1 (the story's title, its planet and its video) and step 3 (the story mission and an
-// optional second mission). Steps 2, 4 and 5 wait for Ola's design. The video card is the page's.
+// The story's steps (tibyan v2, "content admin" · Add content · Story, 576-235676, and Building a
+// Story, 233-243391): the step bar, step 1 (the story's title, its planet and its video) and step 3
+// (the story mission and an optional second mission). The Preview is in story-preview.tsx.
 
 /** The lavender panel inside a card (Ola's "Story mission", "Second mission", "Story planet"). */
 const PANEL = "flex flex-col gap-4 rounded-card bg-secondary/40 p-3.5";
 
-/** Ola's step bar: done steps get a green tick, the open one a lavender cell. */
+/**
+ * Ola's step bar: done steps get a green tick, steps still missing something a red mark, the open
+ * one a lavender cell. On phones only the open step shows, with a bar for each step (574-229117).
+ */
 export function StoryStepper({
   step,
   done,
+  problems = [],
   onStep,
 }: {
   step: StoryStep;
   done: readonly StoryStep[];
+  problems?: readonly StoryStep[];
   onStep: (step: StoryStep) => void;
 }) {
   const { dict, locale } = useI18n();
   const s = dict.contentAdmin.add.story;
   return (
-    <nav aria-label={s.stepsLabel} className={`${CARD} overflow-x-auto p-2! md:p-2!`}>
-      <ol className="flex min-w-max gap-2 md:grid md:min-w-0 md:grid-cols-5">
+    <nav aria-label={s.stepsLabel} className={`${CARD} gap-3! p-2! md:p-2!`}>
+      <ol className="flex flex-col md:grid md:grid-cols-5 md:gap-2">
         {STORY_STEPS.map((item, index) => {
           const current = item === step;
           const built = BUILT_STEPS.includes(item);
-          const finished = done.includes(item) && !current;
+          const problem = problems.includes(item) && !current;
+          const finished = done.includes(item) && !current && !problem;
           const number = formatNumber(locale, index + 1);
           const body = (
             <>
               <span
                 aria-hidden="true"
                 className={`grid size-8 shrink-0 place-items-center rounded-full text-[13px] font-bold ${
-                  finished
-                    ? "bg-success-fill text-on-fill"
-                    : current
-                      ? "bg-primary text-on-primary"
-                      : "border border-control text-ink"
+                  problem
+                    ? "bg-danger-fill text-on-fill"
+                    : finished
+                      ? "bg-success-fill text-on-fill"
+                      : current
+                        ? "bg-primary text-on-primary"
+                        : "border border-control text-ink"
                 }`}
               >
-                {finished ? <CheckIcon className="size-4" /> : number}
+                {problem ? (
+                  <CircleXIcon className="size-4" />
+                ) : finished ? (
+                  <CheckIcon className="size-4" />
+                ) : (
+                  number
+                )}
               </span>
               <span className="flex flex-col text-start">
                 <span className="text-[13px] leading-5 font-medium text-ink-muted">
@@ -67,12 +81,13 @@ export function StoryStepper({
                 <span className="text-[13px] leading-5 font-bold text-ink">{s.steps[item]}</span>
               </span>
               {finished && <span className="sr-only">{s.stepDone}</span>}
+              {problem && <span className="sr-only">{s.stepMissing}</span>}
               {!built && <span className="sr-only">{s.stepLater}</span>}
             </>
           );
           const cell = `flex min-h-14 w-full items-center gap-3 rounded-xl px-3 ${current ? "bg-secondary" : ""}`;
           return (
-            <li key={item}>
+            <li key={item} className={current ? "" : "max-md:hidden"}>
               {built && !current ? (
                 <button
                   type="button"
@@ -93,6 +108,16 @@ export function StoryStepper({
           );
         })}
       </ol>
+      <div aria-hidden="true" className="flex gap-1.5 px-1 pb-1 md:hidden">
+        {STORY_STEPS.map((item) => (
+          <span
+            key={item}
+            className={`h-1 flex-1 rounded-full ${
+              item === step || done.includes(item) ? "bg-primary" : "bg-surface-muted"
+            }`}
+          />
+        ))}
+      </div>
     </nav>
   );
 }

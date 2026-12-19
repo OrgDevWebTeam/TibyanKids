@@ -289,3 +289,44 @@ test("keeps a story with its mission and a second mission as a draft", async ({ 
     body: { taskId: "m3", secondTaskId: "m4" },
   });
 });
+
+test("builds a story on Building a Story and shows what it misses on the Preview", async ({
+  page,
+}) => {
+  const calls = await openAddContent(page);
+  await page
+    .getByRole("navigation", { name: "Content pages" })
+    .first()
+    .getByRole("link", { name: "Building a Story" })
+    .click();
+  await expect(page).toHaveURL(/\/en\/admin\/building-a-story$/);
+  await expect(page.getByRole("heading", { name: "Building a Story", level: 1 })).toBeVisible();
+  await expect(page.getByText(/^Draft\s*New story mission$/)).toBeVisible();
+
+  await page.getByRole("textbox", { name: "Title", exact: true }).fill("The lost lantern");
+  await page.getByRole("textbox", { name: "العنوان" }).fill("الفانوس الضائع");
+  await page.getByRole("button", { name: "Next: Mission" }).click();
+  await page.locator("#story-mission-title-en").fill("Return something that isn't yours");
+  await page.getByRole("switch", { name: "Add a second mission" }).click();
+  await page.locator("#story-second-title-en").fill("Thank someone who helped you");
+  await page.getByRole("combobox", { name: "Planet" }).click();
+  await page.getByRole("option", { name: "Manners" }).click();
+  await page.getByRole("button", { name: "Next: Preview" }).click();
+
+  await expect(page.getByRole("heading", { name: "5 · Preview" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "The lost lantern" })).toBeVisible();
+  await expect(page.getByText("Date and day not set · Manners planet")).toBeVisible();
+  await expect(page.getByText("This story can't be sent to review yet")).toBeVisible();
+  await expect(
+    page.getByText(
+      "Missing: the story mission's title in Arabic, the second mission's day and date. Add them in Step 3 · Mission.",
+    ),
+  ).toBeVisible();
+  // Ola's red mark on the step that still misses something
+  const steps = page.getByRole("navigation", { name: "Story steps" });
+  await expect(steps.getByRole("button", { name: /Mission.*something is missing/ })).toBeVisible();
+  expect(calls.some((call) => call.path === "/api/v1/stories/m1/task")).toBe(true);
+
+  await page.getByRole("button", { name: "Finish later" }).click();
+  await expect(page).toHaveURL(/\/en\/admin\/content$/);
+});
