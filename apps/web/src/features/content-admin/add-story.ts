@@ -130,7 +130,28 @@ export async function saveStory(
   if (!story.ok) return story;
   const next: StoryIds = { ...ids, story: story.data.id };
   if (step !== "mission") return { ok: true, data: { ids: next, savedAt: story.data.savedAt } };
+  return saveStoryMissions(token, form, next);
+}
 
+/** What the story package already holds besides its missions: kept as it is when they are saved. */
+export type PackageRest = {
+  outcomes: string[];
+  vocabulary: { word: string; meaning: string }[];
+  challenge?: { prompt: string; options: { text: string }[] };
+};
+const NOTHING_ELSE: PackageRest = { outcomes: [], vocabulary: [] };
+
+/**
+ * Saves the missions of a saved story and the package that links them. A second mission turned off
+ * after it was saved is archived. The package is saved whole, so the rest of it is sent back as it is.
+ */
+export async function saveStoryMissions(
+  token: string,
+  form: StoryForm,
+  ids: StoryIds,
+  rest: PackageRest = NOTHING_ELSE,
+): Promise<ApiResult<{ ids: StoryIds; savedAt: string }>> {
+  const next: StoryIds = { ...ids };
   const mission = await saveContent(token, storyMissionBody(form.mission), ids.mission);
   if (!mission.ok) return mission;
   next.mission = mission.data.id;
@@ -150,7 +171,7 @@ export async function saveStory(
 
   const linked = await apiRequest<unknown>(
     `/api/v1/stories/${encodeURIComponent(next.story ?? "")}/task`,
-    { token, method: "PUT", body: { taskId: next.mission, secondTaskId: next.second } },
+    { token, method: "PUT", body: { ...rest, taskId: next.mission, secondTaskId: next.second } },
   );
   if (!linked.ok) return linked;
   return { ok: true, data: { ids: next, savedAt: mission.data.savedAt } };

@@ -3938,6 +3938,55 @@
         "secondTitleError": "Add the second mission's title in English.",
         "secondPlanetError": "Choose the planet where the second mission appears."
       }
+    },
+    "editor": {
+      "title": "Content editor",
+      "loading": "Opening the content…",
+      "loadFailed": "This content could not be opened.",
+      "retry": "Try again",
+      "statuses": {
+        "draft": "Draft",
+        "rejected": "Needs changes",
+        "in_review": "In review",
+        "approved": "Approved",
+        "published": "Published",
+        "archived": "Archived"
+      },
+      "meta": "v{version} · saved {ago} by {name}",
+      "metaNoName": "v{version} · saved {ago}",
+      "readOnly": "Published content cannot be changed here yet.",
+      "readOnlyTitle": "Read only",
+      "details": "Content details",
+      "titleLabel": "Title",
+      "required": "required",
+      "video": "Video · optional",
+      "dropLead": "Drop a video here or",
+      "browse": "browse",
+      "formats": "Video only: MP4, MOV, WebM, AVI or MKV · up to 200 MB",
+      "videoKind": "story video",
+      "play": "Play {name}",
+      "removeVideo": "Remove {name}",
+      "removeFailed": "The video could not be removed. Try again.",
+      "challenge": "Challenge · optional",
+      "storyMission": "Story mission",
+      "second": "Second mission · optional",
+      "secondSub": "It appears on the planet and day you choose.",
+      "selected": {
+        "zero": "None selected",
+        "one": "{count} selected: {names}",
+        "two": "{count} selected: {names}",
+        "few": "{count} selected: {names}",
+        "many": "{count} selected: {names}",
+        "other": "{count} selected: {names}"
+      },
+      "outcomes": "Outcomes",
+      "outcomeLabel": "Outcome {n}",
+      "removeOutcome": "Remove outcome {n}",
+      "addOutcome": "+ Add outcome",
+      "tags": "Tags",
+      "tagsSub": "Both are required before review",
+      "levelPlaceholder": "Choose a level",
+      "planetLine": "Planet: Story"
     }
   },
   "datePicker": {

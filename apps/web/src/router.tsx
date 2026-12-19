@@ -324,6 +324,12 @@ export const routes: RouteObject[] = [
                     path: "content/new",
                     lazy: () => import("@/pages/content-admin/add-content-page"),
                   },
+                  {
+                    // The content's id travels in the link's state: the language is the only part of a URL
+                    // that changes
+                    path: "content/edit",
+                    lazy: () => import("@/pages/content-admin/content-editor-page"),
+                  },
                 ],
               },
 

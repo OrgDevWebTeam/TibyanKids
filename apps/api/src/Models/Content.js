@@ -70,10 +70,11 @@ const rejectionSchema = new mongoose.Schema(
   { _id: false },
 );
 
-// The question a child decides on, and its kind (the content editor)
+// The question a child decides on, and its kind (the content editor). Ola's Content editor
+// (119-4329) shows only the question, so the kind may be left out.
 const challengeSchema = new mongoose.Schema(
   {
-    type: { type: String, required: true, match: CHALLENGE_TYPE },
+    type: { type: String, match: CHALLENGE_TYPE },
     question: {
       type: String,
       required: true,
@@ -196,6 +197,13 @@ const contentSchema = new mongoose.Schema(
             type: String,
             trim: true,
             maxlength: EDITOR_LIMITS.taskTextLength,
+            default: null,
+          },
+          // The challenge question in Arabic (Content editor: "Challenge · optional")
+          challengeQuestion: {
+            type: String,
+            trim: true,
+            maxlength: EDITOR_LIMITS.questionLength,
             default: null,
           },
         },

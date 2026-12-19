@@ -67,7 +67,8 @@ const contentFields = {
   // null empties the challenge, the task text or the date
   challenge: z
     .object({
-      type: text("Challenge type").regex(CHALLENGE_TYPE, "Challenge type is not valid"),
+      // Ola's Content editor shows only the question, so the kind may be left out
+      type: text("Challenge type").regex(CHALLENGE_TYPE, "Challenge type is not valid").optional(),
       question: text("Question")
         .trim()
         .min(1, "The question cannot be empty")
@@ -102,6 +103,14 @@ const contentFields = {
         .max(
           EDITOR_LIMITS.taskTextLength,
           `The Arabic task text must be at most ${EDITOR_LIMITS.taskTextLength} characters`,
+        )
+        .nullable(),
+      challengeQuestion: text("Arabic question")
+        .trim()
+        .min(1, "The Arabic question cannot be empty")
+        .max(
+          EDITOR_LIMITS.questionLength,
+          `The Arabic question must be at most ${EDITOR_LIMITS.questionLength} characters`,
         )
         .nullable(),
     })
