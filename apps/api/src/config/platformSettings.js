@@ -7,6 +7,7 @@ import PlatformSettings, { SETTINGS_ID } from "../Models/PlatformSettings.js";
 import { LANGUAGES } from "../constants/index.js";
 import AppError from "../utils/AppError.js";
 import config from "./env.js";
+import { usePlatformSettings } from "./platformZone.js";
 
 const oneOf = (options) => z.literal(options);
 
@@ -114,6 +115,7 @@ export const effective = (values = {}) =>
 
 /** The values now, such as `settings.timeZone`. Read it when it is needed and never keep a copy. */
 export const settings = { ...DEFAULT_SETTINGS };
+usePlatformSettings(settings);
 let version = 0;
 
 export async function refreshSettings() {
