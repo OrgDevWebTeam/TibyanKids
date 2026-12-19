@@ -5,6 +5,7 @@ import { mappingsFor, matchesMapping, publicationBlock } from "../content/public
 import AuditEvent from "../Models/AuditEvent.js";
 import Content from "../Models/Content.js";
 import ContentReport from "../Models/ContentReport.js";
+import StoryTask from "../Models/StoryTask.js";
 import User from "../Models/User.js";
 import { eligibleForChild } from "../tasks/contentLinking.js";
 import { CONTENT_HISTORY_ACTIONS, historyView } from "../content/contentHistory.js";
@@ -103,6 +104,36 @@ async function teamView(contents) {
 
 const teamViewOne = async (content) => (await teamView([content]))[0];
 
+/**
+ * Missions (tibyan v2, "content admin" · Missions): the story each mission of the list belongs to,
+ * as { id, title, after }. after: it is the mission the child gets after the story, not the
+ * story's second mission. Other content gets story: null.
+ */
+async function withStories(views) {
+  const taskIds = views.filter((view) => view.type === "task").map((view) => view._id);
+  if (taskIds.length === 0) return views;
+  const packages = await StoryTask.find({
+    $or: [{ taskId: { $in: taskIds } }, { secondTaskId: { $in: taskIds } }],
+  })
+    .sort({ createdAt: -1 })
+    .select("storyId taskId secondTaskId")
+    .lean();
+  const stories = await Content.find({ _id: { $in: packages.map((found) => found.storyId) } })
+    .select("title")
+    .lean();
+  const titles = new Map(stories.map((story) => [String(story._id), story.title]));
+  const byTask = new Map();
+  // Newest package first: it wins when a mission is in two
+  for (const found of packages.toReversed()) {
+    const story = { id: found.storyId, title: titles.get(String(found.storyId)) ?? null };
+    byTask.set(String(found.taskId), { ...story, after: true });
+    if (found.secondTaskId) byTask.set(String(found.secondTaskId), { ...story, after: false });
+  }
+  return views.map((view) =>
+    view.type === "task" ? { ...view, story: byTask.get(String(view._id)) ?? null } : view,
+  );
+}
+
 // Families and teachers read published content, but never who on the team worked on it. The task has
 // a day, and nothing holds it back until that day yet, so it is hidden too.
 const HIDDEN_FROM_READERS =
@@ -189,7 +220,7 @@ export async function listContent(req, res) {
     total,
     page,
     pages: Math.ceil(total / limit),
-    items: isTeam ? await teamView(items) : shown,
+    items: isTeam ? await withStories(await teamView(items)) : shown,
   });
 }
 

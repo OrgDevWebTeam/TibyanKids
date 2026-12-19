@@ -1,4 +1,4 @@
-# Content list contract (v1.1)
+# Content list contract (v1.2)
 
 - Owners: Mousa (the API and the screens), Ola (the design).
 - Status: proposed, waiting for Qussai.
@@ -41,6 +41,16 @@ Planets Content (v1.1) asks for `domains=faith,character`: the Faith and Manners
 
 A wrong value is refused with 400. Families and teachers still see only published content, whatever
 they ask for.
+
+## A mission's story (v1.2)
+
+For the content team (Missions page), each task in the list also has `story`: the story it belongs
+to, or `null`. `after` is `true` for the mission the child gets after the story, `false` for the
+story's second mission. Families and teachers never get `story`.
+
+```json
+{ "type": "task", "story": { "id": "…", "title": "The dinner table", "after": true } }
+```
 
 ## Open questions
 

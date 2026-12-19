@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 import mongoose from "mongoose";
 import Competency from "../../src/Models/Competency.js";
 import Content from "../../src/Models/Content.js";
+import StoryTask from "../../src/Models/StoryTask.js";
 import { startTestApp, stopTestApp, api, makeStaff, registerParent } from "../helpers/api.js";
 import { backfillContentCodes } from "../../scripts/backfill-content-codes.js";
 import { approvalBody } from "../helpers/schedule.js";
@@ -210,5 +211,39 @@ describe("the content team's list", () => {
     ]) {
       assert.equal((await list(query)).status, 400, JSON.stringify(query));
     }
+  });
+
+  // Missions: "MS-0027 · Story: The dinner table", and "After the story" for its first mission
+  it("names the story each mission belongs to, and which one comes after it", async () => {
+    const mission = (title) => create({ title, type: "task", domain: "character" });
+    const after = await mission("Missions after");
+    const second = await mission("Missions second");
+    await mission("Missions alone");
+    const story = await create({ title: "The dinner table", type: "story", domain: "character" });
+    await StoryTask.collection.insertOne({
+      storyId: new mongoose.Types.ObjectId(story._id),
+      taskId: new mongoose.Types.ObjectId(after._id),
+      secondTaskId: new mongoose.Types.ObjectId(second._id),
+      status: "draft",
+      createdAt: new Date(),
+    });
+
+    const res = await list({ search: "Missions", type: "task" });
+    assert.equal(res.status, 200, JSON.stringify(res.json));
+    const stories = Object.fromEntries(res.json.items.map((item) => [item.title, item.story]));
+    assert.deepEqual(stories["Missions after"], {
+      id: story._id,
+      title: "The dinner table",
+      after: true,
+    });
+    assert.deepEqual(stories["Missions second"], {
+      id: story._id,
+      title: "The dinner table",
+      after: false,
+    });
+    assert.equal(stories["Missions alone"], null);
+
+    const family = await list({ search: "Missions", type: "task" }, parent.token);
+    assert.ok(family.json.items.every((item) => !("story" in item)));
   });
 });
