@@ -68,17 +68,8 @@ const CONVERTED = /\.(avi|mkv)$/i;
 /** How often a video being made ready is asked about. */
 const VIDEO_POLL_MS = 5000;
 
-/** The video's length as the browser reads it, or null when it cannot. */
-function readLength(url: string) {
-  return new Promise<number | null>((resolve) => {
-    const probe = document.createElement("video");
-    probe.preload = "metadata";
-    probe.onloadedmetadata = () =>
-      resolve(Number.isFinite(probe.duration) ? Math.round(probe.duration) : null);
-    probe.onerror = () => resolve(null);
-    probe.src = url;
-  });
-}
+/** How long to wait for the preview to say the video's length before sending it without. */
+const LENGTH_WAIT_MS = 3000;
 
 /** The breadcrumb sign: it turns round by itself in Arabic. */
 const CRUMB_SIGN = "›";
@@ -102,6 +93,8 @@ export function Component() {
   const [saving, setSaving] = useState<Saving>("idle");
   const [failed, setFailed] = useState(false);
   const top = useRef<HTMLDivElement>(null);
+  // The preview tells the video's length once it has read it (VideoCard's onLength)
+  const lengthRead = useRef<((seconds: number | null) => void) | null>(null);
 
   const mission = type === "task";
   const planet = planetOf(type);
@@ -187,11 +180,17 @@ export function Component() {
     }
     const url = URL.createObjectURL(file);
     const playable = !CONVERTED.test(file.name);
-    const length = playable ? await readLength(url) : null;
     const before = video;
+    // The preview reads the length from the author's own file; an AVI or MKV is not shown
+    const length = new Promise<number | null>((resolve) => {
+      lengthRead.current = resolve;
+      window.setTimeout(() => resolve(null), playable ? LENGTH_WAIT_MS : 0);
+    });
     setVideo({ stage: "uploading", fileName: file.name, preview: playable ? url : null });
     if (!playable) URL.revokeObjectURL(url);
-    const sent = await uploadVideo(session.token, lessonId, file, length);
+    const seconds = await length;
+    lengthRead.current = null;
+    const sent = await uploadVideo(session.token, lessonId, file, seconds);
     if (sent.ok) {
       setVideo({ stage: "saved", video: sent.data, preview: playable ? url : null });
       setShown((now) => now.filter((key) => key !== "video"));
@@ -490,7 +489,12 @@ export function Component() {
         <>
           <PlanetDetails planet={planet} form={lesson} set={setPlanet} shown={shown} />
           <PlanetCard planet={planet} form={lesson} set={setPlanet} shown={shown} />
-          <VideoCard state={video} error={videoError} onPick={(file) => void pickVideo(file)} />
+          <VideoCard
+            state={video}
+            error={videoError}
+            onPick={(file) => void pickVideo(file)}
+            onLength={(seconds) => lengthRead.current?.(seconds)}
+          />
           <Challenges planet={planet} form={lesson} set={setPlanet} shown={shown} />
         </>
       )}
@@ -511,6 +515,7 @@ export function Component() {
                   state={video}
                   error={videoError}
                   onPick={(file) => void pickVideo(file)}
+                  onLength={(seconds) => lengthRead.current?.(seconds)}
                   title={t.story.video}
                   dropText={t.story.drop}
                   inside
