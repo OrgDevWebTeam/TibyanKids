@@ -11,6 +11,15 @@ export type Kind = (typeof KINDS)[number];
 export const AGE_BANDS = ["6-8", "9-11", "12-14"] as const;
 export type AgeBand = (typeof AGE_BANDS)[number];
 
+/**
+ * "9–11" with an en dash. Ola keeps it left to right in Arabic too, so there it is isolated as
+ * left-to-right text (U+2066 … U+2069), or the page's direction would turn it into "11–9".
+ */
+export const ageLabel = (value: string, locale: "en" | "ar") => {
+  const band = value.replace("-", "–");
+  return locale === "ar" ? `\u2066${band}\u2069` : band;
+};
+
 /** The competencies: the pillars a piece of content works on. */
 export const PILLARS = ["faith", "quran", "arabic", "character", "future_skills"] as const;
 export type Pillar = (typeof PILLARS)[number];
@@ -24,6 +33,12 @@ export const EDITED = ["1", "7", "30"] as const;
 export type Edited = (typeof EDITED)[number];
 
 export const PAGE_SIZE = 8;
+
+/** Content (every kind) or Planets Content (the Faith and Manners lessons, tibyan v2 432-164337). */
+export type Scope = "all" | "planets";
+
+/** The kinds Planets Content shows; choosing none shows both. */
+export const PLANET_KINDS = ["faith", "manners"] as const satisfies readonly Kind[];
 
 export type Filters = {
   search?: string;
@@ -52,13 +67,14 @@ const pick = <T extends string>(list: readonly T[], value: string | null): T | u
   list.find((item) => item === value);
 
 /** The filters in the page's address (?q=&type=&age=&competency=&level=&edited=). */
-export function filtersFrom(params: URLSearchParams): Filters {
+export function filtersFrom(params: URLSearchParams, scope: Scope = "all"): Filters {
   const search = params.get("q")?.trim().slice(0, 100);
+  const planets = scope === "planets";
   return {
     search: search || undefined,
-    kind: pick(KINDS, params.get("type")),
+    kind: pick(planets ? PLANET_KINDS : KINDS, params.get("type")),
     age: pick(AGE_BANDS, params.get("age")),
-    pillar: pick(PILLARS, params.get("competency")),
+    pillar: planets ? undefined : pick(PILLARS, params.get("competency")),
     level: pick(LEVELS, params.get("level")),
     edited: pick(EDITED, params.get("edited")),
   };
@@ -108,13 +124,17 @@ export async function listContent(
   filters: Filters,
   page = 1,
   limit = PAGE_SIZE,
+  scope: Scope = "all",
 ): Promise<ApiResult<ContentPage>> {
+  // No planet chosen on Planets Content: the Faith and Manners lessons together
+  const both = scope === "planets" && !filters.kind;
   const query = new URLSearchParams({
     status: "published",
     sort: "edited",
     page: String(page),
     limit: String(limit),
     ...(filters.kind ? KIND_QUERY[filters.kind] : {}),
+    ...(both ? { type: "lesson", domains: "faith,character" } : {}),
   });
   if (filters.search) query.set("search", filters.search);
   if (filters.age) query.set("ageBand", filters.age);

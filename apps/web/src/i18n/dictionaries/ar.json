@@ -4052,6 +4052,26 @@
       },
       "closeFilters": "إغلاق المرشحات"
     },
+    "planets": {
+      "title": "محتوى الكواكب",
+      "subtitle": "كواكب الإيمان والأخلاق المنشورة · افتح أيًّا منها لتعديله ثم أرسله للمراجعة",
+      "add": "إنشاء محتوى كوكب",
+      "planet": "الكوكب",
+      "allPlanets": "الإيمان والأخلاق",
+      "emptyTitle": "لا توجد كواكب منشورة بعد",
+      "emptyBody": "تظهر هنا كواكب الإيمان والأخلاق التي تنشئها بعد أن ينشرها مشرف المراجعة.",
+      "newTitle": "محتوى كوكب جديد",
+      "newSubtitle": "درس في الإيمان أو الأخلاق. الفيديو والتحديات اختيارية.",
+      "editMeta": "نُشر في {date} · {planet} · {code}",
+      "planetNames": {
+        "faith": "كوكب الإيمان",
+        "character": "كوكب الأخلاق"
+      },
+      "bannerTitle": "ما زال الأطفال يرون النسخة المنشورة",
+      "bannerBody": "تظهر تغييراتك بعد أن يعتمدها مشرف المراجعة. أرسلها للمراجعة عندما تصبح جاهزة.",
+      "discard": "تجاهل التغييرات",
+      "inUse": "توجد نسخة أحدث من هذا المحتوى في المسودات أو قيد المراجعة."
+    },
     "add": {
       "title": "إضافة محتوى",
       "crumb": "إضافة محتوى",
@@ -4114,7 +4134,8 @@
         "goodManner": "الخلق الحسن",
         "goodMannerAr": "الخلق الحسن بالعربية",
         "questions": "الأسئلة",
-        "video": "الفيديو"
+        "video": "الفيديو",
+        "category": "الفئة"
       },
       "and": "و",
       "draft": "مسودة",
@@ -4145,6 +4166,7 @@
           "questionError": "Add the question and its three choices.",
           "does": "What the child does",
           "storyTitleHint": "Children see this title on the planet map.",
+          "planetTitleHint": "e.g. Kind words at home",
           "doesError": "Add what the child does."
         },
         "ar": {
@@ -4171,12 +4193,19 @@
           "questionError": "أضف السؤال وخياراته الثلاثة بالعربية.",
           "does": "ما يفعله الطفل",
           "storyTitleHint": "يرى الأطفال هذا العنوان على خريطة الكواكب.",
+          "planetTitleHint": "مثال: كلمات لطيفة في البيت",
           "doesError": "أضف ما يفعله الطفل."
         }
       },
       "planetLesson": {
         "details": "تفاصيل محتوى الكوكب",
         "detailsSub": "اختر الإيمان أو الأخلاق. يظهر في ذلك الكوكب.",
+        "category": {
+          "label": "الفئة",
+          "faithHint": "العقيدة والعبادة ومصدرها",
+          "mannersHint": "كيف نتعامل مع الآخرين في حياتنا",
+          "error": "اختر الإيمان أو الأخلاق."
+        },
         "level": "المستوى",
         "levelOption": "المستوى {n}",
         "faith": {

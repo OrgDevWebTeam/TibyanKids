@@ -1,5 +1,5 @@
 import { AlertBanner, Button, TextField } from "@tibyan/ui";
-import { useEffect, useRef, useState } from "react";
+import { useRef, useState } from "react";
 import { Link, useNavigate } from "react-router";
 import { PageTitle } from "@/components/page-title";
 import {
@@ -23,9 +23,6 @@ import {
   planetDraftProblems,
   planetProblems,
   savePlanet,
-  uploadVideo,
-  videoOf,
-  videoProblem,
 } from "@/features/content-admin/add-planet";
 import {
   EMPTY_STORY,
@@ -37,19 +34,16 @@ import {
   saveStory,
   storyDraftProblems,
 } from "@/features/content-admin/add-story";
+import { ageLabel } from "@/features/content-admin/content-list";
 import { DateField, FormSelect, LanguageFrame, Switch, sidesFor } from "./form-parts";
 import { StoryStepOne, StoryStepThree, StoryStepper } from "./story-form";
 import { Challenges, PlanetCard, PlanetDetails } from "./planet-form";
-import {
-  CONVERTED,
-  VIDEO_POLL_MS,
-  VideoCard,
-  type VideoError,
-  type VideoState,
-} from "./video-card";
+import { VideoCard } from "./video-card";
+import { FixBanner } from "./fix-banner";
+import { useVideo } from "./use-video";
 import { PencilIcon } from "@/features/dashboard/dashboard-icons";
 import { FOCUS_RING } from "@/features/dashboard/parent-frame";
-import { formatDate, plural } from "@/i18n/format";
+import { formatDate } from "@/i18n/format";
 import { useI18n } from "@/i18n/locale-data";
 import { getSession } from "@/lib/session/session-store";
 import { zonedNow } from "@/features/sessions/weekly-time";
@@ -69,9 +63,6 @@ type Saving = "idle" | "draft" | "review";
 const planetOf = (type: ContentType | null): Planet | null =>
   type === "faith" ? "faith" : type === "manners" ? "character" : null;
 
-/** How long to wait for the preview to say the video's length before sending it without. */
-const LENGTH_WAIT_MS = 3000;
-
 /** The breadcrumb sign: it turns round by itself in Arabic. */
 const CRUMB_SIGN = "›";
 
@@ -82,8 +73,6 @@ export function Component() {
   const [type, setType] = useState<ContentType | null>(null);
   const [form, setForm] = useState<MissionForm>(EMPTY_MISSION);
   const [lesson, setLesson] = useState<PlanetForm>(EMPTY_PLANET);
-  const [video, setVideo] = useState<VideoState>({ stage: "empty" });
-  const [videoError, setVideoError] = useState<VideoError | null>(null);
   const [story, setStory] = useState<StoryForm>(EMPTY_STORY);
   const [step, setStep] = useState<StoryStep>("story");
   const [storyIds, setStoryIds] = useState<StoryIds>(NO_STORY_IDS);
@@ -94,14 +83,10 @@ export function Component() {
   const [saving, setSaving] = useState<Saving>("idle");
   const [failed, setFailed] = useState(false);
   const top = useRef<HTMLDivElement>(null);
-  // The preview tells the video's length once it has read it (VideoCard's onLength)
-  const lengthRead = useRef<((seconds: number | null) => void) | null>(null);
 
   const mission = type === "task";
   const planet = planetOf(type);
   const isStory = type === "story";
-  const videoNotReady =
-    video.stage === "uploading" || (video.stage === "saved" && video.video.status !== "ready");
   const set = (patch: Partial<MissionForm>) => {
     const next = { ...form, ...patch };
     setForm(next);
@@ -122,94 +107,38 @@ export function Component() {
   };
   const errorOf = (key: Missing, text: string) => (shown.includes(key) ? text : undefined);
 
-  // The preview is the author's own file: let it go when it is replaced or the page closes
-  const preview = video.stage === "empty" ? null : video.preview;
-  useEffect(
-    () => () => {
-      if (preview) URL.revokeObjectURL(preview);
-    },
-    [preview],
-  );
-
-  // An AVI or MKV is made ready on the server: ask how it is going until it is done
-  const processing = video.stage === "saved" && video.video.status === "processing";
-  useEffect(() => {
-    if (!processing || !id) return;
-    const timer = window.setInterval(() => {
-      const session = getSession();
-      if (session.status !== "signed-in") return;
-      void videoOf(session.token, id).then((result) => {
-        if (result.ok && result.data && result.data.status !== "processing") {
-          const done = result.data;
-          setVideo((now) => (now.stage === "saved" ? { ...now, video: done } : now));
-        }
-      });
-    }, VIDEO_POLL_MS);
-    return () => window.clearInterval(timer);
-  }, [processing, id]);
-
   /** Saves the draft of whichever form is open. */
   function saveDraft(token: string) {
     if (planet) return savePlanet(token, lesson, planet, id);
     return saveMission(token, form, id);
   }
 
-  async function pickVideo(file: File) {
-    setVideoError(null);
-    const problem = videoProblem(file);
-    if (problem) return setVideoError(problem);
+  // The video belongs to a saved lesson or story: save the draft first
+  const media = useVideo(id, async () => {
+    if (id) return { id };
     const session = getSession();
-    if (session.status !== "signed-in" || !(planet || isStory)) return;
-    // The video belongs to a saved lesson or story: save the draft first
-    let lessonId = id;
-    if (!lessonId) {
-      if (planet) {
-        if (planetDraftProblems(lesson).length > 0) return setVideoError("needsTitle");
-        const saved = await savePlanet(session.token, lesson, planet, null);
-        if (!saved.ok) return setVideoError("uploadFailed");
-        lessonId = saved.data.id;
-        setSavedAt(saved.data.savedAt);
-      } else {
-        if (storyDraftProblems(story, "story").length > 0) return setVideoError("needsTitle");
-        const saved = await saveStory(session.token, story, "story", storyIds);
-        if (!saved.ok || !saved.data.ids.story) return setVideoError("uploadFailed");
-        lessonId = saved.data.ids.story;
-        setStoryIds(saved.data.ids);
-        setSavedAt(saved.data.savedAt);
-      }
-      setId(lessonId);
+    if (session.status !== "signed-in") return { error: "uploadFailed" };
+    if (planet) {
+      if (planetDraftProblems(lesson).length > 0) return { error: "needsTitle" };
+      const saved = await savePlanet(session.token, lesson, planet, null);
+      if (!saved.ok) return { error: "uploadFailed" };
+      setId(saved.data.id);
+      setSavedAt(saved.data.savedAt);
+      return { id: saved.data.id };
     }
-    const url = URL.createObjectURL(file);
-    const playable = !CONVERTED.test(file.name);
-    const before = video;
-    // The preview reads the length from the author's own file; an AVI or MKV is not shown
-    const length = new Promise<number | null>((resolve) => {
-      lengthRead.current = resolve;
-      window.setTimeout(() => resolve(null), playable ? LENGTH_WAIT_MS : 0);
-    });
-    setVideo({ stage: "uploading", fileName: file.name, preview: playable ? url : null });
-    if (!playable) URL.revokeObjectURL(url);
-    const seconds = await length;
-    lengthRead.current = null;
-    const sent = await uploadVideo(session.token, lessonId, file, seconds);
-    if (sent.ok) {
-      setVideo({ stage: "saved", video: sent.data, preview: playable ? url : null });
-      setShown((now) => now.filter((key) => key !== "video"));
-      return;
-    }
-    if (playable) URL.revokeObjectURL(url);
-    // The old preview was let go when this one began: keep the old video, without it
-    setVideo(before.stage === "saved" ? { ...before, preview: null } : { stage: "empty" });
-    const status = sent.error.status;
-    setVideoError(
-      status === 413
-        ? "tooBig"
-        : status === 415
-          ? CONVERTED.test(file.name)
-            ? "noConvert"
-            : "wrongKind"
-          : "uploadFailed",
-    );
+    if (storyDraftProblems(story, "story").length > 0) return { error: "needsTitle" };
+    const saved = await saveStory(session.token, story, "story", storyIds);
+    if (!saved.ok || !saved.data.ids.story) return { error: "uploadFailed" };
+    setStoryIds(saved.data.ids);
+    setId(saved.data.ids.story);
+    setSavedAt(saved.data.savedAt);
+    return { id: saved.data.ids.story };
+  });
+  const videoNotReady = media.busy;
+
+  async function pickVideo(file: File) {
+    if (!(planet || isStory)) return;
+    if (await media.pick(file)) setShown((now) => now.filter((key) => key !== "video"));
   }
 
   /** Keeps the story as a draft at this step, then opens the next one (Ola's "autosaved"). */
@@ -270,18 +199,6 @@ export function Component() {
     if (!saved.ok || next === "review") setFailed(true);
   }
 
-  // Ola's list of what is missing: "Arabic title, planet, and day and date."
-  const names = shown.flatMap((key) => (key in t.missing ? [t.missing[key as Missing]] : []));
-  const listed =
-    names.length > 1
-      ? locale === "ar"
-        ? `${names[0]}، ${names
-            .slice(1)
-            .map((name) => `${t.and}${name}`)
-            .join("، ")}.`
-        : `${names.slice(0, -1).join(", ")}, ${t.and} ${names.at(-1)}.`
-      : `${names[0] ?? ""}.`;
-  const capital = locale === "en" ? listed.charAt(0).toUpperCase() + listed.slice(1) : listed;
   const ready = mission || planet !== null || isStory;
   const actions = (
     <>
@@ -343,11 +260,7 @@ export function Component() {
         <div className="hidden gap-3 md:flex">{actions}</div>
       </div>
 
-      {banner && shown.length > 0 && (
-        <AlertBanner tone="danger" title={plural(locale, shown.length, t.fixTitle)}>
-          {capital}
-        </AlertBanner>
-      )}
+      {banner && <FixBanner shown={shown} />}
       {failed && <AlertBanner tone="danger">{t.failed}</AlertBanner>}
 
       <section className={CARD}>
@@ -446,7 +359,7 @@ export function Component() {
               <FormSelect
                 label={t.age}
                 value={form.age}
-                options={AGE_BANDS.map((value) => ({ value, label: value.replace("-", "–") }))}
+                options={AGE_BANDS.map((value) => ({ value, label: ageLabel(value, locale) }))}
                 onChange={(age) => set({ age })}
                 hint={t.ageHint}
               />
@@ -488,13 +401,13 @@ export function Component() {
       )}
       {planet && (
         <>
-          <PlanetDetails planet={planet} form={lesson} set={setPlanet} shown={shown} />
+          <PlanetDetails form={lesson} set={setPlanet} shown={shown} />
           <PlanetCard planet={planet} form={lesson} set={setPlanet} shown={shown} />
           <VideoCard
-            state={video}
-            error={videoError}
+            state={media.video}
+            error={media.videoError}
             onPick={(file) => void pickVideo(file)}
-            onLength={(seconds) => lengthRead.current?.(seconds)}
+            onLength={media.onLength}
           />
           <Challenges planet={planet} form={lesson} set={setPlanet} shown={shown} />
         </>
@@ -513,10 +426,10 @@ export function Component() {
               shown={shown as StoryMissing[]}
               video={
                 <VideoCard
-                  state={video}
-                  error={videoError}
+                  state={media.video}
+                  error={media.videoError}
                   onPick={(file) => void pickVideo(file)}
-                  onLength={(seconds) => lengthRead.current?.(seconds)}
+                  onLength={media.onLength}
                   title={t.story.video}
                   dropText={t.story.drop}
                   inside

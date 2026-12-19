@@ -214,6 +214,12 @@ export const listContentQuery = z.object({
   ageBand: oneOf("Age band", AGE_BANDS).optional(),
   language: oneOf("Language", LANGUAGES).optional(),
   domain: oneOf("Domain", DOMAINS).optional(),
+  // Planets Content (tibyan v2, "content admin"): Faith and Manners together, "faith,character"
+  domains: z
+    .string()
+    .transform((value) => [...new Set(value.split(","))])
+    .pipe(z.array(oneOf("Domain", DOMAINS)).min(1).max(DOMAINS.length))
+    .optional(),
   status: oneOf("Status", CONTENT_STATUSES).optional(),
   // The content team's list (tibyan v2, "content admin" · Content): a title or a code, the level,
   // a competency (one of the pillars), edited in the last days, and the newest edit first.

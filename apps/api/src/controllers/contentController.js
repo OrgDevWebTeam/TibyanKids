@@ -112,11 +112,24 @@ const HIDDEN_FROM_READERS =
 const EDITABLE = ["draft", "rejected"];
 
 export async function listContent(req, res) {
-  const { page, limit, status, childId, search, pillar, editedWithinDays, sort, ...filters } =
-    listContentQuery.parse(req.query);
+  const {
+    page,
+    limit,
+    status,
+    childId,
+    search,
+    pillar,
+    editedWithinDays,
+    sort,
+    domains,
+    ...filters
+  } = listContentQuery.parse(req.query);
   const child = await childForRequest(req, childId);
+  if (domains && filters.domain) throw new AppError(400, "Ask for domain or domains, not both");
+  const asked = domains ?? (filters.domain ? [filters.domain] : []);
 
   const filter = { ...filters };
+  if (domains) filter.domain = { $in: domains.map(String) };
   if (pillar) filter.pillars = pillar;
   if (editedWithinDays) {
     filter.updatedAt = { $gte: new Date(Date.now() - editedWithinDays * 24 * 60 * 60 * 1000) };
@@ -147,7 +160,8 @@ export async function listContent(req, res) {
     }
     filter.ageBand = child.ageBand;
     // The planets' lessons and stories: only the child's level (src/learner/childLevel.js)
-    if (filter.type === "story" || LEVEL_DOMAINS.includes(filter.domain)) {
+    const levelled = asked.length > 0 && asked.every((domain) => LEVEL_DOMAINS.includes(domain));
+    if (filter.type === "story" || levelled) {
       filter.level = (await childLevel(child)).name;
     }
   }

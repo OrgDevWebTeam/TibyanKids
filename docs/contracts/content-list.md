@@ -1,4 +1,4 @@
-# Content list contract (v1.0)
+# Content list contract (v1.1)
 
 - Owners: Mousa (the API and the screens), Ola (the design).
 - Status: proposed, waiting for Qussai.
@@ -28,13 +28,16 @@ Every content item the API returns has `code`.
 
 All of them can be left out, so nothing that calls the list today changes.
 
-| Option             | Values                                                   | What it does                                       |
-| ------------------ | -------------------------------------------------------- | -------------------------------------------------- |
-| `search`           | 1 to 100 characters                                      | Titles that have the words (any case), or the code |
-| `level`            | `beginner`, `intermediate`, `advanced`                   | Only that level                                    |
-| `pillar`           | `faith`, `quran`, `arabic`, `character`, `future_skills` | Content with that competency (pillar)              |
-| `editedWithinDays` | `1`, `7`, `30`                                           | Edited in the last day, 7 days or 30 days          |
-| `sort`             | `created` (default), `edited`                            | `edited` lists the newest edit first               |
+| Option             | Values                                                   | What it does                                        |
+| ------------------ | -------------------------------------------------------- | --------------------------------------------------- |
+| `search`           | 1 to 100 characters                                      | Titles that have the words (any case), or the code  |
+| `level`            | `beginner`, `intermediate`, `advanced`                   | Only that level                                     |
+| `domains`          | 1 to 5 domains, with commas: `faith,character`           | Content in any of them (not together with `domain`) |
+| `pillar`           | `faith`, `quran`, `arabic`, `character`, `future_skills` | Content with that competency (pillar)               |
+| `editedWithinDays` | `1`, `7`, `30`                                           | Edited in the last day, 7 days or 30 days           |
+| `sort`             | `created` (default), `edited`                            | `edited` lists the newest edit first                |
+
+Planets Content (v1.1) asks for `domains=faith,character`: the Faith and Manners planets together.
 
 A wrong value is refused with 400. Families and teachers still see only published content, whatever
 they ask for.

@@ -188,4 +188,27 @@ describe("the content team's list", () => {
 
     assert.equal((await backfillContentCodes(mongoose.connection.db)).given, 0);
   });
+
+  // Planets Content: the Faith and Manners lessons together
+  it("lists the content of several domains at once", async () => {
+    await create({ title: "Planets faith", domain: "faith" });
+    await create({ title: "Planets manners", domain: "character" });
+    await create({ title: "Planets arabic", domain: "arabic" });
+
+    const both = await list({ search: "Planets", domains: "faith,character", sort: "edited" });
+    assert.equal(both.status, 200, JSON.stringify(both.json));
+    assert.deepEqual(titles(both), ["Planets manners", "Planets faith"]);
+    const one = await list({ search: "Planets", domains: "arabic" });
+    assert.deepEqual(titles(one), ["Planets arabic"]);
+  });
+
+  it("refuses an unknown domain, an empty list, and domain with domains", async () => {
+    for (const query of [
+      { domains: "faith,stars" },
+      { domains: "" },
+      { domains: "faith", domain: "faith" },
+    ]) {
+      assert.equal((await list(query)).status, 400, JSON.stringify(query));
+    }
+  });
 });
