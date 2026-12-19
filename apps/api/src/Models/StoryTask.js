@@ -63,6 +63,10 @@ const storyTaskSchema = new mongoose.Schema(
     // The family task the child gets after the story. It can change while the package is a draft.
     taskId: { type: mongoose.Schema.Types.ObjectId, ref: "Content", required: true },
 
+    // Ola's optional "Second mission" (Add content · Story, step 3): a mission of the same story that
+    // shows on the planet and day it has, like any dated mission. It is not given out with the story.
+    secondTaskId: { type: mongoose.Schema.Types.ObjectId, ref: "Content", default: null },
+
     // What the child should understand after the story, one short sentence each
     outcomes: {
       type: [{ type: String, trim: true, maxlength: STORY_TASK_LIMITS.outcomeLength }],
@@ -115,6 +119,12 @@ storyTaskSchema.pre("validate", async function () {
   if (this.isNew && this.storyId) await assertKind(this, "storyId", "story");
   if ((this.isNew || this.isModified("taskId")) && this.taskId) {
     await assertKind(this, "taskId", "task");
+  }
+  if ((this.isNew || this.isModified("secondTaskId")) && this.secondTaskId) {
+    await assertKind(this, "secondTaskId", "task");
+    if (this.taskId && String(this.secondTaskId) === String(this.taskId)) {
+      this.invalidate("secondTaskId", "The second mission must be another task");
+    }
   }
 });
 

@@ -145,14 +145,15 @@ export const createContentSchema = z
     message: "The pillars must include the main domain",
     path: ["pillars"],
   })
-  // A mission has no level and no time, and a planet lesson no time (Ola's Add content)
-  .refine(({ type, level }) => type === "task" || level !== undefined, {
+  // A mission and a story have no level and no time, and a planet lesson no time (Ola's Add content)
+  .refine(({ type, level }) => type === "task" || type === "story" || level !== undefined, {
     message: "Level is required",
     path: ["level"],
   })
   .refine(
     ({ type, estimatedMinutes, faith, manners }) =>
       type === "task" ||
+      type === "story" ||
       faith !== undefined ||
       manners !== undefined ||
       estimatedMinutes !== undefined,

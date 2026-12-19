@@ -1,7 +1,7 @@
 import { test, expect, type Page } from "@playwright/test";
 
 // The content admin's Add content page (tibyan v2, "content admin" · Add content): the Mission,
-// Faith and Manners forms,
+// Faith, Manners and Story forms,
 // with synthetic data: the API answers are mocked. Calls the test does not answer get a 404.
 
 const CONTENT_ADMIN = {
@@ -27,6 +27,14 @@ async function openAddContent(page: Page) {
     }
     if (url.pathname === "/api/v1/content" && request.method() === "GET") {
       return route.fulfill({ json: { status: "success", items: [], total: 0, pages: 0 } });
+    }
+    if (url.pathname.startsWith("/api/v1/stories/")) {
+      calls.push({
+        method: request.method(),
+        path: url.pathname,
+        body: request.postDataJSON() as Record<string, unknown> | null,
+      });
+      return route.fulfill({ json: { status: "success", package: { id: "p1" } } });
     }
     if (url.pathname.startsWith("/api/v1/content")) {
       const video = url.pathname.endsWith("/video");
@@ -58,7 +66,11 @@ async function openAddContent(page: Page) {
         status: request.method() === "POST" ? 201 : 200,
         json: {
           status: "success",
-          content: { _id: "m1", status: "draft", updatedAt: "2026-12-19T10:05:00.000Z" },
+          content: {
+            _id: request.method() === "POST" ? `m${calls.length}` : url.pathname.split("/")[4],
+            status: "draft",
+            updatedAt: "2026-12-19T10:05:00.000Z",
+          },
         },
       });
     }
@@ -234,4 +246,45 @@ test("saves a Manners lesson with its video and without challenges", async ({ pa
     material: null,
   });
   expect(calls.at(-1)).toMatchObject({ method: "PUT", path: "/api/v1/content/m1/video" });
+});
+
+test("keeps a story with its mission and a second mission as a draft", async ({ page }) => {
+  const calls = await openAddContent(page);
+  await page.getByRole("combobox", { name: "Content type" }).click();
+  await page.getByRole("option", { name: "Story" }).click();
+
+  const steps = page.getByRole("navigation", { name: "Story steps" });
+  await expect(steps.locator('[aria-current="step"]')).toContainText("Story");
+  // A story goes to review once the steps Ola has not drawn yet are built
+  await expect(page.getByRole("button", { name: "Send to review" }).first()).toBeDisabled();
+
+  await page.getByRole("button", { name: "Next: Mission" }).click();
+  await expect(page.getByText("Add the story title in English first.")).toBeVisible();
+  expect(calls).toHaveLength(0);
+
+  await page.getByRole("textbox", { name: "Title", exact: true }).fill("The lost lantern");
+  await page.getByRole("textbox", { name: "العنوان" }).fill("الفانوس الضائع");
+  await page.getByRole("button", { name: "Next: Mission" }).click();
+  await expect(page.getByRole("heading", { name: "3 · Mission" })).toBeVisible();
+  await expect(page.getByText(/autosaved/)).toBeVisible();
+  expect(calls[0]?.body).toMatchObject({ type: "story", domain: "future_skills" });
+
+  await page.locator("#story-mission-title-en").fill("Return something that isn't yours");
+  await page.getByRole("switch", { name: "Add a second mission" }).click();
+  await page.locator("#story-second-title-en").fill("Thank someone who helped you");
+  await page.getByRole("combobox", { name: "Planet" }).click();
+  await page.getByRole("option", { name: "Manners" }).click();
+  await page.getByRole("button", { name: "Save draft" }).first().click();
+
+  await expect
+    .poll(() => calls.some((call) => call.path.startsWith("/api/v1/stories/")))
+    .toBe(true);
+  const missions = calls.filter((call) => call.body?.type === "task");
+  expect(missions.map((call) => call.body?.domain)).toEqual(["future_skills", "character"]);
+  expect(calls.at(-1)).toMatchObject({
+    method: "PUT",
+    path: "/api/v1/stories/m1/task",
+    // The story is saved again first, so its missions are the 3rd and 4th calls
+    body: { taskId: "m3", secondTaskId: "m4" },
+  });
 });

@@ -1,7 +1,8 @@
-# Add content contract: missions and planet lessons (v1.1)
+# Add content contract: missions, planet lessons and stories (v1.2)
 
 - Owners: Mousa (the API and the screens), Ola (the design).
 - Status: proposed on 2026-12-19, waiting for Qussai. v1.1 (2026-12-19) adds Faith and Manners.
+  v1.2 (2026-12-19) adds stories, steps 1 and 3.
 - Design: tibyan v2, "content admin" · 16 · Add content (`/admin/content/new`): Choose type and Mission.
 - The type list has the six types of the Content page: Task, Faith, Manners, Story, Quran and
   Arabic (Mohammad). Task is the mission this page saves as `type: "task"`.
@@ -123,6 +124,39 @@ be published, which v1.0 still stopped.
 - `GET /api/v1/content/:id/media` plays the lesson's video once it is ready, and answers byte
   ranges (206), so a player can start at once and skip ahead.
 
+## Stories, steps 1 and 3 (v1.2)
+
+Ola's Story form has five steps: Story, Challenge, Mission, Outcomes, Preview (frames 576-235676
+and 576-235879). Steps 1 and 3 are drawn and built. Until the other three are drawn, a story is only
+kept as a draft: "Send to review" stays off, as in her frames.
+
+**Step 1 · Story** saves the story itself (`POST`/`PATCH /api/v1/content`):
+
+| Field                       | Value                                                              |
+| --------------------------- | ------------------------------------------------------------------ |
+| `type`                      | `"story"`                                                          |
+| `title`, `arabic.title`     | the story title in English and Arabic                              |
+| `domain`, `pillars`         | `"future_skills"`: every story is on the Story planet              |
+| `ageBand`                   | the story mission's age band, so the two always match              |
+| `level`, `estimatedMinutes` | **not required for a story any more**: Ola's form asks for neither |
+
+The optional story video uses the same `PUT /api/v1/content/:id/video` as Faith and Manners, now
+also for a story. A ready video counts as the story's video (the `video_missing` check).
+
+**Step 3 · Mission** saves two missions and links them with the existing package,
+`PUT /api/v1/stories/:id/task`:
+
+- **The story mission**: a task (`type: "task"`) on `future_skills` plus the competencies chosen,
+  with `daily: false` and `taskDate: null`. The child gets it when they finish the story, as the
+  package already does. It is the package's `taskId`.
+- **The second mission** (optional): a task on the planet and day the author chose, like any dated
+  mission. **New:** the package's `secondTaskId` (an id or `null`) links it to the story. Turning it
+  off sends `null` and archives that task (`DELETE /api/v1/content/:id`). The second mission must be
+  another task. `GET /stories/:id/task` returns `secondTaskId` too.
+
+Saving the package still replaces the whole package, so outcomes, vocabulary and the challenge stay
+empty until steps 2 and 4 exist.
+
 ## Open questions
 
 1. **Qussai: one item in two languages.** `language` stays required and the screens send `"en"`. Should a
@@ -136,3 +170,10 @@ be published, which v1.0 still stopped.
    screens.
 5. **Ola: Faith sources.** The design shows only "Hadith". The list is Quran and Hadith until Ola
    says otherwise.
+6. **Ola: Story steps 2, 4 and 5.** Challenge, Outcomes and Preview are not drawn. The package's
+   challenge is in one language with no correct answer, and it has a vocabulary list that no step
+   shows yet.
+7. **Ola: a story with no video.** Step 1 has no story text and the video is optional, but the Story
+   planet only lists stories with a video. What does the child see without one?
+8. **Qussai: the story mission is a task with no date.** A task with no date can still be picked
+   as a daily task (as before). Should a package's mission be kept out of the daily picker?

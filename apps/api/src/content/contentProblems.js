@@ -55,7 +55,8 @@ const RULES = [
     found: (content) =>
       content.type === "story" &&
       content.domain === "future_skills" &&
-      content.material?.format !== "video",
+      content.material?.format !== "video" &&
+      content.video?.status !== "ready",
   },
   {
     code: "approval_missing",

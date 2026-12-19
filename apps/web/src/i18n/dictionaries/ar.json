@@ -3798,7 +3798,10 @@
           "learnsError": "Add what the child learns.",
           "situationError": "Add the situation.",
           "goodMannerError": "Add the good manner.",
-          "questionError": "Add the question and its three choices."
+          "questionError": "Add the question and its three choices.",
+          "does": "What the child does",
+          "storyTitleHint": "Children see this title on the planet map.",
+          "doesError": "Add what the child does."
         },
         "ar": {
           "name": "العربية",
@@ -3821,7 +3824,10 @@
           "learnsError": "أضف ما يتعلّمه الطفل بالعربية.",
           "situationError": "أضف الموقف بالعربية.",
           "goodMannerError": "أضف الخلق الحسن بالعربية.",
-          "questionError": "أضف السؤال وخياراته الثلاثة بالعربية."
+          "questionError": "أضف السؤال وخياراته الثلاثة بالعربية.",
+          "does": "ما يفعله الطفل",
+          "storyTitleHint": "يرى الأطفال هذا العنوان على خريطة الكواكب.",
+          "doesError": "أضف ما يفعله الطفل."
         }
       },
       "planetLesson": {
@@ -3895,6 +3901,42 @@
             "other": "أُضيف {count} سؤال. أضف ما تحتاج."
           }
         }
+      },
+      "story": {
+        "autosaved": "مهمة قصة جديدة · حُفظت تلقائيًا {time}",
+        "newStory": "مهمة قصة جديدة",
+        "stepsLabel": "خطوات القصة",
+        "step": "الخطوة {n}",
+        "stepDone": "تمت",
+        "stepLater": "قريبًا",
+        "steps": {
+          "story": "القصة",
+          "challenge": "التحدي",
+          "mission": "المهمة",
+          "outcomes": "النتائج",
+          "preview": "المعاينة"
+        },
+        "storyHeading": "1 · القصة",
+        "storySub": "أضف عنوان القصة بالإنجليزية والعربية. الفيديو اختياري، ويمكنك إضافته لاحقًا.",
+        "storyTitle": "عنوان القصة",
+        "planetTitle": "كوكب القصص",
+        "planetSub": "تظهر كل القصص هنا. لا حاجة لاختيار كوكب.",
+        "video": "فيديو القصة · اختياري",
+        "drop": "اسحب فيديو القصة وأفلته هنا",
+        "missionHeading": "3 · المهمة",
+        "missionSub": "تظهر مهمة القصة بعد أن ينهي الطفل القصة. يمكنك إضافة مهمة ثانية على كوكب تختاره.",
+        "storyMission": "مهمة القصة",
+        "storyMissionSub": "تظهر بعد أن ينهي الطفل القصة. الكوكب: القصص.",
+        "second": "المهمة الثانية",
+        "secondSub": "اختيارية. تتبع القصة نفسها وتظهر على الكوكب واليوم اللذين تختارهما.",
+        "addSecond": "إضافة مهمة ثانية",
+        "secondPlanetHint": "تظهر المهمة الثانية على هذا الكوكب.",
+        "next": "التالي: {step}",
+        "back": "رجوع",
+        "titleError": "أضف عنوان القصة بالإنجليزية أولًا.",
+        "missionTitleError": "أضف عنوان المهمة بالإنجليزية.",
+        "secondTitleError": "أضف عنوان المهمة الثانية بالإنجليزية.",
+        "secondPlanetError": "اختر الكوكب الذي تظهر عليه المهمة الثانية."
       }
     }
   },
