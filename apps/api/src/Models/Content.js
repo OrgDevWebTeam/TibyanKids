@@ -84,14 +84,14 @@ const challengeSchema = new mongoose.Schema(
   { _id: false },
 );
 
-/** Everything but a mission has a level. */
+/** Everything but a mission and a story has a level: Ola's forms ask for none. */
 function needsLevel() {
-  return this.type !== "task";
+  return this.type !== "task" && this.type !== "story";
 }
 
-/** Everything but a mission and a planet lesson has a time: Ola's forms ask for none. */
+/** Everything but a mission, a story and a planet lesson has a time: Ola's forms ask for none. */
 function needsMinutes() {
-  return this.type !== "task" && !this.faith && !this.manners;
+  return this.type !== "task" && this.type !== "story" && !this.faith && !this.manners;
 }
 
 const contentSchema = new mongoose.Schema(

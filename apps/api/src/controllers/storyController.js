@@ -20,6 +20,7 @@ const packageView = (pkg) => ({
   id: pkg._id,
   storyId: pkg.storyId,
   taskId: pkg.taskId,
+  secondTaskId: pkg.secondTaskId ?? null,
   status: pkg.status,
   outcomes: [...pkg.outcomes],
   vocabulary: pkg.vocabulary.map(({ word, meaning }) => ({ word, meaning })),

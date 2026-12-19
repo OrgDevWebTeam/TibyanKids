@@ -27,7 +27,18 @@ import {
   videoOf,
   videoProblem,
 } from "@/features/content-admin/add-planet";
+import {
+  EMPTY_STORY,
+  NO_STORY_IDS,
+  type StoryForm,
+  type StoryIds,
+  type StoryMissing,
+  type StoryStep,
+  saveStory,
+  storyDraftProblems,
+} from "@/features/content-admin/add-story";
 import { DateField, FormSelect, LanguageFrame, Switch, sidesFor } from "./form-parts";
+import { StoryStepOne, StoryStepThree, StoryStepper } from "./story-form";
 import { Challenges, PlanetCard, PlanetDetails } from "./planet-form";
 import { VideoCard, type VideoError, type VideoState } from "./video-card";
 import { PencilIcon } from "@/features/dashboard/dashboard-icons";
@@ -39,8 +50,8 @@ import { zonedNow } from "@/features/sessions/weekly-time";
 
 // Add content (tibyan v2, "content admin" · 16 · Add content, /admin/content/new): choose the type,
 // then its form. "Save draft" keeps it; "Send to review" checks everything first and lists what is
-// missing ("Fix 3 things"). Task (the mission), Faith and Manners have their forms; Story, Quran and
-// Arabic wait for their design.
+// missing ("Fix 3 things"). Task (the mission), Faith and Manners have their forms. Story has steps 1
+// and 3 of its five and is kept as a draft until Ola draws the rest; Quran and Arabic wait for theirs.
 
 /** Card: radius/2xl on the page's lavender, 24px inside. */
 const CARD = "flex flex-col gap-4 rounded-card bg-surface p-4 md:p-6";
@@ -72,7 +83,10 @@ export function Component() {
   const [lesson, setLesson] = useState<PlanetForm>(EMPTY_PLANET);
   const [video, setVideo] = useState<VideoState>({ stage: "empty" });
   const [videoError, setVideoError] = useState<VideoError | null>(null);
-  const [shown, setShown] = useState<(Missing | PlanetMissing)[]>([]);
+  const [story, setStory] = useState<StoryForm>(EMPTY_STORY);
+  const [step, setStep] = useState<StoryStep>("story");
+  const [storyIds, setStoryIds] = useState<StoryIds>(NO_STORY_IDS);
+  const [shown, setShown] = useState<(Missing | PlanetMissing | StoryMissing)[]>([]);
   const [banner, setBanner] = useState(false);
   const [id, setId] = useState<string | null>(null);
   const [savedAt, setSavedAt] = useState<string | null>(null);
@@ -84,6 +98,7 @@ export function Component() {
 
   const mission = type === "task";
   const planet = planetOf(type);
+  const isStory = type === "story";
   const videoNotReady =
     video.stage === "uploading" || (video.stage === "saved" && video.video.status !== "ready");
   const set = (patch: Partial<MissionForm>) => {
@@ -97,6 +112,12 @@ export function Component() {
     setLesson(next);
     if (shown.length > 0 && planet)
       setShown(planetProblems(next, planet, videoNotReady).filter((key) => shown.includes(key)));
+  };
+  const changeStory = (patch: Partial<StoryForm>) => {
+    const next = { ...story, ...patch };
+    setStory(next);
+    if (shown.length > 0)
+      setShown(storyDraftProblems(next, step).filter((key) => shown.includes(key)));
   };
   const errorOf = (key: Missing, text: string) => (shown.includes(key) ? text : undefined);
 
@@ -137,16 +158,25 @@ export function Component() {
     const problem = videoProblem(file);
     if (problem) return setVideoError(problem);
     const session = getSession();
-    if (session.status !== "signed-in" || !planet) return;
-    // The video belongs to a saved lesson: save the draft first
+    if (session.status !== "signed-in" || !(planet || isStory)) return;
+    // The video belongs to a saved lesson or story: save the draft first
     let lessonId = id;
     if (!lessonId) {
-      if (planetDraftProblems(lesson).length > 0) return setVideoError("needsTitle");
-      const saved = await savePlanet(session.token, lesson, planet, null);
-      if (!saved.ok) return setVideoError("uploadFailed");
-      lessonId = saved.data.id;
+      if (planet) {
+        if (planetDraftProblems(lesson).length > 0) return setVideoError("needsTitle");
+        const saved = await savePlanet(session.token, lesson, planet, null);
+        if (!saved.ok) return setVideoError("uploadFailed");
+        lessonId = saved.data.id;
+        setSavedAt(saved.data.savedAt);
+      } else {
+        if (storyDraftProblems(story, "story").length > 0) return setVideoError("needsTitle");
+        const saved = await saveStory(session.token, story, "story", storyIds);
+        if (!saved.ok || !saved.data.ids.story) return setVideoError("uploadFailed");
+        lessonId = saved.data.ids.story;
+        setStoryIds(saved.data.ids);
+        setSavedAt(saved.data.savedAt);
+      }
       setId(lessonId);
-      setSavedAt(saved.data.savedAt);
     }
     const url = URL.createObjectURL(file);
     const playable = !CONVERTED.test(file.name);
@@ -181,7 +211,34 @@ export function Component() {
     );
   }
 
+  /** Keeps the story as a draft at this step, then opens the next one (Ola's "autosaved"). */
+  async function saveStoryStep(next: StoryStep = step) {
+    // Going back keeps only the story, so a half-written mission does not hold it up
+    const at = next === "story" ? "story" : step;
+    const problems = storyDraftProblems(story, at);
+    setShown(problems);
+    setFailed(false);
+    if (problems.length > 0) {
+      top.current?.scrollIntoView({ block: "start" });
+      return;
+    }
+    const session = getSession();
+    if (session.status !== "signed-in") return;
+    setSaving("draft");
+    const saved = await saveStory(session.token, story, at, storyIds);
+    setSaving("idle");
+    if (!saved.ok) return setFailed(true);
+    setStoryIds(saved.data.ids);
+    setId(saved.data.ids.story);
+    setSavedAt(saved.data.savedAt);
+    if (next !== step) {
+      setStep(next);
+      top.current?.scrollIntoView({ block: "start" });
+    }
+  }
+
   async function save(next: "draft" | "review") {
+    if (isStory) return saveStoryStep();
     const problems = planet
       ? next === "review"
         ? planetProblems(lesson, planet, videoNotReady)
@@ -213,7 +270,7 @@ export function Component() {
   }
 
   // Ola's list of what is missing: "Arabic title, planet, and day and date."
-  const names = shown.map((key) => t.missing[key]);
+  const names = shown.flatMap((key) => (key in t.missing ? [t.missing[key as Missing]] : []));
   const listed =
     names.length > 1
       ? locale === "ar"
@@ -224,7 +281,7 @@ export function Component() {
         : `${names.slice(0, -1).join(", ")}, ${t.and} ${names.at(-1)}.`
       : `${names[0] ?? ""}.`;
   const capital = locale === "en" ? listed.charAt(0).toUpperCase() + listed.slice(1) : listed;
-  const ready = mission || planet !== null;
+  const ready = mission || planet !== null || isStory;
   const actions = (
     <>
       <Button
@@ -236,7 +293,8 @@ export function Component() {
         {t.saveDraft}
       </Button>
       <Button
-        disabled={!ready || saving !== "idle"}
+        // A story goes to review once Ola's Challenge, Outcomes and Preview steps are built
+        disabled={!ready || isStory || saving !== "idle"}
         aria-busy={saving === "review"}
         onClick={() => void save("review")}
       >
@@ -272,7 +330,7 @@ export function Component() {
                 <PencilIcon className="size-3.5" />
                 {t.draft}
               </span>
-              {t.savedAt.replace(
+              {(isStory ? t.story.autosaved : t.savedAt).replace(
                 "{time}",
                 formatDate(locale, new Date(savedAt), { hour: "2-digit", minute: "2-digit" }),
               )}
@@ -438,6 +496,58 @@ export function Component() {
             onLength={(seconds) => lengthRead.current?.(seconds)}
           />
           <Challenges planet={planet} form={lesson} set={setPlanet} shown={shown} />
+        </>
+      )}
+      {isStory && (
+        <>
+          <StoryStepper
+            step={step}
+            done={storyIds.mission ? ["story", "mission"] : storyIds.story ? ["story"] : []}
+            onStep={(next) => void saveStoryStep(next)}
+          />
+          {step === "story" ? (
+            <StoryStepOne
+              form={story}
+              set={changeStory}
+              shown={shown as StoryMissing[]}
+              video={
+                <VideoCard
+                  state={video}
+                  error={videoError}
+                  onPick={(file) => void pickVideo(file)}
+                  onLength={(seconds) => lengthRead.current?.(seconds)}
+                  title={t.story.video}
+                  dropText={t.story.drop}
+                  inside
+                />
+              }
+            />
+          ) : (
+            <StoryStepThree
+              form={story}
+              set={changeStory}
+              shown={shown as StoryMissing[]}
+              today={today}
+            />
+          )}
+          <div className="flex items-center gap-3">
+            {step === "mission" && (
+              <Button variant="ghost" onClick={() => void saveStoryStep("story")}>
+                {t.story.back}
+              </Button>
+            )}
+            <Button
+              className="ms-auto"
+              disabled={step === "mission" || saving !== "idle"}
+              aria-busy={saving === "draft"}
+              onClick={() => void saveStoryStep("mission")}
+            >
+              {t.story.next.replace(
+                "{step}",
+                t.story.steps[step === "story" ? "mission" : "outcomes"],
+              )}
+            </Button>
+          </div>
         </>
       )}
       {/* On phones the design puts them under the form */}

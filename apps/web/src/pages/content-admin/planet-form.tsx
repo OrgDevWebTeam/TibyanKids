@@ -34,13 +34,27 @@ import {
 export const CARD = "flex flex-col gap-4 rounded-card bg-surface p-4 md:p-6";
 export const SUBTITLE = "text-[13px] leading-5 font-medium text-ink-muted";
 
-/** A card's title and its line under it. */
-export function CardHeading({ id, title, sub }: { id: string; title: string; sub?: string }) {
+/** A card's title and its line under it; `small` for a panel inside a card. */
+export function CardHeading({
+  id,
+  title,
+  sub,
+  small = false,
+}: {
+  id: string;
+  title: string;
+  sub?: string;
+  small?: boolean;
+}) {
+  const Heading = small ? "h3" : "h2";
   return (
     <div className="flex flex-col gap-1">
-      <h2 id={id} className="text-xl leading-7 font-bold text-ink">
+      <Heading
+        id={id}
+        className={small ? "leading-6 font-bold text-ink" : "text-xl leading-7 font-bold text-ink"}
+      >
         {title}
-      </h2>
+      </Heading>
       {sub && <p className={SUBTITLE}>{sub}</p>}
     </div>
   );

@@ -1,6 +1,7 @@
-// A planet lesson's video (Add content · "Video · optional"): PUT /content/:id/video. MP4, MOV and
-// WebM are kept as they are. AVI and MKV are answered at once as "processing", turned into MP4 in
-// the background, then become "ready" (or "failed", to upload again).
+// The video of a planet lesson or a story (Add content · "Video · optional" and "Story video ·
+// optional"): PUT /content/:id/video. MP4, MOV and WebM are kept as they are. AVI and MKV are
+// answered at once as "processing", turned into MP4 in the background, then become "ready" (or
+// "failed", to upload again).
 import { randomUUID } from "node:crypto";
 import { open, rm, stat } from "node:fs/promises";
 import path from "node:path";
@@ -51,15 +52,16 @@ function durationOf(body) {
   return Number.isFinite(seconds) && seconds >= 0 && seconds <= 86400 ? Math.round(seconds) : null;
 }
 
-/** The planet lesson, still open for changes, or an error. */
+/** The planet lesson or story, still open for changes, or an error. */
 async function editableLesson(id, session) {
   const found = await Content.findById(id).session(session ?? null);
   if (!found) throw new AppError(404, "Content not found");
   if (!EDITABLE.includes(found.status)) {
     throw new AppError(409, "Only draft or rejected content can be updated");
   }
-  if (found.type !== "lesson" || !(found.faith || found.manners)) {
-    throw new AppError(409, "Only Faith and Manners lessons have a video");
+  const planetLesson = found.type === "lesson" && Boolean(found.faith || found.manners);
+  if (!planetLesson && found.type !== "story") {
+    throw new AppError(409, "Only stories and Faith and Manners lessons have a video");
   }
   return found;
 }

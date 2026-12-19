@@ -36,12 +36,21 @@ export function VideoCard({
   error,
   onPick,
   onLength,
+  title,
+  dropText,
+  inside = false,
 }: {
   state: VideoState;
   error: VideoError | null;
   onPick: (file: File) => void;
   /** The preview's reading of the video's length, in whole seconds, or null when it cannot. */
   onLength?: (seconds: number | null) => void;
+  /** Another title, such as the story's "Story video · optional" (which has no line under it). */
+  title?: string;
+  /** Another drop line, such as "Drag and drop the story video here". */
+  dropText?: string;
+  /** Inside another card (the story's step 1), not a card of its own. */
+  inside?: boolean;
 }) {
   const { dict } = useI18n();
   const v = dict.contentAdmin.add.planetLesson.video;
@@ -59,8 +68,13 @@ export function VideoCard({
   }
 
   return (
-    <section className={CARD} aria-labelledby="planet-video">
-      <CardHeading id="planet-video" title={v.title} sub={v.sub} />
+    <section className={inside ? "flex flex-col gap-4" : CARD} aria-labelledby="planet-video">
+      <CardHeading
+        id="planet-video"
+        title={title ?? v.title}
+        sub={title ? undefined : v.sub}
+        small={inside}
+      />
       <input
         ref={picker}
         type="file"
@@ -88,7 +102,7 @@ export function VideoCard({
           }`}
         >
           <DownloadIcon className="size-6 text-primary" />
-          <p className="text-[13px] leading-5 font-bold text-ink">{v.drop}</p>
+          <p className="text-[13px] leading-5 font-bold text-ink">{dropText ?? v.drop}</p>
           <p className="text-[13px] leading-5 font-medium text-ink-muted">{v.formats}</p>
           <Button variant="secondary" onClick={choose} className="mt-2">
             {v.upload}

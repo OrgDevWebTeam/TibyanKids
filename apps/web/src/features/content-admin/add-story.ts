@@ -1,0 +1,157 @@
+import { apiRequest, type ApiResult } from "@/lib/api/client";
+import { type AgeBand } from "./content-list";
+import { type Competency, saveContent } from "./add-content";
+
+// Add content · Story (tibyan v2, "content admin", 576-235676 and 576-235879): a story with a mission
+// after it, built in five steps. Ola has drawn step 1 (Story) and step 3 (Mission); Challenge,
+// Outcomes and Preview wait for her design, so a story is only kept as a draft for now
+// (docs/contracts/content-add.md, "Stories").
+
+/** The five steps, in the design's order. */
+export const STORY_STEPS = ["story", "challenge", "mission", "outcomes", "preview"] as const;
+export type StoryStep = (typeof STORY_STEPS)[number];
+/** The steps that are built. */
+export const BUILT_STEPS: readonly StoryStep[] = ["story", "mission"];
+
+/** Every story is on the Story planet, which opens the Future skills stories. */
+const STORY_DOMAIN = "future_skills";
+
+export type StoryMission = {
+  title: string;
+  arabicTitle: string;
+  does: string;
+  arabicDoes: string;
+  age: AgeBand;
+  competencies: Competency[];
+};
+
+export type SecondMission = StoryMission & {
+  on: boolean;
+  planet: Competency | null;
+  /** YYYY-MM-DD */
+  date: string | null;
+};
+
+export type StoryForm = {
+  title: string;
+  arabicTitle: string;
+  mission: StoryMission;
+  second: SecondMission;
+};
+
+const emptyMission = (): StoryMission => ({
+  title: "",
+  arabicTitle: "",
+  does: "",
+  arabicDoes: "",
+  age: "6-8",
+  competencies: [],
+});
+
+export const EMPTY_STORY: StoryForm = {
+  title: "",
+  arabicTitle: "",
+  mission: emptyMission(),
+  second: { ...emptyMission(), on: false, planet: null, date: null },
+};
+
+/** What a draft cannot be kept without: the English titles, and the second mission's planet. */
+export const STORY_MISSING = ["title", "missionTitle", "secondTitle", "secondPlanet"] as const;
+export type StoryMissing = (typeof STORY_MISSING)[number];
+
+const blank = (text: string) => text.trim() === "";
+const text = (value: string) => (blank(value) ? null : value.trim());
+
+/**
+ * What stops the draft at this step. The story always needs its English title; the missions only
+ * once their step is reached and something was written in them.
+ */
+export function storyDraftProblems(form: StoryForm, step: StoryStep): StoryMissing[] {
+  const atMission = step === "mission";
+  const missing: Record<StoryMissing, boolean> = {
+    title: blank(form.title),
+    missionTitle: atMission && blank(form.mission.title),
+    secondTitle: atMission && form.second.on && blank(form.second.title),
+    secondPlanet: atMission && form.second.on && form.second.planet === null,
+  };
+  return STORY_MISSING.filter((key) => missing[key]);
+}
+
+/** The story itself. Its age band follows the story mission's, so the two always match. */
+export const storyBody = (form: StoryForm) => ({
+  title: form.title.trim(),
+  type: "story",
+  ageBand: form.mission.age,
+  language: "en",
+  domain: STORY_DOMAIN,
+  pillars: [STORY_DOMAIN],
+  arabic: { title: text(form.arabicTitle) },
+});
+
+/** The story mission: given out when the child finishes the story, so it has no day of its own. */
+export const storyMissionBody = (mission: StoryMission) => ({
+  title: mission.title.trim(),
+  type: "task",
+  ageBand: mission.age,
+  language: "en",
+  domain: STORY_DOMAIN,
+  pillars: [STORY_DOMAIN, ...mission.competencies],
+  taskText: text(mission.does),
+  arabic: { title: text(mission.arabicTitle), taskText: text(mission.arabicDoes) },
+  daily: false,
+  taskDate: null,
+});
+
+/** The second mission: on the planet and the day the author chose, like any dated mission. */
+export function secondMissionBody(second: SecondMission) {
+  const planet = second.planet ?? "character";
+  return {
+    ...storyMissionBody(second),
+    domain: planet,
+    pillars: [planet, ...second.competencies.filter((item) => item !== planet)],
+    taskDate: second.date,
+  };
+}
+
+export type StoryIds = { story: string | null; mission: string | null; second: string | null };
+export const NO_STORY_IDS: StoryIds = { story: null, mission: null, second: null };
+
+/**
+ * Saves the story as a draft, and at the Mission step its missions and the package that links
+ * them. A second mission turned off after it was saved is archived.
+ */
+export async function saveStory(
+  token: string,
+  form: StoryForm,
+  step: StoryStep,
+  ids: StoryIds,
+): Promise<ApiResult<{ ids: StoryIds; savedAt: string }>> {
+  const story = await saveContent(token, storyBody(form), ids.story);
+  if (!story.ok) return story;
+  const next: StoryIds = { ...ids, story: story.data.id };
+  if (step !== "mission") return { ok: true, data: { ids: next, savedAt: story.data.savedAt } };
+
+  const mission = await saveContent(token, storyMissionBody(form.mission), ids.mission);
+  if (!mission.ok) return mission;
+  next.mission = mission.data.id;
+
+  if (form.second.on) {
+    const second = await saveContent(token, secondMissionBody(form.second), ids.second);
+    if (!second.ok) return second;
+    next.second = second.data.id;
+  } else if (ids.second) {
+    const archived = await apiRequest<unknown>(
+      `/api/v1/content/${encodeURIComponent(ids.second)}`,
+      { token, method: "DELETE" },
+    );
+    if (!archived.ok) return archived;
+    next.second = null;
+  }
+
+  const linked = await apiRequest<unknown>(
+    `/api/v1/stories/${encodeURIComponent(next.story ?? "")}/task`,
+    { token, method: "PUT", body: { taskId: next.mission, secondTaskId: next.second } },
+  );
+  if (!linked.ok) return linked;
+  return { ok: true, data: { ids: next, savedAt: mission.data.savedAt } };
+}
