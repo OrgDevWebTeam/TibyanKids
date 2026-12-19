@@ -50,6 +50,7 @@ export async function uploadGroupRecording(req, res) {
     { sessionId: session._id },
     { teacherId: session.teacherId },
     req.file,
+    req.videoPath,
   );
   await GroupSession.updateOne({ _id: session._id }, { $set: { recordedAt: new Date() } });
   res.status(200).json({ status: "success", recording: showRecording(recording) });

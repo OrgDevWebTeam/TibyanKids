@@ -75,13 +75,13 @@ export async function checkLessonForUpload(req, res, next) {
 
 /**
  * Encrypts the uploaded video into the store and keeps it as the one video `of` a session: a new
- * video replaces the old one. The temporary file is deleted, whatever happens.
+ * video replaces the old one. The temporary file, at `source`, is deleted, whatever happens.
  */
-export async function replaceVideo(Model, of, fields, upload) {
+export async function replaceVideo(Model, of, fields, upload, source) {
   try {
     if (!upload || upload.size === 0) throw new AppError(400, "Choose a video to upload");
 
-    const storageKey = await sessionVideos.save(upload.path, upload.size);
+    const storageKey = await sessionVideos.save(source, upload.size);
     let previous;
     let recording;
     try {
@@ -106,7 +106,7 @@ export async function replaceVideo(Model, of, fields, upload) {
     if (previous) await sessionVideos.remove(previous.storageKey);
     return recording;
   } finally {
-    if (upload?.path) await rm(upload.path, { force: true });
+    if (source) await rm(source, { force: true });
   }
 }
 
@@ -125,6 +125,7 @@ export async function uploadLessonRecording(req, res) {
     { bookingId: booking._id, date },
     { familyId: booking.familyId, childId: booking.childId, teacherId: booking.teacherId },
     req.file,
+    req.videoPath,
   );
   res.status(200).json({ status: "success", recording: showRecording(recording) });
 }
