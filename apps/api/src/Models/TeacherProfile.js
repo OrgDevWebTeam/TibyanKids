@@ -1,4 +1,5 @@
 import mongoose from "mongoose";
+import { AGE_BANDS } from "../constants/index.js";
 
 // A teacher's profile (FE-08): what a parent reads before booking. The teacher saves the whole
 // profile at once (PUT /teacher/profile). The name stays on the user and the time zone on the
@@ -8,12 +9,18 @@ export const PROFILE_LIMITS = Object.freeze({
   itemText: 100,
   // What the teacher taught in a job
   taught: 200,
+  // The teacher's own words about themselves
+  background: 500,
+  // What they teach in one subject on Tibyan
+  teaches: 200,
   experiences: 20,
   qualifications: 20,
   maxYearsOfExperience: 60,
   earliestYear: 1950,
 });
 export const SUBJECTS = ["quran", "arabic"];
+// How families call the teacher; the app's words ("What she has taught") follow it
+export const HONORIFICS = ["ustadh", "ustadha"];
 
 // A month as "YYYY-MM"
 const MONTH = /^\d{4}-(0[1-9]|1[0-2])$/;
@@ -24,9 +31,11 @@ const maxItems = (max, label) => ({
 });
 const eachOnce = {
   validator: (list) => new Set(list).size === list.length,
-  message: "Each subject only once",
+  message: "Each one only once",
 };
 const subjectList = () => [{ type: String, enum: SUBJECTS }];
+const freeText = (maxlength) => ({ type: String, trim: true, maxlength, default: "" });
+const country = () => ({ type: String, match: /^[A-Z]{2}$/, default: null });
 
 const experienceSchema = new mongoose.Schema(
   {
@@ -65,14 +74,6 @@ const qualificationSchema = new mongoose.Schema(
         },
       ],
     },
-    // The subjects this qualification lets the teacher teach
-    subjects: {
-      type: subjectList(),
-      validate: [
-        eachOnce,
-        { validator: (list) => list.length > 0, message: "At least one subject" },
-      ],
-    },
   },
   { _id: false },
 );
@@ -85,8 +86,19 @@ const teacherProfileSchema = new mongoose.Schema(
       required: true,
       immutable: true,
     },
+    honorific: { type: String, enum: [...HONORIFICS, null], default: null },
     // A two-letter ISO 3166-1 code, for example JO
-    nationality: { type: String, match: /^[A-Z]{2}$/, default: null },
+    nationality: country(),
+    // Where the teacher lives
+    city: freeText(PROFILE_LIMITS.itemText),
+    country: country(),
+    background: freeText(PROFILE_LIMITS.background),
+    // The ages they teach
+    ageBands: { type: [{ type: String, enum: AGE_BANDS }], validate: eachOnce },
+    teaches: {
+      quran: freeText(PROFILE_LIMITS.teaches),
+      arabic: freeText(PROFILE_LIMITS.teaches),
+    },
     yearsOfExperience: {
       type: Number,
       min: 0,

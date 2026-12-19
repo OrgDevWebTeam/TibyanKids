@@ -2,7 +2,13 @@ import { AlertBanner, Button, TextField, buttonClasses } from "@tibyan/ui";
 import { type ReactNode, useEffect, useId, useRef, useState } from "react";
 import { Link, Navigate, useNavigate } from "react-router";
 import { fill } from "@/features/auth/auth-rules";
-import { CheckIcon, CircleCheckIcon, CircleXIcon } from "@/features/dashboard/dashboard-icons";
+import {
+  CheckIcon,
+  CircleCheckIcon,
+  CircleXIcon,
+  LayoutDashboardIcon,
+  PauseIcon,
+} from "@/features/dashboard/dashboard-icons";
 import { formatMoney } from "@/features/subscription/money";
 import { longDay, priceParts, sessionsText, tracksText } from "@/features/subscription/plans";
 import {
@@ -53,10 +59,14 @@ export function Component() {
     return <Navigate to={home} replace />;
   }
   if (step === 4) return <Done before={plan} />;
-  return step === 1 ? (
-    <WhatEnds plan={plan} onNext={() => setStep(2)} />
-  ) : (
-    <Why plan={plan} onCancelled={() => setStep(4)} />
+  return (
+    <div className="mx-auto flex w-full max-w-3xl flex-col gap-6 lg:gap-8">
+      {step === 1 ? (
+        <WhatEnds plan={plan} onNext={() => setStep(2)} />
+      ) : (
+        <Why plan={plan} onCancelled={() => setStep(4)} />
+      )}
+    </div>
   );
 }
 
@@ -70,6 +80,14 @@ function Step({ number, children }: { number: 1 | 2; children: ReactNode }) {
       <p className="text-sm leading-[22px] font-bold text-link">
         {fill(t.cancel.step, { step: String(number) })}
       </p>
+      <div aria-hidden="true" className="mb-4 flex gap-2">
+        {[1, 2, 3].map((step) => (
+          <span
+            key={step}
+            className={`h-1.5 flex-1 rounded-full ${step <= number ? "bg-primary" : "bg-raised"}`}
+          />
+        ))}
+      </div>
       {children}
     </div>
   );
@@ -101,6 +119,7 @@ function WhatEnds({ plan: current, onNext }: { plan: Subscription; onNext: () =>
     status === "active" && !pausesAt
       ? {
           key: "pause",
+          Icon: PauseIcon,
           title: c.pauseTitle,
           body: c.pauseBody,
           action: (
@@ -113,6 +132,7 @@ function WhatEnds({ plan: current, onNext }: { plan: Subscription; onNext: () =>
     smaller && !pausesAt
       ? {
           key: "smaller",
+          Icon: LayoutDashboardIcon,
           title: c.smallerTitle,
           body: fill(c.smallerBody, {
             plan: t.names[smaller.key],
@@ -155,12 +175,18 @@ function WhatEnds({ plan: current, onNext }: { plan: Subscription; onNext: () =>
           <h2 id={`${id}-could`} className="text-xl leading-7 font-bold text-ink rtl:leading-8">
             {c.could}
           </h2>
-          <div className="grid gap-4 lg:grid-cols-2">
+          <div className="grid gap-4 md:grid-cols-2">
             {offers.map((offer) => (
               <div
                 key={offer.key}
                 className="flex flex-col items-start gap-4 rounded-card border border-line bg-surface p-6"
               >
+                <span
+                  aria-hidden="true"
+                  className="grid size-10 place-items-center rounded-xl bg-secondary text-primary"
+                >
+                  <offer.Icon className="size-5" />
+                </span>
                 <div className="flex flex-1 flex-col gap-1">
                   <h3 className="leading-6 font-bold text-ink">{offer.title}</h3>
                   <p className="leading-6 font-medium text-ink-muted rtl:leading-7">{offer.body}</p>

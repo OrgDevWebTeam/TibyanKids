@@ -1,7 +1,6 @@
 // Times in a week, for teacher availability and bookings (BE-08). A time is kept as minutes after
 // midnight (0 to 1440) and shown as "HH:MM". All times are in the
-// teacher's time zone, the platform's for now (config.familyTimeZone). A family in another time zone
-// gets instants to convert (src/utils/familyZone.js).
+// teacher's time zone (teacherZone.js). A family gets instants to convert (src/utils/familyZone.js).
 
 export const DAY_MINUTES = 24 * 60;
 
@@ -21,6 +20,19 @@ export function toClock(minute) {
 export const overlaps = (a, b) => a.weekday === b.weekday && a.start < b.end && b.start < a.end;
 
 /** True when a slot (weekday, start, minutes) fits completely inside one of the windows. */
+const WEEK_MINUTES = 7 * DAY_MINUTES;
+
+/**
+ * Whether two weekly lessons of `minutes` each ({ weekday, start } in minutes) take some of the same
+ * time, also across midnight and the end of the week. A lesson takes its teacher's whole slot.
+ */
+export function weeklyClash(a, b, minutes) {
+  const gap =
+    (b.weekday * DAY_MINUTES + b.start - (a.weekday * DAY_MINUTES + a.start)) % WEEK_MINUTES;
+  const ahead = (gap + WEEK_MINUTES) % WEEK_MINUTES;
+  return ahead < minutes || WEEK_MINUTES - ahead < minutes;
+}
+
 export const fitsIn = (windows, { weekday, start, minutes }) =>
   windows.some(
     (window) =>

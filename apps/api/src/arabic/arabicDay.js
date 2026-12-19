@@ -6,8 +6,8 @@
 // later. Each day brings a few new items, in the order of the content file: the first ones the
 // child has not finished before today. Items finished today stay in today's set, so the set does
 // not change during the day, and new items come only the next day. A letter is finished once it is
-// traced; a word once it is read right or read three times (then the child moves on, and nothing
-// goes to the teacher: Arabic is self-practice).
+// traced; a word once it is read right or read three times (then the child moves on, and a
+// teacher checks the last reading while recordings are kept: arabicReviews.js).
 
 /** The Arabic level a child learns at, from their placement level; null before placement. */
 export function arabicLevelFor(level) {
@@ -17,8 +17,11 @@ export function arabicLevelFor(level) {
   return "sentences";
 }
 
-/** How many readings of a word (or a sentence) before the child moves on, with no teacher. */
+/** How many readings of a word (or a sentence) before the child moves on. */
 export const TRIES = 3;
+
+/** A reading the teacher could not judge is not the child's try: the item can be read again. */
+export const COUNTED = Object.freeze({ teacherDecision: { $ne: "poor_audio" } });
 
 /** A word (or a sentence) is finished once it was read right, or read TRIES times. */
 export const isFinished = ({ accepted, tries }) => accepted || tries >= TRIES;

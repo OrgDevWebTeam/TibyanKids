@@ -5,6 +5,7 @@ import QuranAttempt from "../Models/QuranAttempt.js";
 import QuranSession from "../Models/QuranSession.js";
 import TeacherMessage from "../Models/TeacherMessage.js";
 import TeacherNote from "../Models/TeacherNote.js";
+import { ARABIC_SOURCES } from "../notes/noteRules.js";
 import { currentPlace, surahName } from "../quran/quranProgress.js";
 
 /** The newest record of each child, as a Map by the child's id. */
@@ -43,11 +44,12 @@ export async function studentSummaries(teacherId, childIds) {
       "teacherDecision",
       "aiFailure",
     ]),
-    newestOf(TeacherNote, { ...theirs, status: "closed", attemptId: { $ne: null } }, "decidedAt", [
-      "surah",
-      "ayah",
-      "decision",
-    ]),
+    newestOf(
+      TeacherNote,
+      { ...theirs, status: "closed", attemptId: { $ne: null }, source: { $nin: ARABIC_SOURCES } },
+      "decidedAt",
+      ["surah", "ayah", "decision"],
+    ),
     TeacherMessage.aggregate([
       { $match: { ...theirs, teacherId, from: "teacher" } },
       { $group: { _id: "$childId", count: { $sum: 1 } } },

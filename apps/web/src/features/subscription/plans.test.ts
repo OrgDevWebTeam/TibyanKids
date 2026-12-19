@@ -10,6 +10,8 @@ import {
   planFromSearch,
   planLabel,
   planToSearch,
+  includedIn,
+  isRecommended,
 } from "./plans";
 import { type Plan } from "./subscription-api";
 
@@ -114,5 +116,30 @@ describe("amounts and days", () => {
   it("writes a day as the design does", () => {
     expect(longDay("en", "2026-12-18T12:00:00Z")).toBe("18 December 2026");
     expect(longDay("ar", "2026-12-18T12:00:00Z")).toBe("18 ديسمبر 2026");
+  });
+});
+
+describe("the plan a family has", () => {
+  it("names a custom plan's tracks, and leaves out live sessions when there are none", () => {
+    const custom = plan({
+      key: "custom",
+      children: 2,
+      tracks: 2,
+      trackList: ["quran", "arabic"],
+      sessions: 0,
+      perChild: false,
+    });
+    expect(includedIn("en", en.subscription, custom)).toEqual(["2 children", "Quran, Arabic"]);
+    expect(includedIn("en", en.subscription, family)).toEqual(
+      planFeatures("en", en.subscription, family),
+    );
+  });
+
+  it("recommends Family, but not to a family that has it or a bigger plan", () => {
+    expect(isRecommended(family)).toBe(true);
+    expect(isRecommended(starter)).toBe(false);
+    expect(isRecommended(family, plan({ key: "starter", monthlyCents: 900 }))).toBe(true);
+    expect(isRecommended(family, family)).toBe(false);
+    expect(isRecommended(family, plan({ key: "family_plus", monthlyCents: 2900 }))).toBe(false);
   });
 });

@@ -1,45 +1,87 @@
-import { buttonClasses, EmptyState } from "@tibyan/ui";
+import { useCallback, useState } from "react";
+import { Button, buttonClasses, EmptyState } from "@tibyan/ui";
 import { Link, useLoaderData } from "react-router";
-import { CalendarIcon, ChevronForwardIcon, ClockIcon } from "@/features/dashboard/dashboard-icons";
+import {
+  CalendarIcon,
+  ChevronForwardIcon,
+  ClockIcon,
+  PlusIcon,
+} from "@/features/dashboard/dashboard-icons";
 import { Avatar, FOCUS_RING } from "@/features/dashboard/parent-frame";
 import { daysBetween, zonedNow } from "@/features/sessions/weekly-time";
 import { type TeacherBooking, listBookings } from "@/features/teacher/teacher-api";
-import { fill, lessonHours, longDay, shortDay, zoneName } from "@/features/sessions/session-format";
-import { TEACHER_CARD } from "@/features/dashboard/teacher-frame";
 import {
-  FAMILY_TIME_ZONE,
-  SessionsHeader,
-  SessionsLoadFailed,
-} from "@/pages/teacher/sessions-states";
+  fill,
+  isolate,
+  lessonHours,
+  longDay,
+  shortDay,
+  zoneName,
+} from "@/features/sessions/session-format";
+import { SuccessToast, TEACHER_CARD } from "@/features/dashboard/teacher-frame";
+import {
+  type PastGroupSession,
+  type TeacherGroupSession,
+  listGroupSessions,
+  listPastGroupSessions,
+} from "@/features/teacher/group-api";
+import { teacherZone } from "@/features/teacher/teacher-zone";
+import { joinLesson } from "@/features/teacher/lesson-api";
+import { SessionsHeader, SessionsLoadFailed } from "@/pages/teacher/sessions-states";
 import { type Occurrence, upcomingDays } from "@/features/sessions/teacher-week";
 import { plural } from "@/i18n/format";
+import { CreateGroupDialog } from "./group-session-dialogs";
+import { GroupSessionsSection, RecordingsNeeded } from "./group-sessions";
 import { JoinBlock, lessonState } from "./session-parts";
+import { RequestsSection } from "./session-requests";
 import { useI18n } from "@/i18n/locale-data";
 import { type ApiResult } from "@/lib/api/client";
 import { getSession } from "@/lib/session/session-store";
 
-// Reserved sessions (Figma "tibyan v2", Teacher section 3: Upcoming, Empty; section 5: Error). The weekly lessons
-// parents booked, each on the next day it falls on, grouped by day, with the next one beside the
-// list. Past is its own page (past-sessions-page.tsx).
+// Reserved sessions (Figma "tibyan v2", Teacher section 3: Upcoming, Empty; section 5: Error). First
+// the parents' requests waiting for an answer (session-requests.tsx), then the weekly lessons the
+// teacher accepted, each on the next day it falls on, grouped by day, with the next one beside the
+// list. Past is its own page (past-sessions-page.tsx). Group sessions are not in the design: the
+// teacher creates one from the header, they come before the weekly lessons, and those that are over
+// stay on top until their recording is uploaded (group-sessions.tsx).
 
-export async function loader(): Promise<ApiResult<TeacherBooking[]>> {
+export type Data = {
+  bookings: ApiResult<TeacherBooking[]>;
+  groups: ApiResult<TeacherGroupSession[]>;
+  pastGroups: ApiResult<PastGroupSession[]>;
+};
+
+export async function loader(): Promise<Data> {
   const session = getSession();
   if (session.status !== "signed-in") throw new Response("", { status: 401 });
-  return listBookings(session.token);
+  const [bookings, groups, pastGroups] = await Promise.all([
+    listBookings(session.token),
+    listGroupSessions(session.token),
+    listPastGroupSessions(session.token),
+  ]);
+  return { bookings, groups, pastGroups };
 }
 
 export function Component() {
-  const result = useLoaderData<ApiResult<TeacherBooking[]>>();
+  const { bookings: result, groups, pastGroups } = useLoaderData<Data>();
   const { dict, locale } = useI18n();
   const t = dict.teacher.sessions;
+  const [creating, setCreating] = useState(false);
+  const [created, setCreated] = useState<string>();
+  const closeToast = useCallback(() => setCreated(undefined), []);
 
   const now = new Date();
-  const timeZone = (result.ok && result.data[0]?.timeZone) || FAMILY_TIME_ZONE;
+  const timeZone = (result.ok && result.data[0]?.timeZone) || teacherZone();
   const zoned = zonedNow(now, timeZone);
-  const days = result.ok ? upcomingDays(result.data, zoned) : [];
+  const accepted = result.ok ? result.data.filter((item) => item.approval !== "pending") : [];
+  const pending = result.ok ? result.data.filter((item) => item.approval === "pending") : [];
+  const days = upcomingDays(accepted, zoned);
+  const requests = upcomingDays(pending, zoned).flatMap((day) => day.lessons);
   const total = days.reduce((sum, day) => sum + day.lessons.length, 0);
   const zone = zoneName(locale, dict.teacher.zone, timeZone, now);
   const next = days[0]?.lessons[0];
+  const planned = groups.ok ? groups.data : [];
+  const allRead = result.ok && groups.ok;
 
   const dayTitle = ({ day }: { day: Occurrence["day"] }) => {
     const ahead = daysBetween(zoned.today, day);
@@ -51,10 +93,32 @@ export function Component() {
 
   return (
     <>
-      <SessionsHeader timeZone={timeZone} count={result.ok ? total : undefined} />
+      <SessionsHeader timeZone={timeZone} count={allRead ? total + planned.length : undefined}>
+        <Button onClick={() => setCreating(true)} className="self-start lg:self-center">
+          <PlusIcon className="size-5" />
+          {t.group.create}
+        </Button>
+      </SessionsHeader>
+      <CreateGroupDialog
+        open={creating}
+        timeZone={timeZone}
+        onClose={() => setCreating(false)}
+        onCreated={setCreated}
+      />
+      {created && (
+        <SuccessToast
+          title={t.group.created}
+          body={fill(t.group.createdBody, { title: isolate(created) })}
+          closeLabel={dict.sessions.past.close}
+          onClose={closeToast}
+        />
+      )}
 
-      {!result.ok && <SessionsLoadFailed />}
-      {result.ok && total === 0 && (
+      {!(allRead && pastGroups.ok) && <SessionsLoadFailed />}
+      {pastGroups.ok && <RecordingsNeeded sessions={pastGroups.data} timeZone={timeZone} />}
+      {requests.length > 0 && <RequestsSection requests={requests} />}
+      {planned.length > 0 && <GroupSessionsSection sessions={planned} timeZone={timeZone} />}
+      {allRead && total === 0 && requests.length === 0 && planned.length === 0 && (
         <section className={`${TEACHER_CARD} min-h-[560px] items-center justify-center`}>
           <EmptyState
             icon={<CalendarIcon className="size-8" />}
@@ -188,7 +252,7 @@ function NextSession({
       </dl>
       {booking.nextLesson && (
         <JoinBlock
-          bookingId={booking.id}
+          join={(token) => joinLesson(token, booking.id)}
           start={booking.start}
           state={lessonState(booking.nextLesson.startsAt, booking.nextLesson.endsAt)}
         />

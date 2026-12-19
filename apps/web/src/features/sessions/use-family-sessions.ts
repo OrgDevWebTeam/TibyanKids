@@ -1,16 +1,10 @@
 import { useCallback, useEffect, useState } from "react";
 import { type ApiResult } from "@/lib/api/client";
 import { getSession } from "@/lib/session/session-store";
-import {
-  type FamilySessions,
-  mergeFamily,
-  withBooking,
-  withLesson,
-  withoutBooking,
-} from "./family-sessions";
+import { type FamilySessions, mergeFamily, withBooking, withoutBooking } from "./family-sessions";
 import {
   type Booking,
-  cancelLesson,
+  cancelBooking,
   createBooking,
   listBookings,
   listTeachers,
@@ -83,25 +77,17 @@ export function useFamilySessions(kids: { id: string; status: string }[]) {
   );
 
   /**
-   * Cancels the lesson's next date only (the design's "Cancel this session?"): the weekly lesson
-   * goes on, with the date after it. A weekly lesson that is gone (404) leaves the list; when it
-   * cannot be cancelled after all (409: too late, already cancelled or started) the lessons load
-   * again, so Cancel shows how things are now.
+   * Cancels the session for good ("Cancel this session?"): the weekly lesson ends, or a request the
+   * teacher has not accepted is withdrawn, and it is gone for the family and the teacher, who are
+   * both told. When it is already gone (404) it leaves the list; when it cannot be cancelled after
+   * all (409: within 24 hours) the lessons load again, so Cancel shows how things are now.
    */
   const cancel = useCallback(
     async (booking: Booking): Promise<ApiResult<Booking>> => {
       const session = getSession();
       if (session.status !== "signed-in") return { ok: false, error: { kind: "unauthorized" } };
-      const date = booking.nextLesson?.date;
-      if (!date) return { ok: false, error: { kind: "conflict" } };
-      const result = await cancelLesson(session.token, booking.childId, booking.id, date);
-      if (result.ok) {
-        setState((current) =>
-          current.status === "ready"
-            ? { status: "ready", family: withLesson(current.family, result.data) }
-            : current,
-        );
-      } else if (result.error.kind === "not-found") {
+      const result = await cancelBooking(session.token, booking.childId, booking.id);
+      if (result.ok || result.error.kind === "not-found") {
         setState((current) =>
           current.status === "ready"
             ? { status: "ready", family: withoutBooking(current.family, booking) }
@@ -110,7 +96,7 @@ export function useFamilySessions(kids: { id: string; status: string }[]) {
       } else if (result.error.kind === "conflict") {
         void reload(true);
       }
-      return result;
+      return result.ok ? { ok: true, data: booking } : result;
     },
     [reload],
   );

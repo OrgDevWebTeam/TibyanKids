@@ -64,20 +64,28 @@ const subscriptionSchema = new mongoose.Schema(
   { _id: false },
 );
 
-// A family's payments side (docs/contracts/subscription.md): its plan, its saved PayPal accounts and
+// A family's payments side (docs/contracts/subscription.md): its plan, its saved PayPal accounts and cards, and
 // what its receipts say. One document per family, so a change is always saved whole. No card number
-// and no PayPal password ever reaches this server: only PayPal's own key for the saved account.
+// and no PayPal password ever reaches this server: only PayPal's own key for what is saved.
 const billingAccountSchema = new mongoose.Schema(
   {
     familyId: { type: id, ref: "Family", required: true, immutable: true, unique: true },
 
     methods: [
       new mongoose.Schema({
-        provider: { type: String, enum: ["paypal"], default: "paypal" },
+        // The wallets are for the mock only, until a real one is connected
+        provider: {
+          type: String,
+          enum: ["paypal", "card", "google_pay", "apple_pay"],
+          default: "paypal",
+        },
         // Lets us charge the account, so it never leaves the server
         vaultId: { type: String, required: true, select: false },
-        // Already shortened: "sa•••@example.com"
+        // Already shortened: "sa•••@example.com", "Visa •••• 1234"
         label: { type: String, required: true, maxlength: 120 },
+        // A card's only: PayPal's name for its brand, and its last month ("2030-12")
+        brand: { type: String, maxlength: 20, default: null },
+        expiry: { type: String, match: /^\d{4}-\d{2}$/, default: null },
         addedAt: { type: Date, required: true },
       }),
     ],

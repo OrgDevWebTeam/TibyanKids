@@ -7,6 +7,7 @@ import AppError from "../utils/AppError.js";
 import ArabicAttempt from "../Models/ArabicAttempt.js";
 import ConsentRecord from "../Models/ConsentRecord.js";
 import { invalidInput } from "../middlewares/validate.js";
+import { sendReadingToTeacher } from "../arabic/arabicReviews.js";
 import { findMyChild } from "../utils/findMyChild.js";
 import { rewardJustNow } from "../rewards/rewardService.js";
 import {
@@ -25,7 +26,13 @@ import {
   spellingOf,
 } from "../arabic/arabicItems.js";
 import { arabicItemsQuery } from "../validations/arabicValidation.js";
-import { PER_DAY, arabicLevelFor, isFinished, itemsOfTheDay } from "../arabic/arabicDay.js";
+import {
+  COUNTED,
+  PER_DAY,
+  arabicLevelFor,
+  isFinished,
+  itemsOfTheDay,
+} from "../arabic/arabicDay.js";
 import { dayOf, startOfDay } from "../summaries/days.js";
 
 // The child-safe message for a word result (packages/contracts/schemas/arabic_word_messages_v1.json).
@@ -94,7 +101,7 @@ async function saveStep(child, fields) {
 }
 
 const triesOn = (childId, stage, itemCode) =>
-  ArabicAttempt.countDocuments({ childId, stage, itemCode: { $eq: itemCode } });
+  ArabicAttempt.countDocuments({ childId, stage, itemCode: { $eq: itemCode }, ...COUNTED });
 
 export async function listArabicItems(req, res) {
   const query = arabicItemsQuery.safeParse(req.query);
@@ -150,7 +157,8 @@ async function answerChoice(req, res, stage) {
 export const answerMeaning = (req, res) => answerChoice(req, res, "meanings");
 
 /**
- * A word or a sentence read aloud, checked by the AI (FR-ARB-002). The audio is never stored.
+ * A word or a sentence read aloud, checked by the AI (FR-ARB-002). The audio is stored only when a
+ * teacher reviews it: the last try with no right one (arabicReviews.js).
  * `check` sends it to the AI service with what the child should have read.
  */
 async function readAloud(req, res, stage, check) {
@@ -198,13 +206,16 @@ async function readAloud(req, res, stage, check) {
     result: { model, modelVersion, decision, quality, processingMs },
     aiFailure: outcome.kind === "fallback" ? outcome.failure : null,
   });
+  // How many times the child read it: after TRIES the app moves on (arabicDay.js)
+  const tries = await triesOn(child._id, stage, item.code);
+  // Not when the same try was saved by another request at the same moment
+  if (attempt._id.equals(attemptId)) await sendReadingToTeacher(attempt, tries, file);
   res.status(201).json({
     status: "success",
     attempt: show(attempt),
     messageKey: wordMessageKey(outcome),
     ...(decision === "accepted" ? {} : { marks: marksOf(outcome.result.findings) }),
-    // How many times the child read it: after TRIES the app moves on (arabicDay.js)
-    tries: await triesOn(child._id, stage, item.code),
+    tries,
     reward: await rewardJustNow(child),
   });
 }
@@ -243,7 +254,7 @@ export const readSentence = (req, res) =>
 export async function getArabicProgress(req, res) {
   const child = await myActiveChild(req);
   const attempts = await ArabicAttempt.find({ childId: child._id })
-    .select("stage itemCode correct")
+    .select("stage itemCode correct teacherDecision")
     .lean();
 
   const progress = {};
@@ -251,7 +262,9 @@ export async function getArabicProgress(req, res) {
     const mine = attempts.filter((a) => a.stage === stage);
     progress[stage] = {
       items: ARABIC[stage].length,
-      done: new Set(mine.filter((a) => a.correct).map((a) => a.itemCode)).size,
+      done: new Set(
+        mine.filter((a) => a.correct || a.teacherDecision === "accepted").map((a) => a.itemCode),
+      ).size,
       tries: mine.length,
     };
   }
@@ -364,7 +377,7 @@ function readings(attempts) {
  * many times the child read it.
  */
 async function wordsToday(child) {
-  const attempts = await ArabicAttempt.find({ childId: child._id, stage: "words" })
+  const attempts = await ArabicAttempt.find({ childId: child._id, stage: "words", ...COUNTED })
     .select("itemCode correct createdAt")
     .lean();
   const start = todayStarts();
@@ -415,7 +428,7 @@ function gapChoicesFor(todayCodes) {
  * the child read it. The word that fills the gap comes only with a right answer (answerQuestion).
  */
 async function sentencesToday(child) {
-  const attempts = await ArabicAttempt.find({ childId: child._id, stage: "sentences" })
+  const attempts = await ArabicAttempt.find({ childId: child._id, stage: "sentences", ...COUNTED })
     .select("itemCode correct createdAt")
     .lean();
   const start = todayStarts();

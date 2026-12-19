@@ -19,6 +19,7 @@ import { BILLING_LIMITS } from "../Models/BillingAccount.js";
 import config from "../config/env.js";
 import AppError from "../utils/AppError.js";
 import { recordAudit } from "../utils/audit.js";
+import { WALLETS } from "../validations/subscriptionValidation.js";
 
 // PayPal keeps an approval open this long
 const SETUP_MS = 3 * 60 * 60 * 1000;
@@ -64,6 +65,8 @@ async function answer(req, res, extra = {}) {
     ...showAccount(account, {
       pending,
       payments: modeOf(req),
+      cards: modeOf(req) === "off" ? null : (req.app.locals.cardPayments ?? null),
+      wallets: req.app.locals.paypalClient?.isMock ? WALLETS : [],
       trialDays: config.billingTrialDays,
     }),
     ...extra,
@@ -117,7 +120,7 @@ export async function changePlan(req, res) {
     if (quote.todayCents !== expectedTodayCents) {
       throw new AppError(409, "The amount has changed, please check it again", "price_changed");
     }
-    if (!methodOf(account)) throw new AppError(409, "Add a PayPal account first", "no_method");
+    if (!methodOf(account)) throw new AppError(409, "Add a payment method first", "no_method");
 
     await audit(req, "billing.plan_changed");
     if (quote.kind === "scheduled") {
@@ -192,35 +195,52 @@ export const resumePlan = changing("billing.resumed", (account) => {
   subscription.resumesAt = null;
 });
 
-/** POST …/methods: starts saving a PayPal account. The parent goes to `approveUrl` and comes back. */
+/**
+ * POST …/methods: starts saving a way to pay. For a PayPal account the parent goes to `approveUrl`
+ * and comes back. For a card, PayPal's fields on our page fill `setupToken`, so the card never
+ * reaches this server.
+ */
 export async function startMethod(req, res) {
   const client = paypalOf(req);
-  const { language } = req.body;
+  const { language, type, testCard } = req.body;
+  if (type === "card" && !req.app.locals.cardPayments) {
+    throw new AppError(409, "Cards are not accepted yet", "cards_off");
+  }
+  if ((WALLETS.includes(type) || testCard) && !client.isMock) {
+    throw new AppError(409, "This is for test payments only", "test_only");
+  }
   const back = (result) => {
     const url = new URL(`/${language}/dashboard/subscription/paypal`, config.clientOrigin);
     url.searchParams.set("result", result);
     return url.href;
   };
-  const approveUrl = await withAccount(req.family._id, async (account) => {
+  const setup = await withAccount(req.family._id, async (account) => {
     if (account.methods.length >= BILLING_LIMITS.methods) {
       throw new AppError(409, "Remove an account before adding another", "too_many_methods");
     }
-    const setup = await atPayPal(() =>
-      client.startSetup({ returnUrl: back("approved"), cancelUrl: back("cancelled"), language }),
+    const urls = { returnUrl: back("approved"), cancelUrl: back("cancelled") };
+    const started = await atPayPal(() =>
+      type === "paypal"
+        ? client.startSetup({ ...urls, language })
+        : client.startCardSetup(client.isMock ? { type, testCard } : urls),
     );
-    account.setup = { id: setup.id, startedAt: new Date() };
-    return setup.approveUrl;
+    account.setup = { id: started.id, startedAt: new Date() };
+    return started;
   });
-  res.status(201).json({ status: "success", approveUrl });
+  res.status(201).json({
+    status: "success",
+    ...(type === "paypal" ? { approveUrl: setup.approveUrl } : { setupToken: setup.id }),
+  });
 }
 
 /**
- * POST …/methods/finish: the parent is back from PayPal. Nothing is taken from the address they came
- * back with: the approval that counts is the one this family started.
+ * POST …/methods/finish: the parent is back from PayPal, or PayPal's fields took the card. Nothing is
+ * taken from the request: the approval that counts is the one this family started. The answer says
+ * which method it is (`methodId`).
  */
 export async function finishMethod(req, res) {
   const client = paypalOf(req);
-  await withAccount(req.family._id, async (account) => {
+  const methodId = await withAccount(req.family._id, async (account) => {
     const { setup } = account;
     if (!setup || Date.now() - setup.startedAt > SETUP_MS) {
       throw new AppError(409, "Start adding the account again", "setup_expired");
@@ -231,7 +251,7 @@ export async function finishMethod(req, res) {
     } catch (error) {
       // 4xx: the parent did not approve it
       if (error instanceof PayPalRefused && error.status < 500) {
-        throw new AppError(409, "PayPal did not approve the account", "not_approved");
+        throw new AppError(409, "PayPal did not approve it", "not_approved");
       }
       await atPayPal(() => Promise.reject(error));
     }
@@ -247,8 +267,9 @@ export async function finishMethod(req, res) {
     await account.save();
     await audit(req, "billing.method_added");
     await payWhatIsDue(client, account);
+    return String(method._id);
   });
-  await answer(req, res);
+  await answer(req, res, { methodId });
 }
 
 /** With a new way to pay, an unpaid plan is tried at once, not in three days. */

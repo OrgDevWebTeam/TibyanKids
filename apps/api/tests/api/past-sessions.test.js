@@ -131,6 +131,7 @@ describe("the parent's past sessions (FE-08)", () => {
       joined: null,
       note: null,
       teacher: by,
+      hasRecording: false,
     });
     assert.deepEqual(second, {
       kind: "weekly",
@@ -143,6 +144,7 @@ describe("the parent's past sessions (FE-08)", () => {
       joined: { teacher: false, child: false },
       note: null,
       teacher: by,
+      hasRecording: false,
     });
     assert.deepEqual(
       older.map((lesson) => lesson.date),

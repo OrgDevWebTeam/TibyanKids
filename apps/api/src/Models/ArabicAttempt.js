@@ -1,5 +1,6 @@
 // One step of a child in the Arabic track (BE-07): a letter seen and heard, a word read aloud, a
-// meaning chosen, or a letter picked by its sound (a question). The recording of a word is never stored: only the AI's decision is kept.
+// meaning chosen, or a letter picked by its sound (a question). The recording is kept apart
+// (AudioRecording), and only when a teacher reviews the reading.
 import mongoose from "mongoose";
 import { AI_DECISIONS, AI_QUALITIES } from "@tibyan/contracts";
 import { ATTEMPT_STAGES } from "../arabic/arabicItems.js";
@@ -56,6 +57,14 @@ const arabicAttemptSchema = new mongoose.Schema(
 
     // Words only: set when the AI service failed and the fallback result was saved
     aiFailure: { type: String, enum: AI_FAILURES, default: null, immutable: true },
+
+    // Readings a teacher reviewed only: it wins over the AI's. "poor_audio": the try does not count
+    teacherDecision: {
+      type: String,
+      enum: ["accepted", "error", "poor_audio", null],
+      default: null,
+    },
+    teacherDecidedAt: { type: Date, default: null },
   },
   { timestamps: { createdAt: true, updatedAt: false } },
 );

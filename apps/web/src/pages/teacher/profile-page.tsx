@@ -32,15 +32,23 @@ import {
   qualificationDraft,
   removeItem,
   toYears,
+  toggleAges,
   toggleSubject,
   yearsText,
 } from "@/features/teacher/profile-edit";
 import { plural } from "@/i18n/format";
 import { useI18n } from "@/i18n/locale-data";
-import { countryName, experienceDates } from "@/i18n/profile-format";
+import {
+  ageRange,
+  countryName,
+  experienceDates,
+  placeText,
+  titledName,
+} from "@/i18n/profile-format";
 import { type ApiResult } from "@/lib/api/client";
 import {
   type Experience,
+  type Honorific,
   type ProfileFields,
   PROFILE_LIMITS,
   type Qualification,
@@ -50,7 +58,13 @@ import {
   saveMyProfile,
 } from "@/lib/api/teacher-profile";
 import { getSession } from "@/lib/session/session-store";
-import { ExperienceForm, QualificationForm, SubjectChips } from "./profile-forms";
+import {
+  AgeChips,
+  ExperienceForm,
+  QualificationForm,
+  SubjectChips,
+  TextArea,
+} from "./profile-forms";
 
 // The teacher's own profile (FE-08, Figma "tibyan v2", 1 · Profile: View, Edit, Add experience,
 // Edit qualification, Empty sections, Saved). View shows what parents read before booking; Edit
@@ -76,7 +90,11 @@ const CARD =
   "flex min-w-0 flex-col rounded-card border border-line bg-surface p-4 lg:p-6 shadow-[0_1px_3px_color-mix(in_srgb,var(--tibyan-shadow)_10%,transparent)]";
 
 /** The details fields, so Save changes can move the focus to a problem. */
-const FIELD_IDS = { name: "profile-full-name", years: "profile-years" } as const;
+const FIELD_IDS = {
+  name: "profile-full-name",
+  years: "profile-years",
+  ages: "profile-ages",
+} as const;
 
 /** The Edit form: the profile's fields, with the years as typed. */
 type Draft = Omit<ProfileFields, "yearsOfExperience"> & { years: string };
@@ -128,10 +146,11 @@ function ProfileScreen({ initial }: { initial: TeacherProfile }) {
       return;
     }
     setTried(true);
-    const found = checkDetails(draft.name, draft.years);
+    const found = checkDetails(draft.name, draft.years, draft.ageBands);
     if (!isClean(found)) {
       setProblem(null);
-      document.getElementById(found.name ? FIELD_IDS.name : FIELD_IDS.years)?.focus();
+      const first = found.name ? "name" : found.yearsOfExperience ? "years" : "ages";
+      document.getElementById(FIELD_IDS[first])?.focus();
       return;
     }
     const session = getSession();
@@ -142,6 +161,9 @@ function ProfileScreen({ initial }: { initial: TeacherProfile }) {
     const fields: ProfileFields = {
       ...rest,
       name: rest.name.trim(),
+      city: rest.city.trim(),
+      background: rest.background.trim(),
+      teaches: { quran: rest.teaches.quran.trim(), arabic: rest.teaches.arabic.trim() },
       yearsOfExperience: toYears(years),
       experiences: byRecent(draft.experiences),
     };
@@ -173,7 +195,7 @@ function ProfileScreen({ initial }: { initial: TeacherProfile }) {
       {draft ? (
         <EditProfile
           draft={draft}
-          detailsProblems={tried ? checkDetails(draft.name, draft.years) : {}}
+          detailsProblems={tried ? checkDetails(draft.name, draft.years, draft.ageBands) : {}}
           onDraft={setDraft}
           open={open}
           onOpen={(form) => {
@@ -208,6 +230,8 @@ function ViewProfile({
   const { dict, locale } = useI18n();
   const t = dict.teacher.profile;
   const experiences = byRecent(profile.experiences);
+  const place = placeText(locale, profile.city, profile.country);
+  const described = profile.subjects.filter((subject) => profile.teaches[subject]);
 
   return (
     <>
@@ -235,8 +259,9 @@ function ViewProfile({
             tabIndex={-1}
             className="text-2xl leading-8 font-bold text-ink focus:outline-none"
           >
-            <bdi>{profile.name}</bdi>
+            <bdi>{titledName(dict.sessions.honorific, profile.honorific, profile.name ?? "")}</bdi>
           </h2>
+          {place && <p className="leading-6 font-medium text-ink-muted">{place}</p>}
           {profile.nationality && (
             <p className="flex items-center gap-2 leading-6 font-medium text-ink-muted">
               <GlobeIcon />
@@ -247,6 +272,11 @@ function ViewProfile({
             <div className="flex flex-wrap items-center gap-2">
               <span className="text-sm leading-[22px] font-medium text-ink-muted">{t.teaches}</span>
               <SubjectTags subjects={profile.subjects} />
+              {profile.ageBands.length > 0 && (
+                <span className="inline-flex rounded-lg bg-info-tint px-2 py-1 text-sm leading-5 font-medium text-info">
+                  {fill(dict.sessions.profile.ages, { range: ageRange(profile.ageBands) })}
+                </span>
+              )}
             </div>
           )}
         </div>
@@ -262,6 +292,24 @@ function ViewProfile({
           </p>
         )}
       </section>
+
+      {(profile.background || described.length > 0) && (
+        <ListCard title={t.background}>
+          {profile.background && (
+            <p dir="auto" className="leading-6 font-medium whitespace-pre-line text-ink">
+              {profile.background}
+            </p>
+          )}
+          {described.map((subject) => (
+            <div key={subject} className="flex flex-col pt-3 leading-6 font-medium text-ink">
+              <h3 className="text-sm font-bold text-ink-muted">{t.subjects[subject]}</h3>
+              <p>
+                <bdi>{profile.teaches[subject]}</bdi>
+              </p>
+            </div>
+          ))}
+        </ListCard>
+      )}
 
       <div className="flex flex-col gap-6 xl:flex-row xl:items-start">
         <ListCard title={t.experience} className="xl:flex-1">
@@ -306,23 +354,15 @@ function ViewProfile({
 }
 
 /**
- * Subject tags: Quran on action/secondary, Arabic on the Arabic tint. In the name card the Arabic
- * tag's words are amber, under a qualification they are text/primary, as the design has them (the
- * dark values are the growth cards' Arabic pair).
+ * Subject tags: Quran on action/secondary, Arabic on the Arabic tint with amber words, as the design
+ * has them (the dark values are the growth cards' Arabic pair).
  */
-function SubjectTags({
-  subjects,
-  arabicText = "amber",
-}: {
-  subjects: readonly Subject[];
-  arabicText?: "amber" | "ink";
-}) {
+function SubjectTags({ subjects }: { subjects: readonly Subject[] }) {
   const { dict } = useI18n();
   const colour: Record<Subject, string> = {
     quran: "bg-secondary text-on-secondary",
-    arabic: `bg-[#fff4de] in-data-[theme=dark]:bg-[#604607] ${
-      arabicText === "amber" ? "text-[#e5a300] in-data-[theme=dark]:text-[#ffdd99]" : "text-ink"
-    }`,
+    arabic:
+      "bg-[#fff4de] text-[#e5a300] in-data-[theme=dark]:bg-[#604607] in-data-[theme=dark]:text-[#ffdd99]",
   };
   return (
     <ul className="flex flex-wrap gap-2">
@@ -436,9 +476,8 @@ function ExperienceItem({ item, actions }: { item: Experience; actions?: ReactNo
   );
 }
 
-/** Qualification: its name, the institution, the year, then what it qualifies to teach. */
+/** Qualification: its name, the institution and the year. */
 function QualificationItem({ item, actions }: { item: Qualification; actions?: ReactNode }) {
-  const { dict } = useI18n();
   return (
     <ItemRow icon={<AwardIcon />} actions={actions}>
       <p className={ITEM_TITLE}>
@@ -448,10 +487,6 @@ function QualificationItem({ item, actions }: { item: Qualification; actions?: R
         <bdi>{item.institution}</bdi>
       </p>
       <p className={`${ITEM_LINE} text-ink-muted`}>{item.year}</p>
-      <div className="mt-2 flex flex-wrap items-center gap-2">
-        <span className={`${ITEM_LINE} text-ink-muted`}>{dict.teacher.profile.qualifiedLabel}</span>
-        <SubjectTags subjects={item.subjects} arabicText="ink" />
-      </div>
     </ItemRow>
   );
 }
@@ -568,6 +603,34 @@ function EditProfile({
             value={draft.nationality ?? ""}
             onChange={(event) => onDraft({ ...draft, nationality: event.target.value || null })}
           />
+          <SelectField
+            id={`${id}-honorific`}
+            label={t.honorificLabel}
+            hint={t.honorificHint}
+            options={[
+              { value: "", label: t.notSet },
+              { value: "ustadh", label: t.honorifics.ustadh },
+              { value: "ustadha", label: t.honorifics.ustadha },
+            ]}
+            value={draft.honorific ?? ""}
+            onChange={(event) =>
+              onDraft({ ...draft, honorific: (event.target.value || null) as Honorific | null })
+            }
+          />
+          <SelectField
+            id={`${id}-country`}
+            label={t.countryLabel}
+            options={nationalities}
+            value={draft.country ?? ""}
+            onChange={(event) => onDraft({ ...draft, country: event.target.value || null })}
+          />
+          <TextField
+            id={`${id}-city`}
+            label={t.cityLabel}
+            maxLength={PROFILE_LIMITS.itemText}
+            value={draft.city}
+            onChange={(event) => onDraft({ ...draft, city: event.target.value })}
+          />
           <TextField
             id={FIELD_IDS.years}
             label={t.yearsLabel}
@@ -587,7 +650,35 @@ function EditProfile({
               onDraft({ ...draft, subjects: toggleSubject(draft.subjects, subject) })
             }
           />
+          <div id={FIELD_IDS.ages} tabIndex={-1} className="rounded-control focus:outline-none">
+            <AgeChips
+              label={t.agesLabel}
+              help={t.agesHelp}
+              chosen={draft.ageBands}
+              error={detailText(detailsProblems.ageBands)}
+              onToggle={(band) => onDraft({ ...draft, ageBands: toggleAges(draft.ageBands, band) })}
+            />
+          </div>
         </div>
+        <TextArea
+          id={`${id}-background`}
+          label={t.backgroundLabel}
+          max={PROFILE_LIMITS.background}
+          value={draft.background}
+          onChange={(background) => onDraft({ ...draft, background })}
+        />
+        {draft.subjects.map((subject) => (
+          <TextArea
+            key={subject}
+            id={`${id}-teaches-${subject}`}
+            label={t.teachesLabels[subject]}
+            max={PROFILE_LIMITS.teaches}
+            value={draft.teaches[subject]}
+            onChange={(text) =>
+              onDraft({ ...draft, teaches: { ...draft.teaches, [subject]: text } })
+            }
+          />
+        ))}
       </section>
 
       <div className="flex flex-col gap-6 xl:flex-row xl:items-start">

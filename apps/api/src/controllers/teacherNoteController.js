@@ -1,30 +1,40 @@
-// A teacher reads the notes of their children's Quran sessions, decides and closes them (BE-10).
-// Only notes of children the teacher is assigned to now (security gate 2).
+// A teacher reads the notes of their children's Quran sessions and Arabic reading, decides and closes them (BE-10).
+// Only notes of the children they review now, and the shared ones of children without a teacher
+// (src/teaching/reviewTeacher.js, security gate 2).
 import mongoose from "mongoose";
 import AppError from "../utils/AppError.js";
 import AudioRecording from "../Models/AudioRecording.js";
 import config from "../config/env.js";
 import { audioTokens } from "../utils/childRecordings.js";
+import ArabicAttempt from "../Models/ArabicAttempt.js";
 import QuranAttempt from "../Models/QuranAttempt.js";
-import TeacherAssignment from "../Models/TeacherAssignment.js";
 import TeacherNote from "../Models/TeacherNote.js";
 import { invalidInput } from "../middlewares/validate.js";
 import { recordAudit } from "../utils/audit.js";
-import { findAssignedChild, reachableChildren, teacherView } from "../teaching/assignedChild.js";
+import { auditRefusal, teacherView } from "../teaching/assignedChild.js";
+import { reviewAccess, reviewScope, reviewTeachers } from "../teaching/reviewTeacher.js";
 import { refreshLearnerProfile } from "../learner/learnerProfile.js";
-import { attemptDecisionFor, categoryOf, decisionsFor } from "../notes/noteRules.js";
+import { readingText } from "../arabic/arabicItems.js";
+import { attemptDecisionFor, categoryOf, decisionsFor, subjectOf } from "../notes/noteRules.js";
 import { listNotesQuery } from "../validations/teacherValidation.js";
 
 const PAGE_SIZE = 50;
 const EARLIER_ATTEMPTS = 5;
 
-const show = (note) => ({
+/** `child` is null for a shared note: the teacher is not told whose recitation it is. */
+const show = (note, child) => ({
   id: note._id,
-  childId: note.childId,
+  childId: child ? note.childId : null,
+  child: child ? teacherView(child) : null,
   sessionId: note.sessionId,
   source: note.source,
-  surah: note.surah,
-  ayah: note.ayah,
+  subject: subjectOf(note.source),
+  surah: note.surah ?? null,
+  ayah: note.ayah ?? null,
+  // Arabic: the word or the sentence the child read
+  reading: note.itemCode
+    ? { stage: note.stage, text: readingText(note.stage, note.itemCode) }
+    : null,
   attemptId: note.attemptId,
   aiDecision: note.aiDecision,
   status: note.status,
@@ -37,35 +47,38 @@ const show = (note) => ({
   createdAt: note.createdAt,
 });
 
-/** The note in the URL if it is about a child this teacher may see now, or 404. */
+/** The note in the URL if this teacher may review it or read it now, or 404. */
 async function findMyNote(req) {
   if (!mongoose.isValidObjectId(req.params.noteId)) throw new AppError(404, "Note not found");
   const note = await TeacherNote.findOne({ _id: { $eq: String(req.params.noteId) } });
-  const found = note && (await findAssignedChild(req, note.childId));
-  if (!found) throw new AppError(404, "Note not found");
-  return { note, child: found.child };
+  const found = note && (await reviewAccess(req.user._id, note));
+  if (!found) {
+    // Not a refusal when another teacher was first with a shared one
+    const childId = note && String(note.childId);
+    const reviewed =
+      childId && (await reviewTeachers([childId], subjectOf(note.source))).has(childId);
+    if (reviewed) await auditRefusal(req, childId);
+    throw new AppError(404, "Note not found");
+  }
+  return { note, child: found.child, shown: found.shared ? null : found.child };
 }
 
 export async function listMyNotes(req, res) {
   const query = listNotesQuery.safeParse(req.query);
   if (!query.success) return invalidInput(res, query.error.issues);
 
-  const assignments = await TeacherAssignment.find({ teacherId: req.user._id, status: "active" })
-    .select("childId")
-    .lean();
-  const children = new Map(
-    (await reachableChildren(assignments)).map((child) => [String(child._id), child]),
-  );
-  // Only the teacher's children, also when the query names another child
-  let ids = [...children.values()].map((child) => child._id);
-  if (query.data.childId) ids = ids.filter((id) => String(id) === query.data.childId);
-  const filter = { childId: { $in: ids }, status: { $eq: String(query.data.status) } };
+  const scope = await reviewScope(req.user._id);
+  // Only the teacher's students, when the query names a child
+  const named = query.data.childId
+    ? { childId: { $in: [scope.students.get(query.data.childId)?._id].filter(Boolean) } }
+    : {};
+  const filter = { ...(query.data.status === "closed" ? scope.closed : scope.open), ...named };
   if (query.data.source) filter.source = { $in: query.data.source.map(String) };
 
   const [notes, open] = await Promise.all([
     TeacherNote.find(filter).sort({ createdAt: 1, _id: 1 }).limit(PAGE_SIZE).lean(),
     TeacherNote.aggregate([
-      { $match: { childId: { $in: ids }, status: "open" } },
+      { $match: { ...scope.open, ...named } },
       { $group: { _id: "$source", count: { $sum: 1 } } },
     ]),
   ]);
@@ -74,11 +87,28 @@ export async function listMyNotes(req, res) {
     status: "success",
     // The open notes of each kind, for the queue's tabs
     open: Object.fromEntries(open.map(({ _id, count }) => [_id, count])),
-    notes: notes.map((note) => ({
-      ...show(note),
-      child: teacherView(children.get(String(note.childId))),
-    })),
+    notes: notes.map((note) => show(note, scope.students.get(String(note.childId)))),
   });
+}
+
+/** The child's last readings of the same word or sentence before this one, newest first. */
+async function earlierReadings({ childId, stage, itemCode, createdAt }) {
+  const before = await ArabicAttempt.find({
+    childId,
+    stage,
+    itemCode: { $eq: itemCode },
+    createdAt: { $lt: createdAt },
+  })
+    .sort({ createdAt: -1 })
+    .limit(EARLIER_ATTEMPTS)
+    .select("result.decision aiFailure teacherDecision createdAt")
+    .lean();
+  return before.map((tried) => ({
+    at: tried.createdAt,
+    decision: tried.teacherDecision ?? tried.result?.decision ?? null,
+    decidedBy: tried.teacherDecision != null ? "teacher" : tried.aiFailure ? null : "ai",
+    findings: [],
+  }));
 }
 
 /** The child's last tries of the same ayah before this one, newest first: decisions and codes only. */
@@ -116,7 +146,20 @@ async function earlierAttempts(attempt) {
  * and the child's earlier tries of the same ayah.
  */
 export async function getMyNote(req, res) {
-  const { note, child } = await findMyNote(req);
+  const { note, shown } = await findMyNote(req);
+  if (subjectOf(note.source) === "arabic") {
+    const read = await ArabicAttempt.findById(note.attemptId).lean();
+    return res.status(200).json({
+      status: "success",
+      note: {
+        ...show(note, shown),
+        level: null,
+        aiChecked: read ? !read.aiFailure : null,
+        findings: [],
+        earlierAttempts: read ? await earlierReadings(read) : [],
+      },
+    });
+  }
   const attempt =
     note.attemptId &&
     (await QuranAttempt.findById(note.attemptId)
@@ -125,8 +168,7 @@ export async function getMyNote(req, res) {
   res.status(200).json({
     status: "success",
     note: {
-      ...show(note),
-      child: teacherView(child),
+      ...show(note, shown),
       level: attempt?.level ?? null,
       // false: the AI service failed, so nothing was checked and there are no findings
       aiChecked: attempt ? !attempt.aiFailure : null,
@@ -143,7 +185,7 @@ export async function getMyNote(req, res) {
  * on the attempt, and the learner profile follows (Architecture §7.2).
  */
 export async function decideNote(req, res) {
-  const { note, child } = await findMyNote(req);
+  const { note, child, shown } = await findMyNote(req);
   const decision = String(req.body.decision);
   if (!decisionsFor(note.source).includes(decision)) {
     return invalidInput(res, [
@@ -157,6 +199,11 @@ export async function decideNote(req, res) {
   }));
   if (errors.length > 0 && decision !== "needs_practice") {
     return invalidInput(res, [{ path: ["errors"], message: "Only with needs_practice" }]);
+  }
+  const arabic = subjectOf(note.source) === "arabic";
+  // The codes are the recitation's
+  if (errors.length > 0 && arabic) {
+    return invalidInput(res, [{ path: ["errors"], message: "Only for a recitation" }]);
   }
   const unique = [...new Map(errors.map((e) => [`${e.wordIndex}:${e.code}`, e])).values()];
 
@@ -186,7 +233,12 @@ export async function decideNote(req, res) {
   if (!closed) throw new AppError(409, "This note is already closed");
 
   const attemptDecision = attemptDecisionFor(decision);
-  if (note.attemptId && attemptDecision) {
+  if (arabic) {
+    await ArabicAttempt.updateOne(
+      { _id: note.attemptId },
+      { $set: { teacherDecision: attemptDecision, teacherDecidedAt: now } },
+    );
+  } else if (note.attemptId && attemptDecision) {
     await QuranAttempt.updateOne(
       { _id: note.attemptId },
       {
@@ -206,7 +258,7 @@ export async function decideNote(req, res) {
     meta: { reason: `${note.source} ${decision}` },
   });
 
-  res.status(200).json({ status: "success", note: show(closed) });
+  res.status(200).json({ status: "success", note: show(closed, shown) });
 }
 
 /**

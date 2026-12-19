@@ -1,5 +1,6 @@
 import { type ApiResult, apiRequest } from "@/lib/api/client";
-import { type Subject } from "@/lib/api/teacher-profile";
+import { type AgeBand, type Honorific, type Subject } from "@/lib/api/teacher-profile";
+import { type RecordedSession } from "./recording-api";
 
 // Weekly lessons with a teacher (BE-08, FE-09): a parent books a lesson for their child with one of
 // the child's teachers, on the same weekday and time every week, until it is cancelled. Times are
@@ -29,9 +30,16 @@ export type Teacher = {
   timeZone: string;
   /** Soonest first. Without the child's own lessons with other teachers. */
   freeSlots: FreeSlot[];
+  /** Times inside the teacher's hours that are taken (a lesson or a group session), shown as busy. */
+  busySlots: FreeSlot[];
   /** ISO 3166-1 two-letter code; null until the teacher saves a profile, like the years. */
   nationality: string | null;
   yearsOfExperience: number | null;
+  honorific?: Honorific | null;
+  /** Where the teacher lives, or "". */
+  city?: string;
+  /** The ages they teach, youngest first; empty until the teacher chooses them. */
+  ageBands?: AgeBand[];
   /** Empty until the teacher saves a profile. */
   subjects: Subject[];
 };
@@ -77,12 +85,27 @@ export type Booking = {
    * date, else the parent's, else null). Null once the weekly lesson has ended. The family's only.
    */
   nextLesson?: NextLesson | null;
+  /**
+   * "pending": the parent asked for it and the teacher has not accepted it yet. It holds the time,
+   * but has no lessons (no Join) until then. Missing on older answers: accepted.
+   */
+  approval?: "pending" | "accepted";
+  /** The title the teacher gave the session when accepting it, or null. */
+  title?: string | null;
+  /** What the teacher told the parent when accepting it, or null. */
+  acceptNote?: string | null;
+  /** What the parent wrote for the teacher when booking, or null. */
+  parentNote?: string | null;
+  /** "YYYY-MM-DD": the first lesson, the date the parent picked; null: from the booking on. */
+  startsOn?: string | null;
+  /** The parent asked for a time outside the teacher's weekly hours. */
+  outsideHours?: boolean;
 };
 
 /** A lesson's Google Meet room, given only from 15 minutes before it until it ends. */
 export type Room = { url: string; opensAt: string; startsAt: string; closesAt: string };
 
-type TeacherDetails = "freeSlots" | "nationality" | "yearsOfExperience" | "subjects";
+type TeacherDetails = "freeSlots" | "busySlots" | "nationality" | "yearsOfExperience" | "subjects";
 type ApiTeacher = Omit<Teacher, "name" | TeacherDetails> & { name: string | null } & Partial<
     Pick<Teacher, TeacherDetails>
   >;
@@ -94,6 +117,7 @@ function toTeacher({ name, ...teacher }: ApiTeacher): Teacher {
     ...teacher,
     ...(name ? { name } : {}),
     freeSlots: teacher.freeSlots ?? [],
+    busySlots: teacher.busySlots ?? [],
     nationality: teacher.nationality ?? null,
     yearsOfExperience: teacher.yearsOfExperience ?? null,
     subjects: teacher.subjects ?? [],
@@ -130,6 +154,12 @@ function toBooking(booking: ApiBooking): Booking {
     topic: text(booking.topic),
     subject: booking.subject ?? null,
     nextLesson: toNextLesson(booking.nextLesson),
+    approval: booking.approval === "pending" ? "pending" : "accepted",
+    title: text(booking.title),
+    acceptNote: text(booking.acceptNote),
+    parentNote: text(booking.parentNote),
+    startsOn: booking.startsOn ?? null,
+    outsideHours: booking.outsideHours === true,
   };
 }
 
@@ -158,6 +188,45 @@ export async function listTeachers(
     : result;
 }
 
+/**
+ * For each subject: the child's own teachers of it, first one first, and which of them reviews the
+ * recitations or the Arabic reading.
+ */
+export type ReviewTeachers = Record<
+  Subject,
+  {
+    /** Null: no teacher of it yet, so any one who is free reviews. */
+    reviewTeacherId: string | null;
+    teachers: { id: string; name: string | null }[];
+  }
+>;
+
+/** Who reviews the child's recitations (GET /api/v1/children/:id/review-teacher). */
+export async function getReviewTeachers(
+  token: string,
+  childId: string,
+): Promise<ApiResult<ReviewTeachers>> {
+  const result = await apiRequest<{ subjects: ReviewTeachers }>(
+    `${childPath(childId)}/review-teacher`,
+    { token },
+  );
+  return result.ok ? { ok: true, data: result.data.subjects } : result;
+}
+
+/** The parent chooses another of the child's teachers; what waits for a review moves too. */
+export async function saveReviewTeacher(
+  token: string,
+  childId: string,
+  subject: Subject,
+  teacherId: string,
+): Promise<ApiResult<ReviewTeachers>> {
+  const result = await apiRequest<{ subjects: ReviewTeachers }>(
+    `${childPath(childId)}/review-teacher`,
+    { method: "PUT", token, body: { subject, teacherId } },
+  );
+  return result.ok ? { ok: true, data: result.data.subjects } : result;
+}
+
 /** The child's weekly lessons that are on (GET /api/v1/children/:id/bookings). */
 export async function listBookings(token: string, childId: string): Promise<ApiResult<Booking[]>> {
   const result = await apiRequest<{ bookings: ApiBooking[] }>(`${childPath(childId)}/bookings`, {
@@ -172,9 +241,18 @@ export async function listBookings(token: string, childId: string): Promise<ApiR
  */
 export type NewBooking = WeeklySlot & {
   teacherId: string;
+  /** The teacher's zone the time was read in: the API refuses it when they have moved since. */
+  timeZone?: string;
+  /** "YYYY-MM-DD": the first lesson, the date the parent picked. Left out: the next one. */
+  startsOn?: string;
   subject: Subject | null;
   topic: string | null;
+  /** For the teacher, about the child or the lesson. */
+  parentNote?: string;
 };
+
+/** The longest note to the teacher the API takes. */
+export const PARENT_NOTE_MAX_LENGTH = 500;
 
 /**
  * Books a weekly lesson (POST /api/v1/children/:id/bookings). The API answers 409 when the time is
@@ -195,32 +273,31 @@ export async function createBooking(
       teacherId: slot.teacherId,
       weekday: slot.weekday,
       start: slot.start,
+      ...(slot.timeZone ? { timeZone: slot.timeZone } : {}),
+      ...(slot.startsOn ? { startsOn: slot.startsOn } : {}),
       ...(slot.subject ? { subject: slot.subject } : {}),
       topic,
+      ...(slot.parentNote?.trim() ? { parentNote: slot.parentNote.trim() } : {}),
     },
   });
   return result.ok ? { ok: true, data: toBooking(result.data.booking) } : result;
 }
 
 /**
- * Cancels one lesson of a weekly lesson, on `date` as `nextLesson` gives it (PATCH
- * /api/v1/children/:id/bookings/:bookingId/lessons/:date/cancel). The weekly lesson goes on, and the
- * answer has its next lesson. A parent can cancel until 24 hours before the start: after that the
- * API answers 409 `too_late`; also 409 when it is already cancelled or has started.
- *
- * Ending the weekly lesson for good (PATCH .../bookings/:bookingId/cancel) is not in the design.
+ * Cancels a session for good (PATCH /api/v1/children/:id/bookings/:bookingId/cancel): the weekly
+ * lesson ends, or a request the teacher has not accepted is withdrawn. The teacher and the parent
+ * are both told. Until 24 hours before the next lesson (409 `too_late` after); a request any time.
  */
-export async function cancelLesson(
+export async function cancelBooking(
   token: string,
   childId: string,
   bookingId: string,
-  date: string,
-): Promise<ApiResult<Booking>> {
-  const result = await apiRequest<{ booking: ApiBooking }>(
-    `${childPath(childId)}/bookings/${encodeURIComponent(bookingId)}/lessons/${encodeURIComponent(date)}/cancel`,
+): Promise<ApiResult<void>> {
+  const result = await apiRequest<unknown>(
+    `${childPath(childId)}/bookings/${encodeURIComponent(bookingId)}/cancel`,
     { method: "PATCH", token },
   );
-  return result.ok ? { ok: true, data: toBooking(result.data.booking) } : result;
+  return result.ok ? { ok: true, data: undefined } : result;
 }
 
 /**
@@ -275,10 +352,14 @@ export type PastSession = {
   teacherName?: string;
   /** Null until the teacher writes one. */
   note: SessionNote | null;
+  /** The teacher uploaded the video of this session: the parent can watch it. */
+  recording?: RecordedSession;
 };
 
 type ApiPastSession = Pick<PastSession, "kind" | "startsAt" | "endsAt" | "title" | "subject"> & {
   note?: SessionNote | null;
+  hasRecording?: boolean;
+  date?: string;
   bookingId?: string;
   groupSessionId?: string;
   teacher: { name: string | null };
@@ -287,7 +368,7 @@ type ApiPastSession = Pick<PastSession, "kind" | "startsAt" | "endsAt" | "title"
 /**
  * The sessions a child had in the last 28 days, newest first, and the family's time zone to show
  * them in (GET /api/v1/children/:id/sessions/past), with the teacher's note about each and the
- * parent's reply. The recording of the design has no API yet.
+ * parent's reply, and whether the teacher uploaded the video of a lesson.
  */
 export async function listPastSessions(
   token: string,
@@ -303,7 +384,18 @@ export async function listPastSessions(
     data: {
       familyTimeZone: result.data.familyTimeZone,
       sessions: result.data.sessions.map(
-        ({ kind, startsAt, endsAt, title, subject, teacher, note, ...ids }) => ({
+        ({
+          kind,
+          startsAt,
+          endsAt,
+          title,
+          subject,
+          teacher,
+          note,
+          hasRecording,
+          date,
+          ...ids
+        }) => ({
           id: `${ids.bookingId ?? ids.groupSessionId ?? ""}-${startsAt}`,
           kind,
           childId,
@@ -313,6 +405,12 @@ export async function listPastSessions(
           subject,
           note: note ?? null,
           ...(teacher.name ? { teacherName: teacher.name } : {}),
+          ...(hasRecording && ids.bookingId && date
+            ? { recording: { bookingId: ids.bookingId, date } }
+            : {}),
+          ...(hasRecording && ids.groupSessionId
+            ? { recording: { groupSessionId: ids.groupSessionId } }
+            : {}),
         }),
       ),
     },

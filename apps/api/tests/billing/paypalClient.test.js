@@ -1,10 +1,12 @@
 import { describe, it } from "node:test";
 import assert from "node:assert/strict";
 import {
+  PayPalRefused,
   PayPalUnclear,
   createPayPalClient,
   hideEmail,
   outcomeOf,
+  showCard,
 } from "../../src/billing/paypalClient.js";
 import { paypalSettingProblems } from "../../src/config/paypalRules.js";
 
@@ -57,6 +59,54 @@ describe("the PayPal client", () => {
     assert.equal(body.purchase_units[0].amount.value, "19.00");
     assert.equal(body.purchase_units[0].custom_id, CHARGE.paymentId);
     assert.equal(body.payment_source.paypal.vault_id, "vault-1");
+  });
+
+  it("charges a card, and says whether the parent is there", async () => {
+    const source = async (renewal) => {
+      const { client, calls } = clientWith({ status: 201, body: order("COMPLETED") });
+      await client.charge({ ...CHARGE, provider: "card", renewal });
+      return JSON.parse(calls[0].body).payment_source;
+    };
+    assert.deepEqual(await source(false), {
+      card: {
+        vault_id: "vault-1",
+        stored_credential: { payment_type: "RECURRING", payment_initiator: "CUSTOMER" },
+      },
+    });
+    assert.deepEqual((await source(true)).card.stored_credential, {
+      payment_type: "RECURRING",
+      payment_initiator: "MERCHANT",
+      usage: "SUBSEQUENT",
+    });
+  });
+
+  it("saves a card by its brand, last digits and last month only", async () => {
+    const card = { name: "Sara Test", brand: "VISA", last_digits: "1234", expiry: "2030-12" };
+    const { client } = clientWith({ body: { id: "T-1", payment_source: { card } } });
+    assert.deepEqual(await client.finishSetup("S-1"), {
+      vaultId: "T-1",
+      provider: "card",
+      label: "Visa •••• 1234",
+      brand: "VISA",
+      expiry: "2030-12",
+    });
+    assert.equal(showCard({ brand: "ELO", last_digits: "99" }).label, "Card •••• 99");
+  });
+
+  it("forgets a card whose owner the bank did not confirm", async () => {
+    const result = (authentication_status) => ({
+      three_d_secure: { enrollment_status: "Y", authentication_status },
+    });
+    const saved = (status) => ({
+      body: {
+        id: "T-1",
+        payment_source: { card: { brand: "VISA", authentication_result: result(status) } },
+      },
+    });
+    const { client, calls } = clientWith(saved("N"), {});
+    await assert.rejects(client.finishSetup("S-1"), PayPalRefused);
+    assert.equal(calls[1].method, "DELETE");
+    assert.equal((await clientWith(saved("Y")).client.finishSetup("S-1")).vaultId, "T-1");
   });
 
   it("says why a payment was refused", async () => {

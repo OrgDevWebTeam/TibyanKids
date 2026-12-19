@@ -23,6 +23,8 @@ export type NotificationType =
   | "weekly_insight"
   | "lesson_cancelled"
   | "lesson_starting"
+  // The teacher accepted a lesson the parent asked for
+  | "lesson_accepted"
   // The teacher wrote a note about a session.
   | "session_note"
   // The family's plan: about no child

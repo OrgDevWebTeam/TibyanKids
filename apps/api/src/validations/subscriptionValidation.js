@@ -55,7 +55,24 @@ export const cancelSchema = z
 
 export const pauseSchema = z.object({ months: whole("Months", 1, 3) }).strict();
 
-export const addMethodSchema = z.object({ language: oneOf("Language", LANGUAGES) }).strict();
+/** Google Pay and Apple Pay: only the mock has them. */
+export const WALLETS = ["google_pay", "apple_pay"];
+
+export const addMethodSchema = z
+  .object({
+    language: oneOf("Language", LANGUAGES),
+    type: oneOf("Type", ["paypal", "card", ...WALLETS]).default("paypal"),
+    // What the pretend card shows as. Only with the mock, and never a number: there is no field for it
+    testCard: z
+      .object({
+        brand: oneOf("Brand", ["VISA", "MASTERCARD", "AMEX", "DISCOVER"]),
+        last_digits: z.string().regex(/^\d{4}$/, "Last digits must be 4 digits"),
+        expiry: z.string().regex(/^\d{4}-(0[1-9]|1[0-2])$/, "Expiry must be a month"),
+      })
+      .strict()
+      .optional(),
+  })
+  .strict();
 
 const line = (label, max) =>
   text(label)

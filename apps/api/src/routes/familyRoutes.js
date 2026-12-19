@@ -4,15 +4,23 @@ import authorize from "../middlewares/authorize.js";
 import loadFamily from "../middlewares/loadFamily.js";
 import validate from "../middlewares/validate.js";
 import confirmGoogle from "../middlewares/confirmGoogle.js";
-import { apiLimiter, loginLimiter } from "../middlewares/rateLimiter.js";
+import confirmPassword from "../middlewares/confirmPassword.js";
+import { apiLimiter, emailChangeLimiter, loginLimiter } from "../middlewares/rateLimiter.js";
 import { googleLoginSchema } from "../validations/googleValidation.js";
 import {
   deleteFamilySchema,
+  emailChangeCodeSchema,
+  emailChangeSchema,
   familyAccountSchema,
   familyNotificationsSchema,
 } from "../validations/familyValidation.js";
 import subscriptionRoutes from "./subscriptionRoutes.js";
 import { exportFamilyData, deleteFamily } from "../controllers/familyDataController.js";
+import {
+  confirmEmailChange,
+  resendEmailChange,
+  startEmailChange,
+} from "../controllers/emailChangeController.js";
 import {
   confirmMe,
   getMyAccount,
@@ -31,6 +39,21 @@ router.use(authenticate, authorize("parent"), loadFamily);
 router.get("/me", getMyAccount);
 router.patch("/me", validate(familyAccountSchema), saveMyAccount);
 router.patch("/me/notifications", validate(familyNotificationsSchema), saveMyNotifications);
+
+// A new email for the account. It changes only once the code sent to the new address is typed.
+// loginLimiter counts wrong passwords and codes; emailChangeLimiter counts the emails, so it comes
+// after the password.
+router.post(
+  "/me/email",
+  loginLimiter,
+  validate(emailChangeSchema),
+  confirmGoogle,
+  (req, res, next) => (req.confirmedWithGoogle ? next() : confirmPassword(req, res, next)),
+  emailChangeLimiter,
+  startEmailChange,
+);
+router.post("/me/email/resend", emailChangeLimiter, resendEmailChange);
+router.post("/me/email/confirm", loginLimiter, validate(emailChangeCodeSchema), confirmEmailChange);
 
 // The family's plan, its payments and its PayPal accounts
 router.use("/me/subscription", subscriptionRoutes);

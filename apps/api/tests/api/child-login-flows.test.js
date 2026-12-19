@@ -253,10 +253,13 @@ describe("the app with a child's own login", () => {
       minutes: 30,
       timeZone: "UTC",
       meetingUrl: "https://meet.google.com/abc-defg-hij",
+      parentNote: "Shy at first",
       bookedBy: parent.userId,
     });
 
     const [seen] = (await get("/bookings")).bookings;
+    // What the parent wrote about the child is not for them
+    assert.equal(seen.parentNote, null);
     assert.equal(seen.hasMeetingLink, true);
     const { room } = await send(`/bookings/${booking._id}/room`);
     assert.equal(room.url, booking.meetingUrl);
@@ -272,6 +275,7 @@ describe("the app with a child's own login", () => {
       token: teacher.token,
       body: {
         title: "Together",
+        meetingUrl: "https://meet.google.com/tog-ethe-rrr",
         subject: "quran",
         startsAt: startsAt.toISOString(),
         minutes: 30,

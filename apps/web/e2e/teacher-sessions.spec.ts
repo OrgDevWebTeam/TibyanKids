@@ -69,11 +69,11 @@ const PAST = [
 ];
 
 /** The teacher's API: their hours, their lessons and past lessons; cancelling fails first. */
-async function mockTeacher(page: Page, pastLessons: object[] = PAST) {
+async function mockTeacher(page: Page, pastLessons: object[] = PAST, more: object[] = []) {
   const cancels: string[] = [];
   const sent: object[] = [];
   const links: unknown[] = [];
-  let bookings = [SATURDAY];
+  let bookings: object[] = [SATURDAY, ...more];
   await page.route("**/api/v1/**", async (route) => {
     const request = route.request();
     const { pathname: path } = new URL(request.url());
@@ -92,6 +92,7 @@ async function mockTeacher(page: Page, pastLessons: object[] = PAST) {
       });
     }
     if (path === "/api/v1/teacher/bookings") return ok({ bookings });
+    if (path.startsWith("/api/v1/teacher/group-sessions")) return ok({ sessions: [] });
     if (path === "/api/v1/teacher/lessons/past") {
       return ok({ from: "2026-11-05", to: "2026-12-03", lessons: pastLessons });
     }
@@ -148,6 +149,23 @@ async function openPage(page: Page, link: string, locale: "en" | "ar" = "en") {
     .getByRole("link", { name: link })
     .click();
 }
+
+test("a request shows the subject and the parent's note", async ({ page }) => {
+  const asked = {
+    ...SATURDAY,
+    id: "b00000000000000000000009",
+    approval: "pending",
+    subject: "arabic",
+    parentNote: "Shy at first.",
+    nextLesson: null,
+    startsOn: "2026-12-05",
+  };
+  await mockTeacher(page, [], [asked]);
+  await openPage(page, "Reserved sessions");
+  const row = page.getByRole("listitem").filter({ hasText: /Parent’s note: .*Shy at first\./ });
+  await expect(row).toContainText("Arabic");
+  await page.screenshot({ path: test.info().outputPath("request.png") });
+});
 
 test.describe("Teacher's past sessions", () => {
   test("lists the past lessons by day, newest first", async ({ page }) => {

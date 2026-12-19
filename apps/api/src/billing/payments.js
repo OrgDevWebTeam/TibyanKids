@@ -36,6 +36,8 @@ async function askPayPal(client, account, payment) {
   return client.charge({
     paymentId: String(payment._id),
     vaultId: method.vaultId,
+    provider: method.provider,
+    renewal: payment.kind === "renewal",
     amountCents: payment.amountCents,
     currency: payment.currency,
     description: descriptionOf(payment.plan),
@@ -123,7 +125,7 @@ export async function pay(client, account, { quote, requestKey, now = new Date()
   await assertNothingPending(familyId);
 
   const method = methodOf(account);
-  if (!method) throw new AppError(409, "Add a PayPal account first", "no_method");
+  if (!method) throw new AppError(409, "Add a payment method first", "no_method");
 
   const payment = await Payment.create({
     familyId,
@@ -134,7 +136,7 @@ export async function pay(client, account, { quote, requestKey, now = new Date()
     plan: quote.change.plan,
     change: quote.change,
     methodId: method._id,
-    paidWith: `PayPal (${method.label})`,
+    paidWith: method.provider === "paypal" ? `PayPal (${method.label})` : method.label,
     billedTo: account.details?.toObject() ?? null,
     createdAt: now,
   });

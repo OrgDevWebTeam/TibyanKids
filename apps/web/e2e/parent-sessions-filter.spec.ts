@@ -13,6 +13,9 @@ const TEACHERS = [
   {
     id: "64b000000000000000000001",
     name: "Mariam Test",
+    honorific: "ustadha",
+    city: "Amman",
+    ageBands: ["6-8", "9-11"],
     nationality: "JO",
     yearsOfExperience: 8,
     subjects: ["quran", "arabic"],
@@ -103,7 +106,10 @@ test.describe("Book a one-to-one session: the filter", () => {
   test("shows the teachers' details, and the next free time without them", async ({ page }) => {
     await openBook(page);
     await expect(page.getByRole("heading", { name: "Showing all 3 teachers" })).toBeVisible();
-    await expect(card(page, "Mariam Test")).toContainText("8 years teaching experience");
+    await expect(card(page, "Mariam Test")).toContainText(/8 years teaching experience · .*Amman/);
+    await expect(card(page, "Ustadha Mariam Test")).toContainText("Teaches ages 6–11");
+    await page.evaluate(() => (document.documentElement.dataset.theme = "dark"));
+    await page.screenshot({ path: test.info().outputPath("cards.png"), fullPage: true });
     await expect(card(page, "Mariam Test")).toContainText("Jordanian");
     await expect(card(page, "Mariam Test").getByRole("listitem")).toHaveText(["Arabic", "Quran"]);
     await expect(card(page, "Noor Test")).toContainText("Next free time: Fri 4 Dec, 5:00 PM");
@@ -159,9 +165,8 @@ test.describe("Book a one-to-one session: the filter", () => {
     await page.getByRole("button", { name: "Show 2 teachers" }).click();
 
     await card(page, "Huda Test").getByRole("button", { name: "Book" }).click();
-    const dialog = page.getByRole("dialog", { name: "Confirm your booking" });
-    await expect(dialog).toContainText("Arabic · one-to-one");
-    await expect(dialog).toContainText("Fri 11 Dec · 5:30–6:00 PM");
+    const dialog = page.getByRole("dialog");
+    await expect(dialog).toContainText("30-minute session · Fri 11 Dec, 5:30 PM");
     await dialog.getByRole("button", { name: "Book", exact: true }).click();
     await expect(dialog).toContainText("This time was just taken.");
     expect(booked[0]).toMatchObject({ weekday: 5, start: "17:30", subject: "arabic" });
@@ -174,20 +179,39 @@ test.describe("Book a one-to-one session: the filter", () => {
     await expect(noor).toContainText("Next free time: Fri 4 Dec, 9:00 AM");
     await noor.getByRole("button", { name: "Book", exact: true }).click();
     const dialog = page.getByRole("dialog");
-    await expect(dialog).toContainText("Fri 4 Dec · 9:00–9:30 AM");
+    await expect(dialog).toContainText("30-minute session · Fri 4 Dec, 9:00 AM");
     await dialog.getByRole("button", { name: "Book", exact: true }).click();
     await expect(dialog).toContainText("This time was just taken.");
     expect(booked[0]).toMatchObject({ weekday: 5, start: "17:00" });
   });
 
-  test("leaves the subject to a teacher of both", async ({ page }) => {
+  test("asks Quran or Arabic of a teacher of both, and sends a note", async ({ page }) => {
     const booked = await openBook(page);
-    await card(page, "Mariam Test").getByRole("button", { name: "Book" }).click();
-    const dialog = page.getByRole("dialog", { name: "Confirm your booking" });
-    await expect(dialog).toContainText("Teacher will choose · one-to-one");
+    await card(page, "Mariam Test").getByRole("button", { name: "Book", exact: true }).click();
+    const dialog = page.getByRole("dialog");
+    const subject = dialog.getByRole("group", { name: "Subject" });
+    const book = dialog.getByRole("button", { name: "Book", exact: true });
+    await book.click();
+    await expect(subject.getByRole("alert")).toHaveText("Choose Quran or Arabic.");
+    expect(booked).toHaveLength(0);
+    await subject.getByText("Arabic", { exact: true }).click();
+    await expect(subject.getByRole("alert")).toHaveCount(0);
+    await dialog.getByRole("textbox", { name: /Note for the teacher/ }).fill("Shy at first. ");
+    await dialog.screenshot({ path: test.info().outputPath("subject-note.png") });
+    await book.click();
+    await expect(dialog).toContainText("This time was just taken.");
+    expect(booked[0]).toMatchObject({ subject: "arabic", parentNote: "Shy at first." });
+  });
+
+  test("does not ask the subject of a teacher of one", async ({ page }) => {
+    const booked = await openBook(page);
+    await card(page, "Huda Test").getByRole("button", { name: "Book", exact: true }).click();
+    const dialog = page.getByRole("dialog");
+    await expect(dialog.getByRole("group", { name: "Subject" })).toHaveCount(0);
     await dialog.getByRole("button", { name: "Book", exact: true }).click();
     await expect(dialog).toContainText("This time was just taken.");
-    expect(booked[0]).not.toHaveProperty("subject");
+    expect(booked[0]).toMatchObject({ subject: "arabic" });
+    expect(booked[0]).not.toHaveProperty("parentNote");
   });
 
   for (const [locale, width] of [

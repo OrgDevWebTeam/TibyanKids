@@ -45,10 +45,10 @@ export const sha256Of = (buffer) => createHash("sha256").update(buffer).digest("
 // review are deleted (dropUnreviewedRecordings).
 export const KEPT_DECISIONS = ["uncertain", "error"];
 
-// Keeps the recording of a saved attempt. A failure is logged, not thrown: the child still gets
-// the result.
+// Keeps the recording of a saved attempt, and says whether it did. A failure is logged, not thrown:
+// the child still gets the result.
 export async function keepRecording(attempt, file) {
-  if (!keepsRecordings || !KEPT_DECISIONS.includes(attempt.result?.decision)) return;
+  if (!keepsRecordings || !KEPT_DECISIONS.includes(attempt.result?.decision)) return false;
 
   let storageKey;
   try {
@@ -68,9 +68,11 @@ export async function keepRecording(attempt, file) {
     if (!(await Child.exists({ _id: attempt.childId, status: "active" }))) {
       throw new Error("The child is no longer active");
     }
+    return true;
   } catch (error) {
     logFailure("not kept", attempt, error);
     if (storageKey) await undo(attempt, storageKey);
+    return false;
   }
 }
 

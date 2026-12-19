@@ -121,7 +121,7 @@ The script only reads, and prints counts, never names (`tests/data/check-recordi
 
 ## Open questions for the product manager
 
-Questions 1 to 3 (how many days, who may listen, separate consent) were answered on 2026-12-17 (Mohammad and Qussai): only the recordings a teacher reviews are kept, for 30 days, and the assigned teacher may listen; parents are told in the consent text. This replaces the answer of 2026-12-14 (nothing saved). Whether parents who agreed before must agree again is open (`audio-retention.md`). The next two now matter: storing is meant to be turned on.
+Questions 1 to 3 (how many days, who may listen, separate consent) were answered on 2026-12-17 (Mohammad and Qussai): only the recordings a teacher reviews are kept, for 14 days (Mohammad, 2026-12-19; it was 30), and the assigned teacher may listen; parents are told in the consent text. This replaces the answer of 2026-12-14 (nothing saved). Whether parents who agreed before must agree again is open (`audio-retention.md`). The next two now matter: storing is meant to be turned on.
 
 4. **Cloudflare R2:** is it confirmed, in which jurisdiction (EU?), and who creates the bucket and the token?
 5. **NFR-BACKUP001:** what does it require exactly (how often, how long backups are kept, how fast a restore must be)?

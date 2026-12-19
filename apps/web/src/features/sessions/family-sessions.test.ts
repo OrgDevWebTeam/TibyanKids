@@ -39,6 +39,7 @@ const teacher = (id: string, overrides: Partial<Teacher> = {}): Teacher => ({
   name: `Teacher ${id}`,
   timeZone: "Asia/Amman",
   freeSlots: [FRIDAY],
+  busySlots: [],
   nationality: null,
   yearsOfExperience: null,
   subjects: [],
@@ -50,6 +51,7 @@ const familyTeacher = (id: string, childSlots: Record<string, FreeSlot[]>): Fami
   childIds: Object.keys(childSlots),
   familyTimeZone: "Asia/Amman",
   childSlots,
+  childBusy: {},
 });
 
 const booking = (id: string, overrides: Partial<Booking> = {}): Booking => ({

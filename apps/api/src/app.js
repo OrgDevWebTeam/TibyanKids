@@ -13,6 +13,7 @@ import contentRoutes from "./routes/contentRoutes.js";
 import adminRoutes from "./routes/adminRoutes.js";
 import storyRoutes from "./routes/storyRoutes.js";
 import recordingRoutes from "./routes/recordingRoutes.js";
+import sessionVideoRoutes from "./routes/sessionVideoRoutes.js";
 import quranRoutes from "./routes/quranRoutes.js";
 import arabicRoutes from "./routes/arabicRoutes.js";
 import notificationRoutes from "./routes/notificationRoutes.js";
@@ -56,6 +57,13 @@ app.locals.paypalClient = paypalClientFrom({
   clientSecret: config.paypalClientSecret,
   webhookId: config.paypalWebhookId,
 });
+// Whether a parent can pay with a card, and the public id PayPal's card fields need (none in the mock)
+app.locals.cardPayments =
+  config.paypalMode === "mock"
+    ? { clientId: null }
+    : config.paypalMode !== "off" && config.paypalCards
+      ? { clientId: config.paypalClientId }
+      : null;
 
 // security
 app.use(helmet());
@@ -83,6 +91,7 @@ app.use("/api/v1/reports", reportRoutes);
 app.use("/api/v1/admin", adminRoutes);
 app.use("/api/v1/stories", storyRoutes);
 app.use("/api/v1/recordings", recordingRoutes);
+app.use("/api/v1/session-videos", sessionVideoRoutes);
 app.use("/api/v1/quran", quranRoutes);
 app.use("/api/v1/arabic", arabicRoutes);
 app.use("/api/v1/notifications", notificationRoutes);

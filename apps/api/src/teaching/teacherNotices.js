@@ -1,20 +1,24 @@
 // What a teacher is told in their inbox (FE-08, design "9 · Notifications"): a new weekly lesson, a
 // recitation to review, and a session tomorrow. The notice 15 minutes before a lesson is in
 // lessonReminders.js, and a parent's message in messageController.js.
-import config from "../config/env.js";
 import Booking from "../Models/Booking.js";
 import ConsentRecord from "../Models/ConsentRecord.js";
 import GroupEnrollment from "../Models/GroupEnrollment.js";
 import GroupSession from "../Models/GroupSession.js";
 import Notification from "../Models/Notification.js";
-import TeacherAssignment from "../Models/TeacherAssignment.js";
+import AudioRecording from "../Models/AudioRecording.js";
 import TeacherAvailability from "../Models/TeacherAvailability.js";
 import TeacherNote from "../Models/TeacherNote.js";
 import User from "../Models/User.js";
+import config from "../config/env.js";
+import { WAITING_SOURCES } from "../notes/noteRules.js";
+import { weekdayOf } from "../planner/planDay.js";
 import { surahName } from "../quran/quranProgress.js";
-import { addDays, dayOf } from "../summaries/days.js";
-import { assignedChildFor } from "./assignedChild.js";
+import { addDays, clockAt, dayOf } from "../summaries/days.js";
+import { assignedChildFor, bookedChildFor } from "./assignedChild.js";
 import { lessonWindow, sessionWindow } from "./lessonRoom.js";
+import { reviewTeachers, teachersOf } from "./reviewTeacher.js";
+import { teacherZones } from "./teacherZone.js";
 
 const DAY_MS = 24 * 60 * 60 * 1000;
 const EVERY_MS = 5 * 60 * 1000;
@@ -44,7 +48,7 @@ function dayAndTime(startsAt, timeZone) {
   };
 }
 
-/** "Mon 7 Dec, 10:00 AM", where the teacher is: the date and time of the design's notices. */
+/** "Mon 7 Dec, 10:00 AM" in the time zone of whoever reads it: the date and time of the design's notices. */
 export function shortDayAndTime(startsAt, timeZone) {
   const part = (locale, options) =>
     new Intl.DateTimeFormat(locale, { timeZone, ...options }).format(startsAt);
@@ -66,12 +70,11 @@ export function shortDayAndTime(startsAt, timeZone) {
 const addLink = (meetingUrl) =>
   meetingUrl ? { en: "", ar: "" } : { en: " Add the Meet link.", ar: " أضف رابط Meet." };
 
-/** Tells the teacher that a parent booked a weekly lesson with them. */
+/** Tells the teacher that a parent asked for a weekly lesson: it waits in Reserved sessions. */
 export async function tellNewBooking(booking, child) {
   const { startsAt } = lessonWindow(booking);
   const when = dayAndTime(startsAt, booking.timeZone);
   const first = shortDayAndTime(startsAt, booking.timeZone);
-  const link = addLink(booking.meetingUrl);
   await Notification.create({
     type: "lesson_booked",
     userId: booking.teacherId,
@@ -79,19 +82,20 @@ export async function tellNewBooking(booking, child) {
     childId: booking.childId,
     bookingId: booking._id,
     title: {
-      en: `${child.name}: new weekly lesson, ${when.en}.${link.en}`,
-      ar: `${child.name}: درس أسبوعي جديد، ${when.ar}.${link.ar}`,
+      en: `${child.name}: new lesson request, ${when.en}. Accept it in Reserved sessions.`,
+      ar: `${child.name}: طلب درس جديد، ${when.ar}. اقبله من الجلسات المحجوزة.`,
     },
     details: {
-      en: `${child.name}'s parent booked ${first.en}.`,
-      ar: `حجز ولي أمر ${child.name} موعد ${first.ar}.`,
+      en: `${child.name}'s parent asked for ${first.en}.`,
+      ar: `طلب ولي أمر ${child.name} موعد ${first.ar}.`,
     },
   });
 }
 
 /**
- * Tells the child's teachers that recitations of this Quran session wait for them. One unread
- * notice per child is enough: the queue has them all.
+ * Tells the teacher who reviews this child that recitations of this Quran session wait for them.
+ * One unread notice per child is enough: the queue has them all. A child without a teacher: the
+ * teachers who are available now are told, without the child's name.
  */
 export async function tellRecitationsToReview({ _id: sessionId, childId, familyId }) {
   // The first recitation of the session that waits, for the line under the title
@@ -99,23 +103,85 @@ export async function tellRecitationsToReview({ _id: sessionId, childId, familyI
     .sort({ ayah: 1 })
     .select("surah ayah source")
     .lean();
-  const assignments = await TeacherAssignment.find({ childId, status: "active" })
-    .select("teacherId")
-    .lean();
-  for (const { teacherId } of assignments) {
-    const found = await assignedChildFor(teacherId, childId);
-    if (!found || !(await activeTeacher(teacherId))) continue;
-    const notice = { type: "recitation_to_review", userId: teacherId, childId };
-    if (await Notification.exists({ ...notice, readAt: null })) continue;
+  await tellReviewer({
+    sessionId,
+    childId,
+    familyId,
+    subject: "quran",
+    what: { en: "a new recitation", ar: "تلاوة جديدة" },
+    line: first && ((name) => recitationLine(name, first)),
+  });
+}
+
+/** The same for an Arabic word or sentence the child could not read (src/arabic/arabicReviews.js). */
+export async function tellReadingToReview({ sessionId, childId, familyId, text }) {
+  await tellReviewer({
+    sessionId,
+    childId,
+    familyId,
+    subject: "arabic",
+    what: { en: "a new Arabic reading", ar: "قراءة عربية جديدة" },
+    line: (name) => ({ en: `${name} read “${text}”.`, ar: `قراءة ${name}: «${text}».` }),
+  });
+}
+
+async function tellReviewer({ sessionId, childId, familyId, subject, what, line }) {
+  const teacherId = (await reviewTeachers([childId], subject)).get(String(childId));
+  if (!teacherId) return tellAvailableTeachers(sessionId, subject);
+  const found = await assignedChildFor(teacherId, childId);
+  if (!found) return;
+  const notice = { type: "recitation_to_review", userId: teacherId, childId };
+  if (await Notification.exists({ ...notice, readAt: null })) return;
+  await tellOnce({
+    ...notice,
+    familyId,
+    reminderKey: `review:${sessionId}`,
+    title: {
+      en: `${found.child.name} has ${what.en} to review.`,
+      ar: `${found.child.name}: ${what.ar} بانتظار مراجعتك.`,
+    },
+    ...(line && { details: line(found.child.name) }),
+  });
+}
+
+/** The teachers whose weekly hours are on now and who give this subject. */
+async function availableTeachers(subject, now) {
+  const hours = await TeacherAvailability.find({ "windows.0": { $exists: true } }).lean();
+  const on = hours.filter(({ windows, timeZone }) => {
+    const { date, minute } = clockAt(now, timeZone);
+    const weekday = weekdayOf(date);
+    return windows.some((w) => w.weekday === weekday && w.start <= minute && minute < w.end);
+  });
+  const active = await User.distinct("_id", {
+    _id: { $in: on.map(({ teacherId }) => teacherId) },
+    role: "teacher",
+    status: "active",
+  });
+  return teachersOf(subject, active);
+}
+
+/** Every teacher finds it in their queue; only those available now are told. No child is named. */
+async function tellAvailableTeachers(sessionId, subject, now = new Date()) {
+  const what =
+    subject === "arabic"
+      ? { en: "An Arabic reading", ar: "قراءة عربية" }
+      : { en: "A recitation", ar: "تلاوة" };
+  if (!config.teacherRecordingAccess) return;
+  const attemptIds = await TeacherNote.distinct("attemptId", {
+    sessionId,
+    source: { $in: WAITING_SOURCES },
+  });
+  if (!(await AudioRecording.exists({ attemptId: { $in: attemptIds } }))) return;
+  for (const userId of await availableTeachers(subject, now)) {
+    const notice = { type: "recitation_to_review", userId };
+    if (await Notification.exists({ ...notice, childId: null, readAt: null })) continue;
     await tellOnce({
       ...notice,
-      familyId,
       reminderKey: `review:${sessionId}`,
       title: {
-        en: `${found.child.name} has a new recitation to review.`,
-        ar: `${found.child.name}: تلاوة جديدة بانتظار مراجعتك.`,
+        en: `${what.en} is waiting for any available teacher.`,
+        ar: `${what.ar} بانتظار مراجعة أي معلّم متاح.`,
       },
-      ...(first && { details: recitationLine(found.child.name, first) }),
     });
   }
 }
@@ -141,22 +207,29 @@ async function lessonsTomorrow(now) {
   const today = now.getUTCDay();
   const bookings = await Booking.find({
     status: "active",
+    approval: { $ne: "pending" },
     weekday: { $in: [6, 0, 1, 2].map((days) => (today + days) % 7) },
   }).lean();
+  const zoneOf = await teacherZones(bookings.map((booking) => booking.teacherId));
   return bookings.flatMap((booking) => {
+    const timeZone = zoneOf(booking.teacherId);
     const { startsAt } = lessonWindow(booking, now);
-    if (!isTomorrow(startsAt, booking.timeZone, now)) return [];
+    if (!isTomorrow(startsAt, timeZone, now)) return [];
     return {
       id: booking._id,
       teacherId: booking.teacherId,
       reminderKey: `tomorrow:${booking._id}:${startsAt.toISOString()}`,
       async notice() {
         // Only a lesson that will happen: the same teacher, and a child with consent
-        const found = await assignedChildFor(booking.teacherId, booking.childId);
-        if (!found?.assignment._id.equals(booking.assignmentId)) return null;
+        const found = booking.assignmentId
+          ? await assignedChildFor(booking.teacherId, booking.childId)
+          : await bookedChildFor(booking.teacherId, booking);
+        if (!found) return null;
+        if (booking.assignmentId && !found.assignment?._id.equals(booking.assignmentId))
+          return null;
         if (!(await ConsentRecord.hasActiveConsent(booking.childId))) return null;
-        const when = dayAndTime(startsAt, booking.timeZone);
-        const short = shortDayAndTime(startsAt, booking.timeZone);
+        const when = dayAndTime(startsAt, timeZone);
+        const short = shortDayAndTime(startsAt, timeZone);
         const link = addLink(booking.meetingUrl);
         return {
           familyId: booking.familyId,
@@ -182,14 +255,9 @@ async function groupsTomorrow(now) {
     status: "active",
     startsAt: { $gt: now, $lte: new Date(now.getTime() + DAY_MS) },
   }).lean();
-  const hours = await TeacherAvailability.find({
-    teacherId: { $in: sessions.map((session) => session.teacherId) },
-  })
-    .select("teacherId timeZone")
-    .lean();
-  const zones = new Map(hours.map(({ teacherId, timeZone }) => [String(teacherId), timeZone]));
+  const zoneOf = await teacherZones(sessions.map((session) => session.teacherId));
   return sessions.flatMap((session) => {
-    const timeZone = zones.get(String(session.teacherId)) ?? config.familyTimeZone;
+    const timeZone = zoneOf(session.teacherId);
     const { startsAt } = sessionWindow(session, now);
     if (!isTomorrow(startsAt, timeZone, now)) return [];
     return {

@@ -1,4 +1,6 @@
 import {
+  AGE_BANDS,
+  type AgeBand,
   type Experience,
   PROFILE_LIMITS,
   type ProfileFields,
@@ -12,6 +14,7 @@ import {
 // and Save changes sends the whole profile (PUT /teacher/profile).
 
 export type { Subject };
+export { postLength } from "@/i18n/profile-format";
 
 /** The design's order of the subject chips. */
 export const SUBJECTS: readonly Subject[] = ["arabic", "quran"];
@@ -32,7 +35,6 @@ export type QualificationDraft = {
   name: string;
   institution: string;
   year: string;
-  subjects: Subject[];
 };
 
 /** Why a field cannot be saved yet. */
@@ -43,11 +45,11 @@ export type Problem =
   | "endBeforeStart"
   | "wholeYears"
   | "year"
-  | "chooseSubject";
+  | "chooseAges";
 
 export type ExperienceProblems = Partial<Record<keyof ExperienceDraft, Problem>>;
 export type QualificationProblems = Partial<Record<keyof QualificationDraft, Problem>>;
-export type DetailsProblems = Partial<Record<"name" | "yearsOfExperience", Problem>>;
+export type DetailsProblems = Partial<Record<"name" | "yearsOfExperience" | "ageBands", Problem>>;
 
 const MONTH = /^\d{4}-(0[1-9]|1[0-2])$/;
 const WHOLE = /^\d+$/;
@@ -66,7 +68,6 @@ export const emptyQualification = (): QualificationDraft => ({
   name: "",
   institution: "",
   year: "",
-  subjects: [],
 });
 
 export function experienceDraft(item: Experience): ExperienceDraft {
@@ -74,7 +75,7 @@ export function experienceDraft(item: Experience): ExperienceDraft {
 }
 
 export function qualificationDraft(item: Qualification): QualificationDraft {
-  return { ...item, year: String(item.year), subjects: [...item.subjects] };
+  return { ...item, year: String(item.year) };
 }
 
 /** A required text of 1 to `max` letters, after trimming (`filled` in the API). */
@@ -130,7 +131,6 @@ export function checkQualification(draft: QualificationDraft, today: Date): Qual
     Number(year) > today.getUTCFullYear()
   )
     problems.year = "year";
-  if (draft.subjects.length === 0) problems.subjects = "chooseSubject";
   return problems;
 }
 
@@ -140,12 +140,18 @@ export function toQualification(draft: QualificationDraft): Qualification {
     name: draft.name.trim(),
     institution: draft.institution.trim(),
     year: Number(draft.year.trim()),
-    subjects: SUBJECTS.filter((subject) => draft.subjects.includes(subject)),
   };
 }
 
-/** The details card: the full name is required, the years are whole and 0 to 60 when given. */
-export function checkDetails(name: string, years: string): DetailsProblems {
+/**
+ * The details card: the full name is required, the years are whole and 0 to 60 when given, and at
+ * least one age band is chosen (left out: not checked).
+ */
+export function checkDetails(
+  name: string,
+  years: string,
+  ageBands?: readonly AgeBand[],
+): DetailsProblems {
   const problems: DetailsProblems = {};
   const nameProblem = textProblem(name, PROFILE_LIMITS.name);
   if (nameProblem) problems.name = nameProblem;
@@ -153,6 +159,7 @@ export function checkDetails(name: string, years: string): DetailsProblems {
   if (text && (!WHOLE.test(text) || Number(text) > PROFILE_LIMITS.maxYears)) {
     problems.yearsOfExperience = "wholeYears";
   }
+  if (ageBands?.length === 0) problems.ageBands = "chooseAges";
   return problems;
 }
 
@@ -194,21 +201,11 @@ export function toggleSubject(chosen: readonly Subject[], subject: Subject): Sub
   return SUBJECTS.filter((item) => next.includes(item));
 }
 
+/** Turns an age band on or off, youngest first. */
+export const toggleAges = (chosen: readonly AgeBand[], band: AgeBand): AgeBand[] =>
+  AGE_BANDS.filter((item) => (item === band ? !chosen.includes(item) : chosen.includes(item)));
+
 /** True when the form differs from what was saved, so leaving would lose something. */
 export function hasChanges(saved: ProfileFields, draft: ProfileFields): boolean {
   return JSON.stringify(saved) !== JSON.stringify(draft);
-}
-
-/** How many whole years and months a post lasted, counting its first and last month. */
-export function postLength(item: Experience, today: Date): { years: number; months: number } {
-  const monthIndex = (text: string) => {
-    const [year = 0, month = 1] = text.split("-").map(Number);
-    return year * 12 + month - 1;
-  };
-  const end =
-    item.current || !item.to
-      ? today.getUTCFullYear() * 12 + today.getUTCMonth()
-      : monthIndex(item.to);
-  const total = Math.max(0, end - monthIndex(item.from) + 1);
-  return { years: Math.floor(total / 12), months: total % 12 };
 }

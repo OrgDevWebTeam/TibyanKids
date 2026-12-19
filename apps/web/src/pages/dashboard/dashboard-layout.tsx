@@ -16,6 +16,7 @@ import { LoadFailed } from "@/components/load-failed";
 import { childPicture } from "@/features/children/avatars";
 import { useChildPhotos } from "@/features/children/child-photos";
 import { type ChildDetails, listChildDetails } from "@/features/children/children-api";
+import { syncFamilyZone } from "@/features/account/family-account";
 import { forgetNewAccount, isNewAccount } from "@/features/consent/new-account";
 import { useFamilyConsent } from "@/features/consent/use-family-consent";
 import {
@@ -83,6 +84,8 @@ export async function loader({ params }: LoaderFunctionArgs): Promise<LayoutData
   const [result, inbox] = await Promise.all([
     listChildDetails(session.token),
     listNotifications(session.token),
+    // Before the pages read their lessons, so the times are already the family's
+    syncFamilyZone(session.token),
   ]);
   const unread = inbox.ok ? inbox.data.unread : 0;
   if (!result.ok) return { children: result, unread };

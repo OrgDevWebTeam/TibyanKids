@@ -4,6 +4,7 @@ import {
   bookedCells,
   cellsOf,
   changesBetween,
+  oneOffCells,
   upcomingDays,
   weekDays,
   windowsFrom,
@@ -26,18 +27,38 @@ describe("cellsOf", () => {
     expect([...cells].sort()).toEqual(["1:10", "1:9"]);
   });
 
-  it("leaves out hours before 8 AM, after 7 PM and parts of an hour", () => {
+  it("shows the first and the last hour of the day, and leaves out parts of an hour", () => {
     const cells = cellsOf([
-      { weekday: 2, start: "06:00", end: "08:45" },
-      { weekday: 2, start: "19:00", end: "22:00" },
+      { weekday: 2, start: "00:00", end: "01:45" },
+      { weekday: 2, start: "22:00", end: "24:00" },
     ]);
-    expect([...cells]).toEqual(["2:19"]);
+    expect([...cells]).toEqual(["2:0", "2:22", "2:23"]);
+  });
+});
+
+describe("oneOffCells", () => {
+  // Saturday 5 December 2026, 16:30 to 18:05 in Amman (UTC+3)
+  const session = { startsAt: "2026-12-05T13:30:00.000Z", endsAt: "2026-12-05T15:05:00.000Z" };
+  const week = (day: number) => weekDays({ year: 2026, month: 12, day }, 4);
+
+  it("takes every hour the session touches, in its own week only", () => {
+    expect([...oneOffCells([session], week(3), "Asia/Amman").keys()]).toEqual([
+      "6:16",
+      "6:17",
+      "6:18",
+    ]);
+    expect(oneOffCells([session], week(10), "Asia/Amman").size).toBe(0);
+  });
+
+  it("leaves the next hour free when the session ends on it", () => {
+    const hour = { startsAt: "2026-12-05T13:00:00.000Z", endsAt: "2026-12-05T14:00:00.000Z" };
+    expect([...oneOffCells([hour], week(3), "Asia/Amman").keys()]).toEqual(["6:16"]);
   });
 });
 
 describe("windowsFrom", () => {
   it("joins hours next to each other into one window", () => {
-    const windows = windowsFrom(new Set(["1:9", "1:10", "1:16", "3:9"] as const), []);
+    const windows = windowsFrom(new Set(["1:9", "1:10", "1:16", "3:9"] as const));
     expect(windows).toEqual([
       { weekday: 1, start: "09:00", end: "11:00" },
       { weekday: 1, start: "16:00", end: "17:00" },
@@ -45,25 +66,16 @@ describe("windowsFrom", () => {
     ]);
   });
 
-  it("keeps the hours the grid does not show as they were", () => {
-    const before = [
-      { weekday: 4 as const, start: "06:30", end: "09:00" },
-      { weekday: 4 as const, start: "19:00", end: "21:00" },
-    ];
-    expect(windowsFrom(new Set(["4:8", "4:19"] as const), before)).toEqual([
-      { weekday: 4, start: "06:30", end: "09:00" },
-      { weekday: 4, start: "19:00", end: "21:00" },
-    ]);
-    // Removing the grid's hours keeps the rest.
-    expect(windowsFrom(new Set(), before)).toEqual([
-      { weekday: 4, start: "06:30", end: "08:00" },
-      { weekday: 4, start: "20:00", end: "21:00" },
+  it("ends a day at 24:00, apart from the next day's first hour", () => {
+    expect(windowsFrom(new Set(["4:23", "5:0"] as const))).toEqual([
+      { weekday: 4, start: "23:00", end: "24:00" },
+      { weekday: 5, start: "00:00", end: "01:00" },
     ]);
   });
 
   it("gives back what it read when nothing changed", () => {
-    const before = [{ weekday: 0 as const, start: "10:00", end: "12:00" }];
-    expect(windowsFrom(cellsOf(before), before)).toEqual(before);
+    const before = [{ weekday: 0 as const, start: "00:00", end: "24:00" }];
+    expect(windowsFrom(cellsOf(before))).toEqual(before);
   });
 });
 
@@ -75,6 +87,11 @@ describe("bookedCells", () => {
     ]);
     expect([...cells.keys()].sort()).toEqual(["1:10", "1:9", "3:17"]);
     expect(cells.get("3:17")?.id).toBe("b1");
+  });
+
+  it("locks the next day's first hour for a lesson past midnight", () => {
+    const cells = bookedCells([booking("b1", 6, "23:45", "24:15")]);
+    expect([...cells.keys()]).toEqual(["6:23", "0:0"]);
   });
 });
 

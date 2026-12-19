@@ -11,7 +11,13 @@ import {
 const EMPTY: TeacherProfile = {
   id: "64b000000000000000000001",
   name: "Mariam Saleh",
+  honorific: null,
   nationality: null,
+  city: "",
+  country: null,
+  background: "",
+  ageBands: [],
+  teaches: { quran: "", arabic: "" },
   yearsOfExperience: null,
   subjects: [],
   experiences: [],
@@ -31,6 +37,7 @@ describe("teacher onboarding", () => {
       name: "Mariam Saleh",
       nationality: "",
       subjects: [],
+      ageBands: [],
       years: "",
     });
     expect(onboardingDraft({ ...EMPTY, name: null }).name).toBe("");
@@ -42,9 +49,10 @@ describe("teacher onboarding", () => {
     expect(checkAbout({ ...draft, name: "  " })).toEqual({ name: "required" });
   });
 
-  it("needs a subject and whole years on step 2", () => {
-    const draft = onboardingDraft(EMPTY);
-    expect(checkTeaching(draft)).toEqual({ subjects: "required" });
+  it("needs a subject, ages and whole years on step 2", () => {
+    const empty = onboardingDraft(EMPTY);
+    expect(checkTeaching(empty)).toEqual({ subjects: "required", ageBands: "chooseAges" });
+    const draft = { ...empty, ageBands: ["6-8" as const] };
     expect(checkTeaching({ ...draft, subjects: ["quran"] })).toEqual({});
     expect(checkTeaching({ ...draft, subjects: ["quran"], years: "8" })).toEqual({});
     expect(checkTeaching({ ...draft, subjects: ["arabic"], years: "2.5" })).toEqual({
@@ -65,16 +73,23 @@ describe("teacher onboarding", () => {
       current: true,
       taught: "",
     };
-    const profile = { ...EMPTY, experiences: [experience] };
+    const profile = { ...EMPTY, city: "Amman", experiences: [experience] };
     const fields = onboardingFields(profile, {
       name: " Mariam Saleh ",
       nationality: "JO",
       subjects: ["arabic", "quran"],
+      ageBands: ["6-8", "9-11"],
       years: "8",
     });
     expect(fields).toEqual({
       name: "Mariam Saleh",
+      honorific: null,
       nationality: "JO",
+      city: "Amman",
+      country: null,
+      background: "",
+      ageBands: ["6-8", "9-11"],
+      teaches: { quran: "", arabic: "" },
       yearsOfExperience: 8,
       subjects: ["arabic", "quran"],
       experiences: [experience],

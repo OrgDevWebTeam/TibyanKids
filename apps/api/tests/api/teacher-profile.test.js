@@ -20,7 +20,13 @@ import { weekdayOf } from "../../src/planner/planDay.js";
 
 const FULL_PROFILE = {
   name: "  Ahmad Saleh ",
+  honorific: "ustadh",
   nationality: "jo",
+  city: " Irbid ",
+  country: "jo",
+  background: "Teaches children with short, playful lessons.",
+  ageBands: ["9-11", "6-8"],
+  teaches: { quran: "Tajweed basics and short surahs", arabic: "" },
   yearsOfExperience: 8,
   subjects: ["quran", "arabic"],
   experiences: [
@@ -34,28 +40,37 @@ const FULL_PROFILE = {
     },
     { title: "Arabic tutor", organization: "Online", from: "2018-01", to: "2020-08" },
   ],
-  qualifications: [
-    { name: "Ijazah in Hafs", institution: "Amman centre", year: 2019, subjects: ["quran"] },
-  ],
+  qualifications: [{ name: "Ijazah in Hafs", institution: "Amman centre", year: 2019 }],
 };
 
 // Exactly the fields a profile shows, to the teacher and to a parent
 const PROFILE_KEYS = [
+  "ageBands",
+  "background",
+  "city",
+  "country",
   "experiences",
   "hasPhoto",
+  "honorific",
   "id",
   "name",
   "nationality",
   "qualifications",
   "subjects",
+  "teaches",
   "updatedAt",
   "yearsOfExperience",
 ];
 
 // What a teacher has in the list of a child's teachers
 const CARD_KEYS = [
+  "ageBands",
+  "busySlots",
+  "city",
+  "country",
   "freeSlots",
   "hasPhoto",
+  "honorific",
   "id",
   "name",
   "nationality",
@@ -143,6 +158,9 @@ describe("the teacher's profile", () => {
       const { profile } = saved.json;
       assert.equal(profile.name, "Ahmad Saleh");
       assert.equal(profile.nationality, "JO");
+      assert.deepEqual([profile.city, profile.country], ["Irbid", "JO"]);
+      assert.deepEqual(profile.ageBands, ["6-8", "9-11"]);
+      assert.deepEqual(profile.teaches, FULL_PROFILE.teaches);
       assert.equal(profile.yearsOfExperience, 8);
       assert.deepEqual(profile.subjects, ["quran", "arabic"]);
       assert.deepEqual(profile.experiences[0], { ...FULL_PROFILE.experiences[0], to: null });
@@ -216,13 +234,21 @@ describe("the teacher's profile", () => {
         { ...FULL_PROFILE, bio: "Removed field" },
         { ...FULL_PROFILE, experiences: [{ ...FULL_PROFILE.experiences[0], salary: 5 }] },
         { ...FULL_PROFILE, nationality: "Jordan" },
+        { ...FULL_PROFILE, honorific: "Dr" },
+        { ...FULL_PROFILE, ageBands: ["6-8", "6-8"] },
+        { ...FULL_PROFILE, ageBands: ["3-5"] },
+        { ...FULL_PROFILE, background: "x".repeat(501) },
+        { ...FULL_PROFILE, teaches: { quran: "", maths: "Sums" } },
         { ...FULL_PROFILE, subjects: ["quran", "quran"] },
         { ...FULL_PROFILE, yearsOfExperience: 2.5 },
         {
           ...FULL_PROFILE,
           qualifications: [{ ...FULL_PROFILE.qualifications[0], year: 2999 }],
         },
-        { ...FULL_PROFILE, qualifications: [{ ...FULL_PROFILE.qualifications[0], subjects: [] }] },
+        {
+          ...FULL_PROFILE,
+          qualifications: [{ ...FULL_PROFILE.qualifications[0], subjects: ["quran"] }],
+        },
       ]) {
         assert.equal((await save(body)).status, 400, JSON.stringify(body).slice(0, 80));
       }
@@ -237,6 +263,9 @@ describe("the teacher's profile", () => {
         name: arabic(80),
         nationality: "JO",
         yearsOfExperience: 60,
+        city: arabic(100),
+        background: arabic(500),
+        teaches: { quran: arabic(200), arabic: arabic(200) },
         subjects: ["quran", "arabic"],
         experiences: Array.from({ length: 20 }, () => ({
           title: arabic(100),
@@ -250,7 +279,6 @@ describe("the teacher's profile", () => {
           name: arabic(100),
           institution: arabic(100),
           year: 2019,
-          subjects: ["quran", "arabic"],
         })),
       };
       // About 31 KB: over the 10 KB of other routes, inside this route's 48 KB
@@ -289,6 +317,7 @@ describe("the teacher's profile", () => {
       assert.equal(card.name, "Ahmad Saleh");
       assert.equal(card.nationality, "JO");
       assert.equal(card.yearsOfExperience, 8);
+      assert.deepEqual([card.city, card.ageBands], ["Irbid", ["6-8", "9-11"]]);
       assert.deepEqual(card.subjects, ["quran", "arabic"]);
       // The whole profile is read one teacher at a time
       assert.deepEqual(Object.keys(card).sort(), CARD_KEYS);
@@ -297,6 +326,7 @@ describe("the teacher's profile", () => {
       const empty = cardOf(otherTeacher);
       assert.equal(empty.nationality, null);
       assert.equal(empty.yearsOfExperience, null);
+      assert.deepEqual([empty.city, empty.ageBands], ["", []]);
       assert.deepEqual(empty.subjects, []);
     });
 

@@ -6,7 +6,7 @@ import { type ApiLessonNote, type LessonNote, toLessonNote } from "./teacher-api
 // from Osama's #216).
 
 const BASE = "/api/v1/teacher";
-const MEET_LINK = /^https:\/\/meet\.google\.com\/[a-z]{3}-[a-z]{4}-[a-z]{3}$/;
+export const MEET_LINK = /^https:\/\/meet\.google\.com\/[a-z]{3}-[a-z]{4}-[a-z]{3}$/;
 const lessonPath = (bookingId: string) => `${BASE}/bookings/${encodeURIComponent(bookingId)}`;
 
 /** What pressing Join came to: the link to open, or why there is none. */

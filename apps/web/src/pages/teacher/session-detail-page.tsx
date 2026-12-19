@@ -15,7 +15,8 @@ import {
   listBookings,
   listPastLessons,
 } from "@/features/teacher/teacher-api";
-import { markReplyRead } from "@/features/teacher/lesson-api";
+import { joinLesson, markReplyRead } from "@/features/teacher/lesson-api";
+import { teacherZone } from "@/features/teacher/teacher-zone";
 import { useI18n } from "@/i18n/locale-data";
 import { type ApiResult } from "@/lib/api/client";
 import { getSession } from "@/lib/session/session-store";
@@ -26,15 +27,16 @@ import {
   NotesCard,
   StatusChip,
   SummaryCard,
+  ParentNoteDetail,
   TitleDetail,
   type TitleSource,
   lessonState,
 } from "./session-parts";
-import { FAMILY_TIME_ZONE } from "./sessions-states";
+import { RecordingCard } from "./session-recording-card";
 
 // Session details (Figma "tibyan v2", Teacher section 3): an upcoming session (Upcoming, Teacher
-// sets title, Title set by you, Live now) or a past one (No notes yet, the note, Note sent). The
-// recording upload waits for the decision on keeping session videos, so it is not here yet.
+// sets title, Title set by you, Live now) or a past one (No notes yet, the note, Note sent, and the
+// video of the session, which only the child's parent can watch).
 
 type Data = { bookings: ApiResult<TeacherBooking[]>; past: ApiResult<PastLesson[]> };
 
@@ -209,7 +211,7 @@ function UpcomingSession({ booking }: { booking: TeacherBooking }) {
     <div className={GRID}>
       <SessionCard
         name={name}
-        day={dayOf(next.date)}
+        day={dayOf(next.day ?? next.date)}
         start={booking.start}
         end={booking.end}
         timeZone={booking.timeZone}
@@ -226,9 +228,14 @@ function UpcomingSession({ booking }: { booking: TeacherBooking }) {
             setSource("you");
           }}
         />
+        {booking.parentNote && <ParentNoteDetail note={booking.parentNote} />}
       </SessionCard>
       <SummaryCard state={state} note={null} card={TEACHER_CARD}>
-        <JoinBlock bookingId={booking.id} start={booking.start} state={state} />
+        <JoinBlock
+          join={(token) => joinLesson(token, booking.id)}
+          start={booking.start}
+          state={state}
+        />
       </SummaryCard>
     </div>
   );
@@ -237,8 +244,9 @@ function UpcomingSession({ booking }: { booking: TeacherBooking }) {
 /** A session that is over: its title, the note to the parent, and the summary. */
 function PastSession({ lesson }: { lesson: PastLesson }) {
   const [note, setNote] = useState<LessonNote | null>(lesson.note);
+  const [recording, setRecording] = useState(lesson.recording);
   const name = lesson.child?.name ?? "";
-  const timeZone = FAMILY_TIME_ZONE;
+  const timeZone = teacherZone();
 
   // Opening the session reads the parent's new reply: Past stops showing "New reply"
   const unread = lesson.newReply ? lesson.note?.id : undefined;
@@ -255,7 +263,7 @@ function PastSession({ lesson }: { lesson: PastLesson }) {
       <div className="flex flex-col gap-4 lg:gap-6">
         <SessionCard
           name={name}
-          day={dayOf(lesson.date)}
+          day={dayOf(lesson.day ?? lesson.date)}
           start={lesson.start}
           end={lesson.end}
           timeZone={timeZone}
@@ -280,8 +288,18 @@ function PastSession({ lesson }: { lesson: PastLesson }) {
             onSent={setNote}
           />
         )}
+        {lesson.child && (
+          <RecordingCard
+            lesson={{ bookingId: lesson.bookingId, date: lesson.date }}
+            childName={name}
+            recording={recording}
+            timeZone={timeZone}
+            card={TEACHER_CARD}
+            onChange={setRecording}
+          />
+        )}
       </div>
-      <SummaryCard state="ended" note={note} card={TEACHER_CARD} />
+      <SummaryCard state="ended" note={note} recorded={!!recording} card={TEACHER_CARD} />
     </div>
   );
 }

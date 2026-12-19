@@ -2,11 +2,7 @@ import { AlertBanner, Button, Skeleton } from "@tibyan/ui";
 import { useState } from "react";
 import { Link, useLocation, useNavigate } from "react-router";
 import { PageTitle } from "@/components/page-title";
-import {
-  type BookableChild,
-  ConfirmBookingDialog,
-  PickTimeDialog,
-} from "@/features/sessions/booking-dialogs";
+import { type BookableChild, PickTimeDialog } from "@/features/sessions/booking-dialogs";
 import { type FamilyTeacher, forChild, soonestFirst } from "@/features/sessions/family-sessions";
 import { ArrowBackIcon } from "@/features/sessions/session-icons";
 import { TeacherCard } from "@/features/sessions/teacher-card";
@@ -26,10 +22,11 @@ import { useI18n } from "@/i18n/locale-data";
 import { useDashboard } from "./dashboard-context";
 
 // Book a one-to-one session (Figma "Parent Dashboard", section 14, FE-09): every teacher of the
-// family's children, soonest free first, each with About (Teacher profile) and Book (Confirm your
-// booking at the teacher's soonest free time). Pick another time opens the calendar. The teacher
-// shown in About stays in the page's history entry, never in the address. The filter leaves the
-// teachers that match; with a day or a time in it, Book offers that time.
+// family's children, soonest free first, each with About (Teacher profile) and Book. Book and Pick
+// another time open the same pop-up (Figma "Sessions · Pick another time"): the calendar, the day's
+// free times and the child, with Book sending the request to the teacher. Book starts on the
+// teacher's soonest free time, or the filter's. The teacher shown in About stays in the page's
+// history entry, never in the address.
 
 /** Which teacher About shows, kept in the history entry (`location.state`). */
 type AboutState = { teacher?: string } | null;
@@ -44,9 +41,11 @@ export function Component() {
   const aboutId = (location.state as AboutState)?.teacher;
   const sessionsPath = `/${locale}/dashboard/sessions`;
 
-  const [confirming, setConfirming] = useState<{ teacher: FamilyTeacher; slot: FreeTime }>();
-  // The teacher whose calendar is open, by id, so it shows the latest free times.
+  // The teacher whose calendar is open, by id, so it shows the latest free times, and the time
+  // chosen first.
   const [pickingId, setPickingId] = useState<string>();
+  const [initial, setInitial] = useState<FreeTime>();
+  const [pickMode, setPickMode] = useState<"free" | "any">("free");
 
   const [filter, setFilter] = useState(NO_FILTER);
 
@@ -69,14 +68,22 @@ export function Component() {
   const about = teachers.find((teacher) => teacher.id === aboutId);
   const picking = teachers.find((teacher) => teacher.id === pickingId);
 
+  // Book: the teacher's free times only. Pick another time: any time the parent types.
   function openBook(teacher: FamilyTeacher) {
-    const slot = slotToBook(teacher, filter, new Date());
-    if (slot) setConfirming({ teacher, slot });
+    setInitial(slotToBook(teacher, filter, new Date()));
+    setPickMode("free");
+    setPickingId(teacher.id);
+  }
+
+  function openPick(teacher: FamilyTeacher) {
+    setInitial(undefined);
+    setPickMode("any");
+    setPickingId(teacher.id);
   }
 
   function booked(done: boolean) {
-    setConfirming(undefined);
     setPickingId(undefined);
+    setInitial(undefined);
     if (done) void navigate(sessionsPath, { state: { booked: true } });
   }
 
@@ -89,7 +96,7 @@ export function Component() {
           childId={firstChild(about)?.id}
           onBack={() => void navigate(-1)}
           onBook={() => openBook(about)}
-          onPick={() => setPickingId(about.id)}
+          onPick={() => openPick(about)}
         />
       ) : (
         <>
@@ -180,17 +187,10 @@ export function Component() {
         </>
       )}
 
-      <ConfirmBookingDialog
-        teacher={confirming?.teacher}
-        slot={confirming?.slot}
-        child={confirming && firstChild(confirming.teacher)}
-        subject={confirming ? subjectToBook(confirming.teacher, filter.subject) : null}
-        minutes={minutes}
-        onBook={book}
-        onClose={booked}
-      />
       <PickTimeDialog
         teacher={picking}
+        mode={pickMode}
+        initial={initial}
         kids={picking ? childrenOf(picking) : []}
         firstChildId={chosenChild?.id}
         subject={picking ? subjectToBook(picking, filter.subject) : null}

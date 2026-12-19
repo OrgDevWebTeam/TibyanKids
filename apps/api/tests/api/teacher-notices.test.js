@@ -106,22 +106,25 @@ describe("teacher notices (FE-08)", () => {
   const tuesday = (hour) => new Date(Date.UTC(2031, 0, 7, hour));
 
   describe("a new booking", () => {
-    it("tells the teacher once, with the day, the time and the missing link", async () => {
+    it("tells the teacher once, with the day and the time, as a request to accept", async () => {
       const booking = await book();
       const notices = await told("lesson_booked");
       assert.equal(notices.length, 1);
       assert.equal(String(notices[0].bookingId), booking.id);
       assert.equal(String(notices[0].childId), child.id);
       const { en, ar } = notices[0].title;
-      assert.match(en, /new weekly lesson, Wednesday at 4:00\sPM\. Add the Meet link\.$/);
-      assert.match(ar, /درس أسبوعي جديد، الأربعاء الساعة 4:00/);
-      assert.match(ar, /أضف رابط Meet\.$/);
+      assert.match(
+        en,
+        /new lesson request, Wednesday at 4:00\sPM\. Accept it in Reserved sessions\.$/,
+      );
+      assert.match(ar, /طلب درس جديد، الأربعاء الساعة 4:00/);
+      assert.match(ar, /اقبله من الجلسات المحجوزة\.$/);
       // The design's line under the title: who booked, and the first lesson's day and time
       assert.match(
         notices[0].details.en,
-        /'s parent booked Wed \d{1,2} [A-Z][a-z]{2}, 4:00\sPM\.$/,
+        /'s parent asked for Wed \d{1,2} [A-Z][a-z]{2}, 4:00\sPM\.$/,
       );
-      assert.match(notices[0].details.ar, /^حجز ولي أمر .* موعد الأربعاء \d{1,2} /);
+      assert.match(notices[0].details.ar, /^طلب ولي أمر .* موعد الأربعاء \d{1,2} /);
       // The parent booked it: nothing to tell them
       assert.equal(await Notification.countDocuments({ userId: parent.userId }), 0);
 
@@ -170,20 +173,20 @@ describe("teacher notices (FE-08)", () => {
       await makeSessionNotes({ percent: 0 });
     }
 
-    it("tells each teacher of the child, and nobody else", async () => {
+    it("tells the child's first teacher, and nobody else", async () => {
       const second = await makeStaff("teacher");
       const stranger = await makeStaff("teacher");
       await assign(second, child);
       await endedSession("uncertain");
-      for (const who of [teacher, second]) {
-        const [notice, ...others] = await told("recitation_to_review", who);
-        assert.equal(others.length, 0);
-        assert.equal(String(notice.childId), child.id);
-        assert.match(notice.title.en, /has a new recitation to review\.$/);
-        assert.match(notice.details.en, /sent Surah Al-Ikhlas, Ayah 1\. Our AI wasn't sure\.$/);
-        assert.match(notice.details.ar, /سورة الإخلاص، الآية 1\./);
+      const [notice, ...others] = await told("recitation_to_review");
+      assert.equal(others.length, 0);
+      assert.equal(String(notice.childId), child.id);
+      assert.match(notice.title.en, /has a new recitation to review\.$/);
+      assert.match(notice.details.en, /sent Surah Al-Ikhlas, Ayah 1\. Our AI wasn't sure\.$/);
+      assert.match(notice.details.ar, /سورة الإخلاص، الآية 1\./);
+      for (const who of [second, stranger]) {
+        assert.equal((await told("recitation_to_review", who)).length, 0);
       }
-      assert.equal((await told("recitation_to_review", stranger)).length, 0);
       assert.equal(await Notification.countDocuments({ userId: parent.userId }), 0);
     });
 

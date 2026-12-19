@@ -1,12 +1,13 @@
 // The parent's "Past sessions" (FE-08): the lessons and group sessions one child already had. Only
-// the family's own child, and only the teacher's name. The recording of each session, which the
-// design shows here too, waits for the PM's decision.
+// the family's own child, and only the teacher's name. `hasRecording` says whether the teacher
+// uploaded the video of the session.
 import Booking from "../Models/Booking.js";
 import GroupEnrollment from "../Models/GroupEnrollment.js";
 import GroupSession from "../Models/GroupSession.js";
 import User from "../Models/User.js";
 import { invalidInput } from "../middlewares/validate.js";
 import { addDays, startOfDay } from "../summaries/days.js";
+import { wasSeated } from "../teaching/groupSeats.js";
 import { historyRange, withJoined } from "../teaching/lessonHistory.js";
 import { topicOf } from "../teaching/lessonRoom.js";
 import { pastLessons } from "../teaching/pastLessons.js";
@@ -14,12 +15,15 @@ import { sessionNotes, showParentNote } from "../teaching/sessionNotes.js";
 import { familyZone } from "../utils/familyZone.js";
 import { pastLessonsQuerySchema } from "../validations/teacherValidation.js";
 import { myActiveChild } from "./bookingController.js";
+import { groupRecordings } from "./groupRecordingController.js";
+import { recordedLessons } from "./sessionRecordingController.js";
 
 /** The weekly lessons that started from `since` up to `until`, with the ones before a cancel. */
 async function weeklyHistory(childId, { from, to, since, until }) {
   const bookings = await Booking.find({
     childId,
     createdAt: { $lt: until },
+    approval: { $ne: "pending" },
     $or: [{ cancelledAt: null }, { cancelledAt: { $gt: since } }],
   }).lean();
   const lessons = bookings.flatMap((booking) =>
@@ -52,12 +56,7 @@ async function groupHistory(childId, { since, until }) {
   }).lean();
   return sessions
     .filter((session) =>
-      // A seat given back after the start, or when the assignment ended, was still used
-      seats.some(
-        (seat) =>
-          seat.sessionId.equals(session._id) &&
-          (!seat.cancelledAt || seat.cancelledAt > session.startsAt),
-      ),
+      seats.some((seat) => seat.sessionId.equals(session._id) && wasSeated(seat, session)),
     )
     .map((session) => ({
       kind: "group",
@@ -98,6 +97,13 @@ export async function listPastSessions(req, res) {
   const names = new Map(teachers.map((teacher) => [String(teacher._id), teacher.name ?? null]));
 
   const noteOf = await sessionNotes({ childId: child._id }, showParentNote);
+  // The lessons the teacher uploaded a video of, which the parent can watch
+  const recorded = await recordedLessons(
+    sessions.filter((item) => item.kind === "weekly").map((item) => item.bookingId),
+  );
+  const recordedGroups = await groupRecordings(
+    sessions.filter((item) => item.kind === "group").map((item) => item.groupSessionId),
+  );
 
   res.status(200).json({
     status: "success",
@@ -112,6 +118,10 @@ export async function listPastSessions(req, res) {
         date: session.date,
       }),
       teacher: { id: teacherId, name: names.get(String(teacherId)) ?? null },
+      hasRecording:
+        session.kind === "weekly"
+          ? recorded.has(`${session.bookingId}:${session.date}`)
+          : recordedGroups.has(String(session.groupSessionId)),
     })),
   });
 }

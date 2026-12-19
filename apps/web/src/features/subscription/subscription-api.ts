@@ -4,7 +4,7 @@ import { getSession } from "@/lib/session/session-store";
 
 // The family's plan and its payments (docs/contracts/subscription.md). Every price comes from the
 // API: the page never has one of its own. PayPal keeps the account and the card; the app only gets
-// the account's shortened email.
+// the account's shortened email, or the card's brand and last digits.
 
 export const TRACKS = ["quran", "arabic", "faith", "stories"] as const;
 export type Track = (typeof TRACKS)[number];
@@ -57,7 +57,26 @@ export type Subscription = {
   nextPaymentCents: number | null;
 };
 
-export type PaymentMethod = { id: string; label: string; isDefault: boolean };
+export type Wallet = "google_pay" | "apple_pay";
+
+export type PaymentMethod = {
+  id: string;
+  provider: "paypal" | "card" | Wallet;
+  /** "sa•••@example.com", "Visa •••• 1234" or "Google Pay (Visa •••• 1234)" */
+  label: string;
+  /** A card's only: PayPal's name for its brand ("VISA"), and its last month ("2030-12"). */
+  brand: string | null;
+  expiry: string | null;
+  isDefault: boolean;
+};
+
+/** What a pretend card shows as. Never its number. */
+export type TestCard = {
+  brand: "VISA" | "MASTERCARD" | "AMEX" | "DISCOVER";
+  last_digits: string;
+  /** "2030-12" */
+  expiry: string;
+};
 
 export type BillingDetails = {
   name: string;
@@ -70,6 +89,10 @@ export type BillingDetails = {
 export type Billing = {
   /** off: nothing can be bought yet. test: no real money moves. */
   payments: "off" | "test" | "live";
+  /** Null: no cards. `clientId` is for PayPal's card fields; null is the API's pretend PayPal. */
+  cards: { clientId: string | null } | null;
+  /** The pretend wallets of the API's pretend payments; none with the real PayPal. */
+  wallets: Wallet[];
   trialDays: number;
   subscription: Subscription | null;
   /** PayPal has not said yet how a payment ended. */
@@ -104,7 +127,11 @@ export type Quote = {
 };
 
 /** The answer to every change. `payment` is null when nothing is paid today. */
-export type BillingAnswer = Billing & { payment?: Payment | null };
+export type BillingAnswer = Billing & {
+  payment?: Payment | null;
+  /** The method `finishMethod` saved. */
+  methodId?: string;
+};
 
 export type CancelReason =
   "too_expensive" | "not_used" | "missing_something" | "not_working" | "other";
@@ -154,6 +181,12 @@ export const cancelPlan = (reason: CancelReason | undefined, details: string) =>
 /** Starts adding an account: the parent approves it on PayPal's page at `approveUrl`. */
 export const startMethod = (language: Locale) =>
   send<{ approveUrl: string }>("/methods", "POST", { language });
+/** Starts saving a card: PayPal's own fields fill the setup this token names. */
+export const startCard = (testCard?: TestCard) =>
+  send<{ setupToken: string }>("/methods", "POST", { language: "en", type: "card", testCard });
+/** Starts saving a pretend wallet. */
+export const startWallet = (type: Wallet) =>
+  send<{ setupToken: string }>("/methods", "POST", { language: "en", type });
 export const finishMethod = () => send<BillingAnswer>("/methods/finish", "POST");
 export const makeDefault = (id: string) => send<BillingAnswer>(`/methods/${id}/default`, "PUT");
 export const removeMethod = (id: string) => send<BillingAnswer>(`/methods/${id}`, "DELETE");

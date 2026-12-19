@@ -9,7 +9,7 @@ import GroupEnrollment from "../Models/GroupEnrollment.js";
 import GroupSession from "../Models/GroupSession.js";
 import Notification from "../Models/Notification.js";
 import User from "../Models/User.js";
-import { assignedChildFor } from "./assignedChild.js";
+import { assignedChildFor, bookedChildFor } from "./assignedChild.js";
 import { OPENS_EARLY_MINUTES, lessonWindow, sessionWindow, topicOf } from "./lessonRoom.js";
 import { sendReminderEmails } from "./reminderEmails.js";
 
@@ -30,8 +30,11 @@ async function remind(notice) {
 
 /** The child and the parent to tell, or null when this lesson will not happen. */
 async function familyOf({ teacherId, childId, assignmentId }) {
-  const found = await assignedChildFor(teacherId, childId);
-  if (!found || !found.assignment._id.equals(assignmentId)) return null;
+  // A booking from before the child was assigned to the teacher has no assignment yet
+  const found = assignmentId
+    ? await assignedChildFor(teacherId, childId)
+    : await bookedChildFor(teacherId, { teacherId, childId });
+  if (!found || (assignmentId && !found.assignment?._id.equals(assignmentId))) return null;
   if (!(await ConsentRecord.hasActiveConsent(childId))) return null;
   const family = await Family.findById(found.child.familyId).select("parentId timeZone").lean();
   return family && { child: found.child, parentId: family.parentId, family };
@@ -150,6 +153,7 @@ export async function sendLessonReminders(now = new Date()) {
   const today = now.getUTCDay();
   const bookings = await Booking.find({
     status: "active",
+    approval: { $ne: "pending" },
     weekday: { $in: [(today + 6) % 7, today, (today + 1) % 7] },
   }).lean();
   const sessions = await GroupSession.find({

@@ -36,13 +36,13 @@ describe("usualHoursOf", () => {
 
 describe("toChoices and keepOrder", () => {
   it("offers only end times after the start", () => {
-    expect(toChoices(18 * 60)).toEqual([19 * 60, 20 * 60]);
+    expect(toChoices(22 * 60)).toEqual([23 * 60, 24 * 60]);
   });
 
   it("moves the end one hour past a start that passed it", () => {
     expect(keepOrder(10 * 60, 12 * 60)).toBe(12 * 60);
     expect(keepOrder(13 * 60, 12 * 60)).toBe(14 * 60);
-    expect(keepOrder(19 * 60, 19 * 60)).toBe(20 * 60);
+    expect(keepOrder(23 * 60, 23 * 60)).toBe(24 * 60);
   });
 });
 
