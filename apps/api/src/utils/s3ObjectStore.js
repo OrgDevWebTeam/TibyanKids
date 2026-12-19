@@ -1,9 +1,12 @@
 // Keeps files in an S3 bucket, such as Cloudflare R2. It has the same four actions as the local
 // store, so the rest of the app does not know which one it uses. Recordings and
 // profile pictures each need a bucket of their own (src/config/photoRules.js).
+import { createReadStream } from "node:fs";
+import { stat } from "node:fs/promises";
 import {
   DeleteObjectCommand,
   GetObjectCommand,
+  HeadObjectCommand,
   ListObjectsV2Command,
   PutObjectCommand,
   S3Client,
@@ -45,6 +48,44 @@ export function createS3ObjectStore({ bucket, region, endpoint, client }) {
         if (error.name === "NoSuchKey") return null;
         throw error;
       }
+    },
+
+    // A big file (a planet video) is streamed from disk, never read into memory
+    async putFile(key, filePath) {
+      const { size } = await stat(filePath);
+      await s3.send(
+        new PutObjectCommand({
+          Bucket: bucket,
+          Key: key,
+          Body: createReadStream(filePath),
+          ContentLength: size,
+          ContentType: "application/octet-stream",
+        }),
+      );
+    },
+
+    // Its size and a stream of the bytes from start to end (both included), or null when it is not
+    // there. With no range, the whole file. range is { start, end } or { suffix } (the last bytes).
+    async open(key, range) {
+      let size;
+      try {
+        ({ ContentLength: size } = await s3.send(
+          new HeadObjectCommand({ Bucket: bucket, Key: key }),
+        ));
+      } catch (error) {
+        if (error.name === "NotFound" || error.name === "NoSuchKey") return null;
+        throw error;
+      }
+      // "The last N bytes", or from start to end
+      const start =
+        range?.suffix === undefined ? (range?.start ?? 0) : Math.max(0, size - range.suffix);
+      const end = Math.min(range?.end ?? size - 1, size - 1);
+      // A range past the end has no bytes to send
+      if (start > end) return { size, start, end, stream: null };
+      const answer = await s3.send(
+        new GetObjectCommand({ Bucket: bucket, Key: key, Range: `bytes=${start}-${end}` }),
+      );
+      return { size, start, end, stream: answer.Body };
     },
 
     // Deleting a file that is already gone is not an error in S3

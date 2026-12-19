@@ -1,6 +1,7 @@
 import { test, expect, type Page } from "@playwright/test";
 
-// The content admin's Add content page (tibyan v2, "content admin" · Add content), Mission form,
+// The content admin's Add content page (tibyan v2, "content admin" · Add content): the Mission,
+// Faith and Manners forms,
 // with synthetic data: the API answers are mocked. Calls the test does not answer get a 404.
 
 const CONTENT_ADMIN = {
@@ -28,11 +29,31 @@ async function openAddContent(page: Page) {
       return route.fulfill({ json: { status: "success", items: [], total: 0, pages: 0 } });
     }
     if (url.pathname.startsWith("/api/v1/content")) {
+      const video = url.pathname.endsWith("/video");
       calls.push({
         method: request.method(),
         path: url.pathname,
-        body: request.postDataJSON() as Record<string, unknown> | null,
+        // The video goes as a form, not JSON
+        body: video ? null : (request.postDataJSON() as Record<string, unknown> | null),
       });
+      if (video) {
+        return route.fulfill({
+          json: {
+            status: "success",
+            content: {
+              _id: "m1",
+              video: {
+                fileName: "kind-words.mp4",
+                size: 38 * 1024 * 1024,
+                mimeType: "video/mp4",
+                durationSeconds: 90,
+                status: "ready",
+                uploadedAt: "2026-12-19T10:40:00.000Z",
+              },
+            },
+          },
+        });
+      }
       return route.fulfill({
         status: request.method() === "POST" ? 201 : 200,
         json: {
@@ -136,4 +157,81 @@ test("keeps English on the left in Arabic, as in the design", async ({ page }) =
   const english = await page.getByRole("textbox", { name: "Mission title" }).boundingBox();
   const arabic = await page.getByRole("textbox", { name: "عنوان المهمة" }).boundingBox();
   expect(english && arabic && english.x < arabic.x).toBe(true);
+});
+
+async function chooseType(page: Page, name: "Faith" | "Manners") {
+  await page.getByRole("combobox", { name: "Content type" }).click();
+  await page.getByRole("option", { name }).click();
+}
+
+test("sends a whole Faith lesson with its source and a question", async ({ page }) => {
+  const calls = await openAddContent(page);
+  await chooseType(page, "Faith");
+  await expect(page.getByRole("heading", { name: "Planet content details" })).toBeVisible();
+  await expect(page.getByRole("combobox", { name: "Level" })).toHaveText("Level 1");
+
+  await page.getByRole("button", { name: "Send to review" }).first().click();
+  await expect(page.getByText("Fix 7 things before you send this to review")).toBeVisible();
+  expect(calls).toHaveLength(0);
+
+  await page.getByRole("textbox", { name: "Title", exact: true }).fill("Saying Bismillah");
+  await page.getByRole("textbox", { name: "العنوان" }).fill("قول بسم الله");
+  await page.getByRole("combobox", { name: "Source" }).click();
+  await page.getByRole("option", { name: "Hadith" }).click();
+  await page.getByRole("textbox", { name: "Reference" }).fill("Sahih al-Bukhari 5376");
+  await page.getByRole("textbox", { name: "What the child learns" }).fill("We say Bismillah.");
+  await page.getByRole("textbox", { name: "ما يتعلّمه الطفل" }).fill("نقول بسم الله.");
+  await page.getByRole("textbox", { name: "Question", exact: true }).fill("What do we say?");
+  await page.getByRole("textbox", { name: "السؤال", exact: true }).fill("ماذا نقول؟");
+  const choices = [
+    ["Choice A", "Bismillah"],
+    ["Choice B", "Good night"],
+    ["Choice C", "Goodbye"],
+    ["الخيار أ", "بسم الله"],
+    ["الخيار ب", "تصبح على خير"],
+    ["الخيار ج", "مع السلامة"],
+  ];
+  for (const [label, text] of choices) {
+    await page.getByRole("textbox", { name: label, exact: true }).fill(text ?? "");
+  }
+  await page.getByRole("button", { name: "Send to review" }).first().click();
+
+  await expect(page).toHaveURL(/\/en\/admin\/content$/);
+  const created = calls.find((call) => call.method === "POST");
+  expect(created?.body).toMatchObject({
+    type: "lesson",
+    domain: "faith",
+    faith: { source: "hadith", reference: "Sahih al-Bukhari 5376" },
+    material: { format: "faith", questions: [{ code: "q1", answer: "a" }] },
+  });
+  expect(calls.at(-1)?.path).toBe("/api/v1/content/m1/submit-review");
+});
+
+test("saves a Manners lesson with its video and without challenges", async ({ page }) => {
+  const calls = await openAddContent(page);
+  await chooseType(page, "Manners");
+  await page.getByRole("textbox", { name: "Title", exact: true }).fill("Kind words at home");
+  // The radios sit inside their labels, as chips and cards: click them as a person does
+  await page.locator("label", { hasText: "Home" }).click();
+  await expect(page.getByRole("radio", { name: "Home" })).toBeChecked();
+  await page.locator("label", { hasText: "Leave challenges out" }).click();
+  await expect(page.getByRole("button", { name: "Add question" })).toBeHidden();
+
+  // Synthetic bytes: the mocked API answers as if it were a 1:30 MP4
+  await page.locator('input[type="file"]').setInputFiles({
+    name: "kind-words.mp4",
+    mimeType: "video/mp4",
+    buffer: Buffer.from("synthetic video"),
+  });
+  await expect(page.getByText("Ready to publish")).toBeVisible();
+  await expect(page.getByText("kind-words.mp4")).toBeVisible();
+  await expect(page.getByRole("button", { name: "Replace video" })).toBeVisible();
+
+  const created = calls.find((call) => call.method === "POST");
+  expect(created?.body).toMatchObject({
+    domain: "character",
+    manners: { place: "home" },
+    material: null,
+  });
+  expect(calls.at(-1)).toMatchObject({ method: "PUT", path: "/api/v1/content/m1/video" });
 });

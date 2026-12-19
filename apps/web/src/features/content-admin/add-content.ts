@@ -2,8 +2,8 @@ import { apiRequest, type ApiResult } from "@/lib/api/client";
 import { AGE_BANDS, type AgeBand, KINDS, type Kind } from "./content-list";
 
 // Add content (tibyan v2, "content admin" · 16 · Add content, /admin/content/new): choose the type,
-// then the form for it. This step builds the Mission form (docs/contracts/content-add.md); the
-// Faith, Manners, Quran, Arabic and Story forms come with their own steps.
+// then the form for it: Task (the mission) here, Faith and Manners in add-planet.ts
+// (docs/contracts/content-add.md). Quran, Arabic and Story wait for their design.
 
 /** The six types, as the Content page names them (Mohammad): Task is the mission. */
 export const CONTENT_TYPES = KINDS;
@@ -90,13 +90,12 @@ export function missionBody(form: MissionForm) {
 
 type Saved = { content: { _id: string; updatedAt: string } };
 
-/** Saves the mission as a draft: creates it the first time, then changes it. */
-export async function saveMission(
+/** Saves a draft: creates it the first time, then changes it. */
+export async function saveContent(
   token: string,
-  form: MissionForm,
+  body: Record<string, unknown> & { type: string },
   id: string | null,
 ): Promise<ApiResult<{ id: string; savedAt: string }>> {
-  const body = missionBody(form);
   const result = id
     ? await apiRequest<Saved>(`/api/v1/content/${encodeURIComponent(id)}`, {
         token,
@@ -112,7 +111,11 @@ export async function saveMission(
   };
 }
 
-/** Sends a saved mission to a Review admin. */
+/** Saves the mission as a draft. */
+export const saveMission = (token: string, form: MissionForm, id: string | null) =>
+  saveContent(token, missionBody(form), id);
+
+/** Sends a saved draft to a Review admin. */
 export function sendToReview(token: string, id: string) {
   return apiRequest<unknown>(`/api/v1/content/${encodeURIComponent(id)}/submit-review`, {
     token,

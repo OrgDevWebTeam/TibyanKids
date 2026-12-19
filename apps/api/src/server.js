@@ -11,6 +11,7 @@ import { startSessionNotes } from "./notes/sessionNotes.js";
 import { startLessonReminders } from "./teaching/lessonReminders.js";
 import { startBilling } from "./billing/billingJob.js";
 import { startTomorrowNotices } from "./teaching/teacherNotices.js";
+import { failUnfinishedVideos } from "./controllers/planetVideoController.js";
 
 process.on("uncaughtException", (err) => {
   if (err) {
@@ -34,6 +35,8 @@ mongoose.connect(config.databaseUrl).then(() => {
   startLessonReminders();
   startTomorrowNotices();
   if (app.locals.paypalClient) startBilling(app.locals.paypalClient);
+  // A video being made ready when the server stopped never finishes: mark it failed
+  failUnfinishedVideos().catch((error) => console.error("Unfinished videos:", error.message));
 });
 
 const port = config.port;
