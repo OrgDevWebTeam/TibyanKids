@@ -1,6 +1,7 @@
 // Listening to the recording of a recitation (SEC-003): the child's parent, and, when
-// TEACHER_RECORDING_ACCESS is on, a teacher assigned to the child to decide a note (FR-QUR-006).
+// TEACHER_RECORDING_ACCESS is on, the teacher who reviews it (FR-QUR-006, reviewTeacher.js).
 import AudioRecording from "../Models/AudioRecording.js";
+import TeacherNote from "../Models/TeacherNote.js";
 import Child from "../Models/Child.js";
 import Family from "../Models/Family.js";
 import User from "../Models/User.js";
@@ -9,7 +10,7 @@ import AppError from "../utils/AppError.js";
 import { recordAudit } from "../utils/audit.js";
 import { audioStorage, audioTokens, sha256Of } from "../utils/childRecordings.js";
 import { findMyChild } from "../utils/findMyChild.js";
-import { assignedChildFor } from "../teaching/assignedChild.js";
+import { reviewAccess } from "../teaching/reviewTeacher.js";
 
 // The same answer for every reason, so it gives nothing away
 const notFound = () => new AppError(404, "Recording not found");
@@ -50,8 +51,9 @@ async function findAllowedRecording({ recordingId, userId }) {
       _id: { $eq: String(recordingId) },
       ...notExpired(),
     }).select("+storageKey");
-    // Still assigned to this child, the child with consent and the family active (Gate 2)
-    const allowed = recording && (await assignedChildFor(user._id, recording.childId));
+    const note = recording && (await TeacherNote.findOne({ attemptId: recording.attemptId }));
+    // Still theirs to review, the child with consent and the family active (Gate 2)
+    const allowed = note && (await reviewAccess(user._id, note));
     return allowed ? { user, recording } : null;
   }
 

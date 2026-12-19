@@ -201,9 +201,7 @@ test("Customers and Staff share the teacher profile and preserve teacher filter 
               profile: {
                 subjects: ["arabic"],
                 experiences: [],
-                qualifications: [
-                  { name: "Diploma", institution: "College", year: 2020, subjects: ["arabic"] },
-                ],
+                qualifications: [{ name: "Diploma", institution: "College", year: 2020 }],
               },
             },
           },

@@ -57,6 +57,7 @@ function details(
       return t.quranIncomplete;
     case "lesson_starting":
       return t.details.lessonStarting;
+    case "lesson_accepted":
     case "lesson_cancelled":
       // Which lesson, or which group session, is only in the API's sentence.
       return withoutName(item.title[locale], childName);

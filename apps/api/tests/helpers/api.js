@@ -15,6 +15,10 @@ delete process.env.MAIL_FROM;
 process.env.AUTH_RATE_LIMIT = "1000";
 // Tests write to the database directly, so the read cache is off unless a test turns it on
 process.env.CACHE_TTL_SECONDS = "0";
+// The older lesson tests were written for 30-minute lessons on a 30-minute grid. The app's default
+// is a 45-minute lesson in an hour's slot (tests/api/booking-requests.test.js sets it back).
+process.env.BOOKING_MINUTES = "30";
+process.env.LESSON_MINUTES = "30";
 
 let replset;
 let server;
@@ -36,7 +40,14 @@ export async function stopTestApp() {
   await replset.stop();
 }
 
-export async function api(path, { method = "GET", token, body } = {}) {
+const BOOKING_PATH = /^\/children\/[^/]+\/bookings$/;
+
+/**
+ * A parent's booking is a request until the teacher accepts it. The tests of lessons (rooms,
+ * reminders, cancelling ...) are about lessons, so a booking made here is accepted at once, as the
+ * teacher would; `keepPending` leaves it a request (tests/api/booking-requests.test.js).
+ */
+export async function api(path, { method = "GET", token, body, keepPending = false } = {}) {
   const res = await fetch(`${base}/api/v1${path}`, {
     method,
     headers: {
@@ -45,7 +56,15 @@ export async function api(path, { method = "GET", token, body } = {}) {
     },
     body: body ? JSON.stringify(body) : undefined,
   });
-  return { status: res.status, json: await res.json().catch(() => ({})) };
+  const answer = { status: res.status, json: await res.json().catch(() => ({})) };
+  if (method === "POST" && BOOKING_PATH.test(path) && res.status === 201 && !keepPending) {
+    const id = new mongoose.Types.ObjectId(String(answer.json.booking.id));
+    await mongoose.connection
+      .collection("bookings")
+      .updateOne({ _id: id }, { $set: { approval: "accepted", acceptedAt: new Date() } });
+    answer.json.booking.approval = "accepted";
+  }
+  return answer;
 }
 
 /** The address of the test server, for requests api() cannot make, such as a file upload. */

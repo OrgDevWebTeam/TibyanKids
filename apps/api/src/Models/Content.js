@@ -9,6 +9,50 @@ import {
 } from "../content/reviewRules.js";
 import { CHALLENGE_TYPE, EDITOR_LIMITS } from "../content/editorLimits.js";
 import { LEVELS, levelName } from "../content/contentLevels.js";
+import { CODE_PATTERN, nextContentCode } from "../content/contentCode.js";
+import { FAITH_SOURCES, MANNERS_PLACES, PLANET_TEXT_MAX } from "../content/planetLessons.js";
+import { VIDEO_STATUSES, VIDEO_TYPES } from "../content/planetVideos.js";
+
+// One sentence in English and Arabic. A draft may leave either empty.
+const bothLanguages = () => ({
+  en: { type: String, trim: true, maxlength: PLANET_TEXT_MAX, default: null },
+  ar: { type: String, trim: true, maxlength: PLANET_TEXT_MAX, default: null },
+});
+
+// The Faith card of a planet lesson: where it comes from, and what the child learns
+const faithSchema = new mongoose.Schema(
+  {
+    source: { type: String, enum: [...FAITH_SOURCES, null], default: null },
+    reference: { type: String, trim: true, maxlength: 200, default: null },
+    learns: bothLanguages(),
+  },
+  { _id: false },
+);
+
+// The Manners card: a moment from the child's day and the good way to act
+const mannersSchema = new mongoose.Schema(
+  {
+    place: { type: String, enum: [...MANNERS_PLACES, null], default: null },
+    situation: bothLanguages(),
+    goodManner: bothLanguages(),
+  },
+  { _id: false },
+);
+
+// A planet lesson's video. It is kept apart from the material, so a lesson has a video and
+// questions together. AVI and MKV are turned into MP4 first, while the status is "processing".
+const videoSchema = new mongoose.Schema(
+  {
+    storageKey: { type: String, default: null },
+    mimeType: { type: String, enum: [...VIDEO_TYPES, null], default: null },
+    size: { type: Number, min: 0, default: null },
+    fileName: { type: String, maxlength: 200, required: true },
+    durationSeconds: { type: Number, min: 0, default: null },
+    status: { type: String, enum: VIDEO_STATUSES, required: true },
+    uploadedAt: { type: Date, required: true },
+  },
+  { _id: false },
+);
 
 // Why a reviewer sent the content back. Only the content team may see it.
 const rejectionSchema = new mongoose.Schema(
@@ -26,10 +70,11 @@ const rejectionSchema = new mongoose.Schema(
   { _id: false },
 );
 
-// The question a child decides on, and its kind (the content editor)
+// The question a child decides on, and its kind (the content editor). Ola's Content editor
+// (119-4329) shows only the question, so the kind may be left out.
 const challengeSchema = new mongoose.Schema(
   {
-    type: { type: String, required: true, match: CHALLENGE_TYPE },
+    type: { type: String, match: CHALLENGE_TYPE },
     question: {
       type: String,
       required: true,
@@ -39,6 +84,16 @@ const challengeSchema = new mongoose.Schema(
   },
   { _id: false },
 );
+
+/** Everything but a mission and a story has a level: Ola's forms ask for none. */
+function needsLevel() {
+  return this.type !== "task" && this.type !== "story";
+}
+
+/** Everything but a mission, a story and a planet lesson has a time: Ola's forms ask for none. */
+function needsMinutes() {
+  return this.type !== "task" && this.type !== "story" && !this.faith && !this.manners;
+}
 
 const contentSchema = new mongoose.Schema(
   {
@@ -55,7 +110,8 @@ const contentSchema = new mongoose.Schema(
       type: mongoose.Schema.Types.Mixed,
       default: undefined,
       validate: {
-        validator: (value) => value === undefined || contentMaterialSchema.safeParse(value).success,
+        validator: (value) =>
+          value === undefined || value === null || contentMaterialSchema.safeParse(value).success,
         message: "Invalid content material",
       },
     },
@@ -76,9 +132,11 @@ const contentSchema = new mongoose.Schema(
     },
 
     // beginner, intermediate or advanced; an older number becomes its name (contentLevels.js)
-    level: { type: String, enum: LEVELS, required: true, set: levelName },
+    // A mission (type task) has neither: Ola's Add content form asks for no level and no time, and
+    // the task picker reads a mission without a level as fitting every level.
+    level: { type: String, enum: LEVELS, required: needsLevel, set: levelName },
 
-    estimatedMinutes: { type: Number, min: 1, required: true },
+    estimatedMinutes: { type: Number, min: 1, required: needsMinutes },
 
     competencies: [{ type: mongoose.Schema.Types.ObjectId, ref: "Competency" }],
 
@@ -125,6 +183,39 @@ const contentSchema = new mongoose.Schema(
     publishedAt: Date,
     publishedBy: { type: mongoose.Schema.Types.ObjectId, ref: "User" },
     taskDate: { type: String, match: /^\d{4}-\d{2}-\d{2}$/, default: null },
+    // A daily mission shows every day from taskDate; otherwise only on taskDate. With no taskDate,
+    // whenever the task picker chooses it, as before.
+    daily: { type: Boolean, default: false },
+
+    // The Arabic side of a piece written in both languages (Add content: "Write it in Arabic and
+    // English"). title and taskText above are the English side.
+    arabic: {
+      type: new mongoose.Schema(
+        {
+          title: { type: String, trim: true, maxlength: 200, default: null },
+          taskText: {
+            type: String,
+            trim: true,
+            maxlength: EDITOR_LIMITS.taskTextLength,
+            default: null,
+          },
+          // The challenge question in Arabic (Content editor: "Challenge · optional")
+          challengeQuestion: {
+            type: String,
+            trim: true,
+            maxlength: EDITOR_LIMITS.questionLength,
+            default: null,
+          },
+        },
+        { _id: false },
+      ),
+      default: undefined,
+    },
+
+    // A planet lesson (src/content/planetLessons.js): its Faith or its Manners card, and its video
+    faith: { type: faithSchema, default: undefined },
+    manners: { type: mannersSchema, default: undefined },
+    video: { type: videoSchema, default: undefined },
 
     status: {
       type: String,
@@ -147,6 +238,10 @@ const contentSchema = new mongoose.Schema(
     rejection: { type: rejectionSchema },
 
     version: { type: Number, default: 1, min: 1 },
+
+    // The readable code (CW-0124), the same for every version (src/content/contentCode.js). Content
+    // from before codes gets one from scripts/backfill-content-codes.js.
+    code: { type: String, match: CODE_PATTERN, immutable: true },
 
     // All versions of one piece of content share the id of its first version (FR-CMS-001).
     // Content created before versions existed has no rootId: its own _id is the root.
@@ -181,6 +276,10 @@ contentSchema.pre("validate", function () {
     (this.domain !== "character" || this.type !== "lesson")
   )
     this.invalidate("material", "Character questions require a Character lesson");
+  if (this.faith && (this.domain !== "faith" || this.type !== "lesson"))
+    this.invalidate("faith", "The Faith card is for a Faith lesson");
+  if (this.manners && (this.domain !== "character" || this.type !== "lesson"))
+    this.invalidate("manners", "The Manners card is for a Manners lesson");
   // A first version is the root of its own lineage
   if (this.isNew && !this.rootId) {
     this.rootId = this._id;
@@ -192,7 +291,9 @@ contentSchema.pre("validate", function () {
     this.reviewRequired = true;
   }
   if (this.status === "published") {
-    if (!this.competencies || this.competencies.length === 0) {
+    // A mission and a planet lesson are mapped by their pillars: Ola's forms have no competency list
+    const mappedByPillars = this.type === "task" || Boolean(this.faith || this.manners);
+    if (!mappedByPillars && (!this.competencies || this.competencies.length === 0)) {
       this.invalidate("competencies", "Published content must map to at least one competency");
     }
     if (this.reviewRequired && (!this.reviewedBy || !this.approvedAt)) {
@@ -207,6 +308,11 @@ contentSchema.pre("validate", function () {
   }
 });
 
+// New content gets the next readable code. A new version brings its first version's code.
+contentSchema.pre("save", async function giveCode() {
+  if (this.isNew && !this.code) this.code = await nextContentCode(this.$session());
+});
+
 contentSchema.index({
   status: 1,
   ageBand: 1,
@@ -215,6 +321,7 @@ contentSchema.index({
   level: 1,
 });
 contentSchema.index({ competencies: 1 });
+contentSchema.index({ code: 1 });
 // One version number per lineage. Content from before versions existed has no rootId and is skipped.
 contentSchema.index(
   { rootId: 1, version: 1 },

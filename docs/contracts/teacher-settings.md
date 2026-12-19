@@ -20,10 +20,10 @@ All under `/api/v1`, for teachers only.
 
 ## Fields
 
-| Field      | Values       | Default                             | Can change              |
-| ---------- | ------------ | ----------------------------------- | ----------------------- |
-| `locale`   | `ar`, `en`   | `ar`                                | yes                     |
-| `timeZone` | an IANA name | the platform's (`FAMILY_TIME_ZONE`) | **not yet** (read only) |
+| Field      | Values       | Default                             | Can change |
+| ---------- | ------------ | ----------------------------------- | ---------- |
+| `locale`   | `ar`, `en`   | `ar`                                | yes        |
+| `timeZone` | an IANA name | the platform's (`FAMILY_TIME_ZONE`) | yes        |
 
 ```json
 { "status": "success", "settings": { "locale": "en", "timeZone": "Asia/Amman" } }
@@ -31,11 +31,11 @@ All under `/api/v1`, for teachers only.
 
 ## Errors
 
-| Status | When                                                                                         |
-| ------ | -------------------------------------------------------------------------------------------- |
-| 400    | an unknown value, an empty change, or any other field (`timeZone` included, while read only) |
-| 401    | no login                                                                                     |
-| 403    | not a teacher                                                                                |
+| Status | When                                                  |
+| ------ | ----------------------------------------------------- |
+| 400    | an unknown value, an empty change, or any other field |
+| 401    | no login                                              |
+| 403    | not a teacher                                         |
 
 ## Decisions
 
@@ -43,7 +43,6 @@ All under `/api/v1`, for teachers only.
    screen that does not know it.
 2. **The theme is not saved on the server** (Osama, 2026-12-12). It is a choice for one screen, and
    the web app already keeps it in the browser (`apps/web/src/lib/theme.ts`). Sending it is a 400.
-3. **The time zone is read only for now.** The API serves one time zone for the whole platform
-   (`apps/api/src/teaching/weeklyTime.js`). Letting a teacher change it means their hours, the
-   parents' booking screen and the lesson times work across zones; that is a later decision for
-   Mohammad and Qussai, once teachers outside the platform's zone join.
+3. **The time zone follows the teacher's device** (Mohammad, 2026-12-19). The web app saves it; the
+   screens only show it. Changing it moves the weekly hours' clock times, never the moments: see
+   "Times and time zones" in `lessons.md`.

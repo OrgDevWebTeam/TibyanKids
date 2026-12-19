@@ -7,7 +7,7 @@ export const GROUP_LIMITS = Object.freeze({
   title: 100,
   description: 300,
   minSeats: 2,
-  maxSeats: 12,
+  maxSeats: 100,
   minMinutes: 15,
   maxMinutes: 120,
   // How far ahead a session can be planned
@@ -55,6 +55,10 @@ const groupSessionSchema = new mongoose.Schema(
     status: { type: String, enum: ["active", "cancelled"], default: "active" },
 
     cancelledAt: { type: Date, default: null },
+
+    // When the teacher uploaded the video (GroupRecording). Kept after the video expires or is
+    // deleted with a child, so the teacher is not asked for it again; null when they remove it.
+    recordedAt: { type: Date, default: null },
 
     // Goes up with each enrolment, so two parents taking the last seat at the same moment cannot
     // both succeed (src/controllers/groupSessionController.js)

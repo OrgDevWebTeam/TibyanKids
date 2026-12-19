@@ -14,6 +14,7 @@ import {
 import AuditEvent from "../../src/Models/AuditEvent.js";
 import Booking from "../../src/Models/Booking.js";
 import Family from "../../src/Models/Family.js";
+import GroupSession from "../../src/Models/GroupSession.js";
 import TeacherAssignment from "../../src/Models/TeacherAssignment.js";
 import TeacherAvailability from "../../src/Models/TeacherAvailability.js";
 import User from "../../src/Models/User.js";
@@ -221,7 +222,22 @@ describe("the teacher side (BE-08)", () => {
       assert.ok(done(), "nothing happened in time");
     };
 
-    it("emails the parent the details, in the family's time zone, without the child's name", async () => {
+    // A request, then the teacher's accept: the parent is emailed only once the lesson is on
+    const request = (body) =>
+      api(`/children/${child.id}/bookings`, {
+        method: "POST",
+        token: parent.token,
+        body: { teacherId: teacher.id, weekday: 1, start: "16:00", ...body },
+        keepPending: true,
+      });
+    const accept = (id) =>
+      api(`/teacher/bookings/${id}/accept`, {
+        method: "PATCH",
+        token: teacher.token,
+        body: { title: "Surah Al-Fil", url: "https://meet.google.com/abc-defg-hij" },
+      });
+
+    it("emails the parent the details when the teacher accepts, in the family's time zone, without the child's name", async () => {
       await assign();
       await setHours(MONDAY_AFTERNOON);
       await User.updateOne({ _id: teacher.id }, { $set: { name: "Maryam" } });
@@ -230,8 +246,12 @@ describe("the teacher side (BE-08)", () => {
       const { name: childName } = child;
       outbox.length = 0;
 
-      const res = await book({ topic: "Surah Al-Fil" });
-      assert.equal(res.status, 201);
+      const requested = await request({ topic: "Al-Fil please" });
+      assert.equal(requested.status, 201);
+      await new Promise((resolve) => setTimeout(resolve, 100));
+      assert.equal(outbox.length, 0, "nothing while it is a request");
+      const res = await accept(requested.json.booking.id);
+      assert.equal(res.status, 200);
       await until(() => outbox.length > 0);
       assert.equal(outbox.length, 1, "the parent only");
       const [{ to, email }] = outbox;
@@ -255,14 +275,15 @@ describe("the teacher side (BE-08)", () => {
       await assign();
       await setHours(MONDAY_AFTERNOON);
       outbox.length = 0;
-      assert.equal((await book({ start: "09:00" })).status, 409);
+      // Off the hour grid: nothing is booked
+      assert.equal((await book({ start: "09:17" })).status, 400);
 
       const log = t.mock.method(console, "error", () => {});
       t.mock.method(mailer, "sendLessonBookedEmail", async () => {
         throw new Error("Resend took too long");
       });
-      const res = await book({});
-      assert.equal(res.status, 201);
+      const res = await accept((await request({})).json.booking.id);
+      assert.equal(res.status, 200);
       await until(() => log.mock.callCount() > 0);
       assert.equal(
         log.mock.calls[0].arguments[0],
@@ -286,10 +307,12 @@ describe("the teacher side (BE-08)", () => {
       assert.deepEqual(shown.taken, [{ weekday: 1, start: "16:00" }]);
     });
 
-    it("refuses a time outside the hours, off the grid, or already taken", async () => {
-      assert.equal((await book({ start: "18:00" })).status, 409); // ends after 18:00
-      assert.equal((await book({ weekday: 2 })).status, 409);
-      assert.equal((await book({ start: "16:15" })).status, 400);
+    it("asks for a time outside the hours, and refuses one off the grid or already taken", async () => {
+      // Outside the teacher's hours (Pick another time): a request the teacher answers
+      const late = await book({ start: "18:00" }); // ends after 18:00
+      assert.equal(late.status, 201);
+      assert.equal(late.json.booking.outsideHours, true);
+      assert.equal((await book({ start: "16:17" })).status, 400);
 
       const sibling = await activeChild(parent);
       await assign(teacher.id, sibling.id);
@@ -305,9 +328,54 @@ describe("the teacher side (BE-08)", () => {
       assert.equal(await Booking.countDocuments({ status: "active" }), 1);
     });
 
-    it("only with the child's own teacher, and only for the parent's own child", async () => {
-      await setHours(MONDAY_AFTERNOON, otherTeacher);
+    it("a group session makes the teacher busy: shown as busy, and it cannot be booked", async () => {
+      const list = () => api(`/children/${child.id}/teachers`, { token: parent.token });
+      const mine = (res) => res.json.teachers.find((t) => String(t.id) === String(teacher.id));
+      const before = mine(await list());
+      const slot = before.freeSlots[0];
+      assert.equal(before.busySlots.length, 0);
+
+      const startsAt = new Date(slot.startsAt);
+      await GroupSession.create({
+        teacherId: teacher.id,
+        title: "Group",
+        subject: "quran",
+        startsAt,
+        minutes: 30,
+        endsAt: new Date(startsAt.getTime() + 30 * 60 * 1000),
+        seats: 4,
+      });
+
+      const after = mine(await list());
+      assert.ok(after.busySlots.some((busy) => busy.startsAt === slot.startsAt));
+      assert.ok(!after.freeSlots.some((free) => free.startsAt === slot.startsAt));
+      const res = await book({ weekday: slot.weekday, start: slot.start });
+      assert.equal(res.status, 409);
+
+      // A lesson already booked is busy too, for this teacher
+      const other = after.freeSlots[0];
+      assert.equal((await book({ weekday: other.weekday, start: other.start })).status, 201);
+      const booked = mine(await list());
+      assert.ok(booked.busySlots.some((busy) => busy.startsAt === other.startsAt));
+      // Outside the teacher's hours is a request the teacher answers
+      const outside = await book({ weekday: 1, start: "19:00" });
+      assert.equal(outside.status, 201);
+      assert.equal(outside.json.booking.outsideHours, true);
+    });
+
+    it("any active teacher with weekly hours, and only for the parent's own child", async () => {
+      // A teacher without hours is not offered and cannot be booked
       assert.equal((await book({ teacherId: otherTeacher.id })).status, 404);
+      const before = await api(`/children/${child.id}/teachers`, { token: parent.token });
+      assert.ok(!before.json.teachers.some((t) => String(t.id) === String(otherTeacher.id)));
+
+      // With hours, the parent sees them and can book them, no admin step
+      await setHours(MONDAY_AFTERNOON, otherTeacher);
+      const after = await api(`/children/${child.id}/teachers`, { token: parent.token });
+      assert.ok(after.json.teachers.some((t) => String(t.id) === String(otherTeacher.id)));
+      assert.equal((await book({ teacherId: otherTeacher.id })).status, 201);
+      // The child becomes their student only after the first session (assign-after-lessons)
+      assert.equal(await TeacherAssignment.isAssigned(otherTeacher.id, child.id), false);
       assert.equal((await book({}, otherParent)).status, 404);
 
       // A suspended teacher cannot be booked

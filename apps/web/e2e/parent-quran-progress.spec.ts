@@ -100,7 +100,7 @@ const NOTHING_YET = {
 type Answer = { status: number; body: unknown };
 
 /** The parent's API: one child (Layla) with consent, and her Quran progress (`progress`). */
-async function mockParent(page: Page, progress: Answer | (() => Answer)) {
+async function mockParent(page: Page, progress: Answer | (() => Answer), arabic?: object) {
   await page.route("**/api/v1/**", async (route) => {
     const path = new URL(route.request().url()).pathname;
     if (path === "/api/v1/auth/login")
@@ -140,6 +140,9 @@ async function mockParent(page: Page, progress: Answer | (() => Answer)) {
         },
       });
     }
+    if (arabic && path === `/api/v1/children/${LAYLA}/arabic-reviews`) {
+      return route.fulfill({ json: { status: "success", ...arabic } });
+    }
     if (path === `/api/v1/children/${LAYLA}/quran-progress`) {
       const { status, body } = typeof progress === "function" ? progress() : progress;
       return route.fulfill({ status, json: body });
@@ -166,6 +169,31 @@ async function openQuran(page: Page, locale: "en" | "ar" = "en") {
   await expect(page).toHaveURL(new RegExp(`/${locale}/dashboard/quran\\?child=${LAYLA}$`));
   await expect(page.getByRole("heading", { name: TAB[locale], exact: true })).toBeVisible();
 }
+
+test("shows the Arabic words a teacher checks, and what the teacher said", async ({ page }) => {
+  await mockParent(page, answer(ON_THE_WAY), {
+    waiting: [{ id: "w1", stage: "sentences", text: "القَمَرُ جَميلٌ", recordedAt: today }],
+    reviews: [
+      {
+        id: "r1",
+        stage: "words",
+        text: "قَمَر",
+        decision: "needs_practice",
+        comment: "Say the qaf from the back of the mouth.",
+        teacherName: "Maryam",
+        reviewedAt: yesterday,
+      },
+    ],
+  });
+  await openQuran(page);
+  const card = page.getByRole("region", { name: "Arabic reading" });
+  const rows = card.getByRole("listitem");
+  await expect(rows).toHaveCount(2);
+  await expect(rows.nth(0)).toContainText("With teacher");
+  await expect(rows.nth(1)).toContainText("Needs practice");
+  await expect(rows.nth(1)).toContainText("Say the qaf from the back of the mouth.");
+  await card.screenshot({ path: test.info().outputPath("arabic.png") });
+});
 
 test("shows where the child is, how practice works, what waits and what is memorized", async ({
   page,

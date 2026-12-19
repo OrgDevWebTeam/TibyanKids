@@ -1,5 +1,6 @@
 import mongoose from "mongoose";
 import {
+  ARABIC_SOURCES,
   NOTE_DECISIONS,
   NOTE_SOURCES,
   TEACHER_COMMENT_MAX,
@@ -11,6 +12,24 @@ import {
 // the review sample. Made by src/notes/sessionNotes.js; a teacher decides and closes it.
 // No audio and no transcript. The only free text is the teacher's comment: it is about a child, so it
 // never goes to the audit log, a notification or the training export.
+// An Arabic word or sentence the child could not read is checked the same way: `stage` and
+// `itemCode` in place of the surah and the ayah (src/arabic/arabicReviews.js).
+const isArabic = (note) => ARABIC_SOURCES.includes(note.source);
+const ofQuran = {
+  type: Number,
+  required() {
+    return !isArabic(this);
+  },
+  immutable: true,
+};
+const ofArabic = {
+  type: String,
+  required() {
+    return isArabic(this);
+  },
+  immutable: true,
+};
+
 const teacherNoteSchema = new mongoose.Schema(
   {
     familyId: {
@@ -27,22 +46,23 @@ const teacherNoteSchema = new mongoose.Schema(
       immutable: true,
     },
 
+    // The Quran session; for an Arabic reading, the attempt itself
     sessionId: {
       type: mongoose.Schema.Types.ObjectId,
-      ref: "QuranSession",
       required: true,
       immutable: true,
     },
 
     source: { type: String, enum: NOTE_SOURCES, required: true, immutable: true },
 
-    surah: { type: Number, required: true, immutable: true },
-    ayah: { type: Number, required: true, immutable: true },
+    surah: ofQuran,
+    ayah: ofQuran,
+    stage: { ...ofArabic, enum: ["words", "sentences"] },
+    itemCode: { ...ofArabic, maxlength: 50 },
 
-    // The attempt to check (none for a session that ran out of time)
+    // The QuranAttempt or ArabicAttempt to check (none for a session that ran out of time)
     attemptId: {
       type: mongoose.Schema.Types.ObjectId,
-      ref: "QuranAttempt",
       default: null,
       immutable: true,
     },
@@ -51,6 +71,11 @@ const teacherNoteSchema = new mongoose.Schema(
     aiDecision: { type: String, default: null, immutable: true },
 
     status: { type: String, enum: ["open", "closed"], default: "open" },
+
+    // A child without a teacher: who opened the note, and when. It is theirs for a while
+    // (src/teaching/reviewTeacher.js)
+    claimedBy: { type: mongoose.Schema.Types.ObjectId, ref: "User", default: null },
+    claimedAt: { type: Date, default: null },
 
     decision: { type: String, enum: [...NOTE_DECISIONS, null], default: null },
     // The mistakes the teacher named with "needs_practice": word and code only

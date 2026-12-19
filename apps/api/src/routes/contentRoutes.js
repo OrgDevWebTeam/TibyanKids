@@ -57,6 +57,8 @@ import { apiLimiter } from "../middlewares/rateLimiter.js";
 
 import contentMediaUpload from "../middlewares/contentMediaUpload.js";
 import { uploadContentMedia, getContentMedia } from "../controllers/contentMediaController.js";
+import { removePlanetVideo, uploadPlanetVideo } from "../controllers/planetVideoController.js";
+import planetVideoUpload from "../middlewares/planetVideoUpload.js";
 import { uploadLimiter } from "../middlewares/rateLimiter.js";
 
 const router = Router();
@@ -128,5 +130,7 @@ router.patch("/:id/publish", staffAndReviewers, publishContent);
 router.post("/:id/new-version", staff, createContentVersion);
 router.delete("/:id", staff, archiveContent);
 router.put("/:id/media", staff, uploadLimiter, contentMediaUpload, uploadContentMedia);
+router.put("/:id/video", staff, uploadLimiter, planetVideoUpload, uploadPlanetVideo);
+router.delete("/:id/video", staff, removePlanetVideo);
 
 export default router;

@@ -8,6 +8,8 @@ export const NOTIFICATION_TYPES = [
   "report_resolved",
   "lesson_cancelled",
   "lesson_starting",
+  // For the parent: the teacher accepted a lesson request (bookingRequestController.js)
+  "lesson_accepted",
   // For the parent, about the family's plan (src/billing)
   "payment_failed",
   "renewal_soon",

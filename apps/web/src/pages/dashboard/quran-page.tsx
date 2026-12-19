@@ -29,6 +29,7 @@ import { formatAgo, formatDate, formatNumber, plural } from "@/i18n/format";
 import { useI18n } from "@/i18n/locale-data";
 import { type ApiResult } from "@/lib/api/client";
 import { getSession } from "@/lib/session/session-store";
+import { ArabicReviewsCard } from "./arabic-reviews-card";
 import { useSelectedChild } from "./dashboard-context";
 import { CHIP } from "./domain-bars";
 import { BARS, ReplyComposer, SentReply } from "./home-cards";
@@ -114,6 +115,7 @@ function QuranProgressTab({ childId }: { childId: string }) {
       ) : (
         <NotStarted />
       )}
+      <ArabicReviewsCard childId={childId} card={CARD} />
     </>
   );
 }

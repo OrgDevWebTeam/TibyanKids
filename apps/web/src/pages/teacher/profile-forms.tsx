@@ -14,10 +14,16 @@ import {
   isClean,
   toExperience,
   toQualification,
-  toggleSubject,
 } from "@/features/teacher/profile-edit";
 import { useI18n } from "@/i18n/locale-data";
-import { type Experience, PROFILE_LIMITS, type Qualification } from "@/lib/api/teacher-profile";
+import { ageRange } from "@/i18n/profile-format";
+import {
+  AGE_BANDS,
+  type AgeBand,
+  type Experience,
+  PROFILE_LIMITS,
+  type Qualification,
+} from "@/lib/api/teacher-profile";
 
 // The forms inside the teacher's profile (Figma "tibyan v2", 1 · Profile, Edit): the experience
 // and qualification forms open in place, in their card, and the subject chips. A form's Save only
@@ -216,7 +222,7 @@ export function ExperienceForm({
  * A text box with its count on the label's line ("48/200"), styled as the design system's text
  * field. The kit has no text area yet.
  */
-function TextArea({
+export function TextArea({
   id,
   label,
   max,
@@ -228,7 +234,7 @@ function TextArea({
   label: string;
   max: number;
   value: string;
-  error: string | undefined;
+  error?: string;
   onChange: (value: string) => void;
 }) {
   const { dict } = useI18n();
@@ -264,7 +270,7 @@ function TextArea({
 
 /**
  * Add or edit a qualification (Figma "Edit · Edit qualification"): its name, the institution, the
- * year and what it qualifies the teacher to teach.
+ * year.
  */
 export function QualificationForm({
   title,
@@ -328,48 +334,56 @@ export function QualificationForm({
         error={problemText(problems.year)}
         onChange={(event) => set({ year: event.target.value })}
       />
-      <SubjectChips
-        label={t.qualifiedLabel}
-        chosen={draft.subjects}
-        error={problemText(problems.subjects)}
-        onToggle={(subject) => set({ subjects: toggleSubject(draft.subjects, subject) })}
-      />
     </ItemForm>
   );
 }
 
+type ChipsProps<T> = {
+  label: string;
+  chosen: readonly T[];
+  help?: string;
+  error?: string;
+  onToggle: (item: T) => void;
+};
+
+/** Teaching subjects. */
+export function SubjectChips(props: ChipsProps<Subject>) {
+  const { subjects } = useI18n().dict.teacher.profile;
+  return <Chips {...props} options={SUBJECTS} nameOf={(subject) => subjects[subject]} />;
+}
+
+/** The ages a teacher teaches. */
+export function AgeChips(props: ChipsProps<AgeBand>) {
+  return <Chips {...props} options={AGE_BANDS} nameOf={(band) => ageRange([band])} />;
+}
+
 /**
- * Teaching subjects: choice chips (radius/full, 2px border, 16px across, 8px apart). A chosen
- * chip shows a check, the selected border and the secondary fill together, never colour alone.
+ * Choice chips (radius/full, 2px border, 16px across, 8px apart). A chosen chip shows a check, the
+ * selected border and the secondary fill together, never colour alone.
  */
-export function SubjectChips({
+function Chips<T extends string>({
   label,
+  options,
+  nameOf,
   chosen,
   help,
   error,
   onToggle,
-}: {
-  label: string;
-  chosen: readonly Subject[];
-  help?: string;
-  error?: string;
-  onToggle: (subject: Subject) => void;
-}) {
-  const { dict } = useI18n();
+}: ChipsProps<T> & { options: readonly T[]; nameOf: (item: T) => string }) {
   const id = useId();
   const described = [help && `${id}-help`, error && `${id}-error`].filter(Boolean).join(" ");
   return (
     <fieldset aria-describedby={described || undefined} className="flex min-w-0 flex-col gap-2">
       <legend className="mb-2 leading-6 font-bold text-ink">{label}</legend>
       <div className="flex flex-wrap gap-2">
-        {SUBJECTS.map((subject) => {
-          const on = chosen.includes(subject);
+        {options.map((item) => {
+          const on = chosen.includes(item);
           return (
             <button
-              key={subject}
+              key={item}
               type="button"
               aria-pressed={on}
-              onClick={() => onToggle(subject)}
+              onClick={() => onToggle(item)}
               className={`inline-flex min-h-control items-center gap-1.5 rounded-full border-2 px-4 py-2 leading-6 font-bold ${
                 on
                   ? "border-primary bg-secondary text-on-secondary"
@@ -377,7 +391,7 @@ export function SubjectChips({
               } ${FOCUS_RING}`}
             >
               {on && <CheckIcon className="size-5 shrink-0" />}
-              {dict.teacher.profile.subjects[subject]}
+              {nameOf(item)}
             </button>
           );
         })}

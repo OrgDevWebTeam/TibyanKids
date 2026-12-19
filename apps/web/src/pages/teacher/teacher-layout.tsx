@@ -1,5 +1,5 @@
 import { Skeleton } from "@tibyan/ui";
-import { useEffect, useId, useState } from "react";
+import { useEffect, useId, useRef, useState } from "react";
 import {
   Outlet,
   redirect,
@@ -8,13 +8,16 @@ import {
   useMatches,
   useNavigate,
   useNavigation,
+  useRevalidator,
   type LoaderFunctionArgs,
   type ShouldRevalidateFunctionArgs,
 } from "react-router";
 import { BELL_LOOK, ParentTopBar, SidebarDrawer } from "@/features/dashboard/parent-frame";
 import { NotificationsMenu } from "@/pages/notifications-menu";
 import type { ReviewsData } from "@/pages/teacher/reviews-page";
+import type { Data as SessionsData } from "@/pages/teacher/sessions-page";
 import { SessionsLoading } from "@/pages/teacher/sessions-states";
+import { useRecordingDue } from "@/pages/teacher/use-recording-due";
 import {
   WAITING_SOURCES,
   listNotes,
@@ -27,6 +30,7 @@ import {
   listNotifications,
 } from "@/features/notifications/notifications-api";
 import { TeacherSidebar } from "@/features/dashboard/teacher-frame";
+import { syncTeacherZone } from "@/features/teacher/teacher-zone";
 import { shouldOnboard } from "@/features/teacher/onboarding";
 import { useI18n } from "@/i18n/locale-data";
 import { areaRedirect } from "@/lib/session/area-access";
@@ -35,7 +39,8 @@ import { useTheme } from "@/lib/theme";
 
 // The teacher's frame (Figma "Teacher Dashboard"): the top bar, the teacher's sidebar, then the
 // page. The same frame as the parent dashboard, with the teacher's pages in the sidebar. The bell
-// opens the teacher's newest notifications in a dropdown.
+// opens the teacher's newest notifications in a dropdown. From any page, a group session that is over
+// takes the teacher to upload its recording (use-recording-due.ts).
 
 type LayoutData = {
   /** Recordings waiting for the teacher, for the sidebar's count (0 when they cannot be read). */
@@ -44,6 +49,8 @@ type LayoutData = {
   replies: number;
   /** Unread notifications, for the bell's dot. */
   unread: number;
+  /** How many times the saved time zone changed since the page opened. */
+  moves: number;
 };
 
 export async function loader({ params }: LoaderFunctionArgs): Promise<LayoutData | Response> {
@@ -54,15 +61,17 @@ export async function loader({ params }: LoaderFunctionArgs): Promise<LayoutData
   // A teacher who has never saved a profile is set up first (tibyan v2, 6 · Onboarding).
   if (await shouldOnboard(session.token)) return redirect(`/${params.locale}/teacher/onboarding`);
 
-  const [result, replies, inbox] = await Promise.all([
+  const [result, replies, inbox, moves] = await Promise.all([
     listNotes(session.token, { status: "open", source: WAITING_SOURCES }),
     unreadReplies(session.token),
     listNotifications(session.token),
+    syncTeacherZone(session.token),
   ]);
   return {
     waiting: result.ok ? waitingCount(result.data.open) : 0,
     replies: replies.ok ? replies.data : 0,
     unread: inbox.ok ? inbox.data.unread : 0,
+    moves,
   };
 }
 
@@ -73,6 +82,15 @@ export function shouldRevalidate({ currentUrl, nextUrl }: ShouldRevalidateFuncti
 
 export function Component() {
   const data = useLoaderData<LayoutData>();
+  const recordingDuty = useRecordingDue();
+  // The page was read beside the layout, so in the old time zone: read it again
+  const { revalidate } = useRevalidator();
+  const seenMoves = useRef(0);
+  useEffect(() => {
+    if (data.moves === seenMoves.current) return;
+    seenMoves.current = data.moves;
+    void revalidate();
+  }, [data.moves, revalidate]);
   const session = useSession();
   const navigation = useNavigation();
   const isLoading = navigation.state === "loading";
@@ -106,9 +124,11 @@ export function Component() {
     : undefined;
   const sidebar = <TeacherSidebar name={name} waiting={data.waiting} replies={data.replies} />;
   const onDashboard = /\/teacher\/dashboard\/?$/.test(pathname);
-  // Reserved sessions with no booking at all has the Empty frame's planets.
-  const page = matches.at(-1)?.data as { ok?: boolean; data?: unknown } | undefined;
-  const noBookings = page?.ok === true && Array.isArray(page.data) && page.data.length === 0;
+  // Reserved sessions with nothing booked or planned has the Empty frame's planets.
+  const page = matches.at(-1)?.data as Partial<SessionsData> | undefined;
+  const noBookings = [page?.bookings, page?.groups].every(
+    (list) => list?.ok === true && list.data.length === 0,
+  );
   // The pages whose design has planets behind the cards.
   const planets: PlanetPage | undefined = onDashboard
     ? "teacherHome"
@@ -179,7 +199,7 @@ export function Component() {
               <Skeleton className="h-64 w-full" />
             )
           ) : (
-            <Outlet />
+            <Outlet context={recordingDuty} />
           )}
         </main>
       </div>

@@ -3,10 +3,11 @@ import { type Locale } from "@/i18n/config";
 import { plural } from "@/i18n/format";
 import { type Dictionary } from "@/i18n/locale-data";
 import { nationalityName } from "@/i18n/nationality";
+import { ageRange, titledName } from "@/i18n/profile-format";
 import { type FamilyTeacher } from "./family-sessions";
 import { TeacherInitials } from "./session-card";
-import { fill, formatTime, shortDay } from "./session-format";
-import { GlobeIcon } from "./session-icons";
+import { fill, formatTime, isolate, shortDay } from "./session-format";
+import { GlobeIcon, UsersIcon } from "./session-icons";
 import { SubjectTag } from "./subject-tag";
 import { type FreeTime } from "./weekly-time";
 
@@ -33,27 +34,30 @@ type Props = {
 
 /**
  * PD/Teacher card: radius/xl, border/subtle, 20px padding, 16px gap. The 64px initials and the
- * name (H5) with the years of experience and the subject tags, the nationality, then About and Book
- * side by side. The API has no city and no ages, so those are left out. The Meta line shows the next
- * free time instead when the teacher has not said their years, or has no free time.
+ * name (H5) with the years of experience, the city and the subject tags, then the nationality and the
+ * ages, then About and Book side by side. What the teacher has not filled in is left out. The Meta
+ * line shows the next free time instead when they have not said their years, or have no free time.
  */
 export function TeacherCard({ t, locale, teacher, soonest, onAbout, onBook }: Props) {
   const name = teacher.name ?? t.teacherFallback;
   const years = teacher.yearsOfExperience;
   // Arabic before Quran, as the design's cards have them.
   const subjects = [...teacher.subjects].sort();
+  const ages = teacher.ageBands ?? [];
+  const line =
+    years === null || !soonest
+      ? nextFreeText(t, locale, soonest)
+      : plural(locale, years, t.book.experience);
   return (
     <li className="flex flex-col gap-4 rounded-button border border-line bg-surface p-5">
       <div className="flex items-center gap-4">
         <TeacherInitials name={name} size="large" />
         <div className="flex min-w-0 flex-1 flex-col gap-1">
           <h3 className="text-lg leading-6 font-bold text-ink">
-            <bdi>{name}</bdi>
+            <bdi>{titledName(t.honorific, teacher.honorific, name)}</bdi>
           </h3>
           <p className="text-sm leading-[22px] font-medium text-ink-muted">
-            {years === null || !soonest
-              ? nextFreeText(t, locale, soonest)
-              : plural(locale, years, t.book.experience)}
+            {[line, teacher.city && isolate(teacher.city)].filter(Boolean).join(" · ")}
           </p>
           {subjects.length > 0 && (
             <ul className="flex flex-wrap gap-2">
@@ -66,11 +70,21 @@ export function TeacherCard({ t, locale, teacher, soonest, onAbout, onBook }: Pr
           )}
         </div>
       </div>
-      {teacher.nationality && (
-        <p className="flex items-center gap-2 text-sm leading-[22px] font-medium text-ink-muted">
-          <GlobeIcon className="size-4 shrink-0" />
-          {nationalityName(locale, teacher.nationality)}
-        </p>
+      {(teacher.nationality || ages.length > 0) && (
+        <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-sm leading-[22px] font-medium text-ink-muted">
+          {teacher.nationality && (
+            <p className="flex items-center gap-2">
+              <GlobeIcon className="size-4 shrink-0" />
+              {nationalityName(locale, teacher.nationality, teacher.honorific)}
+            </p>
+          )}
+          {ages.length > 0 && (
+            <p className="flex items-center gap-2">
+              <UsersIcon className="size-4 shrink-0" />
+              {fill(t.book.teachesAges, { range: ageRange(ages) })}
+            </p>
+          )}
+        </div>
       )}
       <div className="mt-auto flex gap-2">
         <Button variant="secondary" className="min-w-0 flex-1" onClick={onAbout}>

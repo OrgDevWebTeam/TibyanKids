@@ -29,13 +29,33 @@ type Booking = {
   /** The titles the teacher set for coming dates. */
   topics?: { date: string; topic: string }[];
   /** The next lesson that will happen, with its title (the teacher's, else the parent's). */
-  nextLesson?: { date: string; startsAt: string; endsAt: string; topic: string | null } | null;
+  nextLesson?: {
+    /** Names the lesson in the API's addresses. */
+    date: string;
+    /** The day it is on where the teacher is, when the API says it. */
+    day?: string;
+    startsAt: string;
+    endsAt: string;
+    topic: string | null;
+  } | null;
   /** What the lesson teaches; null when the parent did not choose (a teacher of both). */
   subject?: Subject | null;
   /** The ayah the child repeated the same mistake on most often, or null. */
   biggestGap?: BiggestGap | null;
   /** The child's levels, for "Teacher sets title". */
   levels?: { quran: number | null; arabic: number | null };
+  /** "pending": a parent's request the teacher has not accepted yet (Requests). */
+  approval?: "pending" | "accepted";
+  /** The title the teacher gave the session when accepting it. */
+  title?: string | null;
+  /** What the teacher told the parent when accepting it. */
+  acceptNote?: string | null;
+  /** What the parent wrote for the teacher when booking, or null. */
+  parentNote?: string | null;
+  /** "YYYY-MM-DD": the first lesson, the date the parent picked; null: from the booking on. */
+  startsOn?: string | null;
+  /** The parent asked for a time outside the teacher's weekly hours. */
+  outsideHours?: boolean;
 };
 
 export type Subject = "quran" | "arabic";
@@ -67,10 +87,25 @@ export type TeacherBooking = Booking & {
  * short.
  */
 export type NoteSource =
-  "uncertain_ayah" | "retry_limit" | "unclear_audio" | "review_sample" | "incomplete_session";
+  | "uncertain_ayah"
+  | "retry_limit"
+  | "unclear_audio"
+  | "review_sample"
+  | "incomplete_session"
+  // An Arabic word or sentence read three times with no right reading
+  | "unsure_reading"
+  | "reading_limit";
 
 /** The notes with a recording the child and the parent wait on: the teacher's "Waiting" list. */
-export const WAITING_SOURCES: NoteSource[] = ["uncertain_ayah", "retry_limit"];
+export const WAITING_SOURCES: NoteSource[] = [
+  "uncertain_ayah",
+  "retry_limit",
+  "unsure_reading",
+  "reading_limit",
+];
+
+/** The Arabic word or sentence a child read aloud. */
+export type Reading = { stage: "words" | "sentences"; text: string | null };
 
 /**
  * The notes with no recording to judge, which the teacher only marks "noted": every recording of an
@@ -92,10 +127,13 @@ export type NoteDecision = "correct" | "needs_practice" | "poor_audio" | "noted"
 /** Something the teacher checks after a child's Quran session. */
 export type TeacherNote = {
   id: string;
-  childId: string;
+  /** Null, with no `child`: a child without a teacher, whom any teacher can review. */
+  childId: string | null;
   source: NoteSource;
-  surah: number;
-  ayah: number;
+  /** Null for an Arabic reading, which has `reading` in their place. */
+  surah: number | null;
+  ayah: number | null;
+  reading?: Reading;
   status: "open" | "closed";
   decision?: NoteDecision;
   /** The answers the API takes for this note. */
@@ -119,8 +157,12 @@ type ApiChild = {
   arabicLevel?: number | null;
 };
 
-type ApiNote = Omit<TeacherNote, "decision" | "decidedAt" | "child" | "hasRecording"> & {
+type ApiNote = Omit<
+  TeacherNote,
+  "decision" | "decidedAt" | "child" | "hasRecording" | "reading"
+> & {
   attemptId: string | null;
+  reading?: Reading | null;
   decision: NoteDecision | null;
   decidedAt: string | null;
   child?: ApiChild | null;
@@ -145,6 +187,7 @@ export function toNote(note: ApiNote): TeacherNote {
     ...(note.decision ? { decision: note.decision } : {}),
     ...(note.decidedAt ? { decidedAt: note.decidedAt } : {}),
     ...(note.child ? { child: toChild(note.child) } : {}),
+    ...(note.reading ? { reading: note.reading } : {}),
   };
 }
 
@@ -166,6 +209,7 @@ function toBooking(booking: ApiBooking): TeacherBooking {
     nextLesson: booking.nextLesson
       ? {
           date: booking.nextLesson.date,
+          ...(booking.nextLesson.day ? { day: booking.nextLesson.day } : {}),
           startsAt: booking.nextLesson.startsAt,
           endsAt: booking.nextLesson.endsAt,
           topic: booking.nextLesson.topic ?? null,
@@ -185,6 +229,12 @@ function toBooking(booking: ApiBooking): TeacherBooking {
       arabic: booking.child?.arabicLevel ?? null,
     },
     meetingUrl: typeof booking.meetingUrl === "string" ? booking.meetingUrl : null,
+    approval: booking.approval === "pending" ? "pending" : "accepted",
+    title: booking.title ?? null,
+    acceptNote: booking.acceptNote ?? null,
+    parentNote: booking.parentNote ?? null,
+    startsOn: booking.startsOn ?? null,
+    outsideHours: booking.outsideHours === true,
     ...(booking.child ? { child: toChild(booking.child) } : {}),
   };
 }
@@ -223,11 +273,16 @@ export function toSaveResult(result: ApiResult<Availability>): SaveAvailability 
 export async function saveAvailability(
   token: string,
   windows: TeachingWindow[],
+  /** The zone the windows are in: the one the page showed. */
+  timeZone: string,
 ): Promise<SaveAvailability> {
   const result = await apiRequest<Availability>(`${BASE}/availability`, {
     method: "PUT",
     token,
-    body: { windows: windows.map(({ weekday, start, end }) => ({ weekday, start, end })) },
+    body: {
+      timeZone,
+      windows: windows.map(({ weekday, start, end }) => ({ weekday, start, end })),
+    },
   });
   return toSaveResult(result);
 }
@@ -248,6 +303,51 @@ export async function cancelLesson(token: string, bookingId: string): Promise<Ap
     { method: "PATCH", token },
   );
   return result.ok ? { ok: true, data: undefined } : result;
+}
+
+/** What the teacher gives when accepting a parent's request. */
+export type AcceptRequest = { title: string; url: string; note: string | null };
+
+/** What answering a request came to. */
+export type AnswerRequest =
+  | { status: "done" }
+  /** Another lesson already uses this link: every lesson needs a link of its own. */
+  | { status: "link-taken" }
+  /** Someone answered it already, or it was cancelled meanwhile. */
+  | { status: "gone" }
+  | { status: "failed" };
+
+/** Reads the API's answer to accepting or declining a request. Pure, so it is easy to test. */
+export function toAnswerResult(result: ApiResult<unknown>): AnswerRequest {
+  if (result.ok) return { status: "done" };
+  if (result.error.status === 409) return { status: "link-taken" };
+  if (result.error.status === 404) return { status: "gone" };
+  return { status: "failed" };
+}
+
+/**
+ * Accepts a parent's request with the session's title and its Google Meet link, and a note for the
+ * parent (PATCH /api/v1/teacher/bookings/:id/accept). The parent is told.
+ */
+export async function acceptRequest(
+  token: string,
+  bookingId: string,
+  answer: AcceptRequest,
+): Promise<AnswerRequest> {
+  const result = await apiRequest<unknown>(
+    `${BASE}/bookings/${encodeURIComponent(bookingId)}/accept`,
+    { method: "PATCH", token, body: answer },
+  );
+  return toAnswerResult(result);
+}
+
+/** Declines a parent's request (PATCH /api/v1/teacher/bookings/:id/decline): the time is free again. */
+export async function declineRequest(token: string, bookingId: string): Promise<AnswerRequest> {
+  const result = await apiRequest<unknown>(
+    `${BASE}/bookings/${encodeURIComponent(bookingId)}/decline`,
+    { method: "PATCH", token },
+  );
+  return toAnswerResult(result);
 }
 
 /** What saving a lesson's Google Meet link came to. */
@@ -287,7 +387,10 @@ export async function saveMeetingLink(
 /** A lesson the teacher already had: its day ("YYYY-MM-DD"), its hours and its child. */
 export type PastLesson = {
   bookingId: string;
+  /** Names the lesson in the API's addresses. */
   date: string;
+  /** The day it was on where the teacher is, when the API says it. */
+  day?: string;
   start: string;
   end: string;
   /** The lesson's title, or null. */
@@ -298,7 +401,18 @@ export type PastLesson = {
   note: LessonNote | null;
   /** The parent replied and the teacher has not read it yet (New reply). */
   newReply: boolean;
+  /** The video the teacher uploaded of this lesson, which only the parent can watch, or null. */
+  recording: SessionRecording | null;
   child?: TeacherChild;
+};
+
+/** The video the teacher uploaded of a lesson (the same as SessionRecording of recording-api). */
+export type SessionRecording = {
+  bytes: number;
+  contentType: string;
+  uploadedAt: string;
+  /** When the platform deletes it. */
+  expiresAt: string;
 };
 
 /**
@@ -338,7 +452,11 @@ export const toLessonNote = (note: ApiLessonNote): LessonNote => ({
 export const hasNewReply = (note: LessonNote | null): boolean =>
   Boolean(note?.reply) && note?.replyReadAt === null;
 
-type ApiPastLesson = Omit<PastLesson, "child" | "topic" | "subject" | "note" | "newReply"> & {
+type ApiPastLesson = Omit<
+  PastLesson,
+  "child" | "topic" | "subject" | "note" | "newReply" | "recording"
+> & {
+  recording?: SessionRecording | null;
   topic?: string | null;
   subject?: Subject | null;
   note?: ApiLessonNote | null;
@@ -352,12 +470,14 @@ export function toPastLesson(api: ApiPastLesson): PastLesson {
   const lesson = {
     bookingId,
     date,
+    ...(api.day ? { day: api.day } : {}),
     start,
     end,
     topic: api.topic ?? null,
     subject: api.subject ?? null,
     note,
     newReply: hasNewReply(note),
+    recording: api.recording ?? null,
   };
   return child ? { ...lesson, child: toChild(child) } : lesson;
 }
@@ -391,8 +511,9 @@ export type DashboardSession = {
 export type DashboardRecitation = {
   id: string;
   source: NoteSource;
-  surah: number;
-  ayah: number;
+  surah: number | null;
+  ayah: number | null;
+  reading?: Reading;
   /** ISO time. */
   createdAt: string;
   child?: TeacherChild;
@@ -432,7 +553,10 @@ export type TeacherDashboard = {
 
 type ApiDashboard = Omit<TeacherDashboard, "sessions" | "recitations" | "replies"> & {
   sessions: (Omit<DashboardSession, "child"> & { child: ApiChild | null })[];
-  recitations: (Omit<DashboardRecitation, "child"> & { child: ApiChild | null })[];
+  recitations: (Omit<DashboardRecitation, "child" | "reading"> & {
+    child: ApiChild | null;
+    reading?: Reading | null;
+  })[];
   replies: {
     child: ApiChild | null;
     unread: number;
@@ -465,12 +589,13 @@ export function toDashboard(data: ApiDashboard): TeacherDashboard {
       topic,
       ...withChild(child),
     })),
-    recitations: data.recitations.map(({ id, source, surah, ayah, createdAt, child }) => ({
+    recitations: data.recitations.map(({ id, source, surah, ayah, reading, createdAt, child }) => ({
       id,
       source,
       surah,
       ayah,
       createdAt,
+      ...(reading ? { reading } : {}),
       ...withChild(child),
     })),
     replies: data.replies.map(({ child, unread, message }) => ({
@@ -652,7 +777,7 @@ export async function recordingUrl(token: string, noteId: string): Promise<ApiRe
 
 /**
  * The teacher's settings (GET and PATCH /api/v1/teacher/settings, Mousa's contract): the dashboard's
- * language, and the time zone of their hours and lessons, which only the platform sets for now. The
+ * language, and the time zone they read their hours and lessons in (teacher-zone.ts saves it). The
  * theme stays in the browser: the API refuses it.
  */
 export type TeacherSettings = { locale: Locale; timeZone: string };
@@ -678,6 +803,19 @@ export async function saveLocale(
     method: "PATCH",
     token,
     body: { locale },
+  });
+  return result.ok ? { ok: true, data: toSettings(result.data.settings) } : result;
+}
+
+/** Saves where the teacher is. The API keeps their hours and lessons at the same moments. */
+export async function saveTimeZone(
+  token: string,
+  timeZone: string,
+): Promise<ApiResult<TeacherSettings>> {
+  const result = await apiRequest<SettingsResponse>(`${BASE}/settings`, {
+    method: "PATCH",
+    token,
+    body: { timeZone },
   });
   return result.ok ? { ok: true, data: toSettings(result.data.settings) } : result;
 }

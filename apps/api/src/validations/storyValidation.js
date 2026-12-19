@@ -52,6 +52,8 @@ const challenge = z
 export const savePackageSchema = z
   .object({
     taskId: objectId("Task id"),
+    // Ola's optional second mission of the same story; null or left out means none
+    secondTaskId: objectId("Second task id").nullable().optional(),
     outcomes: z
       .array(outcome, { error: "Outcomes must be a list" })
       .max(LIMITS.outcomes, `At most ${LIMITS.outcomes} outcomes`)

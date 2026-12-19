@@ -446,8 +446,8 @@ export async function stopRecovery(req, res) {
 }
 
 /**
- * POST /admin/recovery/:id/confirm, after the administrator's password. confirmPassword binds it to
- * the administrator, session, case, account and email; everything else is checked again here.
+ * POST /admin/recovery/:id/confirm, after the administrator's password. confirmAdminPassword binds
+ * it to the administrator, session, case, account and email; everything else is checked again here.
  */
 export async function confirmRecovery(req, res) {
   const { userId, email, note } = req.body;
@@ -486,6 +486,10 @@ export async function confirmRecovery(req, res) {
             passwordResetExpiresAt: "",
             passwordResetAttempts: "",
             passwordResetSentAt: "",
+            emailChangeTo: "",
+            emailChangeHash: "",
+            emailChangeExpiresAt: "",
+            emailChangeAttempts: "",
           },
         },
         { session, runValidators: true },

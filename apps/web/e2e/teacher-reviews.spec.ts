@@ -1,6 +1,6 @@
 import { test, expect, type Page } from "@playwright/test";
 
-// The teacher's Quran reviews, as in Ola's frames (Teacher dashboard, 7): the Waiting list with the
+// The teacher's reviews, as in Ola's frames (Teacher dashboard, 7): the Waiting list with the
 // "AI wasn't sure" banner, Review sent, and Empty. Synthetic data: the API answers are mocked, and
 // calls the test does not answer get a 404.
 
@@ -9,22 +9,37 @@ const AYAT = [
   { surah: 112, ayah: 1, surahNameAr: "الإخلاص", surahNameEn: "Al-Ikhlas", text: "قُلْ" },
 ];
 
-type Note = { id: string; source: string; ayah: number; status: string; decision: string | null };
+type Note = {
+  id: string;
+  source: string;
+  ayah: number;
+  status: string;
+  decision: string | null;
+  /** A child without a teacher: the API does not say who it is. */
+  shared?: boolean;
+  /** An Arabic word or sentence, in place of the ayah. */
+  reading?: { stage: "words" | "sentences"; text: string };
+};
 
 /** A note of Layla's in Al-Ikhlas, as the API shows it. */
-const apiNote = ({ id, source, ayah, status, decision }: Note) => ({
+const apiNote = ({ id, source, ayah, status, decision, shared, reading }: Note) => ({
   id,
-  childId: LAYLA.id,
+  childId: shared ? null : LAYLA.id,
   source,
-  surah: 112,
-  ayah,
+  subject: reading ? "arabic" : "quran",
+  surah: reading ? null : 112,
+  ayah: reading ? null : ayah,
+  reading: reading ?? null,
   status,
   decision,
-  decisions: source === "uncertain_ayah" ? ["correct", "needs_practice", "poor_audio"] : ["noted"],
-  attemptId: source === "uncertain_ayah" ? "a00000000000000000000001" : null,
+  decisions:
+    reading || source === "uncertain_ayah"
+      ? ["correct", "needs_practice", "poor_audio"]
+      : ["noted"],
+  attemptId: reading || source === "uncertain_ayah" ? "a00000000000000000000001" : null,
   createdAt: "2026-12-15T09:00:00.000Z",
   decidedAt: decision ? "2026-12-15T10:00:00.000Z" : null,
-  child: LAYLA,
+  child: shared ? null : LAYLA,
 });
 
 /** The teacher's API: the open notes given, and the decisions sent. */
@@ -74,7 +89,7 @@ async function mockTeacher(
   return sent;
 }
 
-/** Signs the synthetic teacher in, then opens Quran reviews. */
+/** Signs the synthetic teacher in, then opens Reviews. */
 async function openReviews(page: Page, locale = "en") {
   await page.goto("/en/dev/session");
   await page.getByRole("textbox").fill("e2e-teacher");
@@ -87,7 +102,70 @@ async function openReviews(page: Page, locale = "en") {
 const SUBTITLE =
   "Recordings our AI wasn’t sure about. Listen, then tell the child’s parent how it went.";
 
-test.describe("Teacher's Quran reviews", () => {
+test.describe("Teacher's reviews", () => {
+  test("an Arabic word and a sentence are reviewed too", async ({ page }) => {
+    const sent = await mockTeacher(page, [
+      {
+        id: "n1",
+        source: "reading_limit",
+        ayah: 0,
+        status: "open",
+        decision: null,
+        reading: { stage: "words", text: "قَمَر" },
+      },
+      {
+        id: "n2",
+        source: "unsure_reading",
+        ayah: 0,
+        status: "open",
+        decision: null,
+        reading: { stage: "sentences", text: "القَمَرُ جَميلٌ" },
+      },
+    ]);
+    await openReviews(page);
+    const rows = page.getByRole("main").getByRole("link", { name: /Arabic/ });
+    await expect(rows).toHaveCount(2);
+    await expect(rows.nth(1)).toContainText("Arabic sentence");
+    await page.screenshot({ path: test.info().outputPath("arabic-list.png") });
+    await rows.filter({ hasText: "Arabic word" }).click();
+    await expect(
+      page.getByRole("heading", { level: 1, name: /Arabic word .*قَمَر/ }),
+    ).toBeVisible();
+    // Only the Quran has these
+    await expect(page.getByRole("button", { name: "Flag content" })).toHaveCount(0);
+    await page.screenshot({ path: test.info().outputPath("arabic-review.png"), fullPage: true });
+    await page.getByRole("button", { name: "Reviewed" }).click();
+    await expect(page.getByRole("status").filter({ hasText: "Review sent" })).toBeVisible();
+    expect(sent).toEqual([{ id: "n1", decision: "correct" }]);
+  });
+
+  test("a child without a teacher: any teacher reviews, without the child's name", async ({
+    page,
+  }) => {
+    const sent = await mockTeacher(page, [
+      {
+        id: "n1",
+        source: "uncertain_ayah",
+        ayah: 1,
+        status: "open",
+        decision: null,
+        shared: true,
+      },
+    ]);
+    await openReviews(page);
+    const row = page.getByRole("main").getByRole("link", { name: /Surah/ });
+    await expect(row).toContainText("A student");
+    await expect(row).toContainText("No teacher yet · any teacher can review");
+    await page.screenshot({ path: test.info().outputPath("shared-list.png") });
+    await row.click();
+    await expect(page.getByText("so you don’t see who it is")).toBeVisible();
+    await page.screenshot({ path: test.info().outputPath("shared.png") });
+    await page.getByRole("textbox", { name: /Your note for/ }).fill("Well done.");
+    await page.getByRole("button", { name: "Needs practice" }).click();
+    await expect(page.getByText(/A student.*’s parent will see your note\./)).toBeVisible();
+    expect(sent).toHaveLength(1);
+  });
+
   test("the Waiting list: the banner, and only what our AI wasn't sure about", async ({ page }) => {
     await mockTeacher(page);
     await openReviews(page);
@@ -95,7 +173,7 @@ test.describe("Teacher's Quran reviews", () => {
     await expect(page.getByText(SUBTITLE)).toBeVisible();
     await expect(page.getByRole("alert")).toContainText("Our AI wasn’t sure about these");
     await expect(page.getByRole("alert")).toContainText(
-      "It couldn’t tell if these recitations were right. Your review decides what each child’s parent sees.",
+      "It couldn’t tell if these recordings were right. Your review decides what each child’s parent sees.",
     );
     const tabs = page.getByRole("navigation", { name: "Review lists" });
     await expect(tabs).toHaveText(/^Waiting · 2\s*Reviewed$/);
@@ -122,7 +200,7 @@ test.describe("Teacher's Quran reviews", () => {
     expect(sent).toEqual([{ id: "n1", decision: "correct" }]);
 
     // Back to the list, on Reviewed: one recording still waits.
-    await page.getByRole("link", { name: "Back to Quran reviews" }).click();
+    await page.getByRole("link", { name: "Back to reviews" }).click();
     await page.waitForURL(/\/teacher\/reviews\?tab=reviewed$/);
     await expect(page.getByRole("navigation", { name: "Review lists" })).toContainText(
       "Waiting · 1",

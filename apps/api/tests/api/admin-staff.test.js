@@ -12,6 +12,7 @@ import {
   makeStaff,
 } from "../helpers/api.js";
 import AuditEvent from "../../src/Models/AuditEvent.js";
+import Booking from "../../src/Models/Booking.js";
 import GroupSession from "../../src/Models/GroupSession.js";
 import TeacherAssignment from "../../src/Models/TeacherAssignment.js";
 import TeacherProfile from "../../src/Models/TeacherProfile.js";
@@ -82,7 +83,6 @@ describe("admin staff accounts (FR-ADM-001)", () => {
       name: "Diploma",
       institution: "College",
       year: 2020,
-      subjects: ["arabic"],
     };
     await TeacherProfile.create({
       teacherId: teacher.id,
@@ -266,6 +266,28 @@ describe("admin staff accounts (FR-ADM-001)", () => {
       assert.equal(refused.status, 409);
       assert.match(refused.json.message, /children \(1\)/);
       await TeacherAssignment.updateOne({ _id: assignment._id }, { $set: { status: "ended" } });
+
+      // Booked with the teacher and not assigned yet: the family would lose the lesson too
+      await api("/consents", {
+        method: "POST",
+        token: parent.token,
+        body: { childId: child.id, status: "granted", policyVersion: "v1" },
+      });
+      const booking = await Booking.create({
+        teacherId: teacher.id,
+        childId: child.id,
+        familyId: parent.familyId,
+        bookedBy: parent.userId,
+        topic: "First lesson",
+        weekday: 1,
+        start: 600,
+        minutes: 45,
+        timeZone: "UTC",
+        approval: "pending",
+      });
+      assert.equal((await read("/" + teacher.id + "?scope=staff")).json.user.children, 1);
+      assert.match((await changeRole(teacher.id)).json.message, /children \(1\)/);
+      await Booking.updateOne({ _id: booking._id }, { $set: { status: "cancelled" } });
 
       const session = (startsAt) =>
         GroupSession.create({

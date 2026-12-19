@@ -301,6 +301,10 @@ export const routes: RouteObject[] = [
                     path: "sessions/details",
                     lazy: () => import("@/pages/teacher/session-detail-page"),
                   },
+                  {
+                    path: "sessions/group",
+                    lazy: () => import("@/pages/teacher/group-session-page"),
+                  },
                   { path: "reviews", lazy: () => import("@/pages/teacher/reviews-page") },
                   { path: "reviews/recording", lazy: () => import("@/pages/teacher/review-page") },
                   {
@@ -308,6 +312,41 @@ export const routes: RouteObject[] = [
                     lazy: () => import("@/pages/teacher/notifications-page"),
                   },
                   { path: "settings", lazy: () => import("@/pages/teacher/settings-page") },
+                ],
+              },
+
+              // The content admin's workspace (tibyan v2, "content admin"), next to the platform
+              // admin's console under /admin. Private like the teacher's pages: its frame's loader
+              // checks the session and the role.
+              {
+                path: "admin",
+                handle: { bare: true },
+                lazy: () => import("@/pages/content-admin/content-layout"),
+                children: [
+                  { path: "content", lazy: () => import("@/pages/content-admin/content-page") },
+                  {
+                    path: "planets-content",
+                    lazy: () => import("@/pages/content-admin/planets-content-page"),
+                  },
+                  {
+                    path: "planets-content/new",
+                    lazy: () => import("@/pages/content-admin/new-planet-page"),
+                  },
+                  {
+                    // The lesson's id travels in the link's state, as on the Content editor
+                    path: "planets-content/edit",
+                    lazy: () => import("@/pages/content-admin/edit-planet-page"),
+                  },
+                  {
+                    path: "content/new",
+                    lazy: () => import("@/pages/content-admin/add-content-page"),
+                  },
+                  {
+                    // The content's id travels in the link's state: the language is the only part of a URL
+                    // that changes
+                    path: "content/edit",
+                    lazy: () => import("@/pages/content-admin/content-editor-page"),
+                  },
                 ],
               },
 

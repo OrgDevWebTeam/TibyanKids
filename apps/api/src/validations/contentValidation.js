@@ -9,12 +9,32 @@ import {
 import { CHALLENGE_TYPE, EDITOR_LIMITS } from "../content/editorLimits.js";
 import { text, objectId, oneOf, whole } from "./helpers.js";
 import { LEVELS, levelName } from "../content/contentLevels.js";
+import { FAITH_SOURCES, MANNERS_PLACES, PLANET_TEXT_MAX } from "../content/planetLessons.js";
+
+// One sentence in English and Arabic; null empties a side. A draft may leave it out.
+const bothLanguages = (label) =>
+  z
+    .object({
+      en: text(label)
+        .trim()
+        .min(1, `${label} cannot be empty`)
+        .max(PLANET_TEXT_MAX, `${label} is too long`)
+        .nullable(),
+      ar: text(`Arabic ${label.toLowerCase()}`)
+        .trim()
+        .min(1, `Arabic ${label.toLowerCase()} cannot be empty`)
+        .max(PLANET_TEXT_MAX, `Arabic ${label.toLowerCase()} is too long`)
+        .nullable(),
+    })
+    .partial()
+    .strict();
 
 const TYPES = ["lesson", "story", "activity", "quran_task", "task"];
 
 const contentFields = {
   title: text("Title").trim().min(1, "Title is required").max(200, "Title is too long"),
-  material: contentMaterialInputSchema,
+  // null takes the questions away ("Leave challenges out")
+  material: contentMaterialInputSchema.nullable(),
   type: oneOf("Type", TYPES),
   description: text("Description").trim().max(2000, "Description is too long"),
   ageBand: oneOf("Age band", AGE_BANDS),
@@ -47,7 +67,8 @@ const contentFields = {
   // null empties the challenge, the task text or the date
   challenge: z
     .object({
-      type: text("Challenge type").regex(CHALLENGE_TYPE, "Challenge type is not valid"),
+      // Ola's Content editor shows only the question, so the kind may be left out
+      type: text("Challenge type").regex(CHALLENGE_TYPE, "Challenge type is not valid").optional(),
       question: text("Question")
         .trim()
         .min(1, "The question cannot be empty")
@@ -67,7 +88,56 @@ const contentFields = {
     )
     .nullable(),
   taskDate: z.iso.date({ error: "Task date must be a real day, like 2026-12-14" }).nullable(),
+  daily: z.boolean({ error: "Daily must be true or false" }),
+  // The Arabic side; null empties a part. A draft may leave it out.
+  arabic: z
+    .object({
+      title: text("Arabic title")
+        .trim()
+        .min(1, "The Arabic title cannot be empty")
+        .max(200, "The Arabic title is too long")
+        .nullable(),
+      taskText: text("Arabic task text")
+        .trim()
+        .min(1, "The Arabic task text cannot be empty")
+        .max(
+          EDITOR_LIMITS.taskTextLength,
+          `The Arabic task text must be at most ${EDITOR_LIMITS.taskTextLength} characters`,
+        )
+        .nullable(),
+      challengeQuestion: text("Arabic question")
+        .trim()
+        .min(1, "The Arabic question cannot be empty")
+        .max(
+          EDITOR_LIMITS.questionLength,
+          `The Arabic question must be at most ${EDITOR_LIMITS.questionLength} characters`,
+        )
+        .nullable(),
+    })
+    .partial()
+    .strict(),
   reviewRequired: z.boolean({ error: "Review required must be true or false" }),
+  // A planet lesson's card (src/content/planetLessons.js). Its video is uploaded on its own.
+  faith: z
+    .object({
+      source: z.enum(FAITH_SOURCES, { error: "The source is not valid" }).nullable(),
+      reference: text("Reference")
+        .trim()
+        .min(1, "The reference cannot be empty")
+        .max(200, "The reference is too long")
+        .nullable(),
+      learns: bothLanguages("What the child learns"),
+    })
+    .partial()
+    .strict(),
+  manners: z
+    .object({
+      place: z.enum(MANNERS_PLACES, { error: "The place is not valid" }).nullable(),
+      situation: bothLanguages("Situation"),
+      goodManner: bothLanguages("Good manner"),
+    })
+    .partial()
+    .strict(),
 };
 
 export const createContentSchema = z
@@ -78,14 +148,26 @@ export const createContentSchema = z
     type: contentFields.type,
     ageBand: contentFields.ageBand,
     domain: contentFields.domain,
-    level: contentFields.level,
-    estimatedMinutes: contentFields.estimatedMinutes,
   })
   .strict()
   .refine(({ domain, pillars }) => !pillars || pillars.includes(domain), {
     message: "The pillars must include the main domain",
     path: ["pillars"],
-  });
+  })
+  // A mission and a story have no level and no time, and a planet lesson no time (Ola's Add content)
+  .refine(({ type, level }) => type === "task" || type === "story" || level !== undefined, {
+    message: "Level is required",
+    path: ["level"],
+  })
+  .refine(
+    ({ type, estimatedMinutes, faith, manners }) =>
+      type === "task" ||
+      type === "story" ||
+      faith !== undefined ||
+      manners !== undefined ||
+      estimatedMinutes !== undefined,
+    { message: "Estimated minutes is required", path: ["estimatedMinutes"] },
+  );
 
 export const updateContentSchema = z
   .object(contentFields)
@@ -122,6 +204,9 @@ export const assignReviewerSchema = z
   .object({ reviewerId: objectId("Reviewer id").nullable() })
   .strict();
 
+/** "Last edited": today, this week or this month, counted back from now. */
+export const EDITED_WITHIN_DAYS = [1, 7, 30];
+
 export const listContentQuery = z.object({
   // A parent asks for what suits one of their children (API-006)
   childId: objectId("childId").optional(),
@@ -129,7 +214,24 @@ export const listContentQuery = z.object({
   ageBand: oneOf("Age band", AGE_BANDS).optional(),
   language: oneOf("Language", LANGUAGES).optional(),
   domain: oneOf("Domain", DOMAINS).optional(),
+  // Planets Content (tibyan v2, "content admin"): Faith and Manners together, "faith,character"
+  domains: z
+    .string()
+    .transform((value) => [...new Set(value.split(","))])
+    .pipe(z.array(oneOf("Domain", DOMAINS)).min(1).max(DOMAINS.length))
+    .optional(),
   status: oneOf("Status", CONTENT_STATUSES).optional(),
+  // The content team's list (tibyan v2, "content admin" · Content): a title or a code, the level,
+  // a competency (one of the pillars), edited in the last days, and the newest edit first.
+  search: z.string().trim().min(1).max(100, "Search can be at most 100 characters").optional(),
+  level: oneOf("Level", LEVELS).optional(),
+  pillar: oneOf("Competency", DOMAINS).optional(),
+  editedWithinDays: z.coerce
+    .number({ error: "Days must be a number" })
+    .int()
+    .refine((days) => EDITED_WITHIN_DAYS.includes(days), "Days must be 1, 7 or 30")
+    .optional(),
+  sort: oneOf("Sort", ["created", "edited"]).default("created"),
   page: z.coerce.number({ error: "Page must be a number" }).int().min(1).default(1),
   limit: z.coerce
     .number({ error: "Limit must be a number" })

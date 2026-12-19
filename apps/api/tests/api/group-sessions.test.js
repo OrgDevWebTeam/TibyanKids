@@ -22,6 +22,16 @@ const MINUTE = 60 * 1000;
 const DAY = 24 * 60 * MINUTE;
 const LINK = "https://meet.google.com/abc-defg-hij";
 
+// Every session needs a link of its own
+let links = 0;
+const newLink = () => {
+  links += 1;
+  const letters = String(links)
+    .padStart(3, "0")
+    .replace(/\d/g, (digit) => "abcdefghij"[digit]);
+  return `https://meet.google.com/new-link-${letters}`;
+};
+
 describe("group sessions (FE-08)", () => {
   let admin;
   let teacher;
@@ -70,6 +80,7 @@ describe("group sessions (FE-08)", () => {
     startsAt: new Date(Date.now() + 2 * DAY).toISOString(),
     minutes: 45,
     seats: 2,
+    meetingUrl: newLink(),
     ...extra,
   });
   const create = (extra, who = teacher) =>
@@ -216,6 +227,7 @@ describe("group sessions (FE-08)", () => {
     await enroll(session, families[0]);
     const save = (url, who) => teach(`${session.id}/meeting-link`, "PUT", { url }, who);
     assert.equal((await save("https://evil.dev/abc-defg-hij")).status, 400);
+    assert.equal((await save(null)).status, 400);
     assert.equal((await save(LINK)).json.session.meetingUrl, LINK);
     const room = (family) => act("room", session, family);
 
@@ -263,6 +275,8 @@ describe("group sessions (FE-08)", () => {
 
   it("reminds the families with a seat and the teacher, once each", async () => {
     const session = await made();
+    // An older session, planned when the link could be left for later
+    await GroupSession.updateOne({ _id: session.id }, { $set: { meetingUrl: null } });
     const now = new Date(new Date(session.startsAt).getTime() - 10 * MINUTE);
     assert.equal(await sendLessonReminders(now), 0, "nobody is coming");
     await enroll(session, families[0]);
@@ -315,9 +329,19 @@ describe("group sessions (FE-08)", () => {
     assert.equal((await teach("not-an-id/cancel", "PATCH")).status, 404);
   });
 
+  it("takes up to 100 seats", async () => {
+    const session = await made({
+      seats: 100,
+      startsAt: new Date(Date.now() + 40 * DAY).toISOString(),
+    });
+    assert.deepEqual([session.seats, session.seatsLeft], [100, 100]);
+  });
+
   it("refuses a bad plan", async () => {
     for (const extra of [
       { title: " " },
+      { meetingUrl: undefined },
+      { meetingUrl: null },
       { subject: "math" },
       { ageBand: "3-5" },
       { startsAt: "tomorrow" },
@@ -326,7 +350,7 @@ describe("group sessions (FE-08)", () => {
       { startsAt: new Date(Date.now() + 91 * DAY).toISOString() },
       { minutes: 10 },
       { seats: 1 },
-      { seats: 13 },
+      { seats: 101 },
       { teacherId: admin.id },
     ]) {
       assert.equal((await create(extra)).status, 400, JSON.stringify(extra));

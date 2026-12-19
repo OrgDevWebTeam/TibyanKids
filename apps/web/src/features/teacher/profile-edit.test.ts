@@ -98,41 +98,37 @@ describe("checkExperience", () => {
 });
 
 describe("checkQualification", () => {
-  it("asks for the texts, the year and a subject", () => {
+  it("asks for the texts and the year", () => {
     expect(checkQualification({ ...emptyQualification(), name: " " }, TODAY)).toEqual({
       name: "required",
       institution: "required",
       year: "required",
-      subjects: "chooseSubject",
     });
   });
 
   it("takes a whole year from 1950 to this year", () => {
-    const draft = { name: "A", institution: "B", year: "2027", subjects: ["quran" as const] };
+    const draft = { name: "A", institution: "B", year: "2027" };
     expect(checkQualification(draft, TODAY)).toEqual({ year: "year" });
     expect(checkQualification({ ...draft, year: "1949" }, TODAY)).toEqual({ year: "year" });
     expect(checkQualification({ ...draft, year: "2019.5" }, TODAY)).toEqual({ year: "year" });
     expect(checkQualification({ ...draft, year: "2026" }, TODAY)).toEqual({});
   });
 
-  it("saves the year as a number and the subjects in the design's order", () => {
+  it("saves the year as a number", () => {
     const draft = {
       name: " A ",
       institution: "B",
       year: " 2019 ",
-      subjects: ["quran" as const, "arabic" as const],
     };
     expect(toQualification(draft)).toEqual({
       name: "A",
       institution: "B",
       year: 2019,
-      subjects: ["arabic", "quran"],
     });
     expect(qualificationDraft(toQualification(draft))).toEqual({
       name: "A",
       institution: "B",
       year: "2019",
-      subjects: ["arabic", "quran"],
     });
   });
 });
@@ -171,7 +167,13 @@ describe("lists", () => {
   it("sees a change", () => {
     const fields = {
       name: "Test teacher",
+      honorific: null,
       nationality: "JO",
+      city: "",
+      country: null,
+      background: "",
+      ageBands: [],
+      teaches: { quran: "", arabic: "" },
       yearsOfExperience: 8,
       subjects: [],
       experiences: [],

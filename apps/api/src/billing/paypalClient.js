@@ -1,6 +1,7 @@
-// The only place that talks to PayPal. The family saves its PayPal account once (PayPal's vault) and
+// The only place that talks to PayPal. The family saves its PayPal account or card once (PayPal's vault) and
 // we charge it for each period (Orders v2), so the app decides the dates, the amounts and the changes
-// of plan. A card number or a PayPal password never reaches this server: the parent types them at PayPal.
+// of plan. A card number or a PayPal password never reaches this server: the parent types them at PayPal,
+// or in PayPal's own fields on our page.
 //
 // An error here never repeats an address, a key or a whole answer: callers write its message to the log.
 import { randomUUID } from "node:crypto";
@@ -30,6 +31,36 @@ export function hideEmail(email) {
   const [name, host] = String(email ?? "").split("@");
   if (!name || !host) return "PayPal";
   return `${name.slice(0, name.length > 2 ? 2 : 1)}•••@${host}`.slice(0, 120);
+}
+
+// PayPal's names for the cards, as a parent knows them. Another brand is just "Card".
+const BRANDS = {
+  VISA: "Visa",
+  MASTERCARD: "Mastercard",
+  AMEX: "American Express",
+  DISCOVER: "Discover",
+};
+
+/** What we keep of a card: "Visa •••• 1234", its brand and when it ends. */
+export function showCard({ brand, last_digits: digits, expiry } = {}) {
+  const known = Object.hasOwn(BRANDS, brand ?? "") ? brand : null;
+  const last = /^\d{2,4}$/.test(digits ?? "") ? digits : null;
+  return {
+    provider: "card",
+    label: [known ? BRANDS[known] : "Card", last && `•••• ${last}`].filter(Boolean).join(" "),
+    brand: known,
+    expiry: /^\d{4}-(0[1-9]|1[0-2])$/.test(expiry ?? "") ? expiry : null,
+  };
+}
+
+/** The bank asked the card's owner to prove who they are (3-D Secure), and they did not. */
+function notProven(card) {
+  const check = card.authentication_result?.three_d_secure;
+  const asked = check?.enrollment_status === "Y";
+  return (
+    card.verification_status === "FAILED" ||
+    (asked && !["Y", "A"].includes(check.authentication_status))
+  );
 }
 
 // PayPal's own word for the reason, such as "INSTRUMENT_DECLINED"
@@ -146,20 +177,47 @@ export function createPayPalClient({
       return { id: body.id, approveUrl };
     },
 
-    /** After the approval: the key we charge the account with, and the account's shortened email. */
+    /**
+     * Starts saving a card. PayPal's fields on our page put the card into this setup themselves, and
+     * ask the bank for a check where the law wants one.
+     */
+    async startCardSetup({ returnUrl, cancelUrl }) {
+      const body = await must("POST", "/v3/vault/setup-tokens", {
+        requestId: randomUUID(),
+        body: {
+          payment_source: {
+            card: {
+              verification_method: "SCA_WHEN_REQUIRED",
+              experience_context: { return_url: returnUrl, cancel_url: cancelUrl },
+            },
+          },
+        },
+      });
+      return { id: body.id };
+    },
+
+    /** After the approval: the key we charge with, and what the parent knows the account or card by. */
     async finishSetup(setupId) {
       const body = await must("POST", "/v3/vault/payment-tokens", {
         requestId: setupId,
         body: { payment_source: { token: { id: setupId, type: "SETUP_TOKEN" } } },
       });
-      return { vaultId: body.id, label: hideEmail(body.payment_source?.paypal?.email_address) };
+      const { card, paypal } = body.payment_source ?? {};
+      if (!card)
+        return { provider: "paypal", vaultId: body.id, label: hideEmail(paypal?.email_address) };
+      if (notProven(card)) {
+        await this.removeMethod(body.id);
+        throw new PayPalRefused("The card's owner was not confirmed", 422);
+      }
+      return { vaultId: body.id, ...showCard(card) };
     },
 
     /**
      * Takes one payment. The same `paymentId` is the same payment: PayPal takes the money once.
+     * `renewal`: our job takes it, with no parent there. A bank treats the two differently for a card.
      * @returns {{ status: "paid"|"failed"|"pending", orderId?, captureId?, reason? }}
      */
-    async charge({ paymentId, vaultId, amountCents, currency, description }) {
+    async charge({ paymentId, vaultId, provider, renewal, amountCents, currency, description }) {
       const answer = await call("POST", "/v2/checkout/orders", {
         requestId: paymentId,
         body: {
@@ -172,16 +230,29 @@ export function createPayPalClient({
               amount: { currency_code: currency, value: toValue(amountCents) },
             },
           ],
-          payment_source: {
-            paypal: {
-              vault_id: vaultId,
-              stored_credential: {
-                payment_initiator: "MERCHANT",
-                usage: "SUBSEQUENT",
-                usage_pattern: "SUBSCRIPTION_PREPAID",
-              },
-            },
-          },
+          payment_source:
+            provider === "card"
+              ? {
+                  card: {
+                    vault_id: vaultId,
+                    stored_credential: {
+                      payment_type: "RECURRING",
+                      ...(renewal
+                        ? { payment_initiator: "MERCHANT", usage: "SUBSEQUENT" }
+                        : { payment_initiator: "CUSTOMER" }),
+                    },
+                  },
+                }
+              : {
+                  paypal: {
+                    vault_id: vaultId,
+                    stored_credential: {
+                      payment_initiator: "MERCHANT",
+                      usage: "SUBSEQUENT",
+                      usage_pattern: "SUBSCRIPTION_PREPAID",
+                    },
+                  },
+                },
         },
       });
       if (good(answer)) return outcomeOf(answer.body);
@@ -230,18 +301,37 @@ export function createPayPalClient({
   };
 }
 
+const WALLET_NAMES = { google_pay: "Google Pay", apple_pay: "Apple Pay" };
+
+// What a pretend setup was for, kept in its own id because the mock remembers nothing
+const MOCK_SETUP = /^MOCK-(card|google_pay|apple_pay)-([A-Z]+)-(\d{4})-(\d{4}-\d{2})-/;
+const MOCK_CARD = { brand: "VISA", last_digits: "1111", expiry: "2030-12" };
+/** The pretend card that is always declined: 4000 0000 0000 0002. */
+const MOCK_DECLINED = "0002";
+
 /**
- * Development only (PAYPAL_MODE=mock): nobody leaves the app and no money moves. The approval comes
- * straight back, and every payment is accepted.
+ * PayPal without PayPal, for development: every setup is approved and every payment is paid, except
+ * with the card that ends in 0002. Only the mock has Google Pay and Apple Pay.
  */
 export const createMockClient = () => ({
+  isMock: true,
   startSetup: async ({ returnUrl }) => ({ id: `MOCK-${randomUUID()}`, approveUrl: returnUrl }),
-  finishSetup: async (setupId) => ({ vaultId: `mock-${setupId}`, label: "pa•••@example.com" }),
-  charge: async ({ paymentId }) => ({
-    status: "paid",
-    orderId: `MOCK-O-${paymentId}`,
-    captureId: `MOCK-C-${paymentId}`,
-  }),
+  startCardSetup: async ({ type = "card", testCard = {} } = {}) => {
+    const { brand, last_digits: digits, expiry } = { ...MOCK_CARD, ...testCard };
+    return { id: ["MOCK", type, brand, digits, expiry, randomUUID()].join("-") };
+  },
+  finishSetup: async (setupId) => {
+    const vaultId = `mock-${setupId}`;
+    const [, type, brand, digits, expiry] = MOCK_SETUP.exec(setupId) ?? [];
+    if (!type) return { vaultId, provider: "paypal", label: "pa•••@example.com" };
+    const card = showCard({ brand, last_digits: digits, expiry });
+    if (type === "card") return { vaultId, ...card };
+    return { vaultId, provider: type, label: `${WALLET_NAMES[type]} (${card.label})` };
+  },
+  charge: async ({ paymentId, vaultId }) =>
+    MOCK_SETUP.exec(vaultId?.replace(/^mock-/, ""))?.[3] === MOCK_DECLINED
+      ? { status: "failed", reason: "INSTRUMENT_DECLINED" }
+      : { status: "paid", orderId: `MOCK-O-${paymentId}`, captureId: `MOCK-C-${paymentId}` },
   readOrder: async (orderId) => ({ status: "paid", orderId, captureId: orderId }),
   removeMethod: async () => {},
   isFromPayPal: async () => false,

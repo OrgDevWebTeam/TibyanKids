@@ -8,15 +8,30 @@ import User from "../Models/User.js";
 import config from "../config/env.js";
 import { settings } from "../config/platformSettings.js";
 import { findMyChild } from "../utils/findMyChild.js";
-import { fitsIn, showWindow, toClock, toMinute } from "../teaching/weeklyTime.js";
-import { PARENT_NOTICE_HOURS } from "./lessonCancelController.js";
+import { fitsIn, showWindow, toClock, toMinute, weeklyClash } from "../teaching/weeklyTime.js";
 import { showBooking } from "./teacherController.js";
 import { profileSummaries, showProfile } from "../teaching/teacherProfile.js";
-import { freeSlots, nextFreeSlot } from "../teaching/nextFreeSlot.js";
+import { busySlots, freeSlots, nextFreeSlot } from "../teaching/nextFreeSlot.js";
+import GroupSession from "../Models/GroupSession.js";
+import { addDays, dayOf, instantAt } from "../summaries/days.js";
+import { weekdayOf } from "../planner/planDay.js";
+import { inZone } from "../teaching/teacherZone.js";
+
+const WEEK_AHEAD_MS = 8 * 24 * 60 * 60 * 1000;
+
+/** The teacher's group sessions of the coming week: the teacher is busy then, for one-to-ones too. */
+async function groupSessionsOf(teacherId, now = new Date()) {
+  return GroupSession.find({
+    teacherId,
+    status: "active",
+    endsAt: { $gt: now },
+    startsAt: { $lt: new Date(now.getTime() + WEEK_AHEAD_MS) },
+  })
+    .select("startsAt endsAt")
+    .lean();
+}
 import { familyZone } from "../utils/familyZone.js";
 import { tellNewBooking } from "../teaching/teacherNotices.js";
-import { mailer } from "../utils/mailer.js";
-import { lessonWindow } from "../teaching/lessonRoom.js";
 
 export async function myActiveChild(req) {
   const child = await findMyChild(req);
@@ -29,7 +44,9 @@ export async function myActiveChild(req) {
 
 /** The child's active assignments whose teachers are active, with the teachers' names. */
 export async function activeTeachers(childId) {
-  const assignments = await TeacherAssignment.find({ childId, status: "active" }).lean();
+  const assignments = await TeacherAssignment.find({ childId, status: "active" })
+    .sort({ startedAt: 1, _id: 1 })
+    .lean();
   const teachers = await User.find({
     _id: { $in: assignments.map((a) => a.teacherId) },
     role: "teacher",
@@ -44,7 +61,30 @@ export async function activeTeachers(childId) {
 }
 
 /**
- * The child's teachers, each with the details of their card, their weekly hours, the times already
+ * The teachers a parent can book for this child: the child's own teachers, and every other active
+ * teacher who has set weekly hours. There is no admin step: once the first session with one of the
+ * others is over, the child is assigned to that teacher (src/teaching/assignAfterLessons.js).
+ * `assignment` is null for a teacher the child does not have yet.
+ */
+export async function bookableTeachers(childId) {
+  const assigned = await activeTeachers(childId);
+  const mine = new Set(assigned.map(({ teacher }) => String(teacher._id)));
+  const withHours = await TeacherAvailability.find({ "windows.0": { $exists: true } })
+    .select("teacherId")
+    .lean();
+  const others = await User.find({
+    _id: { $in: withHours.map((a) => a.teacherId).filter((id) => !mine.has(String(id))) },
+    role: "teacher",
+    status: "active",
+  })
+    .select("name")
+    .sort({ name: 1 })
+    .lean();
+  return [...assigned, ...others.map((teacher) => ({ assignment: null, teacher }))];
+}
+
+/**
+ * The teachers this child can book, each with the details of their card, their weekly hours, the times already
  * taken and the times this child can still book. Taken times say nothing about who booked them.
  * Hours are in the teacher's time zone; `startsAt` of a free slot is an instant, to show in the
  * family's (`familyTimeZone`).
@@ -54,17 +94,28 @@ export async function listChildTeachers(req, res) {
   const teachers = [];
   // A child has one lesson at a time, so their lessons with other teachers are not free either
   const own = await Booking.find({ childId: child._id, status: "active" })
-    .select("weekday start")
+    .select("weekday start timeZone")
     .lean();
-  const assigned = await activeTeachers(child._id);
+  const assigned = await bookableTeachers(child._id);
   const summaryOf = await profileSummaries(assigned.map(({ teacher }) => teacher._id));
   for (const { teacher } of assigned) {
     const availability = await TeacherAvailability.findOne({ teacherId: teacher._id }).lean();
-    const taken = await Booking.find({ teacherId: teacher._id, status: "active" })
-      .select("weekday start")
-      .sort({ weekday: 1, start: 1 })
-      .lean();
     const timeZone = availability?.timeZone ?? settings.timeZone;
+    const here = (lesson) => inZone(lesson, timeZone);
+    const taken = (
+      await Booking.find({ teacherId: teacher._id, status: "active" })
+        .select("weekday start timeZone")
+        .lean()
+    )
+      .map(here)
+      .sort((a, b) => a.weekday - b.weekday || a.start - b.start);
+    const week = {
+      windows: availability?.windows ?? [],
+      timeZone,
+      taken: [...taken, ...own.map(here)],
+      blocked: await groupSessionsOf(teacher._id),
+      minutes: config.bookingMinutes,
+    };
     teachers.push({
       id: teacher._id,
       name: teacher.name ?? null,
@@ -72,36 +123,37 @@ export async function listChildTeachers(req, res) {
       timeZone,
       windows: (availability?.windows ?? []).map(showWindow),
       taken: taken.map(({ weekday, start }) => ({ weekday, start: toClock(start) })),
-      freeSlots: freeSlots({
-        windows: availability?.windows ?? [],
-        timeZone,
-        taken: [...taken, ...own],
-        minutes: config.bookingMinutes,
-      }),
+      freeSlots: freeSlots(week),
+      // Inside the teacher's hours but taken (a lesson, a group session, or this child's own
+      // lesson): shown as busy, so the parent sees the teacher is not free then
+      busySlots: busySlots(week),
     });
   }
   res.status(200).json({
     status: "success",
-    bookingMinutes: config.bookingMinutes,
+    // How long the live lesson lasts: what the parent is shown. Each lesson takes a slot of
+    // `slotMinutes` in the teacher's week, so the teacher is busy for all of it.
+    bookingMinutes: config.lessonMinutes,
+    slotMinutes: config.bookingMinutes,
     familyTimeZone: familyZone(req.family),
     teachers,
   });
 }
 
 /**
- * GET /children/:id/teachers/:teacherId/profile: the profile of one of the child's assigned
- * teachers, with the soonest free slot, for the parent to read before booking. Any other teacher is "not found". The id is
- * only compared with the assigned teachers' ids, never put in a query.
+ * GET /children/:id/teachers/:teacherId/profile: the profile of one of the teachers this child can
+ * book, with the soonest free slot, for the parent to read before booking. Any other teacher is
+ * "not found". The id is only compared with those teachers' ids, never put in a query.
  */
 export async function getChildTeacherProfile(req, res) {
   const child = await myActiveChild(req);
   const teacherId = String(req.params.teacherId);
-  const found = (await activeTeachers(child._id)).find(
+  const found = (await bookableTeachers(child._id)).find(
     ({ teacher }) => String(teacher._id) === teacherId,
   );
   if (!found) throw new AppError(404, "Teacher not found");
 
-  const [profile, availability, taken] = await Promise.all([
+  const [profile, availability, taken, blocked] = await Promise.all([
     showProfile(found.teacher),
     TeacherAvailability.findOne({ teacherId: found.teacher._id }).lean(),
     // Both sides: the teacher's lessons and the child's (a child has one lesson at a time)
@@ -109,8 +161,9 @@ export async function getChildTeacherProfile(req, res) {
       status: "active",
       $or: [{ teacherId: found.teacher._id }, { childId: child._id }],
     })
-      .select("weekday start")
+      .select("weekday start timeZone")
       .lean(),
+    groupSessionsOf(found.teacher._id),
   ]);
 
   // "Monday 16:00" means that time in the teacher's time zone, so the slot says which one
@@ -118,7 +171,8 @@ export async function getChildTeacherProfile(req, res) {
   const slot = nextFreeSlot({
     windows: availability?.windows ?? [],
     timeZone,
-    taken,
+    taken: taken.map((lesson) => inZone(lesson, timeZone)),
+    blocked,
     minutes: config.bookingMinutes,
   });
 
@@ -147,9 +201,40 @@ export async function listChildBookings(req, res) {
     familyTimeZone: familyZone(req.family),
     bookings: bookings.map((booking) => ({
       ...showBooking(booking),
+      // Written about the child, so not for the child's own login
+      ...(req.user.role === "child" && { parentNote: null }),
       teacher: { id: booking.teacherId, name: names.get(String(booking.teacherId)) ?? null },
     })),
   });
+}
+
+const MINUTE_MS = 60 * 1000;
+// A lesson the parent types the time of starts on a multiple of this
+const START_STEP_MINUTES = 5;
+// How far ahead a parent can pick the first lesson, as the calendar of Pick another time allows
+export const BOOK_AHEAD_DAYS = 90;
+
+/**
+ * The date of the first lesson of a weekly slot, in the teacher's time zone: `picked` when it is on
+ * the slot's weekday, still to come and within BOOK_AHEAD_DAYS, else 400 or 409. Left out: the next
+ * date the slot is still to come.
+ */
+function firstLessonDate(slot, timeZone, picked, now = new Date()) {
+  const today = dayOf(now, timeZone);
+  const startsAt = (date) => instantAt(date, slot.start, timeZone);
+  if (picked === undefined) {
+    for (let offset = 0; offset <= 7; offset += 1) {
+      const date = addDays(today, offset);
+      if (weekdayOf(date) === slot.weekday && startsAt(date) > now) return date;
+    }
+  }
+  if (weekdayOf(picked) !== slot.weekday) {
+    throw new AppError(400, "The first lesson date is not on the lesson's weekday");
+  }
+  if (startsAt(picked) <= now || picked > addDays(today, BOOK_AHEAD_DAYS)) {
+    throw new AppError(409, "The first lesson must be within the next 90 days");
+  }
+  return picked;
 }
 
 export async function createBooking(req, res) {
@@ -161,19 +246,48 @@ export async function createBooking(req, res) {
     minutes: config.bookingMinutes,
   };
 
-  const match = (await activeTeachers(child._id)).find(
+  const match = (await bookableTeachers(child._id)).find(
     ({ teacher }) => String(teacher._id) === teacherId,
   );
   if (!match) throw new AppError(404, "This child has no such teacher");
 
-  // Lessons start on a multiple of their length, so two of them can never overlap (Booking.js)
-  if (slot.start % slot.minutes !== 0) {
-    throw new AppError(400, `Lessons start every ${slot.minutes} minutes from midnight`);
+  // Book offers the teacher's free hours; Pick another time takes any time the parent types, every
+  // 5 minutes. Either way the lesson takes the teacher's whole slot (an hour) from its start.
+  if (slot.start % START_STEP_MINUTES !== 0) {
+    throw new AppError(400, `Lessons start on a multiple of ${START_STEP_MINUTES} minutes`);
   }
   const availability = await TeacherAvailability.findOne({ teacherId: match.teacher._id }).lean();
-  if (!fitsIn(availability?.windows ?? [], slot)) {
-    throw new AppError(409, "The teacher is not available at this time");
+  const timeZone = availability?.timeZone ?? settings.timeZone;
+  // The teacher moved since the parent read the times: this hour is another moment now
+  if (req.body.timeZone && req.body.timeZone !== timeZone) {
+    throw new AppError(409, "The teacher's times have changed. Read them again");
   }
+  const clashes = async (except) =>
+    (
+      await Booking.find({
+        status: "active",
+        _id: { $ne: except },
+        $or: [{ teacherId: match.teacher._id }, { childId: child._id }],
+      })
+        .select("weekday start timeZone")
+        .lean()
+    ).some((lesson) => weeklyClash(inZone(lesson, timeZone), slot, slot.minutes));
+  if (await clashes(null)) throw new AppError(409, "This time is already taken");
+  // A time outside the teacher's weekly hours is allowed: it is a request the teacher accepts or
+  // declines, as every booking is. The times they are taken stay refused, below.
+  const outsideHours = !fitsIn(availability?.windows ?? [], slot);
+  // The first lesson: the date the parent picked, else the next one. On the weekday, still to come,
+  // and not too far ahead
+  const startsOn = firstLessonDate(slot, timeZone, req.body.startsOn);
+  // It must not fall during one of the teacher's group sessions
+  const firstStart = instantAt(startsOn, slot.start, timeZone);
+  const clash = await GroupSession.exists({
+    teacherId: match.teacher._id,
+    status: "active",
+    startsAt: { $lt: new Date(firstStart.getTime() + slot.minutes * MINUTE_MS) },
+    endsAt: { $gt: firstStart },
+  });
+  if (clash) throw new AppError(409, "This time is already taken");
 
   // The subject has to be one the teacher gives
   const { subjects } = (await profileSummaries([match.teacher._id]))(match.teacher._id);
@@ -188,11 +302,20 @@ export async function createBooking(req, res) {
       familyId: child.familyId,
       childId: child._id,
       teacherId: match.teacher._id,
-      assignmentId: match.assignment._id,
+      // Null for a teacher the child does not have yet: assigned after the first session
+      assignmentId: match.assignment?._id ?? null,
       ...slot,
-      timeZone: availability.timeZone,
+      // Only the date the parent picked: left out, the lessons start from the booking on
+      startsOn: req.body.startsOn ?? null,
+      // The live lesson; its slot (`slot.minutes`) stays the teacher's, as the start grid shows
+      minutes: config.lessonMinutes,
+      timeZone,
+      outsideHours,
+      // A request until the teacher accepts it (acceptBooking), holding the time meanwhile
+      approval: "pending",
       subject,
       topic: req.body.topic === null ? null : String(req.body.topic),
+      parentNote: req.body.parentNote === null ? null : String(req.body.parentNote),
       bookedBy: req.user._id,
     });
   } catch (error) {
@@ -200,8 +323,17 @@ export async function createBooking(req, res) {
     throw error;
   }
 
+  // Two requests for times that overlap at the same moment: neither stays, each parent tries again
+  if (await clashes(booking._id)) {
+    await Booking.deleteOne({ _id: booking._id });
+    throw new AppError(409, "This time is already taken");
+  }
+
   // The assignment may have ended while this was being booked: then the booking goes too
-  if (!(await TeacherAssignment.exists({ _id: match.assignment._id, status: "active" }))) {
+  if (
+    match.assignment &&
+    !(await TeacherAssignment.exists({ _id: match.assignment._id, status: "active" }))
+  ) {
     await Booking.updateOne(
       { _id: booking._id, status: "active" },
       { $set: { status: "cancelled", cancelledAt: new Date(), cancelReason: "assignment_ended" } },
@@ -216,23 +348,6 @@ export async function createBooking(req, res) {
     console.error(`Notice for booking ${booking._id} failed: ${error.message}`);
   }
 
+  // The parent is emailed when the teacher accepts (bookingRequestController.js)
   res.status(201).json({ status: "success", booking: showBooking(booking) });
-
-  // After the answer: the lesson is booked whatever happens to the email, and the parent never waits
-  try {
-    const parent = await User.findById(req.user._id).select("email").lean();
-    await mailer.sendLessonBookedEmail({
-      to: parent.email,
-      bookingId: booking._id,
-      teacherName: match.teacher.name,
-      startsAt: lessonWindow(booking).startsAt,
-      minutes: booking.minutes,
-      topic: booking.topic,
-      timeZone: familyZone(req.family),
-      cancelHours: PARENT_NOTICE_HOURS,
-    });
-  } catch (error) {
-    // The id only: an address is personal data
-    console.error(`Email for booking ${booking._id} failed: ${error.message}`);
-  }
 }

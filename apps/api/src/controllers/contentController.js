@@ -106,16 +106,41 @@ const teamViewOne = async (content) => (await teamView([content]))[0];
 // Families and teachers read published content, but never who on the team worked on it. The task has
 // a day, and nothing holds it back until that day yet, so it is hidden too.
 const HIDDEN_FROM_READERS =
-  "-material.questions.answer -updatedBy -assignedReviewer -rejection -taskText -taskDate -publishDate -publishedBy -publishedAt";
+  "-material.questions.answer -updatedBy -assignedReviewer -rejection -taskText -taskDate -daily -arabic.taskText -video.storageKey -publishDate -publishedBy -publishedAt";
 
 // The author can still change these. Rejected content is fixed, then sent to review again.
 const EDITABLE = ["draft", "rejected"];
 
 export async function listContent(req, res) {
-  const { page, limit, status, childId, ...filters } = listContentQuery.parse(req.query);
+  const {
+    page,
+    limit,
+    status,
+    childId,
+    search,
+    pillar,
+    editedWithinDays,
+    sort,
+    domains,
+    ...filters
+  } = listContentQuery.parse(req.query);
   const child = await childForRequest(req, childId);
+  if (domains && filters.domain) throw new AppError(400, "Ask for domain or domains, not both");
+  const asked = domains ?? (filters.domain ? [filters.domain] : []);
 
   const filter = { ...filters };
+  if (domains) filter.domain = { $in: domains.map(String) };
+  if (pillar) filter.pillars = pillar;
+  if (editedWithinDays) {
+    filter.updatedAt = { $gte: new Date(Date.now() - editedWithinDays * 24 * 60 * 60 * 1000) };
+  }
+  // A title that has the words, or the code itself (CW-0124, any case)
+  if (search) {
+    const letters = search.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+    filter.$and = [
+      { $or: [{ title: { $regex: letters, $options: "i" } }, { code: search.toUpperCase() }] },
+    ];
+  }
   const isTeam = CAN_SEE_ALL.includes(req.user.role);
 
   if (isTeam) {
@@ -135,7 +160,8 @@ export async function listContent(req, res) {
     }
     filter.ageBand = child.ageBand;
     // The planets' lessons and stories: only the child's level (src/learner/childLevel.js)
-    if (filter.type === "story" || LEVEL_DOMAINS.includes(filter.domain)) {
+    const levelled = asked.length > 0 && asked.every((domain) => LEVEL_DOMAINS.includes(domain));
+    if (filter.type === "story" || levelled) {
       filter.level = (await childLevel(child)).name;
     }
   }
@@ -144,7 +170,7 @@ export async function listContent(req, res) {
     const [found, count] = await Promise.all([
       Content.find(filter)
         .select(isTeam ? "" : HIDDEN_FROM_READERS)
-        .sort({ createdAt: -1 })
+        .sort(sort === "edited" ? { updatedAt: -1, _id: -1 } : { createdAt: -1 })
         .skip((page - 1) * limit)
         .limit(limit),
       Content.countDocuments(filter),
@@ -306,6 +332,7 @@ export async function createContentVersion(req, res) {
       [
         {
           title: source.title,
+          code: source.code,
           type: source.type,
           description: source.description,
           material: source.material,
@@ -320,6 +347,11 @@ export async function createContentVersion(req, res) {
           challenge: source.challenge,
           taskText: source.taskText,
           taskDate: source.taskDate,
+          daily: source.daily,
+          arabic: source.arabic,
+          faith: source.faith,
+          manners: source.manners,
+          video: source.video,
           reviewRequired: Boolean(correction) || source.reviewRequired,
           status: "draft",
           version: latest.version + 1,

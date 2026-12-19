@@ -2,7 +2,7 @@
 
 - Owners: Mousa (the API), Osama (the screens), Ola (the design: "Platform admin", sections 3, 4 and 8).
 - Status: proposed on 2026-12-15, for Qussai to agree. v1.1 adds new accounts and roles.
-- Code: `apps/api/src/controllers/adminUserController.js`, `apps/api/src/middlewares/confirmPassword.js`.
+- Code: `apps/api/src/controllers/adminUserController.js`, `apps/api/src/middlewares/adminConfirmation.js`.
 
 Platform admins only. All routes are under `/api/v1`.
 
@@ -47,8 +47,8 @@ most).
 - `role`: `parent`, `teacher`, `content_admin`, `reviewer` or `platform_admin`.
 - `status`: `active`, `pending` (the email is not verified, so they cannot sign in) or `suspended`.
 
-`children` in `GET /admin/users/:id` is how many children depend on the account: a teacher's assigned
-ones or a parent's own. Use it for the warning before suspending. For the account's recent activity
+`children` in `GET /admin/users/:id` is how many children depend on the account: a teacher's (assigned
+to them, or with a weekly lesson or request booked) or a parent's own. Use it for the warning before suspending. For the account's recent activity
 use `GET /admin/audit-events?actorId=`.
 
 ## Staff workspace

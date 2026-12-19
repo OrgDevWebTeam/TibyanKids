@@ -2,20 +2,33 @@ import { AlertBanner, Button, Skeleton, buttonClasses } from "@tibyan/ui";
 import { type ReactNode, useCallback, useEffect, useId, useRef, useState } from "react";
 import { Link, Navigate, useSearchParams } from "react-router";
 import { fill } from "@/features/auth/auth-rules";
-import { InfoIcon, LockIcon } from "@/features/dashboard/dashboard-icons";
+import {
+  CheckIcon,
+  InfoIcon,
+  LockIcon,
+  ShieldCheckIcon,
+} from "@/features/dashboard/dashboard-icons";
 import { formatMoney } from "@/features/subscription/money";
 import { goToPayPal } from "@/features/subscription/paypal-visit";
-import { longDay, planFromSearch, planLabel, planToSearch } from "@/features/subscription/plans";
+import {
+  includedIn,
+  longDay,
+  planFromSearch,
+  planLabel,
+  planToSearch,
+} from "@/features/subscription/plans";
 import {
   type BillingAnswer,
   type PlanChoice,
   type Quote,
+  type Wallet,
   getQuote,
   makeDefault,
   startMethod,
 } from "@/features/subscription/subscription-api";
 import { usePurchase } from "@/features/subscription/use-purchase";
 import { useI18n } from "@/i18n/locale-data";
+import { type CardFormHandle } from "./card-form";
 import { CheckoutCard } from "./checkout-card";
 import { useFlash } from "./flash";
 import {
@@ -23,19 +36,21 @@ import {
   CARD_CLASS,
   Heading,
   MethodName,
+  TEXT_LINK,
   defaultMethod,
   paidWithText,
   useBilling,
   useSubscriptionHome,
 } from "./parts";
-import { PayPalMark } from "./paypal-mark";
+import { NEW_CARD, NEW_PAYPAL, walletOf } from "./new-methods";
+import { PayOptions } from "./pay-options";
 import { ReceiptDialog } from "./receipt-dialog";
+import { WalletDialog } from "./wallet-dialog";
 
 // Checkout (Figma "Parent Dashboard", section 12B): the way to pay beside the order, PayPal's own
 // page, then the payment and how it ended. For starting a plan, paying one that is due, or starting
 // again before a pause ends. A family whose plan changes in place uses the pop-up on the plans page
-// instead. The design's Mastercard and Visa forms are left out: payments go through PayPal only, so
-// no card number is ever typed in the app.
+// instead. A card is typed into PayPal's own fields (card-form.tsx): its number never reaches the app.
 
 export function Component() {
   const [params] = useSearchParams();
@@ -62,9 +77,6 @@ export function Component() {
   );
 }
 
-/** The choice of an account that is not saved yet: PayPal asks which one. */
-const NEW = "new";
-
 const CARD_TITLE = "text-xl leading-7 font-bold text-ink rtl:leading-8";
 const NOTE = "flex gap-2 text-sm leading-[22px] font-medium text-ink-muted rtl:leading-6";
 
@@ -85,7 +97,13 @@ function Checkout({ choice, onDone, onLeave }: CheckoutProps) {
   const { busy, problem, buy, clear } = usePurchase();
   const [approved] = useFlash();
   const [quote, setQuote] = useState<Quote | "failed">();
-  const [picked, setPicked] = useState(defaultMethod(billing)?.id);
+  const [picked, setPicked] = useState(
+    defaultMethod(billing)?.id ?? (billing.cards ? NEW_CARD : undefined),
+  );
+  const card = useRef<CardFormHandle>(null);
+  const [savingCard, setSavingCard] = useState(false);
+  const [wallet, setWallet] = useState<Wallet>();
+  const chosenWallet = walletOf(picked);
   const [switching, setSwitching] = useState(false);
   const [failure, setFailure] = useState<string>();
   // The visit to PayPal that is starting; Cancel forgets it, so a late answer opens nothing
@@ -137,7 +155,32 @@ function Checkout({ choice, onDone, onLeave }: CheckoutProps) {
     setGoing(false);
   }
 
-  async function pay(now: Quote) {
+  /** One press: PayPal saves the card, then it pays. */
+  async function payWithCard(now: Quote) {
+    setFailure(undefined);
+    setSavingCard(true);
+    const answer = await card.current?.save();
+    setSavingCard(false);
+    if (answer) await payWithSaved(now, answer);
+  }
+
+  /** Pays with the method that was just saved. */
+  async function payWithSaved(now: Quote, answer: BillingAnswer) {
+    const saved = answer.methods.find((item) => item.id === answer.methodId);
+    if (!saved) return;
+    // Saved: another try uses it, and never saves it twice
+    setPicked(saved.id);
+    if (due) {
+      // The API pays what is due as soon as there is a new way to pay
+      if (answer.paymentPending || answer.subscription?.status === "active") onLeave();
+      else setFailure(r.failedBody);
+      return keep(answer);
+    }
+    keep(answer);
+    await pay(now, saved);
+  }
+
+  async function pay(now: Quote, method = billing.methods.find((item) => item.id === picked)) {
     if (!method) return;
     setFailure(undefined);
     if (!method.isDefault) {
@@ -160,7 +203,14 @@ function Checkout({ choice, onDone, onLeave }: CheckoutProps) {
   }
 
   const full = (
-    <Heading title={r.title} intro={r.intro} back={{ to: `${home}/plans`, label: t.backToPlans }} />
+    <>
+      <Heading
+        title={r.title}
+        intro={r.intro}
+        back={{ to: `${home}/plans`, label: t.backToPlans }}
+      />
+      <Steps now={1} />
+    </>
   );
   if (quote === "failed") {
     return (
@@ -267,67 +317,67 @@ function Checkout({ choice, onDone, onLeave }: CheckoutProps) {
       )}
       {(failure || problem === "other") && <ActionFailed>{failure}</ActionFailed>}
       <div className="grid items-start gap-6 xl:grid-cols-[minmax(0,1fr)_minmax(0,25rem)]">
-        <section aria-labelledby={`${id}-with`} className={CARD_CLASS}>
-          <h2 id={`${id}-with`} className={CARD_TITLE}>
-            {r.payWith}
-          </h2>
-          <div
-            role="radiogroup"
-            aria-labelledby={`${id}-with`}
-            aria-describedby={`${id}-renews`}
-            className="flex flex-col gap-3"
-          >
-            {[...billing.methods, undefined].map((item) => (
-              <label
-                key={item?.id ?? NEW}
-                className="flex min-h-[72px] cursor-pointer items-center gap-3 rounded-2xl border border-line px-4 py-3 leading-6 font-bold text-ink has-checked:border-primary has-checked:shadow-[inset_0_0_0_1px_var(--tibyan-primary)] has-focus-visible:outline-3 has-focus-visible:outline-offset-2 has-focus-visible:outline-focus"
-              >
-                <input
-                  type="radio"
-                  name={`${id}-method`}
-                  checked={picked === (item?.id ?? NEW)}
-                  onChange={() => {
-                    setPicked(item?.id ?? NEW);
-                    setFailure(undefined);
-                  }}
-                  className="size-6 shrink-0 cursor-pointer appearance-none rounded-full border-2 border-control bg-surface checked:border-primary checked:bg-primary checked:shadow-[inset_0_0_0_4px_var(--tibyan-surface)] focus-visible:outline-none"
-                />
-                <span className="min-w-0 flex-1 break-words">
-                  {item ? (
-                    <MethodName method={item} />
-                  ) : billing.methods.length > 0 ? (
-                    r.newAccount
-                  ) : (
-                    t.paypal.title
-                  )}
-                </span>
-                <PayPalMark />
-              </label>
-            ))}
+        <section aria-labelledby={`${id}-with`} className={`${CARD_CLASS} lg:p-8`}>
+          <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1">
+            <h2 id={`${id}-with`} className={CARD_TITLE}>
+              {r.payWith}
+            </h2>
+            <p className="flex items-center gap-1.5 text-sm leading-[22px] font-bold text-success">
+              <ShieldCheckIcon className="size-[18px] shrink-0" />
+              {r.encrypted}
+            </p>
           </div>
-          {due && picked === NEW && (
+          <PayOptions
+            labelledBy={`${id}-with`}
+            picked={picked}
+            onPick={(next) => {
+              setPicked(next);
+              setFailure(undefined);
+            }}
+            disabled={savingCard}
+            card={card}
+          />
+          {due && picked && !method && (
             <p className="leading-6 font-bold text-ink rtl:leading-7">
               {fill(t.methods.addDue, { amount })}
             </p>
           )}
-          <p id={`${id}-renews`} className={NOTE}>
-            <InfoIcon className="mt-0.5 size-[18px] shrink-0 text-link" />
-            {r.renews[quote.plan.cycle]}
-          </p>
         </section>
 
-        <section aria-labelledby={`${id}-order`} className={CARD_CLASS}>
-          <h2 id={`${id}-order`} className={CARD_TITLE}>
-            {r.order}
-          </h2>
-          <dl className="flex flex-col gap-3 rounded-2xl bg-surface-muted p-4 text-sm leading-[22px] text-ink rtl:leading-6">
+        <section
+          aria-labelledby={`${id}-order`}
+          className={`${CARD_CLASS} lg:p-8 xl:sticky xl:top-24`}
+        >
+          <div className="flex items-center justify-between gap-3">
+            <h2 id={`${id}-order`} className={CARD_TITLE}>
+              {r.order}
+            </h2>
+            <Link to={`${home}/plans`} className={`inline-flex items-center ${TEXT_LINK}`}>
+              {r.changePlan}
+            </Link>
+          </div>
+          <div className="flex flex-col gap-3">
+            <p className="flex flex-wrap items-baseline justify-between gap-x-4 text-lg leading-7 font-bold text-ink">
+              <span>{t.names[quote.plan.key]}</span>
+              <span>
+                {[formatMoney(locale, quote.plan.priceCents), t.per[quote.plan.cycle]].join(" ")}
+              </span>
+            </p>
+            <ul className="flex flex-col gap-2">
+              {includedIn(locale, t, quote.plan).map((feature) => (
+                <li
+                  key={feature}
+                  className="flex items-start gap-2 text-sm leading-6 font-medium text-ink-muted"
+                >
+                  <CheckIcon className="mt-1 size-4 shrink-0 text-success" />
+                  {feature}
+                </li>
+              ))}
+            </ul>
+          </div>
+          <dl className="flex flex-col gap-3 border-t border-line pt-5 text-sm leading-[22px] text-ink rtl:leading-6">
             {[
-              { label: t.history.plan, value: t.names[quote.plan.key] },
               { label: r.period, value: r.periods[quote.plan.cycle] },
-              {
-                label: r.price,
-                value: `${formatMoney(locale, quote.plan.priceCents)} ${t.per[quote.plan.cycle]}`,
-              },
               { label: r.nextPayment, value: longDay(locale, quote.nextPaymentAt) },
             ].map(({ label, value }) => (
               <div key={label} className="flex flex-wrap justify-between gap-x-4">
@@ -335,38 +385,89 @@ function Checkout({ choice, onDone, onLeave }: CheckoutProps) {
                 <dd className="font-bold">{value}</dd>
               </div>
             ))}
-            <div className="flex flex-wrap justify-between gap-x-4 border-t border-control/40 pt-3 text-base leading-6 font-bold rtl:leading-7">
+            <div className="flex flex-wrap items-baseline justify-between gap-x-4 border-t border-line pt-4 text-base leading-6 font-bold rtl:leading-7">
               <dt>{r.today}</dt>
-              <dd>{amount}</dd>
+              <dd className="text-2xl leading-8">{amount}</dd>
             </div>
           </dl>
           <Button
             fullWidth
+            loading={savingCard}
             disabled={!picked || off}
+            aria-describedby={`${id}-renews`}
             onClick={() => {
-              if (picked === NEW) void approve();
+              if (picked === NEW_PAYPAL) void approve();
               else if (problem === "changed") {
                 clear();
                 setQuote(undefined);
                 void read();
-              } else void pay(quote);
+              } else if (chosenWallet) setWallet(chosenWallet);
+              else if (picked === NEW_CARD) void payWithCard(quote);
+              else void pay(quote);
             }}
           >
-            {picked === NEW
+            {picked !== NEW_PAYPAL && <LockIcon className="size-5 shrink-0" />}
+            {picked === NEW_PAYPAL
               ? t.methods.continue
               : problem
                 ? t.tryAgain
-                : quote.todayCents > 0
-                  ? fill(r.pay, { amount })
-                  : r.startTrial}
+                : chosenWallet
+                  ? fill(t.wallets.payWith, { wallet: t.wallets.names[chosenWallet] })
+                  : quote.todayCents > 0
+                    ? fill(r.pay, { amount })
+                    : r.startTrial}
           </Button>
-          <p className={NOTE}>
-            <LockIcon className="mt-0.5 size-[18px] shrink-0 text-link" />
-            {r.secure}
+          <p id={`${id}-renews`} className={NOTE}>
+            <InfoIcon className="mt-0.5 size-[18px] shrink-0 text-link" />
+            {r.renews[quote.plan.cycle]}
           </p>
         </section>
       </div>
+      <WalletDialog
+        wallet={wallet}
+        amount={amount}
+        onClose={() => setWallet(undefined)}
+        onSaved={(answer) => {
+          setWallet(undefined);
+          void payWithSaved(quote, answer);
+        }}
+      />
     </>
+  );
+}
+
+/** Where the parent is: the plan is chosen, then paid, then done. */
+function Steps({ now }: { now: 1 | 3 }) {
+  const { steps } = useI18n().dict.subscription.review;
+  return (
+    <ol className="flex items-center gap-2 sm:gap-3">
+      {[steps.plan, steps.payment, steps.done].map((name, index) => {
+        const done = index < now;
+        return (
+          <li
+            key={name}
+            aria-current={index === now ? "step" : undefined}
+            className={`flex items-center gap-2 text-sm leading-6 font-bold not-first:before:h-0.5 not-first:before:w-4 not-first:before:rounded-full not-first:before:bg-line sm:gap-3 sm:not-first:before:w-12 ${
+              index > now ? "text-ink-muted" : "text-ink"
+            }`}
+          >
+            <span
+              aria-hidden="true"
+              className={`grid size-7 shrink-0 place-items-center rounded-full text-xs ${
+                done
+                  ? "bg-success-tint text-success"
+                  : index === now
+                    ? "bg-primary text-on-primary"
+                    : "border border-line bg-surface"
+              }`}
+            >
+              {done ? <CheckIcon className="size-4" /> : index + 1}
+            </span>
+            {name}
+          </li>
+        );
+      })}
+    </ol>
   );
 }
 
@@ -379,8 +480,9 @@ function Success({ answer }: { answer: BillingAnswer }) {
   const { payment, subscription } = answer;
   const plan = payment?.plan ?? subscription?.plan;
   return (
-    <>
-      <Heading title={t.title} intro={t.intro} />
+    <div className="mx-auto flex w-full max-w-2xl flex-col gap-6 lg:gap-8">
+      <Heading title={r.title} />
+      <Steps now={3} />
       <CheckoutCard
         look="done"
         title={payment ? r.successTitle : r.trialTitle}
@@ -416,6 +518,6 @@ function Success({ answer }: { answer: BillingAnswer }) {
         payment={open ? (payment ?? undefined) : undefined}
         onClose={() => setOpen(false)}
       />
-    </>
+    </div>
   );
 }

@@ -8,7 +8,7 @@ import ConsentRecord from "../Models/ConsentRecord.js";
 import AuditEvent from "../Models/AuditEvent.js";
 import AppError from "../utils/AppError.js";
 import { invalidInput } from "../middlewares/validate.js";
-import { assignedChildFor } from "../teaching/assignedChild.js";
+import { assignedChildFor, bookedChildFor } from "../teaching/assignedChild.js";
 import { recordAudit } from "../utils/audit.js";
 import { MEETING_URL, meetingAtEnd } from "../teaching/meetingUrl.js";
 import { lessonWindow, lessonTimes, sessionWindow, topicOf } from "../teaching/lessonRoom.js";
@@ -28,20 +28,26 @@ const query = z
   .strict();
 const common = "teacherId minutes status cancelledAt createdAt meetingUrl +meetingHistory";
 const groupFields = common + " title startsAt endsAt";
-const weeklyFields = common + " weekday start timeZone topic topics skipped";
+const weeklyFields =
+  common + " weekday start timeZone startsOn acceptedAt title topic topics skipped";
+// A parent's request has no lessons until the teacher accepts it, and never any when declined
+const accepted = { approval: { $ne: "pending" } };
 const missing = () => new AppError(404, "Session not found");
 
 // A booking repeats indefinitely. Include elapsed dates, explicit skips and the current
 // or next occurrence, never an arbitrary number of future weeks.
 function* weekly(b, now) {
-  const first = dayOf(b.createdAt, b.timeZone);
+  // No lesson before the teacher accepted it, nor before the first day the parent picked
+  const since = b.acceptedAt ?? b.createdAt;
+  const booked = dayOf(since, b.timeZone);
+  const first = b.startsOn && b.startsOn > booked ? b.startsOn : booked;
   const next = b.status === "active" ? lessonWindow(b, now) : null;
   const last = next?.date ?? dayOf(b.cancelledAt ?? now, b.timeZone);
   const skipped = new Map(b.skipped.map((s) => [s.date, s.at]));
   const start = addDays(first, (7 + b.weekday - weekdayOf(first)) % 7);
   for (let date = start; date <= last; date = addDays(date, 7)) {
     const { startsAt, closesAt: endsAt } = lessonTimes(b, date);
-    if (startsAt < b.createdAt) continue;
+    if (startsAt < since) continue;
     if (b.cancelledAt && startsAt >= b.cancelledAt) break;
     yield { date, startsAt, endsAt, cancelledAt: skipped.get(date), title: topicOf(b, date) };
   }
@@ -201,7 +207,7 @@ export async function listSessions(req, res) {
     }
   }
   for await (const g of GroupSession.find().select(groupFields).lean().cursor()) collect(g, g);
-  for await (const b of Booking.find().select(weeklyFields).lean().cursor()) {
+  for await (const b of Booking.find(accepted).select(weeklyFields).lean().cursor()) {
     for (const occurrence of weekly(b, now)) collect(b, occurrence);
   }
   matches.sort(compare);
@@ -221,7 +227,7 @@ async function resolveSession(key, now, room = false) {
   if (!/^[a-f0-9]{24}(_\d{4}-\d{2}-\d{2})?$/.test(key)) throw missing();
   const [id, date] = key.split("_");
   const source = date
-    ? await Booking.findById(id)
+    ? await Booking.findOne({ _id: { $eq: id }, ...accepted })
         .select(weeklyFields + (room ? " childId assignmentId" : ""))
         .lean()
     : await GroupSession.findById(id).select(groupFields).lean();
@@ -310,10 +316,13 @@ export async function sessionRoom(req, res) {
           .select("assignmentId childId")
           .lean();
   for (const member of members) {
-    const found = await assignedChildFor(source.teacherId, member.childId);
+    // As for the teacher: before the first lesson a child is booked and not assigned yet
+    const found = member.assignmentId
+      ? await assignedChildFor(source.teacherId, member.childId)
+      : await bookedChildFor(source.teacherId, { ...member, teacherId: source.teacherId });
     if (
       !found ||
-      String(found.assignment._id) !== String(member.assignmentId) ||
+      (member.assignmentId && String(found.assignment._id) !== String(member.assignmentId)) ||
       !(await ConsentRecord.hasActiveConsent(member.childId))
     )
       throw missing();

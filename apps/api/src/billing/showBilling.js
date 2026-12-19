@@ -21,6 +21,8 @@ export const showMethod = (account, method) => ({
   id: String(method._id),
   provider: method.provider,
   label: method.label,
+  brand: method.brand ?? null,
+  expiry: method.expiry ?? null,
   isDefault: method._id.equals(account.defaultMethodId),
 });
 
@@ -50,10 +52,14 @@ function showSubscription(subscription) {
   };
 }
 
-export function showAccount(account, { pending, payments, trialDays }) {
+export function showAccount(account, { pending, payments, cards, wallets, trialDays }) {
   return {
     // off: nothing can be bought yet. test: no real money moves
     payments,
+    // null: no cards. PayPal's fields need the client id, which is public; none in the mock
+    cards,
+    // The mock's pretend Google Pay and Apple Pay: empty with the real PayPal
+    wallets,
     trialDays: account?.trialUsedAt ? 0 : trialDays,
     subscription: showSubscription(account?.subscription),
     paymentPending: Boolean(pending),

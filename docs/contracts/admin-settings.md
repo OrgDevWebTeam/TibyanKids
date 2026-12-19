@@ -28,8 +28,8 @@ it can be changed but not cleared.
 ## What enforces each one
 
 - **Time zone.** Every place that used `FAMILY_TIME_ZONE` now reads `settings.timeZone`; the variable
-  is only the first value. Saved times, bookings and teachers' hours keep the zone they were made in,
-  also when a teacher saves their hours again. Days in plans, summaries, streaks and rewards follow
+  is only the first value. A booking keeps the zone it was made in. A teacher's hours follow the
+  teacher's own device, and this zone only until one is saved. Days in plans, summaries, streaks and rewards follow
   the new zone from then on, so an activity close to midnight can count for another day.
 - **Default language.** New accounts start with it, and it opens an address that names no language
   when neither a saved choice nor the browser's language is Arabic or English. Nobody's own choice

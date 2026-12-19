@@ -20,6 +20,10 @@ export function lessonOn(value, booking, now) {
   if (date > addDays(dayOf(now, booking.timeZone), MAX_DAYS_AHEAD)) {
     throw new AppError(400, `The date can be up to ${MAX_DAYS_AHEAD} days ahead`);
   }
+  // Before the first lesson the parent picked
+  if (booking.startsOn && date < booking.startsOn) {
+    throw new AppError(404, "There is no lesson on this day");
+  }
   if (isSkipped(booking, date)) throw new AppError(409, "This lesson is already cancelled");
   return { date, startsAt: lessonTimes(booking, date).startsAt };
 }

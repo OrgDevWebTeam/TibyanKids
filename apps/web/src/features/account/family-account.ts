@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState } from "react";
 import { type Locale } from "@/i18n/config";
 import { type ApiError, type ApiResult, apiRequest } from "@/lib/api/client";
 import { getSession } from "@/lib/session/session-store";
+import { oncePerZone } from "@/lib/time-zone";
 
 // The parent's own settings (docs/contracts/parent-settings.md): their details, the notification
 // switches and the password. Both PATCH routes save only the fields sent and answer with the
@@ -24,6 +25,8 @@ export type FamilyAccount = {
   country: string | null;
   /** The site language saved on the family. */
   locale: Locale;
+  /** Where the family reads its lesson times; null until it is saved (syncFamilyZone). */
+  timeZone?: string | null;
   /** ISO time. */
   joinedAt: string;
   /** ISO time; null when the password is the one chosen at sign-up. */
@@ -35,11 +38,16 @@ export type FamilyAccount = {
   notifications: Notifications;
 };
 
-/** What the parent can change on Personal information. The email is not one of them. */
-export type AccountChanges = { name?: string; country?: string; locale?: Locale };
+/** What PATCH /families/me can change. The email has its own routes, below. */
+export type AccountChanges = {
+  name?: string;
+  country?: string;
+  locale?: Locale;
+  timeZone?: string;
+};
 
-/** The edit form's values. An empty country means none was chosen. */
-export type AccountDraft = { name: string; country: string; locale: Locale };
+/** What the edit form saves together. An empty country means none was chosen. */
+export type AccountDraft = { name: string; country: string };
 
 type AccountResponse = { account: FamilyAccount };
 
@@ -64,6 +72,17 @@ export async function updateFamilyAccount(
   });
   return result.ok ? { ok: true, data: result.data.account } : result;
 }
+
+/**
+ * Saves the device's time zone on the family when it is another one, so lesson times, emails and
+ * notices are at the family's own hour. Lessons stay at the moment they were booked for.
+ */
+export const syncFamilyZone = oncePerZone(async (token, timeZone) => {
+  const account = await getFamilyAccount(token);
+  if (!account.ok) return false;
+  if (account.data.timeZone === timeZone) return true;
+  return (await updateFamilyAccount(token, { timeZone })).ok;
+});
 
 /** PATCH /families/me/notifications with the switches that changed. */
 export async function updateNotifications(
@@ -92,12 +111,12 @@ export async function changePassword(
 }
 
 /** How the parent confirms that it is them: their password, or a new token from Google's button. */
-export type DeleteProof = { password: string } | { credential: string };
+export type ParentProof = { password: string } | { credential: string };
 
 /** DELETE /families/me (BE-13): the account, the family and the children's data, for good. */
 export async function deleteFamilyAccount(
   token: string,
-  proof: DeleteProof,
+  proof: ParentProof,
 ): Promise<ApiResult<void>> {
   const result = await apiRequest<unknown>("/api/v1/families/me", {
     method: "DELETE",
@@ -105,6 +124,65 @@ export async function deleteFamilyAccount(
     body: proof,
   });
   return result.ok ? { ok: true, data: undefined } : result;
+}
+
+/** POST /families/me/email: a code goes to the new address. The email has not changed yet. */
+export async function startEmailChange(
+  token: string,
+  email: string,
+  proof: ParentProof,
+): Promise<ApiResult<unknown>> {
+  return apiRequest<unknown>("/api/v1/families/me/email", {
+    method: "POST",
+    token,
+    body: { email, ...proof },
+  });
+}
+
+/** POST /families/me/email/resend: a new code, which replaces the one before. */
+export async function resendEmailCode(token: string): Promise<ApiResult<unknown>> {
+  return apiRequest<unknown>("/api/v1/families/me/email/resend", { method: "POST", token });
+}
+
+/** POST /families/me/email/confirm: the right code makes the new address the account's email. */
+export async function confirmEmailChange(
+  token: string,
+  code: string,
+): Promise<ApiResult<{ email: string }>> {
+  return apiRequest<{ email: string }>("/api/v1/families/me/email/confirm", {
+    method: "POST",
+    token,
+    body: { code },
+  });
+}
+
+/** Why a step of the email change failed, as a dictionary key under `emailDialog.problems`. */
+export type EmailProblem =
+  | "same"
+  | "taken"
+  | "wrongPassword"
+  | "wrongCode"
+  | "expired"
+  | "notSent"
+  | "mismatch"
+  | "googleExpired"
+  | "tooMany"
+  | "failed";
+
+const EMAIL_PROBLEMS: Record<string, EmailProblem> = {
+  same_email: "same",
+  email_taken: "taken",
+  wrong_password: "wrongPassword",
+  wrong_code: "wrongCode",
+  code_expired: "expired",
+  email_not_sent: "notSent",
+  google_mismatch: "mismatch",
+  google_expired: "googleExpired",
+};
+
+export function emailProblem(error: ApiError): EmailProblem {
+  if (error.status === 429) return "tooMany";
+  return EMAIL_PROBLEMS[error.code ?? ""] ?? "failed";
 }
 
 /**
@@ -116,7 +194,6 @@ export function accountChanges(account: FamilyAccount, draft: AccountDraft): Acc
   return {
     ...(name !== account.name ? { name } : {}),
     ...(draft.country && draft.country !== account.country ? { country: draft.country } : {}),
-    ...(draft.locale !== account.locale ? { locale: draft.locale } : {}),
   };
 }
 

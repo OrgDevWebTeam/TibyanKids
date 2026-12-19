@@ -5,13 +5,14 @@ import {
   CircleCheckIcon,
   MessageCircleIcon,
   MicIcon,
+  UserIcon,
 } from "@/features/dashboard/dashboard-icons";
 import { FOCUS_RING } from "@/features/dashboard/parent-frame";
 import { VideoIcon } from "@/features/sessions/session-icons";
 import { fill, formatTime, isolate, shortDay } from "@/features/sessions/session-format";
 import { toMinute, zonedNow } from "@/features/sessions/weekly-time";
 import { type Locale } from "@/i18n/config";
-import { joinLesson, saveLessonTitle, sendLessonNote } from "@/features/teacher/lesson-api";
+import { type JoinResult, saveLessonTitle, sendLessonNote } from "@/features/teacher/lesson-api";
 import { type LessonNote, type Subject } from "@/features/teacher/teacher-api";
 import { useI18n } from "@/i18n/locale-data";
 import { getSession } from "@/lib/session/session-store";
@@ -69,14 +70,18 @@ export function Detail({
  * API writes the join down), in a tab opened at once so the browser does not block it.
  */
 export function JoinBlock({
-  bookingId,
+  join: askRoom,
   start,
   state,
+  noLink,
 }: {
-  bookingId: string;
+  /** Asks the API for the session's room. */
+  join: (token: string) => Promise<JoinResult>;
   /** "HH:MM", in the family time zone. */
   start: string;
   state: LessonState;
+  /** What to say when the session has no link yet; by default, to add it in Availability. */
+  noLink?: string;
 }) {
   const { dict, locale } = useI18n();
   const t = dict.teacher.sessions;
@@ -90,7 +95,7 @@ export function JoinBlock({
     const tab = window.open("", "_blank");
     setBusy(true);
     setProblem(undefined);
-    const result = await joinLesson(session.token, bookingId);
+    const result = await askRoom(session.token);
     setBusy(false);
     if (result.status === "open" && tab) {
       tab.opener = null;
@@ -99,7 +104,7 @@ export function JoinBlock({
     }
     tab?.close();
     if (result.status === "open") window.location.assign(result.url);
-    else setProblem(result.status === "no_link" ? t.noLink : t.joinFailed);
+    else setProblem(result.status === "no_link" ? (noLink ?? t.noLink) : t.joinFailed);
   };
 
   return (
@@ -133,6 +138,18 @@ function SourceChip({ source }: { source: TitleSource }) {
     return <span className={`${CHIP} bg-secondary text-on-secondary`}>{t.setByYou}</span>;
   }
   return <span className={`${CHIP} bg-warning-tint text-warning`}>{t.needsTitle}</span>;
+}
+
+/** What the parent wrote for the teacher when booking. */
+export function ParentNoteDetail({ note }: { note: string }) {
+  const t = useI18n().dict.teacher.sessions;
+  return (
+    <Detail icon={<UserIcon className="size-5" />} label={t.parentNote}>
+      <p dir="auto" className="whitespace-pre-line">
+        {note}
+      </p>
+    </Detail>
+  );
 }
 
 /** The session's subject: Quran in purple, Arabic in yellow, as in the design. */
@@ -250,11 +267,14 @@ export function TitleDetail({
 export function SummaryCard({
   state,
   note,
+  recorded = false,
   card,
   children,
 }: {
   state: LessonState;
   note: LessonNote | null;
+  /** The teacher uploaded the session's video. */
+  recorded?: boolean;
   card: string;
   children?: ReactNode;
 }) {
@@ -278,8 +298,13 @@ export function SummaryCard({
         >
           {!ended ? t.afterSession : note ? t.sent : t.notSentYet}
         </Detail>
-        <Detail icon={<VideoIcon className="size-5" />} label={t.recording}>
-          {ended ? t.notUploaded : t.afterSession}
+        <Detail
+          icon={
+            recorded ? <CircleCheckIcon className="size-5" /> : <VideoIcon className="size-5" />
+          }
+          label={t.recording}
+        >
+          {!ended ? t.afterSession : recorded ? t.video.done : t.notUploaded}
         </Detail>
       </dl>
       {!ended && <p className="text-sm leading-6 font-medium text-ink-muted">{t.afterHelp}</p>}

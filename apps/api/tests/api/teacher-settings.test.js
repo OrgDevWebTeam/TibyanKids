@@ -28,7 +28,15 @@ describe("the teacher's settings", () => {
     assert.deepEqual((await settingsOf(teacher)).json.settings, english.json.settings);
   });
 
-  it("keeps the time zone of the teacher's hours, which cannot be changed yet", async () => {
+  it("saves the time zone, also before the teacher has hours", async () => {
+    const teacher = await makeStaff("teacher");
+    const moved = await change({ timeZone: "Africa/Cairo" }, teacher);
+    assert.deepEqual(moved.json.settings, { locale: "ar", timeZone: "Africa/Cairo" });
+    const hours = await api("/teacher/availability", { token: teacher.token });
+    assert.deepEqual([hours.json.timeZone, hours.json.windows], ["Africa/Cairo", []]);
+  });
+
+  it("shows the time zone of the teacher's hours, and refuses one that is not a place", async () => {
     const teacher = await makeStaff("teacher");
     const hours = await api("/teacher/availability", {
       method: "PUT",
@@ -38,7 +46,7 @@ describe("the teacher's settings", () => {
     assert.equal(hours.status, 200);
     assert.equal((await settingsOf(teacher)).json.settings.timeZone, hours.json.timeZone);
 
-    assert.equal((await change({ timeZone: "Africa/Cairo" }, teacher)).status, 400);
+    assert.equal((await change({ timeZone: "+03:00" }, teacher)).status, 400);
     assert.equal((await settingsOf(teacher)).json.settings.timeZone, "UTC");
   });
 

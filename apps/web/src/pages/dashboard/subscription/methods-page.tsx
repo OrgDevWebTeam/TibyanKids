@@ -2,7 +2,8 @@ import { AlertBanner, Button, SelectField, StatusBadge, TextField } from "@tibya
 import { type FormEvent, useId, useMemo, useState } from "react";
 import { fill } from "@/features/auth/auth-rules";
 import { countryOptions } from "@/features/auth/countries";
-import { CreditCardIcon, PlusIcon } from "@/features/dashboard/dashboard-icons";
+import { PlusIcon } from "@/features/dashboard/dashboard-icons";
+import { cardEnds, isExpired } from "@/features/subscription/card-fields";
 import {
   type BillingAnswer,
   type BillingDetails,
@@ -15,7 +16,8 @@ import { useI18n } from "@/i18n/locale-data";
 import { type ApiResult } from "@/lib/api/client";
 import { useSession } from "@/lib/session/session-store";
 import { DashboardDialog } from "../dashboard-dialog";
-import { AddAccountDialog } from "./add-account-dialog";
+import { AddMethod } from "./add-method";
+import { MethodMark } from "./card-marks";
 import { useFlash } from "./flash";
 import {
   ActionFailed,
@@ -29,13 +31,14 @@ import {
   Rows,
   TEXT_LINK,
   defaultMethod,
+  methodText,
   useBilling,
   useSubscriptionHome,
 } from "./parts";
 
-// Payment methods (Figma "Parent Dashboard", section 12A): the saved accounts, one of them the
-// default, and the billing details. The design saves cards; here each one is a PayPal account, so
-// there is no Edit (a card's date) and no Expired badge: PayPal keeps the cards.
+// Payment methods (Figma "Parent Dashboard", section 12A): the saved cards and PayPal
+// accounts, one of them the default, and the billing details. A card has no Edit (its date): the
+// parent adds it again, because PayPal keeps the cards.
 
 export function Component() {
   const t = useI18n().dict.subscription;
@@ -47,7 +50,7 @@ export function Component() {
   const [removing, setRemoving] = useState<PaymentMethod>();
   const [busyId, setBusyId] = useState<string>();
   const [failed, setFailed] = useState(false);
-  const [flash] = useFlash();
+  const [flash, setFlash] = useFlash();
 
   async function choose(method: PaymentMethod) {
     setBusyId(method.id);
@@ -65,73 +68,99 @@ export function Component() {
 
   return (
     <>
-      <Heading title={m.title} intro={m.intro} back={{ to: home, label: t.back }} />
+      <Heading
+        title={m.title}
+        intro={m.intro}
+        back={billing.subscription ? undefined : { to: home, label: t.back }}
+      />
       {flash && <AlertBanner tone="success">{flash.title}</AlertBanner>}
       {failed && <ActionFailed />}
-      <section aria-labelledby={id} className={CARD_CLASS}>
-        <div className="flex flex-wrap items-center justify-between gap-3">
-          <h2 id={id} className="text-xl leading-7 font-bold text-ink rtl:leading-8">
-            {m.saved}
-          </h2>
-          <Button variant="secondary" onClick={() => setAdding(true)}>
-            <PlusIcon className="size-5" />
-            {m.add}
-          </Button>
+      <div className="grid items-start gap-6 xl:grid-cols-[minmax(0,1fr)_minmax(0,24rem)]">
+        <div className="flex min-w-0 flex-col gap-6">
+          <section aria-labelledby={id} className={`${CARD_CLASS} lg:p-8`}>
+            <div className="flex flex-wrap items-center justify-between gap-3">
+              <h2 id={id} className="text-xl leading-7 font-bold text-ink rtl:leading-8">
+                {m.saved}
+              </h2>
+              {!adding && (
+                <Button variant="secondary" onClick={() => setAdding(true)}>
+                  <PlusIcon className="size-5" />
+                  {m.add}
+                </Button>
+              )}
+            </div>
+            {billing.methods.length === 0 ? (
+              <p className="leading-6 font-medium text-ink-muted rtl:leading-7">{m.empty}</p>
+            ) : (
+              <ul className="flex flex-col gap-3">
+                {billing.methods.map((method) => (
+                  <li
+                    key={method.id}
+                    className={`flex flex-wrap items-center gap-x-4 gap-y-2 rounded-2xl border p-4 ${
+                      method.isDefault ? "border-primary bg-background" : "border-line"
+                    }`}
+                  >
+                    <MethodMark method={method} />
+                    <span className="flex min-w-0 flex-1 basis-56 flex-wrap items-center gap-x-3 gap-y-1 leading-6 font-bold break-all text-ink">
+                      <MethodName method={method} />
+                      {method.isDefault && <StatusBadge tone="info">{m.isDefault}</StatusBadge>}
+                      {isExpired(method.expiry) ? (
+                        <StatusBadge tone="danger">{t.card.expired}</StatusBadge>
+                      ) : (
+                        method.expiry && (
+                          <span className="text-sm font-medium text-ink-muted">
+                            {fill(t.card.ends, { date: cardEnds(method.expiry) })}
+                          </span>
+                        )
+                      )}
+                    </span>
+                    <span className="flex flex-wrap items-center gap-x-4">
+                      {!method.isDefault && (
+                        <button
+                          type="button"
+                          aria-label={fill(m.makeDefaultLabel, { account: methodText(t, method) })}
+                          disabled={busyId !== undefined}
+                          aria-busy={busyId === method.id || undefined}
+                          onClick={() => void choose(method)}
+                          className={TEXT_LINK}
+                        >
+                          {m.makeDefault}
+                        </button>
+                      )}
+                      {canRemove(method) && (
+                        <button
+                          type="button"
+                          aria-label={fill(m.removeLabel, { account: methodText(t, method) })}
+                          onClick={() => setRemoving(method)}
+                          className={DANGER_LINK}
+                        >
+                          {m.remove}
+                        </button>
+                      )}
+                    </span>
+                  </li>
+                ))}
+              </ul>
+            )}
+            {billing.methods.some((method) => !canRemove(method)) && (
+              <p className="text-sm leading-[22px] font-medium text-ink-muted rtl:leading-6">
+                {m.removeHint}
+              </p>
+            )}
+          </section>
+          {adding && (
+            <AddMethod
+              onClose={() => setAdding(false)}
+              onSaved={(paid) => {
+                setAdding(false);
+                setFlash({ title: paid ? t.card.addedPaid : t.card.added });
+              }}
+              returnTo={`${home}/payment-methods`}
+            />
+          )}
         </div>
-        {billing.methods.length === 0 ? (
-          <p className="leading-6 font-medium text-ink-muted rtl:leading-7">{m.empty}</p>
-        ) : (
-          <ul className="flex flex-col gap-3">
-            {billing.methods.map((method) => (
-              <li
-                key={method.id}
-                className="flex flex-wrap items-center gap-x-4 gap-y-2 rounded-2xl border border-line p-4"
-              >
-                <CreditCardIcon className="size-6 shrink-0 text-primary" />
-                <span className="flex min-w-0 flex-1 basis-56 flex-wrap items-center gap-x-3 gap-y-1 leading-6 font-bold break-all text-ink">
-                  <MethodName method={method} />
-                  {method.isDefault && <StatusBadge tone="info">{m.isDefault}</StatusBadge>}
-                </span>
-                <span className="flex flex-wrap items-center gap-x-4">
-                  {!method.isDefault && (
-                    <button
-                      type="button"
-                      aria-label={fill(m.makeDefaultLabel, { account: method.label })}
-                      disabled={busyId !== undefined}
-                      aria-busy={busyId === method.id || undefined}
-                      onClick={() => void choose(method)}
-                      className={TEXT_LINK}
-                    >
-                      {m.makeDefault}
-                    </button>
-                  )}
-                  {canRemove(method) && (
-                    <button
-                      type="button"
-                      aria-label={fill(m.removeLabel, { account: method.label })}
-                      onClick={() => setRemoving(method)}
-                      className={DANGER_LINK}
-                    >
-                      {m.remove}
-                    </button>
-                  )}
-                </span>
-              </li>
-            ))}
-          </ul>
-        )}
-        {billing.methods.some((method) => !canRemove(method)) && (
-          <p className="text-sm leading-[22px] font-medium text-ink-muted rtl:leading-6">
-            {m.removeHint}
-          </p>
-        )}
-      </section>
-      <DetailsCard />
-      <AddAccountDialog
-        open={adding}
-        onClose={() => setAdding(false)}
-        returnTo={`${home}/payment-methods`}
-      />
+        <DetailsCard />
+      </div>
       <RemoveDialog method={removing} onClose={() => setRemoving(undefined)} />
     </>
   );
@@ -176,7 +205,7 @@ function RemoveDialog({ method, onClose }: { method?: PaymentMethod; onClose: ()
       <Rows rows={[{ label: m.account, value: <MethodName method={method} /> }]} />
       {billing.subscription && other && other.id !== method?.id && (
         <p className="leading-6 font-medium text-ink-muted rtl:leading-7">
-          {fill(m.removeStays, { account: `⁨${other.label}⁩` })}
+          {fill(m.removeStays, { account: `⁨${methodText(t, other)}⁩` })}
         </p>
       )}
       <DialogButtons

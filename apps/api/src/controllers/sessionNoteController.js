@@ -6,7 +6,7 @@ import GroupEnrollment from "../Models/GroupEnrollment.js";
 import GroupSession from "../Models/GroupSession.js";
 import Notification from "../Models/Notification.js";
 import SessionNote from "../Models/SessionNote.js";
-import { findAssignedChild } from "../teaching/assignedChild.js";
+import { findAssignedChild, findBookedChild } from "../teaching/assignedChild.js";
 import { topicOf } from "../teaching/lessonRoom.js";
 import { tellSessionNote } from "../teaching/noteNotices.js";
 import { pastLessons } from "../teaching/pastLessons.js";
@@ -49,7 +49,7 @@ export async function saveLessonNote(req, res) {
     _id: idOf(req.params.bookingId, "Lesson"),
     teacherId: req.user._id,
   }).lean();
-  const found = booking && (await findAssignedChild(req, booking.childId));
+  const found = booking && (await findBookedChild(req, booking));
   if (!found) throw new AppError(404, "Lesson not found");
   if (pastLessons(booking, { from: date.data, to: date.data }).length === 0) {
     throw new AppError(409, "A note is for a lesson that is over");

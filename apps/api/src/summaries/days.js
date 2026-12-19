@@ -21,7 +21,7 @@ export function addDays(date, days) {
 }
 
 // How far the time zone's clock is ahead of UTC at an instant, in milliseconds
-function offsetAt(instant, timeZone) {
+export function offsetAt(instant, timeZone) {
   const parts = Object.fromEntries(
     new Intl.DateTimeFormat("en-US", {
       timeZone,
@@ -56,6 +56,23 @@ export function startOfDay(date, timeZone) {
   const corrected = midnightUtc - offsetAt(new Date(start), timeZone);
   if (corrected !== start) start = corrected;
   return new Date(start);
+}
+
+/** The instant a clock shows `minute` (after midnight) on a day, also when the clocks change then. */
+export function instantAt(date, minute, timeZone) {
+  const [y, m, d] = date.split("-").map(Number);
+  const wall = Date.UTC(y, m - 1, d, 0, minute);
+  const near = new Date(wall - offsetAt(new Date(wall), timeZone));
+  return new Date(wall - offsetAt(near, timeZone));
+}
+
+/** The day and the minute after midnight a clock shows at an instant. */
+export function clockAt(instant, timeZone) {
+  const wall = new Date(instant.getTime() + offsetAt(instant, timeZone));
+  return {
+    date: wall.toISOString().slice(0, 10),
+    minute: wall.getUTCHours() * 60 + wall.getUTCMinutes(),
+  };
 }
 
 /** From the start of a day to the start of the next one: [from, to). */

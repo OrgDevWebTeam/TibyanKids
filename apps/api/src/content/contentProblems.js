@@ -1,6 +1,7 @@
 // Everything that stops a piece of content from going to review, or from being published. Pure
 // functions with no database: a new rule is one more entry in RULES.
 import { alwaysNeedsReview } from "./reviewRules.js";
+import { isPlanetLesson, PLANET_RULES } from "./planetLessons.js";
 
 const needsApproval = (content) =>
   (content.reviewRequired || alwaysNeedsReview(content)) &&
@@ -14,8 +15,37 @@ const RULES = [
     field: "competencies",
     message: "Add at least one competency",
     stops: ["submit", "publish"],
-    found: (content) => !content.competencies?.length,
+    // A mission's competencies are its pillars (Ola's Add content: Arabic, Quran, Faith, Manners)
+    // and so are a planet lesson's (its planet)
+    found: (content) =>
+      content.type !== "task" && !isPlanetLesson(content) && !content.competencies?.length,
   },
+  // A mission is read aloud in both languages, on a day (Add content · "Fix 3 things")
+  ...[
+    ["task_text_missing", "taskText", "Add what the child should do", (c) => !c.taskText],
+    ["arabic_title_missing", "arabic.title", "Add the Arabic title", (c) => !c.arabic?.title],
+    [
+      "arabic_task_text_missing",
+      "arabic.taskText",
+      "Add what the child should do in Arabic",
+      (c) => !c.arabic?.taskText,
+    ],
+    ["task_date_missing", "taskDate", "Choose a day and date", (c) => !c.taskDate],
+  ].map(([code, field, message, missing]) => ({
+    code,
+    field,
+    message,
+    stops: ["submit", "publish"],
+    found: (content) => content.type === "task" && missing(content),
+  })),
+  // A planet lesson, in both languages, with its Faith or Manners card (Add content)
+  ...PLANET_RULES.map(([code, field, message, missing]) => ({
+    code,
+    field,
+    message,
+    stops: ["submit", "publish"],
+    found: (content) => isPlanetLesson(content) && Boolean(missing(content)),
+  })),
   // The child watches a Future skills story, so it has nothing to open without its video
   {
     code: "video_missing",
@@ -25,7 +55,8 @@ const RULES = [
     found: (content) =>
       content.type === "story" &&
       content.domain === "future_skills" &&
-      content.material?.format !== "video",
+      content.material?.format !== "video" &&
+      content.video?.status !== "ready",
   },
   {
     code: "approval_missing",

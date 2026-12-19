@@ -268,6 +268,7 @@ describe("one lesson of a weekly booking", () => {
         token: teacher.token,
         body: {
           title: "Together",
+          meetingUrl: "https://meet.google.com/tog-ethe-rrr",
           subject: "quran",
           startsAt: startsAt.toISOString(),
           minutes: 30,

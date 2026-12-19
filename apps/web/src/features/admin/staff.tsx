@@ -40,7 +40,6 @@ type Detail = Customer & {
       name: string;
       institution: string;
       year: number;
-      subjects: ("arabic" | "quran")[];
     }[];
     experiences: Experience[];
     heldThisWeek: null;
@@ -279,11 +278,7 @@ export function StaffDetail({
             {p.qualifications?.map((q, i) => (
               <article key={i} className="border-t border-line pt-3">
                 <h3 className="font-bold">{q.name}</h3>
-                <p>
-                  {[q.institution, q.year, ...q.subjects.map((v) => s[v])]
-                    .filter(Boolean)
-                    .join(dot)}
-                </p>
+                <p>{[q.institution, q.year].filter(Boolean).join(dot)}</p>
               </article>
             ))}
           </section>

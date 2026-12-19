@@ -1,7 +1,8 @@
 import { Button, Skeleton } from "@tibyan/ui";
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { Outlet } from "react-router";
+import { NavLink, Outlet, useLocation } from "react-router";
 import { TriangleAlertIcon } from "@/features/dashboard/dashboard-icons";
+import { FOCUS_RING } from "@/features/dashboard/parent-frame";
 import {
   type Billing,
   type Catalog,
@@ -10,7 +11,7 @@ import {
 } from "@/features/subscription/subscription-api";
 import { useI18n } from "@/i18n/locale-data";
 import { useDashboard } from "../dashboard-context";
-import { type BillingContext, CARD_CLASS, Heading } from "./parts";
+import { type BillingContext, CARD_CLASS, Heading, useSubscriptionHome } from "./parts";
 
 // The family's plan for every Subscription page: read once, and kept after each change, because
 // the API answers every change with the whole account.
@@ -46,7 +47,14 @@ export function Component() {
     [state, kids, keep],
   );
 
-  if (context) return <Outlet context={context} />;
+  if (context) {
+    return (
+      <div className="mx-auto flex w-full max-w-[1200px] flex-col gap-6 lg:gap-8">
+        {context.billing.subscription && <Tabs />}
+        <Outlet context={context} />
+      </div>
+    );
+  }
   return (
     <>
       <Heading title={t.title} intro={t.intro} />
@@ -82,5 +90,42 @@ export function Component() {
         </>
       )}
     </>
+  );
+}
+
+/** The sections of a family with a plan. Building a plan, paying and cancelling have none. */
+function Tabs() {
+  const t = useI18n().dict.subscription;
+  const home = useSubscriptionHome();
+  const { pathname } = useLocation();
+  const tabs = [
+    { to: home, label: t.tabs.overview },
+    { to: `${home}/plans`, label: t.tabs.plans },
+    { to: `${home}/payment-methods`, label: t.methods.title },
+    { to: `${home}/receipts`, label: t.receipts.title },
+  ];
+  if (!tabs.some(({ to }) => to === pathname.replace(/\/$/, ""))) return null;
+  return (
+    <nav aria-label={t.title} className="overflow-x-auto border-b border-line">
+      <ul className="flex min-w-max gap-2">
+        {tabs.map(({ to, label }) => (
+          <li key={to}>
+            <NavLink
+              to={to}
+              end
+              className={({ isActive }) =>
+                `flex min-h-12 items-center rounded-t-lg border-b-[3px] px-4 leading-6 font-bold -outline-offset-2! ${FOCUS_RING} ${
+                  isActive
+                    ? "border-primary text-link"
+                    : "border-transparent text-ink-muted hover:text-ink"
+                }`
+              }
+            >
+              {label}
+            </NavLink>
+          </li>
+        ))}
+      </ul>
+    </nav>
   );
 }

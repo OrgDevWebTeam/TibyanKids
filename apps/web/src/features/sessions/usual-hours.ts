@@ -1,5 +1,5 @@
 import { type TeachingWindow, type Weekday } from "./sessions-api";
-import { type Cell, GRID_HOURS, GRID_WEEKDAYS, LAST_HOUR, cellOf } from "./teacher-week";
+import { type Cell, GRID_HOURS, GRID_WEEKDAYS, cellOf } from "./teacher-week";
 import { toMinute } from "./weekly-time";
 
 // Availability's "Your usual hours" card and booked session sheet (Figma "Teacher Dashboard",
@@ -11,7 +11,7 @@ export type UsualHours = { from: number; to: number; days: Weekday[] };
 /** The card's first choice when nothing is saved yet (the design's Empty frame: 9 to 5, Mon–Thu). */
 export const DEFAULT_USUAL: UsualHours = { from: 9 * 60, to: 17 * 60, days: [1, 2, 3, 4] };
 
-/** From: each hour of the grid. To: each hour after it, up to the grid's end. */
+/** From: each hour of the grid. To: each hour after it, up to midnight. */
 export const FROM_HOURS = GRID_HOURS.map((hour) => hour * 60);
 export const TO_HOURS = GRID_HOURS.map((hour) => (hour + 1) * 60);
 
@@ -41,9 +41,9 @@ export function usualHoursOf(windows: TeachingWindow[]): UsualHours | null {
 /** The hours To may take after From: only later ones, so the range is never empty. */
 export const toChoices = (from: number) => TO_HOURS.filter((minute) => minute > from);
 
-/** Keeps To after From when From moves past it: one hour later, within the grid. */
+/** Keeps To after From when From moves past it: one hour later, midnight at the latest. */
 export function keepOrder(from: number, to: number): number {
-  return to > from ? to : Math.min(from + 60, (LAST_HOUR + 1) * 60);
+  return to > from ? to : Math.min(from + 60, 24 * 60);
 }
 
 /**

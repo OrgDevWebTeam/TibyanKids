@@ -15,13 +15,21 @@ import { findMyChild } from "../utils/findMyChild.js";
 import { assignedChildFor, reachableChildren, teacherView } from "../teaching/assignedChild.js";
 import { childIsBusy, teacherIsBusy } from "../teaching/busyTimes.js";
 import { sessionWindow } from "../teaching/lessonRoom.js";
+import { wasSeated } from "../teaching/groupSeats.js";
 import { linkIsTaken, saveMeetingUrl } from "../teaching/meetingLink.js";
 import { activeTeachers, myActiveChild } from "./bookingController.js";
+import { groupRecordings } from "./groupRecordingController.js";
 import { tooLate } from "./lessonCancelController.js";
 import { giveRoom } from "./lessonRoomController.js";
+import { showRecording } from "./sessionRecordingController.js";
 
 const MINUTE_MS = 60 * 1000;
 const DAY_MS = 24 * 60 * MINUTE_MS;
+// How far back the teacher's past sessions go, as for the weekly lessons
+const PAST_DAYS = 28;
+
+const linkTaken = () =>
+  new AppError(409, "This link is already used for another lesson. Make a new one", "link_taken");
 
 const notFound = () => new AppError(404, "Session not found");
 
@@ -98,17 +106,60 @@ export async function listMyGroupSessions(req, res) {
   res.status(200).json({ status: "success", sessions: shown });
 }
 
-/** POST /teacher/group-sessions */
+/**
+ * GET /teacher/group-sessions/past: the sessions of the last 28 days that are over, newest first,
+ * with the children who were in them, the video, and whether the teacher must still upload it.
+ */
+export async function listMyPastGroupSessions(req, res) {
+  const now = new Date();
+  const sessions = await GroupSession.find({
+    teacherId: req.user._id,
+    status: "active",
+    endsAt: { $lte: now, $gt: new Date(now.getTime() - PAST_DAYS * DAY_MS) },
+  })
+    .sort({ startsAt: -1 })
+    .lean();
+  const ids = sessions.map((session) => session._id);
+  const [seats, children, recordings] = await Promise.all([
+    GroupEnrollment.find({ sessionId: { $in: ids } }).lean(),
+    myChildren(req.user._id),
+    groupRecordings(ids),
+  ]);
+  const bySession = Map.groupBy(seats, (seat) => String(seat.sessionId));
+  res.status(200).json({
+    status: "success",
+    sessions: sessions.map((session) => {
+      const id = String(session._id);
+      // A child who left and came back has two seats
+      const taken = new Set(
+        (bySession.get(id) ?? [])
+          .filter((seat) => wasSeated(seat, session))
+          .map((seat) => String(seat.childId)),
+      );
+      const recording = recordings.get(id);
+      return {
+        ...view(session, taken.size),
+        children: [...taken].map((childId) => children.get(childId)).filter(Boolean),
+        recording: recording ? showRecording(recording) : null,
+        // Nothing to record when nobody had a seat
+        needsRecording: taken.size > 0 && !session.recordedAt,
+      };
+    }),
+  });
+}
+
+/** POST /teacher/group-sessions. 409: `time_taken`, or `link_taken` by another lesson. */
 export async function createGroupSession(req, res) {
-  const { title, description, subject, ageBand, startsAt, minutes, seats } = req.body;
+  const { title, description, subject, ageBand, startsAt, minutes, seats, meetingUrl } = req.body;
   if (startsAt <= new Date()) throw new AppError(400, "The session must start in the future");
   if (startsAt.getTime() > Date.now() + GROUP_LIMITS.daysAhead * DAY_MS) {
     throw new AppError(400, `Sessions can be planned ${GROUP_LIMITS.daysAhead} days ahead at most`);
   }
   const endsAt = new Date(startsAt.getTime() + minutes * MINUTE_MS);
   if (await teacherIsBusy(req.user._id, { startsAt, endsAt })) {
-    throw new AppError(409, "You already have a lesson at this time");
+    throw new AppError(409, "You already have a lesson at this time", "time_taken");
   }
+  if (await linkIsTaken(meetingUrl, { exceptId: null })) throw linkTaken();
 
   const session = await inTransaction(async (dbSession) => {
     // A concurrent role change must see the new group, or this request must fail.
@@ -130,6 +181,7 @@ export async function createGroupSession(req, res) {
           minutes,
           endsAt,
           seats,
+          meetingUrl,
         },
       ],
       { session: dbSession },
@@ -146,9 +198,9 @@ export async function saveGroupMeetingLink(req, res) {
   const found = await GroupSession.findOne(mine).select("_id meetingUrl").lean();
   if (!found) throw notFound();
 
-  const meetingUrl = req.body.url === null ? null : String(req.body.url);
-  if (meetingUrl && (await linkIsTaken(meetingUrl, { exceptId: found._id }))) {
-    throw new AppError(409, "This link is already used for another lesson. Make a new one");
+  const meetingUrl = String(req.body.url);
+  if (await linkIsTaken(meetingUrl, { exceptId: found._id })) {
+    throw linkTaken();
   }
   const session = await saveMeetingUrl(GroupSession, mine, found, meetingUrl);
   if (!session) throw notFound();

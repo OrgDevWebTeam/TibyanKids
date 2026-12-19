@@ -1,9 +1,10 @@
 import { type Locale } from "@/i18n/config";
+import { type Honorific } from "@/lib/api/teacher-profile";
 import { countryName } from "./profile-format";
 
 // A nationality as the Sessions design writes it ("Jordanian", "أردني/ة"). The browser names
 // countries, not nationalities, so the usual ones are here; any other shows the country's name.
-// The API does not say a teacher's gender, so the Arabic has both forms, as the design's list does.
+// The Arabic has both forms, as the design's list does, until the teacher says how they are called.
 
 const NATIONALITIES: Record<string, Record<Locale, string>> = {
   AE: { en: "Emirati", ar: "إماراتي/ة" },
@@ -37,5 +38,12 @@ const NATIONALITIES: Record<string, Record<Locale, string>> = {
 };
 
 /** "JO" → "Jordanian" / "أردني/ة"; a code not in the list → the country's name. */
-export const nationalityName = (locale: Locale, code: string): string =>
-  NATIONALITIES[code.toUpperCase()]?.[locale] ?? countryName(locale, code);
+export function nationalityName(
+  locale: Locale,
+  code: string,
+  honorific?: Honorific | null,
+): string {
+  const name = NATIONALITIES[code.toUpperCase()]?.[locale] ?? countryName(locale, code);
+  if (!honorific) return name;
+  return name.replace(/\/ة$/u, honorific === "ustadha" ? "ة" : "");
+}

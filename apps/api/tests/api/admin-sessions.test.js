@@ -188,7 +188,7 @@ it("audits historical links separately, checks both authorizations and never sub
   const edited = await api("/teacher/group-sessions/" + done.id + "/meeting-link", {
     token: teacher.token,
     method: "PUT",
-    body: { url: null },
+    body: { url: "https://meet.google.com/new-link-now" },
   });
   assert.equal(edited.status, 200);
   assert.equal((await history(done.id)).json.url, done.meetingUrl);
@@ -243,4 +243,65 @@ it("keeps historical weekly dates and handles single-date skips", async () => {
   assert.equal(edit.status, 200);
   assert.equal((await history(weekly[2].id)).json.url, booking.meetingUrl);
   assert.equal((await history(weekly[0].id)).status, 409);
+});
+it("leaves out requests, and dates before the first lesson or the teacher's answer", async () => {
+  const day = (offset) => new Date(+now + offset * 86400000).toISOString().slice(0, 10);
+  const weekday = (now.getUTCDay() + 3) % 7;
+  const request = await Booking.create({
+    ...relation,
+    bookedBy: parent.userId,
+    topic: "Asked lesson",
+    weekday,
+    start: 600,
+    minutes: 45,
+    timeZone: "UTC",
+    startsOn: day(10),
+    approval: "pending",
+  });
+  const listed = async () => (await read("?title=Asked")).json.items;
+  assert.deepEqual(await listed(), []);
+  assert.equal((await read("/" + request.id + "_" + day(10))).status, 404);
+
+  const set = (fields) => Booking.collection.updateOne({ _id: request._id }, { $set: fields });
+  await set({ approval: "accepted", acceptedAt: now });
+  assert.deepEqual(
+    (await listed()).map((item) => item.id),
+    [request.id + "_" + day(10)],
+  );
+
+  // Asked two weeks ago, accepted now: the dates that went by in between had no lesson
+  await set({ startsOn: null, createdAt: new Date(+now - 15 * 86400000) });
+  assert.deepEqual(
+    (await listed()).map((item) => item.state),
+    ["upcoming"],
+  );
+
+  // Declined: it never was a session
+  await set({ approval: "pending", status: "cancelled", cancelledAt: now });
+  assert.deepEqual(await listed(), []);
+});
+it("opens the room of a first lesson, before the child is assigned", async () => {
+  const other = await makeStaff("teacher");
+  // Today from midnight to midnight, so the room is open at any hour the tests run
+  const first = await Booking.create({
+    childId: child.id,
+    familyId: parent.familyId,
+    teacherId: other.id,
+    bookedBy: parent.userId,
+    topic: "First lesson",
+    weekday: now.getUTCDay(),
+    start: 0,
+    minutes: 1440,
+    timeZone: "UTC",
+    meetingUrl: "https://meet.google.com/aaa-bbbb-ccc",
+  });
+  const yesterday = new Date(+now - 86400000);
+  await Booking.collection.updateOne(
+    { _id: first._id },
+    { $set: { createdAt: yesterday, acceptedAt: yesterday } },
+  );
+  const key = first.id + "_" + new Date().toISOString().slice(0, 10);
+  assert.equal((await open(key)).json.room?.url, first.meetingUrl);
+  await User.updateOne({ _id: other.id }, { status: "suspended" });
+  assert.equal((await open(key)).status, 404);
 });

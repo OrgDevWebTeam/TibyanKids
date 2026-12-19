@@ -18,7 +18,8 @@ import {
   onboardingDraft,
   onboardingFields,
 } from "@/features/teacher/onboarding";
-import { isClean, toggleSubject } from "@/features/teacher/profile-edit";
+import { syncTeacherZone } from "@/features/teacher/teacher-zone";
+import { isClean, toggleAges, toggleSubject } from "@/features/teacher/profile-edit";
 import { type TeacherSettings, getSettings } from "@/features/teacher/teacher-api";
 import { useI18n } from "@/i18n/locale-data";
 import { type ApiResult } from "@/lib/api/client";
@@ -32,12 +33,12 @@ import { areaRedirect } from "@/lib/session/area-access";
 import { getSession } from "@/lib/session/session-store";
 import { useTheme } from "@/lib/theme";
 import { OnboardingPlanets } from "./onboarding-planets";
-import { SubjectChips } from "./profile-forms";
+import { AgeChips, SubjectChips } from "./profile-forms";
 
 // The teacher's first setup (Figma "Teacher dashboard", 6 · Onboarding): four steps on their own
 // page, with no sidebar: the logo and the language at the top, the steps, then one card. Desktop
 // centres them on the page; phones start them under the top bar, with the buttons stacked.
-// The time zone is the platform's and read only, as in Settings, until teachers can change it.
+// The time zone is the device's, saved before this page opens, and read only, as in Settings.
 
 type Data = { profile: ApiResult<TeacherProfile>; settings: ApiResult<TeacherSettings> };
 
@@ -46,6 +47,7 @@ export async function loader({ params }: LoaderFunctionArgs): Promise<Data | Res
   const target = areaRedirect("teacher", session);
   if (target) return redirect(`/${params.locale}/${target}`);
   if (session.status !== "signed-in") return redirect(`/${params.locale}/sign-in`);
+  await syncTeacherZone(session.token);
   const [profile, settings] = await Promise.all([
     getMyProfile(session.token),
     getSettings(session.token),
@@ -205,6 +207,15 @@ function Setup({
               chosen={draft.subjects}
               onToggle={(subject) =>
                 setDraft({ ...draft, subjects: toggleSubject(draft.subjects, subject) })
+              }
+            />
+            <AgeChips
+              label={dict.teacher.profile.agesLabel}
+              help={dict.teacher.profile.agesHelp}
+              error={shown && teaching.ageBands ? problemText.chooseAges : undefined}
+              chosen={draft.ageBands}
+              onToggle={(band) =>
+                setDraft({ ...draft, ageBands: toggleAges(draft.ageBands, band) })
               }
             />
             <TextField

@@ -279,6 +279,7 @@ describe("GET /teacher/dashboard", () => {
       "child",
       "createdAt",
       "id",
+      "reading",
       "source",
       "surah",
     ]);

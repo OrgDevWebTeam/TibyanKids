@@ -1,6 +1,6 @@
 // Cancelling lessons (FE-08, docs/contracts/lessons.md): one lesson on one date, or the weekly lesson
 // for good. A parent cancels until 24 hours before; a teacher can always cancel, also when ill.
-// The other side is told in the app, together with the cancel or not at all.
+// Both sides are told in the app, whoever cancels, together with the cancel or not at all.
 import mongoose from "mongoose";
 import AppError from "../utils/AppError.js";
 import Booking from "../Models/Booking.js";
@@ -12,10 +12,11 @@ import { dayOf } from "../summaries/days.js";
 import { familyZone } from "../utils/familyZone.js";
 import { findMyChild } from "../utils/findMyChild.js";
 import { inTransaction } from "../utils/inTransaction.js";
-import { assignedChildFor } from "../teaching/assignedChild.js";
+import { bookedChildFor } from "../teaching/assignedChild.js";
 import { lessonOn } from "../teaching/lessonDate.js";
 import { lessonTimes, lessonWindow } from "../teaching/lessonRoom.js";
-import { showBooking } from "./teacherController.js";
+import { teacherZone } from "../teaching/teacherZone.js";
+import { showBooking, showToTeacher } from "./teacherController.js";
 
 // A parent may cancel until this long before the lesson (Figma "Parent Dashboard", 14 · Sessions)
 export const PARENT_NOTICE_HOURS = 24;
@@ -50,7 +51,7 @@ async function tellParent(booking, date, session, by = "teacher") {
     .lean();
   if (!family) return;
   const child = await Child.findById(booking.childId).select("name").session(session).lean();
-  // `date` is the teacher's day. Where the family lives it can be the day before or after.
+  // `date` is the day where the teacher was when it was booked. Where the family lives it can be the day before or after.
   const day = date && longDay(dayOf(lessonTimes(booking, date).startsAt, familyZone(family)));
   if (by === "parent") {
     return tell(booking, family.parentId, session, {
@@ -64,11 +65,22 @@ async function tellParent(booking, date, session, by = "teacher") {
   });
 }
 
-/** Tells the teacher that the parent cancelled, when the teacher may still see the child's name. */
-async function tellTeacher(booking, date, session) {
-  const found = await assignedChildFor(booking.teacherId, booking.childId);
+/**
+ * Tells the teacher that a lesson was cancelled, by the parent or by themselves (so it stays in
+ * their inbox too), when the teacher may still see the child's name.
+ */
+async function tellTeacher(booking, date, session, by = "parent") {
+  const found = await bookedChildFor(booking.teacherId, booking);
   if (!found) return;
-  const day = date && longDay(date);
+  const day =
+    date &&
+    longDay(dayOf(lessonTimes(booking, date).startsAt, await teacherZone(booking.teacherId)));
+  if (by === "teacher") {
+    return tell(booking, booking.teacherId, session, {
+      en: `${found.child.name}: you cancelled ${day ? `the lesson on ${day.en}` : "the weekly lesson"}.`,
+      ar: `${found.child.name}: ألغيت ${day ? `درس ${day.ar}` : "الدرس الأسبوعي"}.`,
+    });
+  }
   await tell(booking, booking.teacherId, session, {
     en: `${found.child.name}: the parent cancelled ${day ? `the lesson on ${day.en}` : "a weekly lesson"}.`,
     ar: `${found.child.name}: ألغى ولي الأمر ${day ? `درس ${day.ar}` : "درسًا أسبوعيًا"}.`,
@@ -146,9 +158,10 @@ export async function cancelBooking(req, res) {
   const found = await Booking.findOne(mine).lean();
   if (!found) throw new AppError(404, "Booking not found");
 
-  // The next lesson decides. One that was already cancelled on its own does not count.
+  // The next lesson decides. One that was already cancelled on its own does not count. A request
+  // the teacher has not accepted has no lessons yet, so it can always be withdrawn.
   const now = new Date();
-  if (tooLate(res, lessonWindow(found, now).startsAt, now)) return;
+  if (found.approval !== "pending" && tooLate(res, lessonWindow(found, now).startsAt, now)) return;
 
   const booking = await endWeekly(mine, "parent", async (ended, session) => {
     await tellTeacher(ended, null, session);
@@ -186,6 +199,7 @@ export async function cancelMyBooking(req, res) {
   const mine = { _id: { $eq: bookingId(req) }, teacherId: req.user._id, status: "active" };
   const booking = await endWeekly(mine, "teacher", async (ended, session) => {
     await tellParent(ended, null, session);
+    await tellTeacher(ended, null, session, "teacher");
     await recordAudit({
       actor: req.user,
       action: "booking.cancelled",
@@ -194,7 +208,9 @@ export async function cancelMyBooking(req, res) {
     });
   });
   if (!booking) throw new AppError(404, "Booking not found");
-  res.status(200).json({ status: "success", booking: showBooking(booking) });
+  res
+    .status(200)
+    .json({ status: "success", booking: showToTeacher(booking, await teacherZone(req.user._id)) });
 }
 
 /** PATCH /teacher/bookings/:bookingId/lessons/:date/cancel: the teacher cancels one lesson. */
@@ -206,6 +222,7 @@ export async function cancelMyLesson(req, res) {
   const { date } = comingLesson(req, found, new Date());
   const booking = await skipOnce(mine, { date, by: "teacher" }, async (updated, session) => {
     await tellParent(updated, date, session);
+    await tellTeacher(updated, date, session, "teacher");
     await recordAudit({
       actor: req.user,
       action: "booking.cancelled",
@@ -214,5 +231,7 @@ export async function cancelMyLesson(req, res) {
       session,
     });
   });
-  res.status(200).json({ status: "success", booking: showBooking(booking) });
+  res
+    .status(200)
+    .json({ status: "success", booking: showToTeacher(booking, await teacherZone(req.user._id)) });
 }

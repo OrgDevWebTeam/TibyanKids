@@ -118,7 +118,13 @@ export function LanguagePill({ look = "glass", compact }: { look?: PillStyle; co
     <nav aria-label={dict.languageSwitcher.label}>
       <Link
         to={localizedPath(pathname, other) + search}
-        state={pathname.startsWith("/" + locale + "/review/") ? state : undefined}
+        // Also the group session whose recording the teacher must upload before leaving
+        state={
+          pathname.startsWith("/" + locale + "/review/") ||
+          pathname.endsWith("/teacher/sessions/group")
+            ? state
+            : undefined
+        }
         hrefLang={other}
         // The same page in the other language: keep the scroll position.
         preventScrollReset

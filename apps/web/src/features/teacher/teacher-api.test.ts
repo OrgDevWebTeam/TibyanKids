@@ -3,6 +3,7 @@ import { type ApiError } from "@/lib/api/client";
 import {
   toDashboard,
   toDecideResult,
+  toAnswerResult,
   toMeetingLinkResult,
   toNote,
   toPastLesson,
@@ -61,6 +62,12 @@ describe("toSaveResult", () => {
         biggestGap: null,
         levels: { quran: null, arabic: null },
         meetingUrl: null,
+        approval: "accepted",
+        title: null,
+        acceptNote: null,
+        parentNote: null,
+        startsOn: null,
+        outsideHours: false,
       },
     ]);
   });
@@ -179,6 +186,7 @@ describe("toPastLesson", () => {
         subject: null,
         note: null,
         newReply: false,
+        recording: null,
         child: { id: "c1", name: "Layla" },
       },
     );
@@ -312,5 +320,18 @@ describe("toDashboard", () => {
       hasVoice: true,
       createdAt: "2026-12-02T16:02:00Z",
     });
+  });
+});
+
+describe("toAnswerResult", () => {
+  it("reads accepting or declining a request", () => {
+    expect(toAnswerResult({ ok: true, data: {} })).toEqual({ status: "done" });
+    expect(toAnswerResult(failure({ kind: "conflict", status: 409 }))).toEqual({
+      status: "link-taken",
+    });
+    expect(toAnswerResult(failure({ kind: "not-found", status: 404 }))).toEqual({
+      status: "gone",
+    });
+    expect(toAnswerResult(failure({ kind: "network" }))).toEqual({ status: "failed" });
   });
 });

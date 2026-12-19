@@ -12,6 +12,7 @@ import AuditEvent from "../Models/AuditEvent.js";
 import { showProfile } from "../teaching/teacherProfile.js";
 import Child from "../Models/Child.js";
 import Family from "../Models/Family.js";
+import Booking from "../Models/Booking.js";
 import GroupSession from "../Models/GroupSession.js";
 import TeacherAssignment from "../Models/TeacherAssignment.js";
 import User from "../Models/User.js";
@@ -140,15 +141,26 @@ const userId = (req) => {
 
 /**
  * How many children depend on this account, to warn before it is suspended: a parent's own, or the
- * ones assigned to a teacher. Only the number, never who they are.
+ * ones a teacher has. Only the number, never who they are.
  */
 async function childrenOf(user) {
   if (user.role === "teacher") {
-    return TeacherAssignment.countDocuments({ teacherId: user._id, status: "active" });
+    return teachersChildren(user._id);
   }
   if (user.role !== "parent") return 0;
   const families = await Family.distinct("_id", { parentId: user._id });
   return Child.countDocuments({ familyId: { $in: families }, status: { $ne: "archived" } });
+}
+
+/**
+ * The children a teacher has: assigned to them, or with a weekly lesson booked. A child is assigned
+ * only after the first lesson (assignAfterLessons.js), so the bookings count too.
+ */
+async function teachersChildren(teacherId, session = null) {
+  const mine = { teacherId, status: "active" };
+  const assigned = await TeacherAssignment.distinct("childId", mine).session(session);
+  const booked = await Booking.distinct("childId", mine).session(session);
+  return new Set([...assigned, ...booked].map(String)).size;
 }
 
 function comingSessions(teacherId) {
@@ -385,9 +397,7 @@ export async function createUser(req, res) {
 
 /** A teacher with children or coming sessions keeps the role, so no family loses a lesson unseen. */
 async function refuseBusyTeacher(teacherId, session) {
-  const children = await TeacherAssignment.countDocuments({ teacherId, status: "active" }).session(
-    session,
-  );
+  const children = await teachersChildren(teacherId, session);
   if (children > 0) {
     throw new AppError(409, `This teacher still has children (${children}). End that first`);
   }

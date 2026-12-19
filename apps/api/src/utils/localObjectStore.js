@@ -1,5 +1,15 @@
 // Keeps files in a private folder. A cloud store with the same four actions can replace it.
-import { mkdir, readdir, readFile, rm, stat, writeFile } from "node:fs/promises";
+import { createReadStream } from "node:fs";
+import {
+  copyFile,
+  constants,
+  mkdir,
+  readdir,
+  readFile,
+  rm,
+  stat,
+  writeFile,
+} from "node:fs/promises";
 import path from "node:path";
 
 export function createLocalObjectStore(directory) {
@@ -20,6 +30,31 @@ export function createLocalObjectStore(directory) {
         if (error.code === "ENOENT") return null;
         throw error;
       }
+    },
+
+    // A big file (a planet video) is copied from disk, never read into memory
+    async putFile(key, filePath) {
+      await mkdir(directory, { recursive: true, mode: 0o700 });
+      await copyFile(filePath, pathOf(key), constants.COPYFILE_EXCL);
+    },
+
+    // Its size and a stream of the bytes from start to end (both included), or null when it is not
+    // there. With no range, the whole file. range is { start, end } or { suffix } (the last bytes).
+    async open(key, range) {
+      let size;
+      try {
+        ({ size } = await stat(pathOf(key)));
+      } catch (error) {
+        if (error.code === "ENOENT") return null;
+        throw error;
+      }
+      // "The last N bytes", or from start to end
+      const start =
+        range?.suffix === undefined ? (range?.start ?? 0) : Math.max(0, size - range.suffix);
+      const end = Math.min(range?.end ?? size - 1, size - 1);
+      // A range past the end has no bytes to send
+      if (start > end) return { size, start, end, stream: null };
+      return { size, start, end, stream: createReadStream(pathOf(key), { start, end }) };
     },
 
     // Deleting a file that is already gone is not an error

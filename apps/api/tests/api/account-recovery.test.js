@@ -291,7 +291,15 @@ it("changes the sign-in, ends old sessions and keeps the family", async () => {
     priority: "low",
     creator: admin.id,
   });
-  await User.updateOne({ _id: parent.userId }, { googleId: "old-google" });
+  await User.updateOne(
+    { _id: parent.userId },
+    {
+      googleId: "old-google",
+      emailChangeTo: "someone@test.com",
+      emailChangeHash: "hash",
+      emailChangeExpiresAt: new Date(Date.now() + 600000),
+    },
+  );
   const before = await Child.findById(child.id).lean();
   const email = await toConfirm({ flagId: flag.id });
   assert.equal((await confirm(email)).json.error, "note_required");
@@ -303,8 +311,12 @@ it("changes the sign-in, ends old sessions and keeps the family", async () => {
     [json.case.result.reset, json.case.result.flagResolved, json.case.result.by],
     ["sent", true, "platform_admin"],
   );
-  const user = await User.findById(parent.userId).select("+passwordHash +googleId");
+  const user = await User.findById(parent.userId).select(
+    "+passwordHash +googleId +emailChangeTo +emailChangeHash",
+  );
   assert.equal(user.googleId, undefined);
+  // An email change that was waiting for its code is forgotten
+  assert.deepEqual([user.emailChangeTo, user.emailChangeHash], [undefined, undefined]);
   assert.equal(await bcrypt.compare(PASSWORD, user.passwordHash), false);
   assert.equal((await api("/children", { token: parent.token })).status, 401);
   const login = (address, password) =>

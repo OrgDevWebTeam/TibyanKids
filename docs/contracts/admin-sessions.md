@@ -11,7 +11,8 @@ Responses are private and use no-store. The module never changes a lesson, enrol
   the list. Activity includes group creation or weekly booking creation, recorded cancellation
   and up to five teacher room-link requests during the window. These do not establish attendance.
 - POST /sessions/:id/room uses the existing audited Google Meet room response and checks
-  teacher status, active assignments, family, child and consent. Only request on an explicit
+  teacher status, active assignments, family, child and consent. Before the first lesson a child is
+  booked and not assigned yet: then the booking stands in for the assignment, as for the teacher. Only request on an explicit
   open action. This room endpoint releases no links before the 15-minute window, after the end or after cancellation.
   An unavailable room returns 409. Invalid or inaccessible sessions return 404.
 
@@ -22,7 +23,11 @@ The time zone is the configured platform default. Weekly occurrences follow the 
 One-off groups count enrolled seats, as of start or cancellation for historical rows.
 Individual bookings represent one child. Counts do not imply attendance.
 
-A weekly series contributes its scheduled history since creation, explicit cancelled dates
+A parent's booking is a request until the teacher accepts it. Requests and declined requests are
+not sessions, so they are never listed. An accepted series starts at the teacher's answer, or on
+the first day the parent picked (`startsOn`) when that is later.
+
+A weekly series contributes its scheduled history since then, explicit cancelled dates
 and the current or next occurrence. A series cancellation marks the next affected slot once.
 Upcoming means before the scheduled start. Live includes the start and excludes the end.
 Completed starts at the scheduled end. Explicit cancellation overrides the clock.
@@ -42,8 +47,9 @@ the only baseline is the saved meetingUrl. Earlier overwritten values cannot be 
 
 ## Recording integration contract pending provider implementation
 
-Storage and retrieval belong to the session recording provider. No session recording
-field exists on Booking or GroupSession yet. Recitation recordings are unrelated.
+Teachers upload videos of their lessons (`SessionRecording`, `GroupRecording`), and only the
+parents of the children in them can watch. This page does not open them: who else may watch is not
+decided, so recordingAvailable stays false. Recitation recordings are unrelated.
 The proposed server integration is `app.locals.sessionRecordings` with an `origins` Set
 of approved HTTPS playback origins and `authorizedLinks(actor, ids)` returning a Map
 from exact session keys to authorized playback URLs. Group keys are group IDs. Weekly

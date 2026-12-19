@@ -14,10 +14,10 @@ import {
 } from "../controllers/adminController.js";
 import { apiLimiter } from "../middlewares/rateLimiter.js";
 import validate from "../middlewares/validate.js";
-import confirmPassword, {
+import confirmAdminPassword, {
   startConfirmation,
   reauthLimiter,
-} from "../middlewares/confirmPassword.js";
+} from "../middlewares/adminConfirmation.js";
 import {
   createAssignment,
   endAssignment,
@@ -97,7 +97,7 @@ router.post(
   "/recovery/:id/confirm",
   reauthLimiter,
   validate(recoveryInput.confirmRecovery),
-  confirmPassword,
+  confirmAdminPassword,
   recovery.confirmRecovery,
 );
 
@@ -136,7 +136,7 @@ router.post(
   platform.whenHighRisk(reauthLimiter),
   platform.checkSettings,
   platform.whenHighRisk(platform.needPassword),
-  platform.whenHighRisk(confirmPassword),
+  platform.whenHighRisk(confirmAdminPassword),
   platform.saveSettings,
 );
 
@@ -149,27 +149,27 @@ router.get("/observations", listAdminObservations);
 
 // The accounts (FR-ADM-001). Each change asks for the admin's password again and is audited.
 router.get("/users", listUsers);
-router.post("/users", reauthLimiter, validate(createUserSchema), confirmPassword, createUser);
+router.post("/users", reauthLimiter, validate(createUserSchema), confirmAdminPassword, createUser);
 router.get("/users/:id", getUser);
 router.patch(
   "/users/:id/role",
   reauthLimiter,
   validate(changeRoleSchema),
-  confirmPassword,
+  confirmAdminPassword,
   changeRole,
 );
 router.post(
   "/users/:id/suspend",
   reauthLimiter,
   validate(suspendSchema),
-  confirmPassword,
+  confirmAdminPassword,
   suspendUser,
 );
 router.post(
   "/users/:id/reactivate",
   reauthLimiter,
   validate(reactivateSchema),
-  confirmPassword,
+  confirmAdminPassword,
   reactivateUser,
 );
 
@@ -180,7 +180,7 @@ router.post(
   "/audit-events/export",
   reauthLimiter,
   validate(auditExportQuery),
-  confirmPassword,
+  confirmAdminPassword,
   exportAuditEvents,
 );
 

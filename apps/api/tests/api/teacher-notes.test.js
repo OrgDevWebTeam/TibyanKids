@@ -303,7 +303,7 @@ describe("teacher notes (BE-10)", () => {
     assert.equal((await TeacherNote.findById(note.id)).comment, comment);
   });
 
-  it("keeps one comment when two teachers of the child answer at the same moment", async () => {
+  it("takes the answer of the teacher who reviews the child only, also at the same moment", async () => {
     await assign(otherTeacher, child);
     await endedSession([[1, "uncertain"]]);
     await makeSessionNotes({ percent: 0 });
@@ -317,9 +317,11 @@ describe("teacher notes (BE-10)", () => {
         }),
       ),
     );
-    assert.deepEqual(answers.map((res) => res.status).sort(), [200, 409]);
-    const saved = await TeacherNote.findById(note.id);
-    assert.equal(saved.comment, `From ${saved.decidedBy}`);
+    assert.deepEqual(
+      answers.map((res) => res.status),
+      [200, 404],
+    );
+    assert.equal((await TeacherNote.findById(note.id)).comment, `From ${teacher.id}`);
   });
 
   it("a teacher who no longer has the child can neither read nor write a comment", async () => {

@@ -10,8 +10,11 @@ import { startDailyPlans } from "./planner/dailyPlans.js";
 import { startSessionTimer } from "./quran/quranSessions.js";
 import { startSessionNotes } from "./notes/sessionNotes.js";
 import { startLessonReminders } from "./teaching/lessonReminders.js";
+import { startAssignAfterLessons } from "./teaching/assignAfterLessons.js";
+import { startRecordingExpiry } from "./controllers/sessionRecordingController.js";
 import { startBilling } from "./billing/billingJob.js";
 import { startTomorrowNotices } from "./teaching/teacherNotices.js";
+import { failUnfinishedVideos } from "./controllers/planetVideoController.js";
 
 process.on("uncaughtException", (err) => {
   if (err) {
@@ -35,14 +38,20 @@ mongoose.connect(config.databaseUrl).then(async () => {
   startSessionTimer();
   startSessionNotes();
   startLessonReminders();
+  startAssignAfterLessons();
+  startRecordingExpiry();
   startTomorrowNotices();
   if (app.locals.paypalClient) startBilling(app.locals.paypalClient);
+  // A video being made ready when the server stopped never finishes: mark it failed
+  failUnfinishedVideos().catch((error) => console.error("Unfinished videos:", error.message));
 });
 
 const port = config.port;
 const server = app.listen(port, () => {
   console.log(`App running on port: ${port}...`);
 });
+// A session video of up to SESSION_VIDEO_MAX_MB takes longer than Node's 5 minutes on a slow line
+server.requestTimeout = 60 * 60 * 1000;
 
 process.on("unhandledRejection", (err) => {
   if (err instanceof Error) {

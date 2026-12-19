@@ -76,6 +76,32 @@ test.describe("Teacher's settings", () => {
     await expect(page.getByRole("radio", { name: "داكن" })).toBeChecked();
   });
 
+  test.describe("on a device in New York", () => {
+    test.use({ timezoneId: "America/New_York" });
+
+    test("saves the device's time zone and shows it", async ({ page }) => {
+      await mockTeacher(page);
+      let timeZone = "Asia/Amman";
+      const sent: unknown[] = [];
+      await page.route("**/api/v1/teacher/settings", (route) => {
+        if (route.request().method() === "PATCH") {
+          const body = route.request().postDataJSON() as { timeZone: string };
+          sent.push(body);
+          timeZone = body.timeZone;
+        }
+        return route.fulfill({
+          json: { status: "success", settings: { locale: "en", timeZone } },
+        });
+      });
+      await openSettings(page);
+      await expect(page.getByRole("combobox", { name: "Time zone" })).toContainText("New York");
+      // Once, not on every page
+      await page.getByRole("link", { name: "Profile" }).first().click();
+      await page.waitForURL(/\/teacher\/profile$/);
+      expect(sent).toEqual([{ timeZone: "America/New_York" }]);
+    });
+  });
+
   test("keeps the language when it cannot be saved", async ({ page }) => {
     await mockTeacher(page, 500);
     await openSettings(page);

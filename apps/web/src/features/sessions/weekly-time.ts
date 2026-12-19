@@ -110,15 +110,19 @@ export const sameDay = (a: CalendarDay, b: CalendarDay) => daysBetween(a, b) ===
 
 /**
  * The next day a weekly lesson falls on: today while it has not ended yet, otherwise the next
- * time that weekday comes.
+ * time that weekday comes; never before its first lesson (`startsOn`, the date the parent picked).
  */
 export function nextLessonDay(
-  lesson: { weekday: Weekday; end: string },
+  lesson: { weekday: Weekday; end: string; startsOn?: string | null },
   now: ZonedNow,
 ): CalendarDay {
   let ahead = (lesson.weekday - now.weekday + 7) % 7;
   if (ahead === 0 && toMinute(lesson.end) <= now.minute) ahead = 7;
-  return addDays(now.today, ahead);
+  const next = addDays(now.today, ahead);
+  if (!lesson.startsOn) return next;
+  const [year = 0, month = 1, day = 1] = lesson.startsOn.split("-").map(Number);
+  const first = { year, month, day };
+  return daysBetween(next, first) > 0 ? first : next;
 }
 
 /** The instant, in milliseconds, of a day and minute in the time zone. */
@@ -132,7 +136,7 @@ export function instantOf(day: CalendarDay, minute: number, timeZone: string): n
   return wall - offsetAt(wall - offsetAt(wall));
 }
 
-const isoDay = ({ year, month, day }: CalendarDay) =>
+export const isoDay = ({ year, month, day }: CalendarDay) =>
   `${year}-${String(month).padStart(2, "0")}-${String(day).padStart(2, "0")}`;
 
 /**
@@ -168,6 +172,31 @@ export function freeTimesOn(teacher: Openings, day: CalendarDay, now: Date): Fre
     }
   }
   return times.sort((a, b) => a.at - b.at);
+}
+
+/** How far ahead a parent can pick the first lesson, as the API allows (BOOK_AHEAD_DAYS). */
+export const BOOK_AHEAD_DAYS = 90;
+
+/**
+ * The time a parent typed (Pick another time), at `minute` of the family's `day`, as the API takes
+ * it: the weekday and start in the teacher's time zone. Undefined when it has already started.
+ * Any time can be asked for: the teacher accepts or declines it.
+ */
+export function timeOn(
+  teacher: Openings,
+  day: CalendarDay,
+  minute: number,
+  now: Date,
+): FreeTime | undefined {
+  const at = instantOf(day, minute, teacher.familyTimeZone);
+  if (at <= now.getTime()) return undefined;
+  const there = zonedNow(new Date(at), teacher.timeZone);
+  return {
+    day,
+    start: minute,
+    at,
+    slot: { weekday: weekdayOf(there.today), start: toClock(there.minute) },
+  };
 }
 
 /** The teacher's soonest free time from now, within the coming week. */

@@ -1,6 +1,7 @@
 import { z } from "zod";
 import { LANGUAGES, USER_NAME_MAX_LENGTH } from "../constants/index.js";
 import { googleLoginSchema } from "./googleValidation.js";
+import { email } from "./authValidation.js";
 import { countryCode, oneOf, text, timeZoneName } from "./helpers.js";
 
 // Deleting the family (BE-13): the parent's password, so an open session cannot delete it.
@@ -20,9 +21,23 @@ export const deleteFamilySchema = {
     (body?.credential === undefined ? deleteWithPassword : deleteWithGoogle).safeParse(body),
 };
 
+// POST /families/me/email: the new address, and the same proof as for deleting the family
+const emailWithPassword = deleteWithPassword.extend({ email });
+const emailWithGoogle = googleLoginSchema.extend({ email });
+
+export const emailChangeSchema = {
+  safeParse: (body) =>
+    (body?.credential === undefined ? emailWithPassword : emailWithGoogle).safeParse(body),
+};
+
+// POST /families/me/email/confirm
+export const emailChangeCodeSchema = z
+  .object({ code: text("Code").regex(/^\d{6}$/, "The code must be 6 digits") })
+  .strict();
+
 const notEmpty = (body) => Object.keys(body).length > 0;
 
-// PATCH /families/me: only the fields sent change. The email has its own route (PATCH /auth/email).
+// PATCH /families/me: only the fields sent change. The email has its own routes (below).
 export const familyAccountSchema = z
   .object({
     name: text("Name")
