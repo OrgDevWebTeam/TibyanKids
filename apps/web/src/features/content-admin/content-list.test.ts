@@ -84,4 +84,35 @@ describe("listContent", () => {
     });
     expect(result.ok && result.data.items[0]).toMatchObject({ id: "c1", code: "CW-0101" });
   });
+
+  it("asks Planets Content for the Faith and Manners lessons together, or one planet", async () => {
+    const fetch = vi.fn().mockImplementation(() =>
+      Promise.resolve(
+        new Response(JSON.stringify({ status: "success", total: 0, pages: 0, items: [] }), {
+          status: 200,
+          headers: { "Content-Type": "application/json" },
+        }),
+      ),
+    );
+    vi.stubGlobal("fetch", fetch);
+    const queryOf = (call: number) =>
+      new URL(String(fetch.mock.calls[call]?.[0]), "http://localhost").searchParams;
+
+    await listContent("token", {}, 1, 8, "planets");
+    expect(queryOf(0).get("type")).toBe("lesson");
+    expect(queryOf(0).get("domains")).toBe("faith,character");
+
+    await listContent("token", { kind: "faith" }, 1, 8, "planets");
+    expect(queryOf(1).get("domain")).toBe("faith");
+    expect(queryOf(1).has("domains")).toBe(false);
+  });
+});
+
+describe("Planets Content's filters in the address", () => {
+  it("keeps only the two planets, and no competency", () => {
+    const params = (query: string) => filtersFrom(new URLSearchParams(query), "planets");
+    expect(params("type=manners").kind).toBe("manners");
+    expect(params("type=story").kind).toBeUndefined();
+    expect(params("competency=faith").pillar).toBeUndefined();
+  });
 });

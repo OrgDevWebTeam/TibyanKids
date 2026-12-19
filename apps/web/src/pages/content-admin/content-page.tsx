@@ -1,5 +1,13 @@
 import { AlertBanner, Button, EmptyState, Skeleton, buttonClasses } from "@tibyan/ui";
-import { type ReactNode, useEffect, useId, useRef, useState } from "react";
+import {
+  type ReactNode,
+  createContext,
+  useContext,
+  useEffect,
+  useId,
+  useRef,
+  useState,
+} from "react";
 import { Link, useSearchParams } from "react-router";
 import { PageTitle } from "@/components/page-title";
 import {
@@ -11,6 +19,8 @@ import {
   KINDS,
   LEVELS,
   PAGE_SIZE,
+  PLANET_KINDS,
+  type Scope,
   filterCount,
   filtersFrom,
   kindOf,
@@ -41,6 +51,26 @@ import { getSession } from "@/lib/session/session-store";
 /** The competencies Ola's design offers, in its order: the pillars as the editor names them. */
 const COMPETENCIES = ["faith", "character", "arabic", "quran"] as const;
 
+/** Content, or Planets Content: the same list with the planets' filters and column. */
+const ScopeContext = createContext<Scope>("all");
+
+/** Planets Content's words in place of the Content page's. */
+function useWords() {
+  const { dict } = useI18n();
+  const planets = useContext(ScopeContext) === "planets";
+  const t = dict.contentAdmin.content;
+  const p = dict.contentAdmin.planets;
+  return {
+    planets,
+    title: planets ? p.title : t.title,
+    subtitle: planets ? p.subtitle : t.subtitle,
+    add: planets ? p.add : t.add,
+    kind: planets ? p.planet : t.type,
+    anyKind: planets ? p.allPlanets : t.allTypes,
+    kinds: planets ? PLANET_KINDS : KINDS,
+  };
+}
+
 /** Card: radius/2xl, Elevation/1, on the page's lavender. */
 const CARD =
   "rounded-card bg-surface shadow-[0_1px_3px_color-mix(in_srgb,var(--tibyan-shadow)_10%,transparent)]";
@@ -63,10 +93,24 @@ function dayMonth(locale: "en" | "ar", date: Date) {
 const band = (value: string) => value.replace("-", "–");
 
 export function Component() {
+  return <ContentList scope="all" />;
+}
+
+/** The list page: Content, or Planets Content (tibyan v2 432-164337). */
+export function ContentList({ scope }: { scope: Scope }) {
+  return (
+    <ScopeContext value={scope}>
+      <ListPage scope={scope} />
+    </ScopeContext>
+  );
+}
+
+function ListPage({ scope }: { scope: Scope }) {
   const { dict } = useI18n();
   const t = dict.contentAdmin.content;
+  const words = useWords();
   const [params, setParams] = useSearchParams();
-  const filters = filtersFrom(params);
+  const filters = filtersFrom(params, scope);
   const page = Math.max(1, Number(params.get("page")) || 1);
   const key = paramsOf(filters, page).toString();
   const [state, setState] = useState<State>({ status: "loading" });
@@ -77,14 +121,15 @@ export function Component() {
     if (session.status !== "signed-in") return;
     let live = true;
     setState({ status: "loading" });
-    void listContent(session.token, filtersFrom(new URLSearchParams(key)), page).then((result) => {
+    const asked = filtersFrom(new URLSearchParams(key), scope);
+    void listContent(session.token, asked, page, PAGE_SIZE, scope).then((result) => {
       if (live)
         setState(result.ok ? { status: "ready", list: result.data, page } : { status: "failed" });
     });
     return () => {
       live = false;
     };
-  }, [key, page, attempt]);
+  }, [key, page, attempt, scope]);
 
   const open = (next: Filters, nextPage = 1) => setParams(paramsOf(next, nextPage));
   const filtered = filterCount(filters) > 0 || Boolean(filters.search);
@@ -92,9 +137,9 @@ export function Component() {
 
   return (
     <>
-      <PageTitle title={t.title} />
+      <PageTitle title={words.title} />
       <div className="flex flex-col gap-4 md:flex-row md:items-start md:justify-between">
-        <TeacherPageHeader title={t.title} subtitle={t.subtitle} />
+        <TeacherPageHeader title={words.title} subtitle={words.subtitle} />
         <AddContent className="w-full md:w-auto" />
       </div>
 
@@ -140,14 +185,15 @@ export function Component() {
 
 /** "+ Add content": opens Add content (16 · Add content). */
 function AddContent({ className = "" }: { className?: string }) {
-  const { dict, locale } = useI18n();
+  const { locale } = useI18n();
+  const words = useWords();
   return (
     <Link
       to={`/${locale}/admin/content/new`}
       className={`${buttonClasses("primary")} gap-2 ${className}`}
     >
       <PlusIcon className="size-5 shrink-0" />
-      {dict.contentAdmin.content.add}
+      {words.add}
     </Link>
   );
 }
@@ -167,6 +213,7 @@ function FilterCard({
   const [search, setSearch] = useState(filters.search ?? "");
   const [sheet, setSheet] = useState(false);
   const count = filterCount(filters);
+  const { planets } = useWords();
 
   // The address changed (Clear filters, back): the field follows it.
   useEffect(() => setSearch(filters.search ?? ""), [filters.search]);
@@ -217,7 +264,9 @@ function FilterCard({
         </div>
       </div>
 
-      <div className="hidden gap-3 md:grid md:grid-cols-6 xl:grid-cols-5">
+      <div
+        className={`hidden gap-3 md:grid ${planets ? "md:grid-cols-2 xl:grid-cols-4" : "md:grid-cols-6 xl:grid-cols-5"}`}
+      >
         <FilterFields filters={filters} onChange={onChange} />
       </div>
       {summary && (
@@ -283,28 +332,60 @@ function FilterFields({
 }) {
   const { dict } = useI18n();
   const t = dict.contentAdmin.content;
+  const words = useWords();
   const first = "md:col-span-2 xl:col-span-1";
   const second = "md:col-span-3 xl:col-span-1";
+  const kind = (
+    <FilterSelect
+      label={words.kind}
+      any={words.anyKind}
+      value={filters.kind ?? null}
+      options={words.kinds.map((value) => ({ value, label: t.kinds[value] }))}
+      onChange={(next) => onChange({ ...filters, kind: next ?? undefined })}
+    />
+  );
+  const age = (
+    <FilterSelect
+      label={t.age}
+      any={t.allAges}
+      value={filters.age ?? null}
+      options={AGE_BANDS.map((value) => ({ value, label: band(value) }))}
+      onChange={(next) => onChange({ ...filters, age: next ?? undefined })}
+    />
+  );
+  const level = (
+    <FilterSelect
+      label={t.level}
+      any={t.allLevels}
+      value={filters.level ?? null}
+      options={LEVELS.map((value) => ({ value, label: fillLevel(t.levelShort, value) }))}
+      onChange={(next) => onChange({ ...filters, level: next ?? undefined })}
+    />
+  );
+  const edited = (
+    <FilterSelect
+      label={t.edited}
+      any={t.anyTime}
+      value={filters.edited ?? null}
+      options={EDITED.map((value) => ({ value, label: t.editedOptions[value] }))}
+      onChange={(next) => onChange({ ...filters, edited: next ?? undefined })}
+    />
+  );
+  // Planets Content: Age band, Planet, Level and Last edited, as Ola drew them
+  if (words.planets) {
+    return (
+      <>
+        {age}
+        {kind}
+        {level}
+        {edited}
+      </>
+    );
+  }
   return (
     <>
-      <div className={first}>
-        <FilterSelect
-          label={t.type}
-          any={t.allTypes}
-          value={filters.kind ?? null}
-          options={KINDS.map((value) => ({ value, label: t.kinds[value] }))}
-          onChange={(kind) => onChange({ ...filters, kind: kind ?? undefined })}
-        />
-      </div>
-      <div className={first}>
-        <FilterSelect
-          label={t.age}
-          any={t.allAges}
-          value={filters.age ?? null}
-          options={AGE_BANDS.map((value) => ({ value, label: band(value) }))}
-          onChange={(age) => onChange({ ...filters, age: age ?? undefined })}
-        />
-      </div>
+      <div className={first}>{kind}</div>
+      <div className={first}>{age}</div>
       <div className={first}>
         <FilterSelect
           label={t.competency}
@@ -314,24 +395,8 @@ function FilterFields({
           onChange={(pillar) => onChange({ ...filters, pillar: pillar ?? undefined })}
         />
       </div>
-      <div className={second}>
-        <FilterSelect
-          label={t.level}
-          any={t.allLevels}
-          value={filters.level ?? null}
-          options={LEVELS.map((value) => ({ value, label: fillLevel(t.levelShort, value) }))}
-          onChange={(level) => onChange({ ...filters, level: level ?? undefined })}
-        />
-      </div>
-      <div className={second}>
-        <FilterSelect
-          label={t.edited}
-          any={t.anyTime}
-          value={filters.edited ?? null}
-          options={EDITED.map((value) => ({ value, label: t.editedOptions[value] }))}
-          onChange={(edited) => onChange({ ...filters, edited: edited ?? undefined })}
-        />
-      </div>
+      <div className={second}>{level}</div>
+      <div className={second}>{edited}</div>
     </>
   );
 }
@@ -356,6 +421,8 @@ function FilterSheet({
   const [draft, setDraft] = useState<Filters>(filters);
   const [count, setCount] = useState<number | undefined>();
   const draftKey = paramsOf(draft).toString();
+  const words = useWords();
+  const scope = words.planets ? "planets" : "all";
 
   useEffect(() => {
     const dialog = ref.current;
@@ -367,15 +434,14 @@ function FilterSheet({
     if (session.status !== "signed-in") return;
     let live = true;
     setCount(undefined);
-    void listContent(session.token, filtersFrom(new URLSearchParams(draftKey)), 1, 1).then(
-      (result) => {
-        if (live && result.ok) setCount(result.data.total);
-      },
-    );
+    const asked = filtersFrom(new URLSearchParams(draftKey), scope);
+    void listContent(session.token, asked, 1, 1, scope).then((result) => {
+      if (live && result.ok) setCount(result.data.total);
+    });
     return () => {
       live = false;
     };
-  }, [draftKey]);
+  }, [draftKey, scope]);
 
   const chip = (selected: boolean) =>
     `min-h-12 rounded-full border-2 px-4 leading-6 font-bold ${FOCUS_RING} ${
@@ -410,7 +476,7 @@ function FilterSheet({
           {t.filters}
         </h2>
         <fieldset className="flex flex-col gap-2">
-          <legend className="mb-2 leading-6 font-bold text-ink">{t.type}</legend>
+          <legend className="mb-2 leading-6 font-bold text-ink">{words.kind}</legend>
           <div className="flex flex-wrap gap-2">
             <button
               type="button"
@@ -418,9 +484,9 @@ function FilterSheet({
               onClick={() => setDraft({ ...draft, kind: undefined })}
               className={chip(!draft.kind)}
             >
-              {t.allTypes}
+              {words.anyKind}
             </button>
-            {KINDS.map((kind) => (
+            {words.kinds.map((kind) => (
               <button
                 key={kind}
                 type="button"
@@ -449,13 +515,15 @@ function FilterSheet({
             onChange={(level) => setDraft({ ...draft, level: level ?? undefined })}
           />
         </div>
-        <FilterSelect
-          label={t.competency}
-          any={t.allCompetencies}
-          value={draft.pillar ?? null}
-          options={COMPETENCIES.map((value) => ({ value, label: t.pillars[value] }))}
-          onChange={(pillar) => setDraft({ ...draft, pillar: pillar ?? undefined })}
-        />
+        {!words.planets && (
+          <FilterSelect
+            label={t.competency}
+            any={t.allCompetencies}
+            value={draft.pillar ?? null}
+            options={COMPETENCIES.map((value) => ({ value, label: t.pillars[value] }))}
+            onChange={(pillar) => setDraft({ ...draft, pillar: pillar ?? undefined })}
+          />
+        )}
         <FilterSelect
           label={t.edited}
           any={t.anyTime}
@@ -475,9 +543,10 @@ function FilterSheet({
 function TableHead({ asRow = false }: { asRow?: boolean }) {
   const { dict } = useI18n();
   const c = dict.contentAdmin.content.columns;
+  const words = useWords();
   const cells: [string, string][] = [
     [c.title, ""],
-    [c.type, "w-[121px]"],
+    [words.planets ? words.kind : c.type, "w-[121px]"],
     [c.age, "w-20"],
     [c.level, "w-[72px] max-xl:hidden"],
     [c.status, "w-[135px]"],
@@ -509,15 +578,15 @@ function TableHead({ asRow = false }: { asRow?: boolean }) {
 
 /** The published content: rows on tablets and computers, cards on phones, and the pages. */
 function ContentTable({ state, onPage }: { state: State; onPage: (page: number) => void }) {
-  const { dict, locale } = useI18n();
-  const t = dict.contentAdmin.content;
+  const { locale } = useI18n();
+  const { title } = useWords();
   const rows = state.status === "ready" ? state.list.items : null;
 
   return (
     <section className={`${CARD} overflow-hidden max-md:bg-transparent max-md:shadow-none`}>
       <table
         aria-busy={rows === null}
-        aria-label={t.title}
+        aria-label={title}
         className="hidden w-full table-fixed border-collapse md:table"
       >
         <thead className="bg-surface-muted">

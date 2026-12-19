@@ -3708,6 +3708,13 @@
       },
       "closeFilters": "Close filters"
     },
+    "planets": {
+      "title": "Planets Content",
+      "subtitle": "Your published Faith and Manners planets · open one to edit it, then send it to review",
+      "add": "Create planet content",
+      "planet": "Planet",
+      "allPlanets": "Faith and Manners"
+    },
     "add": {
       "title": "Add content",
       "crumb": "Add content",

@@ -25,6 +25,12 @@ export type Edited = (typeof EDITED)[number];
 
 export const PAGE_SIZE = 8;
 
+/** Content (every kind) or Planets Content (the Faith and Manners lessons, tibyan v2 432-164337). */
+export type Scope = "all" | "planets";
+
+/** The kinds Planets Content shows; choosing none shows both. */
+export const PLANET_KINDS = ["faith", "manners"] as const satisfies readonly Kind[];
+
 export type Filters = {
   search?: string;
   kind?: Kind;
@@ -52,13 +58,14 @@ const pick = <T extends string>(list: readonly T[], value: string | null): T | u
   list.find((item) => item === value);
 
 /** The filters in the page's address (?q=&type=&age=&competency=&level=&edited=). */
-export function filtersFrom(params: URLSearchParams): Filters {
+export function filtersFrom(params: URLSearchParams, scope: Scope = "all"): Filters {
   const search = params.get("q")?.trim().slice(0, 100);
+  const planets = scope === "planets";
   return {
     search: search || undefined,
-    kind: pick(KINDS, params.get("type")),
+    kind: pick(planets ? PLANET_KINDS : KINDS, params.get("type")),
     age: pick(AGE_BANDS, params.get("age")),
-    pillar: pick(PILLARS, params.get("competency")),
+    pillar: planets ? undefined : pick(PILLARS, params.get("competency")),
     level: pick(LEVELS, params.get("level")),
     edited: pick(EDITED, params.get("edited")),
   };
@@ -108,13 +115,17 @@ export async function listContent(
   filters: Filters,
   page = 1,
   limit = PAGE_SIZE,
+  scope: Scope = "all",
 ): Promise<ApiResult<ContentPage>> {
+  // No planet chosen on Planets Content: the Faith and Manners lessons together
+  const both = scope === "planets" && !filters.kind;
   const query = new URLSearchParams({
     status: "published",
     sort: "edited",
     page: String(page),
     limit: String(limit),
     ...(filters.kind ? KIND_QUERY[filters.kind] : {}),
+    ...(both ? { type: "lesson", domains: "faith,character" } : {}),
   });
   if (filters.search) query.set("search", filters.search);
   if (filters.age) query.set("ageBand", filters.age);
