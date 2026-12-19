@@ -4325,7 +4325,31 @@
         "titleError": "Add the story title in English first.",
         "missionTitleError": "Add the mission title in English.",
         "secondTitleError": "Add the second mission's title in English.",
-        "secondPlanetError": "Choose the planet where the second mission appears."
+        "secondPlanetError": "Choose the planet where the second mission appears.",
+        "finishLater": "Finish later",
+        "stepMissing": "something is missing",
+        "preview": {
+          "heading": "5 · Preview",
+          "sub": "This is the full story as a learner sees it, in their app language. Check it, then send it to review.",
+          "watch": "1 · Watch the story",
+          "doMission": "3 · Do the mission",
+          "afterStory": "Right after the story",
+          "planet": "{planet} planet",
+          "noDate": "Date and day not set",
+          "noVideo": "No video yet",
+          "untitled": "No title yet",
+          "cantSend": "This story can't be sent to review yet",
+          "missing": "Missing: {items}. Add them in {step}.",
+          "gaps": {
+            "title": "the story title in English",
+            "arabicTitle": "the story title in Arabic",
+            "missionTitle": "the story mission's title in English",
+            "missionArabicTitle": "the story mission's title in Arabic",
+            "secondTitle": "the second mission's title",
+            "secondPlanet": "the second mission's planet",
+            "secondDate": "the second mission's day and date"
+          }
+        }
       }
     },
     "editor": {
@@ -4376,6 +4400,10 @@
       "tagsSub": "Both are required before review",
       "levelPlaceholder": "Choose a level",
       "planetLine": "Planet: Story"
+    },
+    "building": {
+      "title": "Building a Story",
+      "crumb": "Create story"
     }
   },
   "datePicker": {

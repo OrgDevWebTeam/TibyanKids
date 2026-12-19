@@ -126,7 +126,7 @@ export function VideoCard({
           onDrop={drop}
           className="grid items-center gap-6 md:grid-cols-[minmax(0,22rem)_minmax(0,1fr)]"
         >
-          <Preview state={state} onLength={onLength} />
+          <VideoPreview state={state} onLength={onLength} />
           <Details state={state} onReplace={choose} />
         </div>
       )}
@@ -198,7 +198,7 @@ function Details({
 }
 
 /** The video itself, with Ola's round play button and its length; a picture until it is played. */
-function Preview({
+export function VideoPreview({
   state,
   onLength,
 }: {

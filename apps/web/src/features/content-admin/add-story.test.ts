@@ -1,9 +1,13 @@
 import { describe, expect, it } from "vitest";
 import {
   EMPTY_STORY,
+  gapSteps,
+  nextStep,
+  previousStep,
   type StoryForm,
   secondMissionBody,
   storyBody,
+  storyGaps,
   storyDraftProblems,
   storyMissionBody,
 } from "./add-story";
@@ -79,5 +83,25 @@ describe("the bodies", () => {
       taskDate: "2026-12-22",
       daily: false,
     });
+  });
+
+  it("goes through the built steps in order", () => {
+    expect(nextStep("story")).toBe("mission");
+    expect(nextStep("mission")).toBe("preview");
+    expect(nextStep("preview")).toBeNull();
+    expect(previousStep("preview")).toBe("mission");
+    expect(previousStep("story")).toBeNull();
+  });
+
+  it("lists what the story needs before review, and the steps that fill it in", () => {
+    const gaps = storyGaps({
+      ...story,
+      arabicTitle: "أسيا والفانوس",
+      mission: { ...story.mission, arabicTitle: "أعد شيئًا" },
+      second: { ...story.mission, on: true, planet: "character", date: null },
+    });
+    expect(gaps).toEqual(["secondDate"]);
+    expect(gapSteps(gaps)).toEqual(["mission"]);
+    expect(gapSteps(storyGaps(EMPTY_STORY))).toEqual(["story", "mission"]);
   });
 });
