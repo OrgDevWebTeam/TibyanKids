@@ -14,7 +14,11 @@ RUN pnpm --filter @tibyan/contracts build
 RUN pnpm --filter @tibyan/api deploy --prod /out
 
 FROM node:22-slim AS runtime
-ENV NODE_ENV=production HOST=0.0.0.0 PORT=5000
+# ffmpeg turns AVI and MKV planet videos into MP4 (src/utils/videoConverter.js)
+RUN apt-get update \
+  && apt-get install -y --no-install-recommends ffmpeg \
+  && rm -rf /var/lib/apt/lists/*
+ENV NODE_ENV=production HOST=0.0.0.0 PORT=5000 FFMPEG_PATH=/usr/bin/ffmpeg
 WORKDIR /app
 COPY --from=build --chown=node:node /out ./
 # Never run as root.

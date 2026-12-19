@@ -68,9 +68,12 @@ export function FormSelect<Value extends string>({
   onChange,
   hint,
   error,
+  disabled = false,
 }: {
   label: string;
   placeholder?: string;
+  /** The type list once the content is saved: its type cannot change. */
+  disabled?: boolean;
   options: { value: Value; label: string }[];
   value: Value | null;
   onChange: (value: Value) => void;
@@ -128,6 +131,7 @@ export function FormSelect<Value extends string>({
         aria-expanded={open}
         aria-controls={`${id}-list`}
         aria-activedescendant={open ? `${id}-${active}` : undefined}
+        disabled={disabled}
         onClick={() => (open ? setOpen(false) : show())}
         onKeyDown={onKeyDown}
         onBlur={() => setOpen(false)}
@@ -345,5 +349,139 @@ export function DateField({
         </div>
       )}
     </div>
+  );
+}
+
+/** English stays on the left in Arabic too, as in the design: the order the panels are written. */
+export const sidesFor = (locale: Locale) =>
+  locale === "ar" ? (["ar", "en"] as const) : (["en", "ar"] as const);
+
+/**
+ * One language of a form (Aa English · ع العربية). Its labels are always in its own language,
+ * whatever the app's language, as in the design; the Arabic one is written right to left.
+ */
+export function LanguageFrame({
+  lang,
+  labels,
+  children,
+}: {
+  lang: "en" | "ar";
+  labels: { name: string; badge: string; required: string };
+  children: ReactNode;
+}) {
+  return (
+    <fieldset
+      lang={lang}
+      dir={lang === "ar" ? "rtl" : "ltr"}
+      className="flex min-w-0 flex-col gap-4 rounded-card border border-line bg-surface p-4"
+    >
+      <legend className="sr-only">{labels.name}</legend>
+      <div aria-hidden="true" className="flex items-center gap-3">
+        <span className="grid size-10 place-items-center rounded-lg bg-secondary leading-6 font-bold text-on-secondary">
+          {labels.badge}
+        </span>
+        <span className="flex-1 leading-6 font-bold text-ink">{labels.name}</span>
+        <span className="text-[13px] leading-5 font-medium text-ink-muted">{labels.required}</span>
+      </div>
+      {children}
+    </fieldset>
+  );
+}
+
+const RADIO_DOT =
+  "grid size-6 shrink-0 place-items-center rounded-full border-2 border-control peer-checked:border-primary peer-checked:bg-primary";
+
+/** A radio card (Ola's "Keep challenges" / "Leave challenges out"): icon, title, hint and dot. */
+export function ChoiceCard({
+  name,
+  checked,
+  onChange,
+  icon,
+  title,
+  hint,
+}: {
+  name: string;
+  checked: boolean;
+  onChange: () => void;
+  icon: ReactNode;
+  title: string;
+  hint: string;
+}) {
+  return (
+    <label
+      className={`flex min-h-18 cursor-pointer items-center gap-3 rounded-card border-2 p-3.5 has-focus-visible:outline-3 has-focus-visible:outline-offset-2 has-focus-visible:outline-focus ${
+        checked ? "border-primary bg-secondary/60" : "border-line bg-surface hover:border-control"
+      }`}
+    >
+      <input
+        type="radio"
+        name={name}
+        checked={checked}
+        onChange={onChange}
+        className="peer sr-only"
+      />
+      <span
+        aria-hidden="true"
+        className={`grid size-10 shrink-0 place-items-center rounded-lg text-primary ${checked ? "bg-surface" : "bg-secondary"}`}
+      >
+        {icon}
+      </span>
+      <span className="flex min-w-0 flex-1 flex-col">
+        <span className="leading-6 font-bold text-ink">{title}</span>
+        <span className="text-[13px] leading-5 font-medium text-ink-muted">{hint}</span>
+      </span>
+      <span aria-hidden="true" className={RADIO_DOT}>
+        <span className={`size-2 rounded-full bg-surface ${checked ? "" : "hidden"}`} />
+      </span>
+    </label>
+  );
+}
+
+/** Chips where one is chosen (Ola's "Where it happens"): 56px, primary when chosen. */
+export function ChipChoice<Value extends string>({
+  legend,
+  name,
+  options,
+  value,
+  onChange,
+  error,
+}: {
+  legend: string;
+  name: string;
+  options: { value: Value; label: string }[];
+  value: Value | null;
+  onChange: (value: Value) => void;
+  error?: string;
+}) {
+  const id = useId();
+  return (
+    <fieldset className="flex flex-col gap-2" aria-describedby={error ? `${id}-error` : undefined}>
+      <legend className="mb-2 leading-6 font-bold text-ink">{legend}</legend>
+      <div className="flex flex-wrap gap-2">
+        {options.map((option) => {
+          const on = option.value === value;
+          return (
+            <label
+              key={option.value}
+              className={`flex min-h-14 cursor-pointer items-center rounded-full border-2 px-4 leading-6 font-bold has-focus-visible:outline-3 has-focus-visible:outline-offset-2 has-focus-visible:outline-focus ${
+                on
+                  ? "border-primary bg-secondary text-on-secondary"
+                  : `bg-surface text-ink hover:border-control-hover ${error ? "border-danger" : "border-control"}`
+              }`}
+            >
+              <input
+                type="radio"
+                name={name}
+                checked={on}
+                onChange={() => onChange(option.value)}
+                className="sr-only"
+              />
+              {option.label}
+            </label>
+          );
+        })}
+      </div>
+      <FieldNote id={id} error={error} />
+    </fieldset>
   );
 }

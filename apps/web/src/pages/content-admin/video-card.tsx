@@ -1,0 +1,215 @@
+import { Button } from "@tibyan/ui";
+import { type DragEvent, useId, useRef, useState } from "react";
+import {
+  type SavedVideo,
+  VIDEO_ACCEPT,
+  videoKindLabel,
+  videoLength,
+} from "@/features/content-admin/add-planet";
+import {
+  CircleCheckIcon,
+  DownloadIcon,
+  LoaderCircleIcon,
+  PlayIcon,
+} from "@/features/dashboard/dashboard-icons";
+import { VideoIcon } from "@/features/sessions/session-icons";
+import { formatDate, formatNumber } from "@/i18n/format";
+import { useI18n } from "@/i18n/locale-data";
+import { FieldNote } from "./form-parts";
+import { CARD, CardHeading } from "./planet-form";
+
+// Video · optional (tibyan v2, "content admin" · Planet content): a drop zone until a video is
+// sent, then the video with its name, when it was sent, its length, size and kind, "Ready to
+// publish", and "Replace video". AVI and MKV are made ready on the server first.
+
+export type VideoState =
+  | { stage: "empty" }
+  | { stage: "uploading"; fileName: string; preview: string | null }
+  | { stage: "saved"; video: SavedVideo; preview: string | null };
+
+export type VideoError = "tooBig" | "wrongKind" | "noConvert" | "uploadFailed" | "needsTitle";
+
+const MB = 1024 * 1024;
+
+export function VideoCard({
+  state,
+  error,
+  onPick,
+}: {
+  state: VideoState;
+  error: VideoError | null;
+  onPick: (file: File) => void;
+}) {
+  const { dict } = useI18n();
+  const v = dict.contentAdmin.add.planetLesson.video;
+  const id = useId();
+  const picker = useRef<HTMLInputElement>(null);
+  const [dragging, setDragging] = useState(false);
+  const busy = state.stage === "uploading";
+
+  const choose = () => picker.current?.click();
+  function drop(event: DragEvent) {
+    event.preventDefault();
+    setDragging(false);
+    const file = event.dataTransfer.files[0];
+    if (file && !busy) onPick(file);
+  }
+
+  return (
+    <section className={CARD} aria-labelledby="planet-video">
+      <CardHeading id="planet-video" title={v.title} sub={v.sub} />
+      <input
+        ref={picker}
+        type="file"
+        accept={VIDEO_ACCEPT}
+        className="hidden"
+        aria-hidden="true"
+        tabIndex={-1}
+        onChange={(event) => {
+          const file = event.target.files?.[0];
+          event.target.value = "";
+          if (file) onPick(file);
+        }}
+      />
+
+      {state.stage === "empty" ? (
+        <div
+          onDragOver={(event) => {
+            event.preventDefault();
+            setDragging(true);
+          }}
+          onDragLeave={() => setDragging(false)}
+          onDrop={drop}
+          className={`flex flex-col items-center gap-2 rounded-card border-2 border-dashed px-4 py-8 text-center ${
+            dragging ? "border-primary bg-secondary" : "border-primary/30 bg-secondary/50"
+          }`}
+        >
+          <DownloadIcon className="size-6 text-primary" />
+          <p className="text-[13px] leading-5 font-bold text-ink">{v.drop}</p>
+          <p className="text-[13px] leading-5 font-medium text-ink-muted">{v.formats}</p>
+          <Button variant="secondary" onClick={choose} className="mt-2">
+            {v.upload}
+          </Button>
+        </div>
+      ) : (
+        <div
+          onDragOver={(event) => event.preventDefault()}
+          onDrop={drop}
+          className="grid items-center gap-6 md:grid-cols-[minmax(0,22rem)_minmax(0,1fr)]"
+        >
+          <Preview state={state} />
+          <Details state={state} onReplace={choose} />
+        </div>
+      )}
+      {error && <FieldNote id={id} error={v[error]} />}
+    </section>
+  );
+}
+
+/** The video's name, when it was sent, its length, size and kind, its state, and Replace. */
+function Details({
+  state,
+  onReplace,
+}: {
+  state: Exclude<VideoState, { stage: "empty" }>;
+  onReplace: () => void;
+}) {
+  const { dict, locale } = useI18n();
+  const v = dict.contentAdmin.add.planetLesson.video;
+  const busy = state.stage === "uploading";
+  const video = state.stage === "saved" ? state.video : null;
+  const meta = video
+    ? [
+        formatDate(locale, new Date(video.uploadedAt), { hour: "2-digit", minute: "2-digit" }),
+        videoLength(video.durationSeconds),
+        video.size === null
+          ? null
+          : v.sizeMb.replace(
+              "{size}",
+              formatNumber(locale, Math.max(1, Math.round(video.size / MB))),
+            ),
+        video.status === "ready" ? videoKindLabel(video.mimeType, video.fileName) : null,
+      ].filter((part): part is string => part !== null)
+    : [];
+  const fileName = video?.fileName ?? (state.stage === "uploading" ? state.fileName : "");
+
+  return (
+    <div className="flex min-w-0 flex-col items-start gap-3">
+      <div className="flex min-w-0 flex-col gap-1">
+        <bdi className="truncate text-xl leading-7 font-bold text-ink">{fileName}</bdi>
+        {meta.length > 0 && (
+          <p className="text-[13px] leading-5 font-medium text-ink-muted">
+            {v.uploaded
+              .replace("{time}", meta[0] ?? "")
+              .replace(/ · \{length\}| · \{size\}| · \{kind\}/g, "")}
+            {meta.slice(1).map((part) => ` · ${part}`)}
+          </p>
+        )}
+      </div>
+      <p role="status" className="flex">
+        {state.stage === "uploading" || video?.status === "processing" ? (
+          <span className="inline-flex items-center gap-1.5 rounded-full bg-secondary px-2.5 py-1 text-[13px] leading-5 font-bold text-on-secondary">
+            <LoaderCircleIcon className="size-4 motion-safe:animate-spin" />
+            {state.stage === "uploading" ? v.uploading : v.processing}
+          </span>
+        ) : video?.status === "ready" ? (
+          <span className="inline-flex items-center gap-1.5 rounded-full bg-success-tint px-2.5 py-1 text-[13px] leading-5 font-bold text-success">
+            <CircleCheckIcon className="size-4" />
+            {v.ready}
+          </span>
+        ) : (
+          <span className="text-[13px] leading-5 font-medium text-danger">{v.failed}</span>
+        )}
+      </p>
+      <Button variant="secondary" disabled={busy} onClick={onReplace}>
+        {v.replace}
+      </Button>
+    </div>
+  );
+}
+
+/** The video itself, with Ola's round play button and its length; a picture until it is played. */
+function Preview({ state }: { state: Exclude<VideoState, { stage: "empty" }> }) {
+  const { dict } = useI18n();
+  const v = dict.contentAdmin.add.planetLesson.video;
+  const player = useRef<HTMLVideoElement>(null);
+  const [playing, setPlaying] = useState(false);
+  const length = state.stage === "saved" ? videoLength(state.video.durationSeconds) : null;
+  return (
+    <div className="relative aspect-video overflow-hidden rounded-card bg-secondary">
+      {state.preview ? (
+        <>
+          {/* The author's own video, to check it: it has no captions to show */}
+          {/* eslint-disable-next-line jsx-a11y/media-has-caption */}
+          <video
+            ref={player}
+            src={state.preview}
+            preload="metadata"
+            controls={playing}
+            className="size-full object-cover"
+          />
+          {!playing && (
+            <button
+              type="button"
+              aria-label={v.play}
+              onClick={() => {
+                setPlaying(true);
+                void player.current?.play();
+              }}
+              className="absolute inset-0 m-auto grid size-14 place-items-center rounded-full bg-surface text-primary shadow-md focus-visible:outline-3 focus-visible:outline-offset-2 focus-visible:outline-focus"
+            >
+              <PlayIcon className="size-6 translate-x-0.5" />
+            </button>
+          )}
+        </>
+      ) : (
+        <VideoIcon className="absolute inset-0 m-auto size-10 text-primary" />
+      )}
+      {length && !playing && (
+        <span className="absolute end-3 bottom-3 rounded-full bg-surface px-2 py-0.5 text-[13px] leading-5 font-bold text-ink">
+          {length}
+        </span>
+      )}
+    </div>
+  );
+}

@@ -3759,7 +3759,18 @@
         "arabicTitle": "Arabic title",
         "arabicTask": "what the child should do in Arabic",
         "planet": "planet",
-        "date": "day and date"
+        "date": "day and date",
+        "source": "source",
+        "reference": "reference",
+        "learns": "what the child learns",
+        "learnsAr": "what the child learns in Arabic",
+        "place": "where it happens",
+        "situation": "situation",
+        "situationAr": "situation in Arabic",
+        "goodManner": "good manner",
+        "goodMannerAr": "good manner in Arabic",
+        "questions": "questions",
+        "video": "video"
       },
       "and": "and",
       "draft": "Draft",
@@ -3774,7 +3785,20 @@
           "task": "What the child should do",
           "taskHint": "Read aloud to the child on the mission screen.",
           "titleError": "Add the English title.",
-          "taskError": "Add what the child should do."
+          "taskError": "Add what the child should do.",
+          "title": "Title",
+          "learns": "What the child learns",
+          "situation": "Situation",
+          "goodManner": "Good manner",
+          "question": "Question",
+          "choices": "Choices · mark the correct answer",
+          "correct": "Correct answer",
+          "letters": ["A", "B", "C"],
+          "choiceLabel": "Choice {letter}",
+          "learnsError": "Add what the child learns.",
+          "situationError": "Add the situation.",
+          "goodMannerError": "Add the good manner.",
+          "questionError": "Add the question and its three choices."
         },
         "ar": {
           "name": "العربية",
@@ -3784,7 +3808,92 @@
           "task": "ما يجب أن يفعله الطفل",
           "taskHint": "يُقرأ للطفل بصوت عالٍ على شاشة المهمة.",
           "titleError": "أضف العنوان بالعربية.",
-          "taskError": "أضف ما يجب أن يفعله الطفل."
+          "taskError": "أضف ما يجب أن يفعله الطفل.",
+          "title": "العنوان",
+          "learns": "ما يتعلّمه الطفل",
+          "situation": "الموقف",
+          "goodManner": "الخلق الحسن",
+          "question": "السؤال",
+          "choices": "الخيارات · حدّد الإجابة الصحيحة",
+          "correct": "الإجابة الصحيحة",
+          "letters": ["أ", "ب", "ج"],
+          "choiceLabel": "الخيار {letter}",
+          "learnsError": "أضف ما يتعلّمه الطفل بالعربية.",
+          "situationError": "أضف الموقف بالعربية.",
+          "goodMannerError": "أضف الخلق الحسن بالعربية.",
+          "questionError": "أضف السؤال وخياراته الثلاثة بالعربية."
+        }
+      },
+      "planetLesson": {
+        "details": "Planet content details",
+        "detailsSub": "Choose Faith or Manners. It appears on that planet.",
+        "level": "Level",
+        "levelOption": "Level {n}",
+        "faith": {
+          "title": "Faith",
+          "sub": "Show the child where this comes from. A Review admin checks the source.",
+          "source": "Source",
+          "sourcePlaceholder": "Choose a source",
+          "sources": {
+            "quran": "Quran",
+            "hadith": "Hadith"
+          },
+          "reference": "Reference",
+          "sourceError": "Choose the source.",
+          "referenceError": "Add the reference."
+        },
+        "manners": {
+          "title": "Manners",
+          "sub": "Describe a moment from the child's day and the good way to act.",
+          "place": "Where it happens",
+          "places": {
+            "home": "Home",
+            "school": "School",
+            "friends": "With friends"
+          },
+          "placeError": "Choose where it happens."
+        },
+        "video": {
+          "title": "Video · optional",
+          "sub": "Children watch it first. You can send the content to review without a video.",
+          "drop": "Drag and drop the planet video here",
+          "formats": "MP4, MOV, WebM, AVI or MKV · up to 200 MB · 16:9",
+          "upload": "Upload video",
+          "replace": "Replace video",
+          "ready": "Ready to publish",
+          "uploaded": "Uploaded {time} · {length} · {size} · {kind}",
+          "sizeMb": "{size} MB",
+          "play": "Play the video",
+          "uploading": "Uploading the video…",
+          "processing": "Getting the video ready. You can keep working.",
+          "failed": "This video could not be used. Upload it again.",
+          "tooBig": "The video is larger than 200 MB.",
+          "wrongKind": "Upload an MP4, MOV, WebM, AVI or MKV video.",
+          "noConvert": "This server cannot use AVI or MKV videos yet. Upload MP4, MOV or WebM.",
+          "uploadFailed": "The video could not be uploaded. Try again.",
+          "needsTitle": "Add the English title first, so the lesson can be saved with its video."
+        },
+        "challenges": {
+          "title": "Challenges · optional",
+          "sub": "Keep the challenges or leave them out.",
+          "keep": "Keep challenges",
+          "keepHint": "Children answer questions after the content",
+          "leave": "Leave challenges out",
+          "leaveHint": "Children only see the content",
+          "question": "Question {n}",
+          "choicesCount": "3 choices · Arabic and English",
+          "edit": "Edit",
+          "editLabel": "Edit question {n}",
+          "remove": "Delete question {n}",
+          "add": "Add question",
+          "added": {
+            "zero": "No questions yet. Add as many as you need.",
+            "one": "1 question added. Add as many as you need.",
+            "two": "{count} questions added. Add as many as you need.",
+            "few": "{count} questions added. Add as many as you need.",
+            "many": "{count} questions added. Add as many as you need.",
+            "other": "{count} questions added. Add as many as you need."
+          }
         }
       }
     }

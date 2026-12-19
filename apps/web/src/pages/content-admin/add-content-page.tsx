@@ -1,5 +1,5 @@
 import { AlertBanner, Button, TextField } from "@tibyan/ui";
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Link, useNavigate } from "react-router";
 import { PageTitle } from "@/components/page-title";
 import {
@@ -15,7 +15,21 @@ import {
   saveMission,
   sendToReview,
 } from "@/features/content-admin/add-content";
-import { DateField, FormSelect, Switch } from "./form-parts";
+import {
+  EMPTY_PLANET,
+  type Planet,
+  type PlanetForm,
+  type PlanetMissing,
+  planetDraftProblems,
+  planetProblems,
+  savePlanet,
+  uploadVideo,
+  videoOf,
+  videoProblem,
+} from "@/features/content-admin/add-planet";
+import { DateField, FormSelect, LanguageFrame, Switch, sidesFor } from "./form-parts";
+import { Challenges, PlanetCard, PlanetDetails } from "./planet-form";
+import { VideoCard, type VideoError, type VideoState } from "./video-card";
 import { PencilIcon } from "@/features/dashboard/dashboard-icons";
 import { FOCUS_RING } from "@/features/dashboard/parent-frame";
 import { formatDate, plural } from "@/i18n/format";
@@ -25,13 +39,35 @@ import { zonedNow } from "@/features/sessions/weekly-time";
 
 // Add content (tibyan v2, "content admin" · 16 · Add content, /admin/content/new): choose the type,
 // then its form. "Save draft" keeps it; "Send to review" checks everything first and lists what is
-// missing ("Fix 3 things"). This step builds the Task (mission) form; the other five types follow.
+// missing ("Fix 3 things"). Task (the mission), Faith and Manners have their forms; Story, Quran and
+// Arabic wait for their design.
 
 /** Card: radius/2xl on the page's lavender, 24px inside. */
 const CARD = "flex flex-col gap-4 rounded-card bg-surface p-4 md:p-6";
 const SUBTITLE = "text-[13px] leading-5 font-medium text-ink-muted";
 
 type Saving = "idle" | "draft" | "review";
+
+/** The planet of a Faith or Manners lesson, as the API's domain. */
+const planetOf = (type: ContentType | null): Planet | null =>
+  type === "faith" ? "faith" : type === "manners" ? "character" : null;
+
+/** An AVI or MKV is made ready on the server; the browser may not play it before. */
+const CONVERTED = /\.(avi|mkv)$/i;
+/** How often a video being made ready is asked about. */
+const VIDEO_POLL_MS = 5000;
+
+/** The video's length as the browser reads it, or null when it cannot. */
+function readLength(url: string) {
+  return new Promise<number | null>((resolve) => {
+    const probe = document.createElement("video");
+    probe.preload = "metadata";
+    probe.onloadedmetadata = () =>
+      resolve(Number.isFinite(probe.duration) ? Math.round(probe.duration) : null);
+    probe.onerror = () => resolve(null);
+    probe.src = url;
+  });
+}
 
 /** The breadcrumb sign: it turns round by itself in Arabic. */
 const CRUMB_SIGN = "›";
@@ -42,7 +78,10 @@ export function Component() {
   const navigate = useNavigate();
   const [type, setType] = useState<ContentType | null>(null);
   const [form, setForm] = useState<MissionForm>(EMPTY_MISSION);
-  const [shown, setShown] = useState<Missing[]>([]);
+  const [lesson, setLesson] = useState<PlanetForm>(EMPTY_PLANET);
+  const [video, setVideo] = useState<VideoState>({ stage: "empty" });
+  const [videoError, setVideoError] = useState<VideoError | null>(null);
+  const [shown, setShown] = useState<(Missing | PlanetMissing)[]>([]);
   const [banner, setBanner] = useState(false);
   const [id, setId] = useState<string | null>(null);
   const [savedAt, setSavedAt] = useState<string | null>(null);
@@ -51,16 +90,106 @@ export function Component() {
   const top = useRef<HTMLDivElement>(null);
 
   const mission = type === "task";
+  const planet = planetOf(type);
+  const videoNotReady =
+    video.stage === "uploading" || (video.stage === "saved" && video.video.status !== "ready");
   const set = (patch: Partial<MissionForm>) => {
     const next = { ...form, ...patch };
     setForm(next);
     // A fixed field loses its error at once; the others wait for the next press
     if (shown.length > 0) setShown(missionProblems(next).filter((key) => shown.includes(key)));
   };
+  const setPlanet = (patch: Partial<PlanetForm>) => {
+    const next = { ...lesson, ...patch };
+    setLesson(next);
+    if (shown.length > 0 && planet)
+      setShown(planetProblems(next, planet, videoNotReady).filter((key) => shown.includes(key)));
+  };
   const errorOf = (key: Missing, text: string) => (shown.includes(key) ? text : undefined);
 
+  // The preview is the author's own file: let it go when it is replaced or the page closes
+  const preview = video.stage === "empty" ? null : video.preview;
+  useEffect(
+    () => () => {
+      if (preview) URL.revokeObjectURL(preview);
+    },
+    [preview],
+  );
+
+  // An AVI or MKV is made ready on the server: ask how it is going until it is done
+  const processing = video.stage === "saved" && video.video.status === "processing";
+  useEffect(() => {
+    if (!processing || !id) return;
+    const timer = window.setInterval(() => {
+      const session = getSession();
+      if (session.status !== "signed-in") return;
+      void videoOf(session.token, id).then((result) => {
+        if (result.ok && result.data && result.data.status !== "processing") {
+          const done = result.data;
+          setVideo((now) => (now.stage === "saved" ? { ...now, video: done } : now));
+        }
+      });
+    }, VIDEO_POLL_MS);
+    return () => window.clearInterval(timer);
+  }, [processing, id]);
+
+  /** Saves the draft of whichever form is open. */
+  function saveDraft(token: string) {
+    if (planet) return savePlanet(token, lesson, planet, id);
+    return saveMission(token, form, id);
+  }
+
+  async function pickVideo(file: File) {
+    setVideoError(null);
+    const problem = videoProblem(file);
+    if (problem) return setVideoError(problem);
+    const session = getSession();
+    if (session.status !== "signed-in" || !planet) return;
+    // The video belongs to a saved lesson: save the draft first
+    let lessonId = id;
+    if (!lessonId) {
+      if (planetDraftProblems(lesson).length > 0) return setVideoError("needsTitle");
+      const saved = await savePlanet(session.token, lesson, planet, null);
+      if (!saved.ok) return setVideoError("uploadFailed");
+      lessonId = saved.data.id;
+      setId(lessonId);
+      setSavedAt(saved.data.savedAt);
+    }
+    const url = URL.createObjectURL(file);
+    const playable = !CONVERTED.test(file.name);
+    const length = playable ? await readLength(url) : null;
+    const before = video;
+    setVideo({ stage: "uploading", fileName: file.name, preview: playable ? url : null });
+    if (!playable) URL.revokeObjectURL(url);
+    const sent = await uploadVideo(session.token, lessonId, file, length);
+    if (sent.ok) {
+      setVideo({ stage: "saved", video: sent.data, preview: playable ? url : null });
+      setShown((now) => now.filter((key) => key !== "video"));
+      return;
+    }
+    if (playable) URL.revokeObjectURL(url);
+    // The old preview was let go when this one began: keep the old video, without it
+    setVideo(before.stage === "saved" ? { ...before, preview: null } : { stage: "empty" });
+    const status = sent.error.status;
+    setVideoError(
+      status === 413
+        ? "tooBig"
+        : status === 415
+          ? CONVERTED.test(file.name)
+            ? "noConvert"
+            : "wrongKind"
+          : "uploadFailed",
+    );
+  }
+
   async function save(next: "draft" | "review") {
-    const problems = next === "review" ? missionProblems(form) : draftProblems(form);
+    const problems = planet
+      ? next === "review"
+        ? planetProblems(lesson, planet, videoNotReady)
+        : planetDraftProblems(lesson)
+      : next === "review"
+        ? missionProblems(form)
+        : draftProblems(form);
     setShown(problems);
     setBanner(next === "review" && problems.length > 0);
     setFailed(false);
@@ -71,7 +200,7 @@ export function Component() {
     const session = getSession();
     if (session.status !== "signed-in") return;
     setSaving(next);
-    const saved = await saveMission(session.token, form, id);
+    const saved = await saveDraft(session.token);
     if (saved.ok) {
       setId(saved.data.id);
       setSavedAt(saved.data.savedAt);
@@ -96,18 +225,19 @@ export function Component() {
         : `${names.slice(0, -1).join(", ")}, ${t.and} ${names.at(-1)}.`
       : `${names[0] ?? ""}.`;
   const capital = locale === "en" ? listed.charAt(0).toUpperCase() + listed.slice(1) : listed;
+  const ready = mission || planet !== null;
   const actions = (
     <>
       <Button
         variant="secondary"
-        disabled={!mission || saving !== "idle"}
+        disabled={!ready || saving !== "idle"}
         aria-busy={saving === "draft"}
         onClick={() => void save("draft")}
       >
         {t.saveDraft}
       </Button>
       <Button
-        disabled={!mission || saving !== "idle"}
+        disabled={!ready || saving !== "idle"}
         aria-busy={saving === "review"}
         onClick={() => void save("review")}
       >
@@ -171,7 +301,13 @@ export function Component() {
             value,
             label: dict.contentAdmin.content.kinds[value],
           }))}
-          onChange={setType}
+          onChange={(next) => {
+            setType(next);
+            setShown([]);
+            setBanner(false);
+          }}
+          // Once saved, the type cannot change
+          disabled={id !== null}
           hint={type ? t.typeHints[type] : undefined}
         />
       </section>
@@ -187,7 +323,7 @@ export function Component() {
             </div>
             {/* English stays on the left in Arabic too, as in the design */}
             <div className="grid gap-4 md:grid-cols-2">
-              {(locale === "ar" ? (["ar", "en"] as const) : (["en", "ar"] as const)).map((lang) =>
+              {sidesFor(locale).map((lang) =>
                 lang === "en" ? (
                   <LanguagePanel
                     key={lang}
@@ -292,6 +428,14 @@ export function Component() {
           </section>
         </>
       )}
+      {planet && (
+        <>
+          <PlanetDetails planet={planet} form={lesson} set={setPlanet} shown={shown} />
+          <PlanetCard planet={planet} form={lesson} set={setPlanet} shown={shown} />
+          <VideoCard state={video} error={videoError} onPick={(file) => void pickVideo(file)} />
+          <Challenges planet={planet} form={lesson} set={setPlanet} shown={shown} />
+        </>
+      )}
       {/* On phones the design puts them under the form */}
       <div className="flex flex-col-reverse gap-3 md:hidden">{actions}</div>
     </>
@@ -323,19 +467,7 @@ function LanguagePanel({
   const p = dict.contentAdmin.add.panels[lang];
   const dir = lang === "ar" ? "rtl" : "ltr";
   return (
-    <fieldset
-      lang={lang}
-      dir={dir}
-      className="flex min-w-0 flex-col gap-4 rounded-card border border-line p-4"
-    >
-      <legend className="sr-only">{p.name}</legend>
-      <div aria-hidden="true" className="flex items-center gap-3">
-        <span className="grid size-10 place-items-center rounded-lg bg-secondary leading-6 font-bold text-on-secondary">
-          {p.badge}
-        </span>
-        <span className="flex-1 leading-6 font-bold text-ink">{p.name}</span>
-        <span className="text-[13px] leading-5 font-medium text-ink-muted">{p.required}</span>
-      </div>
+    <LanguageFrame lang={lang} labels={p}>
       <TextField
         id={`mission-title-${lang}`}
         label={p.missionTitle}
@@ -357,6 +489,6 @@ function LanguagePanel({
         error={taskError ? p.taskError : undefined}
         className="min-h-16!"
       />
-    </fieldset>
+    </LanguageFrame>
   );
 }

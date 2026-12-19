@@ -56,6 +56,8 @@ const schema = z
     CONTENT_MEDIA_S3_BUCKET: z.string().min(1).optional(),
     CONTENT_MEDIA_S3_REGION: z.string().min(1).optional(),
     CONTENT_MEDIA_S3_ENDPOINT: z.string().url().optional(),
+    // ffmpeg, to turn AVI and MKV planet videos into MP4. Without it those two are refused.
+    FFMPEG_PATH: z.string().min(1).optional(),
     PHOTO_S3_BUCKET: z.string().min(1).optional(),
     PHOTO_S3_REGION: z.string().min(1).optional(),
     PHOTO_S3_ENDPOINT: z.string().url().optional(),
@@ -196,6 +198,7 @@ const config = Object.freeze({
   contentMediaS3Bucket: env.CONTENT_MEDIA_S3_BUCKET,
   contentMediaS3Region: env.CONTENT_MEDIA_S3_REGION,
   contentMediaS3Endpoint: env.CONTENT_MEDIA_S3_ENDPOINT,
+  ffmpegPath: env.FFMPEG_PATH ?? null,
   photoS3Bucket: env.PHOTO_S3_BUCKET,
   photoS3Region: env.PHOTO_S3_REGION,
   photoS3Endpoint: env.PHOTO_S3_ENDPOINT,

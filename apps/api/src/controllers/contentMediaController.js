@@ -8,6 +8,7 @@ import { recordAudit } from "../utils/audit.js";
 import { findChildInFamily } from "../utils/findChildInFamily.js";
 import { eligibleForChild } from "../tasks/contentLinking.js";
 import { contentChildQuery } from "../validations/contentValidation.js";
+import { pipeline } from "node:stream/promises";
 
 const STAFF = ["content_admin", "platform_admin", "reviewer"];
 
@@ -119,24 +120,62 @@ export async function getContentMedia(req, res) {
     }
   }
 
-  const material = content.material;
+  // The material's video or PDF, or else a planet lesson's video once it is ready
+  const material = ["video", "file"].includes(content.material?.format) ? content.material : null;
+  const media =
+    material ??
+    (content.video?.status === "ready" && content.video.storageKey
+      ? { format: "video", ...content.video.toObject() }
+      : null);
 
-  if (!material || !["video", "file"].includes(material.format)) {
+  if (!media) {
     throw new AppError(404, "Media not found");
   }
 
-  const buffer = await contentMediaStorage.get(material.storageKey);
+  const range = byteRange(req.get("range"));
+  if (range === false) {
+    throw new AppError(416, "The range is not valid");
+  }
 
-  if (!buffer) {
+  const file = await contentMediaStorage.open(media.storageKey, range);
+
+  if (!file) {
     throw new AppError(404, "Media not found");
+  }
+
+  if (!file.stream) {
+    res.set("Content-Range", `bytes */${file.size}`);
+    throw new AppError(416, "The range is not valid");
   }
 
   res.set("Cache-Control", "private, no-store");
   res.set("X-Content-Type-Options", "nosniff");
+  res.set("Accept-Ranges", "bytes");
 
-  if (material.format === "file") {
+  if (media.format === "file") {
     res.attachment("learning-material.pdf");
   }
 
-  res.type(material.mimeType).send(buffer);
+  res.type(media.mimeType);
+  if (range) {
+    res.status(206).set("Content-Range", `bytes ${file.start}-${file.end}/${file.size}`);
+  }
+  res.set("Content-Length", String(file.end - file.start + 1));
+  await pipeline(file.stream, res);
+}
+
+/**
+ * The bytes a player asks for ("bytes=0-1023", "bytes=1024-" or "bytes=-500" for the last 500):
+ * undefined for the whole file, false when it cannot be served. One range only.
+ */
+function byteRange(header) {
+  if (!header) return undefined;
+  const found = /^bytes=(\d*)-(\d*)$/.exec(header.trim());
+  if (!found || (found[1] === "" && found[2] === "")) return false;
+  const [, from, to] = found;
+  if (from === "") return { suffix: Number(to) };
+  const start = Number(from);
+  const end = to === "" ? undefined : Number(to);
+  if (end !== undefined && end < start) return false;
+  return { start, end };
 }

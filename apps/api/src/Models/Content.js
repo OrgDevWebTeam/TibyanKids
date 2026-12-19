@@ -10,6 +10,49 @@ import {
 import { CHALLENGE_TYPE, EDITOR_LIMITS } from "../content/editorLimits.js";
 import { LEVELS, levelName } from "../content/contentLevels.js";
 import { CODE_PATTERN, nextContentCode } from "../content/contentCode.js";
+import { FAITH_SOURCES, MANNERS_PLACES, PLANET_TEXT_MAX } from "../content/planetLessons.js";
+import { VIDEO_STATUSES, VIDEO_TYPES } from "../content/planetVideos.js";
+
+// One sentence in English and Arabic. A draft may leave either empty.
+const bothLanguages = () => ({
+  en: { type: String, trim: true, maxlength: PLANET_TEXT_MAX, default: null },
+  ar: { type: String, trim: true, maxlength: PLANET_TEXT_MAX, default: null },
+});
+
+// The Faith card of a planet lesson: where it comes from, and what the child learns
+const faithSchema = new mongoose.Schema(
+  {
+    source: { type: String, enum: [...FAITH_SOURCES, null], default: null },
+    reference: { type: String, trim: true, maxlength: 200, default: null },
+    learns: bothLanguages(),
+  },
+  { _id: false },
+);
+
+// The Manners card: a moment from the child's day and the good way to act
+const mannersSchema = new mongoose.Schema(
+  {
+    place: { type: String, enum: [...MANNERS_PLACES, null], default: null },
+    situation: bothLanguages(),
+    goodManner: bothLanguages(),
+  },
+  { _id: false },
+);
+
+// A planet lesson's video. It is kept apart from the material, so a lesson has a video and
+// questions together. AVI and MKV are turned into MP4 first, while the status is "processing".
+const videoSchema = new mongoose.Schema(
+  {
+    storageKey: { type: String, default: null },
+    mimeType: { type: String, enum: [...VIDEO_TYPES, null], default: null },
+    size: { type: Number, min: 0, default: null },
+    fileName: { type: String, maxlength: 200, required: true },
+    durationSeconds: { type: Number, min: 0, default: null },
+    status: { type: String, enum: VIDEO_STATUSES, required: true },
+    uploadedAt: { type: Date, required: true },
+  },
+  { _id: false },
+);
 
 // Why a reviewer sent the content back. Only the content team may see it.
 const rejectionSchema = new mongoose.Schema(
@@ -41,9 +84,14 @@ const challengeSchema = new mongoose.Schema(
   { _id: false },
 );
 
-/** Everything but a mission has a level and a time. */
+/** Everything but a mission has a level. */
 function needsLevel() {
   return this.type !== "task";
+}
+
+/** Everything but a mission and a planet lesson has a time: Ola's forms ask for none. */
+function needsMinutes() {
+  return this.type !== "task" && !this.faith && !this.manners;
 }
 
 const contentSchema = new mongoose.Schema(
@@ -61,7 +109,8 @@ const contentSchema = new mongoose.Schema(
       type: mongoose.Schema.Types.Mixed,
       default: undefined,
       validate: {
-        validator: (value) => value === undefined || contentMaterialSchema.safeParse(value).success,
+        validator: (value) =>
+          value === undefined || value === null || contentMaterialSchema.safeParse(value).success,
         message: "Invalid content material",
       },
     },
@@ -86,7 +135,7 @@ const contentSchema = new mongoose.Schema(
     // the task picker reads a mission without a level as fitting every level.
     level: { type: String, enum: LEVELS, required: needsLevel, set: levelName },
 
-    estimatedMinutes: { type: Number, min: 1, required: needsLevel },
+    estimatedMinutes: { type: Number, min: 1, required: needsMinutes },
 
     competencies: [{ type: mongoose.Schema.Types.ObjectId, ref: "Competency" }],
 
@@ -155,6 +204,11 @@ const contentSchema = new mongoose.Schema(
       default: undefined,
     },
 
+    // A planet lesson (src/content/planetLessons.js): its Faith or its Manners card, and its video
+    faith: { type: faithSchema, default: undefined },
+    manners: { type: mannersSchema, default: undefined },
+    video: { type: videoSchema, default: undefined },
+
     status: {
       type: String,
       enum: CONTENT_STATUSES,
@@ -214,6 +268,10 @@ contentSchema.pre("validate", function () {
     (this.domain !== "character" || this.type !== "lesson")
   )
     this.invalidate("material", "Character questions require a Character lesson");
+  if (this.faith && (this.domain !== "faith" || this.type !== "lesson"))
+    this.invalidate("faith", "The Faith card is for a Faith lesson");
+  if (this.manners && (this.domain !== "character" || this.type !== "lesson"))
+    this.invalidate("manners", "The Manners card is for a Manners lesson");
   // A first version is the root of its own lineage
   if (this.isNew && !this.rootId) {
     this.rootId = this._id;
@@ -225,7 +283,9 @@ contentSchema.pre("validate", function () {
     this.reviewRequired = true;
   }
   if (this.status === "published") {
-    if (!this.competencies || this.competencies.length === 0) {
+    // A mission and a planet lesson are mapped by their pillars: Ola's forms have no competency list
+    const mappedByPillars = this.type === "task" || Boolean(this.faith || this.manners);
+    if (!mappedByPillars && (!this.competencies || this.competencies.length === 0)) {
       this.invalidate("competencies", "Published content must map to at least one competency");
     }
     if (this.reviewRequired && (!this.reviewedBy || !this.approvedAt)) {

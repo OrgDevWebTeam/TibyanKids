@@ -9,12 +9,32 @@ import {
 import { CHALLENGE_TYPE, EDITOR_LIMITS } from "../content/editorLimits.js";
 import { text, objectId, oneOf, whole } from "./helpers.js";
 import { LEVELS, levelName } from "../content/contentLevels.js";
+import { FAITH_SOURCES, MANNERS_PLACES, PLANET_TEXT_MAX } from "../content/planetLessons.js";
+
+// One sentence in English and Arabic; null empties a side. A draft may leave it out.
+const bothLanguages = (label) =>
+  z
+    .object({
+      en: text(label)
+        .trim()
+        .min(1, `${label} cannot be empty`)
+        .max(PLANET_TEXT_MAX, `${label} is too long`)
+        .nullable(),
+      ar: text(`Arabic ${label.toLowerCase()}`)
+        .trim()
+        .min(1, `Arabic ${label.toLowerCase()} cannot be empty`)
+        .max(PLANET_TEXT_MAX, `Arabic ${label.toLowerCase()} is too long`)
+        .nullable(),
+    })
+    .partial()
+    .strict();
 
 const TYPES = ["lesson", "story", "activity", "quran_task", "task"];
 
 const contentFields = {
   title: text("Title").trim().min(1, "Title is required").max(200, "Title is too long"),
-  material: contentMaterialInputSchema,
+  // null takes the questions away ("Leave challenges out")
+  material: contentMaterialInputSchema.nullable(),
   type: oneOf("Type", TYPES),
   description: text("Description").trim().max(2000, "Description is too long"),
   ageBand: oneOf("Age band", AGE_BANDS),
@@ -88,6 +108,27 @@ const contentFields = {
     .partial()
     .strict(),
   reviewRequired: z.boolean({ error: "Review required must be true or false" }),
+  // A planet lesson's card (src/content/planetLessons.js). Its video is uploaded on its own.
+  faith: z
+    .object({
+      source: z.enum(FAITH_SOURCES, { error: "The source is not valid" }).nullable(),
+      reference: text("Reference")
+        .trim()
+        .min(1, "The reference cannot be empty")
+        .max(200, "The reference is too long")
+        .nullable(),
+      learns: bothLanguages("What the child learns"),
+    })
+    .partial()
+    .strict(),
+  manners: z
+    .object({
+      place: z.enum(MANNERS_PLACES, { error: "The place is not valid" }).nullable(),
+      situation: bothLanguages("Situation"),
+      goodManner: bothLanguages("Good manner"),
+    })
+    .partial()
+    .strict(),
 };
 
 export const createContentSchema = z
@@ -104,15 +145,19 @@ export const createContentSchema = z
     message: "The pillars must include the main domain",
     path: ["pillars"],
   })
-  // A mission has no level and no time (Ola's Add content); everything else needs both
+  // A mission has no level and no time, and a planet lesson no time (Ola's Add content)
   .refine(({ type, level }) => type === "task" || level !== undefined, {
     message: "Level is required",
     path: ["level"],
   })
-  .refine(({ type, estimatedMinutes }) => type === "task" || estimatedMinutes !== undefined, {
-    message: "Estimated minutes is required",
-    path: ["estimatedMinutes"],
-  });
+  .refine(
+    ({ type, estimatedMinutes, faith, manners }) =>
+      type === "task" ||
+      faith !== undefined ||
+      manners !== undefined ||
+      estimatedMinutes !== undefined,
+    { message: "Estimated minutes is required", path: ["estimatedMinutes"] },
+  );
 
 export const updateContentSchema = z
   .object(contentFields)
