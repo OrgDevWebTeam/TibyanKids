@@ -4423,6 +4423,31 @@
       "close": "Close",
       "deleteFailed": "The draft wasn't deleted. Try again.",
       "loadFailed": "This draft couldn't be opened. Try again from Drafts."
+    },
+    "inReview": {
+      "title": "In review",
+      "subtitle": "Everything you sent to the Review admin · they approve or reject each item",
+      "kind": "Content type",
+      "submitted": "Submitted",
+      "tabsLabel": "Review status",
+      "tab": "{name} · {count}",
+      "tabs": {
+        "all": "All",
+        "in_review": "In review",
+        "approved": "Approved",
+        "rejected": "Rejected"
+      },
+      "status": "Status",
+      "rejectedBy": "Rejected by {name} · {date}",
+      "rejectedOn": "Rejected · {date}",
+      "editResend": "Edit and resend",
+      "editResendLabel": "Edit and resend {title}",
+      "open": "Open",
+      "openLabel": "Open {title}",
+      "more": "More for {title}",
+      "emptyTitle": "Nothing sent to review yet",
+      "emptyBody": "When you send a story, a mission, or Faith or Manners content to review, you can follow it here.",
+      "openDrafts": "Open drafts"
     }
   },
   "datePicker": {

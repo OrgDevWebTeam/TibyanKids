@@ -44,9 +44,14 @@ export const PAGE_SIZE = 8;
 
 /**
  * Content (every kind), Planets Content (the Faith and Manners lessons, tibyan v2 432-164337),
- * Missions (the tasks, 432-165028) or Drafts (the signed-in person's drafts, 434-165388).
+ * Missions (the tasks, 432-165028), Drafts (the signed-in person's drafts, 434-165388) or In
+ * review (what they sent to review, 434-166809).
  */
-export type Scope = "all" | "planets" | "missions" | "drafts";
+export type Scope = "all" | "planets" | "missions" | "drafts" | "review";
+
+/** In review's tabs: All, In review, Approved and Rejected. */
+export const TABS = ["all", "in_review", "approved", "rejected"] as const;
+export type Tab = (typeof TABS)[number];
 
 /** The kinds Planets Content shows; choosing none shows both. */
 export const PLANET_KINDS = ["faith", "manners"] as const satisfies readonly Kind[];
@@ -65,6 +70,7 @@ const SCOPE_KINDS: Record<Scope, readonly Kind[]> = {
   planets: PLANET_KINDS,
   missions: MISSION_PLANETS,
   drafts: KINDS,
+  review: KINDS,
 };
 
 /** The story a mission belongs to; after: the child gets it after the story. */
@@ -77,7 +83,12 @@ export type Filters = {
   pillar?: Pillar;
   level?: Level;
   edited?: Edited;
+  /** In review's tab; none is All. */
+  tab?: Exclude<Tab, "all">;
 };
+
+/** Why a reviewer sent the content back, and who did it. */
+export type Rejection = { notes: string[]; by: { name: string } | null; at: string };
 
 export type ContentRow = {
   id: string;
@@ -93,9 +104,18 @@ export type ContentRow = {
   level: string;
   status: string;
   updatedAt: string;
+  /** When it was last sent to review (In review). */
+  submittedAt?: string | null;
+  rejection?: Rejection | null;
 };
 
-export type ContentPage = { items: ContentRow[]; total: number; pages: number };
+export type ContentPage = {
+  items: ContentRow[];
+  total: number;
+  pages: number;
+  /** In review: how many each tab holds. */
+  counts?: Record<Tab, number>;
+};
 
 const pick = <T extends string>(list: readonly T[], value: string | null): T | undefined =>
   list.find((item) => item === value);
@@ -104,8 +124,9 @@ const pick = <T extends string>(list: readonly T[], value: string | null): T | u
 export function filtersFrom(params: URLSearchParams, scope: Scope = "all"): Filters {
   const search = params.get("q")?.trim().slice(0, 100);
   const planets = scope === "planets";
-  // Drafts has only Content type and Last edited
-  const drafts = scope === "drafts";
+  // Drafts has only Content type and Last edited; In review, Content type and Submitted
+  const drafts = scope === "drafts" || scope === "review";
+  const tab = pick(TABS, params.get("tab"));
   return {
     search: search || undefined,
     kind: pick(SCOPE_KINDS[scope], params.get("type")),
@@ -114,6 +135,7 @@ export function filtersFrom(params: URLSearchParams, scope: Scope = "all"): Filt
     // Missions has no Level filter
     level: scope === "missions" || drafts ? undefined : pick(LEVELS, params.get("level")),
     edited: pick(EDITED, params.get("edited")),
+    tab: scope === "review" && tab !== "all" ? tab : undefined,
   };
 }
 
@@ -126,6 +148,7 @@ export function paramsOf(filters: Filters, page = 1): URLSearchParams {
   if (filters.pillar) params.set("competency", filters.pillar);
   if (filters.level) params.set("level", filters.level);
   if (filters.edited) params.set("edited", filters.edited);
+  if (filters.tab) params.set("tab", filters.tab);
   if (page > 1) params.set("page", String(page));
   return params;
 }
@@ -171,6 +194,7 @@ export async function listContent(
     scope === "missions"
       ? { type: "task", ...(kindQuery.domain ? { domain: kindQuery.domain } : {}) }
       : kindQuery;
+  if (scope === "review") return listSent(token, filters, page, limit);
   const drafts = scope === "drafts";
   const query = new URLSearchParams({
     status: drafts ? "draft" : "published",
@@ -187,20 +211,42 @@ export async function listContent(
   if (filters.level) query.set("level", filters.level);
   if (filters.edited) query.set("editedWithinDays", filters.edited);
 
+  return read(token, `/api/v1/content?${query.toString()}`);
+}
+
+/** One page of the list from the API, with the rows' ids as id. */
+async function read(token: string, path: string): Promise<ApiResult<ContentPage>> {
   const result = await apiRequest<{
     total: number;
     pages: number;
+    counts?: Record<Tab, number>;
     items: (Omit<ContentRow, "id"> & { _id: string })[];
-  }>(`/api/v1/content?${query.toString()}`, { token });
+  }>(path, { token });
   if (!result.ok) return result;
   return {
     ok: true,
     data: {
       total: result.data.total,
       pages: result.data.pages,
+      ...(result.data.counts ? { counts: result.data.counts } : {}),
       items: result.data.items.map(({ _id, ...row }) => ({ ...row, id: _id })),
     },
   };
+}
+
+/**
+ * GET /api/v1/content/sent: In review's list, what the signed-in person sent to review, newest
+ * first, with each tab's count (docs/contracts/content-in-review.md).
+ */
+function listSent(token: string, filters: Filters, page: number, limit: number) {
+  const query = new URLSearchParams({ page: String(page), limit: String(limit) });
+  if (filters.tab) query.set("tab", filters.tab);
+  const kind = filters.kind ? KIND_QUERY[filters.kind] : {};
+  if (kind.type) query.set("type", kind.type);
+  if (kind.domain) query.set("domain", kind.domain);
+  if (filters.search) query.set("search", filters.search);
+  if (filters.edited) query.set("submittedWithinDays", filters.edited);
+  return read(token, `/api/v1/content/sent?${query.toString()}`);
 }
 
 /** "Today, 11:05", "Yesterday" or "28 Nov" (Drafts' Last edited), where the reader is. */

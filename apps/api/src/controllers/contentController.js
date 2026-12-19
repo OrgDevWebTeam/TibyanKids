@@ -76,7 +76,7 @@ function readContent(user, keyParts, load) {
 // What the content team gets: the content, with the names of who edited it last, who should
 // review it and who rejected it.
 // A person is null when nobody is known (older content, or an account that no longer exists).
-async function teamView(contents) {
+export async function teamView(contents) {
   const ids = contents.flatMap((content) => [
     content.updatedBy,
     content.assignedReviewer,
@@ -109,7 +109,7 @@ const teamViewOne = async (content) => (await teamView([content]))[0];
  * as { id, title, after }. after: it is the mission the child gets after the story, not the
  * story's second mission. Other content gets story: null.
  */
-async function withStories(views) {
+export async function withStories(views) {
   const taskIds = views.filter((view) => view.type === "task").map((view) => view._id);
   if (taskIds.length === 0) return views;
   const packages = await StoryTask.find({
@@ -518,6 +518,7 @@ export async function submitForReview(req, res) {
 
     found.status = "in_review";
     found.reviewRequired = true;
+    found.submittedAt = new Date();
     await found.save({ session });
 
     await recordAudit({

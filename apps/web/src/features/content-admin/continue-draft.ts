@@ -8,7 +8,10 @@ import { loadStory } from "./story-editor";
 
 // Drafts' "Continue editing" (tibyan v2, "content admin" · 13 · Drafts): a saved draft back in the
 // form it was made in. A mission, Faith or Manners lesson opens in Add content; a story, with its
-// missions, in Building a Story.
+// missions, in Building a Story. In review's "Edit and resend" opens rejected content the same way.
+
+/** What the author can still change: a draft, or rejected content to fix and send again. */
+const EDITABLE: readonly string[] = ["draft", "rejected"];
 
 /** A mission, or a Faith or Manners lesson, as Add content holds it. */
 export type OpenedDraft =
@@ -24,7 +27,7 @@ export type OpenedDraft =
 
 const notFound = { ok: false, error: { kind: "not-found", status: 404 } } as const;
 
-/** GET /content/:id: a draft task or Faith or Manners lesson; anything else is not found. */
+/** GET /content/:id: a draft or rejected task or Faith or Manners lesson; anything else is not found. */
 export async function loadDraft(token: string, id: string): Promise<ApiResult<OpenedDraft>> {
   const found = await apiRequest<{ content: ApiMission & ApiPlanet }>(
     `/api/v1/content/${encodeURIComponent(id)}`,
@@ -32,7 +35,7 @@ export async function loadDraft(token: string, id: string): Promise<ApiResult<Op
   );
   if (!found.ok) return found;
   const content = found.data.content;
-  if (content.status !== "draft") return notFound;
+  if (!EDITABLE.includes(content.status)) return notFound;
   if (content.type === "task") {
     const form = missionFormOf(content);
     return { ok: true, data: { kind: "task", id, form, savedAt: content.updatedAt } };
@@ -66,7 +69,7 @@ export async function loadStoryDraft(token: string, id: string): Promise<ApiResu
   const result = await loadStory(token, id);
   if (!result.ok) return result;
   const { form, ids, meta } = result.data;
-  if (meta.status !== "draft") return notFound;
+  if (!EDITABLE.includes(meta.status)) return notFound;
   return {
     ok: true,
     data: {
