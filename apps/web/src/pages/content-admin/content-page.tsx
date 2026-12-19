@@ -23,6 +23,7 @@ import {
   type Scope,
   filterCount,
   filtersFrom,
+  ageLabel,
   kindOf,
   levelNumber,
   listContent,
@@ -65,6 +66,9 @@ function useWords() {
     title: planets ? p.title : t.title,
     subtitle: planets ? p.subtitle : t.subtitle,
     add: planets ? p.add : t.add,
+    addPath: planets ? "planets-content/new" : "content/new",
+    emptyTitle: planets ? p.emptyTitle : t.emptyTitle,
+    emptyBody: planets ? p.emptyBody : t.emptyBody,
     kind: planets ? p.planet : t.type,
     anyKind: planets ? p.allPlanets : t.allTypes,
     kinds: planets ? PLANET_KINDS : KINDS,
@@ -88,9 +92,6 @@ function dayMonth(locale: "en" | "ar", date: Date) {
     ? new Intl.DateTimeFormat("en-GB", { day: "numeric", month: "short" }).format(date)
     : formatDate(locale, date, { day: "numeric", month: "long" });
 }
-
-/** The age band with an en dash: 6–8. */
-const band = (value: string) => value.replace("-", "–");
 
 export function Component() {
   return <ContentList scope="all" />;
@@ -171,8 +172,8 @@ function ListPage({ scope }: { scope: Scope }) {
         <section className={`${CARD} flex min-h-80 items-center justify-center p-6`}>
           <EmptyState
             icon={<InboxIcon />}
-            title={filtered ? t.noResultsTitle : t.emptyTitle}
-            description={filtered ? t.noResultsBody : t.emptyBody}
+            title={filtered ? t.noResultsTitle : words.emptyTitle}
+            description={filtered ? t.noResultsBody : words.emptyBody}
             action={filtered ? <Button onClick={() => open({})}>{t.clear}</Button> : <AddContent />}
           />
         </section>
@@ -189,7 +190,7 @@ function AddContent({ className = "" }: { className?: string }) {
   const words = useWords();
   return (
     <Link
-      to={`/${locale}/admin/content/new`}
+      to={`/${locale}/admin/${words.addPath}`}
       className={`${buttonClasses("primary")} gap-2 ${className}`}
     >
       <PlusIcon className="size-5 shrink-0" />
@@ -238,7 +239,7 @@ function FilterCard({
   // On phones the line names the filters that are on: "Story · 12–14".
   const chosen = [
     filters.kind && t.kinds[filters.kind],
-    filters.age && band(filters.age),
+    filters.age && ageLabel(filters.age, locale),
     filters.pillar && t.pillars[filters.pillar as keyof typeof t.pillars],
     filters.level && fillLevel(t.levelShort, filters.level),
     filters.edited && t.editedOptions[filters.edited],
@@ -330,7 +331,7 @@ function FilterFields({
   filters: Filters;
   onChange: (next: Filters) => void;
 }) {
-  const { dict } = useI18n();
+  const { dict, locale } = useI18n();
   const t = dict.contentAdmin.content;
   const words = useWords();
   const first = "md:col-span-2 xl:col-span-1";
@@ -349,7 +350,7 @@ function FilterFields({
       label={t.age}
       any={t.allAges}
       value={filters.age ?? null}
-      options={AGE_BANDS.map((value) => ({ value, label: band(value) }))}
+      options={AGE_BANDS.map((value) => ({ value, label: ageLabel(value, locale) }))}
       onChange={(next) => onChange({ ...filters, age: next ?? undefined })}
     />
   );
@@ -504,7 +505,7 @@ function FilterSheet({
             label={t.age}
             any={t.allAges}
             value={draft.age ?? null}
-            options={AGE_BANDS.map((value) => ({ value, label: band(value) }))}
+            options={AGE_BANDS.map((value) => ({ value, label: ageLabel(value, locale) }))}
             onChange={(age) => setDraft({ ...draft, age: age ?? undefined })}
           />
           <FilterSelect
@@ -640,6 +641,7 @@ function useRowText(row: ContentRow) {
   return {
     kind: kind ? t.kinds[kind] : row.type,
     level: levelNumber(row.level) > 0 ? fillLevel(t.levelShort, row.level) : "—",
+    age: ageLabel(row.ageBand, locale),
     edited: dayMonth(locale, new Date(row.updatedAt)),
   };
 }
@@ -659,7 +661,7 @@ function Row({ row }: { row: ContentRow }) {
         )}
       </td>
       <td className={CELL}>{text.kind}</td>
-      <td className={CELL}>{band(row.ageBand)}</td>
+      <td className={CELL}>{text.age}</td>
       <td className={`${CELL} max-xl:hidden`}>{text.level}</td>
       <td className="px-4">
         <PublishedPill />
@@ -681,7 +683,7 @@ function RowCard({ row }: { row: ContentRow }) {
       </span>
       {row.code && <span className="text-sm leading-5 font-medium text-ink-muted">{row.code}</span>}
       <span className="text-sm leading-5 font-medium text-ink-muted">
-        {[text.kind, band(row.ageBand), text.edited].join(" · ")}
+        {[text.kind, text.age, text.edited].join(" · ")}
       </span>
       <span className="mt-1 flex items-center justify-between gap-4">
         <PublishedPill />
@@ -707,10 +709,13 @@ function EditLink({ row }: { row: ContentRow }): ReactNode {
   const { dict, locale } = useI18n();
   const t = dict.contentAdmin.content;
   const title = row.title;
-  if (row.type === "story") {
+  // A planet lesson opens Edit planet content; a story, the Content editor
+  const kind = kindOf(row);
+  const planet = row.type === "lesson" && PLANET_KINDS.some((item) => item === kind);
+  if (row.type === "story" || planet) {
     return (
       <Link
-        to={`/${locale}/admin/content/edit`}
+        to={`/${locale}/admin/${planet ? "planets-content" : "content"}/edit`}
         state={{ id: row.id }}
         aria-label={t.editLabel.replace("{title}", title)}
         className={`${LINK} leading-6`}

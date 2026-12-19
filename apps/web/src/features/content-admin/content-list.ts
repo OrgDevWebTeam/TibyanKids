@@ -11,6 +11,15 @@ export type Kind = (typeof KINDS)[number];
 export const AGE_BANDS = ["6-8", "9-11", "12-14"] as const;
 export type AgeBand = (typeof AGE_BANDS)[number];
 
+/**
+ * "9–11" with an en dash. Ola keeps it left to right in Arabic too, so there it is isolated as
+ * left-to-right text (U+2066 … U+2069), or the page's direction would turn it into "11–9".
+ */
+export const ageLabel = (value: string, locale: "en" | "ar") => {
+  const band = value.replace("-", "–");
+  return locale === "ar" ? `\u2066${band}\u2069` : band;
+};
+
 /** The competencies: the pillars a piece of content works on. */
 export const PILLARS = ["faith", "quran", "arabic", "character", "future_skills"] as const;
 export type Pillar = (typeof PILLARS)[number];

@@ -10,7 +10,7 @@ import {
   type StoryMissing,
   type StoryStep,
 } from "@/features/content-admin/add-story";
-import { AGE_BANDS } from "@/features/content-admin/content-list";
+import { AGE_BANDS, ageLabel } from "@/features/content-admin/content-list";
 import { CheckIcon, GlobeIcon } from "@/features/dashboard/dashboard-icons";
 import { FOCUS_RING } from "@/features/dashboard/parent-frame";
 import { type CalendarDay } from "@/features/sessions/weekly-time";
@@ -174,7 +174,7 @@ export function StoryStepThree({ form, set, shown, today }: Props & { today: Cal
         <FormSelect
           label={t.age}
           value={form.mission.age}
-          options={AGE_BANDS.map((value) => ({ value, label: value.replace("-", "–") }))}
+          options={AGE_BANDS.map((value) => ({ value, label: ageLabel(value, locale) }))}
           onChange={(age) => setMission({ age })}
           hint={t.ageHint}
         />
@@ -199,7 +199,7 @@ export function StoryStepThree({ form, set, shown, today }: Props & { today: Cal
               <FormSelect
                 label={t.age}
                 value={form.second.age}
-                options={AGE_BANDS.map((value) => ({ value, label: value.replace("-", "–") }))}
+                options={AGE_BANDS.map((value) => ({ value, label: ageLabel(value, locale) }))}
                 onChange={(age) => setSecond({ age })}
                 hint={t.ageHint}
               />

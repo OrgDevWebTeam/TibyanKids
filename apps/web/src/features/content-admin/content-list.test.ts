@@ -1,5 +1,6 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import {
+  ageLabel,
   filterCount,
   filtersFrom,
   kindOf,
@@ -114,5 +115,12 @@ describe("Planets Content's filters in the address", () => {
     expect(params("type=manners").kind).toBe("manners");
     expect(params("type=story").kind).toBeUndefined();
     expect(params("competency=faith").pillar).toBeUndefined();
+  });
+});
+
+describe("ageLabel", () => {
+  it("writes the band with an en dash, kept left to right in Arabic", () => {
+    expect(ageLabel("9-11", "en")).toBe("9–11");
+    expect(ageLabel("9-11", "ar")).toBe("\u20669–11\u2069");
   });
 });
