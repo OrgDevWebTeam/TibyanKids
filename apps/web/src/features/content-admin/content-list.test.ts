@@ -1,6 +1,7 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import {
   ageLabel,
+  editedText,
   filterCount,
   filtersFrom,
   kindOf,
@@ -152,5 +153,40 @@ describe("ageLabel", () => {
   it("writes the band with an en dash, kept left to right in Arabic", () => {
     expect(ageLabel("9-11", "en")).toBe("9–11");
     expect(ageLabel("9-11", "ar")).toBe("\u20669–11\u2069");
+  });
+});
+
+describe("Drafts", () => {
+  it("asks for my drafts only, by kind and last edit, without the other filters", async () => {
+    const fetch = vi.fn().mockResolvedValue(
+      new Response(JSON.stringify({ status: "success", total: 0, pages: 0, items: [] }), {
+        status: 200,
+        headers: { "Content-Type": "application/json" },
+      }),
+    );
+    vi.stubGlobal("fetch", fetch);
+    const filters = filtersFrom(
+      new URLSearchParams("type=story&age=6-8&level=beginner&edited=7"),
+      "drafts",
+    );
+    expect(filters).toEqual({ kind: "story", edited: "7" });
+
+    await listContent("token", filters, 1, 8, "drafts");
+    const query = new URL(String(fetch.mock.calls[0]?.[0]), "http://localhost").searchParams;
+    expect(query.get("status")).toBe("draft");
+    expect(query.get("mine")).toBe("true");
+    expect(query.get("type")).toBe("story");
+  });
+
+  it("writes the last edit as today with the time, yesterday, or the day", () => {
+    const words = { today: "Today, {time}", yesterday: "Yesterday" };
+    const now = new Date(2026, 11, 19, 17, 0);
+    expect(editedText("en", new Date(2026, 11, 19, 11, 5).toISOString(), words, now)).toBe(
+      "Today, 11:05",
+    );
+    expect(editedText("en", new Date(2026, 11, 18, 23, 0).toISOString(), words, now)).toBe(
+      "Yesterday",
+    );
+    expect(editedText("en", new Date(2026, 10, 28, 9, 0).toISOString(), words, now)).toBe("28 Nov");
   });
 });

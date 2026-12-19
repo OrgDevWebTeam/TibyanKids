@@ -153,6 +153,7 @@ export async function listContent(req, res) {
     editedWithinDays,
     sort,
     domains,
+    mine,
     ...filters
   } = listContentQuery.parse(req.query);
   const child = await childForRequest(req, childId);
@@ -176,6 +177,7 @@ export async function listContent(req, res) {
 
   if (isTeam) {
     if (status) filter.status = status;
+    if (mine) filter.createdBy = req.user._id;
   } else {
     filter.status = "published";
     filter.$or = [

@@ -4404,6 +4404,25 @@
     "building": {
       "title": "بناء قصة",
       "crumb": "إنشاء قصة"
+    },
+    "drafts": {
+      "title": "المسودات",
+      "subtitle": "كل ما حفظته ولم ترسله للمراجعة بعد",
+      "kind": "نوع المحتوى",
+      "emptyTitle": "لا توجد مسودات",
+      "emptyBody": "كل ما تحفظه قبل إرساله للمراجعة ينتظرك هنا.",
+      "today": "اليوم، {time}",
+      "yesterday": "أمس",
+      "continue": "متابعة التحرير",
+      "continueLabel": "متابعة تحرير {title}",
+      "deleteLabel": "حذف {title}",
+      "deleteTitle": "حذف هذه المسودة؟",
+      "deleteBody": "ستُزال «{title}» وملفاتها. لا يمكن التراجع عن ذلك.",
+      "cancel": "إلغاء",
+      "deleteButton": "حذف المسودة",
+      "close": "إغلاق",
+      "deleteFailed": "لم تُحذف المسودة. حاول مرة أخرى.",
+      "loadFailed": "تعذّر فتح هذه المسودة. حاول مرة أخرى من المسودات."
     }
   },
   "datePicker": {

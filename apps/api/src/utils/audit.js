@@ -25,6 +25,8 @@ export const AUDIT_ACTIONS = Object.freeze([
   "content.reviewer_changed",
   "content.published",
   "content.archived",
+  // A draft removed for good by the person who made it (the content admin's Drafts)
+  "content.deleted",
   // Someone reported content that is wrong or not suitable, and the team closed the report (SEC-013)
   "content.reported",
   "content.report_decided",

@@ -43,10 +43,10 @@ export type Edited = (typeof EDITED)[number];
 export const PAGE_SIZE = 8;
 
 /**
- * Content (every kind), Planets Content (the Faith and Manners lessons, tibyan v2 432-164337) or
- * Missions (the tasks, 432-165028).
+ * Content (every kind), Planets Content (the Faith and Manners lessons, tibyan v2 432-164337),
+ * Missions (the tasks, 432-165028) or Drafts (the signed-in person's drafts, 434-165388).
  */
-export type Scope = "all" | "planets" | "missions";
+export type Scope = "all" | "planets" | "missions" | "drafts";
 
 /** The kinds Planets Content shows; choosing none shows both. */
 export const PLANET_KINDS = ["faith", "manners"] as const satisfies readonly Kind[];
@@ -64,6 +64,7 @@ const SCOPE_KINDS: Record<Scope, readonly Kind[]> = {
   all: KINDS,
   planets: PLANET_KINDS,
   missions: MISSION_PLANETS,
+  drafts: KINDS,
 };
 
 /** The story a mission belongs to; after: the child gets it after the story. */
@@ -103,13 +104,15 @@ const pick = <T extends string>(list: readonly T[], value: string | null): T | u
 export function filtersFrom(params: URLSearchParams, scope: Scope = "all"): Filters {
   const search = params.get("q")?.trim().slice(0, 100);
   const planets = scope === "planets";
+  // Drafts has only Content type and Last edited
+  const drafts = scope === "drafts";
   return {
     search: search || undefined,
     kind: pick(SCOPE_KINDS[scope], params.get("type")),
-    age: pick(AGE_BANDS, params.get("age")),
-    pillar: planets ? undefined : pick(PILLARS, params.get("competency")),
+    age: drafts ? undefined : pick(AGE_BANDS, params.get("age")),
+    pillar: planets || drafts ? undefined : pick(PILLARS, params.get("competency")),
     // Missions has no Level filter
-    level: scope === "missions" ? undefined : pick(LEVELS, params.get("level")),
+    level: scope === "missions" || drafts ? undefined : pick(LEVELS, params.get("level")),
     edited: pick(EDITED, params.get("edited")),
   };
 }
@@ -152,7 +155,7 @@ export function kindOf(row: Pick<ContentRow, "type" | "domain">): Kind | undefin
 /** L1, L2 or L3 for a level's name. */
 export const levelNumber = (level: string) => LEVELS.indexOf(level as Level) + 1;
 
-/** GET /api/v1/content: one page of the published content. */
+/** GET /api/v1/content: one page of the published content, or of my drafts on Drafts. */
 export async function listContent(
   token: string,
   filters: Filters,
@@ -168,8 +171,10 @@ export async function listContent(
     scope === "missions"
       ? { type: "task", ...(kindQuery.domain ? { domain: kindQuery.domain } : {}) }
       : kindQuery;
+  const drafts = scope === "drafts";
   const query = new URLSearchParams({
-    status: "published",
+    status: drafts ? "draft" : "published",
+    ...(drafts ? { mine: "true" } : {}),
     sort: "edited",
     page: String(page),
     limit: String(limit),
@@ -197,3 +202,32 @@ export async function listContent(
     },
   };
 }
+
+/** "Today, 11:05", "Yesterday" or "28 Nov" (Drafts' Last edited), where the reader is. */
+export function editedText(
+  locale: "en" | "ar",
+  value: string,
+  words: { today: string; yesterday: string },
+  now = new Date(),
+) {
+  const date = new Date(value);
+  const day = (moment: Date) =>
+    new Date(moment.getFullYear(), moment.getMonth(), moment.getDate()).getTime();
+  const days = Math.round((day(now) - day(date)) / 86_400_000);
+  if (days === 0) {
+    const time = new Intl.DateTimeFormat(locale === "en" ? "en-GB" : "ar", {
+      hour: "2-digit",
+      minute: "2-digit",
+    }).format(date);
+    return words.today.replace("{time}", time);
+  }
+  if (days === 1) return words.yesterday;
+  return dayMonth(locale, date);
+}
+
+/** Drafts' "Delete draft": the draft goes for good, a story with its draft missions. */
+export const deleteDraft = (token: string, id: string) =>
+  apiRequest<{ deleted: string[] }>(`/api/v1/content/${encodeURIComponent(id)}/draft`, {
+    token,
+    method: "DELETE",
+  });

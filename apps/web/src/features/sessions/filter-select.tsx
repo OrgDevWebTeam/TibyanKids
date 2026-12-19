@@ -20,6 +20,8 @@ type Props<Value extends string> = {
   options: { value: Value; label: string }[];
   value: Value | null;
   onChange: (value: Value | null) => void;
+  /** Greyed out, as on an empty list (the content admin's Drafts, 434-166591). */
+  disabled?: boolean;
 };
 
 /**
@@ -33,6 +35,7 @@ export function FilterSelect<Value extends string>({
   options,
   value,
   onChange,
+  disabled = false,
 }: Props<Value>) {
   const id = useId();
   const [open, setOpen] = useState(false);
@@ -89,7 +92,8 @@ export function FilterSelect<Value extends string>({
         onClick={() => (open ? setOpen(false) : show())}
         onKeyDown={onKeyDown}
         onBlur={() => setOpen(false)}
-        className={`${filterFieldClasses(open)} bg-surface`}
+        disabled={disabled}
+        className={`${filterFieldClasses(open)} ${disabled ? "border-transparent! bg-surface-muted text-ink-muted" : "bg-surface"}`}
       >
         <bdi className="min-w-0 flex-1 truncate">{all[chosen]?.label}</bdi>
         <ChevronDownIcon

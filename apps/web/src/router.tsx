@@ -325,6 +325,7 @@ export const routes: RouteObject[] = [
                 children: [
                   { path: "content", lazy: () => import("@/pages/content-admin/content-page") },
                   { path: "missions", lazy: () => import("@/pages/content-admin/missions-page") },
+                  { path: "drafts", lazy: () => import("@/pages/content-admin/drafts-page") },
                   {
                     // The mission's id travels in the link's state, as on the Content editor
                     path: "missions/edit",

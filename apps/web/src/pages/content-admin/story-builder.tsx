@@ -1,4 +1,4 @@
-import { Button } from "@tibyan/ui";
+import { Button, Skeleton } from "@tibyan/ui";
 import { type RefObject, useState } from "react";
 import { useNavigate } from "react-router";
 import {
@@ -15,6 +15,7 @@ import {
   storyDraftProblems,
   storyGaps,
 } from "@/features/content-admin/add-story";
+import { type OpenedStory } from "@/features/content-admin/continue-draft";
 import { type CalendarDay } from "@/features/sessions/weekly-time";
 import { useI18n } from "@/i18n/locale-data";
 import { getSession } from "@/lib/session/session-store";
@@ -29,13 +30,19 @@ import { VideoCard } from "./video-card";
 
 export type StoryBuilder = ReturnType<typeof useStoryBuilder>;
 
-/** The story being built, and saving it step by step. `top` is scrolled to on each new step. */
-export function useStoryBuilder(top: RefObject<HTMLElement | null>) {
-  const [form, setForm] = useState<StoryForm>(EMPTY_STORY);
+/**
+ * The story being built, and saving it step by step. `top` is scrolled to on each new step.
+ * `start` is a saved draft (Drafts' Continue editing) to go on with.
+ */
+export function useStoryBuilder(
+  top: RefObject<HTMLElement | null>,
+  start: OpenedStory | null = null,
+) {
+  const [form, setForm] = useState<StoryForm>(start?.form ?? EMPTY_STORY);
   const [step, setStep] = useState<StoryStep>("story");
-  const [ids, setIds] = useState<StoryIds>(NO_STORY_IDS);
+  const [ids, setIds] = useState<StoryIds>(start?.ids ?? NO_STORY_IDS);
   const [shown, setShown] = useState<StoryMissing[]>([]);
-  const [savedAt, setSavedAt] = useState<string | null>(null);
+  const [savedAt, setSavedAt] = useState<string | null>(start?.savedAt ?? null);
   const [saving, setSaving] = useState(false);
   const [failed, setFailed] = useState(false);
 
@@ -48,17 +55,21 @@ export function useStoryBuilder(top: RefObject<HTMLElement | null>) {
   }
 
   // The video belongs to a saved story: save the draft first
-  const media = useVideo(ids.story, async () => {
-    if (ids.story) return { id: ids.story };
-    const session = getSession();
-    if (session.status !== "signed-in") return { error: "uploadFailed" };
-    if (storyDraftProblems(form, "story").length > 0) return { error: "needsTitle" };
-    const saved = await saveStory(session.token, form, "story", ids);
-    if (!saved.ok || !saved.data.ids.story) return { error: "uploadFailed" };
-    setIds(saved.data.ids);
-    setSavedAt(saved.data.savedAt);
-    return { id: saved.data.ids.story };
-  });
+  const media = useVideo(
+    ids.story,
+    async () => {
+      if (ids.story) return { id: ids.story };
+      const session = getSession();
+      if (session.status !== "signed-in") return { error: "uploadFailed" };
+      if (storyDraftProblems(form, "story").length > 0) return { error: "needsTitle" };
+      const saved = await saveStory(session.token, form, "story", ids);
+      if (!saved.ok || !saved.data.ids.story) return { error: "uploadFailed" };
+      setIds(saved.data.ids);
+      setSavedAt(saved.data.savedAt);
+      return { id: saved.data.ids.story };
+    },
+    start?.video,
+  );
 
   /** Keeps the story as a draft at this step, then opens `next`. False when it was not kept. */
   async function save(next: StoryStep = step): Promise<boolean> {
@@ -164,6 +175,36 @@ export function StorySteps({ builder, today }: { builder: StoryBuilder; today: C
           </Button>
         )}
       </div>
+    </>
+  );
+}
+
+/** A saved story opening (233-247282): the step bar, and the step's card in grey lines. */
+export function StoryStepsLoading() {
+  const { dict } = useI18n();
+  const s = dict.contentAdmin.add.story;
+  const line = "h-3 rounded-full";
+  return (
+    <>
+      <StoryStepper step="story" done={[]} onStep={() => undefined} />
+      <section
+        aria-busy="true"
+        aria-label={s.steps.story}
+        className="flex flex-col gap-6 rounded-card bg-surface p-4 md:p-6"
+      >
+        {[0, 1].map((group) => (
+          <div key={group} className="flex flex-col gap-2">
+            <Skeleton className={`${line} w-2/3 md:w-[240px]`} />
+            <Skeleton className={`${line} w-2/3 md:w-[240px]`} />
+            <Skeleton className={`${line} w-1/2 md:w-[180px]`} />
+          </div>
+        ))}
+        <div className="flex flex-col gap-3 rounded-2xl border border-line p-4">
+          <Skeleton className="h-24 w-full rounded-xl md:w-[190px]" />
+          <Skeleton className={`${line} w-1/2 md:w-[150px]`} />
+          <Skeleton className={`${line} w-1/3 md:w-[90px]`} />
+        </div>
+      </section>
     </>
   );
 }

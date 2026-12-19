@@ -4404,6 +4404,25 @@
     "building": {
       "title": "Building a Story",
       "crumb": "Create story"
+    },
+    "drafts": {
+      "title": "Drafts",
+      "subtitle": "Everything you saved and haven't sent to review yet",
+      "kind": "Content type",
+      "emptyTitle": "No drafts",
+      "emptyBody": "Anything you save before sending it to review will wait for you here.",
+      "today": "Today, {time}",
+      "yesterday": "Yesterday",
+      "continue": "Continue editing",
+      "continueLabel": "Continue editing {title}",
+      "deleteLabel": "Delete {title}",
+      "deleteTitle": "Delete this draft?",
+      "deleteBody": "“{title}” and its files are removed. You can't undo this.",
+      "cancel": "Cancel",
+      "deleteButton": "Delete draft",
+      "close": "Close",
+      "deleteFailed": "The draft wasn't deleted. Try again.",
+      "loadFailed": "This draft couldn't be opened. Try again from Drafts."
     }
   },
   "datePicker": {
