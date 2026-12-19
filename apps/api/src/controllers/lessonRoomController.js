@@ -10,7 +10,7 @@ import TeacherAssignment from "../Models/TeacherAssignment.js";
 import User from "../Models/User.js";
 import { recordAudit } from "../utils/audit.js";
 import { findMyChild } from "../utils/findMyChild.js";
-import { findAssignedChild } from "../teaching/assignedChild.js";
+import { findBookedChild } from "../teaching/assignedChild.js";
 import { OPENS_EARLY_MINUTES, lessonWindow } from "../teaching/lessonRoom.js";
 
 const bookingId = (req) => {
@@ -67,11 +67,14 @@ export async function parentRoom(req, res) {
     _id: { $eq: bookingId(req) },
     childId: child._id,
     status: "active",
+    // A request the teacher has not accepted has no room yet
+    approval: { $ne: "pending" },
   }).lean();
-  // The lesson's teacher must still be assigned and active
+  // The lesson's teacher must still be active, and still assigned once the child has been
   const live =
     booking &&
-    (await TeacherAssignment.exists({ _id: booking.assignmentId, status: "active" })) &&
+    (!booking.assignmentId ||
+      (await TeacherAssignment.exists({ _id: booking.assignmentId, status: "active" }))) &&
     (await User.exists({ _id: booking.teacherId, role: "teacher", status: "active" }));
   if (!live) throw new AppError(404, "Booking not found");
 
@@ -83,11 +86,15 @@ export async function teacherRoom(req, res) {
     _id: { $eq: bookingId(req) },
     teacherId: req.user._id,
     status: "active",
+    approval: { $ne: "pending" },
   }).lean();
-  // Security gate 2: the assignment behind this lesson is still active, and so are the child's
-  // consent and family
-  const found = booking && (await findAssignedChild(req, booking.childId));
-  if (!found || String(found.assignment._id) !== String(booking.assignmentId)) {
+  // Security gate 2: the teacher's own booking, the child's consent and family still active, and
+  // the assignment behind it still active once the child has been assigned
+  const found = booking && (await findBookedChild(req, booking));
+  if (
+    !found ||
+    (booking.assignmentId && String(found.assignment?._id) !== String(booking.assignmentId))
+  ) {
     throw new AppError(404, "Booking not found");
   }
 

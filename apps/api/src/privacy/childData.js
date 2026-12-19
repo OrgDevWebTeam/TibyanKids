@@ -27,6 +27,7 @@ import QuranAttempt from "../Models/QuranAttempt.js";
 import QuranSession from "../Models/QuranSession.js";
 import RewardEvent from "../Models/RewardEvent.js";
 import SessionNote from "../Models/SessionNote.js";
+import SessionRecording from "../Models/SessionRecording.js";
 import TaskAssignment from "../Models/TaskAssignment.js";
 import TeacherAssignment from "../Models/TeacherAssignment.js";
 import TeacherMessage from "../Models/TeacherMessage.js";
@@ -68,12 +69,17 @@ export const CHILD_DATA = Object.freeze([
   // Teachers
   { Model: TeacherAssignment, hide: [], onDelete: "delete" },
   { Model: SessionNote, hide: [], onDelete: "delete" },
-  { Model: TeacherNote, hide: [], onDelete: "delete" },
+  { Model: TeacherNote, hide: ["claimedBy", "claimedAt"], onDelete: "delete" },
   // The voice files go first, as for recordings
   { Model: TeacherMessage, hide: ["voice.storageKey", "voice.sha256"], onDelete: "delete" },
   // The meeting link is also the way into the next lesson, so it stays out of a file
   { Model: Booking, hide: ["meetingUrl"], onDelete: "delete" },
+  // The videos of the child's group sessions (GroupRecording) have no childId, as several children
+  // are in each: removeChildSessionVideos deletes them first, found through these seats
   { Model: GroupEnrollment, hide: [], onDelete: "delete" },
+  // The session videos go first, through removeChildSessionVideos. The video itself is not in the
+  // export: the parent watches it in Past sessions.
+  { Model: SessionRecording, hide: ["storageKey"], onDelete: "delete" },
 
   // Proof that the parent gave consent. Kept until the PM decides (BE-13, decision 3).
   { Model: ConsentRecord, hide: [], onDelete: "keep" },

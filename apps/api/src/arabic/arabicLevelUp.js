@@ -4,7 +4,7 @@
 // move to the next stage: letters (0-1) to words (2), words (2-3) to sentences (4).
 import ArabicAttempt from "../Models/ArabicAttempt.js";
 import { ARABIC } from "./arabicItems.js";
-import { TRIES, arabicLevelFor, isFinished } from "./arabicDay.js";
+import { COUNTED, TRIES, arabicLevelFor, isFinished } from "./arabicDay.js";
 
 /** The first level of the next stage, by stage; none after sentences. */
 const NEXT_LEVEL = Object.freeze({ letters: 2, words: 4, sentences: null });
@@ -26,7 +26,7 @@ function finishedCodes(stage, attempts) {
 
 /** How many of a stage's items the child finished. The child's level bar counts these too. */
 export async function finishedItems(child, stage, dbSession = null) {
-  const attempts = await ArabicAttempt.find({ childId: child._id, stage })
+  const attempts = await ArabicAttempt.find({ childId: child._id, stage, ...COUNTED })
     .select("itemCode correct")
     .session(dbSession)
     .lean();

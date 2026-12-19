@@ -13,7 +13,6 @@ import { ChevronForwardIcon, MicIcon } from "@/features/dashboard/dashboard-icon
 import { Avatar, FOCUS_RING } from "@/features/dashboard/parent-frame";
 import { type Ayah, listAyat } from "@/features/quran/quran-api";
 import { fill, happenedAt, isolate } from "@/features/sessions/session-format";
-import { surahName } from "@/features/teacher/review-format";
 import {
   type NoteList,
   type TeacherNote,
@@ -27,11 +26,14 @@ import {
   TabLink,
   TeacherPageHeader,
 } from "@/features/dashboard/teacher-frame";
+import { teacherZone } from "@/features/teacher/teacher-zone";
 import { useI18n } from "@/i18n/locale-data";
 import { type ApiResult } from "@/lib/api/client";
 import { getSession } from "@/lib/session/session-store";
+import { noteLine } from "./note-line";
 
-// Quran reviews (Figma "Teacher dashboard", 7 · Quran recording review: Waiting list, Review sent,
+// The Arabic words and sentences a child could not read are in the same lists.
+// Reviews (Figma "Teacher dashboard", 7 · Quran recording review: Waiting list, Review sent,
 // Empty). The recitations our AI was not sure about, oldest first, and the ones already reviewed.
 // Only what Ola's frames show: the notes with nothing to listen to stay in the API, not here.
 
@@ -42,9 +44,6 @@ function tabOf(url: string): ReviewsTab {
   return new URL(url).searchParams.get("tab") === "reviewed" ? "reviewed" : "waiting";
 }
 export type ReviewsData = { tab: ReviewsTab; notes: ApiResult<NoteList>; ayat: Ayah[] };
-
-/** The family time zone, where the child sent the recording. */
-const FAMILY_TIME_ZONE = "Asia/Amman";
 
 /** "Sent today, 4:12 PM" or "Sent Wed 2 Dec, 6:05 PM". */
 const sentLine = (t: { sentToday: string; sentOn: string }, at: ReturnType<typeof happenedAt>) =>
@@ -171,7 +170,7 @@ const WARNING_CHIP = "bg-warning-tint text-warning";
 function ReviewRow({ note, ayat }: { note: TeacherNote; ayat: Ayah[] }) {
   const { dict, locale } = useI18n();
   const t = dict.teacher.reviews;
-  const name = note.child?.name ?? "";
+  const name = note.child?.name ?? t.someStudent;
   const chip =
     note.status === "open"
       ? { text: t.aiNotSure, style: WARNING_CHIP }
@@ -190,11 +189,14 @@ function ReviewRow({ note, ayat }: { note: TeacherNote; ayat: Ayah[] }) {
         <span className="max-w-full truncate leading-6 font-bold text-ink">
           <bdi>{name}</bdi>
         </span>
+        {!note.child && (
+          <span className="text-sm leading-[22px] font-medium text-ink-muted">{t.shared}</span>
+        )}
         <span className="text-sm leading-[22px] font-medium text-ink">
-          {fill(t.ayah, { surah: surahName(locale, ayat, note.surah), ayah: String(note.ayah) })}
+          {noteLine(t, locale, ayat, note)}
         </span>
         <span className="text-sm leading-[22px] font-medium text-ink-muted">
-          {sentLine(t, happenedAt(locale, note.createdAt, FAMILY_TIME_ZONE, new Date()))}
+          {sentLine(t, happenedAt(locale, note.createdAt, teacherZone(), new Date()))}
         </span>
         <span className={`${CHIP} ${chip.style} mt-1 sm:hidden`}>{chip.text}</span>
       </div>

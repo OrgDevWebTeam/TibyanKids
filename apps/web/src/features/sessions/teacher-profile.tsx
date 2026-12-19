@@ -1,13 +1,29 @@
 import { Button } from "@tibyan/ui";
 import { type ReactNode, useEffect, useId, useState } from "react";
-import { countryName, experienceDates } from "@/i18n/profile-format";
+import { plural } from "@/i18n/format";
+import { nationalityName } from "@/i18n/nationality";
+import {
+  ageRange,
+  experienceDates,
+  placeText,
+  postLength,
+  titledName,
+} from "@/i18n/profile-format";
 import { type ParentTeacherProfile, getChildTeacherProfile } from "@/lib/api/teacher-profile";
 import { useI18n } from "@/i18n/locale-data";
 import { getSession } from "@/lib/session/session-store";
 import { type FamilyTeacher } from "./family-sessions";
 import { TeacherInitials } from "./session-card";
-import { formatTime, shortDay } from "./session-format";
-import { ArrowBackIcon, BookOpenIcon, ClockIcon, GraduationCapIcon } from "./session-icons";
+import { fill, formatTime, isolate, shortDay } from "./session-format";
+import {
+  ArrowBackIcon,
+  AwardIcon,
+  BookOpenIcon,
+  ClockIcon,
+  GraduationCapIcon,
+  LanguagesIcon,
+  MedalIcon,
+} from "./session-icons";
 import { SubjectTag } from "./subject-tag";
 import { nextFreeText } from "./teacher-card";
 import { addDays, freeTimesOn, soonestFree, zonedNow } from "./weekly-time";
@@ -15,6 +31,12 @@ import { addDays, freeTimesOn, soonestFree, zonedNow } from "./weekly-time";
 // Card: radius/2xl, border/subtle, 24px padding, 16px gap, Elevation/1.
 const CARD =
   "flex flex-col gap-4 rounded-card border border-line bg-surface p-6 shadow-[0_1px_3px_color-mix(in_srgb,var(--tibyan-shadow)_10%,transparent)]";
+
+// The free times shown of one day; Book shows them all.
+const SHOWN_TIMES = 6;
+
+// The icons of What she has taught, in turn (decorative).
+const TAUGHT_ICONS = [AwardIcon, BookOpenIcon, LanguagesIcon];
 
 type Props = {
   teacher: FamilyTeacher;
@@ -27,17 +49,12 @@ type Props = {
 
 /**
  * Teacher profile (About), Figma "Parent Dashboard" section 14 (`670:76488`): Back to teachers, the
- * teacher's header (initials, name, country and nationality, subject tags, next free time, Book and
- * Pick another time), then Background and Teaching experience beside Availability this week and
- * Qualifications. The details come from the teacher's profile (FE-08, Mousa's contract); until it
+ * teacher's header (initials, name, city and nationality, subject and age tags, next free time, Book
+ * and Pick another time), then Background, What she has taught and What she teaches on Tibyan beside
+ * Availability this week and Qualifications. A part the teacher has not filled in is left out. The details come from the teacher's profile (FE-08, Mousa's contract); until it
  * loads, or when the API has none, the page shows the header and the week only.
  *
- * As Ola decided (11/12): no city, no languages and no description per subject, so the header says
- * the nationality, and "What she teaches on Tibyan" (a subject and its description) is left out, as
- * its tags are in the header. The profile (contract v1.2) has no country and no background text,
- * so those wait. The "Ages 6–11" tag has no field in the API. The
- * headings are not gendered ("Teaching experience" for "What she has taught"): the API does not
- * say the teacher's gender.
+ * The headings say "she" or "he" once the teacher chose Ustadha or Ustadh, else neither.
  */
 export function TeacherProfile({ teacher, childId, onBack, onBook, onPick }: Props) {
   const { dict, locale } = useI18n();
@@ -45,9 +62,26 @@ export function TeacherProfile({ teacher, childId, onBack, onBook, onPick }: Pro
   const p = t.profile;
   const details = useTeacherDetails(childId, teacher.id);
   const name = details?.name ?? teacher.name ?? t.teacherFallback;
-  const place = details?.nationality
-    ? p.nationality.replace("{country}", countryName(locale, details.nationality))
-    : "";
+  const called = details?.honorific ?? teacher.honorific ?? null;
+  const words = called ?? "other";
+  const place = [
+    details && placeText(locale, details.city, details.country),
+    details?.nationality &&
+      fill(p.nationality, { country: nationalityName(locale, details.nationality, called) }),
+  ]
+    .filter(Boolean)
+    .join(" · ");
+  // Arabic before Quran, as the design has them.
+  const subjects = [...(details?.subjects ?? teacher.subjects)].sort();
+  const ages = ageRange(details?.ageBands ?? teacher.ageBands ?? []);
+  const taught = subjects
+    .map((subject) => ({
+      subject,
+      line: [details?.teaches[subject], ages && fill(p.agesLine, { range: ages })]
+        .filter(Boolean)
+        .join(" · "),
+    }))
+    .filter(({ line }) => line);
   const now = new Date();
   const { today } = zonedNow(now, teacher.familyTimeZone);
   const soonest = soonestFree(teacher, now);
@@ -75,16 +109,21 @@ export function TeacherProfile({ teacher, childId, onBack, onBook, onPick }: Pro
             <TeacherInitials name={name} size="profile" />
             <div className="flex min-w-0 flex-1 flex-col gap-2">
               <h1 className="text-2xl leading-8 font-bold text-ink">
-                <bdi>{name}</bdi>
+                <bdi>{titledName(t.honorific, called, name)}</bdi>
               </h1>
               {place && <p className="leading-6 font-medium text-ink-muted">{place}</p>}
-              {details && details.subjects.length > 0 && (
-                <ul className="flex flex-wrap gap-2">
-                  {details.subjects.map((subject) => (
-                    <li key={subject}>
+              {(subjects.length > 0 || ages) && (
+                <ul className="flex flex-wrap items-center gap-2">
+                  {subjects.map((subject) => (
+                    <li key={subject} className="flex">
                       <SubjectTag subject={subject} />
                     </li>
                   ))}
+                  {ages && (
+                    <li className="inline-flex rounded-lg bg-info-tint px-2 py-1 text-sm leading-5 font-medium text-info">
+                      {fill(p.ages, { range: ages })}
+                    </li>
+                  )}
                 </ul>
               )}
               <p className="flex items-center gap-1 text-sm leading-[22px] font-medium text-ink-muted">
@@ -106,20 +145,55 @@ export function TeacherProfile({ teacher, childId, onBack, onBook, onPick }: Pro
 
       {/* Content: Column 1 (fill) beside Column 2 (400px), 24px apart. */}
       <div className="flex flex-col gap-6 xl:flex-row xl:items-start">
-        {details && details.experiences.length > 0 && (
+        {details && (details.background || details.experiences.length > 0 || taught.length > 0) && (
           <div className="flex min-w-0 flex-1 flex-col gap-6">
-            <ProfileCard title={p.experience}>
-              <ul className="flex flex-col gap-4">
-                {details.experiences.map((item, index) => (
-                  <ProfileItem
-                    key={index}
-                    icon={<BookOpenIcon className="size-5" />}
-                    title={item.title}
-                    line={`${item.organization} · ${experienceDates(locale, item, p.present)}`}
-                  />
-                ))}
-              </ul>
-            </ProfileCard>
+            {details.background && (
+              <ProfileCard title={p.background}>
+                <p dir="auto" className="leading-6 font-medium whitespace-pre-line text-ink-muted">
+                  {details.background}
+                </p>
+              </ProfileCard>
+            )}
+            {details.experiences.length > 0 && (
+              <ProfileCard title={p.hasTaught[words]}>
+                <ul className="flex flex-col gap-4">
+                  {details.experiences.map((item, index) => {
+                    const Icon = TAUGHT_ICONS[index % TAUGHT_ICONS.length] ?? BookOpenIcon;
+                    const { years } = postLength(item, now);
+                    const place = isolate(item.organization);
+                    return (
+                      <ProfileItem
+                        key={index}
+                        icon={<Icon className="size-5" />}
+                        title={item.title}
+                        line={
+                          years > 0
+                            ? fill(plural(locale, years, p.yearsAt), { place })
+                            : `${place} · ${experienceDates(locale, item, p.present)}`
+                        }
+                        more={item.taught}
+                      />
+                    );
+                  })}
+                </ul>
+              </ProfileCard>
+            )}
+            {taught.length > 0 && (
+              <ProfileCard title={p.teachesHere[words]}>
+                <ul className="flex flex-col gap-4">
+                  {taught.map(({ subject, line }) => (
+                    <li key={subject} className="flex items-start gap-3">
+                      <span className="flex shrink-0">
+                        <SubjectTag subject={subject} />
+                      </span>
+                      <span className="min-w-0 flex-1 py-[3px] text-sm leading-[22px] font-medium text-ink">
+                        <bdi>{line}</bdi>
+                      </span>
+                    </li>
+                  ))}
+                </ul>
+              </ProfileCard>
+            )}
           </div>
         )}
         <div className="flex flex-col gap-6 xl:w-[400px] xl:shrink-0">
@@ -145,7 +219,14 @@ export function TeacherProfile({ teacher, childId, onBack, onBook, onPick }: Pro
                     </span>
                     <span className="flex min-w-0 flex-1 items-start gap-1 text-sm leading-[22px] font-medium text-ink-muted">
                       <ClockIcon className="mt-[3px] size-4 shrink-0" />
-                      {times.map(({ start }) => formatTime(locale, start)).join(" · ")}
+                      {[
+                        ...times
+                          .slice(0, SHOWN_TIMES)
+                          .map(({ start }) => formatTime(locale, start)),
+                        ...(times.length > SHOWN_TIMES
+                          ? [fill(p.moreTimes, { count: String(times.length - SHOWN_TIMES) })]
+                          : []),
+                      ].join(" · ")}
                     </span>
                   </li>
                 ))}
@@ -158,7 +239,13 @@ export function TeacherProfile({ teacher, childId, onBack, onBook, onPick }: Pro
                 {details.qualifications.map((item, index) => (
                   <ProfileItem
                     key={index}
-                    icon={<GraduationCapIcon className="size-5" />}
+                    icon={
+                      index % 2 === 0 ? (
+                        <MedalIcon className="size-5" />
+                      ) : (
+                        <GraduationCapIcon className="size-5" />
+                      )
+                    }
                     title={item.name}
                     line={item.institution}
                   />
@@ -203,7 +290,18 @@ function ProfileCard({ title, children }: { title: string; children: ReactNode }
 }
 
 /** An item: the 40px icon bubble (primary at 12%), then its title and the line under it. */
-function ProfileItem({ icon, title, line }: { icon: ReactNode; title: string; line: string }) {
+function ProfileItem({
+  icon,
+  title,
+  line,
+  more,
+}: {
+  icon: ReactNode;
+  title: string;
+  line: string;
+  /** What was taught there, when the teacher said. */
+  more?: string;
+}) {
   return (
     <li className="flex items-start gap-3">
       <span className="grid size-10 shrink-0 place-items-center rounded-full bg-[color-mix(in_srgb,#5b2eff_12%,transparent)] text-primary">
@@ -216,6 +314,11 @@ function ProfileItem({ icon, title, line }: { icon: ReactNode; title: string; li
         <span className="text-sm leading-[22px] font-medium text-ink-muted">
           <bdi>{line}</bdi>
         </span>
+        {more && (
+          <span className="text-sm leading-[22px] font-medium text-ink-muted">
+            <bdi>{more}</bdi>
+          </span>
+        )}
       </span>
     </li>
   );

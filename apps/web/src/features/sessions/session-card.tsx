@@ -113,6 +113,8 @@ export function SessionCard({
 }: SessionCardProps) {
   const ruleId = useId();
   const title = topicOf(booking) ?? t.teacherChooses;
+  // A request the teacher has not accepted yet: no Join, it waits for the teacher
+  const waiting = booking.approval === "pending";
   return (
     <li className="flex flex-col gap-3 rounded-button border border-line bg-surface p-4 lg:flex-row lg:items-center lg:gap-4">
       <div className="flex min-w-0 flex-1 items-start gap-4 lg:items-center">
@@ -140,6 +142,16 @@ export function SessionCard({
             <UserIcon className="size-4 shrink-0" />
             {fill(t.forChild, { child: isolate(childName) })}
           </p>
+          {booking.parentNote && (
+            <p className="text-sm leading-[22px] font-medium text-ink-muted">
+              {fill(t.yourNote, { note: isolate(booking.parentNote) })}
+            </p>
+          )}
+          {booking.acceptNote && (
+            <p className="text-sm leading-[22px] font-medium text-ink">
+              {fill(t.teacherNote, { note: isolate(booking.acceptNote) })}
+            </p>
+          )}
         </div>
       </div>
       <div
@@ -156,15 +168,24 @@ export function SessionCard({
           </>
         ) : (
           <>
-            <Button
-              disabled={!canJoin}
-              loading={joining}
-              onClick={() => onJoin(booking)}
-              className="w-full"
-            >
-              {!joining && <VideoIcon />}
-              {t.join}
-            </Button>
+            {waiting ? (
+              <div className="flex flex-col items-center gap-1 text-center">
+                <span className="inline-flex items-center rounded-lg bg-surface-muted px-2 py-1 text-sm leading-5 font-bold text-ink-muted">
+                  {t.waiting}
+                </span>
+                <p className="text-xs leading-4 font-medium text-ink-muted">{t.waitingHint}</p>
+              </div>
+            ) : (
+              <Button
+                disabled={!canJoin}
+                loading={joining}
+                onClick={() => onJoin(booking)}
+                className="w-full"
+              >
+                {!joining && <VideoIcon />}
+                {t.join}
+              </Button>
+            )}
             <div className="flex flex-col items-center text-center">
               <button
                 type="button"

@@ -307,4 +307,10 @@ export function gapQuestion(sentence, choices, { girl }) {
 }
 
 /** The sentence once its gap is filled: what the child reads aloud, and what it means. */
+/** A word or a sentence as the child reads it, or null. */
+export function readingText(stage, itemCode) {
+  const item = findItem(stage, itemCode);
+  return (stage === "words" ? item?.word : item?.sentence) ?? null;
+}
+
 export const filledSentence = ({ sentence, en }) => ({ sentence, en });

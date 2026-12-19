@@ -201,14 +201,15 @@ setUnauthorizedHandler((token) => {
 
 /**
  * Keeps the session after the parent changes their account: the new token a password change
- * answers with (every older token stops working), or the name they saved.
+ * answers with (every older token stops working), or the name or email they saved.
  */
-export function updateSession(changes: { token?: string; name?: string }) {
+export function updateSession(changes: { token?: string; name?: string; email?: string }) {
   if (current.status !== "signed-in") return;
   update({
     ...current,
     ...(changes.token ? { token: changes.token } : {}),
     ...(changes.name ? { name: changes.name } : {}),
+    ...(changes.email ? { email: changes.email } : {}),
   });
 }
 

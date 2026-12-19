@@ -30,7 +30,10 @@ export function SessionDialog({ open, onClose, labelledBy, width, children }: Pr
     <dialog
       ref={ref}
       aria-labelledby={labelledBy}
-      onClose={onClose}
+      onClose={(event) => {
+        // The browser tells a frame late: the pop-up may be open again by then
+        if (!event.currentTarget.open) onClose();
+      }}
       className={[
         "m-auto max-h-[calc(100dvh-2rem)] w-[calc(100%-2rem)] rounded-card border-0 bg-surface p-0 text-ink",
         "max-sm:mb-0 max-sm:w-full max-sm:max-w-none max-sm:rounded-b-none",

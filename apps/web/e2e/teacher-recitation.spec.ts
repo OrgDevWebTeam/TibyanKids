@@ -126,7 +126,7 @@ async function mockTeacher(page: Page, { recording }: { recording?: string } = {
   return sent;
 }
 
-/** Signs the synthetic teacher in, then opens Layla's recording from Quran reviews. */
+/** Signs the synthetic teacher in, then opens Layla's recording from Reviews. */
 async function openRecording(page: Page) {
   await page.goto("/en/dev/session");
   await page.getByRole("textbox").fill("e2e-teacher");

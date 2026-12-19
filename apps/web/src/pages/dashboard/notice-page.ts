@@ -27,6 +27,7 @@ export function noticePage(
     case "quran_session_incomplete":
       return childPage(locale, "quran", item.childId);
     case "lesson_starting":
+    case "lesson_accepted":
     case "lesson_cancelled":
       return childPage(locale, "sessions", item.childId);
     case "session_note":

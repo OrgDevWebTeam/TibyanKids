@@ -4,45 +4,43 @@
 // now (src/teaching/assignedChild.js, security gate 2), and only the limited child view.
 import Booking from "../Models/Booking.js";
 import GroupSession from "../Models/GroupSession.js";
-import TeacherAssignment from "../Models/TeacherAssignment.js";
 import TeacherAvailability from "../Models/TeacherAvailability.js";
 import TeacherNote from "../Models/TeacherNote.js";
-import config from "../config/env.js";
-import { reachableChildren, teacherView } from "../teaching/assignedChild.js";
-import { addDays, dayOf, startOfDay } from "../summaries/days.js";
+import { lessonChildren, teacherView } from "../teaching/assignedChild.js";
+import { addDays, clockAt, dayOf, startOfDay } from "../summaries/days.js";
 import { weekdayOf } from "../planner/planDay.js";
 import { isSkipped, lessonTimes, topicOf } from "../teaching/lessonRoom.js";
+import { teacherZone } from "../teaching/teacherZone.js";
+import { readingText } from "../arabic/arabicItems.js";
+import { WAITING_SOURCES } from "../notes/noteRules.js";
+import { reviewScope } from "../teaching/reviewTeacher.js";
 import { toClock } from "../teaching/weeklyTime.js";
 import { parentReplies } from "./messageController.js";
 
 /** "This week" is today and the 6 days after it. */
 const WEEK_DAYS = 7;
-/** The notes with a recording the teacher listens to: the Quran reviews' Waiting list. */
-const WAITING_SOURCES = ["uncertain_ayah", "retry_limit"];
 /** How many rows the Recitations and Replies cards show; the links lead to the full lists. */
 const SHOWN_RECITATIONS = 3;
 const SHOWN_REPLIES = 2;
 
-const MINUTE_MS = 60 * 1000;
-
-/** The clock time of an instant on its day, "HH:MM", in the time zone. */
-const clockOf = (instant, date, timeZone) =>
-  toClock(Math.round((instant.getTime() - startOfDay(date, timeZone).getTime()) / MINUTE_MS));
-
-/** The weekly lessons on the days `from` to `to` (both included) that have not ended yet. */
-function weeklyLessons(bookings, children, { from, to, now }) {
+/**
+ * The weekly lessons on the teacher's days `from` to `to` (both included) that have not ended yet.
+ * A lesson booked in another zone can be on the day before or after there.
+ */
+function weeklyLessons(bookings, children, { from, to, now, timeZone }) {
   const lessons = [];
   for (const booking of bookings) {
-    for (let date = from; date <= to; date = addDays(date, 1)) {
+    for (let date = addDays(from, -1); date <= addDays(to, 1); date = addDays(date, 1)) {
       if (weekdayOf(date) !== booking.weekday || isSkipped(booking, date)) continue;
       const { startsAt, closesAt } = lessonTimes(booking, date);
-      if (closesAt <= now) continue;
+      const there = clockAt(startsAt, timeZone);
+      if (closesAt <= now || there.date < from || there.date > to) continue;
       lessons.push({
         kind: "one_to_one",
         id: booking._id,
-        date,
-        start: toClock(booking.start),
-        end: toClock(booking.start + booking.minutes),
+        date: there.date,
+        start: toClock(there.minute),
+        end: toClock(there.minute + booking.minutes),
         startsAt,
         endsAt: closesAt,
         topic: topicOf(booking, date),
@@ -56,13 +54,13 @@ function weeklyLessons(bookings, children, { from, to, now }) {
 /** The teacher's group sessions on those days that have not ended yet. */
 function groupLessons(sessions, timeZone) {
   return sessions.map((session) => {
-    const date = dayOf(session.startsAt, timeZone);
+    const start = clockAt(session.startsAt, timeZone);
     return {
       kind: "group",
       id: session._id,
-      date,
-      start: clockOf(session.startsAt, date, timeZone),
-      end: clockOf(session.endsAt, date, timeZone),
+      date: start.date,
+      start: toClock(start.minute),
+      end: toClock(start.minute + session.minutes),
       startsAt: session.startsAt,
       endsAt: session.endsAt,
       topic: session.title,
@@ -81,18 +79,20 @@ function openMinutes(windows, bookings) {
 export async function getTeacherDashboard(req, res) {
   const teacherId = req.user._id;
   const now = new Date();
-  const timeZone = config.familyTimeZone;
+  const timeZone = await teacherZone(teacherId);
   const today = dayOf(now, timeZone);
   const lastDay = addDays(today, WEEK_DAYS - 1);
 
-  const assignments = await TeacherAssignment.find({ teacherId, status: "active" })
-    .select("childId")
+  // The teacher's students: the children assigned to them (after a first session together)
+  const { students, open } = await reviewScope(teacherId, now);
+  // The children of the teacher's lessons: their students, and those booked before a first session
+  const booked = await Booking.find({ teacherId, status: "active" })
+    .select("childId assignmentId")
     .lean();
   const children = new Map(
-    (await reachableChildren(assignments)).map((child) => [String(child._id), child]),
+    (await lessonChildren(teacherId, booked)).map((child) => [String(child._id), child]),
   );
-  const childIds = [...children.values()].map((child) => child._id);
-  const waiting = { childId: { $in: childIds }, status: "open", source: { $in: WAITING_SOURCES } };
+  const waiting = { ...open, source: { $in: WAITING_SOURCES } };
 
   const [allBookings, groups, availability, toReview, notes, replies] = await Promise.all([
     // Every weekly lesson that is on takes its hour, also one with a child the teacher no longer sees
@@ -112,9 +112,12 @@ export async function getTeacherDashboard(req, res) {
     parentReplies(teacherId, SHOWN_REPLIES),
   ]);
 
-  const myBookings = allBookings.filter((booking) => children.has(String(booking.childId)));
+  // Requests the teacher has not accepted are not lessons yet (Reserved sessions shows them)
+  const myBookings = allBookings.filter(
+    (booking) => booking.approval !== "pending" && children.has(String(booking.childId)),
+  );
   const sessions = [
-    ...weeklyLessons(myBookings, children, { from: today, to: lastDay, now }),
+    ...weeklyLessons(myBookings, children, { from: today, to: lastDay, now, timeZone }),
     ...groupLessons(groups, timeZone),
   ].sort((a, b) => a.startsAt - b.startsAt);
 
@@ -128,16 +131,23 @@ export async function getTeacherDashboard(req, res) {
       recitations: toReview,
       newReplies: replies.unread,
       openMinutes: openMinutes(availability?.windows ?? [], allBookings),
-      students: children.size,
+      students: students.size,
     },
     sessions,
     recitations: notes.map((note) => ({
       id: note._id,
       source: note.source,
-      surah: note.surah,
-      ayah: note.ayah,
+      surah: note.surah ?? null,
+      ayah: note.ayah ?? null,
+      // Arabic: the word or the sentence the child read
+      reading: note.itemCode
+        ? { stage: note.stage, text: readingText(note.stage, note.itemCode) }
+        : null,
       createdAt: note.createdAt,
-      child: teacherView(children.get(String(note.childId))),
+      // null: a child without a teacher, whom any teacher can review
+      child: students.has(String(note.childId))
+        ? teacherView(students.get(String(note.childId)))
+        : null,
     })),
     replies: replies.replies,
   });

@@ -3,7 +3,7 @@ export function PayPalMark() {
   return (
     <span
       aria-hidden="true"
-      className="grid h-10 w-14 shrink-0 place-items-center rounded-xl border border-line bg-[#fff]"
+      className="grid h-8 w-12 shrink-0 place-items-center rounded-lg border border-line bg-[#fff]"
     >
       <svg viewBox="0 0 24 24" className="size-6">
         <path

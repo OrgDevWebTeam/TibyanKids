@@ -8,28 +8,21 @@ import {
   sameDay,
   toClock,
   toMinute,
+  zonedNow,
 } from "./weekly-time";
 
 // The teacher's week (FE-08, Figma "Teacher Dashboard", sections 2 and 3). The API keeps weekly
-// hours as windows on the quarter hour; the design's grid shows whole hours, 8 AM to 7 PM, Monday
-// first. Pure, so it is easy to test.
+// hours as windows on the quarter hour; the grid shows whole hours, all 24 of the day, Monday first.
+// Pure, so it is easy to test.
 
-/** The grid's first and last hour (the design: 8:00 AM to 7:00 PM). */
-export const FIRST_HOUR = 8;
-export const LAST_HOUR = 19;
-export const GRID_HOURS = Array.from(
-  { length: LAST_HOUR - FIRST_HOUR + 1 },
-  (_, index) => FIRST_HOUR + index,
-);
+/** The grid's hours: the whole day, 12:00 AM to 11:00 PM (the design shows 8 AM to 7 PM). */
+export const GRID_HOURS = Array.from({ length: 24 }, (_, hour) => hour);
 /** Monday first, as the design's week. */
 export const GRID_WEEKDAYS: Weekday[] = [1, 2, 3, 4, 5, 6, 0];
 
 /** A cell of the grid: "weekday:hour", such as "1:9" for Monday 9:00. */
 export type Cell = `${Weekday}:${number}`;
 export const cellOf = (weekday: Weekday, hour: number): Cell => `${weekday}:${hour}`;
-
-const GRID_START = FIRST_HOUR * 60;
-const GRID_END = (LAST_HOUR + 1) * 60;
 
 /** The grid's hours a window covers completely. */
 export function cellsOf(windows: TeachingWindow[]): Set<Cell> {
@@ -61,23 +54,12 @@ function merge(spans: Span[]): Span[] {
   return merged;
 }
 
-/**
- * The weekly hours to save: the grid's available hours, joined into windows, and whatever the
- * teacher had outside the grid (before 8 AM or from 8 PM), kept as it was.
- */
-export function windowsFrom(cells: Set<Cell>, before: TeachingWindow[]): TeachingWindow[] {
+/** The weekly hours to save: the grid's available hours, joined into windows. */
+export function windowsFrom(cells: Set<Cell>): TeachingWindow[] {
   const spans: Span[] = [];
   for (const cell of cells) {
     const [weekday, hour] = cell.split(":").map(Number) as [Weekday, number];
     spans.push({ weekday, start: hour * 60, end: (hour + 1) * 60 });
-  }
-  for (const window of before) {
-    const start = toMinute(window.start);
-    const end = toMinute(window.end);
-    if (start < GRID_START)
-      spans.push({ weekday: window.weekday, start, end: Math.min(end, GRID_START) });
-    if (end > GRID_END)
-      spans.push({ weekday: window.weekday, start: Math.max(start, GRID_END), end });
   }
   return merge(spans).map(({ weekday, start, end }) => ({
     weekday,
@@ -93,7 +75,34 @@ export function bookedCells<B extends Booking>(bookings: B[]): Map<Cell, B> {
     const start = toMinute(booking.start);
     const end = toMinute(booking.end);
     for (let hour = Math.floor(start / 60); hour * 60 < end; hour += 1) {
-      cells.set(cellOf(booking.weekday, hour), booking);
+      // A lesson past midnight ends on the next day ("24:15")
+      const weekday = ((booking.weekday + Math.floor(hour / 24)) % 7) as Weekday;
+      cells.set(cellOf(weekday, hour % 24), booking);
+    }
+  }
+  return cells;
+}
+
+const TOUCH_MS = 15 * 60_000;
+
+/**
+ * The hours of the week shown that a one-off session (a group session) touches: the teacher is busy
+ * then, in that week only.
+ */
+export function oneOffCells<S extends { startsAt: string; endsAt: string }>(
+  sessions: S[],
+  days: CalendarDay[],
+  timeZone: string,
+): Map<Cell, S> {
+  const cells = new Map<Cell, S>();
+  for (const session of sessions) {
+    const last = Date.parse(session.endsAt) - 1;
+    for (let at = Date.parse(session.startsAt); ; at = Math.min(at + TOUCH_MS, last)) {
+      const { today, weekday, minute } = zonedNow(new Date(at), timeZone);
+      if (days.some((day) => sameDay(day, today))) {
+        cells.set(cellOf(weekday, Math.floor(minute / 60)), session);
+      }
+      if (at >= last) break;
     }
   }
   return cells;

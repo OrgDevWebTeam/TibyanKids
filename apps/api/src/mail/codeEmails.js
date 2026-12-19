@@ -1,4 +1,5 @@
-// The emails that carry a code: verify an email address, and set a new password (FR-AUTH-001/002).
+// The emails that carry a code: verify an email address, set a new password (FR-AUTH-001/002) and
+// change the email. And the notice to the old address after that change.
 // Both languages in one email: the API does not know the language at sign-up.
 // Nothing the person typed is in them, not even their name: anyone can sign up with someone else's
 // address, and would choose the words that person gets from us.
@@ -88,3 +89,49 @@ export const passwordResetEmail = ({ code, minutes }) =>
       preview: "A request to change your password",
     },
   });
+
+export const emailChangeEmail = ({ code, minutes }) =>
+  codeEmail({
+    code,
+    minutes,
+    subject: "تأكيد بريدك الإلكتروني الجديد · Confirm your new email",
+    ar: {
+      title: "تأكيد بريدك الإلكتروني الجديد",
+      intro: "أدخل هذا الرمز في تبيان كيدز لاستخدام هذا البريد في حسابك:",
+      notYou: "إذا لم تطلب ذلك، فتجاهل هذه الرسالة. لن يتغير شيء.",
+      preview: "رمز تغيير البريد الإلكتروني",
+    },
+    en: {
+      title: "Confirm your new email",
+      intro: "Enter this code in Tibyan Kids to use this email for your account:",
+      notYou: "If you did not ask for this, ignore this email. Nothing will change.",
+      preview: "Your code to change your email",
+    },
+  });
+
+// The new address is not in it: whoever reads the old mailbox may not be the parent any more
+export function emailChangedEmail() {
+  const subject = "تم تغيير بريد حسابك · Your account email was changed";
+  const ar = {
+    title: "تم تغيير بريد حسابك",
+    body: "لم يعد هذا البريد مرتبطًا بحسابك في تبيان كيدز. سجّل الدخول من الآن بالبريد الجديد.",
+    notYou: "إذا لم تغيّره بنفسك، فتواصل مع فريق تبيان كيدز فورًا.",
+  };
+  const en = {
+    title: "Your account email was changed",
+    body: "This address no longer belongs to your Tibyan Kids account. Log in with the new one from now on.",
+    notYou: "If you did not change it, contact the Tibyan Kids team right away.",
+  };
+  const part = (language, words) =>
+    section(language, heading(words.title) + paragraph(words.body) + paragraph(words.notYou));
+  const plain = (words) => [words.title, words.body, words.notYou].join("\n");
+  return {
+    subject,
+    html: page({
+      title: subject,
+      preview: `${ar.title} · ${en.title}`,
+      sections: [part("ar", ar), part("en", en)],
+    }),
+    text: `${plain(ar)}\n\n----------\n\n${plain(en)}\n`,
+  };
+}

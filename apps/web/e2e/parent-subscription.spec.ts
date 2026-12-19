@@ -68,7 +68,22 @@ const ACTIVE = {
   nextPaymentAt: END,
   nextPaymentCents: 1900,
 };
-const METHOD = { id: "a00000000000000000000001", label: "sa•••@example.com", isDefault: true };
+const METHOD = {
+  id: "a00000000000000000000001",
+  provider: "paypal",
+  label: "sa•••@example.com",
+  brand: null,
+  expiry: null,
+  isDefault: true,
+};
+const CARD = {
+  ...METHOD,
+  id: "a00000000000000000000003",
+  provider: "card",
+  label: "Visa •••• 1111",
+  brand: "VISA",
+  expiry: "2030-12",
+};
 const payment = (changes = {}) => ({
   id: "b00000000000000000000001",
   kind: "renewal",
@@ -102,6 +117,8 @@ async function openSubscription(
   const state: State = {
     billing: {
       payments: "live",
+      cards: null,
+      wallets: [],
       trialDays: 0,
       subscription,
       paymentPending: false,
@@ -146,16 +163,23 @@ const main = (page: Page) => page.getByRole("main");
 test("chooses a plan, adds PayPal, pays and sees the receipt", async ({ page }) => {
   const state = await openSubscription(page, { subscription: null, methods: [] });
   await expect(page.getByRole("link", { name: "Subscription", exact: true })).toBeVisible();
-  await main(page).getByRole("link", { name: "Choose a plan" }).click();
+  // No empty page first: the plans are here at once, with one recommended and a custom one
+  await expect(main(page).getByRole("heading", { level: 1, name: "Choose a plan" })).toBeVisible();
+  await expect(main(page).getByText("Recommended")).toHaveCount(1);
+  await expect(main(page).getByRole("link", { name: "Customise your plan" })).toHaveAttribute(
+    "href",
+    /\/subscription\/custom$/,
+  );
 
-  // The Family plan is chosen at first; another card takes its place
-  const family = main(page).getByRole("listitem").filter({ hasText: "Selected" });
-  await expect(family).toContainText("$19");
-  const going = main(page).getByRole("region", { name: "Family, monthly" });
-  await expect(going).toContainText("$19.00 every month. Cancel anytime.");
-  await main(page).getByRole("button", { name: "Choose Starter" }).click();
-  await expect(family).toContainText("Starter");
-  await main(page).getByRole("button", { name: "Choose Family", exact: true }).click();
+  // Each plan's own button goes to the checkout, monthly or yearly
+  const family = main(page).getByRole("link", { name: "Choose Family", exact: true });
+  await main(page).locator("label", { hasText: "Yearly" }).click();
+  await expect(family).toHaveAttribute("href", /review\?key=family&cycle=yearly$/);
+  await main(page).locator("label", { hasText: "Monthly" }).click();
+  await expect(main(page).getByRole("link", { name: "Choose Starter" })).toHaveAttribute(
+    "href",
+    /review\?key=starter&cycle=monthly$/,
+  );
   state.quote = {
     kind: "start",
     plan: plan("family"),
@@ -166,7 +190,7 @@ test("chooses a plan, adds PayPal, pays and sees the receipt", async ({ page }) 
     nextPaymentAt: NEXT,
     nextPaymentCents: 1900,
   };
-  await going.getByRole("link", { name: "Continue" }).click();
+  await family.click();
   const order = main(page).getByRole("region", { name: "Order summary" });
   await expect(order).toContainText("2 January 2027");
   await expect(order).toContainText("$19.00 / month");
@@ -218,6 +242,256 @@ test("chooses a plan, adds PayPal, pays and sees the receipt", async ({ page }) 
   await expect(page.getByRole("button", { name: "Download PDF" })).toBeVisible();
 });
 
+const QUOTE = {
+  kind: "start",
+  plan: plan("family"),
+  todayCents: 1900,
+  creditCents: 0,
+  unusedDays: 0,
+  startsAt: "2026-12-02T12:00:00.000Z",
+  nextPaymentAt: NEXT,
+  nextPaymentCents: 1900,
+};
+const REVIEW = "/en/dashboard/subscription/review?key=family&cycle=monthly";
+const setupStarted = (route: Route) => route.fulfill({ status: 201, json: { setupToken: "S-1" } });
+
+/** PayPal's script with fields of our own: a field is right from its third letter. */
+const PAYPAL_SCRIPT = `
+  window.paypal = { CardFields(options) {
+    const inputs = {};
+    const field = (name) => ({ placeholder }) => ({
+      async render(box) {
+        const input = document.createElement("input");
+        input.setAttribute("aria-label", "PayPal " + name);
+        input.placeholder = placeholder;
+        Object.entries(options.style.input).forEach(([key, value]) => input.style.setProperty(key, value));
+        input.style.margin = "6px";
+        input.style.width = "calc(100% - 12px)";
+        input.oninput = () => options.inputEvents.onChange(state());
+        inputs[name] = input;
+        box.append(input);
+      },
+      focus: () => inputs[name].focus(),
+      close: () => inputs[name]?.remove(),
+    });
+    const one = (name) => ({ isEmpty: !inputs[name].value, isValid: inputs[name].value.length > 2 });
+    const state = () => ({ fields: {
+      cardNumberField: one("number"), cardExpiryField: one("expiry"),
+      cardCvvField: one("cvv"), cardNameField: one("name"),
+    } });
+    return {
+      isEligible: () => true,
+      getState: async () => state(),
+      submit: async () => {
+        try { options.onApprove({ vaultSetupToken: await options.createVaultSetupToken() }); }
+        catch (error) { options.onError(error); }
+      },
+      NumberField: field("number"), ExpiryField: field("expiry"),
+      CVVField: field("cvv"), NameField: field("name"),
+    };
+  } };`;
+
+test("pays with a card in PayPal's own fields, in one press", async ({ page }) => {
+  let address = "";
+  await page.route("https://www.paypal.com/sdk/js?**", (route) => {
+    address = route.request().url();
+    return route.fulfill({ contentType: "text/javascript", body: PAYPAL_SCRIPT });
+  });
+  const state = await openSubscription(page, {
+    subscription: null,
+    methods: [],
+    cards: { clientId: "public-id" },
+  });
+  state.quote = QUOTE;
+  await page.goto(REVIEW);
+  await expect(main(page).getByRole("radio", { name: "Credit or debit card" })).toBeChecked();
+  const pay = main(page).getByRole("button", { name: "Pay $19.00" });
+  const number = main(page).getByLabel("PayPal number");
+  await expect(number).toHaveCount(1);
+  expect(new URL(address).searchParams.get("client-id")).toBe("public-id");
+  expect(new URL(address).searchParams.get("components")).toBe("card-fields");
+
+  // Nothing is sent while the card is not right
+  await pay.click();
+  await expect(main(page).getByText("Check the card number.")).toBeVisible();
+  await expect(number).toBeFocused();
+  expect(state.sent).toEqual([]);
+  await number.fill("4111");
+  await expect(main(page).getByText("Check the card number.")).toBeHidden();
+  await main(page).getByLabel("PayPal expiry").fill("12/30");
+  await main(page).getByLabel("PayPal cvv").fill("123");
+
+  // The bank refuses the card: the form stays, and says so
+  state.answers.push(setupStarted, (route) =>
+    route.fulfill({ status: 409, json: { message: "No", error: "not_approved" } }),
+  );
+  await pay.click();
+  await expect(main(page).getByRole("alert")).toContainText("We couldn't use this card.");
+  await expect(number).toHaveValue("4111");
+
+  const subscription = { ...ACTIVE, periodEnd: NEXT, nextPaymentAt: NEXT };
+  const paid = payment({ kind: "start", paidWith: CARD.label });
+  const saved = { methods: [CARD], methodId: CARD.id };
+  state.answers.push(
+    setupStarted,
+    (route) => route.fulfill({ json: { ...state.billing, ...saved } }),
+    (route) =>
+      route.fulfill({ json: { ...state.billing, methods: [CARD], subscription, payment: paid } }),
+  );
+  await pay.click();
+  await expect(main(page).getByRole("heading", { name: "Payment received" })).toBeVisible();
+  await expect(main(page)).toContainText("Visa •••• 1111");
+  expect(state.sent.map(({ path }) => path)).toEqual([
+    "/methods",
+    "/methods/finish",
+    "/methods",
+    "/methods/finish",
+    "/change",
+  ]);
+  expect(JSON.stringify(state.sent)).not.toContain("4111");
+});
+
+test("a declined card stays saved, so another try does not save it twice", async ({ page }) => {
+  const state = await openSubscription(page, {
+    subscription: null,
+    methods: [],
+    cards: { clientId: null },
+  });
+  state.quote = QUOTE;
+  await page.goto(REVIEW);
+  const saved = { methods: [CARD], methodId: CARD.id };
+  const declined = payment({ status: "failed", receiptNumber: null });
+  state.answers.push(
+    setupStarted,
+    (route) => route.fulfill({ json: { ...state.billing, ...saved } }),
+    (route) => route.fulfill({ json: { ...state.billing, methods: [CARD], payment: declined } }),
+  );
+  // Nothing is sent before the card is right
+  await main(page).getByRole("button", { name: "Pay $19.00" }).click();
+  await expect(main(page).getByLabel("Card number")).toBeFocused();
+  await expect(main(page)).toContainText("Check the card number.");
+  await main(page).getByLabel("Card number").pressSequentially("4000000000000002");
+  await main(page).getByLabel("Expiry date").pressSequentially("1230");
+  await main(page).getByLabel("Security code").fill("123");
+  await expect(main(page).getByLabel("Card number")).toHaveValue("4000 0000 0000 0002");
+  await main(page).getByRole("button", { name: "Pay $19.00" }).click();
+  await expect(main(page)).toContainText("The payment was declined, so nothing was charged.");
+  expect(state.sent[0]?.body).toEqual({
+    language: "en",
+    type: "card",
+    testCard: { brand: "VISA", last_digits: "0002", expiry: "2030-12" },
+  });
+  state.answers.push((route) =>
+    route.fulfill({
+      json: { ...state.billing, methods: [CARD], subscription: ACTIVE, payment: payment() },
+    }),
+  );
+  await main(page).getByRole("button", { name: "Try again" }).click();
+  await expect(main(page).getByRole("heading", { name: "Payment received" })).toBeVisible();
+  expect(state.sent.map(({ path }) => path)).toEqual([
+    "/methods",
+    "/methods/finish",
+    "/change",
+    "/change",
+  ]);
+});
+
+test("a new card pays a plan that is due, once", async ({ page }) => {
+  const state = await openSubscription(page, {
+    subscription: { ...ACTIVE, status: "past_due" },
+    cards: { clientId: null },
+  });
+  state.quote = { ...QUOTE, kind: "due" };
+  await page.goto(REVIEW);
+  await main(page).getByRole("radio", { name: "Credit or debit card" }).check();
+  await expect(main(page)).toContainText("We'll then take the $19.00 that is due.");
+  state.answers.push(setupStarted, (route) => {
+    Object.assign(state.billing, { subscription: ACTIVE, methods: [METHOD, CARD] });
+    return route.fulfill({ json: { ...state.billing, methodId: CARD.id } });
+  });
+  await main(page).getByRole("button", { name: "Use a test card" }).click();
+  await main(page).getByRole("button", { name: "Pay $19.00" }).click();
+  await expect(page).toHaveURL(/\/dashboard\/subscription(\?|$)/);
+  // The API paid when the card was saved: the app must not ask for a second payment
+  expect(state.sent.map(({ path }) => path)).toEqual(["/methods", "/methods/finish"]);
+});
+
+test("pays with a pretend Google Pay after its window is confirmed", async ({ page }) => {
+  const state = await openSubscription(page, {
+    subscription: null,
+    methods: [],
+    cards: { clientId: null },
+    wallets: ["google_pay", "apple_pay"],
+  });
+  state.quote = QUOTE;
+  await page.goto(REVIEW);
+  await expect(main(page).getByRole("radio", { name: "Apple Pay" })).toBeVisible();
+  await main(page).getByRole("radio", { name: "Google Pay" }).check();
+  await main(page).getByRole("button", { name: "Pay with Google Pay" }).click();
+  const sheet = page.getByRole("dialog", { name: "Pay with Google Pay" });
+  await expect(sheet).toContainText("No money moves.");
+  expect(state.sent).toEqual([]);
+
+  const label = "Google Pay (Visa •••• 1111)";
+  const google = { ...CARD, provider: "google_pay", label, brand: null, expiry: null };
+  const paid = payment({ kind: "start", paidWith: label });
+  const methods = [google];
+  state.answers.push(
+    setupStarted,
+    (route) => route.fulfill({ json: { ...state.billing, methods, methodId: google.id } }),
+    (route) =>
+      route.fulfill({ json: { ...state.billing, methods, subscription: ACTIVE, payment: paid } }),
+  );
+  await sheet.getByRole("button", { name: "Pay $19.00" }).click();
+  await expect(main(page).getByRole("heading", { name: "Payment received" })).toBeVisible();
+  await expect(main(page)).toContainText(label);
+  expect(state.sent[0]?.body).toEqual({ language: "en", type: "google_pay" });
+});
+
+test("offers PayPal when PayPal's card fields cannot open", async ({ page }) => {
+  await page.route("https://www.paypal.com/**", (route) => route.abort());
+  const state = await openSubscription(page, {
+    subscription: null,
+    methods: [],
+    cards: { clientId: "public-id" },
+  });
+  state.quote = QUOTE;
+  await page.goto(REVIEW);
+  await expect(main(page)).toContainText("Cards aren't available right now.");
+  await main(page).getByRole("radio", { name: "PayPal" }).check();
+  await expect(main(page).getByRole("button", { name: "Continue to PayPal" })).toBeEnabled();
+});
+
+test("adds a card on the payment methods page, and marks an expired one", async ({ page }) => {
+  const old = { ...CARD, id: "a00000000000000000000004", expiry: "2020-01", isDefault: false };
+  const state = await openSubscription(
+    page,
+    { subscription: ACTIVE, methods: [METHOD, old], cards: { clientId: null } },
+    "/payment-methods",
+  );
+  const visa = main(page).getByRole("listitem").filter({ hasText: "Visa" });
+  await expect(visa).toContainText("Expired");
+  await main(page).getByRole("button", { name: "Add payment method" }).click();
+  const adding = main(page).getByRole("region", { name: "Add a payment method" });
+  await adding.getByRole("button", { name: "Use a test card" }).click();
+  const added = { ...CARD, isDefault: false };
+  state.answers.push(setupStarted, (route) =>
+    route.fulfill({ json: { ...state.billing, methods: [METHOD, added], methodId: added.id } }),
+  );
+  await adding.getByRole("button", { name: "Save card" }).click();
+  await expect(main(page)).toContainText("Your card is saved.");
+  await expect(adding).toBeHidden();
+  await expect(visa).toContainText("Expires 12/30");
+  expect(state.sent[0]).toEqual({
+    path: "/methods",
+    body: {
+      language: "en",
+      type: "card",
+      testCard: { brand: "VISA", last_digits: "1111", expiry: "2030-12" },
+    },
+  });
+});
+
 test("tries the same payment again after a lost answer, and a new one after a refusal", async ({
   page,
 }) => {
@@ -241,7 +515,7 @@ test("tries the same payment again after a lost answer, and a new one after a re
   const declined = payment({ status: "failed", receiptNumber: null });
   state.answers.push((route) => route.fulfill({ json: { ...state.billing, payment: declined } }));
   await pay.click();
-  await expect(main(page)).toContainText("PayPal declined it, so nothing was charged.");
+  await expect(main(page)).toContainText("The payment was declined, so nothing was charged.");
   await main(page).getByRole("button", { name: "Use another method" }).click();
   await expect(main(page).getByRole("radio", { name: "Another PayPal account" })).toBeVisible();
   state.answers.push((route) =>
@@ -256,7 +530,12 @@ test("tries the same payment again after a lost answer, and a new one after a re
 });
 
 test("pays a plan that is due with another account, only when Pay is pressed", async ({ page }) => {
-  const other = { id: "a00000000000000000000002", label: "om•••@example.com", isDefault: false };
+  const other = {
+    ...METHOD,
+    id: "a00000000000000000000002",
+    label: "om•••@example.com",
+    isDefault: false,
+  };
   const overdue = { ...ACTIVE, status: "past_due" };
   const state = await openSubscription(page, { subscription: overdue, methods: [METHOD, other] });
   state.quote = {
@@ -297,6 +576,11 @@ test("upgrades for the days that are left, and says what it costs first", async 
     nextPaymentCents: 2900,
   };
   await expect(main(page).getByRole("button", { name: "Your current plan" })).toBeDisabled();
+  const now = main(page).getByRole("region", { name: "Your plan", exact: true });
+  await expect(now).toContainText("Family, monthly · $19 / month");
+  await expect(now).toContainText("Next payment: $19.00 on 18 December 2026");
+  // The family has the recommended plan already
+  await expect(main(page).getByText("Recommended")).toHaveCount(0);
   await main(page).getByRole("button", { name: "Upgrade to Family+" }).click();
   const dialog = page.getByRole("dialog", { name: "Upgrade to Family+?" });
   await expect(dialog).toContainText("$10.00 more a month");
@@ -394,6 +678,13 @@ test("pauses instead of cancelling", async ({ page }) => {
   expect(state.sent.at(-1)).toEqual({ path: "/pause", body: { months: 2 } });
 });
 
+test("waits for a payment that is being confirmed instead of offering plans", async ({ page }) => {
+  await openSubscription(page, { subscription: null, paymentPending: true }, "/plans");
+  await expect(main(page)).toContainText("We're confirming your payment");
+  await expect(page).toHaveURL(/\/dashboard\/subscription(\?|$)/);
+  await expect(main(page).getByRole("list", { name: "Plans" })).toHaveCount(0);
+});
+
 test("says what is wrong when a payment did not go through", async ({ page }) => {
   await openSubscription(page, {
     subscription: {
@@ -404,7 +695,8 @@ test("says what is wrong when a payment did not go through", async ({ page }) =>
     },
   });
   await expect(page.getByRole("alert")).toContainText("We'll try again on 4 December 2026.");
-  await expect(main(page)).toContainText("$19.00, due 1 December 2026");
+  const billing = main(page).getByRole("region", { name: "Billing", exact: true });
+  await expect(billing).toContainText(/Payment due\$19\.00\s*1 December 2026/);
   await expect(main(page)).toContainText("Past due");
 });
 

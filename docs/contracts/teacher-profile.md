@@ -1,8 +1,10 @@
-# Teacher profile contract (v1.2)
+# Teacher profile contract (v1.3)
 
 - Owners: Mousa (the API), Osama (the teacher and parent screens, FE-08), Ola (the design).
 - Status: proposed on 2026-12-11, for Qussai to agree. v1.1 follows Ola's updated field list.
-  v1.2 (2026-12-14) adds the picture and the details of the teacher's card.
+  v1.2 (2026-12-14) adds the picture and the details of the teacher's card. v1.3 (2026-12-19,
+  Mohammad) adds `honorific`, `city`, `country`, `background`, `ageBands` and `teaches`, and
+  takes `subjects` out of a qualification: the profile's own `subjects` say what the teacher teaches.
 - Code: `apps/api/src/Models/TeacherProfile.js` (fields and limits, `PROFILE_LIMITS`),
   `teacherProfileSchema` in `apps/api/src/validations/teacherValidation.js`, and
   `apps/api/src/teaching/nextFreeSlot.js`.
@@ -24,17 +26,22 @@ The picture has its own routes, see "The picture" below.
 
 ## Fields
 
-| Field               | Type                      | Rule                                                                    |
-| ------------------- | ------------------------- | ----------------------------------------------------------------------- |
-| `id`                | read only                 | the teacher's user id                                                   |
-| `name`              | text, **required**        | the full name, 1 to 80 letters, trimmed; saved on the teacher's account |
-| `nationality`       | two-letter code or `null` | ISO 3166-1, for example `JO` (`" jo "` is saved as `JO`)                |
-| `yearsOfExperience` | whole number or `null`    | years of teaching, 0 to 60                                              |
-| `subjects`          | list                      | `quran` and/or `arabic`, each once                                      |
-| `experiences`       | list, at most 20          | see below                                                               |
-| `qualifications`    | list, at most 20          | see below                                                               |
-| `hasPhoto`          | read only                 | `true` when the teacher has a picture                                   |
-| `updatedAt`         | read only                 | the last save, or `null` before the first one                           |
+| Field               | Type                                              | Rule                                                                                                             |
+| ------------------- | ------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------- |
+| `id`                | read only                                         | the teacher's user id                                                                                            |
+| `name`              | text, **required**                                | the full name, 1 to 80 letters, trimmed; saved on the teacher's account                                          |
+| `nationality`       | two-letter code or `null`                         | ISO 3166-1, for example `JO` (`" jo "` is saved as `JO`)                                                         |
+| `yearsOfExperience` | whole number or `null`                            | years of teaching, 0 to 60                                                                                       |
+| `subjects`          | list                                              | `quran` and/or `arabic`, each once                                                                               |
+| `honorific`         | `ustadh`, `ustadha` or `null`                     | shown before the name; the parent's page says "he" or "she" by it                                                |
+| `city`, `country`   | text up to 100 letters; two-letter code or `null` | where the teacher lives                                                                                          |
+| `background`        | text, up to 500 letters                           | the teacher about themselves                                                                                     |
+| `ageBands`          | list                                              | the ages they teach: `6-8`, `9-11`, `12-14`, each once, answered youngest first. The web forms need at least one |
+| `teaches`           | `{ quran, arabic }`                               | what they teach in each subject on Tibyan, up to 200 letters each                                                |
+| `experiences`       | list, at most 20                                  | see below                                                                                                        |
+| `qualifications`    | list, at most 20                                  | see below                                                                                                        |
+| `hasPhoto`          | read only                                         | `true` when the teacher has a picture                                                                            |
+| `updatedAt`         | read only                                         | the last save, or `null` before the first one                                                                    |
 
 An **experience**:
 
@@ -52,12 +59,11 @@ An experience is either current (`current: true`, `to: null`) or finished (`curr
 
 A **qualification**:
 
-| Field         | Rule                                                                                     |
-| ------------- | ---------------------------------------------------------------------------------------- |
-| `name`        | the certificate, 1 to 100 letters                                                        |
-| `institution` | 1 to 100 letters                                                                         |
-| `year`        | a whole year from 1950 to this year                                                      |
-| `subjects`    | what it qualifies the teacher to teach: `quran` and/or `arabic`, at least one, each once |
+| Field         | Rule                                |
+| ------------- | ----------------------------------- |
+| `name`        | the certificate, 1 to 100 letters   |
+| `institution` | 1 to 100 letters                    |
+| `year`        | a whole year from 1950 to this year |
 
 Any other field is refused, in the profile and in each item.
 
@@ -66,12 +72,9 @@ every field full in Arabic is about 31 KB.
 
 ## The teacher's card
 
-`GET /children/:id/teachers` gives `nationality`, `yearsOfExperience`, `subjects` and `hasPhoto` of each
-teacher, for the cards and the filters of "Book a one-to-one session". The first three are `null`,
-`null` and `[]` until the teacher saves a profile. Filter in the app: a child has few teachers, and all are in the answer.
-
-The design's card also shows a city and the ages the teacher teaches. The teacher's form has no field
-for them, so the API does not give them (a question for Ola).
+`GET /children/:id/teachers` gives `honorific`, `nationality`, `city`, `country`, `ageBands`,
+`yearsOfExperience`, `subjects` and `hasPhoto` of each teacher, for the cards and the filters of "Book a
+one-to-one session". They are empty (`null`, `""` or `[]`) until the teacher saves them. Filter in the app: a child has few teachers, and all are in the answer.
 
 ## The picture
 
@@ -104,7 +107,13 @@ when nothing is free.
   "teacher": {
     "id": "64b000000000000000000001",
     "name": "Ahmad Saleh",
+    "honorific": "ustadh",
     "nationality": "JO",
+    "city": "Irbid",
+    "country": "JO",
+    "background": "Short, playful lessons.",
+    "ageBands": ["6-8", "9-11"],
+    "teaches": { "quran": "Tajweed basics and short surahs", "arabic": "" },
     "yearsOfExperience": 8,
     "subjects": ["quran", "arabic"],
     "hasPhoto": true,
@@ -123,8 +132,7 @@ when nothing is free.
       {
         "name": "Ijazah in Hafs",
         "institution": "Amman centre",
-        "year": 2019,
-        "subjects": ["quran"]
+        "year": 2019
       }
     ],
     "updatedAt": "2026-12-11T10:00:00.000Z",

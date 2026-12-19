@@ -7,7 +7,7 @@ import { longDay, planLabel } from "@/features/subscription/plans";
 import { type Payment, getPayments } from "@/features/subscription/subscription-api";
 import { useI18n } from "@/i18n/locale-data";
 import { ReceiptDialog } from "./receipt-dialog";
-import { TEXT_LINK } from "./parts";
+import { TEXT_LINK, paidWithText } from "./parts";
 
 // The payments, newest first (Figma "Parent Dashboard", section 12A, Billing history and Receipts).
 // A table from 640px; on phones each payment is a small card with the same five facts.
@@ -42,6 +42,7 @@ export function PaymentsTable({ payments, reload, empty, limit }: Props) {
   const { dict, locale } = useI18n();
   const t = dict.subscription;
   const h = t.history;
+  const { paidWith } = t.receipts;
   const id = useId();
   const [receipt, setReceipt] = useState<Payment>();
 
@@ -64,8 +65,12 @@ export function PaymentsTable({ payments, reload, empty, limit }: Props) {
     return <p className="leading-6 font-medium text-ink-muted rtl:leading-7">{empty}</p>;
   }
 
-  const cell = (label: string, children: ReactNode) => (
-    <td className="flex items-center justify-between gap-4 sm:table-cell sm:py-4 sm:pe-4">
+  const cell = (label: string, children: ReactNode, wide?: boolean) => (
+    <td
+      className={`flex items-center justify-between gap-4 sm:px-4 sm:py-4 ${
+        wide ? "sm:max-lg:hidden lg:table-cell" : "sm:table-cell"
+      }`}
+    >
       <span className="text-sm leading-[22px] font-medium text-ink-muted sm:hidden">{label}</span>
       {children}
     </td>
@@ -75,9 +80,15 @@ export function PaymentsTable({ payments, reload, empty, limit }: Props) {
     <>
       <table className="w-full text-start">
         <thead className="max-sm:sr-only">
-          <tr className="border-b border-line text-sm leading-[22px] font-medium text-ink-muted">
-            {[h.date, h.plan, h.amount, h.status, h.receipt].map((name) => (
-              <th key={name} scope="col" className="pe-4 pb-3 text-start font-medium">
+          <tr className="bg-background text-sm leading-[22px] text-ink-muted">
+            {[h.date, h.plan, paidWith, h.amount, h.status, h.receipt].map((name) => (
+              <th
+                key={name}
+                scope="col"
+                className={`px-4 py-3 text-start font-bold first:rounded-s-xl last:rounded-e-xl ${
+                  name === paidWith ? "max-lg:hidden" : ""
+                }`}
+              >
                 {name}
               </th>
             ))}
@@ -93,6 +104,13 @@ export function PaymentsTable({ payments, reload, empty, limit }: Props) {
               >
                 {cell(h.date, date)}
                 {cell(h.plan, planLabel(t, payment.plan))}
+                {cell(
+                  paidWith,
+                  <bdi className="min-w-0 break-words text-ink-muted max-sm:text-end">
+                    {payment.paidWith ? paidWithText(t, payment.paidWith) : t.noMethod}
+                  </bdi>,
+                  true,
+                )}
                 {cell(
                   h.amount,
                   <span className="font-bold">{formatMoney(locale, payment.amountCents)}</span>,

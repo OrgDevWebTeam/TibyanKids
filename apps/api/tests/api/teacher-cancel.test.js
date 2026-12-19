@@ -118,7 +118,8 @@ describe("a teacher cancels a weekly lesson", () => {
     assert.equal((await cancel()).status, 404);
     assert.equal((await cancel(String(new mongoose.Types.ObjectId()))).status, 404);
     assert.equal((await cancel("not-an-id")).status, 404);
-    assert.equal(await Notification.countDocuments({ type: "lesson_cancelled" }), 1);
+    // One cancel, told to both: the parent and the teacher
+    assert.equal(await Notification.countDocuments({ type: "lesson_cancelled" }), 2);
   });
 
   it("is for teachers only", async () => {

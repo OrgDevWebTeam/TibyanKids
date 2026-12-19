@@ -1,6 +1,9 @@
 // Security gate 2 (SEC-002, VAL-007): a teacher reaches a child only through an active assignment,
-// and only while the child (consent), the child's family and the assignment are all active. Every
-// teacher request about a child goes through findAssignedChild, never through Child directly.
+// or, for the sessions of one booking, through that booking of theirs, and only while the child
+// (consent) and the child's family are active. A child is assigned to a teacher once their first
+// session together is over (assignAfterLessons.js); until then the booking is the only way in.
+// Every teacher request about a child goes through findAssignedChild or findBookedChild, never
+// through Child directly.
 import mongoose from "mongoose";
 import Child from "../Models/Child.js";
 import Family from "../Models/Family.js";
@@ -37,6 +40,19 @@ export async function reachableChildren(assignments) {
 }
 
 /**
+ * The children a teacher may see in their lessons: those assigned to them, and those of their
+ * bookings (a child is assigned only after the first session), each active with an active family.
+ */
+export async function lessonChildren(teacherId, bookings) {
+  const assignments = await TeacherAssignment.find({ teacherId, status: "active" })
+    .select("childId")
+    .lean();
+  // A booking opens its child only before the child is assigned (bookedChildFor)
+  const unassigned = bookings.filter((booking) => !booking.assignmentId);
+  return reachableChildren([...assignments, ...unassigned.map(({ childId }) => ({ childId }))]);
+}
+
+/**
  * The child in the URL if the teacher may see them now, or null. The caller answers 404 for null,
  * so a teacher cannot tell "not yours" from "does not exist". A refusal for a child who exists is
  * written to the audit log.
@@ -53,13 +69,44 @@ export async function assignedChildFor(teacherId, childId) {
   return child ? { child, assignment } : null;
 }
 
+/**
+ * The child of one of the teacher's own bookings, assigned to them yet or not: a booking gives the
+ * teacher the child's limited view for its sessions only. `assignment` is the active one, or null.
+ */
+export async function bookedChildFor(teacherId, booking) {
+  if (!booking || String(booking.teacherId) !== String(teacherId)) return null;
+  const [child] = await reachableChildren([{ childId: booking.childId }]);
+  if (!child) return null;
+  const assignment = await TeacherAssignment.findOne({
+    teacherId,
+    childId: booking.childId,
+    status: "active",
+  }).lean();
+  // Once the child was assigned for this booking, the booking alone no longer opens the child:
+  // when the teacher no longer has them, neither does the booking
+  if (booking.assignmentId && !assignment) return null;
+  return { child, assignment };
+}
+
+/** As bookedChildFor, for a request: a refusal for a child who exists is audited. */
+export async function findBookedChild(req, booking) {
+  const found = await bookedChildFor(req.user._id, booking);
+  if (found) return found;
+  if (booking) await auditRefusal(req, String(booking.childId));
+  return null;
+}
+
 export async function findAssignedChild(req, childId) {
   if (!mongoose.isValidObjectId(childId)) return null;
   const id = String(childId);
 
   const found = await assignedChildFor(req.user._id, id);
   if (found) return found;
+  await auditRefusal(req, id);
+  return null;
+}
 
+export async function auditRefusal(req, id) {
   try {
     if (await Child.exists({ _id: { $eq: id } })) {
       await recordAudit({
@@ -74,5 +121,4 @@ export async function findAssignedChild(req, childId) {
     // A failed audit write must never change the answer
     console.error("Failed to record audit event:", error.message);
   }
-  return null;
 }

@@ -32,7 +32,9 @@ export function CheckoutCard({ look, title, body, rows, children }: Props) {
   useEffect(() => heading.current?.focus(), [title]);
   const { circle, icon } = LOOKS[look];
   return (
-    <section className={`${CARD_CLASS} items-center px-4 sm:px-8 sm:py-8`}>
+    <section
+      className={`${CARD_CLASS} mx-auto w-full max-w-2xl items-center px-4 sm:px-8 sm:py-10`}
+    >
       <span
         aria-hidden="true"
         className={`grid size-[88px] place-items-center rounded-full ${circle}`}
@@ -49,7 +51,7 @@ export function CheckoutCard({ look, title, body, rows, children }: Props) {
         </h2>
         <p className="leading-6 font-medium text-ink-muted rtl:leading-7">{body}</p>
       </div>
-      <dl className="flex w-full max-w-[560px] flex-col gap-3 rounded-2xl bg-surface-muted p-4">
+      <dl className="flex w-full max-w-[560px] flex-col gap-3 rounded-2xl bg-background p-4">
         {rows.map(
           (row) =>
             row && (

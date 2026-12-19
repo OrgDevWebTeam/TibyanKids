@@ -61,6 +61,16 @@ export function saveAccount(email: string, name?: string): SavedAccount {
   return saved;
 }
 
+/** The account's email changed: the sign-in page offers the new one, if it offered the old one. */
+export function renameAccount(oldEmail: string, email: string) {
+  write(
+    ACCOUNTS_KEY,
+    savedAccounts().map((account) =>
+      sameEmail(account.email, oldEmail) ? { ...account, email } : account,
+    ),
+  );
+}
+
 /** Removes an account from this device. */
 export function forgetAccount(email: string) {
   write(

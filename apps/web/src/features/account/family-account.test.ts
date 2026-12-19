@@ -18,24 +18,19 @@ const account: FamilyAccount = {
 
 describe("accountChanges", () => {
   it("sends nothing when nothing changed", () => {
-    expect(
-      accountChanges(account, { name: " Amina Al-Hassan ", country: "", locale: "en" }),
-    ).toEqual({});
+    expect(accountChanges(account, { name: " Amina Al-Hassan ", country: "" })).toEqual({});
   });
 
   it("sends only the fields that changed, the name trimmed", () => {
-    expect(accountChanges(account, { name: " Amina H ", country: "AE", locale: "ar" })).toEqual({
+    expect(accountChanges(account, { name: " Amina H ", country: "AE" })).toEqual({
       name: "Amina H",
       country: "AE",
-      locale: "ar",
     });
   });
 
   it("never sends an empty country, which the API cannot save", () => {
     const withCountry = { ...account, country: "JO" };
-    expect(accountChanges(withCountry, { name: account.name, country: "", locale: "en" })).toEqual(
-      {},
-    );
+    expect(accountChanges(withCountry, { name: account.name, country: "" })).toEqual({});
   });
 });
 

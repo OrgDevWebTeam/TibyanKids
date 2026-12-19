@@ -32,6 +32,7 @@ export const AUDIT_ACTIONS = [
   "content.published",
   "content.archived",
   "teacher.assigned",
+  "teacher.review_chosen",
   "teacher.unassigned",
   "note.decided",
   "lesson.joined",

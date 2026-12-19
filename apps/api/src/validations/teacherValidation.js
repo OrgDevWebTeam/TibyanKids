@@ -1,8 +1,12 @@
 import { z } from "zod";
-import { TOPIC_MAX_LENGTH } from "../Models/Booking.js";
+import {
+  ACCEPT_NOTE_MAX_LENGTH,
+  PARENT_NOTE_MAX_LENGTH,
+  TOPIC_MAX_LENGTH,
+} from "../Models/Booking.js";
 import { SESSION_NOTE_MAX } from "../Models/SessionNote.js";
 import { MAX_WINDOWS } from "../Models/TeacherAvailability.js";
-import { PROFILE_LIMITS, SUBJECTS } from "../Models/TeacherProfile.js";
+import { HONORIFICS, PROFILE_LIMITS, SUBJECTS } from "../Models/TeacherProfile.js";
 import { GROUP_LIMITS } from "../Models/GroupSession.js";
 import { MEETING_URL } from "../teaching/meetingUrl.js";
 import {
@@ -13,13 +17,20 @@ import {
   TEACHER_ERROR_CODES,
 } from "../notes/noteRules.js";
 import { AGE_BANDS, LANGUAGES, USER_NAME_MAX_LENGTH } from "../constants/index.js";
-import { countryCode, objectId, oneOf, text, whole } from "./helpers.js";
+import { countryCode, objectId, oneOf, text, timeZoneName, whole } from "./helpers.js";
 
 // "HH:MM" on the hour or the quarter hour. "24:00" is allowed as the end of a day.
 const clock = (label) =>
   text(label).regex(
     /^(([01]\d|2[0-3]):(00|15|30|45)|24:00)$/,
     `${label} must look like 09:30, on the hour or a quarter past`,
+  );
+
+// The start of a lesson the parent types (Pick another time): any 5 minutes of the day
+const lessonStart = (label) =>
+  text(label).regex(
+    /^([01]\d|2[0-3]):[0-5][05]$/,
+    `${label} must look like 09:35, every 5 minutes`,
   );
 
 const weekday = whole("Weekday", 0, 6);
@@ -59,6 +70,8 @@ export const availabilitySchema = z
         error: "Windows must be a list",
       })
       .max(MAX_WINDOWS, `At most ${MAX_WINDOWS} windows`),
+    // The zone these hours are in. Left out: the teacher's saved one
+    timeZone: timeZoneName("Time zone").optional(),
   })
   .strict();
 
@@ -66,11 +79,17 @@ export const createBookingSchema = z
   .object({
     teacherId: objectId("Teacher id"),
     weekday,
-    start: clock("Start"),
+    start: lessonStart("Start"),
+    // The teacher's zone the parent read this time in: 409 when the teacher has moved since
+    timeZone: timeZoneName("Time zone").optional(),
+    // The date of the first lesson, in the teacher's time zone, on that weekday. Left out: the next one
+    startsOn: day("First lesson date").optional(),
     // null, or left out: the teacher decides
     topic: filled("Topic", TOPIC_MAX_LENGTH).nullable().default(null),
     // Left out: the teacher's only subject, when they teach one
     subject: oneOf("Subject", SUBJECTS).optional(),
+    // For the teacher, about the child or the lesson
+    parentNote: filled("Note", PARENT_NOTE_MAX_LENGTH).nullable().default(null),
   })
   .strict();
 
@@ -135,7 +154,22 @@ const subjects = (label) =>
 export const teacherProfileSchema = z
   .object({
     name: filled("Name", USER_NAME_MAX_LENGTH),
+    honorific: oneOf("Title", HONORIFICS).nullable().default(null),
     nationality: countryCode("Nationality").nullable().default(null),
+    city: limited("City", PROFILE_LIMITS.itemText).default(""),
+    country: countryCode("Country").nullable().default(null),
+    background: limited("Background", PROFILE_LIMITS.background).default(""),
+    ageBands: z
+      .array(oneOf("Age band", AGE_BANDS))
+      .refine((list) => new Set(list).size === list.length, "Each age band only once")
+      .default([]),
+    teaches: z
+      .object({
+        quran: limited("What you teach", PROFILE_LIMITS.teaches).default(""),
+        arabic: limited("What you teach", PROFILE_LIMITS.teaches).default(""),
+      })
+      .strict()
+      .default({ quran: "", arabic: "" }),
     yearsOfExperience: whole("Years of experience", 0, PROFILE_LIMITS.maxYearsOfExperience)
       .nullable()
       .default(null),
@@ -170,7 +204,6 @@ export const teacherProfileSchema = z
               (year) => year <= new Date().getUTCFullYear(),
               "Year cannot be in the future",
             ),
-            subjects: subjects("Subject").min(1, "Choose at least one subject"),
           })
           .strict(),
       )
@@ -179,11 +212,16 @@ export const teacherProfileSchema = z
   })
   .strict();
 
-// PATCH /teacher/settings: only the settings sent change. The time zone is shown but cannot be
-// changed yet (one time zone for the platform), so it is refused here like any unknown field.
+// PUT /children/:id/review-teacher
+export const reviewTeacherSchema = z
+  .object({ subject: oneOf("Subject", SUBJECTS), teacherId: objectId("Teacher id") })
+  .strict();
+
+// PATCH /teacher/settings: only the settings sent change. The web app sends the device's time zone.
 export const teacherSettingsSchema = z
   .object({
     locale: oneOf("Language", LANGUAGES).optional(),
+    timeZone: timeZoneName("Time zone").optional(),
   })
   .strict()
   .refine((settings) => Object.keys(settings).length > 0, "Send at least one setting");
@@ -214,7 +252,23 @@ export const readSessionNotesSchema = z
   })
   .strict();
 
+// PATCH /teacher/bookings/:bookingId/accept: a title and a live link, and a note if the teacher wants
+export const acceptBookingSchema = z
+  .object({
+    title: filled("Title", TOPIC_MAX_LENGTH),
+    url: text("Link")
+      .trim()
+      .regex(MEETING_URL, "The link must look like https://meet.google.com/abc-defg-hij"),
+    note: limited("Note", ACCEPT_NOTE_MAX_LENGTH).nullable().default(null),
+  })
+  .strict();
+
 export const sessionNoteSchema = z.object({ text: filled("Text", SESSION_NOTE_MAX) }).strict();
+
+// A group session always has its live link
+const meetUrl = text("Link")
+  .trim()
+  .regex(MEETING_URL, "The link must look like https://meet.google.com/abc-defg-hij");
 
 // POST /teacher/group-sessions
 export const groupSessionSchema = z
@@ -228,5 +282,9 @@ export const groupSessionSchema = z
       .transform((value) => new Date(value)),
     minutes: whole("Length", GROUP_LIMITS.minMinutes, GROUP_LIMITS.maxMinutes),
     seats: whole("Seats", GROUP_LIMITS.minSeats, GROUP_LIMITS.maxSeats),
+    meetingUrl: meetUrl,
   })
   .strict();
+
+// PUT /teacher/group-sessions/:sessionId/meeting-link: changed, never removed
+export const groupMeetingLinkSchema = z.object({ url: meetUrl }).strict();

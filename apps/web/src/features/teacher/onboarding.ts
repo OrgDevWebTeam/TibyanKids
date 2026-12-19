@@ -1,7 +1,9 @@
 import {
+  type AgeBand,
   type ProfileFields,
   type Subject,
   type TeacherProfile,
+  editableFields,
   getMyProfile,
 } from "@/lib/api/teacher-profile";
 import { type DetailsProblems, checkDetails, toYears, yearsText } from "./profile-edit";
@@ -19,6 +21,7 @@ export type OnboardingDraft = {
   /** ISO 3166-1 two-letter code, or "" while none is picked. */
   nationality: string;
   subjects: Subject[];
+  ageBands: AgeBand[];
   /** As typed: whole years, or "". */
   years: string;
 };
@@ -32,6 +35,7 @@ export function onboardingDraft(profile: TeacherProfile): OnboardingDraft {
     name: profile.name ?? "",
     nationality: profile.nationality ?? "",
     subjects: [...profile.subjects],
+    ageBands: [...profile.ageBands],
     years: yearsText(profile.yearsOfExperience),
   };
 }
@@ -44,27 +48,27 @@ export function checkAbout(draft: OnboardingDraft): DetailsProblems {
 
 export type TeachingProblems = DetailsProblems & { subjects?: "required" };
 
-/** Step 2: at least one subject ("Pick one or both"), and whole years when given. */
+/** Step 2: at least one subject ("Pick one or both") and age band, and whole years when given. */
 export function checkTeaching(draft: OnboardingDraft): TeachingProblems {
-  const { yearsOfExperience } = checkDetails("-", draft.years);
+  const details = checkDetails("-", draft.years, draft.ageBands);
   return {
     ...(draft.subjects.length === 0 && { subjects: "required" as const }),
-    ...(yearsOfExperience && { yearsOfExperience }),
+    ...details,
   };
 }
 
 /**
- * The whole profile to save: the steps' fields, and the lists the teacher may already have
+ * The whole profile to save: the steps' fields, and what the teacher may already have
  * (a PUT saves a left-out field empty).
  */
 export function onboardingFields(profile: TeacherProfile, draft: OnboardingDraft): ProfileFields {
   return {
+    ...editableFields(profile),
     name: draft.name.trim(),
     nationality: draft.nationality || null,
     yearsOfExperience: toYears(draft.years),
     subjects: draft.subjects,
-    experiences: profile.experiences,
-    qualifications: profile.qualifications,
+    ageBands: draft.ageBands,
   };
 }
 

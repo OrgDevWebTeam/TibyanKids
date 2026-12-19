@@ -86,6 +86,13 @@ const childSchema = new mongoose.Schema(
       default: null,
     },
 
+    // The teacher the parent chose to review the child's recitations, and their Arabic reading. null,
+    // or no longer the child's teacher: the first one they had (src/teaching/reviewTeacher.js)
+    reviewTeachers: {
+      quran: { type: mongoose.Schema.Types.ObjectId, ref: "User", default: null },
+      arabic: { type: mongoose.Schema.Types.ObjectId, ref: "User", default: null },
+    },
+
     preferredSchedule: { type: String, trim: true },
 
     // The file name of the profile picture in the photo store, not the picture itself.

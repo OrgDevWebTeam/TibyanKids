@@ -34,7 +34,8 @@ When a host is chosen:
 7. Payments go through PayPal (`docs/contracts/subscription.md`) and are off until `PAYPAL_MODE` is set:
    `sandbox` on staging, `live` on production. Both need `PAYPAL_CLIENT_ID`, `PAYPAL_CLIENT_SECRET`
    and `PAYPAL_WEBHOOK_ID`, from a webhook on `<API>/api/v1/webhooks/paypal`. The business account must
-   have "Save payment methods".
+   have "Save payment methods". `PAYPAL_CARDS=on` adds cards, once PayPal has approved the account for
+   "Advanced Credit and Debit Card Payments".
 
 ## Environments
 

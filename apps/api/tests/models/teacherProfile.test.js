@@ -16,7 +16,6 @@ const certificate = (fields) => ({
   name: "Ijazah in Hafs",
   institution: "Amman centre",
   year: 2019,
-  subjects: ["quran"],
   ...fields,
 });
 const thisYear = new Date().getUTCFullYear();
@@ -49,7 +48,7 @@ describe("the teacher profile model", () => {
         job({ location: "  Amman ", current: true, taught: "Tajweed" }),
         job({ from: "2018-01", to: "2020-08" }),
       ],
-      qualifications: [certificate({ subjects: ["quran", "arabic"] })],
+      qualifications: [certificate({})],
     });
     assert.equal(saved.experiences[0].location, "Amman");
     assert.equal(saved.experiences[1].taught, "");
@@ -98,20 +97,13 @@ describe("the teacher profile model", () => {
     );
   });
 
-  it("needs a qualification's year in the past and at least one subject", async () => {
+  it("needs a qualification's year in the past", async () => {
     assert.deepEqual(await refused({ qualifications: [certificate({ year: thisYear })] }), []);
     for (const year of [PROFILE_LIMITS.earliestYear - 1, thisYear + 1, 2019.5]) {
       assert.deepEqual(await refused({ qualifications: [certificate({ year })] }), [
         "qualifications.0.year",
       ]);
     }
-    assert.deepEqual(await refused({ qualifications: [certificate({ subjects: [] })] }), [
-      "qualifications.0.subjects",
-    ]);
-    assert.deepEqual(
-      await refused({ qualifications: [certificate({ subjects: ["arabic", "arabic"] })] }),
-      ["qualifications.0.subjects"],
-    );
   });
 
   it("refuses more than the limits", async () => {

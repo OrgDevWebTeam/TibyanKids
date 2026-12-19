@@ -39,8 +39,9 @@ export function Component() {
       {sent ? (
         <SentCard reference={sent.reference} />
       ) : (
-        // 560px and 360px with 176px between them on the 1440px frame, closer on narrower screens.
-        <div className="flex flex-col items-start gap-6 xl:flex-row xl:gap-10 min-[87.5rem]:gap-44">
+        // Wider than the frame's 560px, as Mohammad asked (19/12): the form takes the page's width,
+        // with the steps beside it, or under it on narrower screens.
+        <div className="flex flex-col gap-6 xl:flex-row xl:items-start">
           <ReportForm onSent={setSent} />
           <HowItWorks />
         </div>
@@ -101,7 +102,7 @@ function ReportForm({ onSent }: { onSent: (report: SentReport) => void }) {
       noValidate
       aria-label={t.title}
       onSubmit={(event) => void submit(event)}
-      className={`flex w-full max-w-[560px] min-w-0 flex-col gap-4 lg:p-8 ${CARD} ${RAISED}`}
+      className={`flex w-full min-w-0 flex-col gap-6 lg:p-8 xl:flex-1 ${CARD} ${RAISED}`}
     >
       {missing.length > 0 && (
         <AlertBanner tone="danger" title={t.missingTitle}>
@@ -126,43 +127,47 @@ function ReportForm({ onSent }: { onSent: (report: SentReport) => void }) {
         </AlertBanner>
       )}
 
-      <ProblemTypeField
-        label={t.type}
-        placeholder={t.typePlaceholder}
-        names={t.types}
-        value={values.type}
-        error={errorText("type")}
-        disabled={sending}
-        onChange={(type) => change("type", type)}
-      />
-      {values.type === "other" && (
-        <TextField
-          id="report-problem"
-          dir={dir(values.problem)}
-          label={t.problem}
-          placeholder={t.problemPlaceholder}
-          required
-          maxLength={REPORT_LIMITS.problem}
-          autoComplete="off"
+      <div className="grid items-start gap-6 md:grid-cols-2">
+        <ProblemTypeField
+          label={t.type}
+          placeholder={t.typePlaceholder}
+          names={t.types}
+          value={values.type}
+          error={errorText("type")}
           disabled={sending}
-          error={errorText("problem")}
-          value={values.problem}
-          onChange={(event) => change("problem", event.target.value)}
+          onChange={(type) => change("type", type)}
         />
-      )}
-      <TextField
-        id="report-subject"
-        dir={dir(values.subject)}
-        label={t.subject}
-        placeholder={t.subjectPlaceholder}
-        required
-        maxLength={REPORT_LIMITS.subject}
-        autoComplete="off"
-        disabled={sending}
-        error={errorText("subject")}
-        value={values.subject}
-        onChange={(event) => change("subject", event.target.value)}
-      />
+        {values.type === "other" && (
+          <TextField
+            id="report-problem"
+            dir={dir(values.problem)}
+            label={t.problem}
+            placeholder={t.problemPlaceholder}
+            required
+            maxLength={REPORT_LIMITS.problem}
+            autoComplete="off"
+            disabled={sending}
+            error={errorText("problem")}
+            value={values.problem}
+            onChange={(event) => change("problem", event.target.value)}
+          />
+        )}
+        <div className={values.type === "other" ? "md:col-span-2" : undefined}>
+          <TextField
+            id="report-subject"
+            dir={dir(values.subject)}
+            label={t.subject}
+            placeholder={t.subjectPlaceholder}
+            required
+            maxLength={REPORT_LIMITS.subject}
+            autoComplete="off"
+            disabled={sending}
+            error={errorText("subject")}
+            value={values.subject}
+            onChange={(event) => change("subject", event.target.value)}
+          />
+        </div>
+      </div>
       <div className="flex flex-col gap-2">
         <label htmlFor="report-description" className="leading-6 font-bold text-ink">
           {t.description}
@@ -173,7 +178,7 @@ function ReportForm({ onSent }: { onSent: (report: SentReport) => void }) {
           id="report-description"
           dir={dir(values.description)}
           required
-          rows={4}
+          rows={8}
           maxLength={REPORT_LIMITS.description}
           placeholder={t.descriptionPlaceholder}
           disabled={sending}
@@ -181,7 +186,7 @@ function ReportForm({ onSent }: { onSent: (report: SentReport) => void }) {
           aria-describedby={errorText("description") && "report-description-error"}
           value={values.description}
           onChange={(event) => change("description", event.target.value)}
-          className="field-sizing-content min-h-30 resize-none rounded-control border-2 border-[var(--tibyan-border)] bg-surface p-4 leading-6 font-medium text-ink placeholder:text-ink-muted hover:border-control-hover focus:border-primary focus-visible:outline-3 focus-visible:outline-offset-2 focus-visible:outline-focus disabled:bg-surface-muted disabled:text-ink-disabled aria-[invalid=true]:border-danger"
+          className="field-sizing-content min-h-56 resize-none rounded-control border-2 border-control bg-surface p-4 leading-6 font-medium text-ink placeholder:text-ink-muted hover:border-control-hover focus:border-primary focus-visible:outline-3 focus-visible:outline-offset-2 focus-visible:outline-focus disabled:bg-surface-muted disabled:text-ink-disabled aria-[invalid=true]:border-danger"
         />
         {errorText("description") && (
           <p
@@ -196,7 +201,7 @@ function ReportForm({ onSent }: { onSent: (report: SentReport) => void }) {
 
       <p className="text-caption font-medium text-ink-muted">{t.privacy}</p>
 
-      <div className="flex flex-wrap justify-end gap-3">
+      <div className="flex flex-wrap justify-end gap-3 border-t border-line pt-6">
         {sending ? (
           <Button variant="ghost" disabled>
             {t.cancel}
@@ -221,18 +226,21 @@ function HowItWorks() {
   return (
     <section
       aria-labelledby="report-how"
-      className="flex w-full max-w-[560px] shrink-0 flex-col gap-4 rounded-2xl bg-surface p-5 xl:w-90"
+      className={`flex w-full shrink-0 flex-col gap-6 lg:p-8 xl:w-80 min-[87.5rem]:w-96 ${CARD} ${RAISED}`}
     >
-      <h2 id="report-how" className="flex items-center gap-2 leading-6 font-bold text-ink">
+      <h2
+        id="report-how"
+        className="flex items-center gap-2 text-xl leading-7 font-bold text-ink rtl:leading-8"
+      >
         <InfoIcon className="size-5 shrink-0 text-info" />
         {t.title}
       </h2>
-      <ol className="flex flex-col gap-4">
+      <ol className="grid gap-6 md:max-xl:grid-cols-3">
         {t.steps.map((step, index) => (
           <li key={step.title} className="flex items-start gap-3">
             <span
               aria-hidden="true"
-              className="grid size-7 shrink-0 place-items-center rounded-full bg-info-tint text-sm font-bold text-info"
+              className="grid size-8 shrink-0 place-items-center rounded-full bg-info-tint text-sm font-bold text-info"
             >
               {index + 1}
             </span>
@@ -243,7 +251,9 @@ function HowItWorks() {
           </li>
         ))}
       </ol>
-      <p className="text-caption font-medium text-ink-muted">{t.thanks}</p>
+      <p className="border-t border-line pt-6 text-caption font-medium text-ink-muted">
+        {t.thanks}
+      </p>
     </section>
   );
 }

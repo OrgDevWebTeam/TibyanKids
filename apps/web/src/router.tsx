@@ -301,6 +301,10 @@ export const routes: RouteObject[] = [
                     path: "sessions/details",
                     lazy: () => import("@/pages/teacher/session-detail-page"),
                   },
+                  {
+                    path: "sessions/group",
+                    lazy: () => import("@/pages/teacher/group-session-page"),
+                  },
                   { path: "reviews", lazy: () => import("@/pages/teacher/reviews-page") },
                   { path: "reviews/recording", lazy: () => import("@/pages/teacher/review-page") },
                   {
@@ -325,6 +329,19 @@ export const routes: RouteObject[] = [
                     // The mission's id travels in the link's state, as on the Content editor
                     path: "missions/edit",
                     lazy: () => import("@/pages/content-admin/edit-mission-page"),
+                  },
+                  {
+                    path: "planets-content",
+                    lazy: () => import("@/pages/content-admin/planets-content-page"),
+                  },
+                  {
+                    path: "planets-content/new",
+                    lazy: () => import("@/pages/content-admin/new-planet-page"),
+                  },
+                  {
+                    // The lesson's id travels in the link's state, as on the Content editor
+                    path: "planets-content/edit",
+                    lazy: () => import("@/pages/content-admin/edit-planet-page"),
                   },
                   {
                     path: "planets-content",

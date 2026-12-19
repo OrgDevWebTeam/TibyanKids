@@ -1,9 +1,8 @@
 import { test, expect, type Page } from "@playwright/test";
 import { freeSlotsIn } from "./free-slots";
 
-// Booking a one-to-one session with its title (Figma "Parent Dashboard", 14 · Sessions: Confirm
-// booking · Teacher chooses title, and Title written). The parent writes what the lesson is about,
-// or leaves it to the teacher; the API keeps it as the booking's `topic` (docs/contracts/lessons.md).
+// Booking a one-to-one session from a teacher's card: one pop-up with the free times, the child and a
+// note for the teacher. The teacher sets the title when accepting (docs/contracts/lessons.md).
 // Synthetic data: the API answers are mocked and the clock is fixed.
 
 const LAYLA = "c00000000000000000000001";
@@ -119,78 +118,54 @@ async function openConfirm(page: Page, locale: "en" | "ar" = "en") {
     .first()
     .click();
   return page.getByRole("dialog", {
-    name: locale === "en" ? "Confirm your booking" : "تأكيد الحجز",
+    name: locale === "en" ? "Pick another time" : "اختر وقتًا آخر",
   });
 }
 
-test.describe("Booking with a session title", () => {
-  test("leaves the title to the teacher until the parent writes one", async ({ page }) => {
+test.describe("Booking a one-to-one session", () => {
+  test("books the soonest free time with a note, and leaves the title to the teacher", async ({
+    page,
+  }) => {
     const booked = await mockParent(page);
     const dialog = await openConfirm(page);
 
-    // Teacher chooses title: the box is ticked and the field is off.
-    await expect(dialog).toContainText(/Title\s*Teacher will choose/);
-    const field = dialog.getByRole("textbox", { name: "Session title" });
-    await expect(field).toBeDisabled();
-    await expect(field).toHaveAttribute("placeholder", "e.g. Revise Surah Al-Fil");
-    await expect(dialog).toContainText("Optional");
-    await expect(dialog).toContainText(
-      /The teacher sets the title from \W?Layla\W?’s level and learning gaps\./,
-    );
-    const choose = dialog.getByRole("checkbox", { name: "Let the teacher choose the title" });
-    await expect(choose).toBeChecked();
-
-    // Title written: Title shows it as it is typed.
-    await choose.uncheck();
-    await expect(field).toBeEnabled();
-    await expect(dialog).toContainText(
-      "Tell the teacher what to focus on. Leave it empty and the teacher sets it.",
-    );
-    await field.fill("Revise Surah Al-Fil with tajweed");
-    await expect(dialog).toContainText(/Title\s*Revise Surah Al-Fil with tajweed/);
-    await expect(field).toHaveAttribute("maxlength", "100");
+    await expect(dialog).toContainText("30-minute session · Thu 3 Dec, 5:30 PM");
+    await expect(dialog.getByRole("radio", { name: "Layla" })).toBeChecked();
+    await expect(dialog.getByRole("textbox", { name: "Session title" })).toHaveCount(0);
+    const note = dialog.getByRole("textbox", { name: /Note for the teacher/ });
+    await expect(note).toHaveAttribute("maxlength", "500");
+    await note.fill("Revise Surah Al-Fil with tajweed");
 
     await dialog.getByRole("button", { name: "Book", exact: true }).click();
     await page.waitForURL(new RegExp(`/en/dashboard/sessions\\?child=${LAYLA}$`));
     expect(booked).toHaveLength(1);
     expect(booked[0]).toMatchObject({
       teacherId: TEACHER,
-      topic: "Revise Surah Al-Fil with tajweed",
+      weekday: 4,
+      start: "17:30",
+      startsOn: "2026-12-03",
+      topic: null,
+      parentNote: "Revise Surah Al-Fil with tajweed",
     });
   });
 
-  test("sends no title when the box stays ticked or the field is empty", async ({ page }) => {
+  test("sends no note when the field is empty", async ({ page }) => {
     const booked = await mockParent(page);
     const dialog = await openConfirm(page);
-
-    // Written, then ticked again: the teacher chooses after all.
-    const choose = dialog.getByRole("checkbox", { name: "Let the teacher choose the title" });
-    await choose.uncheck();
-    await dialog.getByRole("textbox", { name: "Session title" }).fill("Letters");
-    await choose.check();
-    await expect(dialog).toContainText(/Title\s*Teacher will choose/);
-
     await dialog.getByRole("button", { name: "Book", exact: true }).click();
     await page.waitForURL(new RegExp(`/en/dashboard/sessions\\?child=${LAYLA}$`));
-    expect(booked[0]).toMatchObject({ topic: null });
+    expect(booked[0]).not.toHaveProperty("parentNote");
   });
 
-  test("reads the title texts in Arabic", async ({ page }) => {
+  test("reads the pop-up in Arabic", async ({ page }) => {
     await mockParent(page);
     const dialog = await openConfirm(page, "ar");
-
-    await expect(dialog).toContainText("يختاره المعلّم");
-    await expect(dialog.getByRole("textbox", { name: "عنوان الحصة" })).toHaveAttribute(
+    await expect(dialog.getByRole("textbox", { name: /ملاحظة للمعلّم/ })).toHaveAttribute(
       "placeholder",
-      "مثلًا: مراجعة سورة الفيل",
+      "عن طفلكم أو عن الدرس، مثل ما ينبغي التركيز عليه",
     );
     await expect(dialog).toContainText("اختياري");
-    await expect(dialog).toContainText(
-      /يحدّد المعلّم العنوان حسب مستوى \W?Layla\W? والمهارات التي تحتاج إلى دعم\./,
-    );
-    await dialog.getByRole("checkbox", { name: "دعوا المعلّم يختار العنوان" }).uncheck();
-    await expect(dialog).toContainText(
-      "أخبروا المعلّم بما يركّز عليه. إن تركتموه فارغًا يحدّده المعلّم.",
-    );
+    await expect(dialog).toContainText(/لا يرى هذه الملاحظة إلا أنتم و\W?Mariam\W?\./);
+    await expect(dialog.getByRole("button", { name: "احجز", exact: true })).toBeEnabled();
   });
 });

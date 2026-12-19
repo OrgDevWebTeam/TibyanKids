@@ -1,4 +1,4 @@
-import { Button } from "@tibyan/ui";
+import { Button, StatusBadge } from "@tibyan/ui";
 import { DownloadIcon } from "@/features/dashboard/dashboard-icons";
 import { formatMoney } from "@/features/subscription/money";
 import { longDay, planLabel } from "@/features/subscription/plans";
@@ -36,6 +36,14 @@ export function ReceiptDialog({ id, payment, onClose }: Props) {
     >
       {payment && (
         <>
+          <div className="flex items-center justify-between gap-3 border-b border-line pb-4">
+            <p className="text-lg leading-7 font-extrabold text-primary">{t.wallets.merchant}</p>
+            {payment.status !== "pending" && (
+              <StatusBadge tone={payment.status === "paid" ? "success" : "neutral"}>
+                {t.history.statuses[payment.status]}
+              </StatusBadge>
+            )}
+          </div>
           <h2 id={`${id}-receipt`} className={DIALOG_TITLE}>
             {r.one}
           </h2>
@@ -55,9 +63,11 @@ export function ReceiptDialog({ id, payment, onClose }: Props) {
               },
             ]}
           />
-          <p className="flex items-baseline justify-between gap-4 leading-6 font-bold text-ink">
+          <p className="flex items-baseline justify-between gap-4 border-t border-line px-4 pt-4 leading-6 font-bold text-ink">
             {r.total}
-            <span className="text-xl leading-7">{formatMoney(locale, payment.amountCents)}</span>
+            <span className="text-2xl leading-8 font-extrabold">
+              {formatMoney(locale, payment.amountCents)}
+            </span>
           </p>
           <div className="receipt-buttons flex flex-col gap-3 sm:flex-row">
             <Button onClick={download}>

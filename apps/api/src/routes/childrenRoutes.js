@@ -61,6 +61,8 @@ import {
   getChildPhoto,
   deleteChildPhoto,
 } from "../controllers/childPhotoController.js";
+import { listArabicReviews } from "../controllers/arabicReviewController.js";
+import { getReviewTeacher, saveReviewTeacher } from "../controllers/reviewTeacherController.js";
 import { getChildTeacherPhoto } from "../controllers/teacherPhotoController.js";
 import { createRecordingLink } from "../controllers/recordingController.js";
 import { getNameClip } from "../controllers/childNameClipController.js";
@@ -119,6 +121,7 @@ import {
   createBookingSchema,
   readSessionNotesSchema,
   sessionNoteSchema,
+  reviewTeacherSchema,
 } from "../validations/teacherValidation.js";
 import {
   listChildGroupSessions,
@@ -128,6 +131,8 @@ import {
 } from "../controllers/groupSessionController.js";
 import { readSessionNotes, replyToSessionNote } from "../controllers/sessionNoteController.js";
 import { listPastSessions } from "../controllers/childHistoryController.js";
+import { createGroupRecordingLink } from "../controllers/groupRecordingController.js";
+import { createLessonRecordingLink } from "../controllers/sessionRecordingController.js";
 import {
   listParentMessages,
   sendParentMessage,
@@ -210,10 +215,14 @@ router.delete("/:id/child-login", endChildLogins);
 router.get("/:id/profile", getLearnerProfile);
 // The parent's Quran progress tab: surahs, current ayah, teacher reviews (SCR-P05)
 router.get("/:id/quran-progress", getQuranProgress);
+router.get("/:id/arabic-reviews", listArabicReviews);
 // The child's plan for today, each item with the rule that chose it (BE-04)
 router.get("/:id/today", getToday);
 // The child's teachers and weekly lessons (BE-08)
 router.get("/:id/teachers", listChildTeachers);
+// Which of them reviews the child's recitations
+router.get("/:id/review-teacher", getReviewTeacher);
+router.put("/:id/review-teacher", validate(reviewTeacherSchema), saveReviewTeacher);
 // One of the child's teachers' profile, read before booking (FE-08)
 router.get("/:id/teachers/:teacherId/profile", getChildTeacherProfile);
 router.get("/:id/teachers/:teacherId/photo", getChildTeacherPhoto);
@@ -235,6 +244,8 @@ router.get("/:id/teachers/:teacherId/messages/:messageId/voice", playParentVoice
 router.get("/:id/bookings", listChildBookings);
 // The lessons and group sessions the child already had
 router.get("/:id/sessions/past", listPastSessions);
+// A link to watch the video of a past lesson, which works for a few hours
+router.post("/:id/bookings/:bookingId/lessons/:date/recording-link", createLessonRecordingLink);
 // The parent saw the teachers' notes about the child's sessions
 router.patch(
   "/:id/session-notes/read",
@@ -260,6 +271,7 @@ router.get("/:id/group-sessions", listChildGroupSessions);
 router.post("/:id/group-sessions/:sessionId/enroll", enrollChild);
 router.patch("/:id/group-sessions/:sessionId/leave", leaveGroupSession);
 router.post("/:id/group-sessions/:sessionId/room", childGroupRoom);
+router.post("/:id/group-sessions/:sessionId/recording-link", createGroupRecordingLink);
 // The Arabic track: letters, words and sentences read aloud (AI checks), meanings (BE-07)
 router.get("/:id/arabic/items", listArabicItems);
 // The Arabic planet's day: the child's level and today's items

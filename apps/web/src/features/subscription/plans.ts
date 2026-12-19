@@ -9,6 +9,7 @@ import {
   type PlanChoice,
   type PlanKey,
   type PlanOffer,
+  type Subscription,
   type Track,
   TRACKS,
 } from "./subscription-api";
@@ -51,6 +52,31 @@ export const planFeatures = (locale: Locale, t: Words, plan: PlanOffer): string[
   plan.teacherReview ? t.features.allTracksAndReview : tracksText(locale, t, plan),
   sessionsText(locale, t, plan),
 ];
+
+/** The same lines for the plan a family has: a custom one names its tracks. */
+export const includedIn = (locale: Locale, t: Words, plan: Plan): string[] =>
+  plan.key === "custom"
+    ? [
+        plural(locale, plan.children, t.features.children),
+        plan.trackList.map((track) => t.custom.tracks[track]).join(locale === "ar" ? "، " : ", "),
+        ...(plan.sessions > 0 ? [sessionsText(locale, t, plan)] : []),
+      ]
+    : planFeatures(locale, t, plan);
+
+/** The one plan the page recommends: it covers every child and track. */
+const RECOMMENDED: PlanKey = "family";
+
+/** Never to a family that already has this plan or a bigger one. */
+export const isRecommended = (offer: PlanOffer, now?: Plan) =>
+  offer.key === RECOMMENDED && (!now || now.monthlyCents < offer.monthlyCents);
+
+/** A plan that can change in place. The others are paid now, so they go to the checkout. */
+export const changesHere = (subscription: Subscription | null) =>
+  subscription?.status === "active" || subscription?.status === "trialing";
+
+/** Cancelled, or about to pause: it goes on first, then it can change. */
+export const isStopping = (subscription: Subscription | null) =>
+  subscription?.status === "cancelled" || Boolean(subscription?.pausesAt);
 
 /** What a family with `kids` children loses when it moves from one plan to a smaller one. */
 export function losses(locale: Locale, t: Words, from: Plan, to: Plan, kids: number): string[] {

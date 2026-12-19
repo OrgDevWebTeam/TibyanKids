@@ -78,6 +78,8 @@ test.describe("Teacher's onboarding", () => {
     await expect(page.getByRole("heading", { level: 1, name: "What you teach" })).toBeFocused();
     await page.getByRole("button", { name: "Continue" }).click();
     await expect(page.getByText("Pick at least one subject.")).toBeVisible();
+    await expect(page.getByText("Choose at least one age group.")).toBeVisible();
+    await page.getByRole("button", { name: "6–8" }).click();
     await page.getByRole("button", { name: "Quran" }).click();
     await page.getByRole("textbox", { name: "Years of teaching experience" }).fill("8");
     await page.getByRole("button", { name: "Continue" }).click();
@@ -96,7 +98,13 @@ test.describe("Teacher's onboarding", () => {
     expect(saved).toEqual([
       {
         name: "Mariam Saleh",
+        honorific: null,
         nationality: "JO",
+        city: "",
+        country: null,
+        background: "",
+        ageBands: ["6-8"],
+        teaches: { quran: "", arabic: "" },
         yearsOfExperience: 8,
         subjects: ["quran"],
         experiences: [],

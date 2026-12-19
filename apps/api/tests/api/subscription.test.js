@@ -15,7 +15,7 @@ let BillingAccount;
 let Payment;
 let Notification;
 let runBilling;
-let PayPalUnclear;
+let PayPalUnclear, paypalClientFrom;
 let outbox;
 
 /** A PayPal of our own: `next` says how the next payments end. Remembers ids, as PayPal does. */
@@ -31,9 +31,17 @@ function fakePayPal() {
       fake.setup = { returnUrl, cancelUrl };
       return { id: "SETUP", approveUrl: "https://paypal.test/approve" };
     },
-    finishSetup: async () => {
+    startCardSetup: async () => {
+      fake.card = true;
+      return { id: "CARD-SETUP" };
+    },
+    finishSetup: async (setupId) => {
       accounts += 1;
       fake.lastVault = `VAULT-${accounts}`;
+      if (setupId === "CARD-SETUP") {
+        const card = { label: "Visa •••• 1234", brand: "VISA", expiry: "2030-12" };
+        return { provider: "card", vaultId: fake.lastVault, ...card };
+      }
       return { vaultId: fake.lastVault, label: "pa•••@example.com" };
     },
     charge: async (payment) => {
@@ -108,7 +116,7 @@ before(async () => {
   ({ default: Payment } = await import("../../src/Models/Payment.js"));
   ({ default: Notification } = await import("../../src/Models/Notification.js"));
   ({ runBilling } = await import("../../src/billing/billingJob.js"));
-  ({ PayPalUnclear } = await import("../../src/billing/paypalClient.js"));
+  ({ PayPalUnclear, paypalClientFrom } = await import("../../src/billing/paypalClient.js"));
   ({ outbox } = await import("../../src/utils/mailer.js"));
   await Promise.all([BillingAccount.init(), Payment.init()]);
 });
@@ -119,6 +127,7 @@ beforeEach(async () => {
   await Payment.deleteMany({});
   paypal = fakePayPal();
   app.locals.paypalClient = paypal;
+  app.locals.cardPayments = null;
 });
 
 describe("the parent's subscription", () => {
@@ -396,6 +405,87 @@ describe("the saved PayPal accounts", () => {
     const bought = await change(parent, PLAN);
     assert.equal(bought.json.payment.billedTo, "Sara Test");
     assert.ok(outbox.some((mail) => mail.to === details.email));
+  });
+});
+
+describe("paying with a card", () => {
+  it("is closed until the business account may take cards", async () => {
+    const parent = await registerParent();
+    assert.equal((await call(parent)).json.cards, null);
+    const refused = await call(parent, "/methods", "POST", { language: "en", type: "card" });
+    assert.equal(refused.status, 409);
+    assert.equal(refused.json.error, "cards_off");
+  });
+
+  it("saves the card, pays, and renews with it without the parent", async () => {
+    app.locals.cardPayments = { clientId: "public-id" };
+    const parent = await registerParent();
+    assert.deepEqual((await call(parent)).json.cards, { clientId: "public-id" });
+
+    const started = await call(parent, "/methods", "POST", { language: "en", type: "card" });
+    assert.equal(started.status, 201);
+    assert.equal(started.json.setupToken, "CARD-SETUP");
+    assert.equal(started.json.approveUrl, undefined);
+    const { json } = await call(parent, "/methods/finish", "POST");
+    const [method] = json.methods;
+    assert.equal(json.methodId, method.id);
+    assert.deepEqual(
+      [method.provider, method.label, method.brand, method.expiry, method.isDefault],
+      ["card", "Visa •••• 1234", "VISA", "2030-12", true],
+    );
+    assert.ok(!JSON.stringify(json).includes("VAULT"));
+
+    const bought = await change(parent, PLAN);
+    assert.equal(bought.json.payment.paidWith, "Visa •••• 1234");
+    await runBilling(paypal, later(await periodEndOf(parent)));
+    assert.deepEqual(
+      paypal.charges.map(({ provider, renewal }) => [provider, renewal]),
+      [
+        ["card", false],
+        ["card", true],
+      ],
+    );
+  });
+
+  it("has Google Pay and Apple Pay with pretend payments only", async () => {
+    const parent = await registerParent();
+    assert.deepEqual((await call(parent)).json.wallets, []);
+    const asked = { language: "en", type: "google_pay" };
+    assert.equal((await call(parent, "/methods", "POST", asked)).json.error, "test_only");
+
+    app.locals.paypalClient = paypalClientFrom({ mode: "mock" });
+    assert.deepEqual((await call(parent)).json.wallets, ["google_pay", "apple_pay"]);
+    assert.equal((await call(parent, "/methods", "POST", asked)).status, 201);
+    const { json } = await call(parent, "/methods/finish", "POST");
+    assert.equal(json.methods[0].provider, "google_pay");
+    const bought = await change(parent, PLAN);
+    assert.equal(bought.json.payment.paidWith, "Google Pay (Visa •••• 1111)");
+  });
+
+  it("takes a pretend card by what it shows as, and declines the one ending in 0002", async () => {
+    app.locals.paypalClient = paypalClientFrom({ mode: "mock" });
+    app.locals.cardPayments = { clientId: null };
+    const parent = await registerParent();
+    const add = async (last_digits) => {
+      const testCard = { brand: "MASTERCARD", last_digits, expiry: "2031-05" };
+      const body = { language: "en", type: "card", testCard };
+      assert.equal((await call(parent, "/methods", "POST", body)).status, 201);
+      return (await call(parent, "/methods/finish", "POST")).json;
+    };
+    await add("0002");
+    assert.equal((await change(parent, PLAN)).json.payment.status, "failed");
+    const { methodId, methods } = await add("4444");
+    const added = methods.find(({ id }) => id === methodId);
+    assert.deepEqual([added.label, added.expiry], ["Mastercard •••• 4444", "2031-05"]);
+    await call(parent, `/methods/${methodId}/default`, "PUT");
+    assert.equal((await change(parent, PLAN)).json.payment.status, "paid");
+  });
+
+  it("refuses a card number in the request", async () => {
+    app.locals.cardPayments = { clientId: "public-id" };
+    const parent = await registerParent();
+    const body = { language: "en", type: "card", number: "4111111111111111" };
+    assert.equal((await call(parent, "/methods", "POST", body)).status, 400);
   });
 });
 

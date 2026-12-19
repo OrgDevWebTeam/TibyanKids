@@ -8,6 +8,7 @@ import {
   LockIcon,
   PencilIcon,
   PlusIcon,
+  UsersIcon,
 } from "@/features/dashboard/dashboard-icons";
 import { FOCUS_RING } from "@/features/dashboard/parent-frame";
 import {
@@ -25,11 +26,11 @@ import {
   FROM_HOURS,
   type UsualHours,
   keepOrder,
-  meetCode,
   meetText,
   toChoices,
   toMeetUrl,
 } from "@/features/sessions/usual-hours";
+import { type TeacherGroupSession } from "@/features/teacher/group-api";
 import { type TeacherBooking, saveMeetingLink } from "@/features/teacher/teacher-api";
 import { formatDate } from "@/i18n/format";
 import { useI18n } from "@/i18n/locale-data";
@@ -249,7 +250,7 @@ export type OpenLesson = { booking: TeacherBooking; day: CalendarDay };
  * Sheet · Booked session: a side sheet from the tablet size, a bottom sheet on phones. Built on the
  * native <dialog>, as the design system's Dialog, so focus, Escape and the inert page come free.
  */
-function Sheet({
+export function Sheet({
   open,
   onClose,
   title,
@@ -308,7 +309,15 @@ function Sheet({
   );
 }
 
-function SheetFact({ icon, label, value }: { icon: ReactNode; label: string; value: ReactNode }) {
+export function SheetFact({
+  icon,
+  label,
+  value,
+}: {
+  icon: ReactNode;
+  label: string;
+  value: ReactNode;
+}) {
   return (
     <div className="flex items-center gap-3">
       <span
@@ -518,48 +527,47 @@ export function CancelSessionDialog({
   );
 }
 
-/** A booked hour's words: "Booked", and the meeting code under it once a link is saved. */
-export function BookedLabel({ link, compact }: { link: string | null; compact?: boolean }) {
+/** A booked hour's words: only the session's title, or "Booked" until the teacher gives one. */
+export function BookedLabel({ title, compact }: { title?: string | null; compact?: boolean }) {
   const { dict } = useI18n();
   const t = dict.teacher.availability;
-  if (!link) {
-    return <span aria-hidden="true">{t.booked}</span>;
-  }
   return (
-    <span aria-hidden="true" className="flex min-w-0 flex-col items-start leading-4">
-      <span className={compact ? "text-xs font-medium" : "text-sm font-medium"}>{t.booked}</span>
-      <span
-        dir="ltr"
-        className="truncate text-xs font-bold text-on-secondary underline underline-offset-2"
-      >
-        {meetCode(link)}
-      </span>
-    </span>
+    <bdi
+      aria-hidden="true"
+      className={`block min-w-0 truncate ${compact ? "text-xs font-bold" : "text-sm font-bold"}`}
+    >
+      {title?.trim() || t.booked}
+    </bdi>
   );
 }
 
 /**
  * Phone (under the tablet size): a day picker, then that day's hours as a list. Tapping an hour
- * turns it on or off; a booked hour opens its sheet.
+ * turns it on or off; a booked hour opens its sheet, and so does a group session's.
  */
 export function PhoneDayList({
   days,
   edited,
   booked,
+  groups,
   links,
   startIndex,
   onToggle,
   onOpen,
+  onOpenGroup,
 }: {
   days: CalendarDay[];
   /** The day shown first: today. */
   startIndex: number;
   edited: ReadonlySet<Cell>;
   booked: ReadonlyMap<Cell, TeacherBooking>;
+  /** The hours of the week shown with a group session. */
+  groups: ReadonlyMap<Cell, TeacherGroupSession>;
   /** Saved Meet links by lesson id, including links saved on this page. */
   links: ReadonlyMap<string, string | null>;
   onToggle: (cell: Cell) => void;
   onOpen: (lesson: OpenLesson) => void;
+  onOpenGroup: (session: TeacherGroupSession) => void;
 }) {
   const { dict, locale } = useI18n();
   const t = dict.teacher.availability;
@@ -618,19 +626,36 @@ export function PhoneDayList({
           <ul className="flex flex-col gap-2">
             {GRID_HOURS.map((hour) => {
               const cell = cellOf(weekday, hour);
-              const lesson = booked.get(cell);
+              const group = groups.get(cell);
+              const lesson = group ? undefined : booked.get(cell);
+              const locked = Boolean(group ?? lesson);
               const link = lesson ? (links.get(lesson.id) ?? lesson.meetingUrl) : null;
-              const state = lesson ? "booked" : edited.has(cell) ? "available" : "off";
+              const state = group
+                ? "group"
+                : lesson
+                  ? "booked"
+                  : edited.has(cell)
+                    ? "available"
+                    : "off";
               const time = formatTime(locale, hour * 60);
-              const words = { off: t.off, available: t.available, booked: t.booked }[state];
+              const words = {
+                off: t.off,
+                available: t.available,
+                booked: t.booked,
+                group: t.group.name,
+              }[state];
               return (
                 <li key={hour}>
                   <button
                     type="button"
-                    aria-pressed={lesson ? undefined : state === "available"}
-                    aria-haspopup={lesson ? "dialog" : undefined}
+                    aria-pressed={locked ? undefined : state === "available"}
+                    aria-haspopup={locked ? "dialog" : undefined}
                     aria-label={fill(t.phoneHourName, { time, state: words })}
-                    onClick={() => (lesson ? onOpen({ booking: lesson, day }) : onToggle(cell))}
+                    onClick={() => {
+                      if (group) onOpenGroup(group);
+                      else if (lesson) onOpen({ booking: lesson, day });
+                      else onToggle(cell);
+                    }}
                     className={`flex min-h-13 w-full items-center justify-between gap-3 rounded-control px-4 text-start ${FOCUS_RING} ${
                       state === "available"
                         ? "border-2 border-primary bg-secondary"
@@ -638,22 +663,27 @@ export function PhoneDayList({
                           ? link
                             ? "border-2 border-primary bg-surface-muted"
                             : "bg-surface-muted"
-                          : "border border-line bg-surface"
+                          : state === "group"
+                            ? "bg-info-tint"
+                            : "border border-line bg-surface"
                     }`}
                   >
                     <span className="leading-6 font-bold text-ink">{time}</span>
                     <span
-                      className={`flex items-center gap-3 text-sm leading-[22px] ${
+                      className={`flex min-w-0 items-center gap-3 text-sm leading-[22px] ${
                         state === "available"
                           ? "font-bold text-on-secondary"
-                          : "font-medium text-ink-muted"
+                          : state === "group"
+                            ? "font-medium text-info"
+                            : "font-medium text-ink-muted"
                       }`}
                     >
-                      {state === "booked" ? (
-                        <BookedLabel link={link} />
+                      {locked ? (
+                        <BookedLabel title={(group ?? lesson)?.title} />
                       ) : (
                         <span aria-hidden="true">{words}</span>
                       )}
+                      {group && <UsersIcon className="size-5 shrink-0" />}
                       {state === "off" && <PlusIcon className="size-5 text-on-secondary" />}
                       {state === "available" && <CheckIcon className="size-5" />}
                       {state === "booked" &&

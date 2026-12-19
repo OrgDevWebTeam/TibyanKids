@@ -92,7 +92,8 @@ No body. Each answers `{ booking }`, and every booking now also has:
 - Both sides get a `lesson_cancelled` notification with the day, and `bookingId`: the parent also
   keeps the one they cancelled themselves.
 - `POST /children/:id/bookings` takes an optional `subject`, one the teacher gives (409 otherwise). It
-  is filled in when the teacher gives only one. `GET /children/:id/bookings` has `subject` and
+  is filled in when the teacher gives only one. With a teacher of both, the web app makes the parent
+  choose. `GET /children/:id/bookings` has `subject` and
   `teacher: { id, name }`.
 - A cancelled lesson sends no reminder, gives no link and is not in the teacher's past lessons.
 
@@ -104,9 +105,19 @@ No body. Each answers `{ booking }`, and every booking now also has:
 
 ## Times and time zones
 
-A weekly lesson stays at the **teacher's** hour. `weekday`, `start`, `end`, `windows`, `taken` and every
-`date` are in the teacher's time zone (`timeZone` beside them). The family reads instants instead, in
-UTC (`startsAt`, `endsAt`), and the app shows them in `familyTimeZone`.
+Both time zones are set automatically: the web app saves the device's on the family
+(`PATCH /families/me`) and on the teacher (`PATCH /teacher/settings`) when they open their dashboard.
+So 1 PM for a family in New York is 9 PM for a teacher in Amman (8 PM in summer), and each reads
+their own hour.
+
+A weekly lesson stays at the **teacher's** hour, in the zone they were in when it was booked.
+`weekday`, `start`, `end`, `windows`, `taken` and every `date` are in the zone beside them
+(`timeZone`). The family reads instants instead, in UTC (`startsAt`, `endsAt`), and the app shows them
+in `familyTimeZone`.
+
+When a teacher moves, their hours and lessons stay at the same moments, so no family sees a change.
+The teacher's routes answer in the zone they are in now; `nextLesson.date` (and `date` of a past
+lesson) still names the lesson in addresses, and `day` is the day to show.
 
 | Answer                                          | What a family uses                                          |
 | ----------------------------------------------- | ----------------------------------------------------------- |
@@ -120,9 +131,10 @@ UTC (`startsAt`, `endsAt`), and the app shows them in `familyTimeZone`.
 
 - `freeSlots` is every time this child can still book, once, with its next date, soonest first.
 - Each teacher also has `nationality`, `yearsOfExperience` and `subjects` (`teacher-profile.md`).
-- **To book:** show `startsAt` in `familyTimeZone`, then send that slot's `weekday` and `start` as they came.
+- **To book:** show `startsAt` in `familyTimeZone`, then send that slot's `weekday` and `start` as they came,
+  and the teacher's `timeZone`: 409 when the teacher has moved since, as that hour is another moment.
 - **To cancel or name one lesson:** send `nextLesson.date` as it came. For the family it can be another day.
-- The parent sets the time zone with `PATCH /families/me` (`parent-settings.md`). Until then
+- Until the family's time zone is saved (`parent-settings.md`),
   `familyTimeZone` is the platform's, `FAMILY_TIME_ZONE`.
 - When the clocks change in one country only, the family's hour moves and the teacher's does not.
 
@@ -131,6 +143,10 @@ UTC (`startsAt`, `endsAt`), and the app shows them in `familyTimeZone`.
 **The parent, when booking:** `POST /children/:id/bookings` also takes an optional `topic`, 1 to 100
 characters. `null`, or no `topic`, leaves it to the teacher. Every booking has it back as `topic`, for
 the family and for the teacher. It is for every week, and cannot be changed after booking.
+
+**A note for the teacher:** `POST /children/:id/bookings` also takes an optional `parentNote`, 1 to 500
+characters, about the child or the lesson. The booking has it back for the parent and the teacher. It
+cannot be changed after booking, is `null` for the child's own login, and is in no notification.
 
 **The teacher, for one date:** `PUT /teacher/bookings/:bookingId/lessons/:date/topic` with
 `{ "topic": "Surah Al-Ikhlas" }`. It answers `{ lesson: { date, topic }, booking }`.
@@ -243,8 +259,9 @@ out, 90 at most.
 - `title` is the lesson's topic, or `null`. `subject` is `null` for a weekly lesson booked before
   subjects were kept.
 - A cancelled lesson is not in the list. The lessons of a teacher who no longer has the child are.
-- `note` is the teacher's note, or `null`. The recording of each session is in the design, and waits
-  for Mohammad's decision.
+- `note` is the teacher's note, or `null`.
+- `hasRecording` says whether the teacher uploaded the session's video. For a group session the
+  parent watches it through `POST /children/:id/group-sessions/:sessionId/recording-link`.
 
 ### The teacher's note and the parent's reply
 
@@ -280,17 +297,21 @@ child is no longer theirs.
 
 A teacher plans a session once (not weekly). A parent gives their child a seat.
 
-| Route                                                 | Who           | Body                                                                           |
-| ----------------------------------------------------- | ------------- | ------------------------------------------------------------------------------ |
-| `GET /teacher/group-sessions`                         | teacher       | none                                                                           |
-| `POST /teacher/group-sessions`                        | teacher       | `title`, `subject`, `startsAt`, `minutes`, `seats`, `description?`, `ageBand?` |
-| `PUT /teacher/group-sessions/:sessionId/meeting-link` | teacher       | `{ url }`                                                                      |
-| `PATCH /teacher/group-sessions/:sessionId/cancel`     | teacher       | none                                                                           |
-| `POST /teacher/group-sessions/:sessionId/room`        | teacher       | none                                                                           |
-| `GET /children/:id/group-sessions`                    | parent, child | none                                                                           |
-| `POST /children/:id/group-sessions/:sessionId/enroll` | parent        | none                                                                           |
-| `PATCH /children/:id/group-sessions/:sessionId/leave` | parent        | none                                                                           |
-| `POST /children/:id/group-sessions/:sessionId/room`   | parent, child | none                                                                           |
+| Route                                                         | Who           | Body                                                                                         |
+| ------------------------------------------------------------- | ------------- | -------------------------------------------------------------------------------------------- |
+| `GET /teacher/group-sessions`                                 | teacher       | none                                                                                         |
+| `GET /teacher/group-sessions/past`                            | teacher       | none                                                                                         |
+| `POST /teacher/group-sessions`                                | teacher       | `title`, `subject`, `startsAt`, `minutes`, `seats`, `description?`, `ageBand?`, `meetingUrl` |
+| `PUT /teacher/group-sessions/:sessionId/meeting-link`         | teacher       | `{ url }`                                                                                    |
+| `PATCH /teacher/group-sessions/:sessionId/cancel`             | teacher       | none                                                                                         |
+| `POST /teacher/group-sessions/:sessionId/room`                | teacher       | none                                                                                         |
+| `PUT /teacher/group-sessions/:sessionId/recording`            | teacher       | multipart, the file in `video`                                                               |
+| `DELETE /teacher/group-sessions/:sessionId/recording`         | teacher       | none                                                                                         |
+| `GET /children/:id/group-sessions`                            | parent, child | none                                                                                         |
+| `POST /children/:id/group-sessions/:sessionId/enroll`         | parent        | none                                                                                         |
+| `PATCH /children/:id/group-sessions/:sessionId/leave`         | parent        | none                                                                                         |
+| `POST /children/:id/group-sessions/:sessionId/room`           | parent, child | none                                                                                         |
+| `POST /children/:id/group-sessions/:sessionId/recording-link` | parent        | none                                                                                         |
 
 | Field         | Rule                                                                                 |
 | ------------- | ------------------------------------------------------------------------------------ |
@@ -300,7 +321,7 @@ A teacher plans a session once (not weekly). A parent gives their child a seat.
 | `ageBand`     | `6-8`, `9-11`, `12-14`, or `null` for every age                                      |
 | `startsAt`    | a date and time **with its zone** (`2026-12-20T16:00:00+03:00`), up to 90 days ahead |
 | `minutes`     | 15 to 120                                                                            |
-| `seats`       | 2 to 12                                                                              |
+| `seats`       | 2 to 100                                                                             |
 
 A session in an answer also has `id`, `endsAt`, `seatsLeft`, `hasMeetingLink` and `status`. The
 teacher also gets `meetingUrl` and `children` (names). A family also gets `teacher` and `enrolled`,
@@ -310,6 +331,29 @@ A parent can give the seat back until 24 hours before it starts (409 `too_late` 
 and the teacher is told.
 
 409 means: the time is taken, the session is full or has started, or the child already has a seat.
+When the teacher creates a session or saves its link, `error` says which: `time_taken`, or
+`link_taken` (another lesson has this Google Meet link).
+
+The teacher is busy for the session's whole time: parents see those hours as busy, and the teacher's
+Availability page shows them locked, in the week the session is in. The weekly hours do not change.
+
+### The recording
+
+The teacher must upload the video of a group session once it is over (409 before).
+`GET /teacher/group-sessions/past` lists the last 28 days, newest first, with `children` (who had a
+seat), `recording` (`bytes`, `contentType`, `uploadedAt`, `expiresAt`, or `null`) and
+`needsRecording`: `true` until it is uploaded, when at least one child had a seat. The web app
+sends the teacher to the session's upload page from any of their pages, as soon as the session ends,
+and they cannot leave it before the video is uploaded. Two exceptions: from 15 minutes before another
+lesson until it ends, and when the server answers that it takes no video.
+
+`meetingUrl` is required when the session is created, and `meeting-link` changes it but cannot
+remove it.
+
+Only the parents of the children who had a seat can watch it. `recording-link` answers `{ token }`
+for `GET /session-videos?token=`, and the seat is checked again on every request. The video is kept
+encrypted and deleted after `SESSION_VIDEO_RETENTION_DAYS`. Deleting one of the children deletes the
+whole video, as a child cannot be cut out of it.
 
 ## Decisions
 
@@ -328,7 +372,7 @@ These were made so the work could go on. Mohammad can change any of them.
 8. **The parent can ask for a topic when booking, and the teacher can set another for a date.** The
    family cannot change the teacher's topic, and is not
    notified about it.
-9. **Leaving a group session has no 24-hour rule yet.**
+9. **A child can leave a group session until 24 hours before it starts.**
 10. **The teacher does not see the family's time zone.**
 11. **Anyone who has a Meet link can try to join.** Google does not know our accounts, so the teacher
     must keep "Host must join first" and admitting people by hand turned on.

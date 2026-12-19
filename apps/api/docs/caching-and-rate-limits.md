@@ -6,14 +6,14 @@ How the API limits requests (SEC-008) and what it keeps in memory.
 
 All limits are counted over 15 minutes. A request over the limit gets `429` with a JSON message.
 
-| Limiter              | Routes                                                                                                                          | Default    | Counted per | What is counted      | Setting             |
-| -------------------- | ------------------------------------------------------------------------------------------------------------------------------- | ---------- | ----------- | -------------------- | ------------------- |
-| `authLimiter`        | `POST /auth/register`, `/verify-email-code`, `/resend-verification`, `/forgot-password`, `/reset-password`, `PATCH /auth/email` | 20         | IP          | Every request        | `AUTH_RATE_LIMIT`   |
-| `emailChangeLimiter` | `PATCH /auth/email`                                                                                                             | 5 per hour | Account     | Every request        | None                |
-| `loginLimiter`       | `POST /auth/login`, `POST /auth/child-login` (wrong codes), `DELETE /families/me` and `PATCH /auth/password` (wrong passwords)  | 20         | IP          | Only failed attempts | `AUTH_RATE_LIMIT`   |
-| `apiLimiter`         | All other route groups, which share one count                                                                                   | 300        | IP          | Every request        | `API_RATE_LIMIT`    |
-| `uploadLimiter`      | Recitation and picture uploads, one shared count, on top of `apiLimiter`                                                        | 60         | Account     | Every request        | `UPLOAD_RATE_LIMIT` |
-| `messageLimiter`     | Sending a message between a parent and a teacher, text or voice, on top of `apiLimiter`                                         | 30         | Account     | Every request        | None                |
+| Limiter              | Routes                                                                                                                                                                                                     | Default    | Counted per | What is counted      | Setting             |
+| -------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------- | ----------- | -------------------- | ------------------- |
+| `authLimiter`        | `POST /auth/register`, `/verify-email-code`, `/resend-verification`, `/forgot-password`, `/reset-password`, `PATCH /auth/email`                                                                            | 20         | IP          | Every request        | `AUTH_RATE_LIMIT`   |
+| `emailChangeLimiter` | `PATCH /auth/email`, `POST /families/me/email`, `POST /families/me/email/resend`                                                                                                                           | 5 per hour | Account     | Every request        | None                |
+| `loginLimiter`       | `POST /auth/login`, `POST /auth/child-login` (wrong codes), `DELETE /families/me`, `POST /families/me/email` and `PATCH /auth/password` (wrong passwords), `POST /families/me/email/confirm` (wrong codes) | 20         | IP          | Only failed attempts | `AUTH_RATE_LIMIT`   |
+| `apiLimiter`         | All other route groups, which share one count                                                                                                                                                              | 2000       | IP          | Every request        | `API_RATE_LIMIT`    |
+| `uploadLimiter`      | Recitation and picture uploads, one shared count, on top of `apiLimiter`                                                                                                                                   | 60         | Account     | Every request        | `UPLOAD_RATE_LIMIT` |
+| `messageLimiter`     | Sending a message between a parent and a teacher, text or voice, on top of `apiLimiter`                                                                                                                    | 30         | Account     | Every request        | None                |
 
 `GET /api/v1/health` has no limit. The limiters are in `src/middlewares/rateLimiter.js`.
 

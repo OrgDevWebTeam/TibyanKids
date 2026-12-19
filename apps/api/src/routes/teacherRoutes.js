@@ -14,8 +14,10 @@ import {
   teacherProfileSchema,
   teacherSettingsSchema,
   meetingLinkSchema,
+  acceptBookingSchema,
   lessonTopicSchema,
   groupSessionSchema,
+  groupMeetingLinkSchema,
   sessionNoteSchema,
 } from "../validations/teacherValidation.js";
 import {
@@ -39,6 +41,7 @@ import {
 } from "../controllers/teacherController.js";
 import {
   listMyGroupSessions,
+  listMyPastGroupSessions,
   createGroupSession,
   saveGroupMeetingLink,
   cancelGroupSession,
@@ -61,6 +64,18 @@ import {
   saveLessonNote,
 } from "../controllers/sessionNoteController.js";
 import { teacherRoom } from "../controllers/lessonRoomController.js";
+import { acceptBooking, declineBooking } from "../controllers/bookingRequestController.js";
+import {
+  checkLessonForUpload,
+  deleteLessonRecording,
+  uploadLessonRecording,
+} from "../controllers/sessionRecordingController.js";
+import {
+  checkGroupForUpload,
+  deleteGroupRecording,
+  uploadGroupRecording,
+} from "../controllers/groupRecordingController.js";
+import videoUpload from "../middlewares/videoUpload.js";
 
 import { getLevelUp, confirmLevelUp } from "../controllers/levelUpController.js";
 import { getTeacherDashboard } from "../controllers/teacherDashboardController.js";
@@ -89,8 +104,10 @@ router.post(
   validate(levelUpConfirmationSchema),
   confirmLevelUp,
 );
-// The teacher's weekly lessons
+// The teacher's weekly lessons, and the parents' requests waiting for an answer
 router.get("/bookings", listMyBookings);
+router.patch("/bookings/:bookingId/accept", validate(acceptBookingSchema), acceptBooking);
+router.patch("/bookings/:bookingId/decline", declineBooking);
 // The Google Meet link of a lesson: the teacher saves it, and the room route gives it around the
 // lesson's time only (BE-09, FE-08)
 router.put("/bookings/:bookingId/meeting-link", validate(meetingLinkSchema), saveMeetingLink);
@@ -103,6 +120,16 @@ router.put(
 );
 // What the teacher tells the parent about a lesson that is over
 router.put("/bookings/:bookingId/lessons/:date/note", validate(sessionNoteSchema), saveLessonNote);
+// The video of a lesson that is over (multipart, the file in "video"), which only the parent can
+// watch. Checked before the upload is read.
+router.put(
+  "/bookings/:bookingId/lessons/:date/recording",
+  uploadLimiter,
+  checkLessonForUpload,
+  videoUpload,
+  uploadLessonRecording,
+);
+router.delete("/bookings/:bookingId/lessons/:date/recording", deleteLessonRecording);
 // The teacher opened the parent's reply to a note, so it is no longer new on any device
 router.patch("/session-notes/:noteId/read", readNoteReply);
 // The teacher cancels a weekly lesson for good, or only the lesson of one date; the parent is told
@@ -123,10 +150,11 @@ router.patch("/children/:childId/messages/read", validate(readMessagesSchema), r
 router.get("/children/:childId/messages/:messageId/voice", playTeacherVoice);
 // Group sessions: planned by the teacher, for children assigned to them (FE-08)
 router.get("/group-sessions", listMyGroupSessions);
+router.get("/group-sessions/past", listMyPastGroupSessions);
 router.post("/group-sessions", validate(groupSessionSchema), createGroupSession);
 router.put(
   "/group-sessions/:sessionId/meeting-link",
-  validate(meetingLinkSchema),
+  validate(groupMeetingLinkSchema),
   saveGroupMeetingLink,
 );
 router.patch("/group-sessions/:sessionId/cancel", cancelGroupSession);
@@ -136,6 +164,15 @@ router.put(
   saveGroupNote,
 );
 router.post("/group-sessions/:sessionId/room", teacherGroupRoom);
+// The video of a group session that is over, for the parents of the children who were in it
+router.put(
+  "/group-sessions/:sessionId/recording",
+  uploadLimiter,
+  checkGroupForUpload,
+  videoUpload,
+  uploadGroupRecording,
+);
+router.delete("/group-sessions/:sessionId/recording", deleteGroupRecording);
 // The teacher's past lessons, worked out from their weekly bookings (FE-08)
 router.get("/lessons/past", listPastLessons);
 // The teacher's own profile, as parents see it before booking (FE-08)

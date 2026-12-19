@@ -71,6 +71,7 @@ function KindIcon({ type }: { type: ParentNotification["type"] }) {
       return <CircleAlertIcon className="size-5" />;
     case "weekly_insight":
     case "lesson_starting":
+    case "lesson_accepted":
     case "lesson_cancelled":
     case "lesson_booked":
     case "lesson_tomorrow":
