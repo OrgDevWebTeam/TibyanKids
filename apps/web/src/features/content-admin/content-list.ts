@@ -1,3 +1,4 @@
+import { formatDate } from "@/i18n/format";
 import { apiRequest, type ApiResult } from "@/lib/api/client";
 
 // The content admin's Content page (tibyan v2, "content admin" · Content dashboard): the published
@@ -10,6 +11,22 @@ export type Kind = (typeof KINDS)[number];
 
 export const AGE_BANDS = ["6-8", "9-11", "12-14"] as const;
 export type AgeBand = (typeof AGE_BANDS)[number];
+
+/** "2 Dec" and "2 ديسمبر", as the design writes them. */
+export function dayMonth(locale: "en" | "ar", date: Date) {
+  return locale === "en"
+    ? new Intl.DateTimeFormat("en-GB", { day: "numeric", month: "short" }).format(date)
+    : formatDate(locale, date, { day: "numeric", month: "long" });
+}
+
+/**
+ * "9–11" with an en dash. Ola keeps it left to right in Arabic too, so there it is isolated as
+ * left-to-right text (U+2066 … U+2069), or the page's direction would turn it into "11–9".
+ */
+export const ageLabel = (value: string, locale: "en" | "ar") => {
+  const band = value.replace("-", "–");
+  return locale === "ar" ? `\u2066${band}\u2069` : band;
+};
 
 /** The competencies: the pillars a piece of content works on. */
 export const PILLARS = ["faith", "quran", "arabic", "character", "future_skills"] as const;

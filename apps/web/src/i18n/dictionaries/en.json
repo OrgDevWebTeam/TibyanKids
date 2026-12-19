@@ -3713,7 +3713,20 @@
       "subtitle": "Your published Faith and Manners planets · open one to edit it, then send it to review",
       "add": "Create planet content",
       "planet": "Planet",
-      "allPlanets": "Faith and Manners"
+      "allPlanets": "Faith and Manners",
+      "emptyTitle": "No planets published yet",
+      "emptyBody": "Faith and Manners planets you create appear here once a Review admin publishes them.",
+      "newTitle": "New planet content",
+      "newSubtitle": "A Faith or Manners lesson. The video and the challenges are optional.",
+      "editMeta": "{code} · published {date} · {planet}",
+      "planetNames": {
+        "faith": "Faith planet",
+        "character": "Manners planet"
+      },
+      "bannerTitle": "Children still see the published version",
+      "bannerBody": "Your changes go live after a Review Admin approves them. Send them to review when you are ready.",
+      "discard": "Discard changes",
+      "inUse": "A newer version of this content is already in Drafts or In review."
     },
     "missions": {
       "title": "Missions",
@@ -3724,7 +3737,12 @@
       "appears": "Appears on",
       "afterStory": "After the story",
       "daily": "Daily from {date}",
-      "story": "Story: {title}"
+      "story": "Story: {title}",
+      "competencies": "Competency",
+      "emptyTitle": "No missions published yet",
+      "emptyBody": "Add a mission. It appears here once a Review admin publishes it.",
+      "editTitle": "Edit mission",
+      "editMeta": "{code} · published {date}"
     },
     "add": {
       "title": "Add content",
@@ -3788,7 +3806,8 @@
         "goodManner": "good manner",
         "goodMannerAr": "good manner in Arabic",
         "questions": "questions",
-        "video": "video"
+        "video": "video",
+        "category": "category"
       },
       "and": "and",
       "draft": "Draft",
@@ -3819,6 +3838,7 @@
           "questionError": "Add the question and its three choices.",
           "does": "What the child does",
           "storyTitleHint": "Children see this title on the planet map.",
+          "planetTitleHint": "e.g. Kind words at home",
           "doesError": "Add what the child does."
         },
         "ar": {
@@ -3845,12 +3865,19 @@
           "questionError": "أضف السؤال وخياراته الثلاثة بالعربية.",
           "does": "ما يفعله الطفل",
           "storyTitleHint": "يرى الأطفال هذا العنوان على خريطة الكواكب.",
+          "planetTitleHint": "مثال: كلمات لطيفة في البيت",
           "doesError": "أضف ما يفعله الطفل."
         }
       },
       "planetLesson": {
         "details": "Planet content details",
         "detailsSub": "Choose Faith or Manners. It appears on that planet.",
+        "category": {
+          "label": "Category",
+          "faithHint": "Beliefs, worship and the source they come from",
+          "mannersHint": "How to behave with others in daily life",
+          "error": "Choose Faith or Manners."
+        },
         "level": "Level",
         "levelOption": "Level {n}",
         "faith": {

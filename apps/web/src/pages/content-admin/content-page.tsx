@@ -24,6 +24,8 @@ import {
   type Scope,
   filterCount,
   filtersFrom,
+  ageLabel,
+  dayMonth,
   kindOf,
   levelNumber,
   listContent,
@@ -40,7 +42,7 @@ import {
 import { FOCUS_RING } from "@/features/dashboard/parent-frame";
 import { TeacherPageHeader } from "@/features/dashboard/teacher-frame";
 import { FilterSelect } from "@/features/sessions/filter-select";
-import { formatDate, formatNumber, plural } from "@/i18n/format";
+import { formatNumber, plural } from "@/i18n/format";
 import { useI18n } from "@/i18n/locale-data";
 import { getSession } from "@/lib/session/session-store";
 
@@ -70,6 +72,10 @@ function useWords() {
     title: own?.title ?? t.title,
     subtitle: own?.subtitle ?? t.subtitle,
     add: own?.add ?? t.add,
+    // Add mission opens Add content with Task picked
+    addPath: scope === "planets" ? "planets-content/new" : "content/new",
+    emptyTitle: own?.emptyTitle ?? t.emptyTitle,
+    emptyBody: own?.emptyBody ?? t.emptyBody,
     kind: own ? p.planet : t.type,
     anyKind: scope === "planets" ? p.allPlanets : scope === "missions" ? m.allPlanets : t.allTypes,
     kinds: scope === "planets" ? PLANET_KINDS : scope === "missions" ? MISSION_PLANETS : KINDS,
@@ -86,16 +92,6 @@ type State =
   | { status: "loading" }
   | { status: "failed" }
   | { status: "ready"; list: ContentList; page: number };
-
-/** "2 Dec" and "2 ديسمبر", as the design writes them. */
-function dayMonth(locale: "en" | "ar", date: Date) {
-  return locale === "en"
-    ? new Intl.DateTimeFormat("en-GB", { day: "numeric", month: "short" }).format(date)
-    : formatDate(locale, date, { day: "numeric", month: "long" });
-}
-
-/** The age band with an en dash: 6–8. */
-const band = (value: string) => value.replace("-", "–");
 
 export function Component() {
   return <ContentList scope="all" />;
@@ -176,8 +172,8 @@ function ListPage({ scope }: { scope: Scope }) {
         <section className={`${CARD} flex min-h-80 items-center justify-center p-6`}>
           <EmptyState
             icon={<InboxIcon />}
-            title={filtered ? t.noResultsTitle : t.emptyTitle}
-            description={filtered ? t.noResultsBody : t.emptyBody}
+            title={filtered ? t.noResultsTitle : words.emptyTitle}
+            description={filtered ? t.noResultsBody : words.emptyBody}
             action={filtered ? <Button onClick={() => open({})}>{t.clear}</Button> : <AddContent />}
           />
         </section>
@@ -194,7 +190,7 @@ function AddContent({ className = "" }: { className?: string }) {
   const words = useWords();
   return (
     <Link
-      to={`/${locale}/admin/content/new`}
+      to={`/${locale}/admin/${words.addPath}`}
       // Add mission: Add content with Task picked
       state={words.missions ? { type: "task" } : undefined}
       className={`${buttonClasses("primary")} gap-2 ${className}`}
@@ -245,7 +241,7 @@ function FilterCard({
   // On phones the line names the filters that are on: "Story · 12–14".
   const chosen = [
     filters.kind && t.kinds[filters.kind],
-    filters.age && band(filters.age),
+    filters.age && ageLabel(filters.age, locale),
     filters.pillar && t.pillars[filters.pillar as keyof typeof t.pillars],
     filters.level && fillLevel(t.levelShort, filters.level),
     filters.edited && t.editedOptions[filters.edited],
@@ -337,7 +333,7 @@ function FilterFields({
   filters: Filters;
   onChange: (next: Filters) => void;
 }) {
-  const { dict } = useI18n();
+  const { dict, locale } = useI18n();
   const t = dict.contentAdmin.content;
   const words = useWords();
   const first = "md:col-span-2 xl:col-span-1";
@@ -356,7 +352,7 @@ function FilterFields({
       label={t.age}
       any={t.allAges}
       value={filters.age ?? null}
-      options={AGE_BANDS.map((value) => ({ value, label: band(value) }))}
+      options={AGE_BANDS.map((value) => ({ value, label: ageLabel(value, locale) }))}
       onChange={(next) => onChange({ ...filters, age: next ?? undefined })}
     />
   );
@@ -523,7 +519,7 @@ function FilterSheet({
             label={t.age}
             any={t.allAges}
             value={draft.age ?? null}
-            options={AGE_BANDS.map((value) => ({ value, label: band(value) }))}
+            options={AGE_BANDS.map((value) => ({ value, label: ageLabel(value, locale) }))}
             onChange={(age) => setDraft({ ...draft, age: age ?? undefined })}
           />
           {!words.missions && (
@@ -566,13 +562,13 @@ function TableHead({ asRow = false }: { asRow?: boolean }) {
   const c = dict.contentAdmin.content.columns;
   const words = useWords();
   const m = dict.contentAdmin.missions;
-  // Missions: Planet, Competency, Age and Appears on (Competency hides on tablets, as Level does)
+  // Missions: Planet, Competency, Age and Appears on (Age hides on tablets, as Level does)
   const cells: [string, string][] = words.missions
     ? [
         [c.title, ""],
         [words.kind, "w-[92px]"],
-        [dict.contentAdmin.content.competency, "w-[168px] max-xl:hidden"],
-        [m.age, "w-[72px]"],
+        [m.competencies, "w-[168px]"],
+        [m.age, "w-[72px] max-xl:hidden"],
         [c.status, "w-[135px]"],
         [m.appears, "w-[150px]"],
       ]
@@ -611,9 +607,10 @@ function TableHead({ asRow = false }: { asRow?: boolean }) {
 /** The published content: rows on tablets and computers, cards on phones, and the pages. */
 function ContentTable({ state, onPage }: { state: State; onPage: (page: number) => void }) {
   const { locale } = useI18n();
-  const { title, missions } = useWords();
+  const { title } = useWords();
   const rows = state.status === "ready" ? state.list.items : null;
-  const hidden = missions ? 2 : 3;
+  // The fourth column, Level or Age, hides on tablets
+  const hidden = 3;
 
   return (
     <section className={`${CARD} overflow-hidden max-md:bg-transparent max-md:shadow-none`}>
@@ -699,6 +696,7 @@ function useRowText(row: ContentRow) {
     // On Missions the column is the planet; elsewhere the kind (Task, Story, Faith...)
     kind: missions ? (planet ?? "—") : kind ? t.kinds[kind] : row.type,
     level: levelNumber(row.level) > 0 ? fillLevel(t.levelShort, row.level) : "—",
+    age: ageLabel(row.ageBand, locale),
     edited: dayMonth(locale, new Date(row.updatedAt)),
     appears,
     story: row.story?.title ? m.story.replace("{title}", row.story.title) : null,
@@ -756,10 +754,10 @@ function Row({ row }: { row: ContentRow }) {
       <td className={CELL}>{text.kind}</td>
       {missions ? (
         <>
-          <td className="px-4 max-xl:hidden">
+          <td className="px-4">
             <Pillars names={text.pillars} />
           </td>
-          <td className={CELL}>{band(row.ageBand)}</td>
+          <td className={`${CELL} max-xl:hidden`}>{text.age}</td>
           <td className="px-4">
             <PublishedPill />
           </td>
@@ -767,7 +765,7 @@ function Row({ row }: { row: ContentRow }) {
         </>
       ) : (
         <>
-          <td className={CELL}>{band(row.ageBand)}</td>
+          <td className={CELL}>{text.age}</td>
           <td className={`${CELL} max-xl:hidden`}>{text.level}</td>
           <td className="px-4">
             <PublishedPill />
@@ -792,7 +790,7 @@ function RowCard({ row }: { row: ContentRow }) {
       </span>
       <CodeLine row={row} className="text-sm leading-5 font-medium text-ink-muted" />
       <span className="text-sm leading-5 font-medium text-ink-muted">
-        {[text.kind, band(row.ageBand), missions ? text.appears : text.edited].join(" · ")}
+        {[text.kind, text.age, missions ? text.appears : text.edited].join(" · ")}
       </span>
       {missions && text.pillars.length > 0 && <Pillars names={text.pillars} />}
       <span className="mt-1 flex items-center justify-between gap-4">
@@ -819,13 +817,23 @@ function EditLink({ row }: { row: ContentRow }): ReactNode {
   const { dict, locale } = useI18n();
   const t = dict.contentAdmin.content;
   const title = row.title;
-  // A story mission is edited inside its story (Missions' subtitle)
+  // A story and its missions open the Content editor; a planet lesson, Edit planet content; a
+  // mission of its own, Edit mission
   const storyId = row.type === "story" ? row.id : row.story?.id;
-  if (storyId) {
+  const kind = kindOf(row);
+  const planet = row.type === "lesson" && PLANET_KINDS.some((item) => item === kind);
+  const page = storyId
+    ? "content"
+    : planet
+      ? "planets-content"
+      : row.type === "task"
+        ? "missions"
+        : null;
+  if (page) {
     return (
       <Link
-        to={`/${locale}/admin/content/edit`}
-        state={{ id: storyId }}
+        to={`/${locale}/admin/${page}/edit`}
+        state={{ id: storyId ?? row.id }}
         aria-label={t.editLabel.replace("{title}", title)}
         className={`${LINK} leading-6`}
       >

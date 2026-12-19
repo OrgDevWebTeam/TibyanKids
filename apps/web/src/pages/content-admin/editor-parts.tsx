@@ -1,6 +1,12 @@
 import { useId, useRef, useState, type DragEvent } from "react";
 import { type SavedVideo, VIDEO_ACCEPT } from "@/features/content-admin/add-planet";
-import { AGE_BANDS, LEVELS, type AgeBand, type Level } from "@/features/content-admin/content-list";
+import {
+  AGE_BANDS,
+  LEVELS,
+  type AgeBand,
+  type Level,
+  ageLabel,
+} from "@/features/content-admin/content-list";
 import { MOST_OUTCOMES } from "@/features/content-admin/story-editor";
 import {
   CircleCheckIcon,
@@ -254,7 +260,7 @@ export function TagsCard({
         <FormSelect
           label={add.age}
           value={age}
-          options={AGE_BANDS.map((value) => ({ value, label: value.replace("-", "–") }))}
+          options={AGE_BANDS.map((value) => ({ value, label: ageLabel(value, locale) }))}
           onChange={onAge}
         />
         <FormSelect

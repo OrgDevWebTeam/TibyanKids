@@ -1,5 +1,6 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import {
+  ageLabel,
   filterCount,
   filtersFrom,
   kindOf,
@@ -144,5 +145,12 @@ describe("Missions' list", () => {
     expect(filters.kind).toBe("quran");
     expect(filters.level).toBeUndefined();
     expect(filtersFrom(new URLSearchParams("type=story"), "missions").kind).toBeUndefined();
+  });
+});
+
+describe("ageLabel", () => {
+  it("writes the band with an en dash, kept left to right in Arabic", () => {
+    expect(ageLabel("9-11", "en")).toBe("9–11");
+    expect(ageLabel("9-11", "ar")).toBe("\u20669–11\u2069");
   });
 });

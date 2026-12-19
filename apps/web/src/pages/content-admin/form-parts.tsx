@@ -399,6 +399,7 @@ export function ChoiceCard({
   icon,
   title,
   hint,
+  disabled = false,
 }: {
   name: string;
   checked: boolean;
@@ -406,17 +407,22 @@ export function ChoiceCard({
   icon: ReactNode;
   title: string;
   hint: string;
+  /** Kept as it is, such as the category of a published lesson. */
+  disabled?: boolean;
 }) {
   return (
     <label
-      className={`flex min-h-18 cursor-pointer items-center gap-3 rounded-card border-2 p-3.5 has-focus-visible:outline-3 has-focus-visible:outline-offset-2 has-focus-visible:outline-focus ${
-        checked ? "border-primary bg-secondary/60" : "border-line bg-surface hover:border-control"
+      className={`flex min-h-18 items-center ${disabled ? "" : "cursor-pointer"} gap-3 rounded-card border-2 p-3.5 has-focus-visible:outline-3 has-focus-visible:outline-offset-2 has-focus-visible:outline-focus ${
+        checked
+          ? "border-primary bg-secondary/60"
+          : `border-line bg-surface ${disabled ? "" : "hover:border-control"}`
       }`}
     >
       <input
         type="radio"
         name={name}
         checked={checked}
+        disabled={disabled}
         onChange={onChange}
         className="peer sr-only"
       />
