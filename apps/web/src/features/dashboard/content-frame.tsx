@@ -31,7 +31,7 @@ export const CONTENT_PAGES = [
 type PageKey = (typeof CONTENT_PAGES)[number]["key"];
 
 /** The content admin's pages that are built; the others come with their steps. */
-const BUILT: ReadonlySet<PageKey> = new Set(["content", "planets"]);
+const BUILT: ReadonlySet<PageKey> = new Set(["content", "planets", "missions"]);
 
 const ROW = `relative flex min-h-14 w-full items-center gap-3 rounded-control px-3 py-2 text-start ${FOCUS_RING}`;
 

@@ -4994,6 +4994,22 @@
       "discard": "Discard changes",
       "inUse": "A newer version of this content is already in Drafts or In review."
     },
+    "missions": {
+      "title": "Missions",
+      "subtitle": "Your published missions · story missions are edited inside their story",
+      "add": "Add mission",
+      "allPlanets": "All planets",
+      "age": "Age",
+      "appears": "Appears on",
+      "afterStory": "After the story",
+      "daily": "Daily from {date}",
+      "story": "Story: {title}",
+      "competencies": "Competency",
+      "emptyTitle": "No missions published yet",
+      "emptyBody": "Add a mission. It appears here once a Review admin publishes it.",
+      "editTitle": "Edit mission",
+      "editMeta": "{code} · published {date}"
+    },
     "add": {
       "title": "Add content",
       "crumb": "Add content",

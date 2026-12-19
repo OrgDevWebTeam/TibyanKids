@@ -10,7 +10,7 @@ import {
   loadPlanet,
   startVersion,
 } from "@/features/content-admin/edit-planet";
-import { formatDate } from "@/i18n/format";
+import { dayMonth } from "@/features/content-admin/content-list";
 import { useI18n } from "@/i18n/locale-data";
 import { getSession } from "@/lib/session/session-store";
 import { FixBanner, type Shown } from "./fix-banner";
@@ -24,13 +24,6 @@ import { VideoCard } from "./video-card";
 // changes there and sends it. "Discard changes" goes back to the list.
 
 type Loaded = { stage: "loading" } | { stage: "failed" } | { stage: "ready"; lesson: LoadedPlanet };
-
-/** "2 Dec" and "2 ديسمبر", as the design writes them. */
-function dayMonth(locale: "en" | "ar", date: Date) {
-  return locale === "en"
-    ? new Intl.DateTimeFormat("en-GB", { day: "numeric", month: "short" }).format(date)
-    : formatDate(locale, date, { day: "numeric", month: "long" });
-}
 
 export function Component() {
   const { dict, locale } = useI18n();

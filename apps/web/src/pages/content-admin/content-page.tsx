@@ -19,11 +19,13 @@ import {
   KINDS,
   LEVELS,
   PAGE_SIZE,
+  MISSION_PLANETS,
   PLANET_KINDS,
   type Scope,
   filterCount,
   filtersFrom,
   ageLabel,
+  dayMonth,
   kindOf,
   levelNumber,
   listContent,
@@ -40,7 +42,7 @@ import {
 import { FOCUS_RING } from "@/features/dashboard/parent-frame";
 import { TeacherPageHeader } from "@/features/dashboard/teacher-frame";
 import { FilterSelect } from "@/features/sessions/filter-select";
-import { formatDate, formatNumber, plural } from "@/i18n/format";
+import { formatNumber, plural } from "@/i18n/format";
 import { useI18n } from "@/i18n/locale-data";
 import { getSession } from "@/lib/session/session-store";
 
@@ -52,26 +54,31 @@ import { getSession } from "@/lib/session/session-store";
 /** The competencies Ola's design offers, in its order: the pillars as the editor names them. */
 const COMPETENCIES = ["faith", "character", "arabic", "quran"] as const;
 
-/** Content, or Planets Content: the same list with the planets' filters and column. */
+/** Content, Planets Content or Missions: the same list with each page's filters and columns. */
 const ScopeContext = createContext<Scope>("all");
 
-/** Planets Content's words in place of the Content page's. */
+/** The page's own words in place of the Content page's. */
 function useWords() {
   const { dict } = useI18n();
-  const planets = useContext(ScopeContext) === "planets";
+  const scope = useContext(ScopeContext);
   const t = dict.contentAdmin.content;
   const p = dict.contentAdmin.planets;
+  const m = dict.contentAdmin.missions;
+  const own = scope === "planets" ? p : scope === "missions" ? m : null;
   return {
-    planets,
-    title: planets ? p.title : t.title,
-    subtitle: planets ? p.subtitle : t.subtitle,
-    add: planets ? p.add : t.add,
-    addPath: planets ? "planets-content/new" : "content/new",
-    emptyTitle: planets ? p.emptyTitle : t.emptyTitle,
-    emptyBody: planets ? p.emptyBody : t.emptyBody,
-    kind: planets ? p.planet : t.type,
-    anyKind: planets ? p.allPlanets : t.allTypes,
-    kinds: planets ? PLANET_KINDS : KINDS,
+    scope,
+    planets: scope === "planets",
+    missions: scope === "missions",
+    title: own?.title ?? t.title,
+    subtitle: own?.subtitle ?? t.subtitle,
+    add: own?.add ?? t.add,
+    // Add mission opens Add content with Task picked
+    addPath: scope === "planets" ? "planets-content/new" : "content/new",
+    emptyTitle: own?.emptyTitle ?? t.emptyTitle,
+    emptyBody: own?.emptyBody ?? t.emptyBody,
+    kind: own ? p.planet : t.type,
+    anyKind: scope === "planets" ? p.allPlanets : scope === "missions" ? m.allPlanets : t.allTypes,
+    kinds: scope === "planets" ? PLANET_KINDS : scope === "missions" ? MISSION_PLANETS : KINDS,
   };
 }
 
@@ -85,13 +92,6 @@ type State =
   | { status: "loading" }
   | { status: "failed" }
   | { status: "ready"; list: ContentList; page: number };
-
-/** "2 Dec" and "2 ديسمبر", as the design writes them. */
-function dayMonth(locale: "en" | "ar", date: Date) {
-  return locale === "en"
-    ? new Intl.DateTimeFormat("en-GB", { day: "numeric", month: "short" }).format(date)
-    : formatDate(locale, date, { day: "numeric", month: "long" });
-}
 
 export function Component() {
   return <ContentList scope="all" />;
@@ -191,6 +191,8 @@ function AddContent({ className = "" }: { className?: string }) {
   return (
     <Link
       to={`/${locale}/admin/${words.addPath}`}
+      // Add mission: Add content with Task picked
+      state={words.missions ? { type: "task" } : undefined}
       className={`${buttonClasses("primary")} gap-2 ${className}`}
     >
       <PlusIcon className="size-5 shrink-0" />
@@ -214,7 +216,7 @@ function FilterCard({
   const [search, setSearch] = useState(filters.search ?? "");
   const [sheet, setSheet] = useState(false);
   const count = filterCount(filters);
-  const { planets } = useWords();
+  const { scope } = useWords();
 
   // The address changed (Clear filters, back): the field follows it.
   useEffect(() => setSearch(filters.search ?? ""), [filters.search]);
@@ -266,7 +268,7 @@ function FilterCard({
       </div>
 
       <div
-        className={`hidden gap-3 md:grid ${planets ? "md:grid-cols-2 xl:grid-cols-4" : "md:grid-cols-6 xl:grid-cols-5"}`}
+        className={`hidden gap-3 md:grid ${scope === "all" ? "md:grid-cols-6 xl:grid-cols-5" : "md:grid-cols-2 xl:grid-cols-4"}`}
       >
         <FilterFields filters={filters} onChange={onChange} />
       </div>
@@ -372,7 +374,27 @@ function FilterFields({
       onChange={(next) => onChange({ ...filters, edited: next ?? undefined })}
     />
   );
-  // Planets Content: Age band, Planet, Level and Last edited, as Ola drew them
+  const competency = (
+    <FilterSelect
+      label={t.competency}
+      any={t.allCompetencies}
+      value={filters.pillar ?? null}
+      options={COMPETENCIES.map((value) => ({ value, label: t.pillars[value] }))}
+      onChange={(pillar) => onChange({ ...filters, pillar: pillar ?? undefined })}
+    />
+  );
+  // Missions: Planet, Competency, Age band and Last edited, as Ola drew them
+  if (words.missions) {
+    return (
+      <>
+        {kind}
+        {competency}
+        {age}
+        {edited}
+      </>
+    );
+  }
+  // Planets Content: Age band, Planet, Level and Last edited
   if (words.planets) {
     return (
       <>
@@ -387,15 +409,7 @@ function FilterFields({
     <>
       <div className={first}>{kind}</div>
       <div className={first}>{age}</div>
-      <div className={first}>
-        <FilterSelect
-          label={t.competency}
-          any={t.allCompetencies}
-          value={filters.pillar ?? null}
-          options={COMPETENCIES.map((value) => ({ value, label: t.pillars[value] }))}
-          onChange={(pillar) => onChange({ ...filters, pillar: pillar ?? undefined })}
-        />
-      </div>
+      <div className={first}>{competency}</div>
       <div className={second}>{level}</div>
       <div className={second}>{edited}</div>
     </>
@@ -423,7 +437,7 @@ function FilterSheet({
   const [count, setCount] = useState<number | undefined>();
   const draftKey = paramsOf(draft).toString();
   const words = useWords();
-  const scope = words.planets ? "planets" : "all";
+  const { scope } = words;
 
   useEffect(() => {
     const dialog = ref.current;
@@ -500,7 +514,7 @@ function FilterSheet({
             ))}
           </div>
         </fieldset>
-        <div className="grid grid-cols-2 gap-3">
+        <div className={words.missions ? "" : "grid grid-cols-2 gap-3"}>
           <FilterSelect
             label={t.age}
             any={t.allAges}
@@ -508,13 +522,15 @@ function FilterSheet({
             options={AGE_BANDS.map((value) => ({ value, label: ageLabel(value, locale) }))}
             onChange={(age) => setDraft({ ...draft, age: age ?? undefined })}
           />
-          <FilterSelect
-            label={t.level}
-            any={t.allLevels}
-            value={draft.level ?? null}
-            options={LEVELS.map((value) => ({ value, label: fillLevel(t.levelShort, value) }))}
-            onChange={(level) => setDraft({ ...draft, level: level ?? undefined })}
-          />
+          {!words.missions && (
+            <FilterSelect
+              label={t.level}
+              any={t.allLevels}
+              value={draft.level ?? null}
+              options={LEVELS.map((value) => ({ value, label: fillLevel(t.levelShort, value) }))}
+              onChange={(level) => setDraft({ ...draft, level: level ?? undefined })}
+            />
+          )}
         </div>
         {!words.planets && (
           <FilterSelect
@@ -545,14 +561,25 @@ function TableHead({ asRow = false }: { asRow?: boolean }) {
   const { dict } = useI18n();
   const c = dict.contentAdmin.content.columns;
   const words = useWords();
-  const cells: [string, string][] = [
-    [c.title, ""],
-    [words.planets ? words.kind : c.type, "w-[121px]"],
-    [c.age, "w-20"],
-    [c.level, "w-[72px] max-xl:hidden"],
-    [c.status, "w-[135px]"],
-    [c.edited, "w-[114px]"],
-  ];
+  const m = dict.contentAdmin.missions;
+  // Missions: Planet, Competency, Age and Appears on (Age hides on tablets, as Level does)
+  const cells: [string, string][] = words.missions
+    ? [
+        [c.title, ""],
+        [words.kind, "w-[92px]"],
+        [m.competencies, "w-[168px]"],
+        [m.age, "w-[72px] max-xl:hidden"],
+        [c.status, "w-[135px]"],
+        [m.appears, "w-[150px]"],
+      ]
+    : [
+        [c.title, ""],
+        [words.planets ? words.kind : c.type, "w-[121px]"],
+        [c.age, "w-20"],
+        [c.level, "w-[72px] max-xl:hidden"],
+        [c.status, "w-[135px]"],
+        [c.edited, "w-[114px]"],
+      ];
   const head = (
     <tr>
       {cells.map(([label, width]) => (
@@ -582,6 +609,8 @@ function ContentTable({ state, onPage }: { state: State; onPage: (page: number) 
   const { locale } = useI18n();
   const { title } = useWords();
   const rows = state.status === "ready" ? state.list.items : null;
+  // The fourth column, Level or Age, hides on tablets
+  const hidden = 3;
 
   return (
     <section className={`${CARD} overflow-hidden max-md:bg-transparent max-md:shadow-none`}>
@@ -598,7 +627,7 @@ function ContentTable({ state, onPage }: { state: State; onPage: (page: number) 
             ? Array.from({ length: PAGE_SIZE }, (_, index) => (
                 <tr key={index} className="h-[70px] border-t border-line first:border-t-0">
                   {["w-40", "w-14", "w-8", "w-6", "w-20", "w-14", "w-8"].map((width, cell) => (
-                    <td key={cell} className={`px-4 ${cell === 3 ? "max-xl:hidden" : ""}`}>
+                    <td key={cell} className={`px-4 ${cell === hidden ? "max-xl:hidden" : ""}`}>
                       <Skeleton className={`h-3 rounded-full ${width}`} />
                     </td>
                   ))}
@@ -634,39 +663,116 @@ function ContentTable({ state, onPage }: { state: State; onPage: (page: number) 
   );
 }
 
+/** A mission's day ("2026-12-03") as a date of that day where the reader is. */
+function dayOf(value: string) {
+  const [year, month, day] = value.split("-").map(Number);
+  return new Date(year ?? 0, (month ?? 1) - 1, day ?? 1);
+}
+
+/** "Wed, 3 Dec" and "الأربعاء، 3 ديسمبر". */
+function weekdayMonth(locale: "en" | "ar", date: Date) {
+  const weekday = new Intl.DateTimeFormat(locale === "en" ? "en-GB" : "ar", {
+    weekday: locale === "en" ? "short" : "long",
+  }).format(date);
+  return `${weekday}${locale === "en" ? "," : "،"} ${dayMonth(locale, date)}`;
+}
+
 function useRowText(row: ContentRow) {
   const { dict, locale } = useI18n();
   const t = dict.contentAdmin.content;
+  const m = dict.contentAdmin.missions;
+  const missions = useContext(ScopeContext) === "missions";
   const kind = kindOf(row);
+  // A mission's planet is its domain: Faith, Manners, Quran or Arabic
+  const planet = t.pillars[row.domain as keyof typeof t.pillars];
+  const appears = row.story?.after
+    ? m.afterStory
+    : row.taskDate
+      ? row.daily
+        ? m.daily.replace("{date}", dayMonth(locale, dayOf(row.taskDate)))
+        : weekdayMonth(locale, dayOf(row.taskDate))
+      : "—";
   return {
-    kind: kind ? t.kinds[kind] : row.type,
+    // On Missions the column is the planet; elsewhere the kind (Task, Story, Faith...)
+    kind: missions ? (planet ?? "—") : kind ? t.kinds[kind] : row.type,
     level: levelNumber(row.level) > 0 ? fillLevel(t.levelShort, row.level) : "—",
     age: ageLabel(row.ageBand, locale),
     edited: dayMonth(locale, new Date(row.updatedAt)),
+    appears,
+    story: row.story?.title ? m.story.replace("{title}", row.story.title) : null,
+    pillars: (row.pillars ?? [])
+      .map((pillar) => t.pillars[pillar as keyof typeof t.pillars])
+      .filter(Boolean),
   };
 }
 
 const CELL = "px-4 text-sm leading-5 font-medium text-ink";
 
+/** The code, and on Missions "· Story: The dinner table". */
+function CodeLine({ row, className }: { row: ContentRow; className: string }) {
+  const text = useRowText(row);
+  if (!row.code && !text.story) return null;
+  return (
+    <span className={className}>
+      {row.code}
+      {row.code && text.story && " · "}
+      {text.story && <bdi>{text.story}</bdi>}
+    </span>
+  );
+}
+
+/** Competency chips: Manners, Faith. */
+function Pillars({ names }: { names: string[] }) {
+  return (
+    <span className="flex flex-wrap gap-1">
+      {names.map((name) => (
+        <span
+          key={name}
+          className="rounded-sm bg-surface-muted px-2 py-1 text-[13px] leading-5 font-medium text-ink-muted"
+        >
+          {name}
+        </span>
+      ))}
+    </span>
+  );
+}
+
 function Row({ row }: { row: ContentRow }) {
   const text = useRowText(row);
+  const { missions } = useWords();
   return (
     <tr className="h-[70px] border-t border-line first:border-t-0">
       <td className="px-4 py-3">
         <span className="block truncate text-sm leading-5 font-bold text-ink">
           <bdi>{row.title}</bdi>
         </span>
-        {row.code && (
-          <span className="block text-[13px] leading-5 font-medium text-ink-muted">{row.code}</span>
-        )}
+        <CodeLine
+          row={row}
+          className="block truncate text-[13px] leading-5 font-medium text-ink-muted"
+        />
       </td>
       <td className={CELL}>{text.kind}</td>
-      <td className={CELL}>{text.age}</td>
-      <td className={`${CELL} max-xl:hidden`}>{text.level}</td>
-      <td className="px-4">
-        <PublishedPill />
-      </td>
-      <td className={CELL}>{text.edited}</td>
+      {missions ? (
+        <>
+          <td className="px-4">
+            <Pillars names={text.pillars} />
+          </td>
+          <td className={`${CELL} max-xl:hidden`}>{text.age}</td>
+          <td className="px-4">
+            <PublishedPill />
+          </td>
+          <td className={CELL}>{text.appears}</td>
+        </>
+      ) : (
+        <>
+          <td className={CELL}>{text.age}</td>
+          <td className={`${CELL} max-xl:hidden`}>{text.level}</td>
+          <td className="px-4">
+            <PublishedPill />
+          </td>
+          <td className={CELL}>{text.edited}</td>
+        </>
+      )}
       <td className="px-4 text-end">
         <EditLink row={row} />
       </td>
@@ -676,15 +782,17 @@ function Row({ row }: { row: ContentRow }) {
 
 function RowCard({ row }: { row: ContentRow }) {
   const text = useRowText(row);
+  const { missions } = useWords();
   return (
     <li className={`${CARD} flex flex-col gap-2 p-4`}>
       <span className="leading-6 font-bold text-ink">
         <bdi>{row.title}</bdi>
       </span>
-      {row.code && <span className="text-sm leading-5 font-medium text-ink-muted">{row.code}</span>}
+      <CodeLine row={row} className="text-sm leading-5 font-medium text-ink-muted" />
       <span className="text-sm leading-5 font-medium text-ink-muted">
-        {[text.kind, text.age, text.edited].join(" · ")}
+        {[text.kind, text.age, missions ? text.appears : text.edited].join(" · ")}
       </span>
+      {missions && text.pillars.length > 0 && <Pillars names={text.pillars} />}
       <span className="mt-1 flex items-center justify-between gap-4">
         <PublishedPill />
         <EditLink row={row} />
@@ -704,19 +812,28 @@ function PublishedPill() {
   );
 }
 
-/** Edit: Ola's Content editor (119-4329) is drawn for a story; the other kinds wait for theirs. */
+/** Edit: Ola's Content editor (119-4329) is drawn for a story, so a story and its missions open it; the other kinds wait for theirs. */
 function EditLink({ row }: { row: ContentRow }): ReactNode {
   const { dict, locale } = useI18n();
   const t = dict.contentAdmin.content;
   const title = row.title;
-  // A planet lesson opens Edit planet content; a story, the Content editor
+  // A story and its missions open the Content editor; a planet lesson, Edit planet content; a
+  // mission of its own, Edit mission
+  const storyId = row.type === "story" ? row.id : row.story?.id;
   const kind = kindOf(row);
   const planet = row.type === "lesson" && PLANET_KINDS.some((item) => item === kind);
-  if (row.type === "story" || planet) {
+  const page = storyId
+    ? "content"
+    : planet
+      ? "planets-content"
+      : row.type === "task"
+        ? "missions"
+        : null;
+  if (page) {
     return (
       <Link
-        to={`/${locale}/admin/${planet ? "planets-content" : "content"}/edit`}
-        state={{ id: row.id }}
+        to={`/${locale}/admin/${page}/edit`}
+        state={{ id: storyId ?? row.id }}
         aria-label={t.editLabel.replace("{title}", title)}
         className={`${LINK} leading-6`}
       >

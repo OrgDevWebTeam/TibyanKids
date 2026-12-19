@@ -1,3 +1,4 @@
+import { formatDate } from "@/i18n/format";
 import { apiRequest, type ApiResult } from "@/lib/api/client";
 
 // The content admin's Content page (tibyan v2, "content admin" · Content dashboard): the published
@@ -10,6 +11,13 @@ export type Kind = (typeof KINDS)[number];
 
 export const AGE_BANDS = ["6-8", "9-11", "12-14"] as const;
 export type AgeBand = (typeof AGE_BANDS)[number];
+
+/** "2 Dec" and "2 ديسمبر", as the design writes them. */
+export function dayMonth(locale: "en" | "ar", date: Date) {
+  return locale === "en"
+    ? new Intl.DateTimeFormat("en-GB", { day: "numeric", month: "short" }).format(date)
+    : formatDate(locale, date, { day: "numeric", month: "long" });
+}
 
 /**
  * "9–11" with an en dash. Ola keeps it left to right in Arabic too, so there it is isolated as
@@ -34,11 +42,32 @@ export type Edited = (typeof EDITED)[number];
 
 export const PAGE_SIZE = 8;
 
-/** Content (every kind) or Planets Content (the Faith and Manners lessons, tibyan v2 432-164337). */
-export type Scope = "all" | "planets";
+/**
+ * Content (every kind), Planets Content (the Faith and Manners lessons, tibyan v2 432-164337) or
+ * Missions (the tasks, 432-165028).
+ */
+export type Scope = "all" | "planets" | "missions";
 
 /** The kinds Planets Content shows; choosing none shows both. */
 export const PLANET_KINDS = ["faith", "manners"] as const satisfies readonly Kind[];
+
+/** The planets a mission can be on (Missions' Planet filter), as kinds. */
+export const MISSION_PLANETS = [
+  "faith",
+  "manners",
+  "quran",
+  "arabic",
+] as const satisfies readonly Kind[];
+
+/** Each scope's kinds in its address and Planet or Type filter. */
+const SCOPE_KINDS: Record<Scope, readonly Kind[]> = {
+  all: KINDS,
+  planets: PLANET_KINDS,
+  missions: MISSION_PLANETS,
+};
+
+/** The story a mission belongs to; after: the child gets it after the story. */
+export type MissionStory = { id: string; title: string | null; after: boolean };
 
 export type Filters = {
   search?: string;
@@ -55,6 +84,10 @@ export type ContentRow = {
   title: string;
   type: string;
   domain?: string;
+  pillars?: string[];
+  taskDate?: string | null;
+  daily?: boolean;
+  story?: MissionStory | null;
   ageBand: string;
   level: string;
   status: string;
@@ -72,10 +105,11 @@ export function filtersFrom(params: URLSearchParams, scope: Scope = "all"): Filt
   const planets = scope === "planets";
   return {
     search: search || undefined,
-    kind: pick(planets ? PLANET_KINDS : KINDS, params.get("type")),
+    kind: pick(SCOPE_KINDS[scope], params.get("type")),
     age: pick(AGE_BANDS, params.get("age")),
     pillar: planets ? undefined : pick(PILLARS, params.get("competency")),
-    level: pick(LEVELS, params.get("level")),
+    // Missions has no Level filter
+    level: scope === "missions" ? undefined : pick(LEVELS, params.get("level")),
     edited: pick(EDITED, params.get("edited")),
   };
 }
@@ -128,12 +162,18 @@ export async function listContent(
 ): Promise<ApiResult<ContentPage>> {
   // No planet chosen on Planets Content: the Faith and Manners lessons together
   const both = scope === "planets" && !filters.kind;
+  // Missions: the tasks, on one planet when one is chosen
+  const kindQuery = filters.kind ? KIND_QUERY[filters.kind] : {};
+  const asked =
+    scope === "missions"
+      ? { type: "task", ...(kindQuery.domain ? { domain: kindQuery.domain } : {}) }
+      : kindQuery;
   const query = new URLSearchParams({
     status: "published",
     sort: "edited",
     page: String(page),
     limit: String(limit),
-    ...(filters.kind ? KIND_QUERY[filters.kind] : {}),
+    ...asked,
     ...(both ? { type: "lesson", domains: "faith,character" } : {}),
   });
   if (filters.search) query.set("search", filters.search);

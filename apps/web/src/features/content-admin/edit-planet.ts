@@ -50,6 +50,18 @@ export type PlanetMeta = {
 /** The versions still being worked on, as the API's new-version check counts them. */
 const OPEN = ["draft", "in_review", "approved", "rejected"];
 
+/**
+ * Whether a newer version is already in Drafts or In review. False when the versions could not be
+ * read: Send to review then finds out.
+ */
+export async function hasOpenVersion(token: string, id: string) {
+  const versions = await apiRequest<{ versions: { status: string }[] }>(
+    `/api/v1/content/${encodeURIComponent(id)}/versions`,
+    { token },
+  );
+  return versions.ok && versions.data.versions.some((item) => OPEN.includes(item.status));
+}
+
 export type LoadedPlanet = { form: PlanetForm; planet: Planet; meta: PlanetMeta };
 
 const words = (value: Both): Words => ({ en: value?.en ?? "", ar: value?.ar ?? "" });
@@ -90,7 +102,7 @@ export async function loadPlanet(token: string, id: string): Promise<ApiResult<L
   const path = `/api/v1/content/${encodeURIComponent(id)}`;
   const [found, versions] = await Promise.all([
     apiRequest<{ content: ApiPlanet }>(path, { token }),
-    apiRequest<{ versions: { status: string }[] }>(`${path}/versions`, { token }),
+    hasOpenVersion(token, id),
   ]);
   if (!found.ok) return found;
   const content = found.data.content;
@@ -108,9 +120,7 @@ export async function loadPlanet(token: string, id: string): Promise<ApiResult<L
         // Content from before the date was kept shows when it was last saved
         publishedAt: content.publishedAt ?? content.updatedAt,
         video: content.video ?? null,
-        // Unknown when the versions could not be read: Send to review then finds out
-        inProgress:
-          versions.ok && versions.data.versions.some((item) => OPEN.includes(item.status)),
+        inProgress: versions,
       },
     },
   };

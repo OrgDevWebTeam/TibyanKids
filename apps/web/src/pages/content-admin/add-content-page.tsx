@@ -1,13 +1,12 @@
-import { AlertBanner, Button, TextField } from "@tibyan/ui";
+import { AlertBanner, Button } from "@tibyan/ui";
 import { useRef, useState } from "react";
-import { Link, useNavigate } from "react-router";
+import { Link, useLocation, useNavigate } from "react-router";
 import { PageTitle } from "@/components/page-title";
 import {
-  AGE_BANDS,
-  COMPETENCIES,
   CONTENT_TYPES,
   type ContentType,
   EMPTY_MISSION,
+  MISSING,
   type Missing,
   type MissionForm,
   draftProblems,
@@ -34,8 +33,8 @@ import {
   saveStory,
   storyDraftProblems,
 } from "@/features/content-admin/add-story";
-import { ageLabel } from "@/features/content-admin/content-list";
-import { DateField, FormSelect, LanguageFrame, Switch, sidesFor } from "./form-parts";
+import { FormSelect } from "./form-parts";
+import { MissionCards } from "./mission-form";
 import { StoryStepOne, StoryStepThree, StoryStepper } from "./story-form";
 import { Challenges, PlanetCard, PlanetDetails } from "./planet-form";
 import { VideoCard } from "./video-card";
@@ -55,7 +54,6 @@ import { zonedNow } from "@/features/sessions/weekly-time";
 
 /** Card: radius/2xl on the page's lavender, 24px inside. */
 const CARD = "flex flex-col gap-4 rounded-card bg-surface p-4 md:p-6";
-const SUBTITLE = "text-[13px] leading-5 font-medium text-ink-muted";
 
 type Saving = "idle" | "draft" | "review";
 
@@ -70,7 +68,9 @@ export function Component() {
   const { dict, locale } = useI18n();
   const t = dict.contentAdmin.add;
   const navigate = useNavigate();
-  const [type, setType] = useState<ContentType | null>(null);
+  // Missions' "Add mission" opens it with Task picked
+  const asked = (useLocation().state as { type?: unknown } | null)?.type;
+  const [type, setType] = useState<ContentType | null>(asked === "task" ? "task" : null);
   const [form, setForm] = useState<MissionForm>(EMPTY_MISSION);
   const [lesson, setLesson] = useState<PlanetForm>(EMPTY_PLANET);
   const [story, setStory] = useState<StoryForm>(EMPTY_STORY);
@@ -105,7 +105,6 @@ export function Component() {
     if (shown.length > 0)
       setShown(storyDraftProblems(next, step).filter((key) => shown.includes(key)));
   };
-  const errorOf = (key: Missing, text: string) => (shown.includes(key) ? text : undefined);
 
   /** Saves the draft of whichever form is open. */
   function saveDraft(token: string) {
@@ -284,120 +283,14 @@ export function Component() {
       </section>
 
       {mission && (
-        <>
-          <section className={CARD} aria-labelledby="mission-details">
-            <div className="flex flex-col gap-1">
-              <h2 id="mission-details" className="text-xl leading-7 font-bold text-ink">
-                {t.details}
-              </h2>
-              <p className={SUBTITLE}>{t.detailsSub}</p>
-            </div>
-            {/* English stays on the left in Arabic too, as in the design */}
-            <div className="grid gap-4 md:grid-cols-2">
-              {sidesFor(locale).map((lang) =>
-                lang === "en" ? (
-                  <LanguagePanel
-                    key={lang}
-                    lang="en"
-                    title={form.title}
-                    task={form.taskText}
-                    onTitle={(title) => set({ title })}
-                    onTask={(taskText) => set({ taskText })}
-                    titleError={shown.includes("title")}
-                    taskError={shown.includes("taskText")}
-                  />
-                ) : (
-                  <LanguagePanel
-                    key={lang}
-                    lang="ar"
-                    title={form.arabicTitle}
-                    task={form.arabicTask}
-                    onTitle={(arabicTitle) => set({ arabicTitle })}
-                    onTask={(arabicTask) => set({ arabicTask })}
-                    titleError={shown.includes("arabicTitle")}
-                    taskError={shown.includes("arabicTask")}
-                  />
-                ),
-              )}
-            </div>
-          </section>
-
-          <section className={CARD} aria-labelledby="mission-placing">
-            <h2 id="mission-placing" className="text-xl leading-7 font-bold text-ink">
-              {t.placing}
-            </h2>
-            <fieldset className="flex flex-col gap-2">
-              <legend className="mb-2 leading-6 font-bold text-ink">{t.competencies}</legend>
-              <div className="flex flex-wrap gap-2">
-                {COMPETENCIES.map((item) => {
-                  const on = form.competencies.includes(item);
-                  return (
-                    <button
-                      key={item}
-                      type="button"
-                      aria-pressed={on}
-                      onClick={() =>
-                        set({
-                          competencies: on
-                            ? form.competencies.filter((other) => other !== item)
-                            : [...form.competencies, item],
-                        })
-                      }
-                      className={`min-h-14 rounded-full border-2 px-4 leading-6 font-bold ${FOCUS_RING} ${
-                        on
-                          ? "border-primary bg-secondary text-on-secondary"
-                          : "border-control bg-surface text-ink hover:border-control-hover"
-                      }`}
-                    >
-                      {dict.contentAdmin.content.pillars[item]}
-                    </button>
-                  );
-                })}
-              </div>
-            </fieldset>
-            <div className="grid gap-4 md:grid-cols-2">
-              <FormSelect
-                label={t.age}
-                value={form.age}
-                options={AGE_BANDS.map((value) => ({ value, label: ageLabel(value, locale) }))}
-                onChange={(age) => set({ age })}
-                hint={t.ageHint}
-              />
-              <FormSelect
-                label={t.planet}
-                placeholder={t.planetPlaceholder}
-                value={form.planet}
-                options={COMPETENCIES.map((value) => ({
-                  value,
-                  label: dict.contentAdmin.content.pillars[value],
-                }))}
-                onChange={(planet) => set({ planet })}
-                hint={t.planetHint}
-                error={errorOf("planet", t.planetError)}
-              />
-            </div>
-          </section>
-
-          <section className={`${CARD} md:gap-6`} aria-labelledby="mission-schedule">
-            <div className="flex flex-col gap-1">
-              <h2 id="mission-schedule" className="text-xl leading-7 font-bold text-ink">
-                {t.schedule}
-              </h2>
-              <p className={SUBTITLE}>{form.daily ? t.dailyOn : t.dailyOff}</p>
-            </div>
-            <Switch label={t.daily} checked={form.daily} onChange={(daily) => set({ daily })} />
-            <DateField
-              locale={locale}
-              label={form.daily ? t.startDate : t.dayDate}
-              value={form.date}
-              today={today}
-              onChange={(date) => set({ date })}
-              hint={form.daily ? t.startHint : t.dayHint}
-              error={errorOf("date", t.dateError)}
-              labels={t}
-            />
-          </section>
-        </>
+        <MissionCards
+          form={form}
+          set={set}
+          shown={shown.filter((key): key is Missing =>
+            (MISSING as readonly string[]).includes(key),
+          )}
+          today={today}
+        />
       )}
       {planet && (
         <>
@@ -467,56 +360,5 @@ export function Component() {
       {/* On phones the design puts them under the form */}
       <div className="flex flex-col-reverse gap-3 md:hidden">{actions}</div>
     </>
-  );
-}
-
-/**
- * One language of the mission (Aa English · ع العربية). Its labels are always in its own language,
- * whatever the app's language, as in the design; the Arabic one is written right to left.
- */
-function LanguagePanel({
-  lang,
-  title,
-  task,
-  onTitle,
-  onTask,
-  titleError,
-  taskError,
-}: {
-  lang: "en" | "ar";
-  title: string;
-  task: string;
-  onTitle: (value: string) => void;
-  onTask: (value: string) => void;
-  titleError: boolean;
-  taskError: boolean;
-}) {
-  const { dict } = useI18n();
-  const p = dict.contentAdmin.add.panels[lang];
-  const dir = lang === "ar" ? "rtl" : "ltr";
-  return (
-    <LanguageFrame lang={lang} labels={p}>
-      <TextField
-        id={`mission-title-${lang}`}
-        label={p.missionTitle}
-        value={title}
-        dir={dir}
-        maxLength={200}
-        onChange={(event) => onTitle(event.target.value)}
-        error={titleError ? p.titleError : undefined}
-        className="min-h-16!"
-      />
-      <TextField
-        id={`mission-task-${lang}`}
-        label={p.task}
-        value={task}
-        dir={dir}
-        maxLength={500}
-        onChange={(event) => onTask(event.target.value)}
-        hint={taskError ? undefined : p.taskHint}
-        error={taskError ? p.taskError : undefined}
-        className="min-h-16!"
-      />
-    </LanguageFrame>
   );
 }
