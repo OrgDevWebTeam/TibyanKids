@@ -29,6 +29,7 @@ import { CancelSession } from "./cancel-session";
 import { GroupSessionsSection } from "./group-sessions-section";
 import { SESSIONS_CARD, SessionsHeader } from "./sessions-header";
 import { useDashboard } from "./dashboard-context";
+import { ReviewTeacherCard } from "./review-teacher-card";
 import { TeacherNotesCard } from "./teacher-notes-card";
 
 // Sessions (Figma "Parent Dashboard", section 14: Overview (Upcoming), FE-09): the family's
@@ -92,7 +93,8 @@ export function Component() {
   const [joiningId, setJoiningId] = useState<string>();
   const [joinFailed, setJoinFailed] = useState(false);
   const [cancelling, setCancelling] = useState<UpcomingLesson>();
-  // Cancelled on this visit: the card stays, marked Cancelled with Book again, under the alert.
+  // Cancelled on this visit: only the alert says so. The cancelled date's card is gone (the
+  // weekly lesson shows its next date), for the teacher too.
   const [cancelled, setCancelled] = useState<UpcomingLesson[]>([]);
   const [cancelledGroup, setCancelledGroup] = useState<FamilyGroupSession>();
   // Booking ends here (Book a one-to-one session sends `booked`): screen readers hear it.
@@ -140,18 +142,13 @@ export function Component() {
   }
 
   const lastCancelled = cancelled[0];
-  // Active lessons and the ones cancelled here, by when they fall, soonest first.
+  // The lessons that are on, soonest first. A cancelled date leaves the list at once.
   const lessons =
     state.status === "ready"
-      ? [
-          ...upcomingFirst(state.family.bookings, now, state.family.familyTimeZone).map(
-            (lesson) => ({
-              ...lesson,
-              cancelled: false,
-            }),
-          ),
-          ...cancelled.map((lesson) => ({ ...lesson, cancelled: true })),
-        ].sort((a, b) => a.until - b.until)
+      ? upcomingFirst(state.family.bookings, now, state.family.familyTimeZone).map((lesson) => ({
+          ...lesson,
+          cancelled: false,
+        }))
       : [];
 
   return (
@@ -290,6 +287,8 @@ export function Component() {
           </section>
 
           <TeacherNotesCard notes={notes} nameOf={childName} />
+
+          <ReviewTeacherCard kids={kids} />
 
           {/* On phones How joining works comes first, after the notes, as in the Mobile frames. */}
           <section

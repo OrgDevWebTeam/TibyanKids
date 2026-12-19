@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import { type FreeSlot } from "./sessions-api";
 import {
   addDays,
+  timeOn,
   type CalendarDay,
   freeTimesOn,
   instantOf,
@@ -166,5 +167,21 @@ describe("soonestFree", () => {
 
   it("has nothing when the teacher has no free time", () => {
     expect(soonestFree(teacher({ freeSlots: [] }), AT)).toBeUndefined();
+  });
+});
+
+describe("timeOn", () => {
+  const teacher = { timeZone: "Asia/Amman", familyTimeZone: "UTC", freeSlots: [] };
+  const now = new Date("2026-12-18T12:00:00Z");
+
+  it("gives the typed time in the teacher's time zone, as the API takes it", () => {
+    // Monday 21 Dec, 4:05 PM UTC is 7:05 PM in Amman (UTC+3)
+    const time = timeOn(teacher, { year: 2026, month: 12, day: 21 }, 16 * 60 + 5, now);
+    expect(time?.slot).toEqual({ weekday: 1, start: "19:05" });
+    expect(time?.at).toBe(Date.parse("2026-12-21T16:05:00Z"));
+  });
+
+  it("refuses a time that has already started", () => {
+    expect(timeOn(teacher, { year: 2026, month: 12, day: 18 }, 11 * 60, now)).toBeUndefined();
   });
 });

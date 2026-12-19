@@ -112,13 +112,17 @@ export function AiCard({ note, text }: { note: NoteDetail; text: string | undefi
   const t = dict.teacher.recitation;
   const id = useId();
   const checked = note.aiChecked !== false;
+  // Nothing is flagged in an Arabic reading: the AI only says whether it heard the word
+  const flags = note.reading === undefined;
   const sure = confidenceOf(note.findings);
   const result = note.aiDecision && t.results[note.aiDecision as keyof typeof t.results];
 
   return (
     <section aria-labelledby={id} className={TEACHER_CARD}>
       <CardTitle id={id}>
-        {checked ? fill(t.aiOutput, { count: String(note.findings.length) }) : t.aiOutputPlain}
+        {checked && flags
+          ? fill(t.aiOutput, { count: String(note.findings.length) })
+          : t.aiOutputPlain}
       </CardTitle>
       {checked ? (
         <>
@@ -130,7 +134,7 @@ export function AiCard({ note, text }: { note: NoteDetail; text: string | undefi
                 value={fill(t.confidenceLevels[sure.level], { percent: `${sure.percent}%` })}
               />
             )}
-            <Fact label={t.checked} value={t.checkedValue} />
+            <Fact label={t.checked} value={flags ? t.checkedValue : t.checkedReading} />
           </dl>
           {note.findings.length > 0 ? (
             <ol className="flex flex-col gap-3">
@@ -163,7 +167,9 @@ export function AiCard({ note, text }: { note: NoteDetail; text: string | undefi
               })}
             </ol>
           ) : (
-            <p className="text-sm leading-[22px] font-medium text-ink-muted">{t.noFlags}</p>
+            flags && (
+              <p className="text-sm leading-[22px] font-medium text-ink-muted">{t.noFlags}</p>
+            )
           )}
         </>
       ) : (
@@ -261,9 +267,12 @@ const PRIOR_TONE: Record<AttemptDecision, StatusTone> = {
 export function PriorAttemptsCard({
   attempts,
   childName,
+  ofReading = false,
 }: {
   attempts: EarlierAttempt[];
   childName: string;
+  /** Of an Arabic word or sentence, which has no flags. */
+  ofReading?: boolean;
 }) {
   const { dict, locale } = useI18n();
   const t = dict.teacher.recitation;
@@ -290,7 +299,7 @@ export function PriorAttemptsCard({
       <div id={`${id}-list`} hidden={!open}>
         {attempts.length === 0 ? (
           <p className="text-sm leading-[22px] font-medium text-ink-muted">
-            {fill(t.firstAttempt, { child: isolate(childName) })}
+            {fill(ofReading ? t.firstReading : t.firstAttempt, { child: isolate(childName) })}
           </p>
         ) : (
           <ul className="flex flex-col gap-3">
@@ -305,11 +314,13 @@ export function PriorAttemptsCard({
                     <p className="text-sm leading-5 font-bold text-ink">
                       {fill(t.attempt, { number: String(attempts.length - index), day })}
                     </p>
-                    <p className="text-sm leading-5 font-medium text-ink-muted">
-                      {attempt.flags === 1
-                        ? t.aiFlagOne
-                        : fill(t.aiFlags, { count: String(attempt.flags) })}
-                    </p>
+                    {!ofReading && (
+                      <p className="text-sm leading-5 font-medium text-ink-muted">
+                        {attempt.flags === 1
+                          ? t.aiFlagOne
+                          : fill(t.aiFlags, { count: String(attempt.flags) })}
+                      </p>
+                    )}
                   </div>
                   {attempt.decision && (
                     <StatusBadge tone={PRIOR_TONE[attempt.decision]}>

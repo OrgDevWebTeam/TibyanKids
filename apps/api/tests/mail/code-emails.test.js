@@ -1,12 +1,18 @@
 // The emails with a code (FR-AUTH-001/002), without sending them.
 import { describe, it } from "node:test";
 import assert from "node:assert/strict";
-import { passwordResetEmail, verificationEmail } from "../../src/mail/codeEmails.js";
+import {
+  emailChangeEmail,
+  emailChangedEmail,
+  passwordResetEmail,
+  verificationEmail,
+} from "../../src/mail/codeEmails.js";
 import { escapeHtml, paragraph } from "../../src/mail/layout.js";
 
 const CASES = [
   ["verify", verificationEmail({ code: "0042", minutes: 10 }), "0042", "10 دقائق", "10 minutes"],
   ["reset", passwordResetEmail({ code: "073910", minutes: 15 }), "073910", "15 دقيقة", "15 min"],
+  ["change", emailChangeEmail({ code: "073910", minutes: 15 }), "073910", "15 دقيقة", "15 min"],
 ];
 
 describe("emails with a code", () => {
@@ -32,6 +38,15 @@ describe("emails with a code", () => {
       assert.doesNotMatch(email.html, /<(?:img|script|link|iframe|a)\b|https?:|url\(/i);
     });
   }
+
+  it("the notice to the old address is in both languages, with no links", () => {
+    const email = emailChangedEmail();
+    for (const body of [email.html, email.text]) {
+      assert.ok(body.includes("تم تغيير بريد حسابك"));
+      assert.ok(body.includes("Your account email was changed"));
+    }
+    assert.doesNotMatch(email.html, /<(?:img|script|link|iframe|a)\b|https?:|url\(/i);
+  });
 
   it("makes typed text safe", () => {
     assert.equal(

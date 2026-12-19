@@ -135,3 +135,42 @@ export const GlobeIcon = ({ className = "size-4 shrink-0" }: IconProps) => (
     <path d="M2 12h20" />
   </Icon>
 );
+
+/** Glyph/users: the ages a teacher teaches. */
+export const UsersIcon = ({ className = "size-4 shrink-0" }: IconProps) => (
+  <Icon className={className}>
+    <path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2" />
+    <circle cx="9" cy="7" r="4" />
+    <path d="M22 21v-2a4 4 0 0 0-3-3.87" />
+    <path d="M16 3.13a4 4 0 0 1 0 7.75" />
+  </Icon>
+);
+
+export const AwardIcon = ({ className = "size-5 shrink-0" }: IconProps) => (
+  <Icon className={className}>
+    <path d="m15.477 12.89 1.515 8.526a.5.5 0 0 1-.81.47l-3.58-2.687a1 1 0 0 0-1.197 0l-3.586 2.686a.5.5 0 0 1-.81-.469l1.514-8.526" />
+    <circle cx="12" cy="8" r="6" />
+  </Icon>
+);
+
+export const LanguagesIcon = ({ className = "size-5 shrink-0" }: IconProps) => (
+  <Icon className={className}>
+    <path d="m5 8 6 6" />
+    <path d="m4 14 6-6 2-3" />
+    <path d="M2 5h12" />
+    <path d="M7 2h1" />
+    <path d="m22 22-5-10-5 10" />
+    <path d="M14 18h6" />
+  </Icon>
+);
+
+export const MedalIcon = ({ className = "size-5 shrink-0" }: IconProps) => (
+  <Icon className={className}>
+    <path d="M7.21 15 2.66 7.14a2 2 0 0 1 .13-2.2L4.4 2.8A2 2 0 0 1 6 2h12a2 2 0 0 1 1.6.8l1.6 2.14a2 2 0 0 1 .14 2.2L16.79 15" />
+    <path d="M11 12 5.12 2.2" />
+    <path d="m13 12 5.88-9.8" />
+    <path d="M8 7h8" />
+    <circle cx="12" cy="17" r="5" />
+    <path d="M12 18v-2h-.5" />
+  </Icon>
+);

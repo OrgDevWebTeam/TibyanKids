@@ -38,6 +38,7 @@ export const AUDIT_ACTIONS = Object.freeze([
   "child.signed_in",
   "child.signed_out",
   "teacher.assigned",
+  "teacher.review_chosen",
   "teacher.unassigned",
   "lesson.joined",
   "note.decided",

@@ -1,7 +1,13 @@
 import config from "../config/env.js";
-import { passwordResetEmail, verificationEmail } from "../mail/codeEmails.js";
+import {
+  emailChangeEmail,
+  emailChangedEmail,
+  passwordResetEmail,
+  verificationEmail,
+} from "../mail/codeEmails.js";
 import { paymentFailedEmail, receiptEmail } from "../mail/billingEmails.js";
 import { lessonBookedEmail, lessonStartingEmail } from "../mail/lessonEmails.js";
+import { EMAIL_CHANGE_MINUTES } from "./emailChangeCode.js";
 import { RESET_CODE_MINUTES } from "./resetCode.js";
 import { sendWithResend } from "./resend.js";
 import { CODE_LIFETIME_MINUTES } from "./verificationCode.js";
@@ -60,6 +66,20 @@ export const mailer = {
       code,
       email: passwordResetEmail({ code, minutes: RESET_CODE_MINUTES }),
     });
+  },
+
+  /** To the new address, to prove the parent owns it. */
+  async sendEmailChangeCode({ to, code }) {
+    await send({
+      to,
+      code,
+      email: emailChangeEmail({ code, minutes: EMAIL_CHANGE_MINUTES }),
+    });
+  },
+
+  /** To the old address, once the email has changed. */
+  async sendEmailChangedNotice({ to }) {
+    await send({ to, email: emailChangedEmail() });
   },
 
   /** Once for each booking, even if it is asked twice. `lesson` is what lessonBookedEmail takes. */

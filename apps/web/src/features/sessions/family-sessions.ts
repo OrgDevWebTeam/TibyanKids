@@ -20,12 +20,15 @@ export type FamilyTeacher = Teacher & {
   familyTimeZone: string;
   /** What each child can book: a child's own lessons are not free, so it differs. */
   childSlots: Record<string, FreeSlot[]>;
+  /** The busy times each child sees: their own lessons with other teachers are busy too. */
+  childBusy: Record<string, FreeSlot[]>;
 };
 
 /** The teacher with the free times of one of the children they teach. */
 export const forChild = (teacher: FamilyTeacher, childId: string | undefined): FamilyTeacher => ({
   ...teacher,
   freeSlots: (childId && teacher.childSlots[childId]) || [],
+  busySlots: (childId && teacher.childBusy[childId]) || [],
 });
 
 export type FamilySessions = {
@@ -72,12 +75,14 @@ export function mergeFamily(answers: ChildAnswers[]): FamilySessions | undefined
         if (known) {
           known.childIds.push(answer.childId);
           known.childSlots[answer.childId] = teacher.freeSlots;
+          known.childBusy[answer.childId] = teacher.busySlots;
         } else {
           teachers.set(teacher.id, {
             ...teacher,
             childIds: [answer.childId],
             familyTimeZone: answer.teachers.data.familyTimeZone ?? teacher.timeZone,
             childSlots: { [answer.childId]: teacher.freeSlots },
+            childBusy: { [answer.childId]: teacher.busySlots },
           });
         }
       }
@@ -195,7 +200,8 @@ export function nextCancelClose(bookings: Booking[], now: Date): Date | undefine
 }
 
 /** The lesson's topic: the teacher's for that date, else the parent's; null leaves it to them. */
-export const topicOf = (booking: Booking) => booking.nextLesson?.topic ?? booking.topic ?? null;
+export const topicOf = (booking: Booking) =>
+  booking.nextLesson?.topic ?? booking.title ?? booking.topic ?? null;
 
 /** The teachers by their soonest free time; those with none come last, by name. */
 export function soonestFirst(teachers: FamilyTeacher[], now: Date): FamilyTeacher[] {
@@ -223,12 +229,18 @@ export function withBooking(family: FamilySessions, booking: Booking): FamilySes
     bookings: [...family.bookings, booking],
     teachers: family.teachers.map((teacher) => ({
       ...teacher,
-      childSlots: Object.fromEntries(
-        Object.entries(teacher.childSlots).map(([childId, slots]) => [
-          childId,
-          teacher.id === booking.teacherId || childId === booking.childId ? left(slots) : slots,
-        ]),
-      ),
+      // Only in the same zone can the hours be compared; the API refuses the others
+      childSlots:
+        teacher.timeZone !== booking.timeZone
+          ? teacher.childSlots
+          : Object.fromEntries(
+              Object.entries(teacher.childSlots).map(([childId, slots]) => [
+                childId,
+                teacher.id === booking.teacherId || childId === booking.childId
+                  ? left(slots)
+                  : slots,
+              ]),
+            ),
     })),
   };
 }

@@ -211,6 +211,19 @@ describe("Google sign-in", () => {
     assert.equal((await login(tokenOf(amina))).status, 404);
   });
 
+  it("changes the email with the same Google account in place of the password", async () => {
+    const amina = person();
+    const { token, user } = (await signUp(tokenOf(amina))).json;
+    const email = "new-" + amina.email;
+    const start = (credential) =>
+      api("/families/me/email", { method: "POST", token, body: { email, credential } });
+    const other = await start(tokenOf(person()));
+    assert.deepEqual([other.status, other.json.error], [403, "google_mismatch"]);
+    assert.equal((await start(tokenOf(amina))).status, 200);
+    const waiting = await User.findById(user.id).select("+emailChangeTo");
+    assert.deepEqual([waiting.email, waiting.emailChangeTo], [amina.email, email]);
+  });
+
   it("confirms the parent with the same Google account, confirmed just now", async () => {
     const amina = person();
     const { token, user } = (await signUp(tokenOf(amina))).json;

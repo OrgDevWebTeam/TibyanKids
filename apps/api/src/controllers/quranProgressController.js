@@ -7,7 +7,7 @@ import TeacherNote from "../Models/TeacherNote.js";
 import User from "../Models/User.js";
 import { activeChild, findMyChild } from "../utils/findMyChild.js";
 import { progressView } from "../quran/quranProgress.js";
-import { WAITING_SOURCES } from "../notes/noteRules.js";
+import { ARABIC_SOURCES, QURAN_WAITING_SOURCES } from "../notes/noteRules.js";
 
 const MAX_REVIEWS = 20;
 
@@ -30,13 +30,18 @@ export async function getQuranProgress(req, res) {
     // Only what the checker was not sure about, or the child moved on from after the last wrong
     // try. The quality sample is our own check, not a doubt about the child, so a parent does not
     // wait for it.
-    TeacherNote.find({ ...mine, status: "open", source: { $in: WAITING_SOURCES } })
+    TeacherNote.find({ ...mine, status: "open", source: { $in: QURAN_WAITING_SOURCES } })
       .select("surah ayah attemptId createdAt")
       .lean(),
     // Teacher review comments are addressed to the parent.
     qr
       ? []
-      : TeacherNote.find({ ...mine, status: "closed", attemptId: { $ne: null } })
+      : TeacherNote.find({
+          ...mine,
+          status: "closed",
+          attemptId: { $ne: null },
+          source: { $nin: ARABIC_SOURCES },
+        })
           .sort({ decidedAt: -1, _id: -1 })
           .limit(MAX_REVIEWS)
           .select("surah ayah decision errors comment decidedBy decidedAt")

@@ -18,6 +18,7 @@ import dns from "node:dns";
 import mongoose from "mongoose";
 import QuranAttempt from "../src/Models/QuranAttempt.js";
 import TeacherNote from "../src/Models/TeacherNote.js";
+import { ARABIC_SOURCES } from "../src/notes/noteRules.js";
 import { allowedFieldsOnly, confusionSummary, labelRows } from "../src/notes/teacherLabels.js";
 
 // Only what the rows need is read from the database
@@ -26,7 +27,9 @@ const ATTEMPT_FIELDS = "level result.model result.modelVersion";
 
 /** Reads the notes and their attempts, writes the rows to `out`, returns the counts and the summary. */
 export async function exportTeacherLabels(out) {
-  const notes = await TeacherNote.find().select(NOTE_FIELDS).lean();
+  const notes = await TeacherNote.find({ source: { $nin: ARABIC_SOURCES } })
+    .select(NOTE_FIELDS)
+    .lean();
   const ids = [...new Set(notes.filter((n) => n.attemptId).map((n) => String(n.attemptId)))];
   const attempts = new Map(
     (

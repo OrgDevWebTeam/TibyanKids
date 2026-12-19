@@ -19,23 +19,31 @@ type Account = {
   email: string;
   country: string | null;
   locale: "en" | "ar";
+  timeZone: string;
   joinedAt: string;
   passwordChangedAt: string | null;
   passwordUnset?: true;
   notifications: Record<string, boolean>;
 };
 
-/** What the parent's API was sent: each PATCH body, each account DELETE body, and the token of every call after login. */
-type Calls = { patches: { path: string; body: unknown }[]; deletes: unknown[]; tokens: string[] };
+/** What the parent's API was sent: each PATCH body, each account DELETE body, each step of an email change, and the token of every call after login. */
+type Calls = {
+  patches: { path: string; body: unknown }[];
+  deletes: unknown[];
+  emails: { path: string; body: unknown }[];
+  tokens: string[];
+};
 
 /** The parent's API: one child with consent, the account and its three changes. */
 async function mockParent(page: Page, failWeeklyReport = false, passwordUnset = false) {
-  const calls: Calls = { patches: [], deletes: [], tokens: [] };
+  const calls: Calls = { patches: [], deletes: [], emails: [], tokens: [] };
+  let newEmail = "";
   const account: Account = {
     name: "Amina Al-Hassan",
     email: "amina@example.com",
     country: null,
     locale: "en",
+    timeZone: "Asia/Amman",
     joinedAt: "2026-09-01T09:00:00.000Z",
     passwordChangedAt: null,
     ...(passwordUnset ? { passwordUnset } : {}),
@@ -100,6 +108,21 @@ async function mockParent(page: Page, failWeeklyReport = false, passwordUnset = 
       Object.assign(account.notifications, body);
       return answer();
     }
+    if (path.startsWith("/api/v1/families/me/email")) {
+      const body = (request.postDataJSON() ?? {}) as Record<string, string>;
+      calls.emails.push({ path, body });
+      const refuse = (status: number, error: string) =>
+        route.fulfill({ status, json: { status: "fail", error, message: error } });
+      if (path.endsWith("/confirm")) {
+        if (body.code !== "123456") return refuse(400, "wrong_code");
+        account.email = newEmail;
+        return route.fulfill({ json: { status: "success", email: newEmail } });
+      }
+      if (body.password !== "Current#Pass1") return refuse(403, "wrong_password");
+      if (body.email === "taken@example.com") return refuse(409, "email_taken");
+      newEmail = body.email ?? "";
+      return route.fulfill({ json: { status: "success" } });
+    }
     if (path === "/api/v1/auth/password") {
       const body = request.postDataJSON() as { currentPassword: string };
       if (body.currentPassword !== "Current#Pass1")
@@ -132,6 +155,19 @@ async function openProfile(page: Page) {
   });
 }
 
+test.describe("on a device in New York", () => {
+  test.use({ timezoneId: "America/New_York" });
+
+  test("saves the device's time zone on the family, once", async ({ page }) => {
+    const calls = await mockParent(page);
+    await openProfile(page);
+    await expect(page.getByRole("region", { name: "Personal information" })).toBeVisible();
+    expect(calls.patches).toEqual([
+      { path: "/api/v1/families/me", body: { timeZone: "America/New_York" } },
+    ]);
+  });
+});
+
 test("edits the details, changes the password and saves each notification", async ({ page }) => {
   const calls = await mockParent(page);
   await openProfile(page);
@@ -146,7 +182,7 @@ test("edits the details, changes the password and saves each notification", asyn
     "System",
   ]);
 
-  // Edit: the name field takes the focus; the email cannot change.
+  // Edit: the name field takes the focus; the email has its own pop-up.
   await info.getByRole("button", { name: "Edit profile information" }).click();
   const name = info.getByRole("textbox", { name: "Full name" });
   await expect(name).toBeFocused();
@@ -160,6 +196,8 @@ test("edits the details, changes the password and saves each notification", asyn
   await info.getByRole("combobox", { name: "Country" }).selectOption("AE");
   await info.locator("label", { hasText: "Dark" }).click();
   await expect(info.getByRole("radio", { name: "Dark" })).toBeChecked();
+  // At once, before Save: the dashboard's frame carries the mode.
+  await expect(page.locator('[data-theme="dark"]').first()).toBeAttached();
   await info.getByRole("button", { name: "Save changes" }).click();
   await expect(info.getByRole("definition")).toHaveText([
     "Amina H",
@@ -172,8 +210,6 @@ test("edits the details, changes the password and saves each notification", asyn
     { path: "/api/v1/families/me", body: { name: "Amina H", country: "AE" } },
   ]);
   await expect(info.getByRole("status")).toHaveText("Changes saved");
-  // The dashboard's frame carries the mode.
-  await expect(page.locator('[data-theme="dark"]').first()).toBeAttached();
   await expect(info.getByRole("button", { name: "Edit profile information" })).toBeFocused();
 
   // Password: a wrong current one, then the right one; the new token is used from then on.
@@ -223,21 +259,81 @@ test("puts a notification back when it cannot be saved", async ({ page }) => {
   await expect(weekly).toBeChecked();
 });
 
-test("switches the site language and opens the profile in Arabic", async ({ page }) => {
+test("changes the site language at once, and keeps what was typed", async ({ page }) => {
   const calls = await mockParent(page);
   await openProfile(page);
 
   const info = page.getByRole("region", { name: "Personal information" });
   await info.getByRole("button", { name: "Edit profile information" }).click();
-  await info.getByRole("radio", { name: "العربية" }).check();
-  await info.getByRole("button", { name: "Save changes" }).click();
+  await info.getByRole("textbox", { name: "Full name" }).fill("Amina H");
+  await info.getByRole("radio", { name: "العربية" }).click();
 
   await expect(page).toHaveURL(new RegExp(`/ar/dashboard/parent-profile\\?child=${LAYLA}$`));
   await expect(page.getByRole("heading", { level: 1 })).toHaveText("ملف الوالدين");
   expect(calls.patches).toEqual([{ path: "/api/v1/families/me", body: { locale: "ar" } }]);
-  await expect(page.getByRole("status").filter({ hasText: "تم حفظ التغييرات" })).toBeVisible();
+  const arabicInfo = page.getByRole("region", { name: "المعلومات الشخصية" });
+  await expect(arabicInfo.getByRole("textbox", { name: "الاسم الكامل" })).toHaveValue("Amina H");
+  await expect(arabicInfo.getByRole("radio", { name: "العربية" })).toBeChecked();
   const security = page.getByRole("region", { name: "الأمان والحماية" });
   await expect(security.getByText("آخر تغيير قبل 3 أشهر")).toBeVisible();
+});
+
+test("changes the email with the code sent to the new address", async ({ page }) => {
+  const calls = await mockParent(page);
+  await openProfile(page);
+
+  const info = page.getByRole("region", { name: "Personal information" });
+  await info.getByRole("button", { name: "Edit profile information" }).click();
+  await info.getByRole("textbox", { name: "Full name" }).fill("Amina H");
+  await info.getByRole("button", { name: "Change email" }).click();
+  const dialog = page.getByRole("dialog");
+  const email = dialog.getByRole("textbox", { name: "New email" });
+  const password = dialog.getByLabel("Your password");
+  const send = dialog.getByRole("button", { name: "Send code" });
+  await expect(email).toBeFocused();
+  await send.click();
+  await expect(dialog.getByText("Enter your email.")).toBeVisible();
+  await expect(dialog.getByText("Enter your password.")).toBeVisible();
+  await email.fill("AMINA@example.com");
+  await password.fill("Not#Mine1");
+  await send.click();
+  await expect(dialog.getByText("This is already your email.")).toBeVisible();
+  expect(calls.emails).toEqual([]);
+
+  await email.fill("taken@example.com");
+  await send.click();
+  await expect(dialog.getByText("That is not your password.")).toBeVisible();
+  await expect(password).toBeFocused();
+  await password.fill("Current#Pass1");
+  await send.click();
+  await expect(dialog.getByText("Another account already uses this email.")).toBeVisible();
+  await email.fill("new@example.com");
+  await send.click();
+
+  await expect(dialog.getByRole("heading", { name: "Enter the code" })).toBeVisible();
+  await expect(dialog.getByText("new@example.com")).toBeVisible();
+  await expect(dialog.getByRole("button", { name: /Resend code in/ })).toBeDisabled();
+  const first = dialog.getByRole("textbox", { name: "Code, digit 1 of 6" });
+  await expect(first).toBeFocused();
+  const confirm = dialog.getByRole("button", { name: "Confirm email" });
+  await expect(confirm).toBeDisabled();
+  await page.keyboard.type("654321");
+  await confirm.click();
+  await expect(dialog.getByText("This code is not right.")).toBeVisible();
+  await expect(first).toBeFocused();
+  await page.keyboard.type("123456");
+  await confirm.click();
+
+  await expect(dialog).toBeHidden();
+  await expect(info.getByRole("status")).toHaveText("Your email was changed.");
+  await expect(info.getByRole("textbox", { name: "Email" })).toHaveValue("new@example.com");
+  // The form behind the pop-up kept what was typed.
+  await expect(info.getByRole("textbox", { name: "Full name" })).toHaveValue("Amina H");
+  expect(calls.emails.at(-1)).toEqual({
+    path: "/api/v1/families/me/email/confirm",
+    body: { code: "123456" },
+  });
+  expect(calls.patches).toEqual([]);
 });
 
 test("a parent with Google only sets a password with the emailed code", async ({ page }) => {
@@ -266,9 +362,8 @@ test("says nothing was saved when nothing changed, and clears the message on the
   await expect(info.getByRole("status")).toHaveCount(0);
   expect(calls.patches).toEqual([]);
 
-  // The theme is this device's only, and still counts as a change.
   await edit.click();
-  await info.locator("label", { hasText: "Dark" }).click();
+  await info.getByRole("textbox", { name: "Full name" }).fill("Amina H");
   await info.getByRole("button", { name: "Save changes" }).click();
   await expect(info.getByRole("status")).toHaveText("Changes saved");
   await edit.click();

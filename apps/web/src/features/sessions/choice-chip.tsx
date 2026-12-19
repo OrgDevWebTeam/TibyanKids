@@ -6,6 +6,8 @@ export function ChoiceChip({
   name,
   label,
   checked,
+  disabled = false,
+  tick = true,
   onChange,
 }: {
   /** One of them, or several. */
@@ -13,6 +15,10 @@ export function ChoiceChip({
   name: string;
   label: string;
   checked: boolean;
+  /** Not a choice now, such as a time the teacher is busy: shown muted. */
+  disabled?: boolean;
+  /** The check before a chosen label; the booking pop-up's chips have none. */
+  tick?: boolean;
   onChange: () => void;
 }) {
   return (
@@ -21,6 +27,7 @@ export function ChoiceChip({
         type={type}
         name={name}
         checked={checked}
+        disabled={disabled}
         onChange={onChange}
         className="peer sr-only"
       />
@@ -28,12 +35,14 @@ export function ChoiceChip({
         className={[
           "inline-flex min-h-14 cursor-pointer items-center gap-1.5 rounded-full px-4 py-2 leading-6 font-bold",
           "peer-focus-visible:outline-3 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-focus",
-          checked
-            ? "border-2 border-primary bg-secondary px-[15px] text-on-secondary"
-            : "border border-control bg-surface text-ink hover:border-control-hover",
+          disabled
+            ? "cursor-not-allowed border border-dashed border-line bg-surface-muted text-ink-muted"
+            : checked
+              ? "border-2 border-primary bg-secondary px-[15px] text-on-secondary"
+              : "border border-control bg-surface text-ink hover:border-control-hover",
         ].join(" ")}
       >
-        {checked && <CheckSmallIcon className="size-4 shrink-0 text-primary" />}
+        {checked && tick && <CheckSmallIcon className="size-4 shrink-0 text-primary" />}
         <bdi>{label}</bdi>
       </span>
     </label>

@@ -28,7 +28,6 @@ import {
   shortDay,
 } from "@/features/sessions/session-format";
 import { type CalendarDay } from "@/features/sessions/weekly-time";
-import { surahName } from "@/features/teacher/review-format";
 import {
   type DashboardRecitation,
   type DashboardSession,
@@ -40,6 +39,7 @@ import { plural } from "@/i18n/format";
 import { useI18n } from "@/i18n/locale-data";
 import { type ApiResult } from "@/lib/api/client";
 import { getSession } from "@/lib/session/session-store";
+import { noteLine } from "./note-line";
 
 // The teacher's home (Figma "tibyan v2", Teacher dashboard, 13 · Dashboard). Today or this week:
 // five tiles, the lessons, the recitations waiting and the newest parent replies, all from
@@ -112,7 +112,8 @@ export function Component() {
     },
     { src: violetUrl, value: data.counts.recitations, label: t.tiles.recitations },
     { src: yellowUrl, value: data.counts.newReplies, label: t.tiles.replies },
-    { src: orangeUrl, value: data.counts.openMinutes / 60, label: t.tiles.hoursOpen },
+    // Whole hours only: 9.5 shows as 9
+    { src: orangeUrl, value: Math.floor(data.counts.openMinutes / 60), label: t.tiles.hoursOpen },
     { src: greenUrl, value: data.counts.students, label: t.tiles.students },
   ];
 
@@ -304,14 +305,15 @@ function RecitationsCard({
       {recitations.length === 0 && <Empty>{t.dashboard.noRecitations}</Empty>}
       <ul className="flex flex-col gap-4">
         {recitations.map((recitation) => {
-          const name = recitation.child?.name ?? "";
+          const name = recitation.child?.name ?? t.reviews.someStudent;
           const at = happenedAt(locale, recitation.createdAt, timeZone, now);
           const sent = fill(at.today ? t.reviews.sentToday : t.reviews.sentOn, {
             day: at.day,
             time: at.time,
           });
-          const reason =
-            recitation.source === "retry_limit" ? t.reviews.threeTries : t.reviews.aiNotSure;
+          const reason = ["retry_limit", "reading_limit"].includes(recitation.source)
+            ? t.reviews.threeTries
+            : t.reviews.aiNotSure;
           return (
             <li key={recitation.id}>
               <Link
@@ -326,10 +328,7 @@ function RecitationsCard({
                       <bdi>{name}</bdi>
                     </span>
                     <span className="text-sm leading-[22px] font-medium text-ink">
-                      {fill(t.reviews.ayah, {
-                        surah: surahName(locale, ayat, recitation.surah),
-                        ayah: String(recitation.ayah),
-                      })}
+                      {noteLine(t.reviews, locale, ayat, recitation)}
                     </span>
                     <span className="text-sm leading-[22px] font-medium text-ink-muted">
                       {fill(t.dashboard.reason, { reason, sent })}

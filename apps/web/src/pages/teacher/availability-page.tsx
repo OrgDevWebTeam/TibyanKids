@@ -9,6 +9,7 @@ import {
   GlobeIcon,
   LockIcon,
   PencilIcon,
+  UsersIcon,
 } from "@/features/dashboard/dashboard-icons";
 import { FOCUS_RING } from "@/features/dashboard/parent-frame";
 import { ChevronBackIcon, VideoIcon } from "@/features/sessions/session-icons";
@@ -23,6 +24,7 @@ import {
 import { type TeachingWindow } from "@/features/sessions/sessions-api";
 import {
   type CalendarDay,
+  addDays,
   dayAsDate,
   nextLessonDay,
   toMinute,
@@ -36,6 +38,13 @@ import {
   listBookings,
   saveAvailability,
 } from "@/features/teacher/teacher-api";
+import {
+  GROUP_LIMITS,
+  type PastGroupSession,
+  type TeacherGroupSession,
+  listGroupSessions,
+  listPastGroupSessions,
+} from "@/features/teacher/group-api";
 import { SuccessToast, TEACHER_CARD, TeacherPageHeader } from "@/features/dashboard/teacher-frame";
 import {
   type Cell,
@@ -45,6 +54,7 @@ import {
   cellOf,
   cellsOf,
   changesBetween,
+  oneOffCells,
   weekDays,
   windowsFrom,
 } from "@/features/sessions/teacher-week";
@@ -66,50 +76,83 @@ import {
   PhoneDayList,
   UsualHoursCard,
 } from "./availability-parts";
+import { CancelGroupDialog } from "./group-session-dialogs";
+import { type GridGroup, GroupSessionSheet, needsRecording } from "./group-session-sheet";
+import { lessonState } from "./session-parts";
 
 // Availability (Figma "Teacher Dashboard", section 2: Empty, Selected, Saved, Booked hour
 // warning; section 2b: the booked session sheet). The teacher sets their usual hours, taps or drags
 // across the week's hours, then saves them as their weekly hours (PUT /teacher/availability). The
 // API keeps the same hours every week, so the grid shows this week's dates and the week arrows
-// wait. An hour with a weekly lesson is locked; tapping it opens the lesson's sheet, with its
+// only change the dates. A group session happens once: its hours are locked in its own week, as the
+// teacher is busy then; tapping one opens its sheet, with its Google Meet link until it ends and its
+// recording after that. An hour with a weekly lesson is locked; tapping it opens the lesson's sheet, with its
 // Google Meet link (PUT /teacher/bookings/:id/meeting-link) and Cancel session
 // (PATCH /teacher/bookings/:id/cancel). When usual hours would leave out a lesson's hour, the
 // page asks first (Remove a booked hour?); removing it cancels the lesson and the hour goes off
 // until the teacher saves.
 
-type Data = { availability: ApiResult<Availability>; bookings: ApiResult<TeacherBooking[]> };
+type Data = {
+  availability: ApiResult<Availability>;
+  bookings: ApiResult<TeacherBooking[]>;
+  groups: ApiResult<TeacherGroupSession[]>;
+  past: ApiResult<PastGroupSession[]>;
+};
+
+// The arrows go as far as a group session can be planned
+const LAST_WEEK = Math.ceil(GROUP_LIMITS.daysAhead / 7);
 
 export async function loader(): Promise<Data> {
   const session = getSession();
   if (session.status !== "signed-in") throw new Response("", { status: 401 });
-  const [availability, bookings] = await Promise.all([
+  const [availability, bookings, groups, past] = await Promise.all([
     getAvailability(session.token),
     listBookings(session.token),
+    listGroupSessions(session.token),
+    listPastGroupSessions(session.token),
   ]);
-  return { availability, bookings };
+  return { availability, bookings, groups, past };
 }
 
 // Availability grid cell: 44px, radius/md. Off: surface with a 1px border/default. Available:
 // action/secondary with a 2px border/selected and a check. Booked: bg/sunken with a lock.
 const CELL = `flex h-11 w-full items-center justify-center gap-1.5 rounded-control px-2 text-sm leading-[22px] select-none ${FOCUS_RING}`;
+// The days stay in view over the 24 rows, under the top bar (72px)
+const STICKY = "bg-surface lg:sticky lg:top-18 lg:z-10";
+const ARROW = `grid size-10 place-items-center rounded-full ${FOCUS_RING}`;
 const CELL_STYLE = {
   off: "border border-[var(--tibyan-border)] bg-surface hover:bg-surface-muted",
   available: "border-2 border-primary bg-secondary font-bold text-on-secondary",
   booked: "bg-surface-muted font-medium text-ink-muted",
+  group: "bg-info-tint font-medium text-info",
 };
 
 export function Component() {
   const data = useLoaderData<Data>();
-  if (!data.availability.ok || !data.bookings.ok) return <LoadFailed />;
-  return <AvailabilityEditor availability={data.availability.data} bookings={data.bookings.data} />;
+  if (!data.availability.ok || !data.bookings.ok || !data.groups.ok) return <LoadFailed />;
+  return (
+    <AvailabilityEditor
+      // Another zone: the same hours are other cells
+      key={data.availability.data.timeZone}
+      availability={data.availability.data}
+      bookings={data.bookings.data}
+      groups={data.groups.data}
+      // Only for their recordings: without them the teacher can still set the hours
+      past={data.past.ok ? data.past.data : []}
+    />
+  );
 }
 
 function AvailabilityEditor({
   availability,
   bookings,
+  groups,
+  past,
 }: {
   availability: Availability;
   bookings: TeacherBooking[];
+  groups: TeacherGroupSession[];
+  past: PastGroupSession[];
 }) {
   const { dict, locale } = useI18n();
   const t = dict.teacher.availability;
@@ -139,19 +182,29 @@ function AvailabilityEditor({
   const [asking, setAsking] = useState<OpenLesson>();
   const [cancelBusy, setCancelBusy] = useState(false);
   const [cancelFailed, setCancelFailed] = useState(false);
+  // The week shown, counted from this one
+  const [week, setWeek] = useState(0);
+  const [openedGroup, setOpenedGroup] = useState<GridGroup>();
+  const [cancellingGroup, setCancellingGroup] = useState<GridGroup>();
 
-  // A booked hour always stays available, whatever the teacher had saved before.
+  // A booked hour always stays available, whatever the teacher had saved before. Not a session the
+  // parent asked for outside the teacher's hours (Pick another time): it does not add to them.
   useEffect(() => {
     setEdited((current) => {
       const next = new Set(current);
-      for (const cell of booked.keys()) next.add(cell);
+      for (const [cell, lesson] of booked) if (!lesson.outsideHours) next.add(cell);
       return next;
     });
   }, [booked]);
 
   const now = new Date();
   const zoned = zonedNow(now, availability.timeZone);
-  const days = weekDays(zoned.today, zoned.weekday);
+  const days = weekDays(addDays(zoned.today, week * 7), zoned.weekday);
+  // A session that is over gives way to a lesson booked on its hour since
+  const groupCells = new Map<Cell, GridGroup>([
+    ...[...oneOffCells(past, days, availability.timeZone)].filter(([cell]) => !booked.has(cell)),
+    ...oneOffCells(groups, days, availability.timeZone),
+  ]);
   const changes = changesBetween(saved, edited);
   const zone = zoneName(locale, dict.teacher.zone, availability.timeZone, now);
   const usualZone = zoneName(locale, t.usual.zone, availability.timeZone, now);
@@ -182,6 +235,11 @@ function AvailabilityEditor({
   }
 
   function toggle(cell: Cell, day: CalendarDay) {
+    const group = groupCells.get(cell);
+    if (group) {
+      setOpenedGroup(group);
+      return;
+    }
     const lesson = booked.get(cell);
     if (lesson) {
       setOpened({ booking: lesson, day });
@@ -234,7 +292,11 @@ function AvailabilityEditor({
     if (session.status !== "signed-in" || busy) return;
     setBusy(true);
     setProblem(undefined);
-    const result = await saveAvailability(session.token, windowsFrom(edited, windows));
+    const result = await saveAvailability(
+      session.token,
+      windowsFrom(edited),
+      availability.timeZone,
+    );
     setBusy(false);
     if (result.status === "saved") {
       setWindows(result.availability.windows);
@@ -267,7 +329,8 @@ function AvailabilityEditor({
   }
 
   function discard() {
-    setEdited(new Set([...saved, ...booked.keys()]));
+    const held = [...booked].filter(([, lesson]) => !lesson.outsideHours).map(([cell]) => cell);
+    setEdited(new Set([...saved, ...held]));
     setProblem(undefined);
   }
 
@@ -340,18 +403,22 @@ function AvailabilityEditor({
           <div className="flex items-center gap-2">
             <button
               type="button"
-              aria-disabled="true"
+              aria-disabled={week === 0}
               aria-label={t.previousWeek}
-              className={`grid size-10 place-items-center rounded-full text-ink-muted ${FOCUS_RING}`}
+              onClick={() => setWeek((current) => Math.max(0, current - 1))}
+              className={`${ARROW} ${week === 0 ? "text-ink-muted" : "text-ink hover:bg-surface-muted"}`}
             >
               <ChevronBackIcon />
             </button>
-            <p className="leading-6 font-bold text-ink">{weekLabel}</p>
+            <p aria-live="polite" className="leading-6 font-bold text-ink">
+              {weekLabel}
+            </p>
             <button
               type="button"
-              aria-disabled="true"
+              aria-disabled={week === LAST_WEEK}
               aria-label={t.nextWeek}
-              className={`grid size-10 place-items-center rounded-full text-ink-muted ${FOCUS_RING}`}
+              onClick={() => setWeek((current) => Math.min(LAST_WEEK, current + 1))}
+              className={`${ARROW} ${week === LAST_WEEK ? "text-ink-muted" : "text-ink hover:bg-surface-muted"}`}
             >
               <ChevronForwardIcon />
             </button>
@@ -379,8 +446,13 @@ function AvailabilityEditor({
               <span aria-hidden="true" className="size-5 rounded-md bg-surface-muted" />
               {t.booked}
             </li>
+            <li className="flex items-center gap-2">
+              <span aria-hidden="true" className="size-5 rounded-md bg-info-tint" />
+              {t.group.name}
+            </li>
           </ul>
         </div>
+        <p className="text-sm leading-[22px] font-medium text-ink-muted">{t.group.everyWeek}</p>
         <UsualHoursCard
           key={usualKey}
           open={usualOpen || !usual}
@@ -402,24 +474,26 @@ function AvailabilityEditor({
           days={days}
           edited={edited}
           booked={booked}
+          groups={groupCells}
           links={links}
           startIndex={todayIndex}
           onToggle={(cell) => paint(cell, edited.has(cell) ? "remove" : "add")}
           onOpen={setOpened}
+          onOpenGroup={setOpenedGroup}
         />
 
-        <div className="hidden overflow-x-auto md:block">
+        <div className="hidden overflow-x-auto md:block lg:overflow-visible">
           {/* Tablet (Size Small): the week fits without scrolling and the cells show only their icon. */}
           <table className="w-full min-w-[760px] table-fixed border-separate border-spacing-2 lg:min-w-0">
             <thead>
               <tr>
-                <th scope="col" className="w-22">
+                <th scope="col" className={`w-22 ${STICKY}`}>
                   <span className="sr-only">{t.hour}</span>
                 </th>
                 {days.map((day, index) => {
                   const weekday = GRID_WEEKDAYS[index] ?? 0;
                   return (
-                    <th key={weekday} scope="col" className="font-normal">
+                    <th key={weekday} scope="col" className={`font-normal ${STICKY}`}>
                       <span className="block leading-6 font-bold text-ink">
                         {formatDate(locale, dayAsDate(day), { timeZone: "UTC", weekday: "short" })}
                       </span>
@@ -443,15 +517,30 @@ function AvailabilityEditor({
                   {days.map((day, index) => {
                     const weekday = GRID_WEEKDAYS[index] ?? 0;
                     const cell = cellOf(weekday, hour);
-                    const lesson = booked.get(cell);
+                    const group = groupCells.get(cell);
+                    const groupOver =
+                      group && lessonState(group.startsAt, group.endsAt) === "ended";
+                    const lesson = group ? undefined : booked.get(cell);
+                    const locked = Boolean(group ?? lesson);
                     const link = lesson ? linkOf(lesson) : null;
-                    const state = lesson ? "booked" : edited.has(cell) ? "available" : "off";
+                    const state = group
+                      ? "group"
+                      : lesson
+                        ? "booked"
+                        : edited.has(cell)
+                          ? "available"
+                          : "off";
                     const name = fill(t.hourName, {
                       day: shortDay(locale, day),
                       time: formatTime(locale, hour * 60),
                     });
                     let label = name;
-                    if (lesson && link) {
+                    if (group) {
+                      label = fill(t.group.hourName, { hour: name, title: group.title });
+                      if (groupOver && needsRecording(group)) {
+                        label += `. ${dict.teacher.sessions.group.needsChip}`;
+                      }
+                    } else if (lesson && link) {
                       label = fill(t.sheet.linkHourName, {
                         hour: name,
                         code: link.split("/").at(-1) ?? "",
@@ -464,19 +553,19 @@ function AvailabilityEditor({
                       <td key={weekday}>
                         <button
                           type="button"
-                          aria-pressed={lesson ? undefined : state === "available"}
-                          aria-haspopup={lesson ? "dialog" : undefined}
+                          aria-pressed={locked ? undefined : state === "available"}
+                          aria-haspopup={locked ? "dialog" : undefined}
                           aria-label={label}
                           onClick={() => toggle(cell, day)}
                           onPointerDown={(event) => {
-                            if (lesson || event.button !== 0) return;
+                            if (locked || event.button !== 0) return;
                             painting.current = edited.has(cell) ? "remove" : "add";
                           }}
                           onPointerEnter={() => {
-                            if (painting.current && !lesson) paint(cell, painting.current);
+                            if (painting.current && !locked) paint(cell, painting.current);
                           }}
                           className={`${CELL} ${CELL_STYLE[state]} ${
-                            link ? "justify-between" : ""
+                            link || group ? "justify-between" : ""
                           } ${isOpen ? "outline-2 -outline-offset-2 outline-primary" : ""}`}
                         >
                           {state === "available" && (
@@ -487,11 +576,26 @@ function AvailabilityEditor({
                               </span>
                             </>
                           )}
+                          {group && (
+                            <>
+                              <span className="flex min-w-0 items-center gap-1.5">
+                                <UsersIcon className="size-4 shrink-0" />
+                                <span className="min-w-0 lg:max-xl:hidden">
+                                  <BookedLabel title={group.title} compact />
+                                </span>
+                              </span>
+                              {groupOver ? (
+                                <VideoIcon className="size-4 shrink-0" />
+                              ) : (
+                                <PencilIcon className="size-4 shrink-0" />
+                              )}
+                            </>
+                          )}
                           {state === "booked" && !link && (
                             <>
                               <LockIcon className="size-4 shrink-0" />
-                              <span aria-hidden="true" className="lg:max-xl:hidden">
-                                {t.booked}
+                              <span className="min-w-0 lg:max-xl:hidden">
+                                <BookedLabel title={lesson?.title} compact />
                               </span>
                             </>
                           )}
@@ -500,7 +604,7 @@ function AvailabilityEditor({
                               <span className="flex min-w-0 items-center gap-1.5">
                                 <VideoIcon className="size-4 shrink-0" />
                                 <span className="min-w-0 lg:max-xl:hidden">
-                                  <BookedLabel link={link} compact />
+                                  <BookedLabel title={lesson?.title} compact />
                                 </span>
                               </span>
                               <PencilIcon className="size-4 shrink-0 text-on-secondary" />
@@ -550,6 +654,21 @@ function AvailabilityEditor({
         </div>
       </section>
 
+      <GroupSessionSheet
+        session={openedGroup}
+        timeZone={availability.timeZone}
+        zone={zone}
+        onClose={() => setOpenedGroup(undefined)}
+        onSaved={() => {
+          setOpenedGroup(undefined);
+          setNotice({ title: t.sheet.savedTitle, body: t.group.savedBody });
+        }}
+        onCancel={(session) => {
+          setOpenedGroup(undefined);
+          setCancellingGroup(session);
+        }}
+      />
+      <CancelGroupDialog session={cancellingGroup} onClose={() => setCancellingGroup(undefined)} />
       <BookedSessionSheet
         key={opened?.booking.id}
         lesson={

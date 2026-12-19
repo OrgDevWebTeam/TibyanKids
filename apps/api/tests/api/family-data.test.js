@@ -131,6 +131,7 @@ describe("family data: export and deletion (BE-13)", () => {
         "photoKey",
         "storageKey",
         "verificationCodeHash",
+        "emailChange",
       ]) {
         assert.ok(!res.text.includes(secret), `${secret} must not be exported`);
       }

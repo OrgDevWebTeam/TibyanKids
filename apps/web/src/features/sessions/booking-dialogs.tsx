@@ -1,4 +1,4 @@
-import { AlertBanner, Button, CloseIcon, TextField } from "@tibyan/ui";
+import { AlertBanner, Button, CloseIcon } from "@tibyan/ui";
 import { type ReactNode, useId, useState } from "react";
 import { type Locale } from "@/i18n/config";
 import { useI18n, type Dictionary } from "@/i18n/locale-data";
@@ -11,28 +11,30 @@ import { SessionDialog } from "./session-dialog";
 import {
   fill,
   formatTime,
-  formatTimeRange,
   isolate,
   monthTitle,
   pickedDay,
   shortDay,
-  weekdayName,
   zoneLabel,
 } from "./session-format";
-import { CheckSmallIcon, ChevronBackIcon, InfoIcon } from "./session-icons";
-import { type Booking, type NewBooking, TOPIC_MAX_LENGTH } from "./sessions-api";
+import { ChevronBackIcon } from "./session-icons";
+import { type Booking, type NewBooking, PARENT_NOTE_MAX_LENGTH } from "./sessions-api";
 import {
   addDays,
+  BOOK_AHEAD_DAYS,
   type CalendarDay,
   daysBetween,
   firstOfMonth,
   type FreeTime,
   freeTimesOn,
+  isoDay,
   monthWeeks,
   nextMonth,
   sameDay,
   soonestFree,
+  timeOn,
   toClock,
+  toMinute,
   zonedNow,
 } from "./weekly-time";
 
@@ -50,26 +52,22 @@ function bookingError(t: T, result: ApiResult<Booking>): string | undefined {
 }
 
 const slotFor = (
-  teacherId: string,
-  { slot }: FreeTime,
+  teacher: FamilyTeacher,
+  { slot, at }: FreeTime,
   subject: Subject | null,
-  topic: string | null,
+  parentNote: string,
 ): NewBooking => ({
-  teacherId,
+  teacherId: teacher.id,
   weekday: slot.weekday,
   start: slot.start,
+  timeZone: teacher.timeZone,
+  // The date picked: the weekly lessons start then, in the teacher's time zone as the API counts
+  startsOn: isoDay(zonedNow(new Date(at), teacher.timeZone).today),
   subject,
-  topic,
+  // The teacher sets the title when accepting
+  topic: null,
+  parentNote,
 });
-
-/** "Thu 3 Dec · 5:00–5:30 PM, then every Thursday" */
-function whenText(t: T, locale: Locale, slot: FreeTime, minutes: number): string {
-  return fill(t.confirm.whenWeekly, {
-    day: shortDay(locale, slot.day),
-    time: formatTimeRange(locale, toClock(slot.start), toClock(slot.start + minutes)),
-    weekday: weekdayName(locale, slot.day),
-  });
-}
 
 /** A row of the booking summary: a 96px Body Small label, then the value in Label Small. */
 export function SummaryRow({ label, children }: { label: string; children: ReactNode }) {
@@ -83,155 +81,29 @@ export function SummaryRow({ label, children }: { label: string; children: React
   );
 }
 
-type ConfirmProps = {
+type PickProps = {
   teacher?: FamilyTeacher;
-  slot?: FreeTime;
-  child?: BookableChild;
-  /** Null leaves it to the teacher. */
+  /**
+   * "free" (Book): only the teacher's free times, as chips. "any" (Pick another time): the parent
+   * types the time they want, any day; the teacher accepts or declines it.
+   */
+  mode: "free" | "any";
+  /** The time chosen first (Book: the soonest, or the filter's); else the teacher's soonest. */
+  initial?: FreeTime;
+  kids: BookableChild[];
+  /** The child chosen first: the one chosen in the sidebar, when the teacher teaches them. */
+  firstChildId?: string;
+  /** The subject chosen first: the filter's. With a teacher of both, the parent has to choose. */
   subject: Subject | null;
   minutes: number;
   onBook: BookFn;
-  /** `booked` is true once the API has booked it. */
   onClose: (booked: boolean) => void;
 };
 
 /**
- * Confirm your booking (560px pop-up, Figma "Parent Dashboard", 14 · Sessions: Confirm booking ·
- * Teacher chooses title, and Title written): the summary on bg/sunken (radius/lg, 16px padding, 12px
- * between rows), the Session title field (Optional) with "Let the teacher choose the title" under
- * it, the joining note, then Book and Back. While the box is ticked the field is off and Title says
- * "Teacher will choose"; untick it to write the title, which Title shows as it is typed. An empty
- * title leaves it to the teacher too. Subject says "Teacher will choose" for a teacher of both
- * subjects when the filter names none. The API books the same time every week, so When says so.
+ * The booking pop-up (760px): the calendar beside the time and the child. From Book, the teacher's
+ * free times; from Pick another time, a time the parent types.
  */
-export function ConfirmBookingDialog({
-  teacher,
-  slot,
-  child,
-  subject,
-  minutes,
-  onBook,
-  onClose,
-}: ConfirmProps) {
-  const { dict, locale } = useI18n();
-  const t = dict.sessions;
-  const titleId = useId();
-  const topicId = useId();
-  const [busy, setBusy] = useState(false);
-  const [error, setError] = useState<string>();
-  // The teacher chooses until the parent unticks the box and writes a title.
-  const [teacherChooses, setTeacherChooses] = useState(true);
-  const [topic, setTopic] = useState("");
-  const written = teacherChooses ? "" : topic.trim();
-  const open = Boolean(teacher && slot && child);
-
-  async function book() {
-    if (!teacher || !slot || !child) return;
-    setBusy(true);
-    setError(undefined);
-    const result = await onBook(child.id, slotFor(teacher.id, slot, subject, written || null));
-    setBusy(false);
-    if (result.ok) onClose(true);
-    else setError(bookingError(t, result));
-  }
-
-  function close() {
-    setError(undefined);
-    setTeacherChooses(true);
-    setTopic("");
-    onClose(false);
-  }
-
-  return (
-    <SessionDialog open={open} onClose={close} labelledBy={titleId} width="sm:w-[560px]">
-      {teacher && slot && child && (
-        <div className="flex flex-col gap-5 p-6">
-          <h2 id={titleId} className="text-lg leading-6 font-bold text-ink">
-            {t.confirm.title}
-          </h2>
-          <dl className="flex flex-col gap-3 rounded-2xl bg-surface-muted p-4">
-            <SummaryRow label={t.confirm.teacher}>
-              <bdi>{teacher.name ?? t.teacherFallback}</bdi>
-            </SummaryRow>
-            <SummaryRow label={t.confirm.subject}>
-              {fill(t.confirm.oneToOne, {
-                subject: subject ? t.subjects[subject] : t.teacherChooses,
-              })}
-            </SummaryRow>
-            <SummaryRow label={t.confirm.titleRow}>
-              {written ? <bdi>{written}</bdi> : t.teacherChooses}
-            </SummaryRow>
-            <SummaryRow label={t.confirm.for}>
-              <bdi>{child.name}</bdi>
-            </SummaryRow>
-            <SummaryRow label={t.confirm.when}>{whenText(t, locale, slot, minutes)}</SummaryRow>
-            <SummaryRow label={t.confirm.where}>
-              {fill(t.confirm.whereValue, { child: isolate(child.name) })}
-            </SummaryRow>
-          </dl>
-          <div className="flex flex-col gap-3">
-            <TextField
-              id={topicId}
-              label={t.confirm.topicLabel}
-              note={t.confirm.optional}
-              hint={
-                teacherChooses
-                  ? fill(t.confirm.topicHintTeacher, { child: isolate(child.name) })
-                  : t.confirm.topicHint
-              }
-              placeholder={t.confirm.topicPlaceholder}
-              value={topic}
-              maxLength={TOPIC_MAX_LENGTH}
-              disabled={teacherChooses || busy}
-              onChange={(event) => setTopic(event.target.value)}
-            />
-            <label className="flex min-h-11 cursor-pointer items-center gap-3 leading-6 font-bold text-ink">
-              <span className="relative grid size-6 shrink-0">
-                <input
-                  type="checkbox"
-                  checked={teacherChooses}
-                  disabled={busy}
-                  onChange={(event) => setTeacherChooses(event.target.checked)}
-                  className="peer size-6 cursor-pointer appearance-none rounded-lg border-2 border-control bg-surface checked:border-primary checked:bg-primary hover:border-control-hover focus-visible:outline-3 focus-visible:outline-offset-2 focus-visible:outline-focus"
-                />
-                <CheckSmallIcon className="pointer-events-none absolute inset-0 m-auto size-4 text-on-primary opacity-0 peer-checked:opacity-100" />
-              </span>
-              {t.confirm.letTeacherChoose}
-            </label>
-          </div>
-          <p className="flex gap-2 text-sm leading-[22px] font-medium text-ink-muted rtl:leading-6">
-            <InfoIcon className="mt-0.5 size-5 shrink-0 text-primary" />
-            {fill(t.confirm.note, { child: isolate(child.name) })}
-          </p>
-          {error && <AlertBanner tone="danger">{error}</AlertBanner>}
-          {/* Book, then Back; on phones one under the other, the full width. */}
-          <div className="flex flex-col gap-2 sm:flex-row">
-            <Button loading={busy} onClick={() => void book()}>
-              {busy ? t.confirm.booking : t.confirm.book}
-            </Button>
-            <Button variant="ghost" onClick={close} disabled={busy}>
-              {t.confirm.back}
-            </Button>
-          </div>
-        </div>
-      )}
-    </SessionDialog>
-  );
-}
-
-type PickProps = {
-  teacher?: FamilyTeacher;
-  kids: BookableChild[];
-  /** The child chosen first: the one chosen in the sidebar, when the teacher teaches them. */
-  firstChildId?: string;
-  /** Null leaves it to the teacher. */
-  subject: Subject | null;
-  minutes: number;
-  onBook: BookFn;
-  onClose: (booked: boolean) => void;
-};
-
-/** Pick another time (760px pop-up): the calendar beside the day's free times and the child. */
 export function PickTimeDialog(props: PickProps) {
   const titleId = useId();
   const { teacher } = props;
@@ -249,6 +121,8 @@ export function PickTimeDialog(props: PickProps) {
 
 function PickTime({
   teacher: anyChild,
+  mode,
+  initial,
   kids,
   firstChildId,
   subject,
@@ -268,15 +142,40 @@ function PickTime({
   const teacher = forChild(anyChild, childId);
   const [now] = useState(() => new Date());
   const { today } = zonedNow(now, teacher.familyTimeZone);
-  const [soonest] = useState(() => soonestFree(teacher, now));
+  const [soonest] = useState(() => initial ?? soonestFree(teacher, now));
   const [day, setDay] = useState<CalendarDay>(soonest?.day ?? today);
   const [month, setMonth] = useState<CalendarDay>(firstOfMonth(soonest?.day ?? today));
   const [start, setStart] = useState<number | undefined>(soonest?.start);
+  // Pick another time: what the parent typed, "HH:MM" in the family's time zone
+  const [typed, setTyped] = useState(soonest ? toClock(soonest.start) : "");
+  const [chosenSubject, setChosenSubject] = useState(subject);
+  const [subjectMissing, setSubjectMissing] = useState(false);
+  const [note, setNote] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string>();
+  const givesBoth = anyChild.subjects.length > 1;
 
+  // The teacher's free times that day, and the ones already taken (a lesson or a group session)
   const times = freeTimesOn(teacher, day, now);
-  const chosen = times.find((time) => time.start === start);
+  const busyTimes = freeTimesOn({ ...teacher, freeSlots: teacher.busySlots }, day, now);
+  const dayTimes = [
+    ...times.map((time) => ({ time, busy: false })),
+    ...busyTimes.map((time) => ({ time, busy: true })),
+  ].sort((a, b) => a.time.at - b.time.at);
+
+  // Pick another time: the typed time, on 5 minutes, still to come, and not in an hour the teacher
+  // is busy (a lesson takes the whole hour from its start)
+  const typedMinute = /^\d{2}:\d{2}$/.test(typed) ? toMinute(typed) : undefined;
+  const offStep = typedMinute !== undefined && typedMinute % 5 !== 0;
+  const asked =
+    typedMinute === undefined || offStep ? undefined : timeOn(teacher, day, typedMinute, now);
+  const passed = typedMinute !== undefined && !offStep && !asked;
+  const HOUR_MS = 60 * 60_000;
+  const clash = asked && busyTimes.some((time) => Math.abs(time.at - asked.at) < HOUR_MS);
+  const inHours = asked && times.some((time) => time.at === asked.at);
+
+  const chosen =
+    mode === "free" ? times.find((time) => time.start === start) : clash ? undefined : asked;
   const child = kids.find((kid) => kid.id === childId);
   const teacherName = teacher.name ?? t.teacherFallback;
 
@@ -286,12 +185,21 @@ function PickTime({
     setError(undefined);
   }
 
+  // Book: a day with a free time. Pick another time: any day still to come, up to 90 days ahead.
+  const canPick = (cell: CalendarDay) =>
+    mode === "free"
+      ? freeTimesOn(teacher, cell, now).length > 0
+      : daysBetween(today, cell) >= 0 && daysBetween(today, cell) <= BOOK_AHEAD_DAYS;
+
   async function book() {
     if (!chosen || !child) return;
+    if (givesBoth && !chosenSubject) {
+      setSubjectMissing(true);
+      return;
+    }
     setBusy(true);
     setError(undefined);
-    // Pick another time has no Session title in the design: the teacher chooses.
-    const result = await onBook(child.id, slotFor(teacher.id, chosen, subject, null));
+    const result = await onBook(child.id, slotFor(teacher, chosen, chosenSubject, note));
     setBusy(false);
     if (result.ok) onClose(true);
     else setError(bookingError(t, result));
@@ -322,38 +230,94 @@ function PickTime({
         <Calendar
           t={t}
           locale={locale}
-          now={now}
           today={today}
           month={month}
           day={day}
           start={chosen?.start}
           minutes={minutes}
-          teacher={teacher}
+          canPick={canPick}
           onMonth={setMonth}
           onDay={chooseDay}
         />
 
         <div className="flex min-w-0 flex-1 flex-col gap-4">
-          <fieldset className="flex flex-col gap-4">
-            <legend className="mb-4 leading-6 font-bold text-ink">
-              {fill(tp.freeTimes, { day: shortDay(locale, day) })}
-            </legend>
-            {times.length > 0 ? (
-              <div className="flex flex-wrap gap-2">
-                {times.map((time) => (
-                  <ChoiceChip
-                    key={time.at}
-                    name={`${radioName}-time`}
-                    label={formatTime(locale, time.start)}
-                    checked={time === chosen}
-                    onChange={() => setStart(time.start)}
-                  />
-                ))}
-              </div>
-            ) : (
-              <p className="text-sm leading-[22px] font-medium text-ink-muted">{tp.noTimes}</p>
-            )}
-          </fieldset>
+          {mode === "free" ? (
+            <fieldset className="flex flex-col gap-4">
+              <legend className="mb-4 leading-6 font-bold text-ink">
+                {fill(tp.freeTimes, { day: shortDay(locale, day) })}
+              </legend>
+              {dayTimes.length > 0 && (
+                <div className="flex flex-wrap gap-2">
+                  {dayTimes.map(({ time, busy }) => (
+                    <ChoiceChip
+                      key={time.at}
+                      name={`${radioName}-time`}
+                      label={
+                        busy
+                          ? fill(tp.busyTime, { time: formatTime(locale, time.start) })
+                          : formatTime(locale, time.start)
+                      }
+                      checked={!busy && time === chosen}
+                      disabled={busy}
+                      tick={false}
+                      onChange={() => setStart(time.start)}
+                    />
+                  ))}
+                </div>
+              )}
+              {times.length === 0 && (
+                <p className="text-sm leading-[22px] font-medium text-ink-muted">{tp.noTimes}</p>
+              )}
+            </fieldset>
+          ) : (
+            <div className="flex flex-col gap-2">
+              <label htmlFor={`${radioName}-typed`} className="leading-6 font-bold text-ink">
+                {fill(tp.timeLabel, { day: shortDay(locale, day) })}
+              </label>
+              <input
+                id={`${radioName}-typed`}
+                type="time"
+                step={300}
+                value={typed}
+                onChange={(event) => {
+                  setTyped(event.target.value);
+                  setError(undefined);
+                }}
+                className="w-40 rounded-control border-2 border-control bg-surface px-4 py-2 leading-6 font-bold text-ink hover:border-control-hover focus:border-primary focus-visible:outline-3 focus-visible:outline-offset-2 focus-visible:outline-focus"
+              />
+              <p className="text-sm leading-[22px] font-medium text-ink-muted">
+                {fill(tp.timeHint, { teacher: isolate(teacherName) })}
+              </p>
+              {times.length > 0 && (
+                <p className="text-sm leading-[22px] font-medium text-ink-muted">
+                  {fill(tp.usualHours, {
+                    teacher: isolate(teacherName),
+                    times: times.map((time) => formatTime(locale, time.start)).join(", "),
+                  })}
+                </p>
+              )}
+              {busyTimes.length > 0 && (
+                <p className="text-sm leading-[22px] font-medium text-ink-muted">
+                  {fill(tp.busyHours, {
+                    teacher: isolate(teacherName),
+                    times: busyTimes.map((time) => formatTime(locale, time.start)).join(", "),
+                  })}
+                </p>
+              )}
+              {offStep && <AlertBanner tone="danger">{tp.timeStep}</AlertBanner>}
+              {passed && <AlertBanner tone="danger">{tp.timePassed}</AlertBanner>}
+              {clash && (
+                <AlertBanner tone="danger">
+                  {fill(tp.timeBusy, { teacher: isolate(teacherName) })}
+                </AlertBanner>
+              )}
+              {chosen && !inHours && (
+                <AlertBanner tone="info">
+                  {fill(tp.outsideHours, { teacher: isolate(teacherName) })}
+                </AlertBanner>
+              )}
+            </div>
+          )}
           <p className="text-sm leading-[22px] font-medium text-ink-muted">
             {fill(tp.timeZone, { zone: zoneLabel(locale, teacher.familyTimeZone, now) })}
           </p>
@@ -366,11 +330,68 @@ function PickTime({
                   name={`${radioName}-child`}
                   label={kid.name}
                   checked={kid.id === childId}
+                  tick={false}
                   onChange={() => setChildId(kid.id)}
                 />
               ))}
             </div>
           </fieldset>
+          {givesBoth && (
+            <fieldset
+              className="flex flex-col gap-2"
+              aria-describedby={subjectMissing ? `${radioName}-subject-error` : undefined}
+            >
+              <legend className="mb-4 leading-6 font-bold text-ink">{tp.subject}</legend>
+              <div className="flex flex-wrap gap-2">
+                {anyChild.subjects.map((item) => (
+                  <ChoiceChip
+                    key={item}
+                    name={`${radioName}-subject`}
+                    label={t.subjects[item]}
+                    checked={item === chosenSubject}
+                    tick={false}
+                    onChange={() => {
+                      setChosenSubject(item);
+                      setSubjectMissing(false);
+                    }}
+                  />
+                ))}
+              </div>
+              {subjectMissing && (
+                <p
+                  id={`${radioName}-subject-error`}
+                  role="alert"
+                  className="text-sm leading-[22px] font-medium text-danger"
+                >
+                  {tp.subjectMissing}
+                </p>
+              )}
+            </fieldset>
+          )}
+          <div className="flex flex-col gap-2">
+            <label htmlFor={`${radioName}-note`} className="leading-6 font-bold text-ink">
+              {tp.note}{" "}
+              <span className="text-sm font-medium text-ink-muted">{t.confirm.optional}</span>
+            </label>
+            <textarea
+              id={`${radioName}-note`}
+              rows={3}
+              dir="auto"
+              maxLength={PARENT_NOTE_MAX_LENGTH}
+              placeholder={tp.notePlaceholder}
+              aria-describedby={`${radioName}-note-hint`}
+              disabled={busy}
+              value={note}
+              onChange={(event) => setNote(event.target.value)}
+              className="field-sizing-content min-h-24 resize-none rounded-control border-2 border-control bg-surface p-4 leading-6 font-medium text-ink placeholder:text-ink-muted hover:border-control-hover focus:border-primary focus-visible:outline-3 focus-visible:outline-offset-2 focus-visible:outline-focus"
+            />
+            <p
+              id={`${radioName}-note-hint`}
+              className="text-sm leading-[22px] font-medium text-ink-muted"
+            >
+              {fill(tp.noteHint, { teacher: isolate(teacherName) })}
+            </p>
+          </div>
         </div>
       </div>
 
@@ -391,13 +412,13 @@ function PickTime({
 type CalendarProps = {
   t: T;
   locale: Locale;
-  now: Date;
   today: CalendarDay;
   month: CalendarDay;
   day: CalendarDay;
   start?: number;
   minutes: number;
-  teacher: FamilyTeacher;
+  /** Whether the day can be chosen. */
+  canPick: (day: CalendarDay) => boolean;
   onMonth: (month: CalendarDay) => void;
   onDay: (day: CalendarDay) => void;
 };
@@ -405,19 +426,18 @@ type CalendarProps = {
 /**
  * PD/Date range picker (Range: Day): 336px, radius 24px, 20px padding, 16px gap. The month with
  * its arrows (36px, the bubble tint), the chosen date and time, the month's days (40px circles:
- * today ringed, the chosen day filled) and the chosen session. Days without a free time are
- * unavailable.
+ * today ringed, the chosen day filled) and the chosen session. Book: only days with a free time.
+ * Pick another time: any day still to come, up to 90 days ahead.
  */
 function Calendar({
   t,
   locale,
-  now,
   today,
   month,
   day,
   start,
   minutes,
-  teacher,
+  canPick,
   onMonth,
   onDay,
 }: CalendarProps) {
@@ -499,7 +519,7 @@ function Calendar({
                       cell={cell}
                       today={sameDay(cell, today)}
                       chosen={sameDay(cell, day)}
-                      free={freeTimesOn(teacher, cell, now).length > 0}
+                      free={canPick(cell)}
                       onDay={onDay}
                     />
                   )}

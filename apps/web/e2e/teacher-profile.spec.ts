@@ -8,6 +8,12 @@ const PROFILE = {
   id: "64b000000000000000000001",
   name: "Mariam",
   nationality: "JO",
+  honorific: null as string | null,
+  city: "",
+  country: null as string | null,
+  background: "",
+  ageBands: ["6-8"],
+  teaches: { quran: "", arabic: "" },
   yearsOfExperience: 8,
   subjects: ["arabic", "quran"],
   hasPhoto: false,
@@ -32,8 +38,8 @@ const PROFILE = {
     },
   ],
   qualifications: [
-    { name: "Test licence", institution: "Test institute", year: 2017, subjects: ["quran"] },
-    { name: "Test diploma", institution: "Test college", year: 2019, subjects: ["arabic"] },
+    { name: "Test licence", institution: "Test institute", year: 2017 },
+    { name: "Test diploma", institution: "Test college", year: 2019 },
   ],
   updatedAt: "2026-12-11T10:00:00.000Z",
 };
@@ -112,7 +118,7 @@ test.describe("Teacher's own profile", () => {
     await expect(papers.getByText("Test licence")).toBeVisible();
     await expect(papers.getByText("Test institute")).toBeVisible();
     await expect(papers.getByText("2017")).toBeVisible();
-    await expect(papers.getByText("Qualified to teach")).toHaveCount(2);
+    await expect(papers.getByText("Qualified to teach")).toHaveCount(0);
   });
 
   test("edits the details and the lists, then saves the whole profile", async ({ page }) => {
@@ -124,6 +130,18 @@ test.describe("Teacher's own profile", () => {
     await page.getByLabel("Full name").fill("Mariam Saleh");
     await page.getByLabel("Nationality").selectOption("SA");
     await page.getByLabel("Years of teaching experience").fill("9");
+    await page.getByLabel("What parents call you").selectOption("ustadha");
+    await page.getByLabel("Country you live in").selectOption("JO");
+    await page.getByLabel("City").fill("Amman ");
+    // At least one age band is needed.
+    await page.getByRole("button", { name: "6–8", pressed: true }).click();
+    await page.getByRole("button", { name: "Save changes" }).click();
+    await expect(page.getByText("Choose at least one age group.")).toBeVisible();
+    await page.getByRole("button", { name: "6–8" }).click();
+    await page.getByRole("button", { name: "9–11" }).click();
+    await page.getByLabel("About you").fill("Short and playful lessons.");
+    await page.getByLabel("What you teach in Arabic").fill("Letters and simple stories");
+    await page.screenshot({ path: test.info().outputPath("edit.png"), fullPage: true });
     await page.getByRole("button", { name: "Quran", pressed: true }).click();
     await expect(page.getByRole("button", { name: "Quran", pressed: false })).toBeVisible();
 
@@ -156,7 +174,6 @@ test.describe("Teacher's own profile", () => {
     const paper = page.getByRole("form", { name: "Edit qualification" });
     await paper.getByLabel("Institution").fill("Test academy");
     await paper.getByLabel("Year").fill("2018");
-    await paper.getByRole("button", { name: "Arabic", pressed: false }).click();
     await paper.getByRole("button", { name: "Save" }).click();
     await papers
       .getByRole("button", { name: /^Remove this qualification: .*Test diploma/ })
@@ -168,12 +185,23 @@ test.describe("Teacher's own profile", () => {
     await expect(page.getByRole("status").filter({ hasText: "Profile saved" })).toBeVisible();
     await expect(page.getByRole("heading", { level: 1, name: "Your profile" })).toBeVisible();
     await expect(page.getByText("Nationality: Saudi Arabia")).toBeVisible();
-    await expect(page.getByRole("heading", { level: 2, name: "Mariam Saleh" })).toBeVisible();
+    await expect(
+      page.getByRole("heading", { level: 2, name: "Ustadha Mariam Saleh" }),
+    ).toBeVisible();
+    await expect(page.getByText("Amman, Jordan")).toBeVisible();
+    await expect(page.getByText("Ages 6–11")).toBeVisible();
+    await page.screenshot({ path: test.info().outputPath("view.png"), fullPage: true });
 
     expect(saved).toEqual([
       {
         name: "Mariam Saleh",
+        honorific: "ustadha",
         nationality: "SA",
+        city: "Amman",
+        country: "JO",
+        background: "Short and playful lessons.",
+        ageBands: ["6-8", "9-11"],
+        teaches: { quran: "", arabic: "Letters and simple stories" },
         yearsOfExperience: 9,
         subjects: ["arabic"],
         experiences: [
@@ -194,7 +222,6 @@ test.describe("Teacher's own profile", () => {
             name: "Test licence",
             institution: "Test academy",
             year: 2018,
-            subjects: ["arabic", "quran"],
           },
         ],
       },

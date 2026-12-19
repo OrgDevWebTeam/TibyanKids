@@ -45,11 +45,12 @@ import {
   SentNoteCard,
   levelLine,
 } from "./recitation-parts";
+import { noteLine } from "./note-line";
 
 // Recitation review (Figma "Teacher dashboard", 11 · Recitation review). The teacher reads what
 // the AI found in one recited ayah and decides (POST /teacher/notes/:id/decision), with a note
 // the child's parent reads. The child's recording plays when the note has one (only recordings a
-// teacher reviews are kept, for 30 days); the voice message waits for a decision, so it is left out.
+// teacher reviews are kept, for 14 days); the voice message waits for a decision, so it is left out.
 
 type Data = { ayat: Ayah[] };
 
@@ -175,7 +176,7 @@ export function Component() {
   const { dict, locale } = useI18n();
   const t = dict.teacher.recitation;
   const item = note?.ok ? note.data : undefined;
-  const focus = useFocusAreas(item?.childId);
+  const focus = useFocusAreas(item?.childId ?? undefined);
   const draft = useDraft(item?.status === "open" ? item.id : undefined);
   // Review sent (for the child named) or Report sent, at the top of the page.
   const [toast, setToast] = useState<{ sentFor: string } | "report">();
@@ -217,17 +218,16 @@ export function Component() {
     );
   }
 
-  const name = item.child?.name ?? "";
+  const name = item.child?.name ?? dict.teacher.reviews.someStudent;
   const child = isolate(name);
-  const surah = surahName(locale, ayat, item.surah);
-  const title = fill(t.title, {
-    surah,
-    ayah: String(item.ayah),
-    attempt: String(item.earlierAttempts.length + 1),
-  });
-  const text = ayat.find((a) => a.surah === item.surah && a.ayah === item.ayah)?.text;
-  const level = levelLine(t, item.surah, item);
-  const last = lastAyahOf(ayat, item.surah);
+  // Null for an Arabic word or sentence
+  const recited =
+    item.surah !== null && item.ayah !== null ? { surah: item.surah, ayah: item.ayah } : null;
+  const line = noteLine(dict.teacher.reviews, locale, ayat, item);
+  const title = fill(t.title, { line, attempt: String(item.earlierAttempts.length + 1) });
+  const text =
+    item.reading?.text ?? ayat.find((a) => a.surah === item.surah && a.ayah === item.ayah)?.text;
+  const level = recited && levelLine(t, recited.surah, item);
   const open = item.status === "open";
 
   return (
@@ -259,16 +259,23 @@ export function Component() {
           </div>
         </header>
 
+        {open && !item.child && (
+          <AlertBanner tone="info" title={dict.teacher.reviews.shared}>
+            <p className="leading-6 font-medium">{dict.teacher.reviews.sharedBody}</p>
+          </AlertBanner>
+        )}
         {open && item.aiDecision === "uncertain" && (
           <AlertBanner tone="warning" title={t.aiTitle}>
-            <p className="leading-6 font-medium">{fill(t.aiBody, { child })}</p>
+            <p className="leading-6 font-medium">
+              {fill(item.reading ? t.aiReadingBody : t.aiBody, { child })}
+            </p>
           </AlertBanner>
         )}
 
         <div className="grid items-start gap-6 xl:grid-cols-[minmax(0,1fr)_356px]">
           <div className="flex min-w-0 flex-col gap-6">
             <ListenCard
-              ayahLine={fill(t.ayah, { surah, ayah: String(item.ayah) })}
+              ayahLine={line}
               text={text}
               recording={
                 item.hasRecording
@@ -298,19 +305,21 @@ export function Component() {
             )}
           </div>
           <div className="flex min-w-0 flex-col gap-6">
-            <PriorAttemptsCard attempts={item.earlierAttempts} childName={name} />
-            <LearningContextCard
-              level={levelLine(t, item.surah, item, true)}
-              focus={focus}
-              surahLine={last ? fill(t.surahRange, { surah, last: String(last) }) : surah}
+            <PriorAttemptsCard
+              attempts={item.earlierAttempts}
+              childName={name}
+              ofReading={item.reading !== undefined}
             />
-            <FlagContentCard
-              surah={item.surah}
-              surahLabel={surah}
-              ayah={item.ayah}
-              canFlag={open}
-              onSent={() => setToast("report")}
-            />
+            {recited && (
+              <QuranCards
+                {...recited}
+                ayat={ayat}
+                level={levelLine(t, recited.surah, item, true)}
+                focus={focus}
+                canFlag={open}
+                onReported={() => setToast("report")}
+              />
+            )}
           </div>
         </div>
 
@@ -341,6 +350,49 @@ export function Component() {
           onClose={closeToast}
         />
       )}
+    </>
+  );
+}
+
+/** What only a recitation has: the learning context, and flagging the Quran content. */
+function QuranCards({
+  surah,
+  ayah,
+  ayat,
+  level,
+  focus,
+  canFlag,
+  onReported,
+}: {
+  surah: number;
+  ayah: number;
+  ayat: Ayah[];
+  level: string | undefined;
+  focus: FocusArea[];
+  canFlag: boolean;
+  onReported: () => void;
+}) {
+  const { dict, locale } = useI18n();
+  const name = surahName(locale, ayat, surah);
+  const last = lastAyahOf(ayat, surah);
+  return (
+    <>
+      <LearningContextCard
+        level={level}
+        focus={focus}
+        surahLine={
+          last
+            ? fill(dict.teacher.recitation.surahRange, { surah: name, last: String(last) })
+            : name
+        }
+      />
+      <FlagContentCard
+        surah={surah}
+        surahLabel={name}
+        ayah={ayah}
+        canFlag={canFlag}
+        onSent={onReported}
+      />
     </>
   );
 }
@@ -396,8 +448,9 @@ function ReviewActions({
     setProblem(result);
   }
 
+  const reasons = { ...t.assess.reasons, ...(note.reading ? t.assess.readingReasons : {}) };
   // The reason and the teacher's words go to the parent as one note.
-  const assessNote = [t.assess.reasons[reason], childNote.trim()].filter(Boolean).join(". ");
+  const assessNote = [reasons[reason], childNote.trim()].filter(Boolean).join(". ");
   const closed = problem === "already-closed";
 
   return (
@@ -493,7 +546,7 @@ function ReviewActions({
             label={t.assess.reason}
             value={reason}
             onChange={(event) => setReason(event.target.value as Reason)}
-            options={REASONS.map((value) => ({ value, label: t.assess.reasons[value] }))}
+            options={REASONS.map((value) => ({ value, label: reasons[value] }))}
           />
           <TextField
             id={`${formId}-note`}

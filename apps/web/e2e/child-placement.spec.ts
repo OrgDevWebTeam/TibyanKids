@@ -177,7 +177,8 @@ async function takeTest(page: Page) {
   await page.getByRole("button", { name: "Check answer" }).click();
   // The XP the API gave for the test, counted up to the full number.
   await expect(page.getByText("+10 XP")).toBeAttached();
-  await expect(page.getByText("+10", { exact: true })).toBeVisible();
+  // The count ends 4.8 seconds in, close to the usual 5 seconds of waiting.
+  await expect(page.getByText("+10", { exact: true })).toBeVisible({ timeout: 10_000 });
   await page.getByRole("link", { name: "Let’s go to my world" }).click();
 }
 

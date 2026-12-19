@@ -100,7 +100,6 @@
     "confirm": "Confirm",
     "cancel": "Cancel",
     "search": "Search by name or code",
-
     "domain": "Planet",
     "level": "Level",
     "beginner": "Beginner",
@@ -1203,7 +1202,13 @@
       "untitled": "One-to-one session",
       "joined": "{child} joined",
       "note": "Teacher’s note",
-      "noteTime": "{day}, {time}"
+      "noteTime": "{day}, {time}",
+      "watch": "Watch recording",
+      "watchFailed": "We couldn’t play this recording. Please try again later.",
+      "loadingVideo": "Loading the video…",
+      "onlyYou": "Only you can watch this recording. It is deleted after 14 days.",
+      "close": "Close",
+      "onlyGroup": "Only the parents of the children in this session can watch this recording. It is deleted after 14 days."
     },
     "notes": {
       "title": "Teacher notes",
@@ -1291,7 +1296,7 @@
       "child": "For",
       "when": "When",
       "whenValue": "{day} · {time}",
-      "note": "Sessions can be cancelled up to 24 hours before they start. We’ll let {teacher} and {child} know, and the time opens up again.",
+      "note": "This ends the weekly session for good, and it is removed for you and {teacher}. Sessions can be cancelled up to 24 hours before they start. We’ll let {teacher} and {child} know, and the time opens up again.",
       "confirm": "Cancel session",
       "keep": "Keep session",
       "failedTitle": "We couldn’t cancel this session",
@@ -1302,7 +1307,7 @@
       "doneBody": "We let {teacher} and {child} know. {when} is free again.",
       "doneWhen": "{day}, {time}"
     },
-    "booked": "Session booked",
+    "booked": "Request sent. The teacher will accept it and send the session link.",
     "book": {
       "back": "Back to sessions",
       "title": "Book a one-to-one session",
@@ -1370,7 +1375,8 @@
       "book": "Book",
       "nextFree": "Next free time: {day}, {time}",
       "noFreeTime": "No free time this week",
-      "noTeachers": "Your children have no teacher yet. Once Tibyan gives them one, you can book here."
+      "noTeachers": "Your children have no teacher yet. Once Tibyan gives them one, you can book here.",
+      "teachesAges": "Teaches ages {range}"
     },
     "profile": {
       "back": "Back to teachers",
@@ -1378,10 +1384,30 @@
       "availability": "Availability this week",
       "availabilityNote": "For reference only. To book, tap Book or Pick another time.",
       "background": "Background",
-      "experience": "Teaching experience",
       "qualifications": "Qualifications",
       "present": "Present",
-      "nationality": "Nationality: {country}"
+      "nationality": "Nationality: {country}",
+      "ages": "Ages {range}",
+      "agesLine": "ages {range}",
+      "hasTaught": {
+        "ustadha": "What she has taught",
+        "ustadh": "What he has taught",
+        "other": "Teaching experience"
+      },
+      "teachesHere": {
+        "ustadha": "What she teaches on Tibyan",
+        "ustadh": "What he teaches on Tibyan",
+        "other": "Teaching on Tibyan"
+      },
+      "yearsAt": {
+        "zero": "{count} years at {place}",
+        "one": "{count} year at {place}",
+        "two": "{count} years at {place}",
+        "few": "{count} years at {place}",
+        "many": "{count} years at {place}",
+        "other": "{count} years at {place}"
+      },
+      "moreTimes": "+{count} more"
     },
     "subjects": {
       "quran": "Quran",
@@ -1413,6 +1439,7 @@
     },
     "pick": {
       "title": "Pick another time",
+      "busyTime": "{time} · Busy",
       "subtitle": "{teacher} · {minutes}-minute one-to-one",
       "close": "Close",
       "previousMonth": "Previous month",
@@ -1424,7 +1451,38 @@
       "noTimes": "No free times on this day. Pick another day.",
       "timeZone": "Times are in your time zone ({zone}).",
       "sessionFor": "Session for",
-      "cancel": "Cancel"
+      "cancel": "Cancel",
+      "usualHours": "{teacher}’s usual free hours: {times}.",
+      "outsideHours": "This time is outside {teacher}’s usual hours. Your request is sent, and {teacher} accepts or declines it.",
+      "timeLabel": "Your time · {day}",
+      "timeHint": "Type the time you want. {teacher} accepts or declines it.",
+      "busyHours": "{teacher} is busy from: {times} (for the whole hour).",
+      "timeStep": "Pick a time on 5 minutes, like 4:05 PM.",
+      "timePassed": "This time has already passed. Pick a later one.",
+      "timeBusy": "{teacher} is busy then. Each session takes the whole hour. Pick another time.",
+      "subject": "Subject",
+      "subjectMissing": "Choose Quran or Arabic.",
+      "note": "Note for the teacher",
+      "notePlaceholder": "About your child or the lesson, like what to focus on",
+      "noteHint": "Only you and {teacher} see this note."
+    },
+    "waiting": "Waiting for the teacher",
+    "waitingHint": "The teacher will accept and send the session's link.",
+    "teacherNote": "Teacher's note: {note}",
+    "reviewTeacher": {
+      "title": "Who reviews recordings",
+      "body": "When our AI isn’t sure about a Quran recitation or an Arabic reading, this teacher listens and tells you how it went.",
+      "label": "{child}’s {subject} reviewer",
+      "only": "You can choose another teacher after {child}’s first session with them.",
+      "none": "{child} has no teacher yet, so any available teacher reviews. The first teacher {child} has a one-to-one session with takes over.",
+      "saved": "Saved.",
+      "failed": "We couldn’t save this. Please try again.",
+      "noneOf": "{child} has no {subject} teacher yet, so any available {subject} teacher reviews."
+    },
+    "yourNote": "Your note: {note}",
+    "honorific": {
+      "ustadh": "Ustadh {name}",
+      "ustadha": "Ustadha {name}"
     }
   },
   "agent": {
@@ -1797,7 +1855,19 @@
     "noReviewBody": "When the teacher reviews a recitation, their note shows here.",
     "noVoice": "No voice note yet",
     "notStarted": "Your child has not started the Quran journey yet.",
-    "notStartedHint": "Every journey begins with one ayah."
+    "notStartedHint": "Every journey begins with one ayah.",
+    "arabic": {
+      "title": "Arabic reading",
+      "hint": "Words and sentences our AI sent to a teacher to check. Their recordings are deleted after 14 days.",
+      "read": "Read on {day}",
+      "reviewed": "{teacher} · {day}",
+      "waiting": "With teacher",
+      "decisions": {
+        "correct": "Well read",
+        "needs_practice": "Needs practice",
+        "poor_audio": "Audio unclear"
+      }
+    }
   },
   "weekly": {
     "title": "Weekly report",
@@ -1887,7 +1957,8 @@
       "quran_session_incomplete": "{name}’s Quran session continues next time",
       "lesson_starting": "{name}’s lesson reminder",
       "lesson_cancelled": "{name}’s lesson was cancelled",
-      "teacher_message": "{name}’s teacher sent a message"
+      "teacher_message": "{name}’s teacher sent a message",
+      "lesson_accepted": "{name}’s lesson was accepted"
     },
     "details": {
       "dailySummaryOn": "What your child did on {date}.",
@@ -1971,7 +2042,7 @@
       "dashboard": "Dashboard",
       "availability": "Availability",
       "sessions": "Reserved sessions",
-      "reviews": "Quran reviews",
+      "reviews": "Reviews",
       "students": "My students",
       "notifications": "Notifications",
       "profile": "Profile",
@@ -2012,7 +2083,7 @@
         "reply": "New reply from a parent",
         "replyNamed": "New reply from {child}’s parent",
         "replyDetail": "{child}’s parent replied to your note.",
-        "booked": "New booking",
+        "booked": "New lesson request",
         "tomorrow": "Session tomorrow",
         "cancelled": "Booking cancelled"
       }
@@ -2026,7 +2097,7 @@
       "tiles": {
         "sessionsToday": "Sessions today",
         "sessionsWeek": "Sessions this week",
-        "recitations": "Recitations to review",
+        "recitations": "Recordings to review",
         "replies": "New parent replies",
         "hoursOpen": "Hours open this week",
         "students": "Assigned students"
@@ -2037,11 +2108,11 @@
       "noSessionsToday": "No sessions today.",
       "noSessionsWeek": "No sessions this week.",
       "group": "Group",
-      "recitationsTitle": "Recitations waiting for you",
-      "openReviews": "Open Quran reviews",
+      "recitationsTitle": "Recordings waiting for you",
+      "openReviews": "Open reviews",
       "reason": "Reason: {reason} · {sent}",
       "flaggedByAi": "Flagged by AI",
-      "noRecitations": "No recitations are waiting for you.",
+      "noRecitations": "No recordings are waiting for you.",
       "repliesTitle": "Replies from parents",
       "seeMore": "See more",
       "replyFrom": "{child}’s parent · Reply",
@@ -2091,7 +2162,7 @@
       "emptyExperienceTitle": "No experience added yet",
       "emptyExperienceBody": "Add the schools and places where you have taught. Parents read this before they book.",
       "emptyQualificationsTitle": "No qualifications added yet",
-      "emptyQualificationsBody": "Add your ijazah, degree or teaching certificates, and the subject each one covers.",
+      "emptyQualificationsBody": "Add your ijazah, degree or teaching certificates. Parents read this before they book.",
       "editTitle": "Edit profile",
       "editSubtitle": "Changes appear on your profile after you save.",
       "cancel": "Cancel",
@@ -2124,7 +2195,6 @@
       "qualificationName": "Qualification or certificate",
       "institution": "Institution",
       "year": "Year",
-      "qualifiedLabel": "Qualified to teach",
       "save": "Save",
       "problems": {
         "required": "Fill this in.",
@@ -2134,13 +2204,29 @@
         "tooLongTaught": "Use 200 letters or fewer.",
         "wholeYears": "Use a whole number from 0 to 60.",
         "year": "Use a year from 1950 to this year.",
-        "chooseSubject": "Choose at least one subject."
+        "chooseAges": "Choose at least one age group."
       },
       "finishItem": "Save or cancel the open form first, then save your changes.",
       "saveFailed": "We couldn’t save your profile. Check your connection and try again.",
       "savedTitle": "Profile saved",
       "savedBody": "Parents now see your latest details.",
-      "close": "Close"
+      "close": "Close",
+      "background": "About you",
+      "honorificLabel": "What parents call you",
+      "honorificHint": "Shown before your name.",
+      "honorifics": {
+        "ustadh": "Ustadh",
+        "ustadha": "Ustadha"
+      },
+      "countryLabel": "Country you live in",
+      "cityLabel": "City",
+      "agesLabel": "Ages you teach",
+      "agesHelp": "Pick one or more. Parents see this before they book.",
+      "backgroundLabel": "About you",
+      "teachesLabels": {
+        "arabic": "What you teach in Arabic",
+        "quran": "What you teach in Quran"
+      }
     },
     "availability": {
       "title": "Availability",
@@ -2222,11 +2308,18 @@
         "confirmTitle": "Cancel this session?",
         "confirmBody": "{child}’s parent booked {day}, {time}. If you cancel, we tell them right away.",
         "keep": "Keep session"
+      },
+      "group": {
+        "name": "Group session",
+        "hourName": "{hour}, group session: {title}",
+        "everyWeek": "Your hours repeat every week. A group session only takes its own date.",
+        "body": "You are busy then, so parents can’t book a one-to-one session at this time. Your weekly hours stay the same.",
+        "savedBody": "The parents who booked a seat join with this link."
       }
     },
     "sessions": {
       "title": "Reserved sessions",
-      "subtitle": "One-to-one sessions that parents have booked with you. Times are in {zone}.",
+      "subtitle": "One-to-one sessions that parents booked with you, and your group sessions. Times are in {zone}.",
       "tabsLabel": "Session lists",
       "upcoming": "Upcoming · {count}",
       "past": "Past",
@@ -2314,13 +2407,147 @@
       "titleFromGap": "Set it from {name}’s biggest gap: {gap}.",
       "levelValue": "{subject}: Level {level}",
       "gapValue": "{surah} · ayah {ayah}",
-      "parentOf": "{name}’s parent"
+      "parentOf": "{name}’s parent",
+      "requests": {
+        "title": {
+          "zero": "{count} requests",
+          "one": "1 request to answer",
+          "two": "{count} requests to answer",
+          "few": "{count} requests to answer",
+          "many": "{count} requests to answer",
+          "other": "{count} requests to answer"
+        },
+        "hint": "Parents asked for these times. Accept to set the session's title and live link, or decline to free the time.",
+        "when": "{day} · {time}",
+        "parentAsked": "Parent asked for: {topic}",
+        "accept": "Accept",
+        "decline": "Decline",
+        "acceptTitle": "Accept session",
+        "acceptSubtitle": "{child} · {day}, {time} · every week",
+        "titleLabel": "Session title",
+        "titlePlaceholder": "e.g. Surah Al-Fil · recitation",
+        "titleRequired": "Write the session's title.",
+        "linkLabel": "Live session link",
+        "linkHint": "Make a Google Meet room for this session and paste its link.",
+        "linkInvalid": "The link must look like https://meet.google.com/abc-defg-hij",
+        "noteLabel": "Note for the parent",
+        "optional": "(Optional)",
+        "notePlaceholder": "Anything the parent should know before the first session",
+        "acceptAction": "Accept session",
+        "accepting": "Accepting…",
+        "cancel": "Cancel",
+        "declineTitle": "Decline this request?",
+        "declineBody": "{child} · {day}, {time}. The parent is told, and the time is free again.",
+        "declineAction": "Decline request",
+        "keep": "Keep request",
+        "linkTaken": "This link is already used for another session. Make a new Meet room.",
+        "gone": "This request was already answered or cancelled.",
+        "failed": "Something went wrong. Please try again.",
+        "outsideHours": "Outside your weekly hours: accept only if you can teach then.",
+        "parentNote": "Parent’s note: {note}"
+      },
+      "video": {
+        "title": "Session recording",
+        "body": "Upload the video of this session. Only {name}’s parent can watch it.",
+        "upload": "Upload session recording",
+        "limits": "MP4, WebM or MOV, up to {size}.",
+        "uploading": "Uploading the video…",
+        "keepOpen": "Keep this page open until it is done.",
+        "cancelUpload": "Cancel upload",
+        "uploaded": "Uploaded {date}",
+        "details": "{size} · deleted on {date}",
+        "onlyParent": "Only {name}’s parent can watch it.",
+        "replace": "Replace video",
+        "remove": "Remove",
+        "done": "Uploaded",
+        "errors": {
+          "too-large": "This video is too large.",
+          "not-video": "Choose an MP4, WebM or MOV video.",
+          "not-set-up": "Session recordings are not set up yet. Please tell the admin.",
+          "gone": "This session can no longer get a recording.",
+          "failed": "The upload did not finish. Please try again.",
+          "remove-failed": "We couldn’t remove the video. Please try again."
+        },
+        "groupBody": "Upload the video of this session. Only the parents of the children who were in it can watch it.",
+        "onlyParents": "Only the parents of the children who were in this session can watch it."
+      },
+      "group": {
+        "title": "Group sessions",
+        "kind": "Group session",
+        "create": "Create group session",
+        "createHint": "Your students’ parents see it in their sessions and book a seat for their child.",
+        "createAction": "Create session",
+        "created": "Group session created",
+        "createdBody": "Parents can now book a seat in {title}.",
+        "titleLabel": "Session title",
+        "titlePlaceholder": "e.g. Tajweed together",
+        "titleRequired": "Write the session’s title.",
+        "linkLabel": "Google Meet link",
+        "linkHint": "Make a Google Meet room for this session and paste its link.",
+        "linkInvalid": "The link must look like https://meet.google.com/abc-defg-hij",
+        "linkTaken": "This link is already used for another session. Make a new Meet room.",
+        "noLink": "Add this session’s Google Meet link first.",
+        "addLink": "Add link",
+        "changeLink": "Change link",
+        "saveLink": "Save link",
+        "dateLabel": "Date",
+        "dateRequired": "Choose the date.",
+        "tooFar": "Choose a date in the next 90 days.",
+        "timeLabel": "Start time",
+        "timeRequired": "Choose the start time.",
+        "inPast": "Choose a time that has not passed.",
+        "timeTaken": "You already have a session at this time. Choose another time.",
+        "lengthLabel": "Length",
+        "minutes": {
+          "zero": "{count} minutes",
+          "one": "{count} minute",
+          "two": "{count} minutes",
+          "few": "{count} minutes",
+          "many": "{count} minutes",
+          "other": "{count} minutes"
+        },
+        "seatsLabel": "Seats",
+        "subjectLabel": "Subject",
+        "agesLabel": "Ages",
+        "recordHint": "Record the session: you upload the recording here once it ends.",
+        "taken": "{taken} of {seats} seats booked",
+        "students": "Students",
+        "nobody": "No students joined",
+        "cancel": "Cancel session",
+        "cancelTitle": "Cancel this group session?",
+        "cancelBody": "{title}: the parents who booked a seat are told. This can’t be undone.",
+        "keep": "Keep session",
+        "back": "Cancel",
+        "gone": "This group session is no longer available.",
+        "failed": "Something went wrong. Please try again.",
+        "needed": {
+          "zero": "{count} group sessions need their recording",
+          "one": "1 group session needs its recording",
+          "two": "{count} group sessions need their recording",
+          "few": "{count} group sessions need their recording",
+          "many": "{count} group sessions need their recording",
+          "other": "{count} group sessions need their recording"
+        },
+        "neededBody": "Upload the recording so the parents can watch the session.",
+        "uploadRecording": "Upload recording",
+        "needsChip": "Recording needed",
+        "uploadedChip": "Recording uploaded",
+        "lockedTitle": "Upload the recording first",
+        "lockedBody": "You can leave this page once this session’s recording is uploaded.",
+        "stay": "Back to the upload",
+        "lessonSoonTitle": "You have a session now",
+        "lessonSoonBody": "You can leave this page to teach it. We bring you back to upload this recording once it ends.",
+        "showNames": "Show the students’ names",
+        "seatsRange": "From {min} to {max} seats",
+        "openRecording": "Open the recording"
+      },
+      "parentNote": "Note from the parent"
     },
     "reviews": {
-      "title": "Quran reviews",
+      "title": "Reviews",
       "subtitle": "Recordings our AI wasn’t sure about. Listen, then tell the child’s parent how it went.",
       "bannerTitle": "Our AI wasn’t sure about these",
-      "bannerBody": "It couldn’t tell if these recitations were right. Your review decides what each child’s parent sees.",
+      "bannerBody": "It couldn’t tell if these recordings were right. Your review decides what each child’s parent sees.",
       "tabsLabel": "Review lists",
       "waiting": "Waiting · {count}",
       "waitingNone": "Waiting",
@@ -2338,9 +2565,9 @@
         "noted": "Noted"
       },
       "emptyTitle": "No recordings to review",
-      "emptyBody": "When our AI isn’t sure about a child’s recitation, the recording comes here for you to check.",
+      "emptyBody": "When our AI isn’t sure about a child’s recitation or Arabic reading, the recording comes here for you to check.",
       "emptyReviewed": "The recordings you review show up here.",
-      "back": "Back to Quran reviews",
+      "back": "Back to reviews",
       "reviewTitle": "{child} · Surah {surah}, Ayah {ayah}",
       "aiTitle": "Our AI wasn’t sure",
       "aiBody": "Your review decides what {child}’s parent sees.",
@@ -2348,7 +2575,7 @@
       "play": "Play {child}’s recording",
       "recordingUnavailable": "The recording isn’t open to teachers yet.",
       "yourReview": "Your review",
-      "how": "How was the recitation?",
+      "how": "How was it?",
       "onlyParent": "Only {child}’s parent will see your review.",
       "skip": "Skip for now",
       "send": "Send review",
@@ -2358,7 +2585,12 @@
       "sentTitle": "Review sent",
       "sentBody": "{child}’s parent will see it in Quran progress.",
       "yourDecision": "Your review: {decision}",
-      "gone": "This recording is no longer waiting for you."
+      "gone": "This recording is no longer waiting for you.",
+      "someStudent": "A student",
+      "shared": "No teacher yet · any teacher can review",
+      "sharedBody": "This child has no teacher yet, so you don’t see who it is. It’s kept for you for 30 minutes.",
+      "word": "Arabic word · {text}",
+      "sentence": "Arabic sentence · {text}"
     },
     "onboarding": {
       "title": "Set up your profile",
@@ -2387,7 +2619,7 @@
       },
       "zone": {
         "title": "Your time zone",
-        "body": "Your availability and sessions use this time zone.",
+        "body": "It comes from this device. Your availability and sessions use this time zone.",
         "label": "Time zone",
         "now": "Your local time now: {time}",
         "nowHint": "Times show in 12-hour format. Parents in other countries see your hours in their own time."
@@ -2419,7 +2651,7 @@
         "dark": "Dark"
       },
       "timeZone": "Time zone",
-      "timeZoneHint": "Your availability and sessions use this time zone. Times show in 12-hour format.",
+      "timeZoneHint": "Set automatically from your device. Your availability and sessions use it, in 12-hour format. Parents see the same sessions in their own time.",
       "account": "Account",
       "signedInAs": "Logged in as {name}",
       "logOut": "Log out",
@@ -2455,8 +2687,8 @@
         "already": "You already reported this ayah. Our content team will check it.",
         "failed": "We couldn’t send your report. Try again."
       },
-      "back": "Back to Quran reviews",
-      "title": "Surah {surah} · Ayah {ayah} · Attempt {attempt}",
+      "back": "Back to reviews",
+      "title": "{line} · Attempt {attempt}",
       "subtitle": "{child} · {level}",
       "juzAmmaLevel": "Juz’ Amma, Level {level}",
       "juzAmmaLevelShort": "Juz’ Amma · Level {level}",
@@ -2466,7 +2698,6 @@
       "aiTitle": "Our AI wasn’t sure",
       "aiBody": "It couldn’t tell if this ayah was recited right. Your review decides what {child}’s parent sees.",
       "listen": "Listen",
-      "ayah": "Surah {surah} · Ayah {ayah}",
       "recordingClosed": "This recording is no longer available.",
       "player": {
         "play": "Play the recording",
@@ -2589,8 +2820,15 @@
         "note": "Note for the child",
         "optional": "Optional",
         "cancel": "Cancel",
-        "send": "Request re-recording"
-      }
+        "send": "Request re-recording",
+        "readingReasons": {
+          "noise": "Background noise covers the reading",
+          "otherAyah": "Something else was read"
+        }
+      },
+      "aiReadingBody": "It couldn’t tell if this was read right. Your review decides what {child}’s parent sees.",
+      "checkedReading": "Reading",
+      "firstReading": "This is {child}’s first reading of it."
     },
     "students": {
       "title": "My students",
@@ -2621,7 +2859,7 @@
       },
       "notesFromYou": "{count} from you",
       "noneYet": "None yet",
-      "empty": "No children are assigned to you yet.",
+      "empty": "No students yet. A child appears here after their first one-to-one session with you.",
       "back": "Back to my students",
       "detailsIntro": "Only what helps you teach {child}. Other children’s data and other subjects stay hidden.",
       "blockedTitle": "You can’t see this child’s learning data",
@@ -2642,7 +2880,7 @@
       },
       "who": {
         "title": "Who can see or hear it",
-        "text": "You and your children. An AI tool listens first. Only a recitation it sends to the teacher is kept, for 30 days, so the teacher can listen and give feedback; other recordings are deleted once checked. The teacher sends you booked session recordings. Never sold or used for ads."
+        "text": "You and your children. An AI tool listens first. Only a recitation or an Arabic reading it sends to the teacher is kept, for 14 days, so the teacher can listen and give feedback; other recordings are deleted once checked. The teacher sends you booked session recordings. Never sold or used for ads."
       },
       "keep": {
         "title": "How long we keep it",
@@ -2650,7 +2888,7 @@
       },
       "choice": {
         "title": "Your choice",
-        "text": "If you reject, your children can’t add a photo or record their Quran recitation. They learn with an avatar and tap answers, and live sessions can’t be booked. You can accept later from your profile."
+        "text": "If you reject, your children can’t add a photo or record their voice. They learn with an avatar and tap answers, and live sessions can’t be booked. You can accept later from your profile."
       }
     },
     "readPolicy": "Read the full privacy policy",
@@ -2730,6 +2968,43 @@
       "submit": "Change password",
       "done": "Your password was changed."
     },
+    "emailDialog": {
+      "title": "Change email",
+      "lead": "We’ll send a code to your new email. Your email changes only after you enter it.",
+      "newEmail": "New email",
+      "password": "Your password",
+      "send": "Send code",
+      "google": {
+        "lead": "Confirm with your Google account, or with your password.",
+        "only": "Confirm with the Google account you log in with.",
+        "or": "or",
+        "confirmed": "Confirmed with Google."
+      },
+      "codeTitle": "Enter the code",
+      "codeLead": "We sent a 6-digit code to:",
+      "codeNote": "It can take a minute to arrive, so check your spam folder too. The code works for 15 minutes.",
+      "codeAria": "Six-digit code",
+      "codeDigit": "Code, digit {n} of 6",
+      "codeHint": "Enter all six digits.",
+      "confirm": "Confirm email",
+      "resendIn": "Resend code in {s}s",
+      "resend": "Resend code",
+      "resent": "We sent a new code.",
+      "another": "Use another email",
+      "done": "Your email was changed.",
+      "problems": {
+        "same": "This is already your email.",
+        "taken": "Another account already uses this email.",
+        "wrongPassword": "That is not your password.",
+        "wrongCode": "This code is not right. Check it and try again.",
+        "expired": "This code does not work any more. Ask for a new one.",
+        "notSent": "We could not send the code. Please try again later.",
+        "mismatch": "That is a different Google account. Choose the one you log in with.",
+        "googleExpired": "The confirmation timed out. Please confirm with Google again.",
+        "tooMany": "Too many tries. Please wait and try again later.",
+        "failed": "We could not change your email. Please try again."
+      }
+    },
     "deleteAccount": {
       "heading": "Delete account",
       "body": "Permanently deletes your account and everything about your children. This can’t be undone.",
@@ -2764,7 +3039,7 @@
         "lead": "With your consent, we collect three kinds of information about your child:",
         "items": [
           "Your child’s photo: only the photo you add to the profile.",
-          "Your child’s recorded audio: voice answers and Quran recitation recorded during lessons. We keep only the Quran recitations our AI sends to the teacher for review, for 30 days, then delete them. Other recordings are deleted as soon as they are checked.",
+          "Your child’s recorded audio: voice answers, Quran recitation and Arabic reading recorded during lessons. We keep only the recitations and Arabic readings our AI sends to a teacher for review, for 14 days, then delete them. Other recordings are deleted as soon as they are checked.",
           "Live session recordings: a live session happens only when you or your child book one. During a booked session, the camera and microphone are on, and the teacher records the session. Sessions run on Google Meet, an external platform with its own privacy policy."
         ]
       },
@@ -2772,7 +3047,7 @@
         "heading": "Why we collect it",
         "items": [
           "To run learning activities, such as voice answers and showing your child’s photo or avatar.",
-          "To give feedback on Quran recitation: an AI system checks it first, then a teacher may review it.",
+          "To give feedback on Quran recitation and Arabic reading: an AI system checks it first, then a teacher may review it.",
           "To run booked live sessions. The teacher records each session and sends the recording to you.",
           "To track your child’s progress and show it in your dashboard."
         ],
@@ -2783,8 +3058,9 @@
         "lead": "Your child’s photo, recordings and feedback can be seen or heard only by:",
         "items": [
           "You, the parent, and your child.",
-          "An AI system, which listens first to check recitation.",
-          "Your child’s teacher, who may listen to give feedback, runs booked live sessions, records them and sends the recording to you.",
+          "An AI system, which listens first to check recitation and Arabic reading.",
+          "Your child’s teacher, who runs booked live sessions, records them and sends the recording to you, and the teachers who review recitation and Arabic reading: the ones you choose among your child’s teachers.",
+          "While your child has no teacher of a subject, any available Tibyan Kids teacher of it, who may listen to a recording to give feedback and isn’t told your child’s name.",
           "Google Meet, which carries the live session video and audio."
         ],
         "end": "No one else. We never sell it or use it for ads."
@@ -2818,7 +3094,7 @@
     "problem": "Tell us what the problem is",
     "problemPlaceholder": "Describe the problem in a few words",
     "subject": "Subject",
-    "subjectPlaceholder": "A short title, e.g. Rude word in episode 3",
+    "subjectPlaceholder": "e.g. Rude word in episode 3",
     "description": "Description",
     "descriptionPlaceholder": "What happened, and where? Add the page or time if you can.",
     "privacy": "Only your role (parent) is shared with the review team. Your name is never shown.",
@@ -2901,12 +3177,10 @@
         "paused": "Paused"
       },
       "cycle": "Billing cycle",
-      "nextDate": "Next billing date",
       "method": "Payment method",
       "trialEnds": "Trial ends",
       "firstPayment": "First payment",
       "due": "Payment due",
-      "dueValue": "{amount}, due {date}",
       "nextTry": "Next try",
       "accessEnds": "Access ends",
       "nextPayment": "Next payment",
@@ -2933,12 +3207,11 @@
       "pendingTitle": "We're confirming your payment",
       "pendingBody": "PayPal hasn't answered yet. You won't pay twice. This usually takes a few minutes.",
       "checkAgain": "Check again",
-      "noPlanTitle": "You don't have a plan yet",
-      "noPlanBody": "Choose a plan to open lessons, tasks and live sessions for your children.",
-      "choose": "Choose a plan",
       "errorTitle": "We couldn't load your subscription",
       "errorBody": "Your plan hasn't changed. Check your connection and try again.",
-      "actionFailed": "We couldn't save this. Nothing changed. Please try again."
+      "actionFailed": "We couldn't save this. Nothing changed. Please try again.",
+      "included": "What's included",
+      "billing": "Billing"
     },
     "history": {
       "title": "Billing history",
@@ -2976,30 +3249,30 @@
     "backToPlans": "Back to plans",
     "methods": {
       "title": "Payment methods",
-      "intro": "Choose the PayPal account we use for your plan.",
-      "saved": "Saved accounts",
-      "add": "Add PayPal account",
-      "empty": "No saved accounts yet.",
+      "intro": "Manage how you pay for your plan, and what your receipts say.",
+      "saved": "Saved payment methods",
+      "add": "Add payment method",
+      "empty": "No saved payment methods yet.",
       "isDefault": "Default",
       "makeDefault": "Make default",
       "remove": "Remove",
       "makeDefaultLabel": "Make {account} the default",
       "removeLabel": "Remove {account}",
-      "removeHint": "To remove your default account, make another account the default first.",
-      "addTitle": "Add a PayPal account",
+      "removeHint": "To remove your default payment method, make another one the default first.",
+      "addTitle": "Add a payment method",
       "addBody": "You'll sign in and approve at PayPal, then come back here. We never see your password or card number.",
-      "addDue": "We'll then take the {amount} that is due from this account.",
+      "addDue": "We'll then take the {amount} that is due.",
       "continue": "Continue to PayPal",
-      "off": "Payments aren't open yet. You'll be able to add an account here soon.",
-      "tooMany": "You have the most accounts you can save. Remove one first.",
+      "off": "Payments aren't open yet. You'll be able to add a payment method here soon.",
+      "tooMany": "You have the most payment methods you can save. Remove one first.",
       "unavailable": "PayPal isn't available right now. Please try again in a moment.",
       "added": "Your PayPal account is saved.",
       "addedPaid": "Your PayPal account is saved and your payment went through.",
-      "removeTitle": "Remove this account?",
-      "account": "Account",
-      "removeStays": "Your plan stays on your default account, {account}.",
-      "removeConfirm": "Remove account",
-      "keep": "Keep account",
+      "removeTitle": "Remove this payment method?",
+      "account": "Payment method",
+      "removeStays": "Your plan stays on your default payment method, {account}.",
+      "removeConfirm": "Remove",
+      "keep": "Keep it",
       "details": "Billing details",
       "edit": "Edit",
       "editLabel": "Edit billing details",
@@ -3046,14 +3319,33 @@
       "downgrade": "Downgrade to {plan}",
       "toYearly": "Switch to yearly",
       "toMonthly": "Switch to monthly",
-      "customTitle": "Need something different?",
-      "customBody": "Pick your own tracks, children and live sessions.",
-      "customOpen": "Build your own plan",
+      "customTitle": "Build your own plan",
+      "customBody": "Pay only for what you need. The price updates as you choose.",
+      "customOpen": "Customise your plan",
       "resumeFirst": "Your plan is set to stop. Resume it on the subscription page before you change it.",
-      "selected": "Selected",
-      "continue": "Continue",
-      "pickedMonthly": "{amount} every month. Cancel anytime.",
-      "pickedYearly": "{amount} every year. You save {saved}."
+      "recommended": "Recommended",
+      "taglines": {
+        "starter": "A simple way to begin.",
+        "family": "The whole journey, for all your children.",
+        "family_plus": "More live sessions, and a teacher's review."
+      },
+      "from": "From",
+      "customEdit": "Edit your plan",
+      "assurances": {
+        "secure": {
+          "title": "Secure payment",
+          "body": "PayPal handles every payment. We never see your card number."
+        },
+        "cancel": {
+          "title": "Cancel anytime",
+          "body": "Your plan stays open until the end of the time you paid for."
+        },
+        "receipts": {
+          "title": "A receipt every time",
+          "body": "Find and download your receipts on this page."
+        }
+      },
+      "nextPayment": "Next payment: {amount} on {date}"
     },
     "features": {
       "children": {
@@ -3176,12 +3468,10 @@
         "six_months": "Every 6 months",
         "yearly": "Yearly"
       },
-      "price": "Price",
       "nextPayment": "Next payment",
       "today": "Total to pay today",
       "pay": "Pay {amount}",
       "startTrial": "Start free trial",
-      "secure": "Secure payment. We never keep your full card number.",
       "goingTitle": "Taking you to PayPal",
       "goingBody": "Approve the payment there. PayPal brings you back here when you finish.",
       "approvedTitle": "PayPal is approved",
@@ -3189,7 +3479,7 @@
       "processingTitle": "Confirming your payment",
       "processingBody": "This takes a few seconds. Please keep this page open.",
       "failedTitle": "Your payment didn’t go through",
-      "failedBody": "PayPal declined it, so nothing was charged.",
+      "failedBody": "The payment was declined, so nothing was charged.",
       "failedRetry": "Try again",
       "another": "Use another method",
       "lostTitle": "We lost the connection",
@@ -3205,7 +3495,14 @@
       "goToPlan": "Go to my plan",
       "viewReceipt": "View receipt",
       "processing": "Taking your payment. Please keep this page open.",
-      "with": "Pay with"
+      "with": "Pay with",
+      "encrypted": "Secure checkout",
+      "changePlan": "Change",
+      "steps": {
+        "plan": "Plan",
+        "payment": "Payment",
+        "done": "Done"
+      }
     },
     "change": {
       "upgradeTitle": "Upgrade to {plan}?",
@@ -3324,6 +3621,52 @@
       "note": "Lessons and live sessions are closed during the pause. Your children's progress is saved.",
       "confirm": "Pause for {months}",
       "back": "Back"
+    },
+    "card": {
+      "title": "Credit or debit card",
+      "another": "Another card",
+      "fields": {
+        "number": "Card number",
+        "expiry": "Expiry date",
+        "cvv": "Security code",
+        "name": "Name on card (optional)"
+      },
+      "wrong": {
+        "number": "Check the card number.",
+        "expiry": "Check the expiry date.",
+        "cvv": "Check the security code.",
+        "name": "Check the name."
+      },
+      "saved": "PayPal keeps your card safely for your renewals. We never see its number.",
+      "save": "Save card",
+      "ends": "Expires {date}",
+      "expired": "Expired",
+      "added": "Your card is saved.",
+      "addedPaid": "Your card is saved and your payment went through.",
+      "refused": "We couldn't use this card. Check the details or try another card.",
+      "cancelled": "The check with your bank was not finished. Nothing was charged.",
+      "unavailable": "Cards aren't available right now. Please pay with PayPal, or try again later.",
+      "testCard": "Test payments: no card is charged, and the number stays on this page. Please don't type a real card.",
+      "testGood": "Use a test card",
+      "testDeclined": "Use a card that is declined"
+    },
+    "tabs": {
+      "overview": "Overview",
+      "plans": "Plans"
+    },
+    "wallets": {
+      "names": {
+        "google_pay": "Google Pay",
+        "apple_pay": "Apple Pay"
+      },
+      "body": "You'll confirm the payment in {wallet}.",
+      "payWith": "Pay with {wallet}",
+      "save": "Save {wallet}",
+      "test": "Test",
+      "testBody": "This stands in for the real window. No money moves.",
+      "to": "Pay to",
+      "merchant": "Tibyan Kids",
+      "testCard": "Visa •••• 1111"
     }
   },
   "admin": {
@@ -3412,7 +3755,8 @@
         "lesson.joined": "Lesson joined",
         "booking.cancelled": "Lesson cancelled",
         "audit.exported": "Audit export",
-        "access.denied": "Access denied"
+        "access.denied": "Access denied",
+        "teacher.review_chosen": "Review teacher chosen"
       },
       "roles": {
         "parent": "Parent",

@@ -301,6 +301,10 @@ export const routes: RouteObject[] = [
                     path: "sessions/details",
                     lazy: () => import("@/pages/teacher/session-detail-page"),
                   },
+                  {
+                    path: "sessions/group",
+                    lazy: () => import("@/pages/teacher/group-session-page"),
+                  },
                   { path: "reviews", lazy: () => import("@/pages/teacher/reviews-page") },
                   { path: "reviews/recording", lazy: () => import("@/pages/teacher/review-page") },
                   {

@@ -4,7 +4,7 @@ import TeacherProfile from "../Models/TeacherProfile.js";
 import AppError from "../utils/AppError.js";
 import { processPhoto } from "../utils/processPhoto.js";
 import { profilePhotos } from "../utils/profilePhotos.js";
-import { activeTeachers, myActiveChild } from "./bookingController.js";
+import { bookableTeachers, myActiveChild } from "./bookingController.js";
 
 // The teacher has a new picture (or none) already: an old file that stays is logged, not an error
 async function discard(key, teacherId) {
@@ -75,7 +75,7 @@ export async function deleteMyPhoto(req, res) {
 export async function getChildTeacherPhoto(req, res) {
   const child = await myActiveChild(req);
   const teacherId = String(req.params.teacherId);
-  const found = (await activeTeachers(child._id)).find(
+  const found = (await bookableTeachers(child._id)).find(
     ({ teacher }) => String(teacher._id) === teacherId,
   );
   if (!found) throw new AppError(404, "Teacher not found");

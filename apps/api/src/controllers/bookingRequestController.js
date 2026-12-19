@@ -1,0 +1,149 @@
+// A parent's booking is a request until the teacher answers it (Reserved sessions). Accepting
+// gives the session its title and its Google Meet link, with a note for the parent if the teacher
+// wants; declining frees the time. The parent is told either way.
+import mongoose from "mongoose";
+import AppError from "../utils/AppError.js";
+import Booking from "../Models/Booking.js";
+import Family from "../Models/Family.js";
+import Notification from "../Models/Notification.js";
+import User from "../Models/User.js";
+import { findBookedChild } from "../teaching/assignedChild.js";
+import { lessonWindow } from "../teaching/lessonRoom.js";
+import { linkIsTaken } from "../teaching/meetingLink.js";
+import { shortDayAndTime } from "../teaching/teacherNotices.js";
+import { familyZone } from "../utils/familyZone.js";
+import { teacherZone } from "../teaching/teacherZone.js";
+import { inTransaction } from "../utils/inTransaction.js";
+import { mailer } from "../utils/mailer.js";
+import { PARENT_NOTICE_HOURS } from "./lessonCancelController.js";
+import { showToTeacher } from "./teacherController.js";
+
+/** The teacher's pending request, with the child they may see, or a 404. */
+async function myRequest(req) {
+  if (!mongoose.isValidObjectId(req.params.bookingId)) throw new AppError(404, "Booking not found");
+  const booking = await Booking.findOne({
+    _id: { $eq: String(req.params.bookingId) },
+    teacherId: req.user._id,
+    status: "active",
+    approval: "pending",
+  }).lean();
+  // Security gate 2, as for the room
+  const found = booking && (await findBookedChild(req, booking));
+  if (!found) throw new AppError(404, "Booking request not found");
+  return { booking, child: found.child };
+}
+
+/**
+ * PATCH /teacher/bookings/:bookingId/accept: the session's title and Google Meet link (both
+ * needed), and a note for the parent if the teacher writes one.
+ */
+export async function acceptBooking(req, res) {
+  const { booking, child } = await myRequest(req);
+  const meetingUrl = String(req.body.url);
+  if (await linkIsTaken(meetingUrl, { exceptId: booking._id })) {
+    throw new AppError(409, "This link is already used for another lesson. Make a new one");
+  }
+  const note = req.body.note ? String(req.body.note) : null;
+
+  const accepted = await Booking.findOneAndUpdate(
+    { _id: booking._id, status: "active", approval: "pending" },
+    {
+      $set: {
+        approval: "accepted",
+        acceptedAt: new Date(),
+        title: String(req.body.title),
+        meetingUrl,
+        acceptNote: note,
+      },
+    },
+    { returnDocument: "after", runValidators: true },
+  ).lean();
+  if (!accepted) throw new AppError(404, "Booking request not found");
+
+  const family = await Family.findById(accepted.familyId).select("parentId timeZone").lean();
+  const { startsAt } = lessonWindow(accepted);
+  const when = shortDayAndTime(startsAt, familyZone(family));
+  try {
+    await Notification.create({
+      userId: family.parentId,
+      familyId: accepted.familyId,
+      childId: accepted.childId,
+      bookingId: accepted._id,
+      type: "lesson_accepted",
+      title: {
+        en: `${child.name}: the teacher accepted the lesson "${accepted.title}", from ${when.en}.`.slice(
+          0,
+          200,
+        ),
+        ar: `${child.name}: قبل المعلم درس "${accepted.title}"، ابتداءً من ${when.ar}.`.slice(
+          0,
+          200,
+        ),
+      },
+      ...(note && { details: { en: note.slice(0, 300), ar: note.slice(0, 300) } }),
+    });
+  } catch (error) {
+    console.error(`Notice for accepted booking ${accepted._id} failed: ${error.message}`);
+  }
+
+  const shown = showToTeacher(accepted, await teacherZone(accepted.teacherId));
+  res.status(200).json({
+    status: "success",
+    booking: { ...shown, meetingUrl: accepted.meetingUrl },
+  });
+
+  // After the answer: the lesson is on whatever happens to the email
+  try {
+    const parent = await User.findById(accepted.bookedBy).select("email").lean();
+    const teacher = await User.findById(accepted.teacherId).select("name").lean();
+    await mailer.sendLessonBookedEmail({
+      to: parent.email,
+      bookingId: accepted._id,
+      teacherName: teacher?.name,
+      startsAt,
+      minutes: accepted.minutes,
+      topic: accepted.title,
+      timeZone: familyZone(family),
+      cancelHours: PARENT_NOTICE_HOURS,
+    });
+  } catch (error) {
+    // The id only: an address is personal data
+    console.error(`Email for booking ${accepted._id} failed: ${error.message}`);
+  }
+}
+
+/** PATCH /teacher/bookings/:bookingId/decline: the time is free again and the parent is told. */
+export async function declineBooking(req, res) {
+  const { booking, child } = await myRequest(req);
+  const family = await Family.findById(booking.familyId).select("parentId").lean();
+
+  const declined = await inTransaction(async (session) => {
+    const done = await Booking.findOneAndUpdate(
+      { _id: booking._id, status: "active", approval: "pending" },
+      { $set: { status: "cancelled", cancelledAt: new Date(), cancelReason: "declined" } },
+      { returnDocument: "after", session },
+    );
+    if (!done) return null;
+
+    await Notification.create(
+      [
+        {
+          userId: family.parentId,
+          familyId: booking.familyId,
+          childId: booking.childId,
+          bookingId: booking._id,
+          type: "lesson_cancelled",
+          title: {
+            en: `${child.name}: the teacher could not take this lesson time. Please pick another one.`,
+            ar: `${child.name}: لم يتمكن المعلم من قبول هذا الموعد. يرجى اختيار موعد آخر.`,
+          },
+        },
+      ],
+      { session },
+    );
+    return done;
+  });
+  if (!declined) throw new AppError(404, "Booking request not found");
+  const shown = showToTeacher(declined, await teacherZone(declined.teacherId));
+  res.status(200).json({ status: "success", booking: shown });
+}

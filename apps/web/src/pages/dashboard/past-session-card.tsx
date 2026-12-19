@@ -9,6 +9,7 @@ import { type PastSession, SESSION_NOTE_MAX_LENGTH } from "@/features/sessions/s
 import { SubjectTag } from "@/features/sessions/subject-tag";
 import { toClock, zonedNow } from "@/features/sessions/weekly-time";
 import { ReplyForm, SentReply } from "./home-cards";
+import { WatchRecording } from "./watch-recording";
 
 type Props = {
   t: Dictionary["sessions"];
@@ -25,8 +26,8 @@ type Props = {
 /**
  * PD/Session card, Past: the date tile, the subject, the session, its teacher, its hours and its
  * child, 16px padding, 12px gap, radius/xl, border/subtle. Under them, once the teacher wrote one,
- * their note (bg/sunken) and the parent's one reply: the box, then what they sent. The recording of
- * the design waits for its API.
+ * their note (bg/sunken) and the parent's one reply: the box, then what they sent. Watch recording
+ * once the teacher uploaded the video of the session.
  */
 export function PastSessionCard({
   t,
@@ -79,6 +80,15 @@ export function PastSessionCard({
           </p>
         </div>
       </div>
+      {session.recording && (
+        <WatchRecording
+          t={t.past}
+          closeLabel={t.past.close}
+          childId={session.childId}
+          lesson={session.recording}
+          title={session.title ?? t.past.untitled}
+        />
+      )}
       {note && written && (
         <>
           <div className="flex flex-col gap-1 rounded-2xl bg-surface-muted p-3">

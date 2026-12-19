@@ -7,6 +7,13 @@ import { type ApiResult, apiRequest } from "@/lib/api/client";
 
 export type Subject = "quran" | "arabic";
 
+/** The ages the API knows, youngest first. */
+export const AGE_BANDS = ["6-8", "9-11", "12-14"] as const;
+export type AgeBand = (typeof AGE_BANDS)[number];
+
+/** How families call the teacher, or null when they have not said. */
+export type Honorific = "ustadh" | "ustadha";
+
 export type Experience = {
   title: string;
   /** The school or organisation. */
@@ -26,16 +33,24 @@ export type Qualification = {
   name: string;
   institution: string;
   year: number;
-  /** What it qualifies the teacher to teach: at least one. */
-  subjects: Subject[];
 };
 
 /** What the teacher can change. */
 export type ProfileFields = {
   /** Saved on the teacher's account. */
   name: string;
+  honorific: Honorific | null;
   /** ISO 3166-1 two-letter code, or null. */
   nationality: string | null;
+  /** Where the teacher lives: the city, or "", and the country's code, or null. */
+  city: string;
+  country: string | null;
+  /** The teacher about themselves, or "". */
+  background: string;
+  /** The ages they teach, youngest first. */
+  ageBands: AgeBand[];
+  /** What they teach in each subject on Tibyan, or "". */
+  teaches: Record<Subject, string>;
   /** Whole years, or null. */
   yearsOfExperience: number | null;
   subjects: Subject[];
@@ -69,17 +84,29 @@ export const PROFILE_LIMITS = {
   name: 80,
   itemText: 100,
   taught: 200,
+  background: 500,
+  teaches: 200,
   items: 20,
   maxYears: 60,
   earliestYear: 1950,
 } as const;
+
+/** What a teacher who saved their profile before these fields were added has in them. */
+const NEW_FIELDS = {
+  honorific: null,
+  city: "",
+  country: null,
+  background: "",
+  ageBands: [],
+  teaches: { quran: "", arabic: "" },
+};
 
 /** The teacher's own profile, with empty fields before the first save (GET /teacher/profile). */
 export async function getMyProfile(token: string): Promise<ApiResult<TeacherProfile>> {
   const result = await apiRequest<{ profile: TeacherProfile }>("/api/v1/teacher/profile", {
     token,
   });
-  return result.ok ? { ok: true, data: result.data.profile } : result;
+  return result.ok ? { ok: true, data: { ...NEW_FIELDS, ...result.data.profile } } : result;
 }
 
 /** Saves the whole profile: a field left out is saved empty (PUT /teacher/profile). */
@@ -92,7 +119,7 @@ export async function saveMyProfile(
     token,
     body: fields,
   });
-  return result.ok ? { ok: true, data: result.data.profile } : result;
+  return result.ok ? { ok: true, data: { ...NEW_FIELDS, ...result.data.profile } } : result;
 }
 
 /** One of the child's assigned teachers (GET /children/:id/teachers/:teacherId/profile). */
@@ -105,15 +132,22 @@ export async function getChildTeacherProfile(
     `/api/v1/children/${encodeURIComponent(childId)}/teachers/${encodeURIComponent(teacherId)}/profile`,
     { token },
   );
-  return result.ok ? { ok: true, data: result.data.teacher } : result;
+  return result.ok ? { ok: true, data: { ...NEW_FIELDS, ...result.data.teacher } } : result;
 }
 
 /** The fields to send, from a profile read back. */
 export function editableFields(profile: TeacherProfile): ProfileFields {
-  const { name, nationality, yearsOfExperience, subjects, experiences, qualifications } = profile;
+  const { name, honorific, nationality, city, country, background, ageBands, teaches } = profile;
+  const { yearsOfExperience, subjects, experiences, qualifications } = profile;
   return {
     name: name ?? "",
+    honorific,
     nationality,
+    city,
+    country,
+    background,
+    ageBands,
+    teaches,
     yearsOfExperience,
     subjects,
     experiences,

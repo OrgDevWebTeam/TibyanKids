@@ -9,7 +9,7 @@ import { getSession } from "@/lib/session/session-store";
 
 // The child's recording in the recitation review (Figma "Teacher dashboard", 11 · Recitation
 // review: Default, Audio loading, Audio unsupported). Only recordings a teacher reviews are kept,
-// for 30 days (Mohammad and Qussai, 2026-12-17). The AI gives no times in the child's recording,
+// for 14 days (Mohammad, 2026-12-19). The AI gives no times in the child's recording,
 // so the flags are not marked on the waveform (Mousa, 2026-12-17).
 
 /** How many bars the waveform has. */

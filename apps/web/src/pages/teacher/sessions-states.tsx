@@ -1,30 +1,32 @@
+import { type ReactNode } from "react";
 import { AlertBanner, Skeleton } from "@tibyan/ui";
 import { useRevalidator } from "react-router";
 import { PageTitle } from "@/components/page-title";
 import { FOCUS_RING } from "@/features/dashboard/parent-frame";
 import { TEACHER_CARD, TabLink, TeacherPageHeader } from "@/features/dashboard/teacher-frame";
 import { fill, zoneName } from "@/features/sessions/session-format";
+import { teacherZone } from "@/features/teacher/teacher-zone";
 import { useI18n } from "@/i18n/locale-data";
 
 // Reserved sessions' frame and its states (Figma "tibyan v2", Teacher sections 3 and 5): the
 // title, the Upcoming and Past tabs (two pages), then the list, its loading placeholder or its
 // error.
 
-/** The family time zone: every lesson has the same one. */
-export const FAMILY_TIME_ZONE = "Asia/Amman";
-
 /** Which list of Reserved sessions a page shows. */
 export type SessionsTab = "upcoming" | "past";
 
 /** The page title and the tabs. Upcoming shows its count once the list is read. */
 export function SessionsHeader({
-  timeZone = FAMILY_TIME_ZONE,
+  timeZone = teacherZone(),
   count,
   tab = "upcoming",
+  children,
 }: {
   timeZone?: string;
   count?: number;
   tab?: SessionsTab;
+  /** At the end of the title's line: Create group session. */
+  children?: ReactNode;
 }) {
   const { dict, locale } = useI18n();
   const base = `/${locale}/teacher/sessions`;
@@ -33,7 +35,9 @@ export function SessionsHeader({
   return (
     <>
       <PageTitle title={t.title} />
-      <TeacherPageHeader title={t.title} subtitle={fill(t.subtitle, { zone })} />
+      <TeacherPageHeader title={t.title} subtitle={fill(t.subtitle, { zone })}>
+        {children}
+      </TeacherPageHeader>
       <nav aria-label={t.tabsLabel} className="border-b border-line">
         <ul className="-mb-px flex gap-2 overflow-x-auto">
           <li>

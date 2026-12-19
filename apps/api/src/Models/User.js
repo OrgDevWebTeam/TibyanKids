@@ -50,6 +50,13 @@ const userSchema = new mongoose.Schema(
     passwordResetAttempts: { type: Number, min: 0, select: false },
     passwordResetSentAt: { type: [Date], default: undefined, select: false },
 
+    // A new email waiting for its code (src/utils/emailChangeCode.js): the address, the code's keyed
+    // hash and the codes tried since it was sent
+    emailChangeTo: { type: String, lowercase: true, trim: true, maxlength: 254, select: false },
+    emailChangeHash: { type: String, select: false },
+    emailChangeExpiresAt: { type: Date, select: false },
+    emailChangeAttempts: { type: Number, min: 0, select: false },
+
     // Set while a staff account made by an admin waits for its first password, then removed
     invitedAt: { type: Date, select: false },
 
@@ -90,6 +97,10 @@ const userSchema = new mongoose.Schema(
         delete ret.passwordResetExpiresAt;
         delete ret.passwordResetAttempts;
         delete ret.passwordResetSentAt;
+        delete ret.emailChangeTo;
+        delete ret.emailChangeHash;
+        delete ret.emailChangeExpiresAt;
+        delete ret.emailChangeAttempts;
         delete ret.invitedAt;
         delete ret.tokenVersion;
         delete ret.__v;

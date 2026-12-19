@@ -2,7 +2,13 @@ import { AlertBanner, Button, type ButtonVariant } from "@tibyan/ui";
 import { type ReactNode } from "react";
 import { Link, useOutletContext } from "react-router";
 import { PageTitle } from "@/components/page-title";
-import { ArrowBackIcon } from "@/features/dashboard/dashboard-icons";
+import {
+  ArrowBackIcon,
+  BookOpenIcon,
+  CalendarIcon,
+  CheckIcon,
+  UsersIcon,
+} from "@/features/dashboard/dashboard-icons";
 import { FOCUS_RING } from "@/features/dashboard/parent-frame";
 import {
   type Billing,
@@ -91,11 +97,45 @@ export function Rows({ rows }: { rows: Row[] }) {
   );
 }
 
-/** "PayPal (sa•••@example.com)", or that there is none. */
+// In the order of a plan's lines: children, tracks, live sessions
+const LINE_ICONS = [UsersIcon, BookOpenIcon, CalendarIcon];
+
+/** What a plan has, a tile for each line. */
+export function Included({ lines }: { lines: string[] }) {
+  return (
+    <ul className="grid gap-3 sm:grid-cols-3">
+      {lines.map((line, index) => {
+        const Icon = LINE_ICONS[index] ?? CheckIcon;
+        return (
+          <li
+            key={line}
+            className="flex items-center gap-3 rounded-2xl bg-background p-4 text-sm leading-[22px] font-bold text-ink sm:flex-col sm:items-start rtl:leading-6"
+          >
+            <span
+              aria-hidden="true"
+              className="grid size-10 shrink-0 place-items-center rounded-xl bg-secondary text-primary"
+            >
+              <Icon className="size-5" />
+            </span>
+            {line}
+          </li>
+        );
+      })}
+    </ul>
+  );
+}
+
+/** "PayPal (sa•••@example.com)", "Visa •••• 1234" or "Google Pay (Visa •••• 1234)". */
+export const methodText = (t: Dictionary["subscription"], method: PaymentMethod) =>
+  method.provider !== "paypal"
+    ? method.label
+    : t.paypalNamed.replace("{account}", () => method.label);
+
+/** The same on the page, or that there is none. */
 export function MethodName({ method }: { method?: PaymentMethod }) {
   const t = useI18n().dict.subscription;
   if (!method) return t.noMethod;
-  return <bdi>{t.paypalNamed.replace("{account}", () => method.label)}</bdi>;
+  return <bdi dir={method.provider === "paypal" ? undefined : "ltr"}>{methodText(t, method)}</bdi>;
 }
 
 /** The API's "PayPal (sa•••@example.com)", with PayPal's name as this language writes it. */

@@ -41,7 +41,7 @@ const schema = z
     // A clip is made in the background, so it may take long (a busy GPU, a model still loading)
     VOICE_TIMEOUT_MS: z.coerce.number().int().positive().max(600000).default(120000),
     // All other requests per IP per 15 minutes (SEC-008)
-    API_RATE_LIMIT: z.coerce.number().int().positive().default(300),
+    API_RATE_LIMIT: z.coerce.number().int().positive().default(2000),
     AUTH_RATE_LIMIT: z.coerce.number().int().positive().default(20),
     // Recitation uploads per signed-in account per 15 minutes (SEC-008)
     UPLOAD_RATE_LIMIT: z.coerce.number().int().positive().default(60),
@@ -86,6 +86,20 @@ const schema = z
     AUDIO_S3_REGION: z.string().min(1).optional(),
     // Only for a provider other than AWS, or an S3 server on this computer
     AUDIO_S3_ENDPOINT: z.string().url().optional(),
+    // Session recordings: the video a teacher uploads after a one-to-one session, which only the
+    // child's parent can watch. 32 bytes written as 64 hex characters; unset, nothing is uploaded.
+    SESSION_VIDEO_ENCRYPTION_KEY: z
+      .string()
+      .regex(/^[0-9a-f]{64}$/i, "must be 64 hex characters")
+      .optional(),
+    // The folder for the encrypted videos on this server. Never serve it directly.
+    SESSION_VIDEO_DIR: z.string().min(1).default("private-session-videos"),
+    // The largest video a teacher can upload, in megabytes
+    SESSION_VIDEO_MAX_MB: z.coerce.number().int().min(10).max(4096).default(1024),
+    // How long a link to watch a video works. Long enough to watch a whole session.
+    SESSION_VIDEO_LINK_SECONDS: z.coerce.number().int().min(60).max(86400).default(10800),
+    // How many days a video is kept before it is deleted
+    SESSION_VIDEO_RETENTION_DAYS: z.coerce.number().int().min(1).max(365).default(14),
     // The folder with the reference recitation of the 25 ayat (001001.mp3 ...), the registered files
     // of docs/ai/model-register.md §4. Without it the API serves the text and the word timings,
     // and no audio.
@@ -101,9 +115,12 @@ const schema = z
       .refine(isTimeZone, "must be a time zone name such as Asia/Amman"),
     // The first day of the week, 0 = Sunday, 1 = Monday ... 6 = Saturday. The planner reviews mistakes on it.
     WEEK_STARTS_ON: z.coerce.number().int().min(0).max(6).default(1),
-    // The length of a weekly lesson with a teacher, in minutes (BE-08). Lessons start on a multiple
-    // of it, so two lessons of one teacher can never overlap.
-    BOOKING_MINUTES: z.coerce.number().int().min(15).max(120).multipleOf(15).default(30),
+    // The slot a weekly lesson takes in the teacher's week, in minutes (BE-08). Lessons start on a
+    // multiple of it, so two lessons of one teacher can never overlap, and the teacher is busy for
+    // all of it.
+    BOOKING_MINUTES: z.coerce.number().int().min(15).max(120).multipleOf(15).default(60),
+    // How long the live lesson itself lasts, inside its slot. This is what parents are shown.
+    LESSON_MINUTES: z.coerce.number().int().min(15).max(120).default(45),
     // Whether an assigned teacher may listen to a recording to decide a note (FR-QUR-006). Off until
     // the PM decides who may listen (docs/audio-retention.md, open question 2)
     TEACHER_RECORDING_ACCESS: z.enum(["off", "on"]).default("off"),
@@ -115,6 +132,9 @@ const schema = z
     PAYPAL_CLIENT_ID: z.string().min(1).optional(),
     PAYPAL_CLIENT_SECRET: z.string().min(1).optional(),
     PAYPAL_WEBHOOK_ID: z.string().min(1).optional(),
+    // Cards too, in PayPal's own fields on our page. PayPal must approve the business account for them
+    // first (Advanced Credit and Debit Card Payments). The mock always has them.
+    PAYPAL_CARDS: z.enum(["off", "on"]).default("off"),
     // Free days before a family's first payment, once per family. 0: no trial
     BILLING_TRIAL_DAYS: z.coerce.number().int().min(0).max(90).default(0),
     // How many proxies sit in front of the API (0 = none). Needed behind a load balancer, so that
@@ -208,6 +228,7 @@ const config = Object.freeze({
   familyTimeZone: env.FAMILY_TIME_ZONE,
   weekStartsOn: env.WEEK_STARTS_ON,
   bookingMinutes: env.BOOKING_MINUTES,
+  lessonMinutes: Math.min(env.LESSON_MINUTES, env.BOOKING_MINUTES),
   reviewSamplePercent: env.REVIEW_SAMPLE_PERCENT,
   teacherRecordingAccess: env.TEACHER_RECORDING_ACCESS === "on",
   referenceAudioDir: env.REFERENCE_AUDIO_DIR ? path.resolve(env.REFERENCE_AUDIO_DIR) : null,
@@ -215,10 +236,16 @@ const config = Object.freeze({
   audioEncryptionKey: env.AUDIO_ENCRYPTION_KEY,
   audioTokenSecret: env.AUDIO_TOKEN_SECRET,
   audioLinkSeconds: env.AUDIO_LINK_SECONDS,
+  sessionVideoKey: env.SESSION_VIDEO_ENCRYPTION_KEY ?? null,
+  sessionVideoDir: env.SESSION_VIDEO_DIR,
+  sessionVideoMaxBytes: env.SESSION_VIDEO_MAX_MB * 1024 * 1024,
+  sessionVideoLinkSeconds: env.SESSION_VIDEO_LINK_SECONDS,
+  sessionVideoRetentionDays: env.SESSION_VIDEO_RETENTION_DAYS,
   paypalMode: env.PAYPAL_MODE,
   paypalClientId: env.PAYPAL_CLIENT_ID,
   paypalClientSecret: env.PAYPAL_CLIENT_SECRET,
   paypalWebhookId: env.PAYPAL_WEBHOOK_ID,
+  paypalCards: env.PAYPAL_CARDS === "on",
   billingTrialDays: env.BILLING_TRIAL_DAYS,
   audioStore: env.AUDIO_STORE,
   audioS3Bucket: env.AUDIO_S3_BUCKET,

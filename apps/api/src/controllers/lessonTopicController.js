@@ -5,11 +5,12 @@ import mongoose from "mongoose";
 import AppError from "../utils/AppError.js";
 import Booking from "../Models/Booking.js";
 import { addDays, dayOf } from "../summaries/days.js";
-import { findAssignedChild } from "../teaching/assignedChild.js";
+import { findBookedChild } from "../teaching/assignedChild.js";
 import { lessonOn } from "../teaching/lessonDate.js";
 import { topicOf } from "../teaching/lessonRoom.js";
+import { teacherZone } from "../teaching/teacherZone.js";
 import { inTransaction } from "../utils/inTransaction.js";
-import { showBooking } from "./teacherController.js";
+import { showToTeacher } from "./teacherController.js";
 
 // A topic can also be written after the lesson, as far back as the past lessons list goes by default
 const MAX_DAYS_BACK = 28;
@@ -24,7 +25,7 @@ export async function saveLessonTopic(req, res) {
   };
   const found = await Booking.findOne(mine).lean();
   // Security gate 2, as for the room
-  if (!found || !(await findAssignedChild(req, found.childId))) {
+  if (!found || !(await findBookedChild(req, found))) {
     throw new AppError(404, "Booking not found");
   }
 
@@ -53,6 +54,6 @@ export async function saveLessonTopic(req, res) {
   res.status(200).json({
     status: "success",
     lesson: { date, topic: topicOf(booking, date) },
-    booking: showBooking(booking),
+    booking: showToTeacher(booking, await teacherZone(req.user._id)),
   });
 }

@@ -1,6 +1,7 @@
 // Where the recording of one recitation attempt is kept, and when it must be deleted (SEC-006).
 // The audio itself is encrypted in the audio storage, never in the database.
 import mongoose from "mongoose";
+import ArabicAttempt from "./ArabicAttempt.js";
 import QuranAttempt from "./QuranAttempt.js";
 import { assertChildInFamily } from "../utils/assertChildInFamily.js";
 
@@ -20,10 +21,9 @@ const audioRecordingSchema = new mongoose.Schema(
       immutable: true,
     },
 
-    // The recitation this is the sound of
+    // The QuranAttempt or ArabicAttempt this is the sound of
     attemptId: {
       type: mongoose.Schema.Types.ObjectId,
-      ref: "QuranAttempt",
       required: true,
       immutable: true,
     },
@@ -61,7 +61,8 @@ audioRecordingSchema.pre("validate", async function () {
   if (!this.isNew || !this.attemptId) return;
 
   const { attemptId, childId, familyId } = this;
-  if (!(await QuranAttempt.exists({ _id: attemptId, childId, familyId }))) {
+  const its = { _id: attemptId, childId, familyId };
+  if (!(await QuranAttempt.exists(its)) && !(await ArabicAttempt.exists(its))) {
     this.invalidate("attemptId", "The attempt does not belong to this child");
   }
 });

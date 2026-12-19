@@ -1,3 +1,5 @@
+// Which teacher notes there are. Those of an Arabic reading (unsure_reading: the last of 3 tries was
+// not sure; reading_limit: it was wrong) are made in src/arabic/arabicReviews.js.
 // Which teacher notes an ended Quran session gets (BE-10). Pure functions, like the session rules.
 //
 //   uncertain_ayah      an ayah the child moved on from after an unsure try: the last of
@@ -18,17 +20,23 @@ import { createHmac } from "node:crypto";
 import { AI_ERROR_CODES } from "@tibyan/contracts";
 import { teacherAyat } from "../quran/sessionRules.js";
 
+/** The notes about an Arabic word or sentence read aloud; every other note is about the Quran. */
+export const ARABIC_SOURCES = ["unsure_reading", "reading_limit"];
+export const subjectOf = (source) => (ARABIC_SOURCES.includes(source) ? "arabic" : "quran");
+
 export const NOTE_SOURCES = [
   "uncertain_ayah",
   "retry_limit",
   "unclear_audio",
   "incomplete_session",
   "review_sample",
+  ...ARABIC_SOURCES,
 ];
 /** The notes with no recording to judge: the teacher only marks them "noted". */
 const NOTED_ONLY = ["incomplete_session", "unclear_audio"];
 /** The notes where the teacher listens to a recording the child and the parent wait on. */
-export const WAITING_SOURCES = ["uncertain_ayah", "retry_limit"];
+export const QURAN_WAITING_SOURCES = ["uncertain_ayah", "retry_limit"];
+export const WAITING_SOURCES = [...QURAN_WAITING_SOURCES, ...ARABIC_SOURCES];
 // The labels of the teacher review screen (SCR-T02, tajweed_taxonomy_and_feedback.md §4.2, and
 // teacher_annotation_guide.md §2), and "noted" for a session that ran out of time or unclear audio
 export const NOTE_DECISIONS = ["correct", "needs_practice", "poor_audio", "noted"];
