@@ -1,0 +1,142 @@
+import { test, expect, type Page } from "@playwright/test";
+
+// Add content's Quran and Arabic types: the plan of each level (no design from Ola;
+// docs/contracts/arabic-plan.md). Synthetic data only: the API answers are mocked, and calls the
+// test does not answer get a 404.
+
+const CONTENT_ADMIN = {
+  token: "e2e-content-admin-token",
+  user: { id: "e2e-content-0001", role: "content_admin", name: "Huda K." },
+};
+
+const WORDS = [
+  { code: "W-BAYT", text: "بَيْت", meaning: { ar: "مكان نسكن فيه", en: "house" } },
+  { code: "W-QALAM", text: "قَلَم", meaning: { ar: "نكتب به", en: "pen" } },
+  { code: "W-SHAMS", text: "شَمْس", meaning: { ar: "تضيء النهار", en: "sun" } },
+  { code: "W-BAB", text: "بَاب", meaning: { ar: "ندخل منه", en: "door" } },
+];
+
+const AYAT = [
+  ...[1, 2, 3, 4, 5, 6, 7].map((ayah) => ({
+    surah: 1,
+    ayah,
+    surahNameAr: "الفاتحة",
+    surahNameEn: "Al-Fatiha",
+    text: "",
+  })),
+  ...[1, 2, 3, 4].map((ayah) => ({
+    surah: 112,
+    ayah,
+    surahNameAr: "الإخلاص",
+    surahNameEn: "Al-Ikhlas",
+    text: "",
+  })),
+];
+
+/** Signs the synthetic content admin in; returns the plans the page sent. */
+async function signIn(page: Page) {
+  const sent: { path: string; method: string; body: unknown }[] = [];
+  await page.route("**/api/v1/**", async (route) => {
+    const request = route.request();
+    const path = new URL(request.url()).pathname;
+    const method = request.method();
+    const body = request.postData() ? JSON.parse(request.postData()!) : undefined;
+    if (path === "/api/v1/auth/login") {
+      return route.fulfill({ json: { status: "success", ...CONTENT_ADMIN } });
+    }
+    if (path === "/api/v1/notifications") {
+      return route.fulfill({
+        json: { status: "success", unread: 0, notifications: [], next: null },
+      });
+    }
+    if (path === "/api/v1/quran/ayat")
+      return route.fulfill({ json: { status: "success", ayat: AYAT } });
+    if (path === "/api/v1/content/quran-plans") {
+      const plans = ["beginner", "intermediate", "advanced"].map((level) => ({
+        level,
+        surah: level === "beginner" ? 112 : null,
+        fromAyah: level === "beginner" ? 1 : null,
+        toAyah: level === "beginner" ? 4 : null,
+        updatedAt: null,
+      }));
+      return route.fulfill({ json: { status: "success", plans } });
+    }
+    if (path === "/api/v1/content/arabic-plans") {
+      const plans = [
+        { level: "beginner", stage: "letters", items: null, updatedAt: null, options: [] },
+        { level: "intermediate", stage: "words", items: null, updatedAt: null, options: WORDS },
+        { level: "advanced", stage: "sentences", items: null, updatedAt: null, options: [] },
+      ];
+      return route.fulfill({ json: { status: "success", plans } });
+    }
+    if (path.startsWith("/api/v1/content/") && path.includes("-plans/")) {
+      sent.push({ path, method, body });
+      return route.fulfill({ json: { status: "success", plan: { ...body, level: "x" } } });
+    }
+    return route.fulfill({ status: 404, json: { message: "Not found" } });
+  });
+  await page.goto("/en/dev/session");
+  await page.getByRole("textbox").fill("e2e-content");
+  await page.getByRole("button", { name: "Start session" }).click();
+  await expect(page).toHaveURL(/\/en\/admin\/content$/);
+  return sent;
+}
+
+async function chooseType(page: Page, name: string) {
+  await page.goto("/en/admin/content/new");
+  await page.getByRole("combobox", { name: "Content type" }).click();
+  await page.getByRole("option", { name }).click();
+}
+
+test("Quran shows each level's plan and saves a new one", async ({ page }) => {
+  const sent = await signIn(page);
+  await chooseType(page, "Quran");
+
+  await expect(page.getByRole("heading", { name: "Quran plan of each level" })).toBeVisible();
+  // A plan saves on its own: the draft buttons are gone
+  await expect(page.getByRole("button", { name: "Save draft" })).toHaveCount(0);
+  const beginner = page.getByRole("region", { name: "Beginner" });
+  await expect(beginner.getByText("Al-Ikhlas, ayat 1 to 4")).toBeVisible();
+  const intermediate = page.getByRole("region", { name: "Intermediate" });
+  await expect(intermediate.getByText("No plan: all the app's ayat")).toBeVisible();
+
+  await intermediate.getByRole("button", { name: "Save plan" }).click();
+  await expect(intermediate.getByText("The plan is saved.", { exact: false })).toBeVisible();
+  expect(sent).toContainEqual({
+    path: "/api/v1/content/quran-plans/intermediate",
+    method: "PUT",
+    body: { surah: 1, fromAyah: 1, toAyah: 7 },
+  });
+});
+
+test("Arabic saves a level's words in the order chosen", async ({ page }) => {
+  const sent = await signIn(page);
+  await chooseType(page, "Arabic");
+
+  const intermediate = page.getByRole("region", { name: "Intermediate" });
+  await expect(intermediate.getByText("No plan: all 4 words")).toBeVisible();
+  await intermediate.getByRole("button", { name: "Edit the Intermediate plan" }).click();
+
+  await intermediate.getByRole("button", { name: "Remove بَاب" }).click();
+  await intermediate.getByRole("button", { name: "Move قَلَم up" }).click();
+  await expect(intermediate.getByRole("button", { name: "Add بَاب" })).toBeVisible();
+  await intermediate.getByRole("button", { name: "Save plan" }).click();
+
+  await expect(intermediate.getByText("The plan is saved.", { exact: false })).toBeVisible();
+  expect(sent).toContainEqual({
+    path: "/api/v1/content/arabic-plans/intermediate",
+    method: "PUT",
+    body: { items: ["W-QALAM", "W-BAYT", "W-SHAMS"] },
+  });
+});
+
+test("Arabic needs three items at least", async ({ page }) => {
+  await signIn(page);
+  await chooseType(page, "Arabic");
+  const intermediate = page.getByRole("region", { name: "Intermediate" });
+  await intermediate.getByRole("button", { name: "Edit the Intermediate plan" }).click();
+  await intermediate.getByRole("button", { name: "Remove بَاب" }).click();
+  await intermediate.getByRole("button", { name: "Remove شَمْس" }).click();
+  await expect(intermediate.getByRole("alert")).toHaveText("Choose at least 3.");
+  await expect(intermediate.getByRole("button", { name: "Save plan" })).toBeDisabled();
+});
