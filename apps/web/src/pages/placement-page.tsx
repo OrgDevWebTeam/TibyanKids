@@ -440,10 +440,11 @@ type ChoicesProps = {
  */
 function LetterTiles({ question, choice, onSelect }: ChoicesProps) {
   const { locale } = useI18n();
-  // Whole words are smaller on a phone held sideways, so four of them keep to one row there.
-  const phone = question.choices.some((option) => option[locale].length > 2)
-    ? "min-w-[80px] text-[28px] leading-[61px]"
-    : "min-w-[93px] text-[41px] leading-[61px]";
+  // Whole words are smaller than letters, so four of them keep to one row: on a tablet they follow
+  // its width, down to one held upright (768px).
+  const size = question.choices.some((option) => option[locale].length > 2)
+    ? "min-w-[80px] text-[28px] tablet:min-w-[min(15vw,160px)] tablet:text-[min(5.8vw,60px)] desktop:min-w-[192px] desktop:text-[72px]"
+    : "min-w-[93px] text-[41px] tablet:min-w-[179px] tablet:text-[78px] desktop:min-w-[192px] desktop:text-[84px]";
   return (
     <div className="flex flex-wrap justify-center gap-3 tablet:gap-4 desktop:gap-5">
       {question.choices.map((option) => {
@@ -452,7 +453,7 @@ function LetterTiles({ question, choice, onSelect }: ChoicesProps) {
           <label
             key={option.id}
             dir="ltr"
-            className={`relative mb-[4px] flex min-h-[113px] cursor-pointer items-center justify-center rounded-[20px] px-1 text-center ${phone} font-extrabold text-ink tablet:mb-[8px] tablet:min-h-[218px] tablet:min-w-[179px] tablet:rounded-[39px] tablet:px-2 tablet:text-[78px] tablet:leading-[118px] desktop:mb-[9px] desktop:min-h-[234px] desktop:min-w-[192px] desktop:rounded-[42px] desktop:text-[84px] desktop:leading-[126px] ${CHOICE_FOCUS} ${
+            className={`relative mb-[4px] flex min-h-[113px] cursor-pointer items-center justify-center rounded-[20px] px-1 text-center ${size} leading-[61px] font-extrabold text-ink tablet:mb-[8px] tablet:min-h-[218px] tablet:rounded-[39px] tablet:px-2 tablet:leading-[118px] desktop:mb-[9px] desktop:min-h-[234px] desktop:rounded-[42px] desktop:leading-[126px] ${CHOICE_FOCUS} ${
               selected
                 ? "border-[2.2px] border-control-hover bg-secondary shadow-[0_4px_0_var(--tibyan-control-hover)] tablet:border-[4.2px] tablet:shadow-[0_8px_0_var(--tibyan-control-hover)] desktop:border-[4.5px] desktop:shadow-[0_9px_0_var(--tibyan-control-hover)]"
                 : "border-[1.45px] border-control bg-surface shadow-[0_4px_0_var(--tibyan-secondary-edge)] tablet:border-[2.8px] tablet:shadow-[0_8px_0_var(--tibyan-secondary-edge)] desktop:border-[3px] desktop:shadow-[0_9px_0_var(--tibyan-secondary-edge)]"

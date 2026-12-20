@@ -15,12 +15,20 @@ type Options = {
   resumed?: boolean;
   /** The first reading of the ayah is not clear. */
   unclear?: boolean;
+  /** Its questions have four long words to choose from. */
+  longWords?: boolean;
 };
 
 const CHOICES = [
   { id: "b", en: "Moon", ar: "قمر" },
   { id: "a", en: "Sun", ar: "شمس" },
 ];
+/** The widest words a question of the bank has (AR-W-3). */
+const LONG_WORDS = ["جُلُوس", "مَجْلِس", "جَالِس", "جَلَسَ"].map((word) => ({
+  id: word,
+  en: word,
+  ar: word,
+}));
 const AYAH = {
   surah: 112,
   ayah: 1,
@@ -85,6 +93,7 @@ async function mockFamily(
     pet = true,
     resumed = false,
     unclear = false,
+    longWords = false,
   }: Options = {},
 ) {
   const calls = {
@@ -102,7 +111,11 @@ async function mockFamily(
       id: track,
       track,
       status: "in_progress",
-      item: { ...ITEMS[track][at[track]], ...extra },
+      item: {
+        ...ITEMS[track][at[track]],
+        ...(longWords && { choices: LONG_WORDS }),
+        ...extra,
+      },
     },
   });
   /** The next item, or the end of the part. */
@@ -357,6 +370,35 @@ test.describe("Placement test first", () => {
     await choose(page, "Moon");
     await atStep(page, 3);
     expect(calls.answers).toEqual([{ code: "AR-2", choice: "b" }]);
+  });
+
+  test("four long words keep to one row, inside the panel, on tablets and desktops", async ({
+    page,
+  }) => {
+    await mockFamily(page, { resumed: true, longWords: true });
+    await enterWorld(page);
+    await page.getByRole("button", { name: "Start", exact: true }).click();
+    const words = page.locator("fieldset label");
+    await expect(words).toHaveCount(4);
+    for (const [width, height] of [
+      [768, 1024],
+      [1024, 768],
+      [1180, 820],
+      [1280, 800],
+    ] as const) {
+      await page.setViewportSize({ width, height });
+      await expect
+        .poll(async () => {
+          const tops = await words.evaluateAll((all) =>
+            all.map((word) => Math.round(word.getBoundingClientRect().top)),
+          );
+          const panel = (await page.getByRole("main").boundingBox())!;
+          const button = (await page.getByRole("button", { name: "Check answer" }).boundingBox())!;
+          const inside = button.y + button.height <= panel.y + panel.height;
+          return { rows: new Set(tops).size, inside };
+        })
+        .toEqual({ rows: 1, inside: true });
+    }
   });
 
   test("a reading that is not clear is read once more", async ({ page }) => {
