@@ -6,6 +6,7 @@ import {
   type QuranPlan,
   PLAN_LEVELS,
   clearQuranPlan,
+  LESSON_SIZES,
   listQuranPlans,
   saveQuranPlan,
   surahsOf,
@@ -90,6 +91,7 @@ function LevelPlan({ level, plan, surahs, onSaved }: LevelPlanProps) {
   const last = chosen?.ayat ?? 1;
   const [fromAyah, setFromAyah] = useState(plan?.fromAyah ?? 1);
   const [toAyah, setToAyah] = useState(plan?.toAyah ?? last);
+  const [ayatPerLesson, setAyatPerLesson] = useState(plan?.ayatPerLesson ?? 5);
   const [busy, setBusy] = useState(false);
   const [notice, setNotice] = useState<"saved" | "cleared" | "failed" | null>(null);
 
@@ -105,6 +107,7 @@ function LevelPlan({ level, plan, surahs, onSaved }: LevelPlanProps) {
           .replace("{surah}", nameOf(current))
           .replace("{from}", String(plan.fromAyah))
           .replace("{to}", String(plan.toAyah))
+          .replace("{size}", String(plan.ayatPerLesson))
       : t.noPlan;
 
   async function run(
@@ -160,6 +163,13 @@ function LevelPlan({ level, plan, surahs, onSaved }: LevelPlanProps) {
           onChange={(event) => setToAyah(Number(event.target.value))}
         />
       </div>
+      <SelectField
+        id={`plan-${level}-size`}
+        label={t.ayatPerLesson}
+        value={String(ayatPerLesson)}
+        options={LESSON_SIZES.map((size) => ({ value: String(size), label: String(size) }))}
+        onChange={(event) => setAyatPerLesson(Number(event.target.value))}
+      />
       {notice && (
         <AlertBanner tone={notice === "failed" ? "danger" : "success"}>
           {notice === "failed" ? t.failed : notice === "saved" ? t.saved : t.cleared}
@@ -169,7 +179,10 @@ function LevelPlan({ level, plan, surahs, onSaved }: LevelPlanProps) {
         <Button
           loading={busy}
           onClick={() =>
-            void run((token) => saveQuranPlan(token, level, { surah, fromAyah, toAyah }), "saved")
+            void run(
+              (token) => saveQuranPlan(token, level, { surah, fromAyah, toAyah, ayatPerLesson }),
+              "saved",
+            )
           }
         >
           {t.save}

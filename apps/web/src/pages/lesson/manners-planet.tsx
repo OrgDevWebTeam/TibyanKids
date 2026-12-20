@@ -156,6 +156,8 @@ type CelebrationProps = {
   continueLabel?: string;
   /** How the lesson went ("Correct ayat: 3 of 5"), under the title and in the pet's bubble. */
   summary?: string;
+  /** In place of "Lesson complete!" (the Quran planet's "Today's lesson is done"). */
+  title?: string;
 };
 
 /**
@@ -172,6 +174,7 @@ export function Celebration({
   onContinue,
   continueLabel,
   summary,
+  title,
 }: CelebrationProps) {
   const { dict, locale } = useI18n();
   const t = dict.story;
@@ -201,7 +204,7 @@ export function Celebration({
         </div>
         <div className="mp-cel-copy">
           <h1 ref={headingRef} tabIndex={-1} className="mp-cel-title">
-            {t.complete}
+            {title ?? t.complete}
           </h1>
           {summary && <p className="mp-cel-summary">{summary}</p>}
           <div className="mp-cel-actions">

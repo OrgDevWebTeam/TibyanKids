@@ -15,7 +15,8 @@ by name: `beginner`, `intermediate`, `advanced`. The content's `level` uses the 
    advanced. There are no other placement questions. Before either test, the child is a beginner.
 2. **The level's tasks are what the admins set for it:**
    - Quran: the ayat of the Content admin's plan of the level (`/content/quran-plans/:level`); without
-     a plan, the prototype's 25 ayat.
+     a plan, the prototype's 25 ayat. The child recites them one lesson a day
+     (`docs/contracts/quran-lessons.md`).
    - Arabic: the items of the level's stage: beginner letters, intermediate words, advanced sentences.
    - Faith and Character: the lessons published at the level, for the child's age band.
    - Stories (Future Skills videos): those published at the level, for the child's age band.

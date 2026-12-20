@@ -730,6 +730,33 @@ export function openStudentProgress(token: string, childId: string, reason: stri
   });
 }
 
+/** What asking for the child's last Quran lesson again came to. */
+export type RepeatLessonResult = "asked" | "lesson-open" | "no-lesson" | "failed";
+
+/** Reads the API's answer to "Repeat lesson". Pure, so it is easy to test. */
+export function toRepeatLessonResult(result: ApiResult<unknown>): RepeatLessonResult {
+  if (result.ok) return "asked";
+  if (result.error.code === "lesson_open") return "lesson-open";
+  if (result.error.code === "no_lesson") return "no-lesson";
+  return "failed";
+}
+
+/**
+ * "Repeat lesson": the child's last finished Quran lesson opens again the next time they come,
+ * even the same day (POST /api/v1/teacher/children/:childId/quran-lessons/repeat). Without it,
+ * a child gets one lesson a day and never a finished one again.
+ */
+export async function repeatQuranLesson(
+  token: string,
+  childId: string,
+): Promise<RepeatLessonResult> {
+  const result = await apiRequest<unknown>(
+    `${BASE}/children/${encodeURIComponent(childId)}/quran-lessons/repeat`,
+    { method: "POST", token },
+  );
+  return toRepeatLessonResult(result);
+}
+
 /** What deciding a note came to. */
 export type DecideResult = "sent" | "already-closed" | "failed";
 

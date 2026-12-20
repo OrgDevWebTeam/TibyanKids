@@ -6,8 +6,12 @@ import { startTestApp, stopTestApp, api, registerParent, createChild } from "../
 import Child from "../../src/Models/Child.js";
 import Notification from "../../src/Models/Notification.js";
 import QuranAttempt from "../../src/Models/QuranAttempt.js";
+import QuranLesson from "../../src/Models/QuranLesson.js";
+import QuranPlan from "../../src/Models/QuranPlan.js";
 import QuranSession from "../../src/Models/QuranSession.js";
 import { endTimedOutSessions } from "../../src/quran/quranSessions.js";
+import { RECITATION_LEVELS } from "../../src/quran/quranPlan.js";
+import { ayatInSurah } from "../../src/quran/sessionRules.js";
 
 describe("Quran sessions (BE-02)", () => {
   let parent;
@@ -17,6 +21,7 @@ describe("Quran sessions (BE-02)", () => {
   before(async () => {
     await startTestApp();
     await QuranSession.init();
+    await QuranLesson.init();
     await Notification.init();
     parent = await registerParent();
     other = await registerParent();
@@ -24,7 +29,9 @@ describe("Quran sessions (BE-02)", () => {
   after(stopTestApp);
 
   beforeEach(async () => {
-    for (const Model of [QuranSession, QuranAttempt, Notification]) await Model.deleteMany({});
+    for (const Model of [QuranSession, QuranAttempt, Notification, QuranLesson, QuranPlan]) {
+      await Model.deleteMany({});
+    }
     child = await activeChild(parent);
   });
 
@@ -60,9 +67,33 @@ describe("Quran sessions (BE-02)", () => {
     return String(insertedId);
   }
 
+  // The lesson decides the surah: a plan of the whole surah, as one lesson, at every level
+  const planWhole = (surah) =>
+    Promise.all(
+      RECITATION_LEVELS.map((level) =>
+        QuranPlan.updateOne(
+          { level },
+          {
+            $set: {
+              surah,
+              fromAyah: 1,
+              toAyah: ayatInSurah(surah),
+              ayatPerLesson: ayatInSurah(surah),
+              updatedBy: child.familyId,
+            },
+          },
+          { upsert: true },
+        ),
+      ),
+    );
+  // As if the lessons so far were on an earlier day
+  const dayLater = () =>
+    QuranLesson.updateMany({ day: { $ne: null } }, { $set: { day: "2000-01-01" } });
   const base = (c = child) => `/children/${c._id}/quran-sessions`;
-  const start = (surah = 112, owner = parent, c = child) =>
-    api(base(c), { method: "POST", token: owner.token, body: { surah } });
+  const start = async (surah = 112, owner = parent, c = child) => {
+    await planWhole(surah);
+    return api(base(c), { method: "POST", token: owner.token, body: { surah } });
+  };
   const count = (sessionId, attemptId, owner = parent, c = child) =>
     api(`${base(c)}/${sessionId}/attempts`, {
       method: "POST",
@@ -108,33 +139,39 @@ describe("Quran sessions (BE-02)", () => {
     assert.equal((await current()).json.session, null);
   });
 
-  it("continues after a session: the next surah once one is finished, or where time ran out", async () => {
+  it("gives one lesson a day: the next ayat the next day, and an unfinished one goes on", async () => {
     const goOn = () => api(`${base()}/continue`, { method: "POST", token: parent.token });
-    // No session yet: the first surah
+    // No plan: five ayat a lesson, from the first surah
     const first = await goOn();
     assert.equal(first.status, 201);
-    assert.deepEqual([first.json.session.surah, first.json.session.currentAyah], [1, 1]);
+    const { session } = first.json;
+    assert.deepEqual([session.surah, session.firstAyah, session.lastAyah], [1, 1, 5]);
     // Asked again while it runs: the same session
-    assert.equal((await goOn()).json.session.id, first.json.session.id);
+    assert.equal((await goOn()).json.session.id, session.id);
 
-    // Al-Ikhlas finished: Al-Falaq next, from its first ayah
-    await QuranSession.deleteMany({});
-    const ikhlas = (await start(112)).json.session;
-    for (const ayah of [1, 2, 3, 4]) await count(ikhlas.id, await saved(112, ayah, "accepted"));
-    const falaq = await goOn();
-    assert.deepEqual([falaq.json.session.surah, falaq.json.session.currentAyah], [113, 1]);
+    // Today's lesson done: no other lesson today, whatever surah is asked for
+    for (const ayah of [1, 2, 3, 4, 5]) await count(session.id, await saved(1, ayah, "accepted"));
+    const again = await goOn();
+    assert.deepEqual([again.status, again.json.error], [409, "lesson_done"]);
+    const other = await api(base(), { method: "POST", token: parent.token, body: { surah: 112 } });
+    assert.deepEqual([other.status, other.json.error], [409, "lesson_done"]);
 
-    // Time ran out on Al-Falaq's second ayah: it resumes there
-    await count(falaq.json.session.id, await saved(113, 1, "accepted"));
-    await startedAgo(falaq.json.session.id, 11);
-    const resumed = await goOn();
-    assert.deepEqual([resumed.json.session.surah, resumed.json.session.currentAyah], [113, 2]);
+    // The next day: the next ayat, never past the end of the surah
+    await dayLater();
+    const next = (await goOn()).json.session;
+    assert.deepEqual([next.surah, next.firstAyah, next.lastAyah, next.currentAyah], [1, 6, 7, 6]);
 
-    // After the last surah, the first again
-    await QuranSession.deleteMany({});
-    const nas = (await start(114)).json.session;
-    for (const ayah of [1, 2, 3, 4, 5, 6]) await count(nas.id, await saved(114, ayah, "accepted"));
-    assert.equal((await goOn()).json.session.surah, 1);
+    // Time ran out on its second ayah: the same day, it goes on there
+    await count(next.id, await saved(1, 6, "accepted"));
+    await startedAgo(next.id, 11);
+    const resumed = (await goOn()).json.session;
+    assert.deepEqual([resumed.surah, resumed.currentAyah], [1, 7]);
+    await count(resumed.id, await saved(1, 7, "accepted"));
+
+    // The next lesson is the next surah's
+    await dayLater();
+    const kawthar = (await goOn()).json.session;
+    assert.deepEqual([kawthar.surah, kawthar.firstAyah, kawthar.lastAyah], [108, 1, 3]);
   });
 
   it("does not let another family continue a child's sessions", async () => {
@@ -263,19 +300,21 @@ describe("Quran sessions (BE-02)", () => {
     assert.equal((await QuranSession.findById(session.id)).status, "incomplete");
   });
 
-  it("starts over after a completed surah", async () => {
+  it("after the plan's last lesson, waits for the teacher, also the next day", async () => {
     const { session } = (await start(112)).json;
     for (const ayah of [1, 2, 3, 4]) await count(session.id, await saved(112, ayah, "accepted"));
+    await dayLater();
     const again = await start(112);
-    assert.equal(again.json.session.currentAyah, 1);
-    assert.equal(again.json.session.resumedFrom, null);
+    assert.deepEqual([again.status, again.json.error], [409, "plan_done"]);
   });
 
   it("one active session per child", async () => {
     const answers = await Promise.all([start(112), start(112), start(112)]);
     assert.ok(answers.every((r) => [200, 201].includes(r.status)));
     assert.equal(new Set(answers.map((r) => r.json.session.id)).size, 1);
-    assert.equal((await start(113)).status, 409);
+    // Another surah asked for: the lesson decides, so the same session
+    const other = await api(base(), { method: "POST", token: parent.token, body: { surah: 113 } });
+    assert.equal(other.json.session.id, answers[0].json.session.id);
     assert.equal(await QuranSession.countDocuments({ childId: child._id }), 1);
   });
 

@@ -1,4 +1,4 @@
-import { Skeleton } from "@tibyan/ui";
+import { AlertBanner, Button, Skeleton } from "@tibyan/ui";
 import { useEffect, useState } from "react";
 import { Link, useLoaderData, useLocation, useNavigate, useRevalidator } from "react-router";
 import { LoadFailed } from "@/components/load-failed";
@@ -11,7 +11,13 @@ import { type Ayah, listAyat } from "@/features/quran/quran-api";
 import { fill, isolate } from "@/features/sessions/session-format";
 import { type FocusArea, focusAreas, lastAyahOf } from "@/features/teacher/review-format";
 import { subjectOf } from "@/features/teacher/student-format";
-import { type MyStudent, listMyStudents, repeatedErrorCodes } from "@/features/teacher/teacher-api";
+import {
+  type MyStudent,
+  type RepeatLessonResult,
+  listMyStudents,
+  repeatQuranLesson,
+  repeatedErrorCodes,
+} from "@/features/teacher/teacher-api";
 import { useI18n } from "@/i18n/locale-data";
 import { type ApiResult } from "@/lib/api/client";
 import { getSession } from "@/lib/session/session-store";
@@ -135,8 +141,49 @@ export function Component() {
             lastReview={reviewLine(t, locale, child)}
           />
         )}
+        {subject !== "arabic" && <RepeatLesson childId={child.id} />}
       </div>
     </>
+  );
+}
+
+const REPEAT_NOTICE = {
+  asked: "asked",
+  "lesson-open": "open",
+  "no-lesson": "none",
+  failed: "failed",
+} as const;
+
+/** "Repeat lesson": the child's last Quran lesson again, which only the teacher can ask for. */
+function RepeatLesson({ childId }: { childId: string }) {
+  const { dict } = useI18n();
+  const t = dict.teacher.students.repeatLesson;
+  const [busy, setBusy] = useState(false);
+  const [result, setResult] = useState<RepeatLessonResult>();
+
+  async function repeat() {
+    const session = getSession();
+    if (session.status !== "signed-in") return;
+    setBusy(true);
+    setResult(await repeatQuranLesson(session.token, childId));
+    setBusy(false);
+  }
+
+  return (
+    <section className={TEACHER_CARD} aria-labelledby="repeat-lesson">
+      <h2 id="repeat-lesson" className="text-lg leading-7 font-bold text-ink">
+        {t.title}
+      </h2>
+      <p className="text-sm leading-5 text-ink-muted">{t.body}</p>
+      {result && (
+        <AlertBanner tone={result === "asked" ? "success" : "danger"}>
+          {t[REPEAT_NOTICE[result]]}
+        </AlertBanner>
+      )}
+      <Button className="self-start" loading={busy} onClick={() => void repeat()}>
+        {t.button}
+      </Button>
+    </section>
   );
 }
 

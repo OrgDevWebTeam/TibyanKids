@@ -3,6 +3,7 @@ import { type ApiError } from "@/lib/api/client";
 import {
   toDashboard,
   toDecideResult,
+  toRepeatLessonResult,
   toAnswerResult,
   toMeetingLinkResult,
   toNote,
@@ -96,6 +97,17 @@ describe("toMeetingLinkResult", () => {
       status: "failed",
     });
     expect(toMeetingLinkResult(failure({ kind: "network" }))).toEqual({ status: "failed" });
+  });
+});
+
+describe("toRepeatLessonResult", () => {
+  it("reads the teacher's ask, and why the API refused it", () => {
+    expect(toRepeatLessonResult({ ok: true, data: {} })).toBe("asked");
+    const refused = (code: string) =>
+      toRepeatLessonResult(failure({ kind: "conflict", status: 409, code }));
+    expect(refused("lesson_open")).toBe("lesson-open");
+    expect(refused("no_lesson")).toBe("no-lesson");
+    expect(toRepeatLessonResult(failure({ kind: "network" }))).toBe("failed");
   });
 });
 

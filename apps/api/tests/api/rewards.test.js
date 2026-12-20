@@ -17,6 +17,7 @@ import Child from "../../src/Models/Child.js";
 import Content from "../../src/Models/Content.js";
 import ParentObservation from "../../src/Models/ParentObservation.js";
 import QuranAttempt from "../../src/Models/QuranAttempt.js";
+import QuranLesson from "../../src/Models/QuranLesson.js";
 import QuranSession from "../../src/Models/QuranSession.js";
 import RewardEvent from "../../src/Models/RewardEvent.js";
 import TaskAssignment from "../../src/Models/TaskAssignment.js";
@@ -60,6 +61,16 @@ describe("a child's rewards (FR-GAM-001)", () => {
 
   // Records as the app leaves them, saved directly so they can be on another day
   const owner = () => ({ familyId: child.familyId, childId: child._id });
+  // A lesson of the whole surah, as the lesson of the day (src/quran/childLesson.js)
+  const lessonOf = (surah, ayat) =>
+    QuranLesson.create({
+      ...owner(),
+      level: "beginner",
+      surah,
+      fromAyah: 1,
+      toAyah: ayat,
+      status: "waiting",
+    });
   const daysAgo = (days) => new Date(Date.now() - days * DAY);
   const recited = (at, decision = "accepted") =>
     QuranAttempt.collection.insertOne({
@@ -124,6 +135,7 @@ describe("a child's rewards (FR-GAM-001)", () => {
   });
 
   it("gives 10 XP for each ayah the first time it is right, and 20 when the surah is completed", async () => {
+    await lessonOf(112, 4);
     const { session } = (await post("/quran-sessions", { surah: 112 })).json;
     let last;
     for (const ayah of [1, 2, 3, 4]) {
@@ -146,6 +158,7 @@ describe("a child's rewards (FR-GAM-001)", () => {
   });
 
   it("gives an ayah's XP once, and none for a wrong or uncertain one", async () => {
+    await lessonOf(108, 3);
     const { session } = (await post("/quran-sessions", { surah: 108 })).json;
     const recite = async (id, ayah, decision) => {
       const { insertedId } = await QuranAttempt.collection.insertOne({
@@ -168,6 +181,8 @@ describe("a child's rewards (FR-GAM-001)", () => {
     assert.equal(last.ayahReward.xp, 10);
     assert.equal(last.reward.xp, 20);
 
+    // The teacher gives the lesson again the same day: no XP for it again
+    await lessonOf(108, 3);
     const again = (await post("/quran-sessions", { surah: 108 })).json.session;
     assert.equal((await recite(again.id, 1, "accepted")).ayahReward.xp, 0);
     assert.equal((await recite(again.id, 2, "accepted")).ayahReward.xp, 0);

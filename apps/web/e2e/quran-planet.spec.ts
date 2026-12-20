@@ -87,7 +87,7 @@ async function mockFamily(
     qalqala = false,
     finishes = false,
     haraka = false,
-    ayahDone = false,
+    lessonDone = false,
     secondsLeft = SESSION.secondsLeft,
   } = {},
 ) {
@@ -121,8 +121,8 @@ async function mockFamily(
     if (path === `/api/v1/children/${LAYLA}/pin/verify`) return ok({ ok: true });
     if (path === `/api/v1/children/${LAYLA}/placement`) return ok({ tracks: [] });
     if (path === `/api/v1/children/${LAYLA}/today`) {
-      // With `ayahDone`, today's ayah is already recited: its card offers Continue
-      const items = ayahDone
+      // With `lessonDone`, today's ayah is a mission, but today's Quran lesson is already done
+      const items = lessonDone
         ? [
             {
               kind: "ayah",
@@ -130,19 +130,19 @@ async function mockFamily(
               surah: 112,
               ayah: 1,
               text: AYAH.text,
-              done: true,
+              done: false,
             },
           ]
         : [];
       return ok({ plan: { date: "2026-12-15", timeZone: "Asia/Amman", items } });
     }
     if (path === `/api/v1/children/${LAYLA}/quran-sessions/current`)
-      return ok({ session: { ...SESSION, secondsLeft } });
-    // "Continue" after the session: a new session (the API picks the surah)
-    if (path === `/api/v1/children/${LAYLA}/quran-sessions/continue`) {
+      return ok({ session: lessonDone ? null : { ...SESSION, secondsLeft } });
+    // One lesson a day: today's is done, so no session opens
+    if (path === `/api/v1/children/${LAYLA}/quran-sessions` && lessonDone) {
       return route.fulfill({
-        status: 201,
-        json: { status: "success", session: { ...SESSION, id: "s00000000000000000000002" } },
+        status: 409,
+        json: { status: "fail", error: "lesson_done", message: "Today's Quran lesson is done" },
       });
     }
     if (path === "/api/v1/quran/ayat") return ok({ ayat: [AYAH] });
@@ -457,19 +457,12 @@ test("celebrates the finished surah with the light trails and its XP", async ({ 
   await expect(page.getByRole("button", { name: "Go to the next planet" })).toBeHidden();
   await expect(page.getByText("+20", { exact: true })).toBeVisible({ timeout: 10000 });
   await expect(page.getByRole("button", { name: "Go to the next planet" })).toBeVisible();
-
-  // "Continue" starts the next session on the Quran planet
-  const continued = page.waitForRequest(
-    (request) => request.method() === "POST" && request.url().endsWith("/quran-sessions/continue"),
-  );
-  await page.getByRole("button", { name: "Continue" }).click();
-  await continued;
-  await expect(page.getByRole("heading", { level: 1, name: "Lesson complete!" })).toHaveCount(0);
-  await expect(page.getByRole("button", { name: "Record the Ayah" })).toBeVisible();
+  // One lesson a day: nothing goes on to another session
+  await expect(page.getByRole("button", { name: "Continue" })).toHaveCount(0);
 });
 
-test("a Quran mission already done can still go on with Continue", async ({ page }) => {
-  await mockFamily(page, { ayahDone: true });
+test("says today's lesson is done when the child comes back the same day", async ({ page }) => {
+  await mockFamily(page, { lessonDone: true });
   await prepareDevice(page, true);
   await page.goto("/en/dev/session");
   await page.getByRole("textbox").fill("e2e-parent");
@@ -483,14 +476,14 @@ test("a Quran mission already done can still go on with Continue", async ({ page
   }
   await expect(page).toHaveURL(/\/en\/today$/, { timeout: 20000 });
 
-  const continued = page.waitForRequest(
-    (request) => request.method() === "POST" && request.url().endsWith("/quran-sessions/continue"),
-  );
   await page.getByRole("button", { name: /^Tasks/ }).click();
-  await expect(page.getByRole("img", { name: /, done$/ })).toBeVisible();
-  await page.getByRole("button", { name: /^Continue: / }).click();
-  await continued;
+  await page.getByRole("button", { name: /^Start: / }).click();
   await expect(page).toHaveURL(/\/en\/quran$/);
+  await expect(
+    page.getByRole("heading", { level: 1, name: "Today's lesson is done" }),
+  ).toBeVisible();
+  await expect(page.getByText("Come back tomorrow for your next lesson.").first()).toBeVisible();
+  await expect(page.getByRole("button", { name: "Record the Ayah" })).toHaveCount(0);
 });
 
 test("moves on after the third unclear recording, and says before it that it is the last", async ({
