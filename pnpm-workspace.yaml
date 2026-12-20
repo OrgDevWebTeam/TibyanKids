@@ -6,5 +6,7 @@ packages:
 # at repo initialization after compatibility/security review).
 catalog:
   typescript: ^5.6.3
+  # Declared wherever vitest is: pnpm would otherwise pick its own Vite for it, past the override
+  vite: ^7.3.7
   vitest: ^5.1.0
   "@types/node": ^22.9.0
