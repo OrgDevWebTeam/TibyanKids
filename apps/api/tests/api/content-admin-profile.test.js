@@ -8,7 +8,7 @@ import Competency from "../../src/Models/Competency.js";
 
 // The content admin's Admin profile (docs/contracts/content-admin-profile.md). Synthetic data only.
 
-const PASSWORD = "Synthetic-Pass-123";
+const PASSWORD = "Password123!";
 
 describe("the content admin's Admin profile", () => {
   let admin;
