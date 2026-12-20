@@ -69,6 +69,12 @@ export const routes: RouteObject[] = [
                 lazy: () => import("@/pages/landing-page"),
                 handle: { bare: true, ownMeta: true },
               },
+              // The terms and the privacy policy: public, as the sign-up form links to them.
+              {
+                path: "terms",
+                handle: { followsTheme: true },
+                lazy: () => import("@/pages/terms-page"),
+              },
               { path: "maintenance", lazy: () => import("@/pages/maintenance-page") },
               // The child's side of the sign-in QR: the code after `#` signs the child in on their
               // own device, then opens their day. Public, and bare like the Child World.

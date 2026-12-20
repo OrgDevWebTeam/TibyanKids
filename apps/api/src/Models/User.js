@@ -33,6 +33,11 @@ const userSchema = new mongoose.Schema(
 
     termsAcceptedAt: { type: Date },
 
+    // When the parent consented, at sign-up, to their children's data and voice recordings. Unset =
+    // an account from before the sign-up form asked. The consent itself is recorded child by child
+    // (ConsentRecord), once the parent adds one.
+    childConsentAt: { type: Date },
+
     emailVerifiedAt: { type: Date, default: null },
 
     // The email verification code (src/utils/verificationCode.js). Only its keyed hash is kept.

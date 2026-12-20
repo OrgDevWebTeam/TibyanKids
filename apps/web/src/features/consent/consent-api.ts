@@ -52,14 +52,27 @@ export async function latestConsent(
   return { ok: true, data: latest && { status: latest.status, at: latest.createdAt } };
 }
 
-/** What the parent chose in this session, when the API cannot hold it (see `familyChoice`). */
-export type SessionAnswer = "accepted" | "rejected";
+/** When the parent consented for their children on the sign-up form (GET /families/me), if they did. */
+export async function signUpConsent(token: string): Promise<ApiResult<string | undefined>> {
+  const result = await apiRequest<{ account: { childConsentAt?: string } }>("/api/v1/families/me", {
+    token,
+  });
+  return result.ok ? { ok: true, data: result.data.account.childConsentAt } : result;
+}
+
+/** A choice the API does not hold on a child yet (see `familyChoice`). */
+export type FamilyAnswer = {
+  /** The parent accepted on the terms page, in this sign-in. */
+  acceptedNow?: boolean;
+  /** ISO time: the parent consented for their children on the sign-up form. */
+  signUpConsentAt?: string;
+};
 
 /**
- * The family's one choice (Read me, section 15): "unanswered" until the parent picks in the
- * first-visit pop-up, then "accepted" (since the date of the first child's consent) or
- * "not-accepted" (rejected or withdrawn). `waiting` lists the children the accepted choice has not
- * reached yet, such as a child added after it: they are asked for at once.
+ * The family's one choice (Read me, section 15): "unanswered" for an account from before the sign-up
+ * form asked, until the parent accepts; "accepted" (since the date of the first child's consent, or
+ * of the sign-up); or "not-accepted" (withdrawn). `waiting` lists the children the accepted choice
+ * has not reached yet, such as a child just added: their consent is recorded at once.
  */
 export type FamilyChoice =
   | { state: "unanswered" }
@@ -67,29 +80,30 @@ export type FamilyChoice =
   | { state: "not-accepted" };
 
 /**
- * Works out the family's choice from what the API records per child. The API keeps no answer for
- * a family without children, and no "rejected" for a child (only granted and withdrawn), so
- * `answer` carries those choices for this session.
+ * Works out the family's choice from what the API records per child. A family without children has
+ * no record yet, so `answer` carries the choice until a child is added. A later withdrawal counts
+ * over the consent given at sign-up.
  */
 export function familyChoice(
   children: ConsentChild[],
   latest: ReadonlyMap<string, ConsentRecord | undefined>,
-  answer?: SessionAnswer,
+  answer: FamilyAnswer = {},
 ): FamilyChoice {
   const current = children.filter((child) => child.status !== "archived");
   const active = current.filter((child) => child.status === "active");
   const pending = current.filter((child) => child.status === "pending_consent");
+  const withdrawn = pending.some((child) => latest.get(child.id)?.status === "withdrawn");
 
-  if (active.length > 0 || answer === "accepted") {
+  if (active.length > 0 || answer.acceptedNow || (answer.signUpConsentAt && !withdrawn)) {
     const dates = active
       .map((child) => latest.get(child.id))
       .flatMap((record) => (record?.status === "granted" ? [record.at] : []))
       .sort();
+    const since = dates[0] ?? answer.signUpConsentAt;
     const waiting = pending.filter((child) => !latest.get(child.id)).map((child) => child.id);
-    return { state: "accepted", ...(dates[0] ? { since: dates[0] } : {}), waiting };
+    return { state: "accepted", ...(since ? { since } : {}), waiting };
   }
-  const withdrawn = pending.some((child) => latest.get(child.id)?.status === "withdrawn");
-  return withdrawn || answer === "rejected" ? { state: "not-accepted" } : { state: "unanswered" };
+  return { state: withdrawn ? "not-accepted" : "unanswered" };
 }
 
 /**

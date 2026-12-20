@@ -40,6 +40,21 @@ const INSIGHT = {
   message: null,
 };
 
+const ACCOUNT = {
+  name: "Amina",
+  email: "amina@example.test",
+  country: null,
+  locale: "en",
+  joinedAt: "2026-10-01T09:00:00.000Z",
+  passwordChangedAt: null,
+  notifications: {
+    dailyReminder: true,
+    weeklyReport: true,
+    teacherNotes: true,
+    productNews: false,
+  },
+};
+
 /** The parent's API, with two children and their photos; it keeps what was changed. */
 async function mockParent(
   page: Page,
@@ -47,6 +62,7 @@ async function mockParent(
     deleteStatus = 200,
     withPhoto = false,
     consent = "granted" as "granted" | "withdrawn" | "none",
+    childConsentAt = undefined as string | undefined,
   } = {},
 ) {
   const calls = {
@@ -57,6 +73,7 @@ async function mockParent(
     added: [] as unknown[],
     pins: [] as unknown[],
     codes: 0,
+    consents: [] as string[],
   };
   const photos = new Set<string>(withPhoto ? [LAYLA.id] : []);
   // Without consent, the children wait for it.
@@ -84,6 +101,13 @@ async function mockParent(
       return ok({ child: added });
     }
     if (path === "/api/v1/children") return ok({ children: kids });
+    if (path === "/api/v1/families/me") return ok({ account: { ...ACCOUNT, childConsentAt } });
+    if (path === "/api/v1/consents" && method === "POST") {
+      const { childId } = request.postDataJSON() as { childId: string };
+      calls.consents.push(childId);
+      kids = kids.map((kid) => (kid.id === childId ? { ...kid, status: "active" } : kid));
+      return ok();
+    }
     if (path.startsWith("/api/v1/consents/"))
       return ok({
         consents:
@@ -498,18 +522,32 @@ test("an unknown child in the address opens the youngest", async ({ page }) => {
   await expect(page.getByRole("region", { name: "Layla" })).toBeVisible();
 });
 
-test("a family that has not chosen is not asked again, and can choose from its profile", async ({
+test("an older family without consent is not stopped by a pop-up, and accepts on the terms", async ({
   page,
 }) => {
-  await mockParent(page, { consent: "none" });
+  const calls = await mockParent(page, { consent: "none" });
   await openDashboard(page);
   await expect(page.getByRole("region", { name: "Layla" })).toBeVisible();
-  const choice = page.getByRole("dialog", { name: "Welcome! One choice before you start" });
-  await expect(choice).toHaveCount(0);
+  await expect(page.getByRole("dialog")).toHaveCount(0);
 
   await page.getByRole("complementary").getByRole("link", { name: "Parent profile" }).click();
-  await page.getByRole("button", { name: "Review and accept" }).click();
-  await expect(choice).toBeVisible();
+  await page.getByRole("link", { name: "Review and accept" }).click();
+  await expect(page.getByRole("heading", { name: "Terms and Conditions", level: 1 })).toBeVisible();
+  await expect(page.getByText("Not accepted")).toBeVisible();
+  await page.getByRole("button", { name: "Accept the terms" }).click();
+  await expect(page.getByRole("button", { name: "Accept the terms" })).toHaveCount(0);
+  await expect.poll(() => calls.consents).toEqual([LAYLA.id, YUSUF.id]);
+});
+
+test("the consent given at sign-up reaches a child without asking again", async ({ page }) => {
+  const calls = await mockParent(page, {
+    consent: "none",
+    childConsentAt: "2026-12-20T08:00:00.000Z",
+  });
+  await openDashboard(page);
+  await expect(page.getByRole("region", { name: "Layla" })).toBeVisible();
+  await expect(page.getByRole("dialog")).toHaveCount(0);
+  await expect.poll(() => calls.consents).toEqual([LAYLA.id, YUSUF.id]);
 });
 
 test("the missing page's Back to home opens the dashboard when signed in", async ({ page }) => {

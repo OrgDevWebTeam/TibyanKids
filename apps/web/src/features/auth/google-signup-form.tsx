@@ -4,10 +4,11 @@ import { useI18n } from "@/i18n/locale-data";
 import { type GoogleProfile } from "@/lib/session/google-account";
 import { AuthCheckbox, AuthField, AuthSelect } from "./auth-controls";
 import { nameError } from "./auth-rules";
+import { ChildConsentLabel } from "./child-consent-label";
 import { countryOptions } from "./countries";
 import { AlertIcon } from "./icons";
 
-/** What the new parent confirms: their name, an optional country, and the policies. */
+/** What the new parent confirms, with the policies and the consent for their children. */
 export type GoogleSignupDetails = { name: string; country?: string };
 
 type GoogleSignupFormProps = {
@@ -18,8 +19,8 @@ type GoogleSignupFormProps = {
 };
 
 /**
- * The first time with Google: the name from Google, an optional country, and the parent's agreement,
- * which the API requires. Google has checked the email, so there is no code and no password.
+ * The first time with Google: the name from Google, an optional country, the parent's agreement,
+ * which the API requires, and their consent for their children. Google has checked the email, so there is no code and no password.
  */
 export function GoogleSignupForm({ profile, busy, problem, onSubmit }: GoogleSignupFormProps) {
   const { locale, dict } = useI18n();
@@ -29,6 +30,7 @@ export function GoogleSignupForm({ profile, busy, problem, onSubmit }: GoogleSig
   const [name, setName] = useState(profile.name);
   const [country, setCountry] = useState("");
   const [hasAgreed, setHasAgreed] = useState(false);
+  const [hasConsented, setHasConsented] = useState(false);
   const [isSubmitted, setIsSubmitted] = useState(false);
   const wrongName = nameError(name);
 
@@ -36,7 +38,7 @@ export function GoogleSignupForm({ profile, busy, problem, onSubmit }: GoogleSig
     event.preventDefault();
     if (busy) return;
     setIsSubmitted(true);
-    if (wrongName || !hasAgreed) {
+    if (wrongName || !hasAgreed || !hasConsented) {
       requestAnimationFrame(() =>
         formRef.current?.querySelector<HTMLElement>("[aria-invalid='true']")?.focus(),
       );
@@ -74,6 +76,14 @@ export function GoogleSignupForm({ profile, busy, problem, onSubmit }: GoogleSig
         error={isSubmitted && !hasAgreed ? t.errors.policyRequired : ""}
       >
         {t.policy}
+      </AuthCheckbox>
+      <AuthCheckbox
+        id="google-child-consent"
+        checked={hasConsented}
+        onChange={setHasConsented}
+        error={isSubmitted && !hasConsented ? t.errors.policyRequired : ""}
+      >
+        <ChildConsentLabel />
       </AuthCheckbox>
       {problem && (
         <p className="auth-msg auth-form-problem" data-tone="error" role="alert">

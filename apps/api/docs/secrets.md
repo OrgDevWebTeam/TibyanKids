@@ -61,7 +61,7 @@ Future secrets must be added to `.env.example` as names only, and listed in the 
 
 - **Passwords** are stored only as bcrypt hashes and are never returned by a query (`select: false`).
 - **Email verification codes** are stored only as keyed hashes (HMAC-SHA256, with a key derived from `JWT_SECRET` and the user id mixed in), because a plain hash of 4 digits can be reversed by trying all 10,000. They expire after 10 minutes.
-- **Audio** is not stored by default. With `AUDIO_RETENTION_DAYS` above 0 it is encrypted with AES-256-GCM (`AUDIO_ENCRYPTION_KEY`) before it is written to the bucket or folder (`audio-storage.md`).
+- **Audio** is not stored without `AUDIO_ENCRYPTION_KEY`. With it, the recordings a teacher reviews are kept for 14 days (`AUDIO_RETENTION_DAYS`), encrypted with AES-256-GCM (`AUDIO_ENCRYPTION_KEY`) before it is written to the bucket or folder (`audio-storage.md`).
 - **Database storage.** Encryption at rest is a property of the MongoDB Atlas cluster (ADR-0003). It cannot be checked from the code, so it must be confirmed for the chosen Atlas tier and recorded here.
 
 ### Open questions

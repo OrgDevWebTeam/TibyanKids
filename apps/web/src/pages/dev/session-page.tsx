@@ -107,6 +107,7 @@ async function startTestSession(subject: string): Promise<ApiResult<TestSession>
     email,
     password: TEST_PASSWORD,
     policyVersion: TEST_POLICY_VERSION,
+    childConsent: true,
   });
   return registered.ok
     ? { ok: true, data: { account: registered.data, needsCode: true } }

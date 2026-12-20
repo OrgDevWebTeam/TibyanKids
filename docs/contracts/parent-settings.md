@@ -47,16 +47,17 @@ Both `/families/me` changes save **only the fields sent** and answer with the wh
 }
 ```
 
-| Field               | Notes                                                                                                                                            |
-| ------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------ |
-| `name`              | 1 to 80 characters                                                                                                                               |
-| `country`           | a two-letter code (ISO 3166-1), or `null` if never given                                                                                         |
-| `locale`            | the site language, `ar` or `en`; starts as `ar`                                                                                                  |
-| `timeZone`          | an IANA name such as `Europe/London`, or `null` if never chosen                                                                                  |
-| `joinedAt`          | read only                                                                                                                                        |
-| `passwordChangedAt` | read only; `null` = never changed since sign-up                                                                                                  |
-| `googleLinked`      | read only; `true` when a Google account signs in to this one too, else left out                                                                  |
-| `passwordUnset`     | read only; `true` when the parent has no password of their own (signed up with Google), else left out. They set one through `forgot-password.md` |
+| Field               | Notes                                                                                                                                                                                                                 |
+| ------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `name`              | 1 to 80 characters                                                                                                                                                                                                    |
+| `country`           | a two-letter code (ISO 3166-1), or `null` if never given                                                                                                                                                              |
+| `locale`            | the site language, `ar` or `en`; starts as `ar`                                                                                                                                                                       |
+| `timeZone`          | an IANA name such as `Europe/London`, or `null` if never chosen                                                                                                                                                       |
+| `joinedAt`          | read only                                                                                                                                                                                                             |
+| `passwordChangedAt` | read only; `null` = never changed since sign-up                                                                                                                                                                       |
+| `googleLinked`      | read only; `true` when a Google account signs in to this one too, else left out                                                                                                                                       |
+| `passwordUnset`     | read only; `true` when the parent has no password of their own (signed up with Google), else left out. They set one through `forgot-password.md`                                                                      |
+| `childConsentAt`    | read only; when the parent consented for their children on the sign-up form (`childConsent: true` at registration), else left out. The web app then records each child's consent (`POST /consents`) as they are added |
 
 ## The time zone
 
