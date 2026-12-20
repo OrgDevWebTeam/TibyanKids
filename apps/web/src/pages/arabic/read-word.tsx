@@ -22,13 +22,18 @@ type ReadWordProps = {
 /** How long a letter stays lit when its recording is missing or cannot play. */
 const LETTER_MS = 700;
 
-/** Plays one recording to its end; resolves also when it cannot play. */
-function play(url: string | undefined): Promise<void> {
-  if (!url) return new Promise((resolve) => setTimeout(resolve, LETTER_MS));
-  return new Promise((resolve) => {
+/**
+ * Plays one recording to its end; resolves also when it cannot play. `playing` holds it meanwhile,
+ * so a newer spelling (or leaving the word) can stop it at once.
+ */
+function play(url: string | undefined, playing: { current: HTMLAudioElement | null }) {
+  if (!url) return new Promise<void>((resolve) => setTimeout(resolve, LETTER_MS));
+  return new Promise<void>((resolve) => {
     const audio = new Audio(url.startsWith("/") ? apiUrl(url) : url);
+    playing.current = audio;
     audio.onended = () => resolve();
     audio.onerror = () => resolve();
+    audio.onpause = () => resolve();
     audio.play().catch(() => setTimeout(resolve, LETTER_MS));
   });
 }
@@ -52,6 +57,14 @@ export function ReadWord({
   const [lit, setLit] = useState(-1);
   /** Each spelling moves this on, so an older one stops lighting letters. */
   const spelling = useRef(0);
+  /** The letter's recording playing now, if any. */
+  const playing = useRef<HTMLAudioElement | null>(null);
+  /** Stops the spelling: its letters stop lighting and its recording stops. */
+  const stopSpelling = useCallback(() => {
+    spelling.current += 1;
+    playing.current?.pause();
+    playing.current = null;
+  }, []);
   const reading = useReadAloud({
     childId,
     stage: "words",
@@ -64,28 +77,24 @@ export function ReadWord({
   });
   const { setPhase } = reading;
 
-  useEffect(
-    () => () => {
-      spelling.current += 1;
-    },
-    [],
-  );
+  useEffect(() => stopSpelling, [stopSpelling]);
 
   /** Spells the word by its letters' names, then the pet says it and asks the child to read. */
   const spell = useCallback(async () => {
-    const mine = ++spelling.current;
+    stopSpelling();
+    const mine = spelling.current;
     setPhase("listening");
     for (const [index, letter] of word.letters.entries()) {
       if (mine !== spelling.current) return;
       setLit(index);
-      await play(letter.nameAudioUrl);
+      await play(letter.nameAudioUrl, playing);
     }
     if (mine !== spelling.current) return;
     setLit(-1);
     speak([`word-${word.code}`, "arabic-read-word"], () => {
       if (mine === spelling.current) setPhase("turn");
     });
-  }, [word, speak, setPhase]);
+  }, [word, speak, setPhase, stopSpelling]);
 
   useEffect(() => {
     if (ready) void spell();
@@ -120,7 +129,7 @@ export function ReadWord({
         recordLabel={recordLabel}
         onHearAgain={() => void spell()}
         onRecord={() => {
-          spelling.current += 1;
+          stopSpelling();
           setLit(-1);
           void reading.record();
         }}
