@@ -353,7 +353,8 @@ const BOX =
 
 /**
  * "Verse": an ayah, on bg/reading in a glass border, centred. Its surah and number are over it when
- * the child reads it (`named`).
+ * the child reads it (`named`). On tablets and desktops it is larger than the design's 28/32px, so a
+ * child sees the harakat and the dagger alif well.
  */
 function Verse({ ayah, named }: { ayah: PlacementAyah; named: boolean }) {
   const { dict, locale } = useI18n();
@@ -370,7 +371,7 @@ function Verse({ ayah, named }: { ayah: PlacementAyah; named: boolean }) {
       <p
         dir="rtl"
         lang="ar"
-        className={`${BOX} text-2xl leading-12 tablet:text-[28px] tablet:leading-[63px] desktop:text-[32px] desktop:leading-[72px] ${VERSE_FONT}`}
+        className={`${BOX} text-2xl leading-12 tablet:text-5xl tablet:leading-[1.9] desktop:text-[60px] desktop:leading-[1.9] ${VERSE_FONT}`}
       >
         {ayah.text}
       </p>
@@ -440,11 +441,11 @@ type ChoicesProps = {
  */
 function LetterTiles({ question, choice, onSelect }: ChoicesProps) {
   const { locale } = useI18n();
-  // Whole words are smaller than letters, so four of them keep to one row: on a tablet they follow
-  // its width, down to one held upright (768px).
+  // Four choices keep to one row, down to a tablet held upright (768px): the tiles follow its width.
+  // Whole words are smaller than letters, and follow it too.
   const size = question.choices.some((option) => option[locale].length > 2)
     ? "min-w-[80px] text-[28px] tablet:min-w-[min(15vw,160px)] tablet:text-[min(5.8vw,60px)] desktop:min-w-[192px] desktop:text-[72px]"
-    : "min-w-[93px] text-[41px] tablet:min-w-[179px] tablet:text-[78px] desktop:min-w-[192px] desktop:text-[84px]";
+    : "min-w-[93px] text-[41px] tablet:min-w-[min(18vw,179px)] tablet:text-[78px] desktop:min-w-[192px] desktop:text-[84px]";
   return (
     <div className="flex flex-wrap justify-center gap-3 tablet:gap-4 desktop:gap-5">
       {question.choices.map((option) => {

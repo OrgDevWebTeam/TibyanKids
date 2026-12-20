@@ -468,8 +468,8 @@
       "step": "quran_circle",
       "difficulty": "hard",
       "prompt": {
-        "ar": "أيُّ كلمةٍ تنتهي بسكون؟",
-        "en": "Which word ends with a sukun?"
+        "ar": "على آخرِ أيِّ كلمةٍ علامةُ السكون؟",
+        "en": "Which word has a sukun mark on its last letter?"
       },
       "ayah": {
         "surah": 114,
