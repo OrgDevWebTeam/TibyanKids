@@ -96,8 +96,8 @@ describe("audit coverage (SEC-007)", () => {
     assert.equal(await AuditEvent.countDocuments({ actorId: c.userId }), 0);
   });
 
-  // SEC-007 categories that cannot be tested yet: nothing in the code writes them.
-  it.todo("sensitive child-data access writes a child.data_accessed event");
+  // child.data_accessed is covered where it is written: recordings, teacher-listening,
+  // admin-children, admin-observations and admin-settings (.test.js).
   // Changes to an account and its role are covered in admin-users.test.js and admin-staff.test.js
   // Content events (created, updated, version created, published, archived) are covered in
   // content-versioning.test.js, which creates staff users directly.

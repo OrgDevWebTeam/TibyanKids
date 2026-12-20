@@ -27,8 +27,6 @@ export async function createAssignment(req, res) {
   const teacherId = String(req.body.teacherId);
   const childId = String(req.body.childId);
 
-  const teacher = await User.exists({ _id: { $eq: teacherId }, role: "teacher", status: "active" });
-  if (!teacher) throw new AppError(404, "Teacher not found");
   const child = await Child.findOne({ _id: { $eq: childId } }).select("familyId status");
   if (!child || child.status === "archived") throw new AppError(404, "Child not found");
   if (child.status !== "active") {
@@ -37,6 +35,13 @@ export async function createAssignment(req, res) {
 
   try {
     const assignment = await inTransaction(async (session) => {
+      // Serialize new assignments with role changes on the same teacher.
+      const teacher = await User.updateOne(
+        { _id: { $eq: teacherId }, role: "teacher", status: "active" },
+        { $set: { updatedAt: new Date() } },
+        { session },
+      );
+      if (!teacher.matchedCount) throw new AppError(404, "Teacher not found");
       const [made] = await TeacherAssignment.create(
         [{ teacherId, childId: child._id, familyId: child.familyId, assignedBy: req.user._id }],
         { session },

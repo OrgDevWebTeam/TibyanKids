@@ -4,6 +4,34 @@
 - Status: proposed on 2026-12-15, for Qussai to agree.
 - Code: `apps/api/src/controllers/adminDashboardController.js`.
 
+### Platform navigation
+
+`GET /api/v1/admin/shell` requires a Platform Admin session. Returns only
+`{ status: "success", unread, openReports, newReports, openFlags }` (numbers) with caching disabled.
+Unread notifications belong to the caller. `openReports` and `newReports` count reports about the app
+only, never about content ([admin-reports.md](admin-reports.md)). The sidebar shows `newReports`. `openFlags` counts open support flags only.
+
+### Dashboard overview
+
+The console uses `GET /api/v1/admin/dashboard?view=overview&days=7` with the same
+authorization, period validation and high-risk classification as the default view.
+`reports` uses the general-report scope of the shell. Open is a snapshot. New submissions
+in the rolling period are compared to the immediately preceding equal period, including
+reports subsequently closed. Intervals include their start and exclude their end (`asOf`).
+High-risk comparison windows are always 24 hours. Timestamps render in `timeZone`, the
+configured platform default. No percentage is available for a zero baseline.
+
+The sidebar keeps its nine items. Reviewer assignment (`admin/reviews`) and the Quran plan
+(`admin/quran-plan`) open from the Shortcuts card.
+
+The overview omits `people`. `activeUsers` remains unavailable. `supportFlags` counts open flags only, excluding cases in progress.
+`recentAudit` contains up to four events with action, result and at only. Unknown actions
+return null. High-risk rows add only the Platform Admin actor's display name when available.
+No target, IDs, notes or metadata are sent. The header checks `GET /api/v1/health` for API
+availability only.
+
+### Dashboard
+
 `GET /api/v1/admin/dashboard?days=7`, platform admins only. `days` is the page's "Period": `7` (the
 default), `30` or `90`. Anything else is a 400.
 
@@ -44,8 +72,8 @@ default), `30` or `90`. Anything else is a 400.
 | How the AI is doing      | `GET /admin/ai-stats` (`ai-stats.md`), which exists                                       |
 
 - `people` counts accounts that can sign in, and children with consent.
-- High-risk actions: `role.changed`, `user.created`, `user.suspended`, `user.reactivated` and
-  `audit.exported`.
+- High-risk actions: `role.changed`, `user.created`, `user.suspended`, `user.reactivated`,
+  `audit.exported`, `recovery.completed` and `settings.updated`.
 - `by` and `account.name` are `null` when the account was deleted. `account` is `null` for an export.
 - The percentages on the cards are for the screen to work out. With 0 before, show no percentage.
 
@@ -53,7 +81,6 @@ default), `30` or `90`. Anything else is a 400.
 
 1. **"Active users".** Nothing saves when a person was last active, so `people` counts accounts. Saving
    the day of the last visit is new personal data: to decide with Mohammad.
-2. **"Open support flags".** Support flags do not exist.
-3. **A trend for "Need attention".** Yesterday's number is not saved.
-4. **Opening a child's data** in the high-risk list. It is written for every recording that is played,
+2. **A trend for "Need attention".** Yesterday's number is not saved.
+3. **Opening a child's data** in the high-risk list. It is written for every recording that is played,
    so it would hide the rest. It is in the audit log.

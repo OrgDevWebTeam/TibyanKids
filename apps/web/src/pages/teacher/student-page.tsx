@@ -1,6 +1,6 @@
 import { Skeleton } from "@tibyan/ui";
 import { useEffect, useState } from "react";
-import { Link, useLoaderData, useLocation } from "react-router";
+import { Link, useLoaderData, useLocation, useNavigate, useRevalidator } from "react-router";
 import { LoadFailed } from "@/components/load-failed";
 import { PageTitle } from "@/components/page-title";
 import { ArrowBackIcon, LockIcon } from "@/features/dashboard/dashboard-icons";
@@ -15,6 +15,7 @@ import { type MyStudent, listMyStudents, repeatedErrorCodes } from "@/features/t
 import { useI18n } from "@/i18n/locale-data";
 import { type ApiResult } from "@/lib/api/client";
 import { getSession } from "@/lib/session/session-store";
+import { ReasonDialog } from "./reason-dialog";
 import { LearningContextCard } from "./recitation-parts";
 import { Initial, levelLine, reviewLine } from "./students-parts";
 
@@ -58,7 +59,9 @@ export function Component() {
   const t = dict.teacher.students;
   const childId = (useLocation().state as { childId?: string } | null)?.childId;
   const child = students.ok ? students.data.find((item) => item.id === childId) : undefined;
-  const focus = useFocus(child?.id);
+  const focus = useFocus(child?.reasonRequired ? undefined : child?.id);
+  const { revalidate } = useRevalidator();
+  const navigate = useNavigate();
 
   const back = (
     <Link
@@ -81,6 +84,20 @@ export function Component() {
   }
 
   if (!child) return <Blocked />;
+
+  if (child.reasonRequired) {
+    return (
+      <>
+        <PageTitle title={t.title} />
+        {back}
+        <ReasonDialog
+          childId={child.id}
+          opened={() => void revalidate()}
+          cancel={() => void navigate(`/${locale}/teacher/students`)}
+        />
+      </>
+    );
+  }
 
   const subject = subjectOf(child);
   const surah = child.current && (locale === "ar" ? child.current.name.ar : child.current.name.en);

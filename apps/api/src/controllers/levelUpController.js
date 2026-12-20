@@ -6,6 +6,7 @@ import AppError from "../utils/AppError.js";
 import { recordAudit } from "../utils/audit.js";
 import { inTransaction } from "../utils/inTransaction.js";
 import { findAssignedChild } from "../teaching/assignedChild.js";
+import { requireReason } from "../teaching/progressAccess.js";
 import { getLevelUpEligibility } from "../quran/levelUp.js";
 import { getArabicLevelUpEligibility } from "../arabic/arabicLevelUp.js";
 import { refreshLearnerProfile } from "../learner/learnerProfile.js";
@@ -39,6 +40,7 @@ export async function getLevelUp(req, res) {
     throw new AppError(404, "Child not found");
   }
 
+  await requireReason(req, found.child._id);
   const eligibility = await trackOf(req.query.track).eligibility(found.child);
 
   res.status(200).json({

@@ -3,7 +3,7 @@ import { ROLES } from "../constants/index.js";
 import { email, userName } from "./authValidation.js";
 import { oneOf, text } from "./helpers.js";
 
-// The roles an admin can give. Parents sign up themselves, with their family and the policies, and a
+// Staff directory roles. Grants of platform_admin are denied and audited. Parents sign up themselves, with their family and the policies, and a
 // child has no account. analytics_support opens nothing yet.
 export const STAFF_ROLES = Object.freeze([
   "teacher",
@@ -12,6 +12,7 @@ export const STAFF_ROLES = Object.freeze([
   "platform_admin",
 ]);
 
+export const CUSTOMER_ROLES = Object.freeze(["parent", ...STAFF_ROLES]);
 export const ACCOUNT_STATES = Object.freeze(["active", "pending", "suspended"]);
 
 // Why an account is suspended. A fixed list and no free text: the reason goes to the audit log, which
@@ -33,7 +34,7 @@ const page = (label, max) =>
     .max(max);
 
 // The Users page: search, filters and pagination. Unknown parameters are refused.
-export const listUsersQuery = z
+const usersQuery = z
   .object({
     search: text("Search")
       .trim()
@@ -46,6 +47,21 @@ export const listUsersQuery = z
     limit: page("Limit", 100).default(20),
   })
   .strict();
+
+const flag = z.enum(["open", "in_progress", "none"]).optional();
+export const listUsersQuery = z.union([
+  usersQuery,
+  usersQuery.extend({
+    scope: z.literal("staff"),
+    flag,
+    role: oneOf("Role", STAFF_ROLES).optional(),
+  }),
+  usersQuery.extend({
+    scope: z.literal("customers"),
+    flag,
+    role: z.enum(["parent", "teacher", "admin"]).optional(),
+  }),
+]);
 
 // The admin's own password, asked again for each change
 const password = text("Password").min(1, "Password is required").max(72, "Password is too long");
@@ -60,4 +76,10 @@ export const createUserSchema = z
   .object({ name: userName, email, role: oneOf("Role", STAFF_ROLES), password })
   .strict();
 
-export const changeRoleSchema = z.object({ role: oneOf("Role", STAFF_ROLES), password }).strict();
+export const changeRoleSchema = z
+  .object({
+    fromRole: oneOf("Current role", STAFF_ROLES).optional(),
+    role: oneOf("Role", STAFF_ROLES),
+    password,
+  })
+  .strict();

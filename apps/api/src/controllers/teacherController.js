@@ -1,5 +1,6 @@
 // The teacher's side (BE-08): their weekly hours, their children and their bookings. Children are
 // only ever reached through src/teaching/assignedChild.js (security gate 2).
+import { childrenNeedingReason, requireReason } from "../teaching/progressAccess.js";
 import mongoose from "mongoose";
 import AppError from "../utils/AppError.js";
 import Booking from "../Models/Booking.js";
@@ -8,7 +9,7 @@ import TeacherAvailability from "../Models/TeacherAvailability.js";
 import TeacherAssignment from "../Models/TeacherAssignment.js";
 import TeacherProfile from "../Models/TeacherProfile.js";
 import User from "../Models/User.js";
-import config from "../config/env.js";
+import { settings } from "../config/platformSettings.js";
 import { inTransaction } from "../utils/inTransaction.js";
 import {
   findAssignedChild,
@@ -29,7 +30,7 @@ import { biggestGaps } from "../teaching/sessionContext.js";
 import { showProfile } from "../teaching/teacherProfile.js";
 import { lessonWindow, topicOf } from "../teaching/lessonRoom.js";
 import { studentSummaries } from "../teaching/studentSummaries.js";
-import { linkIsTaken } from "../teaching/meetingLink.js";
+import { linkIsTaken, saveMeetingUrl } from "../teaching/meetingLink.js";
 import { recordedLessons, showRecording } from "./sessionRecordingController.js";
 
 export const showBooking = (booking) => ({
@@ -105,7 +106,7 @@ export async function getAvailability(req, res) {
   const availability = await TeacherAvailability.findOne({ teacherId: req.user._id }).lean();
   res.status(200).json({
     status: "success",
-    timeZone: availability?.timeZone ?? config.familyTimeZone,
+    timeZone: availability?.timeZone ?? settings.timeZone,
     windows: (availability?.windows ?? []).map(showWindow),
   });
 }
@@ -161,11 +162,18 @@ export async function listMyChildren(req, res) {
     req.user._id,
     children.map((child) => child._id),
   );
+  const locked = await childrenNeedingReason(
+    req,
+    children.map((child) => child._id),
+  );
   res.status(200).json({
     status: "success",
     children: children.map((child) => ({
       ...teacherView(child),
       ...summaries.get(String(child._id)),
+      ...(locked.has(String(child._id))
+        ? { current: null, lastReview: null, reasonRequired: true }
+        : {}),
     })),
   });
 }
@@ -174,6 +182,7 @@ export async function listMyChildren(req, res) {
 export async function getMyChild(req, res) {
   const found = await findAssignedChild(req, req.params.childId);
   if (!found) throw new AppError(404, "Child not found");
+  await requireReason(req, found.child._id);
 
   const profile = await LearnerProfile.findOne({ childId: found.child._id }).lean();
   res.status(200).json({
@@ -231,7 +240,7 @@ export async function saveMeetingLink(req, res) {
     teacherId: req.user._id,
     status: "active",
   };
-  const found = await Booking.findOne(mine).select("childId teacherId").lean();
+  const found = await Booking.findOne(mine).select("childId teacherId meetingUrl").lean();
   // Security gate 2, as for the room
   if (!found || !(await findBookedChild(req, found))) {
     throw new AppError(404, "Booking not found");
@@ -241,11 +250,7 @@ export async function saveMeetingLink(req, res) {
   if (meetingUrl && (await linkIsTaken(meetingUrl, { exceptId: found._id }))) {
     throw new AppError(409, "This link is already used for another lesson. Make a new one");
   }
-  const booking = await Booking.findOneAndUpdate(
-    mine,
-    { $set: { meetingUrl } },
-    { returnDocument: "after", runValidators: true },
-  );
+  const booking = await saveMeetingUrl(Booking, mine, found, meetingUrl);
   if (!booking) throw new AppError(404, "Booking not found");
   const shown = showToTeacher(booking, await teacherZone(req.user._id));
   res.status(200).json({ status: "success", booking: { ...shown, meetingUrl } });

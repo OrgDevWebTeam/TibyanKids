@@ -8,6 +8,7 @@ import Family from "../Models/Family.js";
 import Notification from "../Models/Notification.js";
 import ContentReport, { CONTENT_SCOPE } from "../Models/ContentReport.js";
 import { tellAuthor } from "../content/contentNotices.js";
+import { OPERATIONAL } from "../services/operationalReports.js";
 import AppError from "../utils/AppError.js";
 import { recordAudit } from "../utils/audit.js";
 import { inTransaction } from "../utils/inTransaction.js";
@@ -76,10 +77,11 @@ export async function submitParentReport(req, res) {
   res.status(201).json({ report: { id: report._id, reference, status: report.status } });
 }
 
-async function notifyParent(report, session) {
-  if (!report.familyId) return;
+/** Tells the parent that their report was closed. False when there is nobody left to tell. */
+export async function notifyParent(report, session) {
+  if (!report.familyId) return false;
   const family = await Family.findById(report.familyId).select("parentId").session(session).lean();
-  if (!family) return;
+  if (!family) return false;
   const fixed = report.status === "fixed";
   await Notification.create(
     [
@@ -100,6 +102,7 @@ async function notifyParent(report, session) {
     ],
     { session },
   );
+  return true;
 }
 
 /** POST /content/:id/reports: a parent, a teacher or the content team reports one piece. */
@@ -205,6 +208,11 @@ export async function decideReport(req, res) {
   if (req.body.action) return moderate(req, res);
   const scope = req.user.role === "platform_admin" ? {} : CONTENT_SCOPE;
   const { status, note } = req.body;
+  // A report about the app is the Platform Admin's, whose Reports page asks for a note. This route
+  // cannot be a way around it. What a report is about never changes, so it can be read first.
+  const appReport = { $and: [scope, OPERATIONAL], _id: id, status: "open" };
+  if (!note && (await ContentReport.exists(appReport)))
+    throw new AppError(400, "Add a resolution note", "note_required");
 
   const report = await inTransaction(async (session) => {
     const decided = await ContentReport.findOneAndUpdate(

@@ -1,3 +1,4 @@
+import { ReauthDialog } from "@/features/admin/reauth-dialog";
 import {
   AlertBanner,
   Button,
@@ -8,14 +9,7 @@ import {
   StatusBadge,
 } from "@tibyan/ui";
 import { type ReactNode, useEffect, useRef, useState } from "react";
-import {
-  type LoaderFunctionArgs,
-  useLoaderData,
-  useLocation,
-  useNavigate,
-  useNavigation,
-  useRevalidator,
-} from "react-router";
+import { useLocation, useNavigate } from "react-router";
 import { PageTitle } from "@/components/page-title";
 import {
   AUDIT_ACTIONS,
@@ -31,10 +25,16 @@ import {
   auditKind,
   exportAuditEvents,
   listAuditEvents,
+  listCharges,
+  type Charge,
+  type ChargePage,
   rangeFilter,
 } from "@/features/admin/admin-api";
 import { pageList, pageRange, shortId } from "@/features/admin/audit-format";
 import {
+  CalendarIcon,
+  CircleHelpIcon,
+  CreditCardIcon,
   ChevronBackIcon,
   ChevronForwardIcon,
   CloseIcon,
@@ -49,102 +49,213 @@ import {
   UserIcon,
   UsersIcon,
 } from "@/features/dashboard/dashboard-icons";
-import { FOCUS_RING } from "@/features/dashboard/parent-frame";
+import { Avatar, FOCUS_RING } from "@/features/dashboard/parent-frame";
 import { TEACHER_CARD, TeacherPageHeader } from "@/features/dashboard/teacher-frame";
 import { fill } from "@/features/sessions/session-format";
 import { formatDate, formatNumber, plural } from "@/i18n/format";
 import { useI18n } from "@/i18n/locale-data";
 import { type ApiResult } from "@/lib/api/client";
-import { getSession } from "@/lib/session/session-store";
+import { getSession, useSession } from "@/lib/session/session-store";
 
-// The audit log (Figma "Platform Admin", section 10, FE-14, FR-ADM-002): Default, Event detail,
-// Export confirmation, Large result set, Empty, Loading, Error and No permission. Read-only,
-// newest first. The filters live in the address so Back returns to them. The API filters by date,
-// event type and result; the design's search, actor and role filters, the actors' names, a JSON
-// export and a reason for the export have no API yet, so they are drawn but cannot be used.
-
-const SIZES = [20, 50, 100] as const;
+const tabs = ["all", "content_admin", "reviewer", "teacher", "payments"] as const;
+type Tab = (typeof tabs)[number];
+const SIZES = [8, 20, 50, 100] as const;
 type Size = (typeof SIZES)[number];
 
 type Params = {
   range: AuditRange;
+  tab: Tab;
+  role?: string;
+  kind?: string;
+  state?: string;
+  start?: string;
+  end?: string;
   action?: AuditAction;
   result?: AuditResult;
   page: number;
   size: Size;
 };
 
-type Data = { params: Params; events: ApiResult<AuditPage> };
+type Data = { key: string; events: ApiResult<AuditPage | ChargePage>; filters: AuditFilters };
 
 const RESULTS: AuditResult[] = ["success", "denied", "failure"];
 
-function readParams(url: URL): Params {
-  const get = (key: string) => url.searchParams.get(key) ?? "";
+function readParams(search: string): Params {
+  const query = new URLSearchParams(search);
+  const get = (key: string) => query.get(key) ?? "";
   const range = AUDIT_RANGES.find((value) => value === get("range")) ?? "7";
   const action = AUDIT_ACTIONS.find((value) => value === get("type"));
   const result = RESULTS.find((value) => value === get("result"));
   const page = Math.max(1, Math.floor(Number(get("page")) || 1));
-  const size = SIZES.find((value) => String(value) === get("size")) ?? 20;
-  return { range, page, size, ...(action ? { action } : {}), ...(result ? { result } : {}) };
-}
-
-function filtersOf(params: Params): AuditFilters {
+  const size = SIZES.find((value) => String(value) === get("size")) ?? 8;
+  const tab = tabs.find((v) => v === get("tab")) ?? "all";
   return {
-    ...rangeFilter(params.range, new Date()),
-    ...(params.action ? { action: params.action } : {}),
-    ...(params.result ? { result: params.result } : {}),
+    range,
+    page,
+    size,
+    tab,
+    role: get("role") || undefined,
+    kind: get("kind") || undefined,
+    state: get("state") || undefined,
+    start: get("start") || undefined,
+    end: get("end") || undefined,
+    ...(action ? { action } : {}),
+    ...(result ? { result } : {}),
   };
 }
 
-export async function loader({ request }: LoaderFunctionArgs): Promise<Data> {
-  const session = getSession();
-  if (session.status !== "signed-in") throw new Response("", { status: 401 });
-  const params = readParams(new URL(request.url));
-  const events = await listAuditEvents(session.token, filtersOf(params), params.page, params.size);
-  return { params, events };
-}
-
 export function Component() {
-  const { params, events } = useLoaderData<Data>();
+  const session = useSession();
+  return (
+    <AuditWorkspace
+      key={session.status === "signed-in" ? session.account.userId : session.status}
+    />
+  );
+}
+function AuditWorkspace() {
   const { dict, locale } = useI18n();
   const t = dict.admin.audit;
   const navigate = useNavigate();
-  const { pathname } = useLocation();
-  const navigation = useNavigation();
-  // A new filter or page reads the log again: the table shows its loading rows meanwhile.
-  const loading = navigation.state === "loading" && navigation.location.pathname === pathname;
+  const { pathname, state, search } = useLocation();
+  const params = readParams(search);
+  const payment = params.tab === "payments";
+  const [term, setTerm] = useState("");
+  const q = term.trim();
+  const [revision, reload] = useState(0);
+  const [data, setData] = useState<Data>();
+  const session = useSession();
+  const token =
+    session.status === "signed-in" &&
+    !session.childLogin &&
+    session.account.roles.includes("platform_admin")
+      ? session.token
+      : "";
+  const custom =
+    params.start !== undefined ||
+    params.end !== undefined ||
+    new URLSearchParams(search).has("custom");
+  const from = new Date(params.start + "T00:00:00"),
+    to = new Date(params.end + "T23:59:59.999");
+  const problem =
+    custom && !(from <= to)
+      ? t.dateError
+      : q && payment && !/^[a-f0-9]{24}$/i.test(q)
+        ? t.invalid
+        : q.length === 1
+          ? t.min
+          : "";
+  const key = JSON.stringify([
+    pathname,
+    search,
+    q,
+    revision,
+    session.status === "signed-in" ? session.account.userId : null,
+  ]);
+  useEffect(() => {
+    if (problem || !token) return;
+    let live = true;
+    const timer = setTimeout(
+      async () => {
+        const p = readParams(search);
+        const dates = custom
+          ? {
+              from: new Date(p.start + "T00:00:00").toISOString(),
+              to: new Date(p.end + "T23:59:59.999").toISOString(),
+            }
+          : { ...rangeFilter(p.range, new Date()), to: new Date().toISOString() };
+        const filters = {
+          ...dates,
+          q: q || undefined,
+          action: p.action,
+          result: p.result,
+          role: p.tab === "all" ? p.role : p.tab,
+        };
+        const result = payment
+          ? await listCharges(token, { ...dates, q, kind: p.kind, state: p.state }, p.page, p.size)
+          : await listAuditEvents(token, filters, p.page, p.size);
+        if (live) setData({ key, events: result, filters });
+      },
+      q ? 280 : 0,
+    );
+    return () => {
+      live = false;
+      clearTimeout(timer);
+    };
+  }, [custom, key, payment, pathname, problem, q, search, token]);
+  const events = data?.key === key ? data.events : undefined;
+  const loading = !events;
+  const [charge, selectCharge] = useState<Charge | null>(null);
+  const [one, selectOne] = useState<string>();
+  const refresh = () => reload((v) => v + 1);
   const [shown, setShown] = useState<AuditEvent | null>(null);
+  const ref = state?.auditId;
+  useEffect(() => {
+    const session = getSession();
+    if (
+      !token ||
+      session.status !== "signed-in" ||
+      typeof ref !== "string" ||
+      !/^[a-f0-9]{24}$/i.test(ref)
+    )
+      return;
+    let live = true;
+    void listAuditEvents(session.token, { eventId: ref }, 1, 1).then((result) => {
+      if (live && result.ok && result.data.items[0]?._id === ref) setShown(result.data.items[0]);
+    });
+    return () => {
+      live = false;
+    };
+  }, [ref, token]);
+  const [limited, setLimited] = useState(false);
   const [exporting, setExporting] = useState(false);
 
   function open(next: Partial<Params>) {
-    const merged = { ...params, page: 1, ...next };
+    // From the address and not the last render: the router changes it first, so a filter chosen right
+    // after another one would otherwise undo it
+    const merged = { ...readParams(window.location.search), page: 1, ...next };
     const search = new URLSearchParams();
+    if (merged.tab !== "all") search.set("tab", merged.tab);
+    if (merged.role) search.set("role", merged.role);
+    if (merged.kind) search.set("kind", merged.kind);
+    if (merged.state) search.set("state", merged.state);
+    if (merged.start !== undefined || merged.end !== undefined) {
+      search.set("custom", "1");
+      if (merged.start) search.set("start", merged.start);
+      if (merged.end) search.set("end", merged.end);
+    }
     if (merged.range !== "7") search.set("range", merged.range);
     if (merged.action) search.set("type", merged.action);
     if (merged.result) search.set("result", merged.result);
     if (merged.page > 1) search.set("page", String(merged.page));
-    if (merged.size !== 20) search.set("size", String(merged.size));
+    if (merged.size !== 8) search.set("size", String(merged.size));
     const text = search.toString();
     void navigate(text ? `?${text}` : pathname, { preventScrollReset: true });
   }
 
-  const total = events.ok ? events.data.total : 0;
-  const forbidden = !events.ok && events.error.kind === "forbidden";
-  const filtered = params.range !== "7" || params.action || params.result;
-
+  const total = events?.ok ? events.data.total : 0;
+  const forbidden = !token || (events?.ok === false && events.error.kind === "forbidden");
+  const filtered =
+    custom ||
+    q ||
+    params.range !== "7" ||
+    params.tab !== "all" ||
+    params.role ||
+    params.action ||
+    params.result;
+  const rangeLabel = custom ? [params.start, params.end].join(" – ") : t.rangeLower[params.range];
   return (
     <>
       <PageTitle title={t.title} />
       <TeacherPageHeader
         title={t.title}
         subtitle={fill(t.subtitle, {
-          events: events.ok ? plural(locale, total, t.events) : "",
-          range: t.rangeLower[params.range],
+          events: events?.ok ? plural(locale, total, t.events) : "",
+          range: forbidden ? "" : rangeLabel,
         }).replace(/^ · /, "")}
       >
         <Button
           variant="secondary"
-          disabled={forbidden || !events.ok || total === 0}
+          disabled={payment || forbidden || !events?.ok || total === 0}
           onClick={() => setExporting(true)}
         >
           <DownloadIcon className="size-5 shrink-0" />
@@ -157,13 +268,55 @@ export function Component() {
         {t.appendOnly}
       </p>
 
+      {limited && !forbidden && (
+        <AlertBanner tone="warning">
+          {fill(t.exportDialog.truncated, { max: formatNumber(locale, MAX_EXPORT_ROWS) })}
+        </AlertBanner>
+      )}
       {forbidden ? (
         <NoPermission />
       ) : (
         <>
-          <Filters params={params} onChange={open} />
-          {!events.ok ? (
-            <LoadError />
+          <nav className="flex flex-wrap gap-2">
+            {tabs.map((tab) => (
+              <button
+                key={tab}
+                aria-pressed={params.tab === tab}
+                className={
+                  "rounded-full border border-ink-muted px-4 py-3 text-sm font-bold aria-pressed:border-primary aria-pressed:bg-secondary aria-pressed:text-primary " +
+                  FOCUS_RING
+                }
+                onClick={() => {
+                  if (payment !== (tab === "payments")) setTerm("");
+                  open({
+                    tab,
+                    role: undefined,
+                    action: payment || tab === "payments" ? undefined : params.action,
+                    result: payment || tab === "payments" ? undefined : params.result,
+                    state: undefined,
+                    kind: undefined,
+                  });
+                }}
+              >
+                {tab === "all" ? t.all : tab === "payments" ? t.payments : t.roles[tab]}
+              </button>
+            ))}
+          </nav>
+          <Filters
+            params={params}
+            onChange={open}
+            term={term}
+            setTerm={(v) => {
+              setTerm(v);
+              if (params.page !== 1) open({ page: 1 });
+            }}
+            custom={custom}
+          />
+          {payment && <p className="text-sm text-ink-muted">{t.paymentInfo}</p>}
+          {problem ? (
+            <p role="alert">{problem}</p>
+          ) : events && !events.ok ? (
+            <LoadError retry={refresh} />
           ) : !loading && total === 0 ? (
             <section className={`${TEACHER_CARD} min-h-[320px] items-center justify-center`}>
               <EmptyState
@@ -173,7 +326,10 @@ export function Component() {
                 action={
                   filtered ? (
                     <Button
-                      onClick={() => open({ range: "7", action: undefined, result: undefined })}
+                      onClick={() => {
+                        setTerm("");
+                        void navigate(pathname);
+                      }}
                     >
                       {t.clear}
                     </Button>
@@ -183,7 +339,7 @@ export function Component() {
             </section>
           ) : (
             <>
-              {total > MAX_EXPORT_ROWS && (
+              {!payment && total > MAX_EXPORT_ROWS && (
                 <AlertBanner tone="info" title={t.largeTitle}>
                   {fill(t.largeBody, {
                     count: formatNumber(locale, total),
@@ -191,39 +347,74 @@ export function Component() {
                   })}
                 </AlertBanner>
               )}
-              <EventTable
-                events={loading ? null : events.data}
-                params={params}
-                onOpen={setShown}
-                onPage={(page) => open({ page })}
-                onSize={(size) => open({ size })}
-              />
+              {payment ? (
+                <Charges
+                  events={events?.ok ? (events.data as ChargePage) : null}
+                  params={params}
+                  onOpen={selectCharge}
+                  open={open}
+                />
+              ) : (
+                <EventTable
+                  events={events?.ok ? (events.data as AuditPage) : null}
+                  params={params}
+                  onOpen={setShown}
+                  onPage={(page) => open({ page })}
+                  onSize={(size) => open({ size })}
+                />
+              )}
             </>
           )}
         </>
       )}
 
-      {shown && <EventDetail event={shown} onClose={() => setShown(null)} />}
-      {exporting && events.ok && (
+      {charge && events?.ok && payment && (
+        <ChargeDialog charge={charge} close={() => selectCharge(null)} />
+      )}
+      {shown && events?.ok && !payment && (
+        <EventDetail
+          single={() => {
+            selectOne(shown._id);
+            setShown(null);
+            setExporting(true);
+          }}
+          event={shown}
+          onClose={() => setShown(null)}
+        />
+      )}
+      {exporting && events?.ok && !payment && (
         <ExportDialog
-          total={total}
-          params={params}
-          filters={filtersOf(params)}
-          onClose={() => setExporting(false)}
+          total={one ? 1 : total}
+          rangeLabel={one ?? rangeLabel}
+          refresh={(truncated) => {
+            setLimited(truncated);
+            refresh();
+          }}
+          filters={one ? { eventId: one } : data!.filters}
+          onClose={() => {
+            selectOne(undefined);
+            setExporting(false);
+          }}
         />
       )}
     </>
   );
 }
 
-/** Search and the five filters. Search, Actor and Role wait for their API. */
 function Filters({
   params,
   onChange,
+  term,
+  setTerm,
+  custom,
 }: {
   params: Params;
   onChange: (next: Partial<Params>) => void;
+  term: string;
+  setTerm: (v: string) => void;
+  custom: boolean;
 }) {
+  const payment = params.tab === "payments";
   const { dict } = useI18n();
   const t = dict.admin.audit;
 
@@ -238,63 +429,127 @@ function Filters({
           <input
             id="audit-search"
             type="search"
-            disabled
-            placeholder={t.searchHint}
+            autoComplete="off"
+            value={term}
+            maxLength={100}
+            onChange={(e) => setTerm(e.target.value)}
+            placeholder={payment ? t.charge : t.searchHint}
             className="min-h-control w-full rounded-control border-2 border-control bg-surface ps-12 pe-4 text-body leading-6 font-medium text-ink placeholder:text-ink-muted disabled:bg-surface-muted"
           />
         </div>
       </div>
-      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-5">
+      <div
+        className={
+          "grid gap-4 sm:grid-cols-2 " +
+          (params.tab === "all" ? "lg:grid-cols-4" : "lg:grid-cols-3")
+        }
+      >
         <SelectField
           id="audit-range"
           label={t.dateRange}
-          value={params.range}
-          onChange={(event) => onChange({ range: event.target.value as AuditRange })}
-          options={AUDIT_RANGES.map((value) => ({ value, label: t.ranges[value] }))}
-        />
-        <SelectField
-          id="audit-type"
-          label={t.eventType}
-          value={params.action ?? ""}
-          onChange={(event) =>
-            onChange({ action: (event.target.value || undefined) as AuditAction | undefined })
+          value={custom ? "custom" : params.range}
+          onChange={(e) =>
+            onChange(
+              e.target.value === "custom"
+                ? { start: "", end: "" }
+                : { range: e.target.value as AuditRange, start: undefined, end: undefined },
+            )
           }
           options={[
-            { value: "", label: t.allTypes },
-            ...AUDIT_ACTIONS.map((value) => ({ value, label: t.actions[value] })),
+            ...AUDIT_RANGES.map((value) => ({ value, label: t.ranges[value] })),
+            { value: "custom", label: t.custom },
           ]}
         />
-        <SelectField
-          id="audit-actor"
-          label={t.actor}
-          disabled
-          options={[{ value: "", label: t.anyone }]}
-        />
-        <SelectField
-          id="audit-role"
-          label={t.role}
-          disabled
-          options={[{ value: "", label: t.allRoles }]}
-        />
-        <SelectField
-          id="audit-result"
-          label={t.result}
-          value={params.result ?? ""}
-          onChange={(event) =>
-            onChange({ result: (event.target.value || undefined) as AuditResult | undefined })
-          }
-          options={[
-            { value: "", label: t.anyResult },
-            ...RESULTS.map((value) => ({ value, label: t.results[value] })),
-          ]}
-        />
+        {payment ? (
+          <>
+            <SelectField
+              id="payment-kind"
+              label={t.kind}
+              value={params.kind ?? ""}
+              onChange={(e) => onChange({ kind: e.target.value })}
+              options={[
+                { value: "", label: t.allTypes },
+                ...Object.entries(t.kinds).map(([value, label]) => ({ value, label })),
+              ]}
+            />
+            <SelectField
+              id="payment-state"
+              label={t.state}
+              value={params.state ?? ""}
+              onChange={(e) => onChange({ state: e.target.value })}
+              options={[
+                { value: "", label: t.anyResult },
+                ...Object.entries(t.states).map(([value, label]) => ({ value, label })),
+              ]}
+            />
+          </>
+        ) : (
+          <>
+            <SelectField
+              id="audit-type"
+              label={t.eventType}
+              value={params.action ?? ""}
+              onChange={(event) =>
+                onChange({ action: (event.target.value || undefined) as AuditAction | undefined })
+              }
+              options={[
+                { value: "", label: t.allTypes },
+                ...AUDIT_ACTIONS.map((value) => ({ value, label: t.actions[value] })),
+              ]}
+            />
+            {params.tab === "all" && (
+              <SelectField
+                id="audit-role"
+                label={t.role}
+                value={params.role ?? ""}
+                onChange={(e) => onChange({ role: e.target.value })}
+                options={[
+                  { value: "", label: t.allRoles },
+                  ...Object.entries(t.roles).map(([value, label]) => ({ value, label })),
+                ]}
+              />
+            )}
+            <SelectField
+              id="audit-result"
+              label={t.result}
+              value={params.result ?? ""}
+              onChange={(event) =>
+                onChange({ result: (event.target.value || undefined) as AuditResult | undefined })
+              }
+              options={[
+                { value: "", label: t.anyResult },
+                ...RESULTS.map((value) => ({ value, label: t.results[value] })),
+              ]}
+            />
+          </>
+        )}
       </div>
+      {custom && (
+        <div className="grid grid-cols-2 gap-4">
+          {(["start", "end"] as const).map((k) => (
+            <label key={k}>
+              {k === "start" ? t.from : t.to}
+              <input
+                type="date"
+                className="block w-full rounded-control border bg-surface p-3"
+                value={params[k] ?? ""}
+                onChange={(e) => onChange({ [k]: e.target.value })}
+              />
+            </label>
+          ))}
+        </div>
+      )}
     </div>
   );
 }
-
+function chipKind(action: string) {
+  if (action.startsWith("support_flag.") || action.startsWith("report.")) return "support";
+  if (action.startsWith("billing.")) return "payment";
+  if (/^(booking|lesson|group_session|session)\./.test(action)) return "session";
+  return auditKind(action);
+}
 const KIND_STYLE: Record<
-  AuditKind,
+  AuditKind | "support" | "payment" | "session",
   { style: string; Icon: (props: { className?: string }) => ReactNode }
 > = {
   role: { style: "bg-secondary text-on-secondary", Icon: KeyIcon },
@@ -302,6 +557,9 @@ const KIND_STYLE: Record<
   childData: { style: "bg-warning-tint text-warning", Icon: EyeIcon },
   consent: { style: "bg-info-tint text-info", Icon: ListChecksIcon },
   content: { style: "bg-secondary text-on-secondary", Icon: RocketIcon },
+  support: { style: "bg-warning-tint text-warning", Icon: CircleHelpIcon },
+  payment: { style: "bg-info-tint text-info", Icon: CreditCardIcon },
+  session: { style: "bg-surface-muted text-ink-muted", Icon: CalendarIcon },
   staff: { style: "bg-surface-muted text-ink-muted", Icon: UsersIcon },
   access: { style: "bg-danger-tint text-danger", Icon: LockIcon },
 };
@@ -309,7 +567,7 @@ const KIND_STYLE: Record<
 /** The event type's chip: its own icon and colour per kind, and the event's name. */
 function EventChip({ action }: { action: string }) {
   const { dict } = useI18n();
-  const { style, Icon } = KIND_STYLE[auditKind(action)];
+  const { style, Icon } = KIND_STYLE[chipKind(action)];
   const label = (dict.admin.audit.actions as Record<string, string>)[action] ?? action;
   return (
     <span
@@ -359,7 +617,7 @@ function useLabels() {
   const { dict } = useI18n();
   const t = dict.admin.audit;
   const role = (value?: string) =>
-    value ? ((t.roles as Record<string, string>)[value] ?? value) : t.system;
+    value ? ((t.roles as Record<string, string>)[value] ?? value) : t.unknown;
   // The table shows a short id; the details sheet shows all of it.
   const target = (event: AuditEvent, full = false) =>
     event.targetType
@@ -400,9 +658,12 @@ function EventTable({
   ];
 
   return (
-    <section className={`${TEACHER_CARD} gap-0 overflow-hidden p-0 lg:p-0`}>
+    <section
+      aria-busy={events === null}
+      className={`${TEACHER_CARD} gap-0 overflow-hidden p-0 lg:p-0`}
+    >
       <div className="overflow-x-auto">
-        <table className="w-full min-w-[880px] border-collapse text-start">
+        <table className="w-full min-w-[740px] border-collapse text-start max-lg:[&_td]:px-2 max-lg:[&_th]:px-2">
           <thead className="bg-surface-muted">
             <tr>
               {columns.map((column) => (
@@ -441,7 +702,15 @@ function EventTable({
                         </span>
                       </td>
                       <td className={`${CELL} text-sm leading-5 font-bold text-ink`}>
-                        <bdi>{event.actorId ? shortId(event.actorId) : t.system}</bdi>
+                        <div className="flex items-center gap-2">
+                          {event.actorName && (
+                            <Avatar name={event.actorName} letters={2} size="top" />
+                          )}
+                          <bdi className="max-w-36 break-words">
+                            {event.actorName ||
+                              (event.actorId ? shortId(event.actorId) : t.unknown)}
+                          </bdi>
+                        </div>
                       </td>
                       <td className={`${CELL} text-sm leading-5 font-medium text-ink`}>
                         {labels.role(event.actorRole)}
@@ -476,13 +745,142 @@ function EventTable({
   );
 }
 
+function useCharge() {
+  const { dict, locale } = useI18n(),
+    t = dict.admin.audit;
+  const columns = [t.columns.when, t.paidBy, t.plan, t.kind, t.amount, t.state];
+  function money(cents: number, currency: string) {
+    return Number.isSafeInteger(cents) && /^[A-Z]{3}$/.test(currency)
+      ? (cents / 100).toLocaleString(locale, {
+          style: "currency",
+          currency,
+          currencyDisplay: "code",
+          minimumFractionDigits: 2,
+        })
+      : t.unknown;
+  }
+  function values(row: Charge) {
+    const at = when(locale, row.createdAt);
+    return [
+      at.day + " " + at.time,
+      t.unknown,
+      row.plan?.key || t.unknown,
+      t.kinds[row.kind as keyof typeof t.kinds] ?? t.unknown,
+      money(row.amountCents, row.currency),
+      t.states[row.status as keyof typeof t.states] ?? t.unknown,
+    ];
+  }
+  return { t, columns, values, money };
+}
+function Charges({
+  events,
+  params,
+  onOpen,
+  open,
+}: {
+  events: ChargePage | null;
+  params: Params;
+  onOpen: (charge: Charge) => void;
+  open: (next: Partial<Params>) => void;
+}) {
+  const { t, columns, values } = useCharge();
+  return (
+    <section className={TEACHER_CARD + " min-w-0 overflow-hidden p-0 lg:p-0"}>
+      <div className="overflow-x-auto">
+        <table className="w-full min-w-[760px] text-sm [&_td]:p-3 [&_th]:p-3 [&_th]:text-start">
+          <thead className="bg-surface-muted">
+            <tr>
+              {columns.map((label) => (
+                <th key={label}>{label}</th>
+              ))}
+              <th aria-label={t.detail.readOnlyTag} />
+            </tr>
+          </thead>
+          <tbody>
+            {events ? (
+              events.items.map((row) => (
+                <tr key={row._id}>
+                  {values(row).map((v, i) => (
+                    <td key={columns[i]}>
+                      {i === 5 ? (
+                        <StatusBadge
+                          tone={
+                            row.status === "paid"
+                              ? "success"
+                              : row.status === "failed"
+                                ? "danger"
+                                : row.status === "pending"
+                                  ? "warning"
+                                  : "info"
+                          }
+                        >
+                          {v}
+                        </StatusBadge>
+                      ) : (
+                        v
+                      )}
+                    </td>
+                  ))}
+                  <td>
+                    <button
+                      aria-label={t.charge + " " + shortId(row._id)}
+                      className={FOCUS_RING + " p-2 text-primary"}
+                      onClick={() => onOpen(row)}
+                    >
+                      <EyeIcon className="size-5" />
+                    </button>
+                  </td>
+                </tr>
+              ))
+            ) : (
+              <tr>
+                <td colSpan={7}>
+                  <Skeleton className="h-52" />
+                </td>
+              </tr>
+            )}
+          </tbody>
+        </table>
+      </div>
+      <Pager
+        events={events}
+        params={params}
+        onPage={(page) => open({ page })}
+        onSize={(size) => open({ size })}
+      />
+    </section>
+  );
+}
+function ChargeDialog({ charge, close }: { charge: Charge; close: () => void }) {
+  const { columns, values, t, money } = useCharge();
+  return (
+    <Dialog open title={t.payments} closeLabel={t.detail.close} onClose={close}>
+      <dl className="grid grid-cols-2 gap-3">
+        <dt>{t.charge}</dt>
+        <dd className="break-all">{charge._id}</dd>
+        {values(charge).map((v, i) => (
+          <div className="contents" key={columns[i]}>
+            <dt>{columns[i]}</dt>
+            <dd>{v}</dd>
+          </div>
+        ))}
+        {charge.refundedCents !== undefined && (
+          <>
+            <dt>{t.refunded}</dt>
+            <dd>{money(charge.refundedCents, charge.currency)}</dd>
+          </>
+        )}
+      </dl>
+    </Dialog>
+  );
+}
 function Pager({
   events,
   params,
   onPage,
   onSize,
 }: {
-  events: AuditPage | null;
+  events: Pick<AuditPage, "pages" | "total"> | null;
   params: Params;
   onPage: (page: number) => void;
   onSize: (size: Size) => void;
@@ -575,21 +973,16 @@ function Pager({
   );
 }
 
-/** Error: the log did not load. Events keep being recorded; the admin can try again. */
-function LoadError() {
+function LoadError({ retry }: { retry: () => void }) {
   const { dict } = useI18n();
   const t = dict.admin.audit;
-  const revalidator = useRevalidator();
+
   return (
     <AlertBanner
       tone="danger"
       title={t.errorTitle}
       action={
-        <Button
-          variant="ghost"
-          loading={revalidator.state === "loading"}
-          onClick={() => void revalidator.revalidate()}
-        >
+        <Button variant="ghost" onClick={retry}>
           {t.retry}
         </Button>
       }
@@ -610,12 +1003,15 @@ function NoPermission() {
   );
 }
 
-/**
- * Event detail: a sheet at the end of the page with what the API keeps for the event. The design
- * also shows the re-authentication, the device, the integrity seal, "Copy link" and "Export this
- * record": none of them has an API yet.
- */
-function EventDetail({ event, onClose }: { event: AuditEvent; onClose: () => void }) {
+function EventDetail({
+  event,
+  onClose,
+  single,
+}: {
+  event: AuditEvent;
+  onClose: () => void;
+  single: () => void;
+}) {
   const { dict, locale } = useI18n();
   const t = dict.admin.audit;
   const d = t.detail;
@@ -635,21 +1031,39 @@ function EventDetail({ event, onClose }: { event: AuditEvent; onClose: () => voi
     [
       d.actor,
       <bdi key="actor">
+        {event.actorName && event.actorName + " · "}
         {labels.role(event.actorRole)}
         {event.actorId ? ` · ${event.actorId}` : ""}
       </bdi>,
     ],
     [d.target, <bdi key="target">{labels.target(event, true)}</bdi>],
   ];
-  if (meta.fromRole || meta.toRole) {
+  if (meta.fromRole && meta.toRole) {
     rows.push([
       d.change,
       fill(d.roleChange, { from: labels.role(meta.fromRole), to: labels.role(meta.toRole) }),
       true,
     ]);
   }
-  if (meta.reason) rows.push([d.reason, <bdi key="reason">{meta.reason}</bdi>]);
-  if (meta.field) rows.push([d.field, <bdi key="field">{meta.field}</bdi>]);
+  if (meta.reason)
+    rows.push([
+      d.reason,
+      <bdi key="reason">
+        {(dict.accessReasons as Record<string, string>)[meta.reason] ?? meta.reason}
+      </bdi>,
+    ]);
+  const setting = (dict.admin.settings.labels as Record<string, string>)[meta.field ?? ""];
+  if (meta.field) rows.push([d.field, <bdi key="field">{setting ?? meta.field}</bdi>]);
+  if (meta.oldValue !== undefined && meta.newValue !== undefined)
+    rows.push([
+      d.change,
+      <span key="values">
+        <bdi>{meta.oldValue}</bdi> {locale === "ar" ? "←" : "→"} <bdi>{meta.newValue}</bdi>
+      </span>,
+      true,
+    ]);
+  if (meta.method)
+    rows.push([d.confirmed, (d.methods as Record<string, string>)[meta.method] ?? meta.method]);
   if (meta.requestId) rows.push([d.request, <bdi key="request">{meta.requestId}</bdi>]);
 
   return (
@@ -698,6 +1112,11 @@ function EventDetail({ event, onClose }: { event: AuditEvent; onClose: () => voi
           <LockIcon className="size-4 shrink-0" />
           {d.readOnly}
         </p>
+        <p className="text-sm text-ink-muted">{t.noEvidence}</p>
+        <Button variant="secondary" onClick={single}>
+          <DownloadIcon className="size-4" />
+          {t.single}
+        </Button>
       </div>
     </dialog>
   );
@@ -709,46 +1128,59 @@ function EventDetail({ event, onClose }: { event: AuditEvent; onClose: () => voi
  */
 function ExportDialog({
   total,
-  params,
+  rangeLabel,
+  refresh,
   filters,
   onClose,
 }: {
   total: number;
-  params: Params;
+  rangeLabel: string;
+  refresh: (truncated: boolean) => void;
   filters: AuditFilters;
   onClose: () => void;
 }) {
   const { dict, locale } = useI18n();
   const t = dict.admin.audit;
   const e = t.exportDialog;
-  const [working, setWorking] = useState(false);
-  const [failed, setFailed] = useState(false);
-  const revalidator = useRevalidator();
+  const [confirm, request] = useState(false),
+    [format, choose] = useState("csv"),
+    [reason, setReason] = useState("");
   const count = formatNumber(locale, Math.min(total, MAX_EXPORT_ROWS));
 
-  async function download() {
-    const session = getSession();
-    if (session.status !== "signed-in") return;
-    setWorking(true);
-    setFailed(false);
-    const result = await exportAuditEvents(session.token, filters);
-    setWorking(false);
-    if (!result.ok) {
-      setFailed(true);
-      return;
-    }
-    const url = URL.createObjectURL(result.data.blob);
-    const link = document.createElement("a");
-    link.href = url;
-    link.download = result.data.fileName;
-    link.click();
-    // Some browsers cancel the download when its address goes away in the same moment.
-    setTimeout(() => URL.revokeObjectURL(url), 1000);
-    onClose();
-    // The export is itself an audit event: read the log again so it shows.
-    void revalidator.revalidate();
-  }
-
+  const session = getSession();
+  if (confirm && session.status === "signed-in")
+    return (
+      <ReauthDialog
+        token={session.token}
+        close={onClose}
+        title={fill(e.confirm, { count })}
+        summary={[rangeLabel, format.toUpperCase()].join(" · ")}
+        risk={dict.admin.reauth.sensitive}
+        success={format.toUpperCase()}
+        operations={[{ path: "/audit-events/export", values: { ...filters, format, reason } }]}
+        finish={({ truncated }) => {
+          onClose();
+          refresh(!!truncated);
+        }}
+        download={async (password, confirmationId) => {
+          const result = await exportAuditEvents(session.token, filters, {
+            format,
+            reason,
+            password,
+            confirmationId,
+          });
+          if (!result.ok) return result;
+          const url = URL.createObjectURL(result.data.blob);
+          const link = document.createElement("a");
+          link.href = url;
+          link.download = result.data.fileName;
+          link.click();
+          // Some browsers cancel the download when its address goes away in the same moment.
+          setTimeout(() => URL.revokeObjectURL(url), 1000);
+          return { ok: true, data: { truncated: result.data.truncated } };
+        }}
+      />
+    );
   return (
     <Dialog
       open
@@ -760,7 +1192,7 @@ function ExportDialog({
           <Button variant="ghost" onClick={onClose}>
             {e.cancel}
           </Button>
-          <Button loading={working} onClick={() => void download()}>
+          <Button disabled={!reason} onClick={() => request(true)}>
             <DownloadIcon className="size-5 shrink-0" />
             {fill(e.confirm, { count })}
           </Button>
@@ -768,16 +1200,45 @@ function ExportDialog({
       }
     >
       <p className="text-sm leading-[22px] font-medium text-ink-muted">
-        {[t.ranges[params.range], params.action ? t.actions[params.action] : t.allTypes].join(
-          " · ",
-        )}
+        {[
+          rangeLabel,
+          filters.action ? t.actions[filters.action] : t.allTypes,
+          filters.role ? t.roles[filters.role as keyof typeof t.roles] : null,
+          filters.result ? t.results[filters.result] : null,
+          filters.q,
+        ]
+          .filter(Boolean)
+          .join(" · ")}
       </p>
-      <div className="flex flex-col gap-2">
-        <span className="leading-6 font-bold text-ink">{e.format}</span>
-        <span className="inline-flex w-fit rounded-full bg-secondary px-4 py-1.5 text-sm leading-5 font-bold text-on-secondary">
-          {e.csv}
-        </span>
-      </div>
+      <fieldset>
+        <legend className="font-bold">{e.format}</legend>
+        {["csv", "json"].map((value) => (
+          <label
+            key={value}
+            className="me-2 inline-flex cursor-pointer rounded-full border p-3 font-bold focus-within:ring has-checked:bg-secondary has-checked:text-primary"
+          >
+            <input
+              type="radio"
+              className="sr-only"
+              name="format"
+              checked={format === value}
+              onChange={() => choose(value)}
+            />
+            {value === "csv" ? e.csv : t.format}
+          </label>
+        ))}
+      </fieldset>
+      <AlertBanner tone="warning">{t.warning}</AlertBanner>
+      <SelectField
+        id="audit-export-reason"
+        label={t.reason}
+        value={reason}
+        onChange={(ev) => setReason(ev.target.value)}
+        options={[
+          { value: "", label: dict.admin.customers.select },
+          ...Object.entries(t.reasons).map(([value, label]) => ({ value, label })),
+        ]}
+      />
       {total > MAX_EXPORT_ROWS && (
         <AlertBanner tone="warning" title={e.cappedTitle}>
           {fill(e.cappedBody, {
@@ -786,8 +1247,6 @@ function ExportDialog({
           })}
         </AlertBanner>
       )}
-      <p className="text-sm leading-[22px] font-medium text-ink-muted">{e.logged}</p>
-      {failed && <AlertBanner tone="danger">{e.failed}</AlertBanner>}
     </Dialog>
   );
 }

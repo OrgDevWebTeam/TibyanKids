@@ -1,7 +1,7 @@
 import Family from "../Models/Family.js";
 import Notification from "../Models/Notification.js";
 import { inTransaction } from "../utils/inTransaction.js";
-import config from "../config/env.js";
+import { settings } from "../config/platformSettings.js";
 import Child from "../Models/Child.js";
 import EvidenceEvent from "../Models/EvidenceEvent.js";
 import Progress from "../Models/Progress.js";
@@ -19,7 +19,7 @@ export const EVIDENCE_THRESHOLD = {
   minDays: 2,
 };
 
-export async function collectWeeklyEvidence(child, from, timeZone = config.familyTimeZone) {
+export async function collectWeeklyEvidence(child, from, timeZone = settings.timeZone) {
   const range = weekRange(from, timeZone);
 
   const when = {
@@ -170,11 +170,7 @@ export function buildWeeklyInsight(evidence) {
 
 export async function generateWeeklyInsight(
   childId,
-  {
-    now = new Date(),
-    timeZone = config.familyTimeZone,
-    from = previousWeek(now, timeZone).from,
-  } = {},
+  { now = new Date(), timeZone = settings.timeZone, from = previousWeek(now, timeZone).from } = {},
 ) {
   const period = weekOf(from);
 
@@ -291,10 +287,7 @@ export async function generateWeeklyInsight(
   }
 }
 
-export async function makeWeeklyInsights({
-  now = new Date(),
-  timeZone = config.familyTimeZone,
-} = {}) {
+export async function makeWeeklyInsights({ now = new Date(), timeZone = settings.timeZone } = {}) {
   const period = previousWeek(now, timeZone);
 
   const children = await Child.find({

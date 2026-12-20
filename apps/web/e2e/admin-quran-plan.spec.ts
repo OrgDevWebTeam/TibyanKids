@@ -55,14 +55,19 @@ async function openQuranPlan(page: Page) {
   await page.route("**/api/v1/auth/login", (route) =>
     route.fulfill({ status: 200, json: { status: "success", ...ADMIN } }),
   );
-  await page.route("**/api/v1/admin/audit-events?**", (route) =>
-    route.fulfill({ json: { status: "success", total: 0, page: 1, pages: 0, items: [] } }),
+  await page.route("**/api/v1/admin/shell", (route) =>
+    route.fulfill({ json: { status: "success", unread: 0, openReports: 0 } }),
+  );
+  await page.route("**/api/v1/admin/dashboard?**", (route) =>
+    route.fulfill({ status: 503, json: { status: "error" } }),
   );
   await page.goto("/en/dev/session");
   await page.getByRole("textbox").fill("e2e-admin");
   await page.getByRole("button", { name: "Start session" }).click();
-  await expect(page.getByRole("heading", { name: "Audit log", exact: true })).toBeVisible();
-  await page.getByRole("link", { name: "Quran plan" }).first().click();
+  await expect(page.getByRole("heading", { name: "Dashboard", exact: true })).toBeVisible();
+  // Not in the sidebar: from the dashboard's shortcuts
+  await expect(page.locator("main").getByRole("link", { name: "Reassign reviewer" })).toBeVisible();
+  await page.locator("main").getByRole("link", { name: "Quran plan" }).click();
   await expect(page).toHaveURL(/\/en\/admin\/quran-plan/);
   await expect(page.getByRole("heading", { level: 1, name: "Quran plan" })).toBeVisible();
 }

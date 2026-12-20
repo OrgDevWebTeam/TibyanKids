@@ -122,19 +122,37 @@ export async function apiRequest<T>(
 /** A file the API sends to save (an export), with its response headers. */
 export type ApiFile = { blob: Blob; headers: Headers };
 
-/** Like `apiRequest` for a GET that answers with a file instead of JSON. */
-export async function apiDownload(path: string, token: string): Promise<ApiResult<ApiFile>> {
+/** Download a file. Supply a JSON body for a password-confirmed POST. */
+export async function apiDownload(
+  path: string,
+  token: string,
+  body?: Record<string, unknown>,
+): Promise<ApiResult<ApiFile>> {
   let response: Response;
   try {
     response = await fetch(`${API_BASE_URL}${path}`, {
-      headers: { Authorization: `Bearer ${token}` },
+      ...(body ? { method: "POST", body: JSON.stringify(body) } : {}),
+      headers: {
+        Authorization: `Bearer ${token}`,
+        ...(body ? { "Content-Type": "application/json" } : {}),
+      },
     });
   } catch {
     return { ok: false, error: { kind: "network" } };
   }
   if (!response.ok) {
     if (response.status === 401) onUnauthorized?.(token);
-    return { ok: false, error: { kind: errorKind(response.status), status: response.status } };
+    const details = await errorBody(response);
+    return {
+      ok: false,
+      error: {
+        kind: errorKind(response.status),
+        status: response.status,
+        ...(details && typeof details.error === "string"
+          ? { code: details.error, body: details }
+          : {}),
+      },
+    };
   }
   return { ok: true, data: { blob: await response.blob(), headers: response.headers } };
 }

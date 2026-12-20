@@ -1,6 +1,7 @@
 import EvidenceEvent from "../Models/EvidenceEvent.js";
 import { DOMAINS } from "../constants/index.js";
 import config from "../config/env.js";
+import { settings } from "../config/platformSettings.js";
 import { addDays, dayOf, startOfDay } from "../summaries/days.js";
 import { deriveCompetencyState, summarizeDomain } from "./growthRules.js";
 
@@ -81,7 +82,7 @@ function getPeriods(today, { period = "week", from, to } = {}) {
 }
 
 export async function getGrowthHistory(child, competencies, now = new Date(), options = {}) {
-  const timeZone = config.familyTimeZone;
+  const timeZone = settings.timeZone;
   const today = dayOf(now, timeZone);
   const periods = getPeriods(today, options);
 
