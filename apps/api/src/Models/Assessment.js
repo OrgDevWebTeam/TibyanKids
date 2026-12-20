@@ -13,6 +13,19 @@ const itemSchema = new mongoose.Schema(
 
     audioRef: { type: String, trim: true, maxlength: 300 },
 
+    // A placement question: its choices' ids, in the order this child sees them
+    choiceOrder: { type: [String], default: undefined },
+
+    // A placement item read aloud: the outcome and the counts only. Never the audio nor what was
+    // said (docs/ai/placement-test-design.md §10)
+    reads: { type: Number, min: 0 },
+    decision: { type: String, enum: ["accepted", "error", "uncertain", "unreadable"] },
+    wordErrors: { type: Number, min: 0 },
+    haraka: { type: Boolean },
+    qalqala: { type: Boolean },
+    // The last reading counted, so the same upload sent twice counts once
+    lastAttemptId: { type: String, maxlength: 64 },
+
     answeredAt: { type: Date, default: Date.now },
   },
   { _id: false },
@@ -55,6 +68,13 @@ const assessmentSchema = new mongoose.Schema(
     },
 
     items: [itemSchema],
+
+    // A Quran placement: a child at the first Arabic level reads the passage's first ayah only
+    firstAyahOnly: { type: Boolean },
+
+    // A Quran placement whose reading was not clear enough: the circle questions gave the level,
+    // and the teacher confirms it
+    provisional: { type: Boolean },
 
     score: { type: Number, min: 0, max: 100, default: null },
 

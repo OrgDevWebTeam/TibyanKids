@@ -4,16 +4,67 @@ Use `/api/v1/children/:id` as the prefix. The family's parent or the child's own
 
 ## Placement (FR-ONB-002)
 
-Start or resume with `POST /placement` and `{ "track": "arabic" }` or the Quran track. After each choice, call the same route with the open assessment ID and the choice ID returned with that question.
+One test in two parts, an Arabic part and then a Quran part, each one Assessment. The rules are in `docs/ai/placement-test-design.md`; the API applies them and leads the test. It gives one item at a time, and the answer to each request is the next item. The app never receives a right answer, a rule, a mark, or a level before the end.
+
+| Route                                          | Body                                                                                                            |
+| ---------------------------------------------- | --------------------------------------------------------------------------------------------------------------- |
+| `GET /placement`                               |                                                                                                                 |
+| `POST /placement`                              | `{ "track": "arabic" }`, then `{ "track": "quran" }`                                                            |
+| `POST /placement/:assessmentId/answers`        | `{ "code": "<item.code>", "choice": "<choice.id>" }`                                                            |
+| `POST /placement/:assessmentId/readings/:code` | multipart: `audio` (5 MB at most) and `clientAttemptId`; or `clientAttemptId` and `timedOut=true` with no audio |
+
+`POST /placement` starts a part (201) or gives back its open item (200), the same one with its choices in the same order. Every `POST` answers with `placement`, while the part is open:
 
 ```json
 {
-  "track": "arabic",
-  "answer": { "assessmentId": "<placement.id>", "code": "<question.code>", "choice": "<choice.id>" }
+  "status": "success",
+  "placement": {
+    "id": "<assessmentId>",
+    "track": "arabic",
+    "status": "in_progress",
+    "item": {
+      "code": "AR-L-2",
+      "kind": "listen_choice",
+      "step": "letters",
+      "prompt": { "ar": "...", "en": "Listen. Which letter do you hear?" },
+      "audioUrl": "/api/v1/arabic/letters/L-KHA/sound",
+      "choices": [{ "id": "b", "ar": "...", "en": "..." }]
+    }
+  }
 }
 ```
 
-Start returns 201. Saving or resuming returns 200. The existing open placement includes `savedAnswers: [{ code, choice }]` in question order. Saving again replaces that response only. The server does not grade partial answers. Final submission remains `POST /placement/:assessmentId/answers` with the full `answers` array. Completed placements reject further saves.
+| `kind`          | Also has                                            |
+| --------------- | --------------------------------------------------- |
+| `choice`        | `choices`, and `text` (Arabic) or `ayah` above them |
+| `listen_choice` | `choices` and `audioUrl`, the letter's recording    |
+| `read_word`     | `word`, `seconds` (30) and `readAgain`              |
+| `read_ayah`     | `ayah`, `seconds` (60) and `readAgain`              |
+
+- `step` is `letters`, `words` or `reading` in the Arabic part, `quran_circle` or `passage` in the Quran part.
+- `ayah` is `{ surah, ayah, surahName: { ar, en }, text }`, from the reference text.
+- `readAgain`: the last reading was not clear, so the same item is read once more. Two readings of an item at most.
+- `timedOut`: the reading's time ran out, or no reading could be made. It counts as an unreadable one.
+
+When a part ends, `placement` has no item. After the Arabic part:
+
+```json
+{
+  "placement": { "id": "...", "track": "arabic", "status": "completed", "next": "quran" },
+  "reward": { "xp": 10 }
+}
+```
+
+`next` is the part that follows, to start with `POST /placement`. When it is null the test is over and `level` is the child's starting level by name (`docs/contracts/child-level.md`). A Quran level the teacher confirmed ends the test after the Arabic part.
+
+`GET /placement` gives `tracks`, in order: `{ track, status, id?, completedAt? }`, with `level` (0, 2 or 4; 0 to 5 for older tests) once no part is left. The score is no longer sent.
+
+- **400:** an item the test did not ask, a choice it does not have, or no audio. **409:** the part is finished, the teacher confirmed the Quran level, the Arabic part is not done yet, or an older test has to start again (`POST /placement`). **403:** no active consent. **429:** too many recordings.
+- The same answer or the same `clientAttemptId` sent twice counts once, and gives the open item.
+- The audio goes to the AI service with an id made of the assessment and the item, and is never kept. Only the decision and the counts are saved: never a transcript, a Quran or Arabic attempt, or a teacher note.
+- When too little of the passage was clear, the Assessment is saved with `provisional: true`. No route returns it yet.
+
+**Removed:** `answer` in the body of `POST /placement`, `answers` (every answer at once) in `POST /placement/:assessmentId/answers`, and `questions`, `savedAnswers`, `score`, `right` and `total` in the answers.
 
 ## Growth
 
@@ -27,12 +78,11 @@ Each domain in the growth answer also has `summary: { ar, en }`, or null before 
 - `POST /tasks/after-planet` takes `{ "domain": "arabic" }` (`arabic`, `quran`, `faith` or `character`) when the child finishes a lesson on that planet, and returns `{ "status": "success", "task": <a row of GET /tasks> }`. It returns the newest task of that domain the child still has to do, or gives a new one of that domain. `task` is null when no published task suits the child or three tasks are already open. Asking again returns the same task until it is done. A finished lesson also gives a task of its own domain first, and any other suitable task when there is none; with an open task of that planet the child still has to do, it gives none.
 - `GET /today` returns `done` on every plan item. Content needs completed Progress during the plan day. An ayah needs an accepted attempt for that surah and ayah that day. A teacher decision overrides the automated decision. The web app combines these flags with assignment status and child checkmarks for the dashboard count.
 
-## Stories, letter questions and placement material
+## Stories and letter questions
 
 - `GET /content?childId=` adds `done` to every item: true when this child finished it, in this edition or an earlier one.
 - A Future skills story needs its video before it is published (`video_missing`), and `GET /planet-progress` counts only the Future skills stories that have one.
 - A letter in `GET /arabic/items` can have `audioUrl` and up to 10 `questions: [{ code, prompt, audioUrl?, choices }]`, without their answers. `POST /arabic/questions/:code/answer` takes the same body and gives the same answer as `/arabic/meanings/:code/answer`.
-- A placement question can have `passage: { ar, en }`, a text to read above the choices, and `audioUrl` (HTTPS).
 
 ## Planet progress
 

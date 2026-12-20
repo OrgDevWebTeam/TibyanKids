@@ -1,28 +1,32 @@
-import { Button } from "@tibyan/ui";
-import { useEffect, useRef, useState } from "react";
-import { redirect, useLoaderData, useNavigate, type LoaderFunctionArgs } from "react-router";
+import { Button, buttonClasses } from "@tibyan/ui";
+import { type RefObject, useEffect, useRef, useState } from "react";
+import { Link, redirect, useLoaderData, useNavigate, type LoaderFunctionArgs } from "react-router";
 import { LoadFailed } from "@/components/load-failed";
 import { PageTitle } from "@/components/page-title";
 import { CheckIcon, CloseIcon } from "@/features/dashboard/dashboard-icons";
 import {
-  type OpenPlacement,
-  type PlacementAnswer,
+  type DonePlacement,
+  type PlacementAyah,
   type PlacementQuestion,
-  type PlacementResult,
+  type PlacementState,
+  type PlacementStep,
   type PlacementTrack,
   answerPlacement,
-  givenAnswers,
+  isReading,
   listPlacements,
-  savePlacementAnswer,
+  readPlacement,
   startPlacement,
 } from "@/features/placement/placement-api";
-import { LevelReveal } from "@/features/placement/level-reveal";
+import { LevelReveal, XpBadge } from "@/features/placement/level-reveal";
 import { QuestPlanet } from "@/features/placement/quest-planet";
 import { skipPlacement, tracksToPlace } from "@/features/placement/placement-needed";
 import { chosenPet } from "@/features/pet/pet-choice";
+import { noticeSeen, rememberNotice } from "@/features/quran/session-state";
 import { ChildLessonDock } from "./child-lesson-bubble";
 import { type ChildPinState } from "./child-pin-page";
+import { ReadAloud } from "./placement-read-aloud";
 import { PlacementWelcome } from "./placement-welcome";
+import { AiNotice } from "./ai-notice";
 import { AudioButton } from "./arabic/audio-button";
 import "./arabic-planet.css";
 import "@/features/story/child-world.css";
@@ -35,16 +39,19 @@ import { clearActiveChild, getSession } from "@/lib/session/session-store";
 // C-area placement test (FE-05, BE-05): Figma "Child World · 6–8", section 3 "assessment":
 // "Placement · Question (Learning Quiz layout)" for Arabic (letter tiles), "Placement · Quran"
 // (word choices) and "Level reveal · Animated" (`LevelReveal`), each in Phone landscape, Tablet
-// and Desktop. One test per track that is not done yet (Quran, then Arabic), before the child
-// chooses a pet and sees the planets (`placement-needed`). Before the child's first test, the "2.Welcome" screen
-// (`PlacementWelcome`), whose Start opens it. The API never sends the right answers, so a choice is not marked right or wrong: "Check
-// answer" keeps it and moves to the next question, and the last one sends every answer and shows
-// the level. A child who left goes on from the first open question. The questions are the API's, in
-// the interface language; the listen button and the verse box show for a question that has them.
+// and Desktop. An Arabic part, then a Quran part, before the child chooses a pet and sees the planets
+// (`placement-needed`). Before the child's first one, the "2.Welcome" screen (`PlacementWelcome`),
+// whose Start opens it; between the two, a break (`Break`).
+// The API leads the test (docs/ai/placement-test-design.md): it gives one item, and each answer or
+// reading returns the next one, so a child who left goes on from the open item. It never says
+// whether an answer was right, and gives the level, by name, only at the end. An item is a question
+// with choices (with a letter's recording to listen to, a word, or an ayah above them), or a word or
+// an ayah to read aloud. The design has no frame for reading aloud: it takes the question's panel,
+// with the Quran planet's recorder. The AI notice comes before the child's first recited ayah.
 
 type PlacementData = {
   childId: string;
-  placement: ApiResult<OpenPlacement>;
+  placement: ApiResult<PlacementState>;
   /** No test taken yet: the Welcome screen comes first. */
   welcome?: boolean;
 } | null;
@@ -88,8 +95,12 @@ export function Component() {
         data.welcome && !started ? (
           <PlacementWelcome onStart={() => setStarted(true)} />
         ) : (
-          // A new test (the next track) starts from its first question.
-          <Quiz key={data.placement.data.id} childId={data.childId} test={data.placement.data} />
+          // Another test, or another item of it opened by the loader, starts afresh.
+          <Quest
+            key={questKey(data.placement.data)}
+            childId={data.childId}
+            first={data.placement.data}
+          />
         )
       ) : (
         <main className="mx-auto flex min-h-dvh max-w-xl flex-col justify-center px-4">
@@ -100,6 +111,9 @@ export function Component() {
     </div>
   );
 }
+
+const questKey = (state: PlacementState) =>
+  state.status === "in_progress" ? `${state.id}/${state.item.code}` : state.id;
 
 // The section's glass: white at 3% with a 16% border (world/glass/fill and border).
 const GLASS =
@@ -120,23 +134,26 @@ const ANSWER_SIDEWAYS: Record<PlacementTrack, string> = {
   quran: "phone-landscape:w-[362px] phone-landscape:gap-3",
 };
 
-function Quiz({ childId, test }: { childId: string; test: OpenPlacement }) {
+/** The parts of each track, for its progress. How many items a part has follows the answers. */
+const STEPS: Record<PlacementTrack, PlacementStep[]> = {
+  arabic: ["letters", "words", "reading"],
+  quran: ["quran_circle", "passage"],
+};
+
+function Quest({ childId, first }: { childId: string; first: PlacementState }) {
   const { dict, locale } = useI18n();
   const t = dict.placement;
   const navigate = useNavigate();
-  // All answered but not sent (the last send failed): the last question, with its answer.
-  const [answers, setAnswers] = useState<PlacementAnswer[]>(() => givenAnswers(test));
-  const [index, setIndex] = useState(() => Math.min(answers.length, test.questions.length - 1));
-  const [choice, setChoice] = useState<string | undefined>(() => answers[index]?.choice);
+  const [state, setState] = useState(first);
+  const [choice, setChoice] = useState<string>();
   const [sending, setSending] = useState(false);
   const [failed, setFailed] = useState(false);
-  const [result, setResult] = useState<PlacementResult>();
+  const [noticed, setNoticed] = useState(() => noticeSeen(childId));
   const heading = useRef<HTMLHeadingElement>(null);
-  const question = test.questions[index]!;
-  const total = test.questions.length;
+  const open = state.status === "in_progress" ? state.item.code : state.status;
 
-  // Each new question (and the result) is announced from its heading.
-  useEffect(() => heading.current?.focus(), [index, result]);
+  // Each new item (and the end of a part) is announced from its heading.
+  useEffect(() => heading.current?.focus(), [open, noticed]);
 
   // Leaving child mode opens the child's PIN screen, as Log Out does.
   function exit() {
@@ -145,44 +162,68 @@ function Quiz({ childId, test }: { childId: string; test: OpenPlacement }) {
     void navigate(`/${locale}/child-pin`, { state });
   }
 
-  async function next() {
-    if (!choice) return;
-    const answer = { code: question.code, choice };
-    const given = [...answers.slice(0, index), answer];
+  /** Sends an answer or a reading, and shows what the API says comes next. */
+  async function goOn(send: (token: string) => Promise<ApiResult<PlacementState>>) {
     const session = getSession();
     if (session.status !== "signed-in") return;
-    setAnswers(given);
-    if (index + 1 < total) {
-      // The child does not wait for it: the last question sends every answer again.
-      void savePlacementAnswer(session.token, childId, test, answer);
-      setIndex(index + 1);
-      setChoice(undefined);
-      return;
-    }
     setSending(true);
     setFailed(false);
-    const sent = await answerPlacement(session.token, childId, test.id, given);
+    const sent = await send(session.token);
     setSending(false);
-    if (sent.ok) setResult(sent.data);
-    else setFailed(true);
+    if (sent.ok) {
+      setChoice(undefined);
+      setState(sent.data);
+    } else if (sent.error.kind === "conflict") {
+      // Finished or stopped elsewhere: the loader opens what is left.
+      void navigate(`/${locale}/placement`, { replace: true });
+    } else {
+      setFailed(true);
+    }
   }
 
-  if (result) {
-    // The button goes back to the loader, which opens the next test or the child's day.
-    return (
-      <LevelReveal
-        level={result.level}
-        xp={result.xp}
-        track={test.track}
-        heading={heading}
-        next={`/${locale}/placement`}
-      />
+  if (state.status === "completed") {
+    // The button goes back to the loader, which opens the next part or the child's day.
+    const next = `/${locale}/placement`;
+    return state.next || !state.level ? (
+      <Break done={state} heading={heading} next={next} />
+    ) : (
+      <LevelReveal level={state.level} xp={state.xp} heading={heading} next={next} />
     );
   }
 
-  // The open question counts, as in the frames: "2 / 5" is "Fill 40%".
-  const progress = Math.round(((index + 1) / total) * 100);
-  const select = (id: string) => setChoice(id);
+  const { id, track, item } = state;
+  const reading = isReading(item);
+  const audioUrl = reading ? undefined : item.audioUrl;
+  const steps = STEPS[track];
+  const step = steps.indexOf(item.step) + 1;
+  // The open part counts, as in the frames: "2 / 5" is "Fill 40%".
+  const progress = Math.round((step / steps.length) * 100);
+  const read = (audio: Blob | null) =>
+    goOn((token) => readPlacement(token, childId, id, item.code, audio));
+
+  /** No microphone: everything left to read counts as not heard, so the test goes on. */
+  const withoutMic = () =>
+    goOn(async (token) => {
+      let now: ApiResult<PlacementState> = { ok: true, data: state };
+      while (now.ok && now.data.status === "in_progress" && isReading(now.data.item)) {
+        now = await readPlacement(token, childId, now.data.id, now.data.item.code, null);
+      }
+      return now;
+    });
+
+  // Before the first recited ayah is checked (SECURITY-GATES, manual check C).
+  if (item.kind === "read_ayah" && !noticed) {
+    return (
+      <main className="relative min-h-dvh">
+        <AiNotice
+          onAccept={() => {
+            rememberNotice(childId);
+            setNoticed(true);
+          }}
+        />
+      </main>
+    );
+  }
 
   return (
     <div className="flex min-h-dvh flex-col gap-3 p-4 phone-landscape:px-12 tablet:gap-6 tablet:px-10 tablet:pt-6 tablet:pb-10 desktop:px-16 desktop:pt-8">
@@ -207,24 +248,24 @@ function Quiz({ childId, test }: { childId: string; test: OpenPlacement }) {
               dir="ltr"
               className="text-[15px] leading-[22px] font-bold text-ink tablet:text-base tablet:leading-6"
             >
-              {formatTemplate(locale, t.count, { index: index + 1, total })}
+              {formatTemplate(locale, t.count, { index: step, total: steps.length })}
             </span>
           </div>
           <div
             role="progressbar"
             aria-labelledby="quiz-progress"
             aria-valuemin={0}
-            aria-valuemax={total}
-            aria-valuenow={index + 1}
+            aria-valuemax={steps.length}
+            aria-valuenow={step}
             className="h-1.5 overflow-hidden rounded-[3px] bg-[rgb(255_255_255/0.16)] tablet:h-2 tablet:rounded"
           >
             <span
-              className={`block h-full rounded transition-[width] duration-300 ${SUBJECT_FILL[test.track]}`}
+              className={`block h-full rounded transition-[width] duration-300 ${SUBJECT_FILL[track]}`}
               style={{ width: `${progress}%` }}
             />
           </div>
         </div>
-        <QuestPlanet track={test.track} />
+        <QuestPlanet track={track} />
       </header>
 
       {/* Quiz body: the assessment panel (glass, no guide character), centred in the space under
@@ -235,45 +276,69 @@ function Quiz({ childId, test }: { childId: string; test: OpenPlacement }) {
       >
         {/* Question row: the sound, then the question. */}
         <div className="flex items-center justify-center gap-3 phone-landscape:min-w-0 phone-landscape:flex-1 phone-landscape:justify-start tablet:gap-4">
-          {question.audioUrl && (
+          {audioUrl && (
             <span className="contents [--ap-accent-edge:rgb(0_0_0/0.25)] [--ap-accent:#ff7a59] [--ap-audio:49px] tablet:[--ap-audio:66px] desktop:[--ap-audio:85px]">
-              <AudioButton key={question.code} src={question.audioUrl} />
+              <AudioButton key={item.code} src={audioUrl} />
             </span>
           )}
           <h1
             ref={heading}
             tabIndex={-1}
-            className={`min-w-0 text-lg font-bold text-ink focus:outline-none phone-landscape:text-start tablet:text-2xl desktop:text-[32px] ${question.audioUrl ? "" : "text-center"} ${
+            className={`min-w-0 text-lg font-bold text-ink focus:outline-none phone-landscape:text-start tablet:text-2xl desktop:text-[32px] ${audioUrl ? "" : "text-center"} ${
               locale === "ar"
                 ? "leading-7 tablet:leading-9 desktop:leading-12"
                 : "leading-6 tablet:leading-8 desktop:leading-10"
             }`}
           >
-            {question.prompt[locale]}
+            {item.prompt[locale]}
           </h1>
         </div>
 
         <div
-          className={`flex w-full flex-col gap-4 phone-landscape:shrink-0 tablet:gap-6 desktop:gap-8 ${ANSWER_SIDEWAYS[test.track]}`}
+          className={`flex w-full flex-col gap-4 phone-landscape:shrink-0 tablet:gap-6 desktop:gap-8 ${ANSWER_SIDEWAYS[track]}`}
         >
-          {question.passage && <Verse text={question.passage[locale]} />}
-          <fieldset>
-            <legend className="sr-only">{question.prompt[locale]}</legend>
-            {test.track === "quran" ? (
-              <WordChoices question={question} choice={choice} onSelect={select} />
-            ) : (
-              <LetterTiles question={question} choice={choice} onSelect={select} />
-            )}
-          </fieldset>
+          {item.ayah && <Verse ayah={item.ayah} named={reading} />}
+          {reading
+            ? item.word && <Letters text={item.word} />
+            : item.text && <Letters text={item.text} />}
 
           {failed && (
             <p role="alert" className="text-center text-danger">
               {t.sendFailed}
             </p>
           )}
-          <Button fullWidth disabled={!choice} loading={sending} onClick={() => void next()}>
-            {t.check}
-          </Button>
+          {reading ? (
+            <ReadAloud
+              item={item}
+              checking={sending}
+              onRead={(audio) => void read(audio)}
+              onWithoutMic={() => void withoutMic()}
+            />
+          ) : (
+            <>
+              <fieldset>
+                <legend className="sr-only">{item.prompt[locale]}</legend>
+                {track === "quran" ? (
+                  <WordChoices question={item} choice={choice} onSelect={setChoice} />
+                ) : (
+                  <LetterTiles question={item} choice={choice} onSelect={setChoice} />
+                )}
+              </fieldset>
+              <Button
+                fullWidth
+                disabled={!choice}
+                loading={sending}
+                onClick={() =>
+                  choice &&
+                  void goOn((token) =>
+                    answerPlacement(token, childId, id, { code: item.code, choice }),
+                  )
+                }
+              >
+                {t.check}
+              </Button>
+            </>
+          )}
         </div>
       </main>
     </div>
@@ -283,23 +348,83 @@ function Quiz({ childId, test }: { childId: string; test: OpenPlacement }) {
 // The design's font for Quran words (Quran/Verse): only Arabic letters are in it.
 const VERSE_FONT = "font-[Amiri_Quran,Amiri,'Noto_Naskh_Arabic',serif]";
 
-/** "Verse": the text to read, on bg/reading in a glass border, centred above the choices. */
-function Verse({ text }: { text: string }) {
-  const arabic = /[\u0600-\u06ff]/.test(text);
+const BOX =
+  "mx-auto max-w-full rounded-3xl border-[1.71px] border-[rgb(255_255_255/0.16)] bg-[#120c2b] px-4 py-1.5 text-center text-[#f3f0ff] tablet:rounded-[34px] tablet:px-7 tablet:py-3 desktop:py-4";
+
+/**
+ * "Verse": an ayah, on bg/reading in a glass border, centred. Its surah and number are over it when
+ * the child reads it (`named`).
+ */
+function Verse({ ayah, named }: { ayah: PlacementAyah; named: boolean }) {
+  const { dict, locale } = useI18n();
+  return (
+    <div className="flex flex-col items-center gap-2">
+      {named && (
+        <p className="text-sm font-medium text-ink-muted">
+          {formatTemplate(locale, dict.placement.ayah, { ayah: ayah.ayah }).replace(
+            "{surah}",
+            ayah.surahName[locale],
+          )}
+        </p>
+      )}
+      <p
+        dir="rtl"
+        lang="ar"
+        className={`${BOX} text-2xl leading-12 tablet:text-[28px] tablet:leading-[63px] desktop:text-[32px] desktop:leading-[72px] ${VERSE_FONT}`}
+      >
+        {ayah.text}
+      </p>
+    </div>
+  );
+}
+
+/** A word, or the letters to join: the same box, larger, in the Arabic planet's letters. */
+function Letters({ text }: { text: string }) {
   return (
     <p
-      dir="auto"
-      lang={arabic ? "ar" : undefined}
-      className={`mx-auto max-w-full rounded-3xl border-[1.71px] border-[rgb(255_255_255/0.16)] bg-[#120c2b] px-4 py-1.5 text-center text-2xl text-[#f3f0ff] tablet:rounded-[34px] tablet:px-7 tablet:py-3 tablet:text-[28px] desktop:py-4 desktop:text-[32px] ${
-        arabic
-          ? `${VERSE_FONT} leading-12 tablet:leading-[63px] desktop:leading-[72px]`
-          : "font-bold"
-      }`}
+      dir="rtl"
+      lang="ar"
+      className={`${BOX} text-[34px] leading-[1.6] font-bold tablet:text-5xl tablet:leading-[1.6] desktop:text-[56px] desktop:leading-[1.6]`}
     >
       {text}
     </p>
   );
 }
+
+/** Between the two parts: well done, the XP, and on to the Quran planet. No level yet. */
+function Break({
+  done,
+  heading,
+  next,
+}: {
+  done: DonePlacement;
+  heading: RefObject<HTMLHeadingElement | null>;
+  next: string;
+}) {
+  const { dict } = useI18n();
+  const t = dict.placement;
+  return (
+    <main className="flex min-h-dvh flex-col items-center justify-center gap-6 px-4 text-center tablet:gap-8">
+      {done.xp > 0 && <XpBadge xp={done.xp} steps={BREAK_STEPS_MS} />}
+      <QuestPlanet track={done.next ?? done.track} />
+      <h1
+        ref={heading}
+        tabIndex={-1}
+        className="text-2xl leading-9 font-bold text-ink focus:outline-none tablet:text-[40px] tablet:leading-[60px]"
+      >
+        {t.breakTitle}
+      </h1>
+      <Link to={next} className={`${buttonClasses("fun")} w-[206px] tablet:w-[320px]`}>
+        {t.breakNext}
+      </Link>
+    </main>
+  );
+}
+
+/** The break has no reveal to wait for, so its XP counts up at once. */
+const BREAK_STEPS_MS: readonly number[] = [150, 250, 400, 550, 650];
+
+const isArabic = (text: string) => /[\u0620-\u064a]/.test(text);
 
 type ChoicesProps = {
   question: PlacementQuestion;
@@ -315,6 +440,10 @@ type ChoicesProps = {
  */
 function LetterTiles({ question, choice, onSelect }: ChoicesProps) {
   const { locale } = useI18n();
+  // Whole words are smaller on a phone held sideways, so four of them keep to one row there.
+  const phone = question.choices.some((option) => option[locale].length > 2)
+    ? "min-w-[80px] text-[28px] leading-[61px]"
+    : "min-w-[93px] text-[41px] leading-[61px]";
   return (
     <div className="flex flex-wrap justify-center gap-3 tablet:gap-4 desktop:gap-5">
       {question.choices.map((option) => {
@@ -323,7 +452,7 @@ function LetterTiles({ question, choice, onSelect }: ChoicesProps) {
           <label
             key={option.id}
             dir="ltr"
-            className={`relative mb-[4px] flex min-h-[113px] min-w-[93px] cursor-pointer items-center justify-center rounded-[20px] px-1 text-center text-[41px] leading-[61px] font-extrabold text-ink tablet:mb-[8px] tablet:min-h-[218px] tablet:min-w-[179px] tablet:rounded-[39px] tablet:px-2 tablet:text-[78px] tablet:leading-[118px] desktop:mb-[9px] desktop:min-h-[234px] desktop:min-w-[192px] desktop:rounded-[42px] desktop:text-[84px] desktop:leading-[126px] ${CHOICE_FOCUS} ${
+            className={`relative mb-[4px] flex min-h-[113px] cursor-pointer items-center justify-center rounded-[20px] px-1 text-center ${phone} font-extrabold text-ink tablet:mb-[8px] tablet:min-h-[218px] tablet:min-w-[179px] tablet:rounded-[39px] tablet:px-2 tablet:text-[78px] tablet:leading-[118px] desktop:mb-[9px] desktop:min-h-[234px] desktop:min-w-[192px] desktop:rounded-[42px] desktop:text-[84px] desktop:leading-[126px] ${CHOICE_FOCUS} ${
               selected
                 ? "border-[2.2px] border-control-hover bg-secondary shadow-[0_4px_0_var(--tibyan-control-hover)] tablet:border-[4.2px] tablet:shadow-[0_8px_0_var(--tibyan-control-hover)] desktop:border-[4.5px] desktop:shadow-[0_9px_0_var(--tibyan-control-hover)]"
                 : "border-[1.45px] border-control bg-surface shadow-[0_4px_0_var(--tibyan-secondary-edge)] tablet:border-[2.8px] tablet:shadow-[0_8px_0_var(--tibyan-secondary-edge)] desktop:border-[3px] desktop:shadow-[0_9px_0_var(--tibyan-secondary-edge)]"
@@ -337,7 +466,7 @@ function LetterTiles({ question, choice, onSelect }: ChoicesProps) {
               onChange={() => onSelect(option.id)}
               className="sr-only"
             />
-            <bdi>{option[locale]}</bdi>
+            <bdi lang={isArabic(option[locale]) ? "ar" : undefined}>{option[locale]}</bdi>
             {selected && (
               <span
                 aria-hidden="true"
@@ -358,15 +487,13 @@ function LetterTiles({ question, choice, onSelect }: ChoicesProps) {
  * a 6px darker edge under it, side by side and centred, each up to 130 (phone), 220 (tablet) or
  * 280px (desktop) wide. Selected is the violet face, border and edge with a check badge 8px from
  * the top end corner. Its 3px border is the 2px one and a 1px inset ring, so selecting never
- * changes a tile's width. Amiri Quran is the design's font for these Arabic words, so it is used in the
- * Arabic interface only. The design's words are short; a longer one (the sample questions have
- * some) wraps inside its tile, so the line height is tighter than the design's 41/54/68px, which
+ * changes a tile's width. Amiri Quran is the design's font for these Arabic words; a number keeps
+ * the interface's. The design's words are short; a longer one wraps inside its tile, so the line height is tighter than the design's 41/54/68px, which
  * is for one line: the tile keeps the design's height from its min-height. Sizes: Phone
  * landscape, Tablet, Desktop.
  */
 function WordChoices({ question, choice, onSelect }: ChoicesProps) {
   const { locale } = useI18n();
-  const font = locale === "ar" ? VERSE_FONT : "";
   return (
     <div className="flex justify-center gap-2.5 tablet:gap-4 desktop:gap-5">
       {question.choices.map((option) => {
@@ -374,7 +501,7 @@ function WordChoices({ question, choice, onSelect }: ChoicesProps) {
         return (
           <label
             key={option.id}
-            className={`relative mb-[6px] flex min-h-[91px] max-w-[130px] min-w-0 flex-1 cursor-pointer items-center justify-center rounded-[28px] border-2 px-4 py-2 text-center text-2xl font-normal text-ink tablet:min-h-[122px] tablet:max-w-[220px] tablet:px-6 tablet:py-3 tablet:text-[32px] desktop:min-h-[156px] desktop:max-w-[280px] desktop:py-4 desktop:text-[40px] ${locale === "ar" ? "desktop:px-8" : "desktop:px-2"} ${font} ${CHOICE_FOCUS} ${
+            className={`relative mb-[6px] flex min-h-[91px] max-w-[130px] min-w-0 flex-1 cursor-pointer items-center justify-center rounded-[28px] border-2 px-4 py-2 text-center text-2xl font-normal text-ink tablet:min-h-[122px] tablet:max-w-[220px] tablet:px-6 tablet:py-3 tablet:text-[32px] desktop:min-h-[156px] desktop:max-w-[280px] desktop:py-4 desktop:text-[40px] ${locale === "ar" ? "desktop:px-8" : "desktop:px-2"} ${isArabic(option[locale]) ? VERSE_FONT : ""} ${CHOICE_FOCUS} ${
               selected
                 ? "border-control-hover bg-secondary shadow-[inset_0_0_0_1px_var(--tibyan-control-hover),0_6px_0_var(--tibyan-control-hover)]"
                 : "border-control bg-surface shadow-[0_6px_0_var(--tibyan-secondary-edge)]"
@@ -388,7 +515,12 @@ function WordChoices({ question, choice, onSelect }: ChoicesProps) {
               onChange={() => onSelect(option.id)}
               className="sr-only"
             />
-            <bdi className="min-w-0 leading-[1.2] break-words">{option[locale]}</bdi>
+            <bdi
+              lang={isArabic(option[locale]) ? "ar" : undefined}
+              className="min-w-0 leading-[1.2] break-words"
+            >
+              {option[locale]}
+            </bdi>
             {selected && (
               <span
                 aria-hidden="true"

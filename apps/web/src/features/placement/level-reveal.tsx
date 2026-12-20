@@ -3,12 +3,13 @@ import { type CSSProperties, type RefObject, useEffect, useState } from "react";
 import { Link } from "react-router";
 import { formatTemplate } from "@/i18n/format";
 import { useI18n } from "@/i18n/locale-data";
-import { type PlacementTrack } from "./placement-api";
+import { type PlacementLevel } from "./placement-api";
 import "./level-reveal.css";
 
 // "Level reveal · Animated" (Figma "Child World · 6–8", section 3 · assessment), in Phone
-// landscape, Tablet and Desktop. The number sits in the middle of the screen, the XP badge
-// above it, the words and the button under it.
+// landscape, Tablet and Desktop. The level sits in the middle of the screen, the XP badge above it,
+// the words and the button under it. The frames draw a number; the level is shown by its name (Ismail,
+// 20/12), in a smaller size on the number's line. Never a mark.
 
 /** Where the trails meet in the 1440×1024 frame: the flash's centre, 16px under the number's. */
 const MEET = { x: 720, y: 528 };
@@ -124,20 +125,17 @@ export function RevealSparkles({ className }: { className: string }) {
 }
 
 type LevelRevealProps = {
-  level: number;
+  level: PlacementLevel;
   /** The XP the test just gave: no badge for 0. */
   xp: number;
-  track: PlacementTrack;
   heading: RefObject<HTMLHeadingElement | null>;
   /** Where the button goes: back to the placement page, which opens the chosen subject. */
   next: string;
 };
 
-export function LevelReveal({ level, xp, track, heading, next }: LevelRevealProps) {
+export function LevelReveal({ level, xp, heading, next }: LevelRevealProps) {
   const { dict } = useI18n();
   const t = dict.placement;
-  // Read out in place of the bare number: "Level 2, Quran" ("المستوى 2، القرآن").
-  const spoken = t.level.replace("{level}", String(level)).replace("{track}", t.tracks[track]);
 
   return (
     <main className="relative grid min-h-dvh grid-rows-[1fr_auto_1fr] justify-items-center overflow-hidden px-4 text-center">
@@ -158,10 +156,9 @@ export function LevelReveal({ level, xp, track, heading, next }: LevelRevealProp
         <h1
           ref={heading}
           tabIndex={-1}
-          className="cw-reveal-number relative text-[104px] leading-[109px] font-extrabold text-white [text-shadow:0_0_9px_#fff,0_0_25px_#7c5cff] focus:outline-none tablet:text-[160px] tablet:leading-[168px] tablet:[text-shadow:0_0_13px_#fff,0_0_35px_#7c5cff] desktop:text-[200px] desktop:leading-[210px] desktop:[text-shadow:0_0_16px_#fff,0_0_44px_#7c5cff]"
+          className="cw-reveal-number relative text-[52px] leading-[109px] font-extrabold text-white [text-shadow:0_0_9px_#fff,0_0_25px_#7c5cff] focus:outline-none tablet:text-[84px] tablet:leading-[168px] tablet:[text-shadow:0_0_13px_#fff,0_0_35px_#7c5cff] desktop:text-[112px] desktop:leading-[210px] desktop:[text-shadow:0_0_16px_#fff,0_0_44px_#7c5cff]"
         >
-          <span aria-hidden="true">{level}</span>
-          <span className="sr-only">{spoken}</span>
+          {dict.spaceHome.levelNames[level]}
         </h1>
         {xp > 0 && (
           <XpBadge

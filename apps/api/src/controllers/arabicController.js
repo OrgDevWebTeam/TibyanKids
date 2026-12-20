@@ -276,7 +276,7 @@ export async function getArabicProgress(req, res) {
 const RECORDINGS = { name: "asmaa_al_huruf", sound: "aswat_al_huruf" };
 
 /** Where the app plays a letter's recording, or null while the API has none (LETTER_AUDIO_DIR). */
-const letterAudioUrl = (letter, kind) =>
+export const letterAudioUrl = (letter, kind) =>
   config.letterAudioDir ? `/api/v1/arabic/letters/${letter.code}/${kind}` : null;
 
 /**

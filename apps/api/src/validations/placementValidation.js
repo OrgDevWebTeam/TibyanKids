@@ -3,31 +3,26 @@ import { PLACEMENT_TRACKS } from "../placement/placementItems.js";
 import { oneOf, text } from "./helpers.js";
 
 export const startPlacementSchema = z
+  .object({ track: oneOf("Track", Object.keys(PLACEMENT_TRACKS)) })
+  .strict();
+
+// The answer to the open question. Every question is answered on its own: the API gives the next one
+export const placementAnswerSchema = z
   .object({
-    track: oneOf("Track", Object.keys(PLACEMENT_TRACKS)),
-    answer: z
-      .strictObject({
-        assessmentId: z.string().regex(/^[a-f0-9]{24}$/),
-        code: z.string().min(1).max(50),
-        choice: z.string().min(1).max(5),
-      })
-      .optional(),
+    code: text("Question code").min(1).max(50),
+    choice: text("Choice").regex(/^[a-z]$/, "Choice is not valid"),
   })
   .strict();
 
-export const placementAnswersSchema = z
+// A word or an ayah read aloud (multipart, with the sound in "audio")
+export const placementReadingSchema = z
   .object({
-    answers: z
-      .array(
-        z
-          .object({
-            code: text("Question code").min(1).max(50),
-            choice: text("Choice").min(1).max(5),
-          })
-          .strict(),
-        { error: "Answers must be a list" },
-      )
-      .min(1, "Answer at least one question")
-      .max(100, "Too many answers"),
+    // Made by the app for each reading, so a repeated upload counts once
+    clientAttemptId: text("clientAttemptId")
+      .trim()
+      .min(1, "clientAttemptId is required")
+      .max(64, "clientAttemptId is too long"),
+    // The reading's time ran out: no audio is sent, and it counts as unreadable
+    timedOut: z.literal("true", { error: "timedOut is not valid" }).optional(),
   })
   .strict();

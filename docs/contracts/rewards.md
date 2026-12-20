@@ -46,7 +46,8 @@ These answers also have a `reward`, to show "+20 XP" at once:
 | `POST /children/:id/quran-sessions/:id/attempts` | when the session became `completed`                |
 | `POST /children/:id/recitation-attempts`         | with `record_again`, when it completed the session |
 | `POST /children/:id/arabic/...` (the 3 stages)   | when a step was saved                              |
-| `POST /children/:id/placement/:id/answers`       | always                                             |
+| `POST /children/:id/placement/:id/answers`       | when it finished a part of the test                |
+| `POST /children/:id/placement/:id/readings/:id`  | when it finished a part of the test                |
 | `POST .../tasks/:assignmentId/observe`           | always                                             |
 
 ```json

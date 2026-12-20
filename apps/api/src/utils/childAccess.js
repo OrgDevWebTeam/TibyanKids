@@ -40,6 +40,7 @@ const OWN = [
   ["GET", "/placement"],
   ["POST", "/placement"],
   ["POST", `/placement/${ID}/answers`],
+  ["POST", `/placement/${ID}/readings/${CODE}`],
   ["GET", "/bookings"],
   ["POST", `/bookings/${ID}/room`],
   ["GET", "/group-sessions"],

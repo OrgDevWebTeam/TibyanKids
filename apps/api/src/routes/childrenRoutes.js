@@ -72,10 +72,12 @@ import {
   getPlacements,
   startPlacement,
   answerPlacement,
+  readPlacement,
 } from "../controllers/placementController.js";
 import {
   startPlacementSchema,
-  placementAnswersSchema,
+  placementAnswerSchema,
+  placementReadingSchema,
 } from "../validations/placementValidation.js";
 import { listChildSummaries } from "../controllers/notificationController.js";
 
@@ -302,13 +304,21 @@ router.get("/:id/summaries", listChildSummaries);
 router.get("/:id/insights/weekly", getWeeklyInsight);
 router.get("/:id/insights/weekly/history", listWeeklyInsightHistory);
 router.post("/:id/insights/weekly/:insightId/tasks/:contentId", addWeeklyRecommendation);
-// The placement test: one per track, for the child's age band (BE-05)
+// The placement test: an Arabic part, then a Quran part. The API gives one item at a time (BE-05)
 router.get("/:id/placement", getPlacements);
 router.post("/:id/placement", validate(startPlacementSchema), startPlacement);
 router.post(
   "/:id/placement/:assessmentId/answers",
-  validate(placementAnswersSchema),
+  validate(placementAnswerSchema),
   answerPlacement,
+);
+// A word or an ayah read aloud: checked by the AI, the audio is never kept
+router.post(
+  "/:id/placement/:assessmentId/readings/:code",
+  uploadLimiter,
+  audioUpload,
+  validate(placementReadingSchema),
+  readPlacement,
 );
 
 export default router;
