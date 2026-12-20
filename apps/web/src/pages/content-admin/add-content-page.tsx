@@ -187,7 +187,12 @@ function AddContent({ draft, task }: { draft: OpenedDraft | null; task: boolean 
   }
 
   async function save(next: "draft" | "review") {
-    if (isStory) return void story.save();
+    if (isStory && next === "draft") return void story.save();
+    // A story goes from a complete Preview, with its missions (Building a Story, 233-244079)
+    if (isStory) {
+      if (await story.send()) void navigate(`/${locale}/admin/content`);
+      return;
+    }
     const problems = planet
       ? next === "review"
         ? planetProblems(lesson, planet, videoNotReady)
@@ -232,9 +237,8 @@ function AddContent({ draft, task }: { draft: OpenedDraft | null; task: boolean 
         {t.saveDraft}
       </Button>
       <Button
-        // A story goes to review once Ola's Challenge, Outcomes and Preview steps are built
-        disabled={!ready || isStory || busy}
-        aria-busy={saving === "review"}
+        disabled={!ready || (isStory && !story.canSend) || busy}
+        aria-busy={saving === "review" || story.sending}
         onClick={() => void save("review")}
       >
         {t.sendToReview}

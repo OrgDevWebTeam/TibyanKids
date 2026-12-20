@@ -2,7 +2,6 @@ import { TextField } from "@tibyan/ui";
 import { type ReactNode } from "react";
 import { COMPETENCIES, type Competency } from "@/features/content-admin/add-content";
 import {
-  BUILT_STEPS,
   STORY_STEPS,
   type SecondMission,
   type StoryForm,
@@ -21,10 +20,11 @@ import { CARD, CardHeading, SUBTITLE } from "./planet-form";
 
 // The story's steps (tibyan v2, "content admin" · Add content · Story, 576-235676, and Building a
 // Story, 233-243391): the step bar, step 1 (the story's title, its planet and its video) and step 3
-// (the story mission and an optional second mission). The Preview is in story-preview.tsx.
+// (the story mission and an optional second mission). Steps 2 and 4 are in story-challenge.tsx, the
+// Preview in story-preview.tsx.
 
 /** The lavender panel inside a card (Ola's "Story mission", "Second mission", "Story planet"). */
-const PANEL = "flex flex-col gap-4 rounded-card bg-secondary/40 p-3.5";
+export const PANEL = "flex flex-col gap-4 rounded-card bg-secondary/40 p-3.5";
 
 /**
  * Ola's step bar: done steps get a green tick, steps still missing something a red mark, the open
@@ -39,7 +39,8 @@ export function StoryStepper({
   step: StoryStep;
   done: readonly StoryStep[];
   problems?: readonly StoryStep[];
-  onStep: (step: StoryStep) => void;
+  /** Left out once the story is sent to review: the steps can no longer be opened. */
+  onStep?: (step: StoryStep) => void;
 }) {
   const { dict, locale } = useI18n();
   const s = dict.contentAdmin.add.story;
@@ -48,7 +49,6 @@ export function StoryStepper({
       <ol className="flex flex-col md:grid md:grid-cols-5 md:gap-2">
         {STORY_STEPS.map((item, index) => {
           const current = item === step;
-          const built = BUILT_STEPS.includes(item);
           const problem = problems.includes(item) && !current;
           const finished = done.includes(item) && !current && !problem;
           const number = formatNumber(locale, index + 1);
@@ -82,13 +82,12 @@ export function StoryStepper({
               </span>
               {finished && <span className="sr-only">{s.stepDone}</span>}
               {problem && <span className="sr-only">{s.stepMissing}</span>}
-              {!built && <span className="sr-only">{s.stepLater}</span>}
             </>
           );
           const cell = `flex min-h-14 w-full items-center gap-3 rounded-xl px-3 ${current ? "bg-secondary" : ""}`;
           return (
             <li key={item} className={current ? "" : "max-md:hidden"}>
-              {built && !current ? (
+              {!current && onStep ? (
                 <button
                   type="button"
                   onClick={() => onStep(item)}
@@ -97,10 +96,7 @@ export function StoryStepper({
                   {body}
                 </button>
               ) : (
-                <div
-                  aria-current={current ? "step" : undefined}
-                  className={`${cell} ${built ? "" : "opacity-60"}`}
-                >
+                <div aria-current={current ? "step" : undefined} className={cell}>
                   {body}
                 </div>
               )}

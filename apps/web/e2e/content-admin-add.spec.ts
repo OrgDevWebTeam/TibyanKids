@@ -34,6 +34,14 @@ async function openAddContent(page: Page) {
         path: url.pathname,
         body: request.postDataJSON() as Record<string, unknown> | null,
       });
+      if (url.pathname.endsWith("/submit-review")) {
+        return route.fulfill({
+          json: {
+            status: "success",
+            story: { id: "m1", status: "in_review", submittedAt: "2026-12-19T10:45:00.000Z" },
+          },
+        });
+      }
       return route.fulfill({ json: { status: "success", package: { id: "p1" } } });
     }
     if (url.pathname.startsWith("/api/v1/content")) {
@@ -256,19 +264,22 @@ test("keeps a story with its mission and a second mission as a draft", async ({ 
 
   const steps = page.getByRole("navigation", { name: "Story steps" });
   await expect(steps.locator('[aria-current="step"]')).toContainText("Story");
-  // A story goes to review once the steps Ola has not drawn yet are built
+  // A story goes to review only from a Preview with nothing missing
   await expect(page.getByRole("button", { name: "Send to review" }).first()).toBeDisabled();
 
-  await page.getByRole("button", { name: "Next: Mission" }).click();
+  await page.getByRole("button", { name: "Next: Challenge" }).click();
   await expect(page.getByText("Add the story title in English first.")).toBeVisible();
   expect(calls).toHaveLength(0);
 
   await page.getByRole("textbox", { name: "Title", exact: true }).fill("The lost lantern");
   await page.getByRole("textbox", { name: "العنوان" }).fill("الفانوس الضائع");
-  await page.getByRole("button", { name: "Next: Mission" }).click();
-  await expect(page.getByRole("heading", { name: "3 · Mission" })).toBeVisible();
+  await page.getByRole("button", { name: "Next: Challenge" }).click();
+  await expect(page.getByRole("heading", { name: "2 · Challenge" })).toBeVisible();
   await expect(page.getByText(/autosaved/)).toBeVisible();
   expect(calls[0]?.body).toMatchObject({ type: "story", domain: "future_skills" });
+  // The challenge is optional: off, it goes straight on
+  await page.getByRole("button", { name: "Next: Mission" }).click();
+  await expect(page.getByRole("heading", { name: "3 · Mission" })).toBeVisible();
 
   await page.locator("#story-mission-title-en").fill("Return something that isn't yours");
   await page.getByRole("switch", { name: "Add a second mission" }).click();
@@ -285,8 +296,8 @@ test("keeps a story with its mission and a second mission as a draft", async ({ 
   expect(calls.at(-1)).toMatchObject({
     method: "PUT",
     path: "/api/v1/stories/m1/task",
-    // The story is saved again first, so its missions are the 3rd and 4th calls
-    body: { taskId: "m3", secondTaskId: "m4" },
+    // The story is saved at steps 1 and 2 and again now, so its missions are the 4th and 5th calls
+    body: { taskId: "m4", secondTaskId: "m5" },
   });
 });
 
@@ -305,12 +316,14 @@ test("builds a story on Building a Story and shows what it misses on the Preview
 
   await page.getByRole("textbox", { name: "Title", exact: true }).fill("The lost lantern");
   await page.getByRole("textbox", { name: "العنوان" }).fill("الفانوس الضائع");
+  await page.getByRole("button", { name: "Next: Challenge" }).click();
   await page.getByRole("button", { name: "Next: Mission" }).click();
   await page.locator("#story-mission-title-en").fill("Return something that isn't yours");
   await page.getByRole("switch", { name: "Add a second mission" }).click();
   await page.locator("#story-second-title-en").fill("Thank someone who helped you");
   await page.getByRole("combobox", { name: "Planet" }).click();
   await page.getByRole("option", { name: "Manners" }).click();
+  await page.getByRole("button", { name: "Next: Outcomes" }).click();
   await page.getByRole("button", { name: "Next: Preview" }).click();
 
   await expect(page.getByRole("heading", { name: "5 · Preview" })).toBeVisible();
@@ -319,9 +332,13 @@ test("builds a story on Building a Story and shows what it misses on the Preview
   await expect(page.getByText("This story can't be sent to review yet")).toBeVisible();
   await expect(
     page.getByText(
-      "Missing: the story mission's title in Arabic, the second mission's day and date. Add them in Step 3 · Mission.",
+      /^Missing: the story mission's title in Arabic, .*the second mission's day and date\. Add them in Step 3 · Mission\.$/,
     ),
   ).toBeVisible();
+  await expect(
+    page.getByText("Missing: at least one outcome. Add them in Step 4 · Outcomes."),
+  ).toBeVisible();
+  await expect(page.getByRole("button", { name: "Send to review" }).first()).toBeDisabled();
   // Ola's red mark on the step that still misses something
   const steps = page.getByRole("navigation", { name: "Story steps" });
   await expect(steps.getByRole("button", { name: /Mission.*something is missing/ })).toBeVisible();
@@ -329,4 +346,77 @@ test("builds a story on Building a Story and shows what it misses on the Preview
 
   await page.getByRole("button", { name: "Finish later" }).click();
   await expect(page).toHaveURL(/\/en\/admin\/content$/);
+});
+
+test("builds a story in all five steps and sends it to review with its missions", async ({
+  page,
+}) => {
+  const calls = await openAddContent(page);
+  await page.goto("/en/admin/building-a-story");
+  await expect(page.getByRole("heading", { name: "Building a Story", level: 1 })).toBeVisible();
+
+  // 1 · Story
+  await page.getByRole("textbox", { name: "Title", exact: true }).fill("The lost lantern");
+  await page.getByRole("textbox", { name: "العنوان" }).fill("الفانوس الضائع");
+  await page.getByRole("button", { name: "Next: Challenge" }).click();
+
+  // 2 · Challenge (233-243934): on, it needs its English question and two English choices
+  await page.getByRole("switch", { name: "Include a challenge" }).click();
+  await page.getByRole("button", { name: "Next: Mission" }).click();
+  await expect(page.getByText("Add the question in English.")).toBeVisible();
+  await expect(page.getByText("Add at least two choices in English.")).toBeVisible();
+  await page.locator("#story-question-en").fill("What did Asia do with the lantern she found?");
+  await page.locator("#story-question-ar").fill("ماذا فعلت آسيا بالفانوس الذي وجدته؟");
+  await page.getByRole("textbox", { name: "Choice A" }).fill("She gave it back to its owner");
+  await page.getByRole("textbox", { name: "Choice B" }).fill("She kept it for herself");
+  await page.getByRole("textbox", { name: "الخيار أ" }).fill("أعادته إلى صاحبه");
+  await page.getByRole("textbox", { name: "الخيار ب" }).fill("احتفظت به لنفسها");
+  await page.getByRole("radio", { name: "Correct answer: A" }).check();
+  // The answer is the same in both languages
+  await expect(page.getByRole("radio", { name: "الإجابة الصحيحة: أ" })).toBeChecked();
+  await page.getByRole("button", { name: "Next: Mission" }).click();
+
+  // 3 · Mission
+  await page.locator("#story-mission-title-en").fill("Return something that isn't yours");
+  await page.locator("#story-mission-title-ar").fill("أعِد شيئًا ليس لك");
+  await page.locator("#story-mission-does-en").fill("Give one thing back to its owner today.");
+  await page.locator("#story-mission-does-ar").fill("أعِد شيئًا واحدًا إلى صاحبه اليوم.");
+  await page.getByRole("button", { name: "Next: Outcomes" }).click();
+
+  // 4 · Outcomes (233-243885)
+  await expect(page.getByRole("heading", { name: "4 · Outcomes" })).toBeVisible();
+  await page
+    .getByRole("textbox", { name: "Outcome 1" })
+    .fill("Tell the truth, even when it is hard");
+  await page.getByText("Manners", { exact: true }).click();
+  await expect(page.getByText("Counts toward Manners in child growth")).toBeVisible();
+  await page.getByRole("button", { name: "Next: Preview" }).click();
+
+  // 5 · Preview (233-244079): the challenge, the outcomes, and Ready for review
+  await expect(page.getByText("2 · Answer the challenge")).toBeVisible();
+  await expect(page.getByText("Tell the truth, even when it is hard · Manners")).toBeVisible();
+  await expect(page.getByText("Ready for review")).toBeVisible();
+  const pkg = calls.filter((call) => call.path === "/api/v1/stories/m1/task").at(-1);
+  expect(pkg?.body).toMatchObject({
+    outcomes: ["Tell the truth, even when it is hard"],
+    outcomeCompetencies: ["character"],
+    challenge: {
+      prompt: "What did Asia do with the lantern she found?",
+      arabicPrompt: "ماذا فعلت آسيا بالفانوس الذي وجدته؟",
+      options: [
+        { text: "She gave it back to its owner", arabicText: "أعادته إلى صاحبه" },
+        { text: "She kept it for herself", arabicText: "احتفظت به لنفسها" },
+      ],
+      answer: 0,
+    },
+  });
+
+  // Send to review (436-167157)
+  await page.getByRole("button", { name: "Send to review" }).first().click();
+  await expect(page.getByText("Sent to review", { exact: true })).toBeVisible();
+  expect(calls.at(-1)).toMatchObject({ method: "PATCH", path: "/api/v1/stories/m1/submit-review" });
+  await expect(page.getByText(/^In review\s*Sent to review today/)).toBeVisible();
+  await expect(page.getByRole("button", { name: "Send to review" })).toHaveCount(0);
+  await page.getByRole("link", { name: "Open In review" }).click();
+  await expect(page).toHaveURL(/\/en\/admin\/in-review$/);
 });

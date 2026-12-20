@@ -28,7 +28,7 @@ async function findStory(storyId) {
 
 /**
  * Creates the package of a story as a draft, or replaces the content of its draft. `data` is the
- * validated body: { taskId, secondTaskId, outcomes, vocabulary, challenge }. Returns { package, created }.
+ * validated body: { taskId, secondTaskId, outcomes, outcomeCompetencies, vocabulary, challenge }. Returns { package, created }.
  */
 export async function saveDraftPackage({ storyId, user, data }) {
   await findStory(storyId);
@@ -45,10 +45,13 @@ export async function saveDraftPackage({ storyId, user, data }) {
           taskId: data.taskId,
           secondTaskId: data.secondTaskId ?? null,
           outcomes: data.outcomes,
+          outcomeCompetencies: data.outcomeCompetencies ?? [],
           vocabulary: data.vocabulary,
         });
         existing.set("challenge.prompt", data.challenge?.prompt);
+        existing.set("challenge.arabicPrompt", data.challenge?.arabicPrompt);
         existing.set("challenge.options", data.challenge?.options ?? []);
+        existing.set("challenge.answer", data.challenge?.answer ?? null);
         await existing.save({ session });
         await recordAudit({
           actor: user,

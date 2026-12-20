@@ -8,6 +8,10 @@ import { LINK_RULES } from "../tasks/contentLinking.js";
 
 export const STORY_TASK_STATUSES = ["draft", "published", "archived"];
 
+// What each learning outcome counts toward (Ola's Building a Story, step 4 · Outcomes: Arabic, Quran,
+// Faith or Manners). These are the planets' pillar names, so "character" is Manners.
+export const OUTCOME_COMPETENCIES = ["arabic", "quran", "faith", "character"];
+
 // How big each part may be. These are field sizes, not product rules.
 export const STORY_TASK_LIMITS = Object.freeze({
   outcomes: 10,
@@ -18,6 +22,7 @@ export const STORY_TASK_LIMITS = Object.freeze({
   promptLength: 300,
   options: 4,
   optionLength: 120,
+  // Ola's step 2 offers "up to 3 choices"; the API keeps room for the four it always took
 });
 
 const maxItems = (max, label) => ({
@@ -46,6 +51,8 @@ const optionSchema = new mongoose.Schema(
       trim: true,
       maxlength: STORY_TASK_LIMITS.optionLength,
     },
+    // The same choice in Arabic (step 2). Older packages have none.
+    arabicText: { type: String, trim: true, maxlength: STORY_TASK_LIMITS.optionLength },
   },
   { _id: false },
 );
@@ -73,15 +80,26 @@ const storyTaskSchema = new mongoose.Schema(
       validate: maxItems(STORY_TASK_LIMITS.outcomes, "learning outcomes"),
     },
 
+    // The competency of each outcome, in the same order (step 4). null while it is not chosen yet.
+    // Older packages have an empty list.
+    outcomeCompetencies: {
+      type: [{ type: String, enum: [...OUTCOME_COMPETENCIES, null], default: null }],
+      validate: maxItems(STORY_TASK_LIMITS.outcomes, "outcome competencies"),
+    },
+
     // Words the story teaches
     vocabulary: {
       type: [vocabularySchema],
       validate: maxItems(STORY_TASK_LIMITS.vocabulary, "vocabulary words"),
     },
 
-    // The decision challenge: a question and a few choices
+    // The decision challenge: a question and a few choices, in English and Arabic (step 2)
     challenge: {
       prompt: { type: String, trim: true, maxlength: STORY_TASK_LIMITS.promptLength },
+      arabicPrompt: { type: String, trim: true, maxlength: STORY_TASK_LIMITS.promptLength },
+      // The place of the correct choice in options, the same in both languages. Only the content
+      // team sees it: a child is never sent the answer.
+      answer: { type: Number, min: 0, default: null },
       options: {
         type: [optionSchema],
         validate: maxItems(STORY_TASK_LIMITS.options, "challenge options"),
@@ -145,6 +163,14 @@ storyTaskSchema.pre("validate", function () {
   }
   if (!prompt && options.length > 0) {
     this.invalidate("challenge.prompt", "Challenge options need a prompt");
+  }
+  const { answer } = this.challenge;
+  if (answer !== null && answer !== undefined && answer >= options.length) {
+    this.invalidate("challenge.answer", "The correct answer must be one of the choices");
+  }
+  // Each outcome has at most one competency, in the same order
+  if (this.outcomeCompetencies.length > this.outcomes.length) {
+    this.invalidate("outcomeCompetencies", "Each competency belongs to one outcome");
   }
 });
 
