@@ -82,23 +82,26 @@ export async function replaceVideo(Model, of, fields, upload, source) {
     if (!upload || upload.size === 0) throw new AppError(400, "Choose a video to upload");
 
     const storageKey = await sessionVideos.save(source, upload.size);
+    const now = new Date();
+    const recording = {
+      ...fields,
+      storageKey,
+      contentType: upload.mimetype,
+      bytes: upload.size,
+      expiresAt: new Date(now.getTime() + config.sessionVideoRetentionDays * DAY_MS),
+      updatedAt: now,
+    };
     let previous;
-    let recording;
     try {
-      previous = await Model.findOne(of).select("+storageKey").lean();
-      recording = await Model.findOneAndUpdate(
+      // The swap gives back the video it replaced, in one step: with two uploads at once, each
+      // deletes the one before it, and no child's video is left behind without a record
+      previous = await Model.findOneAndUpdate(
         of,
-        {
-          $set: {
-            ...fields,
-            storageKey,
-            contentType: upload.mimetype,
-            bytes: upload.size,
-            expiresAt: new Date(Date.now() + config.sessionVideoRetentionDays * DAY_MS),
-          },
-        },
-        { upsert: true, returnDocument: "after", runValidators: true },
-      ).lean();
+        { $set: recording, $setOnInsert: { createdAt: now } },
+        { upsert: true, returnDocument: "before", runValidators: true, timestamps: false },
+      )
+        .select("+storageKey")
+        .lean();
     } catch (error) {
       await sessionVideos.remove(storageKey);
       throw error;
@@ -255,6 +258,18 @@ function rangeOf(header, size) {
   return start <= end && start < size ? { start, end } : "unsatisfiable";
 }
 
+/** Waits until the player can take more, or is gone: then "drain" never comes. */
+const readyForMore = (res) =>
+  new Promise((resolve) => {
+    const done = () => {
+      res.off("drain", done);
+      res.off("close", done);
+      resolve();
+    };
+    res.on("drain", done);
+    res.on("close", done);
+  });
+
 /** GET /session-videos?token=... No login: the link is the permission. */
 export async function playSessionRecording(req, res) {
   if (!sessionVideos) throw notFound();
@@ -280,7 +295,7 @@ export async function playSessionRecording(req, res) {
     }
     for await (const bytes of video.range(start, end)) {
       if (res.destroyed) break;
-      if (!res.write(bytes)) await new Promise((resolve) => res.once("drain", resolve));
+      if (!res.write(bytes)) await readyForMore(res);
     }
     res.end();
   } catch (error) {
