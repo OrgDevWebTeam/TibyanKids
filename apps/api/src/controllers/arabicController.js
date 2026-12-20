@@ -26,6 +26,7 @@ import {
   sentenceForApp,
   spellingOf,
 } from "../arabic/arabicItems.js";
+import { stageCodes } from "../arabic/arabicPlan.js";
 import { arabicItemsQuery } from "../validations/arabicValidation.js";
 import {
   COUNTED,
@@ -260,9 +261,11 @@ export async function getArabicProgress(req, res) {
 
   const progress = {};
   for (const stage of ARABIC_STAGES) {
-    const mine = attempts.filter((a) => a.stage === stage);
+    // The items of the content admin's plan of the level, or every item of the stage
+    const codes = new Set(await stageCodes(stage));
+    const mine = attempts.filter((a) => a.stage === stage && codes.has(a.itemCode));
     progress[stage] = {
-      items: ARABIC[stage].length,
+      items: codes.size,
       done: new Set(
         mine.filter((a) => a.correct || a.teacherDecision === "accepted").map((a) => a.itemCode),
       ).size,
@@ -318,10 +321,9 @@ export function playLetterAudio(req, res, next) {
 
 /**
  * The letters of today's question choices: today's letters, and, on a day with fewer than three
- * (the end of the alphabet), the letters just before them.
+ * (the end of the plan's letters), the plan's letters just before them.
  */
-function choicesFor(todayCodes) {
-  const codes = ARABIC.letters.map((letter) => letter.code);
+function choicesFor(todayCodes, codes) {
   const first = codes.indexOf(todayCodes[0]);
   const before = codes.slice(Math.max(0, first - (PER_DAY.letters - todayCodes.length)), first);
   return [...before, ...todayCodes].map((itemCode) => findItem("letters", itemCode));
@@ -339,12 +341,10 @@ async function lettersToday(child) {
   const before = new Set(finished.filter((a) => a.createdAt < start).map((a) => a.itemCode));
   const done = new Set(finished.map((a) => a.itemCode));
 
-  const codes = itemsOfTheDay(
-    ARABIC.letters.map((letter) => letter.code),
-    before,
-    PER_DAY.letters,
-  );
-  const choices = codes.length > 0 ? choicesFor(codes) : [];
+  // The content admin's plan of the level, or every letter (src/arabic/arabicPlan.js)
+  const planned = await stageCodes("letters");
+  const codes = itemsOfTheDay(planned, before, PER_DAY.letters);
+  const choices = codes.length > 0 ? choicesFor(codes, planned) : [];
   const girl = child.gender === "female";
   return codes.map((itemCode) => {
     const letter = findItem("letters", itemCode);
@@ -385,11 +385,7 @@ async function wordsToday(child) {
   const all = readings(attempts);
   const before = new Set([...earlier].filter(([, word]) => isFinished(word)).map(([c]) => c));
 
-  const codes = itemsOfTheDay(
-    ARABIC.words.map((word) => word.code),
-    before,
-    PER_DAY.words,
-  );
+  const codes = itemsOfTheDay(await stageCodes("words"), before, PER_DAY.words);
   return codes.map((itemCode) => {
     const { code: wordCode, word, meaning } = findItem("words", itemCode);
     const read = all.get(itemCode) ?? { accepted: false, tries: 0 };
@@ -412,10 +408,9 @@ async function wordsToday(child) {
 
 /**
  * The words of today's gap questions: today's sentences' words, and, on a day with fewer than three
- * sentences (the end of the list), the words of the sentences just before them.
+ * sentences (the end of the plan), the words of the plan's sentences just before them.
  */
-function gapChoicesFor(todayCodes) {
-  const codes = ARABIC.sentences.map((sentence) => sentence.code);
+function gapChoicesFor(todayCodes, codes) {
   const first = codes.indexOf(todayCodes[0]);
   const before = codes.slice(Math.max(0, first - (3 - todayCodes.length)), first);
   return [...before, ...todayCodes].map((itemCode) =>
@@ -436,12 +431,9 @@ async function sentencesToday(child) {
   const all = readings(attempts);
   const before = new Set([...earlier].filter(([, read]) => isFinished(read)).map(([c]) => c));
 
-  const codes = itemsOfTheDay(
-    ARABIC.sentences.map((sentence) => sentence.code),
-    before,
-    PER_DAY.sentences,
-  );
-  const words = codes.length > 0 ? gapChoicesFor(codes) : [];
+  const planned = await stageCodes("sentences");
+  const codes = itemsOfTheDay(planned, before, PER_DAY.sentences);
+  const words = codes.length > 0 ? gapChoicesFor(codes, planned) : [];
   const girl = child.gender === "female";
   return codes.map((itemCode) => {
     const sentence = findItem("sentences", itemCode);

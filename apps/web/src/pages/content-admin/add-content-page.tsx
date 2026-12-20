@@ -29,6 +29,7 @@ import { MissionCards } from "./mission-form";
 import { StorySteps, useStoryBuilder } from "./story-builder";
 import { Challenges, PlanetCard, PlanetDetails } from "./planet-form";
 import { VideoCard } from "./video-card";
+import { ArabicPlans, QuranPlans } from "./lesson-plans";
 import { FixBanner } from "./fix-banner";
 import { useVideo } from "./use-video";
 import { PencilIcon } from "@/features/dashboard/dashboard-icons";
@@ -41,7 +42,8 @@ import { zonedNow } from "@/features/sessions/weekly-time";
 // Add content (tibyan v2, "content admin" · 16 · Add content, /admin/content/new): choose the type,
 // then its form. "Save draft" keeps it; "Send to review" checks everything first and lists what is
 // missing ("Fix 3 things"). Task (the mission), Faith and Manners have their forms. Story has the
-// builder of Building a Story (story-builder.tsx); Quran and Arabic wait for Ola's forms. Drafts'
+// builder of Building a Story (story-builder.tsx). Quran and Arabic plan each level's lessons
+// (lesson-plans.tsx; no design from Ola), which save on their own, so they have no buttons. Drafts'
 // Continue editing opens a saved mission, Faith or Manners lesson here, its id in the link's state.
 
 /** Card: radius/2xl on the page's lavender, 24px inside. */
@@ -144,6 +146,8 @@ function AddContent({ draft, task }: { draft: OpenedDraft | null; task: boolean 
   const mission = type === "task";
   const planet = planetOf(type);
   const isStory = type === "story";
+  // Quran and Arabic plan the lessons of each level: each card saves on its own
+  const isPlan = type === "quran" || type === "arabic";
   const set = (patch: Partial<MissionForm>) => {
     const next = { ...form, ...patch };
     setForm(next);
@@ -282,7 +286,7 @@ function AddContent({ draft, task }: { draft: OpenedDraft | null; task: boolean 
             <p className="text-[13px] leading-5 font-medium text-ink-muted">{t.subtitle}</p>
           )}
         </header>
-        <div className="hidden gap-3 md:flex">{actions}</div>
+        {!isPlan && <div className="hidden gap-3 md:flex">{actions}</div>}
       </div>
 
       {banner && <FixBanner shown={shown} />}
@@ -332,8 +336,10 @@ function AddContent({ draft, task }: { draft: OpenedDraft | null; task: boolean 
         </>
       )}
       {isStory && <StorySteps builder={story} today={today} />}
+      {type === "quran" && <QuranPlans />}
+      {type === "arabic" && <ArabicPlans />}
       {/* On phones the design puts them under the form */}
-      <div className="flex flex-col-reverse gap-3 md:hidden">{actions}</div>
+      {!isPlan && <div className="flex flex-col-reverse gap-3 md:hidden">{actions}</div>}
     </>
   );
 }

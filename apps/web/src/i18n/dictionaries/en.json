@@ -3817,6 +3817,8 @@
         "child.arabic_level_confirmed": "Arabic level confirmed",
         "quran_plan.saved": "Quran plan saved",
         "quran_plan.cleared": "Quran plan cleared",
+        "arabic_plan.saved": "Arabic plan saved",
+        "arabic_plan.cleared": "Arabic plan cleared",
         "settings.updated": "Platform setting changed",
         "teacher.review_chosen": "Review teacher chosen"
       },
@@ -5035,6 +5037,37 @@
       "editMeta": "{code} · published {date}"
     },
     "add": {
+      "plans": {
+        "intro": "Each level saves on its own, and children at that level follow it from their next lesson.",
+        "loadFailed": "The plans did not load. Try again in a moment.",
+        "retry": "Try again",
+        "arabicTitle": "Arabic plan of each level",
+        "arabicSub": "Choose the items each level teaches, in order: letters for Beginner, words for Intermediate and sentences for Advanced.",
+        "quranTitle": "Quran plan of each level",
+        "quranSub": "Choose what children practise at each level: one surah, or part of it.",
+        "stages": {
+          "letters": "letters",
+          "words": "words",
+          "sentences": "sentences"
+        },
+        "arabicNow": "{count} {stage} in the plan",
+        "arabicAll": "No plan: all {count} {stage}",
+        "edit": "Edit plan",
+        "editLabel": "Edit the {level} plan",
+        "cancel": "Cancel",
+        "save": "Save plan",
+        "useAll": "Use all {stage}",
+        "chosen": "In the plan, in order",
+        "available": "Add to the plan",
+        "moveUp": "Move {item} up",
+        "moveDown": "Move {item} down",
+        "remove": "Remove {item}",
+        "add": "Add {item}",
+        "tooFew": "Choose at least 3.",
+        "saved": "The plan is saved. Children at this level follow it from their next lesson.",
+        "cleared": "This level learns all its {stage} again.",
+        "failed": "The plan was not saved. Try again."
+      },
       "title": "Add content",
       "crumb": "Add content",
       "subtitle": "Choose the type first. The form changes to match it.",
@@ -5047,8 +5080,8 @@
         "faith": "A Faith lesson. The video and the challenges are optional.",
         "manners": "A Manners lesson. The video and the challenges are optional.",
         "story": "A story with a mission after it. It always appears in the Story planet.",
-        "quran": "A Quran lesson. It appears in the Quran planet.",
-        "arabic": "An Arabic lesson. It appears in the Arabic planet."
+        "quran": "The Quran plan of each level: Beginner, Intermediate and Advanced.",
+        "arabic": "The Arabic plan of each level: Beginner, Intermediate and Advanced."
       },
       "details": "Mission details",
       "detailsSub": "Write it in Arabic and English. Children hear it in their app language.",
