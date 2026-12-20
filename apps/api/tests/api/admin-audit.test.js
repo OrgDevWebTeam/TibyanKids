@@ -228,7 +228,7 @@ describe("admin audit view (FR-ADM-002)", () => {
     assert.equal(res.json.total, 12);
     assert.ok(res.json.items.every((item) => item.actorRole === "parent"));
 
-    const none = await api(`${PATH}?role=reviewer`, { token: platformAdmin.token });
+    const none = await api(`${PATH}?role=child`, { token: platformAdmin.token });
     assert.equal(none.json.total, 0);
   });
 
