@@ -32,6 +32,7 @@ type PageKey = (typeof CONTENT_PAGES)[number]["key"];
 
 /** The content admin's pages that are built; the others come with their steps. */
 const BUILT: ReadonlySet<PageKey> = new Set([
+  "profile",
   "content",
   "planets",
   "missions",
