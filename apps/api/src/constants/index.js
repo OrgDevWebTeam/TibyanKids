@@ -7,15 +7,7 @@ export const AGE_BANDS = ["6-8", "9-11", "12-14"];
 export const MIN_CHILD_AGE = 6;
 export const MAX_CHILD_AGE = 18;
 export const LANGUAGES = ["ar", "en"];
-export const ROLES = [
-  "child",
-  "parent",
-  "teacher",
-  "content_admin",
-  "reviewer",
-  "platform_admin",
-  "analytics_support",
-];
+export const ROLES = ["child", "parent", "teacher", "content_admin", "reviewer", "platform_admin"];
 
 // The longest name a user can have. The registration check and the User model both use it, so a
 // name that passes the check can always be saved.

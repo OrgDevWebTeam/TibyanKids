@@ -3828,8 +3828,7 @@
         "content_admin": "Content Admin",
         "platform_admin": "Platform Admin",
         "child": "Child",
-        "reviewer": "Review Admin",
-        "analytics_support": "Analytics support"
+        "reviewer": "Review Admin"
       },
       "targets": {
         "Child": "Child",

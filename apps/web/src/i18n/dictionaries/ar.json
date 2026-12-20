@@ -3828,8 +3828,7 @@
         "content_admin": "مسؤول محتوى",
         "platform_admin": "مسؤول منصة",
         "child": "طفل",
-        "reviewer": "مسؤول المراجعة",
-        "analytics_support": "دعم التحليلات"
+        "reviewer": "مسؤول المراجعة"
       },
       "targets": {
         "Child": "طفل",
