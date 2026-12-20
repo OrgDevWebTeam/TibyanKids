@@ -1,11 +1,10 @@
+import { LEVEL_NAMES, type LevelName } from "@/lib/levels";
 import { type ApiResult, apiRequest } from "@/lib/api/client";
 
 // What the child earned (FR-GAM-001, docs/contracts/rewards.md): the API works everything out and
 // the app only shows it. The child's own login may read it too.
 
-/** The levels, by name, in order (docs/contracts/child-level.md). */
-export const LEVEL_NAMES = ["beginner", "intermediate", "advanced"] as const;
-export type LevelName = (typeof LEVEL_NAMES)[number];
+export { LEVEL_NAMES, type LevelName };
 
 /** One of the last 7 days. */
 export type RewardDay = { date: string; active: boolean };

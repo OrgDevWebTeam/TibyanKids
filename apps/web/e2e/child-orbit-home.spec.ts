@@ -10,6 +10,7 @@ async function mockFamily(page: Page, ageBand: string, more: Record<string, obje
   const child = {
     id: LAYLA,
     name: "Layla",
+    level: "intermediate",
     gender: "female",
     dateOfBirth: "2016-05-01T00:00:00.000Z",
     ageBand,
@@ -121,6 +122,26 @@ test.describe("Space home, ages 9–11", () => {
 
     await page.getByRole("button", { name: "Faith", exact: true }).press("Enter");
     await expect(page.locator(".cw-orbit-continue")).toContainText("Lesson 3 of 5");
+  });
+
+  test("shows the empty level before placement or teacher assignment", async ({ page }) => {
+    await mockFamily(page, "9-11", {
+      [`/api/v1/children/${LAYLA}`]: {
+        child: {
+          id: LAYLA,
+          name: "Layla",
+          dateOfBirth: "2016-05-01T00:00:00.000Z",
+          status: "active",
+          ageBand: "9-11",
+          level: null,
+        },
+      },
+    });
+    await openSpaceHome(page, "en", "Start session");
+    await expect(page.getByRole("button", { name: "Layla’s menu" })).toContainText(
+      "Not assigned yet",
+    );
+    await expect(page.getByText("Intermediate")).toHaveCount(0);
   });
 
   test("shows the level, XP and streak, and switches the language", async ({ page }) => {

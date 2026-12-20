@@ -43,7 +43,10 @@ export function startingLevel({ quranLevel, arabicLevel }) {
 }
 
 /** The level the child is at: the saved one, or the first one from the tests. */
-export const levelOf = (child) => child.level ?? startingLevel(child) ?? LEVELS[0];
+export const assignedLevel = (child) => child.level ?? startingLevel(child);
+
+// Beginner content remains available before placement without assigning it on a read.
+export const levelOf = (child) => assignedLevel(child) ?? LEVELS[0];
 
 /**
  * The XP one lesson or story gives and what the child earned of it. A story gives its XP once
@@ -165,13 +168,13 @@ export async function childLevel(child) {
   const before = levelOf(child);
   // A child placed before levels existed: the level from the tests is saved once, so a teacher's
   // later level-up on one track never moves it without its tasks
-  if (!child.level) {
+  let stored = assignedLevel(child);
+  if (!child.level && stored) {
     await Child.updateOne(
       { _id: child._id, familyId: child.familyId, level: null },
       { $set: { level: before } },
     );
   }
-  let stored = before;
   let name = before;
   let view = await readLevel(child, name);
   // At most one move for each level: a failed save reads the level again

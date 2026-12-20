@@ -47,7 +47,13 @@ export function ChildWorldBar({
             <ChildMenu child={child} summary={summary} />
           </div>
           <div className="justify-self-center">
-            {summary.rewards && <XpBar rewards={summary.rewards} childId={child.id} />}
+            {summary.rewards && (
+              <XpBar
+                unassigned={summary.details?.level === null}
+                rewards={summary.rewards}
+                childId={child.id}
+              />
+            )}
           </div>
           <div className="flex items-center gap-1 justify-self-end tablet:gap-3">
             <ChildBell reminder={reminder} />
@@ -68,9 +74,19 @@ export function ChildWorldBar({
  * fills from the right. On a new level the badge pops (duration/500, easing/spring-pop); reduced
  * motion only fades. Not interactive. On the dark nav the words use the nav's light text.
  */
-function XpBar({ rewards, childId }: { rewards: Rewards; childId: string }) {
+function XpBar({
+  rewards,
+  childId,
+  unassigned,
+}: {
+  unassigned: boolean;
+  rewards: Rewards;
+  childId: string;
+}) {
   const { dict, locale } = useI18n();
-  const name = dict.spaceHome.levelNames[rewards.level];
+  const name = unassigned
+    ? dict.teacher.students.unassigned
+    : dict.spaceHome.levelNames[rewards.level];
   const numbers = { xp: rewards.levelXp, needed: rewards.levelXpNeeded };
   const label = formatTemplate(locale, dict.spaceHome.levelBar, numbers).replace("{level}", name);
   const levelUp = useLevelUp(childId, rewards.level);
@@ -80,7 +96,7 @@ function XpBar({ rewards, childId }: { rewards: Rewards; childId: string }) {
         aria-hidden="true"
         className={`grid size-10 shrink-0 place-items-center rounded-full bg-[#5b2eff] text-xl leading-7 font-bold text-white tablet:size-12 ${levelUp ? "cw-level-pop" : ""}`}
       >
-        {formatNumber(locale, levelOrder(rewards.level))}
+        {unassigned ? "–" : formatNumber(locale, levelOrder(rewards.level))}
       </span>
       <span className="flex min-w-0 flex-1 flex-col gap-1.5">
         <span className="flex items-center justify-between gap-2">

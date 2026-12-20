@@ -46,6 +46,7 @@ export function ChildMenu({ child, summary }: { child: ActiveChild; summary: Chi
   const t = dict.childMode;
   const navigate = useNavigate();
   const { details, rewards } = summary;
+  const level = details?.level === null ? null : (rewards?.level ?? details?.level);
   const photos = useChildPhotos(details ? [details] : []);
   const picture = childPicture(photos.urls.get(child.id), details?.avatarId);
   const [open, setOpen] = useState(false);
@@ -152,9 +153,9 @@ export function ChildMenu({ child, summary }: { child: ActiveChild; summary: Chi
             <bdi className="text-[15px] leading-5 font-bold tablet:text-lg tablet:leading-6">
               {child.displayName}
             </bdi>
-            {rewards && (
+            {(level || details) && (
               <span className="text-[13px] leading-[18px] font-bold text-[#a99bdb] tablet:text-sm tablet:leading-5">
-                {dict.spaceHome.levelNames[rewards.level]}
+                {level ? dict.spaceHome.levelNames[level] : dict.teacher.students.unassigned}
               </span>
             )}
           </span>

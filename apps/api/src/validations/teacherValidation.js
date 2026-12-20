@@ -1,3 +1,4 @@
+import { LEVELS } from "../content/contentLevels.js";
 import { z } from "zod";
 import {
   ACCEPT_NOTE_MAX_LENGTH,
@@ -127,6 +128,8 @@ export const noteDecisionSchema = z
       .optional(),
   })
   .strict();
+
+export const assignLevelSchema = z.object({ level: z.enum(LEVELS) }).strict();
 
 export const levelUpConfirmationSchema = z
   .object({

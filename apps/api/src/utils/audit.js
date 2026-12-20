@@ -60,6 +60,7 @@ export const AUDIT_ACTIONS = Object.freeze([
   "recovery.completed",
   "recovery.stopped",
   "note.decided",
+  "child.level_assigned",
   "child.quran_level_confirmed",
   "child.arabic_level_confirmed",
   // The content admin's Quran plan of a checker level (src/quran/quranPlan.js)
