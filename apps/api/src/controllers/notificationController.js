@@ -1,5 +1,6 @@
 // The user's inbox (BE-11) and a child's daily summaries (FR-PAR-004)
 import mongoose from "mongoose";
+import Content from "../Models/Content.js";
 import DailySummary from "../Models/DailySummary.js";
 import Notification from "../Models/Notification.js";
 import AppError from "../utils/AppError.js";
@@ -12,7 +13,7 @@ import { summaryRangeSchema } from "../validations/summaryValidation.js";
 const PAGE_SIZE = 20;
 const MAX_SUMMARY_DAYS = 31;
 
-const view = (n) => ({
+const view = (n, notes = new Map()) => ({
   id: n._id,
   type: n.type,
   title: n.title,
@@ -27,9 +28,28 @@ const view = (n) => ({
   contentId: n.contentId,
   noteId: n.noteId,
   subject: n.subject,
+  // The reviewer's first note, for the author of rejected content ("The question gives the answer
+  // away. Edit it, then resend it to review."). Read from the content, never kept in the inbox.
+  note: n.type === "content_rejected" ? (notes.get(String(n.contentId)) ?? undefined) : undefined,
   read: Boolean(n.readAt),
   createdAt: n.createdAt,
 });
+
+/** The first note on each rejected piece of content the user wrote, by content id. */
+async function rejectionNotes(userId, page) {
+  const ids = page
+    .filter((n) => n.type === "content_rejected" && n.contentId)
+    .map((n) => n.contentId);
+  if (ids.length === 0) return new Map();
+  const found = await Content.find({ _id: { $in: ids }, createdBy: userId })
+    .select("rejection.notes")
+    .lean();
+  return new Map(
+    found
+      .filter((content) => content.rejection?.notes?.[0])
+      .map((content) => [String(content._id), content.rejection.notes[0]]),
+  );
+}
 
 /** The newest notifications first. `before` (a notification id) gives the next page. */
 export async function listNotifications(req, res) {
@@ -49,12 +69,18 @@ export async function listNotifications(req, res) {
     .limit(PAGE_SIZE + 1)
     .lean();
   const page = found.slice(0, PAGE_SIZE);
-  const unread = await Notification.countUnread(req.user._id);
+  const [unread, total, notes] = await Promise.all([
+    Notification.countUnread(req.user._id),
+    // "All · 6" on the content admin's Notifications (217-166464)
+    Notification.countDocuments({ userId: req.user._id }),
+    rejectionNotes(req.user._id, page),
+  ]);
 
   res.status(200).json({
     status: "success",
     unread,
-    notifications: page.map(view),
+    total,
+    notifications: page.map((n) => view(n, notes)),
     next: found.length > PAGE_SIZE ? page.at(-1)._id : null,
   });
 }

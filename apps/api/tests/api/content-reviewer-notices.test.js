@@ -203,16 +203,37 @@ describe("the chosen reviewer, and what the author is told", () => {
       await ok(act(_id, "publish", otherAdmin));
 
       const notices = await inbox(_id);
+      // Ola's sentences and the lines under them (Notifications, 217-166464)
       assert.deepEqual(
-        notices.map((notice) => [notice.type, notice.title.en, notice.read]),
+        notices.map((notice) => [notice.type, notice.title.en, notice.details?.en, notice.read]),
         [
-          ["content_published", '"Honesty challenge" is live', false],
-          ["content_approved", '"Honesty challenge" was approved', false],
-          ["content_rejected", 'Changes requested on "Honesty challenge" (notes: 2)', false],
+          [
+            "content_published",
+            "“Honesty challenge” is live",
+            "Children can now see it on the Manners planet.",
+            false,
+          ],
+          [
+            "content_approved",
+            "“Honesty challenge” was approved",
+            "The Review Admin approved it. See it in In review, under Approved.",
+            false,
+          ],
+          [
+            "content_rejected",
+            "“Honesty challenge” was rejected",
+            "Edit it, then resend it to review.",
+            false,
+          ],
         ],
       );
       for (const notice of notices) assert.match(notice.title.ar, /Honesty challenge/);
-      assert.ok(!JSON.stringify(notices).includes("A private note"));
+      assert.equal(notices[2].details.ar, "عدّله ثم أعد إرساله للمراجعة.");
+
+      // The note is never kept in the inbox, and goes once the content is approved
+      assert.equal(notices[2].note, undefined);
+      const saved = await Notification.find({ contentId: _id }).lean();
+      assert.ok(!JSON.stringify(saved).includes("A private note"));
 
       // Only the author
       assert.equal((await inbox(_id, otherAdmin)).length, 0);
@@ -241,6 +262,9 @@ describe("the chosen reviewer, and what the author is told", () => {
       const notices = await inbox(_id);
       assert.equal(notices.length, 1);
       assert.equal(notices[0].type, "content_reported");
+      // Only the reporter's role, in Ola's line
+      assert.equal(notices[0].details.en, "A parent reported a content issue.");
+      assert.equal(notices[0].details.ar, "أبلغ أحد الوالدين عن مشكلة في المحتوى.");
       const saved = await Notification.findById(notices[0].id).lean();
       assert.ok(!JSON.stringify(saved).includes("Private words"));
       assert.ok(!JSON.stringify(saved).includes(parent.userId));
@@ -254,6 +278,49 @@ describe("the chosen reviewer, and what the author is told", () => {
       assert.ok(notice.title.ar.length <= 200);
       assert.ok(notice.title.ar.includes("…"));
       assert.equal((await Content.findById(_id)).status, "approved");
+    });
+  });
+
+  describe("the list", () => {
+    it("gives the author the reviewer's first note with a rejected notice", async () => {
+      const { _id } = await create();
+      await ok(act(_id, "submit-review", author));
+      await ok(
+        act(_id, "reject", reviewer, { notes: ["The question gives the answer away.", "B"] }),
+      );
+      const [notice] = await inbox(_id);
+      assert.equal(notice.type, "content_rejected");
+      assert.equal(notice.note, "The question gives the answer away.");
+    });
+
+    it("counts all and unread notices, for Ola's All and Unread tabs", async () => {
+      const { _id } = await create();
+      await ok(act(_id, "submit-review", author));
+      await ok(act(_id, "reject", reviewer, { notes: ["Too hard"] }));
+      await ok(act(_id, "submit-review", author));
+      await ok(act(_id, "approve", reviewer, approvalBody()));
+
+      const res = await api("/notifications", { token: author.token });
+      assert.equal(res.status, 200);
+      const all = await Notification.countDocuments({ userId: author.id });
+      assert.equal(res.json.total, all);
+      assert.ok(res.json.total >= res.json.unread);
+    });
+
+    it("never shows another author's note", async () => {
+      const { _id } = await create();
+      await ok(act(_id, "submit-review", author));
+      await ok(act(_id, "reject", reviewer, { notes: ["Only for the author"] }));
+      // A notice of another user that points to this content gets no note
+      await Notification.create({
+        userId: otherAdmin.id,
+        type: "content_rejected",
+        contentId: _id,
+        title: { en: "x", ar: "x" },
+      });
+      const notices = await inbox(_id, otherAdmin);
+      assert.equal(notices.length, 1);
+      assert.equal(notices[0].note, undefined);
     });
   });
 });

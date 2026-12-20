@@ -38,6 +38,7 @@ const BUILT: ReadonlySet<PageKey> = new Set([
   "story",
   "drafts",
   "inReview",
+  "notifications",
 ]);
 
 const ROW = `relative flex min-h-14 w-full items-center gap-3 rounded-control px-3 py-2 text-start ${FOCUS_RING}`;

@@ -331,6 +331,10 @@ export const routes: RouteObject[] = [
                     lazy: () => import("@/pages/content-admin/in-review-page"),
                   },
                   {
+                    path: "notifications",
+                    lazy: () => import("@/pages/content-admin/notifications-page"),
+                  },
+                  {
                     // The mission's id travels in the link's state, as on the Content editor
                     path: "missions/edit",
                     lazy: () => import("@/pages/content-admin/edit-mission-page"),

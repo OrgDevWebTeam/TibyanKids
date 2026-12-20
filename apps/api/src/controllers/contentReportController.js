@@ -147,6 +147,8 @@ export async function reportContent(req, res) {
         content,
         type: "content_reported",
         actorId: req.user._id,
+        // Only the role, for "A parent reported a content issue": never who or what they wrote
+        details: { reporterRole: req.user.role },
         session,
       });
       return made;

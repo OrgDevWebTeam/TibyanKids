@@ -45,6 +45,8 @@ export type ParentNotification = {
   /** A line under the title, for the types the API writes one for. */
   details?: Words;
   contentId?: string;
+  /** A rejected notice of the content admin: the reviewer's first note, read for its author only. */
+  note?: string;
   childId?: string;
   summaryId?: string;
   /** A weekly lesson's notice: its booking. */
@@ -62,6 +64,8 @@ export type ParentNotification = {
 /** One page of the inbox, newest first, and how many are unread in all. */
 export type Inbox = {
   unread: number;
+  /** All the user's notices (the content admin's "All · 6"); left out by an older API. */
+  total?: number;
   notifications: ParentNotification[];
   /** Give it back as `before` for the next (older) page; null on the last one. */
   next: string | null;
@@ -79,6 +83,7 @@ type ApiNotification = Omit<
   ParentNotification,
   | "details"
   | "contentId"
+  | "note"
   | "childId"
   | "summaryId"
   | "bookingId"
@@ -88,6 +93,7 @@ type ApiNotification = Omit<
 > & {
   details?: Words | null;
   contentId?: string | null;
+  note?: string | null;
   childId?: string | null;
   summaryId?: string | null;
   bookingId?: string | null;
@@ -104,6 +110,7 @@ function toNotification(item: ApiNotification): ParentNotification {
     title,
     ...(item.details?.en ? { details: item.details } : {}),
     ...(item.contentId ? { contentId: item.contentId } : {}),
+    ...(item.note ? { note: item.note } : {}),
     ...(childId ? { childId } : {}),
     ...(summaryId ? { summaryId } : {}),
     ...(bookingId ? { bookingId } : {}),
@@ -127,6 +134,7 @@ export async function listNotifications(
   const query = params.size ? "?" + params.toString() : "";
   const result = await apiRequest<{
     unread: number;
+    total?: number;
     notifications: ApiNotification[];
     next: string | null;
   }>(`/api/v1/notifications${query}`, { token });
@@ -135,6 +143,7 @@ export async function listNotifications(
     ok: true,
     data: {
       unread: result.data.unread,
+      ...(typeof result.data.total === "number" ? { total: result.data.total } : {}),
       notifications: result.data.notifications.map(toNotification),
       next: result.data.next,
     },
