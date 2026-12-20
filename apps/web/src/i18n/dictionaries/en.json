@@ -5370,6 +5370,18 @@
       "emptyTitle": "Nothing sent to review yet",
       "emptyBody": "When you send a story, a mission, or Faith or Manners content to review, you can follow it here.",
       "openDrafts": "Open drafts"
+    },
+    "notifications": {
+      "title": "Notifications",
+      "subtitle": "Updates on your content, its reviews and reports about it.",
+      "markAll": "Mark all as read",
+      "tabsLabel": "Show notifications",
+      "tab": "{name} · {count}",
+      "tabs": {
+        "all": "All",
+        "unread": "Unread"
+      },
+      "actionFailed": "That did not work. Try again."
     }
   },
   "datePicker": {

@@ -682,7 +682,6 @@ export async function rejectContent(req, res) {
       content: found,
       type: "content_rejected",
       actorId: req.user._id,
-      details: { notes: req.body.notes.length },
       session,
     });
     return found;

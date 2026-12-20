@@ -1,4 +1,4 @@
-# Content review contract (v1.3)
+# Content review contract (v1.4)
 
 - Owners: Mousa (the API), Osama (the screens), Ola (the design).
 - Status: Qussai agreed to the `approved` and `rejected` statuses on 2026-12-13. `rejection`,
@@ -77,14 +77,21 @@ is `draft`, `rejected` or `in_review`. A `reviewerId` of `null` takes the choice
 
 ## The author's notifications
 
-They come from `GET /notifications` like all the others, with the `contentId` to open.
+They come from `GET /notifications` like all the others, with the `contentId` to open. **v1.4:**
+the sentences and the line under them (`details`) are Ola's Notifications page (tibyan v2, "content
+admin", 217-166464). Notices saved before keep their old words.
 
-| `type`              | When                      | `title.en`                                          |
-| ------------------- | ------------------------- | --------------------------------------------------- |
-| `content_rejected`  | a reviewer sent it back   | Changes requested on "Honesty challenge" (notes: 2) |
-| `content_approved`  | a reviewer approved it    | "Honesty challenge" was approved                    |
-| `content_published` | someone else published it | "Honesty challenge" is live                         |
-| `content_reported`  | someone reported it       | New report on "Honesty challenge"                   |
+| `type`              | When                      | `title.en`                        | `details.en`                                                       |
+| ------------------- | ------------------------- | --------------------------------- | ------------------------------------------------------------------ |
+| `content_rejected`  | a reviewer sent it back   | “Honesty challenge” was rejected  | Edit it, then resend it to review.                                 |
+| `content_approved`  | a reviewer approved it    | “Honesty challenge” was approved  | The Review Admin approved it. See it in In review, under Approved. |
+| `content_published` | someone else published it | “Honesty challenge” is live       | Children can now see it on the Manners planet.                     |
+| `content_reported`  | someone reported it       | New report on “Honesty challenge” | A parent reported a content issue. (only the role, never who/what) |
+
+- **`note`** (new, `content_rejected` only): the reviewer's first note, read from the content
+  when the list is shown, and only for its author. It is never saved in the inbox, and it is gone
+  once the content is approved. The screen shows it before `details`.
+- **`total`** (new, next to `unread`): how many notices the user has, for "All · 6".
 
 ## The reviewer's notification
 

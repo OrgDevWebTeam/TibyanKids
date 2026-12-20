@@ -6,6 +6,7 @@ import {
   useLoaderData,
   useLocation,
   useNavigation,
+  useOutletContext,
   type LoaderFunctionArgs,
   type ShouldRevalidateFunctionArgs,
 } from "react-router";
@@ -38,6 +39,20 @@ export async function loader({ params }: LoaderFunctionArgs): Promise<LayoutData
   return { unread: inbox.ok ? inbox.data.unread : 0 };
 }
 
+/**
+ * What the pages share with the frame: Notifications gives the bell the count it read, and learns
+ * when the bell marked notices read.
+ */
+type ContentOutlet = {
+  setCounted: (counted: { unread: number }) => void;
+  /** Goes up each time the bell marks something read. */
+  bellRead: number;
+};
+
+export function useContentFrame(): ContentOutlet {
+  return useOutletContext<ContentOutlet>();
+}
+
 /** Every page change reads the unread count again. */
 export function shouldRevalidate({ currentUrl, nextUrl }: ShouldRevalidateFunctionArgs) {
   return currentUrl.pathname !== nextUrl.pathname;
@@ -53,6 +68,8 @@ export function Component() {
 
   const [theme, changeTheme] = useTheme();
   const [menuOpen, setMenuOpen] = useState(false);
+  const [counted, setCounted] = useState<{ unread: number }>();
+  const [bellRead, setBellRead] = useState(0);
   const menuId = useId();
   const { pathname } = useLocation();
 
@@ -76,6 +93,9 @@ export function Component() {
         bell={
           <NotificationsMenu
             unread={data.unread}
+            counted={counted}
+            onRead={() => setBellRead((n) => n + 1)}
+            historyPath="admin/notifications"
             emptyBody={dict.notifications.childEmpty}
             buttonClassName={BELL_LOOK}
             bulkRead
@@ -109,7 +129,7 @@ export function Component() {
           navigation.location.pathname.split("/")[3] !== pathname.split("/")[3] ? (
             <Skeleton className="h-64 w-full" />
           ) : (
-            <Outlet />
+            <Outlet context={{ setCounted, bellRead } satisfies ContentOutlet} />
           )}
         </main>
       </div>

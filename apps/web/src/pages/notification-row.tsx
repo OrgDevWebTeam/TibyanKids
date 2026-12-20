@@ -45,7 +45,7 @@ function pastText(locale: Locale, t: Dictionary["notifications"], created: Date)
 }
 
 /** The dropdown's age (tibyan v2 "10 · Notifications"): "10 min ago", "Yesterday", "2 Dec". */
-function ageText(locale: Locale, t: Dictionary["notifications"], created: Date, now: Date) {
+export function ageText(locale: Locale, t: Dictionary["notifications"], created: Date, now: Date) {
   const age = noticeAge(created, now);
   switch (age.unit) {
     case "now":
