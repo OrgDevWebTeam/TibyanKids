@@ -243,6 +243,30 @@ export const listContentQuery = z.object({
     .default(20),
 });
 
+// In review (tibyan v2, "content admin" · In review, 434-166809): what the signed-in person sent
+// to review. A tab (All, In review, Approved, Rejected), the type, a title or code, and sent in the
+// last days. docs/contracts/content-in-review.md
+export const SENT_TABS = ["all", "in_review", "approved", "rejected"];
+
+export const sentContentQuery = z.object({
+  tab: oneOf("Tab", SENT_TABS).default("all"),
+  type: oneOf("Type", TYPES).optional(),
+  domain: oneOf("Domain", DOMAINS).optional(),
+  search: z.string().trim().min(1).max(100, "Search can be at most 100 characters").optional(),
+  submittedWithinDays: z.coerce
+    .number({ error: "Days must be a number" })
+    .int()
+    .refine((days) => EDITED_WITHIN_DAYS.includes(days), "Days must be 1, 7 or 30")
+    .optional(),
+  page: z.coerce.number({ error: "Page must be a number" }).int().min(1).default(1),
+  limit: z.coerce
+    .number({ error: "Limit must be a number" })
+    .int()
+    .min(1)
+    .max(100, "Limit can be at most 100")
+    .default(20),
+});
+
 // GET /content/:id. A parent can say which child it is for, and then only gets content that
 // suits the child (API-006).
 export const contentChildQuery = z.object({ childId: objectId("childId").optional() });

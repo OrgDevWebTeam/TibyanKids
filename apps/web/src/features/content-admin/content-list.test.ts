@@ -190,3 +190,56 @@ describe("Drafts", () => {
     expect(editedText("en", new Date(2026, 10, 28, 9, 0).toISOString(), words, now)).toBe("28 Nov");
   });
 });
+
+describe("In review", () => {
+  const answer = (body: object) =>
+    vi.fn().mockResolvedValue(
+      new Response(JSON.stringify({ status: "success", ...body }), {
+        status: 200,
+        headers: { "Content-Type": "application/json" },
+      }),
+    );
+
+  it("keeps the tab in the address, and only on In review", () => {
+    const params = new URLSearchParams("tab=rejected&type=manners&edited=7&age=6-8");
+    const filters = filtersFrom(params, "review");
+    expect(filters).toEqual({ kind: "manners", edited: "7", tab: "rejected" });
+    expect(paramsOf(filters).toString()).toBe("type=manners&edited=7&tab=rejected");
+    // All is no tab; other pages have none
+    expect(filtersFrom(new URLSearchParams("tab=all"), "review").tab).toBeUndefined();
+    expect(filtersFrom(params, "drafts").tab).toBeUndefined();
+    // The tab is not one of the filters the count shows
+    expect(filterCount({ tab: "approved" })).toBe(0);
+  });
+
+  it("asks for what I sent, with the tab, kind and days, and keeps the counts", async () => {
+    const counts = { all: 8, in_review: 3, approved: 3, rejected: 2 };
+    const fetch = answer({
+      total: 2,
+      pages: 1,
+      counts,
+      items: [{ _id: "c1", title: "Honesty challenge", status: "rejected" }],
+    });
+    vi.stubGlobal("fetch", fetch);
+    const result = await listContent(
+      "token",
+      { kind: "manners", edited: "7", tab: "rejected", search: "CW-0117" },
+      2,
+      8,
+      "review",
+    );
+    const url = new URL(String(fetch.mock.calls[0]?.[0]), "http://localhost");
+    expect(url.pathname).toBe("/api/v1/content/sent");
+    expect(Object.fromEntries(url.searchParams)).toEqual({
+      page: "2",
+      limit: "8",
+      tab: "rejected",
+      type: "lesson",
+      domain: "character",
+      search: "CW-0117",
+      submittedWithinDays: "7",
+    });
+    expect(result.ok && result.data.counts).toEqual(counts);
+    expect(result.ok && result.data.items[0]?.id).toBe("c1");
+  });
+});

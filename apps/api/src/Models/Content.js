@@ -233,6 +233,9 @@ const contentSchema = new mongoose.Schema(
 
     approvedAt: { type: Date },
 
+    // When it was last sent to review (In review, tibyan v2 "content admin"). Older content has none.
+    submittedAt: { type: Date },
+
     // The last rejection. It stays while the content is fixed and reviewed again, so the reviewer
     // sees what was asked for, and goes away when the content is approved.
     rejection: { type: rejectionSchema },

@@ -519,3 +519,12 @@ export const SproutIcon = ({ className }: IconProps) => (
     <path d="M14.1 6a7 7 0 0 0-1.1 4c1.9-.1 3.3-.6 4.3-1.4 1-1 1.6-2.3 1.7-4.6-2.7.1-4 1-4.9 2z" />
   </Icon>
 );
+
+// Lucide "ellipsis": In review's "⋯" on each row (tibyan v2, "content admin" · In review).
+export const MoreIcon = ({ className }: IconProps) => (
+  <Icon className={className}>
+    <circle cx="12" cy="12" r="1" />
+    <circle cx="19" cy="12" r="1" />
+    <circle cx="5" cy="12" r="1" />
+  </Icon>
+);

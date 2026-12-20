@@ -59,6 +59,7 @@ import contentMediaUpload from "../middlewares/contentMediaUpload.js";
 import { uploadContentMedia, getContentMedia } from "../controllers/contentMediaController.js";
 import { removePlanetVideo, uploadPlanetVideo } from "../controllers/planetVideoController.js";
 import { deleteDraft } from "../controllers/draftController.js";
+import { listSent } from "../controllers/sentController.js";
 import planetVideoUpload from "../middlewares/planetVideoUpload.js";
 import { uploadLimiter } from "../middlewares/rateLimiter.js";
 
@@ -106,6 +107,7 @@ router.get("/taxonomy", staffAndReviewers, taxonomy);
 router.patch("/:id/publication-date", reviewer, schedule);
 router.get("/review-dashboard", authorize("reviewer"), reviewDashboard);
 router.get("/reviewers", staffAndReviewers, listReviewers);
+router.get("/sent", staff, listSent);
 router.get("/weekly-value", staff, getAdminWeeklyValue);
 
 router.put("/weekly-value", staff, validate(weeklyValueSchema), setAdminWeeklyValue);

@@ -22,6 +22,8 @@ import {
   MISSION_PLANETS,
   PLANET_KINDS,
   type Scope,
+  TABS,
+  type Tab,
   filterCount,
   filtersFrom,
   ageLabel,
@@ -35,8 +37,12 @@ import {
 import {
   ChevronBackIcon,
   ChevronForwardIcon,
+  CircleCheckIcon,
+  CircleXIcon,
+  ClockIcon,
   GlobeIcon,
   InboxIcon,
+  MoreIcon,
   PlusIcon,
   SearchIcon,
   TrashIcon,
@@ -68,13 +74,19 @@ function useWords() {
   const p = dict.contentAdmin.planets;
   const m = dict.contentAdmin.missions;
   const d = dict.contentAdmin.drafts;
+  const r = dict.contentAdmin.inReview;
   const drafts = scope === "drafts";
-  const own = scope === "planets" ? p : scope === "missions" ? m : drafts ? d : null;
+  const review = scope === "review";
+  const own = scope === "planets" ? p : scope === "missions" ? m : drafts ? d : review ? r : null;
   return {
     scope,
     planets: scope === "planets",
     missions: scope === "missions",
     drafts,
+    review,
+    // Drafts and In review have only two filters: Content type, and Last edited or Submitted
+    short: drafts || review,
+    edited: review ? r.submitted : t.edited,
     title: own?.title ?? t.title,
     subtitle: own?.subtitle ?? t.subtitle,
     add: scope === "planets" ? p.add : scope === "missions" ? m.add : t.add,
@@ -82,7 +94,7 @@ function useWords() {
     addPath: scope === "planets" ? "planets-content/new" : "content/new",
     emptyTitle: own?.emptyTitle ?? t.emptyTitle,
     emptyBody: own?.emptyBody ?? t.emptyBody,
-    kind: drafts ? d.kind : own ? p.planet : t.type,
+    kind: drafts ? d.kind : review ? r.kind : own ? p.planet : t.type,
     anyKind: scope === "planets" ? p.allPlanets : scope === "missions" ? m.allPlanets : t.allTypes,
     kinds: scope === "planets" ? PLANET_KINDS : scope === "missions" ? MISSION_PLANETS : KINDS,
   };
@@ -113,7 +125,7 @@ export function ContentList({ scope }: { scope: Scope }) {
 }
 
 function ListPage({ scope }: { scope: Scope }) {
-  const { dict } = useI18n();
+  const { dict, locale } = useI18n();
   const t = dict.contentAdmin.content;
   const words = useWords();
   const [params, setParams] = useSearchParams();
@@ -142,19 +154,37 @@ function ListPage({ scope }: { scope: Scope }) {
   const open = (next: Filters, nextPage = 1) => setParams(paramsOf(next, nextPage));
   const filtered = filterCount(filters) > 0 || Boolean(filters.search);
   const total = state.status === "ready" ? state.list.total : undefined;
-  // Drafts with nothing saved greys its filters out (434-166591)
-  const nothing = words.drafts && state.status === "ready" && total === 0 && !filtered;
+  const counts = useCounts(state);
+  // Drafts with nothing saved greys its filters out (434-166591), and so does In review with
+  // nothing sent (434-168030)
+  const nothing =
+    (words.drafts && state.status === "ready" && total === 0 && !filtered) ||
+    (words.review && counts?.all === 0 && !filtered);
+  const empty = words.review ? (
+    filtered || filters.tab ? null : (
+      <Link to={`/${locale}/admin/drafts`} className={buttonClasses("primary")}>
+        {dict.contentAdmin.inReview.openDrafts}
+      </Link>
+    )
+  ) : null;
 
   return (
     <>
       <PageTitle title={words.title} />
       <div className="flex flex-col gap-4 md:flex-row md:items-start md:justify-between">
         <TeacherPageHeader title={words.title} subtitle={words.subtitle} />
-        {/* Drafts has Add content only on its empty state */}
-        {!words.drafts && <AddContent className="w-full md:w-auto" />}
+        {/* Drafts has Add content only on its empty state; In review has none */}
+        {!words.short && <AddContent className="w-full md:w-auto" />}
       </div>
 
       <FilterCard filters={filters} total={total} onChange={open} disabled={nothing} />
+      {words.review && (
+        <ReviewTabs
+          tab={filters.tab ?? "all"}
+          counts={counts}
+          onTab={(tab) => open({ ...filters, tab: tab === "all" ? undefined : tab })}
+        />
+      )}
 
       {state.status === "failed" ? (
         <>
@@ -182,9 +212,15 @@ function ListPage({ scope }: { scope: Scope }) {
         <section className={`${CARD} flex min-h-80 items-center justify-center p-6`}>
           <EmptyState
             icon={<InboxIcon />}
-            title={filtered ? t.noResultsTitle : words.emptyTitle}
-            description={filtered ? t.noResultsBody : words.emptyBody}
-            action={filtered ? <Button onClick={() => open({})}>{t.clear}</Button> : <AddContent />}
+            title={filtered || filters.tab ? t.noResultsTitle : words.emptyTitle}
+            description={filtered || filters.tab ? t.noResultsBody : words.emptyBody}
+            action={
+              filtered || filters.tab ? (
+                <Button onClick={() => open({})}>{t.clear}</Button>
+              ) : (
+                (empty ?? <AddContent />)
+              )
+            }
           />
         </section>
       ) : (
@@ -294,7 +330,7 @@ function FilterCard({
       </div>
 
       <div
-        className={`hidden gap-3 md:grid ${scope === "all" ? "md:grid-cols-6 xl:grid-cols-5" : scope === "drafts" ? "md:grid-cols-2" : "md:grid-cols-2 xl:grid-cols-4"}`}
+        className={`hidden gap-3 md:grid ${scope === "all" ? "md:grid-cols-6 xl:grid-cols-5" : scope === "drafts" || scope === "review" ? "md:grid-cols-2" : "md:grid-cols-2 xl:grid-cols-4"}`}
       >
         <FilterFields filters={filters} onChange={onChange} disabled={disabled} />
       </div>
@@ -397,7 +433,7 @@ function FilterFields({
   );
   const edited = (
     <FilterSelect
-      label={t.edited}
+      label={words.edited}
       any={t.anyTime}
       value={filters.edited ?? null}
       options={EDITED.map((value) => ({ value, label: t.editedOptions[value] }))}
@@ -414,8 +450,8 @@ function FilterFields({
       onChange={(pillar) => onChange({ ...filters, pillar: pillar ?? undefined })}
     />
   );
-  // Drafts: Content type and Last edited
-  if (words.drafts) {
+  // Drafts: Content type and Last edited; In review: Content type and Submitted
+  if (words.short) {
     return (
       <>
         {kind}
@@ -554,7 +590,7 @@ function FilterSheet({
             ))}
           </div>
         </fieldset>
-        {!words.drafts && (
+        {!words.short && (
           <div className={words.missions ? "" : "grid grid-cols-2 gap-3"}>
             <FilterSelect
               label={t.age}
@@ -574,7 +610,7 @@ function FilterSheet({
             )}
           </div>
         )}
-        {!words.planets && !words.drafts && (
+        {!words.planets && !words.short && (
           <FilterSelect
             label={t.competency}
             any={t.allCompetencies}
@@ -584,7 +620,7 @@ function FilterSheet({
           />
         )}
         <FilterSelect
-          label={t.edited}
+          label={words.edited}
           any={t.anyTime}
           value={draft.edited ?? null}
           options={EDITED.map((value) => ({ value, label: t.editedOptions[value] }))}
@@ -605,29 +641,37 @@ function TableHead({ asRow = false }: { asRow?: boolean }) {
   const words = useWords();
   const m = dict.contentAdmin.missions;
   // Missions: Planet, Competency, Age and Appears on (Age hides on tablets, as Level does)
-  const cells: [string, string][] = words.drafts
+  const r = dict.contentAdmin.inReview;
+  const cells: [string, string][] = words.review
     ? [
         [c.title, ""],
         [c.type, "w-[184px]"],
-        [c.edited, "w-[172px]"],
+        [r.submitted, "w-[152px]"],
+        [r.status, "w-[136px]"],
       ]
-    : words.missions
+    : words.drafts
       ? [
           [c.title, ""],
-          [words.kind, "w-[92px]"],
-          [m.competencies, "w-[168px]"],
-          [m.age, "w-[72px] max-xl:hidden"],
-          [c.status, "w-[135px]"],
-          [m.appears, "w-[150px]"],
+          [c.type, "w-[184px]"],
+          [c.edited, "w-[172px]"],
         ]
-      : [
-          [c.title, ""],
-          [words.planets ? words.kind : c.type, "w-[121px]"],
-          [c.age, "w-20"],
-          [c.level, "w-[72px] max-xl:hidden"],
-          [c.status, "w-[135px]"],
-          [c.edited, "w-[114px]"],
-        ];
+      : words.missions
+        ? [
+            [c.title, ""],
+            [words.kind, "w-[92px]"],
+            [m.competencies, "w-[168px]"],
+            [m.age, "w-[72px] max-xl:hidden"],
+            [c.status, "w-[135px]"],
+            [m.appears, "w-[150px]"],
+          ]
+        : [
+            [c.title, ""],
+            [words.planets ? words.kind : c.type, "w-[121px]"],
+            [c.age, "w-20"],
+            [c.level, "w-[72px] max-xl:hidden"],
+            [c.status, "w-[135px]"],
+            [c.edited, "w-[114px]"],
+          ];
   const head = (
     <tr>
       {cells.map(([label, width]) => (
@@ -639,7 +683,10 @@ function TableHead({ asRow = false }: { asRow?: boolean }) {
           {label}
         </th>
       ))}
-      <th scope="col" className={`${words.drafts ? "w-[230px]" : "w-[88px]"} px-4`}>
+      <th
+        scope="col"
+        className={`${words.drafts ? "w-[230px]" : words.review ? "w-16" : "w-[88px]"} px-4`}
+      >
         <span className="sr-only">{dict.contentAdmin.content.edit}</span>
       </th>
     </tr>
@@ -663,13 +710,15 @@ function ContentTable({
   onDelete: (row: ContentRow) => void;
 }) {
   const { locale } = useI18n();
-  const { title, drafts } = useWords();
+  const { title, drafts, review } = useWords();
   const rows = state.status === "ready" ? state.list.items : null;
-  // The fourth column, Level or Age, hides on tablets; Drafts has four columns, all shown
-  const hidden = drafts ? -1 : 3;
-  const widths = drafts
-    ? ["w-40", "w-14", "w-16", "w-24"]
-    : ["w-40", "w-14", "w-8", "w-6", "w-20", "w-14", "w-8"];
+  // The fourth column, Level or Age, hides on tablets; Drafts and In review show all theirs
+  const hidden = drafts || review ? -1 : 3;
+  const widths = review
+    ? ["w-40", "w-14", "w-16", "w-20", "w-6"]
+    : drafts
+      ? ["w-40", "w-14", "w-16", "w-24"]
+      : ["w-40", "w-14", "w-8", "w-6", "w-20", "w-14", "w-8"];
 
   return (
     <section className={`${CARD} overflow-hidden max-md:bg-transparent max-md:shadow-none`}>
@@ -693,7 +742,9 @@ function ContentTable({
                 </tr>
               ))
             : rows.map((row) =>
-                drafts ? (
+                review ? (
+                  <ReviewRow key={row.id} row={row} />
+                ) : drafts ? (
                   <DraftRow key={row.id} row={row} onDelete={() => onDelete(row)} />
                 ) : (
                   <Row key={row.id} row={row} />
@@ -712,7 +763,9 @@ function ContentTable({
               </li>
             ))
           : rows.map((row) =>
-              drafts ? (
+              review ? (
+                <ReviewCard key={row.id} row={row} />
+              ) : drafts ? (
                 <DraftCard key={row.id} row={row} onDelete={() => onDelete(row)} />
               ) : (
                 <RowCard key={row.id} row={row} />
@@ -771,6 +824,8 @@ function useRowText(row: ContentRow) {
     edited: dayMonth(locale, new Date(row.updatedAt)),
     // Drafts: "Today, 11:05", "Yesterday" or "28 Nov"
     lastEdit: editedText(locale, row.updatedAt, dict.contentAdmin.drafts),
+    // In review: when it was sent; content sent before that was saved shows its last edit
+    submitted: editedText(locale, row.submittedAt ?? row.updatedAt, dict.contentAdmin.drafts),
     appears,
     story: row.story?.title ? m.story.replace("{title}", row.story.title) : null,
     pillars: (row.pillars ?? [])
@@ -953,15 +1008,13 @@ function DraftCard({ row, onDelete }: { row: ContentRow; onDelete: () => void })
 function ContinueLink({ row }: { row: ContentRow }): ReactNode {
   const { dict, locale } = useI18n();
   const d = dict.contentAdmin.drafts;
-  const storyId = row.type === "story" ? row.id : row.story?.id;
-  const kind = kindOf(row);
-  const form = kind === "task" || kind === "faith" || kind === "manners";
   const label = d.continueLabel.replace("{title}", row.title);
-  if (storyId || form) {
+  const target = formOf(row);
+  if (target) {
     return (
       <Link
-        to={`/${locale}/admin/${storyId ? "building-a-story" : "content/new"}`}
-        state={{ id: storyId ?? row.id }}
+        to={`/${locale}/admin/${target.page}`}
+        state={{ id: target.id }}
         aria-label={label}
         className={`${LINK} leading-6`}
       >
@@ -973,6 +1026,273 @@ function ContinueLink({ row }: { row: ContentRow }): ReactNode {
     <button type="button" aria-disabled="true" aria-label={label} className={`${LINK} leading-6`}>
       {d.continue}
     </button>
+  );
+}
+
+/** Where a page opens: the page under /admin, and the id it gets in the link's state. */
+type Target = { page: string; id: string };
+
+/** The form a draft or rejected item was made in, filled in: Building a Story or Add content. */
+function formOf(row: ContentRow): Target | null {
+  const storyId = row.type === "story" ? row.id : row.story?.id;
+  const kind = kindOf(row);
+  if (storyId) return { page: "building-a-story", id: storyId };
+  if (kind === "task" || kind === "faith" || kind === "manners") {
+    return { page: "content/new", id: row.id };
+  }
+  return null;
+}
+
+/** The editor of published content: the Content editor, Edit planet content or Edit mission. */
+function editorOf(row: ContentRow): Target | null {
+  const storyId = row.type === "story" ? row.id : row.story?.id;
+  const kind = kindOf(row);
+  const planet = row.type === "lesson" && PLANET_KINDS.some((item) => item === kind);
+  if (storyId) return { page: "content/edit", id: storyId };
+  if (planet) return { page: "planets-content/edit", id: row.id };
+  if (row.type === "task") return { page: "missions/edit", id: row.id };
+  return null;
+}
+
+/**
+ * Rejected content to fix: a story in Building a Story; a mission (also a story's, whose story may
+ * already be published), Faith or Manners in Add content.
+ */
+function fixOf(row: ContentRow): Target | null {
+  if (row.type === "story") return { page: "building-a-story", id: row.id };
+  const kind = kindOf(row);
+  if (kind === "task" || kind === "faith" || kind === "manners") {
+    return { page: "content/new", id: row.id };
+  }
+  return null;
+}
+
+/**
+ * In review's Open (⋯ on computers): rejected content opens in its form to fix, published content
+ * in its editor. What waits for a reviewer cannot change, so it has nothing to open.
+ */
+function openOf(row: ContentRow): Target | null {
+  if (row.status === "rejected") return fixOf(row);
+  if (row.status === "published") return editorOf(row);
+  return null;
+}
+
+/** In review's four tabs, each with its count: All · 8, In review · 3, Approved · 3, Rejected · 2. */
+function ReviewTabs({
+  tab,
+  counts,
+  onTab,
+}: {
+  tab: Tab;
+  counts: Record<Tab, number> | undefined;
+  onTab: (tab: Tab) => void;
+}) {
+  const { dict, locale } = useI18n();
+  const r = dict.contentAdmin.inReview;
+  return (
+    <div role="group" aria-label={r.tabsLabel} className="flex flex-wrap gap-2">
+      {TABS.map((name) => {
+        const on = name === tab;
+        const count = counts ? formatNumber(locale, counts[name]) : "–";
+        return (
+          <button
+            key={name}
+            type="button"
+            aria-pressed={on}
+            onClick={() => onTab(name)}
+            className={`min-h-[54px] rounded-full border-2 px-[18px] text-[15px] leading-5 font-bold whitespace-nowrap ${FOCUS_RING} ${
+              on
+                ? "border-primary bg-secondary text-on-secondary"
+                : "border-control bg-surface text-ink hover:border-control-hover"
+            }`}
+          >
+            {r.tab.replace("{name}", r.tabs[name]).replace("{count}", count)}
+          </button>
+        );
+      })}
+    </div>
+  );
+}
+
+/** The tabs' counts, kept while the next page loads so they do not blink. */
+function useCounts(state: State) {
+  const [counts, setCounts] = useState<Record<Tab, number> | undefined>();
+  const fresh = state.status === "ready" ? state.list.counts : undefined;
+  useEffect(() => {
+    if (fresh) setCounts(fresh);
+  }, [fresh]);
+  return fresh ?? counts;
+}
+
+/** In review's status: In review (blue, clock), Approved (green, tick) or Rejected (red, cross). */
+function ReviewPill({ status }: { status: string }) {
+  const { dict } = useI18n();
+  const tabs = dict.contentAdmin.inReview.tabs;
+  const [Icon, tone, name] =
+    status === "rejected"
+      ? [CircleXIcon, "bg-danger-tint text-danger", tabs.rejected]
+      : status === "in_review"
+        ? [ClockIcon, "bg-info-tint text-info", tabs.in_review]
+        : [CircleCheckIcon, "bg-success-tint text-success", tabs.approved];
+  return (
+    <span
+      className={`inline-flex items-center gap-1 rounded-sm px-2 py-1 text-[13px] leading-5 font-medium whitespace-nowrap ${tone}`}
+    >
+      <Icon className="size-4 shrink-0" />
+      {name}
+    </span>
+  );
+}
+
+/** In review's Open: ⋯ on computers, the word on phones. */
+function OpenLink({ row, dots = false }: { row: ContentRow; dots?: boolean }): ReactNode {
+  const { dict, locale } = useI18n();
+  const r = dict.contentAdmin.inReview;
+  const target = openOf(row);
+  const label = r.openLabel.replace("{title}", row.title);
+  const look = dots
+    ? `grid size-11 place-items-center rounded-full text-ink-muted hover:bg-background ${FOCUS_RING}`
+    : `${LINK} leading-6`;
+  const inside = dots ? <MoreIcon className="size-5" /> : r.open;
+  if (target) {
+    return (
+      <Link
+        to={`/${locale}/admin/${target.page}`}
+        state={{ id: target.id }}
+        aria-label={label}
+        className={look}
+      >
+        {inside}
+      </Link>
+    );
+  }
+  return (
+    <button type="button" aria-disabled="true" aria-label={label} className={look}>
+      {inside}
+    </button>
+  );
+}
+
+/** "Rejected by Sh. Yusuf · 10 Dec", the reviewer's notes, and Edit and resend. */
+function RejectionBox({ row, phone = false }: { row: ContentRow; phone?: boolean }) {
+  const { dict, locale } = useI18n();
+  const r = dict.contentAdmin.inReview;
+  const rejection = row.rejection;
+  if (!rejection) return null;
+  const date = dayMonth(locale, new Date(rejection.at));
+  const who = rejection.by
+    ? r.rejectedBy.replace("{name}", rejection.by.name).replace("{date}", date)
+    : r.rejectedOn.replace("{date}", date);
+  const target = fixOf(row);
+  const label = r.editResendLabel.replace("{title}", row.title);
+  const look = phone
+    ? `${LINK} self-start text-sm leading-5`
+    : `${buttonClasses("secondary")} shrink-0`;
+  const resend = target ? (
+    <Link
+      to={`/${locale}/admin/${target.page}`}
+      state={{ id: target.id }}
+      aria-label={label}
+      className={look}
+    >
+      {r.editResend}
+    </Link>
+  ) : (
+    <button type="button" aria-disabled="true" aria-label={label} className={look}>
+      {r.editResend}
+    </button>
+  );
+  const notes = (
+    <>
+      <p className="text-sm leading-5 font-bold text-danger">
+        <bdi>{who}</bdi>
+      </p>
+      {rejection.notes.map((note, index) => (
+        <p key={index} className="text-sm leading-5 font-medium text-ink">
+          <bdi>{note}</bdi>
+        </p>
+      ))}
+    </>
+  );
+  if (phone) {
+    return (
+      <div className="flex gap-3 rounded-card border-2 border-s-4 border-danger-fill bg-danger-tint p-4">
+        <span className="grid size-8 shrink-0 place-items-center rounded-full bg-danger-fill text-on-fill">
+          <CircleXIcon className="size-5" />
+        </span>
+        <div className="flex min-w-0 flex-col gap-1">
+          {notes}
+          {resend}
+        </div>
+      </div>
+    );
+  }
+  return (
+    <div className="flex items-center gap-4 rounded-2xl bg-danger-tint p-4">
+      <div className="flex min-w-0 flex-1 flex-col gap-1">{notes}</div>
+      {resend}
+    </div>
+  );
+}
+
+/** What was sent as a row: title and code, type, when it was sent, its status and ⋯. */
+function ReviewRow({ row }: { row: ContentRow }) {
+  const text = useRowText(row);
+  const rejected = row.status === "rejected" && row.rejection;
+  return (
+    <>
+      <tr className="h-[70px] border-t border-line first:border-t-0">
+        <td className="px-4 py-3">
+          <span className="block truncate text-sm leading-5 font-bold text-ink">
+            <bdi>{row.title}</bdi>
+          </span>
+          <CodeLine
+            row={row}
+            className="block truncate text-[13px] leading-5 font-medium text-ink-muted"
+          />
+        </td>
+        <td className="px-4">
+          <TypeChip name={text.kind} />
+        </td>
+        <td className={CELL}>{text.submitted}</td>
+        <td className="px-4">
+          <ReviewPill status={row.status} />
+        </td>
+        <td className="px-2 text-end">
+          <OpenLink row={row} dots />
+        </td>
+      </tr>
+      {rejected && (
+        <tr>
+          <td colSpan={5} className="px-4 pb-4">
+            <RejectionBox row={row} />
+          </td>
+        </tr>
+      )}
+    </>
+  );
+}
+
+/** What was sent as a card on phones (574-219142), with the rejection under its card. */
+function ReviewCard({ row }: { row: ContentRow }) {
+  const text = useRowText(row);
+  return (
+    <li className="flex flex-col gap-3">
+      <div className={`${CARD} flex flex-col gap-2 p-4`}>
+        <span className="leading-6 font-bold text-ink">
+          <bdi>{row.title}</bdi>
+        </span>
+        <CodeLine row={row} className="text-sm leading-5 font-medium text-ink-muted" />
+        <span className="text-sm leading-5 font-medium text-ink-muted">
+          {[text.kind, text.submitted].join(" · ")}
+        </span>
+        <span className="mt-1 flex items-center justify-between gap-4">
+          <ReviewPill status={row.status} />
+          <OpenLink row={row} />
+        </span>
+      </div>
+      {row.status === "rejected" && <RejectionBox row={row} phone />}
+    </li>
   );
 }
 
@@ -994,21 +1314,12 @@ function EditLink({ row }: { row: ContentRow }): ReactNode {
   const title = row.title;
   // A story and its missions open the Content editor; a planet lesson, Edit planet content; a
   // mission of its own, Edit mission
-  const storyId = row.type === "story" ? row.id : row.story?.id;
-  const kind = kindOf(row);
-  const planet = row.type === "lesson" && PLANET_KINDS.some((item) => item === kind);
-  const page = storyId
-    ? "content"
-    : planet
-      ? "planets-content"
-      : row.type === "task"
-        ? "missions"
-        : null;
-  if (page) {
+  const target = editorOf(row);
+  if (target) {
     return (
       <Link
-        to={`/${locale}/admin/${page}/edit`}
-        state={{ id: storyId ?? row.id }}
+        to={`/${locale}/admin/${target.page}`}
+        state={{ id: target.id }}
         aria-label={t.editLabel.replace("{title}", title)}
         className={`${LINK} leading-6`}
       >
