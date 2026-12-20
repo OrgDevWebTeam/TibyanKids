@@ -2832,6 +2832,13 @@
     },
     "students": {
       "title": "My students",
+      "studentLevel": "Student Level",
+      "editLevel": "Edit level for {child}",
+      "saveLevel": "Save",
+      "cancelLevel": "Cancel",
+      "levelSaved": "Level saved",
+      "levelFailed": "Couldn’t save the level. Try again.",
+      "unassigned": "Not assigned yet",
       "subtitle": "Only the children assigned to you. You see what helps you teach them, nothing more.",
       "bannerTitle": "You only see children assigned to you",
       "bannerBody": "Other children’s data stays hidden.",

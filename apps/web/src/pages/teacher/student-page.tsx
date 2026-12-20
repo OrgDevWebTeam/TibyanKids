@@ -17,7 +17,7 @@ import { type ApiResult } from "@/lib/api/client";
 import { getSession } from "@/lib/session/session-store";
 import { ReasonDialog } from "./reason-dialog";
 import { LearningContextCard } from "./recitation-parts";
-import { Initial, levelLine, reviewLine } from "./students-parts";
+import { Initial, reviewLine } from "./students-parts";
 
 // A student's details (Figma "Teacher dashboard", 12 · My students, Student details), and "Not
 // assigned (access blocked)" for a child who is not, or no longer, the teacher's. The child chosen
@@ -123,7 +123,7 @@ export function Component() {
         ) : (
           <LearningContextCard
             intro={fill(t.detailsIntro, { child: isolate(child.name) })}
-            level={levelLine(t, child)}
+            level={child.level ? dict.spaceHome.levelNames[child.level] : t.unassigned}
             focus={subject === "quran" ? (focus ?? []) : []}
             surahLine={
               subject === "arabic"

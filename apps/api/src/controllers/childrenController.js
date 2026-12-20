@@ -1,3 +1,4 @@
+import { assignedLevel } from "../learner/childLevel.js";
 import { journeyWeeks } from "../summaries/journeyWeek.js";
 import Child from "../Models/Child.js";
 import { activeChild, findMyChild } from "../utils/findMyChild.js";
@@ -61,7 +62,11 @@ export async function getChild(req, res) {
   const weeks = await journeyWeeks([child]);
   res.status(200).json({
     status: "success",
-    child: { ...child.toJSON(), journeyWeek: weeks.get(String(child._id)) },
+    child: {
+      ...child.toJSON(),
+      level: assignedLevel(child),
+      journeyWeek: weeks.get(String(child._id)),
+    },
   });
 }
 

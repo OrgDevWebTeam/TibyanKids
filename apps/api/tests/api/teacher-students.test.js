@@ -11,6 +11,8 @@ import {
   createChild,
   makeStaff,
 } from "../helpers/api.js";
+import AuditEvent from "../../src/Models/AuditEvent.js";
+import { setStartingLevel } from "../../src/learner/childLevel.js";
 import Child from "../../src/Models/Child.js";
 import QuranAttempt from "../../src/Models/QuranAttempt.js";
 import QuranSession from "../../src/Models/QuranSession.js";
@@ -70,6 +72,44 @@ describe("the teacher's students and replies (FE-08)", () => {
     });
     assert.equal(res.status, 201);
   };
+
+  it("shares one teacher-assigned level across the roster, child profile and rewards", async () => {
+    const path = "/teacher/children/" + child.id + "/level";
+    const set = (token, level) => api(path, { method: "PATCH", token, body: { level } });
+    const qr = await api("/children/" + child.id + "/child-login", {
+      method: "POST",
+      token: parent.token,
+    });
+    const auth = await api("/auth/child-login", { method: "POST", body: { code: qr.json.code } });
+    assert.equal(auth.status, 200);
+    const token = auth.json.token;
+    assert.equal((await set(otherTeacher.token, "advanced")).status, 404);
+    assert.equal((await set(teacher.token, "expert")).status, 400);
+    await Child.updateOne({ _id: child.id }, { $unset: { arabicLevel: 1, quranLevel: 1 } });
+    await api("/children/" + child.id + "/rewards", { token });
+    assert.equal((await Child.findById(child.id)).level, null);
+    const sibling = await activeChild(parent);
+    assert.equal((await api("/children/" + sibling.id, { token })).status, 403);
+    for (const level of ["beginner", "intermediate", "advanced"]) {
+      const result = await set(teacher.token, level);
+      assert.equal(result.status, 200);
+      assert.equal(result.json.level, level);
+      const list = await api("/teacher/children", { token: teacher.token });
+      assert.equal(list.json.children[0].level, level);
+      const profile = await api("/children/" + child.id, { token });
+      assert.equal(profile.json.child.level, level);
+      const rewards = await api("/children/" + child.id + "/rewards", { token });
+      assert.equal(rewards.json.rewards.level.name, level);
+    }
+    for (const denied of [token, parent.token, admin.token])
+      assert.equal((await set(denied, "beginner")).status, 403);
+    const events = await AuditEvent.find({ action: "child.level_assigned", targetId: child.id });
+    assert.equal(events.length, 3);
+    assert.ok(events.every((event) => String(event.actorId) === teacher.id && event.createdAt));
+    await Child.updateOne({ _id: child.id }, { $set: { arabicLevel: 0, quranLevel: 1 } });
+    await setStartingLevel(child.id);
+    assert.equal((await Child.findById(child.id)).level, "advanced");
+  });
 
   /** What belongs to a child, written directly. */
   const save = async (Model, fields, c = child) => {

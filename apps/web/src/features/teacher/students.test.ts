@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { levelOf, subjectOf } from "./student-format";
+import { subjectOf } from "./student-format";
 import { toStudent } from "./teacher-api";
 
 // My students' helpers (Figma "Teacher dashboard", 12 · My students).
@@ -14,27 +14,6 @@ describe("subjectOf", () => {
   });
 });
 
-describe("levelOf", () => {
-  it("names the level as the design writes it", () => {
-    expect(levelOf({ quranLevel: 2, arabicLevel: null, current: place })).toEqual({
-      kind: "juzAmma",
-      level: 2,
-    });
-    expect(levelOf({ quranLevel: 2, arabicLevel: null, current: { ...place, surah: 18 } })).toEqual(
-      { kind: "quran", level: 2 },
-    );
-    expect(levelOf({ quranLevel: 1, arabicLevel: null, current: null })).toEqual({
-      kind: "quran",
-      level: 1,
-    });
-    expect(levelOf({ quranLevel: null, arabicLevel: 3, current: null })).toEqual({
-      kind: "letters",
-      level: 3,
-    });
-    expect(levelOf({ quranLevel: null, arabicLevel: null, current: null })).toBeUndefined();
-  });
-});
-
 describe("toStudent", () => {
   it("keeps what the cards need and fills in what is missing", () => {
     expect(
@@ -42,6 +21,7 @@ describe("toStudent", () => {
         id: "c1",
         name: "Layla",
         nickname: null,
+        level: "advanced",
         quranLevel: 2,
         current: place,
         lastReview: { decision: "correct", reviewedAt: "2026-12-02T09:00:00.000Z" },
@@ -50,6 +30,7 @@ describe("toStudent", () => {
     ).toEqual({
       id: "c1",
       name: "Layla",
+      level: "advanced",
       quranLevel: 2,
       arabicLevel: null,
       current: place,
@@ -57,6 +38,7 @@ describe("toStudent", () => {
       messagesSent: 1,
     });
     expect(toStudent({ id: "c2", name: "Sara" } as Parameters<typeof toStudent>[0])).toMatchObject({
+      level: null,
       current: null,
       lastReview: null,
       messagesSent: 0,
