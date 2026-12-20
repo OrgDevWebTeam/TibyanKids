@@ -64,12 +64,11 @@ Rows marked (derived) are not in the CRS CRUD matrix. They are inferred from the
 5. Suspended users and suspended families have no access.
 6. Every denied action must be written to the audit log with result `denied` (FR-AUTH-003).
 7. Responses must never include `passwordHash` or fields outside the allowed view for that role.
-8. The analytics_support role has no access to Child, Assessment, Progress, ConsentRecord or other child content by default.
-9. A child whose status is not `active` cannot log in or use any child feature. A child's own login (by QR) reaches only that child and only the routes in `src/utils/childAccess.js`; every other route refuses it.
-10. A creator cannot approve content they created, even if they have the reviewer or platform admin role.
-11. Consent changes and the child's status change happen in one operation, and every change is written to the audit log.
-12. A parent whose email is not verified cannot create a child or give consent (FR-AUTH-001). The refusal is written to the audit log as `access.denied`. Reading data and signing in are not blocked.
-13. A client cannot send a score, a status or a date when a story is completed (`POST /children/:id/stories/:storyId/complete` takes an empty body), and a story's challenge never stores or returns a correct answer.
+8. A child whose status is not `active` cannot log in or use any child feature. A child's own login (by QR) reaches only that child and only the routes in `src/utils/childAccess.js`; every other route refuses it.
+9. A creator cannot approve content they created, even if they have the reviewer or platform admin role.
+10. Consent changes and the child's status change happen in one operation, and every change is written to the audit log.
+11. A parent whose email is not verified cannot create a child or give consent (FR-AUTH-001). The refusal is written to the audit log as `access.denied`. Reading data and signing in are not blocked.
+12. A client cannot send a score, a status or a date when a story is completed (`POST /children/:id/stories/:storyId/complete` takes an empty body), and a story's challenge never stores or returns a correct answer.
 
 ## Open questions for the PM
 
