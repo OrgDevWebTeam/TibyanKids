@@ -59,6 +59,7 @@ async function mockFamily(page: Page, ageBand: string, more: Record<string, obje
 
 /** Signs the synthetic parent in and opens Layla's world with her PIN. */
 async function openSpaceHome(page: Page, locale: "en" | "ar", start: string) {
+  await page.clock.install();
   await page.goto(`/${locale}/dev/session`);
   await page.getByRole("textbox").fill("e2e-parent");
   await page.getByRole("button", { name: start }).click();
@@ -69,6 +70,9 @@ async function openSpaceHome(page: Page, locale: "en" | "ar", start: string) {
   for (const key of ["1", "2", "3", "4"]) {
     await page.getByRole("button", { name: key, exact: true }).click();
   }
+  // Keep the PIN flow, but advance through its welcome animation on the test clock.
+  await expect(page.locator(".cw-pin-orbit")).toBeAttached();
+  await page.clock.fastForward(3600);
   await expect(page).toHaveURL(new RegExp(`/${locale}/today$`), { timeout: 20000 });
 }
 
