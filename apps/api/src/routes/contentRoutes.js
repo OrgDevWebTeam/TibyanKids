@@ -6,6 +6,12 @@ import {
   listQuranPlans,
   saveQuranPlan,
 } from "../controllers/quranPlanController.js";
+import {
+  clearArabicPlan,
+  listArabicPlans,
+  saveArabicPlan,
+} from "../controllers/arabicPlanController.js";
+import { arabicPlanSchema } from "../validations/arabicPlanValidation.js";
 import { quranPlanSchema } from "../validations/quranPlanValidation.js";
 
 import { publicationQueue, schedule, missions, taxonomy } from "../controllers/reviewOperations.js";
@@ -115,6 +121,10 @@ router.put("/weekly-value", staff, validate(weeklyValueSchema), setAdminWeeklyVa
 router.get("/quran-plans", staff, listQuranPlans);
 router.put("/quran-plans/:level", staff, validate(quranPlanSchema), saveQuranPlan);
 router.delete("/quran-plans/:level", staff, clearQuranPlan);
+// The Arabic plan of each level (src/arabic/arabicPlan.js). Before "/:id" too.
+router.get("/arabic-plans", staff, listArabicPlans);
+router.put("/arabic-plans/:level", staff, validate(arabicPlanSchema), saveArabicPlan);
+router.delete("/arabic-plans/:level", staff, clearArabicPlan);
 router.get("/:id/problems", staffAndReviewers, getContentProblems);
 router.get("/:id/history", staffAndReviewers, listContentHistory);
 router.get("/:id/versions", staffAndReviewers, listContentVersions);

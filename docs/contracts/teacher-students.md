@@ -16,6 +16,7 @@
       "name": "Layla",
       "nickname": null,
       "ageBand": "6-8",
+      "level": "intermediate",
       "quranLevel": 1,
       "arabicLevel": 2,
       "current": { "surah": 112, "name": { "en": "Al-Ikhlas", "ar": "الإخلاص" }, "ayah": 3 },
@@ -47,3 +48,15 @@ list. The comment of a review is not here: it is in `GET /teacher/notes`.
 While a Platform Admin has "Ask for a reason to open child data" on, a child's progress is left out
 until the teacher gives one with `POST /teacher/children/:childId/access`: see "Reason for child data"
 in [admin-settings.md](admin-settings.md).
+
+## Shared student level
+
+An actively assigned teacher can send `PATCH /api/v1/teacher/children/:childId/level`
+with exactly one field, for example `{"level":"intermediate"}`. Allowed names are
+`beginner`, `intermediate` and `advanced`. The response includes the saved `level`.
+The change and its `child.level_assigned` audit event are transactional.
+
+The roster, teacher detail and child's own profile use the same `Child.level`. Before a
+saved level exists, they use the placement result or null if neither track is placed.
+Setting `levelReachedAt` protects the teacher's choice from subsequent placement tests.
+The numeric track scores remain inputs to progression. Existing level advancement still applies.

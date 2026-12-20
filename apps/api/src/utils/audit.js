@@ -60,11 +60,15 @@ export const AUDIT_ACTIONS = Object.freeze([
   "recovery.completed",
   "recovery.stopped",
   "note.decided",
+  "child.level_assigned",
   "child.quran_level_confirmed",
   "child.arabic_level_confirmed",
   // The content admin's Quran plan of a checker level (src/quran/quranPlan.js)
   "quran_plan.saved",
   "quran_plan.cleared",
+  // The content admin's Arabic plan of a level (src/arabic/arabicPlan.js)
+  "arabic_plan.saved",
+  "arabic_plan.cleared",
   "access.denied",
   "audit.exported",
   // One for each platform setting that was changed

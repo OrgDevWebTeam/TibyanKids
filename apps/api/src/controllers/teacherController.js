@@ -1,3 +1,4 @@
+import { assignedLevel } from "../learner/childLevel.js";
 // The teacher's side (BE-08): their weekly hours, their children and their bookings. Children are
 // only ever reached through src/teaching/assignedChild.js (security gate 2).
 import { childrenNeedingReason, requireReason } from "../teaching/progressAccess.js";
@@ -170,6 +171,7 @@ export async function listMyChildren(req, res) {
     status: "success",
     children: children.map((child) => ({
       ...teacherView(child),
+      level: assignedLevel(child),
       ...summaries.get(String(child._id)),
       ...(locked.has(String(child._id))
         ? { current: null, lastReview: null, reasonRequired: true }
@@ -187,7 +189,7 @@ export async function getMyChild(req, res) {
   const profile = await LearnerProfile.findOne({ childId: found.child._id }).lean();
   res.status(200).json({
     status: "success",
-    child: teacherView(found.child),
+    child: { ...teacherView(found.child), level: assignedLevel(found.child) },
     profile: profile
       ? {
           lastAyah: profile.lastAyah,

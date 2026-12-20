@@ -10,6 +10,7 @@ async function mockFamily(page: Page, ageBand: string, more: Record<string, obje
   const child = {
     id: LAYLA,
     name: "Layla",
+    level: "intermediate",
     gender: "female",
     dateOfBirth: "2016-05-01T00:00:00.000Z",
     ageBand,
@@ -58,6 +59,7 @@ async function mockFamily(page: Page, ageBand: string, more: Record<string, obje
 
 /** Signs the synthetic parent in and opens Layla's world with her PIN. */
 async function openSpaceHome(page: Page, locale: "en" | "ar", start: string) {
+  await page.clock.install();
   await page.goto(`/${locale}/dev/session`);
   await page.getByRole("textbox").fill("e2e-parent");
   await page.getByRole("button", { name: start }).click();
@@ -68,6 +70,9 @@ async function openSpaceHome(page: Page, locale: "en" | "ar", start: string) {
   for (const key of ["1", "2", "3", "4"]) {
     await page.getByRole("button", { name: key, exact: true }).click();
   }
+  // Keep the PIN flow, but advance through its welcome animation on the test clock.
+  await expect(page.locator(".cw-pin-orbit")).toBeAttached();
+  await page.clock.fastForward(3600);
   await expect(page).toHaveURL(new RegExp(`/${locale}/today$`), { timeout: 20000 });
 }
 
@@ -121,6 +126,26 @@ test.describe("Space home, ages 9–11", () => {
 
     await page.getByRole("button", { name: "Faith", exact: true }).press("Enter");
     await expect(page.locator(".cw-orbit-continue")).toContainText("Lesson 3 of 5");
+  });
+
+  test("shows the empty level before placement or teacher assignment", async ({ page }) => {
+    await mockFamily(page, "9-11", {
+      [`/api/v1/children/${LAYLA}`]: {
+        child: {
+          id: LAYLA,
+          name: "Layla",
+          dateOfBirth: "2016-05-01T00:00:00.000Z",
+          status: "active",
+          ageBand: "9-11",
+          level: null,
+        },
+      },
+    });
+    await openSpaceHome(page, "en", "Start session");
+    await expect(page.getByRole("button", { name: "Layla’s menu" })).toContainText(
+      "Not assigned yet",
+    );
+    await expect(page.getByText("Intermediate")).toHaveCount(0);
   });
 
   test("shows the level, XP and streak, and switches the language", async ({ page }) => {

@@ -1,3 +1,4 @@
+import { type LevelName } from "@/lib/levels";
 import { type ApiResult, apiDownload, apiRequest } from "@/lib/api/client";
 
 /** A child profile as the screens use it. */
@@ -82,6 +83,7 @@ export type TrackLevel = 0 | 1 | 2 | 3 | 4 | 5;
 
 /** A child as the parent dashboard shows it. */
 export type ChildDetails = {
+  level?: LevelName | null;
   id: string;
   name: string;
   nickname?: string;
@@ -114,6 +116,7 @@ export type ChildDetails = {
 };
 
 type ApiChildDetails = {
+  level?: LevelName | null;
   id: string;
   name: string;
   nickname?: string;
@@ -143,6 +146,7 @@ function toChildDetails(child: ApiChildDetails): ChildDetails {
     // The API sends a full timestamp at midnight UTC.
     dateOfBirth: child.dateOfBirth.slice(0, 10),
     ageBand: child.ageBand,
+    level: child.level,
     homeLanguage: child.homeLanguage ?? "ar",
     interests: child.interests ?? [],
     learningGoals: child.learningGoals ?? [],
