@@ -33,7 +33,7 @@ const ITEMS = {
       code: "AR-1",
       kind: "listen_choice",
       step: "letters",
-      prompt: { en: "Listen. Which one?", ar: "استمع. أيها؟" },
+      prompt: { en: "Listen. Which one?", ar: "لنستمع. أيها؟" },
       audioUrl: "/api/v1/arabic/letters/L-KHA/sound",
       choices: CHOICES,
     },
@@ -41,7 +41,7 @@ const ITEMS = {
       code: "AR-2",
       kind: "choice",
       step: "words",
-      prompt: { en: "Join the letters", ar: "اجمع الحروف" },
+      prompt: { en: "Join the letters", ar: "لنجمع الحروف" },
       text: "شَ + مْ + س",
       choices: CHOICES,
     },
@@ -49,7 +49,7 @@ const ITEMS = {
       code: "AR-3",
       kind: "read_word",
       step: "reading",
-      prompt: { en: "Read this word out loud", ar: "اقرأ هذه الكلمة" },
+      prompt: { en: "Read this word out loud", ar: "لنقرأ هذه الكلمة" },
       word: "شَمْس",
       seconds: 30,
       readAgain: false,
@@ -68,7 +68,7 @@ const ITEMS = {
       code: "QP-1",
       kind: "read_ayah",
       step: "passage",
-      prompt: { en: "Read from the mushaf", ar: "اقرأ من المصحف" },
+      prompt: { en: "Read from the mushaf", ar: "لنقرأ من المصحف" },
       ayah: AYAH,
       seconds: 60,
       readAgain: false,
@@ -251,7 +251,7 @@ async function choose(page: Page, choice: string) {
 
 /** Reads what is on the screen, with Chromium's fake microphone. */
 async function readAloud(page: Page) {
-  await page.getByRole("button", { name: "Read aloud" }).click();
+  await page.getByRole("button", { name: "Let’s read aloud" }).click();
   await expect(page.getByText(/^Recording · 0:0[1-9]$/)).toBeVisible();
   await page.getByRole("button", { name: "Stop" }).click();
 }
@@ -274,7 +274,7 @@ async function takeQuran(page: Page) {
   await atStep(page, 1);
   await choose(page, "Sun");
   await expect(page.getByRole("dialog")).toContainText("artificial-intelligence model");
-  await expect(page.getByRole("button", { name: "Read aloud" })).toHaveCount(0);
+  await expect(page.getByRole("button", { name: "Let’s read aloud" })).toHaveCount(0);
   await page.getByRole("button", { name: "I understand" }).click();
   await atStep(page, 2);
   await expect(page.getByText("Test surah · Ayah 1")).toBeVisible();
@@ -381,7 +381,7 @@ test.describe("Placement test first", () => {
     await enterWorld(page);
     await page.getByRole("button", { name: "Start", exact: true }).click();
     await choose(page, "Moon");
-    await page.getByRole("button", { name: "Read aloud" }).click();
+    await page.getByRole("button", { name: "Let’s read aloud" }).click();
     await expect(page.getByText("The microphone is off. A parent can turn it on.")).toBeVisible();
     await page.getByRole("button", { name: "Go on without the microphone" }).click();
     await leaveLevel(page);

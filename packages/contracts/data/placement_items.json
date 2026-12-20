@@ -3,7 +3,7 @@
   "sample": false,
   "note": "DRAFT for review (docs/ai/placement-test-design.md). Quran items and passages await the religious reviewer O-04. Ayah text is never copied here: the API takes it from reference_quran_text.json by surah and ayah. Phase 2 passages (Al-Buruj 1-3, At-Tariq 1-3, Al-Fajr 1-3, Al-Alaq 1-2) are added once their reference data is in (§8). Format: apps/api/src/placement/placementItems.js, schema v2.",
   "readingPrompt": {
-    "ar": "اقرأ من المصحف آيةً آية",
+    "ar": "لنقرأ من المصحف آيةً آية",
     "en": "Read from the mushaf, one ayah at a time"
   },
   "items": [
@@ -51,7 +51,7 @@
       "step": "letters",
       "difficulty": "easy",
       "prompt": {
-        "ar": "استمع. أيَّ حرفٍ تسمع؟",
+        "ar": "لنستمع. أيُّ حرفٍ هذا؟",
         "en": "Listen. Which letter do you hear?"
       },
       "letterAudio": {
@@ -90,7 +90,7 @@
       "step": "letters",
       "difficulty": "easy",
       "prompt": {
-        "ar": "استمع. أيَّ حرفٍ تسمع؟",
+        "ar": "لنستمع. أيُّ حرفٍ هذا؟",
         "en": "Listen. Which letter do you hear?"
       },
       "letterAudio": {
@@ -165,7 +165,7 @@
       "step": "words",
       "difficulty": "hard",
       "prompt": {
-        "ar": "اجمع الحروف. أيَّ كلمةٍ تُكوِّن؟",
+        "ar": "لنجمع الحروف. أيُّ كلمةٍ تتكوّن؟",
         "en": "Join the letters. Which word do they make?"
       },
       "text": "كَـ + تَـ + بَ",
@@ -201,7 +201,7 @@
       "step": "words",
       "difficulty": "hard",
       "prompt": {
-        "ar": "اجمع الحروف. أيَّ كلمةٍ تُكوِّن؟",
+        "ar": "لنجمع الحروف. أيُّ كلمةٍ تتكوّن؟",
         "en": "Join the letters. Which word do they make?"
       },
       "text": "دَ + رَ + سَ",
@@ -237,7 +237,7 @@
       "step": "words",
       "difficulty": "hard",
       "prompt": {
-        "ar": "اجمع الحروف. أيَّ كلمةٍ تُكوِّن؟",
+        "ar": "لنجمع الحروف. أيُّ كلمةٍ تتكوّن؟",
         "en": "Join the letters. Which word do they make?"
       },
       "text": "جَ + لَ + سَ",
@@ -273,7 +273,7 @@
       "step": "reading",
       "difficulty": "hard",
       "prompt": {
-        "ar": "اقرأ هذه الكلمة بصوتك",
+        "ar": "لنقرأ هذه الكلمة بصوتنا",
         "en": "Read this word out loud"
       },
       "expected": "قَمَر"
@@ -286,7 +286,7 @@
       "step": "reading",
       "difficulty": "hard",
       "prompt": {
-        "ar": "اقرأ هذه الكلمة بصوتك",
+        "ar": "لنقرأ هذه الكلمة بصوتنا",
         "en": "Read this word out loud"
       },
       "expected": "عِنَب"
@@ -299,7 +299,7 @@
       "step": "reading",
       "difficulty": "spare",
       "prompt": {
-        "ar": "اقرأ هذه الكلمة بصوتك",
+        "ar": "لنقرأ هذه الكلمة بصوتنا",
         "en": "Read this word out loud"
       },
       "expected": "حِصَان"

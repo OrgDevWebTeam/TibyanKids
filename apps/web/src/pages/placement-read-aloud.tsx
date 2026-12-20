@@ -17,8 +17,8 @@ type ReadAloudProps = {
 };
 
 /**
- * The button under a word or an ayah to read (placement test): Read aloud, then Stop, with the Quran
- * planet's recorder. The reading stops by itself at the item's time, and then counts as not heard.
+ * The button under a word or an ayah to read (placement test): "Let’s read aloud", then Stop, with the
+ * Quran planet's recorder. The reading stops by itself at the item's time, and then counts as not heard.
  * A child whose microphone stays off can go on without it, so the test never keeps them.
  */
 export function ReadAloud({ item, checking, onRead, onWithoutMic }: ReadAloudProps) {
