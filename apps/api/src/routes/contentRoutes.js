@@ -58,6 +58,7 @@ import { apiLimiter } from "../middlewares/rateLimiter.js";
 import contentMediaUpload from "../middlewares/contentMediaUpload.js";
 import { uploadContentMedia, getContentMedia } from "../controllers/contentMediaController.js";
 import { removePlanetVideo, uploadPlanetVideo } from "../controllers/planetVideoController.js";
+import { deleteDraft } from "../controllers/draftController.js";
 import planetVideoUpload from "../middlewares/planetVideoUpload.js";
 import { uploadLimiter } from "../middlewares/rateLimiter.js";
 
@@ -129,6 +130,7 @@ router.patch("/:id/reject", reviewers, validate(rejectContentSchema), rejectCont
 router.patch("/:id/publish", staffAndReviewers, publishContent);
 router.post("/:id/new-version", staff, createContentVersion);
 router.delete("/:id", staff, archiveContent);
+router.delete("/:id/draft", staff, deleteDraft);
 router.put("/:id/media", staff, uploadLimiter, contentMediaUpload, uploadContentMedia);
 router.put("/:id/video", staff, uploadLimiter, planetVideoUpload, uploadPlanetVideo);
 router.delete("/:id/video", staff, removePlanetVideo);

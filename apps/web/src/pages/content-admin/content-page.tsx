@@ -26,6 +26,7 @@ import {
   filtersFrom,
   ageLabel,
   dayMonth,
+  editedText,
   kindOf,
   levelNumber,
   listContent,
@@ -38,6 +39,7 @@ import {
   InboxIcon,
   PlusIcon,
   SearchIcon,
+  TrashIcon,
 } from "@/features/dashboard/dashboard-icons";
 import { FOCUS_RING } from "@/features/dashboard/parent-frame";
 import { TeacherPageHeader } from "@/features/dashboard/teacher-frame";
@@ -45,6 +47,7 @@ import { FilterSelect } from "@/features/sessions/filter-select";
 import { formatNumber, plural } from "@/i18n/format";
 import { useI18n } from "@/i18n/locale-data";
 import { getSession } from "@/lib/session/session-store";
+import { DeleteDraftDialog } from "./delete-draft-dialog";
 
 // The content admin's Content page (tibyan v2, "content admin" · Content dashboard, /admin/content):
 // the published content, newest edit first, 8 at a time. Search by title or code, five filters,
@@ -54,7 +57,7 @@ import { getSession } from "@/lib/session/session-store";
 /** The competencies Ola's design offers, in its order: the pillars as the editor names them. */
 const COMPETENCIES = ["faith", "character", "arabic", "quran"] as const;
 
-/** Content, Planets Content or Missions: the same list with each page's filters and columns. */
+/** Content, Planets Content, Missions or Drafts: the same list with each page's filters and columns. */
 const ScopeContext = createContext<Scope>("all");
 
 /** The page's own words in place of the Content page's. */
@@ -64,19 +67,22 @@ function useWords() {
   const t = dict.contentAdmin.content;
   const p = dict.contentAdmin.planets;
   const m = dict.contentAdmin.missions;
-  const own = scope === "planets" ? p : scope === "missions" ? m : null;
+  const d = dict.contentAdmin.drafts;
+  const drafts = scope === "drafts";
+  const own = scope === "planets" ? p : scope === "missions" ? m : drafts ? d : null;
   return {
     scope,
     planets: scope === "planets",
     missions: scope === "missions",
+    drafts,
     title: own?.title ?? t.title,
     subtitle: own?.subtitle ?? t.subtitle,
-    add: own?.add ?? t.add,
+    add: scope === "planets" ? p.add : scope === "missions" ? m.add : t.add,
     // Add mission opens Add content with Task picked
     addPath: scope === "planets" ? "planets-content/new" : "content/new",
     emptyTitle: own?.emptyTitle ?? t.emptyTitle,
     emptyBody: own?.emptyBody ?? t.emptyBody,
-    kind: own ? p.planet : t.type,
+    kind: drafts ? d.kind : own ? p.planet : t.type,
     anyKind: scope === "planets" ? p.allPlanets : scope === "missions" ? m.allPlanets : t.allTypes,
     kinds: scope === "planets" ? PLANET_KINDS : scope === "missions" ? MISSION_PLANETS : KINDS,
   };
@@ -116,6 +122,7 @@ function ListPage({ scope }: { scope: Scope }) {
   const key = paramsOf(filters, page).toString();
   const [state, setState] = useState<State>({ status: "loading" });
   const [attempt, setAttempt] = useState(0);
+  const [deleting, setDeleting] = useState<ContentRow | null>(null);
 
   useEffect(() => {
     const session = getSession();
@@ -135,16 +142,19 @@ function ListPage({ scope }: { scope: Scope }) {
   const open = (next: Filters, nextPage = 1) => setParams(paramsOf(next, nextPage));
   const filtered = filterCount(filters) > 0 || Boolean(filters.search);
   const total = state.status === "ready" ? state.list.total : undefined;
+  // Drafts with nothing saved greys its filters out (434-166591)
+  const nothing = words.drafts && state.status === "ready" && total === 0 && !filtered;
 
   return (
     <>
       <PageTitle title={words.title} />
       <div className="flex flex-col gap-4 md:flex-row md:items-start md:justify-between">
         <TeacherPageHeader title={words.title} subtitle={words.subtitle} />
-        <AddContent className="w-full md:w-auto" />
+        {/* Drafts has Add content only on its empty state */}
+        {!words.drafts && <AddContent className="w-full md:w-auto" />}
       </div>
 
-      <FilterCard filters={filters} total={total} onChange={open} />
+      <FilterCard filters={filters} total={total} onChange={open} disabled={nothing} />
 
       {state.status === "failed" ? (
         <>
@@ -178,7 +188,20 @@ function ListPage({ scope }: { scope: Scope }) {
           />
         </section>
       ) : (
-        <ContentTable state={state} onPage={(next) => open(filters, next)} />
+        <ContentTable state={state} onPage={(next) => open(filters, next)} onDelete={setDeleting} />
+      )}
+      {deleting && (
+        <DeleteDraftDialog
+          draft={deleting}
+          onClose={() => setDeleting(null)}
+          onDeleted={() => {
+            setDeleting(null);
+            // The last draft of a page gone: the page before it
+            const last = state.status === "ready" && state.list.items.length === 1 && page > 1;
+            if (last) open(filters, page - 1);
+            else setAttempt((n) => n + 1);
+          }}
+        />
       )}
     </>
   );
@@ -206,10 +229,12 @@ function FilterCard({
   filters,
   total,
   onChange,
+  disabled = false,
 }: {
   filters: Filters;
   total: number | undefined;
   onChange: (next: Filters) => void;
+  disabled?: boolean;
 }) {
   const { dict, locale } = useI18n();
   const t = dict.contentAdmin.content;
@@ -260,17 +285,18 @@ function FilterCard({
             type="search"
             value={search}
             maxLength={100}
+            disabled={disabled}
             onChange={(event) => setSearch(event.target.value)}
             placeholder={t.searchHint}
-            className={`min-h-16 w-full rounded-control border-2 border-control bg-surface ps-12 pe-4 leading-6 font-medium text-ink placeholder:text-ink-muted hover:border-control-hover ${FOCUS_RING}`}
+            className={`min-h-16 w-full rounded-control border-2 border-control bg-surface ps-12 pe-4 leading-6 font-medium text-ink placeholder:text-ink-muted hover:border-control-hover disabled:border-transparent disabled:bg-surface-muted ${FOCUS_RING}`}
           />
         </div>
       </div>
 
       <div
-        className={`hidden gap-3 md:grid ${scope === "all" ? "md:grid-cols-6 xl:grid-cols-5" : "md:grid-cols-2 xl:grid-cols-4"}`}
+        className={`hidden gap-3 md:grid ${scope === "all" ? "md:grid-cols-6 xl:grid-cols-5" : scope === "drafts" ? "md:grid-cols-2" : "md:grid-cols-2 xl:grid-cols-4"}`}
       >
-        <FilterFields filters={filters} onChange={onChange} />
+        <FilterFields filters={filters} onChange={onChange} disabled={disabled} />
       </div>
       {summary && (
         <div className="hidden items-center justify-between gap-4 md:flex">
@@ -290,6 +316,7 @@ function FilterCard({
       <div className="flex flex-col gap-3 md:hidden">
         <button
           type="button"
+          disabled={disabled}
           onClick={() => setSheet(true)}
           className={`${buttonClasses("secondary")} w-full`}
         >
@@ -329,9 +356,11 @@ const fillLevel = (text: string, level: string) => text.replace("{n}", String(le
 function FilterFields({
   filters,
   onChange,
+  disabled = false,
 }: {
   filters: Filters;
   onChange: (next: Filters) => void;
+  disabled?: boolean;
 }) {
   const { dict, locale } = useI18n();
   const t = dict.contentAdmin.content;
@@ -345,6 +374,7 @@ function FilterFields({
       value={filters.kind ?? null}
       options={words.kinds.map((value) => ({ value, label: t.kinds[value] }))}
       onChange={(next) => onChange({ ...filters, kind: next ?? undefined })}
+      disabled={disabled}
     />
   );
   const age = (
@@ -372,6 +402,7 @@ function FilterFields({
       value={filters.edited ?? null}
       options={EDITED.map((value) => ({ value, label: t.editedOptions[value] }))}
       onChange={(next) => onChange({ ...filters, edited: next ?? undefined })}
+      disabled={disabled}
     />
   );
   const competency = (
@@ -383,6 +414,15 @@ function FilterFields({
       onChange={(pillar) => onChange({ ...filters, pillar: pillar ?? undefined })}
     />
   );
+  // Drafts: Content type and Last edited
+  if (words.drafts) {
+    return (
+      <>
+        {kind}
+        {edited}
+      </>
+    );
+  }
   // Missions: Planet, Competency, Age band and Last edited, as Ola drew them
   if (words.missions) {
     return (
@@ -514,25 +554,27 @@ function FilterSheet({
             ))}
           </div>
         </fieldset>
-        <div className={words.missions ? "" : "grid grid-cols-2 gap-3"}>
-          <FilterSelect
-            label={t.age}
-            any={t.allAges}
-            value={draft.age ?? null}
-            options={AGE_BANDS.map((value) => ({ value, label: ageLabel(value, locale) }))}
-            onChange={(age) => setDraft({ ...draft, age: age ?? undefined })}
-          />
-          {!words.missions && (
+        {!words.drafts && (
+          <div className={words.missions ? "" : "grid grid-cols-2 gap-3"}>
             <FilterSelect
-              label={t.level}
-              any={t.allLevels}
-              value={draft.level ?? null}
-              options={LEVELS.map((value) => ({ value, label: fillLevel(t.levelShort, value) }))}
-              onChange={(level) => setDraft({ ...draft, level: level ?? undefined })}
+              label={t.age}
+              any={t.allAges}
+              value={draft.age ?? null}
+              options={AGE_BANDS.map((value) => ({ value, label: ageLabel(value, locale) }))}
+              onChange={(age) => setDraft({ ...draft, age: age ?? undefined })}
             />
-          )}
-        </div>
-        {!words.planets && (
+            {!words.missions && (
+              <FilterSelect
+                label={t.level}
+                any={t.allLevels}
+                value={draft.level ?? null}
+                options={LEVELS.map((value) => ({ value, label: fillLevel(t.levelShort, value) }))}
+                onChange={(level) => setDraft({ ...draft, level: level ?? undefined })}
+              />
+            )}
+          </div>
+        )}
+        {!words.planets && !words.drafts && (
           <FilterSelect
             label={t.competency}
             any={t.allCompetencies}
@@ -563,23 +605,29 @@ function TableHead({ asRow = false }: { asRow?: boolean }) {
   const words = useWords();
   const m = dict.contentAdmin.missions;
   // Missions: Planet, Competency, Age and Appears on (Age hides on tablets, as Level does)
-  const cells: [string, string][] = words.missions
+  const cells: [string, string][] = words.drafts
     ? [
         [c.title, ""],
-        [words.kind, "w-[92px]"],
-        [m.competencies, "w-[168px]"],
-        [m.age, "w-[72px] max-xl:hidden"],
-        [c.status, "w-[135px]"],
-        [m.appears, "w-[150px]"],
+        [c.type, "w-[184px]"],
+        [c.edited, "w-[172px]"],
       ]
-    : [
-        [c.title, ""],
-        [words.planets ? words.kind : c.type, "w-[121px]"],
-        [c.age, "w-20"],
-        [c.level, "w-[72px] max-xl:hidden"],
-        [c.status, "w-[135px]"],
-        [c.edited, "w-[114px]"],
-      ];
+    : words.missions
+      ? [
+          [c.title, ""],
+          [words.kind, "w-[92px]"],
+          [m.competencies, "w-[168px]"],
+          [m.age, "w-[72px] max-xl:hidden"],
+          [c.status, "w-[135px]"],
+          [m.appears, "w-[150px]"],
+        ]
+      : [
+          [c.title, ""],
+          [words.planets ? words.kind : c.type, "w-[121px]"],
+          [c.age, "w-20"],
+          [c.level, "w-[72px] max-xl:hidden"],
+          [c.status, "w-[135px]"],
+          [c.edited, "w-[114px]"],
+        ];
   const head = (
     <tr>
       {cells.map(([label, width]) => (
@@ -591,7 +639,7 @@ function TableHead({ asRow = false }: { asRow?: boolean }) {
           {label}
         </th>
       ))}
-      <th scope="col" className="w-[88px] px-4">
+      <th scope="col" className={`${words.drafts ? "w-[230px]" : "w-[88px]"} px-4`}>
         <span className="sr-only">{dict.contentAdmin.content.edit}</span>
       </th>
     </tr>
@@ -605,12 +653,23 @@ function TableHead({ asRow = false }: { asRow?: boolean }) {
 }
 
 /** The published content: rows on tablets and computers, cards on phones, and the pages. */
-function ContentTable({ state, onPage }: { state: State; onPage: (page: number) => void }) {
+function ContentTable({
+  state,
+  onPage,
+  onDelete,
+}: {
+  state: State;
+  onPage: (page: number) => void;
+  onDelete: (row: ContentRow) => void;
+}) {
   const { locale } = useI18n();
-  const { title } = useWords();
+  const { title, drafts } = useWords();
   const rows = state.status === "ready" ? state.list.items : null;
-  // The fourth column, Level or Age, hides on tablets
-  const hidden = 3;
+  // The fourth column, Level or Age, hides on tablets; Drafts has four columns, all shown
+  const hidden = drafts ? -1 : 3;
+  const widths = drafts
+    ? ["w-40", "w-14", "w-16", "w-24"]
+    : ["w-40", "w-14", "w-8", "w-6", "w-20", "w-14", "w-8"];
 
   return (
     <section className={`${CARD} overflow-hidden max-md:bg-transparent max-md:shadow-none`}>
@@ -626,14 +685,20 @@ function ContentTable({ state, onPage }: { state: State; onPage: (page: number) 
           {rows === null
             ? Array.from({ length: PAGE_SIZE }, (_, index) => (
                 <tr key={index} className="h-[70px] border-t border-line first:border-t-0">
-                  {["w-40", "w-14", "w-8", "w-6", "w-20", "w-14", "w-8"].map((width, cell) => (
+                  {widths.map((width, cell) => (
                     <td key={cell} className={`px-4 ${cell === hidden ? "max-xl:hidden" : ""}`}>
                       <Skeleton className={`h-3 rounded-full ${width}`} />
                     </td>
                   ))}
                 </tr>
               ))
-            : rows.map((row) => <Row key={row.id} row={row} />)}
+            : rows.map((row) =>
+                drafts ? (
+                  <DraftRow key={row.id} row={row} onDelete={() => onDelete(row)} />
+                ) : (
+                  <Row key={row.id} row={row} />
+                ),
+              )}
         </tbody>
       </table>
 
@@ -646,7 +711,13 @@ function ContentTable({ state, onPage }: { state: State; onPage: (page: number) 
                 <Skeleton className="h-3 w-1/2" />
               </li>
             ))
-          : rows.map((row) => <RowCard key={row.id} row={row} />)}
+          : rows.map((row) =>
+              drafts ? (
+                <DraftCard key={row.id} row={row} onDelete={() => onDelete(row)} />
+              ) : (
+                <RowCard key={row.id} row={row} />
+              ),
+            )}
       </ul>
 
       {state.status === "ready" && (
@@ -698,6 +769,8 @@ function useRowText(row: ContentRow) {
     level: levelNumber(row.level) > 0 ? fillLevel(t.levelShort, row.level) : "—",
     age: ageLabel(row.ageBand, locale),
     edited: dayMonth(locale, new Date(row.updatedAt)),
+    // Drafts: "Today, 11:05", "Yesterday" or "28 Nov"
+    lastEdit: editedText(locale, row.updatedAt, dict.contentAdmin.drafts),
     appears,
     story: row.story?.title ? m.story.replace("{title}", row.story.title) : null,
     pillars: (row.pillars ?? [])
@@ -798,6 +871,108 @@ function RowCard({ row }: { row: ContentRow }) {
         <EditLink row={row} />
       </span>
     </li>
+  );
+}
+
+/** Drafts' Type: a grey chip (Manners, Story, Task). */
+function TypeChip({ name }: { name: string }) {
+  return (
+    <span className="rounded-sm bg-surface-muted px-2 py-1 text-[13px] leading-5 font-medium text-ink-muted">
+      {name}
+    </span>
+  );
+}
+
+/** Drafts: Continue editing and the bin. */
+function DraftActions({ row, onDelete }: { row: ContentRow; onDelete: () => void }) {
+  const { dict } = useI18n();
+  const d = dict.contentAdmin.drafts;
+  return (
+    <span className="flex items-center justify-end gap-2">
+      <ContinueLink row={row} />
+      <button
+        type="button"
+        aria-label={d.deleteLabel.replace("{title}", row.title)}
+        onClick={onDelete}
+        className={`grid size-11 shrink-0 place-items-center rounded-full text-primary hover:bg-background ${FOCUS_RING}`}
+      >
+        <TrashIcon className="size-5" />
+      </button>
+    </span>
+  );
+}
+
+/** A draft as a row: its title and code, its type, when it was last edited, and the actions. */
+function DraftRow({ row, onDelete }: { row: ContentRow; onDelete: () => void }) {
+  const text = useRowText(row);
+  return (
+    <tr className="h-[70px] border-t border-line first:border-t-0">
+      <td className="px-4 py-3">
+        <span className="block truncate text-sm leading-5 font-bold text-ink">
+          <bdi>{row.title}</bdi>
+        </span>
+        <CodeLine
+          row={row}
+          className="block truncate text-[13px] leading-5 font-medium text-ink-muted"
+        />
+      </td>
+      <td className="px-4">
+        <TypeChip name={text.kind} />
+      </td>
+      <td className={CELL}>{text.lastEdit}</td>
+      <td className="px-4">
+        <DraftActions row={row} onDelete={onDelete} />
+      </td>
+    </tr>
+  );
+}
+
+/** A draft as a card on phones (574-217276). */
+function DraftCard({ row, onDelete }: { row: ContentRow; onDelete: () => void }) {
+  const text = useRowText(row);
+  return (
+    <li className={`${CARD} flex flex-col gap-2 p-4`}>
+      <span className="leading-6 font-bold text-ink">
+        <bdi>{row.title}</bdi>
+      </span>
+      <CodeLine row={row} className="text-sm leading-5 font-medium text-ink-muted" />
+      <span className="text-sm leading-5 font-medium text-ink-muted">
+        {[text.kind, text.lastEdit].join(" · ")}
+      </span>
+      <span className="mt-2">
+        <DraftActions row={row} onDelete={onDelete} />
+      </span>
+    </li>
+  );
+}
+
+/**
+ * Continue editing: the form the draft was made in, filled in. A story and its missions open
+ * Building a Story; a mission, Faith or Manners, Add content. Quran and Arabic have no form yet.
+ */
+function ContinueLink({ row }: { row: ContentRow }): ReactNode {
+  const { dict, locale } = useI18n();
+  const d = dict.contentAdmin.drafts;
+  const storyId = row.type === "story" ? row.id : row.story?.id;
+  const kind = kindOf(row);
+  const form = kind === "task" || kind === "faith" || kind === "manners";
+  const label = d.continueLabel.replace("{title}", row.title);
+  if (storyId || form) {
+    return (
+      <Link
+        to={`/${locale}/admin/${storyId ? "building-a-story" : "content/new"}`}
+        state={{ id: storyId ?? row.id }}
+        aria-label={label}
+        className={`${LINK} leading-6`}
+      >
+        {d.continue}
+      </Link>
+    );
+  }
+  return (
+    <button type="button" aria-disabled="true" aria-label={label} className={`${LINK} leading-6`}>
+      {d.continue}
+    </button>
   );
 }
 

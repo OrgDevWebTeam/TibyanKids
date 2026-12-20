@@ -1,5 +1,5 @@
-import { AlertBanner, Button } from "@tibyan/ui";
-import { useRef, useState } from "react";
+import { AlertBanner, Button, Skeleton } from "@tibyan/ui";
+import { useEffect, useRef, useState } from "react";
 import { Link, useLocation, useNavigate } from "react-router";
 import { PageTitle } from "@/components/page-title";
 import {
@@ -23,6 +23,7 @@ import {
   planetProblems,
   savePlanet,
 } from "@/features/content-admin/add-planet";
+import { type OpenedDraft, loadDraft } from "@/features/content-admin/continue-draft";
 import { FormSelect } from "./form-parts";
 import { MissionCards } from "./mission-form";
 import { StorySteps, useStoryBuilder } from "./story-builder";
@@ -40,7 +41,8 @@ import { zonedNow } from "@/features/sessions/weekly-time";
 // Add content (tibyan v2, "content admin" · 16 · Add content, /admin/content/new): choose the type,
 // then its form. "Save draft" keeps it; "Send to review" checks everything first and lists what is
 // missing ("Fix 3 things"). Task (the mission), Faith and Manners have their forms. Story has the
-// builder of Building a Story (story-builder.tsx); Quran and Arabic wait for Ola's forms.
+// builder of Building a Story (story-builder.tsx); Quran and Arabic wait for Ola's forms. Drafts'
+// Continue editing opens a saved mission, Faith or Manners lesson here, its id in the link's state.
 
 /** Card: radius/2xl on the page's lavender, 24px inside. */
 const CARD = "flex flex-col gap-4 rounded-card bg-surface p-4 md:p-6";
@@ -54,19 +56,86 @@ const planetOf = (type: ContentType | null): Planet | null =>
 /** The breadcrumb sign: it turns round by itself in Arabic. */
 const CRUMB_SIGN = "›";
 
+type Opening =
+  { stage: "loading" } | { stage: "failed" } | { stage: "ready"; draft: OpenedDraft | null };
+
 export function Component() {
+  const { dict, locale } = useI18n();
+  const state = useLocation().state as { type?: unknown; id?: unknown } | null;
+  const id = typeof state?.id === "string" ? state.id : null;
+  const [opening, setOpening] = useState<Opening>(
+    id ? { stage: "loading" } : { stage: "ready", draft: null },
+  );
+
+  useEffect(() => {
+    const session = getSession();
+    if (!id || session.status !== "signed-in") return;
+    let live = true;
+    void loadDraft(session.token, id).then((result) => {
+      if (live)
+        setOpening(result.ok ? { stage: "ready", draft: result.data } : { stage: "failed" });
+    });
+    return () => {
+      live = false;
+    };
+  }, [id]);
+
+  if (opening.stage === "ready") {
+    // Missions' "Add mission" opens it with Task picked
+    return <AddContent draft={opening.draft} task={state?.type === "task"} />;
+  }
+  const t = dict.contentAdmin.add;
+  return (
+    <>
+      <PageTitle title={t.title} />
+      <h1 className="text-[2rem] leading-10 font-bold text-ink">{t.title}</h1>
+      {opening.stage === "failed" ? (
+        <AlertBanner
+          tone="danger"
+          action={
+            <Link
+              to={`/${locale}/admin/drafts`}
+              className={`rounded-sm font-bold text-link underline decoration-2 underline-offset-[3px] ${FOCUS_RING}`}
+            >
+              {dict.contentAdmin.drafts.title}
+            </Link>
+          }
+        >
+          {dict.contentAdmin.drafts.loadFailed}
+        </AlertBanner>
+      ) : (
+        <section aria-busy="true" className={CARD}>
+          <Skeleton className="h-3 w-40 rounded-full" />
+          <Skeleton className="h-16 w-full rounded-control" />
+        </section>
+      )}
+    </>
+  );
+}
+
+function AddContent({ draft, task }: { draft: OpenedDraft | null; task: boolean }) {
   const { dict, locale } = useI18n();
   const t = dict.contentAdmin.add;
   const navigate = useNavigate();
-  // Missions' "Add mission" opens it with Task picked
-  const asked = (useLocation().state as { type?: unknown } | null)?.type;
-  const [type, setType] = useState<ContentType | null>(asked === "task" ? "task" : null);
-  const [form, setForm] = useState<MissionForm>(EMPTY_MISSION);
-  const [lesson, setLesson] = useState<PlanetForm>(EMPTY_PLANET);
+  const [type, setType] = useState<ContentType | null>(
+    draft?.kind === "task" || task
+      ? "task"
+      : draft?.kind === "planet"
+        ? draft.planet === "faith"
+          ? "faith"
+          : "manners"
+        : null,
+  );
+  const [form, setForm] = useState<MissionForm>(
+    draft?.kind === "task" ? draft.form : EMPTY_MISSION,
+  );
+  const [lesson, setLesson] = useState<PlanetForm>(
+    draft?.kind === "planet" ? draft.form : EMPTY_PLANET,
+  );
   const [shown, setShown] = useState<(Missing | PlanetMissing)[]>([]);
   const [banner, setBanner] = useState(false);
-  const [id, setId] = useState<string | null>(null);
-  const [savedAt, setSavedAt] = useState<string | null>(null);
+  const [id, setId] = useState<string | null>(draft?.id ?? null);
+  const [savedAt, setSavedAt] = useState<string | null>(draft?.savedAt ?? null);
   const [saving, setSaving] = useState<Saving>("idle");
   const [failed, setFailed] = useState(false);
   const top = useRef<HTMLDivElement>(null);
@@ -95,17 +164,21 @@ export function Component() {
   }
 
   // The video belongs to a saved lesson: save the draft first
-  const media = useVideo(id, async () => {
-    if (id) return { id };
-    const session = getSession();
-    if (session.status !== "signed-in" || !planet) return { error: "uploadFailed" };
-    if (planetDraftProblems(lesson).length > 0) return { error: "needsTitle" };
-    const saved = await savePlanet(session.token, lesson, planet, null);
-    if (!saved.ok) return { error: "uploadFailed" };
-    setId(saved.data.id);
-    setSavedAt(saved.data.savedAt);
-    return { id: saved.data.id };
-  });
+  const media = useVideo(
+    id,
+    async () => {
+      if (id) return { id };
+      const session = getSession();
+      if (session.status !== "signed-in" || !planet) return { error: "uploadFailed" };
+      if (planetDraftProblems(lesson).length > 0) return { error: "needsTitle" };
+      const saved = await savePlanet(session.token, lesson, planet, null);
+      if (!saved.ok) return { error: "uploadFailed" };
+      setId(saved.data.id);
+      setSavedAt(saved.data.savedAt);
+      return { id: saved.data.id };
+    },
+    draft?.kind === "planet" ? draft.video : null,
+  );
   const videoNotReady = media.busy;
 
   async function pickVideo(file: File) {

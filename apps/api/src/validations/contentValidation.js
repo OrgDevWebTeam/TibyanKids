@@ -221,6 +221,8 @@ export const listContentQuery = z.object({
     .pipe(z.array(oneOf("Domain", DOMAINS)).min(1).max(DOMAINS.length))
     .optional(),
   status: oneOf("Status", CONTENT_STATUSES).optional(),
+  // Drafts (tibyan v2, "content admin" · 13 · Drafts): only what the signed-in person made
+  mine: z.enum(["true"], { error: "Mine can only be true" }).optional(),
   // The content team's list (tibyan v2, "content admin" · Content): a title or a code, the level,
   // a competency (one of the pillars), edited in the last days, and the newest edit first.
   search: z.string().trim().min(1).max(100, "Search can be at most 100 characters").optional(),
