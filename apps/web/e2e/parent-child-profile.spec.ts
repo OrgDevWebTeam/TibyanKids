@@ -536,7 +536,9 @@ test("an older family without consent is not stopped by a pop-up, and accepts on
   await expect(page.getByText("Not accepted")).toBeVisible();
   await page.getByRole("button", { name: "Accept the terms" }).click();
   await expect(page.getByRole("button", { name: "Accept the terms" })).toHaveCount(0);
-  await expect.poll(() => calls.consents).toEqual([LAYLA.id, YUSUF.id]);
+  // Once each, also after the children are reloaded.
+  await page.waitForLoadState("networkidle");
+  expect(calls.consents).toEqual([LAYLA.id, YUSUF.id]);
 });
 
 test("the consent given at sign-up reaches a child without asking again", async ({ page }) => {

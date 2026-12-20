@@ -95,6 +95,8 @@ export function useFamilyConsent(kids: ConsentChild[], onChange: () => void) {
     if (session.status !== "signed-in") return { ok: false, error: { kind: "unauthorized" } };
     const result = await recordFamilyConsent(session.token, kids, "granted");
     if (!result.ok) return result;
+    // Recorded just now: until the children reload they still look as if they wait for it.
+    for (const kid of kids) asked.current.add(kid.id);
     acceptedBy = session.account.userId;
     setAcceptedNow(true);
     changed.current();
