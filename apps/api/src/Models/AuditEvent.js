@@ -1,6 +1,16 @@
 import mongoose from "mongoose";
 
-export const ALLOWED_META_KEYS = ["fromRole", "toRole", "reason", "requestId", "field"];
+export const ALLOWED_META_KEYS = [
+  "fromRole",
+  "toRole",
+  "reason",
+  "requestId",
+  "field",
+  // A platform setting: its values before and after, and how the admin confirmed it
+  "oldValue",
+  "newValue",
+  "method",
+];
 
 const auditEventSchema = new mongoose.Schema(
   {
@@ -10,6 +20,7 @@ const auditEventSchema = new mongoose.Schema(
       immutable: true,
     },
 
+    passwordConfirmedAt: { type: Date, immutable: true },
     actorRole: { type: String, trim: true, immutable: true },
 
     targetType: { type: String, trim: true, immutable: true },
@@ -90,8 +101,8 @@ auditEventSchema.index({ targetType: 1, targetId: 1, createdAt: -1 });
 auditEventSchema.index({ actorId: 1, createdAt: -1 });
 // The admin dashboard: the latest events of some actions
 auditEventSchema.index({ action: 1, createdAt: -1 });
-auditEventSchema.index({ action: 1, createdAt: -1 });
-auditEventSchema.index({ createdAt: -1 });
+auditEventSchema.index({ actorRole: 1, createdAt: -1, _id: -1 });
+auditEventSchema.index({ createdAt: -1, _id: -1 });
 
 const AuditEvent = mongoose.model("AuditEvent", auditEventSchema);
 export default AuditEvent;

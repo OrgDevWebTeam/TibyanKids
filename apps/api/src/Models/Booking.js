@@ -1,6 +1,6 @@
 import mongoose from "mongoose";
 import { DAY_MINUTES } from "../teaching/weeklyTime.js";
-import { MEETING_URL } from "../teaching/meetingUrl.js";
+import { MEETING_URL, meetingHistory } from "../teaching/meetingUrl.js";
 import { SUBJECTS } from "./TeacherProfile.js";
 import { assertChildInFamily } from "../utils/assertChildInFamily.js";
 
@@ -67,6 +67,7 @@ const bookingSchema = new mongoose.Schema(
     timeZone: { type: String, required: true, immutable: true },
 
     // The Google Meet link the teacher saved for this lesson, the same every week
+    meetingHistory,
     meetingUrl: { type: String, match: MEETING_URL, default: null },
 
     // Dates on which only that week's lesson was cancelled, and by whom

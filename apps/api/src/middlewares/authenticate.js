@@ -1,7 +1,9 @@
 import jwt from "jsonwebtoken";
 import config from "../config/env.js";
+import { loadSettings } from "../config/platformSettings.js";
 import Child from "../Models/Child.js";
 import User from "../Models/User.js";
+import { ADMIN_ROLES, keepAdminSession } from "../utils/adminActivity.js";
 import { recordAudit } from "../utils/audit.js";
 import { childMayCall } from "../utils/childAccess.js";
 import requireVerifiedEmail from "./requireVerifiedEmail.js";
@@ -58,6 +60,10 @@ async function checkToken(req, res, next, { allowUnverified }) {
     return res.status(401).json({ status: "fail", message: "Invalid or expired token" });
   }
 
+  // Only for a token of ours, so a visitor is refused without the database. Every check below can
+  // depend on a setting: when they cannot be read, the request ends here
+  await loadSettings();
+
   const user = await User.findById(payload.userId).select(
     "role status emailVerifiedAt tokenVersion",
   );
@@ -72,6 +78,12 @@ async function checkToken(req, res, next, { allowUnverified }) {
     return res.status(401).json({ status: "fail", message: "Invalid or expired token" });
   }
 
+  if (ADMIN_ROLES.includes(user.role) && !(await keepAdminSession(token, payload))) {
+    return res
+      .status(401)
+      .json({ status: "fail", error: "session_idle", message: "Signed out after inactivity" });
+  }
+
   // Present at all, whatever its value: such a token can never count as the parent's
   if ("childId" in payload) return authenticateChild(req, res, next, { payload, user });
 
@@ -80,6 +92,7 @@ async function checkToken(req, res, next, { allowUnverified }) {
     role: user.role,
     emailVerified: Boolean(user.emailVerifiedAt),
   };
+  req.authenticatedVersion = user.tokenVersion ?? 0;
   return allowUnverified ? next() : requireVerifiedEmail(req, res, next);
 }
 

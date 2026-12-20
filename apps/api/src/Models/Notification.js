@@ -129,5 +129,9 @@ notificationSchema.index(
   { unique: true, partialFilterExpression: { reminderKey: { $exists: true } } },
 );
 
+notificationSchema.statics.countUnread = function (userId) {
+  return this.countDocuments({ userId, readAt: null });
+};
+
 const Notification = mongoose.model("Notification", notificationSchema);
 export default Notification;

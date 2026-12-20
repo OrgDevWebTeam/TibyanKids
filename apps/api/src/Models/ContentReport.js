@@ -51,6 +51,23 @@ const contentReportSchema = new mongoose.Schema(
 
     // What the content team found, for the team only
     decisionNote: { type: String, trim: true, maxlength: REPORT_TEXT_MAX, default: "" },
+
+    // For a report about the app: the platform admin who handles it, and who gave it to whom
+    // (operationalReportController). version refuses a change made from an old page.
+    assignedTo: { type: mongoose.Schema.Types.ObjectId, ref: "User", default: null },
+    assignments: {
+      type: [
+        {
+          _id: false,
+          by: mongoose.Schema.Types.ObjectId,
+          to: mongoose.Schema.Types.ObjectId,
+          at: Date,
+        },
+      ],
+      select: false,
+      default: undefined,
+    },
+    version: { type: Number, default: 0 },
   },
   { timestamps: true },
 );
@@ -64,6 +81,7 @@ contentReportSchema.index(
   },
 );
 contentReportSchema.index({ status: 1, _id: -1 });
+contentReportSchema.index({ status: 1, assignedTo: 1, createdAt: -1, _id: -1 });
 
 // Legacy content reports may have no reference or a null one.
 contentReportSchema.index(

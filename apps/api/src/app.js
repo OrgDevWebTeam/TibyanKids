@@ -1,3 +1,6 @@
+import { withSettings } from "./config/platformSettings.js";
+import { getPublicSettings } from "./controllers/platformSettingsController.js";
+import { apiLimiter } from "./middlewares/rateLimiter.js";
 import express from "express";
 import helmet from "helmet";
 import cors from "cors";
@@ -81,6 +84,7 @@ app.get("/api/v1/health", (req, res) => {
 });
 
 // Routes
+app.get("/api/v1/platform", apiLimiter, withSettings, getPublicSettings);
 app.use("/api/v1/auth", authRoutes);
 app.use("/api/v1/children", childrenRoutes);
 app.use("/api/v1/tasks", taskRoutes);

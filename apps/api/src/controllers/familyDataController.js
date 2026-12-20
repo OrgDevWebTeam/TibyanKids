@@ -6,6 +6,7 @@ import Family from "../Models/Family.js";
 import Notification from "../Models/Notification.js";
 import User from "../Models/User.js";
 import ContentReport from "../Models/ContentReport.js";
+import RecoveryCase from "../Models/RecoveryCase.js";
 import { CHILD_DATA } from "../privacy/childData.js";
 import BillingAccount from "../Models/BillingAccount.js";
 import Payment from "../Models/Payment.js";
@@ -122,6 +123,12 @@ export async function deleteFamily(req, res) {
     await ContentReport.updateMany(
       { familyId: req.family._id },
       { $unset: { familyId: "", problem: "", subject: "", description: "" } },
+      { session },
+    );
+    // A recovery that was open ends, without the new address it held
+    await RecoveryCase.updateMany(
+      { userId: user._id, status: "active" },
+      { $set: { status: "stopped" }, $unset: { newEmail: "" }, $inc: { version: 1 } },
       { session },
     );
     await BillingAccount.deleteOne({ familyId: req.family._id }, { session });

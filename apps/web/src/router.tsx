@@ -1,8 +1,8 @@
-import { redirect, type RouteObject } from "react-router";
+import { redirect, replace, type RouteObject } from "react-router";
 import { AreaShell } from "@/components/area-shell";
 import { LocaleLayout } from "@/components/locale-layout";
 import { LOCALE_ROUTE_ID, loadLocale } from "@/i18n/locale-data";
-import { preferredLocale } from "@/i18n/preferred-locale";
+import { visitorLocale } from "@/i18n/visitor-locale";
 import { areaRedirect, type Area } from "@/lib/session/area-access";
 import { entryPage, isEntering } from "@/lib/session/entry";
 import { getSession } from "@/lib/session/session-store";
@@ -42,9 +42,9 @@ export const routes: RouteObject[] = [
       // leaf route to have a component.
       {
         index: true,
-        loader: () => {
+        loader: async () => {
           const page = entryPage();
-          return redirect(`/${preferredLocale()}${page ? `/${page}` : ""}`);
+          return redirect(`/${await visitorLocale()}${page ? `/${page}` : ""}`);
         },
         Component: LoadingPage,
       },
@@ -385,9 +385,14 @@ export const routes: RouteObject[] = [
                 children: [
                   {
                     index: true,
-                    loader: ({ params }) => redirect(`/${params.locale}/admin/audit`),
-                    Component: LoadingPage,
+                    lazy: () => import("@/pages/admin/dashboard-page"),
                   },
+                  { path: "sessions", lazy: () => import("@/pages/admin/sessions-page") },
+                  { path: "reports", lazy: () => import("@/pages/admin/reports-page") },
+                  { path: "revenue", lazy: () => import("@/pages/admin/revenue-page") },
+                  { path: "subscriptions", lazy: () => import("@/pages/admin/subscriptions-page") },
+                  { path: "settings", lazy: () => import("@/pages/admin/settings-page") },
+                  { path: "support-flags", lazy: () => import("@/pages/admin/support-flags-page") },
                   {
                     path: "reviews",
                     lazy: async () => ({
@@ -396,8 +401,23 @@ export const routes: RouteObject[] = [
                   },
                   { path: "audit", lazy: () => import("@/pages/admin/audit-page") },
                   {
+                    path: "users",
+                    lazy: () => import("@/pages/admin/users-layout"),
+                    children: [
+                      {
+                        index: true,
+                        loader: ({ params }) =>
+                          replace("/" + params.locale + "/admin/users/customers"),
+                      },
+                      { path: "customers", lazy: () => import("@/pages/admin/customers-page") },
+                      { path: "staff", lazy: () => import("@/pages/admin/staff-page") },
+                      { path: "assignments", lazy: () => import("@/pages/admin/assignments-page") },
+                    ],
+                  },
+                  {
                     path: "assignments",
-                    lazy: () => import("@/pages/admin/assignments-page"),
+                    loader: ({ params }) =>
+                      replace("/" + params.locale + "/admin/users/assignments"),
                   },
                   // The Quran plan of each level: no design yet
                   { path: "quran-plan", lazy: () => import("@/pages/admin/quran-plan-page") },

@@ -1,14 +1,22 @@
 import { DEFAULT_LOCALE, LOCALE_STORAGE_KEY, hasLocale, type Locale } from "./config";
 
-/** Saved choice first, then the browser's languages, then the shared default. */
-export function pickLocale(saved: string | null, languages: readonly string[]): Locale {
+/** Saved choice first, then the browser's languages. Undefined when neither is one of ours. */
+export function knownLocale(
+  saved: string | null,
+  languages: readonly string[],
+): Locale | undefined {
   if (saved && hasLocale(saved)) return saved;
 
   for (const entry of languages) {
     const language = entry.toLowerCase().split("-")[0];
     if (language && hasLocale(language)) return language;
   }
-  return DEFAULT_LOCALE;
+  return undefined;
+}
+
+/** The same, then the shared default. */
+export function pickLocale(saved: string | null, languages: readonly string[]): Locale {
+  return knownLocale(saved, languages) ?? DEFAULT_LOCALE;
 }
 
 /**

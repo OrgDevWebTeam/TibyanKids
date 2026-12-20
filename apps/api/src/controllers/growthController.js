@@ -9,7 +9,7 @@ import AppError from "../utils/AppError.js";
 import { auditIfOtherFamily } from "../utils/auditCrossFamily.js";
 import { getGrowthHistory } from "../growth/growthHistory.js";
 import { growthQuerySchema } from "../validations/growthValidation.js";
-import config from "../config/env.js";
+import { settings } from "../config/platformSettings.js";
 import { dayOf } from "../summaries/days.js";
 
 // API-004 / FR-GRW-003: the Growth Map of one child, for the child's parent.
@@ -104,7 +104,7 @@ export async function getGrowth(req, res) {
 
   const options = parsed.data;
   const now = new Date();
-  const today = dayOf(now, config.familyTimeZone);
+  const today = dayOf(now, settings.timeZone);
 
   if (options.to && options.to > today) {
     throw new AppError(400, "Date range cannot include future dates");

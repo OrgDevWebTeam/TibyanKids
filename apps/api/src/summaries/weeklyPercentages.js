@@ -1,12 +1,12 @@
 import Competency from "../Models/Competency.js";
 import EvidenceEvent from "../Models/EvidenceEvent.js";
-import config from "../config/env.js";
+import { settings } from "../config/platformSettings.js";
 import { calculateDomainPercentage } from "../growth/growthRules.js";
 import { weekRange } from "./weeks.js";
 
 const REPORT_DOMAINS = ["character", "arabic", "future_skills", "faith"];
 
-export async function getWeeklyPercentages(child, from, timeZone = config.familyTimeZone) {
+export async function getWeeklyPercentages(child, from, timeZone = settings.timeZone) {
   const range = weekRange(from, timeZone);
 
   const competencies = await Competency.find({

@@ -1,5 +1,5 @@
+import { settings } from "../config/platformSettings.js";
 import { today } from "./reviewOperations.js";
-import { zone } from "../content/publication.js";
 import mongoose from "mongoose";
 import { mappingsFor, matchesMapping, publicationBlock } from "../content/publication.js";
 import AuditEvent from "../Models/AuditEvent.js";
@@ -244,7 +244,7 @@ export async function getContent(req, res) {
   }
 
   res.json({
-    ...(isTeam ? { today: today(), timeZone: zone } : {}),
+    ...(isTeam ? { today: today(), timeZone: settings.timeZone } : {}),
     status: "success",
     content: isTeam ? await teamViewOne(content) : content,
   });

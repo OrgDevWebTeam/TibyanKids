@@ -1,4 +1,5 @@
 import { z } from "zod";
+import Payment from "../Models/Payment.js";
 import { ROLES } from "../constants/index.js";
 import { AUDIT_ACTIONS } from "../utils/audit.js";
 import { objectId, oneOf, text } from "./helpers.js";
@@ -17,7 +18,12 @@ export const EXPORT_REASONS = Object.freeze([
 export const EXPORT_FORMATS = Object.freeze(["csv", "json"]);
 
 // Filters shared by the admin audit view and its export (FR-ADM-002)
+const instant = z
+  .union([z.iso.date(), z.iso.datetime({ offset: true })])
+  .pipe(z.coerce.date())
+  .optional();
 const filterFields = {
+  eventId: objectId("Event id").optional(),
   // An event, actor or target by its whole id, or an account by letters of its name or email
   q: text("Search")
     .trim()
@@ -30,8 +36,8 @@ const filterFields = {
   // The role the actor had when the event was written
   role: oneOf("Role", ROLES).optional(),
   targetId: objectId("Target id").optional(),
-  from: z.coerce.date({ error: "From must be a date, for example 2026-11-01" }).optional(),
-  to: z.coerce.date({ error: "To must be a date, for example 2026-11-30" }).optional(),
+  from: instant,
+  to: instant,
 };
 
 const dateOrder = [
@@ -43,7 +49,12 @@ const dateOrder = [
 export const auditEventsQuery = z
   .object({
     ...filterFields,
-    page: z.coerce.number({ error: "Page must be a number" }).int().min(1).default(1),
+    page: z.coerce
+      .number({ error: "Page must be a number" })
+      .int()
+      .min(1)
+      .max(2147483647)
+      .default(1),
     limit: z.coerce
       .number({ error: "Limit must be a number" })
       .int()
@@ -54,10 +65,25 @@ export const auditEventsQuery = z
   .strict()
   .refine(...dateOrder);
 
-// The export: the same filters, no pagination, the file's format and why it is exported
+// Payment snapshots use the same date and pagination rules.
+export const paymentActivityQuery = z
+  .object({
+    page: auditEventsQuery.shape.page,
+    limit: auditEventsQuery.shape.limit,
+    from: filterFields.from,
+    to: filterFields.to,
+  })
+  .extend({
+    kind: z.enum(Payment.schema.path("kind").enumValues).optional(),
+    state: z.enum(Payment.schema.path("status").enumValues).optional(),
+    q: objectId("Payment ID").optional(),
+  })
+  .strict()
+  .refine(...dateOrder);
 export const auditExportQuery = z
   .object({
     ...filterFields,
+    password: text("Password").min(1).max(72),
     format: oneOf("Format", EXPORT_FORMATS).default("csv"),
     reason: oneOf("Reason", EXPORT_REASONS),
   })
@@ -68,6 +94,7 @@ export const auditExportQuery = z
 // children is never sent.
 export const adminChildrenQuery = z
   .object({
+    scope: z.literal("support").optional(),
     search: text("Search")
       .trim()
       .min(2, "Search needs at least 2 characters")

@@ -1,3 +1,4 @@
+import { randomUUID } from "node:crypto";
 import jwt from "jsonwebtoken";
 import config from "../config/env.js";
 
@@ -6,6 +7,8 @@ export function signToken(user) {
   return jwt.sign({ userId: user._id, tokenVersion: user.tokenVersion ?? 0 }, config.jwtSecret, {
     algorithm: "HS256",
     expiresIn: config.jwtExpiresIn,
+    // Distinguish administrator logins issued within the same second.
+    ...(user.role === "platform_admin" ? { jwtid: randomUUID() } : {}),
   });
 }
 

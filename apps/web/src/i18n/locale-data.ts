@@ -2,7 +2,7 @@ import { redirect, useRouteLoaderData, type LoaderFunctionArgs } from "react-rou
 import { hasLocale, type Locale } from "./config";
 import type en from "./dictionaries/en.json";
 import { localizedPath } from "./paths";
-import { preferredLocale } from "./preferred-locale";
+import { visitorLocale } from "./visitor-locale";
 
 export type Dictionary = typeof en;
 
@@ -28,7 +28,7 @@ export async function loadLocale({
   const locale = params.locale ?? "";
   if (!hasLocale(locale)) {
     const { pathname, search } = new URL(request.url);
-    return redirect(localizedPath(pathname, preferredLocale()) + search);
+    return redirect(localizedPath(pathname, await visitorLocale()) + search);
   }
   return { locale, dict: await loaders[locale]() };
 }

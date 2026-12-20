@@ -1,6 +1,6 @@
 // The parent's daily summary (BE-11, FR-PAR-004): for each child who did something yesterday, the
 // facts of that day in 3 lines, and a notification in the parent's inbox.
-import config from "../config/env.js";
+import { settings } from "../config/platformSettings.js";
 import Child from "../Models/Child.js";
 import ChildReflection from "../Models/ChildReflection.js";
 import DailySummary from "../Models/DailySummary.js";
@@ -130,7 +130,7 @@ async function summarize(child, date, range, timeZone) {
 export async function makeDailySummaries({
   date,
   now = new Date(),
-  timeZone = config.familyTimeZone,
+  timeZone = settings.timeZone,
 } = {}) {
   const day = date ?? addDays(dayOf(now, timeZone), -1);
   const range = dayRange(day, timeZone);

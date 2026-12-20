@@ -41,3 +41,9 @@
 
 A child whose consent is withdrawn, whose family is suspended or whose assignment ended is not in the
 list. The comment of a review is not here: it is in `GET /teacher/notes`.
+
+## When the platform asks for a reason
+
+While a Platform Admin has "Ask for a reason to open child data" on, a child's progress is left out
+until the teacher gives one with `POST /teacher/children/:childId/access`: see "Reason for child data"
+in [admin-settings.md](admin-settings.md).

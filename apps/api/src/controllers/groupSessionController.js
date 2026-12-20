@@ -3,6 +3,7 @@
 // gate 2). A family sees how many seats are left, never who has the others.
 import mongoose from "mongoose";
 import AppError from "../utils/AppError.js";
+import User from "../Models/User.js";
 import Family from "../Models/Family.js";
 import GroupEnrollment from "../Models/GroupEnrollment.js";
 import GroupSession, { GROUP_LIMITS } from "../Models/GroupSession.js";
@@ -15,7 +16,7 @@ import { assignedChildFor, reachableChildren, teacherView } from "../teaching/as
 import { childIsBusy, teacherIsBusy } from "../teaching/busyTimes.js";
 import { sessionWindow } from "../teaching/lessonRoom.js";
 import { wasSeated } from "../teaching/groupSeats.js";
-import { linkIsTaken } from "../teaching/meetingLink.js";
+import { linkIsTaken, saveMeetingUrl } from "../teaching/meetingLink.js";
 import { activeTeachers, myActiveChild } from "./bookingController.js";
 import { groupRecordings } from "./groupRecordingController.js";
 import { tooLate } from "./lessonCancelController.js";
@@ -160,17 +161,32 @@ export async function createGroupSession(req, res) {
   }
   if (await linkIsTaken(meetingUrl, { exceptId: null })) throw linkTaken();
 
-  const session = await GroupSession.create({
-    teacherId: req.user._id,
-    title,
-    description,
-    subject,
-    ageBand,
-    startsAt,
-    minutes,
-    endsAt,
-    seats,
-    meetingUrl,
+  const session = await inTransaction(async (dbSession) => {
+    // A concurrent role change must see the new group, or this request must fail.
+    const teacher = await User.updateOne(
+      { _id: req.user._id, role: "teacher", status: "active" },
+      { $set: { updatedAt: new Date() } },
+      { session: dbSession },
+    );
+    if (!teacher.matchedCount) throw new AppError(403, "Teacher access required");
+    const [group] = await GroupSession.create(
+      [
+        {
+          teacherId: req.user._id,
+          title,
+          description,
+          subject,
+          ageBand,
+          startsAt,
+          minutes,
+          endsAt,
+          seats,
+          meetingUrl,
+        },
+      ],
+      { session: dbSession },
+    );
+    return group;
   });
   const [shown] = await teacherViews(req.user._id, [session]);
   res.status(201).json({ status: "success", session: shown });
@@ -179,18 +195,14 @@ export async function createGroupSession(req, res) {
 /** PUT /teacher/group-sessions/:sessionId/meeting-link */
 export async function saveGroupMeetingLink(req, res) {
   const mine = { _id: sessionId(req), teacherId: req.user._id, status: "active" };
-  const found = await GroupSession.findOne(mine).select("_id").lean();
+  const found = await GroupSession.findOne(mine).select("_id meetingUrl").lean();
   if (!found) throw notFound();
 
   const meetingUrl = String(req.body.url);
   if (await linkIsTaken(meetingUrl, { exceptId: found._id })) {
     throw linkTaken();
   }
-  const session = await GroupSession.findOneAndUpdate(
-    mine,
-    { $set: { meetingUrl } },
-    { returnDocument: "after", runValidators: true },
-  );
+  const session = await saveMeetingUrl(GroupSession, mine, found, meetingUrl);
   if (!session) throw notFound();
   const [shown] = await teacherViews(req.user._id, [session]);
   res.status(200).json({ status: "success", session: shown });

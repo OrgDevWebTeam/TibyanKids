@@ -1,6 +1,7 @@
 import { AlertBanner, Button, Dialog, EmptyState, SelectField, TextField } from "@tibyan/ui";
 import { useMemo, useState } from "react";
-import { useLoaderData, useRevalidator } from "react-router";
+import type { AssignmentFilters } from "./users-layout";
+import { useLoaderData, useOutletContext, useRevalidator } from "react-router";
 import { PageTitle } from "@/components/page-title";
 import {
   type AssignProblem,
@@ -80,9 +81,8 @@ export function Component() {
   const { dict, locale } = useI18n();
   const t = dict.admin.assignments;
   const revalidator = useRevalidator();
-  const [search, setSearch] = useState("");
-  const [order, setOrder] = useState<Order>("child");
-  const [page, setPage] = useState(1);
+  const { search, setSearch, order, setOrder, page, setPage } =
+    useOutletContext<AssignmentFilters>();
   const [assigning, setAssigning] = useState<{ replacing?: TeacherAssignment } | null>(null);
   const [removing, setRemoving] = useState<TeacherAssignment | null>(null);
   const [notice, setNotice] = useState<Notice | null>(null);

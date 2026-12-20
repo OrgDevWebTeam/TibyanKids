@@ -1,0 +1,213 @@
+import { expect, test, type Page } from "@playwright/test";
+import { openSignedIn } from "./admin-session";
+
+// Parents and their plans with a mocked API. The rules are tested in
+// apps/api/tests/api/admin-subscriptions.test.js.
+const row = (more: object = {}) => ({
+  id: "a".repeat(24),
+  name: "Huda Khalil",
+  type: "family",
+  state: "active",
+  activatedAt: "2026-02-13T22:30:00.000Z",
+  pays: { amount: 1900, currency: "USD", cycle: "monthly" },
+  payer: { type: "parent", name: "Huda Khalil" },
+  ...more,
+});
+const free = row({
+  id: "b".repeat(24),
+  name: "Lina Odeh",
+  type: "free",
+  state: null,
+  pays: { amount: 0, currency: "USD", cycle: null },
+  payer: null,
+});
+const totals = {
+  accounts: 8718,
+  onPlan: 3078,
+  types: { free: 5640, starter: 1420, family: 1236, family_plus: 400, custom: 22 },
+};
+const full = { totals, items: [row(), free], total: 8718, pages: 1090, timeZone: "Asia/Amman" };
+type Body = { search?: string; type?: string; page: number; limit: number };
+type Reply = { status?: number; json: object; wait?: Promise<void> };
+
+async function openSubscriptions(
+  page: Page,
+  reply: (body: Body) => Reply,
+  { role = "platform_admin", locale = "en", at = "" } = {},
+) {
+  const sent: Body[] = [];
+  await page.route("**/api/v1/**", (r) => r.fulfill({ status: 503, json: {} }));
+  await page.route("**/api/v1/admin/subscriptions/search", async (r) => {
+    const body = r.request().postDataJSON() as Body;
+    sent.push(body);
+    const { status = 200, json, wait } = reply(body);
+    await wait;
+    await r.fulfill({ status, json });
+  });
+  await openSignedIn(page, `/${locale}/admin/subscriptions${at}`, "admin", role);
+  return sent;
+}
+
+test("shows the totals, plans, amounts and payers", async ({ page }) => {
+  const incomplete = row({
+    id: "c".repeat(24),
+    name: "Rana",
+    type: "starter",
+    state: "past_due",
+    activatedAt: null,
+    pays: null,
+    payer: null,
+  });
+  await openSubscriptions(page, () => ({
+    json: { ...full, items: [row(), free, incomplete] },
+  }));
+  const main = page.locator("main");
+  await expect(main.getByText("8,718 accounts · 3,078 on a plan")).toBeVisible();
+  await expect(main.locator("dl > div")).toHaveText([
+    "Free5,640 accounts",
+    "Starter1,420 accounts",
+    "Family1,236 accounts",
+    "Family+400 accounts",
+    "Custom22 accounts",
+  ]);
+  const paid = main.getByRole("row", { name: /Huda/ });
+  // Still the 13th in UTC
+  await expect(paid).toContainText("14 Feb 2026");
+  await expect(paid).toContainText("$19 / month");
+  const lina = main.getByRole("row", { name: /Lina/ });
+  await expect(lina).toContainText("$0");
+  await expect(lina).toContainText("No paymentFree account");
+  const rana = main.getByRole("row", { name: /Rana/ });
+  await expect(rana).toContainText("Payment overdue");
+  await expect(rana).toContainText("Not activated");
+  await expect(rana.getByText("Unavailable")).toHaveCount(2);
+  await expect(rana).not.toContainText("$0");
+  await expect(main.getByText("Showing 1–8 of 8,718")).toBeVisible();
+  await expect(main.getByRole("button", { name: "Previous" })).toBeDisabled();
+  await expect(page.locator("aside:visible nav li")).toHaveCount(9);
+  await expect(main.getByText(/child/i)).toHaveCount(0);
+});
+
+test("keeps the type and page in the address, and the search out of it", async ({ page }) => {
+  const addresses: string[] = [];
+  page.on("request", (r) => addresses.push(r.url()));
+  const sent = await openSubscriptions(page, ({ search, type }) => ({
+    json: search === "Maya" ? { ...full, items: [], total: 0, pages: 0 } : { ...full, type },
+  }));
+  const main = page.locator("main");
+  await main.getByRole("button", { name: "2", exact: true }).click();
+  await expect(page).toHaveURL(/\?page=2$/);
+  await main.getByLabel("Account type").selectOption("family_plus");
+  await expect(page).toHaveURL(/\?type=family_plus$/);
+  await expect(main.getByText("8,718 of 8,718 accounts match")).toBeVisible();
+  await page.reload();
+  await expect(main.getByLabel("Account type")).toHaveValue("family_plus");
+  expect(sent.at(-1)).toEqual({ page: 1, limit: 8, type: "family_plus" });
+
+  await main.getByRole("searchbox").pressSequentially("Maya");
+  await expect(main.getByText("No subscriptions match these filters")).toBeVisible();
+  await expect(main.getByText("0 of 8,718 accounts match")).toBeVisible();
+  await expect(main.locator("dl, table, nav")).toHaveCount(0);
+  // One request for the whole word, not one for each letter
+  expect(sent.filter((body) => body.search).map((body) => body.search)).toEqual(["Maya"]);
+  expect(addresses.some((url) => url.includes("Maya"))).toBe(false);
+  expect(page.url()).not.toContain("Maya");
+
+  await main.getByRole("button", { name: "Clear filters" }).click();
+  await expect(main.getByRole("searchbox")).toHaveValue("");
+  await expect(main.getByText("8,718 accounts · 3,078 on a plan")).toBeVisible();
+  await page.goBack();
+  await expect(main.getByLabel("Account type")).toHaveValue("family_plus");
+  await main.getByRole("button", { name: "Remove filter: Family+" }).click();
+  await expect(page).toHaveURL(/subscriptions$/);
+});
+
+test("shows no numbers before they are known, and none after a failure", async ({ page }) => {
+  let release = () => {};
+  const gate = new Promise<void>((resolve) => (release = resolve));
+  let answer: Reply = { status: 503, json: {}, wait: gate };
+  const sent = await openSubscriptions(page, () => answer, { at: "?type=family&page=3" });
+  const main = page.locator("main");
+  await expect(main.getByText("Loading…")).toBeVisible();
+  await expect(main.locator("dl dd").first()).toHaveText("—");
+  await expect(main.getByText(/account/).filter({ hasText: /\d/ })).toHaveCount(0);
+  release();
+  await expect(main.getByText("Couldn’t load subscriptions")).toBeVisible();
+  await expect(main.locator("dl")).toHaveCount(0);
+  await expect(main.getByRole("columnheader")).toHaveCount(6);
+  await expect(main.locator("tbody tr, nav")).toHaveCount(0);
+  await expect(main.getByText(/status/)).toHaveCount(0);
+  answer = { json: full };
+  await main.getByRole("button", { name: "Try again" }).click();
+  await expect(main.getByRole("row", { name: /Huda/ })).toBeVisible();
+  expect(sent.at(-1)).toEqual({ page: 3, limit: 8, type: "family" });
+});
+
+test("only the latest filter changes the page, and a lost page goes to the last one", async ({
+  page,
+}) => {
+  let release = () => {};
+  const slow = new Promise<void>((resolve) => (release = resolve));
+  await openSubscriptions(
+    page,
+    ({ type, page: at }) =>
+      type === "starter"
+        ? { json: { ...full, items: [row({ name: "Too late" })] }, wait: slow }
+        : type === "custom"
+          ? {
+              json: {
+                ...full,
+                items: at > 2 ? [] : [row({ name: "Last one" })],
+                total: 9,
+                pages: 2,
+              },
+            }
+          : { json: full },
+    { at: "?type=custom&page=7" },
+  );
+  const main = page.locator("main");
+  await expect(main.getByRole("row", { name: /Last one/ })).toBeVisible();
+  await expect(page).toHaveURL(/type=custom&page=2$/);
+  await expect(main.getByRole("button", { name: "Next" })).toBeDisabled();
+  await main.getByLabel("Account type").selectOption("starter");
+  await main.getByLabel("Account type").selectOption("free");
+  await expect(main.getByRole("row", { name: /Lina/ })).toBeVisible();
+  release();
+  await page.waitForTimeout(300);
+  await expect(main.getByText("Too late")).toHaveCount(0);
+});
+
+test("has another message when nobody signed up yet", async ({ page }) => {
+  const none = {
+    accounts: 0,
+    onPlan: 0,
+    types: { free: 0, starter: 0, family: 0, family_plus: 0, custom: 0 },
+  };
+  await openSubscriptions(page, () => ({
+    json: { ...full, totals: none, items: [], total: 0, pages: 0 },
+  }));
+  await expect(page.getByText("No accounts yet")).toBeVisible();
+  await expect(page.getByRole("button", { name: "Clear filters" })).toHaveCount(0);
+});
+
+test("tells staff of another role, and asks for nothing", async ({ page }) => {
+  for (const role of ["content_admin", "reviewer"]) {
+    const sent = await openSubscriptions(page, () => ({ json: full }), { role });
+    await expect(page.getByText("Only Platform Admins can see subscriptions")).toBeVisible();
+    const name = role === "reviewer" ? "Review Admin" : "Content Admin";
+    await expect(page.getByText(`Your role is ${name}.`, { exact: false })).toBeVisible();
+    await expect(page.locator("aside:visible nav a")).toHaveCount(1);
+    expect(sent).toEqual([]);
+    await page.evaluate(() => localStorage.clear());
+  }
+});
+
+test("fits a tablet in Arabic and the dark theme", async ({ page }) => {
+  await openSubscriptions(page, () => ({ json: full }), { locale: "ar" });
+  await page.setViewportSize({ width: 768, height: 1024 });
+  await page.getByRole("button", { name: "الوضع الداكن" }).first().click();
+  const main = page.locator("main");
+  await expect(main.getByText("8,718 حسابًا · 3,078 حسابًا لديه خطة")).toBeVisible();
+  await expect(main.getByRole("row", { name: /Huda/ })).toContainText("19 $");
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+});

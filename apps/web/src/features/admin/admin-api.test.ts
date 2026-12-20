@@ -39,12 +39,17 @@ describe("exportAuditEvents", () => {
     const fetchMock = vi.fn().mockResolvedValue(response);
     vi.stubGlobal("fetch", fetchMock);
 
-    const result = await exportAuditEvents("t", { result: "denied" });
+    const result = await exportAuditEvents(
+      "t",
+      { result: "denied" },
+      { format: "csv", reason: "incident", password: "example", confirmationId: "context" },
+    );
 
     expect(result.ok && result.data.fileName).toBe("audit-events-2026-12-09.csv");
     expect(result.ok && result.data.truncated).toBe(true);
     const [url] = fetchMock.mock.calls[0] as [string];
-    expect(url).toBe("/api/v1/admin/audit-events/export?result=denied");
+    expect(url).toBe("/api/v1/admin/audit-events/export");
+    expect(fetchMock.mock.calls[0]?.[1]).toMatchObject({ method: "POST" });
   });
 });
 

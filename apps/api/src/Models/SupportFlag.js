@@ -1,0 +1,60 @@
+import mongoose from "mongoose";
+import { randomUUID } from "node:crypto";
+
+export const resolutionOutcomes = [
+  "password_changed",
+  "account_recovered",
+  "account_verified",
+  "account_suspended",
+  "issue_resolved",
+  "no_further_action",
+  "false_alarm",
+  "other",
+];
+export const priorities = ["low", "medium", "high"];
+export const statuses = ["open", "in_progress", "resolved"];
+const id = mongoose.Schema.Types.ObjectId;
+const flag = new mongoose.Schema(
+  {
+    reference: { type: String, unique: true, immutable: true, default: () => "SF-" + randomUUID() },
+    targetType: { type: String, enum: ["User", "Child"], required: true, immutable: true },
+    targetId: { type: id, required: true, immutable: true },
+    reason: { type: String, required: true, immutable: true, maxlength: 160 },
+    description: { type: String, required: true, immutable: true, maxlength: 2000, select: false },
+    priority: { type: String, enum: priorities, required: true },
+    status: { type: String, enum: statuses, default: "open" },
+    owner: { type: id, ref: "User", default: null },
+    creator: { type: id, ref: "User", required: true, immutable: true },
+    version: { type: Number, default: 0 },
+    notes: {
+      type: [{ _id: false, author: id, text: String, at: Date }],
+      select: false,
+      default: [],
+    },
+    history: {
+      type: [{ _id: false, actor: id, at: Date, priority: String, status: String, owner: id }],
+      select: false,
+      default: [],
+    },
+    resolution: {
+      type: new mongoose.Schema(
+        {
+          outcome: { type: String, enum: resolutionOutcomes, required: true },
+          note: { type: String, trim: true, required: true, maxlength: 2000 },
+          by: id,
+          at: Date,
+        },
+        { _id: false },
+      ),
+      select: false,
+      default: null,
+    },
+  },
+  { timestamps: true },
+);
+flag.index({ status: 1, createdAt: -1, _id: -1 });
+flag.index({ targetType: 1, targetId: 1, status: 1, createdAt: -1 });
+flag.index({ owner: 1, status: 1 });
+flag.index({ priority: 1, status: 1 });
+flag.index({ createdAt: -1, _id: -1 });
+export default mongoose.model("SupportFlag", flag);

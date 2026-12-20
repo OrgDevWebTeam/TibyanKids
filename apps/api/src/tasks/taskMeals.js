@@ -1,4 +1,4 @@
-import config from "../config/env.js";
+import { settings } from "../config/platformSettings.js";
 import Child from "../Models/Child.js";
 import TaskAssignment from "../Models/TaskAssignment.js";
 import { dayOf, addDays, startOfDay } from "../summaries/days.js";
@@ -9,7 +9,7 @@ const scope = (child) => ({ familyId: child.familyId, childId: child._id });
 const total = 3;
 const indicator = (eaten) => ({ eaten: Math.min(eaten, total), total });
 export async function mealsFor(child, now = new Date(), session = null) {
-  const zone = config.familyTimeZone;
+  const zone = settings.timeZone;
   const date = dayOf(now, zone);
   const eaten = await TaskAssignment.countDocuments({
     ...scope(child),

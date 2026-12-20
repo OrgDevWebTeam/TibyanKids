@@ -1,4 +1,5 @@
 import { Router } from "express";
+import { withSettings } from "../config/platformSettings.js";
 import validate from "../middlewares/validate.js";
 import {
   registerSchema,
@@ -31,7 +32,7 @@ import { authLimiter, loginLimiter, emailChangeLimiter } from "../middlewares/ra
 
 const router = Router();
 
-router.post("/register", authLimiter, validate(registerSchema), registerParent);
+router.post("/register", authLimiter, validate(registerSchema), withSettings, registerParent);
 router.post("/login", loginLimiter, validate(loginSchema), login);
 router.post(
   "/verify-email-code",
@@ -69,6 +70,7 @@ router.post(
   authLimiter,
   validate(googleRegisterSchema),
   readGoogleAccount,
+  withSettings,
   googleRegister,
 );
 

@@ -2,14 +2,14 @@ import Progress from "../Models/Progress.js";
 import StoryTask from "../Models/StoryTask.js";
 import Content from "../Models/Content.js";
 import Competency from "../Models/Competency.js";
-import config from "../config/env.js";
+import { settings } from "../config/platformSettings.js";
 import { dayOf, addDays } from "./days.js";
 import { weekOf, weekRange } from "./weeks.js";
 
 // Completion is evidence of story participation, not of a selected answer.
 export async function storyParticipation(child, now = new Date()) {
-  const current = weekRange(weekOf(dayOf(now, config.familyTimeZone)).from);
-  const previous = weekRange(addDays(weekOf(dayOf(now, config.familyTimeZone)).from, -7));
+  const current = weekRange(weekOf(dayOf(now, settings.timeZone)).from);
+  const previous = weekRange(addDays(weekOf(dayOf(now, settings.timeZone)).from, -7));
   const progress = await Progress.find({
     childId: child._id,
     familyId: child.familyId,

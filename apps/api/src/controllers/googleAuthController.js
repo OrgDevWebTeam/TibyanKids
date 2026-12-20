@@ -1,5 +1,6 @@
 // Log in and sign up with a Google account (docs/contracts/google-sign-in.md), next to the email and
 // password. Google has checked the email, so no code is sent.
+import { settings } from "../config/platformSettings.js";
 import { randomBytes } from "node:crypto";
 import bcrypt from "bcrypt";
 import Family from "../Models/Family.js";
@@ -144,6 +145,7 @@ export async function googleRegister(req, res) {
             passwordHash,
             passwordUnset: true,
             role: "parent",
+            preferences: { locale: settings.defaultLanguage },
             country,
             termsAcceptedVersion: policyVersion,
             termsAcceptedAt: now,
@@ -152,9 +154,12 @@ export async function googleRegister(req, res) {
         ],
         { session },
       );
-      const [family] = await Family.create([{ name: `${name}'s Family`, parentId: user._id }], {
-        session,
-      });
+      const [family] = await Family.create(
+        [{ name: `${name}'s Family`, parentId: user._id, locale: settings.defaultLanguage }],
+        {
+          session,
+        },
+      );
       return { user, family };
     });
   } catch (error) {
