@@ -171,13 +171,16 @@ export function sessionReducer(state: SessionState, action: SessionAction): Sess
         ayahXp: action.ayahXp ?? 0,
         endedAs:
           screen === "moved-on" && action.decision !== "accepted" ? action.decision : undefined,
-        // "incorrect" marks the words to practise, "read-again" the words the checker suspects.
+        // "incorrect" marks the words to practise, "read-again" the words the checker suspects,
+        // "correct" a madd held too short (a hint).
         findings:
           screen === "incorrect"
             ? action.findings
             : screen === "read-again"
               ? suspectedWords(action.findings)
-              : [],
+              : screen === "correct"
+                ? action.findings.filter((finding) => finding.code === MADD)
+                : [],
       };
     }
     case "failed":
@@ -208,6 +211,12 @@ export function sessionScore(session: QuranSession): { right: number; total: num
   const right = new Set(session.tries.filter((t) => t.decision === "accepted").map((t) => t.ayah));
   return { right: right.size, total: recited.size };
 }
+
+/**
+ * A madd held too short: on an accepted ayah at the advanced level, a hint and never a stop (the
+ * AI's policy, 2026-12-20). Its word is coloured on "correct" and the pet says to stretch it.
+ */
+export const MADD = "ERR_TAJ_MADD_SHORT";
 
 /** A haraka finding: the AI sends one only when it is sure (policy v4, HARAKA_STOP). */
 export const HARAKA = "ERR_PRON_HARAKA";

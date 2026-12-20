@@ -42,6 +42,7 @@ import {
   CAN_GO_ON,
   clock,
   HARAKA,
+  MADD,
   lastTryNext,
   noticeSeen,
   practisedWords,
@@ -57,6 +58,7 @@ import {
   bubbleParts,
   lineText,
   linesFor,
+  GHUNNA,
   QALQALA,
   tryAgainLines,
   usePetVoice,
@@ -456,12 +458,16 @@ function Session({
   const lastTry = lastTryNext(state.session, state.ayah);
   const qalqala = findings.some((finding) => finding.code === QALQALA);
   const haraka = findings.some((finding) => finding.code === HARAKA);
+  const ghunna = findings.some((finding) => finding.code === GHUNNA);
+  const madd = screen === "correct" && findings.some((finding) => finding.code === MADD);
   const { endedAs } = state;
   useEffect(() => {
     if (welcoming) return;
     if (screen === "incorrect") {
       const words = practisedWords(findings);
-      say(["almost-there"], () => sayWords(words, tryAgainLines(lastTry, qalqala, haraka)));
+      say(["almost-there"], () =>
+        sayWords(words, tryAgainLines(lastTry, { qalqala, haraka, ghunna })),
+      );
       return;
     }
     const suspected = practisedWords(findings);
@@ -479,7 +485,7 @@ function Session({
       say(linesFor(screen, { failed, tapToListen }), tapToListen ? undefined : listenByItself);
       return;
     }
-    say(linesFor(screen, { failed, lastTry, haraka, endedAs }));
+    say(linesFor(screen, { failed, lastTry, haraka, endedAs, madd }));
   }, [
     welcoming,
     screen,
@@ -488,6 +494,8 @@ function Session({
     lastTry,
     qalqala,
     haraka,
+    ghunna,
+    madd,
     endedAs,
     tapToListen,
     say,
@@ -633,7 +641,9 @@ function Session({
               <AyahText
                 text={ayah?.text ?? ""}
                 practise={
-                  state.screen === "incorrect" || state.screen === "read-again"
+                  state.screen === "incorrect" ||
+                  state.screen === "read-again" ||
+                  state.screen === "correct"
                     ? state.findings
                     : []
                 }
@@ -729,6 +739,8 @@ function Session({
               lastTry,
               qalqala,
               haraka,
+              ghunna,
+              madd,
               endedAs,
             }}
             listening={listening}

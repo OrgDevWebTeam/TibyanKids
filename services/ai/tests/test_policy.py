@@ -99,11 +99,9 @@ def test_targeted_tajweed_rules_do_not_stop_lower_levels():
     assert decide([finding("ERR_TAJ_QALQALA_OMIT")], "intermediate", targeted)[0] == "accepted"
 
 
-@pytest.mark.parametrize(
-    "code", ["ERR_MEM_INSERTION", "ERR_PRON_MADD_ASLI_SHORT", "ERR_TAJ_GHONNA_OMIT", "ERR_TAJ_MADD_SHORT"]
-)
-def test_proposed_codes_never_stop_a_child(code):
-    """Proposed codes never stop a child."""
+@pytest.mark.parametrize("code", ["ERR_MEM_INSERTION", "ERR_PRON_MADD_ASLI_SHORT", "ERR_TAJ_MADD_SHORT"])
+def test_proposed_codes_and_madd_never_stop_a_child(code):
+    """Proposed codes, and a short madd (a hint only), never stop a child."""
     assert decide([finding(code)], "advanced", (code,))[0] == "accepted"
 
 
@@ -192,10 +190,34 @@ def test_an_unsure_muaalem_finding_changes_nothing():
     assert check_muaalem("accepted", [], muaalem, "advanced") == ("accepted", [])
 
 
-@pytest.mark.parametrize("code", ["ERR_PRON_MADD_ASLI_SHORT", "ERR_TAJ_GHONNA_OMIT", "ERR_TAJ_MADD_SHORT"])
-def test_unapproved_or_unreliable_muaalem_codes_change_nothing(code):
-    """Unapproved codes, ghunna and madd from muaalem change nothing."""
-    assert check_muaalem("accepted", [], [finding(code)], "advanced") == ("accepted", [])
+def test_unapproved_muaalem_codes_change_nothing():
+    """A natural madd that changes the word waits for the religious reviewer."""
+    assert check_muaalem("accepted", [], [finding("ERR_PRON_MADD_ASLI_SHORT")], "advanced") == ("accepted", [])
+
+
+def test_a_missing_ghunna_stops_the_advanced_level_from_0_7():
+    """Advanced: an error on its word with the ghunna reminder, from 0.7; lower levels: nothing."""
+    muaalem = [finding("ERR_TAJ_GHONNA_OMIT", 0.7, word=2)]
+    decision, findings = check_muaalem("accepted", [], muaalem, "advanced")
+    assert decision == "error"
+    assert [(f.wordIndex, f.messageKey) for f in findings] == [(2, "FEEDBACK_GHUNNA_REMINDER")]
+    for level in ["beginner", "intermediate"]:
+        assert check_muaalem("accepted", [], muaalem, level) == ("accepted", [])
+    unsure = [finding("ERR_TAJ_GHONNA_OMIT", 0.69, word=2)]
+    assert check_muaalem("accepted", [], unsure, "advanced") == ("accepted", [])
+
+
+def test_a_short_madd_is_a_hint_on_an_accepted_ayah_at_advanced_only():
+    """The ayah stays accepted; the madd's word comes with its reminder. Never a stop."""
+    muaalem = [finding("ERR_TAJ_MADD_SHORT", word=3)]
+    decision, findings = check_muaalem("accepted", [], muaalem, "advanced")
+    assert decision == "accepted"
+    assert [(f.wordIndex, f.messageKey) for f in findings] == [(3, "FEEDBACK_MADD_REMINDER")]
+    for level in ["beginner", "intermediate"]:
+        assert check_muaalem("accepted", [], muaalem, level) == ("accepted", [])
+    assert check_muaalem("accepted", [], [finding("ERR_TAJ_MADD_SHORT", UNSURE)], "advanced") == ("accepted", [])
+    # Whisper's own words never stop on it either
+    assert decide([finding("ERR_TAJ_MADD_SHORT")], "advanced", ["ERR_TAJ_MADD_SHORT"])[0] == "accepted"
 
 
 @pytest.mark.parametrize("decision", ["error", "uncertain"])

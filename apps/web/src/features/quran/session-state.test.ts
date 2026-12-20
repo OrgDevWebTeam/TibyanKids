@@ -122,6 +122,22 @@ describe("sessionReducer", () => {
     expect(correct).toMatchObject({ screen: "correct", findings: [] });
   });
 
+  it("keeps a short madd on a correct ayah, as a hint to colour its word", () => {
+    const moved = { ...SESSION, currentAyah: 2 };
+    const madd = {
+      ...FINDING,
+      category: "tajweed" as const,
+      code: "ERR_TAJ_MADD_SHORT" as const,
+      messageKey: "FEEDBACK_MADD_REMINDER",
+    };
+    const teacher = { ...FINDING, messageKey: "FEEDBACK_TEACHER_REVIEW" };
+    const correct = run([
+      ...RECORDED,
+      { type: "checked", decision: "accepted", findings: [teacher, madd], session: moved },
+    ]);
+    expect(correct).toMatchObject({ screen: "correct", findings: [madd] });
+  });
+
   it("stays on the ayah and marks the words to practise after an error", () => {
     const wrong = run([
       ...RECORDED,

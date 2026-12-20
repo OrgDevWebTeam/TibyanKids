@@ -85,6 +85,8 @@ async function mockFamily(
     unsure = false,
     suspects = false,
     qalqala = false,
+    ghunna = false,
+    madd = false,
     finishes = false,
     haraka = false,
     lessonDone = false,
@@ -94,18 +96,31 @@ async function mockFamily(
   const decision = unsure || suspects ? "uncertain" : "error";
   // The advanced level (policy v2): a sure missing qalqala on word 3. With `suspects`, the checker
   // is not sure, but fairly sure of word 2 and sure of a haraka on word 3 (policy v4).
+  // A missing ghunna on word 2 stops the advanced level like the qalqala (2026-12-20).
   const findings = qalqala
     ? [{ code: "ERR_TAJ_QALQALA_OMIT", wordIndex: 3, confidence: 0.97 }]
-    : suspects
-      ? [
-          { category: "memorization", code: "ERR_MEM_SUBSTITUTION", wordIndex: 2, confidence: 0.9 },
-          { category: "pronunciation", code: "ERR_PRON_HARAKA", wordIndex: 3, confidence: 0.99 },
-          { category: "memorization", code: "ERR_MEM_SUBSTITUTION", wordIndex: 4, confidence: 0.6 },
-        ]
-      : [
-          { code: "word_wrong", wordIndex: 4, confidence: 0.9 },
-          { code: "word_wrong", wordIndex: 2, confidence: 0.9 },
-        ];
+    : ghunna
+      ? [{ category: "tajweed", code: "ERR_TAJ_GHONNA_OMIT", wordIndex: 2, confidence: 0.8 }]
+      : suspects
+        ? [
+            {
+              category: "memorization",
+              code: "ERR_MEM_SUBSTITUTION",
+              wordIndex: 2,
+              confidence: 0.9,
+            },
+            { category: "pronunciation", code: "ERR_PRON_HARAKA", wordIndex: 3, confidence: 0.99 },
+            {
+              category: "memorization",
+              code: "ERR_MEM_SUBSTITUTION",
+              wordIndex: 4,
+              confidence: 0.6,
+            },
+          ]
+        : [
+            { code: "word_wrong", wordIndex: 4, confidence: 0.9 },
+            { code: "word_wrong", wordIndex: 2, confidence: 0.9 },
+          ];
   const audio = silentWav(3);
   let wrongTries = 0;
   const unclearTries: { ayah: number }[] = [];
@@ -171,8 +186,22 @@ async function mockFamily(
           status: "success",
           attempt: {
             _id: "a00000000000000000000001",
+            // With `madd`, a short madd on word 3: the ayah is right, with a hint
             result: finishes
-              ? { decision: "accepted", findings: [] }
+              ? {
+                  decision: "accepted",
+                  findings: madd
+                    ? [
+                        {
+                          category: "tajweed",
+                          code: "ERR_TAJ_MADD_SHORT",
+                          wordIndex: 3,
+                          confidence: 0.97,
+                          messageKey: "FEEDBACK_MADD_REMINDER",
+                        },
+                      ]
+                    : [],
+                }
               : haraka
                 ? {
                     decision: "error",
@@ -436,6 +465,39 @@ test("reminds the child of the qalqala on the word that missed it", async ({ pag
   await expect(page.getByText("Almost there!", { exact: true })).toBeVisible();
   await expect(page.getByText(/little bounce, called qalqala/)).toBeVisible();
   await expect(page.locator(".qp-practise")).toHaveCount(1);
+});
+
+test("reminds the child of the ghunna on the word that missed it", async ({ page }) => {
+  test.slow();
+  await mockFamily(page, { ghunna: true });
+  await prepareDevice(page, true);
+  await openQuranPlanet(page);
+  await expect(page.getByText("Your turn!", { exact: true })).toBeVisible({ timeout: PET_TALKS });
+
+  await page.getByRole("button", { name: "Record the Ayah" }).click();
+  await page.getByRole("button", { name: "Stop" }).click();
+  await expect(page.getByText("Almost there!", { exact: true })).toBeVisible();
+  await expect(
+    page.getByText(/soft sound from the nose on the colored letter, called ghunna/),
+  ).toBeVisible();
+  await expect(page.locator(".qp-practise")).toHaveCount(1);
+});
+
+test("a short madd on a right ayah is a hint: its word is coloured, and the ayah counts", async ({
+  page,
+}) => {
+  test.slow();
+  await mockFamily(page, { finishes: true, madd: true });
+  await prepareDevice(page, true);
+  await openQuranPlanet(page);
+  await expect(page.getByText("Your turn!", { exact: true })).toBeVisible({ timeout: PET_TALKS });
+
+  await page.getByRole("button", { name: "Record the Ayah" }).click();
+  await page.getByRole("button", { name: "Stop" }).click();
+  await expect(page.getByText("+10 XP", { exact: true })).toBeVisible();
+  await expect(page.getByText(/stretch the colored letter a little longer/)).toBeVisible();
+  await expect(page.locator(".qp-practise")).toHaveCount(1);
+  await expect(page.getByRole("button", { name: "Next ayah" })).toBeVisible();
 });
 
 test("celebrates the finished surah with the light trails and its XP", async ({ page }) => {

@@ -23,7 +23,7 @@ CODES = {
 
 CATEGORY_ORDER = ["memorization", "pronunciation", "tajweed", "technical"]
 ALWAYS_UNCERTAIN = {"ERR_TAJ_UNMAPPED", "ERR_TECH_MODELS_DISAGREE"}
-NOT_YET_APPROVED = {"ERR_MEM_INSERTION", "ERR_PRON_MADD_ASLI_SHORT", "ERR_TAJ_GHONNA_OMIT", "ERR_TAJ_MADD_SHORT"}
+NOT_YET_APPROVED = {"ERR_MEM_INSERTION", "ERR_PRON_MADD_ASLI_SHORT"}
 
 # Policy v2 (2026-12-15, measured on the dev recordings): every level stops on the words.
 # quran-muaalem's pronunciation findings were right about 1 time in 3, so they stop no level.
@@ -33,8 +33,16 @@ STOPS = {
     "advanced": {"memorization"},
 }
 # The advanced level also stops on these quran-muaalem codes: a sure missing qalqala agreed with the
-# teacher 94% of the time. Ghunna and madd were never right, so they are not here.
+# teacher 94% of the time.
 ADVANCED_STOPS = {"ERR_TAJ_QALQALA_OMIT"}
+# A missing ghunna stops the advanced level from this confidence (the product owner's choice,
+# 2026-12-20): on the dev recordings it agreed with the teacher on 12 of 17 words, caught 12 of her
+# 21, and flagged 2 of the 74 correct readings.
+GHUNNA = "ERR_TAJ_GHONNA_OMIT"
+GHUNNA_STOP = 0.7
+# A sure short madd is only a hint on an accepted ayah at the advanced level, never a stop (the
+# product owner's choice, 2026-12-20): the teacher agreed with none of its 12 dev flags.
+MADD = "ERR_TAJ_MADD_SHORT"
 # At these levels a sure quran-muaalem pronunciation finding sends an accepted ayah to the teacher
 TEACHER_CHECK_LEVELS = {"intermediate", "advanced"}
 TEACHER_CHECK = "FEEDBACK_TEACHER_REVIEW"
@@ -64,7 +72,7 @@ def make_finding(word_index, code, confidence, word_start_ms, word_end_ms):
 
 def stops_child(finding, level, targeted_tajweed_codes=()):
     """True when this finding stops the child at this level."""
-    if finding.code in NOT_YET_APPROVED:
+    if finding.code in NOT_YET_APPROVED or finding.code == MADD:
         return False
     if finding.category in STOPS[level]:
         return True
@@ -91,9 +99,10 @@ def check_muaalem(decision, findings, muaalem_findings, level, threshold=None):
     """(decision, findings) once quran-muaalem's sure findings are added.
 
     A haraka at HARAKA_STOP or more, at every level, is shown on its word: it makes an accepted ayah
-    an error, and is added to an unsure or wrong one. On an accepted ayah a sure missing qalqala
-    stops the advanced level too. Otherwise the ayah stays accepted, with any other sure
-    pronunciation finding at intermediate or advanced marked for the teacher (FEEDBACK_TEACHER_REVIEW).
+    an error, and is added to an unsure or wrong one. On an accepted ayah a sure missing qalqala, or
+    a missing ghunna at GHUNNA_STOP or more, stops the advanced level too. Otherwise the ayah stays
+    accepted, with any other sure pronunciation finding at intermediate or advanced marked for the
+    teacher (FEEDBACK_TEACHER_REVIEW), and at advanced a sure short madd as a hint for the child.
     """
     if threshold is None:
         threshold = confidence_threshold()
@@ -103,7 +112,10 @@ def check_muaalem(decision, findings, muaalem_findings, level, threshold=None):
 
     sure = [f for f in muaalem_findings if f.confidence >= threshold and f.code not in NOT_YET_APPROVED]
     # Only the advanced codes: words are whisper-quran's to judge (OD-02)
-    stopping = harakat + [f for f in sure if level == "advanced" and f.code in ADVANCED_STOPS]
+    ghunna = [f for f in muaalem_findings if f.code == GHUNNA and f.confidence >= GHUNNA_STOP]
+    stopping = harakat
+    if level == "advanced":
+        stopping = harakat + [f for f in sure if f.code in ADVANCED_STOPS] + ghunna
     if stopping:
         return "error", sorted(findings + stopping, key=attrgetter("wordIndex"))
 
@@ -111,6 +123,7 @@ def check_muaalem(decision, findings, muaalem_findings, level, threshold=None):
     if level in TEACHER_CHECK_LEVELS:
         others = [f for f in sure if f.category == "pronunciation" and f.code != "ERR_PRON_HARAKA"]
     checks = [f.model_copy(update={"messageKey": TEACHER_CHECK}) for f in others]
-    if not checks:
+    hints = [f for f in sure if level == "advanced" and f.code == MADD]
+    if not checks and not hints:
         return decision, findings
-    return "accepted", sorted(findings + checks, key=attrgetter("wordIndex"))
+    return "accepted", sorted(findings + checks + hints, key=attrgetter("wordIndex"))

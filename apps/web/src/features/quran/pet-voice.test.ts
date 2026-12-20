@@ -130,6 +130,20 @@ describe("the pet's lines", () => {
     ]);
   });
 
+  it("adds the ghunna reminder after the words, before trying again", () => {
+    expect(linesFor("incorrect", { failed: false, words: [1], ghunna: true })).toEqual([
+      "almost-there",
+      "word-2",
+      "ghunna-reminder",
+      "incorrect-after",
+    ]);
+  });
+
+  it("adds the madd hint to a correct ayah", () => {
+    expect(linesFor("correct", { failed: false, madd: true })).toEqual(["correct", "madd-hint"]);
+    expect(linesFor("correct", { failed: false })).toEqual(["correct"]);
+  });
+
   it("says before the last try that it is the last", () => {
     expect(linesFor("incorrect", { failed: false, words: [0], lastTry: true })).toEqual([
       "almost-there",

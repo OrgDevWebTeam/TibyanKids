@@ -71,6 +71,10 @@ export type LineContext = {
   qalqala?: boolean;
   /** "incorrect": a word's haraka was not read right (policy v4). */
   haraka?: boolean;
+  /** "incorrect": a word missed its ghunna (the advanced level, 2026-12-20). */
+  ghunna?: boolean;
+  /** "correct": a madd was held too short, a hint only (the advanced level, 2026-12-20). */
+  madd?: boolean;
   /** "moved-on": how the ayah's last try ended. */
   endedAs?: AyahEnd;
 };
@@ -84,17 +88,26 @@ const MOVED_ON: Record<AyahEnd, string> = {
 
 /** The code of a missing qalqala: the pet adds its reminder (FEEDBACK_QALQALA_REMINDER). */
 export const QALQALA = "ERR_TAJ_QALQALA_OMIT";
+/** The code of a missing ghunna: the pet adds its reminder (FEEDBACK_GHUNNA_REMINDER). */
+export const GHUNNA = "ERR_TAJ_GHONNA_OMIT";
+
+/** The tajweed and haraka reminders the pet adds on "incorrect". */
+export type Reminders = { qalqala?: boolean; haraka?: boolean; ghunna?: boolean };
 
 /** The line naming a word to practise (by index from 0): "The second word needs practice." */
 export const wordLine = (index: number) => `word-${index + 1}`;
 
 /**
- * After the words to practise: the qalqala and haraka reminders, try again, and before the last
- * try, that it is the last.
+ * After the words to practise: the qalqala, ghunna and haraka reminders, try again, and before the
+ * last try, that it is the last.
  */
-export function tryAgainLines(lastTry: boolean, qalqala = false, haraka = false): string[] {
+export function tryAgainLines(
+  lastTry: boolean,
+  { qalqala, haraka, ghunna }: Reminders = {},
+): string[] {
   const reminder = [
     ...(qalqala ? ["qalqala-reminder"] : []),
+    ...(ghunna ? ["ghunna-reminder"] : []),
     ...(haraka ? ["haraka-reminder"] : []),
   ];
   return [...reminder, ...(lastTry ? ["one-more-try", "incorrect-after"] : ["incorrect-after"])];
@@ -117,11 +130,7 @@ export function linesFor(screen: SessionScreen, context: LineContext): string[] 
       return [
         "almost-there",
         ...(context.words ?? []).map(wordLine),
-        ...tryAgainLines(
-          context.lastTry ?? false,
-          context.qalqala ?? false,
-          context.haraka ?? false,
-        ),
+        ...tryAgainLines(context.lastTry ?? false, context),
       ];
     case "read-again": {
       // "I'm not sure about the coloured word(s)", then each one by its place, as on "incorrect"
@@ -139,6 +148,8 @@ export function linesFor(screen: SessionScreen, context: LineContext): string[] 
       return context.lastTry ? [screen, "one-more-try"] : [screen];
     case "moved-on":
       return [MOVED_ON[context.endedAs ?? "unclear"]];
+    case "correct":
+      return context.madd ? [screen, "madd-hint"] : [screen];
     case "ended":
       return ["finished"];
     case "recording":
