@@ -59,6 +59,8 @@ describe("story task endpoints (FR-STORY-001, FR-FAM-001, API-006)", () => {
     challenge: {
       prompt: "Your friend broke the cup. What do you do?",
       options: [{ text: "Say it was me" }, { text: "Say nothing" }],
+      // Building a Story's correct answer (step 2): for the content team only
+      answer: 0,
     },
     ...overrides,
   });
@@ -219,6 +221,8 @@ describe("story task endpoints (FR-STORY-001, FR-FAM-001, API-006)", () => {
     assert.equal(res.json.outcomes.length, 1);
     assert.equal(res.json.vocabulary[0].word, "truthful");
     assert.equal(res.json.challenge.options.length, 2);
+    // The correct answer never reaches a family
+    assert.equal("answer" in res.json.challenge, false);
     // Nothing internal reaches a family
     const text = JSON.stringify(res.json);
     assert.equal(text.includes("createdBy"), false);

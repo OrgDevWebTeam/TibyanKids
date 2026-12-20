@@ -22,7 +22,9 @@ export const CHANGEABLE = ["draft", "rejected"] as const;
 /** At most 10 outcomes, as the API allows. */
 export const MOST_OUTCOMES = 10;
 
-export type EditorForm = StoryForm & {
+// The editor keeps its outcomes as plain sentences on the story; Building a Story's step 4 gives
+// each one a competency in the package (docs/contracts/story-package.md)
+export type EditorForm = Omit<StoryForm, "outcomes"> & {
   question: string;
   arabicQuestion: string;
   /** Kept in order; an outcome being written may be empty until it is saved. */
@@ -71,7 +73,12 @@ type ApiContent = {
 type ApiPackage = PackageRest & {
   taskId: string;
   secondTaskId: string | null;
-  challenge: { prompt: string | null; options: { text: string }[] };
+  challenge: {
+    prompt: string | null;
+    arabicPrompt?: string | null;
+    options: { text: string; arabicText?: string | null }[];
+    answer?: number | null;
+  };
 };
 
 const isCompetency = (value: string): value is Competency =>
@@ -146,9 +153,17 @@ export async function loadStory(token: string, id: string): Promise<ApiResult<Lo
         video: story.video ?? null,
         rest: {
           outcomes: pkg?.outcomes ?? [],
+          outcomeCompetencies: pkg?.outcomeCompetencies ?? [],
           vocabulary: pkg?.vocabulary ?? [],
           ...(pkg?.challenge.prompt
-            ? { challenge: { prompt: pkg.challenge.prompt, options: pkg.challenge.options } }
+            ? {
+                challenge: {
+                  prompt: pkg.challenge.prompt,
+                  arabicPrompt: pkg.challenge.arabicPrompt ?? null,
+                  options: pkg.challenge.options,
+                  answer: pkg.challenge.answer ?? null,
+                },
+              }
             : {}),
         },
       },
@@ -180,7 +195,7 @@ export function editorProblems(form: EditorForm): EditorMissing[] {
 export function editorStoryBody(form: EditorForm) {
   const question = text(form.question);
   return {
-    ...storyBody({ ...form, mission: { ...form.mission, age: form.age } }),
+    ...storyBody({ ...form, outcomes: [], mission: { ...form.mission, age: form.age } }),
     ...(form.level ? { level: form.level } : {}),
     challenge: question ? { question } : null,
     outcomes: form.outcomes.map((outcome) => outcome.trim()).filter(Boolean),
@@ -202,6 +217,7 @@ export async function saveEditor(
   if (!story.ok) return story;
   const linked: StoryForm = {
     ...form,
+    outcomes: [],
     mission: { ...form.mission, age: form.age },
     second: { ...form.second, age: form.age, on: hasSecond(form) },
   };

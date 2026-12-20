@@ -3,7 +3,7 @@ import { type ReactNode, type RefObject, useEffect, useRef, useState } from "rea
 import { Link, useLocation } from "react-router";
 import { PageTitle } from "@/components/page-title";
 import { type OpenedStory, loadStoryDraft } from "@/features/content-admin/continue-draft";
-import { PencilIcon } from "@/features/dashboard/dashboard-icons";
+import { ClockIcon, PencilIcon } from "@/features/dashboard/dashboard-icons";
 import { FOCUS_RING } from "@/features/dashboard/parent-frame";
 import { zonedNow } from "@/features/sessions/weekly-time";
 import { formatDate } from "@/i18n/format";
@@ -13,7 +13,8 @@ import { StorySteps, StoryStepsLoading, useStoryBuilder } from "./story-builder"
 
 // Building a Story (tibyan v2, "content admin" · 4 · Building a Story, 233-243391,
 // /admin/building-a-story): a story in Ola's five steps, the same as Add content · Story without
-// the type to choose. "Save draft" keeps it; a story goes to review once steps 2 and 4 are built.
+// the type to choose. "Save draft" keeps it; "Send to review" sends it from a complete Preview, and
+// the head then shows it In review (436-167157).
 // Drafts' Continue editing opens a saved story here, its id in the link's state, with Ola's
 // skeleton (233-247282) while it loads.
 
@@ -48,14 +49,16 @@ export function Component() {
   return <Waiting top={top} failed={opening.stage === "failed"} />;
 }
 
-/** The page's head: the crumb, the title, and the Draft chip with when it was saved. */
+/** The page's head: the crumb, the title, and the Draft chip with when it was saved (or sent). */
 function Head({
   top,
   savedAt,
+  sentAt = null,
   actions,
 }: {
   top: RefObject<HTMLDivElement | null>;
   savedAt: string | null;
+  sentAt?: string | null;
   actions: ReactNode;
 }) {
   const { dict, locale } = useI18n();
@@ -74,18 +77,31 @@ function Head({
             </ol>
           </nav>
           <h1 className="text-[2rem] leading-10 font-bold text-ink">{b.title}</h1>
-          <p className="flex items-center gap-2 text-[13px] leading-5 font-medium text-ink-muted">
-            <span className="inline-flex items-center gap-1 rounded-sm bg-surface-muted px-2 py-0.5">
-              <PencilIcon className="size-3.5" />
-              {t.draft}
-            </span>
-            {savedAt
-              ? t.story.autosaved.replace(
-                  "{time}",
-                  formatDate(locale, new Date(savedAt), { hour: "2-digit", minute: "2-digit" }),
-                )
-              : t.story.newStory}
-          </p>
+          {sentAt ? (
+            <p className="flex items-center gap-2 text-[13px] leading-5 font-medium text-ink-muted">
+              <span className="inline-flex items-center gap-1 rounded-sm bg-info-tint px-2 py-0.5 text-info">
+                <ClockIcon className="size-3.5" />
+                {dict.contentAdmin.inReview.tabs.in_review}
+              </span>
+              {t.story.sentToday.replace(
+                "{time}",
+                formatDate(locale, new Date(sentAt), { hour: "2-digit", minute: "2-digit" }),
+              )}
+            </p>
+          ) : (
+            <p className="flex items-center gap-2 text-[13px] leading-5 font-medium text-ink-muted">
+              <span className="inline-flex items-center gap-1 rounded-sm bg-surface-muted px-2 py-0.5">
+                <PencilIcon className="size-3.5" />
+                {t.draft}
+              </span>
+              {savedAt
+                ? t.story.autosaved.replace(
+                    "{time}",
+                    formatDate(locale, new Date(savedAt), { hour: "2-digit", minute: "2-digit" }),
+                  )
+                : t.story.newStory}
+            </p>
+          )}
         </header>
         <div className="hidden gap-3 md:flex">{actions}</div>
       </div>
@@ -139,7 +155,7 @@ function Builder({
 }) {
   const t = useI18n().dict.contentAdmin.add;
   const builder = useStoryBuilder(top, start);
-  const { savedAt, saving, failed } = builder;
+  const { savedAt, saving, sending, failed, canSend, sentAt } = builder;
   const today = zonedNow(new Date(), Intl.DateTimeFormat().resolvedOptions().timeZone).today;
 
   const actions = (
@@ -152,18 +168,21 @@ function Builder({
       >
         {t.saveDraft}
       </Button>
-      {/* A story goes to review once Ola's Challenge and Outcomes steps are built */}
-      <Button disabled>{t.sendToReview}</Button>
+      {/* Only from a Preview with nothing missing (233-244079) */}
+      <Button disabled={!canSend || saving} aria-busy={sending} onClick={() => void builder.send()}>
+        {t.sendToReview}
+      </Button>
     </>
   );
 
   return (
     <>
-      <Head top={top} savedAt={savedAt} actions={actions} />
+      {/* Once sent, the head shows it In review and has nothing to press (436-167157) */}
+      <Head top={top} savedAt={savedAt} sentAt={sentAt} actions={sentAt ? null : actions} />
       {failed && <AlertBanner tone="danger">{t.failed}</AlertBanner>}
       <StorySteps builder={builder} today={today} />
       {/* On phones the design puts them under the form */}
-      <div className="flex flex-col-reverse gap-3 md:hidden">{actions}</div>
+      {!sentAt && <div className="flex flex-col-reverse gap-3 md:hidden">{actions}</div>}
     </>
   );
 }

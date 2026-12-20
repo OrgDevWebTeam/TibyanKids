@@ -10,6 +10,9 @@ const DEFAULT_SWITCHES = {
   weeklyReport: true,
   teacherNotes: true,
   productNews: false,
+  // The content admin's (Admin profile)
+  reviewDecisions: true,
+  contentReports: true,
 };
 
 /** The settings of a user as plain data. */

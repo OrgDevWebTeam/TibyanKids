@@ -22,7 +22,7 @@ export const deleteFamilySchema = {
 };
 
 // POST /families/me/email: the new address, and the same proof as for deleting the family
-const emailWithPassword = deleteWithPassword.extend({ email });
+export const emailWithPassword = deleteWithPassword.extend({ email });
 const emailWithGoogle = googleLoginSchema.extend({ email });
 
 export const emailChangeSchema = {

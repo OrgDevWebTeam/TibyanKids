@@ -323,12 +323,20 @@ export const routes: RouteObject[] = [
                 handle: { bare: true },
                 lazy: () => import("@/pages/content-admin/content-layout"),
                 children: [
+                  {
+                    path: "profile",
+                    lazy: () => import("@/pages/content-admin/admin-profile-page"),
+                  },
                   { path: "content", lazy: () => import("@/pages/content-admin/content-page") },
                   { path: "missions", lazy: () => import("@/pages/content-admin/missions-page") },
                   { path: "drafts", lazy: () => import("@/pages/content-admin/drafts-page") },
                   {
                     path: "in-review",
                     lazy: () => import("@/pages/content-admin/in-review-page"),
+                  },
+                  {
+                    path: "notifications",
+                    lazy: () => import("@/pages/content-admin/notifications-page"),
                   },
                   {
                     // The mission's id travels in the link's state, as on the Content editor

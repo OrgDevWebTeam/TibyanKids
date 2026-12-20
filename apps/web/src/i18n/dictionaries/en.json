@@ -4883,6 +4883,23 @@
     }
   },
   "contentAdmin": {
+    "profile": {
+      "title": "Admin profile",
+      "intro": "Your details, security and notifications.",
+      "role": "Content Admin",
+      "security": "Security",
+      "logOutBody": "Your drafts stay saved.",
+      "notificationLabels": {
+        "reviewDecisions": "Review decisions",
+        "contentReports": "Reports on my content",
+        "productNews": "Product news"
+      },
+      "themes": {
+        "light": "Light",
+        "dark": "Dark",
+        "system": "System"
+      }
+    },
     "area": "Child World · Admin",
     "role": "Role: Content Admin",
     "menuLabel": "Content menu",
@@ -5120,7 +5137,10 @@
           "does": "What the child does",
           "storyTitleHint": "Children see this title on the planet map.",
           "planetTitleHint": "e.g. Kind words at home",
-          "doesError": "Add what the child does."
+          "doesError": "Add what the child does.",
+          "questionHint": "Keep it short. Children hear it read aloud.",
+          "addChoice": "+ Add a third choice",
+          "upToChoices": "Up to 3 choices"
         },
         "ar": {
           "name": "العربية",
@@ -5147,7 +5167,10 @@
           "does": "ما يفعله الطفل",
           "storyTitleHint": "يرى الأطفال هذا العنوان على خريطة الكواكب.",
           "planetTitleHint": "مثال: كلمات لطيفة في البيت",
-          "doesError": "أضف ما يفعله الطفل."
+          "doesError": "أضف ما يفعله الطفل.",
+          "questionHint": "اجعله قصيرًا. يسمعه الأطفال بصوت عالٍ.",
+          "addChoice": "+ أضف خيارًا ثالثًا",
+          "upToChoices": "حتى 3 خيارات"
         }
       },
       "planetLesson": {
@@ -5234,7 +5257,6 @@
         "stepsLabel": "Story steps",
         "step": "Step {n}",
         "stepDone": "done",
-        "stepLater": "Coming soon",
         "steps": {
           "story": "Story",
           "challenge": "Challenge",
@@ -5280,13 +5302,48 @@
           "gaps": {
             "title": "the story title in English",
             "arabicTitle": "the story title in Arabic",
+            "challengeQuestion": "the challenge question in English",
+            "challengeArabicQuestion": "the challenge question in Arabic",
+            "challengeChoices": "two choices in English",
+            "challengeArabicChoices": "every choice in Arabic",
+            "challengeAnswer": "the correct answer",
             "missionTitle": "the story mission's title in English",
             "missionArabicTitle": "the story mission's title in Arabic",
+            "missionDoes": "what the child does in the story mission, in English",
+            "missionArabicDoes": "what the child does in the story mission, in Arabic",
             "secondTitle": "the second mission's title",
+            "secondArabicTitle": "the second mission's title in Arabic",
+            "secondDoes": "what the child does in the second mission, in English",
+            "secondArabicDoes": "what the child does in the second mission, in Arabic",
             "secondPlanet": "the second mission's planet",
-            "secondDate": "the second mission's day and date"
-          }
-        }
+            "secondDate": "the second mission's day and date",
+            "outcomes": "at least one outcome",
+            "outcomeCompetencies": "a competency for each outcome"
+          },
+          "sentSub": "This is the story you sent to review, as a learner sees it.",
+          "answer": "2 · Answer the challenge",
+          "forParents": "For parents and teachers",
+          "noOutcomes": "No outcomes yet",
+          "readyTitle": "Ready for review",
+          "readyBody": "Story, challenge, mission and outcomes are complete in English and Arabic. The Review Admin checks the story before children see it.",
+          "sentTitle": "Sent to review",
+          "sentBody": "The Review Admin will approve or reject this story. Follow it on the In review page.",
+          "refused": "The Review Admin's checks found something missing. Check every step, then send it again."
+        },
+        "challengeHeading": "2 · Challenge",
+        "challengeSub": "Optional. Add one question in English and Arabic. The correct answer applies to both languages.",
+        "includeChallenge": "Include a challenge",
+        "challengeQuestionError": "Add the question in English.",
+        "challengeChoicesError": "Add at least two choices in English.",
+        "outcomesHeading": "4 · Outcomes",
+        "outcomesSub": "What should the child learn? Connect every outcome to a competency: Arabic, Quran, Faith or Manners.",
+        "outcome": "Outcome {n}",
+        "outcomeHint": "Write it the way a parent would explain it.",
+        "competency": "Competency",
+        "countsToward": "Counts toward {competency} in child growth",
+        "addOutcome": "+ Add outcome",
+        "sentToday": "Sent to review today, {time}",
+        "openInReview": "Open In review"
       }
     },
     "editor": {
@@ -5385,6 +5442,18 @@
       "emptyTitle": "Nothing sent to review yet",
       "emptyBody": "When you send a story, a mission, or Faith or Manners content to review, you can follow it here.",
       "openDrafts": "Open drafts"
+    },
+    "notifications": {
+      "title": "Notifications",
+      "subtitle": "Updates on your content, its reviews and reports about it.",
+      "markAll": "Mark all as read",
+      "tabsLabel": "Show notifications",
+      "tab": "{name} · {count}",
+      "tabs": {
+        "all": "All",
+        "unread": "Unread"
+      },
+      "actionFailed": "That did not work. Try again."
     }
   },
   "datePicker": {

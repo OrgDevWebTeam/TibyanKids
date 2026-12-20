@@ -1,9 +1,10 @@
-import { Button, Skeleton } from "@tibyan/ui";
+import { AlertBanner, Button, Skeleton, buttonClasses } from "@tibyan/ui";
 import { type RefObject, useState } from "react";
-import { useNavigate } from "react-router";
+import { Link, useNavigate } from "react-router";
 import {
   EMPTY_STORY,
   NO_STORY_IDS,
+  STORY_STEPS,
   type StoryForm,
   type StoryIds,
   type StoryMissing,
@@ -12,6 +13,7 @@ import {
   nextStep,
   previousStep,
   saveStory,
+  sendStory,
   storyDraftProblems,
   storyGaps,
 } from "@/features/content-admin/add-story";
@@ -19,6 +21,7 @@ import { type OpenedStory } from "@/features/content-admin/continue-draft";
 import { type CalendarDay } from "@/features/sessions/weekly-time";
 import { useI18n } from "@/i18n/locale-data";
 import { getSession } from "@/lib/session/session-store";
+import { StoryStepFour, StoryStepTwo } from "./story-challenge";
 import { StoryPreview } from "./story-preview";
 import { StoryStepOne, StoryStepThree, StoryStepper } from "./story-form";
 import { useVideo } from "./use-video";
@@ -27,6 +30,8 @@ import { VideoCard } from "./video-card";
 // The story's five steps, shared by Add content · Story (576-235676) and Building a Story
 // (233-243391): the step bar, the open step, and Back and Next under it. Every step change keeps
 // the story as a draft first (Ola's "autosaved"); the page shows when and the Save draft button.
+// Once the Preview finds nothing missing, "Send to review" sends the story with its missions
+// (233-244079), and the page shows it sent (436-167157).
 
 export type StoryBuilder = ReturnType<typeof useStoryBuilder>;
 
@@ -40,6 +45,11 @@ export function useStoryBuilder(
 ) {
   const [form, setForm] = useState<StoryForm>(start?.form ?? EMPTY_STORY);
   const [step, setStep] = useState<StoryStep>("story");
+  // The furthest step opened: the steps before it get Ola's green tick
+  const [reached, setReached] = useState(start?.ids.mission ? 4 : start?.ids.story ? 1 : 0);
+  const [sentAt, setSentAt] = useState<string | null>(null);
+  const [sending, setSending] = useState(false);
+  const [refused, setRefused] = useState(false);
   const [ids, setIds] = useState<StoryIds>(start?.ids ?? NO_STORY_IDS);
   const [shown, setShown] = useState<StoryMissing[]>([]);
   const [savedAt, setSavedAt] = useState<string | null>(start?.savedAt ?? null);
@@ -71,8 +81,14 @@ export function useStoryBuilder(
     start?.video,
   );
 
-  /** Keeps the story as a draft at this step, then opens `next`. False when it was not kept. */
-  async function save(next: StoryStep = step): Promise<boolean> {
+  function open(next: StoryStep) {
+    setStep(next);
+    setReached((now) => Math.max(now, STORY_STEPS.indexOf(next)));
+    top.current?.scrollIntoView({ block: "start" });
+  }
+
+  /** Keeps the story as a draft at this step, then opens `next`. The saved ids, or null. */
+  async function keep(next: StoryStep = step): Promise<StoryIds | null> {
     // Going back to the story keeps only the story, so a half-written mission does not hold it up
     const at = next === "story" ? "story" : step;
     const problems = storyDraftProblems(form, at);
@@ -80,27 +96,66 @@ export function useStoryBuilder(
     setFailed(false);
     if (problems.length > 0) {
       top.current?.scrollIntoView({ block: "start" });
-      return false;
+      return null;
     }
     const session = getSession();
-    if (session.status !== "signed-in") return false;
+    if (session.status !== "signed-in") return null;
     setSaving(true);
     const saved = await saveStory(session.token, form, at, ids);
     setSaving(false);
     if (!saved.ok) {
       setFailed(true);
-      return false;
+      return null;
     }
     setIds(saved.data.ids);
     setSavedAt(saved.data.savedAt);
-    if (next !== step) {
-      setStep(next);
-      top.current?.scrollIntoView({ block: "start" });
+    if (next !== step) open(next);
+    return saved.data.ids;
+  }
+
+  const save = async (next: StoryStep = step) => (await keep(next)) !== null;
+
+  /** Ola's Send to review: only from a Preview with nothing missing. True once it was sent. */
+  const canSend = step === "preview" && storyGaps(form).length === 0 && sentAt === null;
+  async function send(): Promise<boolean> {
+    if (!canSend) return false;
+    const kept = await keep();
+    const session = getSession();
+    if (!kept?.story || session.status !== "signed-in") return false;
+    setRefused(false);
+    setSending(true);
+    const sent = await sendStory(session.token, kept.story);
+    setSending(false);
+    if (!sent.ok) {
+      // 409: the API still finds something missing; anything else did not reach it
+      if (sent.error.status === 409) setRefused(true);
+      else setFailed(true);
+      return false;
     }
+    setSentAt(sent.data.story.submittedAt);
+    setReached(STORY_STEPS.length);
+    top.current?.scrollIntoView({ block: "start" });
     return true;
   }
 
-  return { form, change, step, ids, shown, savedAt, saving, failed, media, save };
+  return {
+    form,
+    change,
+    step,
+    ids,
+    shown,
+    savedAt,
+    saving: saving || sending,
+    sending,
+    failed,
+    media,
+    save,
+    reached,
+    canSend,
+    send,
+    sentAt,
+    refused,
+  };
 }
 
 /** The step bar, the open step, and Back with Next (or Ola's "Finish later" on the Preview). */
@@ -108,7 +163,7 @@ export function StorySteps({ builder, today }: { builder: StoryBuilder; today: C
   const { dict, locale } = useI18n();
   const s = dict.contentAdmin.add.story;
   const navigate = useNavigate();
-  const { form, change, step, ids, shown, saving, media, save } = builder;
+  const { form, change, step, shown, saving, media, save, reached, sentAt, refused } = builder;
   const gaps = storyGaps(form);
   const next = nextStep(step);
   const back = previousStep(step);
@@ -121,10 +176,11 @@ export function StorySteps({ builder, today }: { builder: StoryBuilder; today: C
     <>
       <StoryStepper
         step={step}
-        done={ids.mission ? ["story", "mission"] : ids.story ? ["story"] : []}
+        done={STORY_STEPS.slice(0, reached)}
         // The Preview marks the steps that still miss something (233-244015)
         problems={step === "preview" ? gapSteps(gaps) : []}
-        onStep={(to) => void save(to)}
+        // A story sent to review is not changed here any more
+        onStep={sentAt ? undefined : (to) => void save(to)}
       />
       {step === "story" && (
         <StoryStepOne
@@ -144,37 +200,57 @@ export function StorySteps({ builder, today }: { builder: StoryBuilder; today: C
           }
         />
       )}
+      {step === "challenge" && <StoryStepTwo form={form} set={change} shown={shown} />}
       {step === "mission" && (
         <StoryStepThree form={form} set={change} shown={shown} today={today} />
       )}
-      {step === "preview" && <StoryPreview form={form} video={media.video} gaps={gaps} />}
-      <div className="flex items-center gap-3">
-        {back && (
-          <Button variant="ghost" disabled={saving} onClick={() => void save(back)}>
-            {s.back}
-          </Button>
-        )}
-        {next ? (
-          <Button
-            className="ms-auto"
-            disabled={saving}
-            aria-busy={saving}
-            onClick={() => void save(next)}
+      {step === "outcomes" && <StoryStepFour form={form} set={change} />}
+      {step === "preview" && (
+        <StoryPreview form={form} video={media.video} gaps={gaps} sent={sentAt !== null} />
+      )}
+      {refused && step === "preview" && (
+        <AlertBanner tone="danger" title={s.preview.cantSend}>
+          {s.preview.refused}
+        </AlertBanner>
+      )}
+      {sentAt ? (
+        <div className="flex">
+          <Link
+            to={`/${locale}/admin/in-review`}
+            className={`ms-auto ${buttonClasses("secondary")}`}
           >
-            {s.next.replace("{step}", s.steps[next])}
-          </Button>
-        ) : (
-          <Button
-            variant="secondary"
-            className="ms-auto"
-            disabled={saving}
-            aria-busy={saving}
-            onClick={() => void finishLater()}
-          >
-            {s.finishLater}
-          </Button>
-        )}
-      </div>
+            {s.openInReview}
+          </Link>
+        </div>
+      ) : (
+        <div className="flex items-center gap-3">
+          {back && (
+            <Button variant="ghost" disabled={saving} onClick={() => void save(back)}>
+              {s.back}
+            </Button>
+          )}
+          {next ? (
+            <Button
+              className="ms-auto"
+              disabled={saving}
+              aria-busy={saving}
+              onClick={() => void save(next)}
+            >
+              {s.next.replace("{step}", s.steps[next])}
+            </Button>
+          ) : (
+            <Button
+              variant="secondary"
+              className="ms-auto"
+              disabled={saving}
+              aria-busy={saving}
+              onClick={() => void finishLater()}
+            >
+              {s.finishLater}
+            </Button>
+          )}
+        </div>
+      )}
     </>
   );
 }
