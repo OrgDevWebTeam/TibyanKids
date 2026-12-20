@@ -329,6 +329,10 @@ export const routes: RouteObject[] = [
                 handle: { bare: true },
                 lazy: () => import("@/pages/content-admin/content-layout"),
                 children: [
+                  {
+                    path: "profile",
+                    lazy: () => import("@/pages/content-admin/admin-profile-page"),
+                  },
                   { path: "content", lazy: () => import("@/pages/content-admin/content-page") },
                   { path: "missions", lazy: () => import("@/pages/content-admin/missions-page") },
                   { path: "drafts", lazy: () => import("@/pages/content-admin/drafts-page") },

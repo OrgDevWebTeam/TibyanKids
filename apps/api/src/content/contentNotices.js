@@ -4,6 +4,7 @@
 // 217-166464), a fixed line under it. The reviewer's notes and the report's words are never copied
 // into the inbox: the list reads the first note from the content for its author.
 import Notification from "../Models/Notification.js";
+import User from "../Models/User.js";
 
 // A content title can be 200 characters, as long as a whole notification
 const MAX_TITLE = 100;
@@ -103,8 +104,31 @@ async function tell({ userId, content, type, actorId, details, session }) {
   );
 }
 
-/** Content imported without an author has nobody to tell. That must never stop a report. */
-export const tellAuthor = (notice) => tell({ ...notice, userId: notice.content.createdBy });
+// The switches on the content admin's Admin profile (tibyan v2 "content admin" 434-168251): Review
+// decisions and Reports on my content. Content going live is always told.
+const SWITCHES = {
+  content_rejected: "reviewDecisions",
+  content_approved: "reviewDecisions",
+  content_approval_undone: "reviewDecisions",
+  content_reported: "contentReports",
+};
+
+/**
+ * Content imported without an author has nobody to tell. That must never stop a report. An author
+ * who turned the kind off is not told either.
+ */
+export async function tellAuthor(notice) {
+  const userId = notice.content.createdBy;
+  const name = SWITCHES[notice.type];
+  if (userId && name) {
+    const off = await User.exists({
+      _id: userId,
+      [`preferences.notifications.${name}`]: false,
+    }).session(notice.session ?? null);
+    if (off) return;
+  }
+  await tell({ ...notice, userId });
+}
 
 /** The chosen reviewer, once the content is in review. With nobody chosen, nobody is told. */
 export const tellReviewer = ({ content, actorId, session }) =>

@@ -126,35 +126,35 @@ export async function deleteFamilyAccount(
   return result.ok ? { ok: true, data: undefined } : result;
 }
 
-/** POST /families/me/email: a code goes to the new address. The email has not changed yet. */
-export async function startEmailChange(
-  token: string,
-  email: string,
-  proof: ParentProof,
-): Promise<ApiResult<unknown>> {
-  return apiRequest<unknown>("/api/v1/families/me/email", {
-    method: "POST",
-    token,
-    body: { email, ...proof },
-  });
+/** What the email change needs to know of an account. */
+export type EmailAccount = Pick<FamilyAccount, "email" | "googleLinked" | "passwordUnset">;
+
+/** The three steps of a new email, at the parent's routes or the content admin's (the same API). */
+export type EmailCalls = {
+  /** A code goes to the new address. The email has not changed yet. */
+  start: (token: string, email: string, proof: ParentProof) => Promise<ApiResult<unknown>>;
+  /** A new code, which replaces the one before. */
+  resend: (token: string) => Promise<ApiResult<unknown>>;
+  /** The right code makes the new address the account's email. */
+  confirm: (token: string, code: string) => Promise<ApiResult<{ email: string }>>;
+};
+
+/** The email change at `base` (POST base, base/resend and base/confirm). */
+export function emailCalls(base: string): EmailCalls {
+  return {
+    start: (token, email, proof) =>
+      apiRequest<unknown>(base, { method: "POST", token, body: { email, ...proof } }),
+    resend: (token) => apiRequest<unknown>(`${base}/resend`, { method: "POST", token }),
+    confirm: (token, code) =>
+      apiRequest<{ email: string }>(`${base}/confirm`, { method: "POST", token, body: { code } }),
+  };
 }
 
-/** POST /families/me/email/resend: a new code, which replaces the one before. */
-export async function resendEmailCode(token: string): Promise<ApiResult<unknown>> {
-  return apiRequest<unknown>("/api/v1/families/me/email/resend", { method: "POST", token });
-}
-
-/** POST /families/me/email/confirm: the right code makes the new address the account's email. */
-export async function confirmEmailChange(
-  token: string,
-  code: string,
-): Promise<ApiResult<{ email: string }>> {
-  return apiRequest<{ email: string }>("/api/v1/families/me/email/confirm", {
-    method: "POST",
-    token,
-    body: { code },
-  });
-}
+/** The parent's: POST /families/me/email, /resend and /confirm. */
+export const FAMILY_EMAIL = emailCalls("/api/v1/families/me/email");
+export const startEmailChange = FAMILY_EMAIL.start;
+export const resendEmailCode = FAMILY_EMAIL.resend;
+export const confirmEmailChange = FAMILY_EMAIL.confirm;
 
 /** Why a step of the email change failed, as a dictionary key under `emailDialog.problems`. */
 export type EmailProblem =

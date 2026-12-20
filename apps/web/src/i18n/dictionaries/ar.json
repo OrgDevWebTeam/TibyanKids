@@ -5052,6 +5052,23 @@
     }
   },
   "contentAdmin": {
+    "profile": {
+      "title": "ملف المسؤول",
+      "intro": "بياناتك والأمان والإشعارات.",
+      "role": "مسؤول المحتوى",
+      "security": "الأمان",
+      "logOutBody": "تبقى مسوداتك محفوظة.",
+      "notificationLabels": {
+        "reviewDecisions": "قرارات المراجعة",
+        "contentReports": "بلاغات عن محتواي",
+        "productNews": "أخبار المنتج"
+      },
+      "themes": {
+        "light": "فاتح",
+        "dark": "داكن",
+        "system": "النظام"
+      }
+    },
     "area": "عالم الطفل · الإدارة",
     "role": "الدور: مسؤول المحتوى",
     "menuLabel": "قائمة المحتوى",
