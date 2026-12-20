@@ -48,6 +48,7 @@ import {
   practisedWords,
   rememberNotice,
   sessionReducer,
+  sessionScore,
   startSession,
   wordAt,
 } from "@/features/quran/session-state";
@@ -69,6 +70,7 @@ import "@/features/story/child-world.css";
 import { RotatePrompt } from "@/features/story/rotate-prompt";
 import { SpaceBackground } from "@/features/story/space-background";
 import { HouseGlyph } from "@/features/story/story-icons";
+import { formatNumber } from "@/i18n/format";
 import { useI18n } from "@/i18n/locale-data";
 import { type ApiError } from "@/lib/api/client";
 import { getSession } from "@/lib/session/session-store";
@@ -437,6 +439,7 @@ function Session({
   const lastTry = lastTryNext(state.session, state.ayah);
   const qalqala = findings.some((finding) => finding.code === QALQALA);
   const haraka = findings.some((finding) => finding.code === HARAKA);
+  const { endedAs } = state;
   useEffect(() => {
     if (welcoming) return;
     if (screen === "incorrect") {
@@ -459,7 +462,7 @@ function Session({
       say(linesFor(screen, { failed, tapToListen }), tapToListen ? undefined : listenByItself);
       return;
     }
-    say(linesFor(screen, { failed, lastTry, haraka }));
+    say(linesFor(screen, { failed, lastTry, haraka, endedAs }));
   }, [
     welcoming,
     screen,
@@ -468,6 +471,7 @@ function Session({
     lastTry,
     qalqala,
     haraka,
+    endedAs,
     tapToListen,
     say,
     sayWords,
@@ -538,8 +542,15 @@ function Session({
   }
 
   if (state.screen === "ended") {
+    const score = sessionScore(state.session);
     return (
       <LessonEnd
+        summary={
+          score &&
+          t.summary
+            .replace("{right}", formatNumber(locale, score.right))
+            .replace("{total}", formatNumber(locale, score.total))
+        }
         childId={childId}
         pet={pet}
         planet="quran"
@@ -706,6 +717,7 @@ function Session({
               lastTry,
               qalqala,
               haraka,
+              endedAs,
             }}
             listening={listening}
             reminder={reminding}

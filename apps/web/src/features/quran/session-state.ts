@@ -19,10 +19,11 @@ import { type QuranSession, type WordTiming } from "./quran-api";
 //                    suspects (UNSURE_WORD) and every sure haraka is marked and played
 //      not-sure      the AI gave no answer, so the API moved on: "…Your teacher will listen to your
 //                    recitation", Next ayah (kept from section 16)
-//      moved-on      the third wrong, unsure or unclear try of the ayah: "That's okay! Your teacher
-//                    will help us with this ayah", Next ayah (FEEDBACK_RETRY_LIMIT_MOVE_ON)
+//      moved-on      the third wrong, unsure or unclear try of the ayah: the pet says how it ended
+//                    ("not right yet", "not sure", or not heard), and that the teacher will help,
+//                    Next ayah (FEEDBACK_RETRY_LIMIT_MOVE_ON)
 //   10               "1 minute left": the pet's message over the screen (not a screen of its own)
-//   11 ended         the celebration
+//   11 ended         the celebration, with how many of the session's ayat were read right
 // The recitation plays only when the API serves it; without it an ayah opens on 4. While it plays,
 // the word being said lights up; on 7 the word to practise plays once, and again when tapped.
 
@@ -56,7 +57,12 @@ export type SessionState = {
   xp: number;
   /** The XP of the ayah just recited, beside the stars of "correct". */
   ayahXp: number;
+  /** "moved-on": how the ayah's last try ended, for the pet's last word on it. */
+  endedAs?: AyahEnd;
 };
+
+/** How an ayah's last try ended, when the child moves on without reading it right. */
+export type AyahEnd = "error" | "uncertain" | "unclear";
 
 export type SessionAction =
   | { type: "notice-accepted" }
@@ -144,11 +150,13 @@ export function sessionReducer(state: SessionState, action: SessionAction): Sess
       if (state.screen !== "checking") return state;
       const session = action.session ?? state.session;
       // The last unclear try: the session moved on, and the ayah went to the teacher
+      const movedOn = leftAyah(session, state.ayah);
       return {
         ...state,
-        screen: leftAyah(session, state.ayah) ? "moved-on" : "record-again",
+        screen: movedOn ? "moved-on" : "record-again",
         session,
         xp: action.xp ?? 0,
+        endedAs: movedOn ? "unclear" : undefined,
       };
     }
     case "checked": {
@@ -161,6 +169,8 @@ export function sessionReducer(state: SessionState, action: SessionAction): Sess
         session: action.session,
         xp: action.xp ?? 0,
         ayahXp: action.ayahXp ?? 0,
+        endedAs:
+          screen === "moved-on" && action.decision !== "accepted" ? action.decision : undefined,
         // "incorrect" marks the words to practise, "read-again" the words the checker suspects.
         findings:
           screen === "incorrect"
@@ -187,6 +197,17 @@ export function sessionReducer(state: SessionState, action: SessionAction): Sess
  * 2026-12-17). Under the decision bar (0.95), so the try stays a read-again, never "wrong".
  */
 export const UNSURE_WORD = 0.8;
+
+/**
+ * The session's score for the celebration: the ayat it recited (checked or unclear) and how many
+ * of them were read right. Undefined when it recited none (it ended by its time).
+ */
+export function sessionScore(session: QuranSession): { right: number; total: number } | undefined {
+  const recited = new Set([...session.tries, ...session.unclearTries].map((t) => t.ayah));
+  if (recited.size === 0) return undefined;
+  const right = new Set(session.tries.filter((t) => t.decision === "accepted").map((t) => t.ayah));
+  return { right: right.size, total: recited.size };
+}
 
 /** A haraka finding: the AI sends one only when it is sure (policy v4, HARAKA_STOP). */
 export const HARAKA = "ERR_PRON_HARAKA";

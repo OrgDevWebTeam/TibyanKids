@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { type Locale } from "@/i18n/config";
 import LINES from "./pet-lines.json";
-import { type SessionScreen } from "./session-state";
+import { type AyahEnd, type SessionScreen } from "./session-state";
 
 // The pet's voice on the Quran planet (stage 3 of the voiced loop). Each line of pet-lines.json is
 // said in English, or in Arabic to a boy or to a girl, and its bubble shows the same words without
@@ -71,6 +71,15 @@ export type LineContext = {
   qalqala?: boolean;
   /** "incorrect": a word's haraka was not read right (policy v4). */
   haraka?: boolean;
+  /** "moved-on": how the ayah's last try ended. */
+  endedAs?: AyahEnd;
+};
+
+/** The pet's last word on an ayah the child moves on from: wrong, unsure, or not heard. */
+const MOVED_ON: Record<AyahEnd, string> = {
+  error: "moved-on-wrong",
+  uncertain: "moved-on-unsure",
+  unclear: "moved-on",
 };
 
 /** The code of a missing qalqala: the pet adds its reminder (FEEDBACK_QALQALA_REMINDER). */
@@ -128,6 +137,8 @@ export function linesFor(screen: SessionScreen, context: LineContext): string[] 
     }
     case "record-again":
       return context.lastTry ? [screen, "one-more-try"] : [screen];
+    case "moved-on":
+      return [MOVED_ON[context.endedAs ?? "unclear"]];
     case "ended":
       return ["finished"];
     case "recording":

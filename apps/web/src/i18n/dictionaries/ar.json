@@ -2032,6 +2032,7 @@
     "nextAyah": "الآية التالية",
     "continue": "تابِع",
     "ayahXp": "+{xp} XP",
+    "summary": "الآيات الصحيحة: {right} من {total}",
     "leaveTitle": "هل تريد مغادرة كوكب القرآن؟"
   },
   "teacher": {

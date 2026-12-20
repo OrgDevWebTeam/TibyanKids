@@ -2032,6 +2032,7 @@
     "nextAyah": "Next ayah",
     "continue": "Continue",
     "ayahXp": "+{xp} XP",
+    "summary": "Correct ayat: {right} of {total}",
     "leaveTitle": "Do you want to leave the Quran planet?"
   },
   "teacher": {

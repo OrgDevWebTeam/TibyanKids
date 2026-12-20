@@ -354,9 +354,10 @@ test.describe("Quran planet", () => {
     }
     await page.getByRole("button", { name: "Record the Ayah" }).click();
     await page.getByRole("button", { name: "Stop" }).click();
-    await expect(page.getByText("That's okay!", { exact: true })).toBeVisible();
+    // The pet's last word on the ayah: it is not right yet
+    await expect(page.getByText("This ayah isn't right yet.", { exact: true })).toBeVisible();
     await expect(
-      page.getByText("Your teacher will help us with this ayah. Let's move on: tap “Next ayah”."),
+      page.getByText("Your teacher will help us with it. Let's move on: tap “Next ayah”."),
     ).toBeVisible();
     await expect(page.getByRole("button", { name: "Next ayah" })).toBeVisible();
     await expect(page.locator(".qp-practise")).toHaveCount(0);
@@ -383,7 +384,8 @@ test("asks for the ayah again when the checker is not sure, without marking any 
   }
   await page.getByRole("button", { name: "Record the Ayah" }).click();
   await page.getByRole("button", { name: "Stop" }).click();
-  await expect(page.getByText("That's okay!", { exact: true })).toBeVisible();
+  // The pet's last word on the ayah: it is not sure, and the teacher will check
+  await expect(page.getByText("I'm not sure about this ayah.", { exact: true })).toBeVisible();
   await expect(page.getByRole("button", { name: "Next ayah" })).toBeVisible();
 });
 
@@ -450,6 +452,8 @@ test("celebrates the finished surah with the light trails and its XP", async ({ 
 
   await expect(page.getByRole("heading", { level: 1, name: "Lesson complete!" })).toBeVisible();
   await expect(page.locator(".cw-reveal-trail")).toHaveCount(8);
+  // How the session went: its one ayah was read right
+  await expect(page.locator(".mp-cel-summary")).toHaveText("Correct ayat: 1 of 1");
   await expect(page.getByRole("button", { name: "Go to the next planet" })).toBeHidden();
   await expect(page.getByText("+20", { exact: true })).toBeVisible({ timeout: 10000 });
   await expect(page.getByRole("button", { name: "Go to the next planet" })).toBeVisible();
