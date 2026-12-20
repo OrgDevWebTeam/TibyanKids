@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { STORY_TASK_LIMITS as LIMITS } from "../Models/StoryTask.js";
+import { OUTCOME_COMPETENCIES, STORY_TASK_LIMITS as LIMITS } from "../Models/StoryTask.js";
 import { objectId, text } from "./helpers.js";
 
 // A Content Admin builds a story task package (FR-STORY-001). Only these fields are accepted: the
@@ -23,28 +23,50 @@ const vocabularyEntry = z
   })
   .strict();
 
+// Arabic text a draft may leave empty: empty is kept as "not written yet"
+const arabic = (label, max) =>
+  text(label)
+    .trim()
+    .max(max, `${label} must be at most ${max} characters`)
+    .nullable()
+    .optional()
+    .transform((value) => value || undefined);
+
 const challengeOption = z
   .object({
     text: text("Option")
       .trim()
       .min(1, "An option cannot be empty")
       .max(LIMITS.optionLength, `An option must be at most ${LIMITS.optionLength} characters`),
+    arabicText: arabic("The Arabic option", LIMITS.optionLength),
   })
   .strict();
 
-// A decision challenge: a question with two to four choices
+// A decision challenge: a question with two to four choices, in English and Arabic, and which
+// choice is correct (Ola's step 2). The Arabic side and the answer may wait while it is a draft.
 const challenge = z
   .object({
     prompt: text("Prompt")
       .trim()
       .min(1, "The prompt cannot be empty")
       .max(LIMITS.promptLength, `The prompt must be at most ${LIMITS.promptLength} characters`),
+    arabicPrompt: arabic("The Arabic prompt", LIMITS.promptLength),
     options: z
       .array(challengeOption, { error: "Options must be a list" })
       .min(2, "A challenge needs at least two options")
       .max(LIMITS.options, `A challenge can have at most ${LIMITS.options} options`),
+    answer: z
+      .number({ error: "The answer must be the number of a choice" })
+      .int("The answer must be the number of a choice")
+      .min(0, "The answer must be one of the choices")
+      .nullable()
+      .optional(),
   })
-  .strict();
+  .strict()
+  .refine((value) => value.answer == null || value.answer < value.options.length, {
+    message: "The answer must be one of the choices",
+    path: ["answer"],
+  });
 
 // Creates the package as a draft, or replaces the content of the existing draft.
 // Anything left out is emptied: the body is the whole package. Whether it may be published is
@@ -58,6 +80,18 @@ export const savePackageSchema = z
       .array(outcome, { error: "Outcomes must be a list" })
       .max(LIMITS.outcomes, `At most ${LIMITS.outcomes} outcomes`)
       .default([]),
+    // What each outcome counts toward, in the same order (step 4); null while not chosen
+    outcomeCompetencies: z
+      .array(
+        z
+          .enum(OUTCOME_COMPETENCIES, { error: "Choose Arabic, Quran, Faith or Manners" })
+          .nullable(),
+        {
+          error: "Outcome competencies must be a list",
+        },
+      )
+      .max(LIMITS.outcomes, `At most ${LIMITS.outcomes} outcome competencies`)
+      .default([]),
     vocabulary: z
       .array(vocabularyEntry, { error: "Vocabulary must be a list" })
       .max(LIMITS.vocabulary, `At most ${LIMITS.vocabulary} vocabulary words`)
@@ -70,7 +104,11 @@ export const savePackageSchema = z
       .default([]),
     challenge: challenge.optional(),
   })
-  .strict();
+  .strict()
+  .refine((value) => value.outcomeCompetencies.length <= value.outcomes.length, {
+    message: "Each competency belongs to one outcome",
+    path: ["outcomeCompetencies"],
+  });
 
 // GET /stories/:id/task. A parent says which child the task is for (the child decides the
 // age band). Staff do not need it. The controller asks for it when the caller is a parent.

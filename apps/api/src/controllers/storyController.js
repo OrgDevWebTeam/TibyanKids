@@ -7,6 +7,7 @@ import {
   publishPackage,
   saveDraftPackage,
 } from "../tasks/storyTaskService.js";
+import { submitStory } from "../tasks/storySubmission.js";
 import AppError from "../utils/AppError.js";
 import { findChildInFamily } from "../utils/findChildInFamily.js";
 import { findMyChild } from "../utils/findMyChild.js";
@@ -23,10 +24,16 @@ const packageView = (pkg) => ({
   secondTaskId: pkg.secondTaskId ?? null,
   status: pkg.status,
   outcomes: [...pkg.outcomes],
+  outcomeCompetencies: [...(pkg.outcomeCompetencies ?? [])],
   vocabulary: pkg.vocabulary.map(({ word, meaning }) => ({ word, meaning })),
   challenge: {
     prompt: pkg.challenge?.prompt ?? null,
-    options: (pkg.challenge?.options ?? []).map(({ text }) => ({ text })),
+    arabicPrompt: pkg.challenge?.arabicPrompt ?? null,
+    options: (pkg.challenge?.options ?? []).map(({ text, arabicText }) => ({
+      text,
+      arabicText: arabicText ?? null,
+    })),
+    answer: pkg.challenge?.answer ?? null,
   },
   publishedAt: pkg.publishedAt ?? null,
   createdAt: pkg.createdAt,
@@ -57,6 +64,24 @@ export async function publishStoryTask(req, res) {
     });
   }
   res.json({ status: "success", package: packageView(result.package) });
+}
+
+// Building a Story, "Send to review": the story and its missions go to review together. A story that
+// is not complete is answered with 409 and everything that is missing, each with where to fix it.
+export async function submitStoryForReview(req, res) {
+  const result = await submitStory({ storyId: req.params.id, user: req.user });
+  if (!result.sent) {
+    return res.status(409).json({
+      status: "fail",
+      message: "The story is not ready yet",
+      problems: result.problems,
+    });
+  }
+  const { story } = result;
+  res.json({
+    status: "success",
+    story: { id: story._id, status: story.status, submittedAt: story.submittedAt },
+  });
 }
 
 // API-006: the content team reads the package. A parent asks for the task of a story for one of

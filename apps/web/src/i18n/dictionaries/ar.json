@@ -5105,7 +5105,10 @@
           "does": "What the child does",
           "storyTitleHint": "Children see this title on the planet map.",
           "planetTitleHint": "e.g. Kind words at home",
-          "doesError": "Add what the child does."
+          "doesError": "Add what the child does.",
+          "questionHint": "Keep it short. Children hear it read aloud.",
+          "addChoice": "+ Add a third choice",
+          "upToChoices": "Up to 3 choices"
         },
         "ar": {
           "name": "العربية",
@@ -5132,7 +5135,10 @@
           "does": "ما يفعله الطفل",
           "storyTitleHint": "يرى الأطفال هذا العنوان على خريطة الكواكب.",
           "planetTitleHint": "مثال: كلمات لطيفة في البيت",
-          "doesError": "أضف ما يفعله الطفل."
+          "doesError": "أضف ما يفعله الطفل.",
+          "questionHint": "اجعله قصيرًا. يسمعه الأطفال بصوت عالٍ.",
+          "addChoice": "+ أضف خيارًا ثالثًا",
+          "upToChoices": "حتى 3 خيارات"
         }
       },
       "planetLesson": {
@@ -5219,7 +5225,6 @@
         "stepsLabel": "خطوات القصة",
         "step": "الخطوة {n}",
         "stepDone": "تمت",
-        "stepLater": "قريبًا",
         "steps": {
           "story": "القصة",
           "challenge": "التحدي",
@@ -5265,13 +5270,48 @@
           "gaps": {
             "title": "عنوان القصة بالإنجليزية",
             "arabicTitle": "عنوان القصة بالعربية",
+            "challengeQuestion": "سؤال التحدي بالإنجليزية",
+            "challengeArabicQuestion": "سؤال التحدي بالعربية",
+            "challengeChoices": "خياران بالإنجليزية",
+            "challengeArabicChoices": "كل خيار بالعربية",
+            "challengeAnswer": "الإجابة الصحيحة",
             "missionTitle": "عنوان مهمة القصة بالإنجليزية",
             "missionArabicTitle": "عنوان مهمة القصة بالعربية",
+            "missionDoes": "ما يفعله الطفل في مهمة القصة بالإنجليزية",
+            "missionArabicDoes": "ما يفعله الطفل في مهمة القصة بالعربية",
             "secondTitle": "عنوان المهمة الثانية",
+            "secondArabicTitle": "عنوان المهمة الثانية بالعربية",
+            "secondDoes": "ما يفعله الطفل في المهمة الثانية بالإنجليزية",
+            "secondArabicDoes": "ما يفعله الطفل في المهمة الثانية بالعربية",
             "secondPlanet": "كوكب المهمة الثانية",
-            "secondDate": "يوم المهمة الثانية وتاريخها"
-          }
-        }
+            "secondDate": "يوم المهمة الثانية وتاريخها",
+            "outcomes": "ناتج تعلّم واحد على الأقل",
+            "outcomeCompetencies": "كفاءة لكل ناتج"
+          },
+          "sentSub": "هذه هي القصة التي أرسلتها للمراجعة كما يراها المتعلّم.",
+          "answer": "2 · أجب عن التحدي",
+          "forParents": "للوالدين والمعلّمين",
+          "noOutcomes": "لا توجد نواتج بعد",
+          "readyTitle": "جاهزة للمراجعة",
+          "readyBody": "اكتملت القصة والتحدي والمهمة ونواتج التعلّم بالعربية والإنجليزية. يراجع مسؤول المراجعة القصة قبل أن يراها الأطفال.",
+          "sentTitle": "أُرسلت للمراجعة",
+          "sentBody": "سيعتمد مسؤول المراجعة هذه القصة أو يرفضها. تابعها في صفحة قيد المراجعة.",
+          "refused": "وجدت فحوص المراجعة شيئًا ناقصًا. راجع كل خطوة ثم أرسلها مجددًا."
+        },
+        "challengeHeading": "2 · التحدي",
+        "challengeSub": "اختياري. أضف سؤالًا واحدًا بالعربية والإنجليزية. الإجابة الصحيحة تنطبق على اللغتين.",
+        "includeChallenge": "إضافة تحدٍّ",
+        "challengeQuestionError": "أضف السؤال بالإنجليزية.",
+        "challengeChoicesError": "أضف خيارين على الأقل بالإنجليزية.",
+        "outcomesHeading": "4 · نواتج التعلّم",
+        "outcomesSub": "ماذا سيتعلّم الطفل؟ اربط كل ناتج بكفاءة: العربية أو القرآن أو الإيمان أو الأخلاق.",
+        "outcome": "الناتج {n}",
+        "outcomeHint": "اكتبه كما يشرحه أحد الوالدين.",
+        "competency": "الكفاءة",
+        "countsToward": "يُحتسب ضمن {competency} في نمو الطفل",
+        "addOutcome": "+ أضف ناتجًا",
+        "sentToday": "أُرسلت للمراجعة اليوم {time}",
+        "openInReview": "افتح قيد المراجعة"
       }
     },
     "editor": {

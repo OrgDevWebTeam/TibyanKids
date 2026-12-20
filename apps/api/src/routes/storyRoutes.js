@@ -4,7 +4,12 @@ import authorize from "../middlewares/authorize.js";
 import loadFamily from "../middlewares/loadFamily.js";
 import validate from "../middlewares/validate.js";
 import { apiLimiter } from "../middlewares/rateLimiter.js";
-import { getStoryTask, publishStoryTask, saveStoryTask } from "../controllers/storyController.js";
+import {
+  getStoryTask,
+  publishStoryTask,
+  saveStoryTask,
+  submitStoryForReview,
+} from "../controllers/storyController.js";
 import { savePackageSchema } from "../validations/storyValidation.js";
 
 // Story task packages (FR-STORY-001, API-006): /stories/:id/task
@@ -22,5 +27,7 @@ const familyForParents = (req, res, next) =>
 router.get("/:id/task", readers, familyForParents, getStoryTask);
 router.put("/:id/task", contentAdmins, validate(savePackageSchema), saveStoryTask);
 router.patch("/:id/task/publish", contentAdmins, publishStoryTask);
+// Building a Story's "Send to review": the story with its missions
+router.patch("/:id/submit-review", contentAdmins, submitStoryForReview);
 
 export default router;

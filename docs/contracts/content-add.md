@@ -127,8 +127,8 @@ be published, which v1.0 still stopped.
 ## Stories, steps 1 and 3 (v1.2)
 
 Ola's Story form has five steps: Story, Challenge, Mission, Outcomes, Preview (frames 576-235676
-and 576-235879). Steps 1 and 3 are drawn and built. Until the other three are drawn, a story is only
-kept as a draft: "Send to review" stays off, as in her frames.
+and 576-235879). Steps 1 and 3 are below; steps 2, 4 and 5 and "Send to review" are in
+`story-package.md`.
 
 **Step 1 · Story** saves the story itself (`POST`/`PATCH /api/v1/content`):
 
@@ -154,8 +154,8 @@ also for a story. A ready video counts as the story's video (the `video_missing`
   off sends `null` and archives that task (`DELETE /api/v1/content/:id`). The second mission must be
   another task. `GET /stories/:id/task` returns `secondTaskId` too.
 
-Saving the package still replaces the whole package, so outcomes, vocabulary and the challenge stay
-empty until steps 2 and 4 exist.
+Saving the package still replaces the whole package, so the screens send back the challenge and the
+outcomes of steps 2 and 4 with it (`story-package.md`).
 
 ## Open questions
 
@@ -170,9 +170,8 @@ empty until steps 2 and 4 exist.
    screens.
 5. **Ola: Faith sources.** The design shows only "Hadith". The list is Quran and Hadith until Ola
    says otherwise.
-6. **Ola: Story steps 2, 4 and 5.** Challenge, Outcomes and Preview are not drawn. The package's
-   challenge is in one language with no correct answer, and it has a vocabulary list that no step
-   shows yet.
+6. **Story steps 2, 4 and 5.** Ola drew them (Building a Story, 233-243391); what they add to the
+   package, and "Send to review" for a story, are in `story-package.md`.
 7. **Ola: a story with no video.** Step 1 has no story text and the video is optional, but the Story
    planet only lists stories with a video. What does the child see without one?
 8. **Qussai: the story mission is a task with no date.** A task with no date can still be picked
