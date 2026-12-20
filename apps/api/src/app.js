@@ -22,6 +22,7 @@ import arabicRoutes from "./routes/arabicRoutes.js";
 import notificationRoutes from "./routes/notificationRoutes.js";
 import teacherRoutes from "./routes/teacherRoutes.js";
 import familyRoutes from "./routes/familyRoutes.js";
+import contentAdminRoutes from "./routes/contentAdminRoutes.js";
 import paypalWebhookRoutes from "./routes/paypalWebhookRoutes.js";
 import { paypalClientFrom } from "./billing/paypalClient.js";
 import { createAiClient } from "./ai/aiClient.js";
@@ -101,6 +102,7 @@ app.use("/api/v1/arabic", arabicRoutes);
 app.use("/api/v1/notifications", notificationRoutes);
 app.use("/api/v1/teacher", teacherRoutes);
 app.use("/api/v1/families", familyRoutes);
+app.use("/api/v1/content-admin", contentAdminRoutes);
 
 app.use((req, res) => {
   res.status(404).json({ message: "Route not found" });

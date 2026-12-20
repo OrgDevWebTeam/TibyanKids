@@ -4868,6 +4868,23 @@
     }
   },
   "contentAdmin": {
+    "profile": {
+      "title": "Admin profile",
+      "intro": "Your details, security and notifications.",
+      "role": "Content Admin",
+      "security": "Security",
+      "logOutBody": "Your drafts stay saved.",
+      "notificationLabels": {
+        "reviewDecisions": "Review decisions",
+        "contentReports": "Reports on my content",
+        "productNews": "Product news"
+      },
+      "themes": {
+        "light": "Light",
+        "dark": "Dark",
+        "system": "System"
+      }
+    },
     "area": "Child World · Admin",
     "role": "Role: Content Admin",
     "menuLabel": "Content menu",
