@@ -21,12 +21,16 @@ import TeacherMessage from "../../src/Models/TeacherMessage.js";
 import TeacherNote from "../../src/Models/TeacherNote.js";
 import { addDays, dayOf } from "../../src/summaries/days.js";
 import { weekdayOf } from "../../src/planner/planDay.js";
+import { toClock } from "../../src/teaching/weeklyTime.js";
 
 const oid = (value) => new mongoose.Types.ObjectId(value === undefined ? undefined : String(value));
 const MINUTE = 60 * 1000;
 
 /** "HH:MM" in UTC, the time zone the tests run in. */
 const hhmm = (date) => date.toISOString().slice(11, 16);
+// The API's end of a lesson that starts the day before midnight is past 24:00 ("23:36" → "24:06"),
+// on the start's day; the web shows it as 12:06 AM
+const endOf = (date, minutes) => toClock(date.getUTCHours() * 60 + date.getUTCMinutes() + minutes);
 
 describe("GET /teacher/dashboard", () => {
   let admin;
@@ -187,12 +191,7 @@ describe("GET /teacher/dashboard", () => {
       [
         // After 23:00 the group starts tomorrow, after the 00:00 lesson: its times come from
         // startsAt, never from where it is in the list
-        [
-          "group",
-          dayOf(startsAt, "UTC"),
-          hhmm(startsAt),
-          hhmm(new Date(startsAt.getTime() + 30 * MINUTE)),
-        ],
+        ["group", dayOf(startsAt, "UTC"), hhmm(startsAt), endOf(startsAt, 30)],
         ["one_to_one", tomorrow, "00:00", "00:30"],
         ["one_to_one", addDays(today, 6), "01:00", "01:30"],
       ].sort((a, b) => (a[1] + a[2]).localeCompare(b[1] + b[2])),

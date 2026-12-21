@@ -536,6 +536,24 @@
   width: 100%;
 }
 
+/* Four answers: two rows of two, so a long answer has room. */
+.mp-answers.has-four {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+
+.mp-answers.has-four .mp-answer {
+  max-width: none;
+  min-height: 60px;
+}
+
+/* An upright phone is too narrow for two: one under the other. */
+@media (max-width: 559.98px) {
+  .mp-answers.has-four {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
 /* Learning/Word tile in the dark scene: a 6px edge under the face. */
 .mp-answer {
   display: flex;

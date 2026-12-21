@@ -7,7 +7,7 @@ import { type ParentNotification, type Words } from "./notifications-api";
 
 /** The kinds of notice the design draws, and the one left for any other. */
 export type TeacherNoticeKind =
-  "starting" | "recording" | "reply" | "booked" | "tomorrow" | "cancelled" | "other";
+  "starting" | "recording" | "reply" | "booked" | "tomorrow" | "cancelled" | "report" | "other";
 
 const KINDS: Record<string, TeacherNoticeKind> = {
   lesson_starting: "starting",
@@ -16,6 +16,7 @@ const KINDS: Record<string, TeacherNoticeKind> = {
   lesson_booked: "booked",
   lesson_tomorrow: "tomorrow",
   lesson_cancelled: "cancelled",
+  report_resolved: "report",
 };
 
 export type HeadingWords = {
@@ -75,6 +76,8 @@ export function teacherNotice(
             join: false,
           }
         : { kind, heading: t.reply, details: sentence, join: false };
+    // The sentence says which report and how it ended
+    case "report":
     case "other":
       return { kind, heading: sentence, join: false };
     default:
@@ -89,6 +92,7 @@ export function noticeTarget(kind: TeacherNoticeKind): string | undefined {
       return "reviews";
     case "reply":
       return "sessions/past";
+    case "report":
     case "other":
       return undefined;
     default:

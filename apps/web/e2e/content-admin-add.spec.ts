@@ -1,4 +1,5 @@
 import { test, expect, type Page } from "@playwright/test";
+import { silence } from "./silence";
 
 // The content admin's Add content page (tibyan v2, "content admin" · Add content): the Mission,
 // Faith, Manners and Story forms,
@@ -11,8 +12,31 @@ const CONTENT_ADMIN = {
 
 type Call = { method: string; path: string; body: Record<string, unknown> | null };
 
-/** Signs the synthetic content admin in and opens Add content; records each content call. */
-async function openAddContent(page: Page) {
+/** The translator's answer in these tests: the text with its language before it. */
+const inOther = (to: string, text: string) => `[${to}] ${text}`;
+
+const PLANETS = {
+  quran: [],
+  faith: [
+    {
+      id: "root-faith",
+      playable: true,
+      contentId: "faith-2",
+      code: null,
+      title: { en: "Saying Bismillah", ar: "قول بسم الله" },
+      ageBand: "9-11",
+      level: "beginner",
+    },
+  ],
+  character: [],
+  story: [],
+};
+
+/**
+ * Signs the synthetic content admin in and opens Add content; records each content call. Without a
+ * `translator` the author writes both languages.
+ */
+async function openAddContent(page: Page, translator = true) {
   const calls: Call[] = [];
   await page.route("**/api/v1/**", (route) => {
     const request = route.request();
@@ -27,6 +51,15 @@ async function openAddContent(page: Page) {
     }
     if (url.pathname === "/api/v1/content" && request.method() === "GET") {
       return route.fulfill({ json: { status: "success", items: [], total: 0, pages: 0 } });
+    }
+    if (url.pathname === "/api/v1/content/planets") {
+      return route.fulfill({ json: { status: "success", planets: PLANETS } });
+    }
+    if (url.pathname === "/api/v1/content/translate") {
+      if (request.method() === "GET") return route.fulfill({ json: { available: translator } });
+      if (!translator) return route.fulfill({ status: 503, json: { message: "Not available" } });
+      const { to, texts } = request.postDataJSON() as { to: string; texts: string[] };
+      return route.fulfill({ json: { texts: texts.map((text) => inOther(to, text)) } });
     }
     if (url.pathname.startsWith("/api/v1/stories/")) {
       calls.push({
@@ -99,61 +132,77 @@ async function chooseMission(page: Page) {
   await page.getByRole("option", { name: "Task" }).click();
 }
 
-test("waits for a type, then shows the Mission form", async ({ page }) => {
+test("waits for a type, then asks for the task in the app's language only", async ({ page }) => {
   await openAddContent(page);
 
   await expect(page.getByRole("heading", { name: "Add content", level: 1 })).toBeVisible();
   await expect(page.getByRole("button", { name: "Send to review" })).toBeDisabled();
   await chooseMission(page);
 
-  await expect(page.getByRole("heading", { name: "Mission details" })).toBeVisible();
-  await expect(page.getByRole("textbox", { name: "عنوان المهمة" })).toHaveAttribute("dir", "rtl");
-  await expect(page.getByRole("combobox", { name: "Age band" })).toHaveText("6–8");
-  await expect(page.getByRole("switch", { name: "Daily mission" })).toBeChecked();
-  await expect(page.getByText("Start date")).toBeVisible();
-  await page.getByRole("switch", { name: "Daily mission" }).click();
-  await expect(page.getByText("Day and date")).toBeVisible();
+  await expect(page.getByRole("heading", { name: "The task" })).toBeVisible();
+  await expect(page.getByText(/^Write in English only\./)).toBeVisible();
+  await expect(page.getByRole("textbox")).toHaveCount(2);
+  await expect(page.getByRole("button", { name: "6–8" })).toHaveAttribute("aria-pressed", "true");
+  await expect(page.getByRole("combobox", { name: "Related content" })).toHaveText(
+    "Not related · the parent confirms it",
+  );
+  // No Daily switch: days are picked, or it is a starter task
+  await expect(page.getByRole("combobox", { name: "Planet" })).toHaveText("Choose a planet");
+  await expect(page.getByRole("switch")).toHaveCount(0);
+  await expect(page.getByText("No day chosen yet.")).toBeVisible();
+  await page.locator("label", { hasText: "Starter task" }).click();
+  await expect(page.getByText("No day chosen yet.")).toBeHidden();
 });
 
-test("lists what is missing, as in the design's error frame", async ({ page }) => {
+test("lists what is missing without naming a language", async ({ page }) => {
   const calls = await openAddContent(page);
   await chooseMission(page);
 
-  await page.getByRole("textbox", { name: "Mission title" }).fill("Smile at a neighbour");
   await page.getByRole("textbox", { name: "What the child should do" }).fill("Say salam.");
-  await page.getByRole("textbox", { name: "ما يجب أن يفعله الطفل" }).fill("سلّم على جارك.");
+  await page.getByRole("button", { name: "6–8" }).click();
   await page.getByRole("button", { name: "Send to review" }).click();
 
   const banner = page.getByRole("alert");
-  await expect(banner).toContainText("Fix 3 things before you send this to review");
-  await expect(banner).toContainText("Arabic title, planet, and day and date.");
-  await expect(page.getByText("أضف العنوان بالعربية.")).toBeVisible();
-  await expect(page.getByText("Choose the planet where the mission appears.")).toBeVisible();
+  await expect(banner).toContainText("Fix 4 things before you send this to review");
+  await expect(banner).toContainText("Title, planet, age band, and day.");
+  await expect(page.getByText("Choose the planet it belongs to.")).toBeVisible();
+  await expect(page.getByText("Add the title.")).toBeVisible();
+  await expect(page.getByText("Choose at least one age band.")).toBeVisible();
+  await expect(page.getByText("Choose at least one day.")).toBeVisible();
   expect(calls).toEqual([]);
 });
 
-test("saves a draft, then sends the whole mission to review", async ({ page }) => {
+test("translates the task, and sends it for all ages on several days", async ({ page }) => {
   const calls = await openAddContent(page);
   await chooseMission(page);
 
-  await page.getByRole("textbox", { name: "Mission title" }).fill("Smile at a neighbour");
+  await page.getByRole("textbox", { name: "Task title" }).fill("Smile at a neighbour");
   await page.getByRole("combobox", { name: "Planet" }).click();
-  await page.getByRole("option", { name: "Manners" }).click();
+  await expect(page.getByRole("option")).toHaveText([
+    "Arabic planet",
+    "Quran planet",
+    "Faith planet",
+    "Manners planet",
+    "No planet · family task",
+  ]);
+  await page.getByRole("option", { name: "Faith planet" }).click();
   await page.getByRole("button", { name: "Save draft" }).click();
   await expect(page.getByText(/Saved \d/)).toBeVisible();
   expect(calls[0]).toMatchObject({
     method: "POST",
     path: "/api/v1/content",
-    body: { type: "task", domain: "character", pillars: ["character"], daily: true },
+    body: { type: "task", arabic: { title: "[ar] Smile at a neighbour" }, taskDates: [] },
   });
 
   await page.getByRole("textbox", { name: "What the child should do" }).fill("Say salam.");
-  await page.getByRole("textbox", { name: "عنوان المهمة" }).fill("ابتسم لجارك");
-  await page.getByRole("textbox", { name: "ما يجب أن يفعله الطفل" }).fill("سلّم على جارك.");
-  await page.getByRole("button", { name: "Manners" }).click();
-  await page.getByRole("button", { name: "Start date" }).click();
+  await page.getByRole("button", { name: "All ages" }).click();
+  await expect(page.getByRole("combobox", { name: "Level" })).toHaveText("All levels");
+  await page.getByRole("combobox", { name: "Level" }).click();
+  await page.getByRole("option", { name: "Intermediate" }).click();
+  await expect(page.getByRole("button", { name: "Faith" })).toHaveAttribute("aria-pressed", "true");
   await page.getByRole("button", { name: "Next month" }).click();
-  await page.getByRole("button", { name: / 15 / }).click();
+  for (const day of [/ 17 /, / 15 /, / 16 /]) await page.getByRole("button", { name: day }).click();
+  await page.getByRole("button", { name: /^Take away .* 16 / }).click();
   await page.getByRole("button", { name: "Send to review" }).click();
 
   await expect(page).toHaveURL(/\/en\/admin\/content$/);
@@ -163,19 +212,80 @@ test("saves a draft, then sends the whole mission to review", async ({ page }) =
     "PATCH /api/v1/content/m1/submit-review",
   ]);
   expect(calls[1]?.body).toMatchObject({
-    arabic: { title: "ابتسم لجارك", taskText: "سلّم على جارك." },
-    taskDate: expect.stringMatching(/^\d{4}-\d{2}-15$/),
+    arabic: { title: "[ar] Smile at a neighbour", taskText: "[ar] Say salam." },
+    ageBands: ["6-8", "9-11", "12-14"],
+    level: "intermediate",
+    domain: "faith",
+    starter: false,
+    taskDates: [
+      expect.stringMatching(/^\d{4}-\d{2}-15$/),
+      expect.stringMatching(/^\d{4}-\d{2}-17$/),
+    ],
+    link: null,
   });
   expect(calls[1]?.body).not.toHaveProperty("type");
 });
 
-test("keeps English on the left in Arabic, as in the design", async ({ page }) => {
-  await openAddContent(page);
+test("links a starter task to a lesson, for the children who can open it", async ({ page }) => {
+  const calls = await openAddContent(page);
+  await chooseMission(page);
+  await page.getByRole("textbox", { name: "Task title" }).fill("Learn Bismillah");
+  await page.getByRole("textbox", { name: "What the child should do" }).fill("Do the lesson.");
+  await page.getByRole("combobox", { name: "Related content" }).click();
+  await page
+    .getByRole("option", { name: "Faith planet · Saying Bismillah · 9–11 · Beginner" })
+    .click();
+  await expect(page.getByText(/The parent does not mark it\./)).toBeVisible();
+  await expect(page.getByRole("combobox", { name: "Planet" })).toHaveText("Faith planet");
+  await expect(page.getByRole("combobox", { name: "Planet" })).toBeDisabled();
+  await expect(page.getByRole("button", { name: "9–11" })).toHaveAttribute("aria-pressed", "true");
+  await expect(page.getByRole("button", { name: "9–11" })).toBeDisabled();
+  await expect(page.getByRole("combobox", { name: "Level" })).toHaveText("Beginner");
+  await expect(page.getByRole("combobox", { name: "Level" })).toBeDisabled();
+  await page.locator("label", { hasText: "Starter task" }).click();
+  await page.getByRole("button", { name: "Send to review" }).click();
+
+  await expect(page).toHaveURL(/\/en\/admin\/content$/);
+  expect(calls[0]?.body).toMatchObject({
+    ageBands: ["9-11"],
+    domain: "faith",
+    starter: true,
+    taskDates: [],
+    link: { kind: "content", contentRoot: "root-faith" },
+  });
+});
+
+test("writes in Arabic when the app is in Arabic", async ({ page }) => {
+  const calls = await openAddContent(page);
   await page.goto("/ar/admin/content/new");
   await page.getByRole("combobox", { name: "نوع المحتوى" }).click();
   await page.getByRole("option").first().click();
 
-  const english = await page.getByRole("textbox", { name: "Mission title" }).boundingBox();
+  await expect(page.getByRole("textbox")).toHaveCount(2);
+  const title = page.getByRole("textbox", { name: "عنوان المهمة" });
+  await expect(title).toHaveAttribute("dir", "rtl");
+  await title.fill("ابتسم لجارك");
+  await page.getByRole("combobox", { name: "الكوكب" }).click();
+  await page.getByRole("option", { name: "كوكب الأخلاق" }).click();
+  await page.getByRole("button", { name: "حفظ المسودة" }).first().click();
+  await expect.poll(() => calls.length).toBe(1);
+  expect(calls[0]?.body).toMatchObject({
+    title: "[en] ابتسم لجارك",
+    arabic: { title: "ابتسم لجارك" },
+  });
+});
+
+test("asks for both languages when there is no translator", async ({ page }) => {
+  await openAddContent(page, false);
+  await chooseMission(page);
+  await expect(page.getByText(/^Translation is not available right now/)).toBeVisible();
+  await expect(page.getByRole("textbox")).toHaveCount(4);
+  await page.getByRole("textbox", { name: "Task title" }).fill("Smile at a neighbour");
+  await page.getByRole("button", { name: "Send to review" }).click();
+  await expect(page.getByRole("alert").filter({ hasText: "Fix 5 things" })).toContainText(
+    "What the child should do, Arabic title, what the child should do in Arabic, planet, and day.",
+  );
+  const english = await page.getByRole("textbox", { name: "Task title" }).boundingBox();
   const arabic = await page.getByRole("textbox", { name: "عنوان المهمة" }).boundingBox();
   expect(english && arabic && english.x < arabic.x).toBe(true);
 });
@@ -189,28 +299,22 @@ test("sends a whole Faith lesson with its source and a question", async ({ page 
   const calls = await openAddContent(page);
   await chooseType(page, "Faith");
   await expect(page.getByRole("heading", { name: "Planet content details" })).toBeVisible();
-  await expect(page.getByRole("combobox", { name: "Level" })).toHaveText("Level 1");
+  await expect(page.getByRole("combobox", { name: "Level" })).toHaveText("Beginner");
 
   await page.getByRole("button", { name: "Send to review" }).first().click();
-  await expect(page.getByText("Fix 7 things before you send this to review")).toBeVisible();
+  await expect(page.getByText("Fix 5 things before you send this to review")).toBeVisible();
   expect(calls).toHaveLength(0);
 
   await page.getByRole("textbox", { name: "Title", exact: true }).fill("Saying Bismillah");
-  await page.getByRole("textbox", { name: "العنوان" }).fill("قول بسم الله");
   await page.getByRole("combobox", { name: "Source" }).click();
   await page.getByRole("option", { name: "Hadith" }).click();
   await page.getByRole("textbox", { name: "Reference" }).fill("Sahih al-Bukhari 5376");
   await page.getByRole("textbox", { name: "What the child learns" }).fill("We say Bismillah.");
-  await page.getByRole("textbox", { name: "ما يتعلّمه الطفل" }).fill("نقول بسم الله.");
   await page.getByRole("textbox", { name: "Question", exact: true }).fill("What do we say?");
-  await page.getByRole("textbox", { name: "السؤال", exact: true }).fill("ماذا نقول؟");
   const choices = [
     ["Choice A", "Bismillah"],
     ["Choice B", "Good night"],
     ["Choice C", "Goodbye"],
-    ["الخيار أ", "بسم الله"],
-    ["الخيار ب", "تصبح على خير"],
-    ["الخيار ج", "مع السلامة"],
   ];
   for (const [label, text] of choices) {
     await page.getByRole("textbox", { name: label, exact: true }).fill(text ?? "");
@@ -222,8 +326,16 @@ test("sends a whole Faith lesson with its source and a question", async ({ page 
   expect(created?.body).toMatchObject({
     type: "lesson",
     domain: "faith",
-    faith: { source: "hadith", reference: "Sahih al-Bukhari 5376" },
-    material: { format: "faith", questions: [{ code: "q1", answer: "a" }] },
+    arabic: { title: "[ar] Saying Bismillah" },
+    faith: {
+      source: "hadith",
+      reference: "Sahih al-Bukhari 5376",
+      learns: { en: "We say Bismillah.", ar: "[ar] We say Bismillah." },
+    },
+    material: {
+      format: "faith",
+      questions: [{ code: "q1", answer: "a", prompt: { ar: "[ar] What do we say?" } }],
+    },
   });
   expect(calls.at(-1)?.path).toBe("/api/v1/content/m1/submit-review");
 });
@@ -257,7 +369,61 @@ test("saves a Manners lesson with its video and without challenges", async ({ pa
   expect(calls.at(-1)).toMatchObject({ method: "PUT", path: "/api/v1/content/m1/video" });
 });
 
-test("keeps a story with its mission and a second mission as a draft", async ({ page }) => {
+test("stops the video for a question of four choices, and ends with a mission", async ({
+  page,
+}) => {
+  const calls = await openAddContent(page);
+  await chooseType(page, "Manners");
+  await page.getByRole("textbox", { name: "Title", exact: true }).fill("Kind words at home");
+  await page.locator('input[type="file"]').setInputFiles({
+    name: "kind-words.mp4",
+    mimeType: "video/mp4",
+    buffer: silence(8),
+  });
+  await expect(page.getByText("Ready to publish")).toBeVisible();
+  await expect(page.getByRole("button", { name: "Add a question here" })).toBeDisabled();
+
+  await page.getByRole("button", { name: "Play the video" }).click();
+  await page.waitForFunction(() => (document.querySelector("video")?.currentTime ?? 0) > 1.2);
+  await page.getByRole("button", { name: /^Add a question at/ }).click();
+  const video = page.locator("video");
+  expect(await video.evaluate((element: HTMLVideoElement) => element.paused)).toBe(true);
+  await expect(page.getByText(/^Video stops at .?0:0[1-3]/).first()).toBeVisible();
+
+  await page.getByRole("textbox", { name: "Question", exact: true }).fill("What did he say?");
+  await page.getByRole("button", { name: "+ Add a choice" }).click();
+  await expect(page.getByRole("button", { name: "+ Add a choice" })).toHaveCount(0);
+  for (const letter of ["A", "B", "C", "D"]) {
+    await page
+      .getByRole("textbox", { name: `Choice ${letter}`, exact: true })
+      .fill(`Words ${letter}`);
+  }
+  await page.getByRole("radio", { name: /D/ }).last().check();
+
+  await page.getByRole("switch", { name: "Add a task at the end" }).click();
+  await page.getByRole("textbox", { name: "Task title" }).fill("Thank someone at home");
+  await page
+    .getByRole("textbox", { name: "What the child does", exact: true })
+    .fill("Say thank you.");
+  await page.getByRole("button", { name: "Save draft" }).first().click();
+  await expect.poll(() => calls.at(-1)?.method).toBe("PATCH");
+
+  const body = calls.at(-1)?.body as {
+    material: { questions: { at: number; answer: string; choices: unknown[] }[] };
+    mission: object;
+  };
+  expect(body.mission).toEqual({
+    title: { en: "Thank someone at home", ar: "[ar] Thank someone at home" },
+    task: { en: "Say thank you.", ar: "[ar] Say thank you." },
+  });
+  const [question] = body.material.questions;
+  expect(question?.answer).toBe("d");
+  expect(question?.choices).toHaveLength(4);
+  expect(question?.at).toBeGreaterThan(1);
+  expect(question?.at).toBeLessThan(5);
+});
+
+test("keeps a story with its mission and a second task as a draft", async ({ page }) => {
   const calls = await openAddContent(page);
   await page.getByRole("combobox", { name: "Content type" }).click();
   await page.getByRole("option", { name: "Story" }).click();
@@ -268,21 +434,27 @@ test("keeps a story with its mission and a second mission as a draft", async ({ 
   await expect(page.getByRole("button", { name: "Send to review" }).first()).toBeDisabled();
 
   await page.getByRole("button", { name: "Next: Challenge" }).click();
-  await expect(page.getByText("Add the story title in English first.")).toBeVisible();
+  await expect(page.getByText("Add the story title first.")).toBeVisible();
   expect(calls).toHaveLength(0);
 
   await page.getByRole("textbox", { name: "Title", exact: true }).fill("The lost lantern");
-  await page.getByRole("textbox", { name: "العنوان" }).fill("الفانوس الضائع");
+  await page.getByRole("combobox", { name: "Age band" }).click();
+  await page.getByRole("option", { name: "9–11" }).click();
   await page.getByRole("button", { name: "Next: Challenge" }).click();
   await expect(page.getByRole("heading", { name: "2 · Challenge" })).toBeVisible();
   await expect(page.getByText(/autosaved/)).toBeVisible();
-  expect(calls[0]?.body).toMatchObject({ type: "story", domain: "future_skills" });
+  expect(calls[0]?.body).toMatchObject({
+    type: "story",
+    domain: "future_skills",
+    ageBand: "9-11",
+    level: "beginner",
+  });
   // The challenge is optional: off, it goes straight on
-  await page.getByRole("button", { name: "Next: Mission" }).click();
-  await expect(page.getByRole("heading", { name: "3 · Mission" })).toBeVisible();
+  await page.getByRole("button", { name: "Next: Task" }).click();
+  await expect(page.getByRole("heading", { name: "3 · Task" })).toBeVisible();
 
   await page.locator("#story-mission-title-en").fill("Return something that isn't yours");
-  await page.getByRole("switch", { name: "Add a second mission" }).click();
+  await page.getByRole("switch", { name: "Add a second task" }).click();
   await page.locator("#story-second-title-en").fill("Thank someone who helped you");
   await page.getByRole("combobox", { name: "Planet" }).click();
   await page.getByRole("option", { name: "Manners" }).click();
@@ -312,14 +484,13 @@ test("builds a story on Building a Story and shows what it misses on the Preview
     .click();
   await expect(page).toHaveURL(/\/en\/admin\/building-a-story$/);
   await expect(page.getByRole("heading", { name: "Building a Story", level: 1 })).toBeVisible();
-  await expect(page.getByText(/^Draft\s*New story mission$/)).toBeVisible();
+  await expect(page.getByText(/^Draft\s*New story task$/)).toBeVisible();
 
   await page.getByRole("textbox", { name: "Title", exact: true }).fill("The lost lantern");
-  await page.getByRole("textbox", { name: "العنوان" }).fill("الفانوس الضائع");
   await page.getByRole("button", { name: "Next: Challenge" }).click();
-  await page.getByRole("button", { name: "Next: Mission" }).click();
+  await page.getByRole("button", { name: "Next: Task" }).click();
   await page.locator("#story-mission-title-en").fill("Return something that isn't yours");
-  await page.getByRole("switch", { name: "Add a second mission" }).click();
+  await page.getByRole("switch", { name: "Add a second task" }).click();
   await page.locator("#story-second-title-en").fill("Thank someone who helped you");
   await page.getByRole("combobox", { name: "Planet" }).click();
   await page.getByRole("option", { name: "Manners" }).click();
@@ -332,7 +503,7 @@ test("builds a story on Building a Story and shows what it misses on the Preview
   await expect(page.getByText("This story can't be sent to review yet")).toBeVisible();
   await expect(
     page.getByText(
-      /^Missing: the story mission's title in Arabic, .*the second mission's day and date\. Add them in Step 3 · Mission\.$/,
+      /^Missing: what the child does in the story task, what the child does in the second task, the second task's day and date\. Add them in Step 3 · Task\.$/,
     ),
   ).toBeVisible();
   await expect(
@@ -341,7 +512,7 @@ test("builds a story on Building a Story and shows what it misses on the Preview
   await expect(page.getByRole("button", { name: "Send to review" }).first()).toBeDisabled();
   // Ola's red mark on the step that still misses something
   const steps = page.getByRole("navigation", { name: "Story steps" });
-  await expect(steps.getByRole("button", { name: /Mission.*something is missing/ })).toBeVisible();
+  await expect(steps.getByRole("button", { name: /Task.*something is missing/ })).toBeVisible();
   expect(calls.some((call) => call.path === "/api/v1/stories/m1/task")).toBe(true);
 
   await page.getByRole("button", { name: "Finish later" }).click();
@@ -357,30 +528,22 @@ test("builds a story in all five steps and sends it to review with its missions"
 
   // 1 · Story
   await page.getByRole("textbox", { name: "Title", exact: true }).fill("The lost lantern");
-  await page.getByRole("textbox", { name: "العنوان" }).fill("الفانوس الضائع");
   await page.getByRole("button", { name: "Next: Challenge" }).click();
 
   // 2 · Challenge (233-243934): on, it needs its English question and two English choices
   await page.getByRole("switch", { name: "Include a challenge" }).click();
-  await page.getByRole("button", { name: "Next: Mission" }).click();
-  await expect(page.getByText("Add the question in English.")).toBeVisible();
-  await expect(page.getByText("Add at least two choices in English.")).toBeVisible();
+  await page.getByRole("button", { name: "Next: Task" }).click();
+  await expect(page.getByText("Add the question.")).toBeVisible();
+  await expect(page.getByText("Add at least two choices.")).toBeVisible();
   await page.locator("#story-question-en").fill("What did Asia do with the lantern she found?");
-  await page.locator("#story-question-ar").fill("ماذا فعلت آسيا بالفانوس الذي وجدته؟");
   await page.getByRole("textbox", { name: "Choice A" }).fill("She gave it back to its owner");
   await page.getByRole("textbox", { name: "Choice B" }).fill("She kept it for herself");
-  await page.getByRole("textbox", { name: "الخيار أ" }).fill("أعادته إلى صاحبه");
-  await page.getByRole("textbox", { name: "الخيار ب" }).fill("احتفظت به لنفسها");
   await page.getByRole("radio", { name: "Correct answer: A" }).check();
-  // The answer is the same in both languages
-  await expect(page.getByRole("radio", { name: "الإجابة الصحيحة: أ" })).toBeChecked();
-  await page.getByRole("button", { name: "Next: Mission" }).click();
+  await page.getByRole("button", { name: "Next: Task" }).click();
 
   // 3 · Mission
   await page.locator("#story-mission-title-en").fill("Return something that isn't yours");
-  await page.locator("#story-mission-title-ar").fill("أعِد شيئًا ليس لك");
   await page.locator("#story-mission-does-en").fill("Give one thing back to its owner today.");
-  await page.locator("#story-mission-does-ar").fill("أعِد شيئًا واحدًا إلى صاحبه اليوم.");
   await page.getByRole("button", { name: "Next: Outcomes" }).click();
 
   // 4 · Outcomes (233-243885)
@@ -402,10 +565,10 @@ test("builds a story in all five steps and sends it to review with its missions"
     outcomeCompetencies: ["character"],
     challenge: {
       prompt: "What did Asia do with the lantern she found?",
-      arabicPrompt: "ماذا فعلت آسيا بالفانوس الذي وجدته؟",
+      arabicPrompt: "[ar] What did Asia do with the lantern she found?",
       options: [
-        { text: "She gave it back to its owner", arabicText: "أعادته إلى صاحبه" },
-        { text: "She kept it for herself", arabicText: "احتفظت به لنفسها" },
+        { text: "She gave it back to its owner", arabicText: "[ar] She gave it back to its owner" },
+        { text: "She kept it for herself", arabicText: "[ar] She kept it for herself" },
       ],
       answer: 0,
     },
@@ -417,6 +580,6 @@ test("builds a story in all five steps and sends it to review with its missions"
   expect(calls.at(-1)).toMatchObject({ method: "PATCH", path: "/api/v1/stories/m1/submit-review" });
   await expect(page.getByText(/^In review\s*Sent to review today/)).toBeVisible();
   await expect(page.getByRole("button", { name: "Send to review" })).toHaveCount(0);
-  await page.getByRole("link", { name: "Open In review" }).click();
+  await page.getByRole("link", { name: "Open Approvals" }).click();
   await expect(page).toHaveURL(/\/en\/admin\/in-review$/);
 });

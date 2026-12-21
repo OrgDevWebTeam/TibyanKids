@@ -8,6 +8,7 @@ import {
 } from "../content/reviewRules.js";
 import { CHALLENGE_TYPE, EDITOR_LIMITS } from "../content/editorLimits.js";
 import { text, objectId, oneOf, whole } from "./helpers.js";
+import { MAX_TASK_DAYS } from "../tasks/familyLoopRules.js";
 import { LEVELS, levelName } from "../content/contentLevels.js";
 import { FAITH_SOURCES, MANNERS_PLACES, PLANET_TEXT_MAX } from "../content/planetLessons.js";
 
@@ -39,16 +40,17 @@ const contentFields = {
   description: text("Description").trim().max(2000, "Description is too long"),
   ageBand: oneOf("Age band", AGE_BANDS),
   language: oneOf("Language", LANGUAGES),
-  domain: oneOf("Domain", DOMAINS),
+  // null: a family task, which is on no planet
+  domain: oneOf("Domain", DOMAINS).nullable(),
   // A name; an older client's number (1 to 5) is read as its name
-  level: z.preprocess(levelName, oneOf("Level", LEVELS)),
+  // null: a task for every level
+  level: z.preprocess(levelName, oneOf("Level", LEVELS).nullable()),
   estimatedMinutes: whole("Estimated minutes", 1, 240),
   competencies: z
     .array(objectId("Competency id"), { error: "Competencies must be a list" })
     .max(20, "At most 20 competencies"),
   pillars: z
     .array(oneOf("Pillar", DOMAINS), { error: "Pillars must be a list" })
-    .min(1, "Choose at least one pillar")
     .refine((pillars) => new Set(pillars).size === pillars.length, {
       message: "Each pillar can appear only once",
     }),
@@ -89,6 +91,24 @@ const contentFields = {
     .nullable(),
   taskDate: z.iso.date({ error: "Task date must be a real day, like 2026-12-14" }).nullable(),
   daily: z.boolean({ error: "Daily must be true or false" }),
+  // A task's plan (Add content · Task): its days, or once for a new child, for these age bands, and
+  // the content that finishes it (null: a parent confirms it)
+  taskDates: z
+    .array(z.iso.date({ error: "Each day must be a real day, like 2026-12-14" }), {
+      error: "Days must be a list",
+    })
+    .max(MAX_TASK_DAYS, `At most ${MAX_TASK_DAYS} days`),
+  starter: z.boolean({ error: "Starter must be true or false" }),
+  ageBands: z
+    .array(oneOf("Age band", AGE_BANDS), { error: "Age bands must be a list" })
+    .min(1, "Choose at least one age band")
+    .max(AGE_BANDS.length),
+  link: z
+    .discriminatedUnion("kind", [
+      z.object({ kind: z.literal("content"), contentRoot: objectId("Content id") }).strict(),
+      z.object({ kind: z.enum(["quran", "arabic"]) }).strict(),
+    ])
+    .nullable(),
   // The Arabic side; null empties a part. A draft may leave it out.
   arabic: z
     .object({
@@ -138,6 +158,12 @@ const contentFields = {
     })
     .partial()
     .strict(),
+  // The mission after a planet lesson; null takes it away
+  mission: z
+    .object({ title: bothLanguages("Task title"), task: bothLanguages("Task") })
+    .partial()
+    .strict()
+    .nullable(),
 };
 
 export const createContentSchema = z
@@ -150,12 +176,21 @@ export const createContentSchema = z
     domain: contentFields.domain,
   })
   .strict()
-  .refine(({ domain, pillars }) => !pillars || pillars.includes(domain), {
+  // Building a Story: a story is always on the Story planet
+  .refine(({ type, domain }) => type !== "story" || domain === "future_skills", {
+    message: "A story is always on the Story planet",
+    path: ["domain"],
+  })
+  .refine(({ type, domain }) => type === "task" || domain !== null, {
+    message: "Only a task can be on no planet",
+    path: ["domain"],
+  })
+  .refine(({ domain, pillars }) => !pillars || domain === null || pillars.includes(domain), {
     message: "The pillars must include the main domain",
     path: ["pillars"],
   })
   // A mission and a story have no level and no time, and a planet lesson no time (Ola's Add content)
-  .refine(({ type, level }) => type === "task" || type === "story" || level !== undefined, {
+  .refine(({ type, level }) => type === "task" || type === "story" || Boolean(level), {
     message: "Level is required",
     path: ["level"],
   })
@@ -170,7 +205,12 @@ export const createContentSchema = z
   );
 
 export const updateContentSchema = z
-  .object(contentFields)
+  .object({
+    ...contentFields,
+    // null takes the card away: the lesson moves to the other planet
+    faith: contentFields.faith.nullable(),
+    manners: contentFields.manners.nullable(),
+  })
   .partial()
   .strict()
   .refine((data) => Object.keys(data).length > 0, {
@@ -199,6 +239,40 @@ export const rejectContentSchema = z
 // GET /content/:id/history
 export const contentHistoryQuery = z.object({ before: objectId("before").optional() }).strict();
 
+// POST /content/translate: what the author wrote, for the other language
+export const translateSchema = z
+  .object({
+    from: oneOf("Language", LANGUAGES),
+    to: oneOf("Language", LANGUAGES),
+    texts: z
+      .array(text("Text").trim().min(1, "A text cannot be empty").max(500, "A text is too long"), {
+        error: "Texts must be a list",
+      })
+      .min(1, "Send at least one text")
+      .max(200, "At most 200 texts"),
+  })
+  .strict()
+  .refine(({ from, to }) => from !== to, { message: "Choose two languages", path: ["to"] });
+
+// PATCH /content/:id/texts: the reviewer's wording in both languages
+export const contentTextsSchema = z
+  .object({
+    texts: z
+      .array(
+        z
+          .object({
+            key: text("Key").max(60),
+            en: text("English text").trim().min(1, "The English text cannot be empty").max(500),
+            ar: text("Arabic text").trim().min(1, "The Arabic text cannot be empty").max(500),
+          })
+          .strict(),
+        { error: "Texts must be a list" },
+      )
+      .min(1)
+      .max(200),
+  })
+  .strict();
+
 // Choosing the reviewer. null takes the choice away.
 export const assignReviewerSchema = z
   .object({ reviewerId: objectId("Reviewer id").nullable() })
@@ -221,6 +295,12 @@ export const listContentQuery = z.object({
     .pipe(z.array(oneOf("Domain", DOMAINS)).min(1).max(DOMAINS.length))
     .optional(),
   status: oneOf("Status", CONTENT_STATUSES).optional(),
+  // The Content page: what is published, waiting or sent back, together ("published,in_review")
+  statuses: z
+    .string()
+    .transform((value) => [...new Set(value.split(","))])
+    .pipe(z.array(oneOf("Status", CONTENT_STATUSES)).min(1).max(CONTENT_STATUSES.length))
+    .optional(),
   // Drafts (tibyan v2, "content admin" · 13 · Drafts): only what the signed-in person made
   mine: z.enum(["true"], { error: "Mine can only be true" }).optional(),
   // The content team's list (tibyan v2, "content admin" · Content): a title or a code, the level,

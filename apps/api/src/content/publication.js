@@ -3,11 +3,12 @@ import { contentProblems } from "./contentProblems.js";
 import { startOfDay } from "../summaries/days.js";
 import { settings } from "../config/platformSettings.js";
 import { levelName } from "./contentLevels.js";
+import { bandsOf } from "../tasks/contentLinking.js";
 
 export function matchesMapping(c, item) {
   return (
     c.active &&
-    (!c.ageBands?.length || c.ageBands.includes(item.ageBand)) &&
+    (!c.ageBands?.length || bandsOf(item).every((band) => c.ageBands.includes(band))) &&
     (!c.levels?.length || c.levels.map(levelName).includes(levelName(item.level)))
   );
 }

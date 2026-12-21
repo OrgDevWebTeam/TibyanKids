@@ -21,7 +21,7 @@ import { useChildMissions } from "@/features/missions/use-child-missions";
 import { formatDate, formatNumber, formatTemplate, plural } from "@/i18n/format";
 import { useI18n } from "@/i18n/locale-data";
 import { useSession } from "@/lib/session/session-store";
-import { useSelectedChild } from "./dashboard-context";
+import { useNameAmongSeveral, useSelectedChild } from "./dashboard-context";
 import { HOME_CARD as CARD, HOME_LINK, HomeCardHeader as CardHeader } from "./home-card";
 import { GrowthMapCard, QuranCard, TeacherMessageCard } from "./home-cards";
 import { InsightCard, useWeekInsight } from "./insight-card";
@@ -60,6 +60,7 @@ function Home({ child }: { child: ChildDetails }) {
   const weekday = (date: Date) => formatDate(locale, date, { weekday: "long" });
   const stories = week.status === "ready" ? week.stories : null;
   const [showRest, setShowRest] = useState(false);
+  const nameShown = useNameAmongSeveral();
 
   /** The line under a task: its domain and the parent's answer. */
   const meta = (mission: FamilyMission) =>
@@ -161,6 +162,7 @@ function Home({ child }: { child: ChildDetails }) {
                   t={tasks}
                   locale={locale}
                   mission={mission}
+                  childName={nameShown}
                   meta={meta(mission)}
                   onObserve={observe}
                 />
@@ -186,6 +188,7 @@ function Home({ child }: { child: ChildDetails }) {
                     t={tasks}
                     locale={locale}
                     mission={mission}
+                    childName={nameShown}
                     meta={meta(mission)}
                     onObserve={observe}
                   />
@@ -199,6 +202,7 @@ function Home({ child }: { child: ChildDetails }) {
                         t={tasks}
                         locale={locale}
                         mission={mission}
+                        childName={nameShown}
                         meta={[weekday(new Date(mission.assignedAt)), meta(mission)]
                           .filter(Boolean)
                           .join(" · ")}

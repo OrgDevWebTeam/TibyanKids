@@ -7,6 +7,7 @@ import { randomUUID } from "node:crypto";
 import mongoose from "mongoose";
 import { startTestApp, stopTestApp, api, registerParent, createChild } from "../helpers/api.js";
 import ArabicAttempt from "../../src/Models/ArabicAttempt.js";
+import { ARABIC } from "../../src/arabic/arabicItems.js";
 import Child from "../../src/Models/Child.js";
 import Content from "../../src/Models/Content.js";
 import DailyPlan from "../../src/Models/DailyPlan.js";
@@ -145,6 +146,43 @@ describe("the child's day (BE-04)", () => {
     const { json } = await today(parent);
     const arabic = json.plan.items.at(-1);
     assert.deepEqual([arabic.level, arabic.count], ["sentences", 5]);
+  });
+
+  it("starts a beginner with letters, whatever the Arabic test alone said", async () => {
+    await Child.updateOne({ _id: child._id }, { quranLevel: 0, arabicLevel: 2, level: "beginner" });
+    const arabic = async () => (await today(parent)).json.plan.items.at(-1);
+    let item = await arabic();
+    assert.deepEqual([item.level, item.count], ["letters", 3]);
+    const planet = () => api(`/children/${child._id}/arabic/today`, { token: parent.token });
+    assert.equal((await planet()).json.level, "letters");
+
+    // A teacher sets the level after the day's plan was made: the task and the planet follow it
+    await Child.updateOne({ _id: child._id }, { level: "advanced" });
+    item = await arabic();
+    assert.deepEqual([item.level, item.count], ["sentences", 5]);
+    assert.equal((await planet()).json.level, "sentences");
+  });
+
+  it("goes on to the child's own Arabic level the day after every letter is finished", async () => {
+    await Child.updateOne({ _id: child._id }, { quranLevel: 0, arabicLevel: 2, level: "beginner" });
+    const planet = async () =>
+      (await api(`/children/${child._id}/arabic/today`, { token: parent.token })).json.level;
+    const trace = (createdAt) =>
+      ArabicAttempt.collection.insertMany(
+        ARABIC.letters.map(({ code }) => ({
+          familyId: child.familyId,
+          childId: child._id,
+          stage: "letters",
+          itemCode: code,
+          clientAttemptId: randomUUID(),
+          correct: true,
+          createdAt,
+        })),
+      );
+    await trace(new Date());
+    assert.equal(await planet(), "letters");
+    await trace(new Date(Date.now() - 2 * 24 * 60 * 60 * 1000));
+    assert.equal(await planet(), "words");
   });
 
   it("continues after the last accepted ayah", async () => {

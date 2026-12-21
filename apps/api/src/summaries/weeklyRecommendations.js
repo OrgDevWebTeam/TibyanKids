@@ -2,7 +2,8 @@ import Content from "../Models/Content.js";
 import Competency from "../Models/Competency.js";
 import TaskAssignment from "../Models/TaskAssignment.js";
 import { selectTask, toTaskInput } from "../tasks/selectTask.js";
-import { familyDay, showsOnFilter } from "../tasks/missionSchedule.js";
+import { forAge } from "../tasks/contentLinking.js";
+import { UNSCHEDULED } from "../tasks/missionSchedule.js";
 
 export async function selectWeeklyRecommendation(child, { now = new Date() } = {}) {
   if (!child.ageBand || child.status !== "active") {
@@ -17,10 +18,11 @@ export async function selectWeeklyRecommendation(child, { now = new Date() } = {
   const tasks = await Content.find({
     type: "task",
     status: "published",
-    ageBand: child.ageBand,
+    hidden: { $ne: true },
+    ...forAge(child.ageBand),
     reviewedBy: { $exists: true, $ne: null },
     approvedAt: { $lte: now },
-    ...showsOnFilter(familyDay(now)),
+    ...UNSCHEDULED,
   }).lean();
 
   if (tasks.length === 0) return [];

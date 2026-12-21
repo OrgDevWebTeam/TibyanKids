@@ -9,6 +9,7 @@ import {
   LayoutDashboardIcon,
   MicIcon,
   SettingsIcon,
+  TriangleAlertIcon,
   UserIcon,
   UsersIcon,
 } from "./dashboard-icons";
@@ -24,7 +25,7 @@ import { useI18n } from "@/i18n/locale-data";
 export const TEACHER_CARD =
   "flex flex-col gap-4 rounded-card border border-line bg-surface p-4 lg:p-6 shadow-[0_1px_3px_color-mix(in_srgb,var(--tibyan-shadow)_10%,transparent)]";
 
-// In the design's order (13 · Dashboard)
+// In the design's order (13 · Dashboard). Report is not in it: it sits before Settings
 const PAGES = [
   { key: "dashboard", Icon: LayoutDashboardIcon },
   { key: "availability", Icon: ClockIcon },
@@ -33,6 +34,7 @@ const PAGES = [
   { key: "students", Icon: UsersIcon },
   { key: "notifications", Icon: BellIcon },
   { key: "profile", Icon: UserIcon },
+  { key: "report", Icon: TriangleAlertIcon },
   { key: "settings", Icon: SettingsIcon },
 ] as const;
 
@@ -47,6 +49,7 @@ const PAGE_PATHS: Partial<Record<PageKey, string>> = {
   sessions: "teacher/sessions",
   reviews: "teacher/reviews",
   students: "teacher/students",
+  report: "teacher/report",
   settings: "teacher/settings",
 };
 

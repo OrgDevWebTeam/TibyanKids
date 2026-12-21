@@ -13,11 +13,20 @@ author fixes rejected content and sends it again.
 | `status`    | Meaning                           | What can happen next                           |
 | ----------- | --------------------------------- | ---------------------------------------------- |
 | `draft`     | Being written                     | edit, submit, publish (if no review is needed) |
-| `in_review` | Waiting for a reviewer            | approve, reject                                |
-| `approved`  | Approved, waiting to be published | publish, reject                                |
+| `in_review` | Waiting for a reviewer            | approve, reject, taken back by the author      |
+| `approved`  | Approved, waiting to be published | publish, reject, taken back by the author      |
 | `rejected`  | Sent back with notes              | edit, submit again                             |
 | `published` | Children can see it               | a new version                                  |
 | `archived`  | Replaced or withdrawn             | correction draft only after report withdrawal  |
+
+## Taking content back
+
+The author can edit content until it is published. `PATCH /content/:id/withdraw` (content team, no
+body) makes what is `in_review` or `approved` a `draft` again and clears the approval, its day and
+when it was sent, so nothing a reviewer has not read can be published. A story comes back with its
+missions. A `draft` or `rejected` item stays as it is (200); `published` and `archived` answer 409. It
+is audited as `content.updated` with the reason `withdrawn`. The author then edits it and sends it to
+review again.
 
 ## Routes
 

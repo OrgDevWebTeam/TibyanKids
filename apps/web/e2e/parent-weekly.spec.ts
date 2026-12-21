@@ -455,7 +455,7 @@ test("draws a bar per domain with its change from last week", async ({ page }) =
   await expect(progress.getByText("Compared with last week")).toBeVisible();
   const bars = progress.getByRole("meter");
   await expect(bars).toHaveCount(4);
-  await expect(progress.getByRole("meter", { name: "Character" })).toHaveAttribute(
+  await expect(progress.getByRole("meter", { name: "Manners" })).toHaveAttribute(
     "aria-valuenow",
     "72",
   );
@@ -507,7 +507,7 @@ test("says about how many minutes a day, and each activity's minutes and domain"
   await expect(actions.nth(1).getByText(/min ·|·/)).toHaveCount(0);
 });
 
-test("names a Character activity's value instead of its domain", async ({ page }) => {
+test("names a Manners activity's value instead of its domain", async ({ page }) => {
   const patience = { code: "CH-1", name: { en: "Patience", ar: "الصبر" } };
   const recommendedActions = SUMMARISED.recommendedActions.map((action) => ({
     ...action,

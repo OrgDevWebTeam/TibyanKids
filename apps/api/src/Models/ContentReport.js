@@ -4,6 +4,17 @@ export const REPORT_REASONS = ["inappropriate", "incorrect", "not_for_age", "oth
 export const REPORT_TEXT_MAX = 500;
 export const CONTENT_SCOPE = { $or: [{ contentId: { $type: "objectId" } }, { type: "content" }] };
 export const REPORT_TYPES = ["technical", "content", "other"];
+// What a teacher can report: never "content", so all of it goes to the Platform Admin
+export const TEACHER_REPORT_TYPES = [
+  "harassment",
+  "parent_behaviour",
+  "child_safety",
+  "session",
+  "technical",
+  "other",
+];
+// An incident takes more words than a problem with a page
+export const TEACHER_TEXT_MAX = 2000;
 export const SUBJECT_MAX = 120;
 export const PROBLEM_MAX = 100;
 
@@ -26,10 +37,16 @@ const contentReportSchema = new mongoose.Schema(
     // content reports so its one-open-report index never limits general submissions.
     familyId: { type: mongoose.Schema.Types.ObjectId, ref: "Family", select: false },
     reference: { type: String, immutable: true },
-    type: { type: String, enum: REPORT_TYPES, immutable: true },
+    // The teacher who sent a general report. Not reporterId, for the same reason.
+    senderId: { type: mongoose.Schema.Types.ObjectId, ref: "User", select: false },
+    type: {
+      type: String,
+      enum: [...new Set([...REPORT_TYPES, ...TEACHER_REPORT_TYPES])],
+      immutable: true,
+    },
     problem: { type: String, trim: true, maxlength: PROBLEM_MAX },
     subject: { type: String, trim: true, maxlength: SUBJECT_MAX },
-    description: { type: String, trim: true, maxlength: REPORT_TEXT_MAX },
+    description: { type: String, trim: true, maxlength: TEACHER_TEXT_MAX },
 
     // Who reported it. Removed when a parent deletes their account: the report itself stays,
     // because other families may still see the content.

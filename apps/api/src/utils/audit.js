@@ -71,6 +71,8 @@ export const AUDIT_ACTIONS = Object.freeze([
   // The content admin's Arabic plan of a level (src/arabic/arabicPlan.js)
   "arabic_plan.saved",
   "arabic_plan.cleared",
+  // The content admin arranged a planet's content (src/planets/planetOrder.js)
+  "planet_order.saved",
   "access.denied",
   "audit.exported",
   // One for each platform setting that was changed

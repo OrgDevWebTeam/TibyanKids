@@ -1,12 +1,13 @@
 import { apiRequest, type ApiResult } from "@/lib/api/client";
-import { AGE_BANDS, type AgeBand, KINDS, type Kind } from "./content-list";
+import { AGE_BANDS, type AgeBand, type Kind, type Level, MENU_KINDS } from "./content-list";
 
 // Add content (tibyan v2, "content admin" · 16 · Add content, /admin/content/new): choose the type,
 // then the form for it: Task (the mission) here, Faith and Manners in add-planet.ts
-// (docs/contracts/content-add.md). Quran, Arabic and Story wait for their design.
+// (docs/contracts/content-add.md).
 
-/** The six types, as the Content page names them (Mohammad): Task is the mission. */
-export const CONTENT_TYPES = KINDS;
+/** The types to choose from, as the Content page names them (Mohammad): Task is the mission. */
+export const CONTENT_TYPES = MENU_KINDS;
+/** Quran and Arabic are not in the menu: Planets Content's "Edit plan" opens them. */
 export type ContentType = Kind;
 
 /** The competency chips and the planets, in the design's order, as the API's domains. */
@@ -15,29 +16,50 @@ export type Competency = (typeof COMPETENCIES)[number];
 
 export { AGE_BANDS };
 
+/** Where a task is: a planet, or "family" for one that belongs to none ("Brush your teeth"). */
+export const TASK_PLACES = [...COMPETENCIES, "family"] as const;
+export type TaskPlace = (typeof TASK_PLACES)[number];
+
 export type MissionForm = {
   title: string;
   taskText: string;
   arabicTitle: string;
   arabicTask: string;
+  /** The planet it is done on, or a family task. Linked content decides instead, when there is some. */
+  planet: TaskPlace | null;
   competencies: Competency[];
-  age: AgeBand;
-  planet: Competency | null;
-  daily: boolean;
-  /** YYYY-MM-DD */
-  date: string | null;
+  /** Every age band that gets it. */
+  ages: AgeBand[];
+  /** The level that gets it; null: every level. */
+  level: Level | null;
+  /** Given once to a new child, instead of on chosen days. */
+  starter: boolean;
+  /** Each day the child gets it, in order (YYYY-MM-DD). */
+  dates: string[];
+  /** What the child finishes to complete it; none: the parent confirms it. */
+  link: TaskLink | null;
 };
+
+/** The day's own Quran or Arabic lesson, or one lesson or story (by what all its versions share). */
+export type TaskLink =
+  { kind: "quran" } | { kind: "arabic" } | { kind: "content"; id: string; planet: LinkPlanet };
+export type LinkPlanet = "faith" | "character" | "future_skills";
+
+/** The most days one task can have (the API's limit). */
+export const MOST_DAYS = 60;
 
 export const EMPTY_MISSION: MissionForm = {
   title: "",
   taskText: "",
   arabicTitle: "",
   arabicTask: "",
-  competencies: [],
-  age: "6-8",
   planet: null,
-  daily: true,
-  date: null,
+  competencies: [],
+  ages: ["6-8"],
+  level: null,
+  starter: false,
+  dates: [],
+  link: null,
 };
 
 /** What can be missing, in the order the form shows it. */
@@ -47,6 +69,7 @@ export const MISSING = [
   "arabicTitle",
   "arabicTask",
   "planet",
+  "age",
   "date",
 ] as const;
 export type Missing = (typeof MISSING)[number];
@@ -60,31 +83,51 @@ export function missionProblems(form: MissionForm): Missing[] {
     taskText: blank(form.taskText),
     arabicTitle: blank(form.arabicTitle),
     arabicTask: blank(form.arabicTask),
-    planet: form.planet === null,
-    date: form.date === null,
+    planet: planetOf(form) === null,
+    age: form.ages.length === 0,
+    date: !form.starter && form.dates.length === 0,
   };
   return MISSING.filter((key) => missing[key]);
 }
 
-/** What a draft needs: the API keeps nothing without an English title and a planet. */
+/** What a draft needs: the API keeps nothing without an English title, a planet and an age band. */
 export const draftProblems = (form: MissionForm): Missing[] =>
-  missionProblems(form).filter((key) => key === "title" || key === "planet");
+  missionProblems(form).filter((key) => ["title", "planet", "age"].includes(key));
+
+/** The task's planet: its linked content's, else the one the author chose. */
+export const planetOf = ({ link, planet }: Pick<MissionForm, "link" | "planet">) =>
+  link ? (link.kind === "content" ? link.planet : link.kind) : planet;
+
+/** The task on another planet, which is always one of its competencies; or a family task. */
+export const onPlanet = (form: MissionForm, planet: TaskPlace): Partial<MissionForm> => ({
+  planet,
+  competencies: COMPETENCIES.filter(
+    (item) => item === planet || (item !== form.planet && form.competencies.includes(item)),
+  ),
+});
 
 /** The API's body: the planet is the main domain, and always one of the pillars. */
 export function missionBody(form: MissionForm) {
   const text = (value: string) => (blank(value) ? null : value.trim());
-  const planet = form.planet ?? "faith";
+  // draftProblems asks for it before anything is saved
+  const place = planetOf(form) ?? "family";
+  const planet = place === "family" ? null : place;
+  const { link } = form;
   return {
     title: form.title.trim(),
     type: "task",
-    ageBand: form.age,
+    ageBand: form.ages[0],
+    ageBands: form.ages,
+    level: form.level,
     language: "en",
     domain: planet,
-    pillars: [planet, ...form.competencies.filter((item) => item !== planet)],
+    pillars: [...(planet ? [planet] : []), ...form.competencies.filter((item) => item !== planet)],
     taskText: text(form.taskText),
     arabic: { title: text(form.arabicTitle), taskText: text(form.arabicTask) },
-    daily: form.daily,
-    taskDate: form.date,
+    starter: form.starter,
+    taskDates: form.starter ? [] : form.dates,
+    link:
+      link?.kind === "content" ? { kind: link.kind, contentRoot: link.id } : link && { ...link },
   };
 }
 
@@ -116,6 +159,17 @@ export const saveMission = (token: string, form: MissionForm, id: string | null)
   saveContent(token, missionBody(form), id);
 
 /** Sends a saved draft to a Review admin. */
+/**
+ * Takes content that waits for the reviewer back to Drafts, so it can change; a story with its
+ * missions. 409 once it is published.
+ */
+export function takeBack(token: string, id: string) {
+  return apiRequest<unknown>(`/api/v1/content/${encodeURIComponent(id)}/withdraw`, {
+    token,
+    method: "PATCH",
+  });
+}
+
 export function sendToReview(token: string, id: string) {
   return apiRequest<unknown>(`/api/v1/content/${encodeURIComponent(id)}/submit-review`, {
     token,

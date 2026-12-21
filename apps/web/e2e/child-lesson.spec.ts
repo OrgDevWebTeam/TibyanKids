@@ -271,7 +271,7 @@ test.describe("inside a planet", () => {
     }, LAYLA);
     await openSpaceHome(page, "en", minutesBefore(17));
     await page
-      .getByRole("button", { name: /Character/ })
+      .getByRole("button", { name: /Manners/ })
       .first()
       .click();
     await expect(page).toHaveURL(/\/en\/manners$/);

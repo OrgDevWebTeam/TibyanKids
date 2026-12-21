@@ -24,7 +24,7 @@ export const MOST_OUTCOMES = 10;
 
 // The editor keeps its outcomes as plain sentences on the story; Building a Story's step 4 gives
 // each one a competency in the package (docs/contracts/story-package.md)
-export type EditorForm = Omit<StoryForm, "outcomes"> & {
+export type EditorForm = Omit<StoryForm, "outcomes" | "level"> & {
   question: string;
   arabicQuestion: string;
   /** Kept in order; an outcome being written may be empty until it is saved. */
@@ -35,6 +35,8 @@ export type EditorForm = Omit<StoryForm, "outcomes"> & {
 
 export type EditorMeta = {
   status: string;
+  /** The statuses of its missions. */
+  missions: string[];
   version: number;
   updatedAt: string;
   /** "Huda K.", or null for content from before this was kept. */
@@ -147,6 +149,7 @@ export async function loadStory(token: string, id: string): Promise<ApiResult<Lo
       ids: { story: story._id, mission: pkg?.taskId ?? null, second: pkg?.secondTaskId ?? null },
       meta: {
         status: story.status,
+        missions: [mission, second].flatMap((item) => (item ? [item.status] : [])),
         version: story.version ?? 1,
         updatedAt: story.updatedAt,
         updatedBy: story.updatedBy?.name ?? null,
@@ -195,8 +198,13 @@ export function editorProblems(form: EditorForm): EditorMissing[] {
 export function editorStoryBody(form: EditorForm) {
   const question = text(form.question);
   return {
-    ...storyBody({ ...form, outcomes: [], mission: { ...form.mission, age: form.age } }),
-    ...(form.level ? { level: form.level } : {}),
+    ...storyBody({
+      ...form,
+      level: form.level ?? EMPTY_STORY.level,
+      outcomes: [],
+      mission: { ...form.mission, age: form.age },
+    }),
+    level: form.level ?? undefined,
     challenge: question ? { question } : null,
     outcomes: form.outcomes.map((outcome) => outcome.trim()).filter(Boolean),
     arabic: { title: text(form.arabicTitle), challengeQuestion: text(form.arabicQuestion) },
@@ -217,6 +225,7 @@ export async function saveEditor(
   if (!story.ok) return story;
   const linked: StoryForm = {
     ...form,
+    level: form.level ?? EMPTY_STORY.level,
     outcomes: [],
     mission: { ...form.mission, age: form.age },
     second: { ...form.second, age: form.age, on: hasSecond(form) },

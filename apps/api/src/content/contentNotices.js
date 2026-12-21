@@ -66,8 +66,8 @@ const LINES = {
     ar: "عدّله ثم أعد إرساله للمراجعة.",
   }),
   content_approved: () => ({
-    en: "The Review Admin approved it. See it in In review, under Approved.",
-    ar: "اعتمده مسؤول المراجعة. تجده في قيد المراجعة ضمن المعتمد.",
+    en: "The Review Admin approved it. See it in Approvals, under Approved.",
+    ar: "اعتمده مسؤول المراجعة. تجده في الموافقات ضمن المعتمد.",
   }),
   content_published: (content) => {
     const planet = PLANETS[content.domain];

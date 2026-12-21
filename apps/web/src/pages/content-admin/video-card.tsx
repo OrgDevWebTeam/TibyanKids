@@ -1,5 +1,13 @@
 import { Button } from "@tibyan/ui";
-import { type DragEvent, useId, useRef, useState } from "react";
+import {
+  type DragEvent,
+  type ReactNode,
+  type RefObject,
+  useEffect,
+  useId,
+  useRef,
+  useState,
+} from "react";
 import {
   type SavedVideo,
   VIDEO_ACCEPT,
@@ -51,6 +59,10 @@ export function VideoCard({
   title,
   dropText,
   inside = false,
+  onWatch,
+  playerRef,
+  onTime,
+  children,
 }: {
   state: VideoState;
   error: VideoError | null;
@@ -63,6 +75,13 @@ export function VideoCard({
   dropText?: string;
   /** Inside another card (the story's step 1), not a card of its own. */
   inside?: boolean;
+  /** Gets a video saved before, to watch it; false when it could not be read. */
+  onWatch?: () => Promise<boolean>;
+  playerRef?: RefObject<HTMLVideoElement | null>;
+  /** The second the player is at, once it was played or moved. */
+  onTime?: (seconds: number) => void;
+  /** Under the video, such as its questions. */
+  children?: ReactNode;
 }) {
   const { dict } = useI18n();
   const v = dict.contentAdmin.add.planetLesson.video;
@@ -126,11 +145,18 @@ export function VideoCard({
           onDrop={drop}
           className="grid items-center gap-6 md:grid-cols-[minmax(0,22rem)_minmax(0,1fr)]"
         >
-          <VideoPreview state={state} onLength={onLength} />
+          <VideoPreview
+            state={state}
+            onLength={onLength}
+            onWatch={onWatch}
+            playerRef={playerRef}
+            onTime={onTime}
+          />
           <Details state={state} onReplace={choose} />
         </div>
       )}
       {error && <FieldNote id={id} error={v[error]} />}
+      {children}
     </section>
   );
 }
@@ -201,14 +227,39 @@ function Details({
 export function VideoPreview({
   state,
   onLength,
+  onWatch,
+  playerRef,
+  onTime,
 }: {
   state: Exclude<VideoState, { stage: "empty" }>;
   onLength?: (seconds: number | null) => void;
+  onWatch?: () => Promise<boolean>;
+  playerRef?: RefObject<HTMLVideoElement | null>;
+  onTime?: (seconds: number) => void;
 }) {
   const { dict } = useI18n();
   const v = dict.contentAdmin.add.planetLesson.video;
-  const player = useRef<HTMLVideoElement>(null);
+  const own = useRef<HTMLVideoElement>(null);
+  const player = playerRef ?? own;
   const [playing, setPlaying] = useState(false);
+  const [opening, setOpening] = useState<"idle" | "loading" | "failed">("idle");
+  // Another video starts from its picture; one the author asked to watch plays once it is here
+  const source = state.preview;
+  const asked = useRef(false);
+  useEffect(() => {
+    setPlaying(asked.current);
+    if (asked.current) player.current?.play().catch(() => undefined);
+    asked.current = false;
+  }, [source, player]);
+
+  async function watch() {
+    setOpening("loading");
+    asked.current = true;
+    const ready = (await onWatch?.()) ?? false;
+    if (!ready) asked.current = false;
+    setOpening(ready ? "idle" : "failed");
+  }
+  const canWatch = onWatch && state.stage === "saved" && state.video.status === "ready";
   const length = state.stage === "saved" ? videoLength(state.video.durationSeconds) : null;
   return (
     <div className="relative aspect-video overflow-hidden rounded-card bg-secondary">
@@ -225,8 +276,10 @@ export function VideoPreview({
               onLength?.(Number.isFinite(duration) ? Math.round(duration) : null);
             }}
             onError={() => onLength?.(null)}
+            onTimeUpdate={(event) => onTime?.(event.currentTarget.currentTime)}
+            onSeeked={(event) => onTime?.(event.currentTarget.currentTime)}
             controls={playing}
-            className="size-full object-cover"
+            className="size-full object-contain"
           />
           {!playing && (
             <button
@@ -240,6 +293,31 @@ export function VideoPreview({
             >
               <PlayIcon className="size-6 translate-x-0.5" />
             </button>
+          )}
+        </>
+      ) : canWatch ? (
+        <>
+          <button
+            type="button"
+            aria-label={v.play}
+            aria-busy={opening === "loading"}
+            disabled={opening === "loading"}
+            onClick={() => void watch()}
+            className="absolute inset-0 m-auto grid size-14 place-items-center rounded-full bg-surface text-primary shadow-md focus-visible:outline-3 focus-visible:outline-offset-2 focus-visible:outline-focus"
+          >
+            {opening === "loading" ? (
+              <LoaderCircleIcon className="size-6 motion-safe:animate-spin" />
+            ) : (
+              <PlayIcon className="size-6 translate-x-0.5" />
+            )}
+          </button>
+          {opening === "failed" && (
+            <p
+              role="alert"
+              className="absolute inset-x-3 top-3 text-center text-[13px] leading-5 font-medium text-danger"
+            >
+              {v.watchFailed}
+            </p>
           )}
         </>
       ) : (

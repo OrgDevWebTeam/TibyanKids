@@ -40,6 +40,9 @@ const progressSchema = new mongoose.Schema(
     startedAt: { type: Date, default: null },
 
     completedAt: { type: Date, default: null },
+
+    // A finished planet lesson played again: the one played longest ago opens next
+    replayedAt: { type: Date, default: null },
   },
   { timestamps: true },
 );

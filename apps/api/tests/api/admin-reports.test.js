@@ -163,10 +163,13 @@ it("shows a child's report as the parent's, with nothing of the child", async ()
   assert.equal((await get("/" + gone.insertedId)).json.report.reporter.name, null);
   const unlinked = await contentReport();
   assert.equal((await get("/" + unlinked.insertedId)).json.report.reporter, null);
-  // The review team still sees the role only
+  // The review team sees the parent's account too, and still nothing of the child
   const review = await api("/content/reports?scope=content", { token: reviewer.token });
   assert.equal(review.status, 200);
-  assert.ok(!JSON.stringify(review.json).includes(parent.userId));
+  const shown = review.json.items.find((item) => item.id === String(insertedId));
+  assert.equal(shown.reporter.id, parent.userId);
+  assert.equal(shown.reporterRole, "child");
+  assert.ok(!Object.keys(shown).some((key) => /^child/i.test(key)));
 });
 
 it("assigns to active platform admins only, keeps the history and refuses old pages", async () => {
@@ -191,6 +194,67 @@ it("assigns to active platform admins only, keeps the history and refuses old pa
   assert.deepEqual([counts.openReports, counts.newReports], [1, 0]);
   assert.equal((await get("?status=new")).json.total, 0);
   assert.equal((await get("?status=in_progress")).json.items[0].assignedTo.name, "Sami");
+});
+
+it("gets every teacher report, names the teacher and tells them how it ended", async () => {
+  const teacher = await makeStaff("teacher");
+  const contentAdmin = await makeStaff("content_admin");
+  await User.updateOne({ _id: teacher.id }, { name: "Mona" });
+  const send = (body, who = teacher) =>
+    api("/teacher/reports", { method: "POST", token: who.token, body });
+  const body = { type: "harassment", subject: "Messages", description: "Insults after the lesson" };
+
+  for (const who of [parent, reviewer, admin]) assert.equal((await send(body, who)).status, 403);
+  assert.equal((await api("/teacher/reports", { method: "POST", body })).status, 401);
+  // The parents' route stays theirs, and content is not among a teacher's types
+  assert.equal((await api("/reports", { method: "POST", token: teacher.token, body })).status, 403);
+  for (const bad of [
+    { type: "content" },
+    { type: "other" },
+    { subject: " " },
+    { description: "x".repeat(2001) },
+    { senderId: admin.id },
+  ])
+    assert.equal((await send({ ...body, ...bad })).status, 400, JSON.stringify(bad));
+
+  const types = ["harassment", "parent_behaviour", "child_safety", "session", "technical", "other"];
+  for (const type of types) {
+    const made = await send({ ...body, type, ...(type === "other" ? { problem: "Pay" } : {}) });
+    // Several can be open at once
+    assert.equal(made.status, 201, type);
+    assert.match(made.json.report.reference, /^R-\d{4,}$/);
+  }
+  assert.equal((await send({ ...body, description: "x".repeat(2000) })).status, 201);
+  assert.equal((await shell()).newReports, 7);
+  const { items, total } = (await get("?role=teacher&limit=50")).json;
+  assert.equal(total, 7);
+  assert.deepEqual([...new Set(items.map((item) => item.type))].sort(), [...types].sort());
+  for (const item of items) {
+    assert.deepEqual(item.reporter, { id: teacher.id, name: "Mona" });
+    assert.equal(item.manageable, true);
+  }
+  assert.equal((await get("?search=disrespectful")).json.total, 1);
+
+  // Nobody else on the team gets them
+  for (const who of [reviewer, contentAdmin])
+    for (const query of ["", "?scope=content"]) {
+      const seen = await api("/content/reports" + query, { token: who.token });
+      assert.equal((seen.json.reports ?? seen.json.items).length, 0);
+    }
+  const event = await AuditEvent.findOne({ action: "report.submitted" }).lean();
+  assert.ok(!JSON.stringify(event).includes(teacher.id));
+
+  const inbox = async () =>
+    (await api("/notifications", { token: teacher.token })).json.notifications;
+  const [first, second] = items;
+  const done = await post(`/${first.id}/resolve`, { version: 0, note: "Private finding" });
+  assert.equal(done.json.notified, true);
+  const [notice] = await inbox();
+  assert.equal(notice.type, "report_resolved");
+  assert.ok(notice.title.en.includes(first.reference));
+  assert.doesNotMatch(JSON.stringify(notice), /Private/);
+  await User.updateOne({ _id: teacher.id }, { status: "suspended" });
+  assert.equal((await post(`/${second.id}/dismiss`, { version: 0 })).json.notified, false);
 });
 
 it("resolves once with a private note and tells the parent", async () => {

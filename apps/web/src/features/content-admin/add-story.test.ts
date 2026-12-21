@@ -136,6 +136,7 @@ describe("the bodies", () => {
       title: "Asia & Sham: The lost lantern",
       type: "story",
       ageBand: "9-11",
+      level: "beginner",
       language: "en",
       domain: "future_skills",
       pillars: ["future_skills"],

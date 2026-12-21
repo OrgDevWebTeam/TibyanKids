@@ -41,6 +41,16 @@ export const uploadLimiter = rateLimit({
   message: { status: "fail", message: "Too many recordings, please try again later" },
 });
 
+// Translations a content admin asks for: each one keeps the translation service busy for seconds
+export const translateLimiter = rateLimit({
+  windowMs: 15 * 60 * 1000,
+  limit: 120,
+  keyGenerator: (req) => String(req.user._id),
+  standardHeaders: true,
+  legacyHeaders: false,
+  message: { status: "fail", message: "Too many translations, please try again later" },
+});
+
 // Changing the email, before or after it is verified. Each change sends an email, so one account cannot use
 // it to send codes to many addresses. Counted per account, so use it after authenticate.
 export const emailChangeLimiter = rateLimit({

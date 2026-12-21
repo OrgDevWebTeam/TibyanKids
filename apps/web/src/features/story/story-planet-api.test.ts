@@ -30,6 +30,10 @@ describe("the Story planet's stories", () => {
     expect(toVideoStory(story("a", "text"))).toBeNull();
     expect(toVideoStory(story("a"))).toBeNull();
     expect(toVideoStory(story("a", "video", "character"))).toBeNull();
+    // One uploaded in Add content, once it is ready
+    const uploaded = (status: string) => ({ ...story("a"), video: { status } });
+    expect(toVideoStory(uploaded("ready"))).toEqual({ id: "a", title: "Story a" });
+    expect(toVideoStory(uploaded("processing"))).toBeNull();
   });
 
   it("takes the newest Future skills story that has a video", async () => {

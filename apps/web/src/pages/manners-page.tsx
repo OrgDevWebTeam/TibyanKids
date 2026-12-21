@@ -4,8 +4,19 @@ import planet6Url from "@/assets/child/planet6.webp";
 import { LoadFailed } from "@/components/load-failed";
 import { PageTitle } from "@/components/page-title";
 import { getChildDetails } from "@/features/children/children-api";
-import { type FaithLesson, answerFaith, getFaithLesson } from "@/features/faith/faith-api";
-import { CHARACTER_STORAGE_NAME, faithPlace, keepFaithPlace } from "@/features/faith/faith-lesson";
+import {
+  type FaithLesson,
+  answerFaith,
+  completeLesson,
+  getFaithLesson,
+} from "@/features/faith/faith-api";
+import {
+  CHARACTER_STORAGE_NAME,
+  askedInOrder,
+  faithPlace,
+  hasSomething,
+  keepFaithPlace,
+} from "@/features/faith/faith-lesson";
 import { PET_SHIP_ART, type Pet, chosenPet } from "@/features/pet/pet-choice";
 import "@/features/story/child-world.css";
 import { RotatePrompt } from "@/features/story/rotate-prompt";
@@ -75,7 +86,7 @@ export function Component() {
   return (
     <div className="child-world" data-theme="dark">
       <PageTitle title={m.planet} />
-      {data.lesson && data.lesson.questions.length > 0 ? (
+      {hasSomething(data.lesson) ? (
         <MannersLesson {...data} lesson={data.lesson} />
       ) : (
         <NoLessonYet {...data} />
@@ -92,17 +103,29 @@ function MannersLesson({ lesson, ...child }: ChildProps & { lesson: FaithLesson 
   const m = dict.story.manners;
   // The design's plate names the value the lesson teaches ("Manners planet · Kindness").
   const plate = m.plate.replace("{title}", (lesson.value ?? lesson.title)[locale]);
+  const questions = askedInOrder(lesson);
 
   return (
     <PlanetLesson
       {...child}
       planet="manners"
       lesson={{
-        steps: lesson.questions.map((question) => ({ kind: "question", question })),
+        steps: questions.map((question) => ({ kind: "question", question })),
         ...faithPlace(child.childId, lesson, CHARACTER_STORAGE_NAME),
       }}
       art={planet6Url}
       plate={() => plate}
+      lessonId={lesson.id}
+      video={
+        lesson.video
+          ? {
+              contentId: lesson.id,
+              stops: questions.map((question) => question.at),
+              plate,
+              finish: (token) => completeLesson(token, child.childId, lesson.id, "character"),
+            }
+          : undefined
+      }
       words={{
         letsStart: m.letsStart,
         leaveTitle: child.girl ? m.leaveTitleGirl : m.leaveTitle,

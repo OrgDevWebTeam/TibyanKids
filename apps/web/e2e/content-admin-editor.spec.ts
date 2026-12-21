@@ -1,4 +1,5 @@
 import { test, expect, type Page } from "@playwright/test";
+import { mockTranslator } from "./translator";
 
 // The content admin's Content editor (tibyan v2, "content admin", 119-4329), drawn for a story, with
 // synthetic data: the API answers are mocked. Calls the test does not answer get a 404.
@@ -50,6 +51,12 @@ const MISSION = {
   updatedAt: "2026-12-19T10:40:00.000Z",
 };
 
+const PUBLISHED_MISSION = {
+  ...MISSION,
+  status: "published",
+  story: { id: "s1", title: STORY.title, status: "published", after: true },
+};
+
 /** Signs the synthetic content admin in and opens the story in the editor; records each change. */
 async function openEditor(page: Page, status = "draft") {
   const calls: Call[] = [];
@@ -72,9 +79,24 @@ async function openEditor(page: Page, status = "draft") {
         body: request.postDataJSON() as Record<string, unknown> | null,
       });
     }
+    // Planets Content lists a published task of the story; `status` is what the editor then reads
+    if (url.pathname === "/api/v1/content/planets") {
+      const planets = { quran: [], faith: [], character: [], story: [] };
+      const tasks = [{ id: "root-t1", contentId: "t1", linked: false }];
+      return route.fulfill({ json: { status: "success", planets, tasks } });
+    }
+    if (url.pathname === "/api/v1/content/quran-plans") {
+      return route.fulfill({ json: { status: "success", plans: [] } });
+    }
+    if (url.pathname === "/api/v1/content/arabic-plans") {
+      return route.fulfill({ json: { status: "success", plans: [] } });
+    }
+    if (url.pathname === "/api/v1/content" && url.searchParams.has("statuses")) {
+      return route.fulfill({ json: { status: "success", items: [], total: 0, pages: 0 } });
+    }
     if (url.pathname === "/api/v1/content" && method === "GET") {
       return route.fulfill({
-        json: { status: "success", items: [{ ...STORY, status }], total: 1, pages: 1 },
+        json: { status: "success", items: [PUBLISHED_MISSION], total: 1, pages: 1 },
       });
     }
     if (url.pathname === "/api/v1/stories/s1/task") {
@@ -111,12 +133,15 @@ async function openEditor(page: Page, status = "draft") {
     }
     return route.fulfill({ status: 404, json: { message: "Not found" } });
   });
+  await mockTranslator(page);
   await page.goto("/en/dev/session");
   await page.getByRole("textbox").fill("e2e-content");
   await page.getByRole("button", { name: "Start session" }).click();
   await expect(page).toHaveURL(/\/en\/admin\/content$/);
-  // Edit on the Content page sends the content's id with the link
-  await page.getByRole("link", { name: "Edit Asia & Sham: The lost lantern" }).first().click();
+  // On Planets Content, Edit of a story's task sends the story's id with the link
+  await page.getByRole("link", { name: "Planets Content", exact: true }).first().click();
+  await page.getByRole("button", { name: /^Story planet/ }).click();
+  await page.getByRole("link", { name: "Edit Return what you borrowed" }).first().click();
   await expect(page).toHaveURL(/\/en\/admin\/content\/edit$/);
   await expect(page.getByRole("heading", { name: "Asia & Sham: The lost lantern" })).toBeVisible();
   return calls;
@@ -125,7 +150,9 @@ async function openEditor(page: Page, status = "draft") {
 test("opens a story draft as Ola drew it", async ({ page }) => {
   await openEditor(page);
   await expect(page.getByText("v8 · saved")).toContainText("by Huda K.");
-  await expect(page.locator("#editor-question-ar")).toHaveValue("ماذا يجب أن تفعل شام بالفانوس؟");
+  // One language to write: the app's own
+  await expect(page.locator("#editor-question-en")).toBeVisible();
+  await expect(page.locator("#editor-question-ar")).toHaveCount(0);
   await expect(page.locator("#story-mission-title-en")).toHaveValue("Return what you borrowed");
   await expect(page.getByText("2 selected: Faith, Manners")).toBeVisible();
   await expect(page.getByText("48 MB · story video")).toBeVisible();
@@ -133,7 +160,7 @@ test("opens a story draft as Ola drew it", async ({ page }) => {
   await expect(page.getByRole("button", { name: "Send to review" }).first()).toBeDisabled();
 });
 
-test("saves the challenge, the outcomes and a second mission", async ({ page }) => {
+test("saves the challenge, the outcomes and a second task", async ({ page }) => {
   const calls = await openEditor(page);
   await page.locator("#editor-question-en").fill("What would you do with the lantern?");
   await page.getByRole("button", { name: "+ Add outcome" }).click();
@@ -141,7 +168,7 @@ test("saves the challenge, the outcomes and a second mission", async ({ page }) 
   await page.locator("#story-second-title-en").fill("Thank someone who helped you");
 
   await page.getByRole("button", { name: "Save draft" }).first().click();
-  await expect(page.getByText("Choose the planet where the second mission appears.")).toBeVisible();
+  await expect(page.getByText("Choose the planet where the second task appears.")).toBeVisible();
   expect(calls).toHaveLength(0);
 
   await page.getByRole("combobox", { name: "Planet" }).click();
@@ -154,6 +181,7 @@ test("saves the challenge, the outcomes and a second mission", async ({ page }) 
     path: "/api/v1/content/s1",
     body: {
       challenge: { question: "What would you do with the lantern?" },
+      arabic: { challengeQuestion: "[ar] What would you do with the lantern?" },
       outcomes: ["Explain why we return things that aren't ours", "Choose the honest action"],
       level: "beginner",
     },
@@ -175,5 +203,6 @@ test("opens published content read-only", async ({ page }) => {
   await openEditor(page, "published");
   await expect(page.getByText("Published content cannot be changed here yet.")).toBeVisible();
   await expect(page.locator("#editor-title-en")).toBeDisabled();
+  await expect(page.locator("#editor-title-ar")).toBeDisabled();
   await expect(page.getByRole("button", { name: "Save draft" })).toHaveCount(0);
 });

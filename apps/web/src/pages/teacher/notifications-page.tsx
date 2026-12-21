@@ -6,6 +6,7 @@ import { PageTitle } from "@/components/page-title";
 import {
   BellIcon,
   CalendarIcon,
+  CircleAlertIcon,
   CircleXIcon,
   ClockIcon,
   MessageCircleIcon,
@@ -204,6 +205,8 @@ function KindIcon({ kind }: { kind: TeacherNoticeKind }) {
       return <ClockIcon className="size-5" />;
     case "cancelled":
       return <CircleXIcon className="size-5" />;
+    case "report":
+      return <CircleAlertIcon className="size-5" />;
     default:
       return <CalendarIcon className="size-5" />;
   }

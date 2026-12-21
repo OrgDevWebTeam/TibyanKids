@@ -3,10 +3,10 @@ import assert from "node:assert/strict";
 import { startTestApp, stopTestApp, api, makeStaff } from "../helpers/api.js";
 import { selectTask } from "../../src/tasks/selectTask.js";
 import { settings } from "../../src/config/platformSettings.js";
-import { familyDay, showsOn, showsOnFilter } from "../../src/tasks/missionSchedule.js";
+import { daysOf, familyDay, isScheduled } from "../../src/tasks/missionSchedule.js";
 
 // Add content · Mission (tibyan v2, "content admin"): a mission is written in English and Arabic,
-// has no level and no time, and shows every day from a start date or on one day only.
+// has no level and no time, and is given on the days the author picked or once to a new child.
 describe("adding a mission", () => {
   let author;
 
@@ -116,23 +116,15 @@ describe("adding a mission", () => {
 });
 
 describe("when a mission shows", () => {
-  it("shows a daily mission from its start date, and a one-day one only on its day", () => {
-    const daily = { daily: true, taskDate: "2026-12-22" };
-    const once = { daily: false, taskDate: "2026-12-18" };
-    assert.equal(showsOn(daily, "2026-12-21"), false);
-    assert.equal(showsOn(daily, "2026-12-22"), true);
-    assert.equal(showsOn(daily, "2027-01-30"), true);
-    assert.equal(showsOn(once, "2026-12-18"), true);
-    assert.equal(showsOn(once, "2026-12-19"), false);
-    assert.equal(showsOn({ taskDate: null }, "2026-12-19"), true);
-  });
-
-  it("asks the database for the same thing", () => {
-    assert.deepEqual(showsOnFilter("2026-12-19").$or, [
-      { taskDate: null },
-      { daily: true, taskDate: { $lte: "2026-12-19" } },
-      { daily: { $ne: true }, taskDate: "2026-12-19" },
+  it("reads its days however they were saved, and knows a starter task is planned", () => {
+    assert.deepEqual(daysOf({ taskDates: ["2026-12-22", "2026-12-24"] }), [
+      "2026-12-22",
+      "2026-12-24",
     ]);
+    assert.deepEqual(daysOf({ taskDates: [], taskDate: "2026-12-18" }), ["2026-12-18"]);
+    assert.deepEqual(daysOf({ taskDate: null }), []);
+    assert.equal(isScheduled({ taskDate: null, starter: true }), true);
+    assert.equal(isScheduled({ taskDate: null }), false);
   });
 
   it("lets a mission with no level fit a child of any Arabic level", () => {

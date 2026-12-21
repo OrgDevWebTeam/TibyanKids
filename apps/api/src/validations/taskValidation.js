@@ -38,6 +38,8 @@ export const reflectTaskSchema = z
 export const planetTaskSchema = z
   .object({
     domain: oneOf("Domain", PLANET_TASK_DOMAINS),
+    // The lesson just finished: its own mission comes first
+    lessonId: objectId("Lesson id").optional(),
   })
   .strict();
 

@@ -126,7 +126,7 @@ async function openSpaceHome(page: Page, locale: "en" | "ar") {
 /** From the Space home, through the planet the rocket is parked by: Manners on this device. */
 async function openPlanet(page: Page, locale: "en" | "ar") {
   await page
-    .getByRole("button", { name: /Character|الأخلاق/ })
+    .getByRole("button", { name: /Manners|الأخلاق/ })
     .first()
     .click();
   await expect(page).toHaveURL(new RegExp(`/${locale}/manners$`), { timeout: 20000 });
@@ -140,9 +140,9 @@ test.describe("Manners planet", () => {
     await openPlanet(page, "en");
 
     // The plate names the value the lesson teaches.
-    await expect(page.getByText("Character planet · Kindness")).toBeVisible();
+    await expect(page.getByText("Manners planet · Kindness")).toBeVisible();
     await expect(page.getByRole("heading", { level: 1, name: "Hi Layla!" })).toBeVisible();
-    await expect(page.getByText("Let’s start learning on the Character planet!")).toBeVisible();
+    await expect(page.getByText("Let’s start learning on the Manners planet!")).toBeVisible();
 
     await expect(page.getByRole("heading", { level: 1, name: /crayons/ })).toBeFocused({
       timeout: 8000,
@@ -204,7 +204,7 @@ test.describe("Manners planet", () => {
     await expect(page.getByRole("button", { name: "Next" })).toHaveCount(0);
     await page.getByRole("button", { name: "Home" }).click();
     await page
-      .getByRole("dialog", { name: "Do you want to leave the Character planet?" })
+      .getByRole("dialog", { name: "Do you want to leave the Manners planet?" })
       .getByRole("button", { name: /Go home/ })
       .click();
     await expect(page).toHaveURL(/\/en\/today$/);

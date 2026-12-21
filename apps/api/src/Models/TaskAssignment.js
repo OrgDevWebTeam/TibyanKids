@@ -1,7 +1,7 @@
 // A home task given to a child (FR-FAM-001). Created by the system, never by a client.
 import mongoose from "mongoose";
 import { assertChildInFamily } from "../utils/assertChildInFamily.js";
-import { expiryFor } from "../tasks/familyLoopRules.js";
+import { LINK_KINDS, expiryFor } from "../tasks/familyLoopRules.js";
 
 const taskAssignmentSchema = new mongoose.Schema(
   {
@@ -39,14 +39,26 @@ const taskAssignmentSchema = new mongoose.Schema(
       immutable: true,
     },
 
+    // A planned task: every version of it, and the day (YYYY-MM-DD, the family's) or "starter"
+    taskRoot: { type: mongoose.Schema.Types.ObjectId, ref: "Content", immutable: true },
+    scheduleKey: { type: String, immutable: true },
+
+    // The content that finishes it, as it was when the task was given
+    link: {
+      kind: { type: String, enum: LINK_KINDS, immutable: true },
+      contentRoot: { type: mongoose.Schema.Types.ObjectId, ref: "Content", immutable: true },
+    },
+
     assignedAt: { type: Date, default: Date.now, immutable: true },
 
     // Set from assignedAt by the rules file. Never sent by a client.
     expiresAt: { type: Date, immutable: true },
 
+    // When the child had done it (the parent confirmed, or its content was finished), and the pet's
+    // meals of that day
     childDoneAt: Date,
     childDoneMeals: Number,
-    // Set once, when the parent's observation is saved
+    // Set once: the parent's observation is saved, or the linked content is finished
     completedAt: { type: Date },
   },
   { timestamps: true },
@@ -76,6 +88,12 @@ taskAssignmentSchema.index(
       sourceWeeklyInsightId: { $exists: true },
     },
   },
+);
+
+// A planned task is given once for each of its days, and a starter task once
+taskAssignmentSchema.index(
+  { childId: 1, taskRoot: 1, scheduleKey: 1 },
+  { unique: true, partialFilterExpression: { scheduleKey: { $exists: true } } },
 );
 
 const TaskAssignment = mongoose.model("TaskAssignment", taskAssignmentSchema);

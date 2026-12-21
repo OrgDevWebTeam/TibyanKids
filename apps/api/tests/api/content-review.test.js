@@ -194,7 +194,8 @@ describe("content review: approve, reject with notes, fix and send again", () =>
 
   it("Quran and faith content always needs an approval, even if the author says no", async () => {
     for (const domain of ["quran", "faith"]) {
-      for (const type of ["lesson", "story", "activity"]) {
+      // A story is always on the Story planet
+      for (const type of ["lesson", "activity"]) {
         const content = await create({ domain, type, reviewRequired: false });
         assert.equal(content.reviewRequired, true, `${domain} ${type}`);
 

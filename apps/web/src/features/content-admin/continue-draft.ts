@@ -1,7 +1,7 @@
 import { apiRequest, type ApiResult } from "@/lib/api/client";
 import { type MissionForm } from "./add-content";
 import { type Planet, type PlanetForm, type SavedVideo } from "./add-planet";
-import { type StoryForm, type StoryIds, stepsOf } from "./add-story";
+import { EMPTY_STORY, type StoryForm, type StoryIds, stepsOf } from "./add-story";
 import { type ApiMission, missionFormOf } from "./edit-mission";
 import { type ApiPlanet, planetFormOf } from "./edit-planet";
 import { loadStory } from "./story-editor";
@@ -10,11 +10,13 @@ import { loadStory } from "./story-editor";
 // form it was made in. A mission, Faith or Manners lesson opens in Add content; a story, with its
 // missions, in Building a Story. In review's "Edit and resend" opens rejected content the same way.
 
-/** What the author can still change: a draft, or rejected content to fix and send again. */
-const EDITABLE: readonly string[] = ["draft", "rejected"];
+/** What waits for the reviewer: it is taken back once a change is saved, not when it is opened. */
+const WAITING: readonly string[] = ["in_review", "approved"];
+/** What the author can still change: everything that is not published. */
+const EDITABLE: readonly string[] = ["draft", "rejected", ...WAITING];
 
 /** A mission, or a Faith or Manners lesson, as Add content holds it. */
-export type OpenedDraft =
+export type OpenedDraft = { waiting: boolean } & (
   | { kind: "task"; id: string; form: MissionForm; savedAt: string }
   | {
       kind: "planet";
@@ -23,11 +25,12 @@ export type OpenedDraft =
       form: PlanetForm;
       savedAt: string;
       video: SavedVideo | null;
-    };
+    }
+);
 
 const notFound = { ok: false, error: { kind: "not-found", status: 404 } } as const;
 
-/** GET /content/:id: a draft or rejected task or Faith or Manners lesson; anything else is not found. */
+/** GET /content/:id: an unpublished task or Faith or Manners lesson; anything else is not found. */
 export async function loadDraft(token: string, id: string): Promise<ApiResult<OpenedDraft>> {
   const found = await apiRequest<{ content: ApiMission & ApiPlanet }>(
     `/api/v1/content/${encodeURIComponent(id)}`,
@@ -36,9 +39,10 @@ export async function loadDraft(token: string, id: string): Promise<ApiResult<Op
   if (!found.ok) return found;
   const content = found.data.content;
   if (!EDITABLE.includes(content.status)) return notFound;
+  const waiting = WAITING.includes(content.status);
   if (content.type === "task") {
     const form = missionFormOf(content);
-    return { ok: true, data: { kind: "task", id, form, savedAt: content.updatedAt } };
+    return { ok: true, data: { waiting, kind: "task", id, form, savedAt: content.updatedAt } };
   }
   const planet =
     content.domain === "faith" || content.domain === "character" ? content.domain : null;
@@ -46,6 +50,7 @@ export async function loadDraft(token: string, id: string): Promise<ApiResult<Op
   return {
     ok: true,
     data: {
+      waiting,
       kind: "planet",
       id,
       planet,
@@ -58,13 +63,15 @@ export async function loadDraft(token: string, id: string): Promise<ApiResult<Op
 
 /** A story as Building a Story holds it: the story, its missions and their ids. */
 export type OpenedStory = {
+  /** The story or one of its missions waits for the reviewer. */
+  waiting: boolean;
   form: StoryForm;
   ids: StoryIds;
   savedAt: string;
   video: SavedVideo | null;
 };
 
-/** The draft story with its package and missions. */
+/** The unpublished story with its package and missions. */
 export async function loadStoryDraft(token: string, id: string): Promise<ApiResult<OpenedStory>> {
   const result = await loadStory(token, id);
   if (!result.ok) return result;
@@ -73,9 +80,12 @@ export async function loadStoryDraft(token: string, id: string): Promise<ApiResu
   return {
     ok: true,
     data: {
+      waiting: [meta.status, ...meta.missions].some((status) => WAITING.includes(status)),
       form: {
         title: form.title,
         arabicTitle: form.arabicTitle,
+        // A story from before it had one: the author sees it on step 1
+        level: form.level ?? EMPTY_STORY.level,
         mission: form.mission,
         second: form.second,
         // Steps 2 and 4 from the package, or the story's own question and outcomes before it had one

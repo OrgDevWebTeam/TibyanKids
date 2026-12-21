@@ -29,8 +29,12 @@ export function storyProblems({ story, mission, second, pkg }) {
     problems.push(problem("story", "arabic_title_missing", "arabic.title", "Add the Arabic title"));
   }
 
+  if (!story.level) {
+    problems.push(problem("story", "level_missing", "level", "Choose the story's level"));
+  }
+
   if (!mission) {
-    problems.push(problem("mission", "mission_missing", "taskId", "Add the story mission"));
+    problems.push(problem("mission", "mission_missing", "taskId", "Add the story task"));
   } else {
     for (const found of contentProblems(mission, "submit")) {
       if (found.code !== "task_date_missing") problems.push({ part: "mission", ...found });

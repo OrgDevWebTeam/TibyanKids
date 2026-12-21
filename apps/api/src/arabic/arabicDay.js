@@ -1,15 +1,20 @@
 // The Arabic planet's day: the child's level, and what they learn today. Pure rules, so they are
 // easy to test; arabicController.js reads the attempts they need.
 //
-// The level comes from the child's Arabic level (0 to 5, from the placement test), the same way the
-// Quran planet maps its level: 0-1 letters, 2-3 words, 4-5 sentences. The weekly exam may set it
-// later. Each day brings a few new items, in the order of the content file: the first ones the
+// The stage comes from the child's one level (src/learner/arabicStage.js): beginner letters,
+// intermediate words, advanced sentences. Each day brings a few new items, in the order of the content file: the first ones the
 // child has not finished before today. Items finished today stay in today's set, so the set does
 // not change during the day, and new items come only the next day. A letter is finished once it is
 // traced; a word once it is read right or read three times (then the child moves on, and a
 // teacher checks the last reading while recordings are kept: arabicReviews.js).
 
-/** The Arabic level a child learns at, from their placement level; null before placement. */
+/** The stages, from the first. */
+export const ARABIC_STAGES_IN_ORDER = Object.freeze(["letters", "words", "sentences"]);
+
+/**
+ * The stage of an Arabic level (Child.arabicLevel); null before placement. What the child learns
+ * today follows their one level: src/learner/arabicStage.js.
+ */
 export function arabicLevelFor(level) {
   if (level === undefined || level === null) return null;
   if (level <= 1) return "letters";

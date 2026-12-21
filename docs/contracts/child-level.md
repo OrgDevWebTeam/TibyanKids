@@ -19,7 +19,10 @@ by name: `beginner`, `intermediate`, `advanced`. The content's `level` uses the 
      (`docs/contracts/quran-lessons.md`).
    - Arabic: the items of the Content admin's plan of the level (`/content/arabic-plans/:level`,
      [arabic-plan.md](arabic-plan.md)); without a plan, every item of the level's stage: beginner
-     letters, intermediate words, advanced sentences.
+     letters, intermediate words, advanced sentences. The Arabic planet and the day's Arabic task use
+     this stage (Mohammad, 2026-12-21), also when the Arabic test alone gave a higher level: a
+     beginner starts with the letters. Once every item of the level was finished before today, a child
+     whose `arabicLevel` is higher goes on to the next stage (`src/learner/arabicStage.js`).
    - Faith and Character: the lessons published at the level, for the child's age band.
    - Stories (Future Skills videos): those published at the level, for the child's age band.
      A track (Quran or Arabic) without a placement test is left out.
@@ -32,7 +35,8 @@ by name: `beginner`, `intermediate`, `advanced`. The content's `level` uses the 
    (an observation), never a level.
 5. **Moving up:** once the bar is full, `waitingForTeacher` is true until the teacher has moved both
    tracks past the level; then the next read of the level (planets, rewards, a reward after a task)
-   moves the child up by itself. A track already past the level counts all its tasks as done.
+   moves the child up by itself. A Quran track already past the level counts all its tasks
+   as done; the Arabic items are counted as the child finishes them.
 6. **A level with nothing to do is never done:** the child waits there for the Content admin.
 7. **Advanced is the last.** A later placement test never takes a child back once they moved up.
 8. **Older numbers:** content saved with a number (1 to 5) is read as its name (1 beginner, 2-3

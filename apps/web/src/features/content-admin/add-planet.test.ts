@@ -6,9 +6,11 @@ import {
   planetBody,
   planetDraftProblems,
   planetProblems,
+  questionDone,
   videoKindLabel,
   videoLength,
   videoProblem,
+  withoutChoice,
 } from "./add-planet";
 
 const words = (en: string, ar: string) => ({ en, ar });
@@ -115,6 +117,71 @@ describe("planetBody", () => {
       manners: { place: "school", situation: { en: null, ar: null } },
     });
     expect(body).not.toHaveProperty("faith");
+  });
+});
+
+describe("two to four choices", () => {
+  const four = { ...wholeQuestion(1), answer: 3 };
+  four.choices = [...four.choices, words("The sea", "البحر")];
+  const swapped = (place: number, choice: { en: string; ar: string }) =>
+    four.choices.map((kept, at) => (at === place ? choice : kept));
+
+  it("sends a fourth choice", () => {
+    expect(planetBody({ ...faith, questions: [four] }, "faith").material).toMatchObject({
+      questions: [{ answer: "d", choices: [{}, {}, {}, { code: "d", label: { en: "The sea" } }] }],
+    });
+  });
+
+  it("leaves out an empty choice, and keeps the right answer", () => {
+    const gap = { ...four, choices: swapped(1, words("", " ")) };
+    expect(questionDone(gap)).toBe(true);
+    expect(planetBody({ ...faith, questions: [gap] }, "faith").material).toMatchObject({
+      questions: [{ answer: "c", choices: [{ code: "a" }, { code: "b" }, { code: "c" }] }],
+    });
+  });
+
+  it("needs two choices, and a right answer that is written", () => {
+    const one = { ...four, choices: [words("Yes", "نعم"), words("", "")], answer: 0 };
+    expect(questionDone(one)).toBe(false);
+    expect(questionDone({ ...four, choices: swapped(3, words("", "")) })).toBe(false);
+  });
+
+  it("keeps the right answer when a choice is taken away", () => {
+    expect(withoutChoice(four, 0)).toMatchObject({ answer: 2 });
+    expect(withoutChoice({ ...four, answer: 1 }, 2)).toMatchObject({ answer: 1 });
+    expect(withoutChoice(four, 3)).toMatchObject({ answer: 2 });
+  });
+});
+
+describe("questions in the video, and the mission after it", () => {
+  it("sends the video's questions first, by their second", () => {
+    const questions = [
+      wholeQuestion(1),
+      { ...wholeQuestion(2), at: 40 },
+      { ...wholeQuestion(3), at: 12.5 },
+    ];
+    const material = planetBody({ ...faith, questions }, "faith").material;
+    expect(material?.questions.map(({ code, at }) => [code, at])).toEqual([
+      ["q1", 12.5],
+      ["q2", 40],
+      ["q3", undefined],
+    ]);
+  });
+
+  it("asks for a mission's words only when there is one", () => {
+    const off = { ...EMPTY_PLANET.mission, title: words("Thank a friend", "") };
+    expect(planetProblems({ ...faith, mission: off }, "faith")).toEqual([]);
+    expect(planetBody({ ...faith, mission: off }, "faith").mission).toBeNull();
+    const on = { ...faith, mission: { ...off, on: true } };
+    expect(planetProblems(on, "faith")).toEqual([
+      "missionArabicTitle",
+      "missionDoes",
+      "missionArabicDoes",
+    ]);
+    expect(planetBody(on, "faith").mission).toEqual({
+      title: { en: "Thank a friend", ar: null },
+      task: { en: null, ar: null },
+    });
   });
 });
 

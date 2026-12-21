@@ -28,13 +28,8 @@ import {
 } from "../arabic/arabicItems.js";
 import { stageCodes } from "../arabic/arabicPlan.js";
 import { arabicItemsQuery } from "../validations/arabicValidation.js";
-import {
-  COUNTED,
-  PER_DAY,
-  arabicLevelFor,
-  isFinished,
-  itemsOfTheDay,
-} from "../arabic/arabicDay.js";
+import { COUNTED, PER_DAY, isFinished, itemsOfTheDay } from "../arabic/arabicDay.js";
+import { arabicStage } from "../learner/arabicStage.js";
 import { dayOf, startOfDay } from "../summaries/days.js";
 
 // The child-safe message for a word result (packages/contracts/schemas/arabic_word_messages_v1.json).
@@ -486,7 +481,7 @@ async function sentencesToday(child) {
  */
 export async function getArabicToday(req, res) {
   const child = await myActiveChild(req);
-  const level = arabicLevelFor(child.arabicLevel);
+  const level = await arabicStage(child);
   res.status(200).json({ status: "success", level, items: await arabicItemsToday(child, level) });
 }
 

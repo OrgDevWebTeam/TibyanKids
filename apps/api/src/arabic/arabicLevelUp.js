@@ -3,7 +3,8 @@
 // letter traced; each word or sentence read right or read three times), and a teacher confirms the
 // move to the next stage: letters (0-1) to words (2), words (2-3) to sentences (4).
 import ArabicAttempt from "../Models/ArabicAttempt.js";
-import { COUNTED, TRIES, arabicLevelFor, isFinished } from "./arabicDay.js";
+import { ARABIC_STAGE, levelOf } from "../learner/levelName.js";
+import { ARABIC_STAGES_IN_ORDER, COUNTED, TRIES, arabicLevelFor, isFinished } from "./arabicDay.js";
 import { stageCodes } from "./arabicPlan.js";
 
 /** The first level of the next stage, by stage; none after sentences. */
@@ -24,9 +25,17 @@ function finishedCodes(stage, attempts) {
   return new Set([...reads].filter(([, read]) => isFinished(read)).map(([code]) => code));
 }
 
-/** How many of a stage's items the child finished. The child's level bar counts these too. */
-export async function finishedItems(child, stage, dbSession = null) {
-  const attempts = await ArabicAttempt.find({ childId: child._id, stage, ...COUNTED })
+/**
+ * How many of a stage's items the child finished, `before` a moment when it is given. The child's
+ * level bar counts these too.
+ */
+export async function finishedItems(child, stage, dbSession = null, before = null) {
+  const attempts = await ArabicAttempt.find({
+    childId: child._id,
+    stage,
+    ...COUNTED,
+    ...(before ? { createdAt: { $lt: before } } : {}),
+  })
     .select("itemCode correct")
     .session(dbSession)
     .lean();
@@ -37,7 +46,12 @@ export async function finishedItems(child, stage, dbSession = null) {
 
 export async function getArabicLevelUpEligibility(child, dbSession = null) {
   const currentLevel = child.arabicLevel ?? null;
-  const stage = arabicLevelFor(currentLevel);
+  const own = arabicLevelFor(currentLevel);
+  // A teacher can set the child's level above their Arabic one: the child then learns, and
+  // finishes, the stage of that level
+  const at = (stage) => ARABIC_STAGES_IN_ORDER.indexOf(stage);
+  const level = ARABIC_STAGE[levelOf(child)];
+  const stage = own && at(level) > at(own) ? level : own;
 
   const result = {
     track: "arabic",

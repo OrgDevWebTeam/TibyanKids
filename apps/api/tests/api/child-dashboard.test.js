@@ -21,6 +21,7 @@ import ContentReport from "../../src/Models/ContentReport.js";
 import Competency from "../../src/Models/Competency.js";
 import Progress from "../../src/Models/Progress.js";
 import TaskAssignment from "../../src/Models/TaskAssignment.js";
+import ParentObservation from "../../src/Models/ParentObservation.js";
 import RewardEvent from "../../src/Models/RewardEvent.js";
 
 const oid = () => new mongoose.Types.ObjectId();
@@ -103,7 +104,6 @@ describe("Child Dashboard", () => {
     const pending = await createChild(other.token);
     for (const [path, method, body] of [
       ["/pet", "PUT", { pet: "cat" }],
-      ["/tasks/" + oid() + "/done", "POST"],
       ["/faith/questions/q/answer", "POST", { clientAttemptId: randomUUID(), choice: "a" }],
       ["/faith/lesson", "GET"],
       ["/planet-progress", "GET"],
@@ -138,7 +138,6 @@ describe("Child Dashboard", () => {
     assert.equal(parentView.json.progress.reviews[0].comment, "Parent only");
     for (const [path, method, body] of [
       ["/pet", "PUT", { pet: "dog" }],
-      ["/tasks/" + oid() + "/done", "POST"],
       ["/planet-progress"],
       ["/quran-progress"],
       ["/faith/lesson"],
@@ -164,47 +163,51 @@ describe("Child Dashboard", () => {
     assert.deepEqual([resumed.status, resumed.score], ["in_progress", undefined]);
   });
 
-  it("records a single meal receipt across retries and keeps parent observation independent", async () => {
+  const observe = (task, status = "independent", clientObservationId = randomUUID()) =>
+    call("/tasks/" + task.id + "/observe", "POST", { status, clientObservationId }, parent.token);
+
+  // The day's XP has a limit: what the parent confirmed here must not use up the next tests' XP
+  const forgetXp = () =>
+    Promise.all([
+      ParentObservation.deleteMany(scope()),
+      RewardEvent.deleteMany({ ...scope(), source: "family_task" }),
+    ]);
+
+  it("feeds the pet once when the parent confirms, and the child cannot confirm", async () => {
     const assign = async () =>
       TaskAssignment.create({ ...scope(), taskId: await insert({ type: "task" }) });
     const first = await assign(),
-      second = await assign();
-    const done = (task) => call("/tasks/" + task.id + "/done", "POST");
+      second = await assign(),
+      third = await assign();
     const initial = (await call("/tasks")).json;
     assert.deepEqual(initial.meals, { eaten: 0, total: 3 });
     assert.equal(initial.tasks[0].childDoneAt, null);
-    const results = await Promise.all(Array.from({ length: 5 }, () => done(first)));
-    for (const result of results) {
-      assert.equal(result.status, 200, JSON.stringify(result.json));
-      assert.deepEqual(result.json, results[0].json);
-    }
-    assert.deepEqual(results[0].json.meals, { eaten: 1, total: 3 });
-    assert.ok(Date.parse(results[0].json.childDoneAt));
-    assert.equal((await done(second)).json.meals.eaten, 2);
-    assert.deepEqual((await done(first)).json, results[0].json);
+
+    // The child's own login: no "Done" any more, and no way to answer for the parent
+    assert.equal((await call("/tasks/" + first.id + "/done", "POST")).status, 403);
+    const own = { status: "independent", clientObservationId: randomUUID() };
+    assert.equal((await call("/tasks/" + first.id + "/observe", "POST", own)).status, 403);
+    const gone = await call("/tasks/" + first.id + "/done", "POST", undefined, parent.token);
+    assert.equal(gone.status, 404);
+
+    const id = randomUUID();
+    assert.equal((await observe(first, "independent", id)).status, 201);
+    assert.equal((await observe(first, "independent", id)).status, 200); // the same answer again
+    assert.equal((await observe(second, "reminder")).status, 201);
+    assert.equal((await observe(third, "not_observed")).status, 201);
+
     const list = (await call("/tasks")).json;
+    // "Not yet" closes the task without a meal
     assert.deepEqual(list.meals, { eaten: 2, total: 3 });
-    const task = list.tasks.find((t) => t.id === first.id);
-    assert.equal(task.status, "pending");
-    assert.equal(task.completedAt, null);
-    assert.equal(task.childDoneAt, results[0].json.childDoneAt);
-    assert.equal(
-      (await call("/tasks/" + first.id + "/done", "POST", undefined, parent.token, sibling.id))
-        .status,
-      404,
-    );
+    const byId = new Map(list.tasks.map((task) => [task.id, task]));
+    assert.equal(byId.get(first.id).status, "completed");
+    assert.equal(byId.get(first.id).childDoneAt, byId.get(first.id).completedAt);
+    assert.equal(byId.get(third.id).childDoneAt, null);
+
     const tomorrow = new Date(Date.now() + 26 * 60 * 60 * 1000);
     assert.deepEqual(await mealsFor(child, tomorrow), { eaten: 0, total: 3 });
     assert.deepEqual(await mealsFor(sibling), { eaten: 0, total: 3 });
-    const observed = await call(
-      "/tasks/" + first.id + "/observe",
-      "POST",
-      { status: "independent", clientObservationId: randomUUID() },
-      parent.token,
-    );
-    assert.equal(observed.status, 201, JSON.stringify(observed.json));
-    assert.deepEqual((await done(first)).json, results[0].json);
-    assert.equal((await call("/tasks")).json.meals.eaten, 2);
+    await forgetXp();
   });
 
   it("caps the daily display for distinct simultaneous tasks", async () => {
@@ -213,11 +216,10 @@ describe("Child Dashboard", () => {
         TaskAssignment.create({ ...scope(), taskId: await insert({ type: "task" }) }),
       ),
     );
-    const responses = await Promise.all(
-      tasks.map((task) => call("/tasks/" + task.id + "/done", "POST")),
-    );
-    for (const reply of responses) assert.equal(reply.status, 200);
+    const responses = await Promise.all(tasks.map((task) => observe(task)));
+    for (const reply of responses) assert.equal(reply.status, 201, JSON.stringify(reply.json));
     assert.deepEqual((await call("/tasks")).json.meals, { eaten: 3, total: 3 });
+    await forgetXp();
   });
   it("allows QR story reports scoped to age and keeps reporter identity private", async () => {
     const report = (id) =>
@@ -414,7 +416,12 @@ describe("Child Dashboard", () => {
       reward: { xp: 0 },
     });
     for (const q of served.questions) assert.equal((await answer(q)).json.reward.xp, 5);
-    assert.deepEqual((await lesson()).json, { lesson: null });
+    // A published lesson stays: it can be played again, with nothing to earn a second time
+    assert.equal((await lesson()).json.lesson.id, id);
+    assert.deepEqual((await answer(served.questions[0], "b")).json.attempt, { correct: false });
+    for (const q of served.questions) {
+      assert.deepEqual((await answer(q)).json, { attempt: { correct: true }, reward: { xp: 0 } });
+    }
     assert.deepEqual((await call("/planet-progress")).json.progress.character, {
       completed: 1,
       total: 1,

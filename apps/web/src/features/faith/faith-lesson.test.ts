@@ -1,6 +1,12 @@
 import { beforeEach, describe, expect, test, vi } from "vitest";
 import { type FaithLesson } from "./faith-api";
-import { FAITH_STORAGE_NAME, faithPlace, keepFaithPlace } from "./faith-lesson";
+import {
+  FAITH_STORAGE_NAME,
+  askedInOrder,
+  faithPlace,
+  hasSomething,
+  keepFaithPlace,
+} from "./faith-lesson";
 
 // Tests run in Node, which has no localStorage: an in-memory stand-in with the same methods.
 function memoryStorage(): Pick<Storage, "getItem" | "setItem"> {
@@ -17,6 +23,24 @@ const WUDU: FaithLesson = {
   title: { ar: "الوضوء", en: "Wudu’" },
   questions: [question("Q1"), question("Q2")],
 };
+
+describe("a lesson with a video", () => {
+  const video = { durationSeconds: 60 };
+  const questions = [question("LAST"), { ...question("B"), at: 40 }, { ...question("A"), at: 5 }];
+
+  test("asks the video's questions by their second, then the rest", () => {
+    const codes = askedInOrder({ ...WUDU, video, questions }).map(({ code }) => code);
+    expect(codes).toEqual(["A", "B", "LAST"]);
+    // Without its video, the author's order stays
+    expect(askedInOrder({ ...WUDU, questions })).toEqual(questions);
+  });
+
+  test("opens with only a video, but not empty", () => {
+    expect(hasSomething({ ...WUDU, questions: [], video })).toBe(true);
+    expect(hasSomething({ ...WUDU, questions: [] })).toBe(false);
+    expect(hasSomething(null)).toBe(false);
+  });
+});
 
 describe("the Faith lesson kept on this device", () => {
   beforeEach(() => vi.stubGlobal("localStorage", memoryStorage()));

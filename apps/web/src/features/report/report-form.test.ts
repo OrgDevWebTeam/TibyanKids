@@ -1,5 +1,11 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { EMPTY_REPORT, missingFields, sendReport, toNewReport } from "./report-form";
+import {
+  EMPTY_REPORT,
+  missingFields,
+  sendReport,
+  sendTeacherReport,
+  toNewReport,
+} from "./report-form";
 
 afterEach(() => vi.unstubAllGlobals());
 
@@ -39,5 +45,7 @@ describe("sendReport", () => {
     const [path, options] = fetch.mock.calls[0]!;
     expect(path).toBe("/api/v1/reports");
     expect(options).toMatchObject({ method: "POST", body: JSON.stringify(report) });
+    await sendTeacherReport("token", { ...report, type: "harassment" });
+    expect(fetch.mock.calls[1]![0]).toBe("/api/v1/teacher/reports");
   });
 });

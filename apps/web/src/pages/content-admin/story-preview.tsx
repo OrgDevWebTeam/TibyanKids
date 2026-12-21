@@ -11,6 +11,7 @@ import {
 import { VideoIcon } from "@/features/sessions/session-icons";
 import { formatDate, formatNumber } from "@/i18n/format";
 import { useI18n } from "@/i18n/locale-data";
+import { useSides } from "./form-parts";
 import { CARD, CardHeading } from "./planet-form";
 import { type VideoState, VideoPreview } from "./video-card";
 
@@ -44,9 +45,11 @@ export function StoryPreview({
   const { dict, locale } = useI18n();
   const s = dict.contentAdmin.add.story;
   const p = s.preview;
-  // The learner's app language, or the English side while the Arabic one is empty
+  const { one } = useSides();
+  // The learner's app language, or the English side while the Arabic one is empty. While only one
+  // language is written, that one: the other side can be an older text's translation.
   const shown = (english: string, arabic: string) =>
-    (locale === "ar" && arabic.trim() !== "" ? arabic : english).trim();
+    (locale === "ar" && (one || arabic.trim() !== "") ? arabic : english).trim();
   const planet = (name: string) => p.planet.replace("{planet}", name);
 
   const mission = (item: StoryMission, when: string) => (
@@ -167,7 +170,7 @@ export function StoryPreview({
                   "{items}",
                   gaps
                     .filter((gap) => GAP_STEP[gap] === step)
-                    .map((gap) => p.gaps[gap])
+                    .map((gap) => (one ? { ...p.gaps, ...p.gapsOne } : p.gaps)[gap])
                     .join(locale === "ar" ? "، " : ", "),
                 )
                 .replace(

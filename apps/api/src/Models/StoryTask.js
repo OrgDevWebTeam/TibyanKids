@@ -141,7 +141,7 @@ storyTaskSchema.pre("validate", async function () {
   if ((this.isNew || this.isModified("secondTaskId")) && this.secondTaskId) {
     await assertKind(this, "secondTaskId", "task");
     if (this.taskId && String(this.secondTaskId) === String(this.taskId)) {
-      this.invalidate("secondTaskId", "The second mission must be another task");
+      this.invalidate("secondTaskId", "The second task must be a different one");
     }
   }
 });

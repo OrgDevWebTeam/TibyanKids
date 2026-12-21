@@ -1,8 +1,9 @@
-import ContentReport from "../Models/ContentReport.js";
+import ContentReport, { TEACHER_REPORT_TYPES } from "../Models/ContentReport.js";
 
 // The Platform Admin sees every report and handles those about the app. Everything about content,
 // also a parent's general report of the type "content", is the Review Admin's to decide.
-export const OPERATIONAL_TYPES = ["technical", "other"];
+// "technical", "other" and what only a teacher reports, such as harassment.
+export const OPERATIONAL_TYPES = TEACHER_REPORT_TYPES;
 export const OPERATIONAL = { contentId: null, type: { $in: OPERATIONAL_TYPES } };
 
 // "open" stays the stored status until a decision. An open report with an administrator, or one

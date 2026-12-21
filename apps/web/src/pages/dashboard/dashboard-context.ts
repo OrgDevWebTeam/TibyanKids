@@ -33,6 +33,12 @@ export function useDashboard(): DashboardContext {
   return useOutletContext<DashboardContext>();
 }
 
+/** The chosen child's name where it must be clear whose task it is: with several children. */
+export function useNameAmongSeveral(): string | undefined {
+  const { kids, child } = useDashboard();
+  return kids.length > 1 ? child?.name : undefined;
+}
+
 /**
  * The child chosen in the sidebar, for the pages about one child. A family without children sees
  * the frame's empty dashboard instead of these pages, so they always have one.

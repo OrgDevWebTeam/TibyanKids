@@ -1,6 +1,6 @@
 // What a child's own login may call. Nothing else works with it: a route that is not on this list is
 // refused in authenticate, so a new route stays closed to children until it is added here.
-// The parent's side is left out on purpose: PIN, consent, observations, booking, messages,
+// The parent's side is left out on purpose: PIN, consent, observations (only a parent marks a task), booking, messages,
 // notifications, general reports, settings and every deletion.
 
 const ID = "[0-9a-f]{24}";
@@ -17,9 +17,10 @@ const OWN = [
   ["GET", "/quran-progress"],
   ["GET", "/faith/lesson"],
   ["POST", `/faith/questions/${CODE}/answer`],
+  ["POST", "/faith/lesson/complete"],
   ["GET", "/character/lesson"],
+  ["POST", "/character/lesson/complete"],
   ["POST", `/character/questions/${CODE}/answer`],
-  ["POST", `/tasks/${ID}/done`],
   ["GET", "/growth"],
   ["GET", "/rewards"],
   ["GET", "/profile"],

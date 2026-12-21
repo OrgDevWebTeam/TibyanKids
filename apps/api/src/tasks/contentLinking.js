@@ -13,6 +13,13 @@ export const LINK_RULES = Object.freeze({
 // Ids can be ObjectIds (from the database) or text (from a request): compare them as text
 const sameId = (a, b) => String(a) === String(b);
 
+/** The age bands content is for. A task can have several; anything older has only its `ageBand`. */
+export const bandsOf = (content) =>
+  content?.ageBands?.length ? [...content.ageBands] : [content?.ageBand].filter(Boolean);
+
+/** The Mongo filter for content for this age band. A task with several keeps the first in `ageBand`. */
+export const forAge = (ageBand) => ({ $or: [{ ageBand }, { ageBands: ageBand }] });
+
 /** The competencies that both the story and the task train. */
 export function sharedCompetencies(story, task) {
   const taskIds = task?.competencies ?? [];
@@ -48,7 +55,7 @@ export function packageProblems({ story, task, outcomes = [] }) {
 
   // The comparisons need both items
   if (story && task) {
-    if (story.ageBand !== task.ageBand) problems.push("They must be for the same age band");
+    if (!bandsOf(task).includes(story.ageBand)) problems.push("They must be for the same age band");
     if (story.language !== task.language) problems.push("They must be in the same language");
     if (sharedCompetencies(story, task).length < LINK_RULES.MIN_SHARED_COMPETENCIES) {
       problems.push("They must share at least one competency");
@@ -69,6 +76,12 @@ export function packageProblems({ story, task, outcomes = [] }) {
  */
 export function eligibleForChild(content, child) {
   return Boolean(
-    content && child && content.status === "published" && content.ageBand === child.ageBand,
+    content &&
+    child &&
+    content.status === "published" &&
+    // Deactivated on Taxonomy
+    !content.hidden &&
+    child.ageBand &&
+    bandsOf(content).includes(child.ageBand),
   );
 }

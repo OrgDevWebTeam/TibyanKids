@@ -14,21 +14,34 @@ import { dayMonth } from "@/features/content-admin/content-list";
 import { useI18n } from "@/i18n/locale-data";
 import { getSession } from "@/lib/session/session-store";
 import { FixBanner, type Shown } from "./fix-banner";
-import { Challenges, PlanetCard, PlanetDetails } from "./planet-form";
+import { LessonParts } from "./lesson-parts";
+import { PlanetCard, PlanetDetails } from "./planet-form";
+import { PLANET_WORDS, useOneLanguage } from "@/features/content-admin/one-language";
+import { LEVELS, type Level } from "@/features/content-admin/content-list";
+import { LanguageNote, OneLanguage } from "./form-parts";
 import { useVideo } from "./use-video";
-import { VideoCard } from "./video-card";
 
 // Edit planet content (tibyan v2, "content admin", 450-189859, /admin/planets-content/edit, with the
 // lesson's id in the link's state): a published Faith or Manners lesson in the New planet content
 // form. Children keep the published version: "Send to review" makes a new draft version, saves the
-// changes there and sends it. "Discard changes" goes back to the list.
+// changes there and sends it. "Discard changes" goes back to the list. A lesson
+// dragged to the other planet opens here with that planet's card to fill in.
 
 type Loaded = { stage: "loading" } | { stage: "failed" } | { stage: "ready"; lesson: LoadedPlanet };
 
 export function Component() {
   const { dict, locale } = useI18n();
   const e = dict.contentAdmin.editor;
-  const id = (useLocation().state as { id?: string } | null)?.id ?? "";
+  const state = useLocation().state as {
+    id?: string;
+    moveTo?: string;
+    level?: string;
+  } | null;
+  const id = state?.id ?? "";
+  // Dragged to the other planet on Planets Content
+  const moveTo = (["faith", "character"] as const).find((planet) => planet === state?.moveTo);
+  // Moved to another level there
+  const level = LEVELS.find((item) => item === state?.level);
   const [loaded, setLoaded] = useState<Loaded>({ stage: "loading" });
 
   const open = useCallback(async () => {
@@ -64,16 +77,28 @@ export function Component() {
       </>
     );
   }
-  return <EditPlanet id={id} loaded={loaded.lesson} />;
+  return <EditPlanet id={id} loaded={loaded.lesson} moveTo={moveTo} level={level} />;
 }
 
-function EditPlanet({ id, loaded }: { id: string; loaded: LoadedPlanet }) {
+type EditPlanetProps = {
+  id: string;
+  loaded: LoadedPlanet;
+  moveTo?: LoadedPlanet["planet"];
+  level?: Level;
+};
+
+function EditPlanet({ id, loaded, moveTo, level }: EditPlanetProps) {
   const { dict, locale } = useI18n();
   const t = dict.contentAdmin.add;
   const p = dict.contentAdmin.planets;
   const navigate = useNavigate();
-  const { planet, meta } = loaded;
-  const [lesson, setLesson] = useState<PlanetForm>(loaded.form);
+  const { meta } = loaded;
+  const planet = moveTo ?? loaded.planet;
+  const moved = planet !== loaded.planet;
+  const [lesson, setLesson] = useState<PlanetForm>({
+    ...loaded.form,
+    level: level ?? loaded.form.level,
+  });
   const [shown, setShown] = useState<Shown[]>([]);
   const [banner, setBanner] = useState(false);
   // The draft version the changes go to, made when they are first saved
@@ -81,7 +106,10 @@ function EditPlanet({ id, loaded }: { id: string; loaded: LoadedPlanet }) {
   const [saving, setSaving] = useState<"idle" | "review" | "discard">("idle");
   const [failed, setFailed] = useState<"failed" | "inUse" | null>(meta.inProgress ? "inUse" : null);
   const top = useRef<HTMLDivElement>(null);
-  const list = `/${locale}/admin/planets-content`;
+  const language = useOneLanguage(locale, PLANET_WORDS, loaded.form, setLesson);
+  const problems = (form: PlanetForm) =>
+    language.check(form, (whole) => planetProblems(whole, planet, media.busy));
+  const list = `/${locale}/admin/planets-content?open=${planet}`;
 
   /** The draft version, made the first time; null when it could not be made. */
   async function versionId(token: string) {
@@ -105,17 +133,17 @@ function EditPlanet({ id, loaded }: { id: string; loaded: LoadedPlanet }) {
       return made ? { id: made } : { error: "uploadFailed" };
     },
     meta.video,
+    version ?? id,
   );
 
   const change = (patch: Partial<PlanetForm>) => {
     const next = { ...lesson, ...patch };
     setLesson(next);
-    if (shown.length > 0)
-      setShown(planetProblems(next, planet, media.busy).filter((key) => shown.includes(key)));
+    if (shown.length > 0) setShown(problems(next).filter((key) => shown.includes(key)));
   };
 
   async function send() {
-    const missing = planetProblems(lesson, planet, media.busy);
+    const missing = problems(lesson);
     setShown(missing);
     setBanner(missing.length > 0);
     setFailed(null);
@@ -126,9 +154,16 @@ function EditPlanet({ id, loaded }: { id: string; loaded: LoadedPlanet }) {
     const session = getSession();
     if (session.status !== "signed-in") return;
     setSaving("review");
+    const whole = await language.complete(session.token, lesson);
+    if (!whole.ok) {
+      setSaving("idle");
+      setFailed(whole.both ? null : "failed");
+      top.current?.scrollIntoView({ block: "start" });
+      return;
+    }
     const made = await versionId(session.token);
     if (made) {
-      const saved = await savePlanet(session.token, lesson, planet, made);
+      const saved = await savePlanet(session.token, whole.form, planet, made, moved);
       if (saved.ok && (await sendToReview(session.token, made)).ok) {
         void navigate(list);
         return;
@@ -151,7 +186,7 @@ function EditPlanet({ id, loaded }: { id: string; loaded: LoadedPlanet }) {
 
   const metaLine = p.editMeta
     .replace("{date}", dayMonth(locale, new Date(meta.publishedAt)))
-    .replace("{planet}", p.planetNames[planet])
+    .replace("{planet}", p.names[loaded.planet])
     .replace(meta.code ? "{code}" : /( · )?\{code\}( · )?/, meta.code ?? "");
   const actions = (
     <>
@@ -189,34 +224,36 @@ function EditPlanet({ id, loaded }: { id: string; loaded: LoadedPlanet }) {
         <div className="hidden gap-3 md:flex">{actions}</div>
       </div>
 
-      <AlertBanner tone="info" title={p.bannerTitle}>
-        {p.bannerBody}
+      <AlertBanner
+        tone="info"
+        title={moved ? p.movingTitle.replace("{planet}", p.names[planet]) : p.bannerTitle}
+      >
+        {moved ? p.movingBody.replace("{planet}", p.names[loaded.planet]) : p.bannerBody}
       </AlertBanner>
-      {banner && <FixBanner shown={shown} />}
+      {banner && <FixBanner shown={shown} one={language.one} />}
       {failed && (
         <AlertBanner tone={failed === "inUse" ? "warning" : "danger"}>
           {failed === "inUse" ? p.inUse : t.failed}
         </AlertBanner>
       )}
 
-      <PlanetDetails
-        form={lesson}
-        set={change}
-        shown={shown}
-        category={{ value: planet, onChange: () => undefined, locked: true }}
-      />
-      <PlanetCard planet={planet} form={lesson} set={change} shown={shown} />
-      <VideoCard
-        state={media.video}
-        error={media.videoError}
-        onPick={(file) =>
-          void media.pick(file).then((done) => {
-            if (done) setShown((now) => now.filter((key) => key !== "video"));
-          })
-        }
-        onLength={media.onLength}
-      />
-      <Challenges planet={planet} form={lesson} set={change} shown={shown} />
+      <LanguageNote why={language.why} />
+      <OneLanguage value={language.one}>
+        <PlanetDetails
+          form={lesson}
+          set={change}
+          shown={shown}
+          category={{ value: planet, onChange: () => undefined, locked: true }}
+        />
+        <PlanetCard planet={planet} form={lesson} set={change} shown={shown} />
+        <LessonParts
+          form={lesson}
+          set={change}
+          shown={shown}
+          media={media}
+          onVideo={() => setShown((now) => now.filter((key) => key !== "video"))}
+        />
+      </OneLanguage>
       {/* On phones the design puts them under the form */}
       <div className="flex flex-col-reverse gap-3 md:hidden">{actions}</div>
     </>

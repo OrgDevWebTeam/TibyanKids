@@ -313,7 +313,7 @@ test("Month and Year ask the API for that period and draw a point a month", asyn
   // Each card's bars follow the period: 6 months.
   const manners = page
     .getByRole("listitem")
-    .filter({ has: page.getByRole("heading", { name: "Character" }) });
+    .filter({ has: page.getByRole("heading", { name: "Manners" }) });
   await expect(manners.getByTestId("weekly-bars").locator("span")).toHaveCount(6);
 
   await span.getByRole("button", { name: "Year" }).click();
@@ -327,7 +327,7 @@ test("without a history, the page keeps the domain cards only", async ({ page })
   await mockParent(page, GROWTH);
   await openGrowth(page);
 
-  await expect(page.getByRole("heading", { name: "Character" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Manners" })).toBeVisible();
   await expect(page.getByRole("region", { name: "Growth history" })).toHaveCount(0);
   await expect(page.getByRole("group", { name: "Time span" })).toHaveCount(0);
   await expect(page.getByTestId("weekly-bars")).toHaveCount(0);
@@ -357,9 +357,9 @@ test("once the API sends them, a card shows the domain's summary and its evidenc
   const card = (name: string) =>
     page.getByRole("listitem").filter({ has: page.getByRole("heading", { name }) });
   await expect(
-    card("Character").getByText("Honesty and generosity show up in daily choices."),
+    card("Manners").getByText("Honesty and generosity show up in daily choices."),
   ).toBeVisible();
-  await expect(card("Character").getByText("14 observations · 9 activities")).toBeVisible();
+  await expect(card("Manners").getByText("14 observations · 9 activities")).toBeVisible();
   // Without them, a card keeps its goal line and the total.
   await expect(
     card("Faith").getByText("Lessons and family tasks will show what comes next."),
@@ -380,7 +380,7 @@ test("in the dark theme each domain takes the design's dark colours", async ({ p
 
   const manners = page
     .getByRole("listitem")
-    .filter({ has: page.getByRole("heading", { name: "Character" }) });
+    .filter({ has: page.getByRole("heading", { name: "Manners" }) });
   const bar = manners.getByTestId("weekly-bars").locator("span").last();
   await expect(bar).toHaveCSS("background-color", "rgb(255, 122, 89)");
   await expect(manners.getByText("Strong")).toHaveCSS("color", "rgb(255, 180, 159)");

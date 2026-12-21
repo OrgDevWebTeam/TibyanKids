@@ -27,6 +27,7 @@ import paypalWebhookRoutes from "./routes/paypalWebhookRoutes.js";
 import { paypalClientFrom } from "./billing/paypalClient.js";
 import { createAiClient } from "./ai/aiClient.js";
 import { createVoiceClient } from "./voice/voiceClient.js";
+import { createTranslateClient } from "./translate/translateClient.js";
 import { createGoogleVerifier } from "./utils/googleToken.js";
 import noStore from "./middlewares/noStore.js";
 
@@ -48,6 +49,15 @@ app.locals.voiceClient =
   config.voiceServiceUrl && config.photoEncryptionKey
     ? createVoiceClient({ baseUrl: config.voiceServiceUrl, timeoutMs: config.voiceTimeoutMs })
     : null;
+
+// The internal translation service, for what the content admins write. Off without its address: the
+// form then asks for both languages. Tests replace it with a fake.
+app.locals.translateClient = config.translateServiceUrl
+  ? createTranslateClient({
+      baseUrl: config.translateServiceUrl,
+      timeoutMs: config.translateTimeoutMs,
+    })
+  : null;
 
 // Checks Google's sign-in tokens. Off without our client id. Tests replace it.
 app.locals.verifyGoogleToken = config.googleClientId

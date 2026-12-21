@@ -3,7 +3,7 @@
 import config from "../config/env.js";
 import QuranLesson from "../Models/QuranLesson.js";
 import { dayOf } from "../summaries/days.js";
-import { planOf } from "./childPlan.js";
+import { arrangedAyat, planOf } from "./childPlan.js";
 import { lessonSize, NO_LESSON, nextLesson } from "./quranLessons.js";
 import { planAyat, recitationLevelFor } from "./quranPlan.js";
 
@@ -32,11 +32,14 @@ export async function currentLesson(child, now = new Date()) {
   if (await QuranLesson.exists({ ...mine, status: "done", day })) return { none: NO_LESSON.done };
 
   const plan = await planOf(child);
-  const last = await QuranLesson.findOne({ ...mine, status: "done", repeatOf: null })
-    .sort({ createdAt: -1, _id: -1 })
-    .lean();
+  const arranged = plan ? null : await arrangedAyat(child);
+  const last = arranged
+    ? null
+    : await QuranLesson.findOne({ ...mine, status: "done", repeatOf: null })
+        .sort({ createdAt: -1, _id: -1 })
+        .lean();
   const next = nextLesson(
-    planAyat(plan),
+    arranged ?? planAyat(plan),
     last && { surah: last.surah, ayah: last.toAyah },
     lessonSize(plan),
   );

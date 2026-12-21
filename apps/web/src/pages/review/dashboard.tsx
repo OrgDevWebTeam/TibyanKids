@@ -1,3 +1,4 @@
+import { separator } from "./moderation-list";
 import { useDayRefresh } from "./controls";
 import { PublishAction } from "./publish";
 import { useCallback, useEffect, useState } from "react";
@@ -26,10 +27,24 @@ type Data = {
   refreshAfterMs: number;
   date: string;
   timeZone: string;
+  /** Each content admin's content: waiting for review, ready to publish, declined and live. */
+  team?: TeamRow[];
 } & Record<
   (typeof sections)[number][0],
-  { total: number; items: Array<{ id: string; title: string | null; at: string }> }
+  {
+    total: number;
+    /** `by`: the content admin who sent it, for what waits for review. */
+    items: Array<{ id: string; title: string | null; at: string; by?: string | null }>;
+  }
 >;
+type TeamRow = {
+  id: string;
+  name: string | null;
+  inReview: number;
+  ready: number;
+  declined: number;
+  published: number;
+};
 
 export function Component() {
   const { locale, dict } = useI18n();
@@ -190,12 +205,15 @@ export function Component() {
                           (item.title ?? t.unavailable)
                         )}
                       </bdi>
-                      <time dateTime={item.at} className="text-xs text-ink-muted">
-                        {new Intl.DateTimeFormat(locale, {
-                          timeZone: data.timeZone,
-                          timeStyle: "short",
-                        }).format(new Date(item.at))}
-                      </time>
+                      <span className="text-xs text-ink-muted">
+                        <time dateTime={item.at}>
+                          {new Intl.DateTimeFormat(locale, {
+                            timeZone: data.timeZone,
+                            timeStyle: "short",
+                          }).format(new Date(item.at))}
+                        </time>
+                        {item.by && <bdi>{separator + t.sentBy.replace("{name}", item.by)}</bdi>}
+                      </span>
                     </div>
                     {key === "publish" && (
                       <PublishAction
@@ -233,6 +251,55 @@ export function Component() {
           </section>
         ))}
       </div>
+      {data?.team && <Team rows={data.team} />}
     </>
+  );
+}
+
+/** What each content admin sent: the review workspace by who it comes from. */
+function Team({ rows }: { rows: TeamRow[] }) {
+  const { dict, locale } = useI18n();
+  const t = dict.reviewAdmin;
+  const columns = ["inReview", "ready", "declined", "published"] as const;
+  return (
+    <section
+      className="rounded-[20px] border border-line bg-surface p-6"
+      aria-labelledby="content-team"
+    >
+      <h2 id="content-team" className="font-bold">
+        {t.teamHeading}
+      </h2>
+      <p className="mb-3 text-sm text-ink-muted">{t.teamIntro}</p>
+      {rows.length === 0 ? (
+        <p className="text-sm text-ink-muted">{t.teamEmpty}</p>
+      ) : (
+        <div className="overflow-x-auto">
+          <table className="w-full min-w-[520px] text-start text-sm [&_td]:px-3 [&_td]:py-3 [&_th]:px-3 [&_th]:py-2 [&_th]:text-start">
+            <thead className="bg-secondary/50 text-xs">
+              <tr>
+                <th>{t.contentAdmin}</th>
+                {columns.map((key) => (
+                  <th key={key}>{t[`team_${key}`]}</th>
+                ))}
+              </tr>
+            </thead>
+            <tbody className="divide-y divide-line">
+              {rows.map((row) => (
+                <tr key={row.id}>
+                  <td>
+                    <bdi className="font-bold">{row.name ?? t.unavailable}</bdi>
+                  </td>
+                  {columns.map((key) => (
+                    <td key={key} className="tabular-nums">
+                      {row[key].toLocaleString(locale)}
+                    </td>
+                  ))}
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      )}
+    </section>
   );
 }

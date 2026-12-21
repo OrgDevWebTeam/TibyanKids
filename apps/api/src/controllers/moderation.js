@@ -1,3 +1,4 @@
+import { forAge } from "../tasks/contentLinking.js";
 import { z } from "zod";
 import { date, today } from "./reviewOperations.js";
 import { AGE_BANDS } from "../constants/index.js";
@@ -33,8 +34,8 @@ export async function reviewQueue(req, res) {
   const parsed = queue.safeParse(req.query);
   if (!parsed.success) return invalidInput(res, parsed.error.issues);
   const { ageBand, sort, page, limit, q } = parsed.data;
-  const rows = await Content.find({ status: "in_review", ...(ageBand && { ageBand }) })
-    .select("title ageBand type assignedReviewer")
+  const rows = await Content.find({ status: "in_review", ...(ageBand && forAge(ageBand)) })
+    .select("code title ageBand ageBands type domain level assignedReviewer")
     .lean();
   const events = await AuditEvent.aggregate([
     {
@@ -69,7 +70,10 @@ export async function reviewQueue(req, res) {
       const reviewer = byId.get(String(r.assignedReviewer));
       return {
         id: r._id,
+        code: r.code ?? null,
         title: r.title,
+        domain: r.domain ?? null,
+        level: r.level ?? null,
         ageBand: r.ageBand,
         type: r.type,
         submittedAt: event?.submittedAt ?? null,
@@ -81,7 +85,7 @@ export async function reviewQueue(req, res) {
     .filter(
       (r) =>
         !q ||
-        [r.title, String(r.id), r.submitter ?? ""].some((value) =>
+        [r.title, String(r.id), r.code ?? "", r.submitter ?? ""].some((value) =>
           value.toLowerCase().includes(q.toLowerCase()),
         ),
     );

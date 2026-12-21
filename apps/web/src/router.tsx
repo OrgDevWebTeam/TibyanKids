@@ -326,6 +326,7 @@ export const routes: RouteObject[] = [
                     path: "notifications",
                     lazy: () => import("@/pages/teacher/notifications-page"),
                   },
+                  { path: "report", lazy: () => import("@/pages/teacher/report-page") },
                   { path: "settings", lazy: () => import("@/pages/teacher/settings-page") },
                 ],
               },
@@ -343,7 +344,6 @@ export const routes: RouteObject[] = [
                     lazy: () => import("@/pages/content-admin/admin-profile-page"),
                   },
                   { path: "content", lazy: () => import("@/pages/content-admin/content-page") },
-                  { path: "missions", lazy: () => import("@/pages/content-admin/missions-page") },
                   { path: "drafts", lazy: () => import("@/pages/content-admin/drafts-page") },
                   {
                     path: "in-review",
@@ -354,9 +354,9 @@ export const routes: RouteObject[] = [
                     lazy: () => import("@/pages/content-admin/notifications-page"),
                   },
                   {
-                    // The mission's id travels in the link's state, as on the Content editor
-                    path: "missions/edit",
-                    lazy: () => import("@/pages/content-admin/edit-mission-page"),
+                    // The task's id travels in the link's state, as on the Content editor
+                    path: "tasks/edit",
+                    lazy: () => import("@/pages/content-admin/edit-task-page"),
                   },
                   {
                     path: "building-a-story",

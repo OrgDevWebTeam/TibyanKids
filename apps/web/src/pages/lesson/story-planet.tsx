@@ -5,13 +5,14 @@ import { PET_SHIP_ART, type Pet } from "@/features/pet/pet-choice";
 import { localDay, takeDailyGreeting } from "@/features/story/manners-planet-state";
 import { SpaceBackground } from "@/features/story/space-background";
 import { completeStory } from "@/features/story/story-api";
-import { HouseGlyph, PlayGlyph } from "@/features/story/story-icons";
+import { HouseGlyph } from "@/features/story/story-icons";
 import { keepStoryPlace, storyPlace } from "@/features/story/story-place";
-import { type VideoStory, getStoryVideo } from "@/features/story/story-planet-api";
+import { type VideoStory } from "@/features/story/story-planet-api";
 import { useI18n } from "@/i18n/locale-data";
 import { getSession } from "@/lib/session/session-store";
 import { ChildLessonBubble, ChildLessonStatus } from "@/pages/child-lesson-bubble";
 import { useChildLesson } from "@/pages/use-child-lesson";
+import { type Playback, PlaybackGlyph, useContentVideo } from "./lesson-video";
 import { Celebration, LeaveDialog } from "./manners-planet";
 import { ReportContent } from "./report-content";
 import "@/pages/arabic-planet.css";
@@ -24,8 +25,6 @@ const OPEN_MS = 3800;
 const ENDED_MS = 3000;
 
 const wait = (ms: number) => new Promise<void>((resolve) => setTimeout(resolve, ms));
-
-type Playback = "waiting" | "playing" | "ended";
 
 type StoryPlanetProps = {
   childId: string;
@@ -69,7 +68,7 @@ export function StoryPlanet({ childId, childName, girl, pet, story }: StoryPlane
   const recorded = useRef<number>(undefined);
   const greetingId = useId();
   const reminder = useChildLesson();
-  const video = useStoryVideo(childId, story.id);
+  const video = useContentVideo(childId, story.id);
 
   useEffect(() => {
     if (!greeting) return;
@@ -357,66 +356,4 @@ export function StoryPlanet({ childId, childName, girl, pet, story }: StoryPlane
       />
     </main>
   );
-}
-
-/** Play, Pause and Repeat. Media glyphs are never mirrored in Arabic. */
-function PlaybackGlyph({ playback }: { playback: Playback }) {
-  if (playback === "waiting") return <PlayGlyph className="ap-audio-glyph" />;
-  return (
-    <svg viewBox="0 0 24 24" aria-hidden="true" className="ap-audio-glyph">
-      {playback === "playing" ? (
-        <>
-          <rect x="5" y="3" width="5" height="18" rx="1.5" />
-          <rect x="14" y="3" width="5" height="18" rx="1.5" />
-        </>
-      ) : (
-        <>
-          <path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8" />
-          <path d="M3 3v5h5" />
-        </>
-      )}
-    </svg>
-  );
-}
-
-/** The story's video, played from memory: the API gives it only with the token. */
-function useStoryVideo(childId: string, storyId: string) {
-  const [url, setUrl] = useState<string>();
-  const [failed, setFailed] = useState(false);
-  const [attempt, setAttempt] = useState(0);
-
-  useEffect(() => {
-    let here = true;
-    let made: string | undefined;
-    const load = async () => {
-      const session = getSession();
-      if (session.status !== "signed-in") return;
-      const result = await getStoryVideo(session.token, childId, storyId);
-      if (!here) return;
-      if (!result.ok) {
-        setFailed(true);
-        return;
-      }
-      made = URL.createObjectURL(result.data);
-      setUrl(made);
-    };
-    void load();
-    return () => {
-      here = false;
-      if (made) URL.revokeObjectURL(made);
-    };
-  }, [childId, storyId, attempt]);
-
-  return {
-    url,
-    failed,
-    fail: () => {
-      setUrl(undefined);
-      setFailed(true);
-    },
-    retry: () => {
-      setFailed(false);
-      setAttempt((count) => count + 1);
-    },
-  };
 }

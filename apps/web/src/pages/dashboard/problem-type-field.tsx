@@ -1,7 +1,6 @@
 import { CircleAlertIcon } from "@tibyan/ui";
 import { type KeyboardEvent, useId, useState } from "react";
 import { CheckIcon, ChevronDownIcon } from "@/features/dashboard/dashboard-icons";
-import { PROBLEM_TYPES, type ProblemType } from "@/features/report/report-form";
 
 // Problem type (section 9, "Dropdown open"): the list opens in the page under the field and pushes
 // the rest down, with a check on the chosen type. A select-only combobox: focus stays on the
@@ -12,17 +11,19 @@ export function RequiredMark() {
   return <span aria-hidden="true" className="text-danger after:content-['_*']" />;
 }
 
-type ProblemTypeFieldProps = {
+type ProblemTypeFieldProps<T extends string> = {
+  types: readonly T[];
   label: string;
   placeholder: string;
-  names: Record<ProblemType, string>;
-  value: ProblemType | "";
+  names: Record<T, string>;
+  value: T | "";
   error?: string;
   disabled?: boolean;
-  onChange: (type: ProblemType) => void;
+  onChange: (type: T) => void;
 };
 
-export function ProblemTypeField({
+export function ProblemTypeField<T extends string>({
+  types,
   label,
   placeholder,
   names,
@@ -30,18 +31,18 @@ export function ProblemTypeField({
   error,
   disabled,
   onChange,
-}: ProblemTypeFieldProps) {
+}: ProblemTypeFieldProps<T>) {
   const id = useId();
   const [open, setOpen] = useState(false);
   const [active, setActive] = useState(0);
-  const last = PROBLEM_TYPES.length - 1;
+  const last = types.length - 1;
 
   function show() {
-    setActive(value ? PROBLEM_TYPES.indexOf(value) : 0);
+    setActive(value ? types.indexOf(value) : 0);
     setOpen(true);
   }
 
-  function choose(type: ProblemType) {
+  function choose(type: T) {
     onChange(type);
     setOpen(false);
   }
@@ -62,7 +63,7 @@ export function ProblemTypeField({
     else if (key === "Home") setActive(0);
     else if (key === "End") setActive(last);
     else if (key === "Escape") setOpen(false);
-    else choose(PROBLEM_TYPES[active]!);
+    else choose(types[active]!);
   }
 
   return (
@@ -79,7 +80,7 @@ export function ProblemTypeField({
         aria-haspopup="listbox"
         aria-expanded={open}
         aria-controls={`${id}-list`}
-        aria-activedescendant={open ? `${id}-${PROBLEM_TYPES[active]}` : undefined}
+        aria-activedescendant={open ? `${id}-${types[active]}` : undefined}
         aria-invalid={error ? true : undefined}
         aria-describedby={error ? `${id}-error` : undefined}
         disabled={disabled}
@@ -106,7 +107,7 @@ export function ProblemTypeField({
         aria-labelledby={`${id}-label`}
         className={`flex-col gap-1 rounded-control border border-line bg-surface p-2 shadow-[0_2px_6px_color-mix(in_srgb,var(--tibyan-shadow)_10%,transparent)] ${open ? "flex" : "hidden"}`}
       >
-        {PROBLEM_TYPES.map((type, index) => (
+        {types.map((type, index) => (
           // The focus stays on the field, whose keys work the list.
           // eslint-disable-next-line jsx-a11y/click-events-have-key-events
           <li

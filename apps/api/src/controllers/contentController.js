@@ -1,3 +1,4 @@
+import { arrange, orderOf } from "../planets/planetOrder.js";
 import { settings } from "../config/platformSettings.js";
 import { today } from "./reviewOperations.js";
 import mongoose from "mongoose";
@@ -7,13 +8,16 @@ import Content from "../Models/Content.js";
 import ContentReport from "../Models/ContentReport.js";
 import StoryTask from "../Models/StoryTask.js";
 import User from "../Models/User.js";
-import { eligibleForChild } from "../tasks/contentLinking.js";
+import { eligibleForChild, forAge } from "../tasks/contentLinking.js";
 import { CONTENT_HISTORY_ACTIONS, historyView } from "../content/contentHistory.js";
 import { tellAuthor, tellReviewer } from "../content/contentNotices.js";
 import { finishedRoots, rootOf } from "../content/finishedContent.js";
+import { playable } from "../planets/planetCatalog.js";
 import { contentProblems } from "../content/contentProblems.js";
 import { REVIEWER_ROLES } from "../content/reviewRules.js";
 import { invalidInput } from "../middlewares/validate.js";
+import { textsOf } from "../content/contentTexts.js";
+import { packageOf } from "./contentTextsController.js";
 import AppError from "../utils/AppError.js";
 import { recordAudit } from "../utils/audit.js";
 import { findChildInFamily } from "../utils/findChildInFamily.js";
@@ -53,7 +57,7 @@ async function inTransaction(work) {
 }
 
 // Every version of a piece of content: the root itself and everything pointing to it
-const lineageFilter = (rootId) => ({ $or: [{ rootId }, { _id: rootId }] });
+export const lineageFilter = (rootId) => ({ $or: [{ rootId }, { _id: rootId }] });
 
 // A parent can ask for what suits one of their children (API-006). Returns that child, or null when
 // no childId was given. The child must be in the parent's family. Staff have no children, so the
@@ -106,7 +110,7 @@ const teamViewOne = async (content) => (await teamView([content]))[0];
 
 /**
  * Missions (tibyan v2, "content admin" · Missions): the story each mission of the list belongs to,
- * as { id, title, after }. after: it is the mission the child gets after the story, not the
+ * as { id, title, status, after }. after: it is the mission the child gets after the story, not the
  * story's second mission. Other content gets story: null.
  */
 export async function withStories(views) {
@@ -119,13 +123,14 @@ export async function withStories(views) {
     .select("storyId taskId secondTaskId")
     .lean();
   const stories = await Content.find({ _id: { $in: packages.map((found) => found.storyId) } })
-    .select("title")
+    .select("title status")
     .lean();
-  const titles = new Map(stories.map((story) => [String(story._id), story.title]));
+  const byId = new Map(stories.map((story) => [String(story._id), story]));
   const byTask = new Map();
   // Newest package first: it wins when a mission is in two
   for (const found of packages.toReversed()) {
-    const story = { id: found.storyId, title: titles.get(String(found.storyId)) ?? null };
+    const { title = null, status = null } = byId.get(String(found.storyId)) ?? {};
+    const story = { id: found.storyId, title, status };
     byTask.set(String(found.taskId), { ...story, after: true });
     if (found.secondTaskId) byTask.set(String(found.secondTaskId), { ...story, after: false });
   }
@@ -137,7 +142,7 @@ export async function withStories(views) {
 // Families and teachers read published content, but never who on the team worked on it. The task has
 // a day, and nothing holds it back until that day yet, so it is hidden too.
 const HIDDEN_FROM_READERS =
-  "-material.questions.answer -updatedBy -assignedReviewer -rejection -taskText -taskDate -daily -arabic.taskText -video.storageKey -publishDate -publishedBy -publishedAt";
+  "-material.questions.answer -updatedBy -assignedReviewer -rejection -taskText -mission -taskDate -taskDates -starter -link -daily -arabic.taskText -video.storageKey -publishDate -publishedBy -publishedAt";
 
 // The author can still change these. Rejected content is fixed, then sent to review again.
 const EDITABLE = ["draft", "rejected"];
@@ -153,11 +158,13 @@ export async function listContent(req, res) {
     editedWithinDays,
     sort,
     domains,
+    statuses,
     mine,
     ...filters
   } = listContentQuery.parse(req.query);
   const child = await childForRequest(req, childId);
   if (domains && filters.domain) throw new AppError(400, "Ask for domain or domains, not both");
+  if (statuses && status) throw new AppError(400, "Ask for status or statuses, not both");
   const asked = domains ?? (filters.domain ? [filters.domain] : []);
 
   const filter = { ...filters };
@@ -177,9 +184,12 @@ export async function listContent(req, res) {
 
   if (isTeam) {
     if (status) filter.status = status;
+    if (statuses) filter.status = { $in: statuses.map(String) };
     if (mine) filter.createdBy = req.user._id;
   } else {
     filter.status = "published";
+    // Deactivated on Taxonomy: only the team sees it
+    filter.hidden = { $ne: true };
     filter.$or = [
       { "material.format": { $ne: "faith" } },
       { reviewedBy: { $ne: null }, approvedAt: { $ne: null } },
@@ -199,6 +209,12 @@ export async function listContent(req, res) {
     }
   }
 
+  // A task can be for several age bands
+  if (filter.ageBand) {
+    filter.$and = [...(filter.$and ?? []), forAge(filter.ageBand)];
+    delete filter.ageBand;
+  }
+
   const { items, total } = await readContent(req.user, ["list", filter, page, limit], async () => {
     const [found, count] = await Promise.all([
       Content.find(filter)
@@ -213,8 +229,11 @@ export async function listContent(req, res) {
 
   // After the cache, which every family shares: only this child's own progress is added
   const finished = child && (await finishedRoots({ childId: child._id, familyId: child.familyId }));
+  // The Story planet opens the first story not done, in the content admin's order
+  const storyPlanet = child && filter.type === "story" && filter.domain === "future_skills";
+  const ordered = storyPlanet ? arrange(items, await orderOf("story"), rootOf) : items;
   const shown = finished
-    ? items.map((item) => ({ ...item.toJSON(), done: finished.has(rootOf(item)) }))
+    ? ordered.map((item) => ({ ...item.toJSON(), done: finished.has(rootOf(item)) }))
     : items;
 
   res.json({
@@ -224,6 +243,18 @@ export async function listContent(req, res) {
     pages: Math.ceil(total / limit),
     items: isTeam ? await withStories(await teamView(items)) : shown,
   });
+}
+
+/** The title of what a task is linked to, for the team: `{ en, ar }`, or null. */
+async function linkedTitle({ link }) {
+  if (link?.kind !== "content") return null;
+  const found = await Content.findOne({
+    $or: [{ rootId: link.contentRoot }, { _id: link.contentRoot }],
+    status: "published",
+  })
+    .select("title arabic.title")
+    .lean();
+  return found ? { en: found.title, ar: found.arabic?.title ?? null } : null;
 }
 
 export async function getContent(req, res) {
@@ -238,6 +269,7 @@ export async function getContent(req, res) {
     content &&
     (isTeam ||
       (content.status === "published" &&
+        !content.hidden &&
         (content.material?.format !== "faith" || (content.reviewedBy && content.approvedAt))));
 
   // For a child, the same answer as content that does not exist
@@ -246,20 +278,56 @@ export async function getContent(req, res) {
   }
 
   res.json({
-    ...(isTeam ? { today: today(), timeZone: settings.timeZone } : {}),
+    ...(isTeam
+      ? {
+          today: today(),
+          timeZone: settings.timeZone,
+          texts: textsOf(content, await packageOf(content)),
+          linkedTitle: await linkedTitle(content),
+        }
+      : {}),
     status: "success",
     content: isTeam ? await teamViewOne(content) : content,
   });
 }
 
+/** A task can only be linked to a published lesson or story. */
+async function assertLinkUsable({ kind, contentRoot }) {
+  if (kind !== "content") return;
+  const root = { $eq: String(contentRoot) };
+  const found = await Content.findOne({
+    $or: [{ rootId: root }, { _id: root }],
+    status: "published",
+    type: { $in: ["lesson", "story"] },
+  })
+    .select("type domain material video.status")
+    .lean();
+  // A child must be able to finish it, or the task would stay open
+  if (!found || !playable(found))
+    throw new AppError(
+      400,
+      "The linked content must be a published lesson with questions or a video, or a story with a video",
+    );
+}
+
 export async function createContent(req, res) {
+  if (req.body.link) await assertLinkUsable(req.body.link);
   if (req.body.competencies) {
     await assertCompetenciesUsable(req.body);
   }
 
   const content = await inTransaction(async (session) => {
     const [created] = await Content.create(
-      [{ ...req.body, createdBy: req.user._id, updatedBy: req.user._id }],
+      [
+        {
+          ...req.body,
+          link: req.body.link ?? undefined,
+          level: req.body.level ?? undefined,
+          domain: req.body.domain ?? undefined,
+          createdBy: req.user._id,
+          updatedBy: req.user._id,
+        },
+      ],
       {
         session,
       },
@@ -289,15 +357,38 @@ export async function updateContent(req, res) {
     }
 
     // The main domain is always one of the pillars. Changing only the domain replaces it there.
-    const domain = req.body.domain ?? found.domain;
+    // null puts a task on no planet: a family task
+    if (req.body.domain === null && found.type !== "task") {
+      throw new AppError(400, "Only a task can be on no planet");
+    }
+    const domain = req.body.domain === undefined ? found.domain : req.body.domain;
+    // A family task's pillars have no planet to replace, so the new one goes first
+    const kept = found.domain ? found.pillars : [null, ...found.pillars];
     const pillars = req.body.pillars ?? [
-      ...new Set(found.pillars.map((pillar) => (pillar === found.domain ? domain : pillar))),
+      ...new Set(
+        kept.map((pillar) => (pillar === (found.domain ?? null) ? domain : pillar)).filter(Boolean),
+      ),
     ];
-    if (!pillars.includes(domain)) {
+    if (domain && !pillars.includes(domain)) {
       throw new AppError(400, "The pillars must include the main domain");
     }
 
+    if (found.type === "story" && req.body.domain && req.body.domain !== "future_skills") {
+      throw new AppError(400, "A story is always on the Story planet");
+    }
+
+    if (req.body.level === null && found.type !== "task") {
+      throw new AppError(400, "Only a task can be for every level");
+    }
+
     found.set({ ...req.body, pillars });
+    if (req.body.level === null) found.level = undefined;
+    if (req.body.domain === null) found.domain = undefined;
+    // null takes the linked content away
+    if (req.body.link === null) found.link = undefined;
+    // One age band sent alone replaces them all
+    if (req.body.ageBand && !req.body.ageBands) found.ageBands = undefined;
+    if (req.body.link) await assertLinkUsable(req.body.link);
     if (req.body.competencies || req.body.ageBand || req.body.level)
       await assertCompetenciesUsable(found);
     found.updatedBy = req.user._id;
@@ -370,6 +461,7 @@ export async function createContentVersion(req, res) {
           description: source.description,
           material: source.material,
           ageBand: source.ageBand,
+          ageBands: source.ageBands,
           language: source.language,
           domain: source.domain,
           level: source.level,
@@ -381,9 +473,13 @@ export async function createContentVersion(req, res) {
           taskText: source.taskText,
           taskDate: source.taskDate,
           daily: source.daily,
+          taskDates: source.taskDates,
+          starter: source.starter,
+          link: source.link,
           arabic: source.arabic,
           faith: source.faith,
           manners: source.manners,
+          mission: source.mission,
           video: source.video,
           reviewRequired: Boolean(correction) || source.reviewRequired,
           status: "draft",
@@ -752,6 +848,7 @@ export async function publishContent(req, res) {
         });
       }
 
+      if (older.some((previous) => previous.hidden)) content.hidden = true;
       content.status = "published";
       content.publishedAt = new Date();
       content.publishedBy = req.user._id;
@@ -800,6 +897,26 @@ export async function archiveVersion(found, actor, session) {
     session,
   });
 }
+/**
+ * What goes with published content when it is removed: its newer version still being worked on, or it
+ * would come back once approved, and a story's own tasks.
+ */
+async function goesWith(found, session) {
+  const inProgress = await Content.find({
+    ...lineageFilter(found.rootId ?? found._id),
+    status: { $in: ["draft", "in_review", "approved", "rejected"] },
+  }).session(session);
+  if (found.type !== "story") return inProgress;
+  const stories = [found, ...inProgress].map((item) => item._id);
+  const packages = await StoryTask.find({ storyId: { $in: stories } }).session(session);
+  const tasks = await Content.find({
+    _id: { $in: packages.flatMap((pkg) => [pkg.taskId, pkg.secondTaskId]).filter(Boolean) },
+    status: { $ne: "archived" },
+  }).session(session);
+  return [...inProgress, ...tasks];
+}
+
+/** DELETE /content/:id: takes it away from children for good. Published content stays until then. */
 export async function archiveContent(req, res) {
   const content = await inTransaction(async (session) => {
     const found = await Content.findById(req.params.id).session(session);
@@ -812,7 +929,8 @@ export async function archiveContent(req, res) {
       return found;
     }
 
-    await archiveVersion(found, req.user, session);
+    const others = found.status === "published" ? await goesWith(found, session) : [];
+    for (const item of [found, ...others]) await archiveVersion(item, req.user, session);
 
     return found;
   });

@@ -1,8 +1,8 @@
 import { apiRequest, type ApiResult } from "@/lib/api/client";
 import {
-  CHOICES,
   EMPTY_PLANET,
   FAITH_SOURCES,
+  FEWEST_CHOICES,
   MANNERS_PLACES,
   type Planet,
   type PlanetForm,
@@ -34,8 +34,14 @@ export type ApiPlanet = {
   faith?: { source?: string | null; reference?: string | null; learns?: Both } | null;
   manners?: { place?: string | null; situation?: Both; goodManner?: Both } | null;
   material?: {
-    questions?: { prompt?: Both; choices?: { code: string; label?: Both }[]; answer?: string }[];
+    questions?: {
+      prompt?: Both;
+      choices?: { code: string; label?: Both }[];
+      answer?: string;
+      at?: number;
+    }[];
   } | null;
+  mission?: { title?: Both; task?: Both } | null;
   video?: SavedVideo | null;
 };
 
@@ -71,13 +77,16 @@ const oneOf = <T extends string>(list: readonly T[], value: string | null | unde
 /** The lesson as the form holds it. */
 export function planetFormOf(content: ApiPlanet): PlanetForm {
   const questions = (content.material?.questions ?? []).map((question, index) => {
-    const choices = (question.choices ?? []).slice(0, CHOICES);
+    const choices = question.choices ?? [];
     const answer = choices.findIndex((choice) => choice.code === question.answer);
     return {
       key: index + 1,
       prompt: words(question.prompt),
-      choices: Array.from({ length: CHOICES }, (_, place) => words(choices[place]?.label)),
+      choices: Array.from({ length: Math.max(choices.length, FEWEST_CHOICES) }, (_, place) =>
+        words(choices[place]?.label),
+      ),
       answer: Math.max(answer, 0),
+      at: question.at ?? null,
     };
   });
   return {
@@ -94,6 +103,11 @@ export function planetFormOf(content: ApiPlanet): PlanetForm {
     goodManner: words(content.manners?.goodManner),
     keepChallenges: questions.length > 0,
     questions: questions.length > 0 ? questions : [newQuestion(1)],
+    mission: {
+      on: Boolean(content.mission),
+      title: words(content.mission?.title),
+      does: words(content.mission?.task),
+    },
   };
 }
 

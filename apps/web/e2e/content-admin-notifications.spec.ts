@@ -26,8 +26,8 @@ const NOTICES = [
     type: "content_approved",
     title: { en: "“Wudu step by step” was approved", ar: "تم اعتماد «الوضوء خطوة بخطوة»" },
     details: {
-      en: "The Review Admin approved it. See it in In review, under Approved.",
-      ar: "اعتمده مسؤول المراجعة. تجده في قيد المراجعة ضمن المعتمد.",
+      en: "The Review Admin approved it. See it in Approvals, under Approved.",
+      ar: "اعتمده مسؤول المراجعة. تجده في الموافقات ضمن المعتمد.",
     },
     contentId: "c-wudu",
     read: false,

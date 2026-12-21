@@ -11,6 +11,7 @@ import {
   CheckIcon,
   PlayIcon,
   SparklesIcon,
+  UsersIcon,
 } from "@/features/dashboard/dashboard-icons";
 import { type ChildSummary, loadChildSummary } from "./child-summary";
 import {
@@ -31,12 +32,17 @@ import {
 import { SpaceHome } from "./home/space-home";
 import { todaysMissions } from "@/features/missions/mission-day";
 import {
-  type MissionFlow,
+  childMissions,
   countDone,
   isDoneForChild,
   useMissionFlow,
 } from "@/features/missions/mission-flow";
-import { type FamilyMission, type Meals, listMissions } from "@/features/missions/missions-api";
+import {
+  type FamilyMission,
+  type Meals,
+  listMissions,
+  missionWords,
+} from "@/features/missions/missions-api";
 import { syncPet } from "@/features/pet/pet-api";
 import { PET_SHIP_ART, type Pet } from "@/features/pet/pet-choice";
 import { listPlacements } from "@/features/placement/placement-api";
@@ -47,6 +53,7 @@ import { shouldShowLearningDone } from "@/features/learning-day/learning-day";
 import "@/features/story/child-world.css";
 import { SpaceBackground } from "@/features/story/space-background";
 import { RotatePrompt } from "@/features/story/rotate-prompt";
+import { openLesson } from "@/features/faith/faith-api";
 import { openStory, openStoryPlanet } from "@/features/story/story-choice";
 import { shouldCelebrate } from "@/features/streak/streak-day";
 import { type PlanRow, planRows } from "@/features/today/plan-rows";
@@ -62,7 +69,8 @@ import { getSession } from "@/lib/session/session-store";
 // 12–14, else "9· Space home 6–8 · Journey map", all in pages/home, and section "6 · Mission flow",
 // the missions pop-up opened from its missions button. Each item the planner chose for today is one
 // mission: an ayah to recite (continue or review) or a lesson. After them come the real-life
-// missions given today, which the child marks Done. A story opens the lesson journey and
+// missions given today: one linked to a lesson opens it and is done with it, any other is confirmed
+// by the parent. A story opens the lesson journey and
 // an ayah the Quran session (FE-01); the other lessons have no screen yet (no design), so their
 // missions say "Soon". Each one Done feeds the pet. A new child first
 // takes the placement tests (section 2, "Welcome + placement assessment"), then chooses a pet
@@ -117,7 +125,7 @@ export async function loader({ params }: LoaderFunctionArgs): Promise<TodayData 
   }
   return {
     rows,
-    family: family.ok ? todaysMissions(family.data.missions, new Date()) : [],
+    family: family.ok ? childMissions(todaysMissions(family.data.missions, new Date())) : [],
     ...(family.ok && family.data.meals ? { meals: family.data.meals } : {}),
     date: plan.data.date,
     childId: child.id,
@@ -176,20 +184,23 @@ function Day({ data, reminder }: DayProps) {
   const count = data.rows.length + flow.missions.length;
 
   const go = (path: string) => void navigate(path);
+  // A task on no planet ("Brush your teeth") is a family task, apart from the planets' own
+  const ofFamily = flow.missions.filter((mission) => !domainPlanet(mission.domain));
+  const onPlanets = flow.missions.filter((mission) => !ofFamily.includes(mission));
+  const familyRow = (mission: FamilyMission) => (
+    <FamilyMissionRow
+      key={mission.id}
+      mission={mission}
+      start={linkStart(mission, data.rows, locale, t, go)}
+    />
+  );
   const home = {
     childId: data.childId,
     childName: data.childName,
     pet: data.pet,
     streak: data.summary.rewards?.streak,
     count,
-    done: countDone([
-      ...data.rows.map((row) => row.done),
-      ...flow.missions.map((mission) =>
-        mission.childDoneAt === undefined && mission.status !== "completed"
-          ? undefined
-          : isDoneForChild(mission),
-      ),
-    ]),
+    done: countDone([...data.rows.map((row) => row.done), ...flow.missions.map(isDoneForChild)]),
     flow,
     reminder: reminder?.speaking && <ChildLessonBubble reminder={reminder} />,
     missions:
@@ -197,14 +208,20 @@ function Day({ data, reminder }: DayProps) {
         <p className="leading-6 font-medium text-[#a99bdb]">{t.emptyBody}</p>
       ) : (
         <>
-          <ul className="flex flex-col gap-3 tablet:gap-4">
+          <ul className="flex flex-col gap-3 empty:hidden tablet:gap-4">
             {data.rows.map((row) => (
               <MissionRow key={row.key} row={row} />
             ))}
-            {flow.missions.map((mission) => (
-              <FamilyMissionRow key={mission.id} mission={mission} flow={flow} />
-            ))}
+            {onPlanets.map(familyRow)}
           </ul>
+          {ofFamily.length > 0 && (
+            <section aria-labelledby="family-tasks" className="flex flex-col gap-3 tablet:gap-4">
+              <h3 id="family-tasks" className="text-lg leading-7 font-bold text-[#f3f0ff]">
+                {t.familyTasks}
+              </h3>
+              <ul className="flex flex-col gap-3 tablet:gap-4">{ofFamily.map(familyRow)}</ul>
+            </section>
+          )}
           {flow.meals && data.pet && (
             // "Pet feeding note".
             <p className="flex items-center gap-2 rounded-2xl bg-[#7c5cff] px-3 py-2 text-[13px] leading-[18px] font-medium rtl:leading-5 tablet:gap-2.5 tablet:rounded-[18px] tablet:px-3.5 tablet:py-2.5 tablet:text-base tablet:leading-6 tablet:rtl:leading-7">
@@ -301,6 +318,26 @@ function missionStart(row: PlanRow, locale: Locale, go: (path: string) => void) 
   };
 }
 
+/** What a linked mission opens: its own lesson or story, else its planet. None without a link. */
+function linkStart(
+  { link }: FamilyMission,
+  rows: PlanRow[],
+  locale: Locale,
+  t: TodayDict,
+  go: (path: string) => void,
+) {
+  if (!link?.planet) return undefined;
+  const { planet, contentId } = link;
+  if (planet === "quran") return planetStop("quran", rows, locale, t, go).start;
+  if (planet === "arabic") return () => go(`/${locale}/arabic`);
+  if (!contentId) return undefined;
+  return () => {
+    if (planet === "story") openStory(contentId);
+    else openLesson(contentId);
+    go(`/${locale}/${planet === "story" ? "lesson" : planet === "faith" ? "faith" : "manners"}`);
+  };
+}
+
 /** The Quran session of a surah. */
 function quranStart(surah: number, locale: Locale, go: (path: string) => void) {
   return () => {
@@ -360,8 +397,9 @@ type MissionCardProps = {
   icon: ReactNode;
   done?: boolean;
   /** The button at the card's end, given the planet's colour; a check mark takes its place. */
-  action: (button: CSSProperties) => ReactNode;
-  error?: string;
+  action?: (button: CSSProperties) => ReactNode;
+  /** A line under an open mission. */
+  note?: string;
 };
 
 /**
@@ -370,7 +408,7 @@ type MissionCardProps = {
  * the Fun button's dark label (#1A1238). Done ("Checked"): the card takes a 12% tint of the colour
  * and the button becomes a 40px check mark.
  */
-function MissionCard({ title, subtitle, planet, icon, done, action, error }: MissionCardProps) {
+function MissionCard({ title, subtitle, planet, icon, done, action, note }: MissionCardProps) {
   const { dict } = useI18n();
   // A mission on no planet takes the violet of the design's habit mission.
   const color = planet ? PLANET_COLOR[planet] : "#8b7cf6";
@@ -417,12 +455,12 @@ function MissionCard({ title, subtitle, planet, icon, done, action, error }: Mis
             </span>
           </span>
         ) : (
-          action(button)
+          action?.(button)
         )}
       </div>
-      {error && (
-        <p role="alert" className="mt-2 text-sm leading-5 font-medium text-[#ffb4a2]">
-          {error}
+      {note && !done && (
+        <p className="ms-15 mt-2 text-sm leading-5 font-bold" style={{ color }}>
+          {note}
         </p>
       )}
     </li>
@@ -472,30 +510,36 @@ function MissionRow({ row }: { row: PlanRow }) {
   );
 }
 
-/** A real-life mission: the child does it away from the screen and presses Done. */
-function FamilyMissionRow({ mission, flow }: { mission: FamilyMission; flow: MissionFlow }) {
-  const { dict } = useI18n();
+/** A real-life mission: its lesson completes it, or the child asks their parent to confirm it. */
+function FamilyMissionRow({ mission, start }: { mission: FamilyMission; start?: () => void }) {
+  const { dict, locale } = useI18n();
   const t = dict.today;
+  const { title, task } = missionWords(mission, locale);
+  const planet = domainPlanet(mission.domain);
+  // Where the child does it; Future skills has no planet of its own here
+  const place = planet && planet !== "future" ? dict.spaceHome.planets[planet] : null;
   return (
     <MissionCard
-      title={mission.title}
-      subtitle={mission.description}
-      planet={domainPlanet(mission.domain)}
-      icon={<SparklesIcon className="size-6" />}
+      title={title}
+      subtitle={task}
+      planet={planet}
+      icon={planet ? <SparklesIcon className="size-6" /> : <UsersIcon className="size-6" />}
       done={isDoneForChild(mission)}
-      error={flow.failed === mission.id ? dict.story.saveFailed : undefined}
-      action={(button) => (
-        <button
-          type="button"
-          onClick={() => void flow.finish(mission)}
-          aria-disabled={flow.saving !== undefined}
-          className={`${buttonClasses("fun")} shrink-0`}
-          style={button}
-          aria-label={`${t.done}: ${mission.title}`}
-        >
-          {t.done}
-        </button>
-      )}
+      note={mission.link ? undefined : [place, t.askParent].filter(Boolean).join(" · ")}
+      action={
+        start &&
+        ((button) => (
+          <button
+            type="button"
+            onClick={start}
+            className={`${buttonClasses("fun")} shrink-0`}
+            style={button}
+            aria-label={`${t.start}: ${title}`}
+          >
+            {t.start}
+          </button>
+        ))
+      }
     />
   );
 }

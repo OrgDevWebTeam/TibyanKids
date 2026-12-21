@@ -1,7 +1,8 @@
 # AI model and data licence register (OPS-009)
 
 - Owners: Ismail (AI 2) + Qussai (AI 1). Approves licences: Mohammad.
-- Version: v1.6, 2026-12-15 (the voice service says each child's welcome with their name: Chatterbox,
+- Version: v1.7, 2026-12-21 (the translation service: two OPUS-MT models, **waiting for Mohammad's
+  licence approval**). v1.6 was 2026-12-15 (the voice service says each child's welcome with their name: Chatterbox,
   and ichkil for the Arabic vowel marks). v1.5 was 2026-12-15 (Chatterbox Multilingual makes the
   pet's voice clips). v1.4 was
   2026-12-15 (the reference recitation's licence is confirmed: it plays to families, credited under
@@ -28,6 +29,16 @@ this file in the same pull request.**
 | [`ResembleAI/chatterbox`](https://huggingface.co/ResembleAI/chatterbox) (multilingual), package `chatterbox-tts` 0.1.7 | `5bb1f6ee58e50c3b8d408bc82a6d3740c2db6e18` (used; the package takes the latest) | MIT (package and model card) | Resemble AI                                                                                                                       | The pet's voice clips on the Quran planet, made once offline (`scripts/make_pet_voice.py`); its built-in voice, no copied voice. Never says Quran text           |
 | Chatterbox, as above, in the voice service (`services/voice`)                                                          | `5bb1f6ee58e50c3b8d408bc82a6d3740c2db6e18` (downloaded at this revision)        | MIT                          | Resemble AI                                                                                                                       | Each child's welcome with their name ("Welcome, Layla!"), made on our GPU when a child is added or renamed. Its clips carry Resemble's inaudible Perth watermark |
 | [`ichkil/ichkil`](https://huggingface.co/ichkil/ichkil), package `ichkil` 1.1.0 (ONNX, CPU)                            | tag v0.3.0, `2ca4b99f4d1fa0c38da8c7412d2ebc4ed84e5b5b`                          | MIT (package and model card) | Trained on Tashkeela and other diacritized Arabic text (Tashkeela itself is GPL-2: the text, not the weights); see its model card | Adds the vowel marks to the Arabic welcome with the child's name, so the voice reads the name right                                                              |
+
+**Translation (services/translate, ADR-0012). 🔶 CC-BY-4.0 waits for Mohammad's approval.**
+
+| Model                                                                                           | Revision (pinned)                          | Licence                | Built from                                                     | Used for                                                                                                     |
+| ----------------------------------------------------------------------------------------------- | ------------------------------------------ | ---------------------- | -------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------ |
+| [`Helsinki-NLP/opus-mt-tc-big-en-ar`](https://huggingface.co/Helsinki-NLP/opus-mt-tc-big-en-ar) | `ae9f1b2fd512000ca9440eb3b8ec9aa9acb298ac` | CC-BY-4.0 (model card) | University of Helsinki, Tatoeba Translation Challenge, on OPUS | The Arabic side of what a content admin writes in English. A Review admin corrects it before children see it |
+| [`Helsinki-NLP/opus-mt-tc-big-ar-en`](https://huggingface.co/Helsinki-NLP/opus-mt-tc-big-ar-en) | `bcb4acd39ee8e3552e171653a8e31a10729b4330` | CC-BY-4.0 (model card) | The same                                                       | The English side of what a content admin writes in Arabic, the same way                                      |
+
+CC-BY-4.0 allows commercial use and asks for credit: "Translation models: OPUS-MT, Language
+Technology Research Group at the University of Helsinki" on the credits screen.
 
 The revisions are pinned in the adapters (`MUAALEM_REVISION`, `WHISPER_QURAN_REVISION`,
 `ARABIC_WORDS_REVISION`) and sent in `modelVersion` with every result (OPS-008). The faster-whisper
@@ -177,3 +188,4 @@ The licences above put these duties on the product, not only on the AI service:
 | 2026-12-15 | Chatterbox Multilingual for the pet's voice clips, made offline; not in the AI service                                            | Qussai          |
 | 2026-12-15 | The reference recitation's licence is confirmed (2026-12-14): it plays to families, and the reciter is credited under the ayah    | Qussai          |
 | 2026-12-15 | The voice service: Chatterbox says each child's welcome with their name, ichkil marks the Arabic name; on the GPU machine only    | Qussai          |
+| 2026-12-21 | The translation service: two OPUS-MT models (CC-BY-4.0, open for Mohammad), on the processor                                      | Mohammad        |

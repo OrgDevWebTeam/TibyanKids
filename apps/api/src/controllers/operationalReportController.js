@@ -18,12 +18,16 @@ import {
 import { recordAudit } from "../utils/audit.js";
 import { reportsQuery } from "../validations/operationalReportValidation.js";
 import { asActiveAdmin } from "./adminUserController.js";
-import { notifyParent } from "./contentReportController.js";
+import { notifySender } from "./contentReportController.js";
 
 // What the page calls each type, so that a search for the words on the screen finds them
 const TYPE_WORDS = {
   technical: "technical problem technical issue مشكلة تقنية",
   other: "other أخرى",
+  harassment: "harassment or abuse تحرش أو إساءة",
+  parent_behaviour: "rude or disrespectful parent سلوك غير لائق من وليّ أمر",
+  child_safety: "child safety concern قلق على سلامة طفل",
+  session: "session or booking problem مشكلة في جلسة أو حجز",
   content: "content problem content issue مشكلة في المحتوى",
 };
 
@@ -70,7 +74,8 @@ async function reportersOf(reports) {
     .select("parentId")
     .lean();
   const parents = new Map(families.map((family) => [String(family._id), family.parentId]));
-  const accountOf = (report) => report.reporterId ?? parents.get(String(report.familyId));
+  const accountOf = (report) =>
+    report.reporterId ?? report.senderId ?? parents.get(String(report.familyId));
   const person = await namesOf(reports.map(accountOf));
   return (report) => person(accountOf(report));
 }
@@ -101,7 +106,7 @@ export async function listOperationalReports(req, res) {
   }
   const [reports, total, metrics] = await Promise.all([
     ContentReport.find(filter)
-      .select("+familyId")
+      .select("+familyId +senderId")
       .sort({ createdAt: -1, _id: -1 })
       .skip((page - 1) * limit)
       .limit(limit)
@@ -137,7 +142,7 @@ function reportId(req) {
 /** GET /admin/reports/:id */
 export async function operationalReport(req, res) {
   const report = await ContentReport.findOne({ _id: reportId(req) })
-    .select("+assignments +familyId")
+    .select("+assignments +familyId +senderId")
     .lean();
   if (!report) throw new AppError(404, "Report not found");
   const assignments = report.assignments ?? [];
@@ -191,7 +196,7 @@ async function change(req, update, session) {
     { ...filter, status: "open", version: version ? { $eq: version } : { $in: [0, null] } },
     { ...update, $inc: { version: 1 } },
     { returnDocument: "after", runValidators: true, session },
-  ).select("+familyId");
+  ).select("+familyId +senderId");
   if (report) return report;
   if (await ContentReport.exists(filter).session(session))
     throw new AppError(409, "Refresh this report", "stale");
@@ -247,7 +252,7 @@ export const closeOperationalReport = (status) => async (req, res) => {
       meta: { reason: status },
       session,
     });
-    return { report: closed, notified: await notifyParent(closed, session) };
+    return { report: closed, notified: await notifySender(closed, session) };
   });
   res.json({
     status: "success",

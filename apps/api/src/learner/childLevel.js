@@ -19,42 +19,23 @@ import { finishedItems } from "../arabic/arabicLevelUp.js";
 import { LEVELS, levelIndex } from "../content/contentLevels.js";
 import { PLANETS, catalog, codeFor, mine, root } from "../planets/planetCatalog.js";
 import { finishedAyat } from "../quran/levelUp.js";
-import { planAyat, recitationLevelFor } from "../quran/quranPlan.js";
+import { planAyat } from "../quran/quranPlan.js";
 import { REWARD_RULES } from "../rewards/rewardRules.js";
+import { ARABIC_STAGE, assignedLevel, levelOf, startingLevel, trackLevel } from "./levelName.js";
+
+export { assignedLevel, levelOf, startingLevel };
 
 /** The domains whose lessons go by the child's level; stories do too, whatever their domain. */
 export const LEVEL_DOMAINS = Object.freeze(["faith", "character", "future_skills"]);
 
-/** The Arabic stage of each level. */
-export const ARABIC_STAGE = Object.freeze({
-  beginner: "letters",
-  intermediate: "words",
-  advanced: "sentences",
-});
-
-/** A track's level (0 to 5) by name, or null before its placement test. */
-const trackLevel = (level) => (Number.isInteger(level) ? recitationLevelFor(level) : null);
-
-/** The first level from the placement tests, or null before either test. */
-export function startingLevel({ quranLevel, arabicLevel }) {
-  const placed = [quranLevel, arabicLevel].map(trackLevel).filter(Boolean);
-  if (!placed.length) return null;
-  return LEVELS[Math.min(...placed.map(levelIndex))];
-}
-
-/** The level the child is at: the saved one, or the first one from the tests. */
-export const assignedLevel = (child) => child.level ?? startingLevel(child);
-
-// Beginner content remains available before placement without assigning it on a read.
-export const levelOf = (child) => assignedLevel(child) ?? LEVELS[0];
-
 /**
- * The XP one lesson or story gives and what the child earned of it. A story gives its XP once
- * finished; a lesson gives each question's XP once answered right, so the bar moves with every "+5".
+ * The XP one lesson or story gives and what the child earned of it. A story, and a lesson that is
+ * only a video, gives its XP once finished; a lesson with questions gives each question's XP once
+ * answered right, so the bar moves with every "+5".
  */
 export function itemPoints(planet, item, { finished, rightCodes }) {
   const { POINTS } = REWARD_RULES;
-  if (planet === "story") {
+  if (planet === "story" || !item.material) {
     return { xp: finished ? POINTS.activity : 0, xpNeeded: POINTS.activity };
   }
   const each = POINTS[PLANETS[planet].reward];
@@ -113,14 +94,15 @@ async function trackParts(child, name) {
       }),
     );
   }
-  const arabic = trackLevel(child.arabicLevel);
-  if (arabic) {
+  // The Arabic planet follows the child's level (arabicStage.js), so its items are counted even for
+  // a child whose Arabic test alone gave a higher one
+  if (trackLevel(child.arabicLevel)) {
     const stage = ARABIC_STAGE[name];
     parts.push(
-      trackPart(name, arabic, {
+      trackPart(name, name, {
         required: (await stageCodes(stage)).length,
         points: POINTS.arabic_item,
-        finished: arabic === name ? await finishedItems(child, stage) : 0,
+        finished: await finishedItems(child, stage),
       }),
     );
   }

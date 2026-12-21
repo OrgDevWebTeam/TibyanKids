@@ -216,7 +216,7 @@ describe("the chosen reviewer, and what the author is told", () => {
           [
             "content_approved",
             "“Honesty challenge” was approved",
-            "The Review Admin approved it. See it in In review, under Approved.",
+            "The Review Admin approved it. See it in Approvals, under Approved.",
             false,
           ],
           [

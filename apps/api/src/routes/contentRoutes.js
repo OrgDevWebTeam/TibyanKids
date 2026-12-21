@@ -11,10 +11,18 @@ import {
   listArabicPlans,
   saveArabicPlan,
 } from "../controllers/arabicPlanController.js";
-import { arabicPlanSchema } from "../validations/arabicPlanValidation.js";
+import { arabicPlanSchema, planetOrderSchema } from "../validations/arabicPlanValidation.js";
+import { listPlanets, savePlanetOrder } from "../controllers/planetContentController.js";
 import { quranPlanSchema } from "../validations/quranPlanValidation.js";
 
-import { publicationQueue, schedule, missions, taxonomy } from "../controllers/reviewOperations.js";
+import {
+  publicationQueue,
+  schedule,
+  missions,
+  setVisibility,
+  taskAnswers,
+  taxonomy,
+} from "../controllers/reviewOperations.js";
 import {
   approval,
   commentSchema,
@@ -31,8 +39,10 @@ import loadFamily from "../middlewares/loadFamily.js";
 import validate from "../middlewares/validate.js";
 import {
   assignReviewerSchema,
+  contentTextsSchema,
   createContentSchema,
   rejectContentSchema,
+  translateSchema,
   updateContentSchema,
 } from "../validations/contentValidation.js";
 import {
@@ -65,9 +75,15 @@ import contentMediaUpload from "../middlewares/contentMediaUpload.js";
 import { uploadContentMedia, getContentMedia } from "../controllers/contentMediaController.js";
 import { removePlanetVideo, uploadPlanetVideo } from "../controllers/planetVideoController.js";
 import { deleteDraft } from "../controllers/draftController.js";
+import {
+  saveTexts,
+  translateTexts,
+  translationStatus,
+} from "../controllers/contentTextsController.js";
+import { withdrawContent } from "../controllers/withdrawController.js";
 import { listSent } from "../controllers/sentController.js";
 import planetVideoUpload from "../middlewares/planetVideoUpload.js";
-import { uploadLimiter } from "../middlewares/rateLimiter.js";
+import { translateLimiter, uploadLimiter } from "../middlewares/rateLimiter.js";
 
 const router = Router();
 router.use(apiLimiter);
@@ -109,8 +125,10 @@ router.post(
 const reviewer = authorize("reviewer");
 router.get("/publication-queue", reviewer, publicationQueue);
 router.get("/mission-statistics", reviewer, missions);
+router.get("/mission-statistics/:id", reviewer, taskAnswers);
 router.get("/taxonomy", staffAndReviewers, taxonomy);
 router.patch("/:id/publication-date", reviewer, schedule);
+router.patch("/:id/visibility", reviewers, setVisibility);
 router.get("/review-dashboard", authorize("reviewer"), reviewDashboard);
 router.get("/reviewers", staffAndReviewers, listReviewers);
 router.get("/sent", staff, listSent);
@@ -122,6 +140,11 @@ router.get("/quran-plans", staff, listQuranPlans);
 router.put("/quran-plans/:level", staff, validate(quranPlanSchema), saveQuranPlan);
 router.delete("/quran-plans/:level", staff, clearQuranPlan);
 // The Arabic plan of each level (src/arabic/arabicPlan.js). Before "/:id" too.
+// Planets Content: each planet with its content, in the order children get it
+router.get("/translate", staff, translationStatus);
+router.get("/planets", staff, listPlanets);
+router.put("/planets/:planet/order", staff, validate(planetOrderSchema), savePlanetOrder);
+
 router.get("/arabic-plans", staff, listArabicPlans);
 router.put("/arabic-plans/:level", staff, validate(arabicPlanSchema), saveArabicPlan);
 router.delete("/arabic-plans/:level", staff, clearArabicPlan);
@@ -131,13 +154,17 @@ router.get("/:id/versions", staffAndReviewers, listContentVersions);
 router.get("/:id/media", familyWhenAskingForAChild, getContentMedia);
 router.get("/:id", familyWhenAskingForAChild, getContent);
 
+// The other language of what the author wrote (services/translate)
+router.post("/translate", staff, translateLimiter, validate(translateSchema), translateTexts);
 router.post("/", staff, validate(createContentSchema), createContent);
 router.patch("/:id", staff, validate(updateContentSchema), updateContent);
 router.patch("/:id/submit-review", staff, submitForReview);
+router.patch("/:id/withdraw", staff, validate(emptySchema), withdrawContent);
 router.patch("/:id/reviewer", staff, validate(assignReviewerSchema), assignReviewer);
 router.patch("/:id/approve", reviewers, validate(approval), approveContent);
 router.patch("/:id/undo-approval", reviewers, validate(emptySchema), undo);
 router.post("/:id/review-comments", reviewers, validate(commentSchema), comment);
+router.patch("/:id/texts", reviewers, validate(contentTextsSchema), saveTexts);
 router.patch("/:id/reject", reviewers, validate(rejectContentSchema), rejectContent);
 router.patch("/:id/publish", staffAndReviewers, publishContent);
 router.post("/:id/new-version", staff, createContentVersion);

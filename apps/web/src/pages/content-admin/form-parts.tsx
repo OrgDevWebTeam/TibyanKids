@@ -1,11 +1,24 @@
-import { CircleAlertIcon } from "@tibyan/ui";
-import { type KeyboardEvent, type ReactNode, useId, useState } from "react";
+import { AlertBanner } from "@tibyan/ui";
+import {
+  type KeyboardEvent,
+  type ReactNode,
+  createContext,
+  useContext,
+  useId,
+  useState,
+} from "react";
 import { type Locale } from "@/i18n/config";
 import { formatDate } from "@/i18n/format";
 import { ELEVATION_3, filterFieldClasses } from "@/features/sessions/filter-select";
 import { DayButton } from "@/features/sessions/month-days";
 import { monthTitle } from "@/features/sessions/session-format";
-import { CalendarIcon } from "@/features/dashboard/dashboard-icons";
+import {
+  CalendarIcon,
+  CircleAlertIcon,
+  CloseIcon,
+  GlobeIcon,
+} from "@/features/dashboard/dashboard-icons";
+import { useI18n } from "@/i18n/locale-data";
 import { ChevronBackIcon, ChevronDownIcon } from "@/features/sessions/session-icons";
 import {
   type CalendarDay,
@@ -18,8 +31,8 @@ import {
   sameDay,
 } from "@/features/sessions/weekly-time";
 
-// The fields of Ola's Add content forms: a list with a placeholder, the Daily switch and the day
-// field with its calendar. Each has its label, hint and error, linked for screen readers.
+// The fields of Ola's Add content forms: a list with a placeholder, a switch, the day field with its
+// calendar, and the languages of a form. Each has its label, hint and error, linked for screen readers.
 
 /** A hint under a field, or its error in its place (Caption, danger, with the alert icon). */
 export function FieldNote({
@@ -172,7 +185,7 @@ export function FormSelect<Value extends string>({
   );
 }
 
-/** The Daily switch (Forms/Toggle): 48 by 28, primary when on. */
+/** A switch (Forms/Toggle): 48 by 28, primary when on. */
 export function Switch({
   label,
   checked,
@@ -209,7 +222,7 @@ export function Switch({
   );
 }
 
-const toDay = (value: string): CalendarDay => {
+export const toDay = (value: string): CalendarDay => {
   const [year, month, day] = value.split("-").map(Number);
   return { year: year ?? 1970, month: month ?? 1, day: day ?? 1 };
 };
@@ -227,10 +240,101 @@ export function fieldDay(locale: Locale, value: string) {
 
 const A_SUNDAY: CalendarDay = { year: 2026, month: 11, day: 1 };
 
+type MonthLabels = { previousMonth: string; nextMonth: string };
+
 /**
- * The day field: opens a month (Sunday first) under it. Days before today cannot be chosen; today
- * has a ring and the chosen day is filled, as in the design's calendar.
+ * A month (Sunday first). Days before today cannot be chosen; today has a ring and each chosen day
+ * is filled, as in the design's calendar.
  */
+function MonthCalendar({
+  locale,
+  today,
+  chosen,
+  onDay,
+  labels,
+}: {
+  locale: Locale;
+  today: CalendarDay;
+  chosen: readonly string[];
+  onDay: (value: string) => void;
+  labels: MonthLabels;
+}) {
+  const [month, setMonth] = useState(() => {
+    const next = chosen.map(toDay).find((day) => daysBetween(today, day) >= 0);
+    return firstOfMonth(next ?? today);
+  });
+  const narrow = new Intl.DateTimeFormat(locale, { timeZone: "UTC", weekday: "narrow" });
+  const long = new Intl.DateTimeFormat(locale, { timeZone: "UTC", weekday: "long" });
+  const arrow =
+    "grid size-11 place-items-center rounded-full text-primary hover:bg-secondary disabled:text-ink-disabled focus-visible:outline-3 focus-visible:outline-offset-2 focus-visible:outline-focus";
+  return (
+    <>
+      <div className="flex items-center">
+        <button
+          type="button"
+          aria-label={labels.previousMonth}
+          disabled={daysBetween(firstOfMonth(today), month) <= 0}
+          onClick={() => setMonth(nextMonth(month, -1))}
+          className={arrow}
+        >
+          <ChevronBackIcon className="size-5" />
+        </button>
+        <p aria-live="polite" className="flex-1 text-center leading-6 font-bold text-ink">
+          {monthTitle(locale, month)}
+        </p>
+        <button
+          type="button"
+          aria-label={labels.nextMonth}
+          onClick={() => setMonth(nextMonth(month, 1))}
+          className={arrow}
+        >
+          <ChevronBackIcon className="size-5 -scale-x-100 rtl:scale-x-100" />
+        </button>
+      </div>
+      <table className="w-full table-fixed border-separate border-spacing-y-1">
+        <thead>
+          <tr>
+            {Array.from({ length: 7 }, (_, index) => {
+              const weekday = dayAsDate(addDays(A_SUNDAY, index));
+              return (
+                <th key={index} scope="col" className="p-0">
+                  <abbr
+                    title={long.format(weekday)}
+                    className="text-[13px] font-medium text-ink-muted no-underline"
+                  >
+                    {narrow.format(weekday)}
+                  </abbr>
+                </th>
+              );
+            })}
+          </tr>
+        </thead>
+        <tbody>
+          {monthWeeks(month, 0).map((week, index) => (
+            <tr key={index}>
+              {week.map((cell, place) => (
+                <td key={place} className="p-0 text-center">
+                  {cell && (
+                    <DayButton
+                      locale={locale}
+                      cell={cell}
+                      today={sameDay(cell, today)}
+                      chosen={chosen.includes(toValue(cell))}
+                      free={daysBetween(today, cell) >= 0}
+                      onDay={(day) => onDay(toValue(day))}
+                    />
+                  )}
+                </td>
+              ))}
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </>
+  );
+}
+
+/** The day field: opens a month under it, and closes once a day is chosen. */
 export function DateField({
   locale,
   label,
@@ -248,16 +352,10 @@ export function DateField({
   onChange: (value: string) => void;
   hint?: string;
   error?: string;
-  labels: { previousMonth: string; nextMonth: string };
+  labels: MonthLabels;
 }): ReactNode {
   const id = useId();
   const [open, setOpen] = useState(false);
-  const [month, setMonth] = useState(firstOfMonth(value ? toDay(value) : today));
-  const chosen = value ? toDay(value) : null;
-  const narrow = new Intl.DateTimeFormat(locale, { timeZone: "UTC", weekday: "narrow" });
-  const long = new Intl.DateTimeFormat(locale, { timeZone: "UTC", weekday: "long" });
-  const arrow =
-    "grid size-11 place-items-center rounded-full text-primary hover:bg-secondary disabled:text-ink-disabled focus-visible:outline-3 focus-visible:outline-offset-2 focus-visible:outline-focus";
 
   return (
     <div className="relative flex flex-col gap-2">
@@ -282,85 +380,231 @@ export function DateField({
           id={`${id}-calendar`}
           className={`z-20 flex w-[288px] flex-col gap-2 rounded-2xl border border-line bg-surface p-4 ${ELEVATION_3}`}
         >
-          <div className="flex items-center">
-            <button
-              type="button"
-              aria-label={labels.previousMonth}
-              disabled={daysBetween(firstOfMonth(today), month) <= 0}
-              onClick={() => setMonth(nextMonth(month, -1))}
-              className={arrow}
-            >
-              <ChevronBackIcon className="size-5" />
-            </button>
-            <p aria-live="polite" className="flex-1 text-center leading-6 font-bold text-ink">
-              {monthTitle(locale, month)}
-            </p>
-            <button
-              type="button"
-              aria-label={labels.nextMonth}
-              onClick={() => setMonth(nextMonth(month, 1))}
-              className={arrow}
-            >
-              <ChevronBackIcon className="size-5 -scale-x-100 rtl:scale-x-100" />
-            </button>
-          </div>
-          <table className="w-full table-fixed border-separate border-spacing-y-1">
-            <thead>
-              <tr>
-                {Array.from({ length: 7 }, (_, index) => {
-                  const weekday = dayAsDate(addDays(A_SUNDAY, index));
-                  return (
-                    <th key={index} scope="col" className="p-0">
-                      <abbr
-                        title={long.format(weekday)}
-                        className="text-[13px] font-medium text-ink-muted no-underline"
-                      >
-                        {narrow.format(weekday)}
-                      </abbr>
-                    </th>
-                  );
-                })}
-              </tr>
-            </thead>
-            <tbody>
-              {monthWeeks(month, 0).map((week, index) => (
-                <tr key={index}>
-                  {week.map((cell, place) => (
-                    <td key={place} className="p-0 text-center">
-                      {cell && (
-                        <DayButton
-                          locale={locale}
-                          cell={cell}
-                          today={sameDay(cell, today)}
-                          chosen={chosen !== null && sameDay(cell, chosen)}
-                          free={daysBetween(today, cell) >= 0}
-                          onDay={(day) => {
-                            onChange(toValue(day));
-                            setOpen(false);
-                          }}
-                        />
-                      )}
-                    </td>
-                  ))}
-                </tr>
-              ))}
-            </tbody>
-          </table>
+          <MonthCalendar
+            locale={locale}
+            today={today}
+            chosen={value ? [value] : []}
+            onDay={(day) => {
+              onChange(day);
+              setOpen(false);
+            }}
+            labels={labels}
+          />
         </div>
       )}
     </div>
   );
 }
 
-/** English stays on the left in Arabic too, as in the design: the order the panels are written. */
-export const sidesFor = (locale: Locale) =>
-  locale === "ar" ? (["ar", "en"] as const) : (["en", "ar"] as const);
+/**
+ * One day or several: the month stays open, each press adds a day or takes it away, and the chosen
+ * days are listed beside it, each with a button to take it away.
+ */
+export function DaysField({
+  locale,
+  label,
+  values,
+  most,
+  today,
+  onChange,
+  hint,
+  error,
+  labels,
+}: {
+  locale: Locale;
+  label: string;
+  values: readonly string[];
+  /** No more days can be added after this many. */
+  most: number;
+  today: CalendarDay;
+  onChange: (values: string[]) => void;
+  hint: string;
+  error?: string;
+  labels: MonthLabels & { noDays: string; removeDay: string };
+}) {
+  const id = useId();
+  const remove = (day: string) => onChange(values.filter((other) => other !== day));
+  function press(day: string) {
+    if (values.includes(day)) remove(day);
+    else if (values.length < most) onChange([...values, day].sort());
+  }
+  return (
+    <div
+      role="group"
+      aria-labelledby={`${id}-label`}
+      aria-describedby={noteOf(id, error, hint)}
+      className="grid items-start gap-4 md:grid-cols-[288px_minmax(0,1fr)] md:gap-6"
+    >
+      <div
+        className={`flex w-full max-w-[288px] flex-col gap-2 rounded-2xl border bg-surface p-4 ${error ? "border-danger" : "border-line"}`}
+      >
+        <MonthCalendar
+          locale={locale}
+          today={today}
+          chosen={values}
+          onDay={press}
+          labels={labels}
+        />
+      </div>
+      <div className="flex min-w-0 flex-col gap-2">
+        <span id={`${id}-label`} className="leading-6 font-bold text-ink">
+          {label}
+        </span>
+        <FieldNote id={id} hint={hint} error={error} />
+        {values.length === 0 ? (
+          <p className="mt-1 rounded-card border border-dashed border-control p-4 text-sm leading-6 font-medium text-ink-muted">
+            {labels.noDays}
+          </p>
+        ) : (
+          <ul className="mt-1 flex flex-wrap gap-2">
+            {values.map((day) => (
+              <li
+                key={day}
+                className="flex items-center rounded-full bg-secondary ps-4 text-sm leading-6 font-bold text-on-secondary"
+              >
+                {fieldDay(locale, day)}
+                <button
+                  type="button"
+                  aria-label={labels.removeDay.replace("{day}", fieldDay(locale, day))}
+                  onClick={() => remove(day)}
+                  className="grid size-11 place-items-center rounded-full focus-visible:outline-3 focus-visible:outline-offset-2 focus-visible:outline-focus"
+                >
+                  <CloseIcon className="size-4" />
+                </button>
+              </li>
+            ))}
+          </ul>
+        )}
+      </div>
+    </div>
+  );
+}
+
+/** Chips that can each be on or off (56px, primary when on), with one for all of them if asked. */
+export function ToggleChips<Value extends string>({
+  legend,
+  options,
+  chosen,
+  onChange,
+  all,
+  hint,
+  error,
+  disabled = false,
+}: {
+  legend: string;
+  options: readonly { value: Value; label: string }[];
+  chosen: readonly Value[];
+  onChange: (next: Value[]) => void;
+  /** The first chip: every option at once, or none. */
+  all?: string;
+  hint?: string;
+  error?: string;
+  disabled?: boolean;
+}) {
+  const id = useId();
+  const every = chosen.length === options.length;
+  const chip = (on: boolean) =>
+    `min-h-14 rounded-full border-2 px-5 leading-6 font-bold focus-visible:outline-3 focus-visible:outline-offset-2 focus-visible:outline-focus disabled:cursor-not-allowed ${
+      on
+        ? "border-primary bg-secondary text-on-secondary"
+        : `bg-surface text-ink enabled:hover:border-control-hover disabled:text-ink-disabled ${error ? "border-danger" : "border-control"}`
+    }`;
+  return (
+    <fieldset
+      disabled={disabled}
+      aria-describedby={noteOf(id, error, hint)}
+      className="flex min-w-0 flex-col gap-2"
+    >
+      <legend className="mb-2 leading-6 font-bold text-ink">{legend}</legend>
+      <div className="flex flex-wrap gap-2">
+        {all && (
+          <button
+            type="button"
+            aria-pressed={every}
+            onClick={() => onChange(every ? [] : options.map((option) => option.value))}
+            className={chip(every)}
+          >
+            {all}
+          </button>
+        )}
+        {options.map(({ value, label }) => {
+          const on = chosen.includes(value);
+          return (
+            <button
+              key={value}
+              type="button"
+              aria-pressed={on}
+              onClick={() =>
+                onChange(on ? chosen.filter((other) => other !== value) : [...chosen, value])
+              }
+              className={chip(on)}
+            >
+              {label}
+            </button>
+          );
+        })}
+      </div>
+      <FieldNote id={id} hint={hint} error={error} />
+    </fieldset>
+  );
+}
+
+/**
+ * Whether a form shows only the app's language (features/content-admin/one-language.ts). A form
+ * with no provider shows both.
+ */
+export const OneLanguage = createContext(false);
+
+/** The languages a form shows: the app's own, or both with English on the left in Arabic too. */
+export function useSides(): { sides: readonly ("en" | "ar")[]; one: boolean } {
+  const { locale } = useI18n();
+  const one = useContext(OneLanguage);
+  return { one, sides: one ? [locale] : locale === "ar" ? ["ar", "en"] : ["en", "ar"] };
+}
+
+/**
+ * The same fields in each language that shows: alone across the card, or in two frames.
+ * `error` says where to put a problem that the form names once: on the side that must be written.
+ */
+export function Sides({
+  children,
+}: {
+  children: (lang: "en" | "ar", side: { error: boolean }) => ReactNode;
+}) {
+  const { dict } = useI18n();
+  const { sides, one } = useSides();
+  if (one) {
+    const [lang = "en"] = sides;
+    return <div className="flex min-w-0 flex-col gap-4">{children(lang, { error: true })}</div>;
+  }
+  return (
+    <div className="grid gap-4 md:grid-cols-2">
+      {sides.map((lang) => (
+        <LanguageFrame key={lang} lang={lang} labels={dict.contentAdmin.add.panels[lang]}>
+          {children(lang, { error: lang === "en" })}
+        </LanguageFrame>
+      ))}
+    </div>
+  );
+}
+
+/** Under a form's head: the other language is written for the author, or why both must be. */
+export function LanguageNote({ why }: { why: "off" | "half" | null }) {
+  const t = useI18n().dict.contentAdmin.add.language;
+  if (why) return <AlertBanner tone={why === "off" ? "warning" : "info"}>{t[why]}</AlertBanner>;
+  return (
+    <p className="flex items-start gap-2 text-sm leading-6 font-medium text-ink-muted">
+      <GlobeIcon className="mt-0.5 size-5 shrink-0 text-primary" />
+      {t.note}
+    </p>
+  );
+}
 
 /**
  * One language of a form (Aa English · ع العربية). Its labels are always in its own language,
  * whatever the app's language, as in the design; the Arabic one is written right to left.
  */
-export function LanguageFrame({
+function LanguageFrame({
   lang,
   labels,
   children,

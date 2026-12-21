@@ -6,6 +6,7 @@ import { type Dictionary } from "@/i18n/locale-data";
 import {
   canAddNote,
   type FamilyMission,
+  missionWords,
   NOTE_MAX_LENGTH,
   type Observation,
   OBSERVATIONS,
@@ -340,6 +341,30 @@ function LateNote({ t, locale, id, onSave }: LateNoteProps) {
   );
 }
 
+/** In place of "How did it go?": a linked task is done by the child's lesson, never by the parent. */
+function LinkedNote({ t, locale, mission }: { t: Text; locale: Locale; mission: FamilyMission }) {
+  const { link, status } = mission;
+  if (!link) return null;
+  const title = (locale === "ar" && link.title?.ar) || link.title?.en;
+  const what = title
+    ? `“${title}”`
+    : link.planet === "quran"
+      ? t.linked.quran
+      : link.planet === "arabic"
+        ? t.linked.arabic
+        : t.linked.lesson;
+  const line = status === "completed" ? t.linked.done : t.linked.open;
+  return (
+    <p className="text-sm leading-[22px] font-medium text-ink-muted">
+      {line.replace("{what}", what)}
+    </p>
+  );
+}
+
+/** Whose task it is, when the family has several children. */
+const nameLine = (t: Text, name: string | undefined) =>
+  name && t.forChild.replace("{child}", `\u2068${name}\u2069`);
+
 type ObservationFieldsProps = {
   t: Text;
   locale: Locale;
@@ -413,6 +438,8 @@ type TaskCardProps = ObserveProps & {
   locale: Locale;
   /** Adds the one note a done task still takes, for 24 hours after the answer. */
   onAddNote?: (mission: FamilyMission, note: string) => Promise<AddNoteResult>;
+  /** Shown when the family has several children. */
+  childName?: string;
   /** The title's heading level, so the page outline stays correct (h3 by default). */
   headingLevel?: 3 | 4;
 };
@@ -424,6 +451,7 @@ export function TaskCard({
   mission,
   onObserve,
   onAddNote,
+  childName,
   headingLevel = 3,
 }: TaskCardProps) {
   const id = useId();
@@ -431,6 +459,8 @@ export function TaskCard({
   const observation = useObservation({ mission, onObserve });
   const isOpen = mission.status === "pending";
   const notes = [mission.observation?.note, mission.additionalNote].filter(Boolean);
+  const words = missionWords(mission, locale);
+  const tip = mission.description !== words.task && mission.description;
 
   return (
     <article
@@ -446,22 +476,32 @@ export function TaskCard({
       {/* The title with the status beside it; no time chip, as in the design (Osama, 14/12). The
           task's own words may be in another language than the page, so they keep theirs. */}
       <div className="flex items-start justify-between gap-3">
-        <Heading
-          id={`${id}-title`}
-          dir="auto"
-          className="min-w-0 text-start text-lg leading-6 font-bold text-ink"
-        >
-          {mission.title}
-        </Heading>
+        <div className="flex min-w-0 flex-col gap-1">
+          {childName && (
+            <span className="text-caption font-bold text-link">{nameLine(t, childName)}</span>
+          )}
+          <Heading
+            id={`${id}-title`}
+            dir="auto"
+            className="text-start text-lg leading-6 font-bold text-ink"
+          >
+            {words.title}
+          </Heading>
+        </div>
         <StatusChip t={t} status={mission.status} />
       </div>
-      {mission.description && (
+      {words.task && (
+        <p dir="auto" className="text-start leading-6 font-medium text-ink">
+          {words.task}
+        </p>
+      )}
+      {tip && (
         <div className="flex gap-2 rounded-2xl bg-secondary/60 p-3">
           <SparklesGlyph className="mt-1 size-4 text-link" />
           <div className="flex min-w-0 flex-col">
             <span className="leading-6 font-bold text-link">{t.parentTip}</span>
             <p dir="auto" className="text-start text-sm leading-[22px] font-medium text-ink">
-              {mission.description}
+              {tip}
             </p>
           </div>
         </div>
@@ -469,6 +509,8 @@ export function TaskCard({
 
       {mission.status === "expired" && !mission.observation ? (
         <p className="text-ink-muted">{t.endedBody}</p>
+      ) : mission.link ? (
+        <LinkedNote t={t} locale={locale} mission={mission} />
       ) : (
         <ObservationFields
           t={t}
@@ -494,7 +536,7 @@ export function TaskCard({
         <LateNote t={t} locale={locale} id={id} onSave={(note) => onAddNote(mission, note)} />
       )}
 
-      {isOpen && (
+      {isOpen && !mission.link && (
         <Button
           className="self-start"
           loading={observation.state === "saving"}
@@ -512,6 +554,8 @@ type TaskRowProps = ObserveProps & {
   /** The line under the title: the domain, and for a done task the answer, or the day. */
   meta: string;
   headingLevel?: 3 | 4;
+  /** Shown when the family has several children. */
+  childName?: string;
   /**
    * Family Tasks' Pending observations: a clock by the title, then the observation, with no frame,
    * status or tip.
@@ -530,19 +574,28 @@ export function TaskRow({
   onObserve,
   meta,
   headingLevel = 4,
+  childName,
   plain,
 }: TaskRowProps) {
   const id = useId();
   const Heading = `h${headingLevel}` as const;
   const observation = useObservation({ mission, onObserve });
   const isOpen = mission.status === "pending";
+  const words = missionWords(mission, locale);
+  const says = isOpen && words.task && (
+    <p dir="auto" className="text-start text-sm leading-[22px] font-medium text-ink">
+      {words.task}
+    </p>
+  );
 
   const title = (
     <div className="flex min-w-0 flex-1 flex-col">
       <Heading id={`${id}-title`} dir="auto" className="text-start leading-6 font-bold text-ink">
-        {mission.title}
+        {words.title}
       </Heading>
-      <span className="text-caption text-ink-muted">{meta}</span>
+      <span className="text-caption text-ink-muted">
+        {[nameLine(t, childName), meta].filter(Boolean).join(" · ")}
+      </span>
     </div>
   );
 
@@ -553,14 +606,19 @@ export function TaskRow({
           <ClockGlyph className="mt-0.5 size-5 text-link" />
           {title}
         </div>
-        <ObservationFields
-          t={t}
-          locale={locale}
-          id={id}
-          isOpen
-          observation={observation}
-          saveOnTap
-        />
+        {says}
+        {mission.link ? (
+          <LinkedNote t={t} locale={locale} mission={mission} />
+        ) : (
+          <ObservationFields
+            t={t}
+            locale={locale}
+            id={id}
+            isOpen
+            observation={observation}
+            saveOnTap
+          />
+        )}
       </article>
     );
   }
@@ -587,7 +645,8 @@ export function TaskRow({
         {title}
         <StatusChip t={t} status={mission.status} short />
       </div>
-      {mission.description && (
+      {says}
+      {mission.description && mission.description !== words.task && (
         <p className="flex gap-2 text-caption text-ink-muted">
           <SparklesGlyph className="mt-0.5 size-4 text-link" />
           <span dir="auto" className="text-start">
@@ -595,7 +654,18 @@ export function TaskRow({
           </span>
         </p>
       )}
-      <ObservationFields t={t} locale={locale} id={id} isOpen observation={observation} saveOnTap />
+      {mission.link ? (
+        <LinkedNote t={t} locale={locale} mission={mission} />
+      ) : (
+        <ObservationFields
+          t={t}
+          locale={locale}
+          id={id}
+          isOpen
+          observation={observation}
+          saveOnTap
+        />
+      )}
     </article>
   );
 }

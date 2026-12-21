@@ -7,6 +7,8 @@ import audioUpload from "../middlewares/audioUpload.js";
 import photoUpload from "../middlewares/photoUpload.js";
 import { reportQuranAyah } from "../controllers/quranReportController.js";
 import { quranReportSchema } from "../validations/quranReportValidation.js";
+import { submitReport } from "../controllers/contentReportController.js";
+import { teacherReportSchema } from "../validations/reportValidation.js";
 import {
   availabilitySchema,
   noteDecisionSchema,
@@ -202,5 +204,8 @@ router.post("/notes/:noteId/decision", validate(noteDecisionSchema), decideNote)
 router.post("/notes/:noteId/recording-link", noteRecordingLink);
 // The Quran content of an ayah is wrong (Flag content on the recitation review)
 router.post("/quran-reports", validate(quranReportSchema), reportQuranAyah);
+
+// Anything else, such as harassment, a rude parent or a technical problem: to the Platform Admin only
+router.post("/reports", validate(teacherReportSchema), submitReport);
 
 export default router;

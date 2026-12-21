@@ -4,7 +4,11 @@ import yellowUrl from "@/assets/child/planet-yellow.webp";
 import planet6Url from "@/assets/child/planet6.webp";
 import roseUrl from "@/assets/dashboard/planet-rose.webp";
 import violetUrl from "@/assets/dashboard/planet-blue.webp";
-import { type FamilyMission, getPlanetMission } from "@/features/missions/missions-api";
+import {
+  type FamilyMission,
+  getPlanetMission,
+  missionWords,
+} from "@/features/missions/missions-api";
 import { PET_SHIP_ART, type Pet } from "@/features/pet/pet-choice";
 import { SpaceBackground } from "@/features/story/space-background";
 import { useI18n } from "@/i18n/locale-data";
@@ -33,9 +37,11 @@ const ASK_MS = 4000;
 
 type LessonEndProps = Omit<ComponentProps<typeof Celebration>, "headingRef" | "planet"> & {
   planet: TaskPlanet;
+  /** The lesson just finished, which can have its own mission. */
+  lessonId?: string;
 };
 
-export function LessonEnd({ planet, ...celebration }: LessonEndProps) {
+export function LessonEnd({ planet, lessonId, ...celebration }: LessonEndProps) {
   const { childId, pet } = celebration;
   /** undefined while the API is asked; null when there is no task, or after it. */
   const [task, setTask] = useState<FamilyMission | null>();
@@ -54,14 +60,17 @@ export function LessonEnd({ planet, ...celebration }: LessonEndProps) {
       return;
     }
     const late = setTimeout(() => settle(null), ASK_MS);
-    void getPlanetMission(session.token, childId, planet === "manners" ? "character" : planet).then(
-      (result) => settle(result.ok ? result.data : null),
-    );
+    void getPlanetMission(
+      session.token,
+      childId,
+      planet === "manners" ? "character" : planet,
+      lessonId,
+    ).then((result) => settle(result.ok ? result.data : null));
     return () => {
       alive = false;
       clearTimeout(late);
     };
-  }, [childId, planet]);
+  }, [childId, planet, lessonId]);
 
   // Each of the two screens is announced by its heading.
   useEffect(() => {
@@ -90,14 +99,15 @@ export function LessonEnd({ planet, ...celebration }: LessonEndProps) {
 type PlanetTaskProps = {
   planet: TaskPlanet;
   pet: Pet;
-  task: Pick<FamilyMission, "title" | "description">;
+  task: FamilyMission;
   headingRef: ComponentProps<"h1">["ref"];
   onContinue: () => void;
 };
 
 function PlanetTask({ planet, pet, task, headingRef, onContinue }: PlanetTaskProps) {
-  const { dict } = useI18n();
+  const { dict, locale } = useI18n();
   const t = dict.planetTask;
+  const words = missionWords(task, locale);
   const goOn = useRef(onContinue);
   goOn.current = onContinue;
 
@@ -116,11 +126,11 @@ function PlanetTask({ planet, pet, task, headingRef, onContinue }: PlanetTaskPro
             {t.kind[planet]}
           </p>
           <h1 ref={headingRef} tabIndex={-1} dir="auto" className="pt-title">
-            {task.title}
+            {words.title}
           </h1>
-          {task.description && (
+          {words.task && (
             <p dir="auto" className="pt-text">
-              {task.description}
+              {words.task}
             </p>
           )}
           <Button variant="fun" className="pt-continue" onClick={onContinue}>

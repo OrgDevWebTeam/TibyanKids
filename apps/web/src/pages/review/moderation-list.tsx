@@ -143,8 +143,11 @@ export function Records({
   headers = [],
   clear,
   hint,
+  size = pageSize,
   children,
 }: {
+  /** Rows on a page. */
+  size?: number;
   data: Pager;
   active: boolean;
   change: (k: string, v: string) => void;
@@ -156,7 +159,7 @@ export function Records({
 }) {
   const { dict, locale } = useI18n();
   const t = dict.reviewAdmin;
-  const first = (data.page - 1) * pageSize + 1;
+  const first = (data.page - 1) * size + 1;
   if (!data.total)
     return (
       <section className={panel + " grid justify-items-center gap-4 py-12 text-center"}>
@@ -177,7 +180,7 @@ export function Records({
     <section className="min-w-0 overflow-hidden rounded-[20px] bg-surface text-sm">
       <ResizableTable
         name={"moderation-" + headers.length}
-        className="w-full min-w-[570px] text-start [&_td]:px-4 [&_td]:py-3 [&_th]:px-4 [&_th]:py-3 [&_th]:text-start"
+        className="w-full min-w-[570px] text-start [&_td]:px-4 [&_td]:py-3 [&_td]:align-middle [&_th]:px-4 [&_th]:py-3 [&_th]:text-start"
       >
         <thead className="bg-secondary/50 text-xs">
           <tr>
@@ -192,7 +195,7 @@ export function Records({
         <span aria-live="polite" className="me-auto text-xs">
           {t.results}{" "}
           <bdi>
-            {[first, Math.min(data.page * pageSize, data.total)]
+            {[first, Math.min(data.page * size, data.total)]
               .map((n) => n.toLocaleString(locale))
               .join("–") +
               divider +

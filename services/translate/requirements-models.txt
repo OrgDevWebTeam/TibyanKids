@@ -1,0 +1,8 @@
+# The translation models' packages, only where the real models run (not in mock mode or CI).
+# torch for the processor: no graphics card is needed, so the GPU stays free for the AI service.
+--extra-index-url https://download.pytorch.org/whl/cpu
+torch==2.16.0+cpu
+transformers==4.57.6
+sentencepiece==0.2.3
+sacremoses==0.2.0
+huggingface-hub==0.36.2

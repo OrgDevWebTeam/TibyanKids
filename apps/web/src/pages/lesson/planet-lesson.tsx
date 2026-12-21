@@ -9,6 +9,7 @@ import { PET_SHIP_ART, type Pet } from "@/features/pet/pet-choice";
 import { localDay, takeDailyGreeting } from "@/features/story/manners-planet-state";
 import { SpaceBackground } from "@/features/story/space-background";
 import { HouseGlyph } from "@/features/story/story-icons";
+import { keepStoryPlace, storyPlace } from "@/features/story/story-place";
 import { formatNumber } from "@/i18n/format";
 import { useI18n } from "@/i18n/locale-data";
 import { type ApiResult } from "@/lib/api/client";
@@ -19,6 +20,7 @@ import { ReadSentence } from "@/pages/arabic/read-sentence";
 import { ReadWord } from "@/pages/arabic/read-word";
 import { ChildLessonBubble, ChildLessonStatus } from "@/pages/child-lesson-bubble";
 import { useChildLesson } from "@/pages/use-child-lesson";
+import { LessonVideo, PlaybackGlyph, useContentVideo } from "./lesson-video";
 import { LeaveDialog, MissionProgress, ResumeCard } from "./manners-planet";
 import { LessonEnd } from "./planet-task";
 import "@/pages/arabic-planet.css";
@@ -57,6 +59,21 @@ type PlanetLessonProps = {
   /** Keeps the place on this device, or forgets it (undefined) once the lesson is finished. */
   keep: (place: { step: number; xp: number } | undefined) => void;
   /**
+   * The lesson's video (Faith and Manners). It stops at each step that has a second in `stops`, goes
+   * on after the right answer, and the other steps come once it has ended.
+   */
+  video?: {
+    contentId: string;
+    /** For each step, the second it is asked at; undefined comes after the video. */
+    stops: readonly (number | undefined)[];
+    /** The plate's words while there is no step. */
+    plate: string;
+    /** Saves a lesson that is only a video. */
+    finish: (token: string) => Promise<ApiResult<{ xp: number }>>;
+  };
+  /** The lesson finished, for its own mission. */
+  lessonId?: string;
+  /**
    * The pet speaks (the Arabic planet): its lines in this version, and the welcome with the child's
    * name when the API made it. Without it the pet is quiet, as on the Faith planet.
    */
@@ -90,6 +107,8 @@ export function PlanetLesson({
   words: planetWords,
   send,
   keep,
+  video,
+  lessonId,
   voice,
 }: PlanetLessonProps) {
   const { dict, locale } = useI18n();
@@ -143,6 +162,27 @@ export function PlanetLesson({
     [say],
   );
 
+  const player = useRef<HTMLVideoElement>(null);
+  const film = useContentVideo(childId, video?.contentId);
+  const stops = video?.stops ?? [];
+  /** The video was watched to its end, or there is none. A step after the video says it was. */
+  const [filmOver, setFilmOver] = useState(
+    !video || (lesson.step > 0 && stops[lesson.step - 1] === undefined),
+  );
+  /** The video is stopped for the step. */
+  const [asking, setAsking] = useState(false);
+  const [filmPlaying, setFilmPlaying] = useState(false);
+  const [saveFailed, setSaveFailed] = useState(false);
+  /** The child went Home while the video played: it goes on if they stay. */
+  const resumes = useRef(false);
+  /** Where the video opens. */
+  const [filmStart, setFilmStart] = useState(() =>
+    video ? storyPlace(childId, video.contentId) || (stops[lesson.step - 1] ?? 0) : 0,
+  );
+  /** The child is watching: no step shows. */
+  const watching = !filmOver && !asking;
+  const hasFilm = video !== undefined;
+
   useEffect(() => {
     alive.current = true;
     return () => {
@@ -181,13 +221,64 @@ export function PlanetLesson({
 
   // A new step, and leaving the greeting or "Welcome back", move the focus to the step's heading.
   useEffect(() => {
-    if (opening === "steps" && (index > 0 || firstOpening !== "steps")) heading.current?.focus();
-  }, [opening, index, firstOpening]);
+    if (watching) return;
+    if (opening === "steps" && (hasFilm || index > 0 || firstOpening !== "steps")) {
+      heading.current?.focus();
+    }
+  }, [opening, index, firstOpening, watching, hasFilm]);
 
   const step = lesson.steps[index];
-  if (!step) {
-    return <LessonEnd childId={childId} pet={pet} planet={planet} xp={xp} />;
+  // A lesson that is only a video ends once it was saved (endFilm)
+  if (!step && filmOver) {
+    return <LessonEnd childId={childId} pet={pet} planet={planet} xp={xp} lessonId={lessonId} />;
   }
+
+  /** The video goes on, or it is over when it already reached its end. */
+  const playOn = () => {
+    const element = player.current;
+    setAsking(false);
+    if (!element || element.ended || element.currentTime >= element.duration - 0.1) {
+      void endFilm();
+      return;
+    }
+    element.play().catch(() => undefined);
+  };
+
+  /** The video has ended: the steps left come now. With no steps at all, the lesson is saved. */
+  const endFilm = async () => {
+    if (video) keepStoryPlace(childId, video.contentId, 0);
+    if (video && lesson.steps.length === 0) {
+      const session = getSession();
+      if (session.status !== "signed-in") return;
+      setSaveFailed(false);
+      const result = await video.finish(session.token);
+      if (!alive.current) return;
+      if (!result.ok) {
+        setSaveFailed(true);
+        return;
+      }
+      setXp(result.data.xp);
+    }
+    setAsking(false);
+    setFilmOver(true);
+  };
+
+  const onFilmTime = (seconds: number) => {
+    if (!video || !watching) return;
+    keepStoryPlace(childId, video.contentId, seconds);
+    const stop = stops[index];
+    if (stop === undefined || seconds < stop) return;
+    player.current?.pause();
+    setAsking(true);
+  };
+
+  const toggleFilm = () => {
+    // Play during the hello starts the video at once
+    setDocked(true);
+    setOpening("steps");
+    if (filmPlaying) player.current?.pause();
+    else player.current?.play().catch(() => undefined);
+  };
 
   /** Moves on, and keeps the place on this device; past the last step the lesson is finished. */
   const goTo = (next: number, total: number) => {
@@ -201,12 +292,25 @@ export function PlanetLesson({
     setHeard(false);
     setXp(total);
     setIndex(next);
+    if (!video) return;
+    if (next === 0) {
+      // Start over: the video too
+      keepStoryPlace(childId, video.contentId, 0);
+      setFilmStart(0);
+      if (player.current) player.current.currentTime = 0;
+      setAsking(false);
+      setFilmOver(false);
+      return;
+    }
+    const stop = stops[next];
+    // Two questions at one moment follow each other; otherwise the video goes on
+    if (!filmOver && !(stop !== undefined && stop <= (player.current?.currentTime ?? 0))) playOn();
   };
 
   /** Saves a step, for at least the time "Selected" shows; nothing when it failed. */
   const save = async (choice?: string): Promise<StepResult | undefined> => {
     const session = getSession();
-    if (session.status !== "signed-in") return undefined;
+    if (!step || session.status !== "signed-in") return undefined;
     setFailed(false);
     const key = choice ?? "";
     if (attempt.current?.key !== key) attempt.current = { key, id: crypto.randomUUID() };
@@ -255,7 +359,8 @@ export function PlanetLesson({
   const praise = asked % 2 === 0 ? words.say.wellDone : words.say.amazing;
   const praiseLine = asked % 2 === 0 ? "arabic-well-done" : "arabic-amazing";
   let says: string | undefined;
-  if (opening === "steps" && (step.kind === "word" || step.kind === "sentence")) {
+  if (watching || !step) says = undefined;
+  else if (opening === "steps" && (step.kind === "word" || step.kind === "sentence")) {
     const text = said.map((key) => lineText(voice?.version ?? "en", key)).filter(Boolean);
     says = text.length > 0 ? text.join(" ") : undefined;
   } else if (opening === "steps") {
@@ -275,7 +380,7 @@ export function PlanetLesson({
   // Strict like the Quran planet: nothing can be tapped while the pet speaks or the step's sound
   // plays, and a step with a sound waits until it was heard once.
   const busy = !ready || speaking || sounding;
-  const waitsForSound = Boolean(stepSound(step)) && !heard;
+  const waitsForSound = step !== undefined && Boolean(stepSound(step)) && !heard;
   const sound = {
     start: ready,
     locked: speaking,
@@ -293,6 +398,23 @@ export function PlanetLesson({
         <span aria-hidden="true" className="mp-streak mp-streak-1" />
         <span aria-hidden="true" className="mp-streak mp-streak-2" />
         <span aria-hidden="true" className="mp-streak mp-streak-3" />
+        {video && (
+          <>
+            {watching && opening === "steps" && <h1 className="sr-only">{video.plate}</h1>}
+            <LessonVideo
+              playerRef={player}
+              video={film}
+              hidden={!watching || opening !== "steps"}
+              start={filmStart}
+              onTime={onFilmTime}
+              onPlaying={setFilmPlaying}
+              onEnded={() => void endFilm()}
+              saveFailed={saveFailed}
+              onSaveAgain={() => void endFilm()}
+              onSkip={lesson.steps.length > 0 ? () => setFilmOver(true) : undefined}
+            />
+          </>
+        )}
         {opening === "welcome-back" && (
           <ResumeCard
             title={name(m.welcomeBack)}
@@ -306,7 +428,7 @@ export function PlanetLesson({
             }}
           />
         )}
-        {opening === "steps" && (
+        {opening === "steps" && step && !watching && (
           // Each step starts anew: its sound plays and its answers are shuffled.
           <div key={index} className="mp-step">
             {step.kind === "word" ? (
@@ -409,16 +531,43 @@ export function PlanetLesson({
 
       <p className="mp-plate">
         <img src={art} alt="" width={36} height={36} />
-        <bdi>{plate(step)}</bdi>
+        <bdi>{step ? plate(step) : video?.plate}</bdi>
       </p>
 
       <div className="mp-console">
-        <button type="button" className="mp-home" onClick={() => leave.current?.showModal()}>
+        <button
+          type="button"
+          className="mp-home"
+          onClick={() => {
+            resumes.current = filmPlaying;
+            player.current?.pause();
+            leave.current?.showModal();
+          }}
+        >
           <HouseGlyph className="mp-home-glyph" />
           {m.home}
         </button>
         {/* "Welcome back" shows the progress on its card instead. */}
-        {opening !== "welcome-back" && <MissionProgress states={states} labels={labels} />}
+        {opening !== "welcome-back" && !watching && (
+          <MissionProgress states={states} labels={labels} />
+        )}
+        {opening !== "welcome-back" && watching && (
+          <button
+            type="button"
+            className="ap-audio sp-play"
+            aria-label={
+              !film.url && !film.failed
+                ? dict.lessonVideo.loading
+                : filmPlaying
+                  ? dict.arabicPlanet.pause
+                  : dict.arabicPlanet.play
+            }
+            disabled={!film.url}
+            onClick={toggleFilm}
+          >
+            <PlaybackGlyph playback={filmPlaying ? "playing" : "waiting"} />
+          </button>
+        )}
       </div>
 
       <img
@@ -462,6 +611,10 @@ export function PlanetLesson({
         childName={childName}
         title={planetWords.leaveTitle}
         words={girl ? t.girl : undefined}
+        onClose={() => {
+          if (resumes.current) player.current?.play().catch(() => undefined);
+          resumes.current = false;
+        }}
       />
     </main>
   );

@@ -1,4 +1,4 @@
-import { apiRequest, type ApiResult } from "@/lib/api/client";
+import { type ApiResult, apiDownload, apiRequest } from "@/lib/api/client";
 import { type AgeBand, LEVELS, type Level } from "./content-list";
 import { saveContent } from "./add-content";
 
@@ -20,12 +20,27 @@ export type MannersPlace = (typeof MANNERS_PLACES)[number];
 
 export type Words = { en: string; ar: string };
 
-/** One question with three choices in both languages (Ola's "Question 3": A, B, C). */
-export type Question = { key: number; prompt: Words; choices: Words[]; answer: number };
+/**
+ * One question with two to four choices in both languages. `at` is the second of the video where it
+ * is asked; null asks it after the video.
+ */
+export type Question = {
+  key: number;
+  prompt: Words;
+  choices: Words[];
+  answer: number;
+  at: number | null;
+};
 
-export const CHOICES = 3;
+/** A new question shows three choices; the author can add a fourth or take one away. */
+const NEW_CHOICES = 3;
+export const FEWEST_CHOICES = 2;
+export const MOST_CHOICES = 4;
 /** The API keeps up to 30 questions. */
 export const MOST_QUESTIONS = 30;
+
+/** The mission the child gets once they finish the lesson. */
+export type LessonMission = { on: boolean; title: Words; does: Words };
 
 export type PlanetForm = {
   title: string;
@@ -40,15 +55,17 @@ export type PlanetForm = {
   goodManner: Words;
   keepChallenges: boolean;
   questions: Question[];
+  mission: LessonMission;
 };
 
 const noWords = (): Words => ({ en: "", ar: "" });
 
-export const newQuestion = (key: number): Question => ({
+export const newQuestion = (key: number, at: number | null = null): Question => ({
   key,
   prompt: noWords(),
-  choices: Array.from({ length: CHOICES }, noWords),
+  choices: Array.from({ length: NEW_CHOICES }, noWords),
   answer: 0,
+  at,
 });
 
 export const EMPTY_PLANET: PlanetForm = {
@@ -64,6 +81,7 @@ export const EMPTY_PLANET: PlanetForm = {
   goodManner: noWords(),
   keepChallenges: true,
   questions: [newQuestion(1)],
+  mission: { on: false, title: noWords(), does: noWords() },
 };
 
 /** What can be missing from a planet lesson, in the order the form shows it. */
@@ -80,6 +98,10 @@ export const PLANET_MISSING = [
   "goodManner",
   "goodMannerAr",
   "questions",
+  "missionTitle",
+  "missionArabicTitle",
+  "missionDoes",
+  "missionArabicDoes",
   "video",
 ] as const;
 export type PlanetMissing = (typeof PLANET_MISSING)[number];
@@ -87,9 +109,38 @@ export type PlanetMissing = (typeof PLANET_MISSING)[number];
 const blank = (text: string) => text.trim() === "";
 const whole = (words: Words) => !blank(words.en) && !blank(words.ar);
 
-/** A question with its prompt and every choice written in both languages. */
-export const questionDone = (question: Question) =>
-  whole(question.prompt) && question.choices.every(whole);
+const empty = (words: Words) => blank(words.en) && blank(words.ar);
+
+/** Nothing written in it yet. */
+export const questionBlank = (question: Question) =>
+  empty(question.prompt) && question.choices.every(empty);
+
+/**
+ * A question with its prompt, two choices or more and its correct answer in both languages. A choice
+ * left empty is not sent.
+ */
+export function questionDone(question: Question) {
+  const written = question.choices.filter((choice) => !empty(choice));
+  const answer = question.choices[question.answer];
+  return (
+    whole(question.prompt) &&
+    written.length >= FEWEST_CHOICES &&
+    written.every(whole) &&
+    answer !== undefined &&
+    whole(answer)
+  );
+}
+
+/** Children get the questions of the video by their moment, then the ones after it. */
+export const inOrder = (questions: readonly Question[]) =>
+  [...questions].sort((a, b) => (a.at ?? Infinity) - (b.at ?? Infinity) || 0);
+
+/** Takes a choice away and keeps the correct answer on the choice it was on. */
+export function withoutChoice(question: Question, place: number): Question {
+  const answer = question.answer > place ? question.answer - 1 : question.answer;
+  const choices = question.choices.filter((_, at) => at !== place);
+  return { ...question, choices, answer: Math.min(answer, choices.length - 1) };
+}
 
 /**
  * Everything the lesson needs before it goes to review. A video still uploading or being made
@@ -97,6 +148,7 @@ export const questionDone = (question: Question) =>
  */
 export function planetProblems(form: PlanetForm, planet: Planet, videoBusy = false) {
   const faith = planet === "faith";
+  const { mission } = form;
   const missing: Record<PlanetMissing, boolean> = {
     title: blank(form.title),
     arabicTitle: blank(form.arabicTitle),
@@ -111,6 +163,10 @@ export function planetProblems(form: PlanetForm, planet: Planet, videoBusy = fal
     goodMannerAr: !faith && blank(form.goodManner.ar),
     questions:
       form.keepChallenges && (form.questions.length === 0 || !form.questions.every(questionDone)),
+    missionTitle: mission.on && blank(mission.title.en),
+    missionArabicTitle: mission.on && blank(mission.title.ar),
+    missionDoes: mission.on && blank(mission.does.en),
+    missionArabicDoes: mission.on && blank(mission.does.ar),
     video: videoBusy,
   };
   return PLANET_MISSING.filter((key) => missing[key]);
@@ -119,6 +175,9 @@ export function planetProblems(form: PlanetForm, planet: Planet, videoBusy = fal
 /** What a draft needs: the API keeps nothing without an English title. */
 export const planetDraftProblems = (form: PlanetForm): PlanetMissing[] =>
   blank(form.title) ? ["title"] : [];
+
+/** The choices' codes: older lessons can have up to six. */
+const LETTERS = "abcdef";
 
 /** The API's body. The questions go only when they are whole; "Leave challenges out" removes them. */
 export function planetBody(form: PlanetForm, planet: Planet) {
@@ -136,15 +195,20 @@ export function planetBody(form: PlanetForm, planet: Planet) {
       ? {
           format: planet,
           title: { en: form.title.trim(), ar: form.arabicTitle.trim() },
-          questions: form.questions.map((question, index) => ({
-            code: `q${index + 1}`,
-            prompt: trimmed(question.prompt),
-            choices: question.choices.map((choice, place) => ({
-              code: "abc"[place],
-              label: trimmed(choice),
-            })),
-            answer: "abc"[question.answer],
-          })),
+          questions: inOrder(form.questions).map((question, index) => {
+            const written = question.choices.filter((choice) => !empty(choice));
+            const answer = question.choices[question.answer];
+            return {
+              code: `q${index + 1}`,
+              prompt: trimmed(question.prompt),
+              choices: written.map((choice, place) => ({
+                code: LETTERS[place],
+                label: trimmed(choice),
+              })),
+              answer: LETTERS[answer ? written.indexOf(answer) : 0],
+              ...(question.at === null ? {} : { at: question.at }),
+            };
+          }),
         }
       : undefined;
   return {
@@ -156,6 +220,9 @@ export function planetBody(form: PlanetForm, planet: Planet) {
     domain: planet,
     pillars: [planet],
     arabic: { title: text(form.arabicTitle) },
+    mission: form.mission.on
+      ? { title: words(form.mission.title), task: words(form.mission.does) }
+      : null,
     ...(planet === "faith"
       ? {
           faith: {
@@ -175,9 +242,20 @@ export function planetBody(form: PlanetForm, planet: Planet) {
   };
 }
 
-/** Saves the lesson as a draft: creates it the first time, then changes it. */
-export const savePlanet = (token: string, form: PlanetForm, planet: Planet, id: string | null) =>
-  saveContent(token, planetBody(form, planet), id);
+/**
+ * Saves the lesson as a draft: creates it the first time, then changes it. A lesson `moved` from the
+ * other planet loses that planet's card.
+ */
+export const savePlanet = (
+  token: string,
+  form: PlanetForm,
+  planet: Planet,
+  id: string | null,
+  moved = false,
+) => {
+  const oldCard = planet === "faith" ? "manners" : "faith";
+  return saveContent(token, { ...planetBody(form, planet), ...(moved && { [oldCard]: null }) }, id);
+};
 
 export type VideoStatus = "processing" | "ready" | "failed";
 export type SavedVideo = {
@@ -238,6 +316,12 @@ export async function uploadVideo(
   if (!result.ok) return result;
   const video = result.data.content.video;
   return video ? { ok: true, data: video } : { ok: false, error: { kind: "server" } };
+}
+
+/** The saved video, to watch it again. It needs the token, so it is fetched whole. */
+export async function savedVideo(token: string, id: string): Promise<ApiResult<Blob>> {
+  const result = await apiDownload(`/api/v1/content/${encodeURIComponent(id)}/media`, token);
+  return result.ok ? { ok: true, data: result.data.blob } : result;
 }
 
 /** The lesson's video as it is now (while an AVI or MKV is being made ready). */

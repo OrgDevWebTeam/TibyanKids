@@ -1,5 +1,6 @@
 import { Link } from "react-router";
-import { type Kind, panel, Select, link } from "./controls";
+import { formatDate } from "@/i18n/format";
+import { type Domain, type Kind, panel, Select, chip, rowButton, sub } from "./controls";
 import {
   separator,
   pageSize,
@@ -10,6 +11,9 @@ import {
 } from "./moderation-list";
 type Row = {
   id: string;
+  code: string | null;
+  domain: Domain | null;
+  level: string | null;
   title: string;
   type: Kind;
   ageBand: string;
@@ -53,7 +57,7 @@ export function Component() {
       {placeholder}
       {data && (
         <Records
-          headers={[t.item, t.type, t.submitted, t.waiting, t.reviewAction]}
+          headers={[t.contentLabel, t.type, t.domain, t.submitted, t.waitingSince, ""]}
           clear={f.clear}
           hint={t.reviewHint}
           data={data}
@@ -65,31 +69,61 @@ export function Component() {
             const minutes = row.submittedAt
               ? Math.max(0, Math.floor((Date.now() - Date.parse(row.submittedAt)) / 60000))
               : null;
+            const days = minutes === null ? null : Math.floor(minutes / 1440);
             return (
               <tr key={row.id} className={row.unavailable ? "bg-secondary/50" : ""}>
                 <td className="max-w-64 [overflow-wrap:anywhere]">
                   <h2 className="font-bold">{row.title}</h2>
-                  <bdi className="text-xs text-ink-muted">{row.id}</bdi>
+                  <bdi className={sub}>{row.code ?? row.id}</bdi>
                 </td>
-                <td>{t[row.type]}</td>
+                <td>
+                  <span className={chip}>{t[row.type]}</span>
+                </td>
+                <td>
+                  {row.domain ? t[row.domain] : t.familyTask}
+                  <span className={sub}>
+                    {row.level ? t[row.level as keyof typeof t] : t.allLevels}
+                  </span>
+                </td>
                 <td>
                   {row.submitter ?? t.unavailable}
+                  <span className={sub}>{t.contentAdmin}</span>
                   {row.unavailable && <strong className="block text-danger">{t.away}</strong>}
                 </td>
-                <td>
-                  {minutes === null
-                    ? t.unavailable
-                    : minutes < 1440
-                      ? t.dayToday
-                      : new Intl.NumberFormat(locale, { style: "unit", unit: "day" }).format(
-                          Math.floor(minutes / 1440),
-                        )}
+                <td className="whitespace-nowrap">
+                  {row.submittedAt ? (
+                    <>
+                      <time dateTime={row.submittedAt}>
+                        {formatDate(locale, new Date(row.submittedAt), {
+                          day: "numeric",
+                          month: "short",
+                          hour: "numeric",
+                          minute: "2-digit",
+                        })}
+                      </time>
+                      <span className={sub}>
+                        {!days
+                          ? t.dayToday
+                          : t.waitingFor.replace(
+                              "{time}",
+                              new Intl.NumberFormat(locale, {
+                                style: "unit",
+                                unit: "day",
+                                unitDisplay: "long",
+                              }).format(days),
+                            )}
+                      </span>
+                    </>
+                  ) : (
+                    t.unavailable
+                  )}
                 </td>
                 <td>
                   <Link
-                    className={link}
+                    className={rowButton}
                     to="detail"
                     state={{ id: row.id, filters: f.query.toString() }}
+                    aria-label={t.reviewOf.replace("{title}", row.title)}
                   >
                     {t.reviewAction}
                   </Link>
