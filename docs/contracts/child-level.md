@@ -11,7 +11,7 @@ by name: `beginner`, `intermediate`, `advanced`. The content's `level` uses the 
 ## The rules
 
 1. **The first level comes from the placement tests:** the lower of the Quran and Arabic levels
-   (`quranLevel`, `arabicLevel`, 0 to 5), read as names: 0-1 beginner, 2-3 intermediate, 4-5
+   (`quranLevel`, `arabicLevel`, 0 to 5; the tests give 0, 2 or 4), read as names: 0-1 beginner, 2-3 intermediate, 4-5
    advanced. There are no other placement questions. Before either test, the child is a beginner.
 2. **The level's tasks are what the admins set for it:**
    - Quran: the ayat of the Content admin's plan of the level (`/content/quran-plans/:level`); without

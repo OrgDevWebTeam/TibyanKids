@@ -16,6 +16,7 @@ import {
   createChild,
   makeStaff,
 } from "../helpers/api.js";
+import { takeTrack } from "../helpers/placement.js";
 import AuditEvent from "../../src/Models/AuditEvent.js";
 import Booking from "../../src/Models/Booking.js";
 import Child from "../../src/Models/Child.js";
@@ -236,15 +237,15 @@ describe("the app with a child's own login", () => {
   });
 
   it("takes a placement test", async () => {
-    const { placement } = await send("/placement", { track: "arabic" });
-    const answers = placement.questions.map(({ code, choices }) => ({
-      code,
-      choice: choices[0].id,
-    }));
-    const done = await send(`/placement/${placement.id}/answers`, { answers });
-    assert.equal(done.placement.status, "completed");
+    for (const track of ["arabic", "quran"]) {
+      const { res } = await takeTrack(child.id, track, token);
+      assert.equal(res.json.placement?.status, "completed", JSON.stringify(res.json));
+    }
     const { tracks } = await get("/placement");
-    assert.equal(tracks.find(({ track }) => track === "arabic").status, "completed");
+    assert.deepEqual(
+      tracks.map(({ status }) => status),
+      ["completed", "completed"],
+    );
   });
 
   it("joins the weekly lesson, written down as the child", async () => {

@@ -242,6 +242,7 @@ describe("child login by QR", () => {
       "GET /:id/placement",
       "POST /:id/placement",
       "POST /:id/placement/:assessmentId/answers",
+      "POST /:id/placement/:assessmentId/readings/:code",
     ];
     const reached = childrenRoutes.stack
       .filter((layer) => layer.route)

@@ -1,56 +1,104 @@
 import { type ApiResult, apiRequest } from "@/lib/api/client";
 
-// The placement test (BE-05, FE-05): one test per track, for the child's age band. The browser
-// never sees the right answers: the API marks them and gives a starting level from 0 to 5, which
-// is only a starting point, never mastery. 403 until the parent's consent is recorded.
+// The placement test (BE-05, FE-05, docs/contracts/child-dashboard.md): an Arabic part, then a Quran
+// part. The API leads it: it gives one item at a time, and each answer or reading returns the next
+// one. The browser never sees a right answer, a rule or a level before the end. The level is only a
+// starting point, never mastery. 403 until the parent's consent is recorded.
 
-export type PlacementTrack = "quran" | "arabic";
+export type PlacementTrack = "arabic" | "quran";
+
+/** The child's starting level, by name (docs/contracts/child-level.md). */
+export type PlacementLevel = "beginner" | "intermediate" | "advanced";
 
 /** The text of a question or a choice, in both interface languages. */
 export type Words = { ar: string; en: string };
 
-export type PlacementQuestion = {
-  code: string;
-  prompt: Words;
-  /** The text to read above the choices ("Placement · Quran"). */
-  passage?: Words;
-  /** The question's sound (HTTPS). */
+/** The parts of each track, in order. */
+export type PlacementStep = "letters" | "words" | "reading" | "quran_circle" | "passage";
+
+/** The ayah a question is about, or the one to read: the reference text. */
+export type PlacementAyah = { surah: number; ayah: number; surahName: Words; text: string };
+
+type ItemBase = { code: string; step: PlacementStep; prompt: Words };
+
+/** A question with choices, in the order the API shuffled them. */
+export type PlacementQuestion = ItemBase & {
+  kind: "choice" | "listen_choice";
+  /** The word or the letters the question is about. */
+  text?: string;
+  ayah?: PlacementAyah;
+  /** The letter's recording, for "listen_choice": an API path. */
   audioUrl?: string;
   choices: (Words & { id: string })[];
 };
 
-/** Where the child stands in one track. */
+/** A word or an ayah to read aloud. */
+export type PlacementReading = ItemBase & {
+  kind: "read_word" | "read_ayah";
+  word?: string;
+  ayah?: PlacementAyah;
+  /** The time for one reading. */
+  seconds: number;
+  /** The last reading was not clear: the same item once more. */
+  readAgain: boolean;
+};
+
+export type PlacementItem = PlacementQuestion | PlacementReading;
+
+/** Where the child stands in one track. The levels come once no part is left. */
 export type TrackPlacement =
   | { track: PlacementTrack; status: "not_started" }
   | { track: PlacementTrack; status: "in_progress"; id: string }
-  | { track: PlacementTrack; status: "completed"; id: string; score: number; level: number };
+  | { track: PlacementTrack; status: "completed"; id: string; level?: number };
 
-/** An open test: its questions, in order, and the answers given before the child left it. */
+/** An open test, with its one open item. */
 export type OpenPlacement = {
   id: string;
   track: PlacementTrack;
-  questions: PlacementQuestion[];
-  savedAnswers: PlacementAnswer[];
+  status: "in_progress";
+  item: PlacementItem;
 };
 
-/** A finished test: the share of right answers (0–100) and the starting level (0–5). */
-export type PlacementResult = {
+/** A finished part: another one follows, or the test is over and gives the child's level. */
+export type DonePlacement = {
+  id: string;
   track: PlacementTrack;
-  score: number;
-  level: number;
-  right: number;
-  total: number;
+  status: "completed";
+  next: PlacementTrack | null;
+  level: PlacementLevel | null;
   /** The XP just earned (docs/contracts/rewards.md): 0 for nothing new, or when it is not known. */
   xp: number;
 };
 
-/** One answer: the question's code and the chosen choice's id. */
-export type PlacementAnswer = { code: string; choice: string };
+export type PlacementState = OpenPlacement | DonePlacement;
+
+type ApiPlacement = {
+  placement: OpenPlacement | (Omit<DonePlacement, "level" | "xp"> & { level?: PlacementLevel });
+  reward?: { xp: number } | null;
+};
+
+export const isReading = (item: PlacementItem): item is PlacementReading =>
+  item.kind === "read_word" || item.kind === "read_ayah";
+
+/** The API's answer as the page uses it. */
+export function toPlacementState({ placement, reward }: ApiPlacement): PlacementState {
+  if (placement.status === "in_progress") return placement;
+  return {
+    ...placement,
+    level: placement.level ?? null,
+    xp: reward?.xp ?? 0,
+  };
+}
 
 const placementPath = (childId: string) =>
   `/api/v1/children/${encodeURIComponent(childId)}/placement`;
 
-/** Each track's state (GET /children/:id/placement). */
+async function send(token: string, path: string, body: object): Promise<ApiResult<PlacementState>> {
+  const result = await apiRequest<ApiPlacement>(path, { method: "POST", token, body });
+  return result.ok ? { ok: true, data: toPlacementState(result.data) } : result;
+}
+
+/** Each track's state (GET /children/:id/placement), in the order they are taken. */
 export async function listPlacements(
   token: string,
   childId: string,
@@ -59,78 +107,35 @@ export async function listPlacements(
   return result.ok ? { ok: true, data: result.data.tracks } : result;
 }
 
-/** Starts a track's test, or gives back the open one (POST /children/:id/placement). */
-export async function startPlacement(
-  token: string,
-  childId: string,
-  track: PlacementTrack,
-): Promise<ApiResult<OpenPlacement>> {
-  const result = await apiRequest<{
-    placement: Omit<OpenPlacement, "savedAnswers"> & { savedAnswers?: PlacementAnswer[] };
-  }>(placementPath(childId), { method: "POST", token, body: { track } });
-  if (!result.ok) return result;
-  const { id, questions, savedAnswers } = result.data.placement;
-  return {
-    ok: true,
-    data: {
-      id,
-      track: result.data.placement.track,
-      questions,
-      savedAnswers: savedAnswers ?? [],
-    },
-  };
-}
+/** Starts a track's test, or gives back its open item (POST /children/:id/placement). */
+export const startPlacement = (token: string, childId: string, track: PlacementTrack) =>
+  send(token, placementPath(childId), { track });
 
-/**
- * Keeps one answer of the open test, so leaving it loses nothing (POST /children/:id/placement with
- * the answer, docs/contracts/child-dashboard.md). It is not marked until the test is sent.
- */
-export const savePlacementAnswer = (
-  token: string,
-  childId: string,
-  { id, track }: Pick<OpenPlacement, "id" | "track">,
-  answer: PlacementAnswer,
-): Promise<ApiResult<unknown>> =>
-  apiRequest<unknown>(placementPath(childId), {
-    method: "POST",
-    token,
-    body: { track, answer: { assessmentId: id, ...answer } },
-  });
-
-/**
- * The answers of the questions before the first open one: where the child goes on from. An answer
- * after a question they skipped is asked for again.
- */
-export function givenAnswers({
-  questions,
-  savedAnswers,
-}: Pick<OpenPlacement, "questions" | "savedAnswers">): PlacementAnswer[] {
-  const given: PlacementAnswer[] = [];
-  for (const { code, choices } of questions) {
-    const saved = savedAnswers.find((answer) => answer.code === code);
-    if (!saved || !choices.some((choice) => choice.id === saved.choice)) break;
-    given.push({ code, choice: saved.choice });
-  }
-  return given;
-}
-
-/** Sends every answer once and finishes the test (POST .../placement/:id/answers). */
-export async function answerPlacement(
+/** Answers the open question, and gets what comes next. */
+export const answerPlacement = (
   token: string,
   childId: string,
   placementId: string,
-  answers: PlacementAnswer[],
-): Promise<ApiResult<PlacementResult>> {
-  const result = await apiRequest<{
-    placement: Omit<PlacementResult, "xp">;
-    reward?: { xp: number } | null;
-  }>(`${placementPath(childId)}/${encodeURIComponent(placementId)}/answers`, {
-    method: "POST",
-    token,
-    body: { answers },
-  });
-  if (!result.ok) return result;
-  const { track, score, level, right, total } = result.data.placement;
-  const xp = result.data.reward?.xp ?? 0;
-  return { ok: true, data: { track, score, level, right, total, xp } };
+  answer: { code: string; choice: string },
+) => send(token, `${placementPath(childId)}/${encodeURIComponent(placementId)}/answers`, answer);
+
+/**
+ * Sends the open word or ayah as the child read it, and gets what comes next. No audio means no
+ * reading came: its time ran out, or the microphone is off. A connection that failed is tried once
+ * more under the same id, so the API counts the reading once.
+ */
+export async function readPlacement(
+  token: string,
+  childId: string,
+  placementId: string,
+  code: string,
+  audio: Blob | null,
+): Promise<ApiResult<PlacementState>> {
+  const form = new FormData();
+  form.set("clientAttemptId", crypto.randomUUID());
+  if (audio) form.set("audio", audio, "reading");
+  else form.set("timedOut", "true");
+  const path = `${placementPath(childId)}/${encodeURIComponent(placementId)}/readings/${encodeURIComponent(code)}`;
+  const sent = await send(token, path, form);
+  return !sent.ok && sent.error.kind === "network" ? send(token, path, form) : sent;
 }

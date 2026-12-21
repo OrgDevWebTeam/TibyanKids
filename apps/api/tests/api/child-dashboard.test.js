@@ -150,32 +150,18 @@ describe("Child Dashboard", () => {
     }
   });
 
-  it("resumes partial placement without marking, then accepts the original final submission", async () => {
+  it("resumes the placement test at its open item, without marking", async () => {
     const start = () => call("/placement", "POST", { track: "arabic" });
     const { placement } = (await start()).json;
-    const answers = placement.questions.map((q) => ({ code: q.code, choice: q.choices[0].id }));
-    const save = (answer) =>
-      call("/placement", "POST", {
-        track: "arabic",
-        answer: { assessmentId: placement.id, ...answer },
-      });
-    assert.equal((await save({ ...answers[0], choice: "?" })).status, 400);
-    const partial = answers.slice(0, 2);
-    const results = await Promise.all(partial.map(save));
-    for (const result of results) assert.equal(result.status, 200);
+    const answer = ({ id, item }, choice = item.choices[0].id) =>
+      call("/placement/" + id + "/answers", "POST", { code: item.code, choice });
+    assert.equal((await answer(placement, "z")).status, 400);
+    const next = await answer(placement);
+    assert.equal(next.status, 200);
     const resumed = (await start()).json.placement;
-    assert.deepEqual(resumed.savedAnswers, partial);
-    assert.equal(resumed.score, undefined);
-    assert.equal(resumed.status, "in_progress");
-    const final = await call(
-      "/placement/" + placement.id + "/answers",
-      "POST",
-      { answers },
-      parent.token,
-    );
-    assert.equal(final.status, 200);
-    assert.equal(final.json.placement.status, "completed");
-    assert.equal((await save(answers[0])).status, 409);
+    assert.deepEqual(resumed, next.json.placement);
+    assert.notEqual(resumed.item.code, placement.item.code);
+    assert.deepEqual([resumed.status, resumed.score], ["in_progress", undefined]);
   });
 
   it("records a single meal receipt across retries and keeps parent observation independent", async () => {

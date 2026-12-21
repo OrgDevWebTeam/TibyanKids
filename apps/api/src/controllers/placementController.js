@@ -1,47 +1,111 @@
-// The placement test (BE-05): one per track, for the child's age band. The child answers, the API
-// marks the answers (the browser never sees the right ones) and gives a starting level from 0 to 5.
+// The placement test (BE-05, docs/ai/placement-test-design.md): an Arabic part, then a Quran part,
+// each one baseline Assessment. The API leads it: it draws the items, gives the child one at a time,
+// and says the next one after each answer or reading. The browser never gets an answer, a rule, or a
+// level before the end. The rules are in placement/placementFlow.js; this file saves what they say.
+//
+// Something read aloud goes to the AI service with an id made of the assessment and the item. Only
+// the decision and the counts are saved: never the audio, nor what was said.
 import mongoose from "mongoose";
+import config from "../config/env.js";
 import Assessment from "../Models/Assessment.js";
 import Child from "../Models/Child.js";
-
 import AppError from "../utils/AppError.js";
 import { activeChild, findMyChild } from "../utils/findMyChild.js";
+import { invalidInput } from "../middlewares/validate.js";
 import { recordAssessmentEvidence } from "../growth/growthService.js";
 import { rewardJustNow } from "../rewards/rewardService.js";
 import { refreshLearnerProfile } from "../learner/learnerProfile.js";
-import { setStartingLevel } from "../learner/childLevel.js";
+import { levelOf, setStartingLevel } from "../learner/childLevel.js";
+import { recitationLevelFor } from "../quran/quranPlan.js";
 import {
-  PLACEMENT_TRACKS,
-  findItem,
-  forChild,
-  itemsFor,
-  levelForScore,
-} from "../placement/placementItems.js";
+  MAX_READS,
+  READ_SECONDS,
+  afterReading,
+  arabicLevel,
+  circleScore,
+  nextItem,
+  quranLevel,
+  readOutcome,
+  shuffled,
+} from "../placement/placementFlow.js";
+import { PLACEMENT_TRACKS, bankFor, findItem, forChild } from "../placement/placementItems.js";
+import { letterAudioUrl } from "./arabicController.js";
+
+const TRACKS = Object.keys(PLACEMENT_TRACKS);
 
 // A placement is a baseline Assessment whose domain is the track
 const placementOf = (childId, track) => ({ childId, domain: track, kind: "baseline" });
 
-// What the app shows while the test is open: the questions, never the answers
-const openView = (assessment) => ({
-  id: assessment._id,
-  track: assessment.domain,
-  status: assessment.status,
-  savedAnswers: assessment.items
-    .filter((i) => i.response)
-    .map((i) => ({ code: i.itemCode, choice: i.response })),
-  questions: assessment.items.map((item) => forChild(findItem(item.itemCode))),
-});
+// --- Between the database and the rules -----------------------------------------------------------
 
-const doneView = (assessment) => ({
-  id: assessment._id,
-  track: assessment.domain,
-  status: assessment.status,
-  score: assessment.score,
-  level: assessment.level,
-  completedAt: assessment.completedAt,
-});
+/** The saved items as the rules read them. An item is done once it has answeredAt. */
+const askedOf = (assessment) =>
+  assessment.items.map((saved) => ({
+    item: findItem(saved.itemCode),
+    done: Boolean(saved.answeredAt),
+    correct: saved.correct,
+    reads: saved.reads ?? 0,
+    decision: saved.decision,
+    wordErrors: saved.wordErrors,
+    haraka: saved.haraka,
+    qalqala: saved.qalqala,
+  }));
 
-/** Where the child stands in each track: not started, open, or placed with a level. */
+/** The next item to save on the test, with its choices shuffled for this child; null at the end. */
+function drawNext({ track, firstAyahOnly }, child, asked) {
+  const bank = bankFor(track, child.ageBand, { canListen: Boolean(config.letterAudioDir) });
+  const item = nextItem({ track, asked, firstAyahOnly }, bank, Math.random);
+  if (!item) return null;
+  return {
+    itemCode: item.code,
+    answeredAt: null,
+    ...(item.choices
+      ? {
+          choiceOrder: shuffled(
+            item.choices.map(({ id }) => id),
+            Math.random,
+          ),
+        }
+      : { reads: 0 }),
+  };
+}
+
+// What the app shows while the test is open: the one open item
+function openView(assessment) {
+  const saved = assessment.items.find(({ answeredAt }) => !answeredAt);
+  const item = findItem(saved.itemCode);
+  const audioUrl =
+    item.letterAudio && letterAudioUrl({ code: item.letterAudio.code }, item.letterAudio.kind);
+  return {
+    id: assessment._id,
+    track: assessment.domain,
+    status: assessment.status,
+    item: {
+      ...forChild(item, { choiceOrder: saved.choiceOrder, audioUrl }),
+      // Something read aloud: the time for it, and whether this is the second reading
+      ...(READ_SECONDS[item.kind] && {
+        seconds: READ_SECONDS[item.kind],
+        readAgain: saved.reads > 0 && saved.reads < MAX_READS,
+      }),
+    },
+  };
+}
+
+// --- The test's state -----------------------------------------------------------------------------
+
+/** The parts the child still has to take, in order. A level the teacher confirmed needs no part. */
+async function partsLeft(child) {
+  const done = await Assessment.distinct("domain", {
+    childId: child._id,
+    kind: "baseline",
+    status: "completed",
+  });
+  return TRACKS.filter(
+    (track) => !done.includes(track) && !(track === "quran" && child.quranLevelConfirmedAt),
+  );
+}
+
+/** Where the child stands in each track. The levels come once no part is left. */
 export async function getPlacements(req, res) {
   const child = await findMyChild(req);
   if (!child) throw new AppError(404, "Child not found");
@@ -49,84 +113,81 @@ export async function getPlacements(req, res) {
   const found = await Assessment.find({
     childId: child._id,
     kind: "baseline",
-    domain: { $in: Object.keys(PLACEMENT_TRACKS) },
+    domain: { $in: TRACKS },
     status: { $in: ["in_progress", "completed"] },
   }).lean();
+  const over = !(await partsLeft(child)).length;
 
-  const tracks = Object.keys(PLACEMENT_TRACKS).map((track) => {
+  const tracks = TRACKS.map((track) => {
     const done = found.find((a) => a.domain === track && a.status === "completed");
-    if (done) return doneView(done);
+    if (done) {
+      return {
+        id: done._id,
+        track,
+        status: "completed",
+        completedAt: done.completedAt,
+        ...(over ? { level: done.level } : {}),
+      };
+    }
     const open = found.find((a) => a.domain === track && a.status === "in_progress");
     return open ? { id: open._id, track, status: "in_progress" } : { track, status: "not_started" };
   });
   res.status(200).json({ status: "success", tracks });
 }
 
-/** Starts the test of a track, or gives back the one already open. */
+/** Starts the test of a track with its first item, or gives back the item already open. */
 export async function startPlacement(req, res) {
   const child = await activeChild(req);
-  const { track } = req.body;
+  const track = String(req.body.track);
 
   if (track === "quran" && child.quranLevelConfirmedAt) {
     throw new AppError(409, "Quran level changes require teacher confirmation");
   }
-
   if (await Assessment.exists({ ...placementOf(child._id, track), status: "completed" })) {
     throw new AppError(409, "This child already has a placement for this track");
   }
 
-  if (req.body.answer) {
-    const { assessmentId, code, choice } = req.body.answer;
-    if (!findItem(code)?.choices.some((option) => option.id === choice))
-      throw new AppError(400, "Invalid question or choice");
-    const saved = await Assessment.findOneAndUpdate(
-      {
-        ...placementOf(child._id, String(track)),
-        _id: { $eq: String(assessmentId) },
-        status: "in_progress",
-        "items.itemCode": { $eq: String(code) },
-      },
-      { $set: { "items.$.response": choice, "items.$.answeredAt": new Date() } },
-      { returnDocument: "after" },
-    );
-    if (!saved) throw new AppError(404, "Open placement question not found");
-    return res.json({ status: "success", placement: openView(saved) });
-  }
-  // An open test is given back, unless the questions changed since it started
-  const open = await Assessment.findOne({
-    ...placementOf(child._id, track),
-    status: "in_progress",
-  });
-  if (open && open.items.every((item) => findItem(item.itemCode))) {
+  const isOpen = { ...placementOf(child._id, track), status: "in_progress" };
+  const open = await Assessment.findOne(isOpen);
+  // An open test goes on, unless its questions changed or it is from before placement v2
+  if (
+    open?.items.every(({ itemCode }) => findItem(itemCode)) &&
+    open.items.some(({ answeredAt }) => !answeredAt)
+  ) {
     return res.status(200).json({ status: "success", placement: openView(open) });
+  }
+
+  // How much of the passage the child reads depends on the Arabic part
+  if (track === "quran" && !Number.isInteger(child.arabicLevel)) {
+    throw new AppError(409, "The Arabic part comes first");
   }
   if (open) await Assessment.updateOne({ _id: open._id }, { $set: { status: "abandoned" } });
 
-  const items = itemsFor(track, child.ageBand);
-  if (items.length === 0) {
-    throw new AppError(404, "No placement test for this track and age band yet");
-  }
+  const firstAyahOnly = track === "quran" && recitationLevelFor(child.arabicLevel) === "beginner";
+  // A track with no questions for this age band has no test, whatever its passages
+  const bank = bankFor(track, child.ageBand, { canListen: Boolean(config.letterAudioDir) });
+  const first = bank.items.length ? drawNext({ track, firstAyahOnly }, child, []) : null;
+  if (!first) throw new AppError(404, "No placement test for this track and age band yet");
 
   let assessment;
   try {
     assessment = await Assessment.create({
       familyId: child.familyId,
       ...placementOf(child._id, track),
-      items: items.map((item) => ({ itemCode: item.code, answeredAt: null })),
+      items: [first],
+      ...(track === "quran" ? { firstAyahOnly } : {}),
     });
   } catch (error) {
     // Two starts at the same moment: one open test per track (unique index), so use that one
     if (error.code !== 11000) throw error;
-    assessment = await Assessment.findOne({
-      ...placementOf(child._id, track),
-      status: "in_progress",
-    });
+    assessment = await Assessment.findOne(isOpen);
+    if (!assessment) throw error;
   }
   res.status(201).json({ status: "success", placement: openView(assessment) });
 }
 
-/** Marks the answers, finishes the test and saves the starting level on the child. */
-export async function answerPlacement(req, res) {
+/** The child's open test in the URL, with the checks every answer and reading needs. */
+async function openPlacement(req) {
   const child = await activeChild(req);
   const { assessmentId } = req.params;
   if (!mongoose.isValidObjectId(assessmentId)) throw new AppError(404, "Placement not found");
@@ -135,7 +196,7 @@ export async function answerPlacement(req, res) {
     _id: { $eq: String(assessmentId) },
     childId: child._id,
     kind: "baseline",
-    domain: { $in: Object.keys(PLACEMENT_TRACKS) },
+    domain: { $in: TRACKS },
   });
   if (!assessment) throw new AppError(404, "Placement not found");
   if (assessment.domain === "quran" && child.quranLevelConfirmedAt) {
@@ -144,43 +205,85 @@ export async function answerPlacement(req, res) {
   if (assessment.status !== "in_progress") {
     throw new AppError(409, "This placement is already finished");
   }
-
-  // Every question of the test answered once, and nothing else
-  const asked = assessment.items.map((item) => item.itemCode);
-  const given = new Map(req.body.answers.map(({ code, choice }) => [code, choice]));
-  if (
-    given.size !== req.body.answers.length ||
-    given.size !== asked.length ||
-    !asked.every((code) => given.has(code))
-  ) {
-    throw new AppError(400, "Answer each question of this test exactly once");
+  // A test from before placement v2: the app starts it again (POST /placement)
+  if (!assessment.items.every(({ itemCode }) => findItem(itemCode))) {
+    throw new AppError(409, "This placement has to start again");
   }
+  return { child, assessment };
+}
 
-  const now = new Date();
-  const items = asked.map((code) => {
-    const item = findItem(code);
-    const choice = given.get(code);
-    return { itemCode: code, response: choice, correct: choice === item?.answer, answeredAt: now };
-  });
-  const right = items.filter((item) => item.correct).length;
-  const score = Math.round((right / items.length) * 100);
-  const level = levelForScore(score);
+/**
+ * The place of the item in the test and whether it is the open one. An item the test did not ask is
+ * refused; one already answered is a request sent twice, and gets the open item back.
+ */
+function placeOf(assessment, code) {
+  const index = assessment.items.findIndex(({ itemCode }) => itemCode === code);
+  if (index < 0) throw new AppError(400, "This item was not asked");
+  return { index, isOpen: !assessment.items[index].answeredAt };
+}
 
-  // Finished in one step that only works while the test is still open, so two answers sent at
-  // the same moment cannot both finish it
-  const finished = await Assessment.findOneAndUpdate(
-    { _id: assessment._id, status: "in_progress" },
-    { $set: { items, score, level, status: "completed", completedAt: now } },
-    { new: true, runValidators: true },
-  );
-  if (!finished) throw new AppError(409, "This placement is already finished");
+/** The open item again, for a request already counted. */
+async function sendCurrent(res, assessmentId) {
+  const now = await Assessment.findById(assessmentId);
+  if (now?.status !== "in_progress") throw new AppError(409, "This placement is already finished");
+  return res.status(200).json({ status: "success", placement: openView(now) });
+}
 
-  await Child.updateOne(
+/**
+ * Saves what came of the item at `index`, and the next item with it, or the level at the end. One
+ * step that only works while the item is as it was read, so two requests sent at the same moment
+ * cannot both count.
+ */
+async function goOn(res, child, assessment, index, outcome) {
+  const before = assessment.items[index];
+  const items = assessment.items.map((item) => item.toObject());
+  Object.assign(items[index], outcome);
+
+  const track = assessment.domain;
+  const { firstAyahOnly } = assessment;
+  const asked = askedOf({ items });
+  const next = items[index].answeredAt ? drawNext({ track, firstAyahOnly }, child, asked) : null;
+  if (next) items.push(next);
+
+  const over = Boolean(items[index].answeredAt) && !next;
+  const placed = over
+    ? track === "quran"
+      ? quranLevel(asked)
+      : { level: arabicLevel(asked) }
+    : null;
+
+  const saved = await Assessment.findOneAndUpdate(
     {
-      _id: child._id,
-      ...(finished.domain === "quran" ? { quranLevelConfirmedAt: null } : {}),
+      _id: assessment._id,
+      status: "in_progress",
+      items: { $size: assessment.items.length },
+      [`items.${index}.answeredAt`]: null,
+      ...(before.reads === undefined ? {} : { [`items.${index}.reads`]: before.reads }),
     },
-    { $set: { [PLACEMENT_TRACKS[finished.domain]]: level } },
+    {
+      $set: {
+        items,
+        ...(placed && {
+          ...placed,
+          score: circleScore(track, asked),
+          status: "completed",
+          completedAt: new Date(),
+        }),
+      },
+    },
+    { returnDocument: "after", runValidators: true },
+  );
+  if (!saved) return sendCurrent(res, assessment._id);
+  if (!placed) return res.status(200).json({ status: "success", placement: openView(saved) });
+  return finish(res, child, saved);
+}
+
+/** The part is over: the track's level is saved on the child, and the test says what comes next. */
+async function finish(res, child, finished) {
+  const track = finished.domain;
+  await Child.updateOne(
+    { _id: child._id, ...(track === "quran" ? { quranLevelConfirmedAt: null } : {}) },
+    { $set: { [PLACEMENT_TRACKS[track]]: finished.level } },
   );
   // The first level of the planets, from both tests (src/learner/childLevel.js)
   await setStartingLevel(child._id);
@@ -193,9 +296,85 @@ export async function answerPlacement(req, res) {
     console.error(`Growth evidence failed for assessment ${finished._id}: ${error.message}`);
   }
 
+  const now = await Child.findById(child._id);
+  const [next = null] = await partsLeft(now);
   res.status(200).json({
     status: "success",
-    placement: { ...doneView(finished), right, total: items.length },
+    placement: {
+      id: finished._id,
+      track,
+      status: finished.status,
+      // The part that follows, or the child's one level by name when the test is over
+      next,
+      ...(next ? {} : { level: levelOf(now) }),
+    },
     reward: await rewardJustNow(child),
+  });
+}
+
+/** The answer to the open question. It is marked here, and the child never hears how. */
+export async function answerPlacement(req, res) {
+  const { child, assessment } = await openPlacement(req);
+  const { code, choice } = req.body;
+  const { index, isOpen } = placeOf(assessment, code);
+  const item = findItem(code);
+  if (!item.choices?.some(({ id }) => id === choice)) {
+    return invalidInput(res, [{ path: ["choice"], message: "Not one of the choices" }]);
+  }
+  if (!isOpen) return sendCurrent(res, assessment._id);
+
+  return goOn(res, child, assessment, index, {
+    response: choice,
+    correct: choice === item.answer,
+    answeredAt: new Date(),
+  });
+}
+
+/** The AI service's check of one reading: a word, or an ayah of the passage. */
+function check(aiClient, item, attemptId, file) {
+  const audio = { buffer: file.buffer, mimeType: file.mimetype };
+  if (item.kind === "read_word") {
+    return aiClient.checkWord({ attemptId, expectedWord: item.expected, audio });
+  }
+  // "advanced": every check runs, whatever the child's level turns out to be
+  return aiClient.analyzeRecitation({ attemptId, ...item.ayah, level: "advanced", audio });
+}
+
+/** The open word or ayah, read aloud. */
+export async function readPlacement(req, res) {
+  const { child, assessment } = await openPlacement(req);
+  const { index, isOpen } = placeOf(assessment, req.params.code);
+  const item = findItem(req.params.code);
+  if (!READ_SECONDS[item.kind]) throw new AppError(400, "This item is not read aloud");
+
+  const { clientAttemptId, timedOut } = req.body;
+  const saved = assessment.items[index];
+  if (!isOpen || saved.lastAttemptId === clientAttemptId) return sendCurrent(res, assessment._id);
+
+  let outcome = null;
+  if (!timedOut) {
+    const { file } = req;
+    if (!file || file.size === 0 || !file.mimetype.startsWith("audio/")) {
+      return invalidInput(res, [{ path: ["audio"], message: "An audio file is required" }]);
+    }
+    // Made of the assessment, the item and the reading's number: no child or family id
+    const attemptId = `${assessment._id}-${item.code}-${saved.reads + 1}`;
+    outcome = await check(req.app.locals.aiClient, item, attemptId, file);
+    if (outcome.kind === "fallback") {
+      // Ids and the reason only: never audio or child data in logs
+      console.warn(`AI placement check failed (${outcome.failure}) for ${attemptId}: uncertain`);
+    }
+  }
+
+  const entry = afterReading({ item, reads: saved.reads }, readOutcome(outcome));
+  const { reads, decision, wordErrors, haraka, qalqala, done } = entry;
+  return goOn(res, child, assessment, index, {
+    reads,
+    decision,
+    wordErrors,
+    haraka,
+    qalqala,
+    lastAttemptId: clientAttemptId,
+    ...(done ? { answeredAt: new Date() } : {}),
   });
 }

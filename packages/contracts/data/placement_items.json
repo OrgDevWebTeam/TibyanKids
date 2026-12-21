@@ -1,52 +1,526 @@
 {
-  "version": "sample-0",
-  "sample": true,
-  "note": "SAMPLE questions only, to test the placement flow (BE-05). The AI team replaces them with the real test items. Format: apps/api/src/placement/placementItems.js",
+  "version": "1.0-draft",
+  "sample": false,
+  "note": "DRAFT for review (docs/ai/placement-test-design.md). Quran items and passages await the religious reviewer O-04. Ayah text is never copied here: the API takes it from reference_quran_text.json by surah and ayah. Phase 2 passages (Al-Buruj 1-3, At-Tariq 1-3, Al-Fajr 1-3, Al-Alaq 1-2) are added once their reference data is in (§8). Format: apps/api/src/placement/placementItems.js, schema v2.",
+  "readingPrompt": {
+    "ar": "لنقرأ من المصحف آيةً آية",
+    "en": "Read from the mushaf, one ayah at a time"
+  },
   "items": [
     {
-      "code": "SAMPLE-QURAN-1",
-      "track": "quran",
+      "code": "AR-L-1",
+      "track": "arabic",
       "ageBands": ["6-8", "9-11", "12-14"],
+      "kind": "choice",
+      "step": "letters",
+      "difficulty": "easy",
       "prompt": {
-        "ar": "ما اسم السورة الأولى في القرآن الكريم؟",
-        "en": "What is the name of the first surah of the Quran?"
+        "ar": "أيُّ كلمةٍ تبدأ بالحرف الذي تبدأ به هذه الكلمة؟",
+        "en": "Which word starts with the same letter as this word?"
+      },
+      "text": "بَيْت",
+      "choices": [
+        {
+          "id": "a",
+          "ar": "تَمْر",
+          "en": "تَمْر"
+        },
+        {
+          "id": "b",
+          "ar": "نَجْم",
+          "en": "نَجْم"
+        },
+        {
+          "id": "c",
+          "ar": "بَاب",
+          "en": "بَاب"
+        },
+        {
+          "id": "d",
+          "ar": "ثَوْب",
+          "en": "ثَوْب"
+        }
+      ],
+      "answer": "c"
+    },
+    {
+      "code": "AR-L-2",
+      "track": "arabic",
+      "ageBands": ["6-8", "9-11", "12-14"],
+      "kind": "listen_choice",
+      "step": "letters",
+      "difficulty": "easy",
+      "prompt": {
+        "ar": "لنستمع. أيُّ حرفٍ هذا؟",
+        "en": "Listen. Which letter do you hear?"
+      },
+      "letterAudio": {
+        "code": "L-KHA",
+        "kind": "sound"
       },
       "choices": [
-        { "id": "a", "ar": "الفاتحة", "en": "Al-Fatiha" },
-        { "id": "b", "ar": "الإخلاص", "en": "Al-Ikhlas" },
-        { "id": "c", "ar": "الناس", "en": "An-Nas" }
+        {
+          "id": "a",
+          "ar": "ح",
+          "en": "ح"
+        },
+        {
+          "id": "b",
+          "ar": "خ",
+          "en": "خ"
+        },
+        {
+          "id": "c",
+          "ar": "ج",
+          "en": "ج"
+        },
+        {
+          "id": "d",
+          "ar": "ه",
+          "en": "ه"
+        }
+      ],
+      "answer": "b"
+    },
+    {
+      "code": "AR-L-3",
+      "track": "arabic",
+      "ageBands": ["6-8", "9-11", "12-14"],
+      "kind": "listen_choice",
+      "step": "letters",
+      "difficulty": "easy",
+      "prompt": {
+        "ar": "لنستمع. أيُّ حرفٍ هذا؟",
+        "en": "Listen. Which letter do you hear?"
+      },
+      "letterAudio": {
+        "code": "L-SAD",
+        "kind": "sound"
+      },
+      "choices": [
+        {
+          "id": "a",
+          "ar": "س",
+          "en": "س"
+        },
+        {
+          "id": "b",
+          "ar": "ض",
+          "en": "ض"
+        },
+        {
+          "id": "c",
+          "ar": "ط",
+          "en": "ط"
+        },
+        {
+          "id": "d",
+          "ar": "ص",
+          "en": "ص"
+        }
+      ],
+      "answer": "d"
+    },
+    {
+      "code": "AR-L-4",
+      "track": "arabic",
+      "ageBands": ["6-8", "9-11", "12-14"],
+      "kind": "choice",
+      "step": "letters",
+      "difficulty": "easy",
+      "prompt": {
+        "ar": "أيُّ كلمةٍ تنتهي بالحرف الذي تنتهي به هذه الكلمة؟",
+        "en": "Which word ends with the same letter as this word?"
+      },
+      "text": "قَلَم",
+      "choices": [
+        {
+          "id": "a",
+          "ar": "شَمْس",
+          "en": "شَمْس"
+        },
+        {
+          "id": "b",
+          "ar": "وَلَد",
+          "en": "وَلَد"
+        },
+        {
+          "id": "c",
+          "ar": "نَجْم",
+          "en": "نَجْم"
+        },
+        {
+          "id": "d",
+          "ar": "بَاب",
+          "en": "بَاب"
+        }
+      ],
+      "answer": "c"
+    },
+    {
+      "code": "AR-W-1",
+      "track": "arabic",
+      "ageBands": ["6-8", "9-11", "12-14"],
+      "kind": "choice",
+      "step": "words",
+      "difficulty": "hard",
+      "prompt": {
+        "ar": "لنجمع الحروف. أيُّ كلمةٍ تتكوّن؟",
+        "en": "Join the letters. Which word do they make?"
+      },
+      "text": "كَـ + تَـ + بَ",
+      "choices": [
+        {
+          "id": "a",
+          "ar": "كَتَبَ",
+          "en": "كَتَبَ"
+        },
+        {
+          "id": "b",
+          "ar": "كُتُب",
+          "en": "كُتُب"
+        },
+        {
+          "id": "c",
+          "ar": "كِتَاب",
+          "en": "كِتَاب"
+        },
+        {
+          "id": "d",
+          "ar": "كَاتِب",
+          "en": "كَاتِب"
+        }
       ],
       "answer": "a"
     },
     {
-      "code": "SAMPLE-QURAN-2",
+      "code": "AR-W-2",
+      "track": "arabic",
+      "ageBands": ["6-8", "9-11", "12-14"],
+      "kind": "choice",
+      "step": "words",
+      "difficulty": "hard",
+      "prompt": {
+        "ar": "لنجمع الحروف. أيُّ كلمةٍ تتكوّن؟",
+        "en": "Join the letters. Which word do they make?"
+      },
+      "text": "دَ + رَ + سَ",
+      "choices": [
+        {
+          "id": "a",
+          "ar": "دُرُوس",
+          "en": "دُرُوس"
+        },
+        {
+          "id": "b",
+          "ar": "مَدْرَسَة",
+          "en": "مَدْرَسَة"
+        },
+        {
+          "id": "c",
+          "ar": "دَرَسَ",
+          "en": "دَرَسَ"
+        },
+        {
+          "id": "d",
+          "ar": "دَارِس",
+          "en": "دَارِس"
+        }
+      ],
+      "answer": "c"
+    },
+    {
+      "code": "AR-W-3",
+      "track": "arabic",
+      "ageBands": ["6-8", "9-11", "12-14"],
+      "kind": "choice",
+      "step": "words",
+      "difficulty": "hard",
+      "prompt": {
+        "ar": "لنجمع الحروف. أيُّ كلمةٍ تتكوّن؟",
+        "en": "Join the letters. Which word do they make?"
+      },
+      "text": "جَ + لَ + سَ",
+      "choices": [
+        {
+          "id": "a",
+          "ar": "جُلُوس",
+          "en": "جُلُوس"
+        },
+        {
+          "id": "b",
+          "ar": "مَجْلِس",
+          "en": "مَجْلِس"
+        },
+        {
+          "id": "c",
+          "ar": "جَالِس",
+          "en": "جَالِس"
+        },
+        {
+          "id": "d",
+          "ar": "جَلَسَ",
+          "en": "جَلَسَ"
+        }
+      ],
+      "answer": "d"
+    },
+    {
+      "code": "AR-R-1",
+      "track": "arabic",
+      "ageBands": ["6-8", "9-11", "12-14"],
+      "kind": "read_word",
+      "step": "reading",
+      "difficulty": "hard",
+      "prompt": {
+        "ar": "لنقرأ هذه الكلمة بصوتنا",
+        "en": "Read this word out loud"
+      },
+      "expected": "قَمَر"
+    },
+    {
+      "code": "AR-R-2",
+      "track": "arabic",
+      "ageBands": ["6-8", "9-11", "12-14"],
+      "kind": "read_word",
+      "step": "reading",
+      "difficulty": "hard",
+      "prompt": {
+        "ar": "لنقرأ هذه الكلمة بصوتنا",
+        "en": "Read this word out loud"
+      },
+      "expected": "عِنَب"
+    },
+    {
+      "code": "AR-R-3",
+      "track": "arabic",
+      "ageBands": ["6-8", "9-11", "12-14"],
+      "kind": "read_word",
+      "step": "reading",
+      "difficulty": "spare",
+      "prompt": {
+        "ar": "لنقرأ هذه الكلمة بصوتنا",
+        "en": "Read this word out loud"
+      },
+      "expected": "حِصَان"
+    },
+    {
+      "code": "QC-E-1",
       "track": "quran",
       "ageBands": ["6-8", "9-11", "12-14"],
+      "kind": "choice",
+      "step": "quran_circle",
+      "difficulty": "easy",
       "prompt": {
-        "ar": "كم عدد آيات سورة الإخلاص؟",
-        "en": "How many ayat does Surat Al-Ikhlas have?"
+        "ar": "أيُّ كلمةٍ موجودةٌ في هذه الآية؟",
+        "en": "Which word is in this ayah?"
+      },
+      "ayah": {
+        "surah": 114,
+        "ayah": 2
       },
       "choices": [
-        { "id": "a", "ar": "ثلاث", "en": "3" },
-        { "id": "b", "ar": "أربع", "en": "4" },
-        { "id": "c", "ar": "سبع", "en": "7" }
+        {
+          "id": "a",
+          "ar": "ٱلنَّارِ",
+          "en": "ٱلنَّارِ"
+        },
+        {
+          "id": "b",
+          "ar": "ٱلنَّاسِ",
+          "en": "ٱلنَّاسِ"
+        },
+        {
+          "id": "c",
+          "ar": "ٱلنِّسَآءِ",
+          "en": "ٱلنِّسَآءِ"
+        },
+        {
+          "id": "d",
+          "ar": "ٱلْإِنسَٰنِ",
+          "en": "ٱلْإِنسَٰنِ"
+        }
       ],
       "answer": "b"
     },
     {
-      "code": "SAMPLE-ARABIC-1",
-      "track": "arabic",
+      "code": "QC-E-2",
+      "track": "quran",
       "ageBands": ["6-8", "9-11", "12-14"],
+      "kind": "choice",
+      "step": "quran_circle",
+      "difficulty": "easy",
       "prompt": {
-        "ar": "ما اسم هذا الحرف: ب ؟",
-        "en": "What is the name of this letter: ب ?"
+        "ar": "كم كلمةً في هذه الآية؟",
+        "en": "How many words are in this ayah?"
+      },
+      "ayah": {
+        "surah": 1,
+        "ayah": 2
       },
       "choices": [
-        { "id": "a", "ar": "تاء", "en": "Taa" },
-        { "id": "b", "ar": "باء", "en": "Baa" },
-        { "id": "c", "ar": "ثاء", "en": "Thaa" }
+        {
+          "id": "a",
+          "ar": "٣",
+          "en": "3"
+        },
+        {
+          "id": "b",
+          "ar": "٤",
+          "en": "4"
+        },
+        {
+          "id": "c",
+          "ar": "٥",
+          "en": "5"
+        },
+        {
+          "id": "d",
+          "ar": "٦",
+          "en": "6"
+        }
       ],
       "answer": "b"
+    },
+    {
+      "code": "QC-E-3",
+      "track": "quran",
+      "ageBands": ["6-8", "9-11", "12-14"],
+      "kind": "choice",
+      "step": "quran_circle",
+      "difficulty": "easy",
+      "prompt": {
+        "ar": "أيُّ كلمةٍ موجودةٌ في هذه الآية؟",
+        "en": "Which word is in this ayah?"
+      },
+      "ayah": {
+        "surah": 1,
+        "ayah": 4
+      },
+      "choices": [
+        {
+          "id": "a",
+          "ar": "ٱلدُّنْيَا",
+          "en": "ٱلدُّنْيَا"
+        },
+        {
+          "id": "b",
+          "ar": "ٱلدَّارِ",
+          "en": "ٱلدَّارِ"
+        },
+        {
+          "id": "c",
+          "ar": "ٱلدِّينِ",
+          "en": "ٱلدِّينِ"
+        },
+        {
+          "id": "d",
+          "ar": "ٱلذِّكْرِ",
+          "en": "ٱلذِّكْرِ"
+        }
+      ],
+      "answer": "c"
+    },
+    {
+      "code": "QC-H-1",
+      "track": "quran",
+      "ageBands": ["6-8", "9-11", "12-14"],
+      "kind": "choice",
+      "step": "quran_circle",
+      "difficulty": "hard",
+      "prompt": {
+        "ar": "أيُّ حرفٍ عليه شدّةٌ في هذه الآية؟",
+        "en": "Which letter has a shadda in this ayah?"
+      },
+      "ayah": {
+        "surah": 1,
+        "ayah": 5
+      },
+      "choices": [
+        {
+          "id": "a",
+          "ar": "ن",
+          "en": "ن"
+        },
+        {
+          "id": "b",
+          "ar": "ع",
+          "en": "ع"
+        },
+        {
+          "id": "c",
+          "ar": "ي",
+          "en": "ي"
+        },
+        {
+          "id": "d",
+          "ar": "س",
+          "en": "س"
+        }
+      ],
+      "answer": "c"
+    },
+    {
+      "code": "QC-H-2",
+      "track": "quran",
+      "ageBands": ["6-8", "9-11", "12-14"],
+      "kind": "choice",
+      "step": "quran_circle",
+      "difficulty": "hard",
+      "prompt": {
+        "ar": "على آخرِ أيِّ كلمةٍ علامةُ السكون؟",
+        "en": "Which word has a sukun mark on its last letter?"
+      },
+      "ayah": {
+        "surah": 114,
+        "ayah": 1
+      },
+      "choices": [
+        {
+          "id": "a",
+          "ar": "قُلْ",
+          "en": "قُلْ"
+        },
+        {
+          "id": "b",
+          "ar": "أَعُوذُ",
+          "en": "أَعُوذُ"
+        },
+        {
+          "id": "c",
+          "ar": "بِرَبِّ",
+          "en": "بِرَبِّ"
+        },
+        {
+          "id": "d",
+          "ar": "ٱلنَّاسِ",
+          "en": "ٱلنَّاسِ"
+        }
+      ],
+      "answer": "a"
+    }
+  ],
+  "passages": [
+    {
+      "code": "QP-FALAQ",
+      "surah": 113,
+      "ayat": [1, 2, 3],
+      "qalqala": ["الْفَلَقِ", "خَلَقَ", "وَقَبَ"],
+      "phase": 1
+    },
+    {
+      "code": "QP-IKHLAS",
+      "surah": 112,
+      "ayat": [1, 2, 3, 4],
+      "qalqala": ["أَحَدٌ", "الصَّمَدُ", "يَلِدْ", "يُولَدْ"],
+      "phase": 1
+    },
+    {
+      "code": "QP-KAWTHAR",
+      "surah": 108,
+      "ayat": [1, 2, 3],
+      "qalqala": ["الْأَبْتَرُ"],
+      "phase": 1
     }
   ]
 }

@@ -11,6 +11,7 @@ import {
   createChild,
   makeStaff,
 } from "../helpers/api.js";
+import { takeTrack } from "../helpers/placement.js";
 import ArabicAttempt from "../../src/Models/ArabicAttempt.js";
 import Assessment from "../../src/Models/Assessment.js";
 import Child from "../../src/Models/Child.js";
@@ -217,12 +218,9 @@ describe("a child's rewards (FR-GAM-001)", () => {
   });
 
   it("gives 10 XP for a placement test, whatever the score", async () => {
-    const { placement } = (await post("/placement", { track: "arabic" })).json;
-    const answers = placement.questions.map(({ code, choices }) => ({
-      code,
-      choice: choices.at(-1).id,
-    }));
-    const done = await post(`/placement/${placement.id}/answers`, { answers });
+    const { res: done } = await takeTrack(child._id, "arabic", parent.token, {
+      right: () => false,
+    });
     assert.equal(done.status, 200);
     assert.equal(done.json.reward.xp, 10);
     assert.equal(await Assessment.countDocuments({ childId: child._id }), 1);

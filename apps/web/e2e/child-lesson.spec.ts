@@ -46,20 +46,21 @@ async function mockFamily(
     [`/api/v1/children/${LAYLA}`]: () => ({ child: layla }),
     // Read as the tracks, or started as a test (the same address).
     [`/api/v1/children/${LAYLA}/placement`]: () => ({
-      tracks: placed ? [] : [{ track: "quran", status: "not_started" }],
+      tracks: placed ? [] : [{ track: "arabic", status: "not_started" }],
       placement: {
         id: "p1",
-        track: "quran",
-        questions: [
-          {
-            code: "q1",
-            prompt: { en: "Pick a word", ar: "اختر كلمة" },
-            choices: [
-              { id: "a", en: "Sun", ar: "شمس" },
-              { id: "b", en: "Moon", ar: "قمر" },
-            ],
-          },
-        ],
+        track: "arabic",
+        status: "in_progress",
+        item: {
+          code: "q1",
+          kind: "choice",
+          step: "letters",
+          prompt: { en: "Pick a word", ar: "اختر كلمة" },
+          choices: [
+            { id: "a", en: "Sun", ar: "شمس" },
+            { id: "b", en: "Moon", ar: "قمر" },
+          ],
+        },
       },
     }),
     "/api/v1/quran/ayat": () => ({

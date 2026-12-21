@@ -1,8 +1,8 @@
-// The optional sound, passage and letter questions the content team can add to the two files
+// The optional sound and questions of a letter, and what the app gets of the question files
 import { describe, it } from "node:test";
 import assert from "node:assert/strict";
 import { ARABIC, arabicFileSchema, itemsForApp } from "../../src/arabic/arabicItems.js";
-import { PLACEMENT, forChild, placementFileSchema } from "../../src/placement/placementItems.js";
+import { PLACEMENT, forChild } from "../../src/placement/placementItems.js";
 import { contentProblems } from "../../src/content/contentProblems.js";
 
 const sound = "https://media.example.com/alif.mp3";
@@ -39,18 +39,11 @@ describe("optional parts of the question files", () => {
     for (const stage of ["letters", "meanings"]) {
       assert.doesNotMatch(JSON.stringify(itemsForApp(stage)), /answer/);
     }
-    const [item] = PLACEMENT.items;
-    const shown = forChild({ ...item, passage: words, audioUrl: sound });
-    assert.deepEqual([shown.passage, shown.audioUrl], [words, sound]);
-    assert.equal("answer" in shown, false);
-    assert.equal("passage" in forChild(item), false);
-  });
-
-  it("a placement question can have a passage and a sound", () => {
-    const [first, ...rest] = structuredClone(PLACEMENT.items);
-    const items = (extra) => ({ ...PLACEMENT, items: [{ ...first, ...extra }, ...rest] });
-    assert.ok(placementFileSchema.safeParse(items({ passage: words, audioUrl: sound })).success);
-    assert.equal(placementFileSchema.safeParse(items({ audioUrl: "x" })).success, false);
+    for (const item of PLACEMENT.items) {
+      const shown = forChild(item, { audioUrl: sound });
+      assert.ok(!("answer" in shown) && !("difficulty" in shown), item.code);
+      assert.equal(shown.audioUrl, sound);
+    }
   });
 
   it("a Future skills story needs its video before it is published", () => {
