@@ -30,7 +30,7 @@ import {
   POLICY_VERSION,
 } from "@/features/auth/auth-rules";
 import { countryOptions } from "@/features/auth/countries";
-import { markNewAccount } from "@/features/consent/new-account";
+import { ChildConsentLabel } from "@/features/auth/child-consent-label";
 import { GoogleButton } from "@/features/auth/google-button";
 import { type GoogleSignupDetails, GoogleSignupForm } from "@/features/auth/google-signup-form";
 import { type GreetingKind, playGreeting, stopGreeting } from "@/features/auth/greeting";
@@ -431,6 +431,7 @@ type SignupDraft = {
   password: string;
   confirm: string;
   policy: boolean;
+  childConsent: boolean;
 };
 
 const EMPTY_DRAFT: SignupDraft = {
@@ -440,6 +441,7 @@ const EMPTY_DRAFT: SignupDraft = {
   password: "",
   confirm: "",
   policy: false,
+  childConsent: false,
 };
 
 type DraftProps = {
@@ -561,7 +563,7 @@ type SignupFormProps = DraftProps &
     onBusy: (busy: boolean) => void;
   };
 
-type SignupField = "email" | "password" | "confirm" | "policy";
+type SignupField = "email" | "password" | "confirm" | "policy" | "childConsent";
 
 /**
  * Sign up, step 2: email, the password twice and the parent's agreement. "Verify" creates the
@@ -581,7 +583,7 @@ function SignupAccountForm({
   onPasswordBlur,
 }: SignupFormProps) {
   const formRef = useRef<HTMLFormElement>(null);
-  const { email, password, confirm, policy } = draft;
+  const { email, password, confirm, policy, childConsent } = draft;
   const [state, setState] = useState<ButtonState>("idle");
   const busy = useRef(onBusy);
   busy.current = onBusy;
@@ -597,6 +599,7 @@ function SignupAccountForm({
     password: account ? undefined : newPasswordError(password),
     confirm: account ? undefined : confirmError(confirm, password),
     policy: account || policy ? undefined : "policyRequired",
+    childConsent: account || childConsent ? undefined : "policyRequired",
   };
   const errorText = (field: SignupField, live = false) =>
     display.shows(field, live) && errors[field] ? t.errors[errors[field]!] : undefined;
@@ -642,6 +645,7 @@ function SignupAccountForm({
       email: address,
       password,
       policyVersion: POLICY_VERSION,
+      childConsent: true,
       country: draft.country || undefined,
     });
     if (!result.ok) {
@@ -741,6 +745,18 @@ function SignupAccountForm({
             disabled={Boolean(account)}
           >
             {t.policy}
+          </AuthCheckbox>
+          <AuthCheckbox
+            id="signup-child-consent"
+            checked={childConsent}
+            onChange={(checked) => {
+              onDraft({ childConsent: checked });
+              display.touch("childConsent");
+            }}
+            error={errorText("childConsent", true) ?? ""}
+            disabled={Boolean(account)}
+          >
+            <ChildConsentLabel />
           </AuthCheckbox>
         </>
       )}
@@ -1660,11 +1676,9 @@ export function Component() {
     setView("signup-code");
   }
 
-  // The code was right: now the account is signed in, and remembered as the parent chose. It is
-  // new, so the dashboard asks for the family's consent once.
+  // The code was right: now the account is signed in, and remembered as the parent chose.
   function handleVerified(button: HTMLElement | null) {
     if (!pending) return;
-    markNewAccount(pending.signedIn.account.userId);
     const name = keepSignedIn(pending.signedIn, pending.email, isSignup || remember);
     celebrate(isSignup ? "signup" : "login", name, button);
   }
@@ -1678,7 +1692,6 @@ export function Component() {
     } else if (result.kind === "problem") {
       setGoogleProblem(result.problem);
     } else {
-      if (isNew) markNewAccount(result.signedIn.account.userId);
       const name = keepSignedIn(result.signedIn, result.email, isNew || isSignup || remember);
       celebrate(isNew ? "signup" : "login", name, null);
     }
@@ -1696,7 +1709,13 @@ export function Component() {
     const { credential } = googleNew;
     setGoogleBusy(true);
     setGoogleProblem(undefined);
-    const parent = { credential, name, country, policyVersion: POLICY_VERSION };
+    const parent = {
+      credential,
+      name,
+      country,
+      policyVersion: POLICY_VERSION,
+      childConsent: true as const,
+    };
     handleGoogle(await registerWithGoogle(parent), credential, true);
   }
 

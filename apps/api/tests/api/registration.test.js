@@ -30,6 +30,18 @@ describe("registration (FR-AUTH-001)", () => {
     assert.equal(user.country, "JO");
   });
 
+  it("keeps the consent for the children, only when it is given", async () => {
+    const agreed = await register({ ...valid(50), childConsent: true });
+    assert.equal(agreed.status, 201);
+    assert.ok((await User.findOne({ email: "reg50@test.com" })).childConsentAt instanceof Date);
+
+    assert.equal((await register(valid(51))).status, 201);
+    const user = await User.findOne({ email: "reg51@test.com" });
+    assert.equal(user.childConsentAt, undefined);
+
+    assert.equal((await register({ ...valid(52), childConsent: false })).status, 400);
+  });
+
   it("never makes an admin from a role sent by the client (F8)", async () => {
     const res = await register({ ...valid(41), role: "platform_admin" });
     // Refused (400) or accepted without the field (201): both are safe

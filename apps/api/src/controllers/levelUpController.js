@@ -11,6 +11,29 @@ import { getLevelUpEligibility } from "../quran/levelUp.js";
 import { getArabicLevelUpEligibility } from "../arabic/arabicLevelUp.js";
 import { refreshLearnerProfile } from "../learner/learnerProfile.js";
 
+/** Set the shared curriculum level without changing either placement score. */
+export async function assignLevel(req, res) {
+  const { level } = req.body;
+  await inTransaction(async (session) => {
+    const found = await findAssignedChild(req, req.params.childId);
+    if (!found) throw new AppError(404, "Child not found");
+    const previous = await Child.findOneAndUpdate(
+      { _id: found.child._id, familyId: found.child.familyId, status: "active" },
+      { $set: { level, levelReachedAt: new Date() } },
+      { session, runValidators: true },
+    );
+    if (!previous) throw new AppError(404, "Child not found");
+    await recordAudit({
+      actor: req.user,
+      action: "child.level_assigned",
+      target: { type: "Child", id: previous._id },
+      meta: { field: "level", reason: `${previous.level ?? "unset"} -> ${level}` },
+      session,
+    });
+  });
+  res.json({ status: "success", level });
+}
+
 /** What each track reads and writes on the child. */
 const TRACKS = {
   quran: {

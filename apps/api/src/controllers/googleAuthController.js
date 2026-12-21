@@ -129,7 +129,7 @@ export async function googleLogin(req, res) {
 /** POST /auth/google/register. Makes the parent and the family, with the email already verified. */
 export async function googleRegister(req, res) {
   const { googleId, email } = req.googleAccount;
-  const { name, country, policyVersion } = req.body;
+  const { name, country, policyVersion, childConsent } = req.body;
 
   const passwordHash = await unknownPasswordHash();
   const now = new Date();
@@ -149,6 +149,7 @@ export async function googleRegister(req, res) {
             country,
             termsAcceptedVersion: policyVersion,
             termsAcceptedAt: now,
+            childConsentAt: childConsent ? now : undefined,
             emailVerifiedAt: now,
           },
         ],

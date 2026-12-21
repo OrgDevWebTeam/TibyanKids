@@ -72,7 +72,7 @@ describe("Google sign-in", () => {
     assert.deepEqual(unknown.json.profile, { name: amina.name, email: amina.email });
     assert.equal(await User.countDocuments({ email: amina.email }), 0);
 
-    const created = await signUp(tokenOf(amina), { country: "jo" });
+    const created = await signUp(tokenOf(amina), { country: "jo", childConsent: true });
     assert.equal(created.status, 201);
     assert.equal(created.json.user.role, "parent");
     // No emailed code: the account opens at once
@@ -81,6 +81,8 @@ describe("Google sign-in", () => {
     assert.equal(user.country, "JO");
     assert.equal(user.termsAcceptedVersion, "v1");
     assert.ok(user.emailVerifiedAt);
+    const { json } = await api("/families/me", { token: created.json.token });
+    assert.equal(json.account.childConsentAt, user.childConsentAt.toISOString());
     assert.equal(await Family.countDocuments({ parentId: user._id }), 1);
 
     // By the Google account, also after its address changed

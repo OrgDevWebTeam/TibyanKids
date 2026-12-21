@@ -3,6 +3,7 @@
 import { describe, it, before, after, beforeEach } from "node:test";
 import assert from "node:assert/strict";
 import { randomBytes } from "node:crypto";
+import http from "node:http";
 import { mkdtemp, readdir, readFile, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
@@ -23,7 +24,7 @@ process.env.SESSION_VIDEO_DIR = folder;
 const { default: Booking } = await import("../../src/Models/Booking.js");
 const { default: SessionRecording } = await import("../../src/Models/SessionRecording.js");
 const { default: TeacherAvailability } = await import("../../src/Models/TeacherAvailability.js");
-const { deleteExpiredRecordings } =
+const { deleteExpiredRecordings, sessionVideos } =
   await import("../../src/controllers/sessionRecordingController.js");
 
 const DAY_MS = 24 * 60 * 60 * 1000;
@@ -84,9 +85,14 @@ describe("session recordings", () => {
 
   const lessonPath = (date = pastDate) => `/bookings/${booking.id}/lessons/${date}`;
 
-  async function upload({ date = pastDate, token = teacher.token, type = "video/mp4" } = {}) {
+  async function upload({
+    date = pastDate,
+    token = teacher.token,
+    type = "video/mp4",
+    bytes = video,
+  } = {}) {
     const form = new FormData();
-    form.append("video", new Blob([video], { type }), "session.mp4");
+    form.append("video", new Blob([bytes], { type }), "session.mp4");
     const res = await fetch(apiUrl(`/teacher${lessonPath(date)}/recording`), {
       method: "PUT",
       headers: { authorization: `Bearer ${token}` },
@@ -150,6 +156,54 @@ describe("session recordings", () => {
     const tail = await fetch(url, { headers: { range: "bytes=-50" } });
     assert.ok(Buffer.from(await tail.arrayBuffer()).equals(video.subarray(-50)));
     assert.equal((await fetch(url, { headers: { range: `bytes=${video.length}-` } })).status, 416);
+  });
+
+  it("closes the file when the player leaves in the middle", async (t) => {
+    // Far more than the connection can hold, so the server is still waiting to send the rest
+    await upload({ bytes: randomBytes(32 * 1024 * 1024) });
+    const { json } = await link();
+
+    const open = sessionVideos.open.bind(sessionVideos);
+    let closed;
+    const fileClosed = new Promise((resolve) => (closed = resolve));
+    t.mock.method(sessionVideos, "open", async (key) => {
+      const opened = await open(key);
+      return {
+        ...opened,
+        close: async () => {
+          await opened.close();
+          closed(true);
+        },
+      };
+    });
+
+    await new Promise((resolve, reject) => {
+      const url = apiUrl(`/session-videos?token=${encodeURIComponent(json.token)}`);
+      const request = http.get(url, (res) => {
+        res.on("error", () => {});
+        res.once("data", () => {
+          res.destroy();
+          resolve();
+        });
+      });
+      request.on("error", reject);
+    });
+
+    let timer;
+    const tooLate = new Promise((resolve) => (timer = setTimeout(resolve, 10_000, false)));
+    assert.equal(await Promise.race([fileClosed, tooLate]), true, "the file was left open");
+    clearTimeout(timer);
+  });
+
+  it("keeps only one file when several uploads replace it at once", async () => {
+    await upload();
+    const answers = await Promise.all(Array.from({ length: 5 }, () => upload()));
+    assert.deepEqual(
+      answers.map((res) => res.status),
+      [200, 200, 200, 200, 200],
+    );
+    const kept = await SessionRecording.findOne().select("+storageKey").lean();
+    assert.deepEqual(await readdir(folder), [kept.storageKey]);
   });
 
   it("nobody else can watch it", async () => {

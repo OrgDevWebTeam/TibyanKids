@@ -1,18 +1,21 @@
-import { AlertBanner } from "@tibyan/ui";
+import { useState, useId } from "react";
+import { LEVEL_NAMES, type LevelName } from "@/features/rewards/rewards-api";
+import { DashboardDialog } from "../dashboard/dashboard-dialog";
+import { AlertBanner, Button, SelectField } from "@tibyan/ui";
 import { Link, useLoaderData } from "react-router";
 import { LoadFailed } from "@/components/load-failed";
 import { PageTitle } from "@/components/page-title";
-import { ChevronForwardIcon } from "@/features/dashboard/dashboard-icons";
+import { ChevronForwardIcon, PencilIcon } from "@/features/dashboard/dashboard-icons";
 import { DashboardPlanets } from "@/features/dashboard/dashboard-planets";
 import { FOCUS_RING } from "@/features/dashboard/parent-frame";
-import { TEACHER_CARD, TeacherPageHeader } from "@/features/dashboard/teacher-frame";
+import { SuccessToast, TEACHER_CARD, TeacherPageHeader } from "@/features/dashboard/teacher-frame";
 import { fill, isolate } from "@/features/sessions/session-format";
 import { subjectOf } from "@/features/teacher/student-format";
-import { type MyStudent, listMyStudents } from "@/features/teacher/teacher-api";
+import { type MyStudent, assignStudentLevel, listMyStudents } from "@/features/teacher/teacher-api";
 import { useI18n } from "@/i18n/locale-data";
 import { type ApiResult } from "@/lib/api/client";
 import { getSession } from "@/lib/session/session-store";
-import { Fact, Initial, levelLine, reviewLine } from "./students-parts";
+import { Fact, Initial, reviewLine } from "./students-parts";
 
 // My students (Figma "Teacher dashboard", 12 · My students, Assigned only): the children assigned
 // to the teacher now, each with what helps teach them (GET /teacher/children). "Request support
@@ -63,16 +66,24 @@ export function Component() {
 function StudentCard({ child }: { child: MyStudent }) {
   const { dict, locale } = useI18n();
   const t = dict.teacher.students;
+  const [saved, setSaved] = useState<LevelName>();
+  const [editing, setEditing] = useState(false);
+  const [toast, setToast] = useState(false);
+  const level = saved ?? child.level;
+  const names = dict.spaceHome.levelNames;
   const arabic = subjectOf(child) === "arabic";
   const surah = child.current && (locale === "ar" ? child.current.name.ar : child.current.name.en);
 
   return (
-    <Link
-      to={`/${locale}/teacher/students/details`}
-      state={{ childId: child.id }}
-      aria-label={fill(t.open, { child: isolate(child.name) })}
-      className={`${TEACHER_CARD} grid grid-cols-[1fr_auto] items-center gap-x-4 gap-y-5 hover:border-primary lg:grid-cols-[minmax(180px,1.2fr)_repeat(4,minmax(0,1fr))_auto] ${FOCUS_RING}`}
+    <div
+      className={`${TEACHER_CARD} relative grid grid-cols-[1fr_auto] items-center gap-x-4 gap-y-5 hover:border-primary lg:grid-cols-[minmax(180px,1.2fr)_repeat(4,minmax(0,1fr))_auto] ${FOCUS_RING}`}
     >
+      <Link
+        to={`/${locale}/teacher/students/details`}
+        state={{ childId: child.id }}
+        aria-label={fill(t.open, { child: isolate(child.name) })}
+        className={`absolute inset-0 rounded-card ${FOCUS_RING}`}
+      />
       <div className="flex min-w-0 items-center gap-4">
         <Initial name={child.name} />
         <div className="flex min-w-0 flex-col">
@@ -82,7 +93,24 @@ function StudentCard({ child }: { child: MyStudent }) {
       </div>
       <ChevronForwardIcon className="col-start-2 row-start-1 size-6 shrink-0 text-ink lg:col-start-6 rtl:-scale-x-100" />
       <dl className="col-span-2 grid grid-cols-2 gap-x-4 gap-y-5 lg:col-span-4 lg:col-start-2 lg:row-start-1 lg:grid-cols-4">
-        <Fact label={t.level} value={levelLine(t, child)} />
+        <Fact
+          label={t.level}
+          value={
+            <span className="flex items-center gap-1">
+              {level ? names[level] : t.unassigned}
+              <button
+                className={`relative -my-2 grid size-9 shrink-0 place-items-center rounded-full text-primary hover:bg-background ${FOCUS_RING}`}
+                aria-label={fill(t.editLevel, { child: isolate(child.name) })}
+                onClick={() => {
+                  setToast(false);
+                  setEditing(true);
+                }}
+              >
+                <PencilIcon className="size-4" />
+              </button>
+            </span>
+          }
+        />
         {arabic ? (
           <Fact label={t.subject} value={t.subjects.arabic} />
         ) : (
@@ -104,6 +132,94 @@ function StudentCard({ child }: { child: MyStudent }) {
           }
         />
       </dl>
-    </Link>
+      {editing && (
+        <LevelDialog
+          child={child}
+          level={level}
+          close={() => setEditing(false)}
+          onSaved={(value) => {
+            setSaved(value);
+            setEditing(false);
+            setToast(true);
+          }}
+        />
+      )}
+      {toast && saved && (
+        <SuccessToast
+          title={t.levelSaved}
+          body={child.name + " · " + names[saved]}
+          closeLabel={dict.teacher.profile.close}
+          onClose={() => setToast(false)}
+        />
+      )}
+    </div>
+  );
+}
+
+function LevelDialog({
+  child,
+  level,
+  close,
+  onSaved,
+}: {
+  child: MyStudent;
+  level: LevelName | null;
+  close: () => void;
+  onSaved: (value: LevelName) => void;
+}) {
+  const { dict } = useI18n();
+  const t = dict.teacher.students;
+  const id = useId();
+  const [draft, setDraft] = useState(level);
+  const [saving, setSaving] = useState(false);
+  const [failed, setFailed] = useState(false);
+  async function save() {
+    if (!draft || saving) return;
+    setSaving(true);
+    setFailed(false);
+    const session = getSession();
+    const result =
+      session.status === "signed-in" && (await assignStudentLevel(session.token, child.id, draft));
+    if (result && result.ok) {
+      onSaved(result.data.level);
+      return;
+    }
+    setSaving(false);
+    setFailed(true);
+  }
+  return (
+    <DashboardDialog open labelledBy={id} width="max-w-md" onEscape={saving ? undefined : close}>
+      <h2 id={id} className="text-xl font-bold">
+        <bdi>{child.name}</bdi>
+      </h2>
+      <SelectField
+        id={id + "-level"}
+        required
+        disabled={saving}
+        label={t.studentLevel}
+        value={draft ?? ""}
+        options={[
+          ...(!level ? [{ value: "", label: t.unassigned }] : []),
+          ...LEVEL_NAMES.map((value) => ({ value, label: dict.spaceHome.levelNames[value] })),
+        ]}
+        onChange={(event) => {
+          setFailed(false);
+          setDraft(LEVEL_NAMES.find((value) => value === event.target.value) ?? null);
+        }}
+      />
+      {failed && (
+        <p role="alert" className="text-danger">
+          {t.levelFailed}
+        </p>
+      )}
+      <div className="flex justify-end gap-2">
+        <Button variant="ghost" disabled={saving} onClick={close}>
+          {t.cancelLevel}
+        </Button>
+        <Button disabled={!draft} loading={saving} onClick={save}>
+          {t.saveLevel}
+        </Button>
+      </div>
+    </DashboardDialog>
   );
 }

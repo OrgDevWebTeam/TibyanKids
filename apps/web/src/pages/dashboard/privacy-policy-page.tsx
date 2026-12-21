@@ -1,32 +1,25 @@
-import { Button } from "@tibyan/ui";
-import { Fragment } from "react";
-import { Link, useLocation, useNavigate } from "react-router";
+import { AlertBanner, Button } from "@tibyan/ui";
+import { useState } from "react";
+import { Link } from "react-router";
 import { PageTitle } from "@/components/page-title";
+import { TermsArticle } from "@/features/consent/terms-article";
+import { DashboardPlanets } from "@/features/dashboard/dashboard-planets";
 import { ArrowBackIcon } from "@/features/dashboard/dashboard-icons";
 import { FOCUS_RING } from "@/features/dashboard/parent-frame";
 import { useI18n } from "@/i18n/locale-data";
 import { ConsentStatus, type ConsentView } from "./consent-parts";
 import { useDashboard } from "./dashboard-context";
 
-// The privacy policy (Figma "Parent Dashboard", section 15, "Privacy Policy" frames): a reading page
-// without the sidebar, the policy in a 720px column, and the family's consent in a bar fixed at
-// the bottom. Opened from the first-visit pop-up it has no bar, and Back returns to the pop-up.
-// Only the policy's own text is here: the design's notes for the lawyer (the draft banner, the date
-// and every "[… · LEGAL REVIEW]") stay in Figma, and so do the sections that have no text yet
-// (how it is stored, how long we keep it, how to contact us).
-
-type Section = { heading: string; lead?: string; items?: string[]; end?: string };
+// The terms and the privacy policy in the dashboard (Figma "Parent Dashboard", section 15, "Privacy
+// Policy" frames): a reading page without the sidebar, and the family's consent in a bar fixed at
+// the bottom. The same text is public at /terms.
 
 // The header's Back (Ghost button) keeps to one line; on phones the title beside it truncates.
 const BACK = `inline-flex min-h-11 shrink-0 items-center gap-2 rounded-control px-3 leading-button font-bold whitespace-nowrap text-on-secondary hover:bg-background ${FOCUS_RING}`;
 
 export function Component() {
   const { dict, locale } = useI18n();
-  const t = dict.privacyPolicy;
-  const navigate = useNavigate();
-  const location = useLocation();
-  const fromChoice = (location.state as { fromChoice?: boolean } | null)?.fromChoice === true;
-  const sections: Section[] = Object.values(t.sections);
+  const t = dict.terms;
 
   return (
     <>
@@ -34,61 +27,33 @@ export function Component() {
       {/* Reading header: under the top bar, the surface, 8px by 24px, a subtle border below,
           Back at the start and the title at the end. */}
       <div className="sticky top-16 z-20 flex min-h-14 items-center gap-2 border-b border-line bg-surface px-4 py-2 lg:top-18 lg:px-6">
-        {fromChoice ? (
-          <button type="button" onClick={() => void navigate(-1)} className={BACK}>
-            <ArrowBackIcon />
-            {t.back}
-          </button>
-        ) : (
-          <Link to={`/${locale}/dashboard/parent-profile`} className={BACK}>
-            <ArrowBackIcon />
-            {t.back}
-          </Link>
-        )}
+        <Link to={`/${locale}/dashboard/parent-profile`} className={BACK}>
+          <ArrowBackIcon />
+          {t.back}
+        </Link>
         <span className="min-w-0 flex-1 truncate text-end text-lg leading-6 font-bold text-ink rtl:leading-7">
           {t.title}
         </span>
       </div>
-
-      <article className="mx-auto flex w-full max-w-[720px] flex-col gap-6 px-4 pt-8 pb-12">
-        <h1 className="text-[2rem] leading-10 font-bold text-ink rtl:leading-12">{t.title}</h1>
-        <p className="leading-6 font-medium text-ink rtl:leading-7">{t.intro}</p>
-        {sections.map((section) => (
-          <Fragment key={section.heading}>
-            <hr className="border-line" />
-            <section className="flex flex-col gap-2 leading-6 font-medium text-ink rtl:leading-7">
-              <h2 className="text-xl leading-7 font-bold rtl:leading-8">{section.heading}</h2>
-              {section.lead && <p>{section.lead}</p>}
-              {section.items && (
-                <ul className="flex list-disc flex-col gap-1 ps-6">
-                  {section.items.map((item) => (
-                    <li key={item}>{item}</li>
-                  ))}
-                </ul>
-              )}
-              {section.end && <p>{section.end}</p>}
-            </section>
-          </Fragment>
-        ))}
-      </article>
-
-      {!fromChoice && <ConsentBar />}
+      <TermsArticle background={<DashboardPlanets page="terms" />} />
+      <ConsentBar />
     </>
   );
 }
 
 /**
  * Consent bar: fixed at the bottom, the surface, 16px by 32px, a subtle border above, with the
- * family's status, 24px apart from Accept in an 880px row. Accepting opens the pop-up on the parent
- * profile. Accepted, there is nothing to press: a parent cannot withdraw (team lead, 15/12).
+ * family's status, 24px apart from Accept in an 880px row. Accept is only for an account from before
+ * the sign-up form asked. Accepted, there is nothing to press: a parent cannot withdraw (team lead,
+ * 15/12).
  */
 function ConsentBar() {
-  const { dict, locale } = useI18n();
+  const { dict } = useI18n();
   const t = dict.consent;
-  const navigate = useNavigate();
-  const { consent, reviewChoice } = useDashboard();
+  const { consent } = useDashboard();
   const { state } = consent;
-  // Not answered yet counts as not accepted (the pop-up opens by itself only for a new account).
+  const [saving, setSaving] = useState(false);
+  const [error, setError] = useState<string>();
   if (state.status !== "ready") return null;
 
   const view: ConsentView =
@@ -96,16 +61,27 @@ function ConsentBar() {
       ? { accepted: true, ...(state.choice.since ? { since: state.choice.since } : {}) }
       : { accepted: false };
 
-  function review() {
-    void navigate(`/${locale}/dashboard/parent-profile`);
-    reviewChoice();
+  async function accept() {
+    setSaving(true);
+    setError(undefined);
+    const result = await consent.accept();
+    setSaving(false);
+    // The API records consent only for a verified email (403).
+    if (!result.ok) setError(result.error.kind === "forbidden" ? t.verifyEmail : t.failed);
   }
 
   return (
     <div className="sticky bottom-0 z-20 mt-auto border-t border-line bg-surface px-4 py-4 lg:px-8">
-      <div className="mx-auto flex max-w-[880px] flex-wrap items-center gap-x-6 gap-y-4">
-        <ConsentStatus view={view} />
-        {!view.accepted && <Button onClick={review}>{t.accept}</Button>}
+      <div className="mx-auto flex max-w-[880px] flex-col gap-4">
+        {error && <AlertBanner tone="danger">{error}</AlertBanner>}
+        <div className="flex flex-wrap items-center gap-x-6 gap-y-4">
+          <ConsentStatus view={view} />
+          {!view.accepted && (
+            <Button onClick={() => void accept()} loading={saving}>
+              {t.accept}
+            </Button>
+          )}
+        </div>
       </div>
     </div>
   );

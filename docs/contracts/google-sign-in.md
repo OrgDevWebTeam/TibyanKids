@@ -20,12 +20,13 @@ It is public. No client secret is used.
 
 Under `/api/v1`, without a login. `credential` is the ID token from Google's button.
 
-| Route                        | Body                                            | Success                       |
-| ---------------------------- | ----------------------------------------------- | ----------------------------- |
-| `POST /auth/google`          | `{ credential }`                                | 200 `{ token, user }`         |
-| `POST /auth/google/register` | `{ credential, name, policyVersion, country? }` | 201 `{ token, user, family }` |
+| Route                        | Body                                                           | Success                       |
+| ---------------------------- | -------------------------------------------------------------- | ----------------------------- |
+| `POST /auth/google`          | `{ credential }`                                               | 200 `{ token, user }`         |
+| `POST /auth/google/register` | `{ credential, name, policyVersion, country?, childConsent? }` | 201 `{ token, user, family }` |
 
-Call `/auth/google` first. On 404 `no_account`, show the name, country and policies, then register.
+`childConsent` is `true` or left out: the parent's consent for their children (`parent-settings.md`,
+`childConsentAt`). Call `/auth/google` first. On 404 `no_account`, show the name, country and policies, then register.
 
 | Status | `error`                | When                                                                        |
 | ------ | ---------------------- | --------------------------------------------------------------------------- |

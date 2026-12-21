@@ -194,7 +194,6 @@ describe("admin users (FR-ADM-001)", () => {
     const path = "?scope=customers";
     await makeStaff("content_admin");
     await makeStaff("reviewer");
-    await makeStaff("analytics_support");
     const excluded = await makeStaff("child");
     await User.updateOne({ _id: excluded.id }, { $set: { status: "suspended" } });
     await registerParent({ verified: false });

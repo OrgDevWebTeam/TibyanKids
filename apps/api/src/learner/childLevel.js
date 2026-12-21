@@ -2,7 +2,7 @@
 // checker levels: beginner, intermediate, advanced (src/content/contentLevels.js).
 // - The placement tests set the first one: the lower of the Quran and Arabic levels, by name.
 // - The level's tasks are what the admins set for it: the content admin's Quran plan of the level
-//   (src/quran/quranPlan.js), the Arabic stage of the level (letters, words, sentences), and the
+//   (src/quran/quranPlan.js), its Arabic plan (src/arabic/arabicPlan.js: letters, words, sentences), the
 //   Faith and Character lessons and the stories published at the level for the child's age band.
 // - The XP bar: its end is the XP of all those tasks, and each task adds its own XP when done
 //   (an ayah 10, an Arabic item 5, a lesson 5 for each question, a story 15), so the bar is full
@@ -14,7 +14,7 @@
 import Child from "../Models/Child.js";
 import FaithAttempt from "../Models/FaithAttempt.js";
 import QuranPlan from "../Models/QuranPlan.js";
-import { ARABIC } from "../arabic/arabicItems.js";
+import { stageCodes } from "../arabic/arabicPlan.js";
 import { finishedItems } from "../arabic/arabicLevelUp.js";
 import { LEVELS, levelIndex } from "../content/contentLevels.js";
 import { PLANETS, catalog, codeFor, mine, root } from "../planets/planetCatalog.js";
@@ -43,7 +43,10 @@ export function startingLevel({ quranLevel, arabicLevel }) {
 }
 
 /** The level the child is at: the saved one, or the first one from the tests. */
-export const levelOf = (child) => child.level ?? startingLevel(child) ?? LEVELS[0];
+export const assignedLevel = (child) => child.level ?? startingLevel(child);
+
+// Beginner content remains available before placement without assigning it on a read.
+export const levelOf = (child) => assignedLevel(child) ?? LEVELS[0];
 
 /**
  * The XP one lesson or story gives and what the child earned of it. A story gives its XP once
@@ -115,7 +118,7 @@ async function trackParts(child, name) {
     const stage = ARABIC_STAGE[name];
     parts.push(
       trackPart(name, arabic, {
-        required: ARABIC[stage].length,
+        required: (await stageCodes(stage)).length,
         points: POINTS.arabic_item,
         finished: arabic === name ? await finishedItems(child, stage) : 0,
       }),
@@ -165,13 +168,13 @@ export async function childLevel(child) {
   const before = levelOf(child);
   // A child placed before levels existed: the level from the tests is saved once, so a teacher's
   // later level-up on one track never moves it without its tasks
-  if (!child.level) {
+  let stored = assignedLevel(child);
+  if (!child.level && stored) {
     await Child.updateOne(
       { _id: child._id, familyId: child.familyId, level: null },
       { $set: { level: before } },
     );
   }
-  let stored = before;
   let name = before;
   let view = await readLevel(child, name);
   // At most one move for each level: a failed save reads the level again

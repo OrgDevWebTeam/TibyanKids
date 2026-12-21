@@ -1,3 +1,4 @@
+import { type LevelName } from "@/lib/levels";
 import { type Locale } from "@/i18n/config";
 import { type ApiResult, apiRequest } from "@/lib/api/client";
 
@@ -883,6 +884,7 @@ type SurahNameBoth = { en: string; ar: string };
 
 /** One child of "My students" (GET /teacher/children, docs/contracts/teacher-students.md). */
 export type MyStudent = TeacherChild & {
+  level: LevelName | null;
   quranLevel: number | null;
   arabicLevel: number | null;
   /** Where the child is in the Quran, or null before they start. */
@@ -904,6 +906,7 @@ type ApiStudent = ApiChild & Partial<Omit<MyStudent, keyof TeacherChild>>;
 export function toStudent(child: ApiStudent): MyStudent {
   return {
     ...toChild(child),
+    level: child.level ?? null,
     quranLevel: child.quranLevel ?? null,
     arabicLevel: child.arabicLevel ?? null,
     current: child.current ?? null,
@@ -919,4 +922,12 @@ export function toStudent(child: ApiStudent): MyStudent {
 export async function listMyStudents(token: string): Promise<ApiResult<MyStudent[]>> {
   const result = await apiRequest<{ children: ApiStudent[] }>(`${BASE}/children`, { token });
   return result.ok ? { ok: true, data: result.data.children.map(toStudent) } : result;
+}
+
+export function assignStudentLevel(token: string, id: string, level: LevelName) {
+  return apiRequest<{ level: LevelName }>(`${BASE}/children/${id}/level`, {
+    method: "PATCH",
+    token,
+    body: { level },
+  });
 }

@@ -11,7 +11,7 @@ const domain = z.enum(DOMAINS);
 const baseShape = {
   eventId: z.uuid(),
   occurredAt: z.iso.datetime(),
-  // Matches our roles. "staff" covers content_admin, reviewer, platform_admin, analytics_support.
+  // Matches our roles. "staff" covers content_admin, reviewer and platform_admin.
   actorType: z.enum(["parent", "child", "teacher", "staff", "visitor", "system"]),
   // Opaque pseudonym, never a database id. 32 to 64 lowercase hex characters.
   pseudonymId: z.string().regex(/^[a-f0-9]{32,64}$/),

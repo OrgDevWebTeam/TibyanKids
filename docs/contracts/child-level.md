@@ -17,7 +17,9 @@ by name: `beginner`, `intermediate`, `advanced`. The content's `level` uses the 
    - Quran: the ayat of the Content admin's plan of the level (`/content/quran-plans/:level`); without
      a plan, the prototype's 25 ayat. The child recites them one lesson a day
      (`docs/contracts/quran-lessons.md`).
-   - Arabic: the items of the level's stage: beginner letters, intermediate words, advanced sentences.
+   - Arabic: the items of the Content admin's plan of the level (`/content/arabic-plans/:level`,
+     [arabic-plan.md](arabic-plan.md)); without a plan, every item of the level's stage: beginner
+     letters, intermediate words, advanced sentences.
    - Faith and Character: the lessons published at the level, for the child's age band.
    - Stories (Future Skills videos): those published at the level, for the child's age band.
      A track (Quran or Arabic) without a placement test is left out.

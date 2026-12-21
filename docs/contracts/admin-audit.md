@@ -15,7 +15,7 @@ The filters that already worked stay the same: `action`, `result`, `actorId`, `t
 | Parameter | What it does                                                                                                                                   |
 | --------- | ---------------------------------------------------------------------------------------------------------------------------------------------- |
 | `q`       | 2 to 100 characters. A whole id finds the event, or the events of that actor or target. Other text finds accounts by letters of name or email. |
-| `role`    | The actor's role when the event was written: `child`, `parent`, `teacher`, `content_admin`, `reviewer`, `platform_admin`, `analytics_support`  |
+| `role`    | The actor's role when the event was written: `child`, `parent`, `teacher`, `content_admin`, `reviewer`, `platform_admin`                       |
 
 - The design's **Actor** list: use `actorId`. The accounts to list come from `GET /admin/users`
   (`admin-users.md`).

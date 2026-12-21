@@ -28,6 +28,8 @@ async function showAccount({ userId, familyId }) {
     timeZone: family.timeZone ?? null,
     joinedAt: user.createdAt,
     passwordChangedAt: user.passwordChangedAt,
+    // Only when the parent consented for their children at sign-up
+    ...(user.childConsentAt && { childConsentAt: user.childConsentAt }),
     notifications: Object.fromEntries(SWITCHES.map((name) => [name, notifications[name]])),
   };
 }

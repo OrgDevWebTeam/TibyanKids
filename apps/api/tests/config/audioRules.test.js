@@ -1,6 +1,6 @@
 import { describe, it } from "node:test";
 import assert from "node:assert/strict";
-import { audioSettingProblems } from "../../src/config/audioRules.js";
+import { audioSettingProblems, withAudioDecision } from "../../src/config/audioRules.js";
 
 describe("audio settings (SEC-003, SEC-006)", () => {
   const complete = {
@@ -51,5 +51,37 @@ describe("audio settings (SEC-003, SEC-006)", () => {
     assert.deepEqual(settingsWithProblems({ AUDIO_TOKEN_SECRET: complete.JWT_SECRET }), [
       "AUDIO_TOKEN_SECRET",
     ]);
+  });
+});
+
+describe("the decision on recordings: 14 days, and the reviewing teacher may listen", () => {
+  const decided = (env) => {
+    const { AUDIO_RETENTION_DAYS, TEACHER_RECORDING_ACCESS } = withAudioDecision(env);
+    return [AUDIO_RETENTION_DAYS, TEACHER_RECORDING_ACCESS];
+  };
+  const key = "a".repeat(64);
+
+  it("applies once the server has the key", () => {
+    assert.deepEqual(decided({ AUDIO_ENCRYPTION_KEY: key }), [14, "on"]);
+  });
+
+  it("stores nothing without the key", () => {
+    assert.deepEqual(decided({}), [0, "off"]);
+  });
+
+  it("gives way to what the server sets", () => {
+    assert.deepEqual(decided({ AUDIO_ENCRYPTION_KEY: key, AUDIO_RETENTION_DAYS: 0 }), [0, "off"]);
+    assert.deepEqual(decided({ AUDIO_ENCRYPTION_KEY: key, TEACHER_RECORDING_ACCESS: "off" }), [
+      14,
+      "off",
+    ]);
+  });
+
+  it("still needs the other protections", () => {
+    const env = withAudioDecision({ AUDIO_ENCRYPTION_KEY: key, NODE_ENV: "production" });
+    assert.deepEqual(
+      audioSettingProblems(env).map((problem) => problem.setting),
+      ["AUDIO_STORE", "AUDIO_TOKEN_SECRET"],
+    );
   });
 });

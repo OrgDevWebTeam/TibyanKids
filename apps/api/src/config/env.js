@@ -1,7 +1,7 @@
 import { z } from "zod";
 import { databaseUrlProblem } from "./envRules.js";
 import path from "node:path";
-import { audioSettingProblems } from "./audioRules.js";
+import { audioSettingProblems, withAudioDecision } from "./audioRules.js";
 import { mailSettingProblems } from "./mailRules.js";
 import { photoSettingProblems } from "./photoRules.js";
 import { paypalSettingProblems } from "./paypalRules.js";
@@ -66,8 +66,9 @@ const schema = z
       .string()
       .regex(/^[0-9a-f]{64}$/i, "must be 64 hex characters")
       .optional(),
-    // How many days a recording is kept (SEC-006). 0 = recordings are not stored at all.
-    AUDIO_RETENTION_DAYS: z.coerce.number().int().min(0).max(365).default(0),
+    // How many days a recording is kept (SEC-006). 0 = recordings are not stored at all. Unset: 14
+    // with AUDIO_ENCRYPTION_KEY, 0 without it (withAudioDecision).
+    AUDIO_RETENTION_DAYS: z.coerce.number().int().min(0).max(365).optional(),
     // The folder for encrypted recordings. Never serve it directly.
     AUDIO_DIR: z.string().min(1).default("private-audio"),
     // 32 bytes written as 64 hex characters. Encrypts the recordings (SEC-003).
@@ -121,9 +122,9 @@ const schema = z
     BOOKING_MINUTES: z.coerce.number().int().min(15).max(120).multipleOf(15).default(60),
     // How long the live lesson itself lasts, inside its slot. This is what parents are shown.
     LESSON_MINUTES: z.coerce.number().int().min(15).max(120).default(45),
-    // Whether an assigned teacher may listen to a recording to decide a note (FR-QUR-006). Off until
-    // the PM decides who may listen (docs/audio-retention.md, open question 2)
-    TEACHER_RECORDING_ACCESS: z.enum(["off", "on"]).default("off"),
+    // Whether the teacher who reviews a child may listen to a recording to decide a note
+    // (FR-QUR-006). Unset: on when recordings are kept (withAudioDecision).
+    TEACHER_RECORDING_ACCESS: z.enum(["off", "on"]).optional(),
     // The share of accepted ayat a teacher checks too, in percent (BE-10 review sample)
     REVIEW_SAMPLE_PERCENT: z.coerce.number().int().min(0).max(100).default(10),
     // Payments with PayPal. off: no plan can be bought. mock: development only, nothing leaves the
@@ -141,6 +142,7 @@ const schema = z
     // each client has its own rate limit instead of all sharing the proxy's address.
     TRUST_PROXY: z.coerce.number().int().min(0).max(5).default(0),
   })
+  .transform(withAudioDecision)
   // SEC-003: outside development the database must be reached over TLS and must not be local
   .superRefine((env, ctx) => {
     if (env.CONTENT_MEDIA_STORE === "s3") {

@@ -122,7 +122,7 @@ beforeEach(async () => {
 
 it("is for platform admins only, to read only, and names nobody", async () => {
   await pay(await parent(), 1900, daysAgo(1));
-  for (const role of ["teacher", "content_admin", "reviewer", "analytics_support"]) {
+  for (const role of ["teacher", "content_admin", "reviewer"]) {
     const res = await get("", await makeStaff(role));
     assert.equal(res.status, 403);
     assert.equal(res.json.values, undefined);

@@ -424,6 +424,7 @@ describe("the teacher side (BE-08)", () => {
         "current",
         "id",
         "lastReview",
+        "level",
         "messagesSent",
         "name",
         "nickname",

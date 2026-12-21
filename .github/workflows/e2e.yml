@@ -16,7 +16,8 @@ jobs:
   e2e:
     name: E2E tests
     runs-on: ubuntu-latest
-    timeout-minutes: 20
+    # The tests alone take about 19 minutes, with one worker; install, build and browser come first
+    timeout-minutes: 40
     env:
       NODE_ENV: development
       PORT: 5000

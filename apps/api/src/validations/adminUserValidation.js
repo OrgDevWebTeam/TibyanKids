@@ -4,7 +4,7 @@ import { email, userName } from "./authValidation.js";
 import { oneOf, text } from "./helpers.js";
 
 // Staff directory roles. Grants of platform_admin are denied and audited. Parents sign up themselves, with their family and the policies, and a
-// child has no account. analytics_support opens nothing yet.
+// child has no account.
 export const STAFF_ROLES = Object.freeze([
   "teacher",
   "content_admin",

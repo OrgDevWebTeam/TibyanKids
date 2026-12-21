@@ -75,7 +75,7 @@ beforeEach(async () => {
 
 it("is read and changed by platform admins only", async () => {
   const body = { version: 0, changes: { timeZone: { from: "UTC", to: "Asia/Amman" } } };
-  for (const role of ["teacher", "content_admin", "reviewer", "analytics_support"]) {
+  for (const role of ["teacher", "content_admin", "reviewer"]) {
     const who = await makeStaff(role);
     for (const res of [await get(who), await send(body, who), await ask(body, who)]) {
       assert.equal(res.status, 403);

@@ -46,6 +46,8 @@ export type NewParent = {
   password: string;
   /** The version of the terms and privacy policy the parent accepted. The API requires it. */
   policyVersion: string;
+  /** The parent consented to their children's data and voice recordings. */
+  childConsent: true;
   /** Optional: a two-letter country code (ISO 3166-1), such as "JO". */
   country?: string;
 };
