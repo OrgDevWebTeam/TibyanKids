@@ -33,6 +33,8 @@ describe("the pet's lines", () => {
         lastTry: true,
         qalqala: true,
       }),
+      ...linesFor(screen, { failed: false, endedAs: "error" }),
+      ...linesFor(screen, { failed: false, endedAs: "uncertain" }),
     ]);
     const shown = [
       "listening",
@@ -73,6 +75,14 @@ describe("the pet's lines", () => {
       "record-again",
       "one-more-try",
     ]);
+  });
+
+  it("says how the ayah ended when the child moves on: wrong, unsure or not heard", () => {
+    expect(linesFor("moved-on", { failed: false, endedAs: "error" })).toEqual(["moved-on-wrong"]);
+    expect(linesFor("moved-on", { failed: false, endedAs: "uncertain" })).toEqual([
+      "moved-on-unsure",
+    ]);
+    expect(linesFor("moved-on", { failed: false, endedAs: "unclear" })).toEqual(["moved-on"]);
   });
 
   it("asks for the ayah once more when the checker is not sure, and says when it is the last try", () => {
@@ -118,6 +128,20 @@ describe("the pet's lines", () => {
       "qalqala-reminder",
       "incorrect-after",
     ]);
+  });
+
+  it("adds the ghunna reminder after the words, before trying again", () => {
+    expect(linesFor("incorrect", { failed: false, words: [1], ghunna: true })).toEqual([
+      "almost-there",
+      "word-2",
+      "ghunna-reminder",
+      "incorrect-after",
+    ]);
+  });
+
+  it("adds the madd hint to a correct ayah", () => {
+    expect(linesFor("correct", { failed: false, madd: true })).toEqual(["correct", "madd-hint"]);
+    expect(linesFor("correct", { failed: false })).toEqual(["correct"]);
   });
 
   it("says before the last try that it is the last", () => {

@@ -76,19 +76,13 @@ test("lets the parent correct the email without the sign-up fields", async ({ pa
   expect(calls).toContain("/auth/email");
 });
 
-test("asks for the family's consent on the first visit after the account is verified, once", async ({
+test("opens the dashboard after the account is verified, with no consent pop-up", async ({
   page,
 }) => {
   await mockApi(page);
   await logIn(page);
   await typeCode(page, "1234");
   await page.getByRole("button", { name: "Continue" }).click();
-
-  const choice = page.getByRole("dialog", { name: "Welcome! One choice before you start" });
-  await expect(choice).toBeVisible({ timeout: 10000 });
-
-  // A later visit is not asked again: the parent profile offers the choice.
-  await page.reload();
-  await expect(page.locator("#empty-dashboard-title")).toBeVisible();
-  await expect(choice).toHaveCount(0);
+  await expect(page.locator("#empty-dashboard-title")).toBeVisible({ timeout: 10000 });
+  await expect(page.getByRole("dialog")).toHaveCount(0);
 });

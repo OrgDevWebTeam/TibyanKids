@@ -16,7 +16,7 @@ import { inTransaction } from "../utils/inTransaction.js";
 const DUMMY_HASH = bcrypt.hashSync("not-a-real-password", 10);
 
 export async function registerParent(req, res) {
-  const { name, email, password, country, policyVersion } = req.body;
+  const { name, email, password, country, policyVersion, childConsent } = req.body;
 
   const passwordHash = await bcrypt.hash(password, 10);
   // The id is made here, because the code's hash includes it
@@ -41,6 +41,7 @@ export async function registerParent(req, res) {
             country,
             termsAcceptedVersion: policyVersion,
             termsAcceptedAt: new Date(),
+            childConsentAt: childConsent ? new Date() : undefined,
             ...verification.fields,
           },
         ],

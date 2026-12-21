@@ -85,7 +85,7 @@ function AdminBell({ counts }: { counts: Counts | null | undefined }) {
   );
 }
 
-const STAFF = ["teacher", "content_admin", "reviewer", "analytics_support"];
+const STAFF = ["teacher", "content_admin", "reviewer"];
 /** Staff of another role on a page that tells them who may use it. */
 function deniedRole(
   session: Session,

@@ -38,6 +38,8 @@ type Planet = {
 };
 
 export type PlanetPage =
+  /** The terms and the privacy policy, in the dashboard and in public. */
+  | "terms"
   | "home"
   | "empty"
   | "tasks"
@@ -84,6 +86,60 @@ const DESKTOP_TOP = "-end-27 top-51 hidden size-65 lg:block";
 const PHONE_TOP = "-end-12.5 top-10.5 size-37.5 lg:hidden";
 
 const PLANETS: Record<PlanetPage, Planet[]> = {
+  // The terms have no planets noted from the design: the dashboard's sizes and edges, repeated down
+  // the sides because the page is several screens long (Osama, 20/12).
+  terms: [
+    { src: saturnUrl, size: 260, className: DESKTOP_TOP, turn: "[--spin:130s] [--turn:reverse]" },
+    { src: saturnUrl, size: 150, className: PHONE_TOP, turn: "[--spin:130s] [--turn:reverse]" },
+    {
+      src: lilacUrl,
+      size: 260,
+      className: "-start-27 top-[24%] hidden size-65 lg:block",
+      turn: "[--spin:110s]",
+    },
+    {
+      src: lilacUrl,
+      size: 150,
+      className: "-start-15 top-[24%] size-37.5 lg:hidden",
+      turn: "[--spin:110s]",
+    },
+    {
+      src: coralUrl,
+      size: 260,
+      className: "-end-27 top-[44%] hidden size-65 lg:block",
+      turn: "[--spin:120s] [--turn:reverse]",
+    },
+    {
+      src: coralUrl,
+      size: 150,
+      className: "-end-12.5 top-[44%] size-37.5 lg:hidden",
+      turn: "[--spin:120s] [--turn:reverse]",
+    },
+    {
+      src: greenUrl,
+      size: 260,
+      className: "-start-27 top-[64%] hidden size-65 lg:block",
+      turn: "[--spin:100s]",
+    },
+    {
+      src: greenUrl,
+      size: 150,
+      className: "-start-15 top-[64%] size-37.5 lg:hidden",
+      turn: "[--spin:100s]",
+    },
+    {
+      src: violetUrl,
+      size: 260,
+      className: "-end-27 top-[84%] hidden size-65 lg:block",
+      turn: "[--spin:120s] [--turn:reverse]",
+    },
+    {
+      src: violetUrl,
+      size: 150,
+      className: "-end-12.5 top-[84%] size-37.5 lg:hidden",
+      turn: "[--spin:120s] [--turn:reverse]",
+    },
+  ],
   // Teacher dashboard, 3 · Reserved sessions · Upcoming, at 35%. Desktop: green below the list's
   // far side and violet half past the far edge. Phone: green by the tabs, past the far edge.
   teacherSessions: [

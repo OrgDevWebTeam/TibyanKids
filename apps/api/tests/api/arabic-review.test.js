@@ -139,12 +139,11 @@ describe("Arabic reading reviews", () => {
   });
 
   it("sends nothing when a reading was right", async () => {
-    decision = "accepted";
-    await read();
     decision = "error";
     await readTimes(2);
     decision = "accepted";
-    await readTimes(3, WORD_2);
+    await read();
+    await read(WORD_2);
     assert.equal(await TeacherNote.countDocuments({}), 0);
     assert.equal(await AudioRecording.countDocuments({}), 0);
   });

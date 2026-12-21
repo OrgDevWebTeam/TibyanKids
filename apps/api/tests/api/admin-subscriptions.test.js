@@ -75,7 +75,7 @@ beforeEach(async () => {
 
 it("is for platform admins only, and can only be read", async () => {
   await parent({ name: "Huda" });
-  for (const role of ["teacher", "content_admin", "reviewer", "analytics_support"]) {
+  for (const role of ["teacher", "content_admin", "reviewer"]) {
     const res = await search({}, await makeStaff(role));
     assert.equal(res.status, 403);
     assert.doesNotMatch(JSON.stringify(res.json), /Huda/);

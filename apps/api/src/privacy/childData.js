@@ -24,6 +24,7 @@ import Notification from "../Models/Notification.js";
 import ParentObservation from "../Models/ParentObservation.js";
 import Progress from "../Models/Progress.js";
 import QuranAttempt from "../Models/QuranAttempt.js";
+import QuranLesson from "../Models/QuranLesson.js";
 import QuranSession from "../Models/QuranSession.js";
 import RewardEvent from "../Models/RewardEvent.js";
 import SessionNote from "../Models/SessionNote.js";
@@ -43,6 +44,7 @@ export const CHILD_DATA = Object.freeze([
   // Recitation and learning
   { Model: QuranAttempt, hide: [], onDelete: "delete" },
   { Model: QuranSession, hide: [], onDelete: "delete" },
+  { Model: QuranLesson, hide: [], onDelete: "delete" },
   { Model: FaithAttempt, hide: [], onDelete: "delete" },
   { Model: ArabicAttempt, hide: [], onDelete: "delete" },
   { Model: Assessment, hide: [], onDelete: "delete" },

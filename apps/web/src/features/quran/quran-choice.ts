@@ -1,13 +1,13 @@
-// The surah the child chose on "Today's missions", or "continue" (Continue after a session: the
-// API picks the surah). Like the story of the lesson journey, it stays in memory, so the address
-// carries the language only (no ids in URLs). Without one (a reload), the Quran page resumes the
-// session that is running, if any.
-let chosen: number | "continue" | undefined;
+// The surah the child chose on "Today's missions" (the API's lesson of the day decides what is
+// recited). Like the story of the lesson journey, it stays in memory, so the address carries the
+// language only (no ids in URLs). Without one (a reload), the Quran page resumes the session that
+// is running, if any.
+let chosen: number | undefined;
 
-export function openQuran(surah: number | "continue") {
+export function openQuran(surah: number) {
   chosen = surah;
 }
 
-export function chosenSurah(): number | "continue" | undefined {
+export function chosenSurah(): number | undefined {
   return chosen;
 }

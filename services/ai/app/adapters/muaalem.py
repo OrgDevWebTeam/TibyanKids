@@ -85,8 +85,28 @@ def confidence(error, positions: dict, probs) -> float:
     return round(min(values), 3)
 
 
+# The letters a ghunna is held on: a doubled noon or meem is said as "نننن" or "مممم".
+GHUNNA_LETTERS = "نم"
+
+
+def ghunna_cut_short(error) -> bool:
+    """
+    A ghunna held too short: fewer of the same noon or meem, and nothing else different.
+    quran-muaalem calls it a haraka error with no tajweed rule ("ننننَ" expected, "ننَ" heard).
+    """
+    expected = getattr(error, "expected_ph", "") or ""
+    heard = getattr(error, "preditected_ph", "") or ""
+    for letter in GHUNNA_LETTERS:
+        held = expected.count(letter)
+        if held >= 2 and heard.count(letter) < held and heard.replace(letter, "") == expected.replace(letter, ""):
+            return True
+    return False
+
+
 def error_code(error) -> str | None:
     """Our code for one muaalem error, or None when it is not an error for us."""
+    if ghunna_cut_short(error):
+        return "ERR_TAJ_GHONNA_OMIT"
     if error.error_type == "normal":
         return "ERR_PRON_LETTER_SUB"
     if error.error_type == "tashkeel":

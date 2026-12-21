@@ -52,6 +52,8 @@ export type NewGoogleParent = {
   credential: string;
   name: string;
   policyVersion: string;
+  /** The parent consented to their children's data and voice recordings. */
+  childConsent: true;
   country?: string;
 };
 

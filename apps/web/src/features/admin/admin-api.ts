@@ -24,6 +24,8 @@ export const AUDIT_ACTIONS = [
   "child.arabic_level_confirmed",
   "quran_plan.saved",
   "quran_plan.cleared",
+  "arabic_plan.saved",
+  "arabic_plan.cleared",
   "child.deleted",
   "family.data_exported",
   "family.deleted",

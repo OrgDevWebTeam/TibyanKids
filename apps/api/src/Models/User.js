@@ -33,6 +33,11 @@ const userSchema = new mongoose.Schema(
 
     termsAcceptedAt: { type: Date },
 
+    // When the parent consented, at sign-up, to their children's data and voice recordings. Unset =
+    // an account from before the sign-up form asked. The consent itself is recorded child by child
+    // (ConsentRecord), once the parent adds one.
+    childConsentAt: { type: Date },
+
     emailVerifiedAt: { type: Date, default: null },
 
     // The email verification code (src/utils/verificationCode.js). Only its keyed hash is kept.
@@ -68,8 +73,8 @@ const userSchema = new mongoose.Schema(
     // second as the change could not be told from an older one.
     tokenVersion: { type: Number, min: 0, default: 0 },
 
-    // The user's own settings: language (teacher settings, FE-08) and the parent's
-    // notification switches. A parent's site language stays on the family (Family.locale).
+    // The user's own settings: language (teacher settings, FE-08), the parent's and the content
+    // admin's notification switches. A parent's site language stays on the family (Family.locale).
     preferences: {
       locale: { type: String, enum: LANGUAGES, default: "ar" },
       notifications: {
@@ -78,6 +83,10 @@ const userSchema = new mongoose.Schema(
         teacherNotes: { type: Boolean, default: true },
         // Marketing: off until the parent turns it on
         productNews: { type: Boolean, default: false },
+        // The content admin's (Admin profile, tibyan v2 "content admin" 434-168251): the review
+        // decisions on their content, and reports about it
+        reviewDecisions: { type: Boolean, default: true },
+        contentReports: { type: Boolean, default: true },
       },
       // When the parent turned product news on, the proof of their consent. null while it is off.
       productNewsConsentAt: { type: Date, default: null },

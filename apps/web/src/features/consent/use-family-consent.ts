@@ -5,35 +5,33 @@ import {
   type ConsentChild,
   type ConsentRecord,
   type FamilyChoice,
-  type SessionAnswer,
   familyChoice,
   latestConsent,
   recordConsent,
   recordFamilyConsent,
+  signUpConsent,
 } from "./consent-api";
 
 export type FamilyConsentState =
   { status: "loading" } | { status: "failed" } | { status: "ready"; choice: FamilyChoice };
 
-// The answer the API cannot hold (a family without children, or a rejection), for this sign-in
-// only: memory, like the session itself, and tied to the account that gave it.
-let sessionAnswer: { userId: string; answer: SessionAnswer } | undefined;
-
-function answerFor(userId: string): SessionAnswer | undefined {
-  return sessionAnswer?.userId === userId ? sessionAnswer.answer : undefined;
-}
+// The account that accepted on the terms page in this sign-in. Memory, like the session itself: the
+// API holds the choice on the children, and a family without any has nowhere to keep it.
+let acceptedBy: string | undefined;
 
 /**
- * The family's consent (section 15): its choice, worked out from each child's newest record, and
- * the two things the parent can do with it. Accepting changes the children's status, so `onChange` reloads them. Children the accepted choice has not reached yet (added
- * after it) are asked for once, quietly.
+ * The family's consent (section 15): given on the sign-up form, and worked out from each child's
+ * newest record. A child the consent has not reached yet (just added) has it recorded once, quietly.
+ * An older account, from before the form asked, accepts on the terms page (`accept`). Consent
+ * changes the children's status, so `onChange` reloads them.
  */
 export function useFamilyConsent(kids: ConsentChild[], onChange: () => void) {
   const [records, setRecords] = useState<Map<string, ConsentRecord | undefined>>();
   const [failed, setFailed] = useState(false);
-  const [answer, setAnswer] = useState<SessionAnswer | undefined>(() => {
+  const [signUpConsentAt, setSignUpConsentAt] = useState<string>();
+  const [acceptedNow, setAcceptedNow] = useState(() => {
     const session = getSession();
-    return session.status === "signed-in" ? answerFor(session.account.userId) : undefined;
+    return session.status === "signed-in" && session.account.userId === acceptedBy;
   });
   const asked = useRef(new Set<string>());
   // The latest callback, so a new function from the page does not ask again.
@@ -53,10 +51,16 @@ export function useFamilyConsent(kids: ConsentChild[], onChange: () => void) {
           .filter((item) => !item.endsWith(":archived"))
           .map((item) => item.split(":")[0] ?? "")
       : [];
-    void Promise.all(ids.map((id) => latestConsent(session.token, id))).then((answers) => {
+    // Once a child has the consent, the one from the sign-up form adds nothing.
+    const hasActive = key.split(",").some((item) => item.endsWith(":active"));
+    void Promise.all([
+      Promise.all(ids.map((id) => latestConsent(session.token, id))),
+      hasActive ? undefined : signUpConsent(session.token),
+    ]).then(([answers, signUp]) => {
       if (!current) return;
-      if (answers.some((result) => !result.ok)) return setFailed(true);
+      if (answers.some((result) => !result.ok) || signUp?.ok === false) return setFailed(true);
       setFailed(false);
+      if (signUp?.ok) setSignUpConsentAt(signUp.data);
       setRecords(
         new Map(ids.map((id, index) => [id, answers[index]?.ok ? answers[index].data : undefined])),
       );
@@ -66,7 +70,9 @@ export function useFamilyConsent(kids: ConsentChild[], onChange: () => void) {
     };
   }, [key]);
 
-  const choice = records ? familyChoice(kids, records, answer) : undefined;
+  const choice = records
+    ? familyChoice(kids, records, { acceptedNow, signUpConsentAt })
+    : undefined;
   const waiting = choice?.state === "accepted" ? choice.waiting.join(",") : "";
 
   // A child added after the family accepted is covered by that choice: record it for them too,
@@ -83,23 +89,19 @@ export function useFamilyConsent(kids: ConsentChild[], onChange: () => void) {
     );
   }, [waiting]);
 
-  const remember = useCallback((next: SessionAnswer) => {
-    const session = getSession();
-    if (session.status !== "signed-in") return;
-    sessionAnswer = { userId: session.account.userId, answer: next };
-    setAnswer(next);
-  }, []);
-
   /** Accepts for every child who has no consent yet, then reloads the children. */
   const accept = useCallback(async (): Promise<ApiResult<void>> => {
     const session = getSession();
     if (session.status !== "signed-in") return { ok: false, error: { kind: "unauthorized" } };
     const result = await recordFamilyConsent(session.token, kids, "granted");
     if (!result.ok) return result;
-    remember("accepted");
+    // Recorded just now: until the children reload they still look as if they wait for it.
+    for (const kid of kids) asked.current.add(kid.id);
+    acceptedBy = session.account.userId;
+    setAcceptedNow(true);
     changed.current();
     return result;
-  }, [kids, remember]);
+  }, [kids]);
 
   const state: FamilyConsentState = choice
     ? { status: "ready", choice }
@@ -107,10 +109,5 @@ export function useFamilyConsent(kids: ConsentChild[], onChange: () => void) {
       ? { status: "failed" }
       : { status: "loading" };
 
-  return {
-    state,
-    accept,
-    /** Rejecting records nothing: the children stay without consent (the API has no "rejected"). */
-    reject: useCallback(() => remember("rejected"), [remember]),
-  };
+  return { state, accept };
 }

@@ -16,8 +16,8 @@
     user on every request, so a suspended user is refused at once. `authorize(...roles)` allows only
     the listed roles; a refusal returns 403 and writes an `access.denied` audit event.
     `loadFamily` gives parent routes the parent's active family.
-  - **Roles:** `child`, `parent`, `teacher`, `content_admin`, `reviewer`, `platform_admin`,
-    `analytics_support` (`apps/api/src/constants/index.js`). Who may do what is in
+  - **Roles:** `child`, `parent`, `teacher`, `content_admin`, `reviewer`, `platform_admin`
+    (`apps/api/src/constants/index.js`). Who may do what is in
     `apps/api/docs/authorization-matrix.md`.
   - **Family isolation.** A child is always looked up with the family from the server
     (`Child.findOwned(childId, familyId)`). Another family's child gets 404, the same answer as

@@ -1,7 +1,7 @@
 import { type AiFinding } from "@tibyan/contracts/ai";
 import { Button } from "@tibyan/ui";
 import { type ReactNode, useCallback, useEffect, useReducer, useRef, useState } from "react";
-import { redirect, useLoaderData, useNavigate, type LoaderFunctionArgs } from "react-router";
+import { redirect, useLoaderData, type LoaderFunctionArgs } from "react-router";
 import violetUrl from "@/assets/dashboard/planet-violet.webp";
 import { LoadFailed } from "@/components/load-failed";
 import { PageTitle } from "@/components/page-title";
@@ -26,7 +26,6 @@ import {
   type QuranSession,
   type Recitation,
   type RecitationLevel,
-  continueQuranSession,
   countAttempt,
   getCurrentQuranSession,
   getNameClip,
@@ -36,18 +35,20 @@ import {
   startQuranSession,
   uploadRecitation,
 } from "@/features/quran/quran-api";
-import { chosenSurah, openQuran } from "@/features/quran/quran-choice";
+import { chosenSurah } from "@/features/quran/quran-choice";
 import {
   type SessionScreen,
   ayahWords,
   CAN_GO_ON,
   clock,
   HARAKA,
+  MADD,
   lastTryNext,
   noticeSeen,
   practisedWords,
   rememberNotice,
   sessionReducer,
+  sessionScore,
   startSession,
   wordAt,
 } from "@/features/quran/session-state";
@@ -57,6 +58,7 @@ import {
   bubbleParts,
   lineText,
   linesFor,
+  GHUNNA,
   QALQALA,
   tryAgainLines,
   usePetVoice,
@@ -69,11 +71,12 @@ import "@/features/story/child-world.css";
 import { RotatePrompt } from "@/features/story/rotate-prompt";
 import { SpaceBackground } from "@/features/story/space-background";
 import { HouseGlyph } from "@/features/story/story-icons";
+import { formatNumber } from "@/i18n/format";
 import { useI18n } from "@/i18n/locale-data";
 import { type ApiError } from "@/lib/api/client";
 import { getSession } from "@/lib/session/session-store";
 // The cockpit's styles (mp-*) come with the Manners planet.
-import { LeaveDialog } from "./lesson/manners-planet";
+import { Celebration, LeaveDialog } from "./lesson/manners-planet";
 import { LessonEnd } from "./lesson/planet-task";
 import { AiNotice } from "./ai-notice";
 import { ChildLessonBubble, ChildLessonStatus } from "./child-lesson-bubble";
@@ -113,7 +116,14 @@ type QuranData =
       /** The pet's welcome with the child's name, in the page's language; null without one. */
       nameClip: Blob | null;
     }
-  | { error: ApiError };
+  | { error: ApiError }
+  /** The API's reason there is no lesson now: today's is done, or the whole plan. */
+  | { noLesson: NoLesson; childId: string; pet: Pet };
+
+const NO_LESSON = ["lesson_done", "plan_done"] as const;
+type NoLesson = (typeof NO_LESSON)[number];
+const isNoLesson = (code: string | undefined): code is NoLesson =>
+  NO_LESSON.includes(code as NoLesson);
 
 export async function loader({ params }: LoaderFunctionArgs): Promise<QuranData | Response> {
   const session = getSession();
@@ -123,19 +133,21 @@ export async function loader({ params }: LoaderFunctionArgs): Promise<QuranData 
   const today = `/${params.locale}/today`;
 
   const surah = chosenSurah();
-  let started =
-    surah === "continue"
-      ? await continueQuranSession(session.token, child.id)
-      : surah
-        ? await startQuranSession(session.token, child.id, surah)
-        : undefined;
+  let started = surah ? await startQuranSession(session.token, child.id, surah) : undefined;
   // No surah chosen in this tab (a reload), or a session of another surah is still running:
   // the running one goes on.
-  if (!started || (!started.ok && started.error.kind === "conflict")) {
+  if (
+    !started ||
+    (!started.ok && started.error.kind === "conflict" && !isNoLesson(started.error.code))
+  ) {
     const current = await getCurrentQuranSession(session.token, child.id);
     if (!current.ok) return { error: current.error };
     if (!current.data) return redirect(today);
     started = { ok: true, data: current.data };
+  }
+  // Today's lesson is done, or the whole plan: no other lesson until tomorrow, or the teacher
+  if (!started.ok && isNoLesson(started.error.code)) {
+    return { noLesson: started.error.code, childId: child.id, pet: chosenPet(child.id) ?? "cat" };
   }
   if (!started.ok) return { error: started.error };
 
@@ -181,7 +193,17 @@ export function Component() {
   return (
     <div className="child-world" data-theme="dark">
       <PageTitle title={dict.quran.planet} />
-      {"error" in data ? (
+      {"noLesson" in data ? (
+        <Celebration
+          childId={data.childId}
+          pet={data.pet}
+          planet="quran"
+          title={data.noLesson === "plan_done" ? dict.quran.planDone : dict.quran.lessonDone}
+          summary={
+            data.noLesson === "plan_done" ? dict.quran.planDoneBody : dict.quran.lessonDoneBody
+          }
+        />
+      ) : "error" in data ? (
         <>
           <SpaceBackground />
           <main className="mx-auto flex min-h-dvh w-full max-w-xl flex-col justify-center gap-4 px-4 py-8">
@@ -224,10 +246,9 @@ function Session({
   ayat,
   audio,
   nameClip,
-}: Exclude<QuranData, { error: ApiError }>) {
+}: Extract<QuranData, { session: QuranSession }>) {
   const { dict, locale } = useI18n();
   const t = dict.quran;
-  const navigate = useNavigate();
   const hasAudio = ayat.some(({ ayah }) => Boolean(audio[ayah]));
   const [state, dispatch] = useReducer(
     sessionReducer,
@@ -438,11 +459,16 @@ function Session({
   const lastTry = lastTryNext(state.session, state.ayah);
   const qalqala = findings.some((finding) => finding.code === QALQALA);
   const haraka = findings.some((finding) => finding.code === HARAKA);
+  const ghunna = findings.some((finding) => finding.code === GHUNNA);
+  const madd = screen === "correct" && findings.some((finding) => finding.code === MADD);
+  const { endedAs } = state;
   useEffect(() => {
     if (welcoming) return;
     if (screen === "incorrect") {
       const words = practisedWords(findings);
-      say(["almost-there"], () => sayWords(words, tryAgainLines(lastTry, qalqala, haraka)));
+      say(["almost-there"], () =>
+        sayWords(words, tryAgainLines(lastTry, { qalqala, haraka, ghunna })),
+      );
       return;
     }
     const suspected = practisedWords(findings);
@@ -460,7 +486,7 @@ function Session({
       say(linesFor(screen, { failed, tapToListen }), tapToListen ? undefined : listenByItself);
       return;
     }
-    say(linesFor(screen, { failed, lastTry, haraka }));
+    say(linesFor(screen, { failed, lastTry, haraka, endedAs, madd }));
   }, [
     welcoming,
     screen,
@@ -469,6 +495,9 @@ function Session({
     lastTry,
     qalqala,
     haraka,
+    ghunna,
+    madd,
+    endedAs,
     tapToListen,
     say,
     sayWords,
@@ -539,17 +568,19 @@ function Session({
   }
 
   if (state.screen === "ended") {
+    const score = sessionScore(state.session);
     return (
       <LessonEnd
+        summary={
+          score &&
+          t.summary
+            .replace("{right}", formatNumber(locale, score.right))
+            .replace("{total}", formatNumber(locale, score.total))
+        }
         childId={childId}
         pet={pet}
         planet="quran"
         xp={state.xp}
-        onContinue={() => {
-          openQuran("continue");
-          void navigate(`/${locale}/quran`, { replace: true });
-        }}
-        continueLabel={t.continue}
       />
     );
   }
@@ -611,7 +642,9 @@ function Session({
               <AyahText
                 text={ayah?.text ?? ""}
                 practise={
-                  state.screen === "incorrect" || state.screen === "read-again"
+                  state.screen === "incorrect" ||
+                  state.screen === "read-again" ||
+                  state.screen === "correct"
                     ? state.findings
                     : []
                 }
@@ -707,6 +740,9 @@ function Session({
               lastTry,
               qalqala,
               haraka,
+              ghunna,
+              madd,
+              endedAs,
             }}
             listening={listening}
             reminder={reminding}

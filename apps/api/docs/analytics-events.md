@@ -15,16 +15,16 @@ Schema: `src/validations/analyticsValidation.js`. Tests: `tests/validations/anal
 
 ## Envelope (every event)
 
-| Field         | Type                                                       | Notes                                                                                           |
-| ------------- | ---------------------------------------------------------- | ----------------------------------------------------------------------------------------------- |
-| `eventId`     | UUID                                                       | Unique per event                                                                                |
-| `name`        | one of the events below                                    | Unknown names are rejected                                                                      |
-| `occurredAt`  | ISO date-time                                              |                                                                                                 |
-| `actorType`   | `parent`, `child`, `teacher`, `staff`, `visitor`, `system` | Matches our roles. `staff` covers content admin, reviewer, platform admin and analytics support |
-| `pseudonymId` | 32 to 64 lowercase hex characters                          | Opaque. A database id (24 hex) and an email are rejected                                        |
-| `locale`      | `ar` or `en`                                               |                                                                                                 |
-| `ageBand`     | `6-8`, `9-11`, `12-14` (optional)                          | Coarse band only, never a date of birth                                                         |
-| `properties`  | per event, see below                                       | Strict: extra fields are rejected                                                               |
+| Field         | Type                                                       | Notes                                                                        |
+| ------------- | ---------------------------------------------------------- | ---------------------------------------------------------------------------- |
+| `eventId`     | UUID                                                       | Unique per event                                                             |
+| `name`        | one of the events below                                    | Unknown names are rejected                                                   |
+| `occurredAt`  | ISO date-time                                              |                                                                              |
+| `actorType`   | `parent`, `child`, `teacher`, `staff`, `visitor`, `system` | Matches our roles. `staff` covers content admin, reviewer and platform admin |
+| `pseudonymId` | 32 to 64 lowercase hex characters                          | Opaque. A database id (24 hex) and an email are rejected                     |
+| `locale`      | `ar` or `en`                                               |                                                                              |
+| `ageBand`     | `6-8`, `9-11`, `12-14` (optional)                          | Coarse band only, never a date of birth                                      |
+| `properties`  | per event, see below                                       | Strict: extra fields are rejected                                            |
 
 ## Events by CRS Section 12 area
 

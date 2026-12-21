@@ -20,14 +20,20 @@ const AYAT = [
   })),
 ].map(({ surah, ayah, en, ar }) => ({ surah, ayah, surahNameEn: en, surahNameAr: ar, text: "نص" }));
 
-type Plan = { level: string; surah: number | null; fromAyah: number | null; toAyah: number | null };
+type Plan = {
+  level: string;
+  surah: number | null;
+  fromAyah: number | null;
+  toAyah: number | null;
+  ayatPerLesson: number;
+};
 
 /** The plans API in memory; it keeps what the page sent. */
 async function mockPlans(page: Page) {
   const plans: Plan[] = [
-    { level: "beginner", surah: null, fromAyah: null, toAyah: null },
-    { level: "intermediate", surah: 112, fromAyah: 1, toAyah: 2 },
-    { level: "advanced", surah: null, fromAyah: null, toAyah: null },
+    { level: "beginner", surah: null, fromAyah: null, toAyah: null, ayatPerLesson: 5 },
+    { level: "intermediate", surah: 112, fromAyah: 1, toAyah: 2, ayatPerLesson: 2 },
+    { level: "advanced", surah: null, fromAyah: null, toAyah: null, ayatPerLesson: 5 },
   ];
   const sent: { method: string; level?: string; body?: unknown }[] = [];
   await page.route("**/api/v1/quran/ayat", (route) =>
@@ -44,7 +50,9 @@ async function mockPlans(page: Page) {
     const plan = plans.find((item) => item.level === level)!;
     Object.assign(
       plan,
-      request.method() === "PUT" ? body : { surah: null, fromAyah: null, toAyah: null },
+      request.method() === "PUT"
+        ? body
+        : { surah: null, fromAyah: null, toAyah: null, ayatPerLesson: 5 },
     );
     return route.fulfill({ json: { status: "success", plan } });
   });
@@ -77,21 +85,28 @@ test("sets a level's plan to part of a surah, and clears another", async ({ page
   await openQuranPlan(page);
 
   const beginner = page.getByRole("region", { name: "Beginner" });
-  await expect(beginner.getByText("No plan: all the app's ayat")).toBeVisible();
+  await expect(beginner.getByText("No plan: all the app's ayat, 5 ayat a lesson")).toBeVisible();
   await beginner.getByLabel("Surah").selectOption({ label: "Al-Fatiha" });
   await beginner.getByLabel("From ayah").selectOption("2");
   await beginner.getByLabel("To ayah").selectOption("4");
+  await beginner.getByLabel("Ayat in a lesson").selectOption("2");
   await beginner.getByRole("button", { name: "Save plan" }).click();
   await expect(beginner.getByText(/The plan is saved/)).toBeVisible();
-  await expect(beginner.getByText("Al-Fatiha, ayat 2 to 4")).toBeVisible();
+  await expect(beginner.getByText("Al-Fatiha, ayat 2 to 4, 2 ayat a lesson")).toBeVisible();
 
   const intermediate = page.getByRole("region", { name: "Intermediate" });
-  await expect(intermediate.getByText("Al-Ikhlas, ayat 1 to 2")).toBeVisible();
+  await expect(intermediate.getByText("Al-Ikhlas, ayat 1 to 2, 2 ayat a lesson")).toBeVisible();
   await intermediate.getByRole("button", { name: "Use all ayat" }).click();
-  await expect(intermediate.getByText("No plan: all the app's ayat")).toBeVisible();
+  await expect(
+    intermediate.getByText("No plan: all the app's ayat, 5 ayat a lesson"),
+  ).toBeVisible();
 
   expect(sent).toEqual([
-    { method: "PUT", level: "beginner", body: { surah: 1, fromAyah: 2, toAyah: 4 } },
+    {
+      method: "PUT",
+      level: "beginner",
+      body: { surah: 1, fromAyah: 2, toAyah: 4, ayatPerLesson: 2 },
+    },
     { method: "DELETE", level: "intermediate", body: null },
   ]);
 });

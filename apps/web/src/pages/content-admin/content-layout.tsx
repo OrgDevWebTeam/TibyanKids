@@ -89,6 +89,7 @@ export function Component() {
         menuId={menuId}
         homePath="admin"
         areaLabel={t.area}
+        areaLabelShort={t.areaShort}
         roleLabel={t.role}
         bell={
           <NotificationsMenu

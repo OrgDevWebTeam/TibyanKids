@@ -783,8 +783,6 @@
     "greatJob": "Great job!",
     "oneMeal": "Yum! +1 meal",
     "xp": "{n} XP",
-    "levelBar": "{level}: {xp} of {needed} XP",
-    "levelXp": "{xp} / {needed} XP",
     "levelNames": {
       "beginner": "Beginner",
       "intermediate": "Intermediate",
@@ -1554,7 +1552,10 @@
     "announceSignupStep2": "Sign up form, step 2 of 2.",
     "announceCode": "Email verification. Enter the four-digit code.",
     "signupButton": "Sign up",
-    "policy": "I'm a parent or guardian, and I agree to the Terms of Use and Privacy Policy.",
+    "policy": "I'm a parent or guardian, and I agree to the Terms and Conditions and Privacy Policy.",
+    "childConsent": "I consent to Tibyan Kids recording my child's voice, storing it for 14 days, and using my child's information as explained in the {link}.",
+    "childConsentLink": "Terms and Conditions",
+    "opensNewTab": "(opens in a new tab)",
     "haveAccount": "Already have an account?",
     "noAccount": "Don't have an account?",
     "signupLink": "Sign up",
@@ -2037,7 +2038,12 @@
     "nextAyah": "Next ayah",
     "continue": "Continue",
     "ayahXp": "+{xp} XP",
-    "leaveTitle": "Do you want to leave the Quran planet?"
+    "summary": "Correct ayat: {right} of {total}",
+    "leaveTitle": "Do you want to leave the Quran planet?",
+    "lessonDone": "Today's lesson is done",
+    "lessonDoneBody": "Well done! Come back tomorrow for your next lesson.",
+    "planDone": "You finished every lesson!",
+    "planDoneBody": "Your teacher will listen to your recitation and choose what comes next."
   },
   "teacher": {
     "pagesLabel": "Teacher pages",
@@ -2837,6 +2843,13 @@
     },
     "students": {
       "title": "My students",
+      "studentLevel": "Student Level",
+      "editLevel": "Edit level for {child}",
+      "saveLevel": "Save",
+      "cancelLevel": "Cancel",
+      "levelSaved": "Level saved",
+      "levelFailed": "Couldn’t save the level. Try again.",
+      "unassigned": "Not assigned yet",
       "subtitle": "Only the children assigned to you. You see what helps you teach them, nothing more.",
       "bannerTitle": "You only see children assigned to you",
       "bannerBody": "Other children’s data stays hidden.",
@@ -2878,37 +2891,20 @@
         "failed": "Couldn’t open the progress. Try again.",
         "needed": "Give a reason to see it",
         "choose": "Choose a reason"
+      },
+      "repeatLesson": {
+        "title": "Quran lesson",
+        "body": "A child gets one lesson a day, and a finished lesson is not done again. Ask for the last lesson again when the child needs it: it opens the next time they come, even today.",
+        "button": "Repeat lesson",
+        "asked": "The last lesson opens again the next time the child comes.",
+        "open": "The child has a lesson to finish first.",
+        "none": "The child has not finished a lesson yet.",
+        "failed": "The lesson was not asked for again. Try again."
       }
     }
   },
   "consent": {
-    "popupTitle": "Welcome! One choice before you start",
-    "popupLead": "Your children’s photos and voices are used in some activities. Please read this and choose. It applies to all your children.",
-    "points": {
-      "collect": {
-        "title": "What we collect",
-        "text": "The photos you add to your children’s profiles, recordings of their voices, and booked live session recordings."
-      },
-      "why": {
-        "title": "Why we collect it",
-        "text": "To run lessons and live sessions, give feedback on recitation, and track progress."
-      },
-      "who": {
-        "title": "Who can see or hear it",
-        "text": "You and your children. An AI tool listens first. Only a recitation or an Arabic reading it sends to the teacher is kept, for 14 days, so the teacher can listen and give feedback; other recordings are deleted once checked. The teacher sends you booked session recordings. Never sold or used for ads."
-      },
-      "keep": {
-        "title": "How long we keep it",
-        "text": "You can ask us to delete it at any time."
-      },
-      "choice": {
-        "title": "Your choice",
-        "text": "If you reject, your children can’t add a photo or record their voice. They learn with an avatar and tap answers, and live sessions can’t be booked. You can accept later from your profile."
-      }
-    },
-    "readPolicy": "Read the full privacy policy",
-    "reject": "Reject the policy",
-    "accept": "Accept the policy",
+    "accept": "Accept the terms",
     "accepted": "Accepted",
     "notAccepted": "Not accepted",
     "acceptedOn": "Accepted on {date}",
@@ -3044,55 +3040,258 @@
       }
     }
   },
-  "privacyPolicy": {
+  "terms": {
     "back": "Back to your profile",
-    "title": "Privacy Policy",
-    "intro": "This policy explains what Tibyan Kids collects about your children, why we collect it, and the choices you have. Your choice applies to all your children. It is written for parents.",
+    "title": "Terms and Conditions",
+    "date": "Effective date: [DATE]",
+    "provider": "Provider: [LEGAL ENTITY NAME], [REGISTRATION NUMBER], [REGISTERED ADDRESS] (\"Tibyan Kids\", \"we\", \"us\")",
+    "intro": "These terms are an agreement between us and you, the parent or legal guardian who creates the account. Please read them with our Privacy Policy, which explains how we use your family's information. If you do not agree to these terms, please do not create an account.",
     "sections": {
-      "collect": {
-        "heading": "What we collect",
-        "lead": "With your consent, we collect three kinds of information about your child:",
+      "main": {
+        "heading": "The main points",
         "items": [
-          "Your child’s photo: only the photo you add to the profile.",
-          "Your child’s recorded audio: voice answers, Quran recitation and Arabic reading recorded during lessons. We keep only the recitations and Arabic readings our AI sends to a teacher for review, for 14 days, then delete them. Other recordings are deleted as soon as they are checked.",
-          "Live session recordings: a live session happens only when you or your child book one. During a booked session, the camera and microphone are on, and the teacher records the session. Sessions run on Google Meet, an external platform with its own privacy policy."
+          "The account belongs to a parent or guardian, never to a child.",
+          "Our AI gives first feedback and can be wrong. Teachers review some recordings.",
+          "We store the voice recordings a teacher reviews, and live session recordings, for 14 days. Other voice recordings are deleted after they are checked, within about a day.",
+          "Paid plans renew until you cancel. You can cancel at any time.",
+          "You can cancel a live session until 24 hours before it starts."
+        ],
+        "end": "This summary is here to help. The sections below are the agreement."
+      },
+      "about": {
+        "heading": "1. What Tibyan Kids is",
+        "clauses": [
+          "Tibyan Kids is an online learning platform in Arabic and English. It offers lessons and activities in Quran, Arabic, faith, character and stories, feedback on recitation and reading, live sessions with teachers, and a dashboard where you follow your child's progress.",
+          "It is designed for children aged 6 to 14. It supports learning at home. It is not a school and does not give recognised certificates or qualifications.",
+          "Tibyan Kids is currently offered to families in the United States, the United Kingdom and Canada. Some features may not be available everywhere."
         ]
       },
-      "why": {
+      "account": {
+        "heading": "2. Your account",
+        "clauses": [
+          "2.1 You must be an adult, and the parent or legal guardian of every child you add.",
+          "2.2 Give us correct information and keep it up to date, especially your email address and your child's date of birth, because we choose content by age.",
+          "2.3 Keep your password, your child's PIN and the sign-in QR code private. Tell us straight away if you think someone else has used your account.",
+          "2.4 You are responsible for what happens in your account, except where it happens because we did not do what we had to do.",
+          "2.5 If you sign in with Google, Google's own terms also apply to your Google account. You manage that connection in your Google settings.",
+          "2.6 You need a suitable device and an internet connection. Recitation and reading activities also need a microphone. Your internet provider may charge you for data.",
+          "2.7 Only you, as the account holder, can buy or change a plan. Children cannot buy anything from their own pages."
+        ]
+      },
+      "consent": {
+        "heading": "3. Your consent and your supervision",
+        "clauses": [
+          "3.1 Children use Tibyan Kids only through a profile that you create. We ask for your consent when you create your account, and it covers the children you add to it.",
+          "3.2 **[VERIFICATION METHOD: how we confirm that the person who consents is an adult with parental responsibility. A checkbox alone may not be enough.]**",
+          "3.3 Please choose suitable times and a safe place for your child to learn, and stay close by during live sessions, especially with younger children.",
+          "3.4 We may ask you to confirm that you are the child's parent or guardian. Until we have the consent we need, the child cannot use their own sign-in, add a photo, record their voice or join live sessions."
+        ]
+      },
+      "learning": {
+        "heading": "4. Lessons, rewards and AI feedback",
+        "clauses": [
+          "4.1 An AI system listens to recitation and Arabic reading and gives first feedback. It can miss a mistake or report one that is not there.",
+          "4.2 Some recordings go to a teacher for review. Not every recording is reviewed by a person.",
+          "4.3 AI feedback is a learning aid. It is not a religious ruling, a certificate of correct recitation, or a medical, psychological or speech assessment.",
+          "4.4 Points, levels, streaks and other rewards are for encouragement only. They cannot be bought, sold or exchanged for money.",
+          "4.5 We do not promise a particular result or speed of progress. Every child learns differently.",
+          "4.6 If feedback looks wrong, please tell us or ask your child's teacher. For anything important in recitation, rely on a qualified teacher and not on AI feedback alone.",
+          "4.7 We do not show advertising from other companies to children."
+        ]
+      },
+      "sessions": {
+        "heading": "5. Live sessions",
+        "clauses": [
+          "5.1 You can book one-to-one and group sessions with Tibyan Kids teachers. Sessions run on an external video platform, which has its own terms and privacy policy.",
+          "5.2 **Cancelling.** You can cancel a session, or give up a seat in a group session, until 24 hours before it starts. After that it can no longer be cancelled online.",
+          "5.3 A teacher may have to cancel, for example because of illness. We will let you know. **[WHAT THE FAMILY GETS: a replacement session, a credit or a refund.]**",
+          "5.4 **Recording.** Group sessions are recorded by the teacher. A teacher may also record a one-to-one session. You can watch the recording from your dashboard, and we delete it after 14 days. The parents of every child in a group session can watch its recording.",
+          "5.5 Do not share session links, let anyone else join, or make, copy or publish your own recording of a session.",
+          "5.6 A teacher may end a session, or ask a participant to leave, if someone's safety or wellbeing is at risk."
+        ]
+      },
+      "contact": {
+        "heading": "6. Contact between teachers and families",
+        "clauses": [
+          "6.1 Teachers send notes about a child to the parent, and you can reply. Children cannot send private messages to other children on Tibyan Kids, and there are no public profiles.",
+          "6.2 Please keep contact with teachers on Tibyan Kids. Do not ask a teacher for, or share, private contact details.",
+          "6.3 If anything worries you about a child's safety, report it from your dashboard or write to [EMAIL]. **If a child is in immediate danger, contact your local emergency services first.** We may share information with the authorities where the law requires it or where it is needed to protect a child.",
+          "6.4 You can report a lesson, a story or anything else that seems wrong or unsuitable. We check reports and may correct or remove the content."
+        ]
+      },
+      "payments": {
+        "heading": "7. Plans and payments",
+        "clauses": [
+          "7.1 Some features may need a paid plan. Before you pay, we show you what the plan includes, its price, what you pay today and when it renews.",
+          "7.2 **Renewal.** Paid plans renew automatically for the same period, at the end of each period, until you cancel. For plans that are not monthly, we remind you 7 days before the payment.",
+          "7.3 **Cancelling.** You can cancel at any time from Subscription in your dashboard. You pay nothing more, and the plan stays open until the end of the period you have paid for.",
+          "7.4 **Pausing.** You can pause your plan for one to three months, starting at the end of the period you have paid for.",
+          "7.5 **Changing plan.** When you move to a bigger plan, you pay the difference for the remaining days. A smaller plan starts at your next renewal.",
+          "7.6 **Failed payments.** If a renewal fails, we tell you and try again up to two more times, three days apart. If payment still fails, the plan ends.",
+          "7.7 **Payment provider.** Payments are processed by PayPal under its own terms. We do not receive or store your full card number or your PayPal password.",
+          "7.8 **Price changes.** If we change the price of your plan, we will tell you before the new price applies to you, so you can cancel first.",
+          "7.9 **Refunds.** [REFUND POLICY, including any legal cooling-off period.] Nothing in these terms removes a refund right that the law gives you."
+        ]
+      },
+      "fair": {
+        "heading": "8. Using Tibyan Kids fairly",
+        "clauses": ["You agree not to, and not to let anyone using your account:"],
+        "items": [
+          "harass, threaten, deceive or put at risk a child, a parent, a teacher or our team;",
+          "share information, images or recordings of another family's child;",
+          "upload anything unlawful, harmful or unsuitable for children;",
+          "pretend to be someone else, or use another person's account;",
+          "copy content in bulk, use automated tools on the platform, or try to get around its security;",
+          "use our content, or recordings of any child, to build or train an AI system;",
+          "upload viruses or anything else that could damage the platform or another person's device;",
+          "use our content or your children's sessions for business purposes."
+        ]
+      },
+      "content": {
+        "heading": "9. Our content",
+        "clauses": [
+          "9.1 The lessons, stories, characters, drawings, audio, software, name and logo belong to us or to those who license them to us. We make no claim of ownership over the text of the Holy Quran.",
+          "9.2 While you have an account, you may use our content for your family's own learning at home. You may not sell it, publish it or use it to build another product.",
+          "9.3 If you believe something on Tibyan Kids uses your work without permission, write to us at [EMAIL] with the details, and we will look into it."
+        ]
+      },
+      "family": {
+        "heading": "10. What your family adds",
+        "clauses": [
+          "10.1 Your child's photo, voice and answers, and your messages, remain yours.",
+          "10.2 You allow us to use them only as needed to run Tibyan Kids for your family and to keep it safe, as our Privacy Policy describes. We do not sell them or use them for advertising, and we do not use your child's voice recordings to train AI.",
+          "10.3 If you send us an idea for improving Tibyan Kids, we may use it without paying you. We will not publish your name with it unless you agree.",
+          "10.4 Please upload only what you have the right to share. Do not use a photo that shows another person's child without their parent's permission."
+        ]
+      },
+      "privacy": {
+        "heading": "11. Privacy",
+        "clauses": [
+          "Our Privacy Policy explains what we collect, why, who can see or hear it, how long we keep it and what your rights are.",
+          "You can correct your details, and delete a child's profile or your whole account, from your dashboard. We may keep limited records that the law requires or allows, such as payment records without your name and proof of your consent.",
+          "We store and process your family's information in **[COUNTRY OR COUNTRIES]**, which may be different from where you live. Where the law asks for special protection for this, we provide it.",
+          "If a security problem affects your family's information, we will tell you and the authorities as the law requires."
+        ]
+      },
+      "changes": {
+        "heading": "12. Changes to the platform",
+        "clauses": [
+          "We improve Tibyan Kids over time, so features and content may change. We may pause the service for maintenance or security. If we permanently remove something important that you have paid for, we will tell you in advance where we can, and you may cancel. **[REFUND FOR THE UNUSED PART: to decide.]**",
+          "Some features depend on services run by other companies, such as video calls and payments. If one of them stops working, the feature may be unavailable until we can restore or replace it.",
+          "We may invite you to try a feature that is still being tested. We will say clearly that it is a trial. It may contain mistakes, and it may change or end."
+        ]
+      },
+      "closing": {
+        "heading": "13. Suspending or closing an account",
+        "clauses": [
+          "13.1 You can delete your account at any time from your parent profile. Deleting it removes your family's data as described in section 11 and ends your plan. If you want to use the time you have already paid for, cancel your plan and wait for it to end before you delete the account.",
+          "13.2 We may suspend or close an account that seriously or repeatedly breaks these terms, that is used for fraud, or that puts a child or another person at risk.",
+          "13.3 Where it is safe and lawful, we will tell you why and give you a chance to respond. You can ask us to look at the decision again at [EMAIL].",
+          "13.4 If we have closed your account for a serious breach, please do not open another one without asking us first."
+        ]
+      },
+      "responsibility": {
+        "heading": "14. Our responsibility to you",
+        "clauses": [
+          "14.1 We provide Tibyan Kids with reasonable care and skill. We do not promise that it will always be available or free of errors.",
+          "14.2 We are not responsible for things outside our reasonable control, such as your internet connection or a fault in the external video platform.",
+          "14.3 As far as the law allows, we are not responsible for losses that neither of us could reasonably have expected when you accepted these terms, or for business losses.",
+          "14.4 As far as the law allows, our total responsibility to you is limited to **[CAP, for example the amount you paid us in the 12 months before the claim]**.",
+          "14.5 **Nothing in these terms limits our responsibility for death or injury caused by our negligence, for fraud, or for anything else that the law does not allow us to limit. Your legal rights as a consumer, and your child's privacy rights, are not affected.**"
+        ]
+      },
+      "updates": {
+        "heading": "15. Changes to these terms",
+        "clauses": [
+          "We may update these terms, for example when a feature or the law changes. If a change is important, we will tell you by email or in your dashboard before it starts. If you do not agree, you can close your account before that date. Where a change needs new consent for your child's information, we will ask you for it. We will not treat silence as consent.",
+          "The effective date is always shown at the top of this page. **[Whether we keep earlier versions available to read.]**"
+        ]
+      },
+      "law": {
+        "heading": "16. Law and disagreements",
+        "clauses": [
+          "16.1 Please write to us first at [EMAIL]. We will try to solve the problem within [30] days.",
+          "16.2 These terms are governed by the laws of **[GOVERNING LAW]**, and the courts of **[COURTS]** may hear disputes.",
+          "16.3 If you live somewhere whose law gives consumers stronger protection, or the right to go to a local court, you keep that protection and that right."
+        ]
+      },
+      "general": {
+        "heading": "17. General",
+        "clauses": [
+          "17.1 If a court decides that part of these terms is not valid, the rest still applies.",
+          "17.2 If we do not act on a breach straight away, we can still act on it later.",
+          "17.3 We may transfer this agreement to another company that takes over Tibyan Kids, if your rights are not reduced. We will tell you first.",
+          "17.4 These terms are available in Arabic and English. **[WHICH VERSION COUNTS IF THEY DIFFER, where the law allows us to choose.]**",
+          "17.5 These terms, the Privacy Policy and any extra rules we show you for a particular offer or feature are the whole agreement between us. If extra rules apply, you will see them before you join.",
+          "17.6 We will send important notices to the email address on your account or show them in your dashboard, so please keep your address up to date.",
+          "17.7 When the agreement ends, the parts that need to continue still apply, such as those on our content, our responsibility to you, and disagreements."
+        ]
+      },
+      "reach": {
+        "heading": "18. Contact us",
+        "clauses": ["[LEGAL ENTITY NAME]", "[POSTAL ADDRESS]", "Email: [EMAIL]"]
+      },
+      "privacy_collect": {
+        "heading": "Privacy Policy: what we collect",
+        "lead": "With your consent, we collect:",
+        "items": [
+          "Account and learning details: your name, email and country, your child’s name, date of birth and gender, and their learning progress.",
+          "Your child’s photo: only the photo you add to the profile.",
+          "Your child’s voice: Quran recitation and Arabic reading recorded during lessons.",
+          "Live session recordings: the video and sound of group sessions, and of one-to-one sessions the teacher records.",
+          "Messages: the notes teachers write about your child, your replies, and reports you send us.",
+          "Payment details: your plan, your payments, and the name, email and address you give for receipts. PayPal handles your card or PayPal account.",
+          "Your child’s name in sound: we may make a short computer-voiced welcome that says it. It is deleted with your child’s picture."
+        ]
+      },
+      "privacy_voice": {
+        "heading": "Your child’s voice recordings",
+        "lead": "Your child’s voice is recorded during voice activities, and we store recordings for 14 days. Then we delete them permanently.",
+        "items": [
+          "What we store for 14 days: the recitations and Arabic readings our AI sends to a teacher for review, and the live session recordings teachers upload.",
+          "What we don’t store for 14 days: every other recording is deleted after it is checked, within about a day.",
+          "Why we store them: so a teacher can listen and give your child feedback, and so you can watch your child’s sessions.",
+          "How we protect them: stored recordings are encrypted, and only the people listed below can open them.",
+          "What we never do: we don’t sell voice recordings, use them for ads, or use them to train AI."
+        ],
+        "end": "You don’t have to wait 14 days. If you delete your child’s profile or your account, their voice recordings are deleted with it."
+      },
+      "privacy_why": {
         "heading": "Why we collect it",
         "items": [
-          "To run learning activities, such as voice answers and showing your child’s photo or avatar.",
+          "To run learning activities, and show your child’s photo or avatar.",
           "To give feedback on Quran recitation and Arabic reading: an AI system checks it first, then a teacher may review it.",
-          "To run booked live sessions. The teacher records each session and sends the recording to you.",
+          "To run the live sessions you book, and let you watch their recordings.",
           "To track your child’s progress and show it in your dashboard."
         ],
         "end": "We never sell this information and never use it for advertising."
       },
-      "who": {
+      "privacy_who": {
         "heading": "Who can see or hear it",
         "lead": "Your child’s photo, recordings and feedback can be seen or heard only by:",
         "items": [
           "You, the parent, and your child.",
           "An AI system, which listens first to check recitation and Arabic reading.",
-          "Your child’s teacher, who runs booked live sessions, records them and sends the recording to you, and the teachers who review recitation and Arabic reading: the ones you choose among your child’s teachers.",
+          "Your child’s teacher, who runs and records booked live sessions, and the teachers who review recitation and Arabic reading: the ones you choose among your child’s teachers.",
           "While your child has no teacher of a subject, any available Tibyan Kids teacher of it, who may listen to a recording to give feedback and isn’t told your child’s name.",
-          "Google Meet, which carries the live session video and audio."
+          "For a group session, the other children in it, and their parents, who can watch its recording.",
+          "The external video platform, which carries the live session video and audio."
         ],
-        "end": "No one else. We never sell it or use it for ads."
+        "end": "No one else. We never sell it or use it for ads. Our support team can see limited details when they need them to run the service, such as your child’s name and age group and your family task updates. They can’t open your child’s photo or recordings from their admin pages."
       },
-      "rights": {
-        "heading": "Your rights",
-        "lead": "You can, at any time:",
+      "privacy_rights": {
+        "heading": "Your consent and your rights",
+        "lead": "You give your consent when you create your account, and it applies to all your children. You can, at any time:",
         "items": ["See what we have collected about your child.", "Ask us to delete it."],
-        "end": "If you reject the policy, your child can still learn with the default avatar and tap answers, but live sessions can’t be booked until you accept. You can accept later from your profile."
+        "end": "Your account is from before we asked for this consent? Until you accept, your children can’t use their own sign-in, add a photo, record their voice or join live sessions. You can accept from your profile."
       },
-      "where": {
+      "privacy_where": {
         "heading": "Your rights where you live",
         "lead": "Tibyan Kids is offered in the United States, the United Kingdom and Canada.",
         "items": [
           "United States (COPPA): we ask for your verifiable consent before we collect your child’s information. You can review it, ask us to delete it, and refuse further collection. You can complain to the Federal Trade Commission (FTC).",
-          "United Kingdom (UK GDPR and the Children’s Code): you can access, correct or delete your child’s data, restrict or object to its use, and ask for a copy. You can complain to the Information Commissioner’s Office (ICO).",
-          "Canada (PIPEDA, and Law 25 in Quebec): you can access and correct your child’s data and withdraw consent. You can complain to the Office of the Privacy Commissioner of Canada, or in Quebec to the Commission d’accès à l’information."
+          "United Kingdom (UK GDPR and the Children’s Code): you can access, correct or delete your child’s data, and restrict or object to its use. You can complain to the Information Commissioner’s Office (ICO).",
+          "Canada (PIPEDA, and Law 25 in Quebec): you can access and correct your child’s data. You can complain to the Office of the Privacy Commissioner of Canada, or in Quebec to the Commission d’accès à l’information."
         ]
       }
     }
@@ -3815,6 +4014,8 @@
         "child.arabic_level_confirmed": "Arabic level confirmed",
         "quran_plan.saved": "Quran plan saved",
         "quran_plan.cleared": "Quran plan cleared",
+        "arabic_plan.saved": "Arabic plan saved",
+        "arabic_plan.cleared": "Arabic plan cleared",
         "settings.updated": "Platform setting changed",
         "teacher.review_chosen": "Review teacher chosen"
       },
@@ -3824,8 +4025,7 @@
         "content_admin": "Content Admin",
         "platform_admin": "Platform Admin",
         "child": "Child",
-        "reviewer": "Review Admin",
-        "analytics_support": "Analytics support"
+        "reviewer": "Review Admin"
       },
       "targets": {
         "Child": "Child",
@@ -4038,14 +4238,15 @@
     },
     "quranPlan": {
       "title": "Quran plan",
-      "subtitle": "Choose what children practise at each level: one surah, or part of it. Finishing the plan lets the teacher confirm the next level.",
+      "subtitle": "Choose what children practise at each level: one surah, or part of it, and how many ayat make a lesson. Children get one lesson a day. Finishing the plan lets the teacher confirm the next level.",
       "levels": {
         "beginner": "Beginner",
         "intermediate": "Intermediate",
         "advanced": "Advanced"
       },
-      "planOf": "{surah}, ayat {from} to {to}",
-      "noPlan": "No plan: all the app's ayat",
+      "planOf": "{surah}, ayat {from} to {to}, {size} ayat a lesson",
+      "noPlan": "No plan: all the app's ayat, 5 ayat a lesson",
+      "ayatPerLesson": "Ayat in a lesson",
       "surah": "Surah",
       "fromAyah": "From ayah",
       "toAyah": "To ayah",
@@ -4873,7 +5074,25 @@
     }
   },
   "contentAdmin": {
+    "profile": {
+      "title": "Admin profile",
+      "intro": "Your details, security and notifications.",
+      "role": "Content Admin",
+      "security": "Security",
+      "logOutBody": "Your drafts stay saved.",
+      "notificationLabels": {
+        "reviewDecisions": "Review decisions",
+        "contentReports": "Reports on my content",
+        "productNews": "Product news"
+      },
+      "themes": {
+        "light": "Light",
+        "dark": "Dark",
+        "system": "System"
+      }
+    },
     "area": "Child World · Admin",
+    "areaShort": "Admin",
     "role": "Role: Content Admin",
     "menuLabel": "Content menu",
     "pagesLabel": "Content pages",
@@ -5016,6 +5235,37 @@
       "editMeta": "{code} · published {date}"
     },
     "add": {
+      "plans": {
+        "intro": "Each level saves on its own, and children at that level follow it from their next lesson.",
+        "loadFailed": "The plans did not load. Try again in a moment.",
+        "retry": "Try again",
+        "arabicTitle": "Arabic plan of each level",
+        "arabicSub": "Choose the items each level teaches, in order: letters for Beginner, words for Intermediate and sentences for Advanced.",
+        "quranTitle": "Quran plan of each level",
+        "quranSub": "Choose what children practise at each level: one surah, or part of it.",
+        "stages": {
+          "letters": "letters",
+          "words": "words",
+          "sentences": "sentences"
+        },
+        "arabicNow": "{count} {stage} in the plan",
+        "arabicAll": "No plan: all {count} {stage}",
+        "edit": "Edit plan",
+        "editLabel": "Edit the {level} plan",
+        "cancel": "Cancel",
+        "save": "Save plan",
+        "useAll": "Use all {stage}",
+        "chosen": "In the plan, in order",
+        "available": "Add to the plan",
+        "moveUp": "Move {item} up",
+        "moveDown": "Move {item} down",
+        "remove": "Remove {item}",
+        "add": "Add {item}",
+        "tooFew": "Choose at least 3.",
+        "saved": "The plan is saved. Children at this level follow it from their next lesson.",
+        "cleared": "This level learns all its {stage} again.",
+        "failed": "The plan was not saved. Try again."
+      },
       "title": "Add content",
       "crumb": "Add content",
       "subtitle": "Choose the type first. The form changes to match it.",
@@ -5028,8 +5278,8 @@
         "faith": "A Faith lesson. The video and the challenges are optional.",
         "manners": "A Manners lesson. The video and the challenges are optional.",
         "story": "A story with a mission after it. It always appears in the Story planet.",
-        "quran": "A Quran lesson. It appears in the Quran planet.",
-        "arabic": "An Arabic lesson. It appears in the Arabic planet."
+        "quran": "The Quran plan of each level: Beginner, Intermediate and Advanced.",
+        "arabic": "The Arabic plan of each level: Beginner, Intermediate and Advanced."
       },
       "details": "Mission details",
       "detailsSub": "Write it in Arabic and English. Children hear it in their app language.",

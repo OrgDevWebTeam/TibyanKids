@@ -17,7 +17,6 @@ import { childPicture } from "@/features/children/avatars";
 import { useChildPhotos } from "@/features/children/child-photos";
 import { type ChildDetails, listChildDetails } from "@/features/children/children-api";
 import { syncFamilyZone } from "@/features/account/family-account";
-import { forgetNewAccount, isNewAccount } from "@/features/consent/new-account";
 import { useFamilyConsent } from "@/features/consent/use-family-consent";
 import {
   type ParentNotification,
@@ -49,15 +48,12 @@ import { noticePage, noticeState } from "./notice-page";
 import { LessonNoticeRow } from "./lesson-notice-row";
 import { useLessonNotices } from "./use-lesson-notices";
 import { ChildQrDialog } from "./child-qr-dialog";
-import { ChoicePopup } from "./consent-parts";
 import { type DashboardContext } from "./dashboard-context";
 
 // The parent dashboard's frame (Figma "Parent Dashboard"): top bar, the children in the sidebar,
 // then the page. Its pages get the children, the chosen child and the family's consent through the
-// outlet context. The chosen child's id is in the address (`?child=`). On the first visit after
-// the account is created, the consent pop-up ("tibyan v2", section 15) covers the page until the
-// parent chooses, except the privacy policy opened from it, whose Back returns to it. Later it
-// opens only from "Review and accept" (Osama, 14/12).
+// outlet context. The chosen child's id is in the address (`?child=`). The consent is given on the
+// sign-up form, so nothing covers the page to ask for it (Osama, 20/12).
 
 /** The frame's pages that are about the family, not a child. */
 const FAMILY_PAGES = [
@@ -139,8 +135,6 @@ export function Component() {
   const revalidator = useRevalidator();
   const reload = useCallback(() => void revalidator.revalidate(), [revalidator]);
   const consent = useFamilyConsent(kids, reload);
-  // "Review and accept": the pop-up again, over the parent profile.
-  const [reviewing, setReviewing] = useState(false);
 
   const [theme, changeTheme] = useTheme();
   const [menuOpen, setMenuOpen] = useState(false);
@@ -149,14 +143,8 @@ export function Component() {
   const menuId = useId();
   const { pathname, state } = useLocation();
   const path = pathname.replace(/\/$/, "");
-  // The privacy policy is a reading page: no sidebar, and it lays out its own column.
+  // The terms are a reading page: no sidebar, and it lays out its own column.
   const reading = path.endsWith("/dashboard/privacy");
-  const fromChoice = (state as { fromChoice?: boolean } | null)?.fromChoice === true;
-  const unanswered =
-    consent.state.status === "ready" && consent.state.choice.state === "unanswered";
-  // Only a new account is asked without pressing "Review and accept".
-  const newAccount = session.status === "signed-in" && isNewAccount(session.account.userId);
-  const choosing = ((unanswered && newAccount) || reviewing) && !(reading && fromChoice);
 
   // The address always names the chosen child, so a reload or a copied link opens on them.
   const childrenRead = data.children.ok;
@@ -247,8 +235,7 @@ export function Component() {
                 />
               ) : undefined;
             }}
-            // Not over the consent choice, which comes first.
-            openFor={choosing ? undefined : lessonNotices.popUp}
+            openFor={lessonNotices.popUp}
             buttonClassName={FAMILY_BELL_LOOK}
           />
         }
@@ -299,7 +286,6 @@ export function Component() {
                     kids,
                     child,
                     consent,
-                    reviewChoice: () => setReviewing(true),
                     photos,
                     openChildren: () => setMenuOpen(true),
                     menuId,
@@ -311,22 +297,6 @@ export function Component() {
             ))}
         </main>
       </div>
-      <ChoicePopup
-        open={choosing}
-        onAccept={async () => {
-          const result = await consent.accept();
-          if (result.ok) {
-            forgetNewAccount();
-            setReviewing(false);
-          }
-          return result;
-        }}
-        onReject={() => {
-          consent.reject();
-          forgetNewAccount();
-          setReviewing(false);
-        }}
-      />
       {qrChild && <ChildQrDialog child={qrChild} open onClose={() => setQrChild(null)} />}
     </div>
   );

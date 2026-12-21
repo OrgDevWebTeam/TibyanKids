@@ -2,12 +2,11 @@ import "@/features/auth/auth.css";
 import { AlertBanner, Button, TextField } from "@tibyan/ui";
 import { type FormEvent, type ReactNode, useEffect, useId, useRef, useState } from "react";
 import {
+  type EmailAccount,
+  type EmailCalls,
   type EmailProblem,
-  type FamilyAccount,
-  confirmEmailChange,
+  FAMILY_EMAIL,
   emailProblem,
-  resendEmailCode,
-  startEmailChange,
 } from "@/features/account/family-account";
 import { emailError, fill } from "@/features/auth/auth-rules";
 import { CodeBoxes } from "@/features/auth/code-boxes";
@@ -31,12 +30,23 @@ const LINK = `min-h-11 rounded-sm px-1 leading-6 font-bold text-link underline u
 
 type ChangeEmailProps = {
   open: boolean;
-  account: FamilyAccount;
+  account: EmailAccount;
   onClose: () => void;
   onChanged: (email: string) => void;
+  /** The routes it calls: the parent's unless given (the content admin's Admin profile). */
+  calls?: EmailCalls;
+  /** The new address already typed (the content admin's edit form), for the first step. */
+  initialEmail?: string;
 };
 
-export function ChangeEmail({ open, account, onClose, onChanged }: ChangeEmailProps) {
+export function ChangeEmail({
+  open,
+  account,
+  onClose,
+  onChanged,
+  calls = FAMILY_EMAIL,
+  initialEmail,
+}: ChangeEmailProps) {
   const id = useId();
   const [busy, setBusy] = useState(false);
   return (
@@ -53,6 +63,8 @@ export function ChangeEmail({ open, account, onClose, onChanged }: ChangeEmailPr
         onBusy={setBusy}
         onClose={onClose}
         onChanged={onChanged}
+        calls={calls}
+        initialEmail={initialEmail}
       />
     </DashboardDialog>
   );
@@ -65,8 +77,17 @@ type StepsProps = Omit<ChangeEmailProps, "open"> & {
 };
 
 /** In its own component, so it starts empty every time the dialog opens. */
-function Steps({ id, account, busy, onBusy, onClose, onChanged }: StepsProps) {
-  const [email, setEmail] = useState("");
+function Steps({
+  id,
+  account,
+  busy,
+  onBusy,
+  onClose,
+  onChanged,
+  calls = FAMILY_EMAIL,
+  initialEmail,
+}: StepsProps) {
+  const [email, setEmail] = useState(initialEmail ?? "");
   const [sent, setSent] = useState(false);
 
   if (!sent) {
@@ -80,6 +101,7 @@ function Steps({ id, account, busy, onBusy, onClose, onChanged }: StepsProps) {
         onBusy={onBusy}
         onClose={onClose}
         onSent={() => setSent(true)}
+        calls={calls}
       />
     );
   }
@@ -91,6 +113,7 @@ function Steps({ id, account, busy, onBusy, onClose, onChanged }: StepsProps) {
       onBusy={onBusy}
       onBack={() => setSent(false)}
       onClose={onClose}
+      calls={calls}
       onConfirmed={(next) => {
         updateSession({ email: next });
         renameAccount(account.email, next);
@@ -121,7 +144,8 @@ function StepHeader({ id, title, children }: { id: string; title: string; childr
 
 type AddressFormProps = {
   id: string;
-  account: FamilyAccount;
+  account: EmailAccount;
+  calls: EmailCalls;
   email: string;
   onEmail: (email: string) => void;
   busy: boolean;
@@ -140,6 +164,7 @@ function AddressForm({
   onBusy,
   onClose,
   onSent,
+  calls,
 }: AddressFormProps) {
   const { dict } = useI18n();
   const t = dict.parentProfile.emailDialog;
@@ -185,7 +210,7 @@ function AddressForm({
     const session = getSession();
     if (session.status !== "signed-in") return;
     onBusy(true);
-    const result = await startEmailChange(
+    const result = await calls.start(
       session.token,
       next,
       credential ? { credential } : { password },
@@ -262,11 +287,12 @@ type CodeFormProps = {
   onBusy: (busy: boolean) => void;
   onBack: () => void;
   onClose: () => void;
+  calls: EmailCalls;
   onConfirmed: (email: string) => void;
 };
 
 /** 2: the code from the new mailbox. Only a right one changes the email. */
-function CodeForm({ id, email, busy, onBusy, onBack, onClose, onConfirmed }: CodeFormProps) {
+function CodeForm({ id, email, busy, onBusy, onBack, onClose, calls, onConfirmed }: CodeFormProps) {
   const { dict } = useI18n();
   const t = dict.parentProfile.emailDialog;
   const boxes = useRef<(HTMLInputElement | null)[]>([]);
@@ -303,7 +329,7 @@ function CodeForm({ id, email, busy, onBusy, onBack, onClose, onConfirmed }: Cod
     if (busy || session.status !== "signed-in" || !digits.every(Boolean)) return;
     setFailure(undefined);
     onBusy(true);
-    const result = await confirmEmailChange(session.token, digits.join(""));
+    const result = await calls.confirm(session.token, digits.join(""));
     onBusy(false);
     if (result.ok) onConfirmed(result.data.email);
     else showProblem(emailProblem(result.error));
@@ -316,7 +342,7 @@ function CodeForm({ id, email, busy, onBusy, onBack, onClose, onConfirmed }: Cod
     setCodeText(undefined);
     setResent(false);
     onBusy(true);
-    const result = await resendEmailCode(session.token);
+    const result = await calls.resend(session.token);
     onBusy(false);
     if (!result.ok) return setFailure(t.problems[emailProblem(result.error)]);
     setResent(true);

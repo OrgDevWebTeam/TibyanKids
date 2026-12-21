@@ -38,6 +38,7 @@ describe("listening to a recording (SEC-003)", () => {
     // Set before the app starts, so recordings are kept, in a temporary folder
     folder = await mkdtemp(path.join(tmpdir(), "recordings-"));
     process.env.AUDIO_RETENTION_DAYS = "30";
+    process.env.TEACHER_RECORDING_ACCESS = "off";
     process.env.AUDIO_DIR = folder;
     process.env.AUDIO_ENCRYPTION_KEY = randomBytes(32).toString("hex");
     process.env.AUDIO_TOKEN_SECRET = randomBytes(32).toString("hex");

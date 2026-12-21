@@ -1,6 +1,5 @@
 import { type ReactNode } from "react";
 import { fill } from "@/features/sessions/session-format";
-import { levelOf } from "@/features/teacher/student-format";
 import { type MyStudent } from "@/features/teacher/teacher-api";
 import { formatDate } from "@/i18n/format";
 import { type useI18n } from "@/i18n/locale-data";
@@ -10,12 +9,6 @@ import { type useI18n } from "@/i18n/locale-data";
 
 type Strings = ReturnType<typeof useI18n>["dict"]["teacher"]["students"];
 type Locale = ReturnType<typeof useI18n>["locale"];
-
-/** "Juz’ Amma · Level 2", "Letters · Stage 3", or "None yet". */
-export function levelLine(t: Strings, child: MyStudent): string {
-  const level = levelOf(child);
-  return level ? fill(t.levels[level.kind], { level: String(level.level) }) : t.noneYet;
-}
 
 /** "Needs practice · 30 Nov", or "None yet". */
 export function reviewLine(t: Strings, locale: Locale, child: MyStudent): string {

@@ -61,17 +61,17 @@ export const PHONE_PADDING = "max-lg:p-4";
 export const RAISED =
   "shadow-[0_2px_6px_color-mix(in_srgb,var(--tibyan-shadow)_10%,transparent),0_1px_2px_color-mix(in_srgb,var(--tibyan-shadow)_10%,transparent)]";
 
-const TITLE = "text-lg leading-6 font-bold text-ink rtl:leading-7";
+export const TITLE = "text-lg leading-6 font-bold text-ink rtl:leading-7";
 
 /** Link · Change: always underlined, 44px to touch. */
-const LINK = `min-h-11 rounded-sm px-1 leading-6 font-bold text-link underline underline-offset-4 hover:no-underline disabled:text-ink-disabled ${FOCUS_RING}`;
+export const LINK = `min-h-11 rounded-sm px-1 leading-6 font-bold text-link underline underline-offset-4 hover:no-underline disabled:text-ink-disabled ${FOCUS_RING}`;
 
 /** The design's checkbox: 24px, border/strong, the brand fill and a white check when ticked. */
-const CHECKBOX = `peer size-6 cursor-pointer appearance-none rounded-lg border-2 border-control bg-surface checked:border-primary checked:bg-primary hover:border-control-hover aria-disabled:cursor-wait ${FOCUS_RING}`;
+export const CHECKBOX = `peer size-6 cursor-pointer appearance-none rounded-lg border-2 border-control bg-surface checked:border-primary checked:bg-primary hover:border-control-hover aria-disabled:cursor-wait ${FOCUS_RING}`;
 
 // Inputs/Text field: 64px with border/input at rest. The hover, editing, error and disabled looks
 // stay the shared field's.
-const FIELD =
+export const FIELD =
   "h-16 [&:not(:hover,:focus,:disabled,[aria-invalid=true])]:border-[#9c8eff] in-data-[theme=dark]:[&:not(:hover,:focus,:disabled,[aria-invalid=true])]:border-[#7c5cff]";
 
 const THEME_ICONS: Record<ThemeChoice, typeof SunIcon> = {
@@ -208,7 +208,7 @@ export function PersonalInfoCard({ account, keep }: CardProps) {
 }
 
 /** A row of Personal information: a Caption label over a Label value, 16px above and below. */
-function Detail({ label, children }: { label: string; children: ReactNode }) {
+export function Detail({ label, children }: { label: string; children: ReactNode }) {
   return (
     <div className="flex flex-col gap-1 py-4">
       <dt className="text-caption font-medium text-ink-muted">{label}</dt>
@@ -245,7 +245,6 @@ function AccountForm({
   const id = useId();
   const navigate = useNavigate();
   const { pathname } = useLocation();
-  const [theme, setThemeChoice] = useThemeChoice();
   const [name, setName] = useState(account.name);
   const [country, setCountry] = useState(account.country ?? "");
   // The language just chosen, until the page is in it.
@@ -357,62 +356,13 @@ function AccountForm({
         <ChevronDownIcon className="pointer-events-none absolute end-4 bottom-5.5 size-5 text-ink-muted" />
       </div>
       <hr className="border-line" />
-      <fieldset>
-        <legend className="mb-3 leading-6 font-bold text-ink">{p.language}</legend>
-        <div className="grid gap-3 sm:grid-cols-2">
-          {languages.map((code) => (
-            <label
-              key={code}
-              className="group flex min-h-[78px] cursor-pointer items-center gap-3 rounded-2xl border border-[var(--tibyan-border)] bg-surface p-4 has-[:checked]:border-primary has-[:checked]:bg-secondary has-[:checked]:ring-1 has-[:checked]:ring-primary has-[:checked]:ring-inset has-[:focus-visible]:outline-3 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-focus"
-            >
-              <span
-                aria-hidden="true"
-                className="grid size-11 shrink-0 place-items-center rounded-xl bg-raised text-lg font-bold text-primary group-has-[:checked]:bg-surface"
-              >
-                {code === "en" ? "Aa" : "ع"}
-              </span>
-              <span lang={code} className="min-w-0 flex-1 leading-6 font-bold text-ink">
-                {p.languages[code]}
-              </span>
-              <input
-                type="radio"
-                name={`${id}-language`}
-                value={code}
-                checked={(chosen ?? locale) === code}
-                onChange={() => chooseLanguage(code)}
-                className="size-5.5 shrink-0 cursor-pointer appearance-none rounded-full border-2 border-control bg-surface checked:border-[6px] checked:border-primary focus-visible:outline-none"
-              />
-            </label>
-          ))}
-        </div>
-      </fieldset>
-      <fieldset>
-        <legend className="mb-6 leading-6 font-bold text-ink">{p.theme}</legend>
-        {/* The segmented control: a pill on bg/raised, the chosen mode on the surface. On a
-            phone it takes the whole width, the three modes sharing it. */}
-        <div className="flex items-center gap-1 rounded-full bg-raised p-1.5 sm:inline-flex sm:p-3">
-          {(["light", "dark", "system"] as const).map((choice) => {
-            const Icon = THEME_ICONS[choice];
-            return (
-              <label
-                key={choice}
-                className="flex h-12 flex-1 cursor-pointer items-center justify-center gap-2 rounded-full px-3 leading-6 font-bold text-ink-muted has-[:checked]:h-14 has-[:checked]:bg-surface has-[:checked]:text-link has-[:checked]:shadow-[0_2px_6px_color-mix(in_srgb,var(--tibyan-shadow)_10%,transparent)] has-[:focus-visible]:outline-3 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-focus sm:flex-none sm:px-4 sm:has-[:checked]:gap-4"
-              >
-                <input
-                  type="radio"
-                  name={`${id}-theme`}
-                  value={choice}
-                  checked={theme === choice}
-                  onChange={() => setThemeChoice(choice)}
-                  className="sr-only"
-                />
-                <Icon className="size-4 text-primary" />
-                {p.themes[choice]}
-              </label>
-            );
-          })}
-        </div>
-      </fieldset>
+      <LanguageChoice
+        id={id}
+        languages={languages}
+        chosen={chosen ?? locale}
+        onChoose={chooseLanguage}
+      />
+      <ThemeChoiceField id={id} />
       <hr className="border-line" />
       {failed && <AlertBanner tone="danger">{p.saveFailed}</AlertBanner>}
       <div className="flex flex-wrap items-center justify-end gap-6">
@@ -432,12 +382,129 @@ function AccountForm({
   );
 }
 
+/** Website language: a card for each, the page's own first. Applies as soon as it is chosen. */
+export function LanguageChoice({
+  id,
+  languages,
+  chosen,
+  onChoose,
+}: {
+  id: string;
+  languages: Locale[];
+  chosen: Locale;
+  onChoose: (locale: Locale) => void;
+}) {
+  const { dict } = useI18n();
+  const p = dict.parentProfile;
+  return (
+    <fieldset>
+      <legend className="mb-3 leading-6 font-bold text-ink">{p.language}</legend>
+      <div className="grid gap-3 sm:grid-cols-2">
+        {languages.map((code) => (
+          <label
+            key={code}
+            className="group flex min-h-[78px] cursor-pointer items-center gap-3 rounded-2xl border border-[var(--tibyan-border)] bg-surface p-4 has-[:checked]:border-primary has-[:checked]:bg-secondary has-[:checked]:ring-1 has-[:checked]:ring-primary has-[:checked]:ring-inset has-[:focus-visible]:outline-3 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-focus"
+          >
+            <span
+              aria-hidden="true"
+              className="grid size-11 shrink-0 place-items-center rounded-xl bg-raised text-lg font-bold text-primary group-has-[:checked]:bg-surface"
+            >
+              {code === "en" ? "Aa" : "ع"}
+            </span>
+            <span lang={code} className="min-w-0 flex-1 leading-6 font-bold text-ink">
+              {p.languages[code]}
+            </span>
+            <input
+              type="radio"
+              name={`${id}-language`}
+              value={code}
+              checked={chosen === code}
+              onChange={() => onChoose(code)}
+              className="size-5.5 shrink-0 cursor-pointer appearance-none rounded-full border-2 border-control bg-surface checked:border-[6px] checked:border-primary focus-visible:outline-none"
+            />
+          </label>
+        ))}
+      </div>
+    </fieldset>
+  );
+}
+
+/** Theme: Light, Dark or System, applied as soon as it is chosen (kept in the browser). */
+export function ThemeChoiceField({
+  id,
+  labels,
+  quiet = false,
+}: {
+  id: string;
+  /** The modes' names where a design words them differently (the content admin's "النظام"). */
+  labels?: Record<ThemeChoice, string>;
+  /** The content admin's look: the other modes' icons grey, on the muted surface. */
+  quiet?: boolean;
+}) {
+  const { dict } = useI18n();
+  const p = dict.parentProfile;
+  const names = labels ?? p.themes;
+  const [theme, setThemeChoice] = useThemeChoice();
+  return (
+    <fieldset>
+      <legend className="mb-6 leading-6 font-bold text-ink">{p.theme}</legend>
+      {/* The segmented control: a pill on bg/raised, the chosen mode on the surface. On a
+          phone it takes the whole width, the three modes sharing it. */}
+      <div
+        className={`flex items-center gap-1 rounded-full p-1.5 sm:inline-flex sm:p-3 ${quiet ? "bg-surface-muted" : "bg-raised"}`}
+      >
+        {(["light", "dark", "system"] as const).map((choice) => {
+          const Icon = THEME_ICONS[choice];
+          return (
+            <label
+              key={choice}
+              className="flex h-12 flex-1 cursor-pointer items-center justify-center gap-2 rounded-full px-3 leading-6 font-bold text-ink-muted has-[:checked]:h-14 has-[:checked]:bg-surface has-[:checked]:text-link has-[:checked]:shadow-[0_2px_6px_color-mix(in_srgb,var(--tibyan-shadow)_10%,transparent)] has-[:focus-visible]:outline-3 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-focus sm:flex-none sm:px-4 sm:has-[:checked]:gap-4"
+            >
+              <input
+                type="radio"
+                name={`${id}-theme`}
+                value={choice}
+                checked={theme === choice}
+                onChange={() => setThemeChoice(choice)}
+                className="sr-only"
+              />
+              <Icon className={`size-4 ${quiet ? "" : "text-primary"}`} />
+              {names[choice]}
+            </label>
+          );
+        })}
+      </div>
+    </fieldset>
+  );
+}
+
 /**
  * Safety and security: when the password last changed, and Change. A parent who signed up with
  * Google has no password to type as the current one, so theirs is set with an emailed code
  * ("Forgot password"); the design has no look for that.
  */
-export function SecurityCard({ account, keep }: CardProps) {
+/** What the Security card needs of an account: the parent's or the content admin's. */
+export type PasswordAccount = Pick<
+  FamilyAccount,
+  "email" | "joinedAt" | "passwordChangedAt" | "passwordUnset"
+>;
+
+export function SecurityCard<A extends PasswordAccount>({
+  account,
+  keep,
+  Icon = KeyIcon,
+  title,
+  quiet = false,
+}: {
+  account?: A;
+  keep: (account: A) => void;
+  /** The card's title where a design words it differently (the content admin's "Security"). */
+  title?: string;
+  /** The content admin's look: a grey icon, and no shadow. */
+  quiet?: boolean;
+  /** The parent's design has a key; the content admin's a lock. */
+  Icon?: typeof KeyIcon;
+}) {
   const { dict, locale } = useI18n();
   const p = dict.parentProfile;
   const id = useId();
@@ -465,13 +532,13 @@ export function SecurityCard({ account, keep }: CardProps) {
   return (
     <section
       aria-labelledby={`${id}-title`}
-      className={`flex flex-col gap-3 lg:gap-4 ${CARD} ${PHONE_PADDING} ${RAISED}`}
+      className={`flex flex-col gap-3 lg:gap-4 ${CARD} ${PHONE_PADDING} ${quiet ? "" : RAISED}`}
     >
       <h2 id={`${id}-title`} className={TITLE}>
-        {p.security}
+        {title ?? p.security}
       </h2>
       <div className="flex items-center gap-3 py-3">
-        <KeyIcon className="size-5 shrink-0 text-primary" />
+        <Icon className={`size-5 shrink-0 ${quiet ? "text-ink-muted" : "text-primary"}`} />
         <div className="flex min-w-0 flex-1 flex-col lg:gap-1">
           <p className="leading-6 font-bold text-ink">{p.password}</p>
           {since ? (

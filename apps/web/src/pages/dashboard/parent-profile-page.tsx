@@ -1,5 +1,5 @@
-import { AlertBanner, Button } from "@tibyan/ui";
-import { useNavigate } from "react-router";
+import { AlertBanner, Button, buttonClasses } from "@tibyan/ui";
+import { Link, useNavigate } from "react-router";
 import { PageTitle } from "@/components/page-title";
 import { useFamilyAccount } from "@/features/account/family-account";
 import { fill } from "@/features/auth/auth-rules";
@@ -147,23 +147,26 @@ export function Component() {
 }
 
 /**
- * Only for a family that has not accepted the policy (rejected, or not answered): the status and
- * "Review and accept", which opens the pop-up again (Osama, 15/12). Accepted, there is no card.
+ * Only for a family that has not accepted (an account from before the sign-up form asked): the status
+ * and "Review and accept", which opens the terms, where they accept. Accepted, there is no card.
  */
 function AcceptPolicyCard() {
-  const { dict } = useI18n();
-  const { consent, reviewChoice } = useDashboard();
+  const { dict, locale } = useI18n();
+  const { consent } = useDashboard();
   if (consent.state.status !== "ready" || consent.state.choice.state === "accepted") return null;
 
   return (
     <section
-      aria-label={dict.privacyPolicy.title}
+      aria-label={dict.terms.title}
       className={`flex flex-wrap items-center gap-4 ${CARD} ${RAISED}`}
     >
       <ConsentStatus view={{ accepted: false }} />
-      <Button variant="secondary" className="shrink-0" onClick={reviewChoice}>
+      <Link
+        to={`/${locale}/dashboard/privacy`}
+        className={`${buttonClasses("secondary")} shrink-0`}
+      >
         {dict.consent.review}
-      </Button>
+      </Link>
     </section>
   );
 }

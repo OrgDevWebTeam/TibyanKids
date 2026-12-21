@@ -114,7 +114,14 @@
 }
 
 .auth-page
-  :is(.auth-pill, .auth-link, .auth-eye, .auth-tile-main, .auth-tile-forget):focus-visible {
+  :is(
+    .auth-pill,
+    .auth-link,
+    .auth-inline-link,
+    .auth-eye,
+    .auth-tile-main,
+    .auth-tile-forget
+  ):focus-visible {
   outline: none;
   box-shadow: var(--auth-ring);
 }
@@ -915,6 +922,19 @@
 
 .auth-link:hover {
   background: color-mix(in srgb, var(--tibyan-focus) 18%, transparent);
+  color: var(--tibyan-ink);
+}
+
+/* A link inside a checkbox's words: the same look as .auth-link, on the line of the text. */
+.auth-inline-link {
+  border-radius: 4px;
+  color: var(--tibyan-link);
+  text-decoration: underline;
+  text-decoration-thickness: 2px;
+  text-underline-offset: 3px;
+}
+
+.auth-inline-link:hover {
   color: var(--tibyan-ink);
 }
 

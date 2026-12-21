@@ -1,7 +1,7 @@
 # Audio Storage: Design, Threat Review and Backups (SEC-003, SEC-006, NFR-BACKUP001)
 
 Date: 2026-12-02
-Status: built and tested, **off by default**. It stays off: the PM decided on 2026-12-14 that children's recordings are not saved, so `AUDIO_RETENTION_DAYS` stays at 0. Purpose, retention class and deletion pathway are in `audio-retention.md`.
+Status: built and tested. Decided on 2026-12-19: the recordings a teacher reviews are kept for 14 days. It applies once the host sets `AUDIO_ENCRYPTION_KEY`; without the key nothing is stored. Purpose, retention class and deletion pathway are in `audio-retention.md`.
 
 ## What is stored
 
@@ -25,17 +25,17 @@ Code: `src/utils/childRecordings.js` (choice of store, keeping), `audioCipher.js
 
 ## Settings
 
-| Setting                                      | Default         | Notes                                                                                   |
-| -------------------------------------------- | --------------- | --------------------------------------------------------------------------------------- |
-| `AUDIO_RETENTION_DAYS`                       | `0`             | 0 to 365. 0 = no new recording is stored. Old ones are still deleted on their own dates |
-| `AUDIO_ENCRYPTION_KEY`                       | none            | 64 hex characters. Required when the days are above 0                                   |
-| `AUDIO_TOKEN_SECRET`                         | none            | At least 32 characters, not `JWT_SECRET`. Required when the days are above 0            |
-| `AUDIO_LINK_SECONDS`                         | `300`           | 30 to 900                                                                               |
-| `AUDIO_STORE`                                | `local`         | `local` or `s3`. Production refuses `local` when the days are above 0                   |
-| `AUDIO_DIR`                                  | `private-audio` | Only for `local`. Ignored by git and Docker. Never serve it                             |
-| `AUDIO_S3_BUCKET`, `AUDIO_S3_REGION`         | none            | Required for `s3`, also at 0 days. R2 uses the region `auto`                            |
-| `AUDIO_S3_ENDPOINT`                          | none            | R2: `https://<ACCOUNT_ID>.r2.cloudflarestorage.com`, or `.eu.` in it for an EU bucket   |
-| `AWS_ACCESS_KEY_ID`, `AWS_SECRET_ACCESS_KEY` | none            | Read by the AWS SDK. For R2, a token with Object Read and Write on this bucket only     |
+| Setting                                      | Default                     | Notes                                                                                   |
+| -------------------------------------------- | --------------------------- | --------------------------------------------------------------------------------------- |
+| `AUDIO_RETENTION_DAYS`                       | `14` with the key, else `0` | 0 to 365. 0 = no new recording is stored. Old ones are still deleted on their own dates |
+| `AUDIO_ENCRYPTION_KEY`                       | none                        | 64 hex characters. Required when the days are above 0                                   |
+| `AUDIO_TOKEN_SECRET`                         | none                        | At least 32 characters, not `JWT_SECRET`. Required when the days are above 0            |
+| `AUDIO_LINK_SECONDS`                         | `300`                       | 30 to 900                                                                               |
+| `AUDIO_STORE`                                | `local`                     | `local` or `s3`. Production refuses `local` when the days are above 0                   |
+| `AUDIO_DIR`                                  | `private-audio`             | Only for `local`. Ignored by git and Docker. Never serve it                             |
+| `AUDIO_S3_BUCKET`, `AUDIO_S3_REGION`         | none                        | Required for `s3`, also at 0 days. R2 uses the region `auto`                            |
+| `AUDIO_S3_ENDPOINT`                          | none                        | R2: `https://<ACCOUNT_ID>.r2.cloudflarestorage.com`, or `.eu.` in it for an EU bucket   |
+| `AWS_ACCESS_KEY_ID`, `AWS_SECRET_ACCESS_KEY` | none                        | Read by the AWS SDK. For R2, a token with Object Read and Write on this bucket only     |
 
 Generate the key with `node -e "console.log(require('crypto').randomBytes(32).toString('hex'))"`.
 
@@ -115,7 +115,7 @@ The script only reads, and prints counts, never names (`tests/data/check-recordi
 
 - **Not tried against a real R2 bucket** or in a real browser. `tests/utils/s3ObjectStore.test.js` has a part that runs against a test bucket when `TEST_S3_BUCKET` is set. iPhones and iPads may need the audio in parts (range requests), which `GET /recordings` does not support: the web app should download it first and then play it.
 - **The key cannot be rotated** (S-19). A new key makes every older recording unreadable. Until rotation is built, change the key only by turning storing off and waiting until the old recordings expire.
-- **Teacher listening is off by default.** With `TEACHER_RECORDING_ACCESS=on`, a teacher assigned to the child now can get a link from one of their session notes (`POST /teacher/notes/:noteId/recording-link`) to decide it (FR-QUR-006). It stays off: with nothing saved there is nothing to hear (`audio-retention.md`).
+- **Teacher listening is on when recordings are kept,** unless `TEACHER_RECORDING_ACCESS=off`. On, a teacher assigned to the child now can get a link from one of their session notes (`POST /teacher/notes/:noteId/recording-link`) to decide it (FR-QUR-006). It stays off: with nothing saved there is nothing to hear (`audio-retention.md`).
 - **Size and checksum.** Each recording keeps its size (`bytes`) and the SHA-256 of the audio (`sha256`). On listening the audio is checked against it: a recording that does not match is not sent (404) and an error is logged.
 - **The web app** does not use these routes yet.
 

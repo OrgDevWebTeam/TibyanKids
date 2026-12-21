@@ -55,6 +55,10 @@ const arabicAttemptSchema = new mongoose.Schema(
       immutable: true,
     },
 
+    // Words and sentences only: the AI could not hear the reading. It has no result, and it counts
+    // as one of the item's tries, as an unclear recitation does on the Quran planet.
+    unclear: { type: Boolean, default: false, immutable: true },
+
     // Words only: set when the AI service failed and the fallback result was saved
     aiFailure: { type: String, enum: AI_FAILURES, default: null, immutable: true },
 

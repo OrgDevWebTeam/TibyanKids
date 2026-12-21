@@ -217,7 +217,7 @@ describe("admin staff accounts (FR-ADM-001)", () => {
       for (const body of [
         { role: "parent" },
         { role: "child" },
-        { role: "analytics_support" },
+        { role: "unknown_role" },
         { role: undefined },
         { name: " " },
         { email: "not-an-email" },
@@ -328,7 +328,7 @@ describe("admin staff accounts (FR-ADM-001)", () => {
       assert.equal((await changeRole(admin.id.toUpperCase())).status, 409);
       assert.equal((await changeRole("a".repeat(24))).status, 404);
       assert.equal((await changeRole("not-an-id")).status, 400);
-      for (const role of ["parent", "child", "analytics_support", { $ne: "x" }]) {
+      for (const role of ["parent", "child", "unknown_role", { $ne: "x" }]) {
         assert.equal((await changeRole(reviewer.id, { role })).status, 400);
       }
       assert.equal(await AuditEvent.countDocuments({ action: "role.changed" }), 0);

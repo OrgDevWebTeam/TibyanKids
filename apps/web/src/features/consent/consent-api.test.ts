@@ -139,15 +139,31 @@ describe("familyChoice", () => {
     });
   });
 
-  it("keeps the session's answer the API cannot record", () => {
-    expect(familyChoice([], new Map(), "accepted")).toEqual({ state: "accepted", waiting: [] });
-    expect(familyChoice([child("a", "pending_consent")], new Map(), "rejected")).toEqual({
-      state: "not-accepted",
-    });
+  it("keeps the parent's answer until a child can hold it", () => {
+    const acceptedNow = { acceptedNow: true };
+    expect(familyChoice([], new Map(), acceptedNow)).toEqual({ state: "accepted", waiting: [] });
     // A child added after accepting, in a family that had none.
-    expect(familyChoice([child("a", "pending_consent")], new Map(), "accepted")).toEqual({
+    expect(familyChoice([child("a", "pending_consent")], new Map(), acceptedNow)).toEqual({
       state: "accepted",
       waiting: ["a"],
+    });
+  });
+
+  it("covers the children with the consent given at sign-up, until it is withdrawn", () => {
+    const signUp = { signUpConsentAt: "2026-12-20T08:00:00Z" };
+    const added = [child("a", "pending_consent")];
+    expect(familyChoice([], new Map(), signUp)).toEqual({
+      state: "accepted",
+      since: "2026-12-20T08:00:00Z",
+      waiting: [],
+    });
+    expect(familyChoice(added, new Map(), signUp)).toEqual({
+      state: "accepted",
+      since: "2026-12-20T08:00:00Z",
+      waiting: ["a"],
+    });
+    expect(familyChoice(added, new Map([["a", withdrawn]]), signUp)).toEqual({
+      state: "not-accepted",
     });
   });
 

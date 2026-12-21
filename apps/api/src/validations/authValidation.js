@@ -32,6 +32,8 @@ export const registerSchema = z.object({
     .trim()
     .min(1, "You must accept the policies")
     .max(50, "Policy version is too long"),
+  // The parent's consent to their children's data and voice recordings, ticked on the sign-up form
+  childConsent: z.literal(true).optional(),
 });
 
 export const loginSchema = z.object({
