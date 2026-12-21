@@ -155,9 +155,9 @@ export function NewFlag({
   const path =
     term.length >= 2 && !target
       ? (kind === "Child"
-          ? "/api/v1/admin/children?scope=support"
-          : usersPath + "?scope=customers") +
-        "&limit=10&search=" +
+          ? "/api/v1/admin/children?scope=support&limit=10"
+          : usersPath + "?limit=10") +
+        "&search=" +
         encodeURIComponent(term)
       : "";
   const { data, reload } = useFlagsData<{ users?: Person[]; children?: Person[] }>(

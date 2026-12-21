@@ -3,18 +3,20 @@
 // Both languages in one email: the API does not know the language at sign-up.
 // Nothing the person typed is in them, not even their name: anyone can sign up with someone else's
 // address, and would choose the words that person gets from us.
-import { codeBox, heading, page, paragraph, section } from "./layout.js";
-import { minutesText } from "./words.js";
+import { button, codeBox, heading, page, paragraph, section } from "./layout.js";
+import { hoursText, minutesText } from "./words.js";
 
 const NEVER_SHARE = {
   ar: "لا تشارك هذا الرمز مع أحد. فريق تبيان لن يطلبه منك أبدًا.",
   en: "Do not share this code with anyone. The Tibyan team will never ask you for it.",
 };
 
-function codeEmail({ code, minutes, subject, ar, en, share = NEVER_SHARE }) {
+// `url(language)` and the words' `action`, together, add a button to the page that takes the code
+function codeEmail({ code, minutes, hours, subject, ar, en, share = NEVER_SHARE, url }) {
+  const time = (language) => (hours ? hoursText(language, hours) : minutesText(language, minutes));
   const lasts = {
-    ar: `يعمل هذا الرمز لمدة ${minutesText("ar", minutes)}، ومرة واحدة فقط.`,
-    en: `This code works for ${minutesText("en", minutes)}, and only once.`,
+    ar: `يعمل هذا الرمز لمدة ${time("ar")}، ومرة واحدة فقط.`,
+    en: `This code works for ${time("en")}, and only once.`,
   };
   const part = (language, words) =>
     section(
@@ -22,15 +24,24 @@ function codeEmail({ code, minutes, subject, ar, en, share = NEVER_SHARE }) {
       heading(words.title) +
         paragraph(words.intro) +
         codeBox(code) +
+        (url ? button(words.action, url(language)) : "") +
         `<div style="height:16px"></div>` +
         paragraph(lasts[language]) +
         paragraph(share[language]) +
         paragraph(words.notYou),
     );
   const plain = (language, words) =>
-    [words.title, words.intro, "", code, "", lasts[language], share[language], words.notYou].join(
-      "\n",
-    );
+    [
+      words.title,
+      words.intro,
+      "",
+      code,
+      "",
+      ...(url ? [`${words.action}: ${url(language)}`, ""] : []),
+      lasts[language],
+      share[language],
+      words.notYou,
+    ].join("\n");
 
   return {
     subject,
@@ -80,6 +91,35 @@ export const passwordResetEmail = ({ code, minutes }) =>
       intro: "Enter this code in Tibyan Kids to set a new password:",
       notYou: "If you did not ask for this, ignore this email. Your password has not changed.",
       preview: "A request to change your password",
+    },
+  });
+
+const STAFF_ROLES = {
+  teacher: { ar: "معلّم", en: "Teacher" },
+  content_admin: { ar: "مسؤول محتوى", en: "Content Admin" },
+  reviewer: { ar: "مسؤول المراجعة", en: "Review Admin" },
+};
+
+/** The first email of a teacher or a staff member, whose account an admin made. */
+export const staffInviteEmail = ({ code, hours, role, url }) =>
+  codeEmail({
+    code,
+    hours,
+    url,
+    subject: "مرحبًا بك في فريق تبيان كيدز · Welcome to the Tibyan Kids team",
+    ar: {
+      title: "مرحبًا بك في فريق تبيان كيدز",
+      intro: `أُنشئ لك حساب في تبيان كيدز بدور: ${STAFF_ROLES[role].ar}. افتح الصفحة التالية، وأدخل هذا الرمز، ثم اختر كلمة مرورك:`,
+      action: "إعداد حسابك",
+      notYou: "إذا لم تكن تتوقع هذه الدعوة، فتجاهل هذه الرسالة.",
+      preview: "حسابك جاهز للإعداد",
+    },
+    en: {
+      title: "Welcome to the Tibyan Kids team",
+      intro: `An account was created for you on Tibyan Kids. Your role: ${STAFF_ROLES[role].en}. Open the page below, enter this code and choose your password:`,
+      action: "Set up your account",
+      notYou: "If you were not expecting this invitation, ignore this email.",
+      preview: "Your account is ready to set up",
     },
   });
 

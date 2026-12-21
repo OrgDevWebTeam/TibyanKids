@@ -50,7 +50,6 @@
     "editor": "Open read-only editor",
     "returnReview": "Back to review",
     "reviewer": "Assigned reviewer",
-    "assign": "Reassign reviewer",
     "unassigned": "Unassigned",
     "away": "Reviewer unavailable",
     "notes": "Reviewer notes",
@@ -391,6 +390,10 @@
     "parentProfile": "Parent profile"
   },
   "common": {
+    "columns": {
+      "resize": "Resize column: {column}",
+      "hint": "Drag to resize. Double-click to reset."
+    },
     "retry": "Try again",
     "loadFailed": "We could not load this page. Please try again."
   },
@@ -1204,9 +1207,9 @@
       "watch": "Watch recording",
       "watchFailed": "We couldn’t play this recording. Please try again later.",
       "loadingVideo": "Loading the video…",
-      "onlyYou": "Only you can watch this recording. It is deleted after 14 days.",
+      "onlyYou": "Only you and Tibyan’s admins can watch this recording. It is deleted after 14 days.",
       "close": "Close",
-      "onlyGroup": "Only the parents of the children in this session can watch this recording. It is deleted after 14 days."
+      "onlyGroup": "Only the parents of the children in this session and Tibyan’s admins can watch this recording. It is deleted after 14 days."
     },
     "notes": {
       "title": "Teacher notes",
@@ -1373,7 +1376,9 @@
       "book": "Book",
       "nextFree": "Next free time: {day}, {time}",
       "noFreeTime": "No free time this week",
-      "noTeachers": "Your children have no teacher yet. Once Tibyan gives them one, you can book here.",
+      "noChildTitle": "Add your child first",
+      "noChildBody": "Sessions are booked for a child. Add your child, then come back and book this session.",
+      "noTeachers": "No teacher has open hours yet. As soon as one does, you can book here.",
       "teachesAges": "Teaches ages {range}"
     },
     "profile": {
@@ -1612,6 +1617,29 @@
         "tooManyTries": "Too many tries. Please wait a few minutes and try again.",
         "failed": "We could not reach Tibyan Kids. Please try again."
       }
+    },
+    "setup": {
+      "welcomeTitle": "Welcome to the team!",
+      "welcomeBody": "Two quick steps and your account is ready.",
+      "title": "Set up your account",
+      "sub": "Enter the email your invitation was sent to and we'll send you a new setup code.",
+      "send": "Send setup code",
+      "sentTitle": "Set up your account",
+      "sentSub": "Enter the 6-digit code we emailed to:",
+      "sentNote": "Can't find it? Check your spam folder too. The code works once, for 24 hours.",
+      "codeAria": "Six-digit setup code",
+      "codeDigit": "Setup code, digit {n} of 6",
+      "newTitle": "Choose your password",
+      "newPassword": "Password",
+      "confirmNew": "Confirm password",
+      "save": "Save and finish",
+      "doneTitle": "Your account is ready!",
+      "doneBody": "You can now log in with your email and password.",
+      "announceEmail": "Set up your account. Enter your email.",
+      "announceCode": "Set up your account. Enter the six-digit code from your email.",
+      "announceNew": "Choose your password.",
+      "announceDone": "Your account is ready. You can now log in.",
+      "already": "Already chose your password?"
     },
     "forgot": {
       "welcomeTitle": "No need to worry.",
@@ -2449,7 +2477,7 @@
       },
       "video": {
         "title": "Session recording",
-        "body": "Upload the video of this session. Only {name}’s parent can watch it.",
+        "body": "Upload the video of this session. Only {name}’s parent and Tibyan’s admins can watch it.",
         "upload": "Upload session recording",
         "limits": "MP4, WebM or MOV, up to {size}.",
         "uploading": "Uploading the video…",
@@ -2457,7 +2485,7 @@
         "cancelUpload": "Cancel upload",
         "uploaded": "Uploaded {date}",
         "details": "{size} · deleted on {date}",
-        "onlyParent": "Only {name}’s parent can watch it.",
+        "onlyParent": "Only {name}’s parent and Tibyan’s admins can watch it.",
         "replace": "Replace video",
         "remove": "Remove",
         "done": "Uploaded",
@@ -2469,14 +2497,14 @@
           "failed": "The upload did not finish. Please try again.",
           "remove-failed": "We couldn’t remove the video. Please try again."
         },
-        "groupBody": "Upload the video of this session. Only the parents of the children who were in it can watch it.",
-        "onlyParents": "Only the parents of the children who were in this session can watch it."
+        "groupBody": "Upload the video of this session. Only the parents of the children who were in it and Tibyan’s admins can watch it.",
+        "onlyParents": "Only the parents of the children who were in this session and Tibyan’s admins can watch it."
       },
       "group": {
         "title": "Group sessions",
         "kind": "Group session",
         "create": "Create group session",
-        "createHint": "Your students’ parents see it in their sessions and book a seat for their child.",
+        "createHint": "Every parent sees it in their sessions and can book a seat for their child.",
         "createAction": "Create session",
         "created": "Group session created",
         "createdBody": "Parents can now book a seat in {title}.",
@@ -3258,7 +3286,7 @@
           "For a group session, the other children in it, and their parents, who can watch its recording.",
           "The external video platform, which carries the live session video and audio."
         ],
-        "end": "No one else. We never sell it or use it for ads. Our support team can see limited details when they need them to run the service, such as your child’s name and age group and your family task updates. They can’t open your child’s photo or recordings from their admin pages."
+        "end": "No one else. We never sell it or use it for ads. Our support team can see limited details when they need them to run the service, such as your child’s name and age group and your family task updates. They can’t open your child’s photo or voice recordings from their admin pages. Our platform admins can open a live session or watch its recording to check safety and quality, and we log each time."
       },
       "privacy_rights": {
         "heading": "Your consent and your rights",
@@ -3325,8 +3353,8 @@
       "thanks": "Thank you for helping us make Tibyan the best place it can be for every family."
     },
     "sent": {
-      "title": "Thanks, we got your report",
-      "body": "A Review Admin will check it within 2 working days. You’ll get a notification when it’s resolved.",
+      "title": "Thank you for your report",
+      "body": "We’ve received it, and our team will look into it carefully. We’ll get back to you as soon as possible: you’ll find our update in your Notifications.",
       "reference": "Reference",
       "done": "Done"
     }
@@ -3875,7 +3903,6 @@
       "dashboard": "Dashboard",
       "users": "Users",
       "assignments": "Teacher Assignments",
-      "quranPlan": "Quran plan",
       "supportFlags": "Support Flags",
       "audit": "Audit Log",
       "reported": "Reports",
@@ -3953,6 +3980,7 @@
         "group_session.cancelled": "Group session cancelled",
         "user.created": "Account created",
         "user.reactivated": "Account reactivated",
+        "user.invite_resent": "Setup code resent",
         "role.changed": "Role change",
         "user.suspended": "Account suspended",
         "account.email_changed": "Email changed",
@@ -4218,8 +4246,6 @@
       }
     },
     "quranPlan": {
-      "title": "Quran plan",
-      "subtitle": "Choose what children practise at each level: one surah, or part of it. Finishing the plan lets the teacher confirm the next level.",
       "levels": {
         "beginner": "Beginner",
         "intermediate": "Intermediate",
@@ -4232,13 +4258,7 @@
       "toAyah": "To ayah",
       "save": "Save plan",
       "clear": "Use all ayat",
-      "saved": "The plan is saved. Children at this level start it in their next session.",
-      "cleared": "This level practises all the app's ayat again.",
-      "failed": "The plan was not saved. Try again.",
-      "deniedTitle": "The Quran plan is for content admins and platform admins only",
-      "errorTitle": "The Quran plan did not load",
-      "errorBody": "The service did not answer. Try again in a moment.",
-      "retry": "Try again"
+      "cleared": "This level practises all the app's ayat again."
     },
     "flags": {
       "all": "All",
@@ -4322,21 +4342,20 @@
       "live": "Live",
       "upcoming": "Upcoming",
       "completed": "Completed",
-      "original": "Meeting link",
-      "playback": "Recording link",
       "cancelled": "Cancelled",
       "group": "Group",
       "individual": "One-to-one",
       "type": "Type",
       "children": "Children",
       "date": "Date and time",
-      "links": "Session links",
-      "meeting": "Open session",
-      "scheduled": "Opens 15 minutes before start",
-      "unavailable": "Session link unavailable",
-      "recording": "Recording unavailable",
+      "links": "Action",
+      "open": "Open",
+      "view": "View",
+      "watchNote": "Each time you watch is written in the audit log. Recordings are deleted after 14 days.",
+      "unavailable": "No meeting link yet",
+      "recording": "No recording",
       "error": "Couldn’t load sessions",
-      "failed": "Couldn’t open this room. Check access and session time.",
+      "failed": "Couldn’t open this session. Please try again.",
       "empty": "No sessions match these filters",
       "none": "No sessions yet",
       "hint": "Try another teacher or title, or clear the filters.",
@@ -4348,11 +4367,21 @@
       "teacherAccess": "Teacher opened the meeting link",
       "timing": "Completion follows the scheduled end time and does not confirm attendance.",
       "unknown": "Title unavailable",
-      "reference": "Group reference"
+      "reference": "Session ID",
+      "whoBooked": "Parents who booked",
+      "parentsFailed": "Couldn’t load the parents.",
+      "parentsTotal": "Parents",
+      "childrenTotal": "Children booked",
+      "seatsTaken": "Seats taken",
+      "findParent": "Find a parent",
+      "findParentHint": "Name or email",
+      "noParentFound": "No parent matches this search.",
+      "nobodyBooked": "Nobody has booked yet.",
+      "parent": "Parent",
+      "email": "Email"
     },
     "staffModule": {
       "subtitle": " · Roles and access",
-      "assign": "Assign role",
       "change": "Change role",
       "details": "Details",
       "empty": "No staff match these filters",
@@ -4387,12 +4416,8 @@
       "forbidden": "This role change isn’t allowed",
       "owner": "Only the platform owner can grant Platform Admin. Accounts have one role. No change was made.",
       "success": "Role changed. Sessions revoked.",
-      "matrix": "Roles and permissions",
-      "permission": "Permission",
       "allowed": "Allowed",
-      "limited": "Limited",
       "no": "Not allowed",
-      "child": "Child",
       "learn": "Learn in Child World",
       "progress": "View a child’s progress",
       "consent": "Give consent for a child",
@@ -4413,8 +4438,7 @@
       "reviewRules": "Subject to review rules",
       "eligible": "Eligible content",
       "restricted": "Password required. No Platform Admin grants.",
-      "changes": "Permission changes",
-      "select": "Select a staff member"
+      "changes": "Permission changes"
     },
     "reauth": {
       "title": "Confirm it’s you",
@@ -4454,11 +4478,13 @@
     },
     "customers": {
       "accounts": "Accounts",
-      "create": "Create user",
-      "invite": "Send setup code",
-      "inviteHelp": "Parents register themselves. Staff set their own password using the code sent by email.",
-      "sent": "Account created. A setup code was sent by email.",
-      "unsent": "Account created. The email failed. Ask the recipient to request a code through Forgot password.",
+      "create": "Create staff user",
+      "invite": "Resend setup code",
+      "inviteHelp": "They’ll get an email with a 6-digit code and a link to choose their own password. The code works for 24 hours.",
+      "sent": "Staff account created. We emailed them a setup code.",
+      "unsent": "Staff account created, but the email couldn’t be sent. Select Pending in their row, then Resend setup code.",
+      "invited": "Setup code sent to {email}.",
+      "inviteFailed": "The setup code couldn’t be sent. Try again in a moment.",
       "search": "Search",
       "hint": "Name, email or full ID",
       "min": "Enter at least two characters.",
@@ -4472,7 +4498,6 @@
       "name": "Name",
       "email": "Email",
       "id": "User ID",
-      "admin": "Admin",
       "reviewer": "Review Admin",
       "active": "Active",
       "suspended": "Suspended",
@@ -4712,12 +4737,14 @@
       }
     },
     "reports": {
-      "subtitle": "From parents and teachers · content reports go straight to the Review admin",
+      "subtitle": "Every report · the Review Admin decides the ones about content",
       "quiet": "No reports right now",
       "new": "New",
       "in_progress": "In progress",
       "resolved": "Resolved",
       "dismissed": "Dismissed",
+      "every": "All reports",
+      "readOnly": "The Review Admin decides reports about content. You can follow this one here.",
       "active": "All active",
       "median": "Median time to resolve",
       "noChange": "No change this week",
@@ -4732,6 +4759,7 @@
       "type": "Type",
       "types": {
         "technical": "Technical problem",
+        "content": "Content problem",
         "other": "Other"
       },
       "assigned": "Assigned to",
@@ -4759,7 +4787,7 @@
       "assignedNow": "Report assigned",
       "dismiss": "Dismiss",
       "dismissAsk": "Dismiss this report?",
-      "dismissHelp": "It leaves the active list and can’t be reopened. It’s kept in the history and doesn’t count as resolved. The reporter is told it was reviewed and dismissed.",
+      "dismissHelp": "It can’t be reopened. It stays in the list as dismissed and doesn’t count as resolved. The reporter is told it was reviewed and dismissed.",
       "resolve": "Resolve with note",
       "needNote": "Add a note to resolve",
       "private": "Only Platform Admins see this note.",
@@ -4768,8 +4796,8 @@
       "failed": "Couldn’t confirm the change. The report was reloaded, so check it before trying again.",
       "resolvedTitle": "resolved",
       "dismissedTitle": "dismissed",
-      "resolvedHelp": "It was removed from the list automatically and still counts in Resolved.",
-      "dismissedHelp": "It was removed from the list automatically.",
+      "resolvedHelp": "It stays in the list as resolved.",
+      "dismissedHelp": "It stays in the list as dismissed.",
       "notified": "The reporter was notified in the app.",
       "notNotified": "The reporter wasn’t notified because their account is no longer available."
     },

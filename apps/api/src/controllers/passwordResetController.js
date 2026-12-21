@@ -6,6 +6,7 @@ import { recordAudit } from "../utils/audit.js";
 import { inTransaction } from "../utils/inTransaction.js";
 import { mailer } from "../utils/mailer.js";
 import {
+  INVITE_CODE_HOURS,
   MAX_RESET_ATTEMPTS,
   MAX_RESET_CODES,
   RESET_CODE_MINUTES,
@@ -25,11 +26,16 @@ const accountOf = (email) => ({
   $and: [{ $or: [{ role: { $in: RESETTABLE_ROLES } }, { invitedAt: { $type: "date" } }] }],
 });
 
-/** Makes and sends a code, when this email has an account that may ask for one now. True if sent. */
+/**
+ * Makes and sends a code, when this email has an account that may ask for one now. True if sent. A
+ * staff member who still waits for their first password gets the invitation, whose code lasts longer.
+ */
 export async function sendResetCode(email) {
-  const account = await User.findOne(accountOf(email)).select("_id").lean();
+  const account = await User.findOne(accountOf(email)).select("role invitedAt").lean();
   if (!account) return false;
 
+  const { invitedAt } = account;
+  const minutes = invitedAt ? INVITE_CODE_HOURS * 60 : RESET_CODE_MINUTES;
   const { code, hash } = createResetCode(account._id);
   const now = new Date();
   // The limit is part of the same step that saves the code, so requests sent at the same moment
@@ -38,6 +44,8 @@ export async function sendResetCode(email) {
     {
       ...accountOf(email),
       _id: account._id,
+      // Still waiting: the longer time is for a first password only
+      ...(invitedAt ? { invitedAt } : {}),
       $or: [
         { [`passwordResetSentAt.${MAX_RESET_CODES - 1}`]: { $exists: false } },
         { "passwordResetSentAt.0": { $lte: new Date(now.getTime() - 60 * MINUTE_MS) } },
@@ -46,15 +54,17 @@ export async function sendResetCode(email) {
     {
       $set: {
         passwordResetHash: hash,
-        passwordResetExpiresAt: new Date(now.getTime() + RESET_CODE_MINUTES * MINUTE_MS),
+        passwordResetExpiresAt: new Date(now.getTime() + minutes * MINUTE_MS),
         passwordResetAttempts: 0,
       },
       $push: { passwordResetSentAt: { $each: [now], $slice: -MAX_RESET_CODES } },
     },
     { returnDocument: "after" },
   );
-  if (user) await mailer.sendPasswordResetEmail({ to: user.email, code });
-  return Boolean(user);
+  if (!user) return false;
+  if (invitedAt) await mailer.sendStaffInviteEmail({ to: user.email, code, role: user.role });
+  else await mailer.sendPasswordResetEmail({ to: user.email, code });
+  return true;
 }
 
 /**

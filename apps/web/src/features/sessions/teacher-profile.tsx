@@ -40,7 +40,8 @@ const TAUGHT_ICONS = [AwardIcon, BookOpenIcon, LanguagesIcon];
 
 type Props = {
   teacher: FamilyTeacher;
-  /** One of the family's children this teacher teaches: the profile is read through them. */
+  /** One of the family's children this teacher teaches: the profile is read through them. None
+   * before the family has a child. */
   childId?: string;
   onBack: () => void;
   onBook: () => void;
@@ -264,7 +265,7 @@ function useTeacherDetails(childId: string | undefined, teacherId: string) {
   const [details, setDetails] = useState<ParentTeacherProfile>();
   useEffect(() => {
     const session = getSession();
-    if (!childId || session.status !== "signed-in") return;
+    if (session.status !== "signed-in") return;
     let current = true;
     void getChildTeacherProfile(session.token, childId, teacherId).then((result) => {
       if (current && result.ok) setDetails(result.data);

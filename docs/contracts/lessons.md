@@ -295,7 +295,8 @@ child is no longer theirs.
 
 ## Group sessions
 
-A teacher plans a session once (not weekly). A parent gives their child a seat.
+A teacher plans a session once (not weekly). Every parent sees the sessions of every active teacher,
+and gives their child a seat.
 
 | Route                                                         | Who           | Body                                                                                         |
 | ------------------------------------------------------------- | ------------- | -------------------------------------------------------------------------------------------- |
@@ -312,6 +313,7 @@ A teacher plans a session once (not weekly). A parent gives their child a seat.
 | `PATCH /children/:id/group-sessions/:sessionId/leave`         | parent        | none                                                                                         |
 | `POST /children/:id/group-sessions/:sessionId/room`           | parent, child | none                                                                                         |
 | `POST /children/:id/group-sessions/:sessionId/recording-link` | parent        | none                                                                                         |
+| `GET /families/me/group-sessions`                             | parent        | none                                                                                         |
 
 | Field         | Rule                                                                                 |
 | ------------- | ------------------------------------------------------------------------------------ |
@@ -326,6 +328,11 @@ A teacher plans a session once (not weekly). A parent gives their child a seat.
 A session in an answer also has `id`, `endsAt`, `seatsLeft`, `hasMeetingLink` and `status`. The
 teacher also gets `meetingUrl` and `children` (names). A family also gets `teacher` and `enrolled`,
 and **never** who the other children are.
+
+A parent with no child yet sees the sessions and the teachers too, and can book nothing until they
+have one. `GET /families/me/group-sessions` lists the sessions to come for every age, without
+`enrolled`. `GET /families/me/teachers` and `GET /families/me/teachers/:teacherId/profile` answer as
+the routes under `/children/:id` do, with the teachers' own free times.
 
 A parent can give the seat back until 24 hours before it starts (409 `too_late` with `cancelBefore`),
 and the teacher is told.
@@ -350,7 +357,8 @@ lesson until it ends, and when the server answers that it takes no video.
 `meetingUrl` is required when the session is created, and `meeting-link` changes it but cannot
 remove it.
 
-Only the parents of the children who had a seat can watch it. `recording-link` answers `{ token }`
+Only the parents of the children who had a seat, and the platform admins (`admin-sessions.md`), can
+watch it. `recording-link` answers `{ token }`
 for `GET /session-videos?token=`, and the seat is checked again on every request. The video is kept
 encrypted and deleted after `SESSION_VIDEO_RETENTION_DAYS`. Deleting one of the children deletes the
 whole video, as a child cannot be cut out of it.
@@ -362,7 +370,10 @@ These were made so the work could go on. Mohammad can change any of them.
 1. **The teacher makes the link,** not the system. Making links automatically needs a paid Google
    Workspace account and access to teachers' calendars.
 2. **A lesson opens 15 minutes early** (it was 10), so it opens when the reminder arrives.
-3. **Only children assigned to the teacher can join a group session** (security gate 2).
+3. **Any child of the right age can join a group session,** also of a teacher they are not assigned to
+   (Mohammad, 2026-12-21; before, only assigned children could). The parent's booking lets the
+   teacher see the child's name and levels in that session, and write its note. It does not make the
+   child their student: no progress, messages or reviews (security gate 2).
 4. **One link for one lesson.** Two families must never meet in the same room by mistake.
 5. **A weekly lesson can still be booked over a group session.** The other way round is refused (409).
    A session happens once, so it does not block a weekly time for good.

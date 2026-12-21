@@ -85,15 +85,15 @@ it("filters by name, literal reason, priority, owner and status, including scope
   assert.deepEqual(page.counts, { open: 1, in_progress: 1, resolved: 0, all: 2 });
   assert.equal((await read("/admin/shell")).json.openFlags, 1);
   assert.equal((await read("/admin/dashboard?view=overview")).json.supportFlags, 1);
-  for (const scope of ["customers", "staff"]) {
-    const result = (
-      await read("/admin/users?scope=" + scope + "&flag=in_progress&search=" + teacher.id)
-    ).json;
-    assert.equal(result.users[0].flags[0]._id, id);
-    assert.equal(
-      (await read("/admin/users?scope=" + scope + "&flag=none&search=" + teacher.id)).json.total,
-      0,
-    );
+  for (const [scope, account, status, flag] of [
+    ["customers", parent.userId, "open"],
+    ["staff", teacher.id, "in_progress", id],
+  ]) {
+    const users = "/admin/users?scope=" + scope + "&search=" + account + "&flag=";
+    const [row] = (await read(users + status)).json.users;
+    assert.equal(row.id, account);
+    if (flag) assert.equal(row.flags[0]._id, flag);
+    assert.equal((await read(users + "none")).json.total, 0);
   }
 });
 it("records every approved outcome without changing the target account", async () => {

@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { useLocation, useNavigate } from "react-router";
 import { AlertBanner, Button, Skeleton } from "@tibyan/ui";
 import { PageTitle } from "@/components/page-title";
+import { ResizableTable } from "@/components/resizable-table";
 import { pageList, pageRange, shortId } from "@/features/admin/audit-format";
 import { field } from "@/features/admin/customer-actions";
 import {
@@ -254,35 +255,36 @@ function Accounts({
   const range = pageRange(page, size, data?.total ?? 0);
   return (
     <section className={card + " overflow-hidden text-sm"} aria-busy={data === undefined}>
-      <div className="overflow-x-auto">
-        <table className="w-full min-w-[680px] max-lg:text-xs [&_td]:px-2 [&_td]:py-3 lg:[&_td]:px-4 [&_th]:px-2 [&_th]:py-3 [&_th]:text-start lg:[&_th]:px-4">
-          <caption className="sr-only">{admin.pages.subscriptions}</caption>
-          <thead className="bg-surface-muted text-xs text-ink-muted">
-            <tr>
-              {[t.id, t.name, t.type, t.activated, t.pays, t.paidBy].map((label) => (
-                <th key={label} scope="col">
-                  {label}
-                </th>
-              ))}
-            </tr>
-          </thead>
-          <tbody>
-            {data === undefined &&
-              Array.from({ length: size }, (_, i) => (
-                <tr key={i}>
-                  {Array.from({ length: 6 }, (_, cell) => (
-                    <td key={cell}>
-                      <Skeleton className="h-6 w-full motion-reduce:animate-none" />
-                    </td>
-                  ))}
-                </tr>
-              ))}
-            {data?.items.map((row) => (
-              <Account key={row.id} row={row} timeZone={data.timeZone} />
+      <ResizableTable
+        name="subscriptions"
+        className="w-full min-w-[680px] max-lg:text-xs [&_td]:px-2 [&_td]:py-3 lg:[&_td]:px-4 [&_th]:px-2 [&_th]:py-3 [&_th]:text-start lg:[&_th]:px-4"
+      >
+        <caption className="sr-only">{admin.pages.subscriptions}</caption>
+        <thead className="bg-surface-muted text-xs text-ink-muted">
+          <tr>
+            {[t.id, t.name, t.type, t.activated, t.pays, t.paidBy].map((label) => (
+              <th key={label} scope="col">
+                {label}
+              </th>
             ))}
-          </tbody>
-        </table>
-      </div>
+          </tr>
+        </thead>
+        <tbody>
+          {data === undefined &&
+            Array.from({ length: size }, (_, i) => (
+              <tr key={i}>
+                {Array.from({ length: 6 }, (_, cell) => (
+                  <td key={cell}>
+                    <Skeleton className="h-6 w-full motion-reduce:animate-none" />
+                  </td>
+                ))}
+              </tr>
+            ))}
+          {data?.items.map((row) => (
+            <Account key={row.id} row={row} timeZone={data.timeZone} />
+          ))}
+        </tbody>
+      </ResizableTable>
       {data === undefined ? (
         <p role="status" className="p-4 text-ink-muted">
           {t.loading}
@@ -342,7 +344,7 @@ function Account({ row, timeZone }: { row: AccountRow; timeZone: string }) {
     <tr className="hover:bg-surface-muted">
       <td>
         <details>
-          <summary className={"cursor-pointer list-none " + FOCUS_RING}>
+          <summary className={"cursor-pointer list-none whitespace-nowrap " + FOCUS_RING}>
             <bdi>{shortId(row.id)}</bdi>
           </summary>
           <bdi className="block max-w-24 break-all select-all">{row.id}</bdi>

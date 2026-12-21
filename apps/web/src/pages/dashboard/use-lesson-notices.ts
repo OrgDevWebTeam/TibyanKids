@@ -33,8 +33,8 @@ export function useLessonNotices(kids: { id: string; status: string }[]) {
     .join(",");
 
   useEffect(() => {
-    if (!childIds) return;
-    const ids = childIds.split(",");
+    // Without a child there are no lessons, but the bell still counts the family's notices
+    const ids = childIds ? childIds.split(",") : [];
     let current = true;
 
     /** The group session a child has a seat in, and the time zone, which comes with the teachers. */

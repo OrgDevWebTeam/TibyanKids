@@ -97,11 +97,11 @@ test("keeps the type and page in the address, and the search out of it", async (
   const main = page.locator("main");
   await main.getByRole("button", { name: "2", exact: true }).click();
   await expect(page).toHaveURL(/\?page=2$/);
-  await main.getByLabel("Account type").selectOption("family_plus");
+  await main.getByRole("combobox", { name: "Account type" }).selectOption("family_plus");
   await expect(page).toHaveURL(/\?type=family_plus$/);
   await expect(main.getByText("8,718 of 8,718 accounts match")).toBeVisible();
   await page.reload();
-  await expect(main.getByLabel("Account type")).toHaveValue("family_plus");
+  await expect(main.getByRole("combobox", { name: "Account type" })).toHaveValue("family_plus");
   expect(sent.at(-1)).toEqual({ page: 1, limit: 8, type: "family_plus" });
 
   await main.getByRole("searchbox").pressSequentially("Maya");
@@ -117,7 +117,7 @@ test("keeps the type and page in the address, and the search out of it", async (
   await expect(main.getByRole("searchbox")).toHaveValue("");
   await expect(main.getByText("8,718 accounts · 3,078 on a plan")).toBeVisible();
   await page.goBack();
-  await expect(main.getByLabel("Account type")).toHaveValue("family_plus");
+  await expect(main.getByRole("combobox", { name: "Account type" })).toHaveValue("family_plus");
   await main.getByRole("button", { name: "Remove filter: Family+" }).click();
   await expect(page).toHaveURL(/subscriptions$/);
 });
@@ -169,8 +169,8 @@ test("only the latest filter changes the page, and a lost page goes to the last 
   await expect(main.getByRole("row", { name: /Last one/ })).toBeVisible();
   await expect(page).toHaveURL(/type=custom&page=2$/);
   await expect(main.getByRole("button", { name: "Next" })).toBeDisabled();
-  await main.getByLabel("Account type").selectOption("starter");
-  await main.getByLabel("Account type").selectOption("free");
+  await main.getByRole("combobox", { name: "Account type" }).selectOption("starter");
+  await main.getByRole("combobox", { name: "Account type" }).selectOption("free");
   await expect(main.getByRole("row", { name: /Lina/ })).toBeVisible();
   release();
   await page.waitForTimeout(300);

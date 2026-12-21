@@ -4,6 +4,8 @@ import { createHmac, randomInt, timingSafeEqual } from "node:crypto";
 import config from "../config/env.js";
 
 export const RESET_CODE_MINUTES = 15;
+// A new staff member did not ask for their code, so it waits for them. It still has only 5 tries.
+export const INVITE_CODE_HOURS = 24;
 export const MAX_RESET_ATTEMPTS = 5;
 // Codes one account can ask for in an hour. With the attempts: 25 guesses an hour out of a million
 export const MAX_RESET_CODES = 5;

@@ -10,15 +10,19 @@ Responses are private and use no-store. The module never changes a lesson, enrol
 - GET /sessions/:id returns status, timeZone, session and activity. Use the opaque id from
   the list. Activity includes group creation or weekly booking creation, recorded cancellation
   and up to five teacher room-link requests during the window. These do not establish attendance.
+- GET /sessions/:id/parents returns who booked, as `parents`: each parent once with id, name, email and
+  `children`, how many of their children have a place. It counts the same seats as the list, and says
+  nothing else about the children. `seats` is how many the group has, null for a one-to-one session.
 - POST /sessions/:id/room uses the existing audited Google Meet room response and checks
   teacher status, active assignments, family, child and consent. Before the first lesson a child is
   booked and not assigned yet: then the booking stands in for the assignment, as for the teacher. Only request on an explicit
-  open action. This room endpoint releases no links before the 15-minute window, after the end or after cancellation.
+  open action. An admin gets the link at any time before the end, also before the 15 minutes the family and
+  the teacher wait for (Mohammad, 2026-12-21), and never after the end or a cancellation.
   An unavailable room returns 409. Invalid or inaccessible sessions return 404.
 
 Each item contains id, type (group or individual), title, teacher name, children, startsAt,
 endsAt, minutes, state, meeting (open, scheduled, historical or unavailable), recordingAvailable and the legacy null recordingUrl.
-No participant identities, provider secrets or raw meeting links appear in lists or details.
+No participant identities (only the parents route has the parents), provider secrets or raw meeting links appear in lists or details.
 The time zone is the configured platform default. Weekly occurrences follow the booking zone.
 One-off groups count enrolled seats, as of start or cancellation for historical rows.
 Individual bookings represent one child. Counts do not imply attendance.
@@ -36,8 +40,8 @@ These states apply per occurrence and never establish attendance.
 ## Historical access
 
 POST /sessions/:id/links/meeting and POST /sessions/:id/links/recording require a completed
-occurrence and Platform Admin authentication. They return `{ status: "success", url }`
-after logging session.link_accessed with the occurrence key and link kind. URLs never enter
+occurrence and Platform Admin authentication. The meeting kind returns `{ status: "success", url }`,
+and the recording kind 201 with `{ token, expiresInSeconds }`, after logging session.link_accessed with the occurrence key and link kind. URLs never enter
 the audit log. Other roles receive 403, incomplete or cancelled sessions 409 and missing
 or unauthorized resources 404. The regular room window is unchanged.
 
@@ -45,21 +49,18 @@ Teacher link edits retain the prior value privately until its replacement time. 
 uses the Google Meet URL in effect immediately before its scheduled end. For older records
 the only baseline is the saved meetingUrl. Earlier overwritten values cannot be recovered.
 
-## Recording integration contract pending provider implementation
+## Recordings
 
-Teachers upload videos of their lessons (`SessionRecording`, `GroupRecording`), and only the
-parents of the children in them can watch. This page does not open them: who else may watch is not
-decided, so recordingAvailable stays false. Recitation recordings are unrelated.
-The proposed server integration is `app.locals.sessionRecordings` with an `origins` Set
-of approved HTTPS playback origins and `authorizedLinks(actor, ids)` returning a Map
-from exact session keys to authorized playback URLs. Group keys are group IDs. Weekly
-keys are booking ID, underscore and local YYYY-MM-DD. Never reuse a series-wide recording.
+Platform Admins can watch the videos teachers upload (`SessionRecording`, `GroupRecording`), as well as
+the parents of the children in them (Mohammad, 2026-12-21). Recitation recordings are unrelated.
+`recordingAvailable` is true for a completed session with a video that is still kept (14 days). The
+video of a one-to-one session is closed while its child is not active, as for the parent.
 
-The provider must enforce consent, retention and private access, omit missing or denied
-keys and never return provider credentials. The API checks availability in batches and
-rechecks authorization on each click. Missing integration means recordingAvailable is
-false. Only validated playback URLs on approved origins are accepted. Meet URLs are
-never valid recordings.
+The `token` is for `GET /session-videos?token=`. The account must still be an active Platform Admin on
+every request.
+
+The page shows one button for each session: Open for a live or upcoming one, View for a completed one
+with a recording, and none for a cancelled one.
 
 ## Scaling
 

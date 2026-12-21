@@ -190,31 +190,31 @@ describe("admin users (FR-ADM-001)", () => {
     api("/auth/login", { method: "POST", body: { email, password: PASSWORD } });
   const statusOf = async (id) => (await User.findById(id).lean()).status;
 
-  it("scopes Customers and preserves real admin roles, dashboard totals and privacy", async () => {
+  it("lists parents only in Customers, while the dashboard counts every account", async () => {
     const path = "?scope=customers";
     await makeStaff("content_admin");
     await makeStaff("reviewer");
     const excluded = await makeStaff("child");
     await User.updateOne({ _id: excluded.id }, { $set: { status: "suspended" } });
-    await registerParent({ verified: false });
+    const waiting = await registerParent({ verified: false });
     await suspend(teacher.id);
-    const { json } = await list(path + "&limit=2&page=2");
+    const { json } = await list(path + "&limit=1&page=2");
     assert.deepEqual(
       [json.accounts, json.total, json.needAttention, json.pages, json.users.length],
-      [6, 6, 2, 3, 2],
+      [2, 2, 1, 2, 1],
     );
+    const all = (await list(path)).json;
+    assert.deepEqual(
+      all.users.map((u) => u.id),
+      [waiting.userId, parent.userId],
+    );
+    assert.doesNotMatch(JSON.stringify(all), /password|tokenVersion|familyId|childId/);
+    assert.equal((await list(path + "&search=" + teacher.id)).json.total, 0);
+    assert.equal((await list(path + "&search=" + parent.userId)).json.total, 1);
     const dashboard = await api("/admin/dashboard?view=overview", { token: admin.token });
-    assert.equal(dashboard.json.needAttention.total, json.needAttention);
-    const admins = (await list(path + "&role=admin")).json;
-    assert.deepEqual(admins.users.map((u) => u.role).sort(), [
-      "content_admin",
-      "platform_admin",
-      "reviewer",
-    ]);
-    assert.doesNotMatch(JSON.stringify(admins), /password|tokenVersion|familyId|childId/);
-    assert.equal((await list(path + "&role=teacher&status=suspended")).json.total, 1);
-    assert.equal((await list(path + "&role=parent&search=" + parent.userId)).json.total, 1);
-    assert.equal((await list(path + "&role=child")).status, 400);
+    // The suspended teacher too
+    assert.equal(dashboard.json.needAttention.total, 2);
+    assert.equal((await list(path + "&role=teacher")).status, 400);
     assert.equal((await list(path + "&extra=x")).status, 400);
     assert.equal((await list(path, teacher)).status, 401);
     assert.equal((await list(path, parent)).status, 403);
@@ -229,8 +229,9 @@ describe("admin users (FR-ADM-001)", () => {
         json.users.map((user) => user.id),
         [parent.userId, teacher.id, admin.id],
       );
-      const { joinedAt, ...user } = json.users[0];
+      const { joinedAt, lastActiveAt, ...user } = json.users[0];
       assert.ok(joinedAt);
+      assert.ok(lastActiveAt);
       assert.deepEqual(user, {
         id: parent.userId,
         name: (await User.findById(parent.userId)).name,

@@ -20,6 +20,7 @@ import { type FreeTime, zonedNow } from "@/features/sessions/weekly-time";
 import { plural } from "@/i18n/format";
 import { useI18n } from "@/i18n/locale-data";
 import { useDashboard } from "./dashboard-context";
+import { NeedChildDialog } from "./need-child-dialog";
 
 // Book a one-to-one session (Figma "Parent Dashboard", section 14, FE-09): every teacher of the
 // family's children, soonest free first, each with About (Teacher profile) and Book. Book and Pick
@@ -46,6 +47,7 @@ export function Component() {
   const [pickingId, setPickingId] = useState<string>();
   const [initial, setInitial] = useState<FreeTime>();
   const [pickMode, setPickMode] = useState<"free" | "any">("free");
+  const [needsChild, setNeedsChild] = useState(false);
 
   const [filter, setFilter] = useState(NO_FILTER);
 
@@ -68,14 +70,17 @@ export function Component() {
   const about = teachers.find((teacher) => teacher.id === aboutId);
   const picking = teachers.find((teacher) => teacher.id === pickingId);
 
-  // Book: the teacher's free times only. Pick another time: any time the parent types.
+  // Book: the teacher's free times only. Pick another time: any time the parent types. With no
+  // child to book for, both ask for one first.
   function openBook(teacher: FamilyTeacher) {
+    if (teacher.childIds.length === 0) return setNeedsChild(true);
     setInitial(slotToBook(teacher, filter, new Date()));
     setPickMode("free");
     setPickingId(teacher.id);
   }
 
   function openPick(teacher: FamilyTeacher) {
+    if (teacher.childIds.length === 0) return setNeedsChild(true);
     setInitial(undefined);
     setPickMode("any");
     setPickingId(teacher.id);
@@ -186,6 +191,8 @@ export function Component() {
           )}
         </>
       )}
+
+      <NeedChildDialog open={needsChild} onClose={() => setNeedsChild(false)} />
 
       <PickTimeDialog
         teacher={picking}

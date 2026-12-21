@@ -60,6 +60,8 @@ test("overview handles loading, failure, retry, zero counts and period changes",
   await expect(main.getByText(/100%/)).toBeVisible();
   await expect(main.getByText("Teacher Assignments")).toHaveCount(0);
   await expect(main.getByText("Reward Rules")).toHaveCount(0);
+  await expect(main.getByText("Quran plan")).toHaveCount(0);
+  await expect(main.getByText("Reassign reviewer")).toHaveCount(0);
   for (const [name, path] of [
     ["Customers", "customers"],
     ["Staff", "staff"],

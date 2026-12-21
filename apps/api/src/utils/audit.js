@@ -8,6 +8,8 @@ export const AUDIT_ACTIONS = Object.freeze([
   "user.created",
   "user.suspended",
   "user.reactivated",
+  // A new setup code for a staff member who has no password yet
+  "user.invite_resent",
   "account.email_changed",
   "account.password_changed",
   // With the code sent by email, without the old password

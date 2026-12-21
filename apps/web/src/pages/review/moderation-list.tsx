@@ -1,6 +1,7 @@
 import { useEffect, useState, type ReactNode } from "react";
 import { useLocation, useNavigate } from "react-router";
 import { AlertBanner, Skeleton } from "@tibyan/ui";
+import { ResizableTable } from "@/components/resizable-table";
 import { useSession } from "@/lib/session/session-store";
 import { apiRequest, type ApiResult } from "@/lib/api/client";
 import { useI18n } from "@/i18n/locale-data";
@@ -174,18 +175,19 @@ export function Records({
     );
   return (
     <section className="min-w-0 overflow-hidden rounded-[20px] bg-surface text-sm">
-      <div className="overflow-x-auto">
-        <table className="w-full min-w-[570px] text-start [&_td]:px-4 [&_td]:py-3 [&_th]:px-4 [&_th]:py-3 [&_th]:text-start">
-          <thead className="bg-secondary/50 text-xs">
-            <tr>
-              {headers.map((h) => (
-                <th key={h}>{h}</th>
-              ))}
-            </tr>
-          </thead>
-          <tbody className="divide-y divide-line">{children}</tbody>
-        </table>
-      </div>
+      <ResizableTable
+        name={"moderation-" + headers.length}
+        className="w-full min-w-[570px] text-start [&_td]:px-4 [&_td]:py-3 [&_th]:px-4 [&_th]:py-3 [&_th]:text-start"
+      >
+        <thead className="bg-secondary/50 text-xs">
+          <tr>
+            {headers.map((h) => (
+              <th key={h}>{h}</th>
+            ))}
+          </tr>
+        </thead>
+        <tbody className="divide-y divide-line">{children}</tbody>
+      </ResizableTable>
       <footer className="flex items-center gap-2 p-4">
         <span aria-live="polite" className="me-auto text-xs">
           {t.results}{" "}

@@ -7,6 +7,7 @@ import GroupSession from "../Models/GroupSession.js";
 import Notification from "../Models/Notification.js";
 import SessionNote from "../Models/SessionNote.js";
 import { findAssignedChild, findBookedChild } from "../teaching/assignedChild.js";
+import { seatedIn } from "../teaching/groupSeats.js";
 import { topicOf } from "../teaching/lessonRoom.js";
 import { tellSessionNote } from "../teaching/noteNotices.js";
 import { pastLessons } from "../teaching/pastLessons.js";
@@ -74,6 +75,22 @@ export async function saveLessonNote(req, res) {
   res.status(200).json({ status: "success", note: showTeacherNote(note) });
 }
 
+/** The child who was in this group session of the teacher, if the teacher may still see them. */
+async function findSeatedChild(req, session, childId) {
+  if (!mongoose.isValidObjectId(childId)) return null;
+  // The latest: a child who left and came back has two seats
+  const seat = await GroupEnrollment.findOne({
+    ...seatedIn(session),
+    childId: { $eq: String(childId) },
+  })
+    .sort({ _id: -1 })
+    .lean();
+  // Without a seat, the same refusal as for any child who is not theirs
+  return seat
+    ? findBookedChild(req, { ...seat, teacherId: req.user._id })
+    : (await findAssignedChild(req, childId), null);
+}
+
 /** PUT /teacher/group-sessions/:sessionId/children/:childId/note */
 export async function saveGroupNote(req, res) {
   const session = await GroupSession.findOne({
@@ -81,15 +98,9 @@ export async function saveGroupNote(req, res) {
     teacherId: req.user._id,
     status: "active",
   }).lean();
-  const found = session && (await findAssignedChild(req, req.params.childId));
+  const found = session && (await findSeatedChild(req, session, req.params.childId));
   if (!found) throw new AppError(404, "Session not found");
   if (session.endsAt > new Date()) throw new AppError(409, "A note is for a session that is over");
-  const seat = await GroupEnrollment.exists({
-    sessionId: session._id,
-    childId: found.child._id,
-    $or: [{ cancelledAt: null }, { cancelledAt: { $gt: session.startsAt } }],
-  });
-  if (!seat) throw new AppError(404, "Session not found");
   const note = await saveNote(
     {
       familyId: found.child.familyId,
@@ -114,9 +125,14 @@ export async function saveGroupNote(req, res) {
 export async function readNoteReply(req, res) {
   const mine = { _id: idOf(req.params.noteId, "Note"), teacherId: req.user._id };
   const note = await SessionNote.findOne(mine).lean();
-  if (!note || !(await findAssignedChild(req, note.childId))) {
-    throw new AppError(404, "Note not found");
-  }
+  // A child with only a seat in the group session is reached through that session
+  const group = note?.kind === "group" && (await GroupSession.findById(note.sessionId).lean());
+  const found =
+    note &&
+    (group
+      ? await findSeatedChild(req, group, note.childId)
+      : await findAssignedChild(req, note.childId));
+  if (!found) throw new AppError(404, "Note not found");
   if (!note.reply) throw new AppError(409, "The parent has not replied to this note");
   await SessionNote.updateOne(
     { ...mine, replyReadAt: null },

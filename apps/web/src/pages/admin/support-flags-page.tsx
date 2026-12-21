@@ -2,6 +2,7 @@ import { useState, type FormEvent } from "react";
 import { Link, useLocation, useNavigate } from "react-router";
 import { AlertBanner, Button, Dialog, Skeleton } from "@tibyan/ui";
 import { PageTitle } from "@/components/page-title";
+import { ResizableTable } from "@/components/resizable-table";
 import { pageList, pageRange, shortId } from "@/features/admin/audit-format";
 import {
   AssignmentFields,
@@ -270,74 +271,73 @@ function Flags({ token, self }: { token: string; self: string }) {
           className="min-w-0 overflow-hidden rounded-card border border-line bg-surface text-sm"
           aria-busy={!data}
         >
-          <div className="overflow-x-auto">
-            <table className="w-full min-w-[625px] max-lg:text-xs [&_td]:px-2 [&_td]:py-4 lg:[&_td]:px-4 [&_th]:px-2 [&_th]:py-3 [&_th]:text-start lg:[&_th]:px-4">
-              <thead className="bg-surface-muted text-xs text-ink-muted">
-                <tr>
-                  {[t.user, t.reason, t.priority, t.owner, c.status, t.date, s.details].map((h) => (
-                    <th key={h}>{h === s.details ? <span className="sr-only">{h}</span> : h}</th>
-                  ))}
-                </tr>
-              </thead>
-              <tbody>
-                {!data &&
-                  Array.from({ length: size }, (_, i) => (
-                    <tr key={i}>
-                      <td colSpan={7}>
-                        <Skeleton className="h-7" />
-                      </td>
-                    </tr>
-                  ))}
-                {data?.items.map((row) => (
-                  <tr key={row.id} className="hover:bg-surface-muted">
-                    <td>
-                      <div className="flex items-center gap-2">
-                        {row.target.name && (
-                          <Avatar name={row.target.name} size="top" letters={2} />
-                        )}
-                        <div>
-                          <bdi className="block max-w-36 font-bold break-words">
-                            {row.target.name || c.unavailable}
-                          </bdi>
-                          <small>{roleOf(row.target)}</small>
-                        </div>
-                      </div>
-                    </td>
-                    <td className="max-w-52 break-words">
-                      <bdi>{row.reason}</bdi>
-                    </td>
-                    <td>
-                      <Chip value={row.priority} />
-                    </td>
-                    <td className="max-w-32 break-words">{name(row.owner)}</td>
-                    <td>
-                      <Chip value={row.status} />
-                    </td>
-                    <td>
-                      <time dateTime={row.createdAt}>
-                        {new Date(row.createdAt).toLocaleDateString(locale, {
-                          day: "numeric",
-                          month: "short",
-                        })}
-                      </time>
-                    </td>
-                    <td>
-                      <button
-                        aria-label={s.view + " " + row.reason}
-                        className={tool}
-                        onClick={() => {
-                          show(false);
-                          void navigate(pathname, { state: { flagId: row.id } });
-                        }}
-                      >
-                        <ChevronForwardIcon className="size-4" />
-                      </button>
+          <ResizableTable
+            name="support-flags"
+            className="w-full min-w-[625px] max-lg:text-xs [&_td]:px-2 [&_td]:py-4 lg:[&_td]:px-4 [&_th]:px-2 [&_th]:py-3 [&_th]:text-start lg:[&_th]:px-4"
+          >
+            <thead className="bg-surface-muted text-xs text-ink-muted">
+              <tr>
+                {[t.user, t.reason, t.priority, t.owner, c.status, t.date, s.details].map((h) => (
+                  <th key={h}>{h === s.details ? <span className="sr-only">{h}</span> : h}</th>
+                ))}
+              </tr>
+            </thead>
+            <tbody>
+              {!data &&
+                Array.from({ length: size }, (_, i) => (
+                  <tr key={i}>
+                    <td colSpan={7}>
+                      <Skeleton className="h-7" />
                     </td>
                   </tr>
                 ))}
-              </tbody>
-            </table>
-          </div>
+              {data?.items.map((row) => (
+                <tr key={row.id} className="hover:bg-surface-muted">
+                  <td>
+                    <div className="flex items-center gap-2">
+                      {row.target.name && <Avatar name={row.target.name} size="top" letters={2} />}
+                      <div>
+                        <bdi className="block max-w-36 font-bold break-words">
+                          {row.target.name || c.unavailable}
+                        </bdi>
+                        <small>{roleOf(row.target)}</small>
+                      </div>
+                    </div>
+                  </td>
+                  <td className="max-w-52 break-words">
+                    <bdi>{row.reason}</bdi>
+                  </td>
+                  <td>
+                    <Chip value={row.priority} />
+                  </td>
+                  <td className="max-w-32 break-words">{name(row.owner)}</td>
+                  <td>
+                    <Chip value={row.status} />
+                  </td>
+                  <td>
+                    <time dateTime={row.createdAt}>
+                      {new Date(row.createdAt).toLocaleDateString(locale, {
+                        day: "numeric",
+                        month: "short",
+                      })}
+                    </time>
+                  </td>
+                  <td>
+                    <button
+                      aria-label={s.view + " " + row.reason}
+                      className={tool}
+                      onClick={() => {
+                        show(false);
+                        void navigate(pathname, { state: { flagId: row.id } });
+                      }}
+                    >
+                      <ChevronForwardIcon className="size-4" />
+                    </button>
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </ResizableTable>
           {data && (
             <nav aria-label={audit.pagesLabel} className="flex flex-wrap items-center gap-1 p-3">
               <bdi className="me-auto">
@@ -538,7 +538,7 @@ function Case({ id, token, self }: { id: string; token: string; self: string }) 
                     "/admin/users/" +
                     (target.role === "parent" ? "customers" : "staff")
                   }
-                  state={{ accountDetail: user, parentDetail: target.role === "parent" }}
+                  state={{ accountDetail: user }}
                 >
                   {t.openUser}
                 </Link>
@@ -684,7 +684,6 @@ function Case({ id, token, self }: { id: string; token: string; self: string }) 
                   to={"/" + locale + "/admin/users/customers"}
                   state={{
                     accountDetail: user,
-                    parentDetail: true,
                     recovery: true,
                     flagId: flag.id,
                   }}

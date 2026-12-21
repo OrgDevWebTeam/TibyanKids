@@ -3,6 +3,7 @@ import { FlagLinks } from "./support-flags";
 import { useEffect, useState, type FormEvent } from "react";
 
 import { Button, Dialog, AlertBanner, Skeleton } from "@tibyan/ui";
+import type { Locale } from "@/i18n/config";
 import { useI18n } from "@/i18n/locale-data";
 import { apiRequest } from "@/lib/api/client";
 import type { ReactNode } from "react";
@@ -15,6 +16,8 @@ import {
   type Action,
 } from "./customer-actions";
 import type { AuditEvent } from "./admin-api";
+import type { AccountRow } from "./subscriptions";
+import { formatDate } from "@/i18n/format";
 
 type Role = (typeof staffRoles)[number];
 type Experience = {
@@ -27,6 +30,8 @@ type Experience = {
   taught: string;
 };
 type Detail = Customer & {
+  /** A parent's only. */
+  plan?: Pick<AccountRow, "type" | "state">;
   joinedAt: string;
   invitedBy: string | null;
   children: number;
@@ -65,6 +70,8 @@ const rules = [
   ["settings", "no", "no", "no", "no", "no", "no"],
   ["log", "no", "no", "no", "no", "no", "allowed"],
 ] as const;
+export const showLastActive = (locale: Locale, at: string) =>
+  formatDate(locale, new Date(at), { dateStyle: "medium", timeStyle: "short" });
 function useLabels() {
   const { dict, locale } = useI18n();
   const { customers: t, staffModule: s, audit, pages } = dict.admin;
@@ -75,63 +82,10 @@ function useLabels() {
     locale,
     pages,
     recovery: dict.admin.recovery,
-    roles: { ...audit.roles, reviewer: t.reviewer, child: s.child },
+    billing: dict.admin.subscriptions,
+    planNames: { ...dict.subscription.names, ...dict.admin.subscriptions.types },
+    roles: { ...audit.roles, reviewer: t.reviewer },
   };
-}
-export function Permissions() {
-  const { s, roles } = useLabels();
-  return (
-    <section className="min-w-0 space-y-3">
-      <h2 className="text-xl font-bold">{s.matrix}</h2>
-      <p className="text-sm">{["✓ " + s.allowed, "ⓘ " + s.limited, "— " + s.no].join(dot)}</p>
-      <div className="overflow-x-auto rounded-card bg-surface">
-        <table
-          aria-label={s.matrix}
-          className="w-full min-w-[780px] text-center text-xs [&_td]:p-3 [&_th]:p-4"
-        >
-          <thead className="bg-surface-muted">
-            <tr>
-              <th className="text-start">{s.permission}</th>
-              {columns.map((c) => (
-                <th key={c}>{roles[c]}</th>
-              ))}
-            </tr>
-          </thead>
-          <tbody>
-            {rules.map(([key, ...cells]) => (
-              <tr key={key} className="border-t border-line">
-                <th scope="row" className="text-start">
-                  {s[key]}
-                </th>
-                {cells.map((value, i) => (
-                  <td
-                    key={i}
-                    className={
-                      value === "allowed"
-                        ? "text-success"
-                        : value === "no"
-                          ? "text-ink-muted"
-                          : "text-primary"
-                    }
-                  >
-                    <span className="sr-only">
-                      {value === "allowed" || value === "no" ? s[value] : s.limited}
-                    </span>
-                    <span aria-hidden>
-                      {value === "allowed" ? "✓" : value === "no" ? "—" : "ⓘ"}
-                    </span>
-                    {value !== "allowed" && value !== "no" && (
-                      <small className="block">{s[value]}</small>
-                    )}
-                  </td>
-                ))}
-              </tr>
-            ))}
-          </tbody>
-        </table>
-      </div>
-    </section>
-  );
 }
 function useDetail(token: string, id?: string, customer = false) {
   const [revision, retry] = useState(0);
@@ -156,7 +110,6 @@ function useDetail(token: string, id?: string, customer = false) {
 }
 export function StaffDetail({
   origin,
-  teacherOnly,
   customer = false,
   token,
   id,
@@ -165,22 +118,25 @@ export function StaffDetail({
   act,
   avatar,
   recover,
+  invite,
+  inviting,
 }: {
   token: string;
   id: string;
   self: string;
   back: () => void;
   origin: string;
-  teacherOnly: boolean;
   customer?: boolean;
   avatar: (name: string) => ReactNode;
   act: (a: Action) => void;
   /** Opens account recovery, for a parent who can sign in. */
   recover?: () => void;
+  /** Sends a new setup code to a staff member who has no password yet. */
+  invite?: (row: Customer) => void;
+  inviting?: boolean;
 }) {
-  const { s, t, audit, roles, locale, pages, recovery } = useLabels();
-  const { user, retry } = useDetail(token, id, customer);
-  const u = teacherOnly && user && user.role !== "teacher" ? null : user;
+  const { s, t, audit, roles, locale, pages, recovery, billing, planNames } = useLabels();
+  const { user: u, retry } = useDetail(token, id, customer);
   if (!u)
     return (
       <>
@@ -204,8 +160,22 @@ export function StaffDetail({
     [t.name, name],
     [t.email, u.email],
     [t.id, u.id],
-    [t.role, roles[u.role]],
+    ...(customer ? [] : [[t.role, roles[u.role]]]),
     [t.state, t[u.status]],
+    ...(u.plan
+      ? [
+          [
+            billing.type,
+            [
+              planNames[u.plan.type],
+              u.plan.state && u.plan.state !== "active" && billing.states[u.plan.state],
+            ]
+              .filter(Boolean)
+              .join(dot),
+          ],
+        ]
+      : []),
+    [t.last, u.lastActiveAt ? showLastActive(locale, u.lastActiveAt) : null],
     ...(p
       ? [
           [
@@ -217,7 +187,6 @@ export function StaffDetail({
           [s.subjects, p.subjects.map((v) => s[v]).join(dot)],
           [s.years, p.yearsOfExperience],
           [s.held, p.heldThisWeek],
-          [t.last, null],
           [t.teacherImpact, u.children],
           [s.groups, u.upcomingGroups],
           [s.inviter, u.invitedBy],
@@ -240,8 +209,7 @@ export function StaffDetail({
           <h1 className="text-2xl font-bold">{name}</h1>
           <span className="rounded-control bg-secondary px-2 text-on-secondary">{t[u.status]}</span>
           {dot}
-          {roles[u.role]}
-          {dot}
+          {!customer && roles[u.role] + dot}
           <bdi>{u.email}</bdi>
           {dot}
           <bdi>{u.id}</bdi>
@@ -249,6 +217,11 @@ export function StaffDetail({
         {recover && u.role === "parent" && u.status === "active" && (
           <Button variant="secondary" onClick={recover}>
             {recovery.open}
+          </Button>
+        )}
+        {invite && u.status === "pending" && (
+          <Button variant="secondary" loading={inviting} onClick={() => invite(u)}>
+            {t.invite}
           </Button>
         )}
         {id !== self && <Button onClick={() => act({ kind, rows: [u] })}>{t[kind]}</Button>}
@@ -325,37 +298,18 @@ export function RoleDialog({
 }: {
   token: string;
   self: string;
-  initial: { row?: Customer; role?: string };
+  initial: { row: Customer; role: string };
   close: () => void;
   finish: (v: Outcome) => void;
 }) {
   const { s, t, roles, locale, audit } = useLabels();
-  const [search, query] = useState("");
-  const [matches, setMatches] = useState<Customer[] | null>();
-  const [id, select] = useState(initial.row?.id);
-  const [role, choose] = useState(initial.role || "");
+  const id = initial.row.id;
+  const [role, choose] = useState(initial.role);
   const [review, setReview] = useState(false);
   const [confirm, request] = useState(false);
   const { dict } = useI18n();
   const auth = dict.admin.reauth;
-  const [revision, reload] = useState(0);
   const { user, retry } = useDetail(token, id);
-  useEffect(() => {
-    if (id) return;
-    let live = true;
-    const timer = setTimeout(() => {
-      const params = new URLSearchParams({ scope: "staff", limit: "10" });
-      if (search.trim()) params.set("search", search.trim());
-      void apiRequest<{ users: Customer[] }>(usersPath + "?" + params, { token }).then((r) => {
-        if (live) setMatches(r.ok ? r.data.users.filter((v) => v.id !== self) : null);
-      });
-    }, 250);
-    return () => {
-      live = false;
-      clearTimeout(timer);
-    };
-  }, [search, id, token, self, revision]);
-
   const denied = role === "platform_admin";
   const blocked = user?.role === "teacher" && (user.children > 0 || user.upcomingGroups > 0);
   const ready = user && role && role !== user.role && !blocked && !denied && id !== self;
@@ -421,7 +375,7 @@ export function RoleDialog({
     <Dialog
       open
       key={String(review) + String(denied)}
-      title={denied ? s.forbidden : review ? s.confirm : s.assign}
+      title={denied ? s.forbidden : review ? s.confirm : s.change}
       closeLabel={t.cancel}
       onClose={close}
     >
@@ -433,43 +387,6 @@ export function RoleDialog({
           <AlertBanner tone="danger">{s.owner}</AlertBanner>
           <Button onClick={close}>{s.back}</Button>
         </>
-      ) : !id ? (
-        <div className="grid gap-3">
-          <label>
-            {t.search}
-            <input
-              type="search"
-              className={field}
-              placeholder={t.hint}
-              maxLength={100}
-              value={search}
-              onChange={(e) => {
-                query(e.target.value);
-                setMatches(undefined);
-              }}
-            />
-          </label>
-          <strong>{s.select}</strong>
-          {search.trim().length === 1 ? (
-            t.min
-          ) : matches === null ? (
-            <button onClick={() => reload((r) => r + 1)}>{audit.retry}</button>
-          ) : !matches ? (
-            <Skeleton className="h-16" />
-          ) : !matches.length ? (
-            s.empty
-          ) : (
-            matches.map((m) => (
-              <button
-                key={m.id}
-                className="rounded-control bg-surface-muted p-2 text-start break-all hover:bg-secondary"
-                onClick={() => select(m.id)}
-              >
-                {[m.name, m.email, roles[m.role]].join(dot)}
-              </button>
-            ))
-          )}
-        </div>
       ) : !user ? (
         user === null ? (
           <Button onClick={retry}>{audit.retry}</Button>

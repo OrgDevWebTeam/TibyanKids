@@ -13,6 +13,7 @@ Platform admins only. All routes are under `/api/v1`.
 | `POST /admin/users/:id/suspend`    | `{ reason, password, confirmationId }`            | `{ user }`                      |
 | `POST /admin/users/:id/reactivate` | `{ password, confirmationId }`                    | `{ user }`                      |
 | `POST /admin/users`                | `{ name, email, role, password, confirmationId }` | 201, `{ user, codeSent }`       |
+| `POST /admin/users/:id/invite`     | none                                              | `{ status }`                    |
 | `PATCH /admin/users/:id/role`      | `{ role, password, confirmationId }`              | `{ user }`                      |
 
 ```json
@@ -22,17 +23,25 @@ Platform admins only. All routes are under `/api/v1`.
   "email": "omar@example.com",
   "role": "teacher",
   "status": "active",
-  "joinedAt": "2026-12-01T09:00:00.000Z"
+  "joinedAt": "2026-12-01T09:00:00.000Z",
+  "lastActiveAt": "2026-12-20T09:30:00.000Z"
 }
 ```
 
+`lastActiveAt` is when the person last used the account while signed in, to 5 minutes. It is `null`
+for an account not used since this was first kept (December 2026). A child's own login does not
+count as the parent's. Only the latest time is kept (`apps/api/src/utils/lastActive.js`), and it is in
+the parent's own data export.
+
 ## Customers tab
 
-`GET /api/v1/admin/users?scope=customers` accepts the same search, status and paging fields
-with an optional display filter `role=parent|teacher|admin`. Admin covers content_admin,
-reviewer and platform_admin. Rows keep their actual roles. Child profiles and analytics
-support are excluded. `accounts` and `needAttention` are unfiltered totals in this scope.
-`total` is the filtered count. The provisional attention rule matches Dashboard.
+`GET /api/v1/admin/users?scope=customers` lists parents only, with the same search, status and paging fields and no
+`role` (400). `accounts` and `needAttention` are unfiltered totals in this scope. `total` is the
+filtered count. The provisional attention rule is the Dashboard's, which counts the staff too.
+
+`GET /admin/users/:id?scope=customers` is a parent's details (404 for staff) and adds
+`plan: { type, state }`, as in [admin-subscriptions.md](admin-subscriptions.md): `free`, `starter`,
+`family`, `family_plus` or `custom`.
 
 Bulk suspension uses the existing password-confirmed suspension endpoint once per selected
 account, stopping on the first error. Earlier successes remain committed and are reported.
@@ -58,8 +67,8 @@ staff role. It returns filtered `total`, unfiltered `accounts` and `roleCounts` 
 content_admin, reviewer and platform_admin. `GET /admin/users/:id?scope=staff` excludes
 nonstaff and adds `invitedBy`, the latest five audit summaries (action, result, timestamp),
 `upcomingGroups` (active group sessions still to end), and a teacher profile with public
-experience fields and qualifications (name, institution, year and subjects). Customers uses
-`scope=customers&role=teacher` to filter accounts and shares the Staff detail request.
+experience fields and qualifications (name, institution, year and subjects). New staff accounts are
+made here. A platform admin's row has no role control.
 Only Customers and Staff appear in Users. Both legacy Platform Admin bookmarks remain protected.
 `/:locale/admin/assignments` redirects to `/:locale/admin/users/assignments`, which retains
 the existing assignment tools for compatibility. Held sessions are unknown. The children count covers active assignments only.
@@ -77,12 +86,16 @@ parent's account cannot become a staff account. `password` is the **admin's own*
 A new account:
 
 1. The admin sends the name, email and role. The account is `pending`.
-2. The person gets a 6-digit code by email. **Nobody else knows their password,** not even the admin.
-3. They open "Forgot password" in the web app, at the step where the code and a new password are
-   typed (`POST /auth/reset-password`), and then log in. The account is now `active`.
+2. The person gets an invitation by email, with their role, a 6-digit code and a link to
+   `/:locale/set-password#email=...`. **Nobody else knows their password,** not even the admin. The email
+   is after the `#`, so it reaches no server log.
+3. On that page they type the code and choose a password (`POST /auth/reset-password`), and then log
+   in. The code also proves the email is theirs. The account is now `active`.
 
-The code works for 15 minutes. If it ran out, or `codeSent` is `false`, they type their email in
-"Forgot password" to get a new one. Tell the admin to say this to the person. After the first password,
+The code works once, for 24 hours, with 5 tries. If it ran out, or `codeSent` is `false`, the admin sends
+a new one with `POST /admin/users/:id/invite` (409 once the password is set, 429 after 5 codes in an
+hour, audited as `user.invite_resent`), or the person asks for one on the same page. The invite route
+needs no password: it changes no access and only writes to the account's own email. After the first password,
 content admins, reviewers and platform admins can no longer set one by email (`forgot-password.md`).
 
 Changing a role signs the person out of every device. A teacher with children or coming group sessions
@@ -113,7 +126,6 @@ without anyone seeing it. The audit log gets `user.created` and `role.changed`, 
    deleted and a note can name a child. Only the reason is kept.
 2. **The email about the suspension.** Email is used only for codes, sessions and payments.
 3. **Children in the list.** A child has no account. They are found through their parent.
-4. **"Last seen".** It is not saved anywhere.
-5. **Deactivate.** Account recovery is in [its own contract](admin-account-recovery.md).
+4. **Deactivate.** Account recovery is in [its own contract](admin-account-recovery.md).
 
 See [Support Flags](admin-support-flags.md) for account filtering and flag summaries.

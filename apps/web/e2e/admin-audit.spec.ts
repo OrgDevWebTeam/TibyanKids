@@ -177,7 +177,7 @@ test("lists the events and filters them by result", async ({ page }) => {
   await expect(page.getByRole("table").getByText("Role change")).toBeVisible();
   await expect(page.getByText("Showing 1–2 of 2")).toBeVisible();
 
-  await page.getByLabel("Result").selectOption("denied");
+  await page.getByRole("combobox", { name: "Result" }).selectOption("denied");
   await expect(page).toHaveURL(/result=denied/);
   await expect(page.getByRole("row")).toHaveCount(2);
   expect(asked.at(-1)?.searchParams.get("result")).toBe("denied");
@@ -247,7 +247,7 @@ test("says when no events match and clears the filters", async ({ page }) => {
   await mockAudit(page, (url) => (url.searchParams.get("action") ? list(0, []) : list(2)));
   await signInAsAdmin(page);
 
-  await page.getByLabel("Event type").selectOption("consent.withdrawn");
+  await page.getByRole("combobox", { name: "Event type" }).selectOption("consent.withdrawn");
   await expect(page.getByRole("heading", { name: "No events match these filters" })).toBeVisible();
   await expect(page.getByRole("button", { name: "Export", exact: true })).toBeDisabled();
   await page.getByRole("button", { name: "Clear filters" }).click();
@@ -271,7 +271,7 @@ test("filters by the newer actions, such as a lesson the teacher cancelled", asy
   );
   await signInAsAdmin(page);
 
-  const type = page.getByLabel("Event type");
+  const type = page.getByRole("combobox", { name: "Event type" });
   await expect(type.locator("option", { hasText: "Password changed" })).toHaveCount(1);
   await type.selectOption("booking.cancelled");
   await expect(page.getByRole("row")).toHaveCount(2);

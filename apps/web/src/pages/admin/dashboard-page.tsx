@@ -4,8 +4,6 @@ import { AlertBanner, Skeleton, StatusBadge } from "@tibyan/ui";
 import { PageTitle } from "@/components/page-title";
 import { auditKind, type AuditResult } from "@/features/admin/admin-api";
 import {
-  BookOpenIcon,
-  GraduationCapIcon,
   UsersIcon,
   CircleHelpIcon,
   TriangleAlertIcon,
@@ -42,23 +40,20 @@ const shortcuts = [
   ["supportFlags", CircleHelpIcon, "support-flags"],
   ["audit", ListChecksIcon, "audit"],
   ["reported", TriangleAlertIcon, "reports"],
-  ["reviews", GraduationCapIcon, "reviews"],
-  ["quranPlan", BookOpenIcon, "quran-plan"],
   ["settings", SettingsIcon, "settings"],
 ] as const;
 
 function Shortcuts() {
-  const { admin: t, reviewAdmin } = useI18n().dict;
+  const t = useI18n().dict.admin;
   return (
     <section className={panel}>
       <h2 className={heading}>{t.overview.shortcuts}</h2>
       <div className="mt-4 grid grid-cols-2 gap-3 md:grid-cols-4 lg:grid-cols-2">
         {shortcuts.map(([key, Icon, path]) => {
-          const name = key === "reviews" ? reviewAdmin.assign : t.pages[key];
           const body = (
             <>
               <Icon className="size-5 text-primary" />
-              <span>{name}</span>
+              <span>{t.pages[key]}</span>
             </>
           );
           const style =

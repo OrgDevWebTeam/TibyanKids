@@ -204,7 +204,9 @@ test("asks for the recording of a session that is over until it is uploaded", as
     .setInputFiles({ name: "session.mp4", mimeType: "video/mp4", buffer: Buffer.alloc(2048) });
   await expect(page.getByText("Uploaded Thu 3 Dec")).toBeVisible();
   await expect(
-    page.getByText("Only the parents of the children who were in this session can watch it."),
+    page.getByText(
+      "Only the parents of the children who were in this session and Tibyan’s admins can watch it.",
+    ),
   ).toBeVisible();
 
   await page.getByRole("link", { name: "Back to reserved sessions" }).click();

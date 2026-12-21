@@ -1,12 +1,13 @@
 import { Link, useLocation, useNavigate } from "react-router";
 import { FlagLinks, NewFlag } from "@/features/admin/support-flags";
-import { StaffDetail, RoleDialog, Permissions } from "@/features/admin/staff";
+import { StaffDetail, RoleDialog, showLastActive } from "@/features/admin/staff";
 import { staffRoles } from "@/features/admin/customer-actions";
-import { EyeIcon, KeyIcon } from "@/features/dashboard/dashboard-icons";
+import { EyeIcon } from "@/features/dashboard/dashboard-icons";
 import { useEffect, useState } from "react";
 import { AccountRecovery } from "./account-recovery";
 import { AlertBanner, Button, Skeleton } from "@tibyan/ui";
 import { PageTitle } from "@/components/page-title";
+import { ResizableTable } from "@/components/resizable-table";
 import { pageList, pageRange, shortId } from "@/features/admin/audit-format";
 import {
   CustomerActions,
@@ -82,10 +83,10 @@ function Customers({ token, self, staff }: { staff: boolean; token: string; self
     typeof state?.accountDetail === "string" && /^[a-f0-9]{24}$/i.test(state.accountDetail)
       ? state.accountDetail
       : undefined;
-  function view(id: string, parent = false) {
-    void navigate(pathname, { state: { accountDetail: id, parentDetail: parent } });
+  function view(id: string) {
+    void navigate(pathname, { state: { accountDetail: id } });
   }
-  const [proposal, propose] = useState<{ row?: Customer; role?: string }>();
+  const [proposal, propose] = useState<{ row: Customer; role: string }>();
   const [adding, add] = useState(false);
   const f = dict.admin.flags;
   const [filters, setFilters] = useState(empty);
@@ -140,14 +141,12 @@ function Customers({ token, self, staff }: { staff: boolean; token: string; self
     open("");
     notify(undefined);
   }
-  const roles: Record<string, string> = staff
-    ? {
-        teacher: audit.roles.teacher,
-        content_admin: audit.roles.content_admin,
-        reviewer: t.reviewer,
-        platform_admin: audit.roles.platform_admin,
-      }
-    : { parent: audit.roles.parent, teacher: audit.roles.teacher, admin: t.admin };
+  const roles: Record<string, string> = {
+    teacher: audit.roles.teacher,
+    content_admin: audit.roles.content_admin,
+    reviewer: t.reviewer,
+    platform_admin: audit.roles.platform_admin,
+  };
   const states = { active: t.active, pending: t.pending, suspended: t.suspended };
   const chips = [
     search,
@@ -166,6 +165,24 @@ function Customers({ token, self, staff }: { staff: boolean; token: string; self
     select([]);
     notify(outcome);
     refresh((v) => v + 1);
+  }
+  const [inviting, invite] = useState(false);
+  async function resend(row: Customer) {
+    if (inviting) return;
+    invite(true);
+    notify(undefined);
+    const sent = await apiRequest(usersPath + "/" + row.id + "/invite", { token, method: "POST" });
+    invite(false);
+    notify({
+      ok: sent.ok,
+      text: sent.ok
+        ? t.invited.replace("{email}", "\u2068" + row.email + "\u2069")
+        : sent.error.kind === "rate-limited"
+          ? t.limited
+          : sent.error.kind === "conflict"
+            ? t.conflict
+            : t.inviteFailed,
+    });
   }
   const banner = notice && (
     <AlertBanner tone={notice.ok ? "success" : "danger"}>
@@ -200,7 +217,7 @@ function Customers({ token, self, staff }: { staff: boolean; token: string; self
           token={token}
           userId={detail}
           flagId={typeof state.flagId === "string" ? state.flagId : undefined}
-          back={() => view(detail, true)}
+          back={() => view(detail)}
         />
       </>
     );
@@ -216,16 +233,17 @@ function Customers({ token, self, staff }: { staff: boolean; token: string; self
           self={self}
           token={token}
           origin={title}
-          teacherOnly={!staff && !state?.parentDetail}
-          customer={!staff && !!state?.parentDetail}
+          customer={!staff}
           back={() => void navigate(-1)}
           act={setAction}
+          invite={staff ? (row) => void resend(row) : undefined}
+          inviting={inviting}
           recover={
             staff
               ? undefined
               : () =>
                   void navigate(pathname, {
-                    state: { accountDetail: detail, parentDetail: true, recovery: true },
+                    state: { accountDetail: detail, recovery: true },
                   })
           }
         />
@@ -252,12 +270,7 @@ function Customers({ token, self, staff }: { staff: boolean; token: string; self
             </p>
           )}
         </div>
-        {staff ? (
-          <Button onClick={() => propose({})}>
-            <KeyIcon className="size-5" />
-            {s.assign}
-          </Button>
-        ) : (
+        {staff && (
           <Button onClick={() => setAction({ kind: "create", rows: [] })}>
             <UserPlusIcon className="size-5" />
             {t.create}
@@ -281,7 +294,14 @@ function Customers({ token, self, staff }: { staff: boolean; token: string; self
           ))}
         </div>
       )}
-      <div className="grid grid-cols-2 gap-3 text-sm font-bold xl:grid-cols-[3fr_1fr_1fr_1fr]">
+      <div
+        className={
+          "grid grid-cols-2 gap-3 text-sm font-bold " +
+          (staff
+            ? "xl:grid-cols-[3fr_1fr_1fr_1fr]"
+            : "xl:grid-cols-[3fr_1fr_1fr] [&>:first-child]:max-xl:col-span-2")
+        }
+      >
         <label>
           {t.search}
           <input
@@ -295,17 +315,23 @@ function Customers({ token, self, staff }: { staff: boolean; token: string; self
             onChange={(e) => update({ search: e.target.value })}
           />
         </label>
-        <label>
-          {t.role}
-          <select className={field} value={role} onChange={(e) => update({ role: e.target.value })}>
-            <option value="">{t.all}</option>
-            {Object.entries(roles).map(([key, title]) => (
-              <option key={key} value={key}>
-                {title}
-              </option>
-            ))}
-          </select>
-        </label>
+        {staff && (
+          <label>
+            {t.role}
+            <select
+              className={field}
+              value={role}
+              onChange={(e) => update({ role: e.target.value })}
+            >
+              <option value="">{t.all}</option>
+              {Object.entries(roles).map(([key, title]) => (
+                <option key={key} value={key}>
+                  {title}
+                </option>
+              ))}
+            </select>
+          </label>
+        )}
         <label>
           {t.status}
           <select
@@ -401,156 +427,180 @@ function Customers({ token, self, staff }: { staff: boolean; token: string; self
             className="min-w-0 overflow-hidden rounded-card border border-line bg-surface text-sm"
             aria-busy={data === undefined}
           >
-            <div className="overflow-x-auto">
-              <table className="w-full min-w-[640px] text-start [&_td]:px-2 [&_td]:py-4 xl:[&_td]:px-4 [&_th]:px-2 [&_th]:py-3 [&_th]:text-start xl:[&_th]:px-4">
-                <thead className="bg-surface-muted text-xs text-ink-muted">
-                  <tr>
-                    {!staff && (
-                      <th>
-                        <span className="sr-only">{t.select}</span>
-                      </th>
-                    )}
-                    {[
-                      t.id,
-                      t.name,
-                      t.role,
-                      t.state,
-                      t.last,
-                      t.flag,
-                      ...(staff ? [s.change, s.details] : []),
-                    ].map((label) => (
-                      <th key={label}>{label}</th>
-                    ))}
-                  </tr>
-                </thead>
-                <tbody>
-                  {data === undefined &&
-                    Array.from({ length: limit }, (_, i) => (
-                      <tr key={i}>
-                        <td colSpan={staff ? 8 : 7}>
-                          <Skeleton className="h-7 w-full" />
-                        </td>
-                      </tr>
-                    ))}
-                  {data?.users.map((row) => {
-                    const checked = selected.includes(row.id);
-                    const own = row.id === self;
-                    const kind = row.status === "suspended" ? "reactivate" : "suspend";
-                    return (
-                      <tr
-                        key={row.id}
-                        className={checked ? "bg-secondary" : "hover:bg-surface-muted"}
-                      >
-                        {!staff && (
-                          <td>
-                            <input
-                              type="checkbox"
-                              aria-label={t.select + " " + row.email}
-                              className="size-5 accent-primary"
-                              disabled={own}
-                              checked={checked}
-                              onChange={() =>
-                                select(
-                                  checked
-                                    ? selected.filter((id) => id !== row.id)
-                                    : [...selected, row.id],
-                                )
-                              }
-                            />
-                          </td>
-                        )}
+            <ResizableTable
+              // "ids": widths saved when the ID was shortened do not fit the whole one
+              name={staff ? "staff.ids" : "customers.ids"}
+              className={
+                "w-full min-w-[640px] text-start [&_td]:px-2 [&_td]:py-4 [&_th]:px-2 [&_th]:py-3 [&_th]:text-start " +
+                // Staff has more columns: on a laptop the room goes to the names and emails
+                (staff
+                  ? "min-[1440px]:[&_td]:px-4 min-[1440px]:[&_th]:px-4"
+                  : "xl:[&_td]:px-4 xl:[&_th]:px-4")
+              }
+            >
+              <thead className="bg-surface-muted text-xs text-ink-muted">
+                <tr>
+                  {!staff && (
+                    <th>
+                      <span className="sr-only">{t.select}</span>
+                    </th>
+                  )}
+                  {[
+                    t.id,
+                    t.name,
+                    ...(staff ? [t.role] : []),
+                    t.state,
+                    t.last,
+                    t.flag,
+                    ...(staff ? [s.change, s.details] : []),
+                  ].map((label) => (
+                    <th key={label}>{label}</th>
+                  ))}
+                </tr>
+              </thead>
+              <tbody>
+                {data === undefined &&
+                  Array.from({ length: limit }, (_, i) => (
+                    <tr key={i}>
+                      <td colSpan={staff ? 8 : 6}>
+                        <Skeleton className="h-7 w-full" />
+                      </td>
+                    </tr>
+                  ))}
+                {data?.users.map((row) => {
+                  const checked = selected.includes(row.id);
+                  const own = row.id === self;
+                  const kind = row.status === "suspended" ? "reactivate" : "suspend";
+                  return (
+                    <tr
+                      key={row.id}
+                      className={checked ? "bg-secondary" : "hover:bg-surface-muted"}
+                    >
+                      {!staff && (
                         <td>
-                          <details>
-                            <summary className="cursor-pointer list-none">
-                              <bdi>{shortId(row.id)}</bdi>
-                            </summary>
-                            <bdi className="block max-w-24 break-all select-all">{row.id}</bdi>
-                          </details>
+                          <input
+                            type="checkbox"
+                            aria-label={t.select + " " + row.email}
+                            className="size-5 accent-primary"
+                            disabled={own}
+                            checked={checked}
+                            onChange={() =>
+                              select(
+                                checked
+                                  ? selected.filter((id) => id !== row.id)
+                                  : [...selected, row.id],
+                              )
+                            }
+                          />
                         </td>
-                        <td>
-                          <div className="flex items-center gap-2">
-                            <Avatar name={row.name || row.email} size="top" letters={2} />
-                            <div className="max-w-60 [overflow-wrap:anywhere]">
-                              <bdi className="font-bold">{row.name || dash}</bdi>
-                              <bdi className="block text-xs text-ink-muted">{row.email}</bdi>
-                              {!staff && (row.role === "teacher" || row.role === "parent") && (
-                                <button
-                                  className={
-                                    "text-xs font-bold text-primary underline " + FOCUS_RING
-                                  }
-                                  aria-label={s.view + " " + row.email}
-                                  onClick={() => {
-                                    notify(undefined);
-                                    view(row.id, row.role === "parent");
-                                  }}
-                                >
-                                  {s.view}
-                                </button>
-                              )}
-                            </div>
+                      )}
+                      <td>
+                        {/* All of it on one line; in a column made narrower it wraps, never cut */}
+                        <bdi className="text-xs whitespace-nowrap tabular-nums select-all in-data-resized:whitespace-normal">
+                          {row.id}
+                        </bdi>
+                      </td>
+                      <td>
+                        <div className="flex items-center gap-2">
+                          <Avatar name={row.name || row.email} size="top" letters={2} />
+                          <div className="max-w-60 [overflow-wrap:anywhere]">
+                            <bdi className="font-bold">{row.name || dash}</bdi>
+                            <bdi className="block text-xs text-ink-muted">{row.email}</bdi>
+                            {!staff && (
+                              <button
+                                className={"text-xs font-bold text-primary underline " + FOCUS_RING}
+                                aria-label={s.view + " " + row.email}
+                                onClick={() => {
+                                  notify(undefined);
+                                  view(row.id);
+                                }}
+                              >
+                                {s.view}
+                              </button>
+                            )}
                           </div>
-                        </td>
-                        <td>
-                          {staff
-                            ? roles[row.role]
-                            : row.role === "parent" || row.role === "teacher"
-                              ? roles[row.role]
-                              : t.admin}
-                        </td>
-                        <td>
-                          <div
-                            onBlur={(e) => {
-                              if (!e.currentTarget.contains(e.relatedTarget)) open("");
+                        </div>
+                      </td>
+                      {staff && <td>{roles[row.role]}</td>}
+                      <td>
+                        <div
+                          onBlur={(e) => {
+                            if (!e.currentTarget.contains(e.relatedTarget)) open("");
+                          }}
+                        >
+                          <button
+                            className={
+                              tones[row.status] +
+                              " rounded-control px-2 py-1 text-xs font-bold whitespace-nowrap " +
+                              FOCUS_RING
+                            }
+                            disabled={own}
+                            onKeyDown={(e) => {
+                              if (e.key === "Escape") open("");
                             }}
+                            aria-expanded={menu === row.id}
+                            onClick={() => open(menu === row.id ? "" : row.id)}
                           >
-                            <button
-                              className={
-                                tones[row.status] +
-                                " rounded-control px-2 py-1 text-xs font-bold " +
-                                FOCUS_RING
-                              }
-                              disabled={own}
-                              onKeyDown={(e) => {
-                                if (e.key === "Escape") open("");
-                              }}
-                              aria-expanded={menu === row.id}
-                              onClick={() => open(menu === row.id ? "" : row.id)}
-                            >
-                              {states[row.status]}
-                              {!own && (
-                                <ChevronForwardIcon className="ms-1 inline size-3 rotate-90" />
-                              )}
-                            </button>
-                            {menu === row.id && (
-                              <div className="mt-1 grid rounded-control border border-line bg-surface p-1 shadow-md">
+                            {states[row.status]}
+                            {!own && (
+                              <ChevronForwardIcon className="ms-1 inline size-3 rotate-90" />
+                            )}
+                          </button>
+                          {menu === row.id && (
+                            <div className="mt-1 grid rounded-control border border-line bg-surface p-1 shadow-md">
+                              {staff && row.status === "pending" && (
                                 <button
                                   className={tool}
+                                  disabled={inviting}
                                   onKeyDown={(e) => {
                                     if (e.key === "Escape") open("");
                                   }}
                                   onClick={() => {
                                     open("");
-                                    setAction({ kind, rows: [row] });
+                                    void resend(row);
                                   }}
                                 >
-                                  {t[kind]}
+                                  {t.invite}
                                 </button>
-                                <button className={tool} disabled title={t.unavailable}>
-                                  {t.deactivate}
-                                </button>
-                              </div>
-                            )}
-                          </div>
-                        </td>
-                        <td title={t.unavailable}>{dash}</td>
-                        <td>
-                          <FlagLinks flags={row.flags} />
-                        </td>
-                        {staff && (
-                          <>
-                            <td>
+                              )}
+                              <button
+                                className={tool}
+                                onKeyDown={(e) => {
+                                  if (e.key === "Escape") open("");
+                                }}
+                                onClick={() => {
+                                  open("");
+                                  setAction({ kind, rows: [row] });
+                                }}
+                              >
+                                {t[kind]}
+                              </button>
+                              <button className={tool} disabled title={t.unavailable}>
+                                {t.deactivate}
+                              </button>
+                            </div>
+                          )}
+                        </div>
+                      </td>
+                      <td>
+                        {row.lastActiveAt ? (
+                          <time dateTime={row.lastActiveAt}>
+                            {showLastActive(locale, row.lastActiveAt)}
+                          </time>
+                        ) : (
+                          <span title={t.unavailable}>{dash}</span>
+                        )}
+                      </td>
+                      <td>
+                        <FlagLinks flags={row.flags} />
+                      </td>
+                      {staff && (
+                        <>
+                          <td>
+                            {row.role === "platform_admin" ? (
+                              dash
+                            ) : (
                               <select
-                                disabled={own}
                                 aria-label={s.change + " " + row.email}
                                 className="max-w-28 rounded-control bg-surface py-2 text-xs"
                                 value=""
@@ -565,27 +615,27 @@ function Customers({ token, self, staff }: { staff: boolean; token: string; self
                                   </option>
                                 ))}
                               </select>
-                            </td>
-                            <td>
-                              <button
-                                className={tool}
-                                aria-label={s.details + " " + row.email}
-                                onClick={() => {
-                                  notify(undefined);
-                                  view(row.id);
-                                }}
-                              >
-                                <EyeIcon className="size-5" />
-                              </button>
-                            </td>
-                          </>
-                        )}
-                      </tr>
-                    );
-                  })}
-                </tbody>
-              </table>
-            </div>
+                            )}
+                          </td>
+                          <td>
+                            <button
+                              className={tool}
+                              aria-label={s.details + " " + row.email}
+                              onClick={() => {
+                                notify(undefined);
+                                view(row.id);
+                              }}
+                            >
+                              <EyeIcon className="size-5" />
+                            </button>
+                          </td>
+                        </>
+                      )}
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </ResizableTable>
             {data && (
               <nav aria-label={audit.pagesLabel} className="flex flex-wrap items-center gap-1 p-4">
                 <bdi className="me-auto">
@@ -636,7 +686,6 @@ function Customers({ token, self, staff }: { staff: boolean; token: string; self
           }}
         />
       )}
-      {staff && <Permissions />}
       {dialog}
       {staff && proposal && (
         <RoleDialog

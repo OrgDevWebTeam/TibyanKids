@@ -3,7 +3,7 @@
 // actions, never a child.
 import { settings } from "../config/platformSettings.js";
 import { openCount } from "../services/supportFlags.js";
-import { OPERATIONAL, REPORT_STATES, countReports } from "../services/operationalReports.js";
+import { OPERATIONAL, REPORT_STATES } from "../services/operationalReports.js";
 import { AUDIT_ACTIONS } from "../utils/audit.js";
 import { attentionCounts } from "./adminUserController.js";
 import { z } from "zod";
@@ -16,7 +16,7 @@ import { invalidInput } from "../middlewares/validate.js";
 
 const DAY_MS = 24 * 60 * 60 * 1000;
 const RECENT = 5;
-const openGeneralReports = () => countReports({ status: "open" });
+const countOpenReports = () => ContentReport.countDocuments(REPORT_STATES.active);
 
 // The roles in the order of the design's chart. Children are counted apart: they have no account.
 const ACCOUNT_ROLES = ["parent", "teacher", "content_admin", "reviewer", "platform_admin"];
@@ -143,8 +143,9 @@ export async function getShellCounts(req, res) {
   const [openFlags, unread, openReports, newReports] = await Promise.all([
     openCount(),
     Notification.countUnread(req.user._id),
-    openGeneralReports(),
-    countReports(REPORT_STATES.new),
+    countOpenReports(),
+    // The sidebar badge: only those the Platform Admin handles
+    ContentReport.countDocuments({ ...OPERATIONAL, ...REPORT_STATES.new }),
   ]);
   res
     .set("Cache-Control", "no-store")
@@ -164,8 +165,8 @@ export async function getDashboard(req, res) {
     await Promise.all([
       overview ? recentAudit(now) : peopleByRole(new Date(now.getTime() - period)),
       attentionCounts(),
-      overview ? openGeneralReports() : ContentReport.countDocuments({ status: "open" }),
-      newAndBefore(ContentReport, overview ? OPERATIONAL : {}, now, period),
+      countOpenReports(),
+      newAndBefore(ContentReport, {}, now, period),
       newAndBefore(AuditEvent, { action: { $in: HIGH_RISK } }, now, DAY_MS),
       recentHighRisk(overview, now),
       overview ? openCount() : null,

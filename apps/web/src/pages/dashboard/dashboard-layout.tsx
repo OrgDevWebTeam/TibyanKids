@@ -58,9 +58,11 @@ import { type DashboardContext } from "./dashboard-context";
 /** The frame's pages that are about the family, not a child. */
 const FAMILY_PAGES = [
   "/dashboard/add-child",
+  "/dashboard/notifications",
   "/dashboard/parent-profile",
   "/dashboard/privacy",
   "/dashboard/report",
+  "/dashboard/sessions",
   "/dashboard/subscription",
 ];
 
@@ -197,8 +199,8 @@ export function Component() {
   const sidebar = data.children.ok && (
     <ParentSidebar kids={sidebarKids} selectedId={child?.id} onSelect={choose} onShowQr={showQr} />
   );
-  // A family with no children sees the empty dashboard (J-01) instead of a child's pages. Adding a
-  // child, the parent profile, the privacy policy, a report and the plan need no child.
+  // A family with no children sees the empty dashboard (J-01) instead of a child's pages. The
+  // family's own pages need no child.
   const familyPage = FAMILY_PAGES.some((page) => path.includes(page));
   const empty = kids.length === 0 && !familyPage;
   // Each page's own background planets; the empty dashboard has its own (States, section 10).

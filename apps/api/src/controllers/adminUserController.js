@@ -20,9 +20,10 @@ import { invalidInput } from "../middlewares/validate.js";
 import { recordAudit, AUDIT_ACTIONS } from "../utils/audit.js";
 import { inTransaction } from "../utils/inTransaction.js";
 import { sendResetCode } from "./passwordResetController.js";
-import { STAFF_ROLES, CUSTOMER_ROLES, listUsersQuery } from "../validations/adminUserValidation.js";
+import { PARENT_ACCOUNTS, planOfParent } from "../billing/accountTypes.js";
+import { STAFF_ROLES, ACCOUNT_ROLES, listUsersQuery } from "../validations/adminUserValidation.js";
 
-const FIELDS = "name email role status emailVerifiedAt createdAt";
+const FIELDS = "name email role status emailVerifiedAt createdAt lastActiveAt";
 
 /** suspended, pending (the email is not verified, so they cannot sign in yet) or active. */
 function stateOf(user) {
@@ -43,6 +44,7 @@ const view = (user) => ({
   role: user.role,
   status: stateOf(user),
   joinedAt: user.createdAt,
+  lastActiveAt: user.lastActiveAt ?? null,
 });
 
 /** Name or email with these letters anywhere, or the account's whole id. */
@@ -53,9 +55,8 @@ export function searchFilter(search) {
   return { $or: [{ name: letters }, { email: letters }] };
 }
 
-// Provisional dashboard definition, scoped to accounts managed by Customers.
-export async function attentionCounts() {
-  const role = { $in: CUSTOMER_ROLES };
+// Provisional definition: the dashboard counts every account, Customers only the parents.
+export async function attentionCounts(role = { $in: ACCOUNT_ROLES }) {
   const [pending, suspended] = await Promise.all(
     ["pending", "suspended"].map((state) => User.countDocuments({ role, ...STATE_FILTERS[state] })),
   );
@@ -64,8 +65,8 @@ export async function attentionCounts() {
 
 async function customerCounts() {
   const [accounts, attention] = await Promise.all([
-    User.countDocuments({ role: { $in: CUSTOMER_ROLES } }),
-    attentionCounts(),
+    User.countDocuments(PARENT_ACCOUNTS),
+    attentionCounts(PARENT_ACCOUNTS.role),
   ]);
   return { accounts, needAttention: attention.total };
 }
@@ -88,19 +89,11 @@ export async function listUsers(req, res) {
   const { search, role, status, page, limit, scope } = query.data;
   const staff = scope === "staff";
   const customers = scope === "customers";
-  const roles = staff
-    ? STAFF_ROLES
-    : role === "admin"
-      ? CUSTOMER_ROLES.filter((r) => r !== "parent" && r !== "teacher")
-      : CUSTOMER_ROLES;
 
   const filter = {
     ...(search ? searchFilter(String(search)) : {}),
-    ...(role && role !== "admin"
-      ? { role: { $eq: String(role) } }
-      : customers || staff
-        ? { role: { $in: roles } }
-        : {}),
+    ...(role ? { role: { $eq: String(role) } } : staff ? { role: { $in: STAFF_ROLES } } : {}),
+    ...(customers ? PARENT_ACCOUNTS : {}),
     ...(status ? STATE_FILTERS[status] : {}),
   };
   if (query.data.flag) {
@@ -217,7 +210,12 @@ export async function getUser(req, res) {
     .select(FIELDS)
     .lean();
   const staff = req.query.scope === "staff";
-  if (!user || (staff && !STAFF_ROLES.includes(user.role)))
+  const customer = req.query.scope === "customers";
+  if (
+    !user ||
+    (staff && !STAFF_ROLES.includes(user.role)) ||
+    (customer && user.role !== PARENT_ACCOUNTS.role)
+  )
     throw new AppError(404, "Account not found");
   res
     .set("Cache-Control", "no-store")
@@ -227,7 +225,8 @@ export async function getUser(req, res) {
       user: {
         ...view(user),
         ...(staff ? await staffDetails(user) : {}),
-        ...(["staff", "customers"].includes(req.query.scope)
+        ...(customer ? { plan: await planOfParent(user._id) } : {}),
+        ...(staff || customer
           ? { flags: (await summaries([user._id])).get(String(user._id)) ?? [] }
           : {}),
         children: await childrenOf(user),
@@ -343,8 +342,8 @@ async function denyGrant(req, res, id) {
 
 /**
  * POST /admin/users: an account for a teacher or a staff member. Nobody knows its first password, not
- * even the admin: the person sets their own, with a code sent to their email. If the code did not
- * arrive or ran out, they ask for a new one with "Forgot password".
+ * even the admin: the person sets their own, with the code in their invitation email. If it did not
+ * arrive or ran out, the admin sends a new one (resendInvite) or the person asks for one themselves.
  */
 export async function createUser(req, res) {
   if (req.body.role === "platform_admin") return denyGrant(req, res);
@@ -393,6 +392,32 @@ export async function createUser(req, res) {
     console.error("Failed to send a first password code:", error.message);
   }
   res.status(201).json({ status: "success", user: view(user), codeSent });
+}
+
+/**
+ * POST /admin/users/:id/invite: a new setup code for a staff member who has no password yet. It
+ * changes no access and only goes to the account's own email, so it needs no password.
+ */
+export async function resendInvite(req, res) {
+  const user = await User.findOne({
+    _id: { $eq: otherUserId(req) },
+    role: { $in: STAFF_ROLES },
+  })
+    .select("email status invitedAt")
+    .lean();
+  if (!user) throw new AppError(404, "Account not found");
+  if (user.status !== "active" || !user.invitedAt) {
+    throw new AppError(409, "This account is not waiting for its first password");
+  }
+  if (!(await sendResetCode(user.email))) {
+    throw new AppError(429, "Too many codes for this account. Try again in an hour");
+  }
+  await recordAudit({
+    actor: req.user,
+    action: "user.invite_resent",
+    target: { type: "User", id: user._id },
+  });
+  res.status(200).json({ status: "success" });
 }
 
 /** A teacher with children or coming sessions keeps the role, so no family loses a lesson unseen. */

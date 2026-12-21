@@ -85,8 +85,9 @@ test("asks for the empty fields, then sends the report and shows its reference",
   await expect(main.getByRole("button", { name: "Loading…" })).toBeDisabled();
   await expect(main.getByLabel("Subject")).toBeDisabled();
   release();
-  const title = main.getByRole("heading", { name: "Thanks, we got your report" });
+  const title = main.getByRole("heading", { name: "Thank you for your report" });
   await expect(title).toBeFocused();
+  await expect(main.getByText(/get back to you as soon as possible/)).toBeVisible();
   await expect(main.getByText("R-0001")).toBeVisible();
   expect(reports).toEqual([
     {

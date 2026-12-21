@@ -6,7 +6,7 @@ import { recordAudit } from "../utils/audit.js";
 import AppError from "../utils/AppError.js";
 import { invalidInput } from "../middlewares/validate.js";
 import { flagQuery } from "../validations/supportFlagValidation.js";
-import { CUSTOMER_ROLES } from "../validations/adminUserValidation.js";
+import { ACCOUNT_ROLES } from "../validations/adminUserValidation.js";
 import { eligible, checkOwner, showFlags } from "../services/supportFlags.js";
 import { asActiveAdmin } from "./adminUserController.js";
 
@@ -93,7 +93,7 @@ export async function createFlags(req, res) {
     const Model = child ? Child : User;
     const count = await Model.countDocuments({
       _id: { $in: targetIds },
-      ...(child ? { status: "active" } : { role: { $in: CUSTOMER_ROLES } }),
+      ...(child ? { status: "active" } : { role: { $in: ACCOUNT_ROLES } }),
     }).session(session);
     if (count !== targetIds.length) throw new AppError(404, "Invalid flag target");
     const result = [];

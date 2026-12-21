@@ -20,6 +20,8 @@ type Props = {
   now: Date;
   nameOf: (childId: string) => string;
   onBook: (childIds: string[]) => Promise<ApiResult<unknown>>;
+  /** Book was pressed, and the family has no child to book for. */
+  onNeedChild: () => void;
   onCancel: () => void;
   joining: boolean;
   onJoin: () => void;
@@ -41,6 +43,7 @@ export function GroupSessionCard({
   now,
   nameOf,
   onBook,
+  onNeedChild,
   onCancel,
   joining,
   onJoin,
@@ -108,6 +111,7 @@ export function GroupSessionCard({
         disabled={full}
         aria-describedby={titleId}
         onClick={() => {
+          if (session.childIds.length === 0) return onNeedChild();
           setFailed(false);
           setPicking(true);
         }}

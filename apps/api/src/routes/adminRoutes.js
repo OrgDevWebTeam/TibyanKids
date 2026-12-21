@@ -1,6 +1,7 @@
 import {
   listSessions,
   sessionDetails,
+  sessionParents,
   sessionRoom,
   historicalLink,
 } from "../controllers/adminSessionsController.js";
@@ -28,6 +29,7 @@ import { createAssignmentSchema } from "../validations/teacherValidation.js";
 import {
   changeRole,
   createUser,
+  resendInvite,
   getUser,
   listUsers,
   reactivateUser,
@@ -142,6 +144,7 @@ router.post(
 
 router.get("/sessions", listSessions);
 router.get("/sessions/:id", sessionDetails);
+router.get("/sessions/:id/parents", sessionParents);
 router.post("/sessions/:id/room", sessionRoom);
 router.post("/sessions/:id/links/:kind", historicalLink);
 router.get("/ai-stats", getAiStats);
@@ -151,6 +154,7 @@ router.get("/observations", listAdminObservations);
 router.get("/users", listUsers);
 router.post("/users", reauthLimiter, validate(createUserSchema), confirmAdminPassword, createUser);
 router.get("/users/:id", getUser);
+router.post("/users/:id/invite", resendInvite);
 router.patch(
   "/users/:id/role",
   reauthLimiter,

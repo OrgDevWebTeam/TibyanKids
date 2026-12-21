@@ -57,7 +57,7 @@ describe("admin dashboard", () => {
       createdAt: ago(hours),
     });
 
-  it("returns only general open reports and the signed-in admin's unread count", async () => {
+  it("counts every open report, the new ones to handle and the signed-in admin's unread", async () => {
     const shell = () => api("/admin/shell", { token: admin.token });
     assert.deepEqual((await shell()).json, {
       status: "success",
@@ -83,7 +83,7 @@ describe("admin dashboard", () => {
     assert.deepEqual((await shell()).json, {
       status: "success",
       unread: 1,
-      openReports: 1,
+      openReports: 2,
       newReports: 1,
       openFlags: 0,
     });
@@ -118,7 +118,7 @@ describe("admin dashboard", () => {
     await event("audit.exported", -1);
     await event("child.data_accessed", 2, { targetId: newId(), meta: { reason: "private" } });
     const data = (await overview(7)).json;
-    assert.deepEqual(data.reports, { open: 3, new: 1, newBefore: 2 });
+    assert.deepEqual(data.reports, { open: 4, new: 2, newBefore: 2 });
     assert.equal(
       data.reports.open,
       (await api("/admin/shell", { token: admin.token })).json.openReports,
@@ -135,7 +135,7 @@ describe("admin dashboard", () => {
       const other = (await overview(days)).json;
       assert.equal(other.highRisk.last24Hours, 1);
       assert.equal(other.highRisk.dayBefore, 2);
-      if (days !== 7) assert.deepEqual(other.reports, { open: 3, new: 3, newBefore: 0 });
+      if (days !== 7) assert.deepEqual(other.reports, { open: 4, new: 4, newBefore: 0 });
     }
     assert.equal((await overview(8)).status, 400);
     assert.equal((await dashboard("?view=overview", await makeStaff("reviewer"))).status, 403);

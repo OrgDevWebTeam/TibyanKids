@@ -15,6 +15,8 @@ import {
   familyNotificationsSchema,
 } from "../validations/familyValidation.js";
 import subscriptionRoutes from "./subscriptionRoutes.js";
+import { getFamilyTeacherProfile, listFamilyTeachers } from "../controllers/bookingController.js";
+import { listFamilyGroupSessions } from "../controllers/groupSessionController.js";
 import { exportFamilyData, deleteFamily } from "../controllers/familyDataController.js";
 import {
   confirmEmailChange,
@@ -57,6 +59,12 @@ router.post("/me/email/confirm", loginLimiter, validate(emailChangeCodeSchema), 
 
 // The family's plan, its payments and its PayPal accounts
 router.use("/me/subscription", subscriptionRoutes);
+
+// What a parent can look at before they have a child: the teachers with their free times, and the
+// group sessions. Booking a lesson and taking a seat are a child's, under /children/:id.
+router.get("/me/teachers", listFamilyTeachers);
+router.get("/me/teachers/:teacherId/profile", getFamilyTeacherProfile);
+router.get("/me/group-sessions", listFamilyGroupSessions);
 
 // BE-13: all the family's data as one file. Audited (family.data_exported).
 router.get("/me/export", exportFamilyData);

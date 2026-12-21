@@ -83,6 +83,7 @@ export const AUDIT_ACTIONS = [
   "group_session.cancelled",
   "user.created",
   "user.reactivated",
+  "user.invite_resent",
 ] as const;
 
 export type AuditAction = (typeof AUDIT_ACTIONS)[number];

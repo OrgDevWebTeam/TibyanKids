@@ -12,7 +12,8 @@ export const STAFF_ROLES = Object.freeze([
   "platform_admin",
 ]);
 
-export const CUSTOMER_ROLES = Object.freeze(["parent", ...STAFF_ROLES]);
+// Everyone with an account the platform admin manages: the customers (parents) and the staff
+export const ACCOUNT_ROLES = Object.freeze(["parent", ...STAFF_ROLES]);
 export const ACCOUNT_STATES = Object.freeze(["active", "pending", "suspended"]);
 
 // Why an account is suspended. A fixed list and no free text: the reason goes to the audit log, which
@@ -56,11 +57,11 @@ export const listUsersQuery = z.union([
     flag,
     role: oneOf("Role", STAFF_ROLES).optional(),
   }),
-  usersQuery.extend({
-    scope: z.literal("customers"),
-    flag,
-    role: z.enum(["parent", "teacher", "admin"]).optional(),
-  }),
+  // Parents only, so there is no role to choose
+  usersQuery
+    .omit({ role: true })
+    .extend({ scope: z.literal("customers"), flag })
+    .strict(),
 ]);
 
 // The admin's own password, asked again for each change

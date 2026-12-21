@@ -1,7 +1,7 @@
 import mongoose from "mongoose";
 
 // The video of one lesson of a weekly booking, uploaded by its teacher after the lesson. Only the
-// child's parent can watch it (src/controllers/sessionRecordingController.js). The file is kept
+// child's parent and the platform admins can watch it (src/controllers/sessionRecordingController.js). The file is kept
 // encrypted (src/utils/sessionVideoStorage.js) until `expiresAt`, then deleted.
 const sessionRecordingSchema = new mongoose.Schema(
   {

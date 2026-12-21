@@ -65,6 +65,10 @@ const userSchema = new mongoose.Schema(
     // Set while a staff account made by an admin waits for its first password, then removed
     invitedAt: { type: Date, select: false },
 
+    // When the person last used the account, to 5 minutes (src/utils/lastActive.js). A child's own
+    // login does not count. Unset = not since this was first kept.
+    lastActiveAt: { type: Date, select: false },
+
     // When the password was last changed. null = never, since sign-up.
     passwordChangedAt: { type: Date, default: null },
 
@@ -111,6 +115,7 @@ const userSchema = new mongoose.Schema(
         delete ret.emailChangeExpiresAt;
         delete ret.emailChangeAttempts;
         delete ret.invitedAt;
+        delete ret.lastActiveAt;
         delete ret.tokenVersion;
         delete ret.__v;
         return ret;

@@ -26,12 +26,13 @@ const groupEnrollmentSchema = new mongoose.Schema(
       immutable: true,
     },
 
-    // The assignment that allowed it. Ending the assignment gives the seat back.
+    // The child's assignment to the teacher. Null for a teacher the child does not have: then the
+    // seat alone opens the child to the teacher, for this session only (seatedChildFor). Ending the
+    // assignment gives the seat back.
     assignmentId: {
       type: mongoose.Schema.Types.ObjectId,
       ref: "TeacherAssignment",
-      required: true,
-      immutable: true,
+      default: null,
     },
 
     status: { type: String, enum: ["active", "cancelled"], default: "active" },

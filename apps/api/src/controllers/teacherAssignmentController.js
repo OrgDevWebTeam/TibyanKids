@@ -4,6 +4,7 @@ import mongoose from "mongoose";
 import AppError from "../utils/AppError.js";
 import Booking from "../Models/Booking.js";
 import GroupEnrollment from "../Models/GroupEnrollment.js";
+import GroupSession from "../Models/GroupSession.js";
 import Child from "../Models/Child.js";
 import TeacherAssignment from "../Models/TeacherAssignment.js";
 import User from "../Models/User.js";
@@ -79,6 +80,15 @@ export async function endAssignment(req, res) {
     const cancelled = await Booking.updateMany(
       { assignmentId: assignment._id, status: "active" },
       { $set: { status: "cancelled", cancelledAt: now, cancelReason: "assignment_ended" } },
+      { session },
+    );
+    // A seat taken before the child was assigned ends too, and no longer opens the child
+    const theirs = await GroupSession.distinct("_id", {
+      teacherId: assignment.teacherId,
+    }).session(session);
+    await GroupEnrollment.updateMany(
+      { childId: assignment.childId, sessionId: { $in: theirs }, assignmentId: null },
+      { $set: { assignmentId: assignment._id } },
       { session },
     );
     await GroupEnrollment.updateMany(

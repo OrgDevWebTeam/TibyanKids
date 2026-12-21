@@ -140,9 +140,38 @@ it("counts parents only, the same ones as Customers", async () => {
   await makeStaff("teacher");
   const { json } = await search();
   assert.equal(json.totals.accounts, 3);
-  const customers = await api("/admin/users?scope=customers&role=parent", { token: admin.token });
+  const customers = await api("/admin/users?scope=customers", { token: admin.token });
   assert.equal(customers.json.total, json.totals.accounts);
   assert.equal(json.items.at(-1).activatedAt, null);
+});
+
+it("gives the same plan in a customer's details, and only there", async () => {
+  const detail = async (userId, scope = "?scope=customers") =>
+    (await api("/admin/users/" + userId + scope, { token: admin.token })).json.user;
+  for (const [setup, plan] of [
+    [{}, { type: "free", state: null }],
+    [{ plan: family }, { type: "family", state: "active" }],
+    [
+      { plan: { key: "starter" }, more: { status: "trialing" } },
+      { type: "starter", state: "trialing" },
+    ],
+    [
+      { plan: family, more: { status: "paused" } },
+      { type: "free", state: "paused" },
+    ],
+    [
+      { plan: family, more: { status: "ended" } },
+      { type: "free", state: null },
+    ],
+  ]) {
+    const userId = await parent(setup);
+    const user = await detail(userId);
+    assert.deepEqual(user.plan, plan);
+    const { type, state } = await rowOf(userId);
+    assert.deepEqual({ type, state }, plan);
+    assert.doesNotMatch(JSON.stringify(user), /VAULT|private\.test.*•/);
+    assert.equal((await detail(userId, "")).plan, undefined);
+  }
 });
 
 it("shows the agreed amount for the real period, and never zero for an unknown one", async () => {

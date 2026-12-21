@@ -3,6 +3,7 @@ import { useMemo, useState } from "react";
 import type { AssignmentFilters } from "./users-layout";
 import { useLoaderData, useOutletContext, useRevalidator } from "react-router";
 import { PageTitle } from "@/components/page-title";
+import { ResizableTable } from "@/components/resizable-table";
 import {
   type AssignProblem,
   type TeacherAssignment,
@@ -176,57 +177,55 @@ export function Component() {
             </section>
           ) : (
             <section className={`${TEACHER_CARD} gap-0 overflow-hidden p-0 lg:p-0`}>
-              <div className="overflow-x-auto">
-                <table className="w-full min-w-[880px] border-collapse text-start">
-                  <thead className="bg-surface-muted">
-                    <tr>
-                      {[t.columns.child, t.columns.ages, t.columns.children, t.columns.teacher].map(
-                        (column) => (
-                          <th
-                            key={column}
-                            scope="col"
-                            className="px-4 py-3 text-start text-sm leading-5 font-bold text-ink-muted"
-                          >
-                            {column}
-                          </th>
-                        ),
-                      )}
-                      <th
-                        scope="col"
-                        className="px-4 py-3 text-start text-sm leading-5 font-bold text-ink-muted"
-                      >
-                        {t.columns.status}
-                      </th>
-                      <th scope="col" className="px-4 py-3">
-                        <span className="sr-only">{t.columns.actions}</span>
-                      </th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {rows.length === 0 ? (
-                      <tr className="border-t border-line">
-                        <td
-                          colSpan={6}
-                          className="px-4 py-8 text-center font-medium text-ink-muted"
+              <ResizableTable
+                name="assignments"
+                className="w-full min-w-[880px] border-collapse text-start"
+              >
+                <thead className="bg-surface-muted">
+                  <tr>
+                    {[t.columns.child, t.columns.ages, t.columns.children, t.columns.teacher].map(
+                      (column) => (
+                        <th
+                          key={column}
+                          scope="col"
+                          className="px-4 py-3 text-start text-sm leading-5 font-bold text-ink-muted"
                         >
-                          {t.noMatch}
-                        </td>
-                      </tr>
-                    ) : (
-                      rows
-                        .slice((current - 1) * PAGE_SIZE, current * PAGE_SIZE)
-                        .map((assignment) => (
-                          <Row
-                            key={assignment.id}
-                            assignment={assignment}
-                            onChange={() => setAssigning({ replacing: assignment })}
-                            onRemove={() => setRemoving(assignment)}
-                          />
-                        ))
+                          {column}
+                        </th>
+                      ),
                     )}
-                  </tbody>
-                </table>
-              </div>
+                    <th
+                      scope="col"
+                      className="px-4 py-3 text-start text-sm leading-5 font-bold text-ink-muted"
+                    >
+                      {t.columns.status}
+                    </th>
+                    <th scope="col" className="px-4 py-3">
+                      <span className="sr-only">{t.columns.actions}</span>
+                    </th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {rows.length === 0 ? (
+                    <tr className="border-t border-line">
+                      <td colSpan={6} className="px-4 py-8 text-center font-medium text-ink-muted">
+                        {t.noMatch}
+                      </td>
+                    </tr>
+                  ) : (
+                    rows
+                      .slice((current - 1) * PAGE_SIZE, current * PAGE_SIZE)
+                      .map((assignment) => (
+                        <Row
+                          key={assignment.id}
+                          assignment={assignment}
+                          onChange={() => setAssigning({ replacing: assignment })}
+                          onRemove={() => setRemoving(assignment)}
+                        />
+                      ))
+                  )}
+                </tbody>
+              </ResizableTable>
               <Pager shown={rows.length} page={current} pages={pages} onPage={setPage} />
             </section>
           )}

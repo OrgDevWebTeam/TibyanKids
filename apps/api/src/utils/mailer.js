@@ -4,12 +4,13 @@ import {
   emailChangedEmail,
   passwordResetEmail,
   recoveryEmail,
+  staffInviteEmail,
   verificationEmail,
 } from "../mail/codeEmails.js";
 import { paymentFailedEmail, receiptEmail } from "../mail/billingEmails.js";
 import { lessonBookedEmail, lessonStartingEmail } from "../mail/lessonEmails.js";
 import { EMAIL_CHANGE_MINUTES } from "./emailChangeCode.js";
-import { RESET_CODE_MINUTES } from "./resetCode.js";
+import { INVITE_CODE_HOURS, RESET_CODE_MINUTES } from "./resetCode.js";
 import { sendWithResend } from "./resend.js";
 import { CODE_LIFETIME_MINUTES } from "./verificationCode.js";
 
@@ -50,6 +51,11 @@ const sessionsUrl = (language) =>
 const subscriptionUrl = (language) =>
   new URL(`/${language}/dashboard/subscription`, config.clientOrigin).href;
 
+// Where a new staff member types their code. The email is after the "#", which a browser never sends,
+// so it is in no log of addresses.
+const setPasswordUrl = (language, email) =>
+  new URL(`/${language}/set-password#email=${encodeURIComponent(email)}`, config.clientOrigin).href;
+
 // All mail goes through this object, so the provider is in one place, and tests can replace a
 // single method. The code is in the text only, never in the subject: a phone shows that when locked.
 export const mailer = {
@@ -66,6 +72,20 @@ export const mailer = {
       to,
       code,
       email: passwordResetEmail({ code, minutes: RESET_CODE_MINUTES }),
+    });
+  },
+
+  /** The code for a new staff member's first password (adminUserController). */
+  async sendStaffInviteEmail({ to, code, role }) {
+    await send({
+      to,
+      code,
+      email: staffInviteEmail({
+        code,
+        hours: INVITE_CODE_HOURS,
+        role,
+        url: (language) => setPasswordUrl(language, to),
+      }),
     });
   },
 

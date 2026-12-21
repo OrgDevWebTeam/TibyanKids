@@ -131,6 +131,37 @@ describe("session recordings", () => {
     assert.equal((await upload({ token: parent.token })).status, 403);
   });
 
+  it("a platform admin watches that date's video, while the child is active", async () => {
+    await upload();
+    const admin = await makeStaff("platform_admin");
+    const ask = (date) =>
+      api(`/admin/sessions/${booking.id}_${date}/links/recording`, {
+        method: "POST",
+        token: admin.token,
+      });
+    const { items } = (await api("/admin/sessions?state=completed", { token: admin.token })).json;
+    assert.deepEqual(
+      items.filter((item) => item.recordingAvailable).map((item) => item.id),
+      [`${booking.id}_${pastDate}`],
+    );
+    assert.equal(
+      (await ask(items.find((item) => !item.recordingAvailable).id.split("_")[1])).status,
+      404,
+    );
+    const res = await ask(pastDate);
+    assert.equal(res.status, 201);
+    const url = apiUrl(`/session-videos?token=${encodeURIComponent(res.json.token)}`);
+    assert.ok(Buffer.from(await (await fetch(url)).arrayBuffer()).equals(video));
+
+    await api("/consents", {
+      method: "POST",
+      token: parent.token,
+      body: { childId: child.id, status: "withdrawn", policyVersion: "v1" },
+    });
+    assert.equal((await fetch(url)).status, 404);
+    assert.equal((await ask(pastDate)).status, 404);
+  });
+
   it("the parent sees it in past sessions and watches it, also part by part", async () => {
     await upload();
     const past = await api(`/children/${child.id}/sessions/past`, { token: parent.token });

@@ -1,5 +1,5 @@
 // The video of a one-to-one session (Session details · Session recording): the teacher uploads it
-// once the lesson is over, and only the child's parent can watch it. The video of a group session
+// once the lesson is over, and only the child's parent and the platform admins can watch it. The video of a group session
 // (groupRecordingController.js) is played and deleted here too. The link to watch one works for a
 // few hours (the player cannot send the login token). Kept encrypted, and deleted after
 // SESSION_VIDEO_RETENTION_DAYS (deleteExpiredRecordings).
@@ -173,11 +173,16 @@ export async function sendVideoLink(req, res, child, video) {
     target: { type: "Child", id: child._id },
     meta: { reason: "session recording" },
   });
-  const token = jwt.sign(
-    { ...video, childId: String(child._id), userId: String(req.user._id) },
-    LINK_SECRET,
-    { algorithm: "HS256", audience: AUDIENCE, expiresIn: config.sessionVideoLinkSeconds },
-  );
+  sendLink(req, res, { ...video, childId: String(child._id) });
+}
+
+/** The answer with the token `playSessionRecording` takes, for the person who is signed in. */
+function sendLink(req, res, permission) {
+  const token = jwt.sign({ ...permission, userId: String(req.user._id) }, LINK_SECRET, {
+    algorithm: "HS256",
+    audience: AUDIENCE,
+    expiresIn: config.sessionVideoLinkSeconds,
+  });
   res.status(201).json({
     status: "success",
     token,
@@ -201,6 +206,63 @@ export async function createLessonRecordingLink(req, res) {
   await sendVideoLink(req, res, child, { recordingId: String(recording._id) });
 }
 
+/**
+ * The videos a platform admin can watch of these sessions, by session key: a group session's id, or
+ * "bookingId_date" for a weekly lesson (adminSessionsController.js). As for the parent, the video of
+ * a child who is not active now is not among them.
+ */
+export async function adminRecordings(keys) {
+  if (!sessionVideos || keys.length === 0) return new Map();
+  const lessons = keys.filter((key) => key.includes("_")).map((key) => key.split("_"));
+  const groups = keys.filter((key) => !key.includes("_"));
+  const expiresAt = { $gt: new Date() };
+  const [ofGroups, ofLessons] = await Promise.all([
+    GroupRecording.find({ sessionId: { $in: groups }, expiresAt })
+      .select("sessionId")
+      .lean(),
+    lessons.length
+      ? SessionRecording.find({
+          $or: lessons.map(([bookingId, date]) => ({ bookingId, date })),
+          expiresAt,
+        })
+          .select("bookingId date childId")
+          .lean()
+      : [],
+  ]);
+  const active = new Set(
+    (
+      await Child.distinct("_id", {
+        _id: { $in: ofLessons.map((item) => item.childId) },
+        status: "active",
+      })
+    ).map(String),
+  );
+  return new Map([
+    ...ofGroups.map((item) => [String(item.sessionId), { groupRecordingId: String(item._id) }]),
+    ...ofLessons
+      .filter((item) => active.has(String(item.childId)))
+      .map((item) => [`${item.bookingId}_${item.date}`, { recordingId: String(item._id) }]),
+  ]);
+}
+
+/** Answers a platform admin with a link to one of the `adminRecordings`. The caller audits it. */
+export const sendAdminVideoLink = (req, res, video) =>
+  sendLink(req, res, { ...video, admin: true });
+
+/** The video of an admin's link, if they are still an admin and it can still be watched. */
+async function allowedForAdmin({ userId, recordingId, groupRecordingId }) {
+  if (!(await User.exists({ _id: userId, role: "platform_admin", status: "active" }))) return null;
+  const Model = groupRecordingId ? GroupRecording : SessionRecording;
+  const recording = await Model.findOne({
+    _id: groupRecordingId ?? recordingId,
+    expiresAt: { $gt: new Date() },
+  })
+    .select("+storageKey")
+    .lean();
+  if (!recording || groupRecordingId) return recording;
+  return (await Child.exists({ _id: recording.childId, status: "active" })) ? recording : null;
+}
+
 /** The group video, if this family's child is active and was in the session. */
 async function allowedGroupRecording({ groupRecordingId, childId }, family) {
   const child = await Child.exists({ _id: childId, familyId: family._id, status: "active" });
@@ -214,7 +276,7 @@ async function allowedGroupRecording({ groupRecordingId, childId }, family) {
   return (await GroupEnrollment.exists({ ...seatedIn(session), childId })) ? recording : null;
 }
 
-/** The video a link is for, if this parent may STILL watch it: checked again on every request. */
+/** The video a link is for, if this person may STILL watch it: checked again on every request. */
 async function allowedRecording(token) {
   let permission;
   try {
@@ -225,6 +287,7 @@ async function allowedRecording(token) {
   } catch {
     return null;
   }
+  if (permission.admin) return allowedForAdmin(permission);
   const user = await User.findOne({ _id: permission.userId, role: "parent", status: "active" });
   if (!user) return null;
   const family = await Family.findOne({ parentId: user._id, status: "active" }).lean();

@@ -24,6 +24,8 @@ export type Customer = {
   email: string;
   role: "parent" | (typeof staffRoles)[number];
   status: "pending" | "active" | "suspended";
+  /** null: not used since this was first kept. */
+  lastActiveAt?: string | null;
 };
 export type Action = { kind: "create" | "suspend" | "reactivate"; rows: Customer[] };
 export type Outcome = { ok: boolean; text: string; auditId?: string; hasDependencies?: boolean };

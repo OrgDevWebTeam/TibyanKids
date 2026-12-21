@@ -11,12 +11,13 @@ const row = {
   reporterRole: "parent",
   subject: "The app closes",
   type: "technical",
+  manageable: true,
   problem: null,
   status: "new",
   createdAt: new Date().toISOString(),
   assignedTo: null as typeof sami | null,
 };
-const numbers = { new: 4, inProgress: 10, resolved: 31, medianMs: 129600000 };
+const numbers = { total: 52, new: 4, inProgress: 10, resolved: 31, medianMs: 129600000 };
 const list = {
   items: [row],
   total: 14,
@@ -60,7 +61,7 @@ test("lists, filters, empties and retries", async ({ page }) => {
   await expect(page.locator("aside:visible nav li")).toHaveCount(9);
   await expect(main.getByText("1.5 days")).toBeVisible();
   await expect(main.getByText("Up 100% this week")).toBeVisible();
-  await expect(main.getByText("No change this week")).toHaveCount(3);
+  await expect(main.getByText("No change this week")).toHaveCount(4);
   await expect(main.getByText("Showing 1–6 of 14")).toBeVisible();
   const request = page.waitForRequest(
     (r) => r.url().includes("status=resolved") && r.url().includes("days=30"),
@@ -75,13 +76,16 @@ test("lists, filters, empties and retries", async ({ page }) => {
     total: 0,
     page: 1,
     pages: 0,
-    metrics: { current: { new: 0, inProgress: 0, resolved: 0, medianMs: null }, before: null },
+    metrics: {
+      current: { total: 0, new: 0, inProgress: 0, resolved: 0, medianMs: null },
+      before: null,
+    },
   };
   await main.getByRole("button", { name: "Try again" }).click();
   await expect(main.getByText("No reports match these filters")).toBeVisible();
   await main.getByRole("button", { name: "Clear filters" }).click();
   await expect(main.getByText("No reports right now")).toBeVisible();
-  await expect(main.getByText("Nothing to compare yet")).toHaveCount(4);
+  await expect(main.getByText("Nothing to compare yet")).toHaveCount(5);
   expect(page.url()).not.toContain("sound");
 });
 
@@ -125,6 +129,22 @@ test("assigns, needs a note to resolve and says who was told", async ({ page }) 
   await resolve.click();
   await expect(main.getByText("R-0220 resolved")).toBeVisible();
   await expect(main.getByText(/The reporter was notified/)).toBeVisible();
+});
+
+test("a report about content is only read here", async ({ page }) => {
+  const content = { ...row, type: "content", manageable: false, reference: null };
+  await page.route("**/api/v1/admin/reports?**", (r) =>
+    r.fulfill({ json: { ...list, items: [content] } }),
+  );
+  await openReports(page);
+  report = { ...report, ...content, description: null, reason: "incorrect" };
+  const main = page.locator("main");
+  await expect(main.getByRole("cell", { name: "Content problem" })).toBeVisible();
+  await expect(main.getByRole("cell", { name: "Review Admin" })).toBeVisible();
+  await main.getByRole("button", { name: "Open report The app closes" }).click();
+  await expect(main.getByText("Incorrect information")).toBeVisible();
+  await expect(main.getByText(/You can follow this one here/)).toBeVisible();
+  await expect(main.getByRole("button")).toHaveCount(0);
 });
 
 test("asks before dismissing and does not claim a notice nobody got", async ({ page }) => {

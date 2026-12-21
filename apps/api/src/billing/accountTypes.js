@@ -32,6 +32,20 @@ export function accountType(subscription, now) {
   return { type: plan.key, state: status };
 }
 
+/** One parent's plan now: { type, state }. */
+export async function planOfParent(parentId, now = new Date()) {
+  const family = await Family.findOne({ parentId }).select("_id").lean();
+  const billing =
+    family &&
+    (await BillingAccount.findOne({ familyId: family._id })
+      .select(
+        "subscription.status subscription.cancelledAt subscription.resumesAt " +
+          "subscription.periodEnd subscription.plan",
+      )
+      .lean());
+  return accountType(billing?.subscription, now);
+}
+
 /** Runs `work(session)` on the database as it was at one moment, so its numbers always agree. */
 export async function atOneMoment(work) {
   const session = await mongoose.startSession({ snapshot: true });
