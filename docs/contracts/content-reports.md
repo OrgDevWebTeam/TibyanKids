@@ -54,6 +54,24 @@ access returns 403. A successful submission returns HTTP 201.
 References use an atomic counter and a unique index. The number has at least four digits
 and may have gaps. A parent can have several open general reports.
 
+### Teacher reports
+
+`POST /api/v1/teacher/reports`, for a signed-in teacher, takes the same body and gives the same answer. All
+of these reports go to the Platform Admin ([admin-reports.md](admin-reports.md)): `content` is not among
+the types, so the review team never sees one.
+
+| `type`             | Show                         |
+| ------------------ | ---------------------------- |
+| `harassment`       | Harassment or abuse          |
+| `parent_behaviour` | Rude or disrespectful parent |
+| `child_safety`     | Child safety concern         |
+| `session`          | Session or booking problem   |
+| `technical`        | Technical problem            |
+| `other`            | Other (needs `problem`)      |
+
+`description` is up to 2,000 characters here. A teacher can have several open reports. When one is closed,
+the teacher gets the `report_resolved` notice, unless the account is suspended or deactivated.
+
 ### Review and resolution
 
 The same team uses `GET /api/v1/content/reports` and `PATCH /api/v1/content/reports/:reportId`

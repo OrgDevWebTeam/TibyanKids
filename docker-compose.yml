@@ -77,5 +77,28 @@ services:
       retries: 20
       start_period: 5s
 
+  # The other language of what a content admin writes (services/translate). Mock mode here: the text
+  # comes back with [ar] or [en] before it. Real models: docker-compose.translate.yml.
+  translate:
+    build: ./services/translate
+    container_name: tibyan-translate
+    environment:
+      MOCK_MODE: "true"
+    ports:
+      # Localhost only, like the AI service
+      - "127.0.0.1:8200:8200"
+    healthcheck:
+      test:
+        [
+          "CMD",
+          "python",
+          "-c",
+          "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8200/health', timeout=3)",
+        ]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+      start_period: 5s
+
 volumes:
   tibyan_mongodata:

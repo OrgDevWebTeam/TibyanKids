@@ -1,5 +1,6 @@
 import AuditEvent from "../Models/AuditEvent.js";
 import Content from "../Models/Content.js";
+import User from "../Models/User.js";
 
 import ContentReport, { CONTENT_SCOPE } from "../Models/ContentReport.js";
 import { settings } from "../config/platformSettings.js";
@@ -18,19 +19,29 @@ async function inReview(period) {
     result: "success",
     createdAt: period,
   })
-    .select("targetId createdAt")
+    .select("targetId createdAt actorId")
     .sort({ createdAt: -1, _id: -1 })
     .lean();
   const times = new Map();
   for (const event of events)
     if (event.targetId && !times.has(String(event.targetId)))
-      times.set(String(event.targetId), event.createdAt);
+      times.set(String(event.targetId), event);
   const open = await Content.find({ _id: { $in: [...times.keys()] }, status: "in_review" })
-    .select("title")
+    .select("title type")
     .lean();
   const byId = new Map(open.map((item) => [String(item._id), item]));
+  const senders = await User.find({ _id: { $in: events.map((e) => e.actorId).filter(Boolean) } })
+    .select("name")
+    .lean();
+  const nameOf = new Map(senders.map((u) => [String(u._id), u.name ?? null]));
   const rows = [];
-  for (const [id, at] of times) if (byId.has(id)) rows.push(contentRow(byId.get(id), at));
+  for (const [id, event] of times)
+    if (byId.has(id))
+      rows.push({
+        ...contentRow(byId.get(id), event.createdAt),
+        type: byId.get(id).type,
+        by: nameOf.get(String(event.actorId)) ?? null,
+      });
   return summary(rows);
 }
 
@@ -71,16 +82,38 @@ async function reports(period) {
   };
 }
 
+/** Each content admin's content: waiting for review, ready to publish, declined and live. */
+async function team() {
+  const [admins, counts] = await Promise.all([
+    User.find({ role: "content_admin", status: "active" }).select("name").sort({ name: 1 }).lean(),
+    Content.aggregate([
+      { $match: { status: { $in: ["in_review", "approved", "rejected", "published"] } } },
+      { $group: { _id: { by: "$createdBy", status: "$status" }, count: { $sum: 1 } } },
+    ]),
+  ]);
+  const of = (id, status) =>
+    counts.find((c) => String(c._id.by) === String(id) && c._id.status === status)?.count ?? 0;
+  return admins.map((admin) => ({
+    id: admin._id,
+    name: admin.name ?? null,
+    inReview: of(admin._id, "in_review"),
+    ready: of(admin._id, "approved"),
+    declined: of(admin._id, "rejected"),
+    published: of(admin._id, "published"),
+  }));
+}
+
 export async function reviewDashboard(req, res) {
   const timeZone = settings.timeZone;
   const date = dayOf(new Date(), timeZone);
   const period = { $gte: startOfDay(date, timeZone), $lt: startOfDay(addDays(date, 1), timeZone) };
-  const [review, publish, reported, pending, unresolved] = await Promise.all([
+  const [review, publish, reported, pending, unresolved, admins] = await Promise.all([
     inReview(period),
     ready(date),
     reports(period),
     Content.countDocuments({ status: "in_review" }),
     ContentReport.countDocuments({ ...CONTENT_SCOPE, status: "open" }),
+    team(),
   ]);
   res.set("Cache-Control", "no-store").json({
     date,
@@ -90,5 +123,6 @@ export async function reviewDashboard(req, res) {
     review,
     publish,
     reported,
+    team: admins,
   });
 }

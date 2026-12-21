@@ -6,6 +6,7 @@ import mongoose from "mongoose";
 import Content from "../Models/Content.js";
 import Family from "../Models/Family.js";
 import Notification from "../Models/Notification.js";
+import User from "../Models/User.js";
 import ContentReport, { CONTENT_SCOPE } from "../Models/ContentReport.js";
 import { tellAuthor } from "../content/contentNotices.js";
 import { OPERATIONAL } from "../services/operationalReports.js";
@@ -34,6 +35,7 @@ export const view = (report, content) => ({
         description: report.description,
       }
     : {
+        reference: report.reference ?? null,
         contentId: report.contentId,
         contentTitle: content?.title ?? null,
         contentStatus: content?.status ?? null,
@@ -46,15 +48,20 @@ export const view = (report, content) => ({
   createdAt: report.createdAt,
 });
 
-/** POST /reports: a parent can report an issue without identifying a piece of content. */
-export async function submitParentReport(req, res) {
+/**
+ * POST /reports, from a parent, and POST /teacher/reports, from a teacher: an issue without a piece
+ * of content. A teacher's always goes to the Platform Admin.
+ */
+export async function submitReport(req, res) {
   const { type, problem, subject, description } = req.body;
   const reference = await ContentReport.nextReference();
   const report = await inTransaction(async (session) => {
     const [made] = await ContentReport.create(
       [
         {
-          familyId: req.family._id,
+          ...(req.user.role === "teacher"
+            ? { senderId: req.user._id }
+            : { familyId: req.family._id }),
           reporterRole: req.user.role,
           reference,
           type,
@@ -65,7 +72,7 @@ export async function submitParentReport(req, res) {
       ],
       { session },
     );
-    // The audit viewer can also review reports. Keep the family link private.
+    // The audit viewer can also review reports. Keep who sent it private.
     await recordAudit({
       actor: { role: req.user.role },
       action: "report.submitted",
@@ -77,17 +84,26 @@ export async function submitParentReport(req, res) {
   res.status(201).json({ report: { id: report._id, reference, status: report.status } });
 }
 
-/** Tells the parent that their report was closed. False when there is nobody left to tell. */
-export async function notifyParent(report, session) {
-  if (!report.familyId) return false;
+/** The inbox of who sent a general report: the teacher's, or the family's parent's. */
+async function senderOf(report, session) {
+  if (report.senderId) {
+    const active = { _id: report.senderId, status: "active" };
+    return (await User.exists(active).session(session)) && { userId: report.senderId };
+  }
+  if (!report.familyId) return null;
   const family = await Family.findById(report.familyId).select("parentId").session(session).lean();
-  if (!family) return false;
+  return family && { userId: family.parentId, familyId: family._id };
+}
+
+/** Tells the sender that their report was closed. False when there is nobody left to tell. */
+export async function notifySender(report, session) {
+  const sender = await senderOf(report, session);
+  if (!sender) return false;
   const fixed = report.status === "fixed";
   await Notification.create(
     [
       {
-        userId: family.parentId,
-        familyId: family._id,
+        ...sender,
         type: "report_resolved",
         reminderKey: `report:${report._id}`,
         title: {
@@ -109,7 +125,7 @@ export async function notifyParent(report, session) {
 export async function reportContent(req, res) {
   if (!mongoose.isValidObjectId(req.params.id)) throw new AppError(404, "Content not found");
   const content = await Content.findById(String(req.params.id))
-    .select("status title createdBy type ageBand")
+    .select("status title createdBy type ageBand ageBands hidden")
     .lean();
   if (!content || !(SEEN.includes(content.status) || CAN_SEE_ALL.includes(req.user.role))) {
     throw new AppError(404, "Content not found");
@@ -123,12 +139,14 @@ export async function reportContent(req, res) {
       throw new AppError(404, "Content not found");
   }
   const { reason, details } = req.body;
+  const reference = await ContentReport.nextReference();
   try {
     const report = await inTransaction(async (session) => {
       const [made] = await ContentReport.create(
         [
           {
             contentId: content._id,
+            reference,
             reporterId: req.user._id,
             reporterRole: req.user.role,
             reason,
@@ -223,9 +241,9 @@ export async function decideReport(req, res) {
         $set: { status, decisionNote: note, decidedBy: req.user._id, decidedAt: new Date() },
       },
       { returnDocument: "after", runValidators: true, session },
-    ).select("+familyId");
+    ).select("+familyId +senderId");
     if (!decided) return null;
-    if (decided.type) await notifyParent(decided, session);
+    if (decided.type) await notifySender(decided, session);
     await recordAudit({
       actor: req.user,
       action: decided.type ? "report.decided" : "content.report_decided",

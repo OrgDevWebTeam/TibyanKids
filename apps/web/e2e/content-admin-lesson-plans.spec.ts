@@ -1,6 +1,6 @@
 import { test, expect, type Page } from "@playwright/test";
 
-// Add content's Quran and Arabic types: the plan of each level (no design from Ola;
+// The Quran and Arabic plans of each level, opened from Planets Content (no design from Ola;
 // docs/contracts/arabic-plan.md). Synthetic data only: the API answers are mocked, and calls the
 // test does not answer get a 404.
 
@@ -62,6 +62,13 @@ async function signIn(page: Page) {
       }));
       return route.fulfill({ json: { status: "success", plans } });
     }
+    if (path === "/api/v1/content") {
+      return route.fulfill({ json: { status: "success", items: [], total: 0, pages: 0 } });
+    }
+    if (path === "/api/v1/content/planets") {
+      const planets = { quran: [], faith: [], character: [], story: [] };
+      return route.fulfill({ json: { status: "success", planets, tasks: [] } });
+    }
     if (path === "/api/v1/content/arabic-plans") {
       const plans = [
         { level: "beginner", stage: "letters", items: null, updatedAt: null, options: [] },
@@ -83,15 +90,30 @@ async function signIn(page: Page) {
   return sent;
 }
 
-async function chooseType(page: Page, name: string) {
+/** Planets Content's "Edit plan": the type menu has no Quran or Arabic. */
+async function openPlan(page: Page, planet: "quran" | "arabic") {
+  await page.goto(`/en/admin/planets-content?open=${planet}`);
+  await page.getByRole("link", { name: "Edit plan" }).click();
+}
+
+test("the type menu has no Quran or Arabic; Edit plan leads back to its planet", async ({
+  page,
+}) => {
+  await signIn(page);
   await page.goto("/en/admin/content/new");
   await page.getByRole("combobox", { name: "Content type" }).click();
-  await page.getByRole("option", { name }).click();
-}
+  await expect(page.getByRole("option")).toHaveText(["Task", "Faith", "Manners", "Story"]);
+
+  await openPlan(page, "quran");
+  await expect(page.getByRole("heading", { level: 1, name: "Quran planet" })).toBeVisible();
+  await expect(page.getByRole("combobox", { name: "Content type" })).toHaveCount(0);
+  await page.getByRole("main").getByRole("link", { name: "Planets Content" }).click();
+  await expect(page).toHaveURL(/planets-content\?open=quran$/);
+});
 
 test("Quran shows each level's plan and saves a new one", async ({ page }) => {
   const sent = await signIn(page);
-  await chooseType(page, "Quran");
+  await openPlan(page, "quran");
 
   await expect(page.getByRole("heading", { name: "Quran plan of each level" })).toBeVisible();
   // A plan saves on its own: the draft buttons are gone
@@ -122,7 +144,7 @@ test("Quran shows each level's plan and saves a new one", async ({ page }) => {
 
 test("Arabic saves a level's words in the order chosen", async ({ page }) => {
   const sent = await signIn(page);
-  await chooseType(page, "Arabic");
+  await openPlan(page, "arabic");
 
   const intermediate = page.getByRole("region", { name: "Intermediate" });
   await expect(intermediate.getByText("No plan: all 4 words")).toBeVisible();
@@ -143,7 +165,7 @@ test("Arabic saves a level's words in the order chosen", async ({ page }) => {
 
 test("Arabic needs three items at least", async ({ page }) => {
   await signIn(page);
-  await chooseType(page, "Arabic");
+  await openPlan(page, "arabic");
   const intermediate = page.getByRole("region", { name: "Intermediate" });
   await intermediate.getByRole("button", { name: "Edit the Intermediate plan" }).click();
   await intermediate.getByRole("button", { name: "Remove بَاب" }).click();

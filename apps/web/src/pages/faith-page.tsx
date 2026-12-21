@@ -4,8 +4,18 @@ import roseUrl from "@/assets/dashboard/planet-rose.webp";
 import { LoadFailed } from "@/components/load-failed";
 import { PageTitle } from "@/components/page-title";
 import { getChildDetails } from "@/features/children/children-api";
-import { type FaithLesson, answerFaith, getFaithLesson } from "@/features/faith/faith-api";
-import { faithPlace, keepFaithPlace } from "@/features/faith/faith-lesson";
+import {
+  type FaithLesson,
+  answerFaith,
+  completeLesson,
+  getFaithLesson,
+} from "@/features/faith/faith-api";
+import {
+  askedInOrder,
+  faithPlace,
+  hasSomething,
+  keepFaithPlace,
+} from "@/features/faith/faith-lesson";
 import { type Pet, chosenPet } from "@/features/pet/pet-choice";
 import "@/features/story/child-world.css";
 import { RotatePrompt } from "@/features/story/rotate-prompt";
@@ -57,7 +67,7 @@ export function Component() {
   const { dict, locale } = useI18n();
   const t = dict.faithPlanet;
 
-  if (!("error" in data) && data.lesson && data.lesson.questions.length > 0) {
+  if (!("error" in data) && hasSomething(data.lesson)) {
     return (
       <div className="child-world" data-theme="dark">
         <PageTitle title={t.title} />
@@ -101,17 +111,30 @@ type FaithPlanetProps = {
 function FaithPlanet({ lesson, ...child }: FaithPlanetProps) {
   const { dict, locale } = useI18n();
   const t = dict.faithPlanet;
+  const questions = askedInOrder(lesson);
+  const plate = t.plate.replace("{lesson}", lesson.title[locale]);
 
   return (
     <PlanetLesson
       {...child}
       planet="faith"
       lesson={{
-        steps: lesson.questions.map((question) => ({ kind: "question", question })),
+        steps: questions.map((question) => ({ kind: "question", question })),
         ...faithPlace(child.childId, lesson),
       }}
       art={roseUrl}
-      plate={() => t.plate.replace("{lesson}", lesson.title[locale])}
+      plate={() => plate}
+      lessonId={lesson.id}
+      video={
+        lesson.video
+          ? {
+              contentId: lesson.id,
+              stops: questions.map((question) => question.at),
+              plate,
+              finish: (token) => completeLesson(token, child.childId, lesson.id, "faith"),
+            }
+          : undefined
+      }
       words={{
         letsStart: t.letsStart,
         leaveTitle: child.girl ? t.leaveTitleGirl : t.leaveTitle,

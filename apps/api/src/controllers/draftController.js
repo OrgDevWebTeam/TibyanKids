@@ -40,7 +40,7 @@ async function leavePackage(mission, session) {
   // A package always has its mission: without it, the draft package goes. The story stays, and
   // gets a new mission the next time its Mission step is saved.
   if (asMain.status !== "draft") {
-    throw new AppError(409, "This mission belongs to a published story package");
+    throw new AppError(409, "This task belongs to a published story package");
   }
   await asMain.deleteOne({ session });
 }

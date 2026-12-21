@@ -267,9 +267,9 @@ export function TagsCard({
           label={dict.contentAdmin.content.level}
           placeholder={e.levelPlaceholder}
           value={level}
-          options={LEVELS.map((value, index) => ({
+          options={LEVELS.map((value) => ({
             value,
-            label: add.planetLesson.levelOption.replace("{n}", formatNumber(locale, index + 1)),
+            label: dict.contentAdmin.content.levels[value],
           }))}
           onChange={onLevel}
         />

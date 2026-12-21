@@ -57,6 +57,12 @@ export const PLANET_RULES = [
     (c) => c.manners && missingIn(c.manners.goodManner),
   ],
   [
+    "mission_missing",
+    "mission",
+    "Add the task's title and what the child does in both languages",
+    (c) => c.mission && (missingIn(c.mission.title) || missingIn(c.mission.task)),
+  ],
+  [
     "video_not_ready",
     "video",
     "Wait for the video to be ready, or upload it again",

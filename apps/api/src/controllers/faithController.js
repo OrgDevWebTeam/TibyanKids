@@ -8,7 +8,15 @@ import AppError from "../utils/AppError.js";
 import { inTransaction } from "../utils/inTransaction.js";
 import { rewardJustNow } from "../rewards/rewardService.js";
 import { childLevel } from "../learner/childLevel.js";
-import { PLANETS, catalog, codeFor, mine, published, root } from "../planets/planetCatalog.js";
+import {
+  PLANETS,
+  catalog,
+  codeFor,
+  mine,
+  published,
+  root,
+  videoOnly,
+} from "../planets/planetCatalog.js";
 
 // The planets open only the lessons and stories of the child's level (src/learner/childLevel.js).
 
@@ -33,21 +41,69 @@ async function valueOf(lesson) {
   return competency?.name ? { ar: competency.name.ar, en: competency.name.en } : null;
 }
 
+/** Every version of the lesson: finishing any of them finished it. */
+const versionsOf = (lesson, session = null) =>
+  Content.distinct("_id", {
+    $or: [{ rootId: lesson.rootId ?? lesson._id }, { _id: lesson.rootId ?? lesson._id }],
+  }).session(session);
+
+/** The child's finished progress of the lesson, or null while it is new to them. */
+const finishedBefore = async (child, lesson, session = null) =>
+  Progress.findOne({
+    ...mine(child),
+    contentId: { $in: await versionsOf(lesson, session) },
+    status: "completed",
+  }).session(session);
+
+/** Played again to its end, so the next one opens after it. It gives nothing a second time. */
+const markReplayed = (progress, session = null) =>
+  Progress.updateOne({ _id: progress._id }, { $set: { replayedAt: new Date() } }, { session });
+
+/** The finished lessons, the one played longest ago first. */
+async function toReplay(child, lessons) {
+  const played = await Promise.all(
+    lessons.map(async (lesson) => {
+      const progress = await finishedBefore(child, lesson);
+      return Number(progress?.replayedAt ?? progress?.completedAt ?? 0);
+    }),
+  );
+  return lessons
+    .map((lesson, index) => ({ lesson, at: played[index] }))
+    .sort((a, b) => a.at - b.at)
+    .map(({ lesson }) => lesson);
+}
+
+/**
+ * The planet's next lesson. A published lesson stays until the content admin removes it: once the
+ * child has finished them all, they play them again, in turn.
+ */
 const getLesson = (planet) =>
   async function (req, res) {
     const { pinned } = PLANETS[planet];
     const child = await activeChild(req);
     const { name } = await childLevel(child);
     const { planets, finished } = await catalog(child, { only: planet, level: name });
-    const available = [...planets[planet].values()].filter((item) => !finished.has(root(item)));
-    if (!available.length) return res.json({ lesson: null });
+    const lessons = [...planets[planet].values()];
+    if (!lessons.length) return res.json({ lesson: null });
+    const fresh = lessons.filter((item) => !finished.has(root(item)));
+    const available = fresh.length ? fresh : await toReplay(child, lessons);
+    // A linked task's Start asks for its own lesson; anything the child cannot open is ignored
+    const asked =
+      lessons.find((item) => String(item._id) === String(req.query.open ?? "")) ??
+      (fresh.length ? null : available[0]);
+    if (asked) {
+      await Child.updateOne(
+        { _id: child._id, status: "active" },
+        { $set: { [pinned]: asked._id } },
+      );
+    }
     // A new publication cannot move a child away from a lesson already opened.
     const selected =
       (await Child.findOneAndUpdate(
         {
           _id: child._id,
           status: "active",
-          [pinned]: { $nin: available.map((item) => item._id) },
+          [pinned]: { $nin: (asked ? lessons : available).map((item) => item._id) },
         },
         { $set: { [pinned]: available[0]._id } },
         { returnDocument: "after" },
@@ -57,14 +113,23 @@ const getLesson = (planet) =>
       (await Child.findById(child._id)
         .select("+" + pinned)
         .lean());
-    const lesson = available.find((item) => item._id.equals(selected?.[pinned]));
+    const lesson = lessons.find((item) => item._id.equals(selected?.[pinned]));
     if (!lesson) return res.json({ lesson: null });
     res.json({
       lesson: {
         id: lesson._id,
-        title: lesson.material.title,
+        title: lesson.material?.title ?? {
+          en: lesson.title,
+          ar: lesson.arabic?.title ?? lesson.title,
+        },
         value: await valueOf(lesson),
-        questions: lesson.material.questions.map((q) => ({
+        // Played from GET /content/:id/media; it stops at each question that has an `at`
+        video:
+          lesson.video?.status === "ready"
+            ? { durationSeconds: lesson.video.durationSeconds ?? null }
+            : null,
+        questions: (lesson.material?.questions ?? []).map((q) => ({
+          ...(q.at === undefined ? {} : { at: q.at }),
           code: codeFor(lesson, q),
           prompt: q.prompt,
           audioUrl: q.audioUrl,
@@ -73,6 +138,11 @@ const getLesson = (planet) =>
       },
     });
   };
+
+/** The question that ends the lesson: the video's come first, by their second, then the rest. */
+const lastAsked = ({ material: { questions } }) =>
+  questions.findLast((q) => q.at === undefined || q.at === null) ??
+  questions.reduce((last, q) => (q.at >= last.at ? q : last));
 
 async function grade(planet, child, code, { choice, clientAttemptId }, session) {
   const { filter, pinned } = PLANETS[planet];
@@ -97,17 +167,22 @@ async function grade(planet, child, code, { choice, clientAttemptId }, session) 
   })
     .session(session)
     .lean();
-  const question = lesson?.material.questions.find((q) => codeFor(lesson, q) === code);
+  const question = lesson?.material?.questions?.find((q) => codeFor(lesson, q) === code);
   if (!question) throw new AppError(404, "Question not found");
   if (!question.choices.some((option) => option.code === choice))
     throw new AppError(400, "Unknown choice");
   const correct = question.answer === choice;
   const contentId = lesson._id;
   // faithLesson marks a question lesson of either planet: its XP comes per question, not per lesson.
+  const before = await finishedBefore(child, lesson, session);
+  if (before) {
+    // Only the answer: no evidence, XP or task a second time
+    if (correct && question === lastAsked(lesson)) await markReplayed(before, session);
+    return { correct, duplicate: true };
+  }
   const progress =
     (await Progress.findOne({ ...scope, contentId }).session(session)) ??
     new Progress({ ...scope, contentId, faithLesson: true });
-  if (progress.status === "completed") throw new AppError(409, "Lesson already completed");
   await FaithAttempt.create(
     [{ ...scope, contentId, clientAttemptId, code, choice, correct, planet }],
     { session },
@@ -145,6 +220,43 @@ const answer = (planet) =>
     res.json({ attempt: { correct: outcome.correct }, reward: { xp: reward?.xp ?? 0 } });
   };
 
+/**
+ * POST /children/:id/<planet>/lesson/complete: a lesson with only a video is finished once the child
+ * watched it. A lesson with questions finishes with its last right answer instead.
+ */
+const complete = (planet) =>
+  async function (req, res) {
+    const child = await activeChild(req);
+    const lesson = await Content.findOne({
+      ...published(child),
+      ...PLANETS[planet].filter,
+      _id: { $eq: req.body.lessonId },
+    }).lean();
+    if (!lesson || !videoOnly(lesson)) throw new AppError(404, "Lesson not found");
+    const of = { ...mine(child), contentId: lesson._id };
+    const before = await finishedBefore(child, lesson);
+    if (before) await markReplayed(before);
+    // Finished in an earlier version: nothing more to give
+    if (before && !before.contentId.equals(lesson._id)) {
+      return res.json({ status: "success", reward: { xp: 0 } });
+    }
+    try {
+      const progress = (await Progress.findOne(of)) ?? new Progress(of);
+      if (progress.status !== "completed") {
+        progress.status = "completed";
+        await progress.save();
+      }
+    } catch (error) {
+      // The same lesson finished twice at once: the first one was saved
+      if (error.code !== 11000) throw error;
+    }
+    const progress = await Progress.findOne(of).select("_id").lean();
+    const reward = await rewardJustNow(child, "activity:" + progress._id);
+    res.json({ status: "success", reward: { xp: reward?.xp ?? 0 } });
+  };
+
+export const completeFaith = complete("faith");
+export const completeCharacter = complete("character");
 export const getFaithLesson = getLesson("faith");
 export const answerFaith = answer("faith");
 export const getCharacterLesson = getLesson("character");

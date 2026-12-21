@@ -144,7 +144,7 @@ for (const [size, viewport] of Object.entries({
       await expect(page.getByText(words.kind)).toBeVisible();
       await expect(page.getByText(TEXT[locale])).toBeVisible();
       // React asks twice in development; the API answers with the same task
-      expect(asked[0]).toEqual({ domain: "faith" });
+      expect(asked[0]).toEqual({ domain: "faith", lessonId: "test-lesson" });
 
       // Continue comes in with the pet, after 3.6 seconds
       const go = page.getByRole("button", { name: words.go, exact: true });

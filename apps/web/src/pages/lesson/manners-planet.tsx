@@ -106,19 +106,21 @@ type LeaveProps = {
   title?: string;
   /** The words under it and its two buttons, when a planet speaks to a boy or a girl. */
   words?: { leaveBody: string; stay: string; goHome: string };
+  /** The dialog closed and the child stays. */
+  onClose?: () => void;
 };
 
 /**
  * "Leave planet · bubble above pet": the scrim, and the pet asking in its bubble. "Stay here" (and
  * Escape) closes it; "Go home" goes to the Space home, and the journey is kept for next time.
  */
-export function LeaveDialog({ dialogRef, pet, childName, title, words }: LeaveProps) {
+export function LeaveDialog({ dialogRef, pet, childName, title, words, onClose }: LeaveProps) {
   const { dict, locale } = useI18n();
   const m = dict.story.manners;
   const navigate = useNavigate();
   const titleId = useId();
   return (
-    <dialog ref={dialogRef} aria-labelledby={titleId} className="mp-leave">
+    <dialog ref={dialogRef} aria-labelledby={titleId} className="mp-leave" onClose={onClose}>
       <img className="mp-pet" src={PET_SHIP_ART[pet].quiet} alt="" width={256} height={256} />
       <div className="mp-bubble mp-leave-bubble">
         <h2 id={titleId} className="mp-bubble-title">

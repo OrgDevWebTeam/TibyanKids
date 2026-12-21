@@ -5,6 +5,8 @@
 import AppError from "../utils/AppError.js";
 import Child from "../Models/Child.js";
 import { inTransaction } from "../utils/inTransaction.js";
+import { platformZone } from "../config/platformZone.js";
+import { dayOf } from "../summaries/days.js";
 import ChildReflection from "../Models/ChildReflection.js";
 import Competency from "../Models/Competency.js";
 import Content from "../Models/Content.js";
@@ -19,13 +21,19 @@ import {
   assignmentStatus,
   competencyStatusFromGrowth,
 } from "./familyLoopRules.js";
-import { eligibleForChild } from "./contentLinking.js";
+import { eligibleForChild, forAge } from "./contentLinking.js";
 import { selectTask, toTaskInput } from "./selectTask.js";
-import { familyDay, showsOn, showsOnFilter } from "./missionSchedule.js";
+import { UNSCHEDULED, isScheduled } from "./missionSchedule.js";
+import { feedPet } from "./taskMeals.js";
+import { TASKS } from "../Models/PlanetOrder.js";
+import { orderOf } from "../planets/planetOrder.js";
 
 const RECENT_TASKS_LOOKED_AT = 20;
 // The reason written on a task that a story's package linked, instead of a rule's choice
 export const STORY_LINK_REASON = "RULE_STORY_LINK";
+// The mission a Faith or Manners lesson ends with, given once however often the lesson is published
+export const LESSON_MISSION_REASON = "RULE_LESSON_MISSION";
+const LESSON_MISSION = "lesson";
 
 const inSession = (query, session) => (session ? query.session(session) : query);
 
@@ -41,11 +49,13 @@ async function findAssignment(child, assignmentId) {
   return assignment;
 }
 
-// A child never has more open tasks than the rules allow
+// A child never has more open tasks than the rules allow. Planned tasks are not counted: the content
+// admin chose their days, and they never keep a story's task away.
 async function hasRoomForAnotherTask(child, session) {
   const open = await inSession(
     TaskAssignment.countDocuments({
       childId: child._id,
+      scheduleKey: { $exists: false },
       completedAt: null,
       expiresAt: { $gt: new Date() },
     }),
@@ -68,8 +78,9 @@ export async function assignTask(child, { sourceProgressId, domain, session } = 
     Content.find({
       type: "task",
       status: "published",
-      ageBand: child.ageBand,
-      ...showsOnFilter(familyDay()),
+      hidden: { $ne: true },
+      ...forAge(child.ageBand),
+      ...UNSCHEDULED,
     }).lean(),
     session,
   );
@@ -194,7 +205,7 @@ async function assignLinkedTask(child, story, { sourceProgressId, session }) {
  */
 export async function assignTaskForProgress(progress, { session } = {}) {
   const content = await inSession(
-    Content.findById(progress.contentId).select("type status ageBand domain"),
+    Content.findById(progress.contentId).select("type status ageBand domain mission rootId"),
     session,
   );
   if (!content || !FAMILY_LOOP_RULES.SOURCE_CONTENT_TYPES.includes(content.type)) return null;
@@ -207,6 +218,10 @@ export async function assignTaskForProgress(progress, { session } = {}) {
 
   const child = await inSession(Child.findById(progress.childId), session);
   if (!child || child.status !== "active") return null;
+
+  if (content.mission) {
+    return assignLessonMission(child, content, { sourceProgressId: progress._id, session });
+  }
 
   if (content.type === "story") {
     const linked = await assignLinkedTask(child, content, {
@@ -231,6 +246,29 @@ export async function assignTaskForProgress(progress, { session } = {}) {
   );
 }
 
+/**
+ * The lesson's own mission. The assignment points at the lesson, which holds the mission's words. Its
+ * author chose it, so the limit of open tasks does not keep it away.
+ */
+async function assignLessonMission(child, lesson, { sourceProgressId, session }) {
+  const taskRoot = lesson.rootId ?? lesson._id;
+  const once = { childId: child._id, taskRoot, scheduleKey: LESSON_MISSION };
+  if (await inSession(TaskAssignment.exists(once), session)) return null;
+  const [assignment] = await TaskAssignment.create(
+    [
+      {
+        ...once,
+        familyId: child.familyId,
+        taskId: lesson._id,
+        sourceProgressId,
+        reasonRule: LESSON_MISSION_REASON,
+      },
+    ],
+    { session },
+  );
+  return assignment;
+}
+
 /** The newest open task of this domain that the child has not done yet, or undefined. */
 async function waitingTask(child, domain, session) {
   const open = await inSession(
@@ -239,6 +277,8 @@ async function waitingTask(child, domain, session) {
       familyId: child.familyId,
       childDoneAt: null,
       completedAt: null,
+      // A linked task is done with its content, not at home
+      "link.kind": { $exists: false },
       expiresAt: { $gt: new Date() },
     })
       .sort({ assignedAt: -1 })
@@ -249,7 +289,7 @@ async function waitingTask(child, domain, session) {
   const ofDomain = await inSession(
     Content.find({
       _id: { $in: open.map((item) => item.taskId) },
-      type: "task",
+      $or: [{ type: "task" }, { mission: { $ne: null } }],
       status: "published",
       domain: { $eq: domain },
     })
@@ -264,11 +304,25 @@ async function waitingTask(child, domain, session) {
 /**
  * The task shown after a planet's lesson (FR-FAM-001): the newest task of the planet's domain that
  * the child still has to do, so it comes back as a reminder, or else a new one of that domain.
+ * The mission of the lesson just finished (`lessonId`) comes before both.
  * Returns the task as listTasks shows it, or null when there is none to show.
  */
-export async function taskAfterPlanet(child, domain) {
+export async function taskAfterPlanet(child, domain, { lessonId, ...options } = {}) {
+  if (lessonId) {
+    const own = await TaskAssignment.findOne({
+      childId: child._id,
+      familyId: child.familyId,
+      taskId: { $eq: String(lessonId) },
+      scheduleKey: LESSON_MISSION,
+      completedAt: null,
+      expiresAt: { $gt: new Date() },
+    })
+      .select("_id")
+      .lean();
+    if (own) return (await listTasks(child, { ...options, assignmentId: own._id }))[0] ?? null;
+  }
   const id = await inTransaction(async (session) => {
-    // The same lock as doneTask, so two requests at once cannot give two tasks
+    // The same lock as feedPet, so two requests at once cannot give two tasks
     const lock = await Child.updateOne(
       { _id: child._id, familyId: child.familyId, status: "active" },
       { $inc: { mealRevision: 1 } },
@@ -281,7 +335,7 @@ export async function taskAfterPlanet(child, domain) {
   });
   if (!id) return null;
 
-  const [task] = await listTasks(child, { assignmentId: id });
+  const [task] = await listTasks(child, { ...options, assignmentId: id });
   return task ?? null;
 }
 
@@ -307,12 +361,13 @@ export async function assignWeeklyTask(child, report, recommendation) {
     _id: recommendation.contentId,
     type: "task",
     status: "published",
-    ageBand: child.ageBand,
+    hidden: { $ne: true },
+    ...forAge(child.ageBand),
     reviewedBy: { $exists: true, $ne: null },
     approvedAt: { $lte: new Date() },
   });
 
-  if (!task || !eligibleForChild(task, child) || !showsOn(task, familyDay())) {
+  if (!task || !eligibleForChild(task, child) || isScheduled(task)) {
     throw new AppError(409, "Recommended task is no longer available");
   }
 
@@ -348,8 +403,14 @@ export async function assignWeeklyTask(child, report, recommendation) {
   }
 }
 
-/** The child's tasks, newest first, each with its status and what was said about it. */
-export async function listTasks(child, { week, assignmentId } = {}) {
+/**
+ * The child's tasks, newest first, each with its status and what was said about it. `zone` is the
+ * family's: `today` says whether a task was given on their day. `links` is what linked tasks open.
+ */
+export async function listTasks(
+  child,
+  { week, assignmentId, zone = platformZone(), linksOf } = {},
+) {
   const filter = {
     childId: child._id,
     familyId: child.familyId,
@@ -381,7 +442,9 @@ export async function listTasks(child, { week, assignmentId } = {}) {
   const ids = assignments.map((a) => a._id);
   const [tasks, observations, reflections] = await Promise.all([
     Content.find({ _id: { $in: assignments.map((a) => a.taskId) } })
-      .select("title description estimatedMinutes domain level competencies")
+      .select(
+        "rootId title description taskText arabic mission estimatedMinutes domain level competencies hidden",
+      )
       .lean(),
     ParentObservation.find({ assignmentId: { $in: ids } })
       .select("assignmentId status note additionalNote additionalNoteAt")
@@ -409,7 +472,24 @@ export async function listTasks(child, { week, assignmentId } = {}) {
   const observationById = new Map(observations.map((o) => [String(o.assignmentId), o]));
   const reflectionById = new Map(reflections.map((r) => [String(r.assignmentId), r]));
 
-  return assignments.map((a) => {
+  const day = dayOf(new Date(), zone);
+  const links = linksOf ? await linksOf(assignments) : new Map();
+
+  // The newest day first, and in a day the order the content admin gave the tasks
+  const order = (await orderOf(TASKS)) ?? [];
+  const placeOf = ({ taskId }) => {
+    const task = taskById.get(String(taskId));
+    const at = order.indexOf(String(task?.rootId ?? taskId));
+    return at === -1 ? order.length : at;
+  };
+  // A task deactivated on Taxonomy is no longer asked for; what was done stays in the history
+  const shown = assignments.filter((a) => a.completedAt || !taskById.get(String(a.taskId))?.hidden);
+  const inOrder = shown
+    .map((a) => ({ a, on: dayOf(a.assignedAt, zone), place: placeOf(a) }))
+    .sort((x, y) => (x.on === y.on ? x.place - y.place : x.on < y.on ? 1 : -1))
+    .map(({ a }) => a);
+
+  return inOrder.map((a) => {
     const task = taskById.get(String(a.taskId));
 
     const values = [...new Set((task?.competencies ?? []).map(String))]
@@ -424,14 +504,24 @@ export async function listTasks(child, { week, assignmentId } = {}) {
       status: assignmentStatus(a),
       childDoneAt: a.childDoneAt ?? null,
       assignedAt: a.assignedAt,
+      today: dayOf(a.assignedAt, zone) === day,
       expiresAt: a.expiresAt,
       completedAt: a.completedAt ?? null,
       reasonRule: a.reasonRule ?? null,
+      // Done with this content; without it, a parent confirms the task
+      link: links.get(String(a._id)) ?? null,
       task: task
         ? {
             id: task._id,
-            title: task.title,
+            // A lesson's own mission has its words on the lesson
+            title: task.mission?.title?.en ?? task.title,
             description: task.description,
+            // What the child does, as the content admin wrote it, in both languages
+            text: {
+              en: task.mission?.task?.en ?? task.taskText ?? null,
+              ar: task.mission?.task?.ar ?? task.arabic?.taskText ?? null,
+            },
+            arabicTitle: task.mission?.title?.ar ?? task.arabic?.title ?? null,
             estimatedMinutes: task.estimatedMinutes,
             domain: task.domain,
             level: task.level,
@@ -453,7 +543,9 @@ export async function listTasks(child, { week, assignmentId } = {}) {
 
 /**
  * A parent says what they saw. In one transaction: the observation is saved, the task is
- * marked completed and the evidence is recorded (FR-FAM-002). Sending the same
+ * marked completed, the pet is fed when the child did it, and the evidence is recorded
+ * (FR-FAM-002). Only a parent can do this, and never for a task linked to content: that one is done
+ * with its content. Sending the same
  * clientObservationId again returns the first result instead of saving twice.
  * Returns { observation, evidence, duplicate }.
  */
@@ -464,8 +556,12 @@ export async function observeTask({
   status,
   note,
   clientObservationId,
+  zone = platformZone(),
 }) {
   const assignment = await findAssignment(child, assignmentId);
+  if (assignment.link?.kind) {
+    throw new AppError(409, "This task is done when the child finishes its content");
+  }
 
   const existing = async () => {
     if (!clientObservationId) return null;
@@ -505,6 +601,10 @@ export async function observeTask({
       );
 
       assignment.completedAt = observation.createdAt;
+      // "Not yet" closes the task without a meal
+      if (status !== "not_observed") {
+        await feedPet(child, assignment, { at: observation.createdAt, zone, session });
+      }
       await assignment.save({ session });
 
       const evidence = await recordObservationEvidence(observation, { session });

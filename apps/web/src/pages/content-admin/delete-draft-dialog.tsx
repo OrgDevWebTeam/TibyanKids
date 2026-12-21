@@ -4,6 +4,7 @@ import { deleteDraft } from "@/features/content-admin/content-list";
 import { CircleXIcon, CloseIcon } from "@/features/dashboard/dashboard-icons";
 import { FOCUS_RING } from "@/features/dashboard/parent-frame";
 import { useI18n } from "@/i18n/locale-data";
+import { type ApiResult } from "@/lib/api/client";
 import { getSession } from "@/lib/session/session-store";
 
 // "Delete this draft?" (tibyan v2, "content admin" · 13 · Drafts, 434-166010): the draft's title,
@@ -18,6 +19,34 @@ export function DeleteDraftDialog({
   draft: { id: string; title: string };
   onClose: () => void;
   onDeleted: () => void;
+}) {
+  const d = useI18n().dict.contentAdmin.drafts;
+  return (
+    <RemoveDialog
+      words={{
+        title: d.deleteTitle,
+        body: d.deleteBody.replace("{title}", draft.title),
+        button: d.deleteButton,
+        failed: d.deleteFailed,
+      }}
+      run={(token) => deleteDraft(token, draft.id)}
+      onClose={onClose}
+      onDone={onDeleted}
+    />
+  );
+}
+
+/** Asks before something is removed for good; Planets Content removes published lessons with it. */
+export function RemoveDialog({
+  words,
+  run,
+  onClose,
+  onDone,
+}: {
+  words: { title: string; body: string; button: string; failed: string };
+  run: (token: string) => Promise<ApiResult<unknown>>;
+  onClose: () => void;
+  onDone: () => void;
 }) {
   const { dict } = useI18n();
   const d = dict.contentAdmin.drafts;
@@ -37,9 +66,9 @@ export function DeleteDraftDialog({
     if (session.status !== "signed-in") return;
     setBusy(true);
     setFailed(false);
-    const result = await deleteDraft(session.token, draft.id);
+    const result = await run(session.token);
     setBusy(false);
-    if (result.ok) onDeleted();
+    if (result.ok) onDone();
     else setFailed(true);
   }
 
@@ -66,7 +95,7 @@ export function DeleteDraftDialog({
             <CircleXIcon className="size-4 text-danger" />
           </span>
           <h2 id={titleId} className="flex-1 text-xl leading-7 font-bold">
-            {d.deleteTitle}
+            {words.title}
           </h2>
           <button
             type="button"
@@ -79,11 +108,11 @@ export function DeleteDraftDialog({
           </button>
         </div>
         <p id={bodyId} className="text-sm leading-5 font-medium text-ink">
-          {d.deleteBody.replace("{title}", draft.title)}
+          {words.body}
         </p>
         {failed && (
           <p role="alert" className="text-sm leading-5 font-medium text-danger">
-            {d.deleteFailed}
+            {words.failed}
           </p>
         )}
         <div className="flex justify-end gap-3">
@@ -91,7 +120,7 @@ export function DeleteDraftDialog({
             {d.cancel}
           </Button>
           <Button aria-busy={busy} disabled={busy} onClick={() => void remove()}>
-            {d.deleteButton}
+            {words.button}
           </Button>
         </div>
       </div>

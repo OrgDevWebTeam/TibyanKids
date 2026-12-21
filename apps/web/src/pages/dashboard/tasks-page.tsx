@@ -34,7 +34,7 @@ import { TaskCard, TaskRow } from "@/features/missions/task-card";
 import { useChildMissions } from "@/features/missions/use-child-missions";
 import { formatDate, formatNumber, plural } from "@/i18n/format";
 import { useI18n } from "@/i18n/locale-data";
-import { useSelectedChild } from "./dashboard-context";
+import { useNameAmongSeveral, useSelectedChild } from "./dashboard-context";
 import { HOME_LINK } from "./home-card";
 
 // Family Tasks (Figma "Parent Dashboard", section 2), with the parent's observation (P03,
@@ -56,6 +56,7 @@ export function Component() {
 function ChildTasks({ childId, childName }: { childId: string; childName: string }) {
   const { dict, locale } = useI18n();
   const t = dict.familyTasks;
+  const nameShown = useNameAmongSeveral();
   // 0 is this week, -1 last week, and so on: the switcher never goes past this week.
   const [offset, setOffset] = useState(0);
   const [showRest, setShowRest] = useState(false);
@@ -167,6 +168,7 @@ function ChildTasks({ childId, childName }: { childId: string; childName: string
                   t={t}
                   locale={locale}
                   mission={mission}
+                  childName={nameShown}
                   onObserve={observe}
                 />
               ))}
@@ -219,6 +221,7 @@ function ChildTasks({ childId, childName }: { childId: string; childName: string
                   t={t}
                   locale={locale}
                   mission={mission}
+                  childName={nameShown}
                   meta={pendingMeta(mission)}
                   headingLevel={3}
                   onObserve={observe}
@@ -256,6 +259,7 @@ function ChildTasks({ childId, childName }: { childId: string; childName: string
                     t={t}
                     locale={locale}
                     mission={mission}
+                    childName={nameShown}
                     onObserve={observe}
                     onAddNote={addNote}
                   />

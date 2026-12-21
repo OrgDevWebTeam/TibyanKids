@@ -12,6 +12,7 @@ import { LEVELS, levelName } from "../content/contentLevels.js";
 import { CODE_PATTERN, nextContentCode } from "../content/contentCode.js";
 import { FAITH_SOURCES, MANNERS_PLACES, PLANET_TEXT_MAX } from "../content/planetLessons.js";
 import { VIDEO_STATUSES, VIDEO_TYPES } from "../content/planetVideos.js";
+import { LINK_KINDS, MAX_TASK_DAYS } from "../tasks/familyLoopRules.js";
 
 // One sentence in English and Arabic. A draft may leave either empty.
 const bothLanguages = () => ({
@@ -35,6 +36,16 @@ const mannersSchema = new mongoose.Schema(
     place: { type: String, enum: [...MANNERS_PLACES, null], default: null },
     situation: bothLanguages(),
     goodManner: bothLanguages(),
+  },
+  { _id: false },
+);
+
+// The mission a planet lesson can end with (Add content · Mission · optional): the child gets it when
+// they finish the lesson. It is part of the lesson, so it is reviewed and published with it.
+const lessonMissionSchema = new mongoose.Schema(
+  {
+    title: bothLanguages(),
+    task: bothLanguages(),
   },
   { _id: false },
 );
@@ -118,6 +129,10 @@ const contentSchema = new mongoose.Schema(
 
     ageBand: { type: String, enum: AGE_BANDS, required: true },
 
+    // Every age band of a task (Add content · Who it is for); `ageBand` is the first of them.
+    // Empty: only `ageBand`, as everything else.
+    ageBands: { type: [{ type: String, enum: AGE_BANDS }], default: undefined },
+
     language: {
       type: String,
       enum: LANGUAGES,
@@ -128,7 +143,10 @@ const contentSchema = new mongoose.Schema(
     domain: {
       type: String,
       enum: DOMAINS,
-      required: true,
+      // A task on no planet is a family task ("Brush your teeth")
+      required() {
+        return this.type !== "task";
+      },
     },
 
     // beginner, intermediate or advanced; an older number becomes its name (contentLevels.js)
@@ -182,10 +200,33 @@ const contentSchema = new mongoose.Schema(
     publishDate: String,
     publishedAt: Date,
     publishedBy: { type: mongoose.Schema.Types.ObjectId, ref: "User" },
+    // Deactivated by a Review admin on Taxonomy: still published, but no child gets it until it is
+    // activated again. Every version of the content carries it, so a new version keeps it.
+    hidden: { type: Boolean, default: false },
     taskDate: { type: String, match: /^\d{4}-\d{2}-\d{2}$/, default: null },
     // A daily mission shows every day from taskDate; otherwise only on taskDate. With no taskDate,
     // whenever the task picker chooses it, as before.
     daily: { type: Boolean, default: false },
+
+    // A task's days (YYYY-MM-DD). taskDate is the first of them, for what reads one day.
+    taskDates: {
+      type: [{ type: String, match: /^\d{4}-\d{2}-\d{2}$/ }],
+      default: undefined,
+      validate: {
+        validator: (days) => !days || days.length <= MAX_TASK_DAYS,
+        message: `At most ${MAX_TASK_DAYS} days`,
+      },
+    },
+
+    // Given once, to a child who has just joined, instead of on a day
+    starter: { type: Boolean, default: undefined },
+
+    // What finishes the task: a lesson or story (every version of it), or the day's Quran or Arabic
+    // lesson. Without it a parent confirms the task.
+    link: {
+      kind: { type: String, enum: LINK_KINDS },
+      contentRoot: { type: mongoose.Schema.Types.ObjectId, ref: "Content" },
+    },
 
     // The Arabic side of a piece written in both languages (Add content: "Write it in Arabic and
     // English"). title and taskText above are the English side.
@@ -216,6 +257,7 @@ const contentSchema = new mongoose.Schema(
     faith: { type: faithSchema, default: undefined },
     manners: { type: mannersSchema, default: undefined },
     video: { type: videoSchema, default: undefined },
+    mission: { type: lessonMissionSchema, default: undefined },
 
     status: {
       type: String,
@@ -278,11 +320,27 @@ contentSchema.pre("validate", function () {
     this.material?.format === "character" &&
     (this.domain !== "character" || this.type !== "lesson")
   )
-    this.invalidate("material", "Character questions require a Character lesson");
+    this.invalidate("material", "Manners questions require a Manners lesson");
   if (this.faith && (this.domain !== "faith" || this.type !== "lesson"))
     this.invalidate("faith", "The Faith card is for a Faith lesson");
   if (this.manners && (this.domain !== "character" || this.type !== "lesson"))
     this.invalidate("manners", "The Manners card is for a Manners lesson");
+  if (this.mission && !this.faith && !this.manners)
+    this.invalidate("mission", "Only a Faith or Manners lesson has its own task");
+  if (this.type === "task") {
+    // One age band and one day for what reads only one
+    if (this.ageBands?.length) {
+      const chosen = AGE_BANDS.filter((band) => this.ageBands.includes(band));
+      this.ageBands = chosen;
+      this.ageBand = chosen[0];
+    }
+    if (this.isModified("taskDates") && this.taskDates) {
+      const days = [...new Set(this.taskDates)].sort();
+      this.taskDates = days;
+      this.taskDate = days[0] ?? null;
+      this.daily = false;
+    }
+  }
   // A first version is the root of its own lineage
   if (this.isNew && !this.rootId) {
     this.rootId = this._id;

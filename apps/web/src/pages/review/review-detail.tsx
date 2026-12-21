@@ -3,20 +3,29 @@ import { Link, useLocation, Navigate } from "react-router";
 import { Dialog } from "@tibyan/ui";
 import { apiDownload, apiRequest } from "@/lib/api/client";
 import { useSession } from "@/lib/session/session-store";
+import { formatDate } from "@/i18n/format";
 import { useI18n } from "@/i18n/locale-data";
 import { type Kind, controls, button, panel, field, link } from "./controls";
 import { useRecords } from "./moderation-list";
 import { useReview } from "./review-layout";
+import { type ReviewText, ReviewTexts } from "./review-texts";
+import { videoLength } from "@/features/content-admin/add-planet";
+import { ageLabel } from "@/features/content-admin/content-list";
 type Words = { ar: string; en: string };
 type Question = {
   prompt: string | Words;
   options?: string[];
   choices?: { code: string; label: Words }[];
   answer?: string;
+  /** The second of the video that stops for it. */
+  at?: number;
   audioUrl?: string;
 };
 type Content = {
   _id: string;
+  code?: string | null;
+  /** None for a family task. */
+  domain?: "faith" | "arabic" | "quran" | "character" | "future_skills" | null;
   title: string;
   type: Kind;
   ageBand: string;
@@ -26,6 +35,10 @@ type Content = {
   description?: string;
   taskText?: string;
   taskDate?: string;
+  taskDates?: string[];
+  starter?: boolean;
+  ageBands?: string[];
+  link?: { kind?: "content" | "quran" | "arabic" } | null;
   outcomes?: string[];
   challenge?: { question: string };
   reviewedBy?: string;
@@ -33,6 +46,8 @@ type Content = {
   assignedReviewer?: { name: string };
   rejection?: { notes: string[] };
   reviewComments?: { body: string; at: string }[];
+  /** A story's or a planet lesson's video. */
+  video?: { status: string } | null;
   material?: {
     format: string;
     title?: Words;
@@ -41,7 +56,16 @@ type Content = {
     questions?: Question[];
   };
 };
-export function QuestionPreview({ q, index }: { q: Question; index?: number }) {
+export function QuestionPreview({
+  q,
+  index,
+  when,
+}: {
+  q: Question;
+  index?: number;
+  /** When it is asked, for a lesson with a video. */
+  when?: string;
+}) {
   const { locale, dict } = useI18n();
   return (
     <section className="mt-4 grid gap-2">
@@ -49,12 +73,13 @@ export function QuestionPreview({ q, index }: { q: Question; index?: number }) {
         {index !== undefined && String(index + 1) + ". "}
         {typeof q.prompt === "string" ? q.prompt : q.prompt[locale]}
       </h3>
+      {when && <p className="text-sm font-medium text-ink-muted">{when}</p>}
       {q.audioUrl?.startsWith("https://") && (
         <a href={q.audioUrl} className={link} target="_blank" rel="noreferrer">
           {dict.reviewAdmin.audio}
         </a>
       )}
-      <div className="grid gap-2 sm:grid-cols-3">
+      <div className="grid gap-2 sm:grid-cols-2">
         {q.options?.map((v, i) => (
           <p key={i} className="rounded-control bg-background p-3">
             {v}
@@ -122,13 +147,57 @@ export function Component() {
     <Navigate to="../queue" replace />
   );
 }
+/** When a task is given, and what completes it. */
+function TaskPlan({
+  content,
+  linkedTitle,
+}: {
+  content: Content;
+  linkedTitle?: { en: string; ar: string | null } | null;
+}) {
+  const { dict, locale } = useI18n();
+  const t = dict.reviewTexts;
+  const days = content.taskDates?.length
+    ? content.taskDates
+    : content.taskDate
+      ? [content.taskDate]
+      : [];
+  const day = (value: string) =>
+    formatDate(locale, new Date(`${value.slice(0, 10)}T00:00:00Z`), {
+      timeZone: "UTC",
+      weekday: "short",
+      day: "numeric",
+      month: "short",
+      year: "numeric",
+    });
+  const related = dict.contentAdmin.add.related;
+  const kind = content.link?.kind;
+  const completes = !kind
+    ? t.byParent
+    : kind === "content"
+      ? (locale === "ar" && linkedTitle?.ar) || linkedTitle?.en || related.gone
+      : related[kind];
+  return (
+    <dl className="grid gap-x-4 gap-y-1 rounded-control bg-background p-4 whitespace-normal sm:grid-cols-[auto_1fr]">
+      <dt className="font-bold">{t.appears}</dt>
+      <dd>
+        {content.starter ? t.starter : days.map(day).join(locale === "ar" ? "، " : ", ") || t.noDay}
+      </dd>
+      <dt className="font-bold">{t.completedBy}</dt>
+      <dd>{completes}</dd>
+    </dl>
+  );
+}
 function Detail({ id }: { id: string }) {
   const { data, t, locale, token, reload, placeholder } = useRecords<{
     content: Content;
     today: string;
     timeZone: string;
+    texts?: ReviewText[];
+    linkedTitle?: { en: string; ar: string | null } | null;
   }>("/" + id);
   const { refresh } = useReview();
+  const { dict } = useI18n();
   const session = useSession();
   const { state } = useLocation();
   const editor = state?.editor === true;
@@ -139,7 +208,9 @@ function Detail({ id }: { id: string }) {
     [modal, setModal] = useState<"approve" | "reject" | "undo">(),
     [busy, setBusy] = useState(false),
     [error, setError] = useState(false),
-    [sent, setSent] = useState(false);
+    [sent, setSent] = useState(false),
+    [unsaved, setUnsaved] = useState(false),
+    [wordingSaved, setWordingSaved] = useState(false);
   async function act(action: "approve" | "reject" | "undo" | "comment") {
     const url =
       action === "comment" ? "review-comments" : action === "undo" ? "undo-approval" : action;
@@ -178,14 +249,19 @@ function Detail({ id }: { id: string }) {
   return (
     <>
       <div className={controls + " text-sm"}>
-        <Link className={link} to={base + "queue"} state={{ filters: state?.filters }}>
-          {t.review}
+        {/* Details from Publish goes back there; Review from the queue */}
+        <Link
+          className={link}
+          to={base + (state?.from === "publish" ? "publish" : "queue")}
+          state={{ filters: state?.filters }}
+        >
+          {state?.from === "publish" ? t.publish : t.review}
         </Link>
-        <bdi className="me-auto">{c._id}</bdi>
+        <bdi className="me-auto">{c.code ?? c._id}</bdi>
         <Link
           className={link}
           to={base + "queue/detail"}
-          state={{ id, editor: !editor, filters: state?.filters }}
+          state={{ id, editor: !editor, filters: state?.filters, from: state?.from }}
         >
           {editor ? t.returnReview : t.editor}
         </Link>
@@ -196,55 +272,96 @@ function Detail({ id }: { id: string }) {
       <h1 className="text-3xl font-bold">{c.title}</h1>
       <p>
         {[
+          c.code,
           t[c.type],
-          t[c.ageBand as keyof typeof t] ?? c.ageBand,
-          t.level + " " + (t[c.level as keyof typeof t] ?? c.level),
+          c.domain ? t[c.domain] : c.type === "task" && t.familyTask,
+          t[c.status],
+          (c.ageBands?.length ? c.ageBands : [c.ageBand])
+            .map((band) => ageLabel(band, locale))
+            .join(", "),
+          c.level
+            ? t.level + " " + (t[c.level as keyof typeof t] ?? c.level)
+            : c.type === "task" && t.allLevels,
           t.version + " " + c.version,
-        ].join(" · ")}
+        ]
+          .filter(Boolean)
+          .join(" · ")}
       </p>
       <div className="grid items-start gap-5 lg:grid-cols-[2fr_1fr]">
-        <article
-          className={panel + " min-w-0 space-y-4 [overflow-wrap:anywhere] whitespace-pre-wrap"}
-        >
-          <h2 className="text-xl font-bold">{t.preview}</h2>
-          {!!c.outcomes?.length && (
-            <section>
-              <strong>{t.learningGoals}</strong>
-              <ul className="list-inside list-disc">
-                {c.outcomes.map((o, i) => (
-                  <li key={i}>{o}</li>
-                ))}
-              </ul>
-            </section>
+        <div className="grid min-w-0 gap-5">
+          {!!data.texts?.length && (
+            <ReviewTexts
+              id={id}
+              token={token}
+              texts={data.texts}
+              editable={!editor && c.status === "in_review"}
+              saved={wordingSaved}
+              onDirty={setUnsaved}
+              onSaved={() => {
+                setWordingSaved(true);
+                reload();
+              }}
+            />
           )}
-          {c.challenge?.question && (
-            <section>
-              <strong>{t.challengePrompt}</strong>
-              <p>{c.challenge.question}</p>
-            </section>
-          )}
-          {c.taskDate && (
-            <p>
-              {t.taskDay} <bdi>{c.taskDate}</bdi>
-            </p>
-          )}
-          {[c.description, c.taskText, m?.title?.[locale], m?.text].map(
-            (text, i) => text && <p key={i}>{text}</p>,
-          )}
-          {m?.slides?.map((s, i) => (
-            <div key={i} className="rounded-control bg-background p-4">
-              <h3 className="font-bold">{s.title}</h3>
-              <p>{s.text}</p>
-            </div>
-          ))}
-          {!!m?.questions?.length && <h2 className="text-xl font-bold">{t.questions}</h2>}
-          {m?.questions?.map((q, i) => (
-            <QuestionPreview key={i} index={i} q={q} />
-          ))}
-          {(m?.format === "file" || m?.format === "video") && (
-            <Media id={id} token={token} video={m.format === "video"} />
-          )}
-        </article>
+          <article
+            className={panel + " min-w-0 space-y-4 [overflow-wrap:anywhere] whitespace-pre-wrap"}
+          >
+            <h2 className="text-xl font-bold">{t.preview}</h2>
+            {!!c.outcomes?.length && (
+              <section>
+                <strong>{t.learningGoals}</strong>
+                <ul className="list-inside list-disc">
+                  {c.outcomes.map((o, i) => (
+                    <li key={i}>{o}</li>
+                  ))}
+                </ul>
+              </section>
+            )}
+            {c.challenge?.question && (
+              <section>
+                <strong>{t.challengePrompt}</strong>
+                <p>{c.challenge.question}</p>
+              </section>
+            )}
+            {c.type === "task" && <TaskPlan content={c} linkedTitle={data.linkedTitle} />}
+            {[c.description, c.taskText, m?.title?.[locale], m?.text].map(
+              (text, i) => text && <p key={i}>{text}</p>,
+            )}
+            {m?.slides?.map((s, i) => (
+              <div key={i} className="rounded-control bg-background p-4">
+                <h3 className="font-bold">{s.title}</h3>
+                <p>{s.text}</p>
+              </div>
+            ))}
+            {c.video?.status === "ready" && m?.format !== "video" && (
+              <section className="grid gap-2">
+                <h2 className="text-xl font-bold">{dict.reviewTexts.video}</h2>
+                <Media id={id} token={token} video />
+              </section>
+            )}
+            {!!m?.questions?.length && <h2 className="text-xl font-bold">{t.questions}</h2>}
+            {m?.questions?.map((q, i) => (
+              <QuestionPreview
+                key={i}
+                index={i}
+                q={q}
+                when={
+                  c.video?.status !== "ready"
+                    ? undefined
+                    : q.at === undefined
+                      ? dict.reviewTexts.afterVideo
+                      : dict.reviewTexts.stopsAt.replace(
+                          "{time}",
+                          videoLength(Math.floor(q.at)) ?? "",
+                        )
+                }
+              />
+            ))}
+            {(m?.format === "file" || m?.format === "video") && (
+              <Media id={id} token={token} video={m.format === "video"} />
+            )}
+          </article>
+        </div>
         <aside className="grid min-w-0 gap-5 [overflow-wrap:anywhere]">
           <section className={panel + " grid gap-4"}>
             <h2 className="text-xl font-bold">{t.decision}</h2>
@@ -293,7 +410,7 @@ function Detail({ id }: { id: string }) {
                     {t.reject}
                   </button>
                   <button
-                    disabled={busy}
+                    disabled={busy || unsaved}
                     className={button}
                     onClick={() => {
                       setInvalid(false);
@@ -303,7 +420,7 @@ function Detail({ id }: { id: string }) {
                     {t.approve}
                   </button>
                 </div>
-                <small>{t.approvalHelp}</small>
+                <small>{unsaved ? dict.reviewTexts.saveFirst : t.approvalHelp}</small>
               </>
             )}
             {c.status === "rejected" && <small>{t.fixFirst}</small>}

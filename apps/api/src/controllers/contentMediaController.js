@@ -104,7 +104,8 @@ export async function getContentMedia(req, res) {
   const { childId } = parsed.data;
   const content = await Content.findById(req.params.id);
 
-  if (!content || (content.status !== "published" && !STAFF.includes(req.user.role))) {
+  const live = content?.status === "published" && !content.hidden;
+  if (!content || (!live && !STAFF.includes(req.user.role))) {
     throw new AppError(404, "Content not found");
   }
 

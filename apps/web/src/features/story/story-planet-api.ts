@@ -12,6 +12,8 @@ type ApiStory = {
   type: string;
   domain: string;
   material?: { format: string };
+  /** The video uploaded in Add content. */
+  video?: { status: string };
   /** Whether the child finished it, when the list is asked for a child. */
   done?: boolean;
 };
@@ -25,7 +27,9 @@ export const REPORT_MAX = 500;
  */
 export function toVideoStory(story: ApiStory): VideoStory | null {
   const plays =
-    story.type === "story" && story.domain !== "character" && story.material?.format === "video";
+    story.type === "story" &&
+    story.domain !== "character" &&
+    (story.material?.format === "video" || story.video?.status === "ready");
   return plays ? { id: story._id, title: story.title } : null;
 }
 

@@ -27,6 +27,7 @@ describe("planetFormOf", () => {
             prompt: { en: "Which one?", ar: "أيّها؟" },
             choices: ["a", "b", "c"].map((code) => ({ code, label: { en: code, ar: code } })),
             answer: "b",
+            at: 12.5,
           },
         ],
       },
@@ -47,8 +48,37 @@ describe("planetFormOf", () => {
         prompt: { en: "Which one?", ar: "أيّها؟" },
         choices: ["a", "b", "c"].map((code) => ({ en: code, ar: code })),
         answer: 1,
+        at: 12.5,
       },
     ]);
+    expect(form.mission.on).toBe(false);
+  });
+
+  it("keeps every choice of a question, and the lesson's mission", () => {
+    const codes = ["a", "b", "c", "d"];
+    const form = planetFormOf({
+      ...BASE,
+      mission: {
+        title: { en: "Thank a friend", ar: "اشكر صديقًا" },
+        task: { en: "Say it.", ar: null },
+      },
+      material: {
+        questions: [
+          {
+            prompt: { en: "Which one?", ar: "أيّها؟" },
+            choices: codes.map((code) => ({ code, label: { en: code, ar: code } })),
+            answer: "d",
+          },
+        ],
+      },
+    });
+    expect(form.questions[0]).toMatchObject({ answer: 3, at: null });
+    expect(form.questions[0]?.choices).toHaveLength(4);
+    expect(form.mission).toEqual({
+      on: true,
+      title: { en: "Thank a friend", ar: "اشكر صديقًا" },
+      does: { en: "Say it.", ar: "" },
+    });
   });
 
   it("leaves the challenges out of a lesson without questions", () => {

@@ -51,6 +51,6 @@ describe("editorStoryBody", () => {
     const body = editorStoryBody({ ...form, question: " ", arabicQuestion: "", level: null });
     expect(body.challenge).toBeNull();
     expect(body.arabic.challengeQuestion).toBeNull();
-    expect(body).not.toHaveProperty("level");
+    expect(body.level).toBeUndefined();
   });
 });

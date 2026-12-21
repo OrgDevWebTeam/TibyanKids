@@ -42,6 +42,9 @@ services/ai/models/*
 # Voice model files (about 3 GB). Filled by services/voice/scripts/download_model.py
 services/voice/models/*
 !services/voice/models/README.md
+# Translation model files (about 1 GB). Filled by services/translate/scripts/download_models.py
+services/translate/models/*
+!services/translate/models/README.md
 *.wav
 *.webm
 *.m4a

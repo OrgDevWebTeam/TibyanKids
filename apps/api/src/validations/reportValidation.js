@@ -4,6 +4,8 @@ import {
   REPORT_TEXT_MAX,
   REPORT_TYPES,
   SUBJECT_MAX,
+  TEACHER_REPORT_TYPES,
+  TEACHER_TEXT_MAX,
   PROBLEM_MAX,
 } from "../Models/ContentReport.js";
 import { objectId, oneOf, text } from "./helpers.js";
@@ -11,19 +13,28 @@ import { objectId, oneOf, text } from "./helpers.js";
 const note = (label) =>
   text(label).trim().max(REPORT_TEXT_MAX, `${label} must be at most ${REPORT_TEXT_MAX} characters`);
 
+const generalReport = (types, max) =>
+  z
+    .object({
+      type: oneOf("Type", types),
+      problem: text("Problem").trim().max(PROBLEM_MAX).optional(),
+      subject: text("Subject").trim().min(1).max(SUBJECT_MAX),
+      description: text("Description")
+        .trim()
+        .min(1)
+        .max(max, `Description must be at most ${max} characters`),
+    })
+    .strict()
+    .refine((report) => report.type !== "other" || Boolean(report.problem), {
+      message: "Describe the other problem",
+      path: ["problem"],
+    });
+
 // POST /reports
-export const parentReportSchema = z
-  .object({
-    type: oneOf("Type", REPORT_TYPES),
-    problem: text("Problem").trim().max(PROBLEM_MAX).optional(),
-    subject: text("Subject").trim().min(1).max(SUBJECT_MAX),
-    description: note("Description").min(1),
-  })
-  .strict()
-  .refine((report) => report.type !== "other" || Boolean(report.problem), {
-    message: "Describe the other problem",
-    path: ["problem"],
-  });
+export const parentReportSchema = generalReport(REPORT_TYPES, REPORT_TEXT_MAX);
+
+// POST /teacher/reports
+export const teacherReportSchema = generalReport(TEACHER_REPORT_TYPES, TEACHER_TEXT_MAX);
 
 // POST /content/:id/reports
 export const reportContentSchema = z

@@ -203,6 +203,26 @@ describe("the content team's list", () => {
     assert.deepEqual(titles(one), ["Planets arabic"]);
   });
 
+  it("lists published, waiting and sent back content together, and only published to a family", async () => {
+    for (const status of ["draft", "in_review", "approved", "rejected", "published"]) {
+      const { _id } = await create({ title: `Status ${status}` });
+      await Content.updateOne({ _id }, { $set: { status } });
+    }
+    const query = { search: "Status", statuses: "published,in_review,approved,rejected" };
+    assert.deepEqual(titles(await list(query)).sort(), [
+      "Status approved",
+      "Status in_review",
+      "Status published",
+      "Status rejected",
+    ]);
+    assert.deepEqual(titles(await list({ search: "Status", statuses: "rejected" })), [
+      "Status rejected",
+    ]);
+    assert.deepEqual(titles(await list(query, parent.token)), ["Status published"]);
+    assert.equal((await list({ statuses: "published,lost" })).status, 400);
+    assert.equal((await list({ statuses: "published", status: "draft" })).status, 400);
+  });
+
   it("refuses an unknown domain, an empty list, and domain with domains", async () => {
     for (const query of [
       { domains: "faith,stars" },
@@ -219,7 +239,11 @@ describe("the content team's list", () => {
     const after = await mission("Missions after");
     const second = await mission("Missions second");
     await mission("Missions alone");
-    const story = await create({ title: "The dinner table", type: "story", domain: "character" });
+    const story = await create({
+      title: "The dinner table",
+      type: "story",
+      domain: "future_skills",
+    });
     await StoryTask.collection.insertOne({
       storyId: new mongoose.Types.ObjectId(story._id),
       taskId: new mongoose.Types.ObjectId(after._id),
@@ -234,11 +258,13 @@ describe("the content team's list", () => {
     assert.deepEqual(stories["Missions after"], {
       id: story._id,
       title: "The dinner table",
+      status: "draft",
       after: true,
     });
     assert.deepEqual(stories["Missions second"], {
       id: story._id,
       title: "The dinner table",
+      status: "draft",
       after: false,
     });
     assert.equal(stories["Missions alone"], null);

@@ -17,9 +17,10 @@ describe("the task after a planet's lesson (FR-FAM-001)", () => {
   const afterPlanet = (domain, token = owner.token, id = child._id) =>
     api(`/children/${id}/tasks/after-planet`, { method: "POST", token, body: { domain } });
   const done = (assignmentId) =>
-    api(`/children/${child._id}/tasks/${assignmentId}/done`, {
+    api(`/children/${child._id}/tasks/${assignmentId}/observe`, {
       method: "POST",
       token: owner.token,
+      body: { status: "independent" },
     });
   const makeContent = (title, domain, more = {}) =>
     Content.create({
@@ -77,7 +78,7 @@ describe("the task after a planet's lesson (FR-FAM-001)", () => {
     assert.deepEqual(list.json.tasks, [res.json.task]);
   });
 
-  it("brings the same task back until the child does it, then gives another", async () => {
+  it("brings the same task back until the parent confirms it, then gives another", async () => {
     await makeContent("Write your name", "arabic");
     await makeContent("Read a sign", "arabic");
 
@@ -85,7 +86,7 @@ describe("the task after a planet's lesson (FR-FAM-001)", () => {
     assert.equal((await afterPlanet("arabic")).json.task.id, first.id);
     assert.equal(await TaskAssignment.countDocuments(), 1);
 
-    assert.equal((await done(first.id)).status, 200);
+    assert.equal((await done(first.id)).status, 201);
     const next = (await afterPlanet("arabic")).json.task;
     assert.notEqual(next.task.id, first.task.id);
   });
@@ -167,7 +168,7 @@ describe("the task after a planet's lesson (FR-FAM-001)", () => {
     assert.equal((await finish("Lesson two")).id, first.id);
     assert.equal(await TaskAssignment.countDocuments(), 1);
 
-    assert.equal((await done(first.id)).status, 200);
+    assert.equal((await done(first.id)).status, 201);
     assert.notEqual((await finish("Lesson three")).task.id, first.task.id);
   });
 

@@ -1,5 +1,6 @@
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
+import ar from "@/i18n/dictionaries/ar.json";
 import en from "@/i18n/dictionaries/en.json";
 import { canAddNote, type FamilyMission } from "./missions-api";
 import { TaskCard } from "./task-card";
@@ -51,6 +52,31 @@ describe("TaskCard", () => {
     });
     expect(markup).toContain("First.");
     expect(markup).toContain("Second.");
+  });
+
+  it("says what the child should do, in the app's language, and whose task it is", () => {
+    const markup = renderToStaticMarkup(
+      <TaskCard
+        t={ar.familyTasks}
+        locale="ar"
+        childName="Layla"
+        mission={{ ...base, arabicTitle: "رتبا الطاولة", text: { en: "Set it.", ar: "رتبها." } }}
+        onObserve={() => Promise.resolve(true)}
+      />,
+    );
+    expect(markup).toContain("رتبا الطاولة");
+    expect(markup).toContain("رتبها.");
+    expect(markup).toContain("Layla");
+  });
+
+  it("lets nobody confirm a task that its lesson completes", () => {
+    const link = { planet: "faith", contentId: "c1", title: { en: "Wudu", ar: null } } as const;
+    const open = render({ ...base, link });
+    expect(open).toContain("when your child finishes “Wudu”");
+    expect(open).not.toContain(t.howDidItGo);
+    expect(open).not.toContain(t.confirm);
+    const done = render({ ...base, status: "completed", link });
+    expect(done).toContain("Your child finished “Wudu”.");
   });
 
   it("says when a task ended without an answer", () => {

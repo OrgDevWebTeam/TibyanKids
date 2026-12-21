@@ -154,6 +154,7 @@ describe("Review Admin", () => {
     await Content.collection.insertOne({
       _id: taskId,
       type: "task",
+      status: "published",
       title: "Care",
       domain: "character",
       level: "intermediate", // the query still sends 3, read by name

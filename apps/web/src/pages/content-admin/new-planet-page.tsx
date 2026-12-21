@@ -1,6 +1,6 @@
 import { AlertBanner, Button } from "@tibyan/ui";
 import { useRef, useState } from "react";
-import { useNavigate } from "react-router";
+import { useLocation, useNavigate } from "react-router";
 import { PageTitle } from "@/components/page-title";
 import { sendToReview } from "@/features/content-admin/add-content";
 import {
@@ -17,9 +17,12 @@ import { formatDate } from "@/i18n/format";
 import { useI18n } from "@/i18n/locale-data";
 import { getSession } from "@/lib/session/session-store";
 import { FixBanner, type Shown } from "./fix-banner";
-import { Challenges, PlanetCard, PlanetDetails } from "./planet-form";
+import { LessonParts } from "./lesson-parts";
+import { PlanetCard, PlanetDetails } from "./planet-form";
+import { PLANET_WORDS, useOneLanguage } from "@/features/content-admin/one-language";
+import { LEVELS } from "@/features/content-admin/content-list";
+import { LanguageNote, OneLanguage } from "./form-parts";
 import { useVideo } from "./use-video";
-import { VideoCard } from "./video-card";
 
 // New planet content (tibyan v2, "content admin", 450-189168 and 450-189518, /admin/planets-content/new):
 // the Faith and Manners form of Add content, with Ola's Category (Faith or Manners) in its details
@@ -32,8 +35,16 @@ export function Component() {
   const t = dict.contentAdmin.add;
   const p = dict.contentAdmin.planets;
   const navigate = useNavigate();
-  const [planet, setPlanet] = useState<Planet | null>(null);
-  const [lesson, setLesson] = useState<PlanetForm>(EMPTY_PLANET);
+  // Opened from a level of a planet on Planets Content: both are picked
+  const opened = useLocation().state as { planet?: unknown; level?: unknown } | null;
+  const from = opened?.planet;
+  const [planet, setPlanet] = useState<Planet | null>(
+    from === "faith" || from === "character" ? from : null,
+  );
+  const [lesson, setLesson] = useState<PlanetForm>({
+    ...EMPTY_PLANET,
+    level: LEVELS.find((item) => item === opened?.level) ?? EMPTY_PLANET.level,
+  });
   const [shown, setShown] = useState<Shown[]>([]);
   const [banner, setBanner] = useState(false);
   const [id, setId] = useState<string | null>(null);
@@ -41,12 +52,14 @@ export function Component() {
   const [saving, setSaving] = useState<Saving>("idle");
   const [failed, setFailed] = useState(false);
   const top = useRef<HTMLDivElement>(null);
+  const language = useOneLanguage(locale, PLANET_WORDS, lesson, setLesson);
 
   /** What is missing; the category first, as the form shows it. */
   function problems(form: PlanetForm, chosen: Planet | null, review: boolean): Shown[] {
-    const rest: PlanetMissing[] =
-      review && chosen ? planetProblems(form, chosen, media.busy) : planetDraftProblems(form);
-    return chosen ? rest : [...rest.filter((key) => key === "title"), "category"];
+    const rest: PlanetMissing[] = language.check(form, (whole) =>
+      review && chosen ? planetProblems(whole, chosen, media.busy) : planetDraftProblems(whole),
+    );
+    return chosen ? rest : [...rest, "category"];
   }
 
   // The video belongs to a saved lesson: save the draft first
@@ -54,11 +67,13 @@ export function Component() {
     if (id) return { id };
     const session = getSession();
     if (session.status !== "signed-in") return { error: "uploadFailed" };
-    if (!planet || planetDraftProblems(lesson).length > 0) {
+    if (!planet || language.check(lesson, planetDraftProblems).length > 0) {
       setShown(problems(lesson, planet, false));
       return { error: "needsTitle" };
     }
-    const saved = await savePlanet(session.token, lesson, planet, null);
+    const whole = await language.complete(session.token, lesson);
+    if (!whole.ok) return { error: whole.both ? "needsTitle" : "uploadFailed" };
+    const saved = await savePlanet(session.token, whole.form, planet, null);
     if (!saved.ok) return { error: "uploadFailed" };
     setId(saved.data.id);
     setSavedAt(saved.data.savedAt);
@@ -85,12 +100,19 @@ export function Component() {
     const session = getSession();
     if (session.status !== "signed-in") return;
     setSaving(next);
-    const saved = await savePlanet(session.token, lesson, planet, id);
+    const whole = await language.complete(session.token, lesson);
+    if (!whole.ok) {
+      setSaving("idle");
+      setFailed(!whole.both);
+      top.current?.scrollIntoView({ block: "start" });
+      return;
+    }
+    const saved = await savePlanet(session.token, whole.form, planet, id);
     if (saved.ok) {
       setId(saved.data.id);
       setSavedAt(saved.data.savedAt);
       if (next === "review" && (await sendToReview(session.token, saved.data.id)).ok) {
-        void navigate(`/${locale}/admin/planets-content`);
+        void navigate(`/${locale}/admin/planets-content?open=${planet}`);
         return;
       }
     }
@@ -142,36 +164,35 @@ export function Component() {
         <div className="hidden gap-3 md:flex">{actions}</div>
       </div>
 
-      {banner && <FixBanner shown={shown} />}
+      {banner && <FixBanner shown={shown} one={language.one} />}
       {failed && <AlertBanner tone="danger">{t.failed}</AlertBanner>}
 
-      <PlanetDetails
-        form={lesson}
-        set={change}
-        shown={shown}
-        category={{
-          value: planet,
-          onChange: (next) => {
-            setPlanet(next);
-            if (shown.length > 0)
-              setShown(problems(lesson, next, banner).filter((key) => shown.includes(key)));
-          },
-          // Once saved, the planet cannot change
-          locked: id !== null,
-        }}
-      />
-      {planet && <PlanetCard planet={planet} form={lesson} set={change} shown={shown} />}
-      <VideoCard
-        state={media.video}
-        error={media.videoError}
-        onPick={(file) =>
-          void media.pick(file).then((done) => {
-            if (done) setShown((now) => now.filter((key) => key !== "video"));
-          })
-        }
-        onLength={media.onLength}
-      />
-      <Challenges planet={planet ?? "faith"} form={lesson} set={change} shown={shown} />
+      <LanguageNote why={language.why} />
+      <OneLanguage value={language.one}>
+        <PlanetDetails
+          form={lesson}
+          set={change}
+          shown={shown}
+          category={{
+            value: planet,
+            onChange: (next) => {
+              setPlanet(next);
+              if (shown.length > 0)
+                setShown(problems(lesson, next, banner).filter((key) => shown.includes(key)));
+            },
+            // Once saved, the planet cannot change
+            locked: id !== null,
+          }}
+        />
+        {planet && <PlanetCard planet={planet} form={lesson} set={change} shown={shown} />}
+        <LessonParts
+          form={lesson}
+          set={change}
+          shown={shown}
+          media={media}
+          onVideo={() => setShown((now) => now.filter((key) => key !== "video"))}
+        />
+      </OneLanguage>
       {/* On phones the design puts them under the form */}
       <div className="flex flex-col-reverse gap-3 md:hidden">{actions}</div>
     </>

@@ -1,203 +1,282 @@
 import { TextField } from "@tibyan/ui";
+import { useEffect, useState } from "react";
 import {
   AGE_BANDS,
-  COMPETENCIES,
+  MOST_DAYS,
+  type LinkPlanet,
   type Missing,
   type MissionForm,
+  type TaskLink,
+  COMPETENCIES,
+  TASK_PLACES,
+  onPlanet,
+  planetOf,
 } from "@/features/content-admin/add-content";
-import { ageLabel } from "@/features/content-admin/content-list";
-import { FOCUS_RING } from "@/features/dashboard/parent-frame";
+import { LEVELS, ageLabel } from "@/features/content-admin/content-list";
+import { type PlanetItem, type Planets, listPlanets } from "@/features/content-admin/planet-order";
+import { CalendarIcon, SproutIcon } from "@/features/dashboard/dashboard-icons";
 import { type CalendarDay } from "@/features/sessions/weekly-time";
 import { useI18n } from "@/i18n/locale-data";
-import { DateField, FormSelect, LanguageFrame, Switch, sidesFor } from "./form-parts";
+import { getSession } from "@/lib/session/session-store";
+import { ChoiceCard, DaysField, FormSelect, Sides, ToggleChips } from "./form-parts";
+import { CARD, CardHeading } from "./planet-form";
+import { Competencies } from "./story-form";
 
-// The Task form (tibyan v2, "content admin"): Mission details in both languages, Competency, age and
-// planet, and Schedule. Add content (Task) and Edit mission (438-179819) show it.
+// The Task form (Mohammad, 2026-12-21; no design from Ola for this version): what the child does,
+// how it is completed, who gets it on which planet and when. Add
+// content (Task) and Edit task show it.
 
-/** Card: radius/2xl on the page's lavender, 24px inside. */
-const CARD = "flex flex-col gap-4 rounded-card bg-surface p-4 md:p-6";
-const SUBTITLE = "text-[13px] leading-5 font-medium text-ink-muted";
+type Props = {
+  form: MissionForm;
+  set: (patch: Partial<MissionForm>) => void;
+  shown: readonly Missing[];
+};
 
 export function MissionCards({
   form,
   set,
   shown,
   today,
-}: {
-  form: MissionForm;
-  set: (patch: Partial<MissionForm>) => void;
-  shown: readonly Missing[];
+}: Props & {
   /** Days before it cannot be chosen. */
   today: CalendarDay;
 }) {
   const { dict, locale } = useI18n();
   const t = dict.contentAdmin.add;
-  const errorOf = (key: Missing, text: string) => (shown.includes(key) ? text : undefined);
+  const w = t.when;
+  const link = useRelated(form.link);
+  const { names } = dict.contentAdmin.planets;
+  const planet = planetOf(form);
   return (
     <>
       <section className={CARD} aria-labelledby="mission-details">
-        <div className="flex flex-col gap-1">
-          <h2 id="mission-details" className="text-xl leading-7 font-bold text-ink">
-            {t.details}
-          </h2>
-          <p className={SUBTITLE}>{t.detailsSub}</p>
-        </div>
-        {/* English stays on the left in Arabic too, as in the design */}
-        <div className="grid gap-4 md:grid-cols-2">
-          {sidesFor(locale).map((lang) =>
-            lang === "en" ? (
-              <LanguagePanel
-                key={lang}
-                lang="en"
-                title={form.title}
-                task={form.taskText}
-                onTitle={(title) => set({ title })}
-                onTask={(taskText) => set({ taskText })}
-                titleError={shown.includes("title")}
-                taskError={shown.includes("taskText")}
-              />
-            ) : (
-              <LanguagePanel
-                key={lang}
-                lang="ar"
-                title={form.arabicTitle}
-                task={form.arabicTask}
-                onTitle={(arabicTitle) => set({ arabicTitle })}
-                onTask={(arabicTask) => set({ arabicTask })}
-                titleError={shown.includes("arabicTitle")}
-                taskError={shown.includes("arabicTask")}
-              />
-            ),
-          )}
-        </div>
-      </section>
-
-      <section className={CARD} aria-labelledby="mission-placing">
-        <h2 id="mission-placing" className="text-xl leading-7 font-bold text-ink">
-          {t.placing}
-        </h2>
-        <fieldset className="flex flex-col gap-2">
-          <legend className="mb-2 leading-6 font-bold text-ink">{t.competencies}</legend>
-          <div className="flex flex-wrap gap-2">
-            {COMPETENCIES.map((item) => {
-              const on = form.competencies.includes(item);
-              return (
-                <button
-                  key={item}
-                  type="button"
-                  aria-pressed={on}
-                  onClick={() =>
-                    set({
-                      competencies: on
-                        ? form.competencies.filter((other) => other !== item)
-                        : [...form.competencies, item],
-                    })
+        <CardHeading id="mission-details" title={t.details} sub={t.detailsSub} />
+        <Sides>
+          {(lang) => {
+            const en = lang === "en";
+            const p = t.panels[lang];
+            const dir = en ? "ltr" : "rtl";
+            return (
+              <>
+                <TextField
+                  id={`mission-title-${lang}`}
+                  label={p.missionTitle}
+                  value={en ? form.title : form.arabicTitle}
+                  dir={dir}
+                  maxLength={200}
+                  onChange={({ target }) =>
+                    set(en ? { title: target.value } : { arabicTitle: target.value })
                   }
-                  className={`min-h-14 rounded-full border-2 px-4 leading-6 font-bold ${FOCUS_RING} ${
-                    on
-                      ? "border-primary bg-secondary text-on-secondary"
-                      : "border-control bg-surface text-ink hover:border-control-hover"
-                  }`}
-                >
-                  {dict.contentAdmin.content.pillars[item]}
-                </button>
-              );
-            })}
-          </div>
-        </fieldset>
-        <div className="grid gap-4 md:grid-cols-2">
-          <FormSelect
-            label={t.age}
-            value={form.age}
-            options={AGE_BANDS.map((value) => ({ value, label: ageLabel(value, locale) }))}
-            onChange={(age) => set({ age })}
-            hint={t.ageHint}
-          />
-          <FormSelect
-            label={t.planet}
-            placeholder={t.planetPlaceholder}
-            value={form.planet}
-            options={COMPETENCIES.map((value) => ({
-              value,
-              label: dict.contentAdmin.content.pillars[value],
-            }))}
-            onChange={(planet) => set({ planet })}
-            hint={t.planetHint}
-            error={errorOf("planet", t.planetError)}
-          />
-        </div>
+                  error={shown.includes(en ? "title" : "arabicTitle") ? p.titleError : undefined}
+                  className="min-h-16!"
+                />
+                <TextField
+                  id={`mission-task-${lang}`}
+                  label={p.task}
+                  value={en ? form.taskText : form.arabicTask}
+                  dir={dir}
+                  maxLength={500}
+                  onChange={({ target }) =>
+                    set(en ? { taskText: target.value } : { arabicTask: target.value })
+                  }
+                  hint={p.taskHint}
+                  error={shown.includes(en ? "taskText" : "arabicTask") ? p.taskError : undefined}
+                  className="min-h-16!"
+                />
+              </>
+            );
+          }}
+        </Sides>
       </section>
 
-      <section className={`${CARD} md:gap-6`} aria-labelledby="mission-schedule">
-        <div className="flex flex-col gap-1">
-          <h2 id="mission-schedule" className="text-xl leading-7 font-bold text-ink">
-            {t.schedule}
-          </h2>
-          <p className={SUBTITLE}>{form.daily ? t.dailyOn : t.dailyOff}</p>
-        </div>
-        <Switch label={t.daily} checked={form.daily} onChange={(daily) => set({ daily })} />
-        <DateField
-          locale={locale}
-          label={form.daily ? t.startDate : t.dayDate}
-          value={form.date}
-          today={today}
-          onChange={(date) => set({ date })}
-          hint={form.daily ? t.startHint : t.dayHint}
-          error={errorOf("date", t.dateError)}
-          labels={t}
+      <section className={CARD} aria-labelledby="mission-planet">
+        <CardHeading id="mission-planet" title={t.taskPlanet.title} sub={t.taskPlanet.sub} />
+        <FormSelect
+          label={t.taskPlanet.label}
+          placeholder={t.taskPlanet.placeholder}
+          value={planet}
+          options={[
+            ...TASK_PLACES.map((value) => ({
+              value,
+              label: value === "family" ? t.taskPlanet.none : names[value],
+            })),
+            // Only a task linked to a story is on the Story planet
+            ...(planet === "future_skills" ? [{ value: planet, label: names.story }] : []),
+          ]}
+          onChange={(value) => {
+            if (value !== "future_skills") set(onPlanet(form, value));
+          }}
+          disabled={form.link !== null}
+          hint={
+            form.link
+              ? t.taskPlanet.linkedHint
+              : planet === "family"
+                ? t.taskPlanet.familyHint
+                : t.taskPlanet.hint
+          }
+          error={shown.includes("planet") ? t.taskPlanet.error : undefined}
         />
+      </section>
+
+      <section className={CARD} aria-labelledby="mission-related">
+        <CardHeading id="mission-related" title={t.related.title} sub={t.related.sub} />
+        <FormSelect
+          label={t.related.label}
+          value={link.value}
+          options={link.options}
+          onChange={(value) => {
+            const item = link.items.find((other) => other.value === value);
+            if (!item) return;
+            // A lesson opens only to its own age band, so its task goes to the same children
+            set({ link: item.link, ...(item.age ? { ages: [item.age], level: item.level } : {}) });
+          }}
+          hint={form.link ? t.related.linkedHint : t.related.noneHint}
+        />
+      </section>
+
+      <section className={CARD} aria-labelledby="mission-who">
+        <CardHeading id="mission-who" title={t.who.title} sub={t.who.sub} />
+        <ToggleChips
+          legend={t.age}
+          all={t.who.all}
+          options={AGE_BANDS.map((value) => ({ value, label: ageLabel(value, locale) }))}
+          chosen={form.ages}
+          onChange={(ages) => set({ ages: AGE_BANDS.filter((band) => ages.includes(band)) })}
+          disabled={form.link?.kind === "content"}
+          hint={form.link?.kind === "content" ? t.who.linkedHint : undefined}
+          error={shown.includes("age") ? t.who.error : undefined}
+        />
+        <FormSelect
+          label={t.who.level}
+          value={form.level ?? "all"}
+          options={[
+            { value: "all" as const, label: t.who.allLevels },
+            ...LEVELS.map((value) => ({ value, label: dict.contentAdmin.content.levels[value] })),
+          ]}
+          onChange={(value) => set({ level: value === "all" ? null : value })}
+          disabled={form.link?.kind === "content"}
+          hint={form.link?.kind === "content" ? t.who.linkedLevelHint : t.who.levelHint}
+        />
+        <Competencies
+          chosen={form.competencies}
+          // The planet it is on is always one of them
+          onChange={(competencies) =>
+            set({
+              competencies: COMPETENCIES.filter(
+                (item) => item === form.planet || competencies.includes(item),
+              ),
+            })
+          }
+        />
+      </section>
+
+      <section className={CARD} aria-labelledby="mission-schedule">
+        <CardHeading id="mission-schedule" title={w.title} sub={w.sub} />
+        <div
+          role="radiogroup"
+          aria-labelledby="mission-schedule"
+          className="grid gap-4 md:grid-cols-2"
+        >
+          <ChoiceCard
+            name="mission-when"
+            checked={!form.starter}
+            onChange={() => set({ starter: false })}
+            icon={<CalendarIcon className="size-5" />}
+            title={w.days}
+            hint={w.daysHint}
+          />
+          <ChoiceCard
+            name="mission-when"
+            checked={form.starter}
+            onChange={() => set({ starter: true })}
+            icon={<SproutIcon className="size-5" />}
+            title={w.starter}
+            hint={w.starterHint}
+          />
+        </div>
+        {!form.starter && (
+          <DaysField
+            locale={locale}
+            label={w.chosen}
+            values={form.dates}
+            most={MOST_DAYS}
+            today={today}
+            onChange={(dates) => set({ dates })}
+            hint={w.chosenHint}
+            error={shown.includes("date") ? t.dateError : undefined}
+            labels={{ ...t, ...w }}
+          />
+        )}
       </section>
     </>
   );
 }
 
-/**
- * One language of the mission (Aa English · ع العربية). Its labels are always in its own language,
- * whatever the app's language, as in the design; the Arabic one is written right to left.
- */
-function LanguagePanel({
-  lang,
-  title,
-  task,
-  onTitle,
-  onTask,
-  titleError,
-  taskError,
-}: {
-  lang: "en" | "ar";
-  title: string;
-  task: string;
-  onTitle: (value: string) => void;
-  onTask: (value: string) => void;
-  titleError: boolean;
-  taskError: boolean;
-}) {
-  const { dict } = useI18n();
-  const p = dict.contentAdmin.add.panels[lang];
-  const dir = lang === "ar" ? "rtl" : "ltr";
-  return (
-    <LanguageFrame lang={lang} labels={p}>
-      <TextField
-        id={`mission-title-${lang}`}
-        label={p.missionTitle}
-        value={title}
-        dir={dir}
-        maxLength={200}
-        onChange={(event) => onTitle(event.target.value)}
-        error={titleError ? p.titleError : undefined}
-        className="min-h-16!"
-      />
-      <TextField
-        id={`mission-task-${lang}`}
-        label={p.task}
-        value={task}
-        dir={dir}
-        maxLength={500}
-        onChange={(event) => onTask(event.target.value)}
-        hint={taskError ? undefined : p.taskHint}
-        error={taskError ? p.taskError : undefined}
-        className="min-h-16!"
-      />
-    </LanguageFrame>
-  );
+/** What each planet's published content is linked as; a story's planet is Future skills. */
+const LISTED: readonly [keyof Planets & ("faith" | "character" | "story"), LinkPlanet][] = [
+  ["faith", "faith"],
+  ["character", "character"],
+  ["story", "future_skills"],
+];
+
+type Related = {
+  value: string;
+  label: string;
+  link: TaskLink | null;
+  age?: PlanetItem["ageBand"];
+  level?: PlanetItem["level"];
+};
+
+const valueOf = (link: TaskLink | null) =>
+  !link ? "none" : link.kind === "content" ? link.id : link.kind;
+
+/** The list of what a task can be completed by: nothing, the day's own lesson, or published content. */
+function useRelated(chosen: TaskLink | null) {
+  const { dict, locale } = useI18n();
+  const t = dict.contentAdmin.add.related;
+  const { levels } = dict.contentAdmin.content;
+  const { names } = dict.contentAdmin.planets;
+  const [planets, setPlanets] = useState<Planets | null>(null);
+
+  useEffect(() => {
+    const session = getSession();
+    if (session.status !== "signed-in") return;
+    let live = true;
+    void listPlanets(session.token).then((result) => {
+      if (live && result.ok) setPlanets(result.data);
+    });
+    return () => {
+      live = false;
+    };
+  }, []);
+
+  const items: Related[] = [
+    { value: "none", label: t.none, link: null },
+    { value: "quran", label: t.quran, link: { kind: "quran" } },
+    { value: "arabic", label: t.arabic, link: { kind: "arabic" } },
+    ...LISTED.flatMap(([listed, planet]) =>
+      (planets?.[listed] ?? [])
+        .filter(({ playable }) => playable)
+        .map((item) => ({
+          value: item.id,
+          label: [
+            names[listed],
+            (locale === "ar" && item.title.ar) || item.title.en,
+            ageLabel(item.ageBand, locale),
+            item.level && levels[item.level],
+          ]
+            .filter(Boolean)
+            .join(" · "),
+          link: { kind: "content", id: item.id, planet } as const,
+          age: item.ageBand,
+          level: item.level,
+        })),
+    ),
+  ];
+  const value = valueOf(chosen);
+  // Its content is not in the list: still loading, or not published any more
+  if (!items.some((item) => item.value === value)) {
+    items.push({ value, label: planets ? t.gone : t.loading, link: chosen });
+  }
+  return { value, items, options: items.map(({ value, label }) => ({ value, label })) };
 }

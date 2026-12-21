@@ -69,7 +69,7 @@ async function openInReview(page: Page, list = ITEMS, counts = COUNTS) {
   await page.getByRole("textbox").fill("e2e-content");
   await page.getByRole("button", { name: "Start session" }).click();
   await expect(page).toHaveURL(/\/en\/admin\/content$/);
-  await page.getByRole("link", { name: "In review" }).first().click();
+  await page.getByRole("link", { name: "Approvals" }).first().click();
   await expect(page).toHaveURL(/\/en\/admin\/in-review$/);
   return { queries };
 }
@@ -78,7 +78,7 @@ test.describe("content admin In review", () => {
   test("lists what I sent with Ola's columns, status and tab counts", async ({ page }) => {
     await page.setViewportSize({ width: 1440, height: 900 });
     await openInReview(page);
-    await expect(page.getByRole("heading", { level: 1, name: "In review" })).toBeVisible();
+    await expect(page.getByRole("heading", { level: 1, name: "Approvals" })).toBeVisible();
     const tabs = page.getByRole("group", { name: "Review status" });
     await expect(tabs.getByRole("button")).toHaveText([
       "All · 3",
@@ -86,7 +86,7 @@ test.describe("content admin In review", () => {
       "Approved · 1",
       "Rejected · 1",
     ]);
-    const table = page.getByRole("table", { name: "In review" });
+    const table = page.getByRole("table", { name: "Approvals" });
     await expect(table.getByRole("columnheader")).toHaveText([
       "Title",
       "Type",
@@ -96,12 +96,10 @@ test.describe("content admin In review", () => {
     ]);
     await expect(table.getByText("CW-0149 · Story: A synthetic story")).toBeVisible();
     await expect(table.getByText("Approved", { exact: true })).toBeVisible();
-    await expect(table.getByText("Rejected by Synthetic Reviewer · 10 Dec")).toBeVisible();
+    await expect(table.getByText(/Rejected by .?Synthetic Reviewer.? · .?10 Dec/)).toBeVisible();
     await expect(table.getByText("Ask it so the child has to think.")).toBeVisible();
-    // What waits for a reviewer has nothing to open; rejected content opens in its form
-    await expect(
-      table.getByRole("button", { name: "Open Synthetic faith lesson" }),
-    ).toHaveAttribute("aria-disabled", "true");
+    // Everything not published yet opens in its form, also what waits for a reviewer
+    await expect(table.getByRole("link", { name: "Open Synthetic faith lesson" })).toBeVisible();
     await table.getByRole("link", { name: "Edit and resend Synthetic honesty challenge" }).click();
     await expect(page).toHaveURL(/\/en\/admin\/content\/new$/);
   });
@@ -115,7 +113,7 @@ test.describe("content admin In review", () => {
       "aria-pressed",
       "true",
     );
-    await expect(page.getByRole("table", { name: "In review" }).getByRole("row")).toHaveCount(3);
+    await expect(page.getByRole("table", { name: "Approvals" }).getByRole("row")).toHaveCount(3);
     expect(queries.at(-1)?.get("tab")).toBe("rejected");
   });
 
@@ -140,6 +138,6 @@ test.describe("content admin In review", () => {
     await expect(
       cards.getByRole("link", { name: "Edit and resend Synthetic honesty challenge" }),
     ).toBeVisible();
-    await expect(page.getByRole("table", { name: "In review" })).toBeHidden();
+    await expect(page.getByRole("table", { name: "Approvals" })).toBeHidden();
   });
 });

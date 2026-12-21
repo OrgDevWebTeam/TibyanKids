@@ -21,6 +21,7 @@ describe("Building a Story: challenge, outcomes and send to review", () => {
     title: "Asia & Sham: The lost lantern",
     type: "story",
     ageBand: "6-8",
+    level: "beginner",
     language: "en",
     domain: "future_skills",
     pillars: ["future_skills"],
@@ -134,7 +135,7 @@ describe("Building a Story: challenge, outcomes and send to review", () => {
   });
 
   it("lists everything missing before the story can go to review, with where to fix it", async () => {
-    const { storyId, missionId } = await draftStory({ arabic: { title: null } });
+    const { storyId, missionId } = await draftStory({ arabic: { title: null }, level: undefined });
 
     const noPackage = await send(storyId);
     assert.equal(noPackage.status, 409, JSON.stringify(noPackage.json));
@@ -160,6 +161,7 @@ describe("Building a Story: challenge, outcomes and send to review", () => {
       "package:challenge_arabic_missing",
       "package:outcome_competency_missing",
       "story:arabic_title_missing",
+      "story:level_missing",
     ]);
     // Nothing was sent
     assert.equal((await read(storyId)).json.content.status, "draft");

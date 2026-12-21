@@ -6,6 +6,10 @@ import {
   type Missing,
   type MissionForm,
   missionProblems,
+  onPlanet,
+  planetOf,
+  TASK_PLACES,
+  type TaskPlace,
   saveMission,
   sendToReview,
 } from "@/features/content-admin/add-content";
@@ -16,12 +20,15 @@ import { zonedNow } from "@/features/sessions/weekly-time";
 import { useI18n } from "@/i18n/locale-data";
 import { getSession } from "@/lib/session/session-store";
 import { FixBanner } from "./fix-banner";
+import { MISSION_WORDS, useOneLanguage } from "@/features/content-admin/one-language";
+import { LanguageNote, OneLanguage } from "./form-parts";
 import { MissionCards } from "./mission-form";
 
-// Edit mission (tibyan v2, "content admin", 438-179819, /admin/missions/edit, with the mission's id in
-// the link's state): a published mission of its own in Add content's Task form. Children keep the
-// published mission: "Send to review" makes a new draft version, saves the changes there and sends
-// it. "Discard changes" goes back to Missions. A story's missions are edited inside the story.
+// Edit task (tibyan v2, "content admin", 438-179819, /admin/tasks/edit, with the task's id in the
+// link's state): a published task of its own in Add content's Task form. Children keep the
+// published one: "Send to review" makes a new draft version, saves the changes there and sends
+// it. "Discard changes" goes back to its planet on Planets
+// Content. A story's tasks are edited inside the story.
 
 type Loaded =
   { stage: "loading" } | { stage: "failed" } | { stage: "ready"; mission: LoadedMission };
@@ -29,7 +36,10 @@ type Loaded =
 export function Component() {
   const { dict, locale } = useI18n();
   const e = dict.contentAdmin.editor;
-  const id = (useLocation().state as { id?: string } | null)?.id ?? "";
+  const state = useLocation().state as { id?: string; moveTo?: string } | null;
+  const id = state?.id ?? "";
+  // Dragged to another planet, or to the family tasks, on Planets Content
+  const moveTo = TASK_PLACES.find((place) => place === state?.moveTo);
   const [loaded, setLoaded] = useState<Loaded>({ stage: "loading" });
 
   const open = useCallback(async () => {
@@ -44,13 +54,13 @@ export function Component() {
     if (id) void open();
   }, [id, open]);
 
-  // Opened with no mission to edit, such as from a typed address: back to the list
-  if (!id) return <Navigate to={`/${locale}/admin/missions`} replace />;
+  // Opened with no task to edit, such as from a typed address: back to the list
+  if (!id) return <Navigate to={`/${locale}/admin/planets-content`} replace />;
 
   if (loaded.stage !== "ready") {
     return (
       <>
-        <PageTitle title={dict.contentAdmin.missions.editTitle} />
+        <PageTitle title={dict.contentAdmin.tasks.editTitle} />
         {loaded.stage === "failed" ? (
           <AlertBanner tone="danger" title={e.loadFailed}>
             <Button variant="secondary" onClick={() => void open()} className="mt-2">
@@ -65,33 +75,45 @@ export function Component() {
       </>
     );
   }
-  return <EditMission id={id} loaded={loaded.mission} />;
+  return <EditMission id={id} loaded={loaded.mission} moveTo={moveTo} />;
 }
 
-function EditMission({ id, loaded }: { id: string; loaded: LoadedMission }) {
+type EditProps = { id: string; loaded: LoadedMission; moveTo?: TaskPlace };
+
+function EditMission({ id, loaded, moveTo }: EditProps) {
   const { dict, locale } = useI18n();
   const t = dict.contentAdmin.add;
   const p = dict.contentAdmin.planets;
-  const m = dict.contentAdmin.missions;
+  const m = dict.contentAdmin.tasks;
   const navigate = useNavigate();
   const { meta } = loaded;
-  const [form, setForm] = useState<MissionForm>(loaded.form);
+  const [form, setForm] = useState<MissionForm>({
+    ...loaded.form,
+    ...(moveTo ? onPlanet(loaded.form, moveTo) : {}),
+  });
   const [shown, setShown] = useState<Missing[]>([]);
   const [banner, setBanner] = useState(false);
   const [saving, setSaving] = useState(false);
   const [failed, setFailed] = useState<"failed" | "inUse" | null>(meta.inProgress ? "inUse" : null);
   const top = useRef<HTMLDivElement>(null);
-  const list = `/${locale}/admin/missions`;
+  const language = useOneLanguage(locale, MISSION_WORDS, loaded.form, setForm);
+  /** Its planet on Planets Content: as published, or the one it was just sent for. */
+  const planetPage = (on: MissionForm) => {
+    const planet = planetOf(on);
+    const open = planet === "future_skills" ? "story" : planet;
+    return `/${locale}/admin/planets-content${open ? `?open=${open}` : ""}`;
+  };
 
   const set = (patch: Partial<MissionForm>) => {
     const next = { ...form, ...patch };
     setForm(next);
     // A fixed field loses its error at once; the others wait for the next press
-    if (shown.length > 0) setShown(missionProblems(next).filter((key) => shown.includes(key)));
+    if (shown.length > 0)
+      setShown(language.check(next, missionProblems).filter((key) => shown.includes(key)));
   };
 
   async function send() {
-    const missing = missionProblems(form);
+    const missing = language.check(form, missionProblems);
     setShown(missing);
     setBanner(missing.length > 0);
     setFailed(null);
@@ -102,13 +124,17 @@ function EditMission({ id, loaded }: { id: string; loaded: LoadedMission }) {
     const session = getSession();
     if (session.status !== "signed-in") return;
     setSaving(true);
-    const made = await startVersion(session.token, id);
-    if (!made.ok) {
+    // Before the new version, so a translation that fails leaves none behind
+    const whole = await language.complete(session.token, form);
+    const made = whole.ok ? await startVersion(session.token, id) : null;
+    if (!whole.ok || !made) {
+      setFailed(!whole.ok && whole.both ? null : "failed");
+    } else if (!made.ok) {
       setFailed(made.error.status === 409 ? "inUse" : "failed");
     } else {
-      const saved = await saveMission(session.token, form, made.data);
+      const saved = await saveMission(session.token, whole.form, made.data);
       if (saved.ok && (await sendToReview(session.token, made.data)).ok) {
-        void navigate(list);
+        void navigate(planetPage(form));
         return;
       }
       setFailed("failed");
@@ -122,7 +148,11 @@ function EditMission({ id, loaded }: { id: string; loaded: LoadedMission }) {
     .replace(meta.code ? "{code}" : /( · )?\{code\}( · )?/, meta.code ?? "");
   const actions = (
     <>
-      <Button variant="secondary" disabled={saving} onClick={() => void navigate(list)}>
+      <Button
+        variant="secondary"
+        disabled={saving}
+        onClick={() => void navigate(planetPage(loaded.form))}
+      >
         {p.discard}
       </Button>
       <Button
@@ -148,14 +178,17 @@ function EditMission({ id, loaded }: { id: string; loaded: LoadedMission }) {
         <div className="hidden gap-3 md:flex">{actions}</div>
       </div>
 
-      {banner && <FixBanner shown={shown} />}
+      {banner && <FixBanner shown={shown} one={language.one} />}
       {failed && (
         <AlertBanner tone={failed === "inUse" ? "warning" : "danger"}>
           {failed === "inUse" ? p.inUse : t.failed}
         </AlertBanner>
       )}
 
-      <MissionCards form={form} set={set} shown={shown} today={today} />
+      <LanguageNote why={language.why} />
+      <OneLanguage value={language.one}>
+        <MissionCards form={form} set={set} shown={shown} today={today} />
+      </OneLanguage>
       {/* On phones the design puts them under the form */}
       <div className="flex flex-col-reverse gap-3 md:hidden">{actions}</div>
     </>

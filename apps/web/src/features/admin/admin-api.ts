@@ -27,6 +27,7 @@ export const AUDIT_ACTIONS = [
   "quran_plan.cleared",
   "arabic_plan.saved",
   "arabic_plan.cleared",
+  "planet_order.saved",
   "quran_lesson.repeat_requested",
   "child.deleted",
   "family.data_exported",

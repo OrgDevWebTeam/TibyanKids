@@ -46,6 +46,12 @@ with no review: its items are already the app's own. Saving and clearing write a
   the letter, the word or the sentence. `meaning` is the letter's name, the word's meaning or the
   sentence's English (`ar` is null for a sentence).
 
+## Where the content admin sees the lessons
+
+Planets Content shows each level's items in the plan's order ([planet-order.md](planet-order.md)).
+Moving one there saves the level's plan, with every item it teaches in the new order. The items are not
+copied into `Content`: a copy could be edited without changing what children get.
+
 ## What follows the plan
 
 - The child's day (`GET /children/:id/arabic/today`): the next items of the plan, and the day's

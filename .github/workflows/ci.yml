@@ -120,6 +120,29 @@ jobs:
       - name: Test
         run: pytest
 
+  translation-service:
+    name: Translation service (pytest)
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    defaults:
+      run:
+        working-directory: services/translate
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+          cache-dependency-path: services/translate/requirements*.txt
+
+      - name: Install
+        run: pip install -r requirements-dev.txt
+
+      # Mock mode: no model and none of its packages
+      - name: Test
+        run: pytest
+
   audit:
     name: Dependency audit
     runs-on: ubuntu-latest

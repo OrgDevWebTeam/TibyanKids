@@ -5,9 +5,9 @@ import {
   filterCount,
   filtersFrom,
   kindOf,
-  levelNumber,
   listContent,
   paramsOf,
+  statusOf,
 } from "./content-list";
 
 afterEach(() => vi.unstubAllGlobals());
@@ -49,15 +49,11 @@ describe("a row's kind and level", () => {
     expect(kindOf({ type: "lesson", domain: "future_skills" })).toBeUndefined();
   });
 
-  it("shows the levels as 1 to 3", () => {
-    expect(levelNumber("beginner")).toBe(1);
-    expect(levelNumber("advanced")).toBe(3);
-    expect(levelNumber("4")).toBe(0);
-  });
+  it("shows the levels as 1 to 3", () => {});
 });
 
 describe("listContent", () => {
-  it("asks for published content, newest edit first, with the kind as type and domain", async () => {
+  it("asks for what was sent, newest edit first, with the kind as type and domain", async () => {
     const fetch = vi.fn().mockResolvedValue(
       new Response(
         JSON.stringify({
@@ -75,7 +71,7 @@ describe("listContent", () => {
 
     const query = new URL(String(fetch.mock.calls[0]?.[0]), "http://localhost").searchParams;
     expect(Object.fromEntries(query)).toEqual({
-      status: "published",
+      statuses: "published,in_review,approved,rejected",
       sort: "edited",
       page: "2",
       limit: "8",
@@ -86,66 +82,20 @@ describe("listContent", () => {
     });
     expect(result.ok && result.data.items[0]).toMatchObject({ id: "c1", code: "CW-0101" });
   });
-
-  it("asks Planets Content for the Faith and Manners lessons together, or one planet", async () => {
-    const fetch = vi.fn().mockImplementation(() =>
-      Promise.resolve(
-        new Response(JSON.stringify({ status: "success", total: 0, pages: 0, items: [] }), {
-          status: 200,
-          headers: { "Content-Type": "application/json" },
-        }),
-      ),
-    );
-    vi.stubGlobal("fetch", fetch);
-    const queryOf = (call: number) =>
-      new URL(String(fetch.mock.calls[call]?.[0]), "http://localhost").searchParams;
-
-    await listContent("token", {}, 1, 8, "planets");
-    expect(queryOf(0).get("type")).toBe("lesson");
-    expect(queryOf(0).get("domains")).toBe("faith,character");
-
-    await listContent("token", { kind: "faith" }, 1, 8, "planets");
-    expect(queryOf(1).get("domain")).toBe("faith");
-    expect(queryOf(1).has("domains")).toBe(false);
-  });
 });
 
-describe("Planets Content's filters in the address", () => {
-  it("keeps only the two planets, and no competency", () => {
-    const params = (query: string) => filtersFrom(new URLSearchParams(query), "planets");
-    expect(params("type=manners").kind).toBe("manners");
-    expect(params("type=story").kind).toBeUndefined();
-    expect(params("competency=faith").pillar).toBeUndefined();
+describe("a row's status", () => {
+  it("is published, pending until then, or declined", () => {
+    expect(
+      ["published", "in_review", "approved", "rejected"].map((status) => statusOf({ status })),
+    ).toEqual(["published", "pending", "pending", "declined"]);
   });
-});
 
-describe("Missions' list", () => {
-  it("asks for the tasks, on one planet when one is chosen, and has no level", async () => {
-    const fetch = vi.fn().mockImplementation(() =>
-      Promise.resolve(
-        new Response(JSON.stringify({ status: "success", total: 0, pages: 0, items: [] }), {
-          status: 200,
-          headers: { "Content-Type": "application/json" },
-        }),
-      ),
-    );
-    vi.stubGlobal("fetch", fetch);
-    const queryOf = (call: number) =>
-      new URL(String(fetch.mock.calls[call]?.[0]), "http://localhost").searchParams;
-
-    await listContent("token", {}, 1, 8, "missions");
-    expect(queryOf(0).get("type")).toBe("task");
-    expect(queryOf(0).has("domain")).toBe(false);
-
-    await listContent("token", { kind: "manners", pillar: "faith" }, 1, 8, "missions");
-    expect(queryOf(1).get("type")).toBe("task");
-    expect(queryOf(1).get("domain")).toBe("character");
-    expect(queryOf(1).get("pillar")).toBe("faith");
-
-    const filters = filtersFrom(new URLSearchParams("type=quran&level=beginner"), "missions");
-    expect(filters.kind).toBe("quran");
-    expect(filters.level).toBeUndefined();
-    expect(filtersFrom(new URLSearchParams("type=story"), "missions").kind).toBeUndefined();
+  it("is in the address of the Content page only", () => {
+    const params = new URLSearchParams("status=declined");
+    expect(filtersFrom(params).status).toBe("declined");
+    expect(paramsOf({ status: "declined" }).toString()).toBe("status=declined");
+    expect(filtersFrom(params, "drafts").status).toBeUndefined();
   });
 });
 

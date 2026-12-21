@@ -1,7 +1,8 @@
 import { type FamilyMission } from "./missions-api";
 
 // Which missions belong to today, as the dashboard and Family Tasks show them (Figma "Parent
-// Dashboard": Today's tasks and Pending observations). Days follow the device's clock.
+// Dashboard": Today's tasks and Pending observations). The API says which are today's, by the
+// family's time zone; without that, the device's clock does.
 
 function sameDay(iso: string, now: Date): boolean {
   const date = new Date(iso);
@@ -12,9 +13,12 @@ function sameDay(iso: string, now: Date): boolean {
   );
 }
 
+const givenToday = (mission: FamilyMission, now: Date) =>
+  mission.today ?? sameDay(mission.assignedAt, now);
+
 /** Given today. A task from an earlier day counts for its own day, even answered today (Osama). */
 export function todaysMissions(missions: FamilyMission[], now: Date): FamilyMission[] {
-  return missions.filter((mission) => sameDay(mission.assignedAt, now));
+  return missions.filter((mission) => givenToday(mission, now));
 }
 
 /**
@@ -25,7 +29,7 @@ export function todaysMissions(missions: FamilyMission[], now: Date): FamilyMiss
 export function pendingFromEarlier(missions: FamilyMission[], now: Date): FamilyMission[] {
   return missions.filter(
     (mission) =>
-      !sameDay(mission.assignedAt, now) &&
+      !givenToday(mission, now) &&
       (mission.status === "pending" ||
         (mission.completedAt !== undefined && sameDay(mission.completedAt, now))),
   );

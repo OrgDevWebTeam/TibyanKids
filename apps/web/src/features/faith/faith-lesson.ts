@@ -1,11 +1,21 @@
 import { keepPlace, keptPlace } from "@/lib/kept-lessons";
-import { type FaithLesson } from "./faith-api";
+import { type FaithLesson, type FaithQuestion } from "./faith-api";
 
 // Where a child stopped in a Faith or Character lesson, kept on this device ("Welcome back").
 
 /** Where the lessons under way are kept: child id to lesson. */
 export const FAITH_STORAGE_NAME = "tibyan.faith.v1";
 export const CHARACTER_STORAGE_NAME = "tibyan.character.v1";
+
+/** Something to open: questions, a video, or both. */
+export const hasSomething = (lesson: FaithLesson | null): lesson is FaithLesson =>
+  lesson !== null && (lesson.questions.length > 0 || Boolean(lesson.video));
+
+/** The questions as the child meets them: those in the video by their second, then the rest. */
+export function askedInOrder(lesson: FaithLesson): FaithQuestion[] {
+  if (!lesson.video) return lesson.questions;
+  return [...lesson.questions].sort((a, b) => (a.at ?? Infinity) - (b.at ?? Infinity) || 0);
+}
 
 /** The place to open a lesson on: the kept one, or its first step when it is another lesson. */
 export function faithPlace(

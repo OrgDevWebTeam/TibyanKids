@@ -5,7 +5,7 @@ import loadFamily from "../middlewares/loadFamily.js";
 import validate from "../middlewares/validate.js";
 import { apiLimiter } from "../middlewares/rateLimiter.js";
 import { parentReportSchema } from "../validations/reportValidation.js";
-import { submitParentReport } from "../controllers/contentReportController.js";
+import { submitReport } from "../controllers/contentReportController.js";
 
 const router = Router();
 router.post(
@@ -15,7 +15,7 @@ router.post(
   authorize("parent"),
   loadFamily,
   validate(parentReportSchema),
-  submitParentReport,
+  submitReport,
 );
 
 export default router;

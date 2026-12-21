@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import {
   type SavedVideo,
+  savedVideo,
   uploadVideo,
   videoOf,
   videoProblem,
@@ -28,6 +29,8 @@ export function useVideo(
   id: string | null,
   idOf: () => Promise<{ id: string } | { error: VideoError }>,
   first: SavedVideo | null = null,
+  /** Whose saved video to watch, when it is not `id`: the published lesson being edited. */
+  watchId: string | null = id,
 ) {
   const [video, setVideo] = useState<VideoState>(
     first ? { stage: "saved", video: first, preview: null } : { stage: "empty" },
@@ -61,6 +64,17 @@ export function useVideo(
     }, VIDEO_POLL_MS);
     return () => window.clearInterval(timer);
   }, [processing, id]);
+
+  /** Gets a video saved before, so the author can watch it; false when it could not be read. */
+  async function watch(): Promise<boolean> {
+    const session = getSession();
+    if (session.status !== "signed-in" || !watchId) return false;
+    const found = await savedVideo(session.token, watchId);
+    if (!found.ok) return false;
+    const url = URL.createObjectURL(found.data);
+    setVideo((now) => (now.stage === "saved" ? { ...now, preview: url } : now));
+    return true;
+  }
 
   /** Sends the file; true once the video is saved. */
   async function pick(file: File): Promise<boolean> {
@@ -108,6 +122,7 @@ export function useVideo(
     videoError,
     busy,
     pick,
+    watch,
     onLength: (seconds: number | null) => lengthRead.current?.(seconds),
   };
 }

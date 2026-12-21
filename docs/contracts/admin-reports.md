@@ -5,7 +5,8 @@
 
 The page lists and counts every report of [content-reports.md](content-reports.md) (the
 `ContentReport` collection), open or closed. The Platform Admin handles those about the app: the general
-reports of the types `technical` and `other`. A report linked to content, and a general one of the type
+reports of the types `technical` and `other`, and everything teachers send
+(`harassment`, `parent_behaviour`, `child_safety`, `session`, `technical`, `other`). A report linked to content, and a general one of the type
 `content`, belongs to the Review Admin. It is only read here (`manageable: false`, type `content`), and the
 routes that change a report answer 404 for it.
 
@@ -66,19 +67,17 @@ plus in progress, those about content included.
   the child is sent. `role=parent` finds these reports too.
 - The note and the text stay in the report. Audit events (`report.assigned`, `report.decided` with
   `fixed` or `dismissed`) hold neither.
-- The parent gets the existing `report_resolved` notice, for a dismissal too, as the reports contract
+- The parent, or the teacher, gets the existing `report_resolved` notice, for a dismissal too, as the reports contract
   already says. It has the reference and outcome and never the note. `notified` is `true` only when
   the notice was saved, and `false` when the family is gone.
 
 ## Not here
 
-1. **Reports from teachers.** The page can show and filter them, but `POST /reports` accepts parents
-   only and the teacher's app has no form.
-2. **"Session problem", "Payment" and "Account access" as types.** Reporters choose technical, content
-   or other. For "other" the page shows their own words.
-3. **A link to the session.** A report does not save which session it is about, so no related
+1. **"Payment" and "Account access" as types.** Parents choose technical, content or other, and teachers
+   have their own list. For "other" the page shows their own words.
+2. **A link to the session.** A report does not save which session it is about, so no related
    resource is shown.
-4. **One way to close a report.** `PATCH /api/v1/content/reports/:id` can still close these reports,
+3. **One way to close a report.** `PATCH /api/v1/content/reports/:id` can still close these reports,
    now only with a note (400 `note_required`).
 
 | Closing a report about the app         | Resolve     | Dismiss         |

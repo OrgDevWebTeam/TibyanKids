@@ -13,7 +13,15 @@ import {
   Records,
   type Pager,
 } from "./moderation-list";
-import { panel, Select, field, button, link, Empty } from "./controls";
+import { panel, Select, field, button, link, Empty, rowButton, sub } from "./controls";
+import {
+  CircleXIcon,
+  CloseIcon,
+  ShieldCheckIcon,
+  UserIcon,
+  ZapIcon,
+  GraduationCapIcon,
+} from "@/features/dashboard/dashboard-icons";
 
 type Report = {
   id: string;
@@ -29,6 +37,8 @@ type Report = {
   description?: string;
   reason?: "incorrect" | "inappropriate" | "other" | "not_for_age";
   reporterRole: "parent" | "teacher" | "child" | "content_admin" | "reviewer" | "platform_admin";
+  /** The account that reported: a child reports with their parent's. Null once it is deleted. */
+  reporter?: { id: string; name: string | null } | null;
   status: "open" | "fixed" | "dismissed" | "in_review";
 };
 type Page = Pager & { timeZone: string; items: Report[] };
@@ -63,6 +73,35 @@ function Badge({ status }: { status: Report["status"] }) {
     </span>
   );
 }
+/** Who reported: the role, the account's name and id. A child's report is on their parent's account. */
+function Reporter({ row, full = false }: { row: Report; full?: boolean }) {
+  const t = useI18n().dict.reviewAdmin;
+  const Icon =
+    row.reporterRole === "child"
+      ? ZapIcon
+      : row.reporterRole === "teacher"
+        ? GraduationCapIcon
+        : UserIcon;
+  const child = row.reporterRole === "child";
+  const name = row.reporter ? (row.reporter.name ?? t.unavailable) : t.deletedAccount;
+  return (
+    <div className="flex items-start gap-2">
+      <Icon className="mt-0.5 size-4 shrink-0 text-primary" />
+      <div className="min-w-0">
+        <span className="block font-bold">{t[row.reporterRole]}</span>
+        <span className={sub + (full ? " text-sm" : "")}>
+          <bdi>{child ? t.childOf.replace("{name}", name) : name}</bdi>
+        </span>
+        {row.reporter && (
+          <bdi className={sub + " [overflow-wrap:anywhere] tabular-nums select-all"}>
+            {row.reporter.id}
+          </bdi>
+        )}
+      </div>
+    </div>
+  );
+}
+
 function Reports() {
   const f = useFilters(true);
   const { data, t, locale, placeholder } = useRecords<Page>(
@@ -142,9 +181,12 @@ function Reports() {
         >
           {data.items.map((r) => (
             <tr key={r.id}>
-              <td>{t[r.reporterRole]}</td>
-              <td className="max-w-72 font-bold [overflow-wrap:anywhere]">
-                {r.contentTitle ?? r.subject ?? t.unavailable}
+              <td>
+                <Reporter row={r} />
+              </td>
+              <td className="max-w-72 [overflow-wrap:anywhere]">
+                <span className="font-bold">{r.contentTitle ?? r.subject ?? t.unavailable}</span>
+                {r.reference && <bdi className={sub}>{r.reference}</bdi>}
               </td>
               <td>
                 <time dateTime={r.createdAt}>
@@ -160,9 +202,13 @@ function Reports() {
               </td>
               <td>
                 <Link
-                  className={link}
+                  className={rowButton}
                   to={"/" + locale + "/review/reports"}
                   state={{ id: r.id, filters: f.query.toString() }}
+                  aria-label={t.openReportOf.replace(
+                    "{title}",
+                    r.reference ?? r.contentTitle ?? r.subject ?? "",
+                  )}
                 >
                   {t.openReport}
                 </Link>
@@ -251,11 +297,16 @@ function ReportDetail({ id }: { id: string }) {
               {row.description ?? row.details}
             </p>
           </div>
-          <p>
-            {t.reporter}
-            {separator}
-            {t[row.reporterRole]}
-          </p>
+          <div className="border-b border-line pb-4">
+            <p className="text-sm text-ink-muted">{t.reporter}</p>
+            <Reporter row={row} full />
+          </div>
+          <div>
+            <p className="text-sm text-ink-muted">{t.reporterId}</p>
+            <bdi className="font-bold [overflow-wrap:anywhere] tabular-nums select-all">
+              {row.reporter?.id ?? t.deletedAccount}
+            </bdi>
+          </div>
           {row.contentId && row.contentStatus && (
             <Link
               className={link}
@@ -288,20 +339,28 @@ function ReportDetail({ id }: { id: string }) {
               <p>{row.status === "dismissed" ? t.dismissInfo : t.sentInfo}</p>
             </div>
           )}
-          {availableActions(row).map((a) => (
-            <button
-              key={a}
-              className={
-                a === "dismiss" ? link : "rounded-control bg-secondary p-3 font-bold text-primary"
-              }
-              onClick={() => {
-                error(false);
-                set(a);
-              }}
-            >
-              {t[a]}
-            </button>
-          ))}
+          {availableActions(row).map((a) => {
+            const Icon =
+              a === "unpublish" ? CircleXIcon : a === "forward" ? ShieldCheckIcon : CloseIcon;
+            return (
+              <button
+                key={a}
+                className={
+                  "flex min-h-12 items-center justify-center gap-2 rounded-control font-bold " +
+                  (a === "dismiss"
+                    ? "text-ink-muted hover:bg-surface-muted"
+                    : "border border-line bg-secondary text-primary hover:bg-primary hover:text-white")
+                }
+                onClick={() => {
+                  error(false);
+                  set(a);
+                }}
+              >
+                <Icon className="size-5" />
+                {t[a]}
+              </button>
+            );
+          })}
         </aside>
       </div>
       {action && (
@@ -318,7 +377,7 @@ function ReportDetail({ id }: { id: string }) {
                 {t.cancel}
               </button>
               <button className={button} disabled={busy} onClick={() => void confirm(action)}>
-                {failed ? t.retry : t.confirm}
+                {failed ? t.retry : t[action]}
               </button>
             </>
           }

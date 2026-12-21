@@ -63,7 +63,7 @@ export async function reportPage(req, res, view) {
   const direction = sort === "newest" ? -1 : 1;
   const [rows, total] = await Promise.all([
     ContentReport.find(filter)
-      .select("-reporterId -decidedBy")
+      .select("-decidedBy")
       .sort({ createdAt: direction, _id: direction })
       .skip((page - 1) * limit)
       .limit(limit)
@@ -75,10 +75,18 @@ export async function reportPage(req, res, view) {
     .populate("assignedReviewer", "name")
     .lean();
   const byId = new Map(linked.map((c) => [String(c._id), c]));
+  // The account that reported, for the Review admin: a child reports with their parent's account
+  const people = await User.find({ _id: { $in: rows.map((r) => r.reporterId).filter(Boolean) } })
+    .select("name")
+    .lean();
+  const names = new Map(people.map((u) => [String(u._id), u.name ?? null]));
   const items = rows.map((r) => {
     const c = byId.get(String(r.contentId));
     return {
       ...view(r, c),
+      reporter: r.reporterId
+        ? { id: r.reporterId, name: names.get(String(r.reporterId)) ?? null }
+        : null,
       assigned: c?.assignedReviewer?.name ?? null,
       forwardedAt: r.forwardedAt,
       unpublishedAt: r.unpublishedAt,
@@ -117,6 +125,8 @@ export async function moderate(req, res) {
       const author = recipients.find((u) => u._id.equals(content?.createdBy));
       if (!recipients.length) throw new AppError(409, "No active content administrator");
       const title = content?.title?.slice(0, 100) ?? report.reference ?? String(report._id);
+      // The Content Admin gets the title and the description of the report
+      const description = (report.details || report.description || "").slice(0, 300);
       await Notification.insertMany(
         (author ? [author] : recipients).map((u) => ({
           userId: u._id,
@@ -126,6 +136,7 @@ export async function moderate(req, res) {
             en: "Report forwarded for review: " + title,
             ar: "بلاغ محوّل للمراجعة: " + title,
           },
+          ...(description ? { details: { en: description, ar: description } } : {}),
         })),
         { session },
       );

@@ -25,7 +25,7 @@ them, and the content routes return them.
 | `outcomes`  | At most 10, each up to 200 characters                                                            |
 | `challenge` | `question` is up to 300 characters. `type`, a code (small letters, digits, `_`), may be left out |
 | `taskText`  | Up to 500 characters. The design calls it "Mission"                                              |
-| `taskDate`  | A real day, `YYYY-MM-DD`, with no time. The app works out the name of the day from it            |
+| `taskDate`  | A real day, `YYYY-MM-DD`, with no time. Several days: `taskDates` in `content-add.md`            |
 
 All are optional. `null` empties `challenge`, `taskText` and `taskDate`, and `[]` empties `outcomes`.
 A new version copies them all.
@@ -57,8 +57,8 @@ opens it for stories, and the other kinds wait for their frames.
    design shows it too ("Domain: Manners").
 2. **Changing only `domain`** replaces the old main domain in `pillars`.
 3. **A `quran` or `faith` pillar always needs a review,** even when the main domain is another one.
-4. **Parents, teachers and children never get `taskText` and `taskDate`.** Nothing holds the task back
-   until its day yet.
+4. **Parents, teachers and children never get `taskText` and `taskDate` from the content routes.** The
+   child's task list gives the words, once the task's day has come.
 
 ## Open questions
 

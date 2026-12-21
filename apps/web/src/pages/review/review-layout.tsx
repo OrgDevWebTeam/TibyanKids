@@ -63,8 +63,10 @@ function Sidebar({
 }) {
   const { dict, locale } = useI18n();
   const t = dict.reviewAdmin;
-  const { pathname, hash } = useLocation();
+  const { pathname, hash, state } = useLocation();
   const base = "/" + locale + "/review";
+  // Details opened from Publish is still Publish
+  const from = (state as { from?: string } | null)?.from;
   return (
     <nav aria-label={t.area} className="flex flex-col gap-1">
       {!compact && (
@@ -76,7 +78,9 @@ function Sidebar({
         const count =
           key === "inbox" ? unread : key === "review" || key === "reported" ? counts[key] : 0;
         const selected =
-          pathname + hash === base + path || (!!path && pathname.startsWith(base + path + "/"));
+          from === "publish" && pathname.startsWith(base + "/queue/")
+            ? key === "publish"
+            : pathname + hash === base + path || (!!path && pathname.startsWith(base + path + "/"));
         const body = (
           <>
             <Icon className="size-5 shrink-0" />

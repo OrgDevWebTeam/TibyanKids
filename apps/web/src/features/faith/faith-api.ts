@@ -12,6 +12,8 @@ export type FaithQuestion = {
   prompt: Words;
   audioUrl?: string;
   choices: (Words & { id: string })[];
+  /** The second of the lesson's video that stops for it; without one it comes after the video. */
+  at?: number;
 };
 
 /** One lesson ("Wudu’"): its name, the value it teaches ("Kindness") and its questions, in order. */
@@ -19,6 +21,8 @@ export type FaithLesson = {
   id: string;
   title: Words;
   value?: Words | null;
+  /** The video the lesson starts with. */
+  video?: { durationSeconds: number | null } | null;
   questions: FaithQuestion[];
 };
 
@@ -27,6 +31,15 @@ export type QuestionPlanet = "faith" | "character";
 
 const lessonPath = (childId: string, planet: QuestionPlanet) =>
   `/api/v1/children/${encodeURIComponent(childId)}/${planet}`;
+
+// The lesson a task's Start named. Like the chosen story it stays in memory, so no id is in the
+// address. The API then keeps it as the child's open lesson.
+let asked: string | undefined;
+
+/** The next lesson read is this one, if the child can open it. */
+export function openLesson(lessonId: string) {
+  asked = lessonId;
+}
 
 /**
  * The child's next lesson (GET /children/:id/faith/lesson or .../character/lesson), or null when
@@ -37,12 +50,28 @@ export async function getFaithLesson(
   childId: string,
   planet: QuestionPlanet = "faith",
 ): Promise<ApiResult<FaithLesson | null>> {
+  const query = asked ? `?open=${encodeURIComponent(asked)}` : "";
+  asked = undefined;
   const result = await apiRequest<{ lesson: FaithLesson | null }>(
-    `${lessonPath(childId, planet)}/lesson`,
+    `${lessonPath(childId, planet)}/lesson${query}`,
     { token },
   );
   if (result.ok) return { ok: true, data: result.data.lesson };
   return result.error.kind === "not-found" ? { ok: true, data: null } : result;
+}
+
+/** A lesson that is only a video was watched to its end (POST .../lesson/complete): the XP it gave. */
+export async function completeLesson(
+  token: string,
+  childId: string,
+  lessonId: string,
+  planet: QuestionPlanet,
+): Promise<ApiResult<{ xp: number }>> {
+  const result = await apiRequest<{ reward?: { xp: number } | null }>(
+    `${lessonPath(childId, planet)}/lesson/complete`,
+    { method: "POST", token, body: { lessonId } },
+  );
+  return result.ok ? { ok: true, data: { xp: result.data.reward?.xp ?? 0 } } : result;
 }
 
 /** An answer, and the XP it just gave (POST .../questions/:code/answer). The same attempt id is one answer. */

@@ -21,6 +21,13 @@ export const FAMILY_LOOP_RULES = Object.freeze({
   PRACTISING_LEVEL: 3,
 });
 
+// What a task can be linked to: one lesson or story, or the day's Quran or Arabic lesson, which the
+// app chooses for each child
+export const LINK_KINDS = Object.freeze(["content", "quran", "arabic"]);
+
+// The most days one task can be planned on
+export const MAX_TASK_DAYS = 60;
+
 // The planets whose lesson ends with a task of the same domain
 export const PLANET_TASK_DOMAINS = Object.freeze(["arabic", "quran", "faith", "character"]);
 

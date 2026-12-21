@@ -97,8 +97,8 @@ test.describe("Space home, ages 9–11", () => {
     await page.keyboard.press("Escape");
     await expect(open).toBeHidden();
     await expect(quran).toBeFocused();
-    await page.getByRole("button", { name: "Character", exact: true }).press("Enter");
-    await expect(page.locator(".cw-orbit-continue")).toContainText("Character planet");
+    await page.getByRole("button", { name: "Manners", exact: true }).press("Enter");
+    await expect(page.locator(".cw-orbit-continue")).toContainText("Manners planet");
     await expect(open).toBeVisible();
 
     await quran.press("Enter");
@@ -119,7 +119,7 @@ test.describe("Space home, ages 9–11", () => {
       },
     });
     await openSpaceHome(page, "en", "Start session");
-    const character = page.getByRole("button", { name: "Character", exact: true });
+    const character = page.getByRole("button", { name: "Manners", exact: true });
     await expect(character).toHaveAccessibleDescription("100% complete");
     await expect(page.locator(".cw-orbit-done")).toHaveCount(1);
     await expect(page.locator('[data-planet="manners"] .cw-orbit-done')).toBeVisible();

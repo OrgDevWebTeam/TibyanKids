@@ -5,6 +5,7 @@ import {
   draftProblems,
   missionBody,
   missionProblems,
+  onPlanet,
   saveMission,
 } from "./add-content";
 
@@ -15,11 +16,13 @@ const WHOLE: MissionForm = {
   taskText: "Smile and say salam to a neighbour.",
   arabicTitle: "ابتسم لجارك",
   arabicTask: "ابتسم وسلّم على أحد جيرانك.",
+  planet: "character",
   competencies: ["character", "faith"],
-  age: "6-8",
-  planet: "faith",
-  daily: false,
-  date: "2026-12-22",
+  ages: ["6-8", "9-11"],
+  level: "intermediate",
+  starter: false,
+  dates: ["2026-12-22", "2026-12-24"],
+  link: null,
 };
 
 describe("what a mission lacks", () => {
@@ -32,33 +35,77 @@ describe("what a mission lacks", () => {
       "planet",
       "date",
     ]);
-    expect(missionProblems({ ...WHOLE, arabicTitle: "  ", planet: null, date: null })).toEqual([
+    expect(missionProblems({ ...WHOLE, arabicTitle: "  ", ages: [], dates: [] })).toEqual([
       "arabicTitle",
-      "planet",
+      "age",
       "date",
     ]);
     expect(missionProblems(WHOLE)).toEqual([]);
+    // A starter task has no day
+    expect(missionProblems({ ...WHOLE, starter: true, dates: [] })).toEqual([]);
   });
 
-  it("needs only the English title and the planet for a draft", () => {
+  it("needs only the English title, a planet and an age band for a draft", () => {
     expect(draftProblems(EMPTY_MISSION)).toEqual(["title", "planet"]);
-    expect(draftProblems({ ...EMPTY_MISSION, title: "Smile", planet: "arabic" })).toEqual([]);
+    const started = { ...EMPTY_MISSION, planet: "faith" } as const;
+    expect(draftProblems({ ...started, title: "Smile", ages: [] })).toEqual(["age"]);
+    expect(draftProblems({ ...started, title: "Smile" })).toEqual([]);
   });
 });
 
 describe("the mission the API gets", () => {
-  it("makes the planet the main pillar and sends both languages", () => {
+  it("sends both languages, every age band and every day", () => {
     expect(missionBody(WHOLE)).toEqual({
       title: "Smile at a neighbour",
       type: "task",
       ageBand: "6-8",
+      ageBands: ["6-8", "9-11"],
+      level: "intermediate",
       language: "en",
-      domain: "faith",
-      pillars: ["faith", "character"],
+      domain: "character",
+      pillars: ["character", "faith"],
       taskText: "Smile and say salam to a neighbour.",
       arabic: { title: "ابتسم لجارك", taskText: "ابتسم وسلّم على أحد جيرانك." },
-      daily: false,
-      taskDate: "2026-12-22",
+      starter: false,
+      taskDates: ["2026-12-22", "2026-12-24"],
+      link: null,
+    });
+  });
+
+  it("is on the planet of what completes it, and has no day when it is a starter", () => {
+    const story = missionBody({
+      ...WHOLE,
+      link: { kind: "content", id: "s1", planet: "future_skills" },
+    });
+    expect(story).toMatchObject({
+      domain: "future_skills",
+      pillars: ["future_skills", "character", "faith"],
+      link: { kind: "content", contentRoot: "s1" },
+    });
+    const quran = missionBody({ ...WHOLE, starter: true, link: { kind: "quran" } });
+    expect(quran).toMatchObject({
+      domain: "quran",
+      link: { kind: "quran" },
+      starter: true,
+      taskDates: [],
+    });
+    // Linked content brings its planet, so none has to be chosen
+    expect(missionProblems({ ...WHOLE, planet: null, link: { kind: "arabic" } })).toEqual([]);
+  });
+
+  it("moves to another planet, which takes the old one's place among the competencies", () => {
+    const moved = { ...WHOLE, ...onPlanet(WHOLE, "quran") };
+    expect(moved.competencies).toEqual(["quran", "faith"]);
+    expect(missionBody(moved)).toMatchObject({ domain: "quran", pillars: ["quran", "faith"] });
+  });
+
+  it("is on no planet as a family task", () => {
+    const family = { ...WHOLE, ...onPlanet(WHOLE, "family") };
+    expect(missionProblems(family)).toEqual([]);
+    expect(missionBody(family)).toMatchObject({ domain: null, pillars: ["faith"] });
+    expect(missionBody({ ...family, ...onPlanet(family, "quran") })).toMatchObject({
+      domain: "quran",
+      pillars: ["quran", "faith"],
     });
   });
 

@@ -9,13 +9,13 @@ import {
   type StoryMissing,
   type StoryStep,
 } from "@/features/content-admin/add-story";
-import { AGE_BANDS, ageLabel } from "@/features/content-admin/content-list";
+import { AGE_BANDS, LEVELS, ageLabel } from "@/features/content-admin/content-list";
 import { CheckIcon, CircleXIcon, GlobeIcon } from "@/features/dashboard/dashboard-icons";
 import { FOCUS_RING } from "@/features/dashboard/parent-frame";
 import { type CalendarDay } from "@/features/sessions/weekly-time";
 import { formatNumber } from "@/i18n/format";
 import { useI18n } from "@/i18n/locale-data";
-import { DateField, FormSelect, LanguageFrame, Switch, sidesFor } from "./form-parts";
+import { DateField, FormSelect, Sides, Switch, ToggleChips } from "./form-parts";
 import { CARD, CardHeading, SUBTITLE } from "./planet-form";
 
 // The story's steps (tibyan v2, "content admin" · Add content · Story, 576-235676, and Building a
@@ -134,30 +134,48 @@ export function StoryStepOne({ form, set, shown, video }: Props & { video: React
       <CardHeading id="story-step" title={s.storyHeading} sub={s.storySub} />
       <fieldset className="flex flex-col gap-3">
         <legend className="mb-3 leading-6 font-bold text-ink">{s.storyTitle}</legend>
-        <div className="grid gap-4 md:grid-cols-2">
-          {sidesFor(locale).map((lang) => (
-            <LanguageFrame key={lang} lang={lang} labels={t.panels[lang]}>
-              <TextField
-                id={`story-title-${lang}`}
-                label={t.panels[lang].title}
-                value={lang === "en" ? form.title : form.arabicTitle}
-                dir={lang === "ar" ? "rtl" : "ltr"}
-                maxLength={200}
-                onChange={(event) =>
-                  set(
-                    lang === "en"
-                      ? { title: event.target.value }
-                      : { arabicTitle: event.target.value },
-                  )
-                }
-                hint={t.panels[lang].storyTitleHint}
-                error={lang === "en" && shown.includes("title") ? s.titleError : undefined}
-                className="min-h-16!"
-              />
-            </LanguageFrame>
-          ))}
-        </div>
+        <Sides>
+          {(lang, side) => (
+            <TextField
+              id={`story-title-${lang}`}
+              label={t.panels[lang].title}
+              value={lang === "en" ? form.title : form.arabicTitle}
+              dir={lang === "ar" ? "rtl" : "ltr"}
+              maxLength={200}
+              onChange={(event) =>
+                set(
+                  lang === "en"
+                    ? { title: event.target.value }
+                    : { arabicTitle: event.target.value },
+                )
+              }
+              hint={t.panels[lang].storyTitleHint}
+              error={side.error && shown.includes("title") ? s.titleError : undefined}
+              className="min-h-16!"
+            />
+          )}
+        </Sides>
       </fieldset>
+      <div className="grid gap-4 md:grid-cols-2">
+        <FormSelect
+          label={t.age}
+          value={form.mission.age}
+          options={AGE_BANDS.map((value) => ({ value, label: ageLabel(value, locale) }))}
+          // The story's own task is for the same children
+          onChange={(age) => set({ mission: { ...form.mission, age } })}
+          hint={s.ageHint}
+        />
+        <FormSelect
+          label={s.level}
+          value={form.level}
+          options={LEVELS.map((value) => ({
+            value,
+            label: dict.contentAdmin.content.levels[value],
+          }))}
+          onChange={(level) => set({ level })}
+          hint={s.levelHint}
+        />
+      </div>
       <div className="flex items-center gap-3 rounded-card bg-secondary/40 p-3.5">
         <GlobeIcon className="size-5 shrink-0 text-primary" />
         <div className="flex flex-col">
@@ -191,13 +209,6 @@ export function StoryStepThree({ form, set, shown, today }: Props & { today: Cal
           mission={form.mission}
           onChange={setMission}
           titleError={shown.includes("missionTitle") ? s.missionTitleError : undefined}
-        />
-        <FormSelect
-          label={t.age}
-          value={form.mission.age}
-          options={AGE_BANDS.map((value) => ({ value, label: ageLabel(value, locale) }))}
-          onChange={(age) => setMission({ age })}
-          hint={t.ageHint}
         />
         <Competencies
           chosen={form.mission.competencies}
@@ -272,15 +283,15 @@ export function MissionFields({
   /** "Read aloud to the child…" under what the child does: the Content editor has none. */
   hints?: boolean;
 }) {
-  const { dict, locale } = useI18n();
+  const { dict } = useI18n();
   const panels = dict.contentAdmin.add.panels;
   return (
-    <div className="grid gap-4 md:grid-cols-2">
-      {sidesFor(locale).map((lang) => {
+    <Sides>
+      {(lang, side) => {
         const en = lang === "en";
         const dir = en ? "ltr" : "rtl";
         return (
-          <LanguageFrame key={lang} lang={lang} labels={panels[lang]}>
+          <>
             <TextField
               id={`${id}-title-${lang}`}
               label={panels[lang].missionTitle}
@@ -290,7 +301,7 @@ export function MissionFields({
               onChange={(event) =>
                 onChange(en ? { title: event.target.value } : { arabicTitle: event.target.value })
               }
-              error={en ? titleError : undefined}
+              error={side.error ? titleError : undefined}
               className="min-h-16!"
             />
             <TextField
@@ -305,10 +316,10 @@ export function MissionFields({
               hint={hints ? panels[lang].taskHint : undefined}
               className="min-h-16!"
             />
-          </LanguageFrame>
+          </>
         );
-      })}
-    </div>
+      }}
+    </Sides>
   );
 }
 
@@ -322,32 +333,14 @@ export function Competencies({
 }) {
   const { dict } = useI18n();
   return (
-    <fieldset className="flex flex-col gap-2">
-      <legend className="mb-2 leading-6 font-bold text-ink">
-        {dict.contentAdmin.add.competencies}
-      </legend>
-      <div className="flex flex-wrap gap-2">
-        {COMPETENCIES.map((item) => {
-          const on = chosen.includes(item);
-          return (
-            <button
-              key={item}
-              type="button"
-              aria-pressed={on}
-              onClick={() =>
-                onChange(on ? chosen.filter((other) => other !== item) : [...chosen, item])
-              }
-              className={`min-h-14 rounded-full border-2 px-4 leading-6 font-bold ${FOCUS_RING} ${
-                on
-                  ? "border-primary bg-secondary text-on-secondary"
-                  : "border-control bg-surface text-ink hover:border-control-hover"
-              }`}
-            >
-              {dict.contentAdmin.content.pillars[item]}
-            </button>
-          );
-        })}
-      </div>
-    </fieldset>
+    <ToggleChips
+      legend={dict.contentAdmin.add.competencies}
+      options={COMPETENCIES.map((value) => ({
+        value,
+        label: dict.contentAdmin.content.pillars[value],
+      }))}
+      chosen={chosen}
+      onChange={onChange}
+    />
   );
 }

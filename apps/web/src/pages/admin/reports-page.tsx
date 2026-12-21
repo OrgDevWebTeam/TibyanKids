@@ -25,6 +25,7 @@ import {
   UserIcon,
 } from "@/features/dashboard/dashboard-icons";
 import { Avatar, FOCUS_RING } from "@/features/dashboard/parent-frame";
+import { type TeacherProblemType } from "@/features/report/report-form";
 import { useI18n } from "@/i18n/locale-data";
 import { apiRequest } from "@/lib/api/client";
 import { useSession } from "@/lib/session/session-store";
@@ -46,7 +47,7 @@ type Row = {
   /** "child": sent from the child's login, with the parent's account. */
   reporterRole: string | null;
   subject: string | null;
-  type: "technical" | "other" | "content";
+  type: TeacherProblemType | "content";
   /** false: the Review Admin decides it. */
   manageable: boolean;
   problem: string | null;

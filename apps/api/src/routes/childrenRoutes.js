@@ -4,8 +4,10 @@ import {
   answerFaith,
   getCharacterLesson,
   answerCharacter,
+  completeCharacter,
+  completeFaith,
 } from "../controllers/faithController.js";
-import { faithAnswerSchema } from "../validations/contentMaterialValidation.js";
+import { faithAnswerSchema, lessonDoneSchema } from "../validations/contentMaterialValidation.js";
 import { Router } from "express";
 import authenticate from "../middlewares/authenticate.js";
 import authorize from "../middlewares/authorize.js";
@@ -46,7 +48,6 @@ import {
 } from "../controllers/quranSessionController.js";
 import {
   getPlanetTask,
-  markTaskDone,
   listChildTasks,
   observeChildTask,
   reflectChildTask,
@@ -168,12 +169,13 @@ router.get("/:id/rewards", getChildRewards);
 router.get("/:id/tasks", listChildTasks);
 // The task shown after a planet's lesson
 router.post("/:id/tasks/after-planet", validate(planetTaskSchema), getPlanetTask);
-router.post("/:id/tasks/:assignmentId/done", markTaskDone);
 router.put("/:id/pet", validate(petSchema), setPet);
 router.get("/:id/planet-progress", getPlanets);
 router.get("/:id/faith/lesson", getFaithLesson);
 router.post("/:id/faith/questions/:code/answer", validate(faithAnswerSchema), answerFaith);
+router.post("/:id/faith/lesson/complete", validate(lessonDoneSchema), completeFaith);
 router.get("/:id/character/lesson", getCharacterLesson);
+router.post("/:id/character/lesson/complete", validate(lessonDoneSchema), completeCharacter);
 router.post("/:id/character/questions/:code/answer", validate(faithAnswerSchema), answerCharacter);
 router.post("/:id/tasks/:assignmentId/observe", validate(observeTaskSchema), observeChildTask);
 router.patch(

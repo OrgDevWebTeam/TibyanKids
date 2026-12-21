@@ -31,9 +31,38 @@ export type FamilyMission = {
   /** When the parent answered (ISO time), if they did. */
   completedAt?: string;
   observation?: { status: Observation; note?: string };
-  /** When the child said they did it (ISO time), null when not yet. */
+  /** When it was done (ISO time), null when not yet or when the parent said "Not yet". */
   childDoneAt?: string | null;
+  /** The title in Arabic, when the content has one. */
+  arabicTitle?: string;
+  /** What the child does, in each language it is written in. */
+  text?: { en: string | null; ar: string | null };
+  /** Given today, by the family's own time zone. */
+  today?: boolean;
+  /** What completes it on its own; without it the parent confirms it. */
+  link?: MissionLink;
 };
+
+/** The planet, and the lesson or story in it (none for the day's own Quran or Arabic lesson). */
+export type MissionLink = {
+  planet: "quran" | "arabic" | "faith" | "character" | "story" | null;
+  contentId: string | null;
+  title: { en: string; ar: string | null } | null;
+};
+
+/** A task's words in the app's language, else in the one it is written in. */
+export function missionWords(
+  mission: Pick<FamilyMission, "title" | "arabicTitle" | "description" | "text">,
+  locale: "en" | "ar",
+) {
+  const { text } = mission;
+  const task = locale === "ar" ? (text?.ar ?? text?.en) : (text?.en ?? text?.ar);
+  return {
+    title: (locale === "ar" && mission.arabicTitle) || mission.title,
+    /** What the child does; tasks from before it was kept have only a description. */
+    task: task || mission.description,
+  };
+}
 
 /** The pet's meals of today: one for each mission the child does, up to `total`. */
 export type Meals = { eaten: number; total: number };
@@ -73,7 +102,11 @@ type ApiMission = {
     description?: string;
     estimatedMinutes?: number;
     domain?: MissionDomain;
+    arabicTitle?: string | null;
+    text?: { en: string | null; ar: string | null };
   } | null;
+  today?: boolean;
+  link?: MissionLink | null;
   observation: {
     status: Observation;
     note?: string | null;
@@ -100,6 +133,10 @@ function toFamilyMission(item: ApiMission): FamilyMission {
       : undefined,
     additionalNote: item.observation?.additionalNote ?? undefined,
     ...(item.childDoneAt !== undefined ? { childDoneAt: item.childDoneAt } : {}),
+    ...(item.task?.arabicTitle ? { arabicTitle: item.task.arabicTitle } : {}),
+    ...(item.task?.text ? { text: item.task.text } : {}),
+    ...(item.today !== undefined ? { today: item.today } : {}),
+    ...(item.link ? { link: item.link } : {}),
   };
 }
 
@@ -200,27 +237,14 @@ export async function getPlanetMission(
   token: string,
   childId: string,
   domain: MissionDomain,
+  /** The lesson just finished: its own mission comes first. */
+  lessonId?: string,
 ): Promise<ApiResult<FamilyMission | null>> {
   const result = await apiRequest<{ task: ApiMission | null }>(
     `/api/v1/children/${encodeURIComponent(childId)}/tasks/after-planet`,
-    { method: "POST", token, body: { domain } },
+    { method: "POST", token, body: lessonId ? { domain, lessonId } : { domain } },
   );
   if (!result.ok) return result;
   const { task } = result.data;
   return { ok: true, data: task?.task ? toFamilyMission(task) : null };
-}
-
-/**
- * The child says they did a mission (POST /api/v1/children/:id/tasks/:assignmentId/done). The
- * parent's observation stays the evidence. Saying it again changes nothing.
- */
-export function markMissionDone(
-  token: string,
-  childId: string,
-  missionId: string,
-): Promise<ApiResult<{ childDoneAt: string; meals?: Meals }>> {
-  return apiRequest<{ childDoneAt: string; meals?: Meals }>(
-    `/api/v1/children/${encodeURIComponent(childId)}/tasks/${encodeURIComponent(missionId)}/done`,
-    { method: "POST", token },
-  );
 }

@@ -21,6 +21,14 @@ const mission = (overrides: Partial<FamilyMission>): FamilyMission => ({
 });
 
 describe("todaysMissions", () => {
+  it("takes the API's word for today, which follows the family's time zone", () => {
+    const list = [
+      mission({ id: "abroad", assignedAt: at(24), today: true }),
+      mission({ id: "ended-there", today: false }),
+    ];
+    expect(todaysMissions(list, NOW).map(({ id }) => id)).toEqual(["abroad"]);
+  });
+
   it("keeps missions given today only, not an earlier one answered today (Osama)", () => {
     const given = mission({ id: "given" });
     const answered = mission({

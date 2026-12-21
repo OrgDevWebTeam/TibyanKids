@@ -10,8 +10,8 @@ import QuranAttempt from "../Models/QuranAttempt.js";
 import { buildProfile, rebuildLearnerProfile } from "../learner/learnerProfile.js";
 import { addDays, dayOf, startOfDay } from "../summaries/days.js";
 import { planDay, weekdayOf } from "./planDay.js";
-import { arabicLevelFor } from "../arabic/arabicDay.js";
-import { planOf } from "../quran/childPlan.js";
+import { arabicStage } from "../learner/arabicStage.js";
+import { arrangedAyat, planOf } from "../quran/childPlan.js";
 import { planAyat } from "../quran/quranPlan.js";
 
 const HOUR_MS = 60 * 60 * 1000;
@@ -42,6 +42,18 @@ async function weeklyRepeatedErrors(child, date, timeZone) {
   return buildProfile(attempts).repeatedErrors;
 }
 
+/**
+ * The ayat the day's next ayah is chosen from. In the content admin's order of the surahs, a last
+ * ayah whose lesson is done comes first, so the next one is the first of the next lesson.
+ */
+async function ayatFor(child, last) {
+  const plan = await planOf(child);
+  const arranged = plan ? null : await arrangedAyat(child);
+  if (!arranged?.length) return planAyat(plan);
+  const waiting = arranged.some(({ surah, ayah }) => surah === last?.surah && ayah === last.ayah);
+  return last && !waiting ? [last, ...arranged] : arranged;
+}
+
 /** Makes the plan of one child for one day, or gives back the one that exists. */
 export async function planFor(child, { date, timeZone = settings.timeZone } = {}) {
   const day = date ?? dayOf(new Date(), timeZone);
@@ -63,8 +75,8 @@ export async function planFor(child, { date, timeZone = settings.timeZone } = {}
       repeatedErrors: weeklyErrors,
     },
     lessonInProgress: resume,
-    arabicLevel: arabicLevelFor(child.arabicLevel),
-    ayat: planAyat(await planOf(child)),
+    arabicLevel: await arabicStage(child),
+    ayat: await ayatFor(child, profile?.lastAyah),
   });
 
   try {

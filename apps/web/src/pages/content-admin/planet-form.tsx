@@ -1,22 +1,26 @@
 import { Button, TextField } from "@tibyan/ui";
-import { type ReactNode, useState } from "react";
 import {
-  CHOICES,
   FAITH_SOURCES,
+  FEWEST_CHOICES,
   LEVELS,
   MANNERS_PLACES,
+  MOST_CHOICES,
   MOST_QUESTIONS,
   type Planet,
   type PlanetForm,
   type PlanetMissing,
   type Question,
   type Words,
+  inOrder,
   newQuestion,
+  videoLength,
+  withoutChoice,
 } from "@/features/content-admin/add-planet";
 import { AGE_BANDS } from "@/features/content-admin/add-content";
 import { ageLabel } from "@/features/content-admin/content-list";
 import {
   BookOpenIcon,
+  ClockIcon,
   CloseIcon,
   PlusIcon,
   TargetIcon,
@@ -26,18 +30,11 @@ import {
 import { FOCUS_RING } from "@/features/dashboard/parent-frame";
 import { formatNumber, plural } from "@/i18n/format";
 import { useI18n } from "@/i18n/locale-data";
-import {
-  ChipChoice,
-  ChoiceCard,
-  FieldNote,
-  FormSelect,
-  LanguageFrame,
-  sidesFor,
-} from "./form-parts";
+import { ChipChoice, ChoiceCard, FieldNote, FormSelect, Sides } from "./form-parts";
 
 // The Faith and Manners form of Add content (tibyan v2, "content admin" · Planet content): the
 // details, the Faith or the Manners card and the challenges. The video card is apart
-// (video-card.tsx), and the page puts it between the card and the challenges, as in the design.
+// (video-card.tsx); lesson-parts.tsx puts it between the card and the challenges, as in the design.
 
 export const CARD = "flex flex-col gap-4 rounded-card bg-surface p-4 md:p-6";
 export const SUBTITLE = "text-[13px] leading-5 font-medium text-ink-muted";
@@ -75,20 +72,6 @@ type Props = {
   shown: readonly string[];
 };
 
-/** Both languages of one or more fields, English on the left (sidesFor). */
-function BothLanguages({ children }: { children: (lang: "en" | "ar") => ReactNode }) {
-  const { dict, locale } = useI18n();
-  return (
-    <div className="grid gap-4 md:grid-cols-2">
-      {sidesFor(locale).map((lang) => (
-        <LanguageFrame key={lang} lang={lang} labels={dict.contentAdmin.add.panels[lang]}>
-          {children(lang)}
-        </LanguageFrame>
-      ))}
-    </div>
-  );
-}
-
 const missingKey = (key: "learns" | "situation" | "goodManner", lang: "en" | "ar") =>
   (lang === "en" ? key : `${key}Ar`) as PlanetMissing;
 
@@ -116,7 +99,7 @@ export function PlanetDetails({
         title={t.planetLesson.details}
         sub={t.planetLesson.detailsSub}
       />
-      <BothLanguages>
+      <Sides>
         {(lang) => (
           <TextField
             id={`planet-title-${lang}`}
@@ -139,7 +122,7 @@ export function PlanetDetails({
             className="min-h-16!"
           />
         )}
-      </BothLanguages>
+      </Sides>
       {category && <Category {...category} error={shown.includes("category")} />}
       <div className="grid gap-4 md:grid-cols-2">
         <FormSelect
@@ -151,9 +134,9 @@ export function PlanetDetails({
         <FormSelect
           label={t.planetLesson.level}
           value={form.level}
-          options={LEVELS.map((value, index) => ({
+          options={LEVELS.map((value) => ({
             value,
-            label: t.planetLesson.levelOption.replace("{n}", String(index + 1)),
+            label: dict.contentAdmin.content.levels[value],
           }))}
           onChange={(level) => set({ level })}
         />
@@ -238,7 +221,7 @@ export function PlanetCard({ planet, form, set, shown }: Props) {
             className="min-h-16!"
           />
         </div>
-        <BothLanguages>{(lang) => words("learns", lang)}</BothLanguages>
+        <Sides>{(lang) => words("learns", lang)}</Sides>
       </section>
     );
   }
@@ -255,28 +238,43 @@ export function PlanetCard({ planet, form, set, shown }: Props) {
         onChange={(place) => set({ place })}
         error={shown.includes("place") ? m.placeError : undefined}
       />
-      <BothLanguages>
+      <Sides>
         {(lang) => (
           <>
             {words("situation", lang)}
             {words("goodManner", lang)}
           </>
         )}
-      </BothLanguages>
+      </Sides>
     </section>
   );
 }
 
 /** Challenges · optional: keep them or leave them out, and the questions, one open at a time. */
-export function Challenges({ form, set, shown }: Props) {
+export function Challenges({
+  form,
+  set,
+  shown,
+  open,
+  onOpen: setOpen,
+  moment,
+}: Omit<Props, "planet"> & {
+  /** The open question's key. */
+  open: number | null;
+  onOpen: (key: number | null) => void;
+  moment: Moment;
+}) {
   const { dict, locale } = useI18n();
   const t = dict.contentAdmin.add;
   const c = t.planetLesson.challenges;
-  const [open, setOpen] = useState<number | null>(form.questions.at(-1)?.key ?? null);
   const count = form.questions.length;
 
   const change = (key: number, next: Question) =>
-    set({ questions: form.questions.map((question) => (question.key === key ? next : question)) });
+    set({
+      questions: inOrder(
+        form.questions.map((question) => (question.key === key ? next : question)),
+      ),
+    });
   function add() {
     const key = Math.max(0, ...form.questions.map((question) => question.key)) + 1;
     set({ questions: [...form.questions, newQuestion(key)] });
@@ -328,6 +326,7 @@ export function Challenges({ form, set, shown }: Props) {
                 question={question}
                 onChange={(next) => change(question.key, next)}
                 onRemove={() => remove(question.key)}
+                moment={moment}
               />
             ) : (
               <div
@@ -343,7 +342,17 @@ export function Challenges({ form, set, shown }: Props) {
                       question.prompt.ar.trim() ||
                       c.question.replace("{n}", formatNumber(locale, index + 1))}
                   </bdi>
-                  <span className={SUBTITLE}>{c.choicesCount}</span>
+                  <span className={SUBTITLE}>
+                    {[
+                      moment &&
+                        (question.at === null
+                          ? c.afterVideo
+                          : c.stopsAt.replace("{time}", clock(question.at))),
+                      plural(locale, question.choices.length, c.choicesCount),
+                    ]
+                      .filter(Boolean)
+                      .join(" · ")}
+                  </span>
                 </span>
                 <button
                   type="button"
@@ -375,21 +384,32 @@ export function Challenges({ form, set, shown }: Props) {
   );
 }
 
-/** One open question: the prompt and three choices in each language, and the correct one. */
+/** The second the author's player is at (null before it plays) and the video's length; null with no video. */
+type Moment = { now: number | null; length: number | null } | null;
+
+/** "0:42", left to right in Arabic too, as the player shows it. */
+export const clock = (seconds: number) => `\u2066${videoLength(Math.floor(seconds)) ?? ""}\u2069`;
+
+const LINK = `inline-flex min-h-11 items-center rounded-sm font-bold text-link underline decoration-2 underline-offset-[3px] ${FOCUS_RING}`;
+
+/** One open question: the prompt and two to four choices in each language, and the correct one. */
 function QuestionEditor({
   number,
   question,
   onChange,
   onRemove,
+  moment,
 }: {
   number: number;
   question: Question;
   onChange: (next: Question) => void;
   onRemove: () => void;
+  moment: Moment;
 }) {
   const { dict, locale } = useI18n();
   const t = dict.contentAdmin.add;
   const c = t.planetLesson.challenges;
+  const count = question.choices.length;
   const shownNumber = formatNumber(locale, number);
   const setWords = (words: Words, lang: "en" | "ar", value: string) => ({
     ...words,
@@ -397,7 +417,10 @@ function QuestionEditor({
   });
 
   return (
-    <div className="flex flex-col gap-4 rounded-card bg-secondary/40 p-3.5">
+    <div
+      id={`question-card-${question.key}`}
+      className="flex scroll-mt-28 flex-col gap-4 rounded-card bg-secondary/40 p-3.5"
+    >
       <div className="flex items-center justify-between gap-3">
         <p className="leading-6 font-bold text-ink">{c.question.replace("{n}", shownNumber)}</p>
         <button
@@ -409,7 +432,8 @@ function QuestionEditor({
           <TrashIcon className="size-5" />
         </button>
       </div>
-      <BothLanguages>
+      {moment && <WhenAsked question={question} onChange={onChange} moment={moment} />}
+      <Sides>
         {(lang) => {
           const p = t.panels[lang];
           const dir = lang === "ar" ? "rtl" : "ltr";
@@ -431,10 +455,9 @@ function QuestionEditor({
               />
               <fieldset className="flex flex-col gap-3">
                 <legend className="mb-3 leading-6 font-bold text-ink">{p.choices}</legend>
-                {Array.from({ length: CHOICES }, (_, place) => {
-                  const letter = p.letters[place] ?? "";
+                {question.choices.map((choice, place) => {
+                  const letter = p.letters[place] ?? formatNumber(lang, place + 1);
                   const correct = question.answer === place;
-                  const choice = question.choices[place] ?? { en: "", ar: "" };
                   return (
                     <div
                       key={place}
@@ -479,14 +502,88 @@ function QuestionEditor({
                         onChange={() => onChange({ ...question, answer: place })}
                         className="size-6 shrink-0 accent-primary"
                       />
+                      {count > FEWEST_CHOICES && (
+                        <button
+                          type="button"
+                          aria-label={p.removeChoice.replace("{letter}", letter)}
+                          onClick={() => onChange(withoutChoice(question, place))}
+                          className={`-me-1 grid size-10 shrink-0 place-items-center rounded-full text-ink-muted hover:bg-secondary hover:text-primary ${FOCUS_RING}`}
+                        >
+                          <CloseIcon className="size-4" />
+                        </button>
+                      )}
                     </div>
                   );
                 })}
+                <p className="flex flex-wrap items-center gap-x-3">
+                  {count < MOST_CHOICES && (
+                    <button
+                      type="button"
+                      onClick={() =>
+                        onChange({
+                          ...question,
+                          choices: [...question.choices, { en: "", ar: "" }],
+                        })
+                      }
+                      className={LINK}
+                    >
+                      {p.addAnyChoice}
+                    </button>
+                  )}
+                  <span className={SUBTITLE}>{p.fewChoices}</span>
+                </p>
               </fieldset>
             </>
           );
         }}
-      </BothLanguages>
+      </Sides>
+    </div>
+  );
+}
+
+/** When the question is asked: at a moment of the video, or after it. */
+function WhenAsked({
+  question,
+  onChange,
+  moment,
+}: {
+  question: Question;
+  onChange: (next: Question) => void;
+  moment: NonNullable<Moment>;
+}) {
+  const { dict } = useI18n();
+  const c = dict.contentAdmin.add.planetLesson.challenges;
+  const { at } = question;
+  const { now, length } = moment;
+  return (
+    <div className="flex flex-col gap-1">
+      <div className="flex flex-wrap items-center gap-x-4 gap-y-1">
+        <span className="inline-flex items-center gap-1.5 rounded-full bg-surface px-3 py-1 text-[13px] leading-5 font-bold text-ink">
+          <ClockIcon className="size-4 text-primary" />
+          {at === null ? c.afterVideo : c.stopsAt.replace("{time}", clock(at))}
+        </span>
+        {now !== null && (at === null || clock(now) !== clock(at)) && (
+          <button
+            type="button"
+            onClick={() => onChange({ ...question, at: Math.round(now * 10) / 10 })}
+            className={LINK}
+          >
+            {c.moveTo.replace("{time}", clock(now))}
+          </button>
+        )}
+        {at !== null && (
+          <button
+            type="button"
+            onClick={() => onChange({ ...question, at: null })}
+            className={LINK}
+          >
+            {c.moveAfter}
+          </button>
+        )}
+      </div>
+      {at !== null && length !== null && at > length && (
+        <p className="text-[13px] leading-5 font-medium text-danger">{c.tooLate}</p>
+      )}
     </div>
   );
 }

@@ -88,7 +88,7 @@ test("shows the week's days and each domain's bar with its change", async ({ pag
   // The design's order, without Quran (it has its own tab).
   await expect(card.getByRole("meter")).toHaveCount(4);
   const rows = card.getByRole("listitem");
-  await expect(rows.nth(0)).toContainText("Character+8%");
+  await expect(rows.nth(0)).toContainText("Manners+8%");
   await expect(rows.nth(1)).toContainText("Arabic−8%");
   await expect(rows.nth(2)).toContainText("Future SkillsSteady");
   await expect(rows.nth(3)).toContainText("Faith+5%");

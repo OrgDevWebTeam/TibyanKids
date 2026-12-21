@@ -1,4 +1,5 @@
 import { test, expect, type Page } from "@playwright/test";
+import { silence } from "./silence";
 
 // The Faith planet (Figma "Child World · 6–8", section 8) with synthetic data: the API answers are
 // mocked, in the names the web is ready for. The API has no Faith lessons yet, which is a 404.
@@ -36,7 +37,10 @@ const LESSON = {
 type Saved = { code: string; body: { clientAttemptId: string; choice: string } };
 
 /** The family's API. "a" is always the right answer, and it gives 15 XP. */
-async function mockFamily(page: Page, { lesson = true, failOnce = false } = {}) {
+async function mockFamily(
+  page: Page,
+  { lesson = true, failOnce = false, content = LESSON as object } = {},
+) {
   const saved: Saved[] = [];
   let failing = failOnce;
   const child = {
@@ -65,7 +69,7 @@ async function mockFamily(page: Page, { lesson = true, failOnce = false } = {}) 
     [`/api/v1/children/${LAYLA}/today`]: {
       plan: { date: "2026-12-16", timeZone: "Asia/Amman", items: [] },
     },
-    ...(lesson ? { [`/api/v1/children/${LAYLA}/faith/lesson`]: { lesson: LESSON } } : {}),
+    ...(lesson ? { [`/api/v1/children/${LAYLA}/faith/lesson`]: { lesson: content } } : {}),
   };
   await page.route("**/api/v1/**", async (route) => {
     const { pathname } = new URL(route.request().url());
@@ -81,6 +85,13 @@ async function mockFamily(page: Page, { lesson = true, failOnce = false } = {}) 
       return route.fulfill({
         json: { status: "success", attempt: { correct }, reward: { xp: correct ? 15 : 0 } },
       });
+    }
+    if (pathname === "/api/v1/content/wudu/media") {
+      return route.fulfill({ contentType: "audio/wav", body: silence(4) });
+    }
+    if (pathname.endsWith("/faith/lesson/complete")) {
+      saved.push({ code: "VIDEO", body: route.request().postDataJSON() as Saved["body"] });
+      return route.fulfill({ json: { status: "success", reward: { xp: 15 } } });
     }
     const answer = answers[pathname];
     if (answer) return route.fulfill({ json: { status: "success", ...answer } });
@@ -194,6 +205,58 @@ test.describe("Faith planet", () => {
     await openPlanet(page, "ar");
     await expect(page.locator(".mp-progress-step.is-done")).toHaveCount(1);
     await expect(page.getByRole("radio")).toHaveCount(0);
+  });
+
+  const playing = (page: Page) =>
+    page.locator("video").evaluate((video: HTMLVideoElement) => !video.paused);
+
+  test("stops the video for a question, and goes on after the right answer", async ({ page }) => {
+    const [first, next] = LESSON.questions;
+    const content = {
+      ...LESSON,
+      video: { durationSeconds: 4 },
+      questions: [next, { ...first, audioUrl: undefined, at: 1.5 }],
+    };
+    const saved = await mockFamily(page, { content });
+    await prepareDevice(page, true);
+    await openSpaceHome(page, "en");
+    await openPlanet(page, "en");
+
+    await page.getByRole("button", { name: "Play", exact: true }).click();
+    // The video fills the window, not only its sound
+    const [video, frame] = await Promise.all([
+      page.locator("video").boundingBox(),
+      page.locator(".mp-window").boundingBox(),
+    ]);
+    expect(video?.width).toBeGreaterThan((frame?.width ?? 0) * 0.8);
+    expect(video?.height).toBeGreaterThan((frame?.height ?? 0) * 0.7);
+    await expect(page.getByRole("heading", { level: 1, name: /wash first/ })).toBeFocused();
+    expect(await playing(page)).toBe(false);
+    await page.getByRole("radio", { name: "Our feet" }).click();
+    await expect(page.getByText("Try again, Layla!")).toBeVisible();
+    expect(await playing(page)).toBe(false);
+    await page.getByRole("radio", { name: "Our hands" }).click();
+    await expect.poll(() => playing(page)).toBe(true);
+    await expect(page.getByRole("radio")).toHaveCount(0);
+
+    // The question without a moment comes after the video
+    await expect(page.getByRole("heading", { level: 1, name: /comes next/ })).toBeFocused();
+    await page.getByRole("radio", { name: "Rinse our mouth" }).click();
+    await expect(page.getByRole("heading", { level: 1, name: "Lesson complete!" })).toBeVisible();
+    expect(saved.map(({ code }) => code)).toEqual(["Q-FIRST", "Q-FIRST", "Q-NEXT"]);
+  });
+
+  test("finishes a lesson that is only a video", async ({ page }) => {
+    const saved = await mockFamily(page, {
+      content: { ...LESSON, video: { durationSeconds: 4 }, questions: [] },
+    });
+    await prepareDevice(page, true);
+    await openSpaceHome(page, "ar");
+    await openPlanet(page, "ar");
+    await page.getByRole("button", { name: "تشغيل", exact: true }).click();
+    await expect.poll(() => saved.length, { timeout: 15000 }).toBe(1);
+    expect(saved[0]).toEqual({ code: "VIDEO", body: { lessonId: "wudu" } });
+    await expect(page.locator(".mp-celebration.is-faith")).toBeVisible();
   });
 
   test("says there are no lessons yet, with a way back", async ({ page }) => {

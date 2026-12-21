@@ -40,6 +40,10 @@ const schema = z
     VOICE_SERVICE_URL: z.string().url().optional(),
     // A clip is made in the background, so it may take long (a busy GPU, a model still loading)
     VOICE_TIMEOUT_MS: z.coerce.number().int().positive().max(600000).default(120000),
+    // The internal translation service (services/translate): it writes the other language of what a
+    // content admin writes. Unset: the form asks for both languages.
+    TRANSLATE_SERVICE_URL: z.string().url().optional(),
+    TRANSLATE_TIMEOUT_MS: z.coerce.number().int().positive().max(300000).default(90000),
     // All other requests per IP per 15 minutes (SEC-008)
     API_RATE_LIMIT: z.coerce.number().int().positive().default(2000),
     AUTH_RATE_LIMIT: z.coerce.number().int().positive().default(20),
@@ -207,6 +211,8 @@ const config = Object.freeze({
   aiServiceUrl: env.AI_SERVICE_URL,
   aiTimeoutMs: env.AI_TIMEOUT_MS,
   voiceServiceUrl: env.VOICE_SERVICE_URL,
+  translateServiceUrl: env.TRANSLATE_SERVICE_URL,
+  translateTimeoutMs: env.TRANSLATE_TIMEOUT_MS,
   voiceTimeoutMs: env.VOICE_TIMEOUT_MS,
   apiRateLimit: env.API_RATE_LIMIT,
   authRateLimit: env.AUTH_RATE_LIMIT,

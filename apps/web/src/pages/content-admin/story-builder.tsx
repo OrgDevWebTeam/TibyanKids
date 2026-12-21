@@ -1,4 +1,5 @@
 import { AlertBanner, Button, Skeleton, buttonClasses } from "@tibyan/ui";
+import { type Level } from "@/features/content-admin/content-list";
 import { type RefObject, useState } from "react";
 import { Link, useNavigate } from "react-router";
 import {
@@ -17,6 +18,7 @@ import {
   storyDraftProblems,
   storyGaps,
 } from "@/features/content-admin/add-story";
+import { takeBack } from "@/features/content-admin/add-content";
 import { type OpenedStory } from "@/features/content-admin/continue-draft";
 import { type CalendarDay } from "@/features/sessions/weekly-time";
 import { useI18n } from "@/i18n/locale-data";
@@ -24,6 +26,12 @@ import { getSession } from "@/lib/session/session-store";
 import { StoryStepFour, StoryStepTwo } from "./story-challenge";
 import { StoryPreview } from "./story-preview";
 import { StoryStepOne, StoryStepThree, StoryStepper } from "./story-form";
+import {
+  STORY_WORDS,
+  mirrored,
+  onSide,
+  useOneLanguage,
+} from "@/features/content-admin/one-language";
 import { useVideo } from "./use-video";
 import { VideoCard } from "./video-card";
 
@@ -42,8 +50,15 @@ export type StoryBuilder = ReturnType<typeof useStoryBuilder>;
 export function useStoryBuilder(
   top: RefObject<HTMLElement | null>,
   start: OpenedStory | null = null,
+  /** The level a new story is for. */
+  level: Level = EMPTY_STORY.level,
 ) {
-  const [form, setForm] = useState<StoryForm>(start?.form ?? EMPTY_STORY);
+  const { locale } = useI18n();
+  const [form, setForm] = useState<StoryForm>(start?.form ?? { ...EMPTY_STORY, level });
+  const language = useOneLanguage(locale, STORY_WORDS, form, setForm);
+  // The steps name a problem once (in English), and show it on the side that must be written
+  const draftProblems = (now: StoryForm, at: StoryStep) =>
+    storyDraftProblems(language.one ? mirrored(now, STORY_WORDS, locale) : now, at);
   const [step, setStep] = useState<StoryStep>("story");
   // The furthest step opened: the steps before it get Ola's green tick
   const [reached, setReached] = useState(start?.ids.mission ? 4 : start?.ids.story ? 1 : 0);
@@ -55,24 +70,37 @@ export function useStoryBuilder(
   const [savedAt, setSavedAt] = useState<string | null>(start?.savedAt ?? null);
   const [saving, setSaving] = useState(false);
   const [failed, setFailed] = useState(false);
+  // What waits for the reviewer is taken back with the first change that is saved
+  const [waiting, setWaiting] = useState(start?.waiting ?? false);
 
   function change(patch: Partial<StoryForm>) {
     const next = { ...form, ...patch };
     setForm(next);
     // A fixed field loses its error at once; the others wait for the next press
-    if (shown.length > 0)
-      setShown(storyDraftProblems(next, step).filter((key) => shown.includes(key)));
+    if (shown.length > 0) setShown(draftProblems(next, step).filter((key) => shown.includes(key)));
+  }
+
+  /** Takes the story and its missions back from the reviewer; false when it could not be. */
+  async function reopened(token: string) {
+    if (!waiting || !ids.story) return true;
+    const back = await takeBack(token, ids.story);
+    if (back.ok) setWaiting(false);
+    return back.ok;
   }
 
   // The video belongs to a saved story: save the draft first
   const media = useVideo(
     ids.story,
     async () => {
-      if (ids.story) return { id: ids.story };
       const session = getSession();
       if (session.status !== "signed-in") return { error: "uploadFailed" };
-      if (storyDraftProblems(form, "story").length > 0) return { error: "needsTitle" };
-      const saved = await saveStory(session.token, form, "story", ids);
+      if (ids.story) {
+        return (await reopened(session.token)) ? { id: ids.story } : { error: "uploadFailed" };
+      }
+      if (draftProblems(form, "story").length > 0) return { error: "needsTitle" };
+      const whole = await language.complete(session.token, form);
+      if (!whole.ok) return { error: whole.both ? "needsTitle" : "uploadFailed" };
+      const saved = await saveStory(session.token, whole.form, "story", ids);
       if (!saved.ok || !saved.data.ids.story) return { error: "uploadFailed" };
       setIds(saved.data.ids);
       setSavedAt(saved.data.savedAt);
@@ -88,10 +116,15 @@ export function useStoryBuilder(
   }
 
   /** Keeps the story as a draft at this step, then opens `next`. The saved ids, or null. */
-  async function keep(next: StoryStep = step): Promise<StoryIds | null> {
+  async function keep(next: StoryStep = step, sending = false): Promise<StoryIds | null> {
+    // Reading the steps of a story in review changes nothing, so it stays with the reviewer
+    if (waiting && !sending && form === start?.form && next !== step) {
+      open(next);
+      return ids;
+    }
     // Going back to the story keeps only the story, so a half-written mission does not hold it up
     const at = next === "story" ? "story" : step;
-    const problems = storyDraftProblems(form, at);
+    const problems = draftProblems(form, at);
     setShown(problems);
     setFailed(false);
     if (problems.length > 0) {
@@ -101,7 +134,20 @@ export function useStoryBuilder(
     const session = getSession();
     if (session.status !== "signed-in") return null;
     setSaving(true);
-    const saved = await saveStory(session.token, form, at, ids);
+    const whole = await language.complete(session.token, form);
+    if (!whole.ok) {
+      setSaving(false);
+      setFailed(!whole.both);
+      top.current?.scrollIntoView({ block: "start" });
+      return null;
+    }
+    // Only now, so a failed translation leaves it in review
+    if (!(await reopened(session.token))) {
+      setSaving(false);
+      setFailed(true);
+      return null;
+    }
+    const saved = await saveStory(session.token, whole.form, at, ids);
     setSaving(false);
     if (!saved.ok) {
       setFailed(true);
@@ -116,10 +162,14 @@ export function useStoryBuilder(
   const save = async (next: StoryStep = step) => (await keep(next)) !== null;
 
   /** Ola's Send to review: only from a Preview with nothing missing. True once it was sent. */
-  const canSend = step === "preview" && storyGaps(form).length === 0 && sentAt === null;
+  const gaps = language
+    .check(form, storyGaps)
+    // One list of names for the side that shows: "the story title"
+    .map((gap) => (language.one ? (onSide([gap], "en")[0] ?? gap) : gap));
+  const canSend = step === "preview" && gaps.length === 0 && sentAt === null;
   async function send(): Promise<boolean> {
     if (!canSend) return false;
-    const kept = await keep();
+    const kept = await keep(step, true);
     const session = getSession();
     if (!kept?.story || session.status !== "signed-in") return false;
     setRefused(false);
@@ -140,6 +190,8 @@ export function useStoryBuilder(
 
   return {
     form,
+    language,
+    gaps,
     change,
     step,
     ids,
@@ -148,6 +200,7 @@ export function useStoryBuilder(
     saving: saving || sending,
     sending,
     failed,
+    waiting,
     media,
     save,
     reached,
@@ -163,8 +216,8 @@ export function StorySteps({ builder, today }: { builder: StoryBuilder; today: C
   const { dict, locale } = useI18n();
   const s = dict.contentAdmin.add.story;
   const navigate = useNavigate();
-  const { form, change, step, shown, saving, media, save, reached, sentAt, refused } = builder;
-  const gaps = storyGaps(form);
+  const { form, gaps, change, step, shown, saving, media, save, reached, sentAt, refused } =
+    builder;
   const next = nextStep(step);
   const back = previousStep(step);
 
@@ -174,6 +227,9 @@ export function StorySteps({ builder, today }: { builder: StoryBuilder; today: C
 
   return (
     <>
+      {builder.waiting && (
+        <AlertBanner tone="info">{dict.contentAdmin.add.waitingNote}</AlertBanner>
+      )}
       <StoryStepper
         step={step}
         done={STORY_STEPS.slice(0, reached)}
@@ -193,6 +249,7 @@ export function StorySteps({ builder, today }: { builder: StoryBuilder; today: C
               error={media.videoError}
               onPick={(file) => void media.pick(file)}
               onLength={media.onLength}
+              onWatch={media.watch}
               title={s.video}
               dropText={s.drop}
               inside

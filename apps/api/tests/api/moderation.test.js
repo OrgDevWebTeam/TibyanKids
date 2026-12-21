@@ -69,7 +69,10 @@ describe("Review moderation", () => {
     assert.equal((await call(path + "&reporterRole=teacher")).json.total, 1);
     const safe = (await call(path + "&q=" + a.id)).json;
     assert.equal(safe.total, 1);
-    for (const v of [parent.email, parent.userId, "reporterId", "familyId", "decidedBy"])
+    // The Review admin sees who reported (name and account id), never their email or family
+    assert.equal(safe.items[0].reporter.id, parent.userId);
+    assert.match(safe.items[0].reference, /^R-\d{4}$/);
+    for (const v of [parent.email, "reporterId", "familyId", "decidedBy"])
       assert.ok(!JSON.stringify(safe).includes(v));
     const d = approvalBody().publishDate;
     assert.equal((await call(path + "&from=" + d + "&to=" + d)).json.total, 2);
@@ -87,8 +90,10 @@ describe("Review moderation", () => {
       contentId: p.slice(1),
       type: "content_reported",
     }).lean();
-    assert.equal(notices.filter((n) => n.title.en.startsWith("Report forwarded")).length, 1);
-    assert.ok(!JSON.stringify(notices).includes("Please check"));
+    const forwarded = notices.filter((n) => n.title.en.startsWith("Report forwarded"));
+    assert.equal(forwarded.length, 1);
+    // The Content Admin gets the title and the description of the report
+    assert.equal(forwarded[0].details.en, "Please check the example");
     assert.equal((await act(a.id, { status: "dismissed" })).status, 200);
     assert.equal((await act(a.id, { status: "dismissed" })).status, 409);
     assert.equal((await call("/review-dashboard")).json.badges.reported, 1);

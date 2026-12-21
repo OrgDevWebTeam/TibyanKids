@@ -3,12 +3,14 @@ import { type ReactNode, type RefObject, useEffect, useRef, useState } from "rea
 import { Link, useLocation } from "react-router";
 import { PageTitle } from "@/components/page-title";
 import { type OpenedStory, loadStoryDraft } from "@/features/content-admin/continue-draft";
+import { LEVELS, type Level } from "@/features/content-admin/content-list";
 import { ClockIcon, PencilIcon } from "@/features/dashboard/dashboard-icons";
 import { FOCUS_RING } from "@/features/dashboard/parent-frame";
 import { zonedNow } from "@/features/sessions/weekly-time";
 import { formatDate } from "@/i18n/format";
 import { useI18n } from "@/i18n/locale-data";
 import { getSession } from "@/lib/session/session-store";
+import { LanguageNote, OneLanguage } from "./form-parts";
 import { StorySteps, StoryStepsLoading, useStoryBuilder } from "./story-builder";
 
 // Building a Story (tibyan v2, "content admin" · 4 · Building a Story, 233-243391,
@@ -25,7 +27,10 @@ type Opening =
   { stage: "loading" } | { stage: "failed" } | { stage: "ready"; story: OpenedStory | null };
 
 export function Component() {
-  const asked = (useLocation().state as { id?: unknown } | null)?.id;
+  const state = useLocation().state as { id?: unknown; level?: unknown } | null;
+  const asked = state?.id;
+  // Opened from a level of the Story planet
+  const level = LEVELS.find((item) => item === state?.level);
   const id = typeof asked === "string" ? asked : null;
   const [opening, setOpening] = useState<Opening>(
     id ? { stage: "loading" } : { stage: "ready", story: null },
@@ -45,7 +50,7 @@ export function Component() {
     };
   }, [id]);
 
-  if (opening.stage === "ready") return <Builder top={top} start={opening.story} />;
+  if (opening.stage === "ready") return <Builder top={top} start={opening.story} level={level} />;
   return <Waiting top={top} failed={opening.stage === "failed"} />;
 }
 
@@ -149,13 +154,15 @@ function Waiting({ top, failed }: { top: RefObject<HTMLDivElement | null>; faile
 function Builder({
   top,
   start,
+  level,
 }: {
+  level?: Level;
   top: RefObject<HTMLDivElement | null>;
   start: OpenedStory | null;
 }) {
   const t = useI18n().dict.contentAdmin.add;
-  const builder = useStoryBuilder(top, start);
-  const { savedAt, saving, sending, failed, canSend, sentAt } = builder;
+  const builder = useStoryBuilder(top, start, level);
+  const { savedAt, saving, sending, failed, canSend, sentAt, language } = builder;
   const today = zonedNow(new Date(), Intl.DateTimeFormat().resolvedOptions().timeZone).today;
 
   const actions = (
@@ -180,7 +187,10 @@ function Builder({
       {/* Once sent, the head shows it In review and has nothing to press (436-167157) */}
       <Head top={top} savedAt={savedAt} sentAt={sentAt} actions={sentAt ? null : actions} />
       {failed && <AlertBanner tone="danger">{t.failed}</AlertBanner>}
-      <StorySteps builder={builder} today={today} />
+      {!sentAt && <LanguageNote why={language.why} />}
+      <OneLanguage value={language.one}>
+        <StorySteps builder={builder} today={today} />
+      </OneLanguage>
       {/* On phones the design puts them under the form */}
       {!sentAt && <div className="flex flex-col-reverse gap-3 md:hidden">{actions}</div>}
     </>

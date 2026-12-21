@@ -1,0 +1,20 @@
+# The translation service with the real models. It needs no graphics card, so any server can run it.
+# Adds to docker-compose.yml: same "translate" service, same port, but the real image.
+#
+#   docker compose -f docker-compose.yml -f docker-compose.translate.yml up --build translate
+#
+# Needs services/translate/models filled by services/translate/scripts/download_models.py.
+services:
+  translate:
+    build:
+      context: ./services/translate
+      dockerfile: Dockerfile.models
+    image: tibyan-translate-models
+    environment:
+      MOCK_MODE: "false"
+      TRANSLATE_MODEL_DIR: /models
+    volumes:
+      - ./services/translate/models:/models:ro
+    healthcheck:
+      # Loading both models takes a while before the service answers
+      start_period: 60s

@@ -7,6 +7,7 @@
 
 import { levelIndex, levelName } from "../content/contentLevels.js";
 import { recitationLevelFor } from "../quran/quranPlan.js";
+import { bandsOf } from "./contentLinking.js";
 
 export const RULES_VERSION = "1.0";
 
@@ -80,7 +81,7 @@ function answer(choice, reasonRule) {
  * @param {"6-8"|"9-11"|"12-14"} input.ageBand
  * @param {{quran?: number, arabic?: number}} [input.levels] Levels 0-5 per domain
  * @param {Record<string, string>} [input.competencyStatus] Status per competency code; missing = not_assessed
- * @param {Array<{id: string, ageBand: string, domain: string, level: number, estimatedMinutes: number,
+ * @param {Array<{id: string, ageBand: string, ageBands?: string[], domain: string, level: number, estimatedMinutes: number,
  *   competencyCodes: string[]}>} input.tasks Published tasks only; a
  *   mission may have no level and no estimatedMinutes
  * @param {string[]} [input.recentTaskIds] Newest first
@@ -107,7 +108,7 @@ export function selectTask({
   const ranked = tasks
     .filter(
       (m) =>
-        m.ageBand === ageBand &&
+        (m.ageBands ?? [m.ageBand]).includes(ageBand) &&
         // A mission has no time: Ola's Add content does not ask for one
         (m.estimatedMinutes ?? 0) <= band.maxMinutes &&
         (!domain || m.domain === domain) &&
@@ -136,6 +137,7 @@ export function toTaskInput(content, codeById) {
   return {
     id: String(content._id),
     ageBand: content.ageBand,
+    ageBands: bandsOf(content),
     domain: content.domain,
     level: content.level,
     estimatedMinutes: content.estimatedMinutes,

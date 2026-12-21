@@ -10,6 +10,7 @@ import { findAyah } from "../quran/referenceAyat.js";
 import { planFor } from "../planner/dailyPlans.js";
 import { arabicItemsToday } from "./arabicController.js";
 import { PER_DAY } from "../arabic/arabicDay.js";
+import { arabicStage } from "../learner/arabicStage.js";
 
 /**
  * Each item with what the app shows: the ayah text, the content's title and type, or the Arabic
@@ -33,7 +34,17 @@ async function showItems(child, { items, childId, familyId, date, timeZone }) {
   ]);
   const finished = new Set(completed.map(String));
   const arabic = items.find((item) => item.kind === "arabic");
-  const arabicItems = arabic ? await arabicItemsToday(child, arabic.level) : [];
+  let arabicLevel = arabic?.level;
+  let arabicItems = arabic ? await arabicItemsToday(child, arabicLevel) : [];
+  // The level can change after the day's plan was made (a teacher sets it): a day not done yet
+  // shows what the planet gives now
+  if (arabic && !arabicItems.every(({ finished: done }) => done)) {
+    const now = await arabicStage(child);
+    if (now && now !== arabicLevel) {
+      arabicLevel = now;
+      arabicItems = await arabicItemsToday(child, now);
+    }
+  }
   const contents = new Map(
     (
       await Content.find({ _id: { $in: ids } })
@@ -48,8 +59,8 @@ async function showItems(child, { items, childId, familyId, date, timeZone }) {
         kind: "arabic",
         done: arabicItems.every((arabicItem) => arabicItem.finished),
         reasonRule: item.reasonRule,
-        level: item.level,
-        count: PER_DAY[item.level],
+        level: arabicLevel,
+        count: PER_DAY[arabicLevel],
       };
     }
     if (item.kind === "ayah") {

@@ -12,7 +12,8 @@ import {
 } from "../tasks/taskService.js";
 import AppError from "../utils/AppError.js";
 import { auditIfOtherFamily } from "../utils/auditCrossFamily.js";
-import { doneTask, mealsFor } from "../tasks/taskMeals.js";
+import { mealsFor } from "../tasks/taskMeals.js";
+import { linksOf, refreshTasks, zoneOf } from "../tasks/scheduledTasks.js";
 import { activeChild, findMyChild } from "../utils/findMyChild.js";
 import { childTasksQuery, tasksQuery } from "../validations/taskValidation.js";
 // The family loop endpoints (FR-FAM-001 to FR-FAM-003, API-005). Each action exists twice:
@@ -61,22 +62,27 @@ async function childOfAssignment(req) {
   return child;
 }
 
-export async function markTaskDone(req, res) {
-  const child = await activeChild(req);
-  res.json(await doneTask(child, req.params.assignmentId));
-}
-
 // The task of the planet whose lesson the child just finished, or null
 export async function getPlanetTask(req, res) {
   const child = await activeChild(req);
-  res.json({ status: "success", task: await taskAfterPlanet(child, req.body.domain) });
+  // A task planned for today comes back first, and one linked to this lesson is now done
+  const zone = await refreshTasks(child);
+  res.json({
+    status: "success",
+    task: await taskAfterPlanet(child, req.body.domain, {
+      zone,
+      linksOf,
+      lessonId: req.body.lessonId,
+    }),
+  });
 }
 
 async function sendTasks(res, child, week) {
+  const zone = await refreshTasks(child);
   const [tasks, weeklyValue, meals] = await Promise.all([
-    listTasks(child, { week }),
+    listTasks(child, { week, zone, linksOf }),
     getWeeklyValue(child, week),
-    mealsFor(child),
+    mealsFor(child, new Date(), { zone }),
   ]);
 
   res.json({
@@ -119,8 +125,9 @@ function sendReflection(res, { reflection, duplicate }) {
   });
 }
 
-const observationInput = (req, child) => ({
+const observationInput = async (req, child) => ({
   child,
+  zone: await zoneOf(child),
   assignmentId: req.params.assignmentId,
   userId: req.user._id,
   // Only the three validated fields are picked: the body is never passed on as a whole
@@ -145,7 +152,7 @@ export async function listChildTasks(req, res) {
 
 export async function observeChildTask(req, res) {
   const child = await childOfUrl(req);
-  await sendObservation(res, child, await observeTask(observationInput(req, child)));
+  await sendObservation(res, child, await observeTask(await observationInput(req, child)));
 }
 
 export async function reflectChildTask(req, res) {
@@ -163,7 +170,7 @@ export async function listFamilyTasks(req, res) {
 
 export async function observeTaskById(req, res) {
   const child = await childOfAssignment(req);
-  await sendObservation(res, child, await observeTask(observationInput(req, child)));
+  await sendObservation(res, child, await observeTask(await observationInput(req, child)));
 }
 
 export async function reflectTaskById(req, res) {

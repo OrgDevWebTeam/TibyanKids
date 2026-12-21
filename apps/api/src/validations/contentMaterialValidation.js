@@ -55,6 +55,9 @@ const faithQuestion = z
       .max(6)
       .refine(distinctCodes),
     answer: code,
+    // The second of the lesson's video where it stops for this question. Without it, or without a
+    // video, the question comes after the video.
+    at: z.number().min(0).max(86400).optional(),
   })
   .refine((q) => q.choices.some((c) => c.code === q.answer));
 export const faithMaterial = z.strictObject({
@@ -68,6 +71,8 @@ export const faithAnswerSchema = z.strictObject({
   clientAttemptId: z.uuid().toLowerCase(),
   choice: code,
 });
+
+export const lessonDoneSchema = z.strictObject({ lessonId: z.string().regex(/^[0-9a-f]{24}$/i) });
 
 const mediaFields = {
   storageKey: z.uuid(),

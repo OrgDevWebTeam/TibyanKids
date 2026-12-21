@@ -1,5 +1,5 @@
 import { apiRequest, type ApiResult } from "@/lib/api/client";
-import { type AgeBand } from "./content-list";
+import { type AgeBand, type Level } from "./content-list";
 import { type Competency, saveContent } from "./add-content";
 
 // A story with a mission after it, built in five steps: Add content · Story (tibyan v2, "content
@@ -58,6 +58,8 @@ export const MAX_OUTCOMES = 10;
 export type StoryForm = {
   title: string;
   arabicTitle: string;
+  /** Only children at this level get it. */
+  level: Level;
   challenge: StoryChallenge;
   mission: StoryMission;
   second: SecondMission;
@@ -89,6 +91,7 @@ export const EMPTY_CHALLENGE: StoryChallenge = {
 export const EMPTY_STORY: StoryForm = {
   title: "",
   arabicTitle: "",
+  level: "beginner",
   challenge: EMPTY_CHALLENGE,
   mission: emptyMission(),
   second: { ...emptyMission(), on: false, planet: null, date: null },
@@ -226,6 +229,7 @@ export const storyBody = (form: StoryForm) => ({
   title: form.title.trim(),
   type: "story",
   ageBand: form.mission.age,
+  level: form.level,
   language: "en",
   domain: STORY_DOMAIN,
   pillars: [STORY_DOMAIN],
@@ -383,7 +387,12 @@ export async function saveStoryMissions(
   rest: PackageRest,
 ): Promise<ApiResult<{ ids: StoryIds; savedAt: string }>> {
   const next: StoryIds = { ...ids };
-  const mission = await saveContent(token, storyMissionBody(form.mission), ids.mission);
+  const mission = await saveContent(
+    token,
+    // Children of the story's level finish it, so they are the ones who get its task
+    { ...storyMissionBody(form.mission), level: form.level },
+    ids.mission,
+  );
   if (!mission.ok) return mission;
   next.mission = mission.data.id;
 

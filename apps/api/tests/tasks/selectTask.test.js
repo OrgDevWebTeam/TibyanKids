@@ -224,6 +224,7 @@ describe("toTaskInput", () => {
     assert.deepEqual(toTaskInput(content, codeById), {
       id: "c1",
       ageBand: "6-8",
+      ageBands: ["6-8"],
       domain: "character",
       level: 2,
       estimatedMinutes: 10,

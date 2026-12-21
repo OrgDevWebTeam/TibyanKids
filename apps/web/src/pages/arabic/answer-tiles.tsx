@@ -46,7 +46,12 @@ export function AnswerTiles({
   };
 
   return (
-    <div ref={group} role="radiogroup" aria-labelledby={labelledBy} className="mp-answers">
+    <div
+      ref={group}
+      role="radiogroup"
+      aria-labelledby={labelledBy}
+      className={tiles.length > 3 ? "mp-answers has-four" : "mp-answers"}
+    >
       {tiles.map((choice, index) => {
         const mark = answer?.id === choice.id ? answer.mark : undefined;
         return (

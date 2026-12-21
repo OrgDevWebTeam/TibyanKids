@@ -12,7 +12,7 @@ import {
 import { FOCUS_RING } from "@/features/dashboard/parent-frame";
 import { formatNumber } from "@/i18n/format";
 import { useI18n } from "@/i18n/locale-data";
-import { ChipChoice, LanguageFrame, Switch, sidesFor } from "./form-parts";
+import { ChipChoice, Sides, Switch } from "./form-parts";
 import { CARD, CardHeading, SUBTITLE } from "./planet-form";
 import { PANEL } from "./story-form";
 
@@ -30,7 +30,7 @@ const LINK = `rounded-sm font-bold text-link underline decoration-2 underline-of
 
 /** Step 2: "Include a challenge", then the question and its choices in each language. */
 export function StoryStepTwo({ form, set, shown }: Props) {
-  const { dict, locale } = useI18n();
+  const { dict } = useI18n();
   const t = dict.contentAdmin.add;
   const s = t.story;
   const challenge = form.challenge;
@@ -41,13 +41,13 @@ export function StoryStepTwo({ form, set, shown }: Props) {
       <CardHeading id="story-step" title={s.challengeHeading} sub={s.challengeSub} />
       <Switch label={s.includeChallenge} checked={challenge.on} onChange={(on) => change({ on })} />
       {challenge.on && (
-        <div className="grid gap-4 md:grid-cols-2">
-          {sidesFor(locale).map((lang) => {
+        <Sides>
+          {(lang, side) => {
             const p = t.panels[lang];
             const en = lang === "en";
             const dir = en ? "ltr" : "rtl";
             return (
-              <LanguageFrame key={lang} lang={lang} labels={p}>
+              <>
                 <TextField
                   id={`story-question-${lang}`}
                   label={p.question}
@@ -63,7 +63,9 @@ export function StoryStepTwo({ form, set, shown }: Props) {
                   }
                   hint={p.questionHint}
                   error={
-                    en && shown.includes("challengeQuestion") ? s.challengeQuestionError : undefined
+                    side.error && shown.includes("challengeQuestion")
+                      ? s.challengeQuestionError
+                      : undefined
                   }
                   className="min-h-16!"
                 />
@@ -122,7 +124,7 @@ export function StoryStepTwo({ form, set, shown }: Props) {
                       </div>
                     );
                   })}
-                  {en && shown.includes("challengeChoices") && (
+                  {side.error && shown.includes("challengeChoices") && (
                     <p role="alert" className="text-[13px] leading-5 font-medium text-danger">
                       {s.challengeChoicesError}
                     </p>
@@ -144,10 +146,10 @@ export function StoryStepTwo({ form, set, shown }: Props) {
                     </p>
                   )}
                 </fieldset>
-              </LanguageFrame>
+              </>
             );
-          })}
-        </div>
+          }}
+        </Sides>
       )}
     </section>
   );
