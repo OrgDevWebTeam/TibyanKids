@@ -79,6 +79,7 @@ import {
 import videoUpload from "../middlewares/videoUpload.js";
 
 import { assignLevel, getLevelUp, confirmLevelUp } from "../controllers/levelUpController.js";
+import { listLessons, repeatLesson } from "../controllers/quranLessonController.js";
 import { getTeacherDashboard } from "../controllers/teacherDashboardController.js";
 
 import { openProgress } from "../teaching/progressAccess.js";
@@ -103,6 +104,9 @@ router.patch("/children/:childId/level", validate(assignLevelSchema), assignLeve
 // Quran level-up eligibility and teacher confirmation (BE-16)
 router.post("/children/:childId/access", validate(progressAccessSchema), openProgress);
 router.get("/children/:childId/level-up", getLevelUp);
+// The child's Quran lessons, and "Repeat lesson": a finished lesson again only when the teacher asks
+router.get("/children/:childId/quran-lessons", listLessons);
+router.post("/children/:childId/quran-lessons/repeat", repeatLesson);
 
 router.post(
   "/children/:childId/level-up/confirm",

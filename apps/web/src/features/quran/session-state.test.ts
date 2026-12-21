@@ -10,6 +10,7 @@ import {
   rememberNotice,
   type SessionAction,
   sessionReducer,
+  sessionScore,
   startSession,
   wordAt,
 } from "./session-state";
@@ -121,6 +122,22 @@ describe("sessionReducer", () => {
     expect(correct).toMatchObject({ screen: "correct", findings: [] });
   });
 
+  it("keeps a short madd on a correct ayah, as a hint to colour its word", () => {
+    const moved = { ...SESSION, currentAyah: 2 };
+    const madd = {
+      ...FINDING,
+      category: "tajweed" as const,
+      code: "ERR_TAJ_MADD_SHORT" as const,
+      messageKey: "FEEDBACK_MADD_REMINDER",
+    };
+    const teacher = { ...FINDING, messageKey: "FEEDBACK_TEACHER_REVIEW" };
+    const correct = run([
+      ...RECORDED,
+      { type: "checked", decision: "accepted", findings: [teacher, madd], session: moved },
+    ]);
+    expect(correct).toMatchObject({ screen: "correct", findings: [madd] });
+  });
+
   it("stays on the ayah and marks the words to practise after an error", () => {
     const wrong = run([
       ...RECORDED,
@@ -194,7 +211,7 @@ describe("sessionReducer", () => {
       ...RECORDED,
       { type: "checked", decision: "uncertain", findings: [], session: moved },
     ]);
-    expect(state).toMatchObject({ screen: "moved-on", ayah: 1 });
+    expect(state).toMatchObject({ screen: "moved-on", ayah: 1, endedAs: "uncertain" });
   });
 
   it("moves on after the third wrong try, when the API sent the ayah to the teacher", () => {
@@ -203,7 +220,7 @@ describe("sessionReducer", () => {
       ...RECORDED,
       { type: "checked", decision: "error", findings: [FINDING], session: moved },
     ]);
-    expect(state).toMatchObject({ screen: "moved-on", ayah: 1, findings: [] });
+    expect(state).toMatchObject({ screen: "moved-on", ayah: 1, findings: [], endedAs: "error" });
     expect(sessionReducer(state, { type: "next" })).toMatchObject({ screen: "ayah", ayah: 2 });
   });
 
@@ -222,8 +239,23 @@ describe("sessionReducer", () => {
   it("moves on after the last unclear try, with the ayah for the teacher", () => {
     const movedOn = { ...SESSION, currentAyah: 2, forTeacher: [1] };
     const unclear = run([...RECORDED, { type: "record-again", session: movedOn }]);
-    expect(unclear).toMatchObject({ screen: "moved-on", ayah: 1 });
+    expect(unclear).toMatchObject({ screen: "moved-on", ayah: 1, endedAs: "unclear" });
     expect(sessionReducer(unclear, { type: "next" })).toMatchObject({ screen: "ayah", ayah: 2 });
+  });
+
+  it("scores the session: the ayat recited, and those read right", () => {
+    expect(sessionScore(SESSION)).toBeUndefined();
+    const tried = (ayah: number, decision: "accepted" | "error" | "uncertain") => ({
+      ayah,
+      decision,
+      aiFailed: false,
+    });
+    const session = {
+      ...SESSION,
+      tries: [tried(1, "error"), tried(1, "accepted"), tried(2, "error"), tried(3, "uncertain")],
+      unclearTries: [{ ayah: 4 }],
+    };
+    expect(sessionScore(session)).toEqual({ right: 1, total: 4 });
   });
 
   it("goes back to the ayah when the recording could not be sent", () => {

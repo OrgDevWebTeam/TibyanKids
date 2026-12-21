@@ -64,6 +64,10 @@ async function mockTeacher(page: Page) {
         },
       });
     }
+    // "Repeat lesson": the last lesson waits for Layla
+    if (url.pathname === `/api/v1/teacher/children/${LAYLA.id}/quran-lessons/repeat`) {
+      return route.fulfill({ status: 201, json: { status: "success", lesson: {} } });
+    }
     return route.fulfill({ status: 404, json: { message: "Not found" } });
   });
 }
@@ -102,6 +106,12 @@ test.describe("Teacher's My students", () => {
     await expect(page.getByText("Al-Ikhlas (ayahs 1–4)")).toBeVisible();
     await expect(page.getByText("Needs practice · 30 Nov")).toBeVisible();
     await expect(page.getByText("Not shared with you")).toHaveCount(2);
+
+    // Only the teacher can give a finished lesson again
+    await page.getByRole("button", { name: "Repeat lesson" }).click();
+    await expect(
+      page.getByText("The last lesson opens again the next time the child comes."),
+    ).toBeVisible();
 
     await page.getByRole("link", { name: "Back to my students" }).click();
     await expect(page.getByRole("heading", { level: 1, name: "My students" })).toBeVisible();

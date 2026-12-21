@@ -2,23 +2,30 @@ import { type ApiResult, apiRequest } from "@/lib/api/client";
 
 // The Quran plan of each checker level (apps/api/src/quran/quranPlan.js): GET, PUT and DELETE
 // /api/v1/content/quran-plans. Content admins and platform admins only. A level without a plan
-// practises every ayah of the app.
+// practises every ayah of the app. Children get one lesson of the plan a day.
 
 export const PLAN_LEVELS = ["beginner", "intermediate", "advanced"] as const;
 
 /** A checker level, as the Quran planet names it. */
 export type PlanLevel = (typeof PLAN_LEVELS)[number];
 
-/** A level's plan; surah, fromAyah and toAyah are null when it has none. */
+/**
+ * A level's plan; surah, fromAyah and toAyah are null when it has none. ayatPerLesson: the ayat of
+ * one daily lesson (the API's default, 5, without a plan).
+ */
 export type QuranPlan = {
   level: PlanLevel;
   surah: number | null;
   fromAyah: number | null;
   toAyah: number | null;
+  ayatPerLesson: number;
   updatedAt: string | null;
 };
 
-export type PlanRange = { surah: number; fromAyah: number; toAyah: number };
+export type PlanRange = { surah: number; fromAyah: number; toAyah: number; ayatPerLesson: number };
+
+/** The choices for the ayat of a lesson: the longest surah of the app has 7. */
+export const LESSON_SIZES = [1, 2, 3, 4, 5, 6, 7] as const;
 
 const PLANS = "/api/v1/content/quran-plans";
 

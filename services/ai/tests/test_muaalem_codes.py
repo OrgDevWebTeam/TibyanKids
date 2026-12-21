@@ -20,13 +20,15 @@ def rule(cls):
     return cls.__new__(cls)
 
 
-def error(error_type, rules=(), predicted_len=None, expected_len=None):
-    """An error as quran-muaalem's explain_error returns it."""
+def error(error_type, rules=(), predicted_len=None, expected_len=None, expected="", heard=""):
+    """An error as quran-muaalem's explain_error returns it (it spells "predicted" preditected)."""
     return SimpleNamespace(
         error_type=error_type,
         ref_tajweed_rules=list(rules),
         predicted_len=predicted_len,
         expected_len=expected_len,
+        expected_ph=expected,
+        preditected_ph=heard,
     )
 
 
@@ -55,6 +57,18 @@ def test_ghunna_rules_are_ghunna_even_though_one_is_a_madd_subclass():
     assert issubclass(MoshaddadOrModghamNoonRule, MaddRule)
     assert error_code(error("tajweed", [rule(MoshaddadOrModghamNoonRule)], 2, 4)) == "ERR_TAJ_GHONNA_OMIT"
     assert error_code(error("tajweed", [rule(Ghonnah)])) == "ERR_TAJ_GHONNA_OMIT"
+
+
+def test_a_ghunna_held_too_short_is_a_ghunna_error_not_a_haraka_one():
+    """إِنَّآ said with "نن" for "نننن": quran-muaalem calls it a haraka error with no rule."""
+    assert error_code(error("tashkeel", expected="ننننَ", heard="ننَ")) == "ERR_TAJ_GHONNA_OMIT"
+    assert error_code(error("tashkeel", expected="مممم", heard="مم")) == "ERR_TAJ_GHONNA_OMIT"
+
+
+def test_a_noon_with_another_vowel_is_still_a_haraka_error():
+    """The ghunna was held, but the vowel after it is wrong."""
+    assert error_code(error("tashkeel", expected="ننننَ", heard="ننننِ")) == "ERR_PRON_HARAKA"
+    assert error_code(error("tashkeel", expected="ننَ", heard="نِ")) == "ERR_PRON_HARAKA"
 
 
 def test_a_madd_held_too_short():

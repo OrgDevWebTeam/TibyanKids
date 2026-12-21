@@ -215,6 +215,8 @@ type TopBarProps = ThemeProps & {
   profilePath?: string;
   /** The console's name after the logo (Platform Admin: "Child World · Admin console"). */
   areaLabel?: string;
+  /** The area's shorter name on tablets (up to 1279px), where a design has one. */
+  areaLabelShort?: string;
   /** The staff role's chip before the profile (Platform Admin: "Role: Platform Admin"). */
   roleLabel?: string;
   /**
@@ -239,6 +241,7 @@ export function ParentTopBar({
   homePath = "dashboard",
   profilePath,
   areaLabel,
+  areaLabelShort,
   roleLabel,
   familyPhone,
 }: TopBarProps) {
@@ -270,7 +273,16 @@ export function ParentTopBar({
         {areaLabel && (
           <span className="hidden items-center gap-3 lg:flex">
             <span aria-hidden="true" className="h-6 w-px bg-line" />
-            <span className="text-sm leading-[22px] font-medium text-ink-muted">{areaLabel}</span>
+            <span className="text-sm leading-[22px] font-medium text-ink-muted">
+              {areaLabelShort ? (
+                <>
+                  <span className="xl:hidden">{areaLabelShort}</span>
+                  <span className="max-xl:hidden">{areaLabel}</span>
+                </>
+              ) : (
+                areaLabel
+              )}
+            </span>
           </span>
         )}
         <span className="flex-1" />

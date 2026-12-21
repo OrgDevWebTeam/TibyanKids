@@ -130,21 +130,6 @@ export async function startQuranSession(
   return result.ok ? { ok: true, data: toSession(result.data.session) } : result;
 }
 
-/**
- * "Continue" after a session (POST /children/:id/quran-sessions/continue): the running session, or
- * a new one of the surah that follows on from the last (the same one when its time ran out).
- */
-export async function continueQuranSession(
-  token: string,
-  childId: string,
-): Promise<ApiResult<QuranSession>> {
-  const result = await apiRequest<{ session: QuranSession }>(
-    `${childPath(childId)}/quran-sessions/continue`,
-    { method: "POST", token },
-  );
-  return result.ok ? { ok: true, data: toSession(result.data.session) } : result;
-}
-
 /** The running session, or null (GET /children/:id/quran-sessions/current). */
 export async function getCurrentQuranSession(
   token: string,

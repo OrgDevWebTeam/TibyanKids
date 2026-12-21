@@ -47,7 +47,7 @@ const ROW = `relative flex min-h-14 w-full items-center gap-3 rounded-control px
 /**
  * Content workspace sidebar: the workspace's name over its scope, then the pages (56px rows 8px
  * apart, radius/md, 12px between the icon and Body). The current page is a secondary pill with a
- * 3px primary bar at its start. In the phone's drawer a divider sits under the name. On tablets
+ * 3px primary bar at its start. A divider sits under the name. On tablets
  * (17 · Tablet 1024, up to 1279px) it is a rail of the icons alone, their names kept for screen readers.
  */
 export function ContentSidebar({ inDrawer = false }: { inDrawer?: boolean }) {
@@ -57,9 +57,9 @@ export function ContentSidebar({ inDrawer = false }: { inDrawer?: boolean }) {
   const t = dict.contentAdmin;
 
   return (
-    <div className="flex flex-col gap-4">
+    <div className={`flex flex-col ${inDrawer ? "gap-4" : "gap-2"}`}>
       <div
-        className={`flex flex-col px-3 ${inDrawer ? "border-b border-line pb-4" : "md:max-xl:hidden"}`}
+        className={`flex flex-col border-b border-line px-3 ${inDrawer ? "pb-4" : "pb-3 md:max-xl:hidden"}`}
       >
         <span className="leading-6 font-bold text-ink">{t.workspace}</span>
         <span className="text-sm leading-[22px] font-medium text-ink-muted">{t.workspaceSub}</span>

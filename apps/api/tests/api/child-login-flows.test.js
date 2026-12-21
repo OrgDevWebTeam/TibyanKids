@@ -23,6 +23,7 @@ import Competency from "../../src/Models/Competency.js";
 import Content from "../../src/Models/Content.js";
 import GroupSession from "../../src/Models/GroupSession.js";
 import QuranAttempt from "../../src/Models/QuranAttempt.js";
+import QuranLesson from "../../src/Models/QuranLesson.js";
 import StoryTask from "../../src/Models/StoryTask.js";
 import TeacherAssignment from "../../src/Models/TeacherAssignment.js";
 
@@ -142,6 +143,16 @@ describe("the app with a child's own login", () => {
   });
 
   it("recites a whole surah in a Quran session", async () => {
+    // Today's lesson: the whole of Al-Ikhlas
+    await QuranLesson.create({
+      familyId: parent.familyId,
+      childId: child.id,
+      level: "beginner",
+      surah: 112,
+      fromAyah: 1,
+      toAyah: 4,
+      status: "waiting",
+    });
     let { session } = await send("/quran-sessions", { surah: 112 });
     assert.equal((await get("/quran-sessions/current")).session.id, session.id);
     for (let ayah = 1; ayah <= 4; ayah += 1) {

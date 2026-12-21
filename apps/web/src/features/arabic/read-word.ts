@@ -2,8 +2,9 @@ import { type WordCheck } from "./arabic-api";
 
 // Reading a word or a sentence aloud on the Arabic planet (the words and sentences levels). Each
 // reading is checked by the AI, which says "accepted" or "not recognised", never "wrong" (ADR-0010);
-// a recording it could not hear is "unclear". All three count as a try here, as on the Quran planet:
-// after the third the child moves on, and nothing goes to the teacher (Arabic is self-practice).
+// a recording it could not hear is "unclear". All three count as a try, here and in the API, as on
+// the Quran planet: after the third the child moves on. An item the API says is already finished
+// is not read again.
 
 /** Readings of a word or a sentence before the child moves on (the API's TRIES). */
 export const WORD_TRIES = 3;
@@ -24,9 +25,9 @@ export function afterReading(
   itemLine?: string,
 ): { lines: string[]; tries: number; done: boolean } {
   if (reading.kind === "failed") return { lines: ["send-failed"], tries: triesBefore, done: false };
-  // The API counts the checked readings: on another device the child may have read it more.
-  const tries =
-    reading.kind === "checked" ? Math.max(triesBefore + 1, reading.tries) : triesBefore + 1;
+  if (reading.kind === "finished") return { lines: [nextLine], tries: WORD_TRIES, done: true };
+  // The API counts the readings: on another device the child may have read it more.
+  const tries = Math.max(triesBefore + 1, reading.tries ?? 0);
   if (reading.kind === "checked" && reading.accepted) {
     return { lines: ["arabic-word-correct"], tries, done: true };
   }

@@ -34,10 +34,8 @@ import {
   CARD,
   CHECKBOX,
   Detail,
-  FIELD,
   LanguageChoice,
   PHONE_PADDING,
-  RAISED,
   SecurityCard,
   TITLE,
   ThemeChoiceField,
@@ -91,7 +89,7 @@ export function Component() {
 
       {/* The header: the 96px avatar with the initials, over the name on a phone */}
       <section
-        className={`flex flex-col gap-4 lg:flex-row lg:items-center ${CARD} ${PHONE_PADDING} ${RAISED}`}
+        className={`flex flex-col gap-4 lg:flex-row lg:items-center ${CARD} ${PHONE_PADDING}`}
       >
         <span
           aria-hidden="true"
@@ -131,9 +129,9 @@ export function Component() {
         <InfoCard account={account} keep={keep} />
 
         <div className="flex min-w-0 flex-col gap-4 lg:gap-6">
-          <SecurityCard account={account} keep={keep} Icon={LockIcon} title={t.security} />
+          <SecurityCard account={account} keep={keep} Icon={LockIcon} title={t.security} quiet />
           <AdminNotificationsCard account={account} keep={keep} />
-          {/* Log out: no shadow; the secondary button */}
+          {/* Log out: the secondary button */}
           <section aria-labelledby="admin-log-out" className={`${CARD} ${PHONE_PADDING}`}>
             <div className="flex flex-wrap items-center gap-4 lg:gap-6">
               <span
@@ -190,7 +188,7 @@ function InfoCard({ account, keep }: CardProps) {
   return (
     <section
       aria-labelledby="admin-info"
-      className={`flex min-w-0 flex-col ${CARD} ${editing ? PHONE_PADDING : ""} ${RAISED}`}
+      className={`flex min-w-0 flex-col ${CARD} ${editing ? PHONE_PADDING : ""}`}
     >
       <div className={`flex items-center justify-between gap-2 ${editing ? "pb-4" : "pb-2"}`}>
         <h2 id="admin-info" className={TITLE}>
@@ -350,7 +348,7 @@ function EditForm({ account, keep, onCancel, onSaved }: EditFormProps) {
       <TextField
         id={`${id}-name`}
         label={p.fullName}
-        className={FIELD}
+        className="h-16"
         autoComplete="name"
         maxLength={NAME_MAX_LENGTH}
         value={name}
@@ -360,7 +358,7 @@ function EditForm({ account, keep, onCancel, onSaved }: EditFormProps) {
       <TextField
         id={`${id}-email`}
         label={p.email}
-        className={FIELD}
+        className="h-16"
         type="email"
         dir="ltr"
         autoComplete="email"
@@ -375,7 +373,7 @@ function EditForm({ account, keep, onCancel, onSaved }: EditFormProps) {
         chosen={chosen ?? locale}
         onChoose={chooseLanguage}
       />
-      <ThemeChoiceField id={id} labels={t.themes} />
+      <ThemeChoiceField id={id} labels={t.themes} quiet />
       <hr className="border-line" />
       {failed && <AlertBanner tone="danger">{p.saveFailed}</AlertBanner>}
       <div className="flex flex-wrap items-center justify-end gap-6">
@@ -422,7 +420,7 @@ function AdminNotificationsCard({ account, keep }: CardProps) {
   return (
     <section
       aria-labelledby={`${id}-title`}
-      className={`flex flex-col gap-3 lg:gap-4 ${CARD} ${PHONE_PADDING} ${RAISED}`}
+      className={`flex flex-col gap-3 lg:gap-4 ${CARD} ${PHONE_PADDING}`}
     >
       <h2 id={`${id}-title`} className={TITLE}>
         {p.notifications}
