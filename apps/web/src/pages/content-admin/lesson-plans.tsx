@@ -388,7 +388,8 @@ function ArabicEditor({ plan, options, stage, onDone, onCancel }: EditorProps) {
                     {option.text}
                   </span>
                   <span className="truncate text-[13px] leading-5 text-ink-muted">
-                    {meaningOf(option)}
+                    {/* Its own direction: a sentence's English keeps its full stop at the end in Arabic */}
+                    <bdi>{meaningOf(option)}</bdi>
                   </span>
                 </span>
                 <button
