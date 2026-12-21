@@ -105,6 +105,23 @@ async function saveStep(child, fields) {
 const triesOn = (childId, stage, itemCode) =>
   ArabicAttempt.countDocuments({ childId, stage, itemCode: { $eq: itemCode }, ...COUNTED });
 
+/** A word or a sentence already read right, or read TRIES times, is not read again (409). */
+async function refuseFinishedReading(childId, stage, itemCode) {
+  const same = { childId, stage, itemCode: { $eq: itemCode }, ...COUNTED };
+  const accepted = Boolean(await ArabicAttempt.exists({ ...same, correct: true }));
+  if (isFinished({ accepted, tries: await ArabicAttempt.countDocuments(same) })) {
+    throw new AppError(409, "This item is finished");
+  }
+}
+
+/** The answer to an unclear reading: read it again, with the tries so far. */
+const recordAgain = async (res, attempt) =>
+  res.status(200).json({
+    status: "record_again",
+    messageKey: "FEEDBACK_ARABIC_WORD_AUDIO_UNCLEAR",
+    tries: await triesOn(attempt.childId, attempt.stage, attempt.itemCode),
+  });
+
 export async function listArabicItems(req, res) {
   const query = arabicItemsQuery.safeParse(req.query);
   if (!query.success) return invalidInput(res, query.error.issues);
@@ -172,6 +189,7 @@ async function readAloud(req, res, stage, check) {
     return invalidInput(res, [{ path: ["audio"], message: "An audio file is required" }]);
   }
   const saved = await savedStep(child, req, stage, item.code);
+  if (saved?.unclear) return recordAgain(res, saved);
   if (saved) {
     return res.status(200).json({
       status: "success",
@@ -179,6 +197,7 @@ async function readAloud(req, res, stage, check) {
       tries: await triesOn(child._id, stage, item.code),
     });
   }
+  await refuseFinishedReading(child._id, stage, item.code);
 
   // The attempt's own id is the attemptId the AI service sees: no child or family id
   const attemptId = new mongoose.Types.ObjectId();
@@ -187,9 +206,17 @@ async function readAloud(req, res, stage, check) {
     audio: { buffer: file.buffer, mimeType: file.mimetype },
   });
 
-  // Unreadable or rejected audio: not an attempt, nothing saved (VAL-014)
+  // Unreadable or rejected audio: a try with no result, the audio never kept (VAL-014)
   if (outcome.kind === "record_again" || outcome.result.quality !== "ok") {
-    return res.status(200).json({ status: "record_again", messageKey: wordMessageKey(outcome) });
+    const unclear = await saveStep(child, {
+      _id: attemptId,
+      stage,
+      itemCode: item.code,
+      clientAttemptId: String(req.body.clientAttemptId),
+      correct: false,
+      unclear: true,
+    });
+    return recordAgain(res, unclear);
   }
   if (outcome.kind === "fallback") {
     // Ids and the reason only: never audio or child data in logs

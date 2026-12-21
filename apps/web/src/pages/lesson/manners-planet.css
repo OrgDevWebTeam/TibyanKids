@@ -1060,6 +1060,15 @@
   animation: mp-rise-in 400ms ease-out 4300ms both;
 }
 
+/* How the lesson went (the Quran planet's correct ayat), under the title. */
+.mp-cel-summary {
+  color: #f3f0ff;
+  font-size: 1.25rem;
+  font-weight: 700;
+  text-align: center;
+  animation: mp-rise-in 400ms ease-out 4300ms both;
+}
+
 /* The buttons cannot be pressed before they show. */
 .mp-cel-actions {
   display: flex;

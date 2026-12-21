@@ -2033,7 +2033,12 @@
     "nextAyah": "Next ayah",
     "continue": "Continue",
     "ayahXp": "+{xp} XP",
-    "leaveTitle": "Do you want to leave the Quran planet?"
+    "summary": "Correct ayat: {right} of {total}",
+    "leaveTitle": "Do you want to leave the Quran planet?",
+    "lessonDone": "Today's lesson is done",
+    "lessonDoneBody": "Well done! Come back tomorrow for your next lesson.",
+    "planDone": "You finished every lesson!",
+    "planDoneBody": "Your teacher will listen to your recitation and choose what comes next."
   },
   "teacher": {
     "pagesLabel": "Teacher pages",
@@ -2881,6 +2886,15 @@
         "failed": "Couldn’t open the progress. Try again.",
         "needed": "Give a reason to see it",
         "choose": "Choose a reason"
+      },
+      "repeatLesson": {
+        "title": "Quran lesson",
+        "body": "A child gets one lesson a day, and a finished lesson is not done again. Ask for the last lesson again when the child needs it: it opens the next time they come, even today.",
+        "button": "Repeat lesson",
+        "asked": "The last lesson opens again the next time the child comes.",
+        "open": "The child has a lesson to finish first.",
+        "none": "The child has not finished a lesson yet.",
+        "failed": "The lesson was not asked for again. Try again."
       }
     }
   },
@@ -4219,14 +4233,15 @@
     },
     "quranPlan": {
       "title": "Quran plan",
-      "subtitle": "Choose what children practise at each level: one surah, or part of it. Finishing the plan lets the teacher confirm the next level.",
+      "subtitle": "Choose what children practise at each level: one surah, or part of it, and how many ayat make a lesson. Children get one lesson a day. Finishing the plan lets the teacher confirm the next level.",
       "levels": {
         "beginner": "Beginner",
         "intermediate": "Intermediate",
         "advanced": "Advanced"
       },
-      "planOf": "{surah}, ayat {from} to {to}",
-      "noPlan": "No plan: all the app's ayat",
+      "planOf": "{surah}, ayat {from} to {to}, {size} ayat a lesson",
+      "noPlan": "No plan: all the app's ayat, 5 ayat a lesson",
+      "ayatPerLesson": "Ayat in a lesson",
       "surah": "Surah",
       "fromAyah": "From ayah",
       "toAyah": "To ayah",

@@ -31,7 +31,7 @@ schema `recitation_result.schema.json`).
 |                 | `ERR_PRON_HARAKA`             | A clear vowel (haraka) error                                                  | Vowel sounds in muaalem                                                                                                    |
 |                 | `ERR_PRON_MADD_ASLI_SHORT` 🔶 | A shortened madd that changes the word itself (in our ayat: مَٰلِكِ → مَلِكِ) | muaalem sounds plus the madd length settings. **Waiting for the religious reviewer's confirmation**                        |
 | `tajweed`       | `ERR_TAJ_MADD_SHORT`          | A madd held too short (muttasil, munfasil, lazim)                             | muaalem sounds plus the expected madd lengths. Measurement accuracy is tested in week 4                                    |
-|                 | `ERR_TAJ_GHONNA_OMIT` 🔶      | Ghunna left out                                                               | The ghunna attribute, or a repeated noon or meem, in muaalem's sounds. **Not produced yet**: see rule 5 in §1.4            |
+|                 | `ERR_TAJ_GHONNA_OMIT` 🔶      | Ghunna left out                                                               | The ghunna attribute, or a repeated noon or meem, in muaalem's sounds. A noon or meem held too short: see rule 5 in §1.4   |
 |                 | `ERR_TAJ_QALQALA_OMIT`        | Qalqala left out                                                              | The Qalqalah rule in muaalem                                                                                               |
 
 ### 1.1 Priority when one word has several errors
@@ -87,14 +87,20 @@ Mapping rules:
 3. **Mushaf settings:** the expected madd lengths are fixed by decision 5.3, set in the AI service
    settings, and logged with every result. The package defaults (4 for munfasil, muttasil and aarid)
    are not our decision.
-4. **Madd accuracy:** tested on the week 4 dev children (decided by Qussai): the teacher marked 1
-   madd word, and quran-muaalem flagged 7, all wrong; Whisper never produces the code. So
-   `ERR_TAJ_MADD_SHORT` is off (`NOT_YET_APPROVED`): a reminder only, never a stop, until a set
-   with many madd-labelled words shows it works.
-5. **Ghunna:** `ERR_TAJ_GHONNA_OMIT` is not switched on before it is tested (it may appear as a
-   phoneme substitution rather than a rule). Also, `quran-transcript` 0.6.4 does not tag ghunna at
-   all, so with this version the code is never produced: a ghunna error comes out as
-   `ERR_TAJ_UNMAPPED` and goes to the teacher (`docs/ai/quran-growth-mapping.md`, open item 2).
+4. **Madd accuracy:** tested on the dev children (decided by Qussai). quran-muaalem catches a madd
+   clearly cut short (a test clip of ٱلسَّمَآءِ said with 2 counts for 4), but on the dev
+   recordings the teacher agreed with none of its 12 flags: she accepts shorter madds from children
+   than the expected lengths. So since 2026-12-20 a sure `ERR_TAJ_MADD_SHORT` is a **hint only**, at
+   the advanced level: the ayah stays accepted, its word is coloured, and the pet says "Next time,
+   stretch the colored letter a little longer." It never stops a child, until decision 5.3 sets
+   child-friendly lengths.
+5. **Ghunna:** quran-muaalem reports a doubled noon or meem said shorter ("نن" for "نننن") as a
+   haraka error with no tajweed rule. Since 2026-12-20 the adapter names it `ERR_TAJ_GHONNA_OMIT`.
+   On the dev recordings, at 0.7 or more, it flagged 17 words and the teacher agreed on 12; it
+   caught 12 of her 21 ghunna words and flagged 2 of the 74 correct readings (all 5 disagreements
+   were one child's). So a missing ghunna at 0.7 or more stops the advanced level, as a missing
+   qalqala does, with `FEEDBACK_GHUNNA_REMINDER` (the product owner's choice, awaiting Ismail's
+   sign-off).
 
 ---
 
@@ -115,8 +121,10 @@ the child does not move on until the reading is correct (FR-QUR-005), for 3 wron
     beginner.
 - **Advanced:**
   - **Stops on:** memorization errors, a haraka at 0.98 or more, a sure missing qalqala
-    (`ERR_TAJ_QALQALA_OMIT`, with `FEEDBACK_QALQALA_REMINDER`), and the other tajweed rules
+    (`ERR_TAJ_QALQALA_OMIT`, with `FEEDBACK_QALQALA_REMINDER`), a missing ghunna at 0.7 or more
+    (`ERR_TAJ_GHONNA_OMIT`, with `FEEDBACK_GHUNNA_REMINDER`), and the other tajweed rules
     **targeted in the lesson**.
+  - **A hint, never a stop:** a sure short madd (`ERR_TAJ_MADD_SHORT`) on an accepted ayah.
   - **To the teacher, not the child:** a sure pronunciation finding, as at intermediate.
 
 Changed on 2026-12-15 (policy v2, awaiting Ismail's sign-off). Before, intermediate and advanced
@@ -124,8 +132,8 @@ also stopped on pronunciation errors. Measured on the 149 dev recordings, quran-
 pronunciation findings (`ERR_PRON_HARAKA`, `ERR_PRON_LETTER_SUB`) matched the teacher about 1 time in
 3, so most would tell a child a correct word was wrong. A sure missing qalqala matched 94% of the
 time (16 of 17 words at 0.9) and catches about half of them. Ghunna was never caught, by the
-model's sounds or by its sound qualities (sifat), and madd was never right, so neither stops a
-child. With v2 the share of correct readings called wrong is 6% at beginner and intermediate and
+model's sounds or by its sound qualities (sifat), and madd was never right, so neither stopped a
+child (ghunna and madd changed on 2026-12-20: see rules 4 and 5 in §1.4). With v2 the share of correct readings called wrong is 6% at beginner and intermediate and
 8% at advanced.
 
 Changed on 2026-12-17 (policy v3, the product owner's choice, awaiting Ismail's sign-off): harakat

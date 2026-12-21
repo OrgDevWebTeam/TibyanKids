@@ -66,6 +66,8 @@ export const AUDIT_ACTIONS = Object.freeze([
   // The content admin's Quran plan of a checker level (src/quran/quranPlan.js)
   "quran_plan.saved",
   "quran_plan.cleared",
+  // A teacher gave a child their last Quran lesson again (src/quran/quranLessons.js)
+  "quran_lesson.repeat_requested",
   // The content admin's Arabic plan of a level (src/arabic/arabicPlan.js)
   "arabic_plan.saved",
   "arabic_plan.cleared",

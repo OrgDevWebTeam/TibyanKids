@@ -218,14 +218,36 @@ describe("the Arabic track (BE-07)", () => {
     assert.equal((await ArabicAttempt.findById(res.json.attempt.id)).aiFailure, "timeout");
   });
 
-  it("unclear audio is not an attempt", async () => {
+  it("unclear audio is a try with no result, and the same upload is the same try", async () => {
     nextOutcome = { kind: "result", result: result("uncertain", { quality: "too_noisy" }) };
-    const noisy = await readWord("W-BAYT");
-    assert.equal(noisy.json.status, "record_again");
-    assert.equal(noisy.json.messageKey, "FEEDBACK_ARABIC_WORD_AUDIO_UNCLEAR");
+    const noisy = await readWord("W-BAYT", { clientAttemptId: "noisy-1" });
+    assert.deepEqual(
+      [noisy.json.status, noisy.json.messageKey, noisy.json.tries],
+      ["record_again", "FEEDBACK_ARABIC_WORD_AUDIO_UNCLEAR", 1],
+    );
     nextOutcome = { kind: "record_again", code: "DECODE_FAILED" };
-    assert.equal((await readWord("W-BAYT")).json.status, "record_again");
-    assert.equal(await ArabicAttempt.countDocuments(), 0);
+    assert.equal((await readWord("W-BAYT")).json.tries, 2);
+    const again = await readWord("W-BAYT", { clientAttemptId: "noisy-1" });
+    assert.deepEqual([again.json.status, again.json.tries], ["record_again", 2]);
+    const saved = await ArabicAttempt.find().lean();
+    assert.deepEqual(
+      saved.map((a) => [a.unclear, a.correct, a.result]),
+      [
+        [true, false, null],
+        [true, false, null],
+      ],
+    );
+  });
+
+  it("refuses a word already read right, or read three times", async () => {
+    await readWord("W-BAYT");
+    assert.equal((await readWord("W-BAYT")).status, 409);
+    nextOutcome = { kind: "record_again", code: "DECODE_FAILED" };
+    for (let i = 0; i < 3; i += 1) await readWord("W-QALAM");
+    nextOutcome = { kind: "result", result: result("accepted") };
+    assert.equal((await readWord("W-QALAM")).status, 409);
+    // The refused readings never reach the AI
+    assert.equal(calls.length, 4);
   });
 
   it("a repeated upload is the same attempt and is not checked again", async () => {
@@ -556,11 +578,14 @@ describe("the Arabic track (BE-07)", () => {
       assert.equal(calls[0].attemptId, res.json.attempt.id);
     });
 
-    it("unclear audio is not a try, and another family gets nothing", async () => {
+    it("unclear audio is a try, and another family gets nothing", async () => {
       nextOutcome = { kind: "record_again", code: "DECODE_FAILED" };
       const unclear = await readSentence("S-BAYT");
-      assert.deepEqual([unclear.status, unclear.json.status], [200, "record_again"]);
-      assert.equal(await ArabicAttempt.countDocuments({ stage: "sentences" }), 0);
+      assert.deepEqual(
+        [unclear.status, unclear.json.status, unclear.json.tries],
+        [200, "record_again", 1],
+      );
+      assert.equal(await ArabicAttempt.countDocuments({ stage: "sentences", unclear: true }), 1);
       assert.equal((await readSentence("S-BAYT", { owner: other })).status, 404);
       assert.equal((await readSentence("S-NOPE")).status, 404);
     });

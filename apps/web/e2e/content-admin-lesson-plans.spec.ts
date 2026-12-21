@@ -57,6 +57,7 @@ async function signIn(page: Page) {
         surah: level === "beginner" ? 112 : null,
         fromAyah: level === "beginner" ? 1 : null,
         toAyah: level === "beginner" ? 4 : null,
+        ayatPerLesson: level === "beginner" ? 3 : 5,
         updatedAt: null,
       }));
       return route.fulfill({ json: { status: "success", plans } });
@@ -96,16 +97,26 @@ test("Quran shows each level's plan and saves a new one", async ({ page }) => {
   // A plan saves on its own: the draft buttons are gone
   await expect(page.getByRole("button", { name: "Save draft" })).toHaveCount(0);
   const beginner = page.getByRole("region", { name: "Beginner" });
-  await expect(beginner.getByText("Al-Ikhlas, ayat 1 to 4")).toBeVisible();
+  await expect(beginner.getByText("Al-Ikhlas, ayat 1 to 4, 3 ayat a lesson")).toBeVisible();
   const intermediate = page.getByRole("region", { name: "Intermediate" });
   await expect(intermediate.getByText("No plan: all the app's ayat")).toBeVisible();
 
+  await intermediate.getByRole("combobox", { name: "Ayat in a lesson" }).click();
+  await page.getByRole("option", { name: "2", exact: true }).click();
   await intermediate.getByRole("button", { name: "Save plan" }).click();
   await expect(intermediate.getByText("The plan is saved.", { exact: false })).toBeVisible();
+  // Saving another change keeps the level's own number of ayat, not the default
+  await beginner.getByRole("button", { name: "Save plan" }).click();
+  await expect(beginner.getByText("The plan is saved.", { exact: false })).toBeVisible();
+  expect(sent).toContainEqual({
+    path: "/api/v1/content/quran-plans/beginner",
+    method: "PUT",
+    body: { surah: 112, fromAyah: 1, toAyah: 4, ayatPerLesson: 3 },
+  });
   expect(sent).toContainEqual({
     path: "/api/v1/content/quran-plans/intermediate",
     method: "PUT",
-    body: { surah: 1, fromAyah: 1, toAyah: 7 },
+    body: { surah: 1, fromAyah: 1, toAyah: 7, ayatPerLesson: 2 },
   });
 });
 

@@ -1,6 +1,7 @@
 import { AlertBanner, Button, Skeleton } from "@tibyan/ui";
 import { useCallback, useEffect, useId, useState } from "react";
 import {
+  LESSON_SIZES,
   PLAN_LEVELS,
   type PlanLevel,
   type QuranPlan,
@@ -159,6 +160,7 @@ function QuranLevel({ level, plan, surahs, onSaved }: QuranLevelProps) {
   const last = surahs.find((item) => item.surah === surah)?.ayat ?? 1;
   const [fromAyah, setFromAyah] = useState(plan?.fromAyah ?? 1);
   const [toAyah, setToAyah] = useState(plan?.toAyah ?? last);
+  const [ayatPerLesson, setAyatPerLesson] = useState(plan?.ayatPerLesson ?? 5);
   const [busy, setBusy] = useState(false);
   const [notice, setNotice] = useState<Notice | null>(null);
 
@@ -174,6 +176,7 @@ function QuranLevel({ level, plan, surahs, onSaved }: QuranLevelProps) {
           .replace("{surah}", nameOf(current))
           .replace("{from}", String(plan.fromAyah))
           .replace("{to}", String(plan.toAyah))
+          .replace("{size}", String(plan.ayatPerLesson))
       : t.noPlan;
 
   async function change(what: (token: string) => Promise<ApiResult<unknown>>, done: Notice) {
@@ -226,13 +229,22 @@ function QuranLevel({ level, plan, surahs, onSaved }: QuranLevelProps) {
           }}
         />
       </div>
+      <FormSelect
+        label={t.ayatPerLesson}
+        value={String(ayatPerLesson)}
+        options={LESSON_SIZES.map((size) => ({ value: String(size), label: String(size) }))}
+        onChange={(value) => {
+          setAyatPerLesson(Number(value));
+          setNotice(null);
+        }}
+      />
       <NoticeBanner notice={notice} cleared={t.cleared} />
       <div className="mt-auto flex flex-wrap gap-3">
         <Button
           loading={busy}
           onClick={() =>
             void change(
-              (token) => saveQuranPlan(token, level, { surah, fromAyah, toAyah }),
+              (token) => saveQuranPlan(token, level, { surah, fromAyah, toAyah, ayatPerLesson }),
               "saved",
             )
           }

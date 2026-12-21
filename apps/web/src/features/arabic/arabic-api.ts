@@ -201,9 +201,14 @@ export const answerArabic = (
 /** What was not heard as written, counted from 0: a sentence's words, or a word's letters. */
 export type ReadingMarks = { words: number[]; letters: number[] };
 
+/**
+ * A reading's answer: checked by the AI; unclear (a try, with the tries so far); or "finished",
+ * when the API refuses it because the item was already read right or read three times.
+ */
 export type WordCheck =
   | { kind: "checked"; accepted: boolean; tries: number; xp: number; marks?: ReadingMarks }
-  | { kind: "unclear" };
+  | { kind: "unclear"; tries?: number }
+  | { kind: "finished" };
 
 /**
  * Uploads one reading of a word or a sentence (POST .../arabic/<stage>/:code/attempts); never
@@ -234,9 +239,12 @@ export async function readAloud(
     token,
     body: form,
   });
-  if (!result.ok) return result;
+  if (!result.ok) {
+    return result.error.kind === "conflict" ? { ok: true, data: { kind: "finished" } } : result;
+  }
   if (result.data.status === "record_again" || !result.data.attempt) {
-    return { ok: true, data: { kind: "unclear" } };
+    const { tries } = result.data;
+    return { ok: true, data: { kind: "unclear", ...(tries === undefined ? {} : { tries }) } };
   }
   return {
     ok: true,

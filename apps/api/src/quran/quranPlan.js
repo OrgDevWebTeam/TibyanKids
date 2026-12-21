@@ -2,6 +2,7 @@
 // rules here; Models/QuranPlan.js stores the plans. Without a plan, a level practises every ayah
 // of the prototype (AYAT), as before plans existed.
 import { AYAT } from "./referenceAyat.js";
+import { lessonSize } from "./quranLessons.js";
 import { ayatInSurah } from "./sessionRules.js";
 
 /** The checker levels a plan is for. */
@@ -40,5 +41,6 @@ export const showPlan = (level, plan) => ({
   surah: plan?.surah ?? null,
   fromAyah: plan?.fromAyah ?? null,
   toAyah: plan?.toAyah ?? null,
+  ayatPerLesson: lessonSize(plan),
   updatedAt: plan?.updatedAt ?? null,
 });

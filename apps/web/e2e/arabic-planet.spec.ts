@@ -67,6 +67,32 @@ const BAYT = {
   finished: false,
 };
 
+/** A second word, read right the first time: the step after a word must wait for the pet. */
+const BAB = {
+  ...BAYT,
+  code: "W-BAB",
+  word: "بَاب",
+  meaning: { ar: "ندخل منه", en: "door" },
+  letters: [
+    ["L-BA", "ب", "Ba"],
+    ["L-ALIF", "ا", "Alif"],
+    ["L-BA", "ب", "Ba"],
+  ].map(([code, letter, en]) => ({
+    code,
+    letter,
+    name: { ar: en, en },
+    nameAudioUrl: `/api/v1/arabic/letters/${code}/name`,
+  })),
+  meaningQuestion: {
+    code: "M-BAB",
+    word: "بَاب",
+    choices: [
+      { id: "a", ar: "ندخل منه", en: "door" },
+      { id: "b", ar: "نكتب به", en: "pen" },
+    ],
+  },
+};
+
 /** A sentence of the sentences level, its gap's word left out. */
 const SENTENCE = {
   code: "S-BAYT",
@@ -98,6 +124,7 @@ async function mockFamily(
     failOnce = "",
     level = "letters" as "letters" | "words" | "sentences",
     finished = false,
+    twoWords = false,
   } = {},
 ) {
   const saved: Saved[] = [];
@@ -148,7 +175,7 @@ async function mockFamily(
     },
     [`/api/v1/children/${LAYLA}/arabic/today`]:
       level === "words"
-        ? { level, items: [{ ...BAYT, finished }] }
+        ? { level, items: [{ ...BAYT, finished }, ...(twoWords ? [BAB] : [])] }
         : level === "sentences"
           ? { level, items: [SENTENCE] }
           : { level, items: [questions ? { ...letter, questions: QUESTIONS } : letter] },
@@ -184,6 +211,18 @@ async function mockFamily(
     }
     // A word or a sentence read aloud: not recognised the first time (the word's second letter,
     // or the sentence's last word, not heard as written), then right
+    if (path === "words/W-BAB/attempts") {
+      saved.push({ path, body: { clientAttemptId: "reading-bab" } });
+      return route.fulfill({
+        status: 201,
+        json: {
+          status: "success",
+          attempt: { decision: "accepted" },
+          tries: 1,
+          reward: { xp: 5 },
+        },
+      });
+    }
     if (path === "words/W-BAYT/attempts" || path === "sentences/S-BAYT/attempts") {
       readings += 1;
       saved.push({ path, body: { clientAttemptId: `reading-${readings}` } });
@@ -504,6 +543,41 @@ test.describe("Arabic planet, words level", () => {
       "words/W-BAYT/attempts",
       "words/W-BAYT/attempts",
       "meanings/M-BAYT/answer",
+    ]);
+  });
+});
+
+test.describe("Arabic planet, words level, two words", () => {
+  test("spells the next word once, after the pet has spoken: never two voices", async ({
+    page,
+  }) => {
+    test.slow();
+    const { played } = await mockFamily(page, { level: "words", twoWords: true });
+    await prepareDevice(page, true);
+    await openSpaceHome(page, "en");
+    await openPlanet(page, "en");
+
+    const read = page.getByRole("button", { name: "Read it aloud" });
+    await expect(read).toBeEnabled({ timeout: PET_TALKS });
+    await read.click();
+    await page.getByRole("button", { name: "Stop" }).click();
+    await expect(read).toBeEnabled({ timeout: PET_TALKS });
+    await read.click();
+    await page.getByRole("button", { name: "Stop" }).click();
+    await expect(page.getByText("Arabic planet · Word meaning")).toBeVisible({
+      timeout: PET_TALKS,
+    });
+    await page.getByRole("radio", { name: "house" }).click();
+
+    // The second word: its letters are said once each, only after "Let's spell this word"
+    await expect(page.getByRole("heading", { level: 1, name: "Read the word" })).toBeVisible({
+      timeout: PET_TALKS,
+    });
+    await expect(read).toBeEnabled({ timeout: PET_TALKS });
+    expect(played.slice(3)).toEqual([
+      "/api/v1/arabic/letters/L-BA/name",
+      "/api/v1/arabic/letters/L-ALIF/name",
+      "/api/v1/arabic/letters/L-BA/name",
     ]);
   });
 });

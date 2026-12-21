@@ -45,6 +45,15 @@ describe("afterReading", () => {
 
   test("takes the API's count when it is higher", () => {
     expect(afterReading(0, checked(false, 3))).toMatchObject({ tries: 3, done: true });
+    expect(afterReading(0, { kind: "unclear", tries: 3 })).toMatchObject({ tries: 3, done: true });
+  });
+
+  test("an item the API says is finished is not read again", () => {
+    expect(afterReading(1, { kind: "finished" })).toEqual({
+      lines: ["arabic-word-next"],
+      tries: 3,
+      done: true,
+    });
   });
 
   test("a reading that could not be sent is not a try", () => {

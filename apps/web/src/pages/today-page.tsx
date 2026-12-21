@@ -361,8 +361,6 @@ type MissionCardProps = {
   done?: boolean;
   /** The button at the card's end, given the planet's colour; a check mark takes its place. */
   action: (button: CSSProperties) => ReactNode;
-  /** Done, the mission can still go on (the Quran): a button beside the check mark. */
-  again?: (button: CSSProperties) => ReactNode;
   error?: string;
 };
 
@@ -372,16 +370,7 @@ type MissionCardProps = {
  * the Fun button's dark label (#1A1238). Done ("Checked"): the card takes a 12% tint of the colour
  * and the button becomes a 40px check mark.
  */
-function MissionCard({
-  title,
-  subtitle,
-  planet,
-  icon,
-  done,
-  action,
-  again,
-  error,
-}: MissionCardProps) {
+function MissionCard({ title, subtitle, planet, icon, done, action, error }: MissionCardProps) {
   const { dict } = useI18n();
   // A mission on no planet takes the violet of the design's habit mission.
   const color = planet ? PLANET_COLOR[planet] : "#8b7cf6";
@@ -416,7 +405,6 @@ function MissionCard({
             </span>
           )}
         </span>
-        {done && again?.(button)}
         {done ? (
           <span className="grid size-14 shrink-0 place-items-center">
             <span
@@ -462,24 +450,6 @@ function MissionRow({ row }: { row: PlanRow }) {
       planet={missionPlanet(row)}
       icon={icon}
       done={row.done}
-      again={
-        row.kind === "ayah" && start
-          ? (button) => (
-              <button
-                type="button"
-                onClick={() => {
-                  openQuran("continue");
-                  void navigate(`/${locale}/quran`);
-                }}
-                className={`${buttonClasses("fun")} shrink-0`}
-                style={button}
-                aria-label={`${dict.quran.continue}: ${title}`}
-              >
-                {dict.quran.continue}
-              </button>
-            )
-          : undefined
-      }
       action={(button) =>
         start ? (
           <button

@@ -4,6 +4,7 @@ import AppError from "../utils/AppError.js";
 import QuranPlan from "../Models/QuranPlan.js";
 import { recordAudit } from "../utils/audit.js";
 import { RECITATION_LEVELS, planProblem, showPlan } from "../quran/quranPlan.js";
+import { DEFAULT_AYAT_PER_LESSON } from "../quran/quranLessons.js";
 
 /** The level in the address, or a 404 for any other word. */
 function levelOf(req) {
@@ -29,16 +30,17 @@ export async function saveQuranPlan(req, res) {
   if (problem) throw new AppError(400, problem);
 
   const { surah, fromAyah, toAyah } = req.body;
+  const ayatPerLesson = req.body.ayatPerLesson ?? DEFAULT_AYAT_PER_LESSON;
   const plan = await QuranPlan.findOneAndUpdate(
     { level },
-    { $set: { surah, fromAyah, toAyah, updatedBy: req.user._id } },
+    { $set: { surah, fromAyah, toAyah, ayatPerLesson, updatedBy: req.user._id } },
     { upsert: true, returnDocument: "after", runValidators: true },
   ).lean();
   await recordAudit({
     actor: req.user,
     action: "quran_plan.saved",
     target: { type: "QuranPlan", id: plan._id },
-    meta: { field: level, reason: `${surah}:${fromAyah}-${toAyah}` },
+    meta: { field: level, reason: `${surah}:${fromAyah}-${toAyah}, ${ayatPerLesson} a lesson` },
   });
   res.status(200).json({ status: "success", plan: showPlan(level, plan) });
 }

@@ -124,8 +124,11 @@ export function PlanetLesson({
     !voice || mutedChoice(),
     voice?.nameClip ? { "welcome-name": voice.nameClip } : {},
   );
-  /** The pet has said the step's lines: its sound may play. */
-  const [ready, setReady] = useState(false);
+  /**
+   * The step whose lines the pet has said: its sound may play. It names the step, so a new step is
+   * never ready before its own lines are said (two voices at once).
+   */
+  const [readyStep, setReadyStep] = useState<number>();
   /** The step's sound is playing. */
   const [sounding, setSounding] = useState(false);
   /** The step's sound has played to its end once (or could not play). */
@@ -170,10 +173,11 @@ export function PlanetLesson({
   const kind = lesson.steps[index]?.kind;
   useEffect(() => {
     if (opening !== "steps" || !kind) return;
-    setReady(false);
+    setReadyStep(undefined);
     setSaid(kind === "word" || kind === "sentence" ? [STEP_LINES[kind]] : []);
-    say([STEP_LINES[kind]], () => setReady(true));
+    say([STEP_LINES[kind]], () => setReadyStep(index));
   }, [opening, index, kind, say]);
+  const ready = opening === "steps" && readyStep === index;
 
   // A new step, and leaving the greeting or "Welcome back", move the focus to the step's heading.
   useEffect(() => {

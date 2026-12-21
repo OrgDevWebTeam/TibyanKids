@@ -154,6 +154,10 @@ type CelebrationProps = {
   /** Goes on on the same planet (the Quran planet's next session), before the next planet. */
   onContinue?: () => void;
   continueLabel?: string;
+  /** How the lesson went ("Correct ayat: 3 of 5"), under the title and in the pet's bubble. */
+  summary?: string;
+  /** In place of "Lesson complete!" (the Quran planet's "Today's lesson is done"). */
+  title?: string;
 };
 
 /**
@@ -169,6 +173,8 @@ export function Celebration({
   xp = 0,
   onContinue,
   continueLabel,
+  summary,
+  title,
 }: CelebrationProps) {
   const { dict, locale } = useI18n();
   const t = dict.story;
@@ -198,8 +204,9 @@ export function Celebration({
         </div>
         <div className="mp-cel-copy">
           <h1 ref={headingRef} tabIndex={-1} className="mp-cel-title">
-            {t.complete}
+            {title ?? t.complete}
           </h1>
+          {summary && <p className="mp-cel-summary">{summary}</p>}
           <div className="mp-cel-actions">
             {onContinue && (
               <Button variant="fun" onClick={onContinue}>
@@ -224,7 +231,7 @@ export function Celebration({
       <div className="mp-cel-pet">
         <img src={PET_SHIP_ART[pet].waving} alt="" width={256} height={256} />
         <p className="mp-bubble mp-cel-bubble">
-          {t.manners.excellent}
+          {summary ?? t.manners.excellent}
           <span aria-hidden="true" className="mp-bubble-tail" />
         </p>
       </div>
