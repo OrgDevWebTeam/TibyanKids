@@ -30,7 +30,9 @@ The form translates a text again only when it changed, so a reviewer's correctio
 
 ## Checking both languages
 
-`texts` has every sentence of the content: `{ "key": "question.0.choice.1", "en": "…", "ar": "…", "max": 120 }`.
+`texts` has every sentence of the content: `{ "key": "title", "en": "…", "ar": "…", "max": 120 }`.
+Each sentence is named by where it sits, such as `title` or, for question 1's choice B,
+`question.0.choice.1`.
 `PATCH /content/:id/texts` takes `{ "texts": [{ "key": "title", "en": "…", "ar": "…" }] }`, only the
 changed ones. Both languages are needed. `409`: the content is not in review. The audit log keeps
 `content.updated`, never the words.

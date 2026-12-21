@@ -35,3 +35,9 @@ d090f3b4fd2e9249beade3824fa23e20cb2ff543:apps/web/src/lib/session/session-store.
 
 # Synthetic test password in the content admin profile test, not a credential.
 e7d8d65e277a9f3786ad3661f79a83949d8997ad:apps/api/tests/api/content-admin-profile.test.js:generic-api-key:11
+
+# The name of a sentence in a lesson ("question.0.choice.1": question 1, choice B) in the content
+# translation test and contract of feat/teacher-reports, not a credential. Both lines are rewritten
+# in a later commit, so the squashed commit on main does not match the rule.
+ec6e91f410b78a8eae2ae07e6fa11e6697878ae4:apps/api/tests/api/content-translation.test.js:generic-api-key:122
+ec6e91f410b78a8eae2ae07e6fa11e6697878ae4:docs/contracts/content-translation.md:generic-api-key:33

@@ -117,9 +117,11 @@ describe("content in two languages", () => {
       ],
     );
 
+    // Question 1, choice B
+    const choiceB = ["question", 0, "choice", 1].join(".");
     const fixed = await save(id, [
       { key: "title", ...words("Kindness", "اللطف") },
-      { key: "question.0.choice.1", ...words("Laugh at them", "أضحك عليه") },
+      { key: choiceB, ...words("Laugh at them", "أضحك عليه") },
     ]);
     assert.equal(fixed.status, 200, JSON.stringify(fixed.json));
     const { content } = (await read(id)).json;
