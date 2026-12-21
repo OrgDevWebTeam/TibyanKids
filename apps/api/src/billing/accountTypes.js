@@ -32,6 +32,20 @@ export function accountType(subscription, now) {
   return { type: plan.key, state: status };
 }
 
+/** One parent's plan now: { type, state }. */
+export async function planOfParent(parentId, now = new Date()) {
+  const family = await Family.findOne({ parentId }).select("_id").lean();
+  const billing =
+    family &&
+    (await BillingAccount.findOne({ familyId: family._id })
+      .select(
+        "subscription.status subscription.cancelledAt subscription.resumesAt " +
+          "subscription.periodEnd subscription.plan",
+      )
+      .lean());
+  return accountType(billing?.subscription, now);
+}
+
 /** Runs `work(session)` on the database as it was at one moment, so its numbers always agree. */
 export async function atOneMoment(work) {
   const session = await mongoose.startSession({ snapshot: true });
@@ -51,7 +65,8 @@ export async function readAccounts(session, now = new Date()) {
     "subscription.status": { $in: ["trialing", "active", "past_due", "paused"] },
   })
     .select(
-      "familyId methods._id details.name subscription.status subscription.cancelledAt " +
+      "familyId methods._id methods.provider methods.label methods.brand defaultMethodId " +
+        "details.name subscription.status subscription.cancelledAt " +
         "subscription.resumesAt subscription.periodEnd subscription.plan",
     )
     .session(session)
@@ -75,7 +90,7 @@ export async function readAccounts(session, now = new Date()) {
   const types = Object.fromEntries(ACCOUNT_TYPES.map((type) => [type, 0]));
   // Not "paid": a trial and an overdue plan are here too
   let onPlan = 0;
-  for (const { familyId, subscription, methods, details } of billing) {
+  for (const { familyId, subscription, methods = [], defaultMethodId, details } of billing) {
     const parentId = parents.get(String(familyId));
     if (!known.has(parentId)) continue;
     const { type, state } = accountType(subscription, now);
@@ -84,7 +99,9 @@ export async function readAccounts(session, now = new Date()) {
       state,
       plan: subscription.plan,
       billedTo: details?.name || null,
-      hasMethod: methods?.length > 0,
+      familyId,
+      // What the next payment is taken from
+      method: methods.find((each) => defaultMethodId && each._id.equals(defaultMethodId)) ?? null,
     });
     if (type === FREE) continue;
     types[type] += 1;

@@ -1,5 +1,5 @@
 // The video of a group session: its teacher must upload it once the session is over, and only the
-// parents of the children who were in it can watch it.
+// parents of the children who were in it, and the platform admins, can watch it.
 import { describe, it, before, after, beforeEach } from "node:test";
 import assert from "node:assert/strict";
 import { randomBytes } from "node:crypto";
@@ -23,6 +23,8 @@ process.env.SESSION_VIDEO_DIR = folder;
 const { default: GroupEnrollment } = await import("../../src/Models/GroupEnrollment.js");
 const { default: GroupRecording } = await import("../../src/Models/GroupRecording.js");
 const { default: GroupSession } = await import("../../src/Models/GroupSession.js");
+const { default: AuditEvent } = await import("../../src/Models/AuditEvent.js");
+const { default: User } = await import("../../src/Models/User.js");
 const { deleteExpiredRecordings } =
   await import("../../src/controllers/sessionRecordingController.js");
 const { removeChildFiles } = await import("../../src/privacy/deleteChildData.js");
@@ -191,6 +193,39 @@ describe("group session recordings", () => {
     // Checked again on every request: the seat is gone, so the link stops working
     await GroupEnrollment.deleteMany({ childId: inIt.child.id });
     assert.equal((await watch(res.json.token)).status, 404);
+  });
+
+  it("a platform admin watches it from the session, and each time is written down", async () => {
+    const watcher = await makeStaff("platform_admin");
+    const path = `/admin/sessions/${session.id}`;
+    const ask = (token = watcher.token) =>
+      api(`${path}/links/recording`, { method: "POST", token });
+    const listed = async () =>
+      (await api(path, { token: watcher.token })).json.session.recordingAvailable;
+    assert.equal((await ask()).status, 409, "not over yet");
+    await finish();
+    assert.deepEqual([await listed(), (await ask()).status], [false, 404]);
+    await upload();
+    assert.equal(await listed(), true);
+
+    for (const { token } of [teacher, inIt.parent]) assert.equal((await ask(token)).status, 403);
+    const res = await ask();
+    assert.equal(res.status, 201);
+    const whole = await watch(res.json.token);
+    assert.equal(whole.status, 200);
+    assert.ok(Buffer.from(await whole.arrayBuffer()).equals(video));
+    assert.equal(
+      await AuditEvent.countDocuments({ action: "session.link_accessed", actorId: watcher.id }),
+      1,
+    );
+
+    // Checked again on every request: no longer an admin, or no longer kept
+    await User.updateOne({ _id: watcher.id }, { status: "suspended" });
+    assert.equal((await watch(res.json.token)).status, 404);
+    await User.updateOne({ _id: watcher.id }, { status: "active" });
+    await GroupRecording.updateMany({}, { expiresAt: new Date(Date.now() - MINUTE) });
+    assert.equal((await watch(res.json.token)).status, 404);
+    assert.equal(await listed(), false);
   });
 
   it("is deleted when it expires, and with any child who was in it", async () => {

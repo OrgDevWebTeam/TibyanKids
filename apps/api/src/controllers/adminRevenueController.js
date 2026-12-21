@@ -1,10 +1,18 @@
-// The Platform Admin's Revenue page (docs/contracts/admin-revenue.md). Totals only: the answer names
-// nobody. It never changes a payment.
+// The Platform Admin's Revenue page (docs/contracts/admin-revenue.md): the totals, and the payments
+// behind them. It never changes a payment.
 import { z } from "zod";
 import Payment from "../Models/Payment.js";
 import { atOneMoment } from "../billing/accountTypes.js";
 import { CURRENCY } from "../billing/plans.js";
-import { RECEIVED, moneyByDay, newUsers, openedOn, subscribedUsers } from "../billing/revenue.js";
+import {
+  isTest,
+  moneyByDay,
+  moneyRecords,
+  newUsers,
+  openedOn,
+  received,
+  subscribedUsers,
+} from "../billing/revenue.js";
 import {
   MAX_DAYS,
   PERIODS,
@@ -96,7 +104,7 @@ export async function getRevenue(req, res) {
       lastIsOpen: lastIsOpen(grouping, groups, today),
       empty: now.own.length === 0,
       otherCurrencies: otherCurrencies(now.money),
-      hasRevenue: !!(await Payment.exists({ ...RECEIVED, currency: CURRENCY }).session(session)),
+      hasRevenue: !!(await Payment.exists({ ...received(), currency: CURRENCY }).session(session)),
       // Payments from before the platform noted whether the money was real
       unknownPayments: await Payment.countDocuments({
         status: { $in: ["paid", "refunded"] },
@@ -104,7 +112,46 @@ export async function getRevenue(req, res) {
       }).session(session),
     };
   });
-  res
-    .set("Cache-Control", "no-store")
-    .json({ status: "success", period, today, timeZone, currency: CURRENCY, ...answer });
+  res.set("Cache-Control", "no-store").json({
+    status: "success",
+    period,
+    today,
+    timeZone,
+    currency: CURRENCY,
+    test: isTest(),
+    ...answer,
+  });
+}
+
+const recordsQuery = z
+  .strictObject({
+    from: z.iso.date(),
+    to: z.iso.date(),
+    page: z.coerce.number().int().min(1).max(100000).default(1),
+  })
+  .refine(({ from, to }) => from <= to, {
+    path: ["to"],
+    message: "The last day is before the first",
+  });
+const RECORDS = 10;
+
+/** GET /admin/revenue/payments?from=&to=&page= : the days are the `range` of the answer above. */
+export async function getRevenuePayments(req, res) {
+  const parsed = recordsQuery.safeParse(req.query);
+  if (!parsed.success) return invalidInput(res, parsed.error.issues);
+  const { page, ...range } = parsed.data;
+  const { timeZone } = settings;
+  const { total, items } = await atOneMoment((session) =>
+    moneyRecords(session, { range, timeZone, currency: CURRENCY, page, limit: RECORDS }),
+  );
+  res.set("Cache-Control", "no-store").json({
+    status: "success",
+    timeZone,
+    currency: CURRENCY,
+    items,
+    total,
+    page,
+    pages: Math.ceil(total / RECORDS),
+    limit: RECORDS,
+  });
 }

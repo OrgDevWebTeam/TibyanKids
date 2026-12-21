@@ -1,6 +1,7 @@
-// Group sessions (FE-08): a teacher plans one, and parents give their child a seat. Only children
-// assigned to the teacher can join, so a teacher never meets a child they may not see (security
-// gate 2). A family sees how many seats are left, never who has the others.
+// Group sessions (FE-08): a teacher plans one, and parents give their child a seat. A parent
+// sees the sessions of every active teacher, also before they have a child. The seat they take lets
+// that teacher see the child for the session, and nothing more (security gate 2). A family sees how
+// many seats are left, never who has the others.
 import mongoose from "mongoose";
 import AppError from "../utils/AppError.js";
 import User from "../Models/User.js";
@@ -12,12 +13,12 @@ import TeacherAssignment from "../Models/TeacherAssignment.js";
 import { recordAudit } from "../utils/audit.js";
 import { inTransaction } from "../utils/inTransaction.js";
 import { findMyChild } from "../utils/findMyChild.js";
-import { assignedChildFor, reachableChildren, teacherView } from "../teaching/assignedChild.js";
+import { lessonChildren, seatedChildFor, teacherView } from "../teaching/assignedChild.js";
 import { childIsBusy, teacherIsBusy } from "../teaching/busyTimes.js";
 import { sessionWindow } from "../teaching/lessonRoom.js";
 import { wasSeated } from "../teaching/groupSeats.js";
 import { linkIsTaken, saveMeetingUrl } from "../teaching/meetingLink.js";
-import { activeTeachers, myActiveChild } from "./bookingController.js";
+import { myActiveChild } from "./bookingController.js";
 import { groupRecordings } from "./groupRecordingController.js";
 import { tooLate } from "./lessonCancelController.js";
 import { giveRoom } from "./lessonRoomController.js";
@@ -71,18 +72,19 @@ const giveGroupRoom = (req, res, session) =>
 
 // ---- The teacher
 
-/** The teacher's children, for the names in their own sessions (the same rule as listMyChildren). */
-async function myChildren(teacherId) {
-  const assignments = await TeacherAssignment.find({ teacherId, status: "active" })
-    .select("childId")
-    .lean();
+/** The children of these seats whom the teacher may see now, for the names in their own sessions. */
+async function childrenOf(teacherId, seats) {
   return new Map(
-    (await reachableChildren(assignments)).map((child) => [String(child._id), teacherView(child)]),
+    (await lessonChildren(teacherId, seats)).map((child) => [
+      String(child._id),
+      teacherView(child),
+    ]),
   );
 }
 
 async function teacherViews(teacherId, sessions) {
-  const [seats, children] = await Promise.all([seatsOf(sessions), myChildren(teacherId)]);
+  const seats = await seatsOf(sessions);
+  const children = await childrenOf(teacherId, [...seats.values()].flat());
   return sessions.map((session) => {
     const taken = seats.get(String(session._id)) ?? [];
     return {
@@ -120,11 +122,11 @@ export async function listMyPastGroupSessions(req, res) {
     .sort({ startsAt: -1 })
     .lean();
   const ids = sessions.map((session) => session._id);
-  const [seats, children, recordings] = await Promise.all([
+  const [seats, recordings] = await Promise.all([
     GroupEnrollment.find({ sessionId: { $in: ids } }).lean(),
-    myChildren(req.user._id),
     groupRecordings(ids),
   ]);
+  const children = await childrenOf(req.user._id, seats);
   const bySession = Map.groupBy(seats, (seat) => String(seat.sessionId));
   res.status(200).json({
     status: "success",
@@ -277,18 +279,40 @@ export async function teacherGroupRoom(req, res) {
 
 // ---- The family
 
-/** The sessions of these teachers that are on and not over yet. */
-const sessionsOf = (teachers) => ({
-  teacherId: { $in: teachers.map(({ teacher }) => teacher._id) },
-  status: "active",
-  endsAt: { $gt: new Date() },
-});
+/** The sessions that are on and not over yet. */
+const stillOn = () => ({ status: "active", endsAt: { $gt: new Date() } });
 
-/** Only the sessions for this child's age. */
-const openTo = (child, teachers) => ({
-  ...sessionsOf(teachers),
-  ageBand: { $in: [null, child.ageBand] },
-});
+const teacherIsActive = (id) => User.exists({ _id: id, role: "teacher", status: "active" });
+
+/** The sessions of active teachers as a family sees them, soonest first, with the seats left. */
+async function shownToFamily(filter) {
+  const found = await GroupSession.find({ ...stillOn(), ...filter })
+    .sort({ startsAt: 1 })
+    .lean();
+  const teachers = await User.find({
+    _id: { $in: found.map((session) => session.teacherId) },
+    role: "teacher",
+    status: "active",
+  })
+    .select("name")
+    .lean();
+  const names = new Map(teachers.map((teacher) => [String(teacher._id), teacher.name ?? null]));
+  const sessions = found.filter((session) => names.has(String(session.teacherId)));
+  const seats = await seatsOf(sessions);
+  return sessions.map((session) => ({
+    ...view(session, seats.get(String(session._id))?.length ?? 0),
+    teacher: { id: session.teacherId, name: names.get(String(session.teacherId)) },
+  }));
+}
+
+/**
+ * GET /families/me/group-sessions: the sessions still to come, for every age, for a parent to look
+ * at before they have a child. A seat is always a child's, so none can be taken from here.
+ */
+export async function listFamilyGroupSessions(_req, res) {
+  const sessions = await shownToFamily({ startsAt: { $gt: new Date() } });
+  res.status(200).json({ status: "success", sessions });
+}
 
 /** The ids of the sessions this child has a seat in. */
 const seatsOfChild = (childId) =>
@@ -300,23 +324,16 @@ const seatsOfChild = (childId) =>
  */
 export async function listChildGroupSessions(req, res) {
   const child = await myActiveChild(req);
-  const teachers = await activeTeachers(child._id);
   const mine = await seatsOfChild(child._id);
-  const sessions = await GroupSession.find({
-    ...sessionsOf(teachers),
+  const sessions = await shownToFamily({
     $or: [{ ageBand: { $in: [null, child.ageBand] } }, { _id: { $in: mine } }],
-  })
-    .sort({ startsAt: 1 })
-    .lean();
-  const seats = await seatsOf(sessions);
-  const names = new Map(teachers.map(({ teacher }) => [String(teacher._id), teacher.name ?? null]));
+  });
 
   res.status(200).json({
     status: "success",
     sessions: sessions.map((session) => ({
-      ...view(session, seats.get(String(session._id))?.length ?? 0),
-      teacher: { id: session.teacherId, name: names.get(String(session.teacherId)) },
-      enrolled: mine.some((id) => id.equals(session._id)),
+      ...session,
+      enrolled: mine.some((id) => id.equals(session.id)),
     })),
   });
 }
@@ -324,12 +341,13 @@ export async function listChildGroupSessions(req, res) {
 /** POST /children/:id/group-sessions/:sessionId/enroll: the parent takes a seat for this child. */
 export async function enrollChild(req, res) {
   const child = await myActiveChild(req);
-  const teachers = await activeTeachers(child._id);
+  // Only a session for this child's age
   const found = await GroupSession.findOne({
-    ...openTo(child, teachers),
+    ...stillOn(),
+    ageBand: { $in: [null, child.ageBand] },
     _id: sessionId(req),
   }).lean();
-  if (!found) throw notFound();
+  if (!found || !(await teacherIsActive(found.teacherId))) throw notFound();
   if (found.startsAt <= new Date()) throw new AppError(409, "This session has already started");
 
   const seat = { sessionId: found._id, childId: child._id };
@@ -340,7 +358,6 @@ export async function enrollChild(req, res) {
     throw new AppError(409, "This child already has a lesson at this time");
   }
 
-  const { assignment } = teachers.find(({ teacher }) => teacher._id.equals(found.teacherId));
   let taken;
   try {
     taken = await inTransaction(async (dbSession) => {
@@ -352,12 +369,15 @@ export async function enrollChild(req, res) {
         { returnDocument: "after", session: dbSession },
       );
       if (!session) throw notFound();
-      // The assignment may have ended while this was being done
-      const stillAssigned = await TeacherAssignment.exists({
-        _id: assignment._id,
+      // Null for a teacher the child does not have
+      const assignment = await TeacherAssignment.findOne({
+        teacherId: found.teacherId,
+        childId: child._id,
         status: "active",
-      }).session(dbSession);
-      if (!stillAssigned) throw notFound();
+      })
+        .select("_id")
+        .session(dbSession)
+        .lean();
 
       const count = await GroupEnrollment.countDocuments({
         sessionId: session._id,
@@ -370,7 +390,7 @@ export async function enrollChild(req, res) {
           {
             ...seat,
             familyId: child.familyId,
-            assignmentId: assignment._id,
+            assignmentId: assignment?._id ?? null,
             enrolledBy: req.user._id,
           },
         ],
@@ -399,7 +419,7 @@ export async function leaveGroupSession(req, res) {
   if (tooLate(res, session.startsAt, new Date())) return;
 
   // The teacher may no longer see the child, when the consent was withdrawn: then no notice
-  const known = await assignedChildFor(session.teacherId, child._id);
+  const known = await seatedChildFor(session.teacherId, seat);
   const left = await inTransaction(async (dbSession) => {
     const given = await GroupEnrollment.findOneAndUpdate(
       mine,
@@ -434,14 +454,19 @@ export async function leaveGroupSession(req, res) {
 export async function childGroupRoom(req, res) {
   const child = await myActiveChild(req);
   const id = sessionId(req);
-  if (!(await GroupEnrollment.exists({ sessionId: id, childId: child._id, status: "active" }))) {
+  const seat = await GroupEnrollment.findOne({
+    sessionId: id,
+    childId: child._id,
+    status: "active",
+  }).lean();
+  const session = seat && (await GroupSession.findOne({ ...stillOn(), _id: id }).lean());
+  // The teacher must be active, and still have the child when the seat came with an assignment
+  if (
+    !session ||
+    !(await teacherIsActive(session.teacherId)) ||
+    !(await seatedChildFor(session.teacherId, seat))
+  ) {
     throw notFound();
   }
-  // The teacher must still be assigned and active
-  const session = await GroupSession.findOne({
-    ...sessionsOf(await activeTeachers(child._id)),
-    _id: id,
-  }).lean();
-  if (!session) throw notFound();
   return giveGroupRoom(req, res, session);
 }

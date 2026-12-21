@@ -3,13 +3,15 @@ import User from "../Models/User.js";
 import Child from "../Models/Child.js";
 import AppError from "../utils/AppError.js";
 import { recordAudit } from "../utils/audit.js";
+import { inTransaction } from "../utils/inTransaction.js";
 
 export const eligible = {
   role: "platform_admin",
   status: "active",
   emailVerifiedAt: { $ne: null },
 };
-const RECOVERY_FAILED = "Account recovery verification failed";
+// A family that was checked is not flagged again at once
+const SHARED_LOGIN_PAUSE_MS = 30 * 24 * 60 * 60 * 1000;
 export const openCount = () => SupportFlag.countDocuments({ status: "open" });
 export async function checkOwner(owner, session) {
   if (!owner) return;
@@ -20,37 +22,52 @@ export async function checkOwner(owner, session) {
   );
   if (!valid.matchedCount) throw new AppError(409, "Owner is unavailable");
 }
-/** The flag for a failed account recovery: the case's own, or one already raised, or a new one. */
-export async function raiseRecoveryFlag(req, { userId, flagId }, session) {
-  const open = { targetType: "User", targetId: userId, status: { $ne: "resolved" } };
-  const existing =
-    (flagId && (await SupportFlag.findOne({ ...open, _id: flagId }).session(session))) ||
-    (await SupportFlag.findOne({ ...open, reason: RECOVERY_FAILED }).session(session));
-  if (existing) return existing._id;
-  const priority = "high";
-  const [flag] = await SupportFlag.create(
-    [
+/**
+ * The flag for an account used in two countries or time zones in one day. At most one in 30 days,
+ * and none while the last one is still being handled. Writing on the account makes two requests at
+ * the same moment wait for each other, so there is never a second flag.
+ */
+export const raiseSharedLoginFlag = (userId, places, now) =>
+  inTransaction(async (session) => {
+    const { matchedCount } = await User.updateOne(
       {
-        targetType: "User",
-        targetId: userId,
-        creator: req.user._id,
-        reason: RECOVERY_FAILED,
-        description:
-          "Three wrong recovery codes. Recovery is paused for 24 hours. The account did not change.",
-        priority,
-        history: [{ actor: req.user._id, at: new Date(), status: "open", priority, owner: null }],
+        _id: userId,
+        $or: [
+          { sharedLoginAt: null },
+          { sharedLoginAt: { $lt: new Date(now.getTime() - SHARED_LOGIN_PAUSE_MS) } },
+        ],
       },
-    ],
-    { session },
-  );
-  await recordAudit({
-    actor: req.user,
-    action: "support_flag.created",
-    target: { type: "SupportFlag", id: flag._id },
-    session,
+      { $set: { sharedLoginAt: now } },
+      { session, timestamps: false },
+    );
+    if (!matchedCount) return null;
+    const automatic = "shared_login";
+    const about = { targetType: "User", targetId: userId, automatic };
+    if (await SupportFlag.exists({ ...about, status: { $ne: "resolved" } }).session(session))
+      return null;
+    const priority = "medium";
+    const [flag] = await SupportFlag.create(
+      [
+        {
+          ...about,
+          places,
+          reason: "Possible shared login",
+          description:
+            "This account was used from two countries or time zones within 24 hours. It can also be travel, a family living in two places, or a VPN. Ask the account owner before you act.",
+          priority,
+          history: [{ actor: null, at: now, status: "open", priority, owner: null }],
+        },
+      ],
+      { session },
+    );
+    await recordAudit({
+      action: "support_flag.created",
+      target: { type: "SupportFlag", id: flag._id },
+      meta: { reason: automatic },
+      session,
+    });
+    return flag._id;
   });
-  return flag._id;
-}
 export const flagSubjects = (status) =>
   SupportFlag.distinct("targetId", {
     targetType: "User",
@@ -120,6 +137,7 @@ export async function showFlags(flags, actor, detail = false) {
       id: f._id,
       reference: f.reference,
       reason: f.reason,
+      automatic: f.automatic ?? null,
       priority: f.priority,
       status: f.status,
       createdAt: f.createdAt,
@@ -130,6 +148,7 @@ export async function showFlags(flags, actor, detail = false) {
             version: f.version,
             creator: admin(f.creator),
             description: f.description,
+            places: f.places ?? null,
             notes: f.notes.map((n) => ({ ...n, author: admin(n.author) })),
             history: f.history.map((h) => ({ ...h, owner: admin(h.owner), actor: admin(h.actor) })),
             resolution: f.resolution ? { ...f.resolution, by: admin(f.resolution.by) } : null,

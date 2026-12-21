@@ -104,7 +104,8 @@ it("combines real occurrences and groups, counts seats and filters before paging
   assert.equal(detail.session.title, "Weekly reading");
   assert.equal(detail.session.children, 1);
   assert.equal(detail.session.meeting, "scheduled");
-  assert.equal((await open(detail.session.id)).status, 409);
+  // An admin may open it before the 15 minutes the family and the teacher wait for
+  assert.equal((await open(detail.session.id)).json.room.url, booking.meetingUrl);
   assert.equal((await read("?teacher=.*")).json.filtered, 0);
 });
 it("distinguishes elapsed time, cancellation and missing links without inventing recordings", async () => {
@@ -122,6 +123,55 @@ it("distinguishes elapsed time, cancellation and missing links without inventing
     if (g === cancelled) assert.ok(activity.some((e) => e.event === "cancelled"));
   }
   assert.equal((await read("?state=completed")).json.filtered, 1);
+});
+it("tells who booked: each parent once, with how many children, and nothing of the children", async () => {
+  const seat = (childId, familyId, extra) =>
+    GroupEnrollment.collection.insertOne({
+      sessionId: many._id,
+      childId,
+      familyId,
+      assignmentId: null,
+      status: "active",
+      cancelledAt: null,
+      createdAt: new Date(),
+      ...extra,
+    });
+  const many = await group("Two families", 200);
+  const second = await registerParent();
+  const mine = new GroupEnrollment({ familyId: parent.familyId }).familyId;
+  const theirs = new GroupEnrollment({ familyId: second.familyId }).familyId;
+  const ids = Array.from({ length: 4 }, () => new GroupEnrollment()._id);
+  await seat(ids[0], mine);
+  await seat(ids[1], mine);
+  await seat(ids[2], theirs);
+  // A seat given back does not count
+  await seat(ids[3], theirs, { status: "cancelled", cancelledAt: new Date() });
+
+  const res = await read("/" + many.id + "/parents");
+  assert.deepEqual(
+    res.json.parents.map(({ email, children }) => [email, children]).sort(),
+    [
+      [parent.email, 2],
+      [second.email, 1],
+    ].sort(),
+  );
+  assert.equal(res.json.seats, 8);
+  assert.equal((await read("/" + many.id)).json.session.children, 3);
+  assert.deepEqual(Object.keys(res.json.parents[0]), ["id", "name", "email", "children"]);
+  for (const id of ids) assert.ok(!JSON.stringify(res.json).includes(String(id)));
+
+  const [weekly] = (await read("?title=Weekly")).json.items;
+  const one = (await read("/" + weekly.id + "/parents")).json.parents;
+  assert.deepEqual(
+    one.map(({ email, children }) => [email, children]),
+    [[parent.email, 1]],
+  );
+  assert.deepEqual((await read("/" + live.id + "/parents")).json.parents, []);
+  assert.equal((await read("/unknown/parents")).status, 404);
+  for (const actor of [teacher, parent])
+    assert.equal((await read("/" + many.id + "/parents", actor)).status, 403);
+  await GroupEnrollment.deleteMany({ sessionId: many._id });
+  await GroupSession.deleteOne({ _id: many._id });
 });
 const history = (id, kind = "meeting", actor = admin) =>
   read("/" + id + "/links/" + kind, actor, "POST");
@@ -145,46 +195,23 @@ it("uses the exact half-open interval in a booking timezone", async () => {
   }
   assert.equal((await read("?state=past")).status, 400);
 });
-it("audits historical links separately, checks both authorizations and never substitutes Meet", async (t) => {
-  const { default: app } = await import("../../src/app.js");
-  t.after(() => {
-    delete app.locals.sessionRecordings;
-  });
+it("audits historical links, and gives a recording only when there is one", async () => {
   for (const actor of [teacher, parent])
     for (const kind of ["meeting", "recording"])
       assert.equal((await history(done.id, kind, actor)).status, 403);
-  for (const g of [cancelled, live, upcoming]) assert.equal((await history(g.id)).status, 409);
+  for (const g of [cancelled, live, upcoming])
+    for (const kind of ["meeting", "recording"])
+      assert.equal((await history(g.id, kind)).status, 409);
+  // The videos themselves: group-recordings.test.js and session-recordings.test.js
   assert.equal((await history(done.id, "recording")).status, 404);
-  const recording = "https://playback.example.org/private/lesson";
-  let value = recording;
-  app.locals.sessionRecordings = {
-    origins: new Set(["https://playback.example.org"]),
-    authorizedLinks(actor, ids) {
-      assert.equal(String(actor._id), admin.id);
-      return new Map(ids.filter((id) => id === done.id).map((id) => [id, value]));
-    },
-  };
-  const detail = (await read("/" + done.id)).json;
-  assert.equal(detail.session.recordingAvailable, true);
-  assert.equal((await read("?state=completed")).json.items[0].recordingAvailable, true);
-  // Nothing of the recording's address, not even its site
-  assert.doesNotMatch(JSON.stringify(detail), /playback/);
+  assert.equal((await read("/" + done.id)).json.session.recordingAvailable, false);
   assert.equal((await history(done.id)).json.url, done.meetingUrl);
-  assert.equal((await history(done.id, "recording")).json.url, recording);
   const logs = await AuditEvent.find({
     action: "session.link_accessed",
     targetId: done._id,
   }).lean();
-  assert.equal(logs.length, 2);
+  assert.equal(logs.length, 1);
   assert.ok(!JSON.stringify(logs).includes("https://"));
-  for (value of [
-    link,
-    "javascript:alert(1)",
-    "https://evil.example.org/x",
-    "https://user@playback.example.org/x",
-    null,
-  ])
-    assert.equal((await history(done.id, "recording")).status, 404);
   const edited = await api("/teacher/group-sessions/" + done.id + "/meeting-link", {
     token: teacher.token,
     method: "PUT",

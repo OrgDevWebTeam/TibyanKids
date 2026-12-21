@@ -141,11 +141,21 @@ describe("Google sign-in", () => {
     assert.equal((await login(await tokenFor((await makeStaff("teacher")).id))).status, 200);
     const suspended = await registerParent();
     await User.updateOne({ _id: suspended.userId }, { status: "suspended" });
-    for (const id of [suspended.userId, (await makeStaff("platform_admin")).id]) {
+    const closed = await registerParent();
+    await User.updateOne({ _id: closed.userId }, { status: "deactivated" });
+    for (const [id, error] of [
+      [suspended.userId, "account_suspended"],
+      [closed.userId, "account_deactivated"],
+      [(await makeStaff("platform_admin")).id, "google_refused"],
+    ]) {
       const res = await login(await tokenFor(id));
       assert.equal(res.status, 403);
+      assert.equal(res.json.error, error);
       assert.equal("token" in res.json, false);
     }
+    // Google does not run this address, so whoever holds it is told nothing about the account
+    const stranger = await login(tokenOf(person({ email: suspended.email })));
+    assert.equal(stranger.json.error, "google_refused");
   });
 
   it("refuses a token that is not Google's, not for us, old or not verified", async () => {

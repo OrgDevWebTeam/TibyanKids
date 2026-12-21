@@ -24,12 +24,15 @@ export type FamilyTeacher = Teacher & {
   childBusy: Record<string, FreeSlot[]>;
 };
 
-/** The teacher with the free times of one of the children they teach. */
-export const forChild = (teacher: FamilyTeacher, childId: string | undefined): FamilyTeacher => ({
-  ...teacher,
-  freeSlots: (childId && teacher.childSlots[childId]) || [],
-  busySlots: (childId && teacher.childBusy[childId]) || [],
-});
+/** The teacher with the free times of one of the children they teach. With no child: their own. */
+export const forChild = (teacher: FamilyTeacher, childId: string | undefined): FamilyTeacher =>
+  teacher.childIds.length === 0
+    ? teacher
+    : {
+        ...teacher,
+        freeSlots: (childId && teacher.childSlots[childId]) || [],
+        busySlots: (childId && teacher.childBusy[childId]) || [],
+      };
 
 export type FamilySessions = {
   /** How long every lesson lasts, in minutes. */
@@ -97,6 +100,20 @@ export function mergeFamily(answers: ChildAnswers[]): FamilySessions | undefined
     ...(familyTimeZone ? { familyTimeZone } : {}),
   };
 }
+
+/** Every teacher, for a family with no child yet to look at: there is nobody to book for. */
+export const withoutChildren = (all: ChildTeachers): FamilySessions => ({
+  bookingMinutes: all.bookingMinutes,
+  teachers: all.teachers.map((teacher) => ({
+    ...teacher,
+    childIds: [],
+    familyTimeZone: all.familyTimeZone ?? teacher.timeZone,
+    childSlots: {},
+    childBusy: {},
+  })),
+  bookings: [],
+  ...(all.familyTimeZone ? { familyTimeZone: all.familyTimeZone } : {}),
+});
 
 /**
  * A lesson with the next day it falls on and its hours ("HH:MM"), as the family reads them, and the

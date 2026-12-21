@@ -7,7 +7,12 @@ export const AUDIT_ACTIONS = Object.freeze([
   // A platform admin made an account for a teacher or a staff member
   "user.created",
   "user.suspended",
+  "user.deactivated",
   "user.reactivated",
+  // A platform admin downloaded the details or the activity of an account
+  "user.data_exported",
+  // A new setup code for a staff member who has no password yet
+  "user.invite_resent",
   "account.email_changed",
   "account.password_changed",
   // With the code sent by email, without the old password
@@ -52,11 +57,6 @@ export const AUDIT_ACTIONS = Object.freeze([
   // A platform admin helped a parent who lost access (recoveryController)
   "recovery.started",
   "recovery.identity_checked",
-  "recovery.sms_code_sent",
-  "recovery.sms_verified",
-  "recovery.verification_failed",
-  "recovery.email_code_sent",
-  "recovery.email_verified",
   "recovery.completed",
   "recovery.stopped",
   "note.decided",

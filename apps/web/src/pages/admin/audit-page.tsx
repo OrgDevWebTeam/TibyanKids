@@ -11,6 +11,7 @@ import {
 import { type ReactNode, useEffect, useRef, useState } from "react";
 import { useLocation, useNavigate } from "react-router";
 import { PageTitle } from "@/components/page-title";
+import { ResizableTable } from "@/components/resizable-table";
 import {
   AUDIT_ACTIONS,
   AUDIT_RANGES,
@@ -24,6 +25,7 @@ import {
   MAX_EXPORT_ROWS,
   auditKind,
   exportAuditEvents,
+  saveExport,
   listAuditEvents,
   listCharges,
   type Charge,
@@ -662,84 +664,84 @@ function EventTable({
       aria-busy={events === null}
       className={`${TEACHER_CARD} gap-0 overflow-hidden p-0 lg:p-0`}
     >
-      <div className="overflow-x-auto">
-        <table className="w-full min-w-[740px] border-collapse text-start max-lg:[&_td]:px-2 max-lg:[&_th]:px-2">
-          <thead className="bg-surface-muted">
-            <tr>
-              {columns.map((column) => (
-                <th
-                  key={column}
-                  scope="col"
-                  className="px-4 py-3 text-start text-sm leading-5 font-bold text-ink-muted"
-                >
-                  {column}
-                </th>
-              ))}
-              <th scope="col" className="w-16 px-4 py-3">
-                <span className="sr-only">{t.view}</span>
+      <ResizableTable
+        name="audit"
+        className="w-full min-w-[740px] border-collapse text-start max-lg:[&_td]:px-2 max-lg:[&_th]:px-2"
+      >
+        <thead className="bg-surface-muted">
+          <tr>
+            {columns.map((column) => (
+              <th
+                key={column}
+                scope="col"
+                className="px-4 py-3 text-start text-sm leading-5 font-bold text-ink-muted"
+              >
+                {column}
               </th>
-            </tr>
-          </thead>
-          <tbody>
-            {events === null
-              ? Array.from({ length: 8 }, (_, index) => (
-                  <tr key={index} className="border-t border-line">
-                    {Array.from({ length: 7 }, (_, cell) => (
-                      <td key={cell} className={CELL}>
-                        <Skeleton className="h-4 w-full max-w-28" />
-                      </td>
-                    ))}
+            ))}
+            <th scope="col" className="w-16 px-4 py-3">
+              <span className="sr-only">{t.view}</span>
+            </th>
+          </tr>
+        </thead>
+        <tbody>
+          {events === null
+            ? Array.from({ length: 8 }, (_, index) => (
+                <tr key={index} className="border-t border-line">
+                  {Array.from({ length: 7 }, (_, cell) => (
+                    <td key={cell} className={CELL}>
+                      <Skeleton className="h-4 w-full max-w-28" />
+                    </td>
+                  ))}
+                </tr>
+              ))
+            : events.items.map((event) => {
+                const at = when(locale, event.createdAt);
+                return (
+                  <tr key={event._id} className="border-t border-line">
+                    <td className={CELL}>
+                      <span className="block text-sm leading-5 font-bold text-ink">{at.day}</span>
+                      <span className="block text-sm leading-5 font-medium text-ink-muted">
+                        {at.time}
+                      </span>
+                    </td>
+                    <td className={`${CELL} text-sm leading-5 font-bold text-ink`}>
+                      <div className="flex items-center gap-2">
+                        {event.actorName && (
+                          <Avatar name={event.actorName} letters={2} size="top" />
+                        )}
+                        <bdi className="max-w-36 break-words">
+                          {event.actorName || (event.actorId ? shortId(event.actorId) : t.unknown)}
+                        </bdi>
+                      </div>
+                    </td>
+                    <td className={`${CELL} text-sm leading-5 font-medium text-ink`}>
+                      {labels.role(event.actorRole)}
+                    </td>
+                    <td className={CELL}>
+                      <EventChip action={event.action} />
+                    </td>
+                    <td className={`${CELL} text-sm leading-5 font-medium text-ink`}>
+                      <bdi>{labels.target(event)}</bdi>
+                    </td>
+                    <td className={CELL}>
+                      <ResultBadge result={event.result} />
+                    </td>
+                    <td className={`${CELL} text-end`}>
+                      <button
+                        type="button"
+                        aria-label={t.view}
+                        onClick={() => onOpen(event)}
+                        className={`grid size-10 place-items-center rounded-control text-primary hover:bg-surface-muted ${FOCUS_RING}`}
+                      >
+                        <EyeIcon className="size-6" />
+                      </button>
+                    </td>
                   </tr>
-                ))
-              : events.items.map((event) => {
-                  const at = when(locale, event.createdAt);
-                  return (
-                    <tr key={event._id} className="border-t border-line">
-                      <td className={CELL}>
-                        <span className="block text-sm leading-5 font-bold text-ink">{at.day}</span>
-                        <span className="block text-sm leading-5 font-medium text-ink-muted">
-                          {at.time}
-                        </span>
-                      </td>
-                      <td className={`${CELL} text-sm leading-5 font-bold text-ink`}>
-                        <div className="flex items-center gap-2">
-                          {event.actorName && (
-                            <Avatar name={event.actorName} letters={2} size="top" />
-                          )}
-                          <bdi className="max-w-36 break-words">
-                            {event.actorName ||
-                              (event.actorId ? shortId(event.actorId) : t.unknown)}
-                          </bdi>
-                        </div>
-                      </td>
-                      <td className={`${CELL} text-sm leading-5 font-medium text-ink`}>
-                        {labels.role(event.actorRole)}
-                      </td>
-                      <td className={CELL}>
-                        <EventChip action={event.action} />
-                      </td>
-                      <td className={`${CELL} text-sm leading-5 font-medium text-ink`}>
-                        <bdi>{labels.target(event)}</bdi>
-                      </td>
-                      <td className={CELL}>
-                        <ResultBadge result={event.result} />
-                      </td>
-                      <td className={`${CELL} text-end`}>
-                        <button
-                          type="button"
-                          aria-label={t.view}
-                          onClick={() => onOpen(event)}
-                          className={`grid size-10 place-items-center rounded-control text-primary hover:bg-surface-muted ${FOCUS_RING}`}
-                        >
-                          <EyeIcon className="size-6" />
-                        </button>
-                      </td>
-                    </tr>
-                  );
-                })}
-          </tbody>
-        </table>
-      </div>
+                );
+              })}
+        </tbody>
+      </ResizableTable>
       <Pager events={events} params={params} onPage={onPage} onSize={onSize} />
     </section>
   );
@@ -786,62 +788,63 @@ function Charges({
   const { t, columns, values } = useCharge();
   return (
     <section className={TEACHER_CARD + " min-w-0 overflow-hidden p-0 lg:p-0"}>
-      <div className="overflow-x-auto">
-        <table className="w-full min-w-[760px] text-sm [&_td]:p-3 [&_th]:p-3 [&_th]:text-start">
-          <thead className="bg-surface-muted">
-            <tr>
-              {columns.map((label) => (
-                <th key={label}>{label}</th>
-              ))}
-              <th aria-label={t.detail.readOnlyTag} />
-            </tr>
-          </thead>
-          <tbody>
-            {events ? (
-              events.items.map((row) => (
-                <tr key={row._id}>
-                  {values(row).map((v, i) => (
-                    <td key={columns[i]}>
-                      {i === 5 ? (
-                        <StatusBadge
-                          tone={
-                            row.status === "paid"
-                              ? "success"
-                              : row.status === "failed"
-                                ? "danger"
-                                : row.status === "pending"
-                                  ? "warning"
-                                  : "info"
-                          }
-                        >
-                          {v}
-                        </StatusBadge>
-                      ) : (
-                        v
-                      )}
-                    </td>
-                  ))}
-                  <td>
-                    <button
-                      aria-label={t.charge + " " + shortId(row._id)}
-                      className={FOCUS_RING + " p-2 text-primary"}
-                      onClick={() => onOpen(row)}
-                    >
-                      <EyeIcon className="size-5" />
-                    </button>
+      <ResizableTable
+        name="charges"
+        className="w-full min-w-[760px] text-sm [&_td]:p-3 [&_th]:p-3 [&_th]:text-start"
+      >
+        <thead className="bg-surface-muted">
+          <tr>
+            {columns.map((label) => (
+              <th key={label}>{label}</th>
+            ))}
+            <th aria-label={t.detail.readOnlyTag} />
+          </tr>
+        </thead>
+        <tbody>
+          {events ? (
+            events.items.map((row) => (
+              <tr key={row._id}>
+                {values(row).map((v, i) => (
+                  <td key={columns[i]}>
+                    {i === 5 ? (
+                      <StatusBadge
+                        tone={
+                          row.status === "paid"
+                            ? "success"
+                            : row.status === "failed"
+                              ? "danger"
+                              : row.status === "pending"
+                                ? "warning"
+                                : "info"
+                        }
+                      >
+                        {v}
+                      </StatusBadge>
+                    ) : (
+                      v
+                    )}
                   </td>
-                </tr>
-              ))
-            ) : (
-              <tr>
-                <td colSpan={7}>
-                  <Skeleton className="h-52" />
+                ))}
+                <td>
+                  <button
+                    aria-label={t.charge + " " + shortId(row._id)}
+                    className={FOCUS_RING + " p-2 text-primary"}
+                    onClick={() => onOpen(row)}
+                  >
+                    <EyeIcon className="size-5" />
+                  </button>
                 </td>
               </tr>
-            )}
-          </tbody>
-        </table>
-      </div>
+            ))
+          ) : (
+            <tr>
+              <td colSpan={7}>
+                <Skeleton className="h-52" />
+              </td>
+            </tr>
+          )}
+        </tbody>
+      </ResizableTable>
       <Pager
         events={events}
         params={params}
@@ -1170,13 +1173,7 @@ function ExportDialog({
             confirmationId,
           });
           if (!result.ok) return result;
-          const url = URL.createObjectURL(result.data.blob);
-          const link = document.createElement("a");
-          link.href = url;
-          link.download = result.data.fileName;
-          link.click();
-          // Some browsers cancel the download when its address goes away in the same moment.
-          setTimeout(() => URL.revokeObjectURL(url), 1000);
+          saveExport(result.data);
           return { ok: true, data: { truncated: result.data.truncated } };
         }}
       />

@@ -2,7 +2,13 @@ import { useCallback, useEffect, useState } from "react";
 import { type ApiResult } from "@/lib/api/client";
 import { getSession } from "@/lib/session/session-store";
 import { type FamilyGroupSession, mergeGroupSessions } from "./group-sessions";
-import { leaveSeat, listGroupSessions, openGroupRoom, takeSeat } from "./group-sessions-api";
+import {
+  leaveSeat,
+  listAllGroupSessions,
+  listGroupSessions,
+  openGroupRoom,
+  takeSeat,
+} from "./group-sessions-api";
 import { type Room } from "./sessions-api";
 
 export type GroupSessionsState =
@@ -12,7 +18,10 @@ export type GroupSessionsState =
 
 const SIGNED_OUT = { ok: false, error: { kind: "unauthorized" } } as const;
 
-/** The family's group sessions, with taking seats, giving them back and joining. */
+/**
+ * The family's group sessions, with taking seats, giving them back and joining. A family with no
+ * active child sees all of them, for nobody.
+ */
 export function useGroupSessions(kids: { id: string; status: string }[]) {
   const [state, setState] = useState<GroupSessionsState>({ status: "loading" });
   const childIds = kids
@@ -26,8 +35,16 @@ export function useGroupSessions(kids: { id: string; status: string }[]) {
       const session = getSession();
       if (session.status !== "signed-in") return;
       if (!quietly) setState({ status: "loading" });
+      if (!childIds) {
+        const all = await listAllGroupSessions(session.token);
+        if (all.ok) {
+          const sessions = all.data.map((item) => ({ ...item, childIds: [], seatedIds: [] }));
+          setState({ status: "ready", sessions });
+        } else if (!quietly) setState({ status: "failed" });
+        return;
+      }
       const answers = await Promise.all(
-        (childIds ? childIds.split(",") : []).map(async (childId) => ({
+        childIds.split(",").map(async (childId) => ({
           childId,
           sessions: await listGroupSessions(session.token, childId),
         })),

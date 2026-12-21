@@ -20,7 +20,7 @@ export const flagQuery = z
   .strict();
 export const createFlags = z
   .object({
-    targetType: z.enum(["User", "Child"]),
+    targetType: z.literal("User"),
     targetIds: z
       .array(id)
       .min(1)
@@ -31,8 +31,7 @@ export const createFlags = z
     priority,
     owner: owner.default(null),
   })
-  .strict()
-  .refine((b) => b.targetType === "User" || b.targetIds.length === 1);
+  .strict();
 export const manageFlag = z
   .object({
     version,

@@ -3,6 +3,7 @@ import { settings } from "../config/platformSettings.js";
 import Booking from "../Models/Booking.js";
 import GroupSession from "../Models/GroupSession.js";
 import GroupEnrollment from "../Models/GroupEnrollment.js";
+import Family from "../Models/Family.js";
 import User from "../Models/User.js";
 import ConsentRecord from "../Models/ConsentRecord.js";
 import AuditEvent from "../Models/AuditEvent.js";
@@ -15,6 +16,7 @@ import { lessonWindow, lessonTimes, sessionWindow, topicOf } from "../teaching/l
 import { weekdayOf } from "../planner/planDay.js";
 import { dayOf, addDays } from "../summaries/days.js";
 import { giveRoom } from "./lessonRoomController.js";
+import { adminRecordings, sendAdminVideoLink } from "./sessionRecordingController.js";
 
 const search = z.string().trim().max(100).default("");
 const query = z
@@ -27,7 +29,7 @@ const query = z
   })
   .strict();
 const common = "teacherId minutes status cancelledAt createdAt meetingUrl +meetingHistory";
-const groupFields = common + " title startsAt endsAt";
+const groupFields = common + " title startsAt endsAt seats";
 const weeklyFields =
   common + " weekday start timeZone startsOn acceptedAt title topic topics skipped";
 // A parent's request has no lessons until the teacher accepts it, and never any when declined
@@ -107,29 +109,20 @@ function describe(source, occurrence, now) {
   };
 }
 
-// The recording provider must authorize each exact session occurrence. No storage is assumed.
-async function recordingLinks(req, items) {
-  const provider = req.app.locals.sessionRecordings;
-  const ids = items.filter((item) => item.state === "completed").map((item) => item.id);
-  if (!provider || !ids.length) return new Map();
-  const links = await provider.authorizedLinks(req.user, ids);
-  const safe = new Map();
-  for (const id of ids) {
-    const value = links.get(id);
-    if (typeof value !== "string" || !URL.canParse(value)) continue;
-    const url = new URL(value);
-    if (
-      url.protocol === "https:" &&
-      !url.username &&
-      !url.password &&
-      url.hostname !== "meet.google.com" &&
-      provider.origins.has(url.origin)
-    )
-      safe.set(id, url.href);
-  }
-  return safe;
+/** The videos of the completed sessions, uploaded by their teachers. */
+const recordingsOf = (items) =>
+  adminRecordings(items.filter((item) => item.state === "completed").map((item) => item.id));
+
+/** The seats that count for a group: those taken now, or at the start or cancellation of a past one. */
+function seatsThatCount(item, source, seats) {
+  const cutoff = source.cancelledAt ?? source.startsAt;
+  return seats.filter((seat) => {
+    if (item.state === "upcoming") return seat.status === "active";
+    return seat.createdAt <= cutoff && (seat.status === "active" || seat.cancelledAt >= cutoff);
+  });
 }
-async function present(rows, req) {
+
+async function present(rows) {
   const ids = rows.filter((r) => r.item.type === "group").map((r) => r.source._id);
   const [teachers, seats, recordings] = await Promise.all([
     User.find({ _id: { $in: rows.map((r) => r.source.teacherId) } })
@@ -140,24 +133,15 @@ async function present(rows, req) {
           .select("sessionId status cancelledAt createdAt -_id")
           .lean()
       : [],
-    recordingLinks(
-      req,
-      rows.map((r) => r.item),
-    ),
+    recordingsOf(rows.map((r) => r.item)),
   ]);
   const byTeacher = new Map(teachers.map((t) => [String(t._id), t.name]));
   const byGroup = Map.groupBy(seats, (s) => String(s.sessionId));
   return rows.map(({ item, source }) => {
-    const cutoff = source.cancelledAt ?? source.startsAt;
     const count =
       item.type === "individual"
         ? 1
-        : (byGroup.get(item.id) ?? []).filter((seat) => {
-            if (item.state === "upcoming") return seat.status === "active";
-            return (
-              seat.createdAt <= cutoff && (seat.status === "active" || seat.cancelledAt >= cutoff)
-            );
-          }).length;
+        : seatsThatCount(item, source, byGroup.get(item.id) ?? []).length;
     return {
       ...item,
       recordingAvailable: recordings.has(item.id),
@@ -211,7 +195,7 @@ export async function listSessions(req, res) {
     for (const occurrence of weekly(b, now)) collect(b, occurrence);
   }
   matches.sort(compare);
-  const items = await present(matches.slice((page - 1) * limit, page * limit), req);
+  const items = await present(matches.slice((page - 1) * limit, page * limit));
   res.set("Cache-Control", "no-store").json({
     status: "success",
     timeZone: settings.timeZone,
@@ -228,7 +212,7 @@ async function resolveSession(key, now, room = false) {
   const [id, date] = key.split("_");
   const source = date
     ? await Booking.findOne({ _id: { $eq: id }, ...accepted })
-        .select(weeklyFields + (room ? " childId assignmentId" : ""))
+        .select(weeklyFields + (room ? " childId familyId assignmentId" : ""))
         .lean()
     : await GroupSession.findById(id).select(groupFields).lean();
   if (!source) throw missing();
@@ -253,7 +237,7 @@ async function resolveSession(key, now, room = false) {
 export async function sessionDetails(req, res) {
   const row = await resolveSession(req.params.id, new Date());
   const { source, occurrence, target, item } = row;
-  const [session] = await present([row], req);
+  const [session] = await present([row]);
   const activity = [{ event: item.type === "group" ? "created" : "booked", at: source.createdAt }];
   if (occurrence.cancelledAt) activity.push({ event: "cancelled", at: occurrence.cancelledAt });
   const times = sessionWindow(item, item.startsAt);
@@ -280,33 +264,75 @@ export async function sessionDetails(req, res) {
   });
 }
 
+/**
+ * GET /admin/sessions/:id/parents: who booked this session: each parent once, with how many of their
+ * children have a place, and how many `seats` a group has. Nothing about the children themselves.
+ */
+export async function sessionParents(req, res) {
+  const { source, item } = await resolveSession(req.params.id, new Date(), true);
+  const seats =
+    item.type === "individual"
+      ? [source]
+      : seatsThatCount(
+          item,
+          source,
+          await GroupEnrollment.find({ sessionId: source._id })
+            .select("familyId status cancelledAt createdAt")
+            .lean(),
+        );
+  const byFamily = Map.groupBy(seats, (seat) => String(seat.familyId));
+  const families = await Family.find({ _id: { $in: [...byFamily.keys()] } })
+    .select("parentId")
+    .lean();
+  const parentOf = new Map(families.map((family) => [String(family._id), family.parentId]));
+  const users = await User.find({ _id: { $in: [...parentOf.values()] } })
+    .select("name email")
+    .lean();
+  const byId = new Map(users.map((user) => [String(user._id), user]));
+  const parents = [...byFamily].map(([familyId, taken]) => {
+    const user = byId.get(String(parentOf.get(familyId)));
+    return {
+      id: user?._id ?? null,
+      name: user?.name ?? null,
+      email: user?.email ?? null,
+      children: taken.length,
+    };
+  });
+  parents.sort((a, b) => (a.name ?? "").localeCompare(b.name ?? ""));
+  res
+    .set("Cache-Control", "no-store")
+    .json({ status: "success", seats: source.seats ?? null, parents });
+}
+
 export async function historicalLink(req, res) {
   res.set("Cache-Control", "no-store");
   const { kind, id } = req.params;
   if (!["meeting", "recording"].includes(kind)) throw missing();
   const { item, source, target } = await resolveSession(id, new Date());
   if (item.state !== "completed") throw new AppError(409, "Session is not completed");
-  const url =
-    kind === "meeting"
-      ? item.meeting === "historical"
-        ? meetingAtEnd(source, item.endsAt)
-        : null
-      : (await recordingLinks(req, [item])).get(id);
-  if (!url) throw missing();
+  const video = kind === "recording" && (await recordingsOf([item])).get(id);
+  const url = item.meeting === "historical" && meetingAtEnd(source, item.endsAt);
+  if (kind === "recording" ? !video : !url) throw missing();
+  // Watching children is sensitive access: no link without its audit event
   await recordAudit({
     actor: req.user,
     action: "session.link_accessed",
     target,
     meta: { field: kind, requestId: id },
   });
+  if (video) return sendAdminVideoLink(req, res, video);
   res.json({ status: "success", url });
 }
 
+/**
+ * POST /admin/sessions/:id/room: the Meet link of a session that is live or still to come. An admin
+ * gets it at any time before the end, not only from 15 minutes before the start.
+ */
 export async function sessionRoom(req, res) {
   res.set("Cache-Control", "no-store");
   const now = new Date();
   const { source, item, target } = await resolveSession(req.params.id, now, true);
-  if (item.meeting !== "open") throw new AppError(409, "Room unavailable");
+  if (!["open", "scheduled"].includes(item.meeting)) throw new AppError(409, "Room unavailable");
   if (!(await User.exists({ _id: source.teacherId, status: "active", role: "teacher" })))
     throw missing();
   const members =
@@ -327,8 +353,9 @@ export async function sessionRoom(req, res) {
     )
       throw missing();
   }
+  const window = sessionWindow(item, new Date());
   return giveRoom(req, res, {
-    window: sessionWindow(item, new Date()),
+    window: window && { ...window, open: true },
     meetingUrl: source.meetingUrl,
     target,
   });

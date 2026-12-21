@@ -10,6 +10,7 @@ import {
 } from "react";
 import { Link, useSearchParams } from "react-router";
 import { PageTitle } from "@/components/page-title";
+import { ResizableTable } from "@/components/resizable-table";
 import {
   AGE_BANDS,
   type ContentPage as ContentList,
@@ -710,7 +711,10 @@ function ContentTable({
   onDelete: (row: ContentRow) => void;
 }) {
   const { locale } = useI18n();
-  const { title, drafts, review } = useWords();
+  const { title, drafts, review, missions, planets } = useWords();
+  const tableName =
+    "content-" +
+    (review ? "review" : drafts ? "drafts" : missions ? "missions" : planets ? "planets" : "all");
   const rows = state.status === "ready" ? state.list.items : null;
   // The fourth column, Level or Age, hides on tablets; Drafts and In review show all theirs
   const hidden = drafts || review ? -1 : 3;
@@ -722,7 +726,8 @@ function ContentTable({
 
   return (
     <section className={`${CARD} overflow-hidden max-md:bg-transparent max-md:shadow-none`}>
-      <table
+      <ResizableTable
+        name={tableName}
         aria-busy={rows === null}
         aria-label={title}
         className="hidden w-full table-fixed border-collapse md:table"
@@ -751,7 +756,7 @@ function ContentTable({
                 ),
               )}
         </tbody>
-      </table>
+      </ResizableTable>
 
       <ul className="flex flex-col gap-3 md:hidden" aria-busy={rows === null}>
         {rows === null

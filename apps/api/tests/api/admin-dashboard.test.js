@@ -15,6 +15,8 @@ import Child from "../../src/Models/Child.js";
 import ContentReport from "../../src/Models/ContentReport.js";
 import Family from "../../src/Models/Family.js";
 import Notification from "../../src/Models/Notification.js";
+import QuranAttempt from "../../src/Models/QuranAttempt.js";
+import RewardEvent from "../../src/Models/RewardEvent.js";
 import User from "../../src/Models/User.js";
 
 const HOUR = 60 * 60 * 1000;
@@ -57,7 +59,7 @@ describe("admin dashboard", () => {
       createdAt: ago(hours),
     });
 
-  it("returns only general open reports and the signed-in admin's unread count", async () => {
+  it("counts every open report, the new ones to handle and the signed-in admin's unread", async () => {
     const shell = () => api("/admin/shell", { token: admin.token });
     assert.deepEqual((await shell()).json, {
       status: "success",
@@ -83,7 +85,7 @@ describe("admin dashboard", () => {
     assert.deepEqual((await shell()).json, {
       status: "success",
       unread: 1,
-      openReports: 1,
+      openReports: 2,
       newReports: 1,
       openFlags: 0,
     });
@@ -101,7 +103,6 @@ describe("admin dashboard", () => {
   it("scopes the overview, compares adjacent periods and never includes private audit data", async () => {
     const overview = (days) => dashboard("?view=overview&days=" + days);
     const empty = (await overview(7)).json;
-    assert.equal(empty.activeUsers, null);
     assert.equal(empty.supportFlags, 0);
     assert.deepEqual(empty.recentAudit, []);
     assert.ok(empty.timeZone && Date.parse(empty.asOf));
@@ -118,7 +119,7 @@ describe("admin dashboard", () => {
     await event("audit.exported", -1);
     await event("child.data_accessed", 2, { targetId: newId(), meta: { reason: "private" } });
     const data = (await overview(7)).json;
-    assert.deepEqual(data.reports, { open: 3, new: 1, newBefore: 2 });
+    assert.deepEqual(data.reports, { open: 4, new: 2, newBefore: 2 });
     assert.equal(
       data.reports.open,
       (await api("/admin/shell", { token: admin.token })).json.openReports,
@@ -135,10 +136,38 @@ describe("admin dashboard", () => {
       const other = (await overview(days)).json;
       assert.equal(other.highRisk.last24Hours, 1);
       assert.equal(other.highRisk.dayBefore, 2);
-      if (days !== 7) assert.deepEqual(other.reports, { open: 3, new: 3, newBefore: 0 });
+      if (days !== 7) assert.deepEqual(other.reports, { open: 4, new: 4, newBefore: 0 });
     }
     assert.equal((await overview(8)).status, 400);
     assert.equal((await dashboard("?view=overview", await makeStaff("reviewer"))).status, 403);
+  });
+
+  it("counts who used the platform in the period, by role, without closed accounts", async () => {
+    const used = (id, days, more = {}) =>
+      User.updateOne({ _id: id }, { $set: { lastActiveAt: ago(days * 24), ...more } });
+    const parents = [await registerParent(), await registerParent(), await registerParent()];
+    await used(parents[0].userId, 2);
+    await used(parents[1].userId, 20);
+    await used(parents[2].userId, 1, { status: "suspended" });
+    await used((await makeStaff("teacher")).id, 3);
+    await makeStaff("reviewer"); // never came
+    const child = newId();
+    const learned = (days) => ({
+      _id: mongoose.Types.ObjectId.createFromTime(Math.floor(ago(days * 24) / 1000)),
+      childId: child,
+      key: "day" + days,
+      clientAttemptId: "day" + days,
+    });
+    await RewardEvent.collection.insertMany([learned(1), learned(2)]);
+    await QuranAttempt.collection.insertMany([learned(3), { ...learned(15), childId: newId() }]);
+
+    const active = async (days) => {
+      const { total, roles } = (await dashboard("?view=overview&days=" + days)).json.activeUsers;
+      return [total, ...roles.map((row) => row.role + " " + row.total)];
+    };
+    const others = ["content_admin 0", "reviewer 0", "platform_admin 1"];
+    assert.deepEqual(await active(7), [4, "child 1", "parent 1", "teacher 1", ...others]);
+    assert.deepEqual(await active(30), [6, "child 2", "parent 2", "teacher 1", ...others]);
   });
 
   it("answers with zeros when there is nothing yet", async () => {

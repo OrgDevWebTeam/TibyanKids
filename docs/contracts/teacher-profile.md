@@ -20,7 +20,8 @@ All under `/api/v1`.
 | ----------------------------------------------- | ---------------------------------- | ------------------------------------------------------------------------------------------------- |
 | `GET /teacher/profile`                          | the teacher                        | their own profile, with empty fields before the first save                                        |
 | `PUT /teacher/profile`                          | the teacher                        | saves the **whole** profile, lists included; a field left out is saved empty (the name is needed) |
-| `GET /children/:id/teachers/:teacherId/profile` | the parent of a child with consent | the profile of one of the child's assigned teachers, with `nextFreeSlot`                          |
+| `GET /children/:id/teachers/:teacherId/profile` | the parent of a child with consent | the profile of a teacher the child can book, with `nextFreeSlot`                                  |
+| `GET /families/me/teachers/:teacherId/profile`  | any parent, also with no child yet | the same                                                                                          |
 
 The picture has its own routes, see "The picture" below.
 
@@ -157,7 +158,7 @@ The teacher's own answer (`GET` and `PUT /teacher/profile`) is `{ "status": "suc
 | 400    | invalid input: `errors` lists each problem as `{ field, message }`, for example `experiences.0.to` |
 | 401    | no login                                                                                           |
 | 403    | the wrong role, or (parent) the child has no active consent                                        |
-| 404    | (parent) not the parent's child, or not one of the child's active assigned teachers                |
+| 404    | (parent) not the parent's child, or not an active teacher they can book                            |
 | 413    | a body over 48 KB                                                                                  |
 
 ## Decisions
@@ -167,8 +168,9 @@ The teacher's own answer (`GET` and `PUT /teacher/profile`) is `{ "status": "suc
    without it.
 2. **One place for each fact.** The name is saved on the teacher's account, together with the
    profile (both or neither). The time zone is a teacher setting, not part of the profile.
-3. **Parents only see their child's assigned teachers.** There is no public list of teachers; any
-   other id is 404, so ids cannot be probed.
+3. **Parents see the teachers they can book:** their child's own, and every active teacher with weekly
+   hours, also before they have a child. The list needs a parent's login; any other id is 404, so ids
+   cannot be probed.
 4. **Only profile fields leave the server.** No email or account data; taken times never say whose
    they are.
 5. **No audit event.** It is the teacher's own public profile, with nothing about a child.

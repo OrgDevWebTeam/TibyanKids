@@ -317,10 +317,10 @@ describe("teacher notes (BE-10)", () => {
         }),
       ),
     );
-    assert.deepEqual(
-      answers.map((res) => res.status),
-      [200, 404],
-    );
+    const [reviewer, other] = answers.map((res) => res.status);
+    assert.equal(reviewer, 200);
+    // 409 when they came just after: every teacher of the child can read a closed note
+    assert.ok([404, 409].includes(other), String(other));
     assert.equal((await TeacherNote.findById(note.id)).comment, `From ${teacher.id}`);
   });
 

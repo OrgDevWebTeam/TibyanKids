@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { formatAmount, readFilters, writeFilters } from "./subscriptions";
+import { formatAmount, methodLabel, readFilters, writeFilters } from "./subscriptions";
 
 const plain = (text: string) => text.replace(/[⁦⁩]/g, "");
 
@@ -14,6 +14,12 @@ describe("subscriptions", () => {
     expect(plain(formatAmount("en", 12000, "JOD"))).toBe("12 JOD");
     expect(plain(formatAmount("en", 1250, "JOD"))).toBe("1.250 JOD");
     expect(plain(formatAmount("en", 500, "JPY"))).toBe("500 JPY");
+  });
+
+  it("shows the card inside a wallet, and any other label as it is", () => {
+    expect(methodLabel("Google Pay (Visa •••• 1234)")).toBe("Visa •••• 1234");
+    expect(methodLabel("Mastercard •••• 4444")).toBe("Mastercard •••• 4444");
+    expect(methodLabel("sa•••@example.com")).toBe("sa•••@example.com");
   });
 
   it("keeps only the type and page in the address", () => {

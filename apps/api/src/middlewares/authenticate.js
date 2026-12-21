@@ -3,9 +3,11 @@ import config from "../config/env.js";
 import { loadSettings } from "../config/platformSettings.js";
 import Child from "../Models/Child.js";
 import User from "../Models/User.js";
+import { placeOf } from "../utils/accountPlaces.js";
 import { ADMIN_ROLES, keepAdminSession } from "../utils/adminActivity.js";
 import { recordAudit } from "../utils/audit.js";
 import { childMayCall } from "../utils/childAccess.js";
+import { noteActive } from "../utils/lastActive.js";
 import requireVerifiedEmail from "./requireVerifiedEmail.js";
 
 // A child's own login: it must still be good, and may only do what is on the child's list
@@ -65,7 +67,7 @@ async function checkToken(req, res, next, { allowUnverified }) {
   await loadSettings();
 
   const user = await User.findById(payload.userId).select(
-    "role status emailVerifiedAt tokenVersion",
+    "role status emailVerifiedAt tokenVersion lastActiveAt recentPlaces",
   );
 
   if (!user || user.status !== "active") {
@@ -87,6 +89,7 @@ async function checkToken(req, res, next, { allowUnverified }) {
   // Present at all, whatever its value: such a token can never count as the parent's
   if ("childId" in payload) return authenticateChild(req, res, next, { payload, user });
 
+  await noteActive(user, placeOf(req));
   req.user = {
     _id: user._id,
     role: user.role,

@@ -20,6 +20,8 @@ export type Revenue = {
   range: Days;
   today: string;
   currency: string;
+  /** Payments are only tried out here: these are test payments, and no real money. */
+  test: boolean;
   openedOn: string | null;
   values: Values;
   comparison: (Days & { label: "week" | "dates" | "months"; values: Values | null }) | null;
@@ -49,6 +51,41 @@ export function writeChoice(choice: Choice): string {
 
 export const getRevenue = (token: string, choice: Choice) =>
   apiRequest<Revenue>("/api/v1/admin/revenue" + writeChoice(choice), { token });
+
+export const RECORD_TYPES = [
+  "start",
+  "renewal",
+  "upgrade",
+  "switch",
+  "due",
+  "resume",
+  "refund",
+] as const;
+/** A payment, or a refund with an amount below zero. */
+export type MoneyRecord = {
+  id: string;
+  at: string;
+  type: (typeof RECORD_TYPES)[number];
+  amount: number;
+  plan: "starter" | "family" | "family_plus" | "custom";
+  receipt: string | null;
+  paidWith: string | null;
+  /** null: the family deleted its account. */
+  customer: string | null;
+};
+export type MoneyRecords = {
+  items: MoneyRecord[];
+  currency: string;
+  timeZone: string;
+  total: number;
+  pages: number;
+  limit: number;
+};
+export const getPayments = (token: string, { from, to }: Days, page: number) =>
+  apiRequest<MoneyRecords>(
+    `/api/v1/admin/revenue/payments?from=${from}&to=${to}${page > 1 ? "&page=" + page : ""}`,
+    { token },
+  );
 
 // The most the API takes: ten years
 const MAX_DAYS = 3660;

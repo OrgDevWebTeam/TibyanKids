@@ -90,13 +90,22 @@ export const routes: RouteObject[] = [
               // Opened from outside the site with a session kept on this device, they give way to
               // its home.
               {
-                loader: ({ params }) => {
+                loader: ({ params, request }) => {
                   if (!isEntering() || getSession().status !== "signed-in") return null;
+                  // An emailed code is for its own account, whoever is signed in on this device
+                  if (/\/(set-password|recover-account)$/.test(new URL(request.url).pathname))
+                    return null;
                   return redirect(`/${params.locale}/${entryPage()}`);
                 },
                 lazy: () => import("@/pages/auth-page"),
                 handle: { bare: true },
-                children: [{ path: "sign-in" }, { path: "sign-up" }, { path: "forgot-password" }],
+                children: [
+                  { path: "sign-in" },
+                  { path: "sign-up" },
+                  { path: "forgot-password" },
+                  { path: "set-password" },
+                  { path: "recover-account" },
+                ],
               },
 
               // The child's PIN, between the dashboard and the child's world. Private, and bare like
@@ -412,12 +421,6 @@ export const routes: RouteObject[] = [
                   { path: "subscriptions", lazy: () => import("@/pages/admin/subscriptions-page") },
                   { path: "settings", lazy: () => import("@/pages/admin/settings-page") },
                   { path: "support-flags", lazy: () => import("@/pages/admin/support-flags-page") },
-                  {
-                    path: "reviews",
-                    lazy: async () => ({
-                      Component: (await import("@/pages/review/queue")).Assignments,
-                    }),
-                  },
                   { path: "audit", lazy: () => import("@/pages/admin/audit-page") },
                   {
                     path: "users",
@@ -438,8 +441,6 @@ export const routes: RouteObject[] = [
                     loader: ({ params }) =>
                       replace("/" + params.locale + "/admin/users/assignments"),
                   },
-                  // The Quran plan of each level: no design yet
-                  { path: "quran-plan", lazy: () => import("@/pages/admin/quran-plan-page") },
                 ],
               },
 

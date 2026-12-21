@@ -7,6 +7,7 @@ import Notification from "../Models/Notification.js";
 import User from "../Models/User.js";
 import ContentReport from "../Models/ContentReport.js";
 import RecoveryCase from "../Models/RecoveryCase.js";
+import SupportFlag from "../Models/SupportFlag.js";
 import { CHILD_DATA } from "../privacy/childData.js";
 import BillingAccount from "../Models/BillingAccount.js";
 import Payment from "../Models/Payment.js";
@@ -26,7 +27,9 @@ const EXPORT_VERSION = 1;
  */
 export async function exportFamilyData(req, res) {
   // tokenVersion is how the app ends old logins, not data about the parent
-  const account = await User.findById(req.user._id).select("-tokenVersion").lean();
+  const account = await User.findById(req.user._id)
+    .select("+lastActiveAt +recentPlaces -tokenVersion")
+    .lean();
   // Archived children too: their data still exists, so it belongs in the file
   const children = await Child.find({ familyId: req.family._id })
     .select("+faithLessonId +characterLessonId")
@@ -129,6 +132,12 @@ export async function deleteFamily(req, res) {
     await RecoveryCase.updateMany(
       { userId: user._id, status: "active" },
       { $set: { status: "stopped" }, $unset: { newEmail: "" }, $inc: { version: 1 } },
+      { session },
+    );
+    // The team's flags stay, without where the account was used
+    await SupportFlag.updateMany(
+      { targetType: "User", targetId: user._id },
+      { $unset: { places: "" } },
       { session },
     );
     await BillingAccount.deleteOne({ familyId: req.family._id }, { session });

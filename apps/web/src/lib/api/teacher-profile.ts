@@ -122,14 +122,18 @@ export async function saveMyProfile(
   return result.ok ? { ok: true, data: { ...NEW_FIELDS, ...result.data.profile } } : result;
 }
 
-/** One of the child's assigned teachers (GET /children/:id/teachers/:teacherId/profile). */
+/**
+ * A teacher the child can book (GET /children/:id/teachers/:teacherId/profile), or any teacher for a
+ * family with no child yet (GET /families/me/teachers/:teacherId/profile).
+ */
 export async function getChildTeacherProfile(
   token: string,
-  childId: string,
+  childId: string | undefined,
   teacherId: string,
 ): Promise<ApiResult<ParentTeacherProfile>> {
+  const owner = childId ? `children/${encodeURIComponent(childId)}` : "families/me";
   const result = await apiRequest<{ teacher: ParentTeacherProfile }>(
-    `/api/v1/children/${encodeURIComponent(childId)}/teachers/${encodeURIComponent(teacherId)}/profile`,
+    `/api/v1/${owner}/teachers/${encodeURIComponent(teacherId)}/profile`,
     { token },
   );
   return result.ok ? { ok: true, data: { ...NEW_FIELDS, ...result.data.teacher } } : result;

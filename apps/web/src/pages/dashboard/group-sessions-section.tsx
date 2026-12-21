@@ -16,6 +16,7 @@ import { type useGroupSessions } from "@/features/sessions/use-group-sessions";
 import { toClock, zonedNow } from "@/features/sessions/weekly-time";
 import { useI18n } from "@/i18n/locale-data";
 import { CancelSession } from "./cancel-session";
+import { NeedChildDialog } from "./need-child-dialog";
 import { SESSIONS_CARD } from "./sessions-header";
 
 type Props = {
@@ -47,6 +48,7 @@ export function GroupSessionsSection({
   const { state, book, leave, join } = groups;
   const [joiningId, setJoiningId] = useState<string>();
   const [cancelling, setCancelling] = useState<FamilyGroupSession>();
+  const [needsChild, setNeedsChild] = useState(false);
   // Once the dialog has given focus back to a button that is gone, it goes to the list instead.
   const listHeading = useRef<HTMLHeadingElement>(null);
   const [focusList, setFocusList] = useState(false);
@@ -141,6 +143,7 @@ export function GroupSessionsSection({
               now={now}
               nameOf={nameOf}
               onBook={(childIds) => book(session, childIds)}
+              onNeedChild={() => setNeedsChild(true)}
               onCancel={() => setCancelling(session)}
               joining={joiningId === session.id}
               onJoin={() => void open(session)}
@@ -148,6 +151,8 @@ export function GroupSessionsSection({
           ))}
         </ul>
       )}
+
+      <NeedChildDialog open={needsChild} onClose={() => setNeedsChild(false)} />
 
       {timeZone && (
         <CancelSession

@@ -61,7 +61,7 @@ All paths use the /api/v1 prefix. GET /content?queue=true is restricted to the c
 
 GET /content/:id includes today, timeZone and content.reviewComments for the team. POST /content/:id/review-comments accepts a nonblank note up to 500 characters while in review. The reviewer or Platform Admin can comment. Authors get a private notification without comment text. Comments remain on that version.
 
-Approval now requires publishDate (YYYY-MM-DD) in the configured publication timezone, today or later. Older clients must send it. Optional note uses the same length limit. Rejection still requires at least one nonblank note. Approval and scheduling commit together. Midnight only enables manual publication. PATCH /content/:id/undo-approval with an empty object returns an approved version to review, clears approval and scheduling, audits the transition and notifies the author. Only the approver or Platform Admin may undo before publication. The Platform Admin reassignment screen uses the existing reviewer routes.
+Approval now requires publishDate (YYYY-MM-DD) in the configured publication timezone, today or later. Older clients must send it. Optional note uses the same length limit. Rejection still requires at least one nonblank note. Approval and scheduling commit together. Midnight only enables manual publication. PATCH /content/:id/undo-approval with an empty object returns an approved version to review, clears approval and scheduling, audits the transition and notifies the author. Only the approver or Platform Admin may undo before publication. No screen uses the reviewer routes below.
 
 ## The chosen reviewer
 

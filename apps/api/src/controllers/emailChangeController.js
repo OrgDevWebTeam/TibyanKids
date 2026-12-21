@@ -90,7 +90,8 @@ export async function confirmEmailChange(req, res) {
       const updated = await User.findOneAndUpdate(
         { _id: userId, emailChangeHash },
         {
-          $set: { email, emailVerifiedAt: new Date() },
+          // The first time stays: it is the day a parent counts as new (billing/revenue.js)
+          $set: { email, emailVerifiedAt: user.emailVerifiedAt ?? new Date() },
           $unset: {
             ...FORGET_CHANGE,
             // A code for a new password went to the old address

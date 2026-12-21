@@ -114,6 +114,7 @@ The content team is `content_admin`, `reviewer` and `platform_admin`.
 
 ## Decisions
 
-1. **The team sees the role of who reported, never who.** It needs the problem, not the family.
+1. **The review team sees the role of who reported, never who.** It needs the problem, not the family. Only
+   the Platform Admin sees the account, on the Reports page ([admin-reports.md](admin-reports.md)).
 2. **A report does not hide the content.** The team archives it when the report is right.
 3. **When a family deletes its account,** its reports stay without the person and without the text.

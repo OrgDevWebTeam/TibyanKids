@@ -1,5 +1,6 @@
 import { AlertBanner, Skeleton, StatusBadge, type StatusTone } from "@tibyan/ui";
 import { type ReactNode, useCallback, useEffect, useId, useState } from "react";
+import { ResizableTable } from "@/components/resizable-table";
 import { fill } from "@/features/auth/auth-rules";
 import { DownloadIcon } from "@/features/dashboard/dashboard-icons";
 import { formatMoney } from "@/features/subscription/money";
@@ -78,7 +79,7 @@ export function PaymentsTable({ payments, reload, empty, limit }: Props) {
 
   return (
     <>
-      <table className="w-full text-start">
+      <ResizableTable name="payments" className="w-full text-start">
         <thead className="max-sm:sr-only">
           <tr className="bg-background text-sm leading-[22px] text-ink-muted">
             {[h.date, h.plan, paidWith, h.amount, h.status, h.receipt].map((name) => (
@@ -143,7 +144,7 @@ export function PaymentsTable({ payments, reload, empty, limit }: Props) {
             );
           })}
         </tbody>
-      </table>
+      </ResizableTable>
       <ReceiptDialog id={id} payment={receipt} onClose={() => setReceipt(undefined)} />
     </>
   );

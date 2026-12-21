@@ -19,6 +19,7 @@
   },
   "dependencies": {
     "@aws-sdk/client-s3": "3.1171.0",
+    "@ip-location-db/geo-whois-asn-country-mmdb": "2.3.2026061719",
     "@tibyan/contracts": "workspace:*",
     "bcrypt": "^6.0.0",
     "cors": "^2.8.6",
@@ -26,6 +27,7 @@
     "express-rate-limit": "^8.7.3",
     "helmet": "^8.3.0",
     "jsonwebtoken": "^9.0.3",
+    "mmdb-lib": "3.0.5",
     "mongoose": "^9.13.4",
     "multer": "^2.5.0",
     "sharp": "^0.35.6",

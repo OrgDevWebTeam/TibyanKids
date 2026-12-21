@@ -4,8 +4,6 @@ import { AlertBanner, Skeleton, StatusBadge } from "@tibyan/ui";
 import { PageTitle } from "@/components/page-title";
 import { auditKind, type AuditResult } from "@/features/admin/admin-api";
 import {
-  BookOpenIcon,
-  GraduationCapIcon,
   UsersIcon,
   CircleHelpIcon,
   TriangleAlertIcon,
@@ -20,7 +18,9 @@ import { apiRequest } from "@/lib/api/client";
 import { useSession } from "@/lib/session/session-store";
 
 type EventRow = { action: string | null; result: AuditResult; at: string; by?: string | null };
+type ActiveRole = "child" | "parent" | "teacher" | "content_admin" | "reviewer" | "platform_admin";
 type Overview = {
+  activeUsers: { total: number; roles: { role: ActiveRole; total: number }[] };
   supportFlags: number;
   asOf: string;
   timeZone: string;
@@ -35,30 +35,34 @@ const heading = "text-lg font-bold";
 const link = "text-sm font-bold text-primary underline " + FOCUS_RING;
 const dash = "—";
 const dot = " · ";
-const roleKeys = ["children", "parents", "teachers", "authors", "reviewers", "admins"] as const;
+const ROLES = [
+  ["child", "children"],
+  ["parent", "parents"],
+  ["teacher", "teachers"],
+  ["content_admin", "authors"],
+  ["reviewer", "reviewers"],
+  ["platform_admin", "admins"],
+] as const;
 const shortcuts = [
   ["customers", UsersIcon, "users/customers"],
   ["staff", ShieldCheckIcon, "users/staff"],
   ["supportFlags", CircleHelpIcon, "support-flags"],
   ["audit", ListChecksIcon, "audit"],
   ["reported", TriangleAlertIcon, "reports"],
-  ["reviews", GraduationCapIcon, "reviews"],
-  ["quranPlan", BookOpenIcon, "quran-plan"],
   ["settings", SettingsIcon, "settings"],
 ] as const;
 
 function Shortcuts() {
-  const { admin: t, reviewAdmin } = useI18n().dict;
+  const t = useI18n().dict.admin;
   return (
     <section className={panel}>
       <h2 className={heading}>{t.overview.shortcuts}</h2>
       <div className="mt-4 grid grid-cols-2 gap-3 md:grid-cols-4 lg:grid-cols-2">
         {shortcuts.map(([key, Icon, path]) => {
-          const name = key === "reviews" ? reviewAdmin.assign : t.pages[key];
           const body = (
             <>
               <Icon className="size-5 text-primary" />
-              <span>{name}</span>
+              <span>{t.pages[key]}</span>
             </>
           );
           const style =
@@ -205,7 +209,9 @@ export function Component() {
         label;
   const reports = data?.reports,
     risk = data?.highRisk,
-    attention = data?.needAttention;
+    attention = data?.needAttention,
+    active = data?.activeUsers;
+  const activeOf = (role: ActiveRole) => active?.roles.find((row) => row.role === role)?.total;
   const cards = [
     [
       t.attention,
@@ -301,20 +307,32 @@ export function Component() {
         <section className={panel}>
           <h2 className={heading}>{t.activity}</h2>
           <p className="my-3 text-sm text-ink-muted">
-            {audit.ranges[days] + dot + t.total + " " + dash}
+            {audit.ranges[days] + dot + t.total + " " + n(active?.total)}
           </p>
           {loading ? (
             <Skeleton className="h-40 w-full" />
           ) : (
             <>
-              {data && <p className="mb-3 text-sm">{t.noActivity}</p>}
-              {roleKeys.map((k) => (
-                <div key={k} className="flex items-center gap-4 py-1 text-sm">
-                  <span className="w-32 font-medium">{t[k]}</span>
-                  <span aria-hidden className="h-2 flex-1 rounded-full bg-surface-muted" />
-                  {dash}
+              {ROLES.map(([role, label]) => (
+                <div key={role} className="flex items-center gap-4 py-1 text-sm">
+                  <span className="w-32 font-medium">{t[label]}</span>
+                  <span
+                    aria-hidden
+                    className="h-2 flex-1 overflow-hidden rounded-full bg-surface-muted"
+                  >
+                    <span
+                      className="block h-full rounded-full bg-primary"
+                      style={{
+                        width: `${((activeOf(role) ?? 0) / Math.max(1, active?.total ?? 0)) * 100}%`,
+                      }}
+                    />
+                  </span>
+                  <span className="min-w-6 text-end font-bold tabular-nums">
+                    {n(activeOf(role))}
+                  </span>
                 </div>
               ))}
+              <p className="mt-3 text-xs text-ink-muted">{t.activeHelp}</p>
             </>
           )}
         </section>

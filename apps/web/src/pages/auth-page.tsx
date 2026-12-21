@@ -78,6 +78,7 @@ import {
   RESET_CODE_LENGTH,
   resetPassword,
   type SignedInAccount,
+  closedAccount,
   unverifiedAccount,
 } from "@/lib/session/account";
 import {
@@ -95,10 +96,12 @@ import { getSession, signIn, useSession } from "@/lib/session/session-store";
 // for both, so switching slides the two halves of the card instead of loading a new page. Sign up
 // has two steps and then the four-digit code emailed to the parent (G04, Figma "tibyan v2"). The
 // forgotten password (/forgot-password) follows the design's screens with the API's six-digit
-// code in place of its link (docs/contracts/forgot-password.md).
+// code in place of its link (docs/contracts/forgot-password.md). A new staff member's first password
+// (/set-password, from the invitation email) has the same screens with its own words, and so does a
+// parent whose account an admin recovered (/recover-account).
 
 type AuthText = Dictionary["auth"];
-type Group = "login" | "signup" | "forgot";
+type Group = "login" | "signup" | "forgot" | "setup";
 type View =
   | "accounts"
   | "password"
@@ -128,8 +131,14 @@ const VIEW_ORDER: readonly View[] = [
   "forgot-done",
 ];
 
+/** The email in the link of an invitation or a recovery, "#email=...". The part after "#" never reaches a server. */
+const invitedEmail = (hash: string) =>
+  new URLSearchParams(hash.slice(1)).get("email")?.trim() ?? "";
+
 /** The first screen of each path. */
-function startView(group: Group, hasSavedAccounts: boolean): View {
+function startView(group: Group, hasSavedAccounts: boolean, invited = ""): View {
+  // The email with the link already has the code
+  if (group === "setup") return emailError(invited) ? "forgot-email" : "forgot-code";
   if (group === "signup") return "signup";
   if (group === "forgot") return "forgot-email";
   return hasSavedAccounts ? "accounts" : "form";
@@ -303,12 +312,15 @@ function LoginForm({
     }
     if (!result.ok) {
       setState("idle");
+      const closed = closedAccount(result.error.code);
       setProblem(
-        result.error.kind === "unauthorized"
-          ? t.wrongCredentials
-          : result.error.kind === "rate-limited"
-            ? t.tooManyTries
-            : t.serverError,
+        closed
+          ? t.closed[closed]
+          : result.error.kind === "unauthorized"
+            ? t.wrongCredentials
+            : result.error.kind === "rate-limited"
+              ? t.tooManyTries
+              : t.serverError,
       );
       return;
     }
@@ -1063,6 +1075,7 @@ function ResetCodeForm({
   digits,
   onDigits,
   refused,
+  resendNow,
   onEdit,
   onContinue,
   onChangeEmail,
@@ -1074,6 +1087,8 @@ function ResetCodeForm({
   onDigits: (update: (current: string[]) => string[]) => void;
   /** The API refused the code with the new password: a new one may be needed. */
   refused: boolean;
+  /** No code was just sent from here, so a new one can be asked for at once. */
+  resendNow: boolean;
   onEdit: () => void;
   onContinue: () => void;
   onChangeEmail: () => void;
@@ -1081,7 +1096,9 @@ function ResetCodeForm({
 }) {
   const f = t.forgot;
   const boxes = useRef<(HTMLInputElement | null)[]>([]);
-  const [deadline, setDeadline] = useState(() => Date.now() + (refused ? 0 : RESEND_MS));
+  const [deadline, setDeadline] = useState(
+    () => Date.now() + (refused || resendNow ? 0 : RESEND_MS),
+  );
   const [now, setNow] = useState(() => Date.now());
   const [resending, setResending] = useState(false);
   const [problem, setProblem] = useState<string>();
@@ -1436,8 +1453,15 @@ type Saying = { id: number; words: "salam" | "peek" | "hooray" | "letsGo"; wave?
 /** The sign-in page: G06 at /sign-in, G03 at /sign-up, and the forgotten password. */
 export function Component() {
   const { locale, dict } = useI18n();
-  const t = dict.auth;
-  const { pathname, search, state: routeState } = useLocation();
+  const { pathname, search, hash, state: routeState } = useLocation();
+  const isSetup = pathname.endsWith("/set-password");
+  const isEmailed = isSetup || pathname.endsWith("/recover-account");
+  // The first password has the forgotten password's screens, with its own words
+  const t = useMemo(
+    () =>
+      isSetup ? { ...dict.auth, forgot: { ...dict.auth.forgot, ...dict.auth.setup } } : dict.auth,
+    [dict.auth, isSetup],
+  );
   const navigate = useNavigate();
   // Where the logo goes: the landing page, or once signed in (the welcome screen) the account's own
   // home, as in the site header and the not-found page.
@@ -1446,18 +1470,25 @@ export function Component() {
     ? "signup"
     : pathname.endsWith("/forgot-password")
       ? "forgot"
-      : "login";
+      : isEmailed
+        ? "setup"
+        : "login";
+  const invited = isEmailed ? invitedEmail(hash) : "";
 
   const [accounts, setAccounts] = useState<SavedAccount[]>(savedAccounts);
-  const [view, setView] = useState<View>(() => startView(group, savedAccounts().length > 0));
+  const [view, setView] = useState<View>(() =>
+    startView(group, savedAccounts().length > 0, invited),
+  );
   // The forgotten password: the email the code went to, the code typed, and whether the API
   // refused it. The email typed at log in comes along ("Forgot password?").
-  const typedEmail = (routeState as { email?: unknown } | null)?.email;
+  const typedEmail = invited || (routeState as { email?: unknown } | null)?.email;
   const [resetEmail, setResetEmail] = useState(typeof typedEmail === "string" ? typedEmail : "");
   const [resetDigits, setResetDigits] = useState<string[]>(() =>
     Array<string>(RESET_CODE_LENGTH).fill(""),
   );
   const [resetRefused, setResetRefused] = useState(false);
+  // Whether this page asked for the code, or it came with an invitation
+  const [resetAsked, setResetAsked] = useState(false);
   const [resetNew, setResetNew] = useState<ResetDraft>(EMPTY_RESET);
   // Sign up, step 2, while the account is being created: its back arrow fades.
   const [signupBusy, setSignupBusy] = useState(false);
@@ -1552,13 +1583,14 @@ export function Component() {
     if (previousGroup.current === group) return;
     previousGroup.current = group;
     if (view === "success") return;
-    setView(startView(group, accounts.length > 0));
+    setView(startView(group, accounts.length > 0, invited));
     setSelected(undefined);
     // The other side starts afresh; logging in asks for the code again if it is still needed.
     setPending(undefined);
     setGoogleNew(undefined);
     setGoogleProblem(undefined);
-    if (group === "forgot") {
+    if (group === "forgot" || group === "setup") {
+      setResetAsked(false);
       setResetEmail(typeof typedEmail === "string" ? typedEmail : "");
       setResetDigits(Array<string>(RESET_CODE_LENGTH).fill(""));
       setResetRefused(false);
@@ -1575,7 +1607,7 @@ export function Component() {
       280,
     );
     return () => window.clearTimeout(timer);
-  }, [group, view, accounts.length, typedEmail]);
+  }, [group, view, accounts.length, typedEmail, invited]);
 
   // A new screen: move the keyboard to it and tell screen readers, except on arrival.
   useLayoutEffect(() => {
@@ -1774,10 +1806,13 @@ export function Component() {
 
   const otherLocale = LOCALES.find((candidate) => candidate !== locale) ?? locale;
   const isSignup = group === "signup";
-  const isForgot = group === "forgot";
+  const isForgot = group === "forgot" || isEmailed;
   const passwordHandlers = { onPasswordFocus: coverEyes, onPasswordBlur: uncoverEyes };
 
-  const googleProblemText = googleProblem && t.google.errors[googleProblem];
+  const googleProblemText =
+    googleProblem === "suspended" || googleProblem === "deactivated"
+      ? t.closed[googleProblem]
+      : googleProblem && t.google.errors[googleProblem];
   // First on the log in and sign up screens, above the email and password (Osama, 16/12).
   const googleButton = (
     <GoogleButton
@@ -1820,6 +1855,7 @@ export function Component() {
         initialEmail={resetEmail}
         onSent={(email) => {
           setResetEmail(email);
+          setResetAsked(true);
           setResetDigits(Array<string>(RESET_CODE_LENGTH).fill(""));
           setResetRefused(false);
           setResetNew(EMPTY_RESET);
@@ -1835,6 +1871,7 @@ export function Component() {
         digits={resetDigits}
         onDigits={setResetDigits}
         refused={resetRefused}
+        resendNow={!resetAsked}
         onEdit={() => setResetRefused(false)}
         onContinue={() => setView("forgot-new")}
         onChangeEmail={() => setView("forgot-email")}
@@ -2019,7 +2056,7 @@ export function Component() {
             {muted ? <VolumeOffIcon /> : <VolumeIcon />}
           </button>
           <Link
-            to={localizedPath(pathname, otherLocale) + search}
+            to={localizedPath(pathname, otherLocale) + search + hash}
             hrefLang={otherLocale}
             aria-label={t.langAria}
             className="auth-pill"
@@ -2081,6 +2118,14 @@ export function Component() {
                     </Link>
                   </p>
                 )}
+              {isSetup && view !== "forgot-done" && (
+                <p className="auth-foot">
+                  <span>{dict.auth.setup.already}</span>
+                  <Link className="auth-link" to={`/${locale}/sign-in`}>
+                    {t.loginLink}
+                  </Link>
+                </p>
+              )}
             </div>
           </div>
         </section>

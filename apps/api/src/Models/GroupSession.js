@@ -14,8 +14,9 @@ export const GROUP_LIMITS = Object.freeze({
   daysAhead: 90,
 });
 
-// A live session of one teacher with several children, once, on Google Meet (FE-08). Only children
-// assigned to the teacher can be enrolled (GroupEnrollment), so security gate 2 still holds.
+// A live session of one teacher with several children, once, on Google Meet (FE-08). A parent can
+// enroll their child with any active teacher (GroupEnrollment): the seat opens the child to that
+// teacher for the session only, as a booking does (security gate 2).
 const groupSessionSchema = new mongoose.Schema(
   {
     teacherId: {

@@ -42,7 +42,7 @@ export async function startConfirmation(req, res) {
   const { path, values } = req.body ?? {};
   if (
     typeof path !== "string" ||
-    !/^\/(users(\/[a-f\d]{24}\/(role|suspend|reactivate))?|audit-events\/export|recovery\/[a-f\d]{24}\/confirm|settings)$/i.test(
+    !/^\/(users(\/export|\/[a-f\d]{24}\/(role|suspend|deactivate|reactivate))?|audit-events\/export|recovery\/[a-f\d]{24}\/confirm|settings)$/i.test(
       path,
     ) ||
     !values ||

@@ -1,12 +1,15 @@
-// The Platform Admin's Reports page (docs/contracts/admin-reports.md). The same reports that
-// parents send with POST /reports. Reports about content stay with the Review Admin and are not
-// found here, not even by id.
+// The Platform Admin's Reports page (docs/contracts/admin-reports.md). It lists
+// every report. Those about content are only read here: the Review Admin decides them, so the
+// routes that change a report do not find them.
+import Content from "../Models/Content.js";
 import ContentReport from "../Models/ContentReport.js";
+import Family from "../Models/Family.js";
 import User from "../Models/User.js";
 import AppError from "../utils/AppError.js";
 import { invalidInput } from "../middlewares/validate.js";
 import { checkOwner, eligible } from "../services/supportFlags.js";
 import {
+  isOperational,
   OPERATIONAL,
   REPORT_STATES,
   reportMetrics,
@@ -21,15 +24,28 @@ import { notifyParent } from "./contentReportController.js";
 const TYPE_WORDS = {
   technical: "technical problem technical issue مشكلة تقنية",
   other: "other أخرى",
+  content: "content problem content issue مشكلة في المحتوى",
 };
 
-const row = (report) => ({
+/** The titles of the pieces of content these reports are about, by id. */
+async function titlesOf(reports) {
+  const found = await Content.find({
+    _id: { $in: reports.map((report) => report.contentId).filter(Boolean) },
+  })
+    .select("title")
+    .lean();
+  return new Map(found.map(({ _id, title }) => [String(_id), title]));
+}
+
+const row = (report, titles) => ({
   id: report._id,
   reference: report.reference ?? null,
   reporterRole: report.reporterRole ?? null,
   // null after the family deleted its account
-  subject: report.subject ?? null,
-  type: report.type,
+  subject: report.subject ?? titles.get(String(report.contentId)) ?? null,
+  type: report.type ?? "content",
+  // false: about content, so the Review Admin decides it
+  manageable: isOperational(report),
   problem: report.problem ?? null,
   status: stateOf(report),
   createdAt: report.createdAt,
@@ -43,27 +59,49 @@ async function namesOf(ids) {
   return (id) => (id ? { id, name: names.get(String(id)) ?? null } : null);
 }
 
+/**
+ * Who sent these reports, for the Platform Admin only: { id, name } of the account, or null once it is
+ * deleted. A child reports with the parent's account, so this is the parent, and nothing of the child.
+ */
+async function reportersOf(reports) {
+  const families = await Family.find({
+    _id: { $in: reports.map((report) => report.familyId).filter(Boolean) },
+  })
+    .select("parentId")
+    .lean();
+  const parents = new Map(families.map((family) => [String(family._id), family.parentId]));
+  const accountOf = (report) => report.reporterId ?? parents.get(String(report.familyId));
+  const person = await namesOf(reports.map(accountOf));
+  return (report) => person(accountOf(report));
+}
+
 /** GET /admin/reports?days=&search=&role=&status=&page=&limit= */
 export async function listOperationalReports(req, res) {
   const query = reportsQuery.safeParse(req.query);
   if (!query.success) return invalidInput(res, query.error.issues);
   const { days, search, role, status, page, limit } = query.data;
-  const filter = { ...OPERATIONAL, ...(status ? REPORT_STATES[status] : { status: "open" }) };
-  if (role) filter.reporterRole = role;
+  const filter = { $and: [status ? REPORT_STATES[status] : {}] };
+  // A child's report is shown as the parent's
+  if (role) filter.reporterRole = role === "parent" ? { $in: ["parent", "child"] } : role;
   if (search) {
     const words = { $regex: search.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"), $options: "i" };
     const types = Object.keys(TYPE_WORDS).filter((type) =>
       TYPE_WORDS[type].includes(search.toLowerCase()),
     );
-    filter.$or = [
-      { subject: words },
-      { problem: words },
-      { reference: words },
-      { type: { $in: types } },
-    ];
+    filter.$and.push({
+      $or: [
+        { subject: words },
+        { problem: words },
+        { reference: words },
+        { type: { $in: types } },
+        { contentId: { $in: await Content.distinct("_id", { title: words }) } },
+        ...(types.includes("content") ? [{ contentId: { $type: "objectId" } }] : []),
+      ],
+    });
   }
   const [reports, total, metrics] = await Promise.all([
     ContentReport.find(filter)
+      .select("+familyId")
       .sort({ createdAt: -1, _id: -1 })
       .skip((page - 1) * limit)
       .limit(limit)
@@ -71,12 +109,20 @@ export async function listOperationalReports(req, res) {
     ContentReport.countDocuments(filter),
     reportMetrics(days),
   ]);
-  const person = await namesOf(reports.map((report) => report.assignedTo));
+  const [person, titles, reporter] = await Promise.all([
+    namesOf(reports.map((report) => report.assignedTo)),
+    titlesOf(reports),
+    reportersOf(reports),
+  ]);
   res.json({
     status: "success",
     days,
     metrics,
-    items: reports.map((report) => ({ ...row(report), assignedTo: person(report.assignedTo) })),
+    items: reports.map((report) => ({
+      ...row(report, titles),
+      reporter: reporter(report),
+      assignedTo: person(report.assignedTo),
+    })),
     total,
     page,
     pages: Math.ceil(total / limit),
@@ -88,10 +134,10 @@ function reportId(req) {
   return String(req.params.id);
 }
 
-/** GET /admin/reports/:id. It says the role of the person who reported, never who. */
+/** GET /admin/reports/:id */
 export async function operationalReport(req, res) {
-  const report = await ContentReport.findOne({ ...OPERATIONAL, _id: reportId(req) })
-    .select("+assignments")
+  const report = await ContentReport.findOne({ _id: reportId(req) })
+    .select("+assignments +familyId")
     .lean();
   if (!report) throw new AppError(404, "Report not found");
   const assignments = report.assignments ?? [];
@@ -105,9 +151,12 @@ export async function operationalReport(req, res) {
   res.json({
     status: "success",
     report: {
-      ...row(report),
+      ...row(report, await titlesOf([report])),
+      reporter: (await reportersOf([report]))(report),
       version: report.version ?? 0,
-      description: report.description ?? null,
+      description: report.description ?? (report.details || null),
+      // Why, for a piece of content: one of REPORT_REASONS
+      reason: report.reason ?? null,
       assignedTo: person(report.assignedTo),
       note: report.decisionNote || null,
       activity: [

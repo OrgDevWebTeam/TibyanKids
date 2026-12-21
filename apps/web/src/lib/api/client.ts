@@ -82,6 +82,9 @@ async function errorBody(response: Response): Promise<Record<string, unknown> | 
   return undefined;
 }
 
+/** Such as "Asia/Amman". Empty when the browser does not say. */
+const timeZone = new Intl.DateTimeFormat().resolvedOptions().timeZone;
+
 /**
  * Calls the Tibyan Kids API and returns a result instead of throwing, so every screen handles failure
  * on purpose. Response bodies are trusted to match `T`: the API validates what it sends, and the
@@ -97,7 +100,13 @@ export async function apiRequest<T>(
     response = await fetch(`${API_BASE_URL}${path}`, {
       method,
       headers: {
-        ...(token === undefined ? {} : { Authorization: `Bearer ${token}` }),
+        // The time zone helps to notice a login that people in different places share
+        ...(token === undefined
+          ? {}
+          : {
+              Authorization: `Bearer ${token}`,
+              ...(timeZone ? { "X-Time-Zone": timeZone } : {}),
+            }),
         ...(body === undefined || isForm ? {} : { "Content-Type": "application/json" }),
       },
       body: body === undefined ? undefined : isForm ? body : JSON.stringify(body),

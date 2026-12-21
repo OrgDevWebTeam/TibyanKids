@@ -44,7 +44,7 @@ const paymentSchema = new mongoose.Schema(
       default: undefined,
     },
 
-    // PAYPAL_MODE when it was made. Only "live" moved real money: Revenue counts no other
+    // PAYPAL_MODE when it was made. Only "live" moved real money: Revenue never counts it with others
     mode: { type: String, enum: ["off", "mock", "sandbox", "live"], immutable: true },
 
     // What the subscription becomes once this is paid, and whether that was done

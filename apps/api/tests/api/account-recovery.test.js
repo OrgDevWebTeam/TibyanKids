@@ -1,6 +1,5 @@
-// Account recovery by a Platform Admin (docs/contracts/admin-account-recovery.md). The platform has
-// no verified phone number and no SMS service: the first tests check that this stops recovery. The
-// others put a phone in recoveryPhone, so the rules behind that step are tested too.
+// Account recovery by a Platform Admin (docs/contracts/admin-account-recovery.md): the identity
+// questions, the new email, then the admin's password. The parent gets in with a code sent to it.
 import { it, after, beforeEach, afterEach } from "node:test";
 import assert from "node:assert/strict";
 import bcrypt from "bcrypt";
@@ -15,6 +14,8 @@ import {
 } from "../helpers/api.js";
 import AuditEvent from "../../src/Models/AuditEvent.js";
 import Child from "../../src/Models/Child.js";
+import Family from "../../src/Models/Family.js";
+import Payment from "../../src/Models/Payment.js";
 import RecoveryCase from "../../src/Models/RecoveryCase.js";
 import SupportFlag from "../../src/Models/SupportFlag.js";
 import User from "../../src/Models/User.js";
@@ -23,14 +24,11 @@ import User from "../../src/Models/User.js";
 process.env.API_RATE_LIMIT = "5000";
 await startTestApp();
 const { signToken } = await import("../../src/utils/token.js");
-const { recoveryPhone } = await import("../../src/services/recoveryPhone.js");
 const { mailer, outbox } = await import("../../src/utils/mailer.js");
 after(stopTestApp);
 await RecoveryCase.init();
 
 const PASSWORD = "Password123!";
-const PHONE = "+962790000041";
-const unavailable = { ...recoveryPhone };
 const realMailer = { ...mailer };
 const admin = await makeStaff("platform_admin");
 const second = await makeStaff("platform_admin");
@@ -40,7 +38,7 @@ await User.updateMany(
 );
 let parent;
 let child;
-let sms;
+let email;
 let count = 0;
 const base = "/admin/recovery";
 const post = (path, body, who = admin) =>
@@ -55,26 +53,49 @@ async function step(path, body = {}) {
   return post(`/${id}${path}`, { version, ...body });
 }
 const birthday = () => child.dateOfBirth.slice(0, 10);
-const sayChild = (firstName = "sara", dateOfBirth = birthday()) =>
-  step("/identity", { check: "child", firstName, dateOfBirth });
+const sayEmail = (email = parent.email) => step("/identity", { check: "email", email });
+const sayChild = (childName = "sara", dateOfBirth = birthday()) =>
+  step("/identity", { check: "child", childName, dateOfBirth });
 async function identify() {
   await step("/identity", { check: "name", matched: true });
+  await sayEmail();
   await sayChild();
-  return step("/identity", { check: "phone", lastDigits: "41" });
+  return step("/identity", { check: "children", count: 1 });
 }
-async function toEmail(extra) {
-  assert.equal((await open(extra)).status, 201);
-  assert.equal((await identify()).json.case.identity.matched, 3);
-  assert.equal((await step("/sms")).status, 200);
-  assert.equal((await step("/sms/verify", { code: sms.at(-1).code })).json.verified, true);
+const flagOf = (owner = admin.id) =>
+  SupportFlag.create({
+    targetType: "User",
+    targetId: parent.userId,
+    reason: "Lost access",
+    description: "Call",
+    priority: "low",
+    creator: admin.id,
+    owner,
+  });
+let receipts = 0;
+/** A payment of the parent's family that went through. */
+async function pay({
+  paidWith = "Visa •••• 1234",
+  paidAt = new Date("2026-11-03T22:30:00Z"),
+} = {}) {
+  const { _id: familyId } = await Family.findOne({ parentId: parent.userId });
+  const receiptNumber = `TK-2026-${String(++receipts).padStart(6, "0")}`;
+  await Payment.collection.insertOne({
+    familyId,
+    requestKey: receiptNumber,
+    receiptNumber,
+    paidAt,
+    paidWith,
+    status: "paid",
+  });
+  return receiptNumber;
 }
+const send = (to = email) => step("/email", { email: to });
+const codeTo = (to = email) => outbox.findLast((mail) => mail.to === to)?.code;
 async function toConfirm(extra) {
-  await toEmail(extra);
-  const email = `recovered${++count}@test.com`;
-  assert.equal((await step("/email", { email })).status, 200);
-  const { code } = outbox.findLast((mail) => mail.to === email);
-  assert.equal((await step("/email/verify", { code })).json.verified, true);
-  return email;
+  assert.equal((await open(extra)).status, 201);
+  assert.equal((await identify()).json.case.identity.matched, 4);
+  assert.equal((await send()).json.case.newEmail, email);
 }
 async function confirm(email, extra = {}, who = admin) {
   const { id, version } = await now();
@@ -84,49 +105,40 @@ async function confirm(email, extra = {}, who = admin) {
     body: { version, userId: parent.userId, email, password: PASSWORD, ...extra },
   });
 }
-const wrong = () => (sms.at(-1).code === "0000" ? "1111" : "0000");
-const allowResend = () =>
-  RecoveryCase.collection.updateMany({}, [
-    { $set: { "sms.sentAt": [new Date(Date.now() - 2 * 60000)] } },
-  ]);
-
 beforeEach(async () => {
   await Promise.all([RecoveryCase.deleteMany({}), SupportFlag.deleteMany({})]);
   await AuditEvent.collection.deleteMany({});
   parent = await registerParent();
   child = await createChild(parent.token);
-  sms = [];
-  Object.assign(recoveryPhone, {
-    ready: true,
-    find: async () => PHONE,
-    send: async (message) => void sms.push(message),
-  });
+  email = `recovered${++count}@test.com`;
 });
 afterEach(() => {
-  Object.assign(recoveryPhone, unavailable);
   Object.assign(mailer, realMailer);
 });
 
-it("as shipped, cannot reach three matches, send a code or change the account", async () => {
-  Object.assign(recoveryPhone, unavailable);
+it("takes no new email and changes nothing before every question matched", async () => {
   assert.equal((await open()).status, 201);
   await step("/identity", { check: "name", matched: true });
+  await sayEmail();
   const { json } = await sayChild();
-  assert.equal(json.case.identity.matched, 2);
+  assert.equal(json.case.identity.matched, 3);
   assert.deepEqual(
-    json.case.identity.checks.map((c) => c.available),
-    [true, true, false, false],
+    json.case.identity.checks.map((c) => [c.key, c.available]),
+    [
+      ["name", true],
+      ["email", true],
+      ["child", true],
+      ["children", true],
+      ["payment", false],
+    ],
   );
-  for (const body of [{ check: "phone", lastDigits: "41" }, { check: "school" }]) {
-    const refused = await step("/identity", body);
-    assert.equal(refused.json.error, "check_unavailable");
-  }
-  assert.equal((await step("/sms")).json.error, "identity_required");
-  // Even with three matches in the database
-  await RecoveryCase.updateOne({}, { matched: ["name", "child", "phone"] });
-  assert.equal((await step("/sms")).json.error, "sms_unavailable");
-  assert.equal((await step("/email", { email: "x@test.com" })).json.error, "verification_required");
-  assert.equal((await confirm("x@test.com")).json.error, "verification_required");
+  const unpaid = await step("/identity", { check: "payment", cardDigits: "1234" });
+  assert.equal(unpaid.json.error, "check_unavailable");
+  assert.equal((await send()).json.error, "identity_required");
+  assert.equal((await confirm(email)).json.error, "identity_required");
+  await step("/identity", { check: "children", count: 1 });
+  // Nor without a new email
+  assert.equal((await confirm(email)).json.error, "stale");
   assert.equal((await api("/children", { token: parent.token })).status, 200);
 });
 
@@ -146,24 +158,80 @@ it("is for platform admins, and only for active verified parents", async () => {
   assert.equal((await status()).json.eligible, false);
 });
 
-it("compares private answers itself, keeps none of them and limits wrong ones", async () => {
+it("compares private answers itself, keeps none of them and lets the caller try again", async () => {
   await open();
-  assert.equal((await step("/sms")).json.error, "identity_required");
   assert.equal((await sayChild("Sara", "2010-01-01")).json.matched, false);
-  const { json } = await sayChild(" SÁRA Khalil");
+  // The whole name as it is on the profile, not a part of it or more
+  await Child.updateOne({ _id: child.id }, { name: "Sara Khalil" });
+  assert.equal((await sayChild("Sara")).json.matched, false);
+  const { json } = await sayChild(" SÁRA  khalil");
   assert.equal(json.matched, true);
-  assert.equal(json.case.sms.ending, null);
-  assert.doesNotMatch(JSON.stringify(json), /sara|dateOfBirth|9627/i);
+  assert.equal(json.case.account.children, null);
+  assert.doesNotMatch(JSON.stringify(json), /sara|dateOfBirth/i);
   const saved = JSON.stringify(await RecoveryCase.findOne().lean());
-  assert.doesNotMatch(saved, new RegExp(`sara|${birthday()}|9627`, "i"));
-  const phone = await step("/identity", { check: "phone", lastDigits: "41" });
-  assert.equal(phone.json.case.sms.ending, "41");
-  for (let i = 0; i < 4; i++) await step("/identity", { check: "phone", lastDigits: "00" });
-  assert.equal((await sayChild()).json.error, "too_many_answers");
-  // Starting again does not give new answers
-  await step("/stop");
+  assert.doesNotMatch(saved, new RegExp(`sara|${birthday()}`, "i"));
+  for (let i = 0; i < 6; i++) {
+    const { matched } = (await step("/identity", { check: "children", count: 3 })).json;
+    assert.equal(matched, false);
+  }
+  // Many wrong answers never lock the questions
+  assert.equal((await step("/identity", { check: "children", count: 1 })).json.matched, true);
+});
+
+it("asks for the first child, and counts the children without the archived ones", async () => {
+  const year = new Date().getFullYear() - 11;
+  await createChild(parent.token, { name: "Omar", dateOfBirth: `${year}-01-20` });
+  const archived = await createChild(parent.token, { name: "Noor" });
+  await Child.updateOne({ _id: archived.id }, { status: "archived" });
   await open();
-  assert.equal((await sayChild()).json.error, "too_many_answers");
+  await step("/identity", { check: "name", matched: true });
+  assert.equal((await sayEmail("someone@test.com")).json.matched, false);
+  assert.equal((await sayEmail(parent.email.toUpperCase())).json.matched, true);
+  // A real child of the account, but not the first one
+  assert.equal((await sayChild()).json.matched, false);
+  assert.equal((await sayChild("Omar", `${year}-01-20`)).json.matched, true);
+  assert.equal((await step("/identity", { check: "children", count: 3 })).json.matched, false);
+  const { json } = await step("/identity", { check: "children", count: "2" });
+  assert.equal(json.matched, true);
+  // Only now, because it was one of the questions
+  assert.equal(json.case.account.children, 2);
+});
+
+it("also needs a receipt with its date, or the card, from an account that paid", async () => {
+  await Family.updateOne({ parentId: parent.userId }, { timeZone: "Asia/Amman" });
+  const number = await pay();
+  await pay({ paidWith: "PayPal (sa•••@example.com)" });
+  await open();
+  const { identity } = (await identify()).json.case;
+  assert.deepEqual([identity.matched, identity.required], [4, 5]);
+  assert.deepEqual(identity.payment, { receipt: true, card: true });
+  assert.equal((await send()).json.error, "identity_required");
+
+  const say = (answer) => step("/identity", { check: "payment", ...answer });
+  for (const bad of [
+    { receiptNumber: number },
+    { receiptNumber: number, paidOn: "2026-11-04", cardDigits: "1234" },
+    { cardDigits: "234" },
+    {},
+  ])
+    assert.equal((await say(bad)).status, 400);
+  assert.equal((await say({ receiptNumber: number, paidOn: "2026-11-09" })).json.matched, false);
+  assert.equal((await say({ cardDigits: "4321" })).json.matched, false);
+  // The day the family reads on its receipt: already the 4th in Amman
+  const right = await say({ receiptNumber: number.toLowerCase(), paidOn: "2026-11-04" });
+  assert.equal(right.json.matched, true);
+  assert.equal((await say({ cardDigits: "1234" })).json.matched, true);
+  const saved = JSON.stringify(await RecoveryCase.findOne().lean());
+  assert.doesNotMatch(saved, new RegExp(number + "|1234"));
+  assert.equal((await send()).status, 200);
+});
+
+it("cannot recover an account it knows too little about", async () => {
+  await Child.updateMany({ _id: child.id }, { status: "archived" });
+  await open();
+  const { json } = await step("/identity", { check: "name", matched: true });
+  assert.deepEqual([json.case.identity.matched, json.case.identity.required], [1, 4]);
+  assert.equal((await send()).json.error, "identity_required");
 });
 
 it("has one open case for an account, and a stale page changes nothing", async () => {
@@ -178,119 +246,46 @@ it("has one open case for an account, and a stale page changes nothing", async (
   assert.deepEqual(both.map((r) => r.status).sort(), [200, 409]);
 });
 
-it("sends only to the phone on file, uses a code once and never saves or logs it", async () => {
-  await open();
+it("is only for a lost or hacked email, and ends after an hour", async () => {
+  for (const reason of ["lost_password", "other"])
+    assert.equal((await open({ reason })).status, 400);
+  assert.equal((await open({ reason: "account_compromised" })).status, 201);
   await identify();
-  assert.equal((await step("/sms", { phone: "+10000000000" })).status, 400);
-  await step("/sms");
-  const { to, code } = sms[0];
-  assert.equal(to, PHONE);
-  assert.match(code, /^\d{4}$/);
-  assert.equal((await step("/sms")).json.error, "wait_to_resend");
-  const saved = await RecoveryCase.collection.findOne({});
-  assert.match(saved.sms.hash, /^[a-f0-9]{64}$/);
-  assert.doesNotMatch(JSON.stringify((await now()).sms), /hash/);
-  assert.equal((await step("/sms/verify", { code })).json.verified, true);
-  assert.equal((await step("/sms/verify", { code })).json.error, "code_expired");
-  assert.equal((await step("/sms")).json.error, "step_done");
-  const events = JSON.stringify(await AuditEvent.find({ action: /^recovery/ }).lean());
-  assert.doesNotMatch(events, new RegExp(`"${code}"|9627|@test`));
-});
-
-it("refuses an expired code, a replaced one and an expired case", async () => {
-  await open();
-  await identify();
-  await step("/sms");
-  await RecoveryCase.updateOne({}, { "sms.expiresAt": new Date(0) });
-  assert.equal((await step("/sms/verify", { code: sms[0].code })).json.error, "code_expired");
-  await allowResend();
-  await step("/sms");
-  if (sms[0].code !== sms[1].code)
-    assert.equal((await step("/sms/verify", { code: sms[0].code })).json.verified, false);
   await RecoveryCase.updateOne({}, { expiresAt: new Date(0) });
   assert.equal((await now()).status, "expired");
-  assert.equal((await step("/sms/verify", { code: sms[1].code })).json.error, "recovery_closed");
+  assert.equal((await send()).json.error, "recovery_closed");
   assert.equal((await open()).status, 201);
   assert.equal(await RecoveryCase.countDocuments({ status: "expired" }), 1);
 });
 
-it("pauses recovery for a day after three wrong codes, with one flag and normal sign-in", async () => {
-  await open();
-  await identify();
-  await step("/sms");
-  assert.equal((await step("/sms/verify", { code: wrong() })).json.case.sms.attemptsLeft, 2);
-  // Neither a new code nor a new case gives new attempts
-  await allowResend();
-  await step("/sms");
-  await step("/sms/verify", { code: wrong() });
-  await step("/stop");
-  await open();
-  await identify();
-  await allowResend();
-  await step("/sms");
-  const { json } = await step("/sms/verify", { code: wrong() });
-  assert.equal(json.verified, false);
-  assert.equal(json.case.status, "verification_failed");
-  assert.ok(Date.parse(json.case.pausedUntil) > Date.now() + 23 * 3600000);
-  assert.equal(await SupportFlag.countDocuments({ targetId: parent.userId }), 1);
-  assert.equal(json.case.flag.status, "open");
-  assert.equal(await AuditEvent.countDocuments({ action: "recovery.verification_failed" }), 1);
-
-  assert.equal((await step("/sms/verify", { code: sms.at(-1).code })).status, 409);
-  assert.equal((await step("/stop")).json.case.status, "stopped");
-  assert.equal((await open()).json.error, "recovery_paused");
-  const login = await api("/auth/login", {
-    method: "POST",
-    body: { email: parent.email, password: PASSWORD },
-  });
-  assert.equal(login.status, 200);
-  assert.equal((await api("/children", { token: parent.token })).status, 200);
-});
-
-it("uses the flag the case came from when verification fails", async () => {
-  const flag = await SupportFlag.create({
-    targetType: "User",
-    targetId: parent.userId,
-    reason: "Lost access",
-    description: "Call",
-    priority: "low",
-    creator: admin.id,
-  });
+it("starts from a flag only for the admin it is assigned to", async () => {
   assert.equal((await open({ flagId: "0".repeat(24) })).json.error, "flag_unavailable");
-  await open({ flagId: flag.id });
-  await identify();
-  await step("/sms");
-  let last;
-  for (let i = 0; i < 3; i++) last = await step("/sms/verify", { code: wrong() });
-  assert.equal(last.json.case.flag.id, flag.id);
-  assert.equal(await SupportFlag.countDocuments(), 1);
+  const others = await flagOf(second.id);
+  assert.equal((await open({ flagId: others.id })).json.error, "not_owner");
+  const flag = await flagOf();
+  assert.equal((await open({ flagId: flag.id })).json.case.flag.id, flag.id);
 });
 
-it("needs a new, free mailbox that the caller can open", async () => {
-  await toEmail();
+it("takes a new, free email at once, without a code", async () => {
+  await open();
+  await identify();
   const other = await registerParent();
-  assert.equal((await step("/email", { email: other.email })).json.error, "email_in_use");
-  assert.equal((await step("/email", { email: parent.email })).json.error, "same_email");
-  assert.equal((await step("/email", { email: "nope" })).status, 400);
-  mailer.sendRecoveryEmailCode = async () => {
-    throw new Error("down");
-  };
-  const failed = await step("/email", { email: "first@test.com" });
-  assert.deepEqual([failed.status, failed.json.error], [503, "delivery_failed"]);
-  assert.equal((await step("/email/verify", { code: "000000" })).json.error, "code_expired");
-  assert.equal((await confirm("first@test.com")).json.error, "verification_required");
+  assert.equal((await send(other.email)).json.error, "email_in_use");
+  assert.equal((await send(parent.email)).json.error, "same_email");
+  assert.equal((await send("nope")).status, 400);
+  const first = `first-${email}`;
+  assert.equal((await send(first)).json.case.newEmail, first);
+  // A correction, before anything changed
+  assert.equal((await send()).json.case.newEmail, email);
+  assert.deepEqual([codeTo(first), codeTo()], [undefined, undefined]);
+  assert.equal((await confirm(first)).json.error, "stale");
   assert.equal((await User.findById(parent.userId)).email, parent.email);
+  const events = JSON.stringify(await AuditEvent.find({ action: /^recovery/ }).lean());
+  assert.doesNotMatch(events, /@test/);
 });
 
 it("changes the sign-in, ends old sessions and keeps the family", async () => {
-  const flag = await SupportFlag.create({
-    targetType: "User",
-    targetId: parent.userId,
-    reason: "Lost access",
-    description: "Call",
-    priority: "low",
-    creator: admin.id,
-  });
+  const flag = await flagOf();
   await User.updateOne(
     { _id: parent.userId },
     {
@@ -301,7 +296,8 @@ it("changes the sign-in, ends old sessions and keeps the family", async () => {
     },
   );
   const before = await Child.findById(child.id).lean();
-  const email = await toConfirm({ flagId: flag.id });
+  const { emailVerifiedAt: joinedAt } = await User.findById(parent.userId);
+  await toConfirm({ flagId: flag.id });
   assert.equal((await confirm(email)).json.error, "note_required");
   const { status: code, json } = await confirm(email, { note: "Caller verified" });
   assert.equal(code, 200);
@@ -315,6 +311,8 @@ it("changes the sign-in, ends old sessions and keeps the family", async () => {
     "+passwordHash +googleId +emailChangeTo +emailChangeHash",
   );
   assert.equal(user.googleId, undefined);
+  // Still the day they joined, so Revenue does not count them as new again
+  assert.equal(+user.emailVerifiedAt, +joinedAt);
   // An email change that was waiting for its code is forgotten
   assert.deepEqual([user.emailChangeTo, user.emailChangeHash], [undefined, undefined]);
   assert.equal(await bcrypt.compare(PASSWORD, user.passwordHash), false);
@@ -332,8 +330,16 @@ it("changes the sign-in, ends old sessions and keeps the family", async () => {
   assert.doesNotMatch(JSON.stringify(event), /@|Caller/);
   assert.equal((await RecoveryCase.findOne()).newEmail, undefined);
 
-  // The parent finishes with the platform's own reset code, once
-  const reset = { email, code: outbox.at(-1).code, newPassword: "Another456?" };
+  // The owner of the old address hears about it, without the new one
+  const notice = outbox.findLast((each) => each.to === parent.email);
+  assert.match(notice.email.subject, /Your account email was changed/);
+  assert.ok(!notice.email.text.includes(email));
+
+  // The parent finishes with the code in the new mailbox, once
+  const mail = outbox.findLast((each) => each.to === email);
+  assert.match(mail.email.subject, /Your account was recovered/);
+  assert.ok(mail.email.text.includes(`/en/recover-account#email=${encodeURIComponent(email)}`));
+  const reset = { email, code: mail.code, newPassword: "Another456?" };
   assert.equal((await api("/auth/reset-password", { method: "POST", body: reset })).status, 200);
   assert.equal((await api("/auth/reset-password", { method: "POST", body: reset })).status, 400);
   const signedIn = await login(email, "Another456?");
@@ -343,23 +349,23 @@ it("changes the sign-in, ends old sessions and keeps the family", async () => {
 });
 
 it("confirms once, for this admin, session, email and account state", async () => {
-  const email = await toConfirm();
+  await toConfirm();
   const { id, version } = await now();
   const path = `${base}/${id}/confirm`;
   const values = { version, userId: parent.userId, email };
-  const send = (body, token = admin.token) => api(path, { method: "POST", token, body });
-  assert.equal((await send({ ...values, password: PASSWORD })).json.error, "confirmation_expired");
+  const post = (body, token = admin.token) => api(path, { method: "POST", token, body });
+  assert.equal((await post({ ...values, password: PASSWORD })).json.error, "confirmation_expired");
   const context = (await start(path, admin.token, values)).json.confirmationId;
   const proof = { password: PASSWORD, confirmationId: context };
   const refused = [
-    send({ ...values, email: "thief@test.com", ...proof }),
-    send({ ...values, userId: second.id, ...proof }),
-    send({ ...values, ...proof }, second.token),
-    send({ ...values, ...proof }, signToken({ _id: admin.id, role: "platform_admin" })),
+    post({ ...values, email: "thief@test.com", ...proof }),
+    post({ ...values, userId: second.id, ...proof }),
+    post({ ...values, ...proof }, second.token),
+    post({ ...values, ...proof }, signToken({ _id: admin.id, role: "platform_admin" })),
   ];
   for (const each of await Promise.all(refused)) assert.equal(each.status, 409);
   assert.equal(
-    (await send({ ...values, ...proof, password: "wrong" })).json.error,
+    (await post({ ...values, ...proof, password: "wrong" })).json.error,
     "wrong_password",
   );
   assert.equal((await User.findById(parent.userId)).email, parent.email);
@@ -372,7 +378,7 @@ it("confirms once, for this admin, session, email and account state", async () =
 });
 
 it("stops when the account changed or the new email was taken meanwhile", async () => {
-  const email = await toConfirm();
+  await toConfirm();
   await User.updateOne({ _id: admin.id }, { $set: { name: "platform_admin" } });
   const other = await registerParent();
   await User.updateOne({ _id: other.userId }, { email });
@@ -384,8 +390,9 @@ it("stops when the account changed or the new email was taken meanwhile", async 
 });
 
 it("says when the reset email was not sent, and cancelling keeps the account", async () => {
-  const email = await toConfirm();
-  mailer.sendPasswordResetEmail = async () => {
+  await toConfirm();
+  // Neither email has to arrive for the recovery to stand
+  mailer.sendAccountRecoveredEmail = mailer.sendEmailChangedNotice = async () => {
     throw new Error("down");
   };
   const { status: code, json } = await confirm(email);
@@ -394,14 +401,16 @@ it("says when the reset email was not sent, and cancelling keeps the account", a
 
   parent = await registerParent();
   child = await createChild(parent.token);
-  const next = await toConfirm();
+  Object.assign(mailer, realMailer);
+  email = `recovered${++count}@test.com`;
+  await toConfirm();
   const { id, version } = await now();
   const stopped = await step("/stop");
   assert.equal(stopped.json.case.newEmail, null);
   const late = await confirmed(`${base}/${id}/confirm`, {
     method: "POST",
     token: admin.token,
-    body: { version, userId: parent.userId, email: next, password: PASSWORD },
+    body: { version, userId: parent.userId, email, password: PASSWORD },
   });
   assert.equal(late.json.error, "recovery_closed");
   assert.equal((await User.findById(parent.userId)).email, parent.email);

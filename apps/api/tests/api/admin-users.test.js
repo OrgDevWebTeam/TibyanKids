@@ -1,5 +1,5 @@
 // The platform admin's Users page (FR-ADM-001): find accounts, suspend them and open them again
-import { confirmed } from "../helpers/adminConfirmation.js";
+import { confirmed, start } from "../helpers/adminConfirmation.js";
 import { describe, it, before, after, beforeEach } from "node:test";
 import assert from "node:assert/strict";
 import bcrypt from "bcrypt";
@@ -7,6 +7,7 @@ import {
   startTestApp,
   stopTestApp,
   api,
+  apiUrl,
   registerParent,
   createChild,
   makeStaff,
@@ -130,7 +131,9 @@ describe("admin users (FR-ADM-001)", () => {
       ],
       [user + "/role", "PATCH", { fromRole: "teacher", role: "reviewer" }],
       [user + "/suspend", "POST", { reason: "security" }],
+      [user + "/deactivate", "POST", { reason: "security" }],
       [user + "/reactivate", "POST", {}],
+      ["/admin/users/export", "POST", { ids: [teacher.id], content: "details", reason: "other" }],
       ["/admin/audit-events/export", "POST", { reason: "incident", format: "csv" }],
     ]) {
       const result = await api(path, {
@@ -180,6 +183,12 @@ describe("admin users (FR-ADM-001)", () => {
       token: who.token,
       body: { reason: "security", password: PASSWORD, ...body },
     });
+  const deactivate = (id, body = {}, who = admin) =>
+    confirmed(`/admin/users/${id}/deactivate`, {
+      method: "POST",
+      token: who.token,
+      body: { reason: "left_the_team", password: PASSWORD, ...body },
+    });
   const reactivate = (id, body = {}, who = admin) =>
     confirmed(`/admin/users/${id}/reactivate`, {
       method: "POST",
@@ -190,31 +199,31 @@ describe("admin users (FR-ADM-001)", () => {
     api("/auth/login", { method: "POST", body: { email, password: PASSWORD } });
   const statusOf = async (id) => (await User.findById(id).lean()).status;
 
-  it("scopes Customers and preserves real admin roles, dashboard totals and privacy", async () => {
+  it("lists parents only in Customers, while the dashboard counts every account", async () => {
     const path = "?scope=customers";
     await makeStaff("content_admin");
     await makeStaff("reviewer");
     const excluded = await makeStaff("child");
     await User.updateOne({ _id: excluded.id }, { $set: { status: "suspended" } });
-    await registerParent({ verified: false });
+    const waiting = await registerParent({ verified: false });
     await suspend(teacher.id);
-    const { json } = await list(path + "&limit=2&page=2");
+    const { json } = await list(path + "&limit=1&page=2");
     assert.deepEqual(
       [json.accounts, json.total, json.needAttention, json.pages, json.users.length],
-      [6, 6, 2, 3, 2],
+      [2, 2, 1, 2, 1],
     );
+    const all = (await list(path)).json;
+    assert.deepEqual(
+      all.users.map((u) => u.id),
+      [waiting.userId, parent.userId],
+    );
+    assert.doesNotMatch(JSON.stringify(all), /password|tokenVersion|familyId|childId/);
+    assert.equal((await list(path + "&search=" + teacher.id)).json.total, 0);
+    assert.equal((await list(path + "&search=" + parent.userId)).json.total, 1);
     const dashboard = await api("/admin/dashboard?view=overview", { token: admin.token });
-    assert.equal(dashboard.json.needAttention.total, json.needAttention);
-    const admins = (await list(path + "&role=admin")).json;
-    assert.deepEqual(admins.users.map((u) => u.role).sort(), [
-      "content_admin",
-      "platform_admin",
-      "reviewer",
-    ]);
-    assert.doesNotMatch(JSON.stringify(admins), /password|tokenVersion|familyId|childId/);
-    assert.equal((await list(path + "&role=teacher&status=suspended")).json.total, 1);
-    assert.equal((await list(path + "&role=parent&search=" + parent.userId)).json.total, 1);
-    assert.equal((await list(path + "&role=child")).status, 400);
+    // The suspended teacher too
+    assert.equal(dashboard.json.needAttention.total, 2);
+    assert.equal((await list(path + "&role=teacher")).status, 400);
     assert.equal((await list(path + "&extra=x")).status, 400);
     assert.equal((await list(path, teacher)).status, 401);
     assert.equal((await list(path, parent)).status, 403);
@@ -229,8 +238,9 @@ describe("admin users (FR-ADM-001)", () => {
         json.users.map((user) => user.id),
         [parent.userId, teacher.id, admin.id],
       );
-      const { joinedAt, ...user } = json.users[0];
+      const { joinedAt, lastActiveAt, ...user } = json.users[0];
       assert.ok(joinedAt);
+      assert.ok(lastActiveAt);
       assert.deepEqual(user, {
         id: parent.userId,
         name: (await User.findById(parent.userId)).name,
@@ -330,7 +340,7 @@ describe("admin users (FR-ADM-001)", () => {
       assert.equal(await seen(), 1);
       assert.equal((await suspend(parent.userId)).status, 200);
       assert.equal(await seen(), 0);
-      assert.equal((await login(parent.email)).status, 401);
+      assert.equal((await login(parent.email)).status, 403);
       // Nothing is deleted
       assert.equal(await Child.countDocuments(), 1);
       assert.equal(await TeacherAssignment.countDocuments({ status: "active" }), 1);
@@ -399,6 +409,192 @@ describe("admin users (FR-ADM-001)", () => {
       assert.equal((await suspend(parent.userId)).status, 500);
       assert.equal(await statusOf(parent.userId), "active");
       assert.equal((await Family.findOne({ parentId: parent.userId })).status, "active");
+    });
+  });
+
+  describe("deactivating", () => {
+    const setPassword = (id) => User.updateOne({ _id: id }, { $set: { passwordHash } });
+
+    it("closes an account of any role, and signing in says so", async () => {
+      const staff = [];
+      for (const role of ["content_admin", "reviewer", "platform_admin"]) {
+        staff.push(await makeStaff(role));
+      }
+      for (const id of [parent.userId, teacher.id, ...staff.map((one) => one.id)]) {
+        await setPassword(id);
+        const { email, role } = await User.findById(id).lean();
+        const res = await deactivate(id);
+        assert.equal(res.status, 200, role);
+        assert.equal(res.json.user.status, "deactivated");
+        assert.equal(res.json.sessionsRevoked, true);
+
+        const signIn = await login(email);
+        assert.equal(signIn.status, 403, role);
+        assert.equal(signIn.json.error, "account_deactivated");
+        assert.equal(signIn.json.message, "Your account has been deactivated");
+        assert.equal("token" in signIn.json, false);
+      }
+      assert.equal((await api("/teacher/children", { token: teacher.token })).status, 401);
+      assert.equal((await api("/children", { token: parent.token })).status, 401);
+      assert.equal((await Family.findOne({ parentId: parent.userId })).status, "deactivated");
+
+      const events = await AuditEvent.find({ action: "user.deactivated" }).lean();
+      assert.equal(events.length, 5);
+      assert.deepEqual(events[0].meta, { reason: "left_the_team" });
+      assert.equal((await list("?status=deactivated")).json.total, 5);
+      assert.equal((await list("?status=active")).json.total, 1);
+      // Closed on purpose, so nobody has to look at them
+      const dashboard = await api("/admin/dashboard?view=overview", { token: admin.token });
+      assert.equal(dashboard.json.needAttention.total, 0);
+    });
+
+    it("tells apart suspended and deactivated, only after the right password", async () => {
+      await setPassword(teacher.id);
+      const { email } = await User.findById(teacher.id).lean();
+      const wrong = () =>
+        api("/auth/login", { method: "POST", body: { email, password: "Wrong123!" } });
+
+      await suspend(teacher.id);
+      assert.equal((await login(email)).json.error, "account_suspended");
+      assert.equal((await wrong()).status, 401);
+      assert.equal((await deactivate(teacher.id)).status, 200);
+      assert.equal((await login(email)).json.error, "account_deactivated");
+      const refused = await wrong();
+      assert.equal(refused.status, 401);
+      assert.equal(refused.json.error, undefined);
+    });
+
+    it("opens again with everything it had, and refuses what makes no sense", async () => {
+      assert.equal((await deactivate(parent.userId)).status, 200);
+      assert.equal((await deactivate(parent.userId)).status, 409);
+      assert.equal((await suspend(parent.userId)).status, 409);
+      assert.equal((await reactivate(parent.userId)).json.user.status, "active");
+      assert.equal((await Family.findOne({ parentId: parent.userId })).status, "active");
+      const signedIn = await login(parent.email);
+      const mine = await api("/children", { token: signedIn.json.token });
+      assert.equal(mine.json.children.length, 1);
+
+      assert.equal((await deactivate(admin.id)).status, 409);
+      assert.equal((await deactivate(teacher.id, { reason: "because" })).status, 400);
+      assert.equal((await deactivate(teacher.id, { password: "wrong" })).status, 403);
+      assert.equal(await statusOf(teacher.id), "active");
+    });
+  });
+
+  describe("exporting", () => {
+    async function download(body, who = admin, password = PASSWORD) {
+      const path = "/admin/users/export";
+      const values = { content: "details", reason: "family_request", ...body };
+      const ctx = await start(path, who.token, values);
+      const res = await fetch(apiUrl(path), {
+        method: "POST",
+        headers: { "content-type": "application/json", authorization: "Bearer " + who.token },
+        body: JSON.stringify({ ...values, password, confirmationId: ctx.json.confirmationId }),
+      });
+      const bytes = Buffer.from(await res.arrayBuffer());
+      return { status: res.status, headers: res.headers, text: bytes.toString("utf8") };
+    }
+    const rowsOf = ({ text }) => {
+      const [head, ...lines] = text.replace("\uFEFF", "").trim().split("\r\n");
+      const columns = head.split(",");
+      return lines.map((line) =>
+        Object.fromEntries(line.split(",").map((cell, i) => [columns[i], cell])),
+      );
+    };
+
+    it("gives the details with the number of children, and never who they are", async () => {
+      await User.updateOne({ _id: parent.userId }, { $set: { name: "=مريم" } });
+      const file = await download({ ids: [parent.userId, teacher.id, admin.id] });
+      assert.equal(file.status, 200);
+      assert.match(file.headers.get("content-type"), /^text\/csv/);
+      assert.match(
+        file.headers.get("content-disposition"),
+        /tibyan-account-details-\d{4}-\d\d-\d\d\.csv/,
+      );
+      assert.equal(file.headers.get("cache-control"), "no-store");
+      assert.ok(file.text.startsWith("\uFEFFUser ID,"));
+
+      const [family, staff, platform] = rowsOf(file);
+      assert.equal(family["User ID"], parent.userId);
+      // A name that looks like a formula stays text
+      assert.equal(family.Name, "'=مريم");
+      assert.deepEqual(
+        [family.Email, family.Role, family.Status, family.Children, family.Plan],
+        [parent.email, "Parent", "Active", "1", "Free"],
+      );
+      assert.match(family["Joined (UTC)"], /^\d{4}-\d\d-\d\d \d\d:\d\d:\d\d$/);
+      assert.deepEqual([staff.Role, staff.Children, staff.Plan], ["Teacher", "1", ""]);
+      assert.deepEqual([platform.Role, platform.Children], ["Platform admin", ""]);
+      assert.doesNotMatch(file.text, /Sara|\$2b\$|hash|token/i);
+
+      // One event for each account, with the reason
+      const events = await AuditEvent.find({ action: "user.data_exported" }).lean();
+      assert.deepEqual(
+        events.map((event) => String(event.targetId)).sort(),
+        [parent.userId, teacher.id, admin.id].sort(),
+      );
+      assert.equal(events[0].meta.reason, "family_request; details");
+      const shown = await api("/admin/audit-events?action=user.data_exported", {
+        token: admin.token,
+      });
+      assert.equal(shown.json.items[0].meta.reason, "family_request");
+    });
+
+    it("gives what they did and what was done to them, without the child's own login", async () => {
+      await suspend(teacher.id);
+      await AuditEvent.create([
+        {
+          actorId: parent.userId,
+          actorRole: "child",
+          action: "child.signed_in",
+          result: "success",
+        },
+        {
+          actorId: parent.userId,
+          actorRole: "parent",
+          action: "account.password_changed",
+          targetType: "User",
+          targetId: parent.userId,
+          result: "success",
+        },
+      ]);
+      const rows = rowsOf(
+        await download({ ids: [parent.userId, teacher.id], content: "activity" }),
+      );
+      assert.deepEqual(
+        rows.map((row) => [row["User ID"], row.Activity, row["Done by"], row.Reason]),
+        [
+          [parent.userId, "Account password changed", "Account owner", ""],
+          [teacher.id, "User suspended", "Platform admin", "Security"],
+        ],
+      );
+    });
+
+    it("is for a platform admin with their password, and all of the accounts or none", async () => {
+      const ids = [teacher.id];
+      assert.equal((await download({ ids }, teacher)).status, 403);
+      assert.equal((await download({ ids }, admin, "wrong")).status, 403);
+      assert.equal((await download({ ids: [...ids, "a".repeat(24)] })).status, 404);
+      for (const body of [
+        { ids: [] },
+        { ids: ["nope"] },
+        { ids: [{ $ne: "" }] },
+        { ids: Array(101).fill(teacher.id) },
+        { ids, content: "passwords" },
+        { ids, reason: "curious" },
+        { ids, extra: 1 },
+      ]) {
+        assert.equal((await download(body)).status, 400, JSON.stringify(body).slice(0, 80));
+      }
+      assert.equal(await AuditEvent.countDocuments({ action: "user.data_exported" }), 0);
+    });
+
+    it("sends nothing when it cannot be written down", async (t) => {
+      t.mock.method(console, "error", () => {});
+      t.mock.method(AuditEvent, "create", () => Promise.reject(new Error("no audit")));
+      const file = await download({ ids: [parent.userId] });
+      assert.equal(file.status, 500);
+      assert.ok(!file.text.includes(parent.email));
     });
   });
 

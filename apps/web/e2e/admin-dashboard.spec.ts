@@ -1,7 +1,13 @@
 import { test, expect } from "@playwright/test";
 
+const roles = ["child", "parent", "teacher", "content_admin", "reviewer", "platform_admin"];
+const activeUsers = (counts: number[]) => ({
+  total: counts.reduce((a, b) => a + b, 0),
+  roles: roles.map((role, i) => ({ role, total: counts[i] })),
+});
 const empty = {
   status: "success",
+  activeUsers: activeUsers([0, 0, 0, 0, 0, 0]),
   timeZone: "UTC",
   asOf: "2026-12-17T09:00:00Z",
   needAttention: { total: 0, pending: 0, suspended: 0 },
@@ -43,7 +49,14 @@ test("overview handles loading, failure, retry, zero counts and period changes",
     }
     const days = new URL(route.request().url()).searchParams.get("days");
     await route.fulfill({
-      json: days === "7" ? empty : { ...empty, reports: { open: 3, new: 4, newBefore: 2 } },
+      json:
+        days === "7"
+          ? empty
+          : {
+              ...empty,
+              reports: { open: 3, new: 4, newBefore: 2 },
+              activeUsers: activeUsers([30, 1200, 14, 2, 1, 3]),
+            },
     });
   });
   await page.getByRole("button", { name: "Start session" }).click();
@@ -54,12 +67,18 @@ test("overview handles loading, failure, retry, zero counts and period changes",
   offline = false;
   await main.getByRole("button", { name: "Try again" }).click();
   await expect(main.getByText("No events yet")).toHaveCount(2);
-  await expect(main.getByText("Activity by role is not recorded.")).toBeVisible();
+  await expect(main.getByText(/7 days · Total 0$/)).toBeVisible();
   await expect(main.getByLabel("Period")).toHaveValue("7");
   await main.getByLabel("Period").selectOption("30");
   await expect(main.getByText(/100%/)).toBeVisible();
+  // The people who used the platform in the chosen period
+  const active = main.locator("section").filter({ hasText: "Active users by role" });
+  await expect(active.getByText(/Total 1,250$/)).toBeVisible();
+  await expect(active).toContainText("Children30Parents1,200Teachers14");
   await expect(main.getByText("Teacher Assignments")).toHaveCount(0);
   await expect(main.getByText("Reward Rules")).toHaveCount(0);
+  await expect(main.getByText("Quran plan")).toHaveCount(0);
+  await expect(main.getByText("Reassign reviewer")).toHaveCount(0);
   for (const [name, path] of [
     ["Customers", "customers"],
     ["Staff", "staff"],
@@ -152,8 +171,10 @@ test("support flag outcome dropdown requires a separate note and submits only a 
     reason: "Verify access",
     priority: "high",
     status: "open",
+    automatic: null,
     createdAt: at,
-    owner: null,
+    // Only the owner can resolve it
+    owner: creator,
     target: {
       type: "User",
       id: "b".repeat(24),
@@ -188,7 +209,7 @@ test("support flag outcome dropdown requires a separate note and submits only a 
               ? { by: creator, at, outcome: "account_suspended", note: "Recorded only" }
               : null,
           },
-          owners: [],
+          owners: [flag.owner],
           events: [],
         },
       });
@@ -209,7 +230,7 @@ test("support flag outcome dropdown requires a separate note and submits only a 
     .locator("aside:visible")
     .getByRole("link", { name: /Support Flags/ })
     .click();
-  await page.getByRole("button", { name: /Verify access/ }).click();
+  await page.getByRole("button", { name: "Details Verify access" }).click();
   await page.getByRole("button", { name: "Resolve with a note" }).click();
   const dialog = page.getByRole("dialog"),
     select = dialog.getByRole("combobox"),

@@ -1,42 +1,49 @@
 import ContentReport from "../Models/ContentReport.js";
 
-// The reports a Platform Admin handles: about the app and not about content. Everything about
-// content, also a parent's general report of the type "content", belongs to the Review Admin.
+// The Platform Admin sees every report and handles those about the app. Everything about content,
+// also a parent's general report of the type "content", is the Review Admin's to decide.
 export const OPERATIONAL_TYPES = ["technical", "other"];
 export const OPERATIONAL = { contentId: null, type: { $in: OPERATIONAL_TYPES } };
 
-// "open" stays the stored status until a decision. An open report with an administrator is in
-// progress, so the review team's routes and the dashboard keep their meaning of open.
+// "open" stays the stored status until a decision. An open report with an administrator, or one
+// about content sent on to a Content Admin, is in progress, so the review team's routes and the
+// dashboard keep their meaning of open. null also finds a missing field.
 export const REPORT_STATES = {
-  new: { status: "open", assignedTo: null },
-  in_progress: { status: "open", assignedTo: { $ne: null } },
+  active: { status: "open" },
+  new: { status: "open", assignedTo: null, forwardedAt: null },
+  in_progress: {
+    status: "open",
+    $or: [{ assignedTo: { $ne: null } }, { forwardedAt: { $ne: null } }],
+  },
   resolved: { status: "fixed" },
   dismissed: { status: "dismissed" },
 };
-export const stateOf = ({ status, assignedTo }) =>
+export const stateOf = ({ status, assignedTo, forwardedAt }) =>
   status === "open"
-    ? assignedTo
+    ? assignedTo || forwardedAt
       ? "in_progress"
       : "new"
     : status === "fixed"
       ? "resolved"
       : status;
 
-export const countReports = (filter) => ContentReport.countDocuments({ ...OPERATIONAL, ...filter });
+export const isOperational = ({ contentId, type }) =>
+  !contentId && OPERATIONAL_TYPES.includes(type);
 
 const DAY_MS = 24 * 60 * 60 * 1000;
 
-/** The four numbers as they were at `at`. Resolved and the median look back `days` from there. */
+/** The numbers of all reports as they were at `at`. Resolved and the median look back `days` from there. */
 async function numbersAt(at, days) {
   const open = {
     createdAt: { $lte: at },
     $or: [{ status: "open" }, { decidedAt: { $gt: at } }],
   };
-  const [fresh, inProgress, resolved] = await Promise.all([
-    countReports({ ...open, "assignments.0.at": { $not: { $lte: at } } }),
-    countReports({ ...open, "assignments.0.at": { $lte: at } }),
+  const started = { $or: [{ "assignments.0.at": { $lte: at } }, { forwardedAt: { $lte: at } }] };
+  const [total, active, inProgress, resolved] = await Promise.all([
+    ContentReport.countDocuments({ createdAt: { $lte: at } }),
+    ContentReport.countDocuments(open),
+    ContentReport.countDocuments({ $and: [open, started] }),
     ContentReport.find({
-      ...OPERATIONAL,
       status: "fixed",
       decidedAt: { $gt: new Date(at.getTime() - days * DAY_MS), $lte: at },
     })
@@ -47,7 +54,8 @@ async function numbersAt(at, days) {
   const middle = times.length >> 1;
   const median = times.length % 2 ? times[middle] : (times[middle - 1] + times[middle]) / 2;
   return {
-    new: fresh,
+    total,
+    new: active - inProgress,
     inProgress,
     resolved: times.length,
     medianMs: times.length ? median : null,
@@ -57,7 +65,7 @@ async function numbersAt(at, days) {
 /** Now, and the same numbers a week ago. null before: there was no report yet to compare with. */
 export async function reportMetrics(days, now = new Date()) {
   const weekAgo = new Date(now.getTime() - 7 * DAY_MS);
-  const known = await ContentReport.exists({ ...OPERATIONAL, createdAt: { $lte: weekAgo } });
+  const known = await ContentReport.exists({ createdAt: { $lte: weekAgo } });
   const [current, before] = await Promise.all([
     numbersAt(now, days),
     known ? numbersAt(weekAgo, days) : null,

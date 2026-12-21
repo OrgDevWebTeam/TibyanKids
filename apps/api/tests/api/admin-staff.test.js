@@ -107,7 +107,8 @@ describe("admin staff accounts (FR-ADM-001)", () => {
     const detail = (await read("/" + teacher.id + "?scope=staff")).json.user;
     assert.deepEqual(detail.profile.qualifications, [qualification]);
     assert.equal((await read("/" + teacher.id + "?scope=staff", parent)).status, 403);
-    assert.equal((await read("?scope=customers&role=teacher&search=" + teacher.id)).json.total, 1);
+    assert.equal((await read("?scope=customers&search=" + teacher.id)).json.total, 0);
+    assert.equal((await read("/" + teacher.id + "?scope=customers")).status, 404);
     assert.equal(detail.profile.nationality, "JO");
     assert.equal(detail.profile.heldThisWeek, null);
     assert.equal(detail.passwordHash, undefined);
@@ -142,8 +143,11 @@ describe("admin staff accounts (FR-ADM-001)", () => {
         // The admin's password is not the person's
         assert.equal((await login(email, PASSWORD)).status, 401);
 
-        assert.equal(mailsTo(email).length, 1);
-        assert.equal((await reset(email, codeOf(email))).status, 200);
+        const [mail, ...others] = mailsTo(email);
+        assert.equal(others.length, 0);
+        assert.match(mail.email.subject, /Welcome to the Tibyan Kids team/);
+        assert.ok(mail.email.text.includes(`/en/set-password#email=${encodeURIComponent(email)}`));
+        assert.equal((await reset(email, mail.code)).status, 200);
         const signedIn = await login(email, FIRST);
         assert.equal(signedIn.status, 200);
         assert.equal(signedIn.json.user.role, role);
@@ -177,6 +181,53 @@ describe("admin staff accounts (FR-ADM-001)", () => {
       assert.equal((await login(email, FIRST)).status, 200);
     });
 
+    it("has a day to use the code, and 5 tries", async () => {
+      const email = newEmail();
+      await create({ email });
+      const { passwordResetExpiresAt: until } = await User.findOne({ email })
+        .select("passwordResetExpiresAt")
+        .lean();
+      const hours = (until - Date.now()) / 3600000;
+      assert.ok(hours > 23.9 && hours <= 24, String(hours));
+      const wrong = codeOf(email) === "111111" ? "222222" : "111111";
+      for (let i = 0; i < 5; i += 1) assert.equal((await reset(email, wrong)).status, 400);
+      assert.equal((await reset(email, codeOf(email))).status, 400);
+    });
+
+    it("gets a new code from the admin only while it waits", async (t) => {
+      const invite = (id, who = admin) =>
+        api(`/admin/users/${id}/invite`, { method: "POST", token: who.token });
+      const email = newEmail();
+      const { id } = (await create({ email, role: "reviewer" })).json.user;
+      const first = codeOf(email);
+      assert.equal((await invite(id, await makeStaff("content_admin"))).status, 403);
+      const sent = await invite(id);
+      assert.equal(sent.status, 200);
+      assert.doesNotMatch(JSON.stringify(sent.json), /\d{6}/);
+      assert.equal(mailsTo(email).length, 2);
+      if (codeOf(email) !== first) assert.equal((await reset(email, first)).status, 400);
+      const events = await AuditEvent.find({ action: "user.invite_resent" }).lean();
+      assert.deepEqual(
+        events.map((e) => [String(e.actorId), String(e.targetId)]),
+        [[admin.id, id]],
+      );
+
+      // A failed email is an error, and is not written down as sent
+      t.mock.method(console, "error", () => {});
+      const failing = t.mock.method(mailer, "sendStaffInviteEmail", () =>
+        Promise.reject(new Error("mail is down")),
+      );
+      assert.equal((await invite(id)).status, 500);
+      failing.mock.restore();
+      assert.equal(await AuditEvent.countDocuments({ action: "user.invite_resent" }), 1);
+
+      for (const status of [200, 200, 429]) assert.equal((await invite(id)).status, status);
+      assert.equal((await reset(email, codeOf(email))).status, 200);
+      assert.equal((await invite(id)).status, 409);
+      const parent = await registerParent();
+      assert.equal((await invite(parent.userId)).status, 404);
+    });
+
     it("cannot be opened when it was suspended before its first password", async () => {
       const email = newEmail();
       const { json } = await create({ email });
@@ -191,7 +242,7 @@ describe("admin staff accounts (FR-ADM-001)", () => {
 
     it("is kept when the email fails, and says so", async (t) => {
       t.mock.method(console, "error", () => {});
-      const failing = t.mock.method(mailer, "sendPasswordResetEmail", () =>
+      const failing = t.mock.method(mailer, "sendStaffInviteEmail", () =>
         Promise.reject(new Error("mail is down")),
       );
       const email = newEmail();

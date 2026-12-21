@@ -67,6 +67,9 @@ importers:
       '@aws-sdk/client-s3':
         specifier: 3.1171.0
         version: 3.1171.0
+      '@ip-location-db/geo-whois-asn-country-mmdb':
+        specifier: 2.3.2026061719
+        version: 2.3.2026061719
       '@tibyan/contracts':
         specifier: workspace:*
         version: link:../../packages/contracts
@@ -88,6 +91,9 @@ importers:
       jsonwebtoken:
         specifier: ^9.0.3
         version: 9.0.3
+      mmdb-lib:
+        specifier: 3.0.5
+        version: 3.0.5
       mongoose:
         specifier: ^9.13.4
         version: 9.13.4
@@ -856,6 +862,9 @@ packages:
     engines: {node: '>=20.9.0'}
     cpu: [x64]
     os: [win32]
+
+  '@ip-location-db/geo-whois-asn-country-mmdb@2.3.2026061719':
+    resolution: {integrity: sha512-xemBDNQl4mCYDuVbqe3jKGKsVDykZGkfvebhtOh/3VGLadq8vsp7t7ontpMUt3hH7sAGT0eLDyJ99SV+0waxZg==}
 
   '@isaacs/nonrecursive-glob-match@1.1.0':
     resolution: {integrity: sha512-GPm/Dbvk5RLmhRnxXIa7nTpK0xtl4E0wj0MslsuNiJ1FIROU+2+9lgUC/dgF7Ey4QCWhfEsgxilMRMCdHPfDfw==}
@@ -2598,6 +2607,10 @@ packages:
   minimist@1.2.8:
     resolution: {integrity: sha512-2yyAR8qBkN3YuheJanUpWC5U3bb5osDywNB8RzDVlDwDHbocAJveqqj1u8+SVD7jkWT4yvsHCpWqqWqAxb0zCA==}
 
+  mmdb-lib@3.0.5:
+    resolution: {integrity: sha512-fBhq5SQHKXwL4dPwF4/Xesw6Ai5nsPlft7RWQwBOm5fhfrQs0r1dR7FbLCaaKH9pkub2s4BKrHAeZUjq+KrX7g==}
+    engines: {node: '>=10', npm: '>=6'}
+
   mongodb-connection-string-url@7.0.3:
     resolution: {integrity: sha512-5I/pX3C2gPEz1EDdYMdZwBx1b/jE/f+J+KItSUJ02uQZ66bbe7kHKjv2uqCHJWaMCagem3dyfWqoAcv+XYZ6aw==}
     engines: {node: '>=20.19.0'}
@@ -4167,6 +4180,8 @@ snapshots:
 
   '@img/sharp-win32-x64@0.35.6':
     optional: true
+
+  '@ip-location-db/geo-whois-asn-country-mmdb@2.3.2026061719': {}
 
   '@isaacs/nonrecursive-glob-match@1.1.0': {}
 
@@ -6008,6 +6023,8 @@ snapshots:
       brace-expansion: 1.1.21
 
   minimist@1.2.8: {}
+
+  mmdb-lib@3.0.5: {}
 
   mongodb-connection-string-url@7.0.3:
     dependencies:

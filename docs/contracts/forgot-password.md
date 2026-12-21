@@ -40,4 +40,5 @@ printed in the API's console instead.
 1. **A code, not a link,** like the email verification, so both screens look the same.
 2. **Staff accounts cannot reset by email,** except for their first password, after an admin made the
    account (`admin-users.md`). Whoever controls a staff mailbox would control the platform, and staff
-   have no second step at login yet (SEC-012).
+   have no second step at login yet (SEC-012). That first code comes in an invitation email and works for
+   24 hours, not 15 minutes, with the same 5 tries.

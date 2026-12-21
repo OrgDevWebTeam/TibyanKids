@@ -1,12 +1,13 @@
 import { useState } from "react";
-import { AlertBanner, Dialog, buttonClasses } from "@tibyan/ui";
+import { buttonClasses } from "@tibyan/ui";
 import { PlayIcon } from "@/features/dashboard/dashboard-icons";
 import { type RecordedSession, recordingWatchUrl } from "@/features/sessions/recording-api";
+import { RecordingDialog } from "@/features/sessions/recording-dialog";
 import { type Dictionary } from "@/i18n/locale-data";
 import { getSession } from "@/lib/session/session-store";
 
-// Past sessions · Watch recording: the video the teacher uploaded of a one-to-one session, which
-// only the child's parent can watch, or of a group session, for the parents of all its children. The player gets a link that works for a few hours, asked for
+// Past sessions · Watch recording: the video the teacher uploaded of a one-to-one session, for the
+// child's parent, or of a group session, for the parents of all its children. The player gets a link that works for a few hours, asked for
 // when the parent opens it (the API writes the viewing down).
 
 type Props = {
@@ -45,46 +46,21 @@ export function WatchRecording({ t, closeLabel, childId, lesson, title }: Props)
         <PlayIcon className="size-5" />
         {t.watch}
       </button>
-      <Dialog
+      <RecordingDialog
         open={open}
+        title={title}
+        closeLabel={closeLabel}
+        t={t}
+        url={loading ? null : url}
+        failed={failed}
+        onFailed={() => setFailed(true)}
+        note={"groupSessionId" in lesson ? t.onlyGroup : t.onlyYou}
         onClose={() => {
           setOpen(false);
           // A new link next time: this one stops working after a few hours
           setUrl(null);
         }}
-        title={title}
-        closeLabel={closeLabel}
-      >
-        {failed ? (
-          <AlertBanner tone="danger">{t.watchFailed}</AlertBanner>
-        ) : (
-          <div className="flex flex-col gap-3">
-            {url && !loading ? (
-              // A teacher's own recording of a live session: there are no captions to give
-              // eslint-disable-next-line jsx-a11y/media-has-caption
-              <video
-                src={url}
-                controls
-                autoPlay
-                playsInline
-                controlsList="nodownload"
-                onError={() => setFailed(true)}
-                className="aspect-video w-full rounded-card bg-black"
-              />
-            ) : (
-              <div
-                role="status"
-                className="grid aspect-video w-full place-items-center rounded-card bg-surface-muted text-sm font-medium"
-              >
-                {t.loadingVideo}
-              </div>
-            )}
-            <p className="text-caption font-medium">
-              {"groupSessionId" in lesson ? t.onlyGroup : t.onlyYou}
-            </p>
-          </div>
-        )}
-      </Dialog>
+      />
     </>
   );
 }

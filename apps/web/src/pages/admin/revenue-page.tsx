@@ -35,6 +35,7 @@ import { useI18n } from "@/i18n/locale-data";
 import { useSession } from "@/lib/session/session-store";
 import { Denied } from "./denied";
 import { RevenueChart } from "./revenue-chart";
+import { RevenuePayments } from "./revenue-payments";
 
 // What the platform received (docs/contracts/admin-revenue.md), to read only. The period is in the
 // address. All the numbers of a page come from one answer, for the period it names.
@@ -200,6 +201,11 @@ function RevenuePage({ token }: { token: string }) {
           </button>
         </AlertBanner>
       )}
+      {data?.test && (
+        <AlertBanner tone="warning" title={t.testTitle}>
+          {t.testHelp}
+        </AlertBanner>
+      )}
       <div
         className="grid grid-cols-2 gap-4 lg:grid-cols-4"
         aria-busy={data === undefined}
@@ -249,6 +255,7 @@ function RevenuePage({ token }: { token: string }) {
           )}
         </section>
       )}
+      {data && !data.empty && <RevenuePayments key={key} token={token} range={data.range} />}
       {data && <LeftOut data={data} />}
     </>
   );

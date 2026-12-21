@@ -1,7 +1,7 @@
 import mongoose from "mongoose";
 
 // The video of one group session, uploaded by its teacher after the session. The parents of the
-// children who had a seat in it can watch it (src/controllers/groupRecordingController.js). Kept
+// children who had a seat in it, and the platform admins, can watch it (src/controllers/groupRecordingController.js). Kept
 // encrypted (src/utils/sessionVideoStorage.js) until `expiresAt`, then deleted. It shows several
 // children, so it has no childId: deleting any one of them deletes the whole video.
 const groupRecordingSchema = new mongoose.Schema(

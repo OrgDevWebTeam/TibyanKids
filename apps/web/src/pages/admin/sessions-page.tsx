@@ -2,17 +2,20 @@ import { useState, useEffect } from "react";
 import { useLocation, useNavigate } from "react-router";
 import { AlertBanner, Button, Skeleton } from "@tibyan/ui";
 import { PageTitle } from "@/components/page-title";
-import { pageList, pageRange, shortId } from "@/features/admin/audit-format";
+import { ResizableTable } from "@/components/resizable-table";
+import { pageList, pageRange } from "@/features/admin/audit-format";
 import { field } from "@/features/admin/customer-actions";
 import { Avatar, FOCUS_RING } from "@/features/dashboard/parent-frame";
 import {
-  CalendarIcon,
   PlayIcon,
   ChevronBackIcon,
   ChevronForwardIcon,
   InboxIcon,
 } from "@/features/dashboard/dashboard-icons";
 import { openMeet } from "@/features/sessions/open-meet";
+import { adminWatchUrl } from "@/features/sessions/recording-api";
+import { RecordingDialog } from "@/features/sessions/recording-dialog";
+import { VideoIcon } from "@/features/sessions/session-icons";
 import { openRoomAt } from "@/features/sessions/sessions-api";
 import { useI18n } from "@/i18n/locale-data";
 import { apiRequest } from "@/lib/api/client";
@@ -50,6 +53,9 @@ const dot = " · ",
   dash = "—";
 const panel = "rounded-card border border-line bg-surface p-6 space-y-4";
 const link = "font-bold text-primary underline " + FOCUS_RING;
+const go =
+  "inline-flex min-h-9 items-center gap-1.5 rounded-control bg-secondary px-3 py-1.5 text-sm font-bold whitespace-nowrap text-on-secondary hover:brightness-95 disabled:opacity-50 " +
+  FOCUS_RING;
 const control =
   "rounded-control p-2 font-bold text-primary disabled:opacity-40 aria-current:bg-secondary " +
   FOCUS_RING;
@@ -91,43 +97,232 @@ function Badge({ row }: { row: Item }) {
     </span>
   );
 }
-function Links({ row, token }: { row: Item; token: string }) {
-  const t = useI18n().dict.admin.sessionMonitor;
+type Parent = { id: string | null; name: string | null; email: string | null; children: number };
+
+/** The pages of a table, and which rows of how many are shown. */
+function Pager({
+  page,
+  pages,
+  total,
+  onPage,
+}: {
+  page: number;
+  pages: number;
+  total: number;
+  onPage: (page: number) => void;
+}) {
+  const { dict, locale } = useI18n();
+  const { audit } = dict.admin;
+  const n = (value: number) => value.toLocaleString(locale);
+  const range = pageRange(page, size, total);
+  return (
+    <nav className="flex flex-wrap items-center gap-1 p-4" aria-label={audit.pagesLabel}>
+      <bdi className="me-auto">{[n(range.from), n(range.to)].join("–") + slash + n(total)}</bdi>
+      <button
+        className={control}
+        disabled={page <= 1}
+        aria-label={audit.previous}
+        onClick={() => onPage(page - 1)}
+      >
+        <ChevronBackIcon className="size-4" />
+      </button>
+      {pageList(page, pages).map((p, i) =>
+        p === "gap" ? (
+          <span key={"gap" + i}>{dash}</span>
+        ) : (
+          <button
+            key={p}
+            className={control}
+            aria-current={p === page ? "page" : undefined}
+            onClick={() => onPage(p)}
+          >
+            {n(p)}
+          </button>
+        ),
+      )}
+      <button
+        className={control}
+        disabled={page >= pages}
+        aria-label={audit.next}
+        onClick={() => onPage(page + 1)}
+      >
+        <ChevronForwardIcon className="size-4" />
+      </button>
+    </nav>
+  );
+}
+
+/** How many children have a place; pressed, it goes to the parents who booked. */
+function ChildrenCount({ row, onOpen }: { row: Item; onOpen: () => void }) {
+  const { dict, locale } = useI18n();
+  const t = dict.admin.sessionMonitor;
+  const count = row.children.toLocaleString(locale);
+  if (row.children === 0) return <>{count}</>;
+  return (
+    <button
+      className={link}
+      aria-label={t.whoBooked + ": " + (row.title ?? t.unknown) + ", " + count}
+      onClick={onOpen}
+    >
+      {count}
+    </button>
+  );
+}
+
+const showParents = () => {
+  const heading = document.getElementById("session-parents");
+  heading?.scrollIntoView({ block: "start" });
+  heading?.focus({ preventScroll: true });
+};
+
+/**
+ * The parents who booked, never the children: totals, a search and pages, so a group of a hundred
+ * families reads as easily as one of three. A session has at most 100 seats, so they come at once.
+ */
+function Parents({ row, token, jump }: { row: Item; token: string; jump: boolean }) {
+  const { dict, locale } = useI18n();
+  const { sessionMonitor: t, customers, audit } = dict.admin;
+  const { data, retry } = useData<{ seats: number | null; parents: Parent[] }>(
+    path + "/" + row.id + "/parents",
+    token,
+  );
+  const [search, setSearch] = useState("");
+  const [wanted, setPage] = useState(1);
+  useEffect(() => {
+    if (jump) showParents();
+  }, [jump]);
+  const n = (value: number) => value.toLocaleString(locale);
+  const parents = data?.parents ?? [];
+  const asked = search.trim().toLowerCase();
+  const found = parents.filter((parent) =>
+    [parent.name, parent.email].some((text) => text?.toLowerCase().includes(asked)),
+  );
+  const shown = asked ? found : parents;
+  const pages = Math.ceil(shown.length / size);
+  const page = Math.min(wanted, Math.max(1, pages));
+  const booked = parents.reduce((sum, parent) => sum + parent.children, 0);
+  const totals = [
+    [t.parentsTotal, n(parents.length)],
+    [t.childrenTotal, n(booked)],
+    ...(data?.seats ? [[t.seatsTaken, n(booked) + slash + n(data.seats)]] : []),
+  ];
+  return (
+    <section
+      aria-labelledby="session-parents"
+      className="overflow-hidden rounded-card border border-line bg-surface text-sm"
+    >
+      <div className="flex flex-wrap items-end justify-between gap-4 p-6">
+        <div className="space-y-3">
+          <h2
+            id="session-parents"
+            tabIndex={-1}
+            className="scroll-mt-28 text-lg font-bold focus:outline-none"
+          >
+            {t.whoBooked}
+          </h2>
+          {data && parents.length > 0 && (
+            <dl className="flex flex-wrap gap-x-8 gap-y-2">
+              {totals.map(([label, value]) => (
+                <div key={label}>
+                  <dt className="text-xs text-ink-muted">{label}</dt>
+                  <dd className="text-lg font-bold">
+                    <bdi>{value}</bdi>
+                  </dd>
+                </div>
+              ))}
+            </dl>
+          )}
+        </div>
+        {/* One page needs no search */}
+        {parents.length > size && (
+          <label className="w-full max-w-72 font-bold">
+            {t.findParent}
+            <input
+              type="search"
+              dir="auto"
+              autoComplete="off"
+              className={field}
+              maxLength={100}
+              placeholder={t.findParentHint}
+              value={search}
+              onChange={(e) => {
+                setSearch(e.target.value);
+                setPage(1);
+              }}
+            />
+          </label>
+        )}
+      </div>
+      {data === null ? (
+        <div className="px-6 pb-6">
+          <AlertBanner tone="danger">
+            {t.parentsFailed}
+            <button className={"ms-3 " + link} onClick={retry}>
+              {audit.retry}
+            </button>
+          </AlertBanner>
+        </div>
+      ) : !data ? (
+        <div aria-busy="true" className="px-6 pb-6">
+          <Skeleton className="h-24 w-full" />
+        </div>
+      ) : shown.length === 0 ? (
+        <p role="status" className="px-6 pb-6 text-ink-muted">
+          {asked ? t.noParentFound : t.nobodyBooked}
+        </p>
+      ) : (
+        <>
+          <ResizableTable
+            name="session-parents"
+            className="w-full min-w-[480px] [&_td]:px-6 [&_td]:py-3 [&_th]:px-6 [&_th]:py-3 [&_th]:text-start"
+          >
+            <thead className="bg-surface-muted text-xs text-ink-muted">
+              <tr>
+                {[t.parent, t.email, t.childrenTotal].map((heading) => (
+                  <th key={heading}>{heading}</th>
+                ))}
+              </tr>
+            </thead>
+            <tbody className="divide-y divide-line">
+              {shown.slice((page - 1) * size, page * size).map((parent, i) => (
+                <tr key={parent.id ?? i} className="hover:bg-surface-muted">
+                  <td>
+                    <div className="flex items-center gap-3">
+                      <Avatar name={parent.name || parent.email || dash} size="top" letters={2} />
+                      <bdi className="font-bold [overflow-wrap:anywhere]">
+                        {parent.name || customers.unavailable}
+                      </bdi>
+                    </div>
+                  </td>
+                  <td className="text-ink-muted">
+                    <bdi className="[overflow-wrap:anywhere]">{parent.email ?? dash}</bdi>
+                  </td>
+                  <td className="font-bold">{n(parent.children)}</td>
+                </tr>
+              ))}
+            </tbody>
+          </ResizableTable>
+          {pages > 1 && <Pager page={page} pages={pages} total={shown.length} onPage={setPage} />}
+        </>
+      )}
+    </section>
+  );
+}
+
+/**
+ * The one way into a session: Open its Google Meet while it is live or still to come, View the
+ * teacher's recording once it is over, and nothing when it was cancelled.
+ */
+function SessionLink({ row, token }: { row: Item; token: string }) {
+  const { dict } = useI18n();
+  const t = dict.admin.sessionMonitor;
+  const past = dict.sessions.past;
   const [failed, fail] = useState(false);
   const [busy, wait] = useState(false);
-  async function historical(kind: "meeting" | "recording") {
-    const tab = window.open("", "_blank");
-    if (!tab) {
-      fail(true);
-      return;
-    }
-    tab.opener = null;
-    wait(true);
-    fail(false);
-    try {
-      const result = await apiRequest<{ url: string }>(path + "/" + row.id + "/links/" + kind, {
-        token,
-        method: "POST",
-      });
-      if (!result.ok) throw new Error();
-      const url = new URL(result.data.url);
-      if (
-        url.protocol !== "https:" ||
-        url.username ||
-        url.password ||
-        (kind === "meeting"
-          ? !/^https:\/\/meet\.google\.com\/[a-z]{3}-[a-z]{4}-[a-z]{3}$/.test(url.href)
-          : url.hostname === "meet.google.com")
-      )
-        throw new Error();
-      tab.location.replace(url.href);
-    } catch {
-      tab.close();
-      fail(true);
-    } finally {
-      wait(false);
-    }
-  }
+  const [watching, watch] = useState(false);
+  const [url, setUrl] = useState<string | null>(null);
+  const title = row.title ?? t.unknown;
+
   async function open() {
     wait(true);
     fail(false);
@@ -137,38 +332,56 @@ function Links({ row, token }: { row: Item; token: string }) {
       wait(false);
     }
   }
+  async function view() {
+    fail(false);
+    watch(true);
+    const result = await adminWatchUrl(token, row.id);
+    if (result.ok) setUrl(result.data);
+    else fail(true);
+  }
+
+  if (row.state === "cancelled") return <span className="text-ink-muted">{dash}</span>;
+  if (row.state === "completed")
+    return row.recordingAvailable ? (
+      <>
+        <button className={go} aria-label={t.view + ": " + title} onClick={() => void view()}>
+          <PlayIcon className="size-4" />
+          {t.view}
+        </button>
+        <RecordingDialog
+          open={watching}
+          title={title}
+          closeLabel={past.close}
+          t={past}
+          url={url}
+          failed={failed}
+          onFailed={() => fail(true)}
+          note={t.watchNote}
+          onClose={() => {
+            watch(false);
+            // A new link next time: this one stops working after a few hours
+            setUrl(null);
+          }}
+        />
+      </>
+    ) : (
+      <span className="text-xs text-ink-muted">{t.recording}</span>
+    );
+  if (row.meeting === "unavailable")
+    return <span className="text-xs text-ink-muted">{t.unavailable}</span>;
   return (
-    <div className="grid justify-items-start gap-1 text-xs text-ink-muted">
-      {row.state === "completed" && row.meeting === "historical" ? (
-        <button disabled={busy} className={link} onClick={() => void historical("meeting")}>
-          <CalendarIcon className="me-1 inline size-4" />
-          {t.original}
-        </button>
-      ) : row.meeting === "open" ? (
-        <button disabled={busy} className={link} onClick={() => void open()}>
-          <CalendarIcon className="me-1 inline size-4" />
-          {t.meeting}
-        </button>
-      ) : (
-        <span>
-          <CalendarIcon className="me-1 inline size-4" />
-          {row.meeting === "scheduled" ? t.scheduled : t.unavailable}
-        </span>
-      )}
-      {row.state === "completed" &&
-        (row.recordingAvailable ? (
-          <button disabled={busy} className={link} onClick={() => void historical("recording")}>
-            <PlayIcon className="me-1 inline size-4" />
-            {t.playback}
-          </button>
-        ) : (
-          <span>
-            <PlayIcon className="me-1 inline size-4" />
-            {t.recording}
-          </span>
-        ))}
+    <div className="grid justify-items-start gap-1">
+      <button
+        className={go}
+        disabled={busy}
+        aria-label={t.open + ": " + title}
+        onClick={() => void open()}
+      >
+        <VideoIcon className="size-4" />
+        {t.open}
+      </button>
       {failed && (
-        <span role="alert" className="text-danger">
+        <span role="alert" className="text-xs text-danger">
           {t.failed}
         </span>
       )}
@@ -215,7 +428,6 @@ function Sessions({ token }: { token: string }) {
   const chips = [teacher.trim(), title.trim(), status ? t[status as Item["state"]] : ""].filter(
     Boolean,
   );
-  const range = pageRange(page, size, data?.filtered ?? 0);
   const error = (again: () => void) => (
     <AlertBanner tone="danger">
       <strong>{t.error}</strong>
@@ -265,9 +477,8 @@ function Sessions({ token }: { token: string }) {
               <dl className="grid grid-cols-[32%_1fr] gap-4 text-sm">
                 {[
                   [t.type, t[row.type]],
-                  ...(row.type === "group" ? [[t.reference, shortId(row.id)]] : []),
+                  [t.reference, row.id],
                   [t.teacher, row.teacher ?? customers.unavailable],
-                  [t.children, n(row.children)],
                   [t.date, date(row.startsAt) + " " + detail.data?.timeZone],
                   [t.duration, n(row.minutes) + " " + t.minutes],
                 ].map(([label, value]) => (
@@ -278,13 +489,18 @@ function Sessions({ token }: { token: string }) {
                     </dd>
                   </div>
                 ))}
-                <dt>{t.links}</dt>
+                <dt className="text-ink-muted">{t.children}</dt>
                 <dd>
-                  <Links row={row} token={token} />
+                  <ChildrenCount row={row} onOpen={showParents} />
+                </dd>
+                <dt className="text-ink-muted">{t.links}</dt>
+                <dd>
+                  <SessionLink row={row} token={token} />
                 </dd>
               </dl>
               <p className="text-xs text-ink-muted">{t.timing}</p>
             </section>
+            <Parents key={row.id} row={row} token={token} jump={state?.parents === true} />
             <section className={panel}>
               <h2 className="text-lg font-bold">{staffModule.activity}</h2>
               {detail.data?.activity.map((event, i) => (
@@ -371,98 +587,77 @@ function Sessions({ token }: { token: string }) {
           className="min-w-0 overflow-hidden rounded-card border border-line bg-surface text-sm"
           aria-busy={data === undefined}
         >
-          <div className="overflow-x-auto">
-            <table className="w-full min-w-[620px] max-lg:text-xs [&_td]:p-1.5 [&_td]:py-5 lg:[&_td]:p-3 lg:[&_td]:py-5 [&_th]:p-1.5 [&_th]:text-start lg:[&_th]:p-3">
-              <thead className="bg-surface-muted text-xs text-ink-muted">
-                <tr>
-                  {[t.title, t.type, t.teacher, t.children, t.date, t.state, t.links].map((h) => (
-                    <th key={h}>{h}</th>
-                  ))}
-                </tr>
-              </thead>
-              <tbody>
-                {data === undefined &&
-                  Array.from({ length: size }, (_, i) => (
-                    <tr key={i}>
-                      {Array.from({ length: 7 }, (_, j) => (
-                        <td key={j}>
-                          <Skeleton className="h-4 w-full" />
-                        </td>
-                      ))}
-                    </tr>
-                  ))}
-                {data?.items.map((item) => (
-                  <tr key={item.id} className="hover:bg-surface-muted">
-                    <td>
-                      <button
-                        className={
-                          "max-w-56 text-start font-bold break-words hover:underline " + FOCUS_RING
-                        }
-                        onClick={() => void navigate(pathname, { state: { sessionKey: item.id } })}
-                      >
-                        <bdi>{item.title ?? t.unknown}</bdi>
-                      </button>
-                    </td>
-                    <td>{t[item.type]}</td>
-                    <td>
-                      <div className="flex items-center gap-2">
-                        {item.teacher && <Avatar name={item.teacher} size="top" letters={2} />}
-                        <bdi className="max-w-36 break-words">
-                          {item.teacher ?? customers.unavailable}
-                        </bdi>
-                      </div>
-                    </td>
-                    <td>{n(item.children)}</td>
-                    <td>
-                      <time dateTime={item.startsAt}>{date(item.startsAt)}</time>
-                    </td>
-                    <td>
-                      <Badge row={item} />
-                    </td>
-                    <td>
-                      <Links row={item} token={token} />
-                    </td>
+          <ResizableTable
+            name="sessions"
+            className="w-full min-w-[620px] max-lg:text-xs [&_td]:p-1.5 [&_td]:py-5 lg:[&_td]:p-3 lg:[&_td]:py-5 [&_th]:p-1.5 [&_th]:text-start lg:[&_th]:p-3"
+          >
+            <thead className="bg-surface-muted text-xs text-ink-muted">
+              <tr>
+                {[t.title, t.type, t.teacher, t.children, t.date, t.state, t.links].map((h) => (
+                  <th key={h}>{h}</th>
+                ))}
+              </tr>
+            </thead>
+            <tbody>
+              {data === undefined &&
+                Array.from({ length: size }, (_, i) => (
+                  <tr key={i}>
+                    {Array.from({ length: 7 }, (_, j) => (
+                      <td key={j}>
+                        <Skeleton className="h-4 w-full" />
+                      </td>
+                    ))}
                   </tr>
                 ))}
-              </tbody>
-            </table>
-          </div>
+              {data?.items.map((item) => (
+                <tr key={item.id} className="hover:bg-surface-muted">
+                  <td>
+                    <button
+                      className={
+                        "max-w-56 text-start font-bold break-words hover:underline " + FOCUS_RING
+                      }
+                      onClick={() => void navigate(pathname, { state: { sessionKey: item.id } })}
+                    >
+                      <bdi>{item.title ?? t.unknown}</bdi>
+                    </button>
+                  </td>
+                  <td>{t[item.type]}</td>
+                  <td>
+                    <div className="flex items-center gap-2">
+                      {item.teacher && <Avatar name={item.teacher} size="top" letters={2} />}
+                      <bdi className="max-w-36 break-words">
+                        {item.teacher ?? customers.unavailable}
+                      </bdi>
+                    </div>
+                  </td>
+                  <td>
+                    <ChildrenCount
+                      row={item}
+                      onOpen={() =>
+                        void navigate(pathname, { state: { sessionKey: item.id, parents: true } })
+                      }
+                    />
+                  </td>
+                  <td>
+                    <time dateTime={item.startsAt}>{date(item.startsAt)}</time>
+                  </td>
+                  <td>
+                    <Badge row={item} />
+                  </td>
+                  <td>
+                    <SessionLink row={item} token={token} />
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </ResizableTable>
           {data && (
-            <nav className="flex flex-wrap items-center gap-1 p-4" aria-label={audit.pagesLabel}>
-              <bdi className="me-auto">
-                {[n(range.from), n(range.to)].join("–") + slash + n(data.filtered)}
-              </bdi>
-              <button
-                className={control}
-                disabled={page <= 1}
-                aria-label={audit.previous}
-                onClick={() => apply({ ...filters, page: page - 1 })}
-              >
-                <ChevronBackIcon className="size-4" />
-              </button>
-              {pageList(page, data.pages).map((p, i) =>
-                p === "gap" ? (
-                  <span key={"gap" + i}>{dash}</span>
-                ) : (
-                  <button
-                    key={p}
-                    className={control}
-                    aria-current={p === page ? "page" : undefined}
-                    onClick={() => apply({ ...filters, page: p })}
-                  >
-                    {n(p)}
-                  </button>
-                ),
-              )}
-              <button
-                className={control}
-                disabled={page >= data.pages}
-                aria-label={audit.next}
-                onClick={() => apply({ ...filters, page: page + 1 })}
-              >
-                <ChevronForwardIcon className="size-4" />
-              </button>
-            </nav>
+            <Pager
+              page={page}
+              pages={data.pages}
+              total={data.filtered}
+              onPage={(next) => apply({ ...filters, page: next })}
+            />
           )}
         </section>
       )}

@@ -6,6 +6,7 @@ import mongoose from "mongoose";
 import AuditEvent from "../Models/AuditEvent.js";
 import User from "../Models/User.js";
 import { recordAudit } from "../utils/audit.js";
+import { asCsv } from "../utils/csv.js";
 import {
   auditEventsQuery,
   paymentActivityQuery,
@@ -81,8 +82,8 @@ async function withActorNames(items) {
 }
 
 // Never return raw Mixed metadata, including legacy entries that predate write validation.
-const fields = "createdAt action result actorId actorRole targetType targetId meta";
-function safeEvent(row) {
+export const EVENT_FIELDS = "createdAt action result actorId actorRole targetType targetId meta";
+export function safeEvent(row) {
   const { meta = {}, ...event } = row;
   const safe = {};
   if (event.actorRole === "child") delete event.actorId;
@@ -93,7 +94,10 @@ function safeEvent(row) {
     ["owner_required", "support child search", "admin child search"].includes(meta?.reason)
   )
     safe.reason = meta.reason;
-  if (event.action === "audit.exported" && typeof meta?.reason === "string") {
+  if (
+    ["audit.exported", "user.data_exported"].includes(event.action) &&
+    typeof meta?.reason === "string"
+  ) {
     const code = meta.reason.split(";")[0];
     if (EXPORT_REASONS.includes(code)) safe.reason = code;
   }
@@ -143,7 +147,7 @@ export async function listAuditEvents(req, res) {
 
   const [items, total] = await Promise.all([
     AuditEvent.find(filter)
-      .select(fields)
+      .select(EVENT_FIELDS)
       .sort({ createdAt: -1, _id: -1 })
       .skip((page - 1) * limit)
       .limit(limit)
@@ -176,27 +180,6 @@ const EXPORT_COLUMNS = [
   "meta",
 ];
 
-function csvCell(value) {
-  let text = "";
-  if (value instanceof Date) text = value.toISOString();
-  else if (value && typeof value === "object" && typeof value.toHexString !== "function") {
-    text = JSON.stringify(value);
-  } else if (value != null) text = String(value);
-
-  // A cell that starts like a formula would run in a spreadsheet (CSV injection): keep it as text
-  if (/^(?:[\t\r\n]|\s*[=+\-@])/.test(text)) text = `'${text}`;
-
-  return /[",\r\n]/.test(text) ? `"${text.replace(/"/g, '""')}"` : text;
-}
-
-function asCsv(rows) {
-  const lines = [EXPORT_COLUMNS.join(",")];
-  for (const row of rows) {
-    lines.push(EXPORT_COLUMNS.map((column) => csvCell(row[column])).join(","));
-  }
-  return lines.join("\r\n") + "\r\n";
-}
-
 function asJson(rows, truncated) {
   const items = rows.map((row) =>
     Object.fromEntries(EXPORT_COLUMNS.map((column) => [column, row[column] ?? null])),
@@ -220,7 +203,7 @@ export async function exportAuditEvents(req, res) {
 
   // One more row than the cap, to know whether the export was cut short
   const rows = await AuditEvent.find(filter)
-    .select(fields)
+    .select(EVENT_FIELDS)
     .sort({ createdAt: -1, _id: -1 })
     .limit(MAX_EXPORT_ROWS + 1)
     .lean();
@@ -236,5 +219,5 @@ export async function exportAuditEvents(req, res) {
     "Access-Control-Expose-Headers": "Content-Disposition, X-Export-Truncated",
     "X-Export-Truncated": String(truncated),
   });
-  res.send(format === "json" ? asJson(exported, truncated) : asCsv(exported));
+  res.send(format === "json" ? asJson(exported, truncated) : asCsv(EXPORT_COLUMNS, exported));
 }

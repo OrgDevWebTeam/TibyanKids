@@ -39,6 +39,17 @@ export function unverifiedAccount(result: ApiResult<unknown>): SignedInAccount |
   return token && user ? toSignedIn({ token, user }) : undefined;
 }
 
+/**
+ * Which of an admin's two ways to close an account refused a sign-in that was otherwise right
+ * (403 `account_suspended` or `account_deactivated`), as a dictionary key under `auth.closed`.
+ */
+export type ClosedAccount = "suspended" | "deactivated";
+
+export function closedAccount(code: string | undefined): ClosedAccount | undefined {
+  if (code === "account_suspended") return "suspended";
+  return code === "account_deactivated" ? "deactivated" : undefined;
+}
+
 /** What a new parent sends to register. */
 export type NewParent = {
   name: string;

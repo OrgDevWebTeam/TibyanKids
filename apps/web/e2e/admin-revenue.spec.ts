@@ -11,6 +11,7 @@ const week = {
   today: day(6),
   timeZone: "Asia/Amman",
   currency: "USD",
+  test: false,
   openedOn: "2026-02-01",
   values,
   comparison: {
@@ -45,6 +46,27 @@ const all = {
   lastIsOpen: true,
 };
 const empty = { revenue: 0, newUsers: 4, subscribedUsers: 0, payments: 0 };
+const record = {
+  id: "p1",
+  at: "2026-12-05T10:00:00.000Z",
+  type: "start",
+  amount: 1900,
+  plan: "family",
+  receipt: "TK-2026-000012" as string | null,
+  paidWith: "Visa •••• 1234",
+  customer: "Huda Khalil" as string | null,
+};
+const records = (page: number) => ({
+  items:
+    page === 1
+      ? [{ ...record, id: "r1", type: "refund", amount: -700 }, record]
+      : [{ ...record, id: "p2", type: "renewal", customer: null, receipt: "TK-2026-000001" }],
+  currency: "USD",
+  timeZone: "Asia/Amman",
+  total: 11,
+  pages: 2,
+  limit: 10,
+});
 type Reply = { status?: number; json: object; wait?: Promise<void> };
 
 async function openRevenue(
@@ -60,6 +82,10 @@ async function openRevenue(
     const { status = 200, json, wait } = reply(query);
     await wait;
     await r.fulfill({ status, json });
+  });
+  await page.route(/\/api\/v1\/admin\/revenue\/payments/, (r) => {
+    const params = new URL(r.request().url()).searchParams;
+    return r.fulfill({ json: records(Number(params.get("page") ?? 1)) });
   });
   await openSignedIn(page, `/${locale}/admin/revenue${at}`, "admin", role);
   return asked;
@@ -99,6 +125,28 @@ test("shows all time, then a named period with its comparison", async ({ page })
   await expect(main.getByText("This week · 30 Nov – 6 Dec 2026")).toBeVisible();
 });
 
+test("lists the payments and refunds behind the total, page by page", async ({ page }) => {
+  await openRevenue(page, standard);
+  const list = page.getByRole("region", { name: "Payments", exact: true });
+  await expect(list.getByRole("row", { name: /Refund/ })).toContainText("−$7");
+  const paid = list.getByRole("row", { name: /New plan/ });
+  for (const words of ["TK-2026-000012", "Huda Khalil", "Family", "Visa •••• 1234", "$19"])
+    await expect(paid).toContainText(words);
+  await list.getByRole("button", { name: "2", exact: true }).click();
+  await expect(list.getByRole("row", { name: /Renewal/ })).toContainText("Deleted account");
+  await expect(list.getByText("11–11")).toBeVisible();
+});
+
+test("says when the numbers are test payments", async ({ page }) => {
+  await openRevenue(page, (query) => ({ json: { ...all, test: !query } }));
+  const main = page.locator("main");
+  await expect(main.getByText(/not real money/)).toBeVisible();
+  await expect(main.getByTestId("revenue-cards")).toContainText("$7,300.50");
+  await main.getByRole("button", { name: "This week" }).click();
+  await expect(main.getByTestId("revenue-cards")).toContainText("$7,300.50");
+  await expect(main.getByText(/not real money/)).toHaveCount(0);
+});
+
 test("reads each point with the pointer, the keyboard and a table", async ({ page }) => {
   await openRevenue(page, standard, { at: "?period=week" });
   const main = page.locator("main");
@@ -116,8 +164,10 @@ test("reads each point with the pointer, the keyboard and a table", async ({ pag
   const box = (await chart.boundingBox())!;
   await page.mouse.move(box.x + box.width / 2, box.y + 40);
   await expect(tooltip).toHaveText("3 December$960");
-  await expect(main.locator("table tbody tr")).toHaveCount(7);
-  await expect(main.locator("table tbody tr").nth(5)).toHaveText("5 December$1,240");
+  await expect(main.locator("table").first().locator("tbody tr")).toHaveCount(7);
+  await expect(main.locator("table").first().locator("tbody tr").nth(5)).toHaveText(
+    "5 December$1,240",
+  );
 });
 
 test("asks for two valid dates, and takes the highlight off", async ({ page }) => {
@@ -264,7 +314,7 @@ test("draws a negative day under zero, and one point alone", async ({ page }) =>
   await page.keyboard.press("ArrowLeft");
   await expect(main.getByTestId("chart-tooltip")).toHaveText("2 December−$7");
   await main.getByRole("button", { name: "This week" }).click();
-  await expect(main.locator("table tbody tr")).toHaveCount(1);
+  await expect(main.locator("table").first().locator("tbody tr")).toHaveCount(1);
   await main.getByRole("slider").focus();
   await expect(main.getByTestId("chart-tooltip")).toHaveText("1 December$19");
 });

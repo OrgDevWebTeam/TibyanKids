@@ -1,11 +1,18 @@
 import { useCallback, useEffect, useState } from "react";
 import { type ApiResult } from "@/lib/api/client";
 import { getSession } from "@/lib/session/session-store";
-import { type FamilySessions, mergeFamily, withBooking, withoutBooking } from "./family-sessions";
+import {
+  type FamilySessions,
+  mergeFamily,
+  withBooking,
+  withoutBooking,
+  withoutChildren,
+} from "./family-sessions";
 import {
   type Booking,
   cancelBooking,
   createBooking,
+  listAllTeachers,
   listBookings,
   listTeachers,
   openRoom,
@@ -19,7 +26,8 @@ export type FamilySessionsState =
 /**
  * Every child's teachers and weekly lessons (FE-09), loaded together, with booking, cancelling and
  * joining.
- * Only children whose consent is recorded (`active`) can have lessons, so only they are asked.
+ * Only children whose consent is recorded (`active`) can have lessons, so only they are asked. A
+ * family without one sees every teacher, and books nothing.
  */
 export function useFamilySessions(kids: { id: string; status: string }[]) {
   const [state, setState] = useState<FamilySessionsState>({ status: "loading" });
@@ -34,9 +42,14 @@ export function useFamilySessions(kids: { id: string; status: string }[]) {
       const session = getSession();
       if (session.status !== "signed-in") return;
       if (!quietly) setState({ status: "loading" });
-      const ids = childIds ? childIds.split(",") : [];
+      if (!childIds) {
+        const all = await listAllTeachers(session.token);
+        if (all.ok) setState({ status: "ready", family: withoutChildren(all.data) });
+        else if (!quietly) setState({ status: "failed" });
+        return;
+      }
       const answers = await Promise.all(
-        ids.map(async (childId) => {
+        childIds.split(",").map(async (childId) => {
           const [teachers, bookings] = await Promise.all([
             listTeachers(session.token, childId),
             listBookings(session.token, childId),

@@ -16,9 +16,11 @@ only. Nothing is estimated from prices or plans.
 | **Subscribed users**  | Parents whose first payment ever was received in the period. Each is counted once       |
 | **Payments received** | Payments received in the period, also when they were refunded later                     |
 
-- **Only real money.** A payment counts when PayPal confirmed it and it was made in PayPal's live mode.
-  Pending, failed, `mock` and `sandbox` payments never count. A repeated message from PayPal does not
-  count twice, because it changes the same payment.
+- **Real money and test payments never mix.** Where `PAYPAL_MODE` is `live` (or `off`), only payments
+  made in live mode count. Where it is `mock` or `sandbox`, only test payments count, `test` is `true`
+  and the page says that they are not real money. Production never runs in a test mode.
+- Pending and failed payments never count. A repeated message from PayPal does not count twice, because
+  it changes the same payment.
 - **Trials and overdue plans** have paid nothing yet, so they are not subscribed users.
 - **A deleted parent** is no longer on their payments. The money stays in the total, and they are no
   longer in the two counts of people.
@@ -93,6 +95,7 @@ default), `week`, `month` or `year`, or with `?from=2026-09-01&to=2026-11-30`. A
   "today": "2026-12-06",
   "timeZone": "Asia/Amman",
   "currency": "USD",
+  "test": false,
   "openedOn": "2026-02-01",
   "values": { "revenue": 730050, "newUsers": 187, "subscribedUsers": 83, "payments": 594 },
   "comparison": {
@@ -114,15 +117,54 @@ default), `week`, `month` or `year`, or with `?from=2026-09-01&to=2026-11-30`. A
 `comparison` is `null` for all time, and its `values` are `null` when the time before is not complete.
 `empty` means no payment and no refund in the currency shown.
 
-The answer holds totals only: no name, email, family or PayPal id. It is worked out on each request and
+This answer holds totals only: no name, email, family or PayPal id. It is worked out on each request and
 read at one moment, so it is always current and its numbers agree. With 50,000 payments it takes under
 a second on a laptop, so no index and no cache were added.
+
+### The payments behind it
+
+`GET /api/v1/admin/revenue/payments?from=&to=&page=`, for the days of `range` above. Ten to a page, the
+last first. Every payment is one line on the day it was received, and every refund one line below zero
+on the day it was made, so the lines of a range add up to its revenue.
+
+```json
+{
+  "status": "success",
+  "timeZone": "Asia/Amman",
+  "currency": "USD",
+  "items": [
+    {
+      "id": "...",
+      "at": "2026-12-05T10:00:00.000Z",
+      "type": "start",
+      "amount": 1900,
+      "plan": "family",
+      "receipt": "TK-2026-000012",
+      "paidWith": "Visa •••• 1234",
+      "customer": "Huda Khalil"
+    }
+  ],
+  "total": 1,
+  "page": 1,
+  "pages": 1,
+  "limit": 10
+}
+```
+
+`type` is `start`, `renewal`, `upgrade`, `switch`, `due`, `resume` or `refund`. `customer` is null when the
+family deleted its account. No email, id, or key of PayPal is sent.
+
+## Before real payments
+
+The API refuses to start with a wrong mix of these ([DEPLOYMENT.md](../DEPLOYMENT.md), step 7):
+`PAYPAL_MODE=live` in production only, `PAYPAL_CLIENT_ID`, `PAYPAL_CLIENT_SECRET`, and `PAYPAL_WEBHOOK_ID`.
+Without PayPal's messages (the webhook), refunds made in PayPal would never reach this page.
 
 ## To approve
 
 1. The four definitions, and Monday as the first day of the week.
 2. Leaving out payments that have no mode.
-3. What "Profile activated" means after an account recovery: a recovered parent verifies a new email, and
-   would count as new on that day. Recovery is not in use yet.
+3. A parent counts as new once, when they first verified an email. A changed or recovered email does not
+   count them again.
 4. A designer's review: the versions that were not designed (a fall, no change, a negative day, This
    year, the note about other currencies, and each state in the other theme and in Arabic).

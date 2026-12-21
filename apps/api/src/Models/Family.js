@@ -26,7 +26,8 @@ const familySchema = new mongoose.Schema(
       },
     },
 
-    status: { type: String, enum: ["active", "suspended"], default: "active" },
+    // Always the same as the parent's own account
+    status: { type: String, enum: ["active", "suspended", "deactivated"], default: "active" },
   },
   { timestamps: true },
 );

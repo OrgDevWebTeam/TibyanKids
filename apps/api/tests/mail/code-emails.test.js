@@ -2,9 +2,11 @@
 import { describe, it } from "node:test";
 import assert from "node:assert/strict";
 import {
+  accountRecoveredEmail,
   emailChangeEmail,
   emailChangedEmail,
   passwordResetEmail,
+  staffInviteEmail,
   verificationEmail,
 } from "../../src/mail/codeEmails.js";
 import { escapeHtml, paragraph } from "../../src/mail/layout.js";
@@ -38,6 +40,41 @@ describe("emails with a code", () => {
       assert.doesNotMatch(email.html, /<(?:img|script|link|iframe|a)\b|https?:|url\(/i);
     });
   }
+
+  it("the invitation has the code, the role and its own language's page", () => {
+    const email = staffInviteEmail({
+      code: "073910",
+      hours: 24,
+      role: "content_admin",
+      url: (language) => `https://app.test/${language}/set-password#email=a%40b.test`,
+    });
+    for (const body of [email.html, email.text]) {
+      assert.equal(body.split("073910").length - 1, 2);
+      for (const words of ["24 ساعة", "24 hours", "مسؤول محتوى", "Content Admin"])
+        assert.ok(body.includes(words), words);
+      for (const language of ["ar", "en"])
+        assert.equal(body.split(`/${language}/set-password#email=a%40b.test`).length - 1, 1);
+    }
+    assert.ok(!email.subject.includes("073910"));
+    assert.ok(!email.html.slice(0, email.html.indexOf("<table")).includes("073910"));
+    assert.doesNotMatch(email.html, /<(?:img|script|link|iframe)\b|url\(/i);
+  });
+
+  it("the email after a recovery has the code and its own language's page", () => {
+    const email = accountRecoveredEmail({
+      code: "073910",
+      minutes: 15,
+      url: (language) => `https://app.test/${language}/recover-account#email=a%40b.test`,
+    });
+    for (const body of [email.html, email.text]) {
+      assert.equal(body.split("073910").length - 1, 2);
+      for (const words of ["Do not share this code with anyone", "15 minutes"])
+        assert.ok(body.includes(words), words);
+      for (const language of ["ar", "en"])
+        assert.equal(body.split(`/${language}/recover-account#email=a%40b.test`).length - 1, 1);
+    }
+    assert.ok(!email.html.slice(0, email.html.indexOf("<table")).includes("073910"));
+  });
 
   it("the notice to the old address is in both languages, with no links", () => {
     const email = emailChangedEmail();

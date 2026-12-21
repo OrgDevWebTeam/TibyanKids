@@ -167,15 +167,19 @@ function toBooking(booking: ApiBooking): Booking {
 const MEET_LINK = /^https:\/\/meet\.google\.com\/[a-z]{3}-[a-z]{4}-[a-z]{3}$/;
 
 /** The child's teachers and their free times (GET /api/v1/children/:id/teachers). */
-export async function listTeachers(
-  token: string,
-  childId: string,
-): Promise<ApiResult<ChildTeachers>> {
+export const listTeachers = (token: string, childId: string) =>
+  readTeachers(token, `${childPath(childId)}/teachers`);
+
+/** Every teacher and their free times, before there is a child (GET /api/v1/families/me/teachers). */
+export const listAllTeachers = (token: string) =>
+  readTeachers(token, "/api/v1/families/me/teachers");
+
+async function readTeachers(token: string, path: string): Promise<ApiResult<ChildTeachers>> {
   const result = await apiRequest<{
     bookingMinutes: number;
     teachers: ApiTeacher[];
     familyTimeZone?: string;
-  }>(`${childPath(childId)}/teachers`, { token });
+  }>(path, { token });
   return result.ok
     ? {
         ok: true,

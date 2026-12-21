@@ -2,8 +2,8 @@ import { type ApiResult, apiRequest } from "@/lib/api/client";
 import { type Room, openRoomAt } from "./sessions-api";
 
 // Group sessions (FE-09, docs/contracts/lessons.md): a teacher plans one, on one date, and a parent
-// gives their child a seat. The API lists them per child: only the child's own teachers', and only
-// those for the child's age. Who else is coming is never told.
+// gives their child a seat. The API lists every teacher's: for a child those of their age, and all
+// of them for a family with no child yet. Who else is coming is never told.
 
 export type GroupSession = {
   id: string;
@@ -21,7 +21,9 @@ export type GroupSession = {
   enrolled: boolean;
 };
 
-type ApiGroupSession = Omit<GroupSession, "teacherId" | "teacherName"> & {
+type ApiGroupSession = Omit<GroupSession, "teacherId" | "teacherName" | "enrolled"> & {
+  /** Missing when it is not one child's list. */
+  enrolled?: boolean;
   teacher: { id: string; name: string | null };
 };
 
@@ -31,11 +33,15 @@ const sessionPath = (childId: string, sessionId: string) =>
   `${groupPath(childId)}/${encodeURIComponent(sessionId)}`;
 
 /** The group sessions a child may join or is in (GET /api/v1/children/:id/group-sessions). */
-export async function listGroupSessions(
-  token: string,
-  childId: string,
-): Promise<ApiResult<GroupSession[]>> {
-  const result = await apiRequest<{ sessions: ApiGroupSession[] }>(groupPath(childId), { token });
+export const listGroupSessions = (token: string, childId: string) =>
+  readGroupSessions(token, groupPath(childId));
+
+/** All those to come, before there is a child (GET /api/v1/families/me/group-sessions). */
+export const listAllGroupSessions = (token: string) =>
+  readGroupSessions(token, "/api/v1/families/me/group-sessions");
+
+async function readGroupSessions(token: string, path: string): Promise<ApiResult<GroupSession[]>> {
+  const result = await apiRequest<{ sessions: ApiGroupSession[] }>(path, { token });
   if (!result.ok) return result;
   return {
     ok: true,
@@ -48,7 +54,7 @@ export async function listGroupSessions(
       endsAt: session.endsAt,
       seatsLeft: session.seatsLeft,
       hasMeetingLink: session.hasMeetingLink,
-      enrolled: session.enrolled,
+      enrolled: session.enrolled === true,
       teacherId: session.teacher.id,
       ...(session.teacher.name ? { teacherName: session.teacher.name } : {}),
     })),

@@ -103,6 +103,7 @@ describe("group sessions (FE-08)", () => {
   const leave = (session, family) => act("leave", session, family, "PATCH");
   const teach = (path, method, body, who = teacher) =>
     api(`/teacher/group-sessions/${path}`, { method, token: who.token, body });
+  const inDays = (days) => new Date(Date.now() + days * DAY).toISOString();
   // Moves a session in time, which no route can do
   const moveTo = (session, startsAt) =>
     GroupSession.collection.updateOne(
@@ -172,12 +173,97 @@ describe("group sessions (FE-08)", () => {
     assert.match(notice.title.en, /left the group session/);
   });
 
-  it("is only for the teacher's own children, of the right age", async () => {
-    const stranger = await makeFamily({ assign: false });
+  it("is for every family, and the seat shows the teacher that child in this session only", async () => {
+    const other = await makeFamily({ assign: false });
     const session = await made();
-    assert.deepEqual(await seen(stranger), []);
-    assert.equal((await enroll(session, stranger)).status, 404);
+    assert.equal((await seen(other))[0].id, session.id);
+    assert.equal((await enroll(session, other)).status, 201);
+    assert.equal((await seen(other))[0].enrolled, true);
 
+    const [planned] = await mine();
+    assert.deepEqual(
+      planned.children.map((child) => child.id),
+      [other.child.id],
+    );
+    // Not a student of the teacher: no list, no progress
+    const students = await api("/teacher/children", { token: teacher.token });
+    assert.ok(!JSON.stringify(students.json).includes(other.child.id));
+    const child = await api(`/teacher/children/${other.child.id}`, { token: teacher.token });
+    assert.equal(child.status, 404);
+
+    // The room opens for the seat, the reminder reaches the parent, and a note can follow
+    await moveTo(session, new Date(Date.now() + 10 * MINUTE));
+    assert.equal((await act("room", session, other)).status, 200);
+    await sendLessonReminders();
+    assert.equal(
+      await Notification.countDocuments({ childId: other.child.id, type: "lesson_starting" }),
+      1,
+    );
+    await moveTo(session, new Date(Date.now() - 2 * 60 * MINUTE));
+    const path = (id) => `${session.id}/children/${id}/note`;
+    assert.equal((await teach(path(other.child.id), "PUT", { text: "Well done" })).status, 200);
+    // A child with no seat in it stays closed
+    const third = await makeFamily({ assign: false });
+    assert.equal((await teach(path(third.child.id), "PUT", { text: "Hello" })).status, 404);
+    assert.equal(await TeacherAssignment.countDocuments({ childId: other.child.id }), 0);
+  });
+
+  it("tells the teacher when a child who is not their student leaves", async () => {
+    const other = await makeFamily({ assign: false });
+    const session = await made();
+    await enroll(session, other);
+    assert.equal((await leave(session, other)).status, 200);
+    assert.equal(await Notification.countDocuments({ userId: teacher.id }), 1);
+    assert.deepEqual((await mine())[0].children, []);
+  });
+
+  it("a parent with no child sees the sessions and the teachers, and can book nothing", async () => {
+    const session = await made();
+    await made({ title: "Older", ageBand: "12-14", startsAt: inDays(3) });
+    const gone = await makeStaff("teacher");
+    await create({ title: "Gone" }, gone);
+    await User.updateOne({ _id: gone.id }, { status: "suspended" });
+    const hours = {
+      timeZone: "Asia/Amman",
+      windows: [{ weekday: 1, start: "16:00", end: "18:00" }],
+    };
+    const saved = await api("/teacher/availability", {
+      method: "PUT",
+      token: teacher.token,
+      body: hours,
+    });
+    assert.equal(saved.status, 200, JSON.stringify(saved.json));
+
+    const parent = await registerParent();
+    const read = (path) => api(`/families/me/${path}`, { token: parent.token });
+    const groups = await read("group-sessions");
+    assert.equal(groups.status, 200);
+    assert.deepEqual(
+      groups.json.sessions.map(({ title }) => title),
+      ["Tajweed together", "Older"],
+    );
+    // Never the link, nor who is coming
+    assert.equal("meetingUrl" in groups.json.sessions[0], false);
+    assert.equal("children" in groups.json.sessions[0], false);
+
+    const teachers = await read("teachers");
+    assert.ok(teachers.json.familyTimeZone);
+    const mineIs = teachers.json.teachers.find(({ id }) => id === teacher.id);
+    assert.ok(mineIs.freeSlots.length > 0);
+    assert.equal((await read(`teachers/${teacher.id}/profile`)).json.teacher.id, teacher.id);
+    assert.equal((await read(`teachers/${gone.id}/profile`)).status, 404);
+
+    // No route takes a seat without a child, and another family's child is not theirs
+    const mixed = { parent, child: families[0].child };
+    assert.equal((await enroll(session, mixed)).status, 404);
+    for (const token of [teacher.token, undefined]) {
+      const refused = await api("/families/me/group-sessions", { token });
+      assert.ok([401, 403].includes(refused.status));
+    }
+  });
+
+  it("is only for a child of the right age", async () => {
+    const session = await made();
     // The children here are 9 years old
     const older = await made({
       title: "Older",
@@ -274,6 +360,8 @@ describe("group sessions (FE-08)", () => {
   });
 
   it("reminds the families with a seat and the teacher, once each", async () => {
+    const { outbox } = await import("../../src/utils/mailer.js");
+    const before = outbox.map(({ email }) => email);
     const session = await made();
     // An older session, planned when the link could be left for later
     await GroupSession.updateOne({ _id: session.id }, { $set: { meetingUrl: null } });
@@ -286,8 +374,9 @@ describe("group sessions (FE-08)", () => {
     assert.equal(await sendLessonReminders(now), 0);
 
     // No link yet, so the emails wait until 5 minutes before; then one to each parent
-    const { outbox } = await import("../../src/utils/mailer.js");
-    const emails = () => outbox.filter(({ email }) => /starts soon/.test(email?.subject));
+    // Not the emails of the tests before this one
+    const emails = () =>
+      outbox.filter(({ email }) => /starts soon/.test(email?.subject) && !before.includes(email));
     assert.equal(emails().length, 0);
     const late = new Date(now.getTime() + 5 * MINUTE);
     await sendLessonReminders(late);
@@ -314,7 +403,21 @@ describe("group sessions (FE-08)", () => {
     });
     const [planned] = await mine();
     assert.deepEqual([planned.seatsLeft, planned.children], [2, []]);
-    assert.deepEqual(await seen(families[0]), []);
+    assert.equal((await seen(families[0]))[0].enrolled, false);
+  });
+
+  it("also gives back a seat taken before the child was assigned", async () => {
+    const family = await makeFamily({ assign: false });
+    const session = await made();
+    await enroll(session, family);
+    await assignTo(teacher, family.child);
+    const assignment = await TeacherAssignment.findOne({ childId: family.child.id });
+    await api(`/admin/teacher-assignments/${assignment._id}/end`, {
+      method: "PATCH",
+      token: admin.token,
+    });
+    const [planned] = await mine();
+    assert.deepEqual([planned.seatsLeft, planned.children], [2, []]);
   });
 
   it("keeps each teacher to their own sessions, and others out", async () => {

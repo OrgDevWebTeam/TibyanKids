@@ -96,10 +96,18 @@ export async function recordingWatchUrl(
   childId: string,
   lesson: RecordedSession,
 ): Promise<ApiResult<string>> {
-  const result = await apiRequest<{ token: string }>(
+  return watchUrlFrom(
+    token,
     `/api/v1/children/${encodeURIComponent(childId)}/${sessionPath(lesson)}/recording-link`,
-    { method: "POST", token },
   );
+}
+
+/** The same for a platform admin, by the id of the session in their list. */
+export const adminWatchUrl = (token: string, sessionId: string) =>
+  watchUrlFrom(token, `/api/v1/admin/sessions/${encodeURIComponent(sessionId)}/links/recording`);
+
+async function watchUrlFrom(token: string, path: string): Promise<ApiResult<string>> {
+  const result = await apiRequest<{ token: string }>(path, { method: "POST", token });
   if (!result.ok) return result;
   return {
     ok: true,

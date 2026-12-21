@@ -6,6 +6,7 @@ import bcrypt from "bcrypt";
 import Family from "../Models/Family.js";
 import User from "../Models/User.js";
 import { recordAudit } from "../utils/audit.js";
+import { refuseClosed } from "../utils/closedAccount.js";
 import { GoogleUnavailableError } from "../utils/googleToken.js";
 import { inTransaction } from "../utils/inTransaction.js";
 import { signToken } from "../utils/token.js";
@@ -114,7 +115,12 @@ export async function googleLogin(req, res) {
       profile: { name, email },
     });
   }
-  if (user.status !== "active" || !GOOGLE_ROLES.includes(user.role)) {
+  if (!GOOGLE_ROLES.includes(user.role)) {
+    return refuse(res, 403, "google_refused", "This account cannot sign in with Google");
+  }
+  if (user.status !== "active") {
+    // Said only to the person whose account it is, as linkGoogle would accept them
+    if (isLinked || ownsEmail) return refuseClosed(res, user);
     return refuse(res, 403, "google_refused", "This account cannot sign in with Google");
   }
   if (!isLinked) {

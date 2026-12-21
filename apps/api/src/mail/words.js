@@ -6,6 +6,10 @@ const LOCALES = { ar: "ar-u-nu-latn", en: "en" };
 export const minutesText = (language, count) =>
   language === "ar" ? `${count} ${count <= 10 ? "دقائق" : "دقيقة"}` : `${count} minutes`;
 
+/** "24 ساعة" or "24 hours", with the same Arabic rule. */
+export const hoursText = (language, count) =>
+  language === "ar" ? `${count} ${count <= 10 ? "ساعات" : "ساعة"}` : `${count} hours`;
+
 const format = (language, timeZone, options) =>
   new Intl.DateTimeFormat(LOCALES[language], { timeZone, ...options });
 

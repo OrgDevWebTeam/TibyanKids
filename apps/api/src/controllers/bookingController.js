@@ -64,10 +64,11 @@ export async function activeTeachers(childId) {
  * The teachers a parent can book for this child: the child's own teachers, and every other active
  * teacher who has set weekly hours. There is no admin step: once the first session with one of the
  * others is over, the child is assigned to that teacher (src/teaching/assignAfterLessons.js).
- * `assignment` is null for a teacher the child does not have yet.
+ * `assignment` is null for a teacher the child does not have yet. Without a child, it is every
+ * active teacher with weekly hours.
  */
 export async function bookableTeachers(childId) {
-  const assigned = await activeTeachers(childId);
+  const assigned = childId ? await activeTeachers(childId) : [];
   const mine = new Set(assigned.map(({ teacher }) => String(teacher._id)));
   const withHours = await TeacherAvailability.find({ "windows.0": { $exists: true } })
     .select("teacherId")
@@ -83,6 +84,11 @@ export async function bookableTeachers(childId) {
   return [...assigned, ...others.map((teacher) => ({ assignment: null, teacher }))];
 }
 
+const weeklyLessons = (query) =>
+  Booking.find({ ...query, status: "active" })
+    .select("weekday start timeZone")
+    .lean();
+
 /**
  * The teachers this child can book, each with the details of their card, their weekly hours, the times already
  * taken and the times this child can still book. Taken times say nothing about who booked them.
@@ -90,23 +96,28 @@ export async function bookableTeachers(childId) {
  * family's (`familyTimeZone`).
  */
 export async function listChildTeachers(req, res) {
-  const child = await myActiveChild(req);
+  await sendTeachers(req, res, await myActiveChild(req));
+}
+
+/**
+ * GET /families/me/teachers: the same, for a parent to look at before they have a child. A lesson is
+ * always a child's, so none can be booked from here.
+ */
+export async function listFamilyTeachers(req, res) {
+  await sendTeachers(req, res, null);
+}
+
+async function sendTeachers(req, res, child) {
   const teachers = [];
   // A child has one lesson at a time, so their lessons with other teachers are not free either
-  const own = await Booking.find({ childId: child._id, status: "active" })
-    .select("weekday start timeZone")
-    .lean();
-  const assigned = await bookableTeachers(child._id);
+  const own = child ? await weeklyLessons({ childId: child._id }) : [];
+  const assigned = await bookableTeachers(child?._id);
   const summaryOf = await profileSummaries(assigned.map(({ teacher }) => teacher._id));
   for (const { teacher } of assigned) {
     const availability = await TeacherAvailability.findOne({ teacherId: teacher._id }).lean();
     const timeZone = availability?.timeZone ?? settings.timeZone;
     const here = (lesson) => inZone(lesson, timeZone);
-    const taken = (
-      await Booking.find({ teacherId: teacher._id, status: "active" })
-        .select("weekday start timeZone")
-        .lean()
-    )
+    const taken = (await weeklyLessons({ teacherId: teacher._id }))
       .map(here)
       .sort((a, b) => a.weekday - b.weekday || a.start - b.start);
     const week = {
@@ -146,9 +157,17 @@ export async function listChildTeachers(req, res) {
  * "not found". The id is only compared with those teachers' ids, never put in a query.
  */
 export async function getChildTeacherProfile(req, res) {
-  const child = await myActiveChild(req);
+  await sendTeacherProfile(req, res, await myActiveChild(req));
+}
+
+/** GET /families/me/teachers/:teacherId/profile: the same, before the family has a child. */
+export async function getFamilyTeacherProfile(req, res) {
+  await sendTeacherProfile(req, res, null);
+}
+
+async function sendTeacherProfile(req, res, child) {
   const teacherId = String(req.params.teacherId);
-  const found = (await bookableTeachers(child._id)).find(
+  const found = (await bookableTeachers(child?._id)).find(
     ({ teacher }) => String(teacher._id) === teacherId,
   );
   if (!found) throw new AppError(404, "Teacher not found");
@@ -157,12 +176,9 @@ export async function getChildTeacherProfile(req, res) {
     showProfile(found.teacher),
     TeacherAvailability.findOne({ teacherId: found.teacher._id }).lean(),
     // Both sides: the teacher's lessons and the child's (a child has one lesson at a time)
-    Booking.find({
-      status: "active",
-      $or: [{ teacherId: found.teacher._id }, { childId: child._id }],
-    })
-      .select("weekday start timeZone")
-      .lean(),
+    weeklyLessons({
+      $or: [{ teacherId: found.teacher._id }, ...(child ? [{ childId: child._id }] : [])],
+    }),
     groupSessionsOf(found.teacher._id),
   ]);
 

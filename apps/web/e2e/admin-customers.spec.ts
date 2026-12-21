@@ -8,8 +8,17 @@ const users = ["parent", "teacher", "reviewer", "platform_admin"].map((role, i) 
   role,
   status: "active",
 }));
+// Customers are parents only
+const parents = [0, 1, 2].map((i) => ({
+  id: "abc"[i]!.repeat(24),
+  name: "Parent " + i,
+  email: "parent" + i + "@example.org",
+  role: "parent",
+  status: "active",
+  lastActiveAt: i ? null : "2026-12-20T09:30:00.000Z",
+}));
 const list = "**/api/v1/admin/users?**";
-const data = { accounts: 4, total: 4, needAttention: 0, pages: 1, page: 1, users };
+const data = { accounts: 3, total: 3, needAttention: 0, pages: 1, page: 1, users: parents };
 test.beforeEach(async ({ page }) => {
   await page.route("**/api/v1/admin/shell", (route) =>
     route.fulfill({ json: { status: "success", openReports: 0, unread: 0 } }),
@@ -20,7 +29,9 @@ test.beforeEach(async ({ page }) => {
   );
   await page.route(list, (route) => route.fulfill({ json: data }));
   await page.route(/\/api\/v1\/admin\/users\/[a-f0-9]{24}(?:\?scope=staff)?$/, (route) => {
-    const row = users.find((u) => new URL(route.request().url()).pathname.endsWith(u.id));
+    const row = [...parents, ...users].find((u) =>
+      new URL(route.request().url()).pathname.endsWith(u.id),
+    );
     return route.fulfill({ json: { user: { ...row, children: 2, upcomingGroups: 3 } } });
   });
   await openSignedIn(page, "/en/admin/users/customers", "test", "platform_admin");
@@ -46,7 +57,8 @@ test("verification clears credentials, expires, restarts and shows operation fai
     if (calls === 2) return r.fulfill({ status: 409, json: { error: "confirmation_expired" } });
     return r.fulfill({ status: 409, json: { status: "fail" } });
   });
-  await page.getByRole("button", { name: "Create user" }).click();
+  await page.getByRole("link", { name: "Staff", exact: true }).click();
+  await page.getByRole("button", { name: "Create staff user" }).click();
   const modal = page.getByRole("dialog");
   await modal.getByLabel("Name").fill("Example");
   await modal.getByLabel("Email").fill("example@example.org");
@@ -72,22 +84,27 @@ test("verification clears credentials, expires, restarts and shows operation fai
   await expect(modal).not.toContainText("Identity confirmed");
   expect(calls).toBe(3);
 });
-test("role categories, filter requests, empty state, retry and RTL tablet", async ({ page }) => {
+test("parents only, last activity, filter requests, empty state, retry and RTL tablet", async ({
+  page,
+}) => {
   const main = page.locator("main");
-  await expect(main.locator("tbody tr")).toHaveCount(4);
-  await expect(main.getByRole("option", { name: "Child" })).toHaveCount(0);
-  await expect(main.getByRole("cell", { name: "Admin", exact: true })).toHaveCount(2);
-  await expect(main.getByRole("checkbox").last()).toBeDisabled();
+  await expect(main.locator("tbody tr")).toHaveCount(3);
+  await expect(main.getByRole("cell", { name: "Parent", exact: true })).toHaveCount(0);
+  await expect(main.getByRole("columnheader", { name: "Role" })).toHaveCount(0);
+  await expect(main.getByRole("combobox", { name: "Role" })).toHaveCount(0);
+  await expect(main.getByRole("button", { name: "Create staff user" })).toHaveCount(0);
+  await expect(main.locator("tbody tr").first().locator("time")).toContainText("Dec 20, 2026");
+  await expect(main.locator("tbody time")).toHaveCount(1);
   let offline = true;
   await page.route(list, (route) =>
     offline
       ? route.fulfill({ status: 503, json: {} })
       : route.fulfill({ json: { ...data, users: [], total: 0, pages: 0 } }),
   );
-  await main.locator("select").first().selectOption("admin");
+  await main.getByRole("combobox", { name: "Status" }).selectOption("suspended");
   await expect(main.getByText("Couldn’t load customers")).toBeVisible();
   offline = false;
-  const pending = page.waitForRequest((r) => r.url().includes("role=admin"));
+  const pending = page.waitForRequest((r) => r.url().includes("status=suspended"));
   await main.getByText("Try again").click();
   expect((await pending).url()).toContain("scope=customers");
   await expect(main.getByText("No customers match these filters")).toBeVisible();
@@ -135,13 +152,13 @@ test("bulk suspension checks linked counts, confirms each request and stops on f
   await expect(main.getByRole("button", { name: "Add support flag" })).toBeEnabled();
   await main.getByRole("button", { name: "Suspend", exact: true }).click();
   const dialog = page.getByRole("dialog");
-  await expect(dialog.getByText(/Children who will lose access/)).toContainText("2");
+  await expect(dialog.getByText(/Children who will lose access 2/)).toHaveCount(3);
   await dialog.getByRole("combobox").selectOption("security");
   await dialog.getByRole("button", { name: "Continue" }).click();
   await dialog.locator("input[type=password]").fill("bulk-test-credential");
   await dialog.getByRole("button", { name: "Confirm and apply" }).click();
   await expect(main.getByText(/Stopped at this account/)).toContainText("Not attempted 1");
-  expect(ids).toEqual(users.slice(0, 2).map((row) => row.id));
+  expect(ids).toEqual(parents.slice(0, 2).map((row) => row.id));
   expect(leaked).toBe(false);
   expect(
     await page.evaluate(() =>
@@ -151,13 +168,107 @@ test("bulk suspension checks linked counts, confirms each request and stops on f
     ),
   ).toBe(false);
 });
+test("a parent and a staff member are deactivated, and opened again", async ({ page }) => {
+  const calls: string[] = [];
+  await page.route("**/admin/reauthentication", (r) =>
+    r.fulfill({ json: { confirmationId: "context", remainingMs: 300000 } }),
+  );
+  await page.route(/\/admin\/users\/\w+\/(deactivate|reactivate)$/, (r) => {
+    const { reason } = r.request().postDataJSON();
+    calls.push(new URL(r.request().url()).pathname.split("/").slice(-2).join(" ") + " " + reason);
+    return r.fulfill({ json: { auditId: "f".repeat(24), sessionsRevoked: true } });
+  });
+  const main = page.locator("main");
+  const dialog = page.getByRole("dialog");
+  const confirm = async () => {
+    await dialog.getByRole("button", { name: "Continue" }).click();
+    await dialog.locator("input[type=password]").fill("example");
+    await dialog.getByRole("button", { name: "Confirm and apply" }).click();
+    await dialog.getByRole("button", { name: "Done" }).click();
+  };
+  await main.getByRole("button", { name: "Active", exact: true }).first().click();
+  await main.getByRole("button", { name: "Deactivate", exact: true }).click();
+  await expect(dialog).toContainText("they are told the account is deactivated");
+  await expect(dialog).toContainText("Children who will lose access 2");
+  await dialog.getByRole("combobox").selectOption("asked_by_owner");
+  await confirm();
+  await expect(main.getByText("Account changes confirmed 1")).toBeVisible();
+
+  const [teacher, reviewer] = [users[1]!, { ...users[2]!, status: "deactivated" }];
+  await page.route(list, (r) => r.fulfill({ json: { ...data, users: [teacher, reviewer] } }));
+  await main.getByRole("link", { name: "Staff", exact: true }).click();
+  await expect(main.getByRole("heading", { name: "Staff", exact: true })).toBeVisible();
+  await main.getByRole("button", { name: "Active", exact: true }).click();
+  await main.getByRole("button", { name: "Deactivate", exact: true }).click();
+  await dialog.getByRole("combobox").selectOption("left_the_team");
+  await confirm();
+  await expect(main.getByText(/Deactivated\. Sessions revoked\./)).toContainText("Example 1");
+
+  // A deactivated account can only be opened again
+  await page.route("**/admin/users/" + reviewer.id, (r) => r.fulfill({ json: { user: reviewer } }));
+  await main.getByRole("button", { name: "Deactivated", exact: true }).click();
+  await expect(main.getByRole("button", { name: "Suspend", exact: true })).toHaveCount(0);
+  await expect(main.getByRole("button", { name: "Deactivate", exact: true })).toHaveCount(0);
+  await main.getByRole("button", { name: "Activate", exact: true }).click();
+  await confirm();
+  expect(calls).toEqual([
+    parents[0]!.id + " deactivate asked_by_owner",
+    teacher.id + " deactivate left_the_team",
+    reviewer.id + " reactivate undefined",
+  ]);
+});
+test("accounts are exported from the list and from the details", async ({ page }) => {
+  const sent: unknown[] = [];
+  await page.route("**/admin/reauthentication", (r) =>
+    r.fulfill({ json: { confirmationId: "context", remainingMs: 300000 } }),
+  );
+  await page.route("**/admin/users/export", (r) => {
+    sent.push(r.request().postDataJSON());
+    return r.fulfill({
+      headers: {
+        "Content-Type": "text/csv",
+        "Content-Disposition": 'attachment; filename="tibyan-account-details-2026-12-21.csv"',
+      },
+      body: "User ID\r\n",
+    });
+  });
+  const main = page.locator("main");
+  const dialog = page.getByRole("dialog");
+  async function run() {
+    await dialog.getByRole("combobox").selectOption("family_request");
+    await dialog.getByRole("button", { name: "Continue" }).click();
+    await dialog.locator("input[type=password]").fill("example");
+    const download = page.waitForEvent("download");
+    await dialog.getByRole("button", { name: "Confirm and apply" }).click();
+    expect((await download).suggestedFilename()).toBe("tibyan-account-details-2026-12-21.csv");
+    await dialog.getByRole("button", { name: "Done" }).click();
+    await expect(main.getByText("Export downloaded.")).toBeVisible();
+  }
+  for (const index of [0, 1]) await main.getByRole("checkbox").nth(index).check();
+  await main.getByRole("button", { name: "Export", exact: true }).click();
+  await run();
+
+  await page.route("**/admin/users/*?scope=customers", (r) =>
+    r.fulfill({ json: { user: { ...parents[0], children: 1, joinedAt: "2026-01-01" } } }),
+  );
+  await main.getByRole("button", { name: /View details parent0/ }).click();
+  await main.getByRole("button", { name: "Export", exact: true }).click();
+  await dialog.getByRole("radio", { name: /Activity log/ }).check();
+  await run();
+  const rest = { reason: "family_request", password: "example", confirmationId: "context" };
+  expect(sent).toEqual([
+    { ids: [parents[0]!.id, parents[1]!.id], content: "details", ...rest },
+    { ids: [parents[0]!.id], content: "activity", ...rest },
+  ]);
+});
 test("staff setup excludes parent and child, and surfaces email delivery failure", async ({
   page,
 }) => {
   await page.route("**/api/v1/admin/users", (route) =>
     route.fulfill({ status: 201, json: { codeSent: false } }),
   );
-  await page.getByRole("button", { name: "Create user" }).click();
+  await page.getByRole("link", { name: "Staff", exact: true }).click();
+  await page.getByRole("button", { name: "Create staff user" }).click();
   const dialog = page.getByRole("dialog");
   await expect(dialog.getByRole("option")).toHaveCount(4);
   await dialog.getByLabel("Name").fill("Example");
@@ -170,18 +281,67 @@ test("staff setup excludes parent and child, and surfaces email delivery failure
   await dialog.locator("input[type=password]").fill("example");
   await dialog.getByRole("button", { name: "Confirm and apply" }).click();
   await dialog.getByRole("button", { name: "Done" }).click();
-  await expect(page.getByText(/The email failed/)).toBeVisible();
+  await expect(page.getByText(/email couldn’t be sent/)).toBeVisible();
 });
-test("Customers and Staff share the teacher profile and preserve teacher filter history", async ({
-  page,
-}) => {
+test("a pending staff member gets a new setup code, and nobody else can", async ({ page }) => {
+  const [teacher, reviewer] = [{ ...users[1]!, status: "pending" }, users[2]!];
+  await page.route(list, (r) => r.fulfill({ json: { ...data, users: [teacher, reviewer] } }));
+  const invited: string[] = [];
+  await page.route("**/admin/users/*/invite", (r) => {
+    invited.push(new URL(r.request().url()).pathname.split("/").at(-2)!);
+    return invited.length === 1
+      ? r.fulfill({ json: { status: "success" } })
+      : r.fulfill({ status: 429, json: { status: "fail" } });
+  });
+  const main = page.locator("main");
+  await main.getByRole("link", { name: "Staff", exact: true }).click();
+  const resend = main.getByRole("button", { name: "Resend setup code" });
+  await main.getByRole("button", { name: "Active", exact: true }).click();
+  await expect(resend).toHaveCount(0);
+  await main.getByRole("button", { name: "Pending", exact: true }).click();
+  await resend.click();
+  await expect(main.getByText(/Setup code sent to/)).toContainText(teacher.email);
+  await main.getByRole("button", { name: "Pending", exact: true }).click();
+  await resend.click();
+  await expect(main.getByText("Too many attempts. Try again later.")).toBeVisible();
+  expect(invited).toEqual([teacher.id, teacher.id]);
+});
+test("a parent's details show their plan and last activity", async ({ page }) => {
+  const main = page.locator("main");
+  const [first, second] = parents;
+  const plans = {
+    [first!.id]: { type: "family", state: "trialing" },
+    [second!.id]: { type: "free", state: null },
+  };
+  await page.route("**/admin/users/*?scope=customers", (route) => {
+    const row = parents.find((u) => route.request().url().includes(u.id))!;
+    return route.fulfill({
+      json: { user: { ...row, plan: plans[row.id], children: 1, joinedAt: "2026-01-01" } },
+    });
+  });
+  const value = (label: string) =>
+    main
+      .locator("dl > div")
+      .filter({ has: page.getByText(label, { exact: true }) })
+      .locator("dd");
+  await main.getByRole("button", { name: /View details parent0/ }).click();
+  await expect(value("Account type")).toHaveText("Family · Free trial");
+  await expect(value("Children on this account")).toHaveText("1");
+  await expect(value("Last active")).toContainText("Dec 20, 2026");
+  await page.goBack();
+  await main.getByRole("button", { name: /View details parent1/ }).click();
+  await expect(value("Account type")).toHaveText("Free");
+  await expect(value("Last active")).toHaveText("Unavailable");
+});
+test("Staff opens a teacher's profile and keeps the role filter in history", async ({ page }) => {
   const main = page.locator("main");
   await expect(main.getByRole("navigation", { name: "Users" }).getByRole("link")).toHaveCount(2);
   await page.route(list, (route) =>
     route.fulfill({ json: { ...data, users: [users[1]], total: 1, roleCounts: { teacher: 1 } } }),
   );
+  await main.getByRole("link", { name: "Staff", exact: true }).click();
   const request = page.waitForRequest(
-    (r) => r.url().includes("scope=customers") && r.url().includes("role=teacher"),
+    (r) => r.url().includes("scope=staff") && r.url().includes("role=teacher"),
   );
   await main.getByRole("combobox", { name: "Role", exact: true }).selectOption("teacher");
   await request;
@@ -207,7 +367,7 @@ test("Customers and Staff share the teacher profile and preserve teacher filter 
           },
         }),
   );
-  const details = main.getByRole("button", { name: /View details test1/ });
+  const details = main.getByRole("button", { name: /Details test1/ });
   await details.click();
   await expect(main.getByRole("button", { name: "Try again" })).toBeVisible();
   offline = false;
@@ -219,10 +379,6 @@ test("Customers and Staff share the teacher profile and preserve teacher filter 
   await page.goBack();
   await expect(main.getByRole("combobox", { name: "Role", exact: true })).toHaveValue("teacher");
   await page.goForward();
-  await expect(main.getByText("Diploma")).toBeVisible();
-  await main.getByRole("button", { name: "Customers", exact: true }).click();
-  await main.getByRole("link", { name: "Staff", exact: true }).click();
-  await main.getByRole("button", { name: /Details test1/ }).click();
   await expect(main.getByText("Diploma")).toBeVisible();
   await expect(main.locator('a[href*="assignments"]')).toHaveCount(0);
 });
@@ -246,12 +402,11 @@ test("Staff uses exact roles, keeps owner grants unavailable and blocks assigned
   );
   await page.getByRole("link", { name: "Staff", exact: true }).click();
   const main = page.locator("main");
-  const matrix = main.getByRole("table", { name: "Roles and permissions" });
-  await expect(matrix.getByRole("row")).toHaveCount(13);
-  await expect(matrix.getByRole("columnheader", { name: "Child" })).toBeVisible();
-  await expect(matrix.getByRole("row", { name: /Manage users/ })).toContainText(
-    "No Platform Admin grants",
-  );
+  await expect(main.getByRole("table")).toHaveCount(1);
+  await expect(main.getByText("Roles and permissions")).toHaveCount(0);
+  // A platform admin's role is not changed here
+  await expect(main.getByRole("combobox", { name: /Change role/ })).toHaveCount(2);
+  await expect(main.getByRole("combobox", { name: /Change role test3/ })).toHaveCount(0);
   const select = main.getByRole("combobox", { name: /Change role test1/ });
   await select.selectOption("platform_admin");
   const dialog = page.getByRole("dialog");
@@ -262,15 +417,12 @@ test("Staff uses exact roles, keeps owner grants unavailable and blocks assigned
   await expect(dialog.getByRole("link")).toHaveCount(0);
   await expect(dialog).toContainText("End active assignments");
   await page.keyboard.press("Escape");
-  await main.getByRole("button", { name: "Assign role" }).click();
-  await expect(dialog.getByText(/test1@/)).toBeVisible();
-  await expect(dialog.getByText(/test3@/)).toHaveCount(0);
-  await page.keyboard.press("Escape");
+  await expect(main.getByRole("button", { name: "Assign role" })).toHaveCount(0);
   await page.setViewportSize({ width: 768, height: 1024 });
   await page.getByRole("button", { name: "Dark mode" }).first().click();
   await page.getByRole("link", { name: "العربية" }).first().click();
   await expect(page.locator("html")).toHaveAttribute("dir", "rtl");
-  await expect(main.getByRole("table", { name: "الأدوار والصلاحيات" })).toBeVisible();
+  await expect(main.getByRole("heading", { name: "الموظفون", exact: true })).toBeVisible();
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
 });
 

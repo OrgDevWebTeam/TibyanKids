@@ -1,7 +1,8 @@
 import { useState, type ReactNode } from "react";
 import { Link, useLocation, useNavigate } from "react-router";
-import { AlertBanner, Button, Dialog, Skeleton } from "@tibyan/ui";
+import { AlertBanner, Button, Dialog, Skeleton, buttonClasses } from "@tibyan/ui";
 import { PageTitle } from "@/components/page-title";
+import { ResizableTable } from "@/components/resizable-table";
 import { pageList, pageRange, shortId } from "@/features/admin/audit-format";
 import { field } from "@/features/admin/customer-actions";
 import { changed, useFlagsData, type Person } from "@/features/admin/support-flags";
@@ -28,8 +29,8 @@ import { useI18n } from "@/i18n/locale-data";
 import { apiRequest } from "@/lib/api/client";
 import { useSession } from "@/lib/session/session-store";
 
-// The Platform Admin's reports about the app (docs/contracts/admin-reports.md). Reports about
-// content are the Review Admin's and never come here.
+// The Platform Admin's reports about the app (docs/contracts/admin-reports.md). It lists
+// every report. Those about content are the Review Admin's to decide, so they are only read here.
 
 const path = "/api/v1/admin/reports";
 const size = 6;
@@ -40,15 +41,26 @@ type State = (typeof statuses)[number];
 type Row = {
   id: string;
   reference: string | null;
+  /** null: the account was deleted. */
+  reporter: Person | null;
+  /** "child": sent from the child's login, with the parent's account. */
   reporterRole: string | null;
   subject: string | null;
-  type: "technical" | "other";
+  type: "technical" | "other" | "content";
+  /** false: the Review Admin decides it. */
+  manageable: boolean;
   problem: string | null;
   status: State;
   createdAt: string;
   assignedTo: Person | null;
 };
-type Numbers = { new: number; inProgress: number; resolved: number; medianMs: number | null };
+type Numbers = {
+  total: number;
+  new: number;
+  inProgress: number;
+  resolved: number;
+  medianMs: number | null;
+};
 type ReportsPage = {
   items: Row[];
   total: number;
@@ -65,6 +77,7 @@ type Detail = {
   report: Row & {
     version: number;
     description: string | null;
+    reason: "inappropriate" | "incorrect" | "not_for_age" | "other" | null;
     note: string | null;
     activity: Activity[];
   };
@@ -92,14 +105,13 @@ function useText() {
   return {
     t,
     admin,
+    reasons: dict.reviewAdmin,
     locale,
     n: (value: number) => value.toLocaleString(locale),
     name: (person: Person | null) =>
       person ? (person.name ?? shortId(person.id)) : admin.flags.unassigned,
     role: (value: string | null) =>
-      value === "parent" || value === "teacher"
-        ? admin.audit.roles[value]
-        : admin.customers.unavailable,
+      admin.audit.roles[value as keyof typeof admin.audit.roles] ?? admin.customers.unavailable,
     type: (report: Row) => (report.type === "other" && report.problem) || t.types[report.type],
     time: (at: string) =>
       new Date(at).toLocaleString(locale, { dateStyle: "medium", timeStyle: "short" }),
@@ -143,7 +155,7 @@ export function Component() {
 }
 
 function Reports({ token }: { token: string }) {
-  const { t, admin, locale, n, name, role, type } = useText();
+  const { t, admin, locale, n, name, type } = useText();
   const { pathname, state } = useLocation();
   const navigate = useNavigate();
   const id =
@@ -252,7 +264,8 @@ function Reports({ token }: { token: string }) {
             value={status}
             onChange={(e) => update({ status: e.target.value })}
           >
-            <option value="">{t.active}</option>
+            <option value="">{t.every}</option>
+            <option value="active">{t.active}</option>
             {statuses.map((key) => (
               <option key={key} value={key}>
                 {t[key]}
@@ -285,79 +298,76 @@ function Reports({ token }: { token: string }) {
           className="min-w-0 overflow-hidden rounded-card border border-line bg-surface text-sm"
           aria-busy={!data}
         >
-          <div className="overflow-x-auto">
-            <table className="w-full min-w-[680px] max-lg:text-xs [&_td]:px-2 [&_td]:py-4 lg:[&_td]:px-4 [&_th]:px-2 [&_th]:py-3 [&_th]:text-start lg:[&_th]:px-4">
-              <thead className="bg-surface-muted text-xs text-ink-muted">
-                <tr>
-                  {[
-                    t.reporter,
-                    t.subject,
-                    t.type,
-                    admin.flags.date,
-                    admin.customers.status,
-                    t.assigned,
-                  ].map((label) => (
-                    <th key={label}>{label}</th>
-                  ))}
-                  <th>
-                    <span className="sr-only">{admin.staffModule.details}</span>
-                  </th>
-                </tr>
-              </thead>
-              <tbody>
-                {!data &&
-                  Array.from({ length: size }, (_, i) => (
-                    <tr key={i}>
-                      <td colSpan={7}>
-                        <Skeleton className="h-7" />
-                      </td>
-                    </tr>
-                  ))}
-                {data?.items.map((row) => (
-                  <tr key={row.id} className="hover:bg-surface-muted">
-                    <td>
-                      <span className="flex items-center gap-2">
-                        <RoleIcon role={row.reporterRole} />
-                        {role(row.reporterRole)}
-                      </span>
-                    </td>
-                    <td className="max-w-64 font-bold break-words">
-                      <bdi>{row.subject ?? t.removed}</bdi>
-                    </td>
-                    <td className="max-w-40 break-words">
-                      <bdi>{type(row)}</bdi>
-                    </td>
-                    <td className="whitespace-nowrap">
-                      <time
-                        dateTime={row.createdAt}
-                        className="inline-block first-letter:uppercase"
-                      >
-                        {day(row.createdAt, locale)}
-                      </time>
-                    </td>
-                    <td>
-                      <Chip status={row.status} />
-                    </td>
-                    <td className="max-w-32 break-words">
-                      <bdi>{name(row.assignedTo)}</bdi>
-                    </td>
-                    <td>
-                      <button
-                        className={tool}
-                        aria-label={t.open + " " + (row.reference ?? row.subject ?? "")}
-                        onClick={() => {
-                          announce(undefined);
-                          void navigate(pathname, { state: { reportId: row.id } });
-                        }}
-                      >
-                        <ChevronForwardIcon className="size-4" />
-                      </button>
+          <ResizableTable
+            name="reports"
+            className="w-full min-w-[980px] max-lg:text-xs [&_td]:px-2 [&_td]:py-4 lg:[&_td]:px-4 [&_th]:px-2 [&_th]:py-3 [&_th]:text-start lg:[&_th]:px-4"
+          >
+            <thead className="bg-surface-muted text-xs text-ink-muted">
+              <tr>
+                {[
+                  t.reporter,
+                  t.subject,
+                  t.type,
+                  admin.flags.date,
+                  admin.customers.status,
+                  t.assigned,
+                ].map((label) => (
+                  <th key={label}>{label}</th>
+                ))}
+                <th>
+                  <span className="sr-only">{admin.staffModule.details}</span>
+                </th>
+              </tr>
+            </thead>
+            <tbody>
+              {!data &&
+                Array.from({ length: size }, (_, i) => (
+                  <tr key={i}>
+                    <td colSpan={7}>
+                      <Skeleton className="h-7" />
                     </td>
                   </tr>
                 ))}
-              </tbody>
-            </table>
-          </div>
+              {data?.items.map((row) => (
+                <tr key={row.id} className="hover:bg-surface-muted">
+                  <td>
+                    <Reporter report={row} />
+                  </td>
+                  <td className="max-w-64 font-bold break-words">
+                    <bdi>{row.subject ?? t.removed}</bdi>
+                  </td>
+                  <td className="max-w-40 break-words">
+                    <bdi>{type(row)}</bdi>
+                  </td>
+                  <td className="whitespace-nowrap">
+                    <time dateTime={row.createdAt} className="inline-block first-letter:uppercase">
+                      {day(row.createdAt, locale)}
+                    </time>
+                  </td>
+                  <td>
+                    <Chip status={row.status} />
+                  </td>
+                  <td className="max-w-32 break-words">
+                    <bdi>{row.manageable ? name(row.assignedTo) : admin.customers.reviewer}</bdi>
+                  </td>
+                  <td>
+                    <button
+                      className={buttonClasses("secondary") + " !min-h-10 !px-4 !py-1"}
+                      aria-label={
+                        admin.staffModule.details + " " + (row.reference ?? row.subject ?? "")
+                      }
+                      onClick={() => {
+                        announce(undefined);
+                        void navigate(pathname, { state: { reportId: row.id } });
+                      }}
+                    >
+                      {admin.staffModule.details}
+                    </button>
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </ResizableTable>
           {data && (
             <nav
               aria-label={admin.audit.pagesLabel}
@@ -402,6 +412,32 @@ function Reports({ token }: { token: string }) {
         </section>
       )}
     </>
+  );
+}
+
+/** The account that reported: its name, its whole id, and its role. Never anything of the child. */
+function Reporter({ report }: { report: Row }) {
+  const { t, admin, role } = useText();
+  const { reporter, reporterRole } = report;
+  const child = reporterRole === "child";
+  return (
+    <div className="flex items-start gap-2">
+      <RoleIcon role={reporterRole} />
+      <div className="min-w-0 font-normal">
+        <span className="block font-bold [overflow-wrap:anywhere]">
+          <bdi>{reporter ? (reporter.name ?? admin.customers.unavailable) : t.deletedAccount}</bdi>
+        </span>
+        {reporter && (
+          <bdi className="block text-xs whitespace-nowrap text-ink-muted tabular-nums select-all in-data-resized:whitespace-normal">
+            {reporter.id}
+          </bdi>
+        )}
+        <span className="block text-xs text-ink-muted">
+          {role(child ? "parent" : reporterRole)}
+          {child && dot + t.throughChild}
+        </span>
+      </div>
+    </div>
   );
 }
 
@@ -453,6 +489,7 @@ function Kpis({ metrics, loading }: { metrics?: ReportsPage["metrics"]; loading:
     );
   }
   const cards = [
+    [t.every, InboxIcon, current && n(current.total), trend(current?.total, before?.total)],
     [t.new, BellIcon, current && n(current.new), trend(current?.new, before?.new)],
     [
       t.in_progress,
@@ -474,7 +511,10 @@ function Kpis({ metrics, loading }: { metrics?: ReportsPage["metrics"]; loading:
     ],
   ] as const;
   return (
-    <div className="grid grid-cols-2 gap-4 lg:grid-cols-4" aria-busy={loading}>
+    <div
+      className="grid grid-cols-2 gap-4 lg:grid-cols-5 max-lg:[&>:first-child]:col-span-2"
+      aria-busy={loading}
+    >
       {cards.map(([label, Icon, value, change]) => (
         <section
           key={label}
@@ -509,7 +549,7 @@ function Report({
   token: string;
   done: (result: Closed) => void;
 }) {
-  const { t, admin, n, name, role, type, time } = useText();
+  const { t, admin, reasons, n, name, type, time } = useText();
   const { pathname } = useLocation();
   const { data, reload } = useFlagsData<Detail>(path + "/" + id, token);
   const [busy, send] = useState(false);
@@ -529,7 +569,7 @@ function Report({
         {report && (
           <>
             {crumb}
-            <bdi>{report.reference}</bdi>
+            <bdi>{report.reference ?? report.subject}</bdi>
           </>
         )}
       </nav>
@@ -603,8 +643,6 @@ function Report({
         </h1>
         <p className="flex flex-wrap items-center gap-2 text-sm text-ink-muted">
           <Chip status={report.status} />
-          {role(report.reporterRole)}
-          {dot}
           {time(report.createdAt)}
         </p>
       </header>
@@ -628,13 +666,14 @@ function Report({
             </div>
           </section>
           <section className={panel}>
-            <h2 className="flex items-center gap-2 font-bold">
-              <RoleIcon role={report.reporterRole} />
-              {role(report.reporterRole)}
-            </h2>
-            <p className="whitespace-pre-wrap" dir="auto">
-              {report.description ?? t.removed}
-            </p>
+            <h2 className="text-lg font-bold">{t.reporter}</h2>
+            <Reporter report={report} />
+            {report.reason && <p className="font-bold">{reasons[report.reason]}</p>}
+            {(report.description || report.manageable) && (
+              <p className="whitespace-pre-wrap" dir="auto">
+                {report.description ?? t.removed}
+              </p>
+            )}
           </section>
           <section className={panel}>
             <h2 className="text-lg font-bold">{t.activity}</h2>
@@ -661,7 +700,12 @@ function Report({
             </ul>
           </section>
         </div>
-        {open ? (
+        {open && !report.manageable ? (
+          <section className={panel}>
+            <h2 className="text-lg font-bold">{admin.customers.reviewer}</h2>
+            <p className="text-ink-muted">{t.readOnly}</p>
+          </section>
+        ) : open ? (
           <section className={panel}>
             <h2 className="text-lg font-bold">{t.actions}</h2>
             <form
@@ -741,7 +785,7 @@ function Report({
             <p className="text-ink-muted">
               {t.assigned}
               {dot}
-              <bdi>{name(report.assignedTo)}</bdi>
+              <bdi>{report.manageable ? name(report.assignedTo) : admin.customers.reviewer}</bdi>
             </p>
             {report.note && (
               <>
