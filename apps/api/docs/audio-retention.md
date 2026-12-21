@@ -1,7 +1,7 @@
 # Audio Recordings: Purpose, Retention and Deletion (SEC-006)
 
 Date: 2026-12-17 (first written 2026-11-22)
-Status: **decided by Mohammad on 2026-12-19: only the recordings a teacher reviews are kept, for 14 days** (30 days in the decision of 2026-12-17). Session videos are kept 14 days too. This replaces the decision of 2026-12-14 (nothing saved). The code still defaults to `0` (nothing kept): the host turns it on with `AUDIO_RETENTION_DAYS=14` and `TEACHER_RECORDING_ACCESS=on`. How the storage works, its threat review and its backups are in `audio-storage.md`.
+Status: **decided by Mohammad on 2026-12-19: only the recordings a teacher reviews are kept, for 14 days** (30 days in the decision of 2026-12-17). Session videos are kept 14 days too. This replaces the decision of 2026-12-14 (nothing saved). The code follows the decision once the host sets `AUDIO_ENCRYPTION_KEY`: 14 days, and the reviewing teacher may listen. Without the key nothing is kept. How the storage works, its threat review and its backups are in `audio-storage.md`.
 
 SEC-006: "Audio recitations shall have an explicit purpose, a retention class and a deletion pathway."
 
@@ -27,10 +27,10 @@ When storing is turned on, a recording is kept only so that the child's teacher 
 
 It depends on `AUDIO_RETENTION_DAYS`:
 
-| Setting           | Class                                    | Meaning                                                                                                                        |
-| ----------------- | ---------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------ |
-| `0` (the default) | **Not retained**                         | Steps 1 to 5 only. The recording exists only for the length of the request.                                                    |
-| 1 to 365          | **Retained for a fixed time, encrypted** | Kept until `expiresAt`, set when it is saved and never extended. A later change of the setting applies to new recordings only. |
+| Setting  | Class                                    | Meaning                                                                                                                        |
+| -------- | ---------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------ |
+| `0`      | **Not retained**                         | Steps 1 to 5 only. The recording exists only for the length of the request.                                                    |
+| 1 to 365 | **Retained for a fixed time, encrypted** | Kept until `expiresAt`, set when it is saved and never extended. A later change of the setting applies to new recordings only. |
 
 The decision is `14` (OD-04, Mohammad, 2026-12-19; it was 30): class **Retained for a fixed time, encrypted**, for the recordings a teacher reviews only. Every other recording is **Not retained**.
 
@@ -54,7 +54,7 @@ The file is deleted before its record, so a failure never leaves a file that not
 
 1. Only a try a teacher reviews is kept; a correct try never is. With the days at `0`, the API keeps no recording: uploads stay in memory and `QuranAttempt` gets no audio field.
 2. A stored recording is always encrypted before it is written, under a name the API made, and its key is kept apart from the files and the database.
-3. The child's parent can listen, through a short-lived link, and every listening is audited. The teacher who reviews the child (any teacher of the subject while the child has none, without the child's name, `docs/contracts/teacher-reviews.md`) can listen too only when `TEACHER_RECORDING_ACCESS=on` (off by default), from one of their session notes, audited with the reason `recitation recording, teacher review`. The web app has no player for parents: only the teacher's review page plays a recording.
+3. The child's parent can listen, through a short-lived link, and every listening is audited. The teacher who reviews the child (any teacher of the subject while the child has none, without the child's name, `docs/contracts/teacher-reviews.md`) can listen too only when `TEACHER_RECORDING_ACCESS=on` (the default when recordings are kept), from one of their session notes, audited with the reason `recitation recording, teacher review`. The web app has no player for parents: only the teacher's review page plays a recording.
 4. The AI service removes its temporary file when decoding ends, including when decoding fails or times out.
 5. No log, error report or analytics event contains audio, a file name, or a child or family id next to an attempt.
 6. The AI service is reachable only from the API (finding S-13 in `security-review.md`).

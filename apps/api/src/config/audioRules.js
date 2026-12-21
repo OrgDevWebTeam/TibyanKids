@@ -43,3 +43,20 @@ export function audioSettingProblems(env) {
 
   return problems;
 }
+
+// Decided by Mohammad on 2026-12-19 (docs/audio-retention.md). The web app's terms say it too.
+export const DECIDED_RETENTION_DAYS = 14;
+
+/**
+ * The decision, for a server that does not set it: once it has the key that encrypts recordings,
+ * those a teacher reviews are kept for 14 days, and that teacher may listen. Without the key
+ * nothing is stored. A value the server sets always wins.
+ */
+export function withAudioDecision(env) {
+  const days = env.AUDIO_RETENTION_DAYS ?? (env.AUDIO_ENCRYPTION_KEY ? DECIDED_RETENTION_DAYS : 0);
+  return {
+    ...env,
+    AUDIO_RETENTION_DAYS: days,
+    TEACHER_RECORDING_ACCESS: env.TEACHER_RECORDING_ACCESS ?? (days > 0 ? "on" : "off"),
+  };
+}

@@ -370,7 +370,7 @@ test("says nothing was saved when nothing changed, and clears the message on the
   await expect(info.getByRole("status")).toHaveCount(0);
 });
 
-test("has no consent card, and the policy page cannot withdraw consent", async ({ page }) => {
+test("has no consent card, and the terms page cannot withdraw consent", async ({ page }) => {
   await mockParent(page);
   await openProfile(page);
   await expect(page.getByRole("region", { name: "Personal information" })).toBeVisible();

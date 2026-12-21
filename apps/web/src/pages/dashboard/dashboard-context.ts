@@ -9,14 +9,12 @@ import { type LiveLesson } from "./live-lesson";
  * What the dashboard frame gives its pages: the family's children (youngest first) and the one
  * chosen in the sidebar (none before the first child is added). The chosen child's id is in the
  * address (`?child=`, see `childPage`), so a page opens another child's page by its address. Also
- * the family's consent (section 15), a way to open its pop-up again ("Review and accept"), the
- * children's photos, and the phone's menu of children (`openChildren`, its id `menuId`).
+ * the family's consent (section 15), the children's photos, and the phone's menu of children (`openChildren`, its id `menuId`).
  */
 export type DashboardContext = {
   kids: ChildDetails[];
   child?: ChildDetails;
   consent: ReturnType<typeof useFamilyConsent>;
-  reviewChoice: () => void;
   photos: ChildPhotos;
   openChildren: () => void;
   /** The lessons about to start or under way, by their notice's id, at the time `now`. */
