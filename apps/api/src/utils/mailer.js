@@ -1,9 +1,9 @@
 import config from "../config/env.js";
 import {
+  accountRecoveredEmail,
   emailChangeEmail,
   emailChangedEmail,
   passwordResetEmail,
-  recoveryEmail,
   staffInviteEmail,
   verificationEmail,
 } from "../mail/codeEmails.js";
@@ -51,10 +51,10 @@ const sessionsUrl = (language) =>
 const subscriptionUrl = (language) =>
   new URL(`/${language}/dashboard/subscription`, config.clientOrigin).href;
 
-// Where a new staff member types their code. The email is after the "#", which a browser never sends,
-// so it is in no log of addresses.
-const setPasswordUrl = (language, email) =>
-  new URL(`/${language}/set-password#email=${encodeURIComponent(email)}`, config.clientOrigin).href;
+// Where a new staff member, or a parent whose account was recovered, types their code. The email is
+// after the "#", which a browser never sends, so it is in no log of addresses.
+const codeUrl = (page, email) => (language) =>
+  new URL(`/${language}/${page}#email=${encodeURIComponent(email)}`, config.clientOrigin).href;
 
 // All mail goes through this object, so the provider is in one place, and tests can replace a
 // single method. The code is in the text only, never in the subject: a phone shows that when locked.
@@ -84,14 +84,22 @@ export const mailer = {
         code,
         hours: INVITE_CODE_HOURS,
         role,
-        url: (language) => setPasswordUrl(language, to),
+        url: codeUrl("set-password", to),
       }),
     });
   },
 
-  /** Proves that a parent can open the new address during recovery (recoveryController). */
-  async sendRecoveryEmailCode({ to, code, minutes }) {
-    await send({ to, code, email: recoveryEmail({ code, minutes }) });
+  /** After a recovery: the code with which the parent chooses a password and gets in again. */
+  async sendAccountRecoveredEmail({ to, code }) {
+    await send({
+      to,
+      code,
+      email: accountRecoveredEmail({
+        code,
+        minutes: RESET_CODE_MINUTES,
+        url: codeUrl("recover-account", to),
+      }),
+    });
   },
 
   /** To the new address, to prove the parent owns it. */

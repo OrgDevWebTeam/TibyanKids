@@ -25,7 +25,9 @@ const userSchema = new mongoose.Schema(
 
     role: { type: String, enum: ROLES, default: "parent", required: true },
 
-    status: { type: String, enum: ["active", "suspended"], default: "active" },
+    // suspended: held back for now. deactivated: closed by an admin. Neither can sign in, nothing is
+    // deleted, and an admin can open both again.
+    status: { type: String, enum: ["active", "suspended", "deactivated"], default: "active" },
 
     country: { type: String, trim: true, maxlength: 60 },
 
@@ -68,6 +70,15 @@ const userSchema = new mongoose.Schema(
     // When the person last used the account, to 5 minutes (src/utils/lastActive.js). A child's own
     // login does not count. Unset = not since this was first kept.
     lastActiveAt: { type: Date, select: false },
+
+    // The countries and time zones the account was used from in the last day (accountPlaces.js).
+    // Never an address. sharedLoginAt is when they last raised a support flag.
+    recentPlaces: {
+      type: [{ _id: false, country: String, timeZone: String, at: Date }],
+      default: undefined,
+      select: false,
+    },
+    sharedLoginAt: { type: Date, select: false },
 
     // When the password was last changed. null = never, since sign-up.
     passwordChangedAt: { type: Date, default: null },
@@ -116,6 +127,8 @@ const userSchema = new mongoose.Schema(
         delete ret.emailChangeAttempts;
         delete ret.invitedAt;
         delete ret.lastActiveAt;
+        delete ret.recentPlaces;
+        delete ret.sharedLoginAt;
         delete ret.tokenVersion;
         delete ret.__v;
         return ret;
@@ -125,6 +138,8 @@ const userSchema = new mongoose.Schema(
 );
 
 userSchema.index({ role: 1, status: 1 });
+// The dashboard's active users
+userSchema.index({ lastActiveAt: 1 }, { sparse: true });
 
 const User = mongoose.model("User", userSchema);
 export default User;

@@ -4,7 +4,6 @@ import { Dialog, Button, AlertBanner, Skeleton } from "@tibyan/ui";
 import { useI18n } from "@/i18n/locale-data";
 import { apiRequest } from "@/lib/api/client";
 import { field, usersPath, type Customer } from "./customer-actions";
-import { shortId } from "./audit-format";
 
 const separator = " · ",
   removeMark = " ×";
@@ -19,6 +18,8 @@ export type Flag = {
   id: string;
   reference: string;
   reason: string;
+  /** Raised by the platform itself, so it has no creator. */
+  automatic: "shared_login" | null;
   owner: Person | null;
   priority: Priority;
   status: Status;
@@ -116,12 +117,12 @@ export function AssignmentFields({ owners, flag }: { owners: Person[]; flag?: Fl
           <option value="">{t.unassigned}</option>
           {old && !owners.some((o) => o.id === old.id) && (
             <option disabled value={old.id}>
-              {old.name} {customers.unavailable}
+              {old.name || customers.unavailable}
             </option>
           )}
           {owners.map((o) => (
             <option key={o.id} value={o.id}>
-              {o.name} {shortId(o.id)}
+              {o.name || customers.unavailable}
             </option>
           ))}
         </select>
@@ -143,9 +144,8 @@ export function NewFlag({
   finish: () => void;
 }) {
   const { flags: t, customers: c, audit } = useI18n().dict.admin;
-  const [kind, type] = useState("User");
   const [search, query] = useState("");
-  const [target, pick] = useState<Person>();
+  const [target, pick] = useState<Customer>();
   const [busy, send] = useState(false);
   const [error, fail] = useState("");
   const [key, reopen] = useState(0);
@@ -153,19 +153,10 @@ export function NewFlag({
   const options = owners ?? available.data?.owners;
   const term = search.trim();
   const path =
-    term.length >= 2 && !target
-      ? (kind === "Child"
-          ? "/api/v1/admin/children?scope=support&limit=10"
-          : usersPath + "?limit=10") +
-        "&search=" +
-        encodeURIComponent(term)
-      : "";
-  const { data, reload } = useFlagsData<{ users?: Person[]; children?: Person[] }>(
-    path,
-    token,
-    300,
-  );
-  const matches = data?.users ?? data?.children;
+    term.length >= 2 && !target ? usersPath + "?limit=10&search=" + encodeURIComponent(term) : "";
+  const { data, reload } = useFlagsData<{ users: Customer[] }>(path, token, 300);
+  const matches = data?.users;
+  const roleOf = (role: Customer["role"]) => (role === "reviewer" ? c.reviewer : audit.roles[role]);
   async function submit(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
     if (busy || !options || (!target && !rows)) return;
@@ -176,7 +167,7 @@ export function NewFlag({
       token,
       method: "POST",
       body: {
-        targetType: kind,
+        targetType: "User",
         targetIds: rows ? rows.map((r) => r.id) : [target?.id],
         reason: form.get("reason"),
         description: form.get("description"),
@@ -208,28 +199,15 @@ export function NewFlag({
           </>
         ) : (
           <>
-            <label>
-              {t.user}
-              <select
-                className={field}
-                value={kind}
-                onChange={(e) => {
-                  type(e.target.value);
-                  query("");
-                  pick(undefined);
-                }}
-              >
-                <option value="User">{t.account}</option>
-                <option value="Child">{t.child}</option>
-              </select>
-            </label>
             {target ? (
               <button
                 type="button"
                 className="rounded-control bg-secondary p-3 text-on-secondary"
                 onClick={() => pick(undefined)}
               >
-                {target.name} {shortId(target.id)} {removeMark}
+                <bdi>{target.name || target.email}</bdi>
+                {separator}
+                {roleOf(target.role)} {removeMark}
               </button>
             ) : (
               <>
@@ -255,7 +233,7 @@ export function NewFlag({
                 ) : !matches.length ? (
                   <p>{c.unavailable}</p>
                 ) : (
-                  <div className="grid max-h-36 overflow-auto">
+                  <div className="grid max-h-48 overflow-auto">
                     {matches.map((m) => (
                       <button
                         type="button"
@@ -263,7 +241,14 @@ export function NewFlag({
                         key={m.id}
                         onClick={() => pick(m)}
                       >
-                        {m.name || c.unavailable} {shortId(m.id)}
+                        <span className="block">
+                          <bdi>{m.name || c.unavailable}</bdi>
+                        </span>
+                        <span className="text-xs font-medium text-ink-muted">
+                          {roleOf(m.role)}
+                          {separator}
+                          <bdi>{m.email}</bdi>
+                        </span>
                       </button>
                     ))}
                   </div>

@@ -1,6 +1,6 @@
 import { useState, type FormEvent } from "react";
 import { Link, useLocation, useNavigate } from "react-router";
-import { AlertBanner, Button, Dialog, Skeleton } from "@tibyan/ui";
+import { AlertBanner, Button, buttonClasses, Dialog, Skeleton } from "@tibyan/ui";
 import { PageTitle } from "@/components/page-title";
 import { ResizableTable } from "@/components/resizable-table";
 import { pageList, pageRange, shortId } from "@/features/admin/audit-format";
@@ -43,8 +43,11 @@ import { useSession } from "@/lib/session/session-store";
 type Detail = Flag & {
   version: number;
   description: string;
-  creator: Person;
-  history: (Pick<Flag, "owner" | "status" | "priority"> & { at: string; actor: Person })[];
+  /** null for a flag the platform raised. */
+  creator: Person | null;
+  /** Of a shared login: the two places and when. */
+  places: { country: string | null; timeZone: string | null; at: string }[] | null;
+  history: (Pick<Flag, "owner" | "status" | "priority"> & { at: string; actor: Person | null })[];
   notes: { at: string; author: Person; text: string }[];
   resolution: null | { by: Person; at: string; outcome: string; note: string };
 };
@@ -75,7 +78,29 @@ function useLabels() {
         : target.role
           ? audit.roles[target.role]
           : c.unavailable;
-  return { roleOf, t, c, pages, audit, s, locale, name, date, recovery };
+  // Only the name, also for two admins with the same one
+  const adminName = (person: Person) => person.name || c.unavailable;
+  const author = (person: Person | null) => (person ? name(person) : t.system);
+  const reasonOf = (flag: Flag) => (flag.automatic ? t.automatic[flag.automatic] : flag.reason);
+  return {
+    ...{ roleOf, t, c, pages, audit, s, locale, name, date, recovery },
+    ...{ adminName, author, reasonOf },
+  };
+}
+/** The person a flag is about. Their name opens their details. */
+function Account({ target }: { target: Flag["target"] }) {
+  const { c, locale } = useLabels();
+  const name = <bdi>{target.name || c.unavailable}</bdi>;
+  if (target.type !== "User" || !target.id) return name;
+  return (
+    <Link
+      className={link}
+      to={`/${locale}/admin/users/${target.role === "parent" ? "customers" : "staff"}`}
+      state={{ accountDetail: target.id }}
+    >
+      {name}
+    </Link>
+  );
 }
 function Chip({ value }: { value: Flag["priority"] | Flag["status"] }) {
   const { t } = useLabels();
@@ -118,7 +143,7 @@ export function Component() {
   return <Flags key={session.account.userId} token={session.token} self={session.account.userId} />;
 }
 function Flags({ token, self }: { token: string; self: string }) {
-  const { t, c, pages, audit, s, name, roleOf, locale } = useLabels();
+  const { t, c, pages, audit, s, adminName, reasonOf, roleOf, locale } = useLabels();
   const { pathname, state } = useLocation();
   const navigate = useNavigate();
   const id =
@@ -228,7 +253,7 @@ function Flags({ token, self }: { token: string; self: string }) {
             <option value="unassigned">{t.unassigned}</option>
             {data?.owners.map((o) => (
               <option key={o.id} value={o.id}>
-                {name(o)} {shortId(o.id)}
+                {adminName(o)}
               </option>
             ))}
           </select>
@@ -297,20 +322,25 @@ function Flags({ token, self }: { token: string; self: string }) {
                     <div className="flex items-center gap-2">
                       {row.target.name && <Avatar name={row.target.name} size="top" letters={2} />}
                       <div>
-                        <bdi className="block max-w-36 font-bold break-words">
-                          {row.target.name || c.unavailable}
-                        </bdi>
+                        <div className="max-w-36 font-bold break-words">
+                          <Account target={row.target} />
+                        </div>
                         <small>{roleOf(row.target)}</small>
                       </div>
                     </div>
                   </td>
                   <td className="max-w-52 break-words">
-                    <bdi>{row.reason}</bdi>
+                    <span className="block">
+                      <bdi>{reasonOf(row)}</bdi>
+                    </span>
+                    {row.automatic && <small className="text-ink-muted">{t.system}</small>}
                   </td>
                   <td>
                     <Chip value={row.priority} />
                   </td>
-                  <td className="max-w-32 break-words">{name(row.owner)}</td>
+                  <td className="max-w-32 break-words">
+                    {row.owner ? adminName(row.owner) : t.unassigned}
+                  </td>
                   <td>
                     <Chip value={row.status} />
                   </td>
@@ -324,14 +354,14 @@ function Flags({ token, self }: { token: string; self: string }) {
                   </td>
                   <td>
                     <button
-                      aria-label={s.view + " " + row.reason}
-                      className={tool}
+                      aria-label={t.view + " " + reasonOf(row)}
+                      className={buttonClasses("secondary") + " !min-h-10 !px-4 !py-1"}
                       onClick={() => {
                         show(false);
                         void navigate(pathname, { state: { flagId: row.id } });
                       }}
                     >
-                      <ChevronForwardIcon className="size-4" />
+                      {t.view}
                     </button>
                   </td>
                 </tr>
@@ -394,7 +424,8 @@ function Flags({ token, self }: { token: string; self: string }) {
   );
 }
 function Case({ id, token, self }: { id: string; token: string; self: string }) {
-  const { roleOf, t, c, s, locale, audit, name, date, recovery } = useLabels();
+  const { roleOf, t, c, s, locale, audit, name, adminName, author, reasonOf, date, recovery } =
+    useLabels();
   const base = flagsPath + "/" + id;
   const { data, reload } = useFlagsData<Result>(base, token);
   const [busy, send] = useState(false);
@@ -417,6 +448,9 @@ function Case({ id, token, self }: { id: string; token: string; self: string }) 
     );
   const flag = data.flag;
   const { target, resolution } = flag;
+  const mine = flag.owner?.id === self;
+  // An owner who is not an active admin any more counts as none, as for the API
+  const free = !data.owners.some((o) => o.id === flag.owner?.id);
   async function mutate(suffix: string, body: Record<string, unknown>) {
     if (busy) return;
     send(true);
@@ -429,12 +463,15 @@ function Case({ id, token, self }: { id: string; token: string; self: string }) 
     });
     send(false);
     if (!result.ok) {
+      const { code } = result.error;
       fail(
-        result.error.kind === "conflict"
-          ? t.conflict
-          : result.error.kind === "invalid"
-            ? c.invalid
-            : t.failed,
+        code === "not_owner" || code === "not_assigned"
+          ? t[code]
+          : result.error.kind === "conflict"
+            ? t.conflict
+            : result.error.kind === "invalid"
+              ? c.invalid
+              : t.failed,
       );
       return;
     }
@@ -489,6 +526,7 @@ function Case({ id, token, self }: { id: string; token: string; self: string }) 
     </AlertBanner>
   );
   const user = target.type === "User" && target.id;
+  const countries = new Intl.DisplayNames([locale], { type: "region" });
   const role = roleOf(target);
   const ref = flag.reference.split("-").slice(0, 2).join("-");
   return (
@@ -497,16 +535,16 @@ function Case({ id, token, self }: { id: string; token: string; self: string }) 
         <h1 className="text-3xl font-bold break-words">
           <bdi title={flag.reference}>{ref}</bdi>
           {dot}
-          <bdi>{flag.reason}</bdi>
+          <bdi>{reasonOf(flag)}</bdi>
         </h1>
         <div className="flex flex-wrap items-center gap-2 text-sm text-ink-muted">
           <Chip value={flag.priority} />
           <Chip value={flag.status} />
           {date(flag.createdAt)}
           {dot}
-          {t.created} {name(flag.creator)}
+          {t.created} {author(flag.creator)}
           {dot}
-          {t.owner} {name(flag.owner)}
+          {t.owner} {flag.owner ? adminName(flag.owner) : t.unassigned}
         </div>
       </header>
       {notice && (
@@ -547,7 +585,9 @@ function Case({ id, token, self }: { id: string; token: string; self: string }) 
             <div className="flex items-center gap-3">
               {target.name && <Avatar name={target.name} size="top" letters={2} />}
               <div>
-                <bdi className="block font-bold">{target.name || c.unavailable}</bdi>
+                <div className="font-bold">
+                  <Account target={target} />
+                </div>
                 {role}
               </div>
               {target.status && (
@@ -566,9 +606,33 @@ function Case({ id, token, self }: { id: string; token: string; self: string }) 
           </section>
           <section className={panel}>
             <h2 className="text-lg font-bold">{t.why}</h2>
-            <p className="whitespace-pre-wrap" dir="auto">
-              {flag.description}
-            </p>
+            {flag.automatic ? (
+              <>
+                <p>{t.sharedLogin}</p>
+                {flag.places && (
+                  <ul className="divide-y divide-line rounded-control border border-line">
+                    {flag.places.map((place, i) => (
+                      <li key={i} className="flex flex-wrap justify-between gap-2 p-3">
+                        <span className="font-bold">
+                          {place.country ? countries.of(place.country) : t.unknownCountry}
+                          {place.timeZone && (
+                            <bdi className="block text-xs font-medium text-ink-muted">
+                              {place.timeZone}
+                            </bdi>
+                          )}
+                        </span>
+                        {date(place.at)}
+                      </li>
+                    ))}
+                  </ul>
+                )}
+                <p className="text-ink-muted">{t.sharedLoginHelp}</p>
+              </>
+            ) : (
+              <p className="whitespace-pre-wrap" dir="auto">
+                {flag.description}
+              </p>
+            )}
             <details>
               <summary className="cursor-pointer text-primary">
                 {t.audit}
@@ -587,6 +651,7 @@ function Case({ id, token, self }: { id: string; token: string; self: string }) 
           </section>
           <section className={panel}>
             <h2 className="text-lg font-bold">{t.notes}</h2>
+            {!flag.notes.length && <p className="text-ink-muted">{t.noNotes}</p>}
 
             {flag.notes.map((note, i) => (
               <article key={i} className="flex gap-3">
@@ -603,7 +668,7 @@ function Case({ id, token, self }: { id: string; token: string; self: string }) 
                 </div>
               </article>
             ))}
-            {!resolution && (
+            {!resolution && mine && (
               <form className="grid gap-3" onSubmit={(e) => submit(e, "/notes")}>
                 <label className="font-bold">
                   {t.note}
@@ -646,6 +711,55 @@ function Case({ id, token, self }: { id: string; token: string; self: string }) 
                 {date(resolution.at)}
               </p>
             </section>
+          ) : !mine ? (
+            <section className={panel}>
+              <h2 className="text-lg font-bold">{free ? t.assign : t.manage}</h2>
+              {free ? (
+                <>
+                  <p>{t.not_assigned}</p>
+                  <Button
+                    className="w-full"
+                    disabled={busy}
+                    onClick={() => void mutate("", { owner: self })}
+                  >
+                    {t.take}
+                  </Button>
+                  <form
+                    className="grid gap-3"
+                    onSubmit={(e) => {
+                      e.preventDefault();
+                      void mutate("", { owner: new FormData(e.currentTarget).get("owner") });
+                    }}
+                  >
+                    <label>
+                      {t.other}
+                      <select className={field} name="owner" required defaultValue="">
+                        <option value="" disabled>
+                          {t.selectAdmin}
+                        </option>
+                        {data.owners
+                          .filter((o) => o.id !== self)
+                          .map((o) => (
+                            <option key={o.id} value={o.id}>
+                              {adminName(o)}
+                            </option>
+                          ))}
+                      </select>
+                    </label>
+                    <Button variant="secondary" type="submit" disabled={busy}>
+                      {t.assign}
+                    </Button>
+                  </form>
+                </>
+              ) : (
+                <AlertBanner
+                  tone="info"
+                  title={t.handledBy + " " + (flag.owner ? adminName(flag.owner) : "")}
+                >
+                  {t.not_owner}
+                </AlertBanner>
+              )}
+            </section>
           ) : (
             <section className={panel}>
               <h2 className="text-lg font-bold">{t.manage}</h2>
@@ -667,17 +781,19 @@ function Case({ id, token, self }: { id: string; token: string; self: string }) 
                   {t.save}
                 </Button>
               </form>
-              {user && user !== self && target.status !== "suspended" && (
-                <Button
-                  variant="secondary"
-                  className="w-full"
-                  disabled={busy}
-                  onClick={() => void confirmSuspension()}
-                >
-                  <PauseIcon className="size-4" />
-                  {t.suspend}
-                </Button>
-              )}
+              {user &&
+                user !== self &&
+                (target.status === "active" || target.status === "pending") && (
+                  <Button
+                    variant="secondary"
+                    className="w-full"
+                    disabled={busy}
+                    onClick={() => void confirmSuspension()}
+                  >
+                    <PauseIcon className="size-4" />
+                    {t.suspend}
+                  </Button>
+                )}
               {user && target.role === "parent" && target.status === "active" && (
                 <Link
                   className={"block text-center " + link}
@@ -709,7 +825,7 @@ function Case({ id, token, self }: { id: string; token: string; self: string }) 
             <h2 className="text-lg font-bold">{t.history}</h2>
             {flag.history.map((h, i) => (
               <p key={i}>
-                {name(h.actor)}
+                <bdi>{author(h.actor)}</bdi>
                 {dot}
                 {date(h.at)}
                 <span className="block text-ink-muted">
@@ -740,7 +856,7 @@ function Case({ id, token, self }: { id: string; token: string; self: string }) 
             className="grid gap-4 text-sm font-semibold"
           >
             <p className="break-words text-ink-muted">
-              {flag.reason}
+              {reasonOf(flag)}
               {target.name && dot + target.name}
             </p>
             <label>

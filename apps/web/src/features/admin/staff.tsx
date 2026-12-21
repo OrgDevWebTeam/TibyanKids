@@ -11,6 +11,7 @@ import {
   staffRoles,
   usersPath,
   field,
+  changesOf,
   type Customer,
   type Outcome,
   type Action,
@@ -155,13 +156,13 @@ export function StaffDetail({
     );
   const p = u.profile;
   const name = u.name || u.email;
-  const kind = u.status === "suspended" ? "reactivate" : "suspend";
   const rows = [
     [t.name, name],
     [t.email, u.email],
     [t.id, u.id],
     ...(customer ? [] : [[t.role, roles[u.role]]]),
     [t.state, t[u.status]],
+    ...(customer ? [[t.children, u.children.toLocaleString(locale)]] : []),
     ...(u.plan
       ? [
           [
@@ -224,7 +225,19 @@ export function StaffDetail({
             {t.invite}
           </Button>
         )}
-        {id !== self && <Button onClick={() => act({ kind, rows: [u] })}>{t[kind]}</Button>}
+        <Button variant="secondary" onClick={() => act({ kind: "export", rows: [u] })}>
+          {t.export}
+        </Button>
+        {id !== self &&
+          changesOf[u.status].map((kind) => (
+            <Button
+              key={kind}
+              variant={kind === "deactivate" ? "secondary" : undefined}
+              onClick={() => act({ kind, rows: [u] })}
+            >
+              {t[kind]}
+            </Button>
+          ))}
       </header>
       <section className={card}>
         <h2 className="text-lg font-bold">{s.profile}</h2>

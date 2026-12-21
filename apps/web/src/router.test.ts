@@ -20,6 +20,7 @@ describe("route table", () => {
     ["/ar/sign-up", "sign-up"],
     ["/en/forgot-password", "forgot-password"],
     ["/en/set-password", "set-password"],
+    ["/en/recover-account", "recover-account"],
     ["/en/dashboard/tasks", "tasks"],
     ["/ar/dashboard/profile", "profile"],
     ["/en/dashboard/add-child", "add-child"],

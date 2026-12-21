@@ -19,25 +19,35 @@ export const openRecovery = z.strictObject({
 
 export const step = z.strictObject({ version });
 
-// The child and phone answers are compared on the server and then dropped.
-export const identityCheck = z.discriminatedUnion("check", [
+// Every answer but the name is compared on the server and then dropped.
+export const identityCheck = z.union([
   z.strictObject({ version, check: z.literal("name"), matched: z.boolean() }),
+  z.strictObject({ version, check: z.literal("email"), email }),
   z.strictObject({
     version,
     check: z.literal("child"),
-    firstName: z.string().trim().min(1).max(80),
+    childName: z.string().trim().min(1).max(80),
     dateOfBirth: z.iso.date(),
   }),
   z.strictObject({
     version,
-    check: z.literal("phone"),
-    lastDigits: z.string().regex(/^\d{2}$/),
+    check: z.literal("children"),
+    count: z.coerce.number().int().min(0).max(50),
   }),
-  z.strictObject({ version, check: z.literal("school") }),
+  // One receipt with its date, or the last digits of a card the account paid with
+  z.strictObject({
+    version,
+    check: z.literal("payment"),
+    receiptNumber: z.string().trim().toUpperCase().min(1).max(30),
+    paidOn: z.iso.date(),
+  }),
+  z.strictObject({
+    version,
+    check: z.literal("payment"),
+    cardDigits: z.string().regex(/^\d{4}$/),
+  }),
 ]);
 
-export const smsCode = z.strictObject({ version, code: z.string().regex(/^\d{4}$/) });
-export const emailCode = z.strictObject({ version, code: z.string().regex(/^\d{6}$/) });
 export const proposedEmail = z.strictObject({ version, email });
 
 export const confirmRecovery = z.strictObject({

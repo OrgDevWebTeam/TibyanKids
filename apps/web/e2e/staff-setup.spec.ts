@@ -62,3 +62,19 @@ test("without an email in the address, it asks for it first", async ({ page }) =
   await expect(page.getByLabel("Email")).toBeVisible();
   await expect(page.getByRole("button", { name: "Send setup code" })).toBeVisible();
 });
+
+test("the link after a recovery opens on the code, with words for a parent", async ({ page }) => {
+  await page.route("**/api/v1/auth/reset-password", (route) =>
+    route.fulfill({ json: { status: "success" } }),
+  );
+  await page.goto("/en/recover-account#email=" + encodeURIComponent("parent@example.org"));
+  await expect(page.getByRole("heading", { name: "Check your email" })).toBeVisible();
+  await expect(page.getByText("parent@example.org")).toBeVisible();
+  for (const [i, digit] of [..."123456"].entries())
+    await page.getByRole("textbox", { name: `Reset code, digit ${i + 1} of 6` }).fill(digit);
+  await page.getByRole("button", { name: "Continue", exact: true }).click();
+  await page.getByLabel("New password", { exact: true }).fill("Another456?");
+  await page.getByLabel("Confirm new password", { exact: true }).fill("Another456?");
+  await page.getByRole("button", { name: "Save new password" }).click();
+  await expect(page.getByRole("heading", { name: "Password changed!" })).toBeVisible();
+});

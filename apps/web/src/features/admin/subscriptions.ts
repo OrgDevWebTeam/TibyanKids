@@ -8,16 +8,22 @@ import { apiRequest } from "@/lib/api/client";
 export const ACCOUNT_TYPES = ["free", "starter", "family", "family_plus", "custom"] as const;
 export type AccountType = (typeof ACCOUNT_TYPES)[number];
 export type Cycle = "monthly" | "six_months" | "yearly";
+export type Provider = "card" | "paypal" | "google_pay" | "apple_pay";
 export type AccountRow = {
   id: string;
   name: string | null;
   type: AccountType;
   /** null: no plan. */
   state: "active" | "trialing" | "past_due" | "cancelled" | "paused" | null;
-  activatedAt: string | null;
+  /** When the payments of this plan began. null: free, or still in the free trial. */
+  paymentStartedAt: string | null;
   /** What one payment takes, in the currency's smallest unit. null: not known. */
   pays: { amount: number; currency: string; cycle: Cycle | null } | null;
+  /** What the next payment is taken from, already shortened: "Visa •••• 1234". */
+  method: { provider: Provider; brand: string | null; label: string } | null;
   payer: { type: "parent"; name: string | null } | null;
+  /** The latest one. */
+  receipt: { number: string; paidAt: string; refunded: boolean } | null;
 };
 export type Totals = { accounts: number; onPlan: number; types: Record<AccountType, number> };
 export type AccountPage = {
@@ -47,6 +53,9 @@ export function writeFilters({ type, page }: AccountFilters): string {
 
 export const searchAccounts = (token: string, body: object) =>
   apiRequest<AccountPage>("/api/v1/admin/subscriptions/search", { token, method: "POST", body });
+
+/** The card inside a wallet's label: "Google Pay (Visa •••• 1234)". Any other label is as it is. */
+export const methodLabel = (label: string) => /\((.+)\)$/.exec(label)?.[1] ?? label;
 
 const digitsOf = (currency: string) =>
   new Intl.NumberFormat("en", { style: "currency", currency }).resolvedOptions()

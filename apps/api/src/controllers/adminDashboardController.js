@@ -7,10 +7,15 @@ import { OPERATIONAL, REPORT_STATES } from "../services/operationalReports.js";
 import { AUDIT_ACTIONS } from "../utils/audit.js";
 import { attentionCounts } from "./adminUserController.js";
 import { z } from "zod";
+import mongoose from "mongoose";
+import ArabicAttempt from "../Models/ArabicAttempt.js";
 import AuditEvent from "../Models/AuditEvent.js";
 import Child from "../Models/Child.js";
 import ContentReport from "../Models/ContentReport.js";
+import EvidenceEvent from "../Models/EvidenceEvent.js";
 import Notification from "../Models/Notification.js";
+import QuranAttempt from "../Models/QuranAttempt.js";
+import RewardEvent from "../Models/RewardEvent.js";
 import User from "../Models/User.js";
 import { invalidInput } from "../middlewares/validate.js";
 
@@ -27,7 +32,9 @@ const HIGH_RISK = [
   "role.changed",
   "user.created",
   "user.suspended",
+  "user.deactivated",
   "user.reactivated",
+  "user.data_exported",
   "audit.exported",
   "recovery.completed",
   "settings.updated",
@@ -81,6 +88,44 @@ async function peopleByRole(since) {
       new: found.get(role)?.new ?? 0,
     })),
   ];
+}
+
+/**
+ * The people who used the platform since `since`, by role. An account counts when it was used while
+ * signed in, and it must still be open. Children have no account: one counts who learned something.
+ */
+async function activeByRole(since) {
+  // Records are only added, so their ids are in the order of time and no index on a date is needed
+  const recent = {
+    _id: { $gte: mongoose.Types.ObjectId.createFromTime(Math.floor(since / 1000)) },
+  };
+  const learners = [{ $match: recent }, { $project: { childId: 1 } }];
+  const [accounts, [children]] = await Promise.all([
+    User.aggregate([
+      {
+        $match: {
+          lastActiveAt: { $gte: since },
+          status: "active",
+          emailVerifiedAt: { $ne: null },
+        },
+      },
+      { $group: { _id: "$role", total: { $sum: 1 } } },
+    ]),
+    RewardEvent.aggregate([
+      ...learners,
+      ...[EvidenceEvent, QuranAttempt, ArabicAttempt].map((Model) => ({
+        $unionWith: { coll: Model.collection.name, pipeline: learners },
+      })),
+      { $group: { _id: "$childId" } },
+      { $count: "total" },
+    ]),
+  ]);
+  const found = new Map(accounts.map((row) => [row._id, row.total]));
+  const roles = [
+    { role: "child", total: children?.total ?? 0 },
+    ...ACCOUNT_ROLES.map((role) => ({ role, total: found.get(role) ?? 0 })),
+  ];
+  return { total: roles.reduce((sum, row) => sum + row.total, 0), roles };
 }
 
 /** The latest high-risk actions, with the names of who did it and whose account it was. */
@@ -161,15 +206,18 @@ export async function getDashboard(req, res) {
   const now = new Date();
   const period = days * DAY_MS;
 
-  const [rows, needAttention, openReports, reports, highRisk, recent, supportFlags] =
+  const since = new Date(now.getTime() - period);
+
+  const [rows, needAttention, openReports, reports, highRisk, recent, supportFlags, activeUsers] =
     await Promise.all([
-      overview ? recentAudit(now) : peopleByRole(new Date(now.getTime() - period)),
+      overview ? recentAudit(now) : peopleByRole(since),
       attentionCounts(),
       countOpenReports(),
       newAndBefore(ContentReport, {}, now, period),
       newAndBefore(AuditEvent, { action: { $in: HIGH_RISK } }, now, DAY_MS),
       recentHighRisk(overview, now),
       overview ? openCount() : null,
+      overview ? activeByRole(since) : null,
     ]);
 
   res.set("Cache-Control", "no-store");
@@ -184,7 +232,7 @@ export async function getDashboard(req, res) {
           asOf: now,
           timeZone: settings.timeZone,
           recentAudit: rows,
-          activeUsers: null,
+          activeUsers,
           supportFlags,
         }
       : { people: rows }),

@@ -1,12 +1,21 @@
 import { type ApiResult, apiRequest } from "@/lib/api/client";
-import { type AuthResponse, type SignedInAccount, toSignedIn } from "./account";
+import {
+  type AuthResponse,
+  type ClosedAccount,
+  type SignedInAccount,
+  closedAccount,
+  toSignedIn,
+} from "./account";
 
 /** The name and email of a Google account that has no Tibyan Kids account yet. */
 export type GoogleProfile = { name: string; email: string };
 
-/** Why Google sign-in stopped, as a dictionary key under `auth.google.errors`. */
+/**
+ * Why Google sign-in stopped, as a dictionary key under `auth.google.errors`, or under `auth.closed`
+ * for an account that an admin closed.
+ */
 export type GoogleProblem =
-  "usePassword" | "refused" | "expired" | "unavailable" | "tooManyTries" | "failed";
+  "usePassword" | "refused" | "expired" | "unavailable" | "tooManyTries" | "failed" | ClosedAccount;
 
 /** What sending Google's token did: signed in, a new parent who must sign up first, or a problem. */
 export type GoogleLogin =
@@ -36,7 +45,9 @@ export function toGoogleLogin(result: ApiResult<GoogleAnswer>): GoogleLogin {
     }
   }
   const problem =
-    kind === "rate-limited" ? "tooManyTries" : (PROBLEM_BY_CODE[code ?? ""] ?? "failed");
+    kind === "rate-limited"
+      ? "tooManyTries"
+      : (closedAccount(code) ?? PROBLEM_BY_CODE[code ?? ""] ?? "failed");
   return { kind: "problem", problem };
 }
 

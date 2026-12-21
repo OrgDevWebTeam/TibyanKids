@@ -8,9 +8,11 @@ const row = (more: object = {}) => ({
   name: "Huda Khalil",
   type: "family",
   state: "active",
-  activatedAt: "2026-02-13T22:30:00.000Z",
+  paymentStartedAt: "2026-02-13T22:30:00.000Z",
   pays: { amount: 1900, currency: "USD", cycle: "monthly" },
+  method: { provider: "card", brand: "VISA", label: "Visa •••• 1234" },
   payer: { type: "parent", name: "Huda Khalil" },
+  receipt: { number: "TK-2026-000042", paidAt: "2026-11-13T22:30:00.000Z", refunded: false },
   ...more,
 });
 const free = row({
@@ -18,8 +20,11 @@ const free = row({
   name: "Lina Odeh",
   type: "free",
   state: null,
+  paymentStartedAt: null,
   pays: { amount: 0, currency: "USD", cycle: null },
+  method: null,
   payer: null,
+  receipt: null,
 });
 const totals = {
   accounts: 8718,
@@ -54,12 +59,34 @@ test("shows the totals, plans, amounts and payers", async ({ page }) => {
     name: "Rana",
     type: "starter",
     state: "past_due",
-    activatedAt: null,
+    paymentStartedAt: null,
     pays: null,
+    method: null,
     payer: null,
+    receipt: null,
+  });
+  const wallet = row({
+    id: "d".repeat(24),
+    name: "Sami",
+    method: {
+      provider: "google_pay",
+      brand: "MASTERCARD",
+      label: "Google Pay (Mastercard •••• 4444)",
+    },
+    payer: { type: "parent", name: "Yusuf Odeh" },
+    receipt: { number: "TK-2026-000007", paidAt: "2026-10-01T09:00:00.000Z", refunded: true },
+  });
+  const trial = row({
+    id: "e".repeat(24),
+    name: "Dana",
+    state: "trialing",
+    paymentStartedAt: null,
+    method: { provider: "paypal", brand: null, label: "da•••@example.com" },
+    payer: { type: "parent", name: "Dana" },
+    receipt: null,
   });
   await openSubscriptions(page, () => ({
-    json: { ...full, items: [row(), free, incomplete] },
+    json: { ...full, items: [row(), free, incomplete, wallet, trial] },
   }));
   const main = page.locator("main");
   await expect(main.getByText("8,718 accounts · 3,078 on a plan")).toBeVisible();
@@ -74,12 +101,24 @@ test("shows the totals, plans, amounts and payers", async ({ page }) => {
   // Still the 13th in UTC
   await expect(paid).toContainText("14 Feb 2026");
   await expect(paid).toContainText("$19 / month");
+  await expect(paid).toContainText("a".repeat(24));
+  await expect(paid).toContainText("CardVisa •••• 1234");
+  await expect(paid).toContainText("TK-2026-00004214 Nov 2026");
+  await expect(paid).not.toContainText("Billed to");
+  await expect(main.getByRole("columnheader").nth(3)).toContainText("Payment activated");
+  const sami = main.getByRole("row", { name: /Sami/ });
+  await expect(sami).toContainText("Google PayMastercard •••• 4444Billed to Yusuf Odeh");
+  await expect(sami).toContainText("1 Oct 2026 · Refunded");
+  const dana = main.getByRole("row", { name: /Dana/ });
+  await expect(dana).toContainText("After the free trial");
+  await expect(dana).toContainText("PayPalda•••@example.com");
   const lina = main.getByRole("row", { name: /Lina/ });
   await expect(lina).toContainText("$0");
   await expect(lina).toContainText("No paymentFree account");
   const rana = main.getByRole("row", { name: /Rana/ });
   await expect(rana).toContainText("Payment overdue");
-  await expect(rana).toContainText("Not activated");
+  await expect(rana).toContainText("No payment yet");
+  await expect(rana).toContainText("No receipt");
   await expect(rana.getByText("Unavailable")).toHaveCount(2);
   await expect(rana).not.toContainText("$0");
   await expect(main.getByText("Showing 1–8 of 8,718")).toBeVisible();
@@ -134,7 +173,7 @@ test("shows no numbers before they are known, and none after a failure", async (
   release();
   await expect(main.getByText("Couldn’t load subscriptions")).toBeVisible();
   await expect(main.locator("dl")).toHaveCount(0);
-  await expect(main.getByRole("columnheader")).toHaveCount(6);
+  await expect(main.getByRole("columnheader")).toHaveCount(7);
   await expect(main.locator("tbody tr, nav")).toHaveCount(0);
   await expect(main.getByText(/status/)).toHaveCount(0);
   answer = { json: full };

@@ -11,12 +11,14 @@ import { ResizableTable } from "@/components/resizable-table";
 import { pageList, pageRange, shortId } from "@/features/admin/audit-format";
 import {
   CustomerActions,
+  changesOf,
   field,
   usersPath,
   type Customer,
   type Action,
   type Outcome,
 } from "@/features/admin/customer-actions";
+import { ExportAccounts } from "@/features/admin/export-accounts";
 import { Avatar, FOCUS_RING } from "@/features/dashboard/parent-frame";
 import {
   ChevronBackIcon,
@@ -44,6 +46,7 @@ const tones = {
   active: "bg-success-tint text-success",
   pending: "bg-warning-tint text-warning",
   suspended: "bg-danger-tint text-danger",
+  deactivated: "bg-surface-muted text-ink-muted ring-1 ring-ink-muted",
 };
 const dash = "—",
   dot = " · ";
@@ -147,7 +150,12 @@ function Customers({ token, self, staff }: { staff: boolean; token: string; self
     reviewer: t.reviewer,
     platform_admin: audit.roles.platform_admin,
   };
-  const states = { active: t.active, pending: t.pending, suspended: t.suspended };
+  const states = {
+    active: t.active,
+    pending: t.pending,
+    suspended: t.suspended,
+    deactivated: t.deactivated,
+  };
   const chips = [
     search,
     roles[role as keyof typeof roles],
@@ -155,8 +163,8 @@ function Customers({ token, self, staff }: { staff: boolean; token: string; self
     filters.flag && f[filters.flag as "open" | "in_progress" | "none"],
   ].filter(Boolean);
   const rows = data?.users.filter((row) => selected.includes(row.id)) ?? [];
-  const canSuspend =
-    rows.length > 0 && rows.every((row) => row.status !== "suspended" && row.id !== self);
+  const canAll = (kind: "suspend" | "deactivate") =>
+    rows.length > 0 && rows.every((row) => changesOf[row.status].includes(kind) && row.id !== self);
   const range = pageRange(page, limit, data?.total ?? 0);
   const n = (v: number) => v.toLocaleString(locale);
   function finish(outcome: Outcome) {
@@ -199,15 +207,24 @@ function Customers({ token, self, staff }: { staff: boolean; token: string; self
       )}
     </AlertBanner>
   );
-  const dialog = action && (
-    <CustomerActions
-      staff={staff}
-      token={token}
-      action={action}
-      close={() => setAction(undefined)}
-      finish={finish}
-    />
-  );
+  const dialog =
+    action &&
+    (action.kind === "export" ? (
+      <ExportAccounts
+        token={token}
+        rows={action.rows}
+        close={() => setAction(undefined)}
+        finish={finish}
+      />
+    ) : (
+      <CustomerActions
+        staff={staff}
+        token={token}
+        action={{ kind: action.kind, rows: action.rows }}
+        close={() => setAction(undefined)}
+        finish={finish}
+      />
+    ));
   if (detail && !staff && state?.recovery)
     return (
       <>
@@ -397,18 +414,20 @@ function Customers({ token, self, staff }: { staff: boolean; token: string; self
           <button className={tool} onClick={() => add(true)}>
             {t.addFlag}
           </button>
-          <button
-            className={tool}
-            title={canSuspend ? undefined : t.onlyEligible}
-            disabled={!canSuspend}
-            onClick={() => setAction({ kind: "suspend", rows })}
-          >
-            {t.suspend}
-          </button>
-          <button className={tool} title={t.unavailable} disabled>
+          {(["suspend", "deactivate"] as const).map((kind) => (
+            <button
+              key={kind}
+              className={tool}
+              disabled={!canAll(kind)}
+              onClick={() => setAction({ kind, rows })}
+            >
+              {t[kind]}
+            </button>
+          ))}
+          <button className={tool} onClick={() => setAction({ kind: "export", rows })}>
             {t.export}
           </button>
-          {!canSuspend && <small>{t.onlyEligible}</small>}
+          {!canAll("suspend") && <small>{t.onlyEligible}</small>}
         </div>
       )}
       {!invalid &&
@@ -470,7 +489,6 @@ function Customers({ token, self, staff }: { staff: boolean; token: string; self
                 {data?.users.map((row) => {
                   const checked = selected.includes(row.id);
                   const own = row.id === self;
-                  const kind = row.status === "suspended" ? "reactivate" : "suspend";
                   return (
                     <tr
                       key={row.id}
@@ -563,21 +581,21 @@ function Customers({ token, self, staff }: { staff: boolean; token: string; self
                                   {t.invite}
                                 </button>
                               )}
-                              <button
-                                className={tool}
-                                onKeyDown={(e) => {
-                                  if (e.key === "Escape") open("");
-                                }}
-                                onClick={() => {
-                                  open("");
-                                  setAction({ kind, rows: [row] });
-                                }}
-                              >
-                                {t[kind]}
-                              </button>
-                              <button className={tool} disabled title={t.unavailable}>
-                                {t.deactivate}
-                              </button>
+                              {changesOf[row.status].map((kind) => (
+                                <button
+                                  key={kind}
+                                  className={tool}
+                                  onKeyDown={(e) => {
+                                    if (e.key === "Escape") open("");
+                                  }}
+                                  onClick={() => {
+                                    open("");
+                                    setAction({ kind, rows: [row] });
+                                  }}
+                                >
+                                  {t[kind]}
+                                </button>
+                              ))}
                             </div>
                           )}
                         </div>

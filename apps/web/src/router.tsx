@@ -92,8 +92,9 @@ export const routes: RouteObject[] = [
               {
                 loader: ({ params, request }) => {
                   if (!isEntering() || getSession().status !== "signed-in") return null;
-                  // An invitation is for a new account, whoever is signed in on this device
-                  if (new URL(request.url).pathname.endsWith("/set-password")) return null;
+                  // An emailed code is for its own account, whoever is signed in on this device
+                  if (/\/(set-password|recover-account)$/.test(new URL(request.url).pathname))
+                    return null;
                   return redirect(`/${params.locale}/${entryPage()}`);
                 },
                 lazy: () => import("@/pages/auth-page"),
@@ -103,6 +104,7 @@ export const routes: RouteObject[] = [
                   { path: "sign-up" },
                   { path: "forgot-password" },
                   { path: "set-password" },
+                  { path: "recover-account" },
                 ],
               },
 

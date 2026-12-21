@@ -11,20 +11,14 @@ const parent = {
   role: "parent",
   status: "active",
 };
-const proof = {
-  verifiedAt: null as string | null,
-  remainingMs: null as number | null,
-  resendMs: 0,
-  sendsLeft: 5,
-  attemptsLeft: 3,
-};
-const checks = (matched: string[], phone: boolean) =>
-  ["name", "child", "phone", "school"].map((key) => ({
+const all = ["name", "email", "child", "children"];
+const checks = (matched: string[], paid: boolean) =>
+  [...all, "payment"].map((key) => ({
     key,
-    available: key !== "school" && (key !== "phone" || phone),
+    available: key !== "payment" || paid,
     matched: matched.includes(key),
   }));
-const recovery = (change: object = {}, matched: string[] = [], phone = true) => ({
+const recovery = (change: object = {}, matched: string[] = [], { paid = false } = {}) => ({
   id: "b".repeat(24),
   reference: "RC-0007",
   version: 1,
@@ -32,17 +26,18 @@ const recovery = (change: object = {}, matched: string[] = [], phone = true) => 
   source: "phone",
   reason: "lost_email",
   openedAt: "2026-12-06T09:50:00.000Z",
-  pausedUntil: null,
-  account: { id, name: parent.name, email: parent.email, children: 2 },
+  account: { id, name: parent.name, email: parent.email, children: null },
   flag: null,
-  identity: { required: 3, matched: matched.length, checks: checks(matched, phone) },
-  sms: { ...proof, available: phone, ending: phone ? "41" : null },
+  identity: {
+    required: paid ? 5 : 4,
+    matched: matched.length,
+    checks: checks(matched, paid),
+    payment: { receipt: paid, card: paid },
+  },
   newEmail: null as string | null,
-  email: { ...proof, attemptsLeft: 5 },
   result: null as object | null,
   ...change,
 });
-const all = ["name", "child", "phone"];
 let current: ReturnType<typeof recovery> | null;
 
 async function openRecovery(page: Page, locale = "en") {
@@ -64,8 +59,6 @@ async function openRecovery(page: Page, locale = "en") {
       json: {
         account: { id, name: parent.name, email: parent.email },
         eligible: true,
-        pausedUntil: null,
-        smsAvailable: current?.sms.available ?? false,
         case: current,
       },
     }),
@@ -81,7 +74,7 @@ async function openRecovery(page: Page, locale = "en") {
     .click();
 }
 
-test("starts a case and stays blocked without a phone on file", async ({ page }) => {
+test("starts a case and asks every question the account has an answer for", async ({ page }) => {
   current = null;
   await page.route("**/api/v1/admin/recovery", (r) => {
     expect(r.request().postDataJSON()).toEqual({
@@ -89,59 +82,97 @@ test("starts a case and stays blocked without a phone on file", async ({ page })
       source: "phone",
       reason: "lost_email",
     });
-    current = recovery({}, ["name", "child"], false);
+    current = recovery({}, ["name"], { paid: true });
     return r.fulfill({ status: 201, json: { case: current } });
   });
   await openRecovery(page);
   const main = page.locator("main");
-  await expect(main.getByText("Recovery can’t be completed yet")).toBeVisible();
+  // Only a lost or hacked email, and the hint to choose one
+  await expect(main.getByRole("combobox", { name: "Reason" }).getByRole("option")).toHaveCount(3);
   await main.getByRole("combobox", { name: "Reason" }).selectOption("lost_email");
   await main.getByRole("button", { name: "Start recovery" }).click();
-  await expect(main.getByText("No verified phone number is on file.")).toBeVisible();
-  await expect(main.getByRole("checkbox", { name: /Phone number/ })).toBeDisabled();
-  await expect(main.getByRole("checkbox", { name: /School/ })).toBeDisabled();
+  await expect(main.getByRole("checkbox", { name: /Phone|School/ })).toHaveCount(0);
+  await expect(main.getByText("1 / 5 required matches").first()).toBeVisible();
   await expect(main.getByRole("button", { name: "Continue" })).toBeDisabled();
+
+  const sent: object[] = [];
+  let matched = ["name"];
+  await page.route("**/api/v1/admin/recovery/*/identity", (r) => {
+    const body = r.request().postDataJSON() as Record<string, string>;
+    delete body.version;
+    sent.push(body);
+    const right =
+      body.count === "2" ||
+      body.cardDigits === "1234" ||
+      body.email === parent.email ||
+      body.childName === "Sara Khalil";
+    if (right) matched = [...matched, String(body.check)];
+    current = recovery({}, matched, { paid: true });
+    return r.fulfill({ json: { matched: right, case: current } });
+  });
+  const compare = main.getByRole("button", { name: "Compare" });
+  // It is a question now, so the page does not show the answer
+  await expect(main.getByText(parent.email)).toHaveCount(0);
+  await main.getByRole("checkbox", { name: "Registered email address" }).click();
+  await main.getByRole("textbox", { name: "Registered email address" }).fill(parent.email);
+  await compare.click();
+  await main.getByRole("checkbox", { name: "First child’s full name and date of birth" }).click();
+  await main.getByLabel("Child’s full name", { exact: true }).fill("Sara Khalil");
+  await main.getByLabel("Date of birth", { exact: true }).fill("2017-03-15");
+  await compare.click();
+  await main.getByRole("checkbox", { name: "Number of children on the account" }).click();
+  await main.getByLabel("Number of children", { exact: true }).fill("5");
+  await compare.click();
+  await expect(main.getByRole("alert")).toHaveText("That doesn’t match the account.");
+  await main.getByLabel("Number of children", { exact: true }).fill("2");
+  await compare.click();
+  await main.getByRole("checkbox", { name: /receipt number and its date/ }).click();
+  await main.getByLabel("Receipt number", { exact: true }).fill("TK-2026-000009");
+  await main.getByLabel("Date on the receipt").fill("2026-11-04");
+  await compare.click();
+  await expect(main.getByRole("alert")).toBeVisible();
+  await main.getByRole("radio", { name: "Card" }).check();
+  await main.getByLabel("Last 4 digits of the card", { exact: true }).fill("1234");
+  await compare.click();
+  await expect(main.getByText("5 / 5 required matches").first()).toBeVisible();
+  await expect(main.getByRole("button", { name: "Continue" })).toBeEnabled();
+  expect(sent).toEqual([
+    { check: "email", email: parent.email },
+    { check: "child", childName: "Sara Khalil", dateOfBirth: "2017-03-15" },
+    { check: "children", count: "5" },
+    { check: "children", count: "2" },
+    { check: "payment", receiptNumber: "TK-2026-000009", paidOn: "2026-11-04" },
+    { check: "payment", cardDigits: "1234" },
+  ]);
   expect(page.url()).not.toContain(id);
 });
 
-test("shows attempts, then the pause and the flag after the last wrong code", async ({ page }) => {
-  const sms = { ...proof, available: true, ending: "41", remainingMs: 252000 };
-  current = recovery({ sms }, all);
-  let tries = 3;
-  await page.route("**/api/v1/admin/recovery/*/sms/verify", (r) => {
-    tries -= 1;
-    current = recovery(
-      tries
-        ? { sms: { ...sms, attemptsLeft: tries } }
-        : {
-            status: "verification_failed",
-            pausedUntil: "2026-12-07T09:50:00.000Z",
-            flag: { id: "c".repeat(24), reference: "SF-1", status: "open" },
-          },
-      all,
-    );
-    return r.fulfill({ json: { verified: false, case: current } });
+test("takes the new email without a code, and leads to the review", async ({ page }) => {
+  current = recovery({}, all);
+  await page.route("**/api/v1/admin/recovery/*/email", (r) => {
+    const { email } = r.request().postDataJSON() as { email: string };
+    if (email === "used@example.org")
+      return r.fulfill({ status: 409, json: { error: "email_in_use" } });
+    expect(r.request().postDataJSON()).toEqual({ version: 1, email: "new@example.org" });
+    current = recovery({ newEmail: email }, all);
+    return r.fulfill({ json: { case: current } });
   });
   await openRecovery(page);
   const main = page.locator("main");
-  await expect(main.getByText(/expires in 4:1\d/)).toBeVisible();
-  for (const left of [2, 1]) {
-    await main.getByLabel("Code the caller reads back to you").fill("١٢ 34");
-    await main.getByRole("button", { name: "Check code" }).click();
-    await expect(main.getByRole("alert")).toContainText("Attempts left: " + left);
-  }
-  await main.getByLabel("Code the caller reads back to you").fill("1234");
-  await main.getByRole("button", { name: "Check code" }).click();
-  await expect(main.getByText("Verification failed")).toBeVisible();
-  await expect(main.getByRole("link", { name: "View flag" })).toBeVisible();
-  await expect(main.getByRole("button", { name: "Close case" })).toBeVisible();
+  const next = main.getByRole("button", { name: "Continue to review" });
+  await main.getByLabel("New sign-in email").fill("used@example.org");
+  await next.click();
+  await expect(main.getByText("This email is already used by another account.")).toBeVisible();
+  await main.getByLabel("New sign-in email").fill("new@example.org");
+  await next.click();
+  await expect(main.getByRole("heading", { name: /Review what will change/ })).toBeVisible();
+  await expect(main.getByText("new@example.org").first()).toBeVisible();
+  await expect(main.getByText(/code the caller/i)).toHaveCount(0);
 });
 
 test("reviews, confirms with the password and reports a failed reset email", async ({ page }) => {
   const verifiedAt = "2026-12-06T10:00:00.000Z";
   const ready = {
-    sms: { ...proof, available: true, ending: "41", verifiedAt },
-    email: { ...proof, verifiedAt },
     newEmail: "new@example.org",
   };
   current = recovery(ready, all);

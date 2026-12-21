@@ -28,16 +28,17 @@ Under `/api/v1`, without a login. `credential` is the ID token from Google's but
 `childConsent` is `true` or left out: the parent's consent for their children (`parent-settings.md`,
 `childConsentAt`). Call `/auth/google` first. On 404 `no_account`, show the name, country and policies, then register.
 
-| Status | `error`                | When                                                                        |
-| ------ | ---------------------- | --------------------------------------------------------------------------- |
-| 404    | `no_account`           | a new parent, with `profile: { name, email }`. Nothing is saved             |
-| 401    | `google_token_invalid` | not Google's token, not for us, expired (1 hour), or the email not verified |
-| 403    | `google_refused`       | a staff or suspended account                                                |
-| 409    | `use_password`         | the email has an account that cannot be joined safely                       |
-| 409    | `try_again`            | the account changed at the same moment                                      |
-| 503    | `google_off`           | no client id                                                                |
-| 503    | `google_unavailable`   | Google's keys cannot be read                                                |
-| 429    |                        | too many requests                                                           |
+| Status | `error`                                    | When                                                                                                             |
+| ------ | ------------------------------------------ | ---------------------------------------------------------------------------------------------------------------- |
+| 404    | `no_account`                               | a new parent, with `profile: { name, email }`. Nothing is saved                                                  |
+| 401    | `google_token_invalid`                     | not Google's token, not for us, expired (1 hour), or the email not verified                                      |
+| 403    | `google_refused`                           | an admin's or reviewer's account                                                                                 |
+| 403    | `account_suspended`, `account_deactivated` | an admin closed the account ([login.md](login.md)). Said only when Google runs the address or the two are joined |
+| 409    | `use_password`                             | the email has an account that cannot be joined safely                                                            |
+| 409    | `try_again`                                | the account changed at the same moment                                                                           |
+| 503    | `google_off`                               | no client id                                                                                                     |
+| 503    | `google_unavailable`                       | Google's keys cannot be read                                                                                     |
+| 429    |                                            | too many requests                                                                                                |
 
 ## Decisions
 

@@ -30,16 +30,6 @@ export async function listChildren(req, res) {
     .sort({ name: 1, _id: 1 })
     .limit(limit);
 
-  if (query.data.scope === "support") {
-    await recordAudit({
-      actor: req.user,
-      action: "child.data_accessed",
-      meta: { reason: "support child search", field: "name" },
-    });
-    return res
-      .set("Cache-Control", "no-store")
-      .json({ status: "success", children: children.map((c) => ({ id: c._id, name: c.name })) });
-  }
   const familyIds = [...new Set(children.map((child) => String(child.familyId)))];
   const families = await Family.find({ _id: { $in: familyIds } })
     .select("parentId")

@@ -66,7 +66,11 @@ describe("apiRequest", () => {
     expect(result).toEqual({ ok: true, data: { children: [] } });
     const [url, init] = fetchMock.mock.calls[0] as [string, RequestInit];
     expect(url).toBe("/v1/children");
-    expect(init.headers).toEqual({ Authorization: "Bearer test-token" });
+    const { timeZone } = new Intl.DateTimeFormat().resolvedOptions();
+    expect(init.headers).toEqual({
+      Authorization: "Bearer test-token",
+      "X-Time-Zone": timeZone,
+    });
   });
 
   it("sends no Authorization header without a token, for login and register", async () => {
@@ -105,7 +109,7 @@ describe("apiRequest", () => {
 
     const [, init] = fetchMock.mock.calls[0] as [string, RequestInit];
     expect(init.body).toBe(form);
-    expect(init.headers).toEqual({ Authorization: "Bearer t" });
+    expect(init.headers).not.toHaveProperty("Content-Type");
   });
 
   it("accepts 204 No Content", async () => {

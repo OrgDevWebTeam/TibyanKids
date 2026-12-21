@@ -23,11 +23,19 @@ export type Customer = {
   name: string | null;
   email: string;
   role: "parent" | (typeof staffRoles)[number];
-  status: "pending" | "active" | "suspended";
+  status: "pending" | "active" | "suspended" | "deactivated";
   /** null: not used since this was first kept. */
   lastActiveAt?: string | null;
 };
-export type Action = { kind: "create" | "suspend" | "reactivate"; rows: Customer[] };
+type Change = "suspend" | "deactivate" | "reactivate";
+export type Action = { kind: "create" | "export" | Change; rows: Customer[] };
+/** What an admin can do to an account in each state. */
+export const changesOf: Record<Customer["status"], Change[]> = {
+  active: ["suspend", "deactivate"],
+  pending: ["suspend", "deactivate"],
+  suspended: ["reactivate", "deactivate"],
+  deactivated: ["reactivate"],
+};
 export type Outcome = { ok: boolean; text: string; auditId?: string; hasDependencies?: boolean };
 
 export function CustomerActions({
@@ -37,7 +45,8 @@ export function CustomerActions({
   staff = false,
   finish,
 }: {
-  action: Action;
+  /** An export has a dialog of its own (ExportAccounts). */
+  action: Action & { kind: "create" | Change };
   staff?: boolean;
   token: string;
   close: () => void;
@@ -46,12 +55,16 @@ export function CustomerActions({
   const { dict, locale } = useI18n();
   const { customers: t, audit } = dict.admin;
   const { kind, rows } = action;
+  // Both shut people out, so both show who is affected and need a reason
+  const closes = kind === "suspend" || kind === "deactivate";
+  const warning =
+    kind === "suspend" ? t.warning : kind === "deactivate" ? t.deactivateWarning : t.restore;
   const [values, confirm] = useState<Record<string, string>>();
   const [groups, setGroups] = useState<number[]>([]);
   const [linked, setLinked] = useState<number[] | null>();
   const [revision, retry] = useState(0);
   useEffect(() => {
-    if (kind !== "suspend") return;
+    if (!closes) return;
     let live = true;
     void Promise.all(
       rows.map((row) =>
@@ -81,7 +94,7 @@ export function CustomerActions({
     return () => {
       live = false;
     };
-  }, [kind, rows, token, revision]);
+  }, [closes, rows, token, revision]);
   function problem(e: ApiError) {
     if (e.code === "wrong_password") return t.wrong;
     if (e.kind === "rate-limited") return t.limited;
@@ -89,7 +102,7 @@ export function CustomerActions({
     if (e.kind === "conflict") return t.conflict;
     return t.failed;
   }
-  const enabled = kind !== "suspend" || !!linked;
+  const enabled = !closes || !!linked;
   function submit(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
     if (enabled)
@@ -115,7 +128,7 @@ export function CustomerActions({
               ].join(" · ")
             : rows.map((r) => r.name || r.email).join(", ")
         }
-        risk={kind === "create" ? t.inviteHelp : kind === "suspend" ? t.warning : t.restore}
+        risk={kind === "create" ? t.inviteHelp : warning}
         success={
           kind === "create"
             ? dict.admin.reauth.created
@@ -145,7 +158,7 @@ export function CustomerActions({
             return;
           }
           if ((staff || (rows.length === 1 && rows[0]?.role === "teacher")) && rows[0]) {
-            const teacher = kind === "suspend" && rows[0].role === "teacher";
+            const teacher = closes && rows[0].role === "teacher";
             const s = dict.admin.staffModule;
             finish({
               ok: true,
@@ -153,7 +166,7 @@ export function CustomerActions({
               hasDependencies: teacher && !!(linked?.[0] || groups[0]),
               text: [
                 rows[0].name || rows[0].email,
-                kind === "suspend" ? s.revoked : t.active,
+                kind === "suspend" ? s.revoked : kind === "deactivate" ? s.closed : t.active,
                 teacher ? [t.teacherImpact, linked?.[0], s.groups, groups[0]].join(" ") : "",
               ].join(" · "),
             });
@@ -195,7 +208,7 @@ export function CustomerActions({
           </>
         ) : (
           <>
-            <p>{kind === "suspend" ? t.warning : t.restore}</p>
+            <p>{warning}</p>
             <ul className="max-h-44 overflow-y-auto rounded-control bg-background p-3 [overflow-wrap:anywhere]">
               {rows.map((row, i) => (
                 <li key={row.id} className="py-1">
@@ -219,7 +232,7 @@ export function CustomerActions({
                 </li>
               ))}
             </ul>
-            {kind === "suspend" && (
+            {closes && (
               <>
                 {linked === undefined ? (
                   <Skeleton className="h-8 w-full" />

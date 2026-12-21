@@ -1,82 +1,87 @@
 # Platform Admin account recovery
 
-- Status: the workflow is built, and **recovery cannot be completed yet**. See "What blocks it".
+- Status: built. The new email is taken as soon as the administrator confirms, without a code to it or
+  to a phone first (product decision, December 2026).
 - Code: `apps/api/src/controllers/recoveryController.js`, `apps/api/src/Models/RecoveryCase.js`,
-  `apps/api/src/services/recoveryPhone.js`, `apps/web/src/pages/admin/account-recovery.tsx`.
+  `apps/web/src/pages/admin/account-recovery.tsx`.
 
-A Platform Admin helps a parent who lost access to their sign-in email. It opens from a parent's
+A Platform Admin helps a parent who lost their registered email: it was hacked, or they cannot open it
+any more. A forgotten password is not a reason; the parent uses "Forgot password" for that. It opens from a parent's
 details in Customers or from a support flag. It has no sidebar item and no address of its own. Only
 active parents with a verified email are eligible: never staff, administrators or children.
 
-## What blocks it
+## What protects the account
 
-| Missing                                | Effect                                                                                                      |
-| -------------------------------------- | ----------------------------------------------------------------------------------------------------------- |
-| A verified phone number on the account | The phone check is unavailable and no recovery code can be sent                                             |
-| An approved SMS provider               | The same                                                                                                    |
-| The child's school                     | The school check is unavailable. With the phone also missing, only 2 of 4 can match, so step 1 never passes |
+Only the identity questions and the administrator's judgment show that the account belongs to the
+caller. Someone close to the family, or with an old receipt, can know every answer.
 
-`recoveryPhone.ready` is `false` and there is no setting or mock that changes it. To connect the
-service, implement `find` (the number already verified on the account, never one given during the
-call) and `send` in that one file. Collecting and verifying phone numbers needs its own approved
-design. Steps 2 to 4 are covered by API tests that supply a phone themselves. They have never run
-against a real SMS service.
+What is left against a wrong recovery: the administrator's password, the audit trail, the notice to
+the old address, and support that can act on it. A code to something the account already has (a
+verified phone) stays the recommended addition.
 
 ## Routes
 
 All under `/api/v1/admin/recovery`. Platform Admin only, `Cache-Control: no-store`.
 
-| Route                    | Body                                                                                     | Does                                                                       |
-| ------------------------ | ---------------------------------------------------------------------------------------- | -------------------------------------------------------------------------- |
-| `GET /?userId=`          |                                                                                          | `account`, `eligible`, `pausedUntil`, `smsAvailable` and the latest `case` |
-| `POST /`                 | `userId`, `source`, `reason`, `flagId?`                                                  | 201. Opens a case, at most one for an account                              |
-| `POST /:id/identity`     | `version`, `check` and its answer                                                        | Records one check. Answers `matched`                                       |
-| `POST /:id/sms`          | `version`                                                                                | Sends a 4-digit code to the phone on file                                  |
-| `POST /:id/sms/verify`   | `version`, `code`                                                                        | Answers `verified`                                                         |
-| `POST /:id/email`        | `version`, `email`                                                                       | Sends a 6-digit code to the proposed email                                 |
-| `POST /:id/email/verify` | `version`, `code`                                                                        | Answers `verified`                                                         |
-| `POST /:id/confirm`      | `version`, `userId`, `email`, `note?`, and the [confirmation](admin-reauthentication.md) | Recovers the account                                                       |
-| `POST /:id/stop`         | `version`                                                                                | Stops an open case, or closes a failed one                                 |
+| Route                | Body                                                                                     | Does                                                    |
+| -------------------- | ---------------------------------------------------------------------------------------- | ------------------------------------------------------- |
+| `GET /?userId=`      |                                                                                          | `account`, `eligible` and the latest `case`             |
+| `POST /`             | `userId`, `source`, `reason`, `flagId?`                                                  | 201. Opens a case, at most one for an account           |
+| `POST /:id/identity` | `version`, `check` and its answer                                                        | Records one check. Answers `matched`                    |
+| `POST /:id/email`    | `version`, `email`                                                                       | Records the new email, which must be free and different |
+| `POST /:id/confirm`  | `version`, `userId`, `email`, `note?`, and the [confirmation](admin-reauthentication.md) | Recovers the account                                    |
+| `POST /:id/stop`     | `version`                                                                                | Stops an open case                                      |
 
-`source` is `phone`, `email` or `in_person`. `reason` is `lost_email`, `lost_password`,
-`account_compromised` or `other`. There is no free text.
+`source` is `phone`, `email` or `in_person`. `reason` is `lost_email` or
+`account_compromised`; older cases may have `lost_password` or `other`. There is no free text.
 
 Every answer carries the whole `case`. Times left are sent in milliseconds. `version` goes up with
 each change, and an old one gets 409 `stale`. Other refusals use a fixed `error`: `not_eligible`,
-`flag_unavailable`, `recovery_active`, `recovery_paused`, `recovery_closed`, `account_changed`,
-`check_unavailable`, `too_many_answers`, `step_done`, `identity_required`, `verification_required`,
-`sms_unavailable`, `wait_to_resend`, `no_attempts`, `code_expired`, `delivery_failed`,
-`email_in_use`, `same_email` and `note_required`.
+`flag_unavailable`, `recovery_active`, `recovery_closed`, `account_changed`,
+`check_unavailable`, `identity_required`, `email_in_use`, `same_email`, `note_required`, `not_owner` and `not_assigned`. A recovery from a support
+flag is only for the admin the flag is assigned to.
 
 ## Rules
 
-1. **Identity: 3 of 4 checks.** The administrator compares the name. The API compares the child's
-   first name and birth date, and the last two phone digits, so it never shows them. Answers are not
-   saved. 5 wrong answers in 24 hours lock those checks for the account. Passing this step never
-   authorizes a change by itself.
-2. **SMS code.** 5 minutes, used once, bound to the case, account and phone number. Only a keyed hash
-   is stored. One a minute, 5 a day.
-3. **3 wrong SMS codes** in 24 hours fail the case and pause recovery for 24 hours. A new code, a new
-   case or a page refresh does not reset them. The case's support flag is used, or one is created
-   ("Account recovery verification failed", high priority), never two. Sign-in is not affected.
-4. **New email.** It must be free and different. A 6-digit code, 15 minutes, 5 wrong tries a day,
-   proves that the caller opens that mailbox. Its email has its own text, because the caller reads
-   this one code aloud. Sign-in, email verification and reset codes do not work here.
-5. **Confirm.** The password confirmation is bound to the administrator, session, case, account,
+1. **Identity: every question the account has an answer for, and at least 4.**
+
+   | `check`    | The caller says                                                                                                  | Asked when       |
+   | ---------- | ---------------------------------------------------------------------------------------------------------------- | ---------------- |
+   | `name`     | The full name. The administrator compares it (`matched`)                                                         | There is a name  |
+   | `email`    | The registered email address                                                                                     | Always           |
+   | `child`    | `childName`, the whole name as on the profile, and `dateOfBirth` of the first child: the oldest, or one of twins | There is a child |
+   | `children` | `count`, how many children the account has, without archived ones                                                | There is a child |
+   | `payment`  | `receiptNumber` and `paidOn`, or `cardDigits`: the last 4 digits of a card the account paid with                 | The account paid |
+
+   A free account needs 4 matches and one that paid needs 5 (`identity.required`). An account without
+   children cannot be recovered here. The API compares all but the name and never shows the answers. The
+   number of children is in the case, and the email on the page, only once everything matched. Answers are not saved,
+   and there is no limit on wrong ones (product decision, December 2026). Passing this step never authorizes a change
+   by itself.
+
+2. **New email.** The caller names it. It must be free and different. Nothing is sent to it yet. The
+   administrator reads it back to the caller, because a mistyped address would give the account to
+   whoever owns it.
+3. **Confirm.** The password confirmation is bound to the administrator, session, case, account,
    email and version. Everything above is then checked again. An account whose email, password or
    role changed since the case opened is refused.
-6. A case lasts 60 minutes. Stopped and expired cases keep their history and their used attempts.
+4. A case lasts 60 minutes. Stopped and expired cases keep their history.
 
 ## What a recovery changes
 
-In one transaction: the sign-in email, a random password nobody knows, `tokenVersion` (every device,
+In one transaction: the sign-in email (verified at once), a random password nobody knows, `tokenVersion` (every device,
 and the children's logins), and the Google link. Older verification and reset codes stop working. If
 the case came from an open support flag, it is resolved as `account_recovered` with the required
 note. The family, children and their progress are untouched.
 
-After that the normal reset code is sent to the new email. `result.reset` is `sent` when the email
-service accepted it, which is not proof of delivery, or `failed`. The recovery stays in both cases and
-the parent can use "Forgot password".
+After that two emails go out. A failure of either does not undo the recovery.
+
+- **To the new address, the way in:** a code (`sendResetCode`, 15 minutes) with a button to
+  `/:locale/recover-account#email=...`. The parent types it there, chooses a password and signs in.
+  Support never asks for it. `result.reset` is `sent` when the email service accepted it, which
+  is not proof of delivery, or `failed`. The parent can then use "Forgot password".
+- **To the old address:** the notice that the email changed, without the new one, as when a parent
+  changes it in Settings.
 
 ## Differences from the design
 
@@ -87,18 +92,16 @@ the parent can use "Forgot password".
 | 2-step verification is reset     | The platform has none                                                        |
 | Case `F-1051`                    | The case has its own `RC-` number and links to the flag                      |
 | Children's names                 | Only how many there are                                                      |
-| The proposed email is just shown | The administrator enters it in step 3 and the caller proves it               |
+| The proposed email is just shown | The administrator enters it in step 2 and reads it back                      |
 
 ## Audit and privacy
 
-Actions `recovery.started`, `identity_checked`, `sms_code_sent`, `sms_verified`,
-`verification_failed`, `email_code_sent`, `email_verified`, `completed` and `stopped`. Each names the
-account and administrator, never an email, phone, code or answer. `recovery.completed` is also a
+Actions `recovery.started`, `identity_checked`, `completed` and `stopped`. Each names the
+account and administrator, never an email, code or answer. `recovery.completed` is also a
 high-risk action on the dashboard. The proposed email is removed from a case when it completes or is
 stopped, when the next case replaces an expired one, and when the family deletes its account.
 
 ## To decide
 
-- Who verifies phone numbers, when, and how long they are kept.
-- Whether the school is ever collected. Without it all three other checks must match.
-- Whether the old email address should be told about the change. Nothing is sent to it today.
+- Whether accounts get a verified phone or another second proof, to bring back a code to something the
+  account already has.

@@ -24,7 +24,12 @@ configured platform default. No percentage is available for a zero baseline.
 The sidebar keeps its nine items. The console has no reviewer assignment or Quran plan page: the
 content admin sets the Quran plan on the Add content page.
 
-The overview omits `people`. `activeUsers` remains unavailable. `supportFlags` counts open flags only, excluding cases in progress.
+The overview omits `people`. `activeUsers` is
+`{ total, roles: [{ role, total }] }`: the people who used the platform in the period, for `child`, `parent`,
+`teacher`, `content_admin`, `reviewer` and `platform_admin`. An account counts when its `lastActiveAt`
+is in the period and it is active and verified. A child has no account and counts when they did a
+learning activity (a reward, evidence, or a Quran or Arabic attempt). Only totals are sent.
+`supportFlags` counts open flags only, excluding cases in progress.
 `recentAudit` contains up to four events with action, result and at only. Unknown actions
 return null. High-risk rows add only the Platform Admin actor's display name when available.
 No target, IDs, notes or metadata are sent. The header checks `GET /api/v1/health` for API
@@ -72,7 +77,8 @@ default), `30` or `90`. Anything else is a 400.
 | How the AI is doing      | `GET /admin/ai-stats` (`ai-stats.md`), which exists                                       |
 
 - `people` counts accounts that can sign in, and children with consent.
-- High-risk actions: `role.changed`, `user.created`, `user.suspended`, `user.reactivated`,
+- High-risk actions: `role.changed`, `user.created`, `user.suspended`, `user.deactivated`,
+  `user.reactivated`, `user.data_exported`,
   `audit.exported`, `recovery.completed` and `settings.updated`.
 - `by` and `account.name` are `null` when the account was deleted. `account` is `null` for an export.
 - The percentages on the cards are for the screen to work out. With 0 before, show no percentage.

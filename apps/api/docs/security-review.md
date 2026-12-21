@@ -119,7 +119,7 @@ Reviewed in detail in `docs/audit-review.md`. Checked again against the code for
 | `content.created`, `updated`, `version_created`, `published`, `archived` | Yes            | `contentController`                                                                              |
 | `access.denied`                                                          | Yes            | Another family's child or task, missing role, self-approval                                      |
 | `audit.exported`                                                         | Yes            | `adminController`                                                                                |
-| `user.suspended`, `user.reactivated`                                     | Yes            | Written by `adminUserController` in the same transaction as the change                           |
+| `user.suspended`, `user.deactivated`, `user.reactivated`                 | Yes            | Written by `adminUserController` in the same transaction as the change                           |
 | `role.changed`, `user.created`                                           | Yes            | Written by `adminUserController` in the same transaction as the change                           |
 | `child.data_accessed`                                                    | No             | Not decided which reads count as sensitive access (open question 8 in `authorization-matrix.md`) |
 

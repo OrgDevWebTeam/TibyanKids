@@ -57,7 +57,7 @@ export async function listFlags(req, res) {
 }
 export async function flagDetail(req, res) {
   const flag = await SupportFlag.findById(key(req))
-    .select("+description +notes +history +resolution")
+    .select("+description +notes +history +resolution +places")
     .lean();
   if (!flag) throw new AppError(404, "Flag not found");
   const [item] = await showFlags([flag], req.user, true);
@@ -86,14 +86,12 @@ function snapshot(actor, { status, priority, owner }, at) {
   return { actor, at, status, priority, owner };
 }
 export async function createFlags(req, res) {
-  const { targetType, targetIds, owner, reason, description, priority } = req.body;
+  const { targetIds, owner, reason, description, priority } = req.body;
   const flags = await asActiveAdmin(req, async (session) => {
     await checkOwner(owner, session);
-    const child = targetType === "Child";
-    const Model = child ? Child : User;
-    const count = await Model.countDocuments({
+    const count = await User.countDocuments({
       _id: { $in: targetIds },
-      ...(child ? { status: "active" } : { role: { $in: ACCOUNT_ROLES } }),
+      role: { $in: ACCOUNT_ROLES },
     }).session(session);
     if (count !== targetIds.length) throw new AppError(404, "Invalid flag target");
     const result = [];
@@ -101,7 +99,7 @@ export async function createFlags(req, res) {
       const [flag] = await SupportFlag.create(
         [
           {
-            targetType,
+            targetType: "User",
             targetId,
             owner,
             creator: req.user._id,
@@ -114,14 +112,6 @@ export async function createFlags(req, res) {
         { session },
       );
       await audit(req, flag._id, "created", session);
-      if (child)
-        await recordAudit({
-          actor: req.user,
-          action: "child.data_accessed",
-          target: { type: "Child", id: targetId },
-          meta: { reason: "support flag" },
-          session,
-        });
       result.push({
         id: flag._id,
         reference: flag.reference,
@@ -134,6 +124,21 @@ export async function createFlags(req, res) {
   res.status(201).json({ status: "success", flags });
 }
 
+/**
+ * Only the assigned admin handles a flag. Any admin can assign one that has no owner, and then only
+ * its new owner may change more. An owner who is no longer an active admin counts as none, so a flag
+ * is never stuck with someone who left.
+ */
+async function checkHandler(flag, action, input, actor, session) {
+  if (flag.owner?.equals(actor)) return;
+  if (flag.owner && (await User.exists({ ...eligible, _id: flag.owner }).session(session)))
+    throw new AppError(403, "Only the assigned admin can handle this flag", "not_owner");
+  const assigning = action === "updated" && input.owner;
+  const onlyAssigning = assigning && !input.priority && !input.status;
+  if (!onlyAssigning && !(assigning && String(input.owner) === String(actor)))
+    throw new AppError(403, "Assign this flag first", "not_assigned");
+}
+
 /** One change of an unresolved flag, inside the caller's transaction. */
 export async function applyFlagChange(req, id, action, { version, ...input }, session) {
   const flag = await SupportFlag.findById(id).session(session).lean();
@@ -142,6 +147,7 @@ export async function applyFlagChange(req, id, action, { version, ...input }, se
     throw new AppError(409, "Refresh this flag");
   const at = new Date(),
     actor = req.user._id;
+  await checkHandler(flag, action, input, actor, session);
   const update = { $inc: { version: 1 } };
   if (action === "noted") {
     update.$push = { notes: { author: actor, text: String(input.text), at } };

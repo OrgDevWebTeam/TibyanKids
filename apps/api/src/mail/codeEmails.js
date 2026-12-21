@@ -12,7 +12,7 @@ const NEVER_SHARE = {
 };
 
 // `url(language)` and the words' `action`, together, add a button to the page that takes the code
-function codeEmail({ code, minutes, hours, subject, ar, en, share = NEVER_SHARE, url }) {
+function codeEmail({ code, minutes, hours, subject, ar, en, url }) {
   const time = (language) => (hours ? hoursText(language, hours) : minutesText(language, minutes));
   const lasts = {
     ar: `يعمل هذا الرمز لمدة ${time("ar")}، ومرة واحدة فقط.`,
@@ -27,7 +27,7 @@ function codeEmail({ code, minutes, hours, subject, ar, en, share = NEVER_SHARE,
         (url ? button(words.action, url(language)) : "") +
         `<div style="height:16px"></div>` +
         paragraph(lasts[language]) +
-        paragraph(share[language]) +
+        paragraph(NEVER_SHARE[language]) +
         paragraph(words.notYou),
     );
   const plain = (language, words) =>
@@ -39,7 +39,7 @@ function codeEmail({ code, minutes, hours, subject, ar, en, share = NEVER_SHARE,
       "",
       ...(url ? [`${words.action}: ${url(language)}`, ""] : []),
       lasts[language],
-      share[language],
+      NEVER_SHARE[language],
       words.notYou,
     ].join("\n");
 
@@ -123,29 +123,29 @@ export const staffInviteEmail = ({ code, hours, role, url }) =>
     },
   });
 
-// The one code that is read aloud, so its email says when that is right. It opens nothing by itself:
-// it only proves that this mailbox belongs to the person on the call.
-export const recoveryEmail = ({ code, minutes }) =>
+// After an admin recovered the account. The code opens it, so nobody may ask the parent for it.
+export const accountRecoveredEmail = ({ code, minutes, url }) =>
   codeEmail({
     code,
     minutes,
-    subject: "تأكيد البريد الجديد لحسابك · Confirm the new email for your account",
-    share: {
-      ar: "اقرأ هذا الرمز فقط لموظف دعم تبيان كيدز إذا كنت تتواصل معه الآن لاستعادة حسابك. لن نطلب منك كلمة المرور أبدًا.",
-      en: "Read this code only to the Tibyan Kids support person you are talking to now about recovering your account. We never ask for your password.",
-    },
+    url,
+    subject: "تمت استعادة حسابك · Your account was recovered",
     ar: {
-      title: "تأكيد البريد الجديد",
-      intro: "طُلب استخدام هذا البريد لتسجيل الدخول إلى حساب في تبيان كيدز. رمز التأكيد:",
-      notYou: "إذا لم تطلب استعادة حسابك، فتجاهل هذه الرسالة ولا تشارك الرمز.",
-      preview: "طلب استعادة حساب",
+      title: "تمت استعادة حسابك",
+      intro:
+        "أصبح هذا البريد هو بريد تسجيل الدخول إلى حسابك في تبيان كيدز. افتح الصفحة التالية، وأدخل هذا الرمز، ثم اختر كلمة مرور جديدة:",
+      action: "الدخول إلى حسابك",
+      notYou: "إذا لم تطلب استعادة حسابك، فتواصل مع فريق تبيان كيدز فورًا.",
+      preview: "اختر كلمة مرور جديدة للدخول",
     },
     en: {
-      title: "Confirm your new email",
-      intro: "Someone asked to use this address to sign in to a Tibyan Kids account. The code is:",
+      title: "Your account was recovered",
+      intro:
+        "You now sign in to your Tibyan Kids account with this email. Open the page below, enter this code and choose a new password:",
+      action: "Open your account",
       notYou:
-        "If you did not ask to recover an account, ignore this email and do not share the code.",
-      preview: "An account recovery request",
+        "If you did not ask to recover your account, contact the Tibyan Kids team right away.",
+      preview: "Choose a new password to get in",
     },
   });
 

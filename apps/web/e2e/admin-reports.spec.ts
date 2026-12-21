@@ -8,6 +8,7 @@ const sami = { id: "b".repeat(24), name: "Sami T." };
 const row = {
   id,
   reference: "R-0220",
+  reporter: { id: "c".repeat(24), name: "Huda Khalil" } as { id: string; name: string } | null,
   reporterRole: "parent",
   subject: "The app closes",
   type: "technical",
@@ -108,7 +109,7 @@ test("assigns, needs a note to resolve and says who was told", async ({ page }) 
   });
   await openReports(page);
   const main = page.locator("main");
-  await main.getByRole("button", { name: "Open report R-0220" }).click();
+  await main.getByRole("button", { name: "Details R-0220" }).click();
   await expect(main.getByText("It closes after the first lesson.")).toBeVisible();
   expect(page.url()).not.toContain(id);
   const resolve = main.getByRole("button", { name: "Resolve with note" });
@@ -131,6 +132,30 @@ test("assigns, needs a note to resolve and says who was told", async ({ page }) 
   await expect(main.getByText(/The reporter was notified/)).toBeVisible();
 });
 
+test("names the account that reported, and the parent when it came through the child", async ({
+  page,
+}) => {
+  const items = [
+    row,
+    { ...row, id: "d".repeat(24), reference: "R-0221", reporterRole: "child" },
+    { ...row, id: "e".repeat(24), reference: "R-0222", reporter: null },
+  ];
+  await page.route("**/api/v1/admin/reports?**", (r) => r.fulfill({ json: { ...list, items } }));
+  await openReports(page);
+  const rows = page.locator("main tbody tr");
+  await expect(rows.nth(0)).toContainText("Huda Khalil" + "c".repeat(24) + "Parent");
+  await expect(rows.nth(0)).not.toContainText("child");
+  await expect(rows.nth(1)).toContainText("Parent · through the child’s account");
+  await expect(rows.nth(1)).toContainText("Huda Khalil");
+  await expect(rows.nth(2)).toContainText("Deleted account");
+  await expect(rows.nth(0).getByRole("button")).toHaveText("Details");
+  report = { ...report, reporterRole: "child" };
+  await rows.nth(0).getByRole("button").click();
+  await expect(page.getByRole("heading", { name: "Reporter" })).toBeVisible();
+  await expect(page.getByText("c".repeat(24))).toBeVisible();
+  await expect(page.getByText("Parent · through the child’s account")).toBeVisible();
+});
+
 test("a report about content is only read here", async ({ page }) => {
   const content = { ...row, type: "content", manageable: false, reference: null };
   await page.route("**/api/v1/admin/reports?**", (r) =>
@@ -141,7 +166,7 @@ test("a report about content is only read here", async ({ page }) => {
   const main = page.locator("main");
   await expect(main.getByRole("cell", { name: "Content problem" })).toBeVisible();
   await expect(main.getByRole("cell", { name: "Review Admin" })).toBeVisible();
-  await main.getByRole("button", { name: "Open report The app closes" }).click();
+  await main.getByRole("button", { name: "Details The app closes" }).click();
   await expect(main.getByText("Incorrect information")).toBeVisible();
   await expect(main.getByText(/You can follow this one here/)).toBeVisible();
   await expect(main.getByRole("button")).toHaveCount(0);
@@ -156,7 +181,7 @@ test("asks before dismissing and does not claim a notice nobody got", async ({ p
   });
   await openReports(page);
   const main = page.locator("main");
-  await main.getByRole("button", { name: "Open report R-0220" }).click();
+  await main.getByRole("button", { name: "Details R-0220" }).click();
   await main.getByRole("button", { name: "Dismiss" }).click();
   const dialog = page.getByRole("dialog");
   await dialog.getByRole("button", { name: "Cancel" }).last().click();

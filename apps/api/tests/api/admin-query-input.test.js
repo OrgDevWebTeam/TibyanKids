@@ -116,6 +116,8 @@ it("and the same requests still work with plain values", async () => {
     200,
   );
   assert.equal((await send(`/reports/${report}/dismiss`, { version: 1 })).status, 200);
+  // Only the admin who has the flag may start a recovery from it
+  assert.equal((await send(path, { version: 2, owner: admin.id }, "PATCH")).status, 200);
   const opened = await send("/recovery", {
     userId: parent.userId,
     flagId: flag.id,

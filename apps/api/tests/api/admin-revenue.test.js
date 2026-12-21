@@ -170,7 +170,60 @@ it("counts money that was really received, once, less what was given back", asyn
   assert.equal(json.values.subscribedUsers, 3);
   assert.equal(json.unknownPayments, 1);
   assert.equal(json.currency, "USD");
+  assert.equal(json.test, false);
   assert.equal(sumOf(json.points), 20900);
+});
+
+it("lists the payments and refunds behind the total, the last first", async () => {
+  const family = await parent();
+  await pay(family, 1900, daysAgo(8), {
+    receiptNumber: "TK-2026-000001",
+    paidWith: "Visa •••• 1234",
+    refundedCents: 700,
+    refunds: [
+      { amountCents: 500, at: daysAgo(4) },
+      { amountCents: 200, at: daysAgo(2) },
+    ],
+  });
+  await pay(family, 900, daysAgo(3), { kind: "renewal" });
+  // Its family is gone, and the money is not
+  await pay(null, 2900, daysAgo(5));
+  for (const more of [{ status: "failed" }, { mode: "mock" }, { currency: "JOD" }])
+    await pay(await parent(), 5000, daysAgo(3), more);
+  const list = async (from, page = "") =>
+    (await get(`/payments?from=${addDays(today(), -from)}&to=${today()}${page}`)).json;
+
+  const all = await list(9);
+  assert.deepEqual(
+    all.items.map(({ type, amount, customer }) => [type, amount, customer]),
+    [
+      ["refund", -200, "Secret name"],
+      ["renewal", 900, "Secret name"],
+      ["refund", -500, "Secret name"],
+      ["start", 2900, null],
+      ["start", 1900, "Secret name"],
+    ],
+  );
+  const { receipt, paidWith, plan } = all.items[4];
+  assert.deepEqual([receipt, paidWith, plan], ["TK-2026-000001", "Visa •••• 1234", "family"]);
+  assert.equal(new Set(all.items.map((item) => item.id)).size, 5);
+  assert.doesNotMatch(JSON.stringify(all), /@|payer|familyId|captureId/i);
+  // Whatever the days, the records add up to the revenue shown for them
+  for (const from of [9, 4, 2]) {
+    const { items } = await list(from);
+    const { values } = await custom(addDays(today(), -from), today());
+    assert.equal(sumOf(items), values.revenue);
+  }
+
+  for (let i = 0; i < 7; i++) await pay(family, 100, daysAgo(1));
+  const [first, second] = [await list(9), await list(9, "&page=2")];
+  assert.deepEqual([first.total, first.pages, first.items.length], [12, 2, 10]);
+  assert.equal(second.items.length, 2);
+  assert.equal((await list(9, "&page=9")).items.length, 0);
+
+  for (const bad of ["", "?from=2026-03-02&to=2026-03-01", "?from=2026-01-01&to=2026-01-02&page=0"])
+    assert.equal((await get("/payments" + bad)).status, 400, bad);
+  assert.equal((await get("/payments", await makeStaff("reviewer"))).status, 403);
 });
 
 it("puts a refund on its own day, also when that makes the day negative", async () => {
@@ -428,6 +481,11 @@ it("stays quick with fifty thousand payments", async () => {
   assert.equal(json.values.revenue, 95050000);
   assert.equal(sumOf(json.points), 95050000);
   assert.equal(json.values.subscribedUsers, 200);
-  console.error(`50,000 payments: ${Math.round(ms)} ms`);
+  const { from, to } = json.range;
+  const listed = performance.now();
+  assert.equal((await get(`/payments?from=${from}&to=${to}`)).json.total, 50000);
+  const listMs = performance.now() - listed;
+  console.error(`50,000 payments: ${Math.round(ms)} ms, their list: ${Math.round(listMs)} ms`);
   assert.ok(ms < 3000, `${ms} ms`);
+  assert.ok(listMs < 3000, `${listMs} ms`);
 });

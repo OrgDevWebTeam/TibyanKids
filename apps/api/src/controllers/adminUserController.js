@@ -1,5 +1,5 @@
-// The platform admin's Users page (FR-ADM-001): find an account, suspend it and open it again, make
-// an account for a teacher or a staff member, and change their role. Every change is written to the
+// The platform admin's Users page (FR-ADM-001): find an account, suspend or deactivate it and open it
+// again, make an account for a teacher or a staff member, and change their role. Every change is written to the
 // audit log in the same transaction: no change without its audit event. An account is never deleted
 // here, and no child is listed: a child has no account of their own.
 import { settings } from "../config/platformSettings.js";
@@ -25,14 +25,15 @@ import { STAFF_ROLES, ACCOUNT_ROLES, listUsersQuery } from "../validations/admin
 
 const FIELDS = "name email role status emailVerifiedAt createdAt lastActiveAt";
 
-/** suspended, pending (the email is not verified, so they cannot sign in yet) or active. */
-function stateOf(user) {
-  if (user.status === "suspended") return "suspended";
+/** suspended, deactivated, pending (the email is not verified, so no sign-in yet) or active. */
+export function stateOf(user) {
+  if (user.status !== "active") return user.status;
   return user.emailVerifiedAt ? "active" : "pending";
 }
 
 const STATE_FILTERS = {
   suspended: { status: "suspended" },
+  deactivated: { status: "deactivated" },
   pending: { status: "active", emailVerifiedAt: null },
   active: { status: "active", emailVerifiedAt: { $ne: null } },
 };
@@ -55,6 +56,7 @@ export function searchFilter(search) {
   return { $or: [{ name: letters }, { email: letters }] };
 }
 
+// A deactivated account is closed, so it needs no attention.
 // Provisional definition: the dashboard counts every account, Customers only the parents.
 export async function attentionCounts(role = { $in: ACCOUNT_ROLES }) {
   const [pending, suspended] = await Promise.all(
@@ -133,10 +135,10 @@ const userId = (req) => {
 };
 
 /**
- * How many children depend on this account, to warn before it is suspended: a parent's own, or the
- * ones a teacher has. Only the number, never who they are.
+ * How many children depend on this account, for its details and to warn before it is closed: a
+ * parent's own, or the ones a teacher has. Only the number, never who they are.
  */
-async function childrenOf(user) {
+export async function childrenOf(user) {
   if (user.role === "teacher") {
     return teachersChildren(user._id);
   }
@@ -269,26 +271,28 @@ export function asActiveAdmin(req, work) {
 }
 
 /**
- * Changes the account from one status to the other, with a parent's family, and writes it down.
- * Suspending also raises tokenVersion: every device is signed out, and stays so after the account is
- * open again.
+ * Changes the account from one of the statuses in `from` to another, with a parent's family, and
+ * writes it down. Closing it also raises tokenVersion: every device is signed out, and stays so after
+ * the account is open again.
  */
 async function changeStatus(req, { from, to, action, meta }) {
   const id = otherUserId(req);
 
   return asActiveAdmin(req, async (session) => {
     const user = await User.findOneAndUpdate(
-      { _id: { $eq: id }, status: from },
-      { $set: { status: to }, ...(to === "suspended" ? { $inc: { tokenVersion: 1 } } : {}) },
+      { _id: { $eq: id }, status: { $in: from } },
+      { $set: { status: to }, ...(to === "active" ? {} : { $inc: { tokenVersion: 1 } }) },
       { returnDocument: "after", session },
     ).select(FIELDS);
     if (!user) {
-      if (!(await User.exists({ _id: { $eq: id } }).session(session))) {
-        throw new AppError(404, "Account not found");
-      }
-      throw new AppError(409, `This account is already ${to}`);
+      const now = await User.findOne({ _id: { $eq: id } })
+        .select("status")
+        .session(session)
+        .lean();
+      if (!now) throw new AppError(404, "Account not found");
+      throw new AppError(409, `This account is ${now.status}`);
     }
-    // A suspended family has no access, and its children are hidden from their teachers
+    // A closed family has no access, and its children are hidden from their teachers
     if (user.role === "parent") {
       await Family.updateMany({ parentId: user._id }, { $set: { status: to } }, { session });
     }
@@ -303,23 +307,33 @@ async function changeStatus(req, { from, to, action, meta }) {
   });
 }
 
-/** POST /admin/users/:id/suspend, with a reason. Nothing is deleted, and lessons stay booked. */
-export async function suspendUser(req, res) {
-  const { user, auditId, auditedAt } = await changeStatus(req, {
-    from: "active",
-    to: "suspended",
-    action: "user.suspended",
-    meta: { reason: String(req.body.reason) },
-  });
-  res
-    .status(200)
-    .json({ status: "success", user: view(user), auditId, auditedAt, sessionsRevoked: true });
-}
+const closing = (change) =>
+  async function closeUser(req, res) {
+    const meta = { reason: String(req.body.reason) };
+    const { user, auditId, auditedAt } = await changeStatus(req, { ...change, meta });
+    res
+      .status(200)
+      .json({ status: "success", user: view(user), auditId, auditedAt, sessionsRevoked: true });
+  };
 
-/** POST /admin/users/:id/reactivate */
+/** POST /admin/users/:id/suspend, with a reason. Nothing is deleted, and lessons stay booked. */
+export const suspendUser = closing({
+  from: ["active"],
+  to: "suspended",
+  action: "user.suspended",
+});
+
+/** POST /admin/users/:id/deactivate, with a reason. Closed until an admin activates it. */
+export const deactivateUser = closing({
+  from: ["active", "suspended"],
+  to: "deactivated",
+  action: "user.deactivated",
+});
+
+/** POST /admin/users/:id/reactivate, for a suspended or a deactivated account */
 export async function reactivateUser(req, res) {
   const { user, auditId, auditedAt } = await changeStatus(req, {
-    from: "suspended",
+    from: ["suspended", "deactivated"],
     to: "active",
     action: "user.reactivated",
   });

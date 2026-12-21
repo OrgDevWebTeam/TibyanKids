@@ -12,6 +12,7 @@ import {
 import { mailer } from "../utils/mailer.js";
 import { recordAudit } from "../utils/audit.js";
 import { inTransaction } from "../utils/inTransaction.js";
+import { refuseClosed } from "../utils/closedAccount.js";
 
 const DUMMY_HASH = bcrypt.hashSync("not-a-real-password", 10);
 
@@ -80,9 +81,11 @@ export async function login(req, res) {
 
   const passwordMatches = await bcrypt.compare(password, user ? user.passwordHash : DUMMY_HASH);
 
-  if (!user || !passwordMatches || user.status !== "active") {
+  if (!user || !passwordMatches) {
     return res.status(401).json({ status: "fail", message: "Invalid email or password" });
   }
+  // Only after the right password, so a stranger never learns what happened to an account
+  if (user.status !== "active") return refuseClosed(res, user);
 
   const account = {
     token: signToken(user),

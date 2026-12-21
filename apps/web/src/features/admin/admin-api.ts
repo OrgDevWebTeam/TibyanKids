@@ -48,11 +48,6 @@ export const AUDIT_ACTIONS = [
   "support_flag.resolved",
   "recovery.started",
   "recovery.identity_checked",
-  "recovery.sms_code_sent",
-  "recovery.sms_verified",
-  "recovery.verification_failed",
-  "recovery.email_code_sent",
-  "recovery.email_verified",
   "recovery.completed",
   "recovery.stopped",
   "booking.cancelled",
@@ -82,7 +77,9 @@ export const AUDIT_ACTIONS = [
   "billing.method_removed",
   "group_session.cancelled",
   "user.created",
+  "user.deactivated",
   "user.reactivated",
+  "user.data_exported",
   "user.invite_resent",
 ] as const;
 
@@ -165,14 +162,49 @@ export async function exportAuditEvents(
     ...filters,
     ...options,
   });
+  return asExport(result, "audit-events.csv");
+}
+
+function asExport(result: ApiResult<ApiFile>, fallbackName: string): ApiResult<AuditExport> {
   if (!result.ok) return result;
   const { headers } = result.data;
   const fileName =
-    /filename="([^"]+)"/.exec(headers.get("Content-Disposition") ?? "")?.[1] ?? "audit-events.csv";
+    /filename="([^"]+)"/.exec(headers.get("Content-Disposition") ?? "")?.[1] ?? fallbackName;
   return {
     ok: true,
     data: { ...result.data, fileName, truncated: headers.get("X-Export-Truncated") === "true" },
   };
+}
+
+/** What an account export is about: who the accounts are, or what the audit log holds on them. */
+export type AccountExport = {
+  ids: string[];
+  content: "details" | "activity";
+  reason: string;
+};
+
+/** The chosen accounts as a CSV file (POST /admin/users/export). The API records it. */
+export async function exportAccounts(
+  token: string,
+  values: AccountExport,
+  confirmation: { password: string; confirmationId: string },
+): Promise<ApiResult<AuditExport>> {
+  const result = await apiDownload("/api/v1/admin/users/export", token, {
+    ...values,
+    ...confirmation,
+  });
+  return asExport(result, "tibyan-accounts.csv");
+}
+
+/** Hands a downloaded file to the browser to save. */
+export function saveExport({ blob, fileName }: Pick<AuditExport, "blob" | "fileName">) {
+  const url = URL.createObjectURL(blob);
+  const link = document.createElement("a");
+  link.href = url;
+  link.download = fileName;
+  link.click();
+  // Some browsers cancel the download when its address goes away in the same moment.
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
 }
 
 export type Charge = {

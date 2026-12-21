@@ -25,6 +25,7 @@ import {
   MAX_EXPORT_ROWS,
   auditKind,
   exportAuditEvents,
+  saveExport,
   listAuditEvents,
   listCharges,
   type Charge,
@@ -1172,13 +1173,7 @@ function ExportDialog({
             confirmationId,
           });
           if (!result.ok) return result;
-          const url = URL.createObjectURL(result.data.blob);
-          const link = document.createElement("a");
-          link.href = url;
-          link.download = result.data.fileName;
-          link.click();
-          // Some browsers cancel the download when its address goes away in the same moment.
-          setTimeout(() => URL.revokeObjectURL(url), 1000);
+          saveExport(result.data);
           return { ok: true, data: { truncated: result.data.truncated } };
         }}
       />

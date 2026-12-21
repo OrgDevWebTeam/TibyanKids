@@ -3,11 +3,12 @@ import { useLocation, useNavigate } from "react-router";
 import { AlertBanner, Button, Skeleton } from "@tibyan/ui";
 import { PageTitle } from "@/components/page-title";
 import { ResizableTable } from "@/components/resizable-table";
-import { pageList, pageRange, shortId } from "@/features/admin/audit-format";
+import { pageList, pageRange } from "@/features/admin/audit-format";
 import { field } from "@/features/admin/customer-actions";
 import {
   ACCOUNT_TYPES,
   formatAmount,
+  methodLabel,
   readFilters,
   searchAccounts,
   writeFilters,
@@ -257,12 +258,12 @@ function Accounts({
     <section className={card + " overflow-hidden text-sm"} aria-busy={data === undefined}>
       <ResizableTable
         name="subscriptions"
-        className="w-full min-w-[680px] max-lg:text-xs [&_td]:px-2 [&_td]:py-3 lg:[&_td]:px-4 [&_th]:px-2 [&_th]:py-3 [&_th]:text-start lg:[&_th]:px-4"
+        className="w-full min-w-[1080px] max-lg:text-xs [&_td]:px-2 [&_td]:py-3 lg:[&_td]:px-4 [&_th]:px-2 [&_th]:py-3 [&_th]:text-start lg:[&_th]:px-4"
       >
         <caption className="sr-only">{admin.pages.subscriptions}</caption>
         <thead className="bg-surface-muted text-xs text-ink-muted">
           <tr>
-            {[t.id, t.name, t.type, t.activated, t.pays, t.paidBy].map((label) => (
+            {[t.id, t.name, t.type, t.started, t.pays, t.paidBy, t.receipt].map((label) => (
               <th key={label} scope="col">
                 {label}
               </th>
@@ -273,7 +274,7 @@ function Accounts({
           {data === undefined &&
             Array.from({ length: size }, (_, i) => (
               <tr key={i}>
-                {Array.from({ length: 6 }, (_, cell) => (
+                {Array.from({ length: 7 }, (_, cell) => (
                   <td key={cell}>
                     <Skeleton className="h-6 w-full motion-reduce:animate-none" />
                   </td>
@@ -339,16 +340,24 @@ function Accounts({
 function Account({ row, timeZone }: { row: AccountRow; timeZone: string }) {
   const { t, admin, per, locale, type } = useText();
   const free = row.type === "free";
+  const day = (at: string) => (
+    <time dateTime={at}>
+      {new Date(at).toLocaleDateString(locale === "ar" ? "ar-u-nu-latn" : "en-GB", {
+        timeZone,
+        day: "numeric",
+        month: "short",
+        year: "numeric",
+      })}
+    </time>
+  );
   const unavailable = <span className="text-ink-muted">{admin.customers.unavailable}</span>;
   return (
     <tr className="hover:bg-surface-muted">
       <td>
-        <details>
-          <summary className={"cursor-pointer list-none whitespace-nowrap " + FOCUS_RING}>
-            <bdi>{shortId(row.id)}</bdi>
-          </summary>
-          <bdi className="block max-w-24 break-all select-all">{row.id}</bdi>
-        </details>
+        {/* All of it on one line; in a column made narrower it wraps, never cut */}
+        <bdi className="text-xs whitespace-nowrap tabular-nums select-all in-data-resized:whitespace-normal">
+          {row.id}
+        </bdi>
       </td>
       <td>
         <div className="flex items-center gap-2">
@@ -375,20 +384,12 @@ function Account({ row, timeZone }: { row: AccountRow; timeZone: string }) {
         )}
       </td>
       <td className="whitespace-nowrap">
-        {row.activatedAt ? (
-          <time dateTime={row.activatedAt}>
-            {new Date(row.activatedAt).toLocaleDateString(
-              locale === "ar" ? "ar-u-nu-latn" : "en-GB",
-              {
-                timeZone,
-                day: "numeric",
-                month: "short",
-                year: "numeric",
-              },
-            )}
-          </time>
+        {row.paymentStartedAt ? (
+          day(row.paymentStartedAt)
         ) : (
-          <span className="text-ink-muted">{t.notActivated}</span>
+          <span className="text-ink-muted">
+            {free ? dash : row.state === "trialing" ? t.afterTrial : t.notStarted}
+          </span>
         )}
       </td>
       <td className="whitespace-nowrap">
@@ -407,15 +408,35 @@ function Account({ row, timeZone }: { row: AccountRow; timeZone: string }) {
             <span className="block font-bold">{t.noPayment}</span>
             <span className="text-xs text-ink-muted">{t.freeAccount}</span>
           </>
-        ) : row.payer ? (
-          <div className="max-w-44 [overflow-wrap:anywhere]">
-            <span className="block font-bold">
-              <bdi>{row.payer.name ?? admin.customers.unavailable}</bdi>
+        ) : row.method ? (
+          <div className="max-w-52 [overflow-wrap:anywhere]">
+            <span className="block font-bold">{t.methods[row.method.provider]}</span>
+            <span className="block text-xs text-ink-muted">
+              <bdi>{methodLabel(row.method.label)}</bdi>
             </span>
-            <span className="text-xs text-ink-muted">{admin.audit.roles.parent}</span>
+            {row.payer?.name && row.payer.name !== row.name && (
+              <span className="block text-xs text-ink-muted">
+                {t.billedTo} <bdi>{row.payer.name}</bdi>
+              </span>
+            )}
           </div>
         ) : (
           unavailable
+        )}
+      </td>
+      <td className="whitespace-nowrap">
+        {row.receipt ? (
+          <>
+            <span className="block font-bold tabular-nums">
+              <bdi className="select-all">{row.receipt.number}</bdi>
+            </span>
+            <span className="text-xs text-ink-muted">
+              {day(row.receipt.paidAt)}
+              {row.receipt.refunded && dot + t.refunded}
+            </span>
+          </>
+        ) : (
+          <span className="text-ink-muted">{t.noReceipt}</span>
         )}
       </td>
     </tr>

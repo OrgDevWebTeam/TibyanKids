@@ -29,8 +29,9 @@ const accountOf = (email) => ({
 /**
  * Makes and sends a code, when this email has an account that may ask for one now. True if sent. A
  * staff member who still waits for their first password gets the invitation, whose code lasts longer.
+ * `recovered`: an admin just recovered the account, so its email says so and opens the code's page.
  */
-export async function sendResetCode(email) {
+export async function sendResetCode(email, { recovered = false } = {}) {
   const account = await User.findOne(accountOf(email)).select("role invitedAt").lean();
   if (!account) return false;
 
@@ -63,6 +64,7 @@ export async function sendResetCode(email) {
   );
   if (!user) return false;
   if (invitedAt) await mailer.sendStaffInviteEmail({ to: user.email, code, role: user.role });
+  else if (recovered) await mailer.sendAccountRecoveredEmail({ to: user.email, code });
   else await mailer.sendPasswordResetEmail({ to: user.email, code });
   return true;
 }

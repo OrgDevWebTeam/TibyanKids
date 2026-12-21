@@ -168,6 +168,99 @@ test("bulk suspension checks linked counts, confirms each request and stops on f
     ),
   ).toBe(false);
 });
+test("a parent and a staff member are deactivated, and opened again", async ({ page }) => {
+  const calls: string[] = [];
+  await page.route("**/admin/reauthentication", (r) =>
+    r.fulfill({ json: { confirmationId: "context", remainingMs: 300000 } }),
+  );
+  await page.route(/\/admin\/users\/\w+\/(deactivate|reactivate)$/, (r) => {
+    const { reason } = r.request().postDataJSON();
+    calls.push(new URL(r.request().url()).pathname.split("/").slice(-2).join(" ") + " " + reason);
+    return r.fulfill({ json: { auditId: "f".repeat(24), sessionsRevoked: true } });
+  });
+  const main = page.locator("main");
+  const dialog = page.getByRole("dialog");
+  const confirm = async () => {
+    await dialog.getByRole("button", { name: "Continue" }).click();
+    await dialog.locator("input[type=password]").fill("example");
+    await dialog.getByRole("button", { name: "Confirm and apply" }).click();
+    await dialog.getByRole("button", { name: "Done" }).click();
+  };
+  await main.getByRole("button", { name: "Active", exact: true }).first().click();
+  await main.getByRole("button", { name: "Deactivate", exact: true }).click();
+  await expect(dialog).toContainText("they are told the account is deactivated");
+  await expect(dialog).toContainText("Children who will lose access 2");
+  await dialog.getByRole("combobox").selectOption("asked_by_owner");
+  await confirm();
+  await expect(main.getByText("Account changes confirmed 1")).toBeVisible();
+
+  const [teacher, reviewer] = [users[1]!, { ...users[2]!, status: "deactivated" }];
+  await page.route(list, (r) => r.fulfill({ json: { ...data, users: [teacher, reviewer] } }));
+  await main.getByRole("link", { name: "Staff", exact: true }).click();
+  await expect(main.getByRole("heading", { name: "Staff", exact: true })).toBeVisible();
+  await main.getByRole("button", { name: "Active", exact: true }).click();
+  await main.getByRole("button", { name: "Deactivate", exact: true }).click();
+  await dialog.getByRole("combobox").selectOption("left_the_team");
+  await confirm();
+  await expect(main.getByText(/Deactivated\. Sessions revoked\./)).toContainText("Example 1");
+
+  // A deactivated account can only be opened again
+  await page.route("**/admin/users/" + reviewer.id, (r) => r.fulfill({ json: { user: reviewer } }));
+  await main.getByRole("button", { name: "Deactivated", exact: true }).click();
+  await expect(main.getByRole("button", { name: "Suspend", exact: true })).toHaveCount(0);
+  await expect(main.getByRole("button", { name: "Deactivate", exact: true })).toHaveCount(0);
+  await main.getByRole("button", { name: "Activate", exact: true }).click();
+  await confirm();
+  expect(calls).toEqual([
+    parents[0]!.id + " deactivate asked_by_owner",
+    teacher.id + " deactivate left_the_team",
+    reviewer.id + " reactivate undefined",
+  ]);
+});
+test("accounts are exported from the list and from the details", async ({ page }) => {
+  const sent: unknown[] = [];
+  await page.route("**/admin/reauthentication", (r) =>
+    r.fulfill({ json: { confirmationId: "context", remainingMs: 300000 } }),
+  );
+  await page.route("**/admin/users/export", (r) => {
+    sent.push(r.request().postDataJSON());
+    return r.fulfill({
+      headers: {
+        "Content-Type": "text/csv",
+        "Content-Disposition": 'attachment; filename="tibyan-account-details-2026-12-21.csv"',
+      },
+      body: "User ID\r\n",
+    });
+  });
+  const main = page.locator("main");
+  const dialog = page.getByRole("dialog");
+  async function run() {
+    await dialog.getByRole("combobox").selectOption("family_request");
+    await dialog.getByRole("button", { name: "Continue" }).click();
+    await dialog.locator("input[type=password]").fill("example");
+    const download = page.waitForEvent("download");
+    await dialog.getByRole("button", { name: "Confirm and apply" }).click();
+    expect((await download).suggestedFilename()).toBe("tibyan-account-details-2026-12-21.csv");
+    await dialog.getByRole("button", { name: "Done" }).click();
+    await expect(main.getByText("Export downloaded.")).toBeVisible();
+  }
+  for (const index of [0, 1]) await main.getByRole("checkbox").nth(index).check();
+  await main.getByRole("button", { name: "Export", exact: true }).click();
+  await run();
+
+  await page.route("**/admin/users/*?scope=customers", (r) =>
+    r.fulfill({ json: { user: { ...parents[0], children: 1, joinedAt: "2026-01-01" } } }),
+  );
+  await main.getByRole("button", { name: /View details parent0/ }).click();
+  await main.getByRole("button", { name: "Export", exact: true }).click();
+  await dialog.getByRole("radio", { name: /Activity log/ }).check();
+  await run();
+  const rest = { reason: "family_request", password: "example", confirmationId: "context" };
+  expect(sent).toEqual([
+    { ids: [parents[0]!.id, parents[1]!.id], content: "details", ...rest },
+    { ids: [parents[0]!.id], content: "activity", ...rest },
+  ]);
+});
 test("staff setup excludes parent and child, and surfaces email delivery failure", async ({
   page,
 }) => {
@@ -233,6 +326,7 @@ test("a parent's details show their plan and last activity", async ({ page }) =>
       .locator("dd");
   await main.getByRole("button", { name: /View details parent0/ }).click();
   await expect(value("Account type")).toHaveText("Family · Free trial");
+  await expect(value("Children on this account")).toHaveText("1");
   await expect(value("Last active")).toContainText("Dec 20, 2026");
   await page.goBack();
   await main.getByRole("button", { name: /View details parent1/ }).click();

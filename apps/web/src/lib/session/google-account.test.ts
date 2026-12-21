@@ -32,6 +32,8 @@ describe("toGoogleLogin", () => {
     };
     expect(problemOf({ kind: "conflict", code: "use_password" })).toBe("usePassword");
     expect(problemOf({ kind: "forbidden", code: "google_refused" })).toBe("refused");
+    expect(problemOf({ kind: "forbidden", code: "account_suspended" })).toBe("suspended");
+    expect(problemOf({ kind: "forbidden", code: "account_deactivated" })).toBe("deactivated");
     expect(problemOf({ kind: "unauthorized", code: "google_token_invalid" })).toBe("expired");
     expect(problemOf({ kind: "server", code: "google_off" })).toBe("unavailable");
     expect(problemOf({ kind: "rate-limited" })).toBe("tooManyTries");

@@ -58,8 +58,12 @@ plus in progress, those about content included.
 
 ## Privacy
 
-- The list and the details say the reporter's **role** only: no name, email, id or family, as
-  [content-reports.md](content-reports.md) requires. The design shows a name in the details.
+- The list and the details name the account that reported: `reporter` is `{ id, name }`, and `null` once the
+  account is deleted. No email and no family. Only the Platform Admin gets it: the review team still sees
+  the role only ([content-reports.md](content-reports.md)).
+- A report from a child's login is the parent's account's. `reporter` is the parent and `reporterRole` is
+  `child`, which the page shows as "Parent · through the child's account". No name, id or other detail of
+  the child is sent. `role=parent` finds these reports too.
 - The note and the text stay in the report. Audit events (`report.assigned`, `report.decided` with
   `fixed` or `dismissed`) hold neither.
 - The parent gets the existing `report_resolved` notice, for a dismissal too, as the reports contract

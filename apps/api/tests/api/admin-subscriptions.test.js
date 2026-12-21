@@ -25,7 +25,8 @@ async function parent({
   plan,
   more = {},
   details,
-  methods = 1,
+  method = { provider: "paypal", label: "pa•••@example.com" },
+  payments = [],
   ...user
 } = {}) {
   const userId = id();
@@ -40,15 +41,29 @@ async function parent({
     ...user,
   });
   await Family.collection.insertOne({ _id: familyId, parentId: userId, name: "Family secret" });
+  if (payments.length)
+    await Payment.collection.insertMany(
+      payments.map((payment, i) => ({
+        familyId,
+        requestKey: "key" + i,
+        status: "paid",
+        kind: "start",
+        ...payment,
+      })),
+    );
+  const methodId = id();
   if (plan)
     await BillingAccount.collection.insertOne({
       familyId,
       details,
-      methods: Array.from({ length: methods }, () => ({
-        _id: id(),
-        vaultId: "VAULT-SECRET",
-        label: "pa•••@example.com",
-      })),
+      // The second one is saved but not used
+      methods: method
+        ? [
+            { _id: methodId, vaultId: "VAULT-SECRET", ...method },
+            { _id: id(), vaultId: "VAULT-SECRET", provider: "card", label: "Visa •••• 9999" },
+          ]
+        : [],
+      defaultMethodId: method ? methodId : null,
       subscription: {
         status: "active",
         plan: planFrom({ cycle: "monthly", ...plan }),
@@ -70,6 +85,7 @@ beforeEach(async () => {
     User.deleteMany({ role: "parent" }),
     Family.deleteMany({}),
     BillingAccount.deleteMany({}),
+    Payment.deleteMany({}),
   ]);
 });
 
@@ -142,7 +158,6 @@ it("counts parents only, the same ones as Customers", async () => {
   assert.equal(json.totals.accounts, 3);
   const customers = await api("/admin/users?scope=customers", { token: admin.token });
   assert.equal(customers.json.total, json.totals.accounts);
-  assert.equal(json.items.at(-1).activatedAt, null);
 });
 
 it("gives the same plan in a customer's details, and only there", async () => {
@@ -197,8 +212,8 @@ it("names the payer of the billing details, or says it is not known", async () =
     await parent({ name: "Rana", plan: family, details: { name: "Yusuf", city: "Secret city" } }),
   );
   assert.deepEqual(other.payer, { type: "parent", name: "Yusuf" });
-  const none = await rowOf(await parent({ plan: family, methods: 0 }));
-  assert.deepEqual([none.type, none.payer], ["family", null]);
+  const none = await rowOf(await parent({ plan: family, method: null }));
+  assert.deepEqual([none.type, none.payer, none.method], ["family", null, null]);
 });
 
 it("searches names, emails and ids in both languages, with the type", async () => {
@@ -219,9 +234,75 @@ it("searches names, emails and ids in both languages, with the type", async () =
   assert.equal((await found({ search: "   " })).length, 3);
 });
 
-it("pages without repeating or missing anyone, the last activated first", async () => {
+it("shows what the plan is paid with: the kind, the card and its last digits", async () => {
+  for (const method of [
+    { provider: "card", brand: "VISA", label: "Visa •••• 1234" },
+    { provider: "google_pay", brand: "MASTERCARD", label: "Google Pay (Mastercard •••• 4444)" },
+    { provider: "paypal", brand: null, label: "sa•••@example.com" },
+  ])
+    assert.deepEqual((await rowOf(await parent({ plan: family, method }))).method, method);
+  // An ended plan is paid with nothing
+  const ended = await rowOf(await parent({ plan: family, more: { status: "ended" } }));
+  assert.equal(ended.method, null);
+});
+
+it("shows the last receipt, and when the payments of the plan began", async () => {
+  const pay = (number, days, more) => ({
+    receiptNumber: "TK-2026-" + number,
+    paidAt: inDays(days),
+    ...more,
+  });
+  const failed = { status: "failed", paidAt: null };
+  const days = (at) => Math.round((Date.now() - new Date(at)) / DAY);
+  // Started, stopped, started again and renewed
+  const again = await parent({
+    plan: family,
+    payments: [
+      pay("000001", -300),
+      pay("000002", -40),
+      pay("000003", -10, { kind: "renewal" }),
+      failed,
+    ],
+  });
+  const row = await rowOf(again);
+  assert.equal(days(row.paymentStartedAt), 40);
+  assert.deepEqual([row.receipt.number, row.receipt.refunded], ["TK-2026-000003", false]);
+  assert.equal(days(row.receipt.paidAt), 10);
+  // After a free trial the first payment is a renewal
+  const trial = { plan: family, more: { status: "trialing" } };
+  const tried = await parent({ plan: family, payments: [pay("000004", -5, { kind: "renewal" })] });
+  assert.equal(days((await rowOf(tried)).paymentStartedAt), 5);
+  const trying = await rowOf(await parent({ ...trial, payments: [failed] }));
+  assert.deepEqual([trying.paymentStartedAt, trying.receipt], [null, null]);
+  // An ended plan keeps its receipt, and nothing is being paid
+  const ended = await rowOf(
+    await parent({
+      plan: family,
+      more: { status: "ended" },
+      payments: [pay("000005", -90, { status: "refunded" })],
+    }),
+  );
+  assert.deepEqual([ended.paymentStartedAt, ended.receipt.refunded], [null, true]);
+
+  const found = async (number) =>
+    (await search({ search: number })).json.items.map((item) => item.id);
+  assert.deepEqual(await found("tk-2026-000001"), [again]);
+  assert.deepEqual(await found("TK-2026-999999"), []);
+});
+
+it("pages without repeating or missing anyone, the last to start paying first", async () => {
   const same = inDays(-5);
-  for (let i = 0; i < 18; i++) await parent({ emailVerifiedAt: i % 3 ? same : inDays(-i) });
+  for (let i = 0; i < 18; i++)
+    await parent(
+      i % 2
+        ? {}
+        : {
+            plan: family,
+            payments: [
+              { receiptNumber: "TK-2026-1000" + (10 + i), paidAt: i % 3 ? same : inDays(-i) },
+            ],
+          },
+    );
   const seen = [];
   for (const page of [1, 2, 3]) {
     const { json } = await search({ page });
@@ -229,7 +310,7 @@ it("pages without repeating or missing anyone, the last activated first", async 
     seen.push(...json.items);
   }
   assert.equal(new Set(seen.map((item) => item.id)).size, 18);
-  const order = seen.map((item) => [item.activatedAt, item.id].join());
+  const order = seen.map((item) => [item.paymentStartedAt ?? "", item.id].join());
   assert.deepEqual(order, [...order].sort().reverse());
   const beyond = (await search({ page: 9 })).json;
   assert.deepEqual([beyond.items.length, beyond.pages], [0, 3]);
@@ -255,17 +336,19 @@ it("answers with what the table shows and nothing else, and changes nothing", as
   const before = JSON.stringify(await BillingAccount.find().lean());
   const { json } = await search({ search: "huda" });
   assert.deepEqual(Object.keys(json.items[0]).sort(), [
-    "activatedAt",
     "id",
+    "method",
     "name",
     "payer",
+    "paymentStartedAt",
     "pays",
+    "receipt",
     "state",
     "type",
   ]);
   assert.doesNotMatch(
     JSON.stringify(json),
-    /private\.test|secret|vault|pa•••|child|children|email|familyId/i,
+    /private\.test|secret|vault|child|children|email|familyId/i,
   );
   assert.equal(JSON.stringify(await BillingAccount.find().lean()), before);
   assert.equal(await Payment.countDocuments(), 0);
@@ -275,6 +358,7 @@ it("stays quick with ten thousand parents", async () => {
   const users = [];
   const families = [];
   const billing = [];
+  const payments = [];
   const plans = ["starter", "family", "family_plus"].map((key) =>
     planFrom({ key, cycle: "monthly" }),
   );
@@ -289,7 +373,14 @@ it("stays quick with ten thousand parents", async () => {
       emailVerifiedAt: inDays(-i / 24),
     });
     families.push({ _id: familyId, parentId: userId, name: "F" });
-    if (i % 3 === 0)
+    if (i % 3 === 0) {
+      payments.push({
+        familyId,
+        kind: "start",
+        status: "paid",
+        receiptNumber: "TK-2026-" + String(200000 + i),
+        paidAt: inDays(-i / 24),
+      });
       billing.push({
         familyId,
         methods: [{ _id: id(), vaultId: "v", label: "x" }],
@@ -300,10 +391,12 @@ it("stays quick with ten thousand parents", async () => {
           periodEnd: inDays(9),
         },
       });
+    }
   }
   await User.collection.insertMany(users);
   await Family.collection.insertMany(families);
   await BillingAccount.collection.insertMany(billing);
+  await Payment.collection.insertMany(payments);
   const started = performance.now();
   const { json } = await search({ search: "parent 99", type: "family", page: 2 });
   const ms = performance.now() - started;

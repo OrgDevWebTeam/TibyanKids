@@ -3,6 +3,7 @@
 // routes that change a report do not find them.
 import Content from "../Models/Content.js";
 import ContentReport from "../Models/ContentReport.js";
+import Family from "../Models/Family.js";
 import User from "../Models/User.js";
 import AppError from "../utils/AppError.js";
 import { invalidInput } from "../middlewares/validate.js";
@@ -58,13 +59,30 @@ async function namesOf(ids) {
   return (id) => (id ? { id, name: names.get(String(id)) ?? null } : null);
 }
 
+/**
+ * Who sent these reports, for the Platform Admin only: { id, name } of the account, or null once it is
+ * deleted. A child reports with the parent's account, so this is the parent, and nothing of the child.
+ */
+async function reportersOf(reports) {
+  const families = await Family.find({
+    _id: { $in: reports.map((report) => report.familyId).filter(Boolean) },
+  })
+    .select("parentId")
+    .lean();
+  const parents = new Map(families.map((family) => [String(family._id), family.parentId]));
+  const accountOf = (report) => report.reporterId ?? parents.get(String(report.familyId));
+  const person = await namesOf(reports.map(accountOf));
+  return (report) => person(accountOf(report));
+}
+
 /** GET /admin/reports?days=&search=&role=&status=&page=&limit= */
 export async function listOperationalReports(req, res) {
   const query = reportsQuery.safeParse(req.query);
   if (!query.success) return invalidInput(res, query.error.issues);
   const { days, search, role, status, page, limit } = query.data;
   const filter = { $and: [status ? REPORT_STATES[status] : {}] };
-  if (role) filter.reporterRole = role;
+  // A child's report is shown as the parent's
+  if (role) filter.reporterRole = role === "parent" ? { $in: ["parent", "child"] } : role;
   if (search) {
     const words = { $regex: search.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"), $options: "i" };
     const types = Object.keys(TYPE_WORDS).filter((type) =>
@@ -83,6 +101,7 @@ export async function listOperationalReports(req, res) {
   }
   const [reports, total, metrics] = await Promise.all([
     ContentReport.find(filter)
+      .select("+familyId")
       .sort({ createdAt: -1, _id: -1 })
       .skip((page - 1) * limit)
       .limit(limit)
@@ -90,9 +109,10 @@ export async function listOperationalReports(req, res) {
     ContentReport.countDocuments(filter),
     reportMetrics(days),
   ]);
-  const [person, titles] = await Promise.all([
+  const [person, titles, reporter] = await Promise.all([
     namesOf(reports.map((report) => report.assignedTo)),
     titlesOf(reports),
+    reportersOf(reports),
   ]);
   res.json({
     status: "success",
@@ -100,6 +120,7 @@ export async function listOperationalReports(req, res) {
     metrics,
     items: reports.map((report) => ({
       ...row(report, titles),
+      reporter: reporter(report),
       assignedTo: person(report.assignedTo),
     })),
     total,
@@ -113,10 +134,10 @@ function reportId(req) {
   return String(req.params.id);
 }
 
-/** GET /admin/reports/:id. It says the role of the person who reported, never who. */
+/** GET /admin/reports/:id */
 export async function operationalReport(req, res) {
   const report = await ContentReport.findOne({ _id: reportId(req) })
-    .select("+assignments")
+    .select("+assignments +familyId")
     .lean();
   if (!report) throw new AppError(404, "Report not found");
   const assignments = report.assignments ?? [];
@@ -131,6 +152,7 @@ export async function operationalReport(req, res) {
     status: "success",
     report: {
       ...row(report, await titlesOf([report])),
+      reporter: (await reportersOf([report]))(report),
       version: report.version ?? 0,
       description: report.description ?? (report.details || null),
       // Why, for a piece of content: one of REPORT_REASONS

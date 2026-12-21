@@ -29,15 +29,18 @@ import { createAssignmentSchema } from "../validations/teacherValidation.js";
 import {
   changeRole,
   createUser,
+  deactivateUser,
   resendInvite,
   getUser,
   listUsers,
   reactivateUser,
   suspendUser,
 } from "../controllers/adminUserController.js";
+import { exportUsers } from "../controllers/adminUserExportController.js";
 import {
   changeRoleSchema,
   createUserSchema,
+  exportUsersSchema,
   reactivateSchema,
   suspendSchema,
 } from "../validations/adminUserValidation.js";
@@ -55,7 +58,7 @@ import * as reportInput from "../validations/operationalReportValidation.js";
 import * as platform from "../controllers/platformSettingsController.js";
 import { searchSubscriptions } from "../controllers/adminSubscriptionsController.js";
 import { searchSubscriptionsSchema } from "../validations/adminSubscriptionsValidation.js";
-import { getRevenue } from "../controllers/adminRevenueController.js";
+import { getRevenue, getRevenuePayments } from "../controllers/adminRevenueController.js";
 const router = Router();
 router.use(apiLimiter);
 
@@ -90,10 +93,7 @@ router.post(
   validate(recoveryInput.identityCheck),
   recovery.checkIdentity,
 );
-router.post("/recovery/:id/sms", validate(recoveryInput.step), recovery.sendSms);
-router.post("/recovery/:id/sms/verify", validate(recoveryInput.smsCode), recovery.verifySms);
-router.post("/recovery/:id/email", validate(recoveryInput.proposedEmail), recovery.sendEmail);
-router.post("/recovery/:id/email/verify", validate(recoveryInput.emailCode), recovery.verifyEmail);
+router.post("/recovery/:id/email", validate(recoveryInput.proposedEmail), recovery.setEmail);
 router.post("/recovery/:id/stop", validate(recoveryInput.step), recovery.stopRecovery);
 router.post(
   "/recovery/:id/confirm",
@@ -130,6 +130,7 @@ router.post(
 router.post("/subscriptions/search", validate(searchSubscriptionsSchema), searchSubscriptions);
 
 router.get("/revenue", getRevenue);
+router.get("/revenue/payments", getRevenuePayments);
 
 // The platform's settings. Only a high-risk change asks for the admin's password.
 router.get("/settings", platform.getSettings);
@@ -153,6 +154,13 @@ router.get("/observations", listAdminObservations);
 // The accounts (FR-ADM-001). Each change asks for the admin's password again and is audited.
 router.get("/users", listUsers);
 router.post("/users", reauthLimiter, validate(createUserSchema), confirmAdminPassword, createUser);
+router.post(
+  "/users/export",
+  reauthLimiter,
+  validate(exportUsersSchema),
+  confirmAdminPassword,
+  exportUsers,
+);
 router.get("/users/:id", getUser);
 router.post("/users/:id/invite", resendInvite);
 router.patch(
@@ -168,6 +176,13 @@ router.post(
   validate(suspendSchema),
   confirmAdminPassword,
   suspendUser,
+);
+router.post(
+  "/users/:id/deactivate",
+  reauthLimiter,
+  validate(suspendSchema),
+  confirmAdminPassword,
+  deactivateUser,
 );
 router.post(
   "/users/:id/reactivate",

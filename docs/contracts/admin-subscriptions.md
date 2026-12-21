@@ -18,8 +18,10 @@ Who is on which plan, to read only. It uses the plans and payments of
   `custom`. A plan belongs to the family and a family has one parent, so each account has one type.
 - **On a plan:** any type but free. Free and on a plan together are always all accounts. It is not
   called "paid", because a trial and an overdue plan are in it.
-- **Profile activated:** when the parent verified their email, which is when they can first use the
-  account. The day is in the platform's time zone.
+- **Payment activated:** the day the payments of the plan began (`paymentStartedAt`): the last payment
+  that started a plan, or, after a free trial, the first payment. A renewal or a change of plan does
+  not move it. It is null for a free or paused account and during a free trial. The day is in the
+  platform's time zone.
 
 | Subscription                    | Type     | `state`     |
 | ------------------------------- | -------- | ----------- |
@@ -44,8 +46,14 @@ payments themselves.
   amount is not whole, and knows how many each currency has, such as three for the dinar.
 - The platform sells in **US dollars** only, so free is `$0`.
 - A missing amount is `null` and shown as unavailable.
-- **Paid by** is the name in the billing details, else the parent's. Only the signed-in parent can buy
-  a plan, with their own PayPal account. A plan with no saved account has no known payer: `null`.
+- **Paid by** is `method`, what the next payment is taken from: `provider` (`card`, `paypal`,
+  `google_pay`, `apple_pay`), the card's `brand`, and `label` as it was saved: `Visa •••• 1234`, or
+  `sa•••@example.com` for PayPal. The platform never has a full card number. A plan with no saved
+  account has no known method: `null`.
+- `payer` is the name in the billing details, else the parent's. The page shows it only when it is not
+  the parent's own name.
+- **Receipt** is the latest one: `number`, `paidAt` and `refunded`. A free account keeps the receipt of a
+  plan it had.
 
 ## Route
 
@@ -56,7 +64,7 @@ POST so that a name or an email is in no address and no log of addresses.
 { "search": "huda", "type": "family", "page": 1, "limit": 8 }
 ```
 
-All are optional. `search` (up to 100 characters) looks in the name and email, or is a whole id, with
+All are optional. `search` (up to 100 characters) looks in the name and email, or is a whole id or receipt number, with
 the search of Customers: letters in any case, and Arabic as it is written, without variants. `limit` is
 at most 50. Anything else is a 400.
 
@@ -75,9 +83,15 @@ at most 50. Anything else is a 400.
       "name": "Huda Khalil",
       "type": "family",
       "state": "active",
-      "activatedAt": "2026-02-14T09:00:00.000Z",
+      "paymentStartedAt": "2026-02-14T09:00:00.000Z",
       "pays": { "amount": 1900, "currency": "USD", "cycle": "monthly" },
-      "payer": { "type": "parent", "name": "Huda Khalil" }
+      "method": { "provider": "card", "brand": "VISA", "label": "Visa •••• 1234" },
+      "payer": { "type": "parent", "name": "Huda Khalil" },
+      "receipt": {
+        "number": "TK-2026-000042",
+        "paidAt": "2026-11-14T09:00:00.000Z",
+        "refunded": false
+      }
     }
   ],
   "total": 1,
@@ -88,28 +102,28 @@ at most 50. Anything else is a 400.
 ```
 
 `totals` are the whole platform's, whatever the filters. Everything in one answer is read at one
-moment, so the numbers agree. The last activated come first, then by id; not activated come last.
+moment, so the numbers agree. The last to start paying come first; everyone without a payment comes last, the
+newest account first.
 
-The answer has no email, phone, address, saved payment account or PayPal id, and nothing about
-children. Viewing it is not audited, as for Customers: the audited lists are those with children.
+The answer has no email of the account, phone, address or PayPal id, and nothing about children. Viewing it is not audited, as for Customers: the audited lists are those with children.
 
 With 10,000 parents and 3,300 plans an answer takes about 0.15 seconds on a laptop. No new index was
 needed.
 
 ## Differences from the design
 
-| Design                        | Here                                                                |
-| ----------------------------- | ------------------------------------------------------------------- |
-| Children and parents          | Parents only, as decided                                            |
-| Free, Light, Premium, Pro     | Free and the plans that are sold: Starter, Family, Family+, Custom  |
-| Dinars                        | US dollars, the only currency the platform sells in                 |
-| A school pays                 | Schools do not exist on the platform                                |
-| `U-30112`                     | The end of the account's id, as in Customers. It opens to all of it |
-| "or check the service status" | Left out: there is no status page                                   |
+| Design                        | Here                                                               |
+| ----------------------------- | ------------------------------------------------------------------ |
+| Children and parents          | Parents only, as decided                                           |
+| Free, Light, Premium, Pro     | Free and the plans that are sold: Starter, Family, Family+, Custom |
+| Dinars                        | US dollars, the only currency the platform sells in                |
+| A school pays                 | Schools do not exist on the platform                               |
+| `U-30112`                     | The whole id of the account, as in Customers                       |
+| "or check the service status" | Left out: there is no status page                                  |
 
 ## Decided
 
-1. Parents only. A paused plan is free, and "Profile activated" is the day the email was verified.
+1. Parents only. A paused plan is free. "Payment activated" replaced "Profile activated" (December 2026).
 2. The plan names, the prices and dollars stay as they are for now. The business decision is open.
 
 Still to come: a designer's review of the fifth card, the note under a plan ("Payment overdue") and

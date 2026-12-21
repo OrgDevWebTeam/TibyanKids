@@ -1,6 +1,6 @@
 import { useState, type ReactNode } from "react";
 import { Link, useLocation, useNavigate } from "react-router";
-import { AlertBanner, Button, Dialog, Skeleton } from "@tibyan/ui";
+import { AlertBanner, Button, Dialog, Skeleton, buttonClasses } from "@tibyan/ui";
 import { PageTitle } from "@/components/page-title";
 import { ResizableTable } from "@/components/resizable-table";
 import { pageList, pageRange, shortId } from "@/features/admin/audit-format";
@@ -41,6 +41,9 @@ type State = (typeof statuses)[number];
 type Row = {
   id: string;
   reference: string | null;
+  /** null: the account was deleted. */
+  reporter: Person | null;
+  /** "child": sent from the child's login, with the parent's account. */
   reporterRole: string | null;
   subject: string | null;
   type: "technical" | "other" | "content";
@@ -152,7 +155,7 @@ export function Component() {
 }
 
 function Reports({ token }: { token: string }) {
-  const { t, admin, locale, n, name, role, type } = useText();
+  const { t, admin, locale, n, name, type } = useText();
   const { pathname, state } = useLocation();
   const navigate = useNavigate();
   const id =
@@ -297,7 +300,7 @@ function Reports({ token }: { token: string }) {
         >
           <ResizableTable
             name="reports"
-            className="w-full min-w-[680px] max-lg:text-xs [&_td]:px-2 [&_td]:py-4 lg:[&_td]:px-4 [&_th]:px-2 [&_th]:py-3 [&_th]:text-start lg:[&_th]:px-4"
+            className="w-full min-w-[980px] max-lg:text-xs [&_td]:px-2 [&_td]:py-4 lg:[&_td]:px-4 [&_th]:px-2 [&_th]:py-3 [&_th]:text-start lg:[&_th]:px-4"
           >
             <thead className="bg-surface-muted text-xs text-ink-muted">
               <tr>
@@ -328,10 +331,7 @@ function Reports({ token }: { token: string }) {
               {data?.items.map((row) => (
                 <tr key={row.id} className="hover:bg-surface-muted">
                   <td>
-                    <span className="flex items-center gap-2">
-                      <RoleIcon role={row.reporterRole} />
-                      {role(row.reporterRole)}
-                    </span>
+                    <Reporter report={row} />
                   </td>
                   <td className="max-w-64 font-bold break-words">
                     <bdi>{row.subject ?? t.removed}</bdi>
@@ -352,14 +352,16 @@ function Reports({ token }: { token: string }) {
                   </td>
                   <td>
                     <button
-                      className={tool}
-                      aria-label={t.open + " " + (row.reference ?? row.subject ?? "")}
+                      className={buttonClasses("secondary") + " !min-h-10 !px-4 !py-1"}
+                      aria-label={
+                        admin.staffModule.details + " " + (row.reference ?? row.subject ?? "")
+                      }
                       onClick={() => {
                         announce(undefined);
                         void navigate(pathname, { state: { reportId: row.id } });
                       }}
                     >
-                      <ChevronForwardIcon className="size-4" />
+                      {admin.staffModule.details}
                     </button>
                   </td>
                 </tr>
@@ -410,6 +412,32 @@ function Reports({ token }: { token: string }) {
         </section>
       )}
     </>
+  );
+}
+
+/** The account that reported: its name, its whole id, and its role. Never anything of the child. */
+function Reporter({ report }: { report: Row }) {
+  const { t, admin, role } = useText();
+  const { reporter, reporterRole } = report;
+  const child = reporterRole === "child";
+  return (
+    <div className="flex items-start gap-2">
+      <RoleIcon role={reporterRole} />
+      <div className="min-w-0 font-normal">
+        <span className="block font-bold [overflow-wrap:anywhere]">
+          <bdi>{reporter ? (reporter.name ?? admin.customers.unavailable) : t.deletedAccount}</bdi>
+        </span>
+        {reporter && (
+          <bdi className="block text-xs whitespace-nowrap text-ink-muted tabular-nums select-all in-data-resized:whitespace-normal">
+            {reporter.id}
+          </bdi>
+        )}
+        <span className="block text-xs text-ink-muted">
+          {role(child ? "parent" : reporterRole)}
+          {child && dot + t.throughChild}
+        </span>
+      </div>
+    </div>
   );
 }
 
@@ -521,7 +549,7 @@ function Report({
   token: string;
   done: (result: Closed) => void;
 }) {
-  const { t, admin, reasons, n, name, role, type, time } = useText();
+  const { t, admin, reasons, n, name, type, time } = useText();
   const { pathname } = useLocation();
   const { data, reload } = useFlagsData<Detail>(path + "/" + id, token);
   const [busy, send] = useState(false);
@@ -615,8 +643,6 @@ function Report({
         </h1>
         <p className="flex flex-wrap items-center gap-2 text-sm text-ink-muted">
           <Chip status={report.status} />
-          {role(report.reporterRole)}
-          {dot}
           {time(report.createdAt)}
         </p>
       </header>
@@ -640,10 +666,8 @@ function Report({
             </div>
           </section>
           <section className={panel}>
-            <h2 className="flex items-center gap-2 font-bold">
-              <RoleIcon role={report.reporterRole} />
-              {role(report.reporterRole)}
-            </h2>
+            <h2 className="text-lg font-bold">{t.reporter}</h2>
+            <Reporter report={report} />
             {report.reason && <p className="font-bold">{reasons[report.reason]}</p>}
             {(report.description || report.manageable) && (
               <p className="whitespace-pre-wrap" dir="auto">

@@ -40,13 +40,14 @@ const past = (created, more = {}) =>
     createdAt: ago(created),
     ...more,
   });
-const contentReport = () =>
+const contentReport = (more = {}) =>
   ContentReport.collection.insertOne({
     contentId: new mongoose.Types.ObjectId(),
     reporterRole: "parent",
     reason: "incorrect",
     status: "open",
     createdAt: new Date(),
+    ...more,
   });
 
 beforeEach(async () => {
@@ -123,22 +124,49 @@ it("searches, filters and pages with a stable order", async () => {
     assert.equal((await get("?" + bad)).status, 400);
 });
 
-it("says the role of the reporter and never who, in the list and the details", async () => {
+it("names the account that reported, and never its email or family", async () => {
   const id = await submit();
-  const list = JSON.stringify((await get()).json);
-  assert.doesNotMatch(list, /Parent \d|It stops/);
-  const { report, owners } = (await get("/" + id)).json;
-  assert.equal(report.reporterRole, "parent");
-  assert.ok(!("reporterName" in report));
   const { name } = await User.findById(parent.userId).lean();
+  const { items } = (await get()).json;
+  const { report, owners } = (await get("/" + id)).json;
+  for (const found of [items[0], report]) {
+    assert.deepEqual(found.reporter, { id: parent.userId, name });
+    assert.equal(found.reporterRole, "parent");
+    for (const value of [parent.familyId, parent.email])
+      assert.ok(!JSON.stringify(found).includes(value));
+  }
+  assert.ok(!JSON.stringify(items).includes("It stops"));
   assert.equal(report.description, "It stops");
   assert.deepEqual(
     report.activity.map((a) => a.kind),
     ["received"],
   );
   assert.equal(owners.length, 2);
-  for (const value of [parent.userId, parent.familyId, parent.email, name])
-    assert.ok(!(list + JSON.stringify(report)).includes(value));
+});
+
+it("shows a child's report as the parent's, with nothing of the child", async () => {
+  const { insertedId } = await contentReport({
+    reporterId: new mongoose.Types.ObjectId(parent.userId),
+    reporterRole: "child",
+  });
+  const [found] = (await get("?role=parent")).json.items;
+  const { report } = (await get("/" + insertedId)).json;
+  for (const one of [found, report]) {
+    assert.equal(one.reporter.id, parent.userId);
+    assert.equal(one.reporterRole, "child");
+    assert.ok(!Object.keys(one).some((key) => /^child/i.test(key)));
+  }
+  assert.equal((await get("?role=teacher")).json.total, 0);
+
+  // The account is gone, and its report stays
+  const gone = await contentReport({ reporterId: new mongoose.Types.ObjectId() });
+  assert.equal((await get("/" + gone.insertedId)).json.report.reporter.name, null);
+  const unlinked = await contentReport();
+  assert.equal((await get("/" + unlinked.insertedId)).json.report.reporter, null);
+  // The review team still sees the role only
+  const review = await api("/content/reports?scope=content", { token: reviewer.token });
+  assert.equal(review.status, 200);
+  assert.ok(!JSON.stringify(review.json).includes(parent.userId));
 });
 
 it("assigns to active platform admins only, keeps the history and refuses old pages", async () => {

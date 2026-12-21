@@ -1,7 +1,8 @@
 import { z } from "zod";
 import { ROLES } from "../constants/index.js";
 import { email, userName } from "./authValidation.js";
-import { oneOf, text } from "./helpers.js";
+import { EXPORT_REASONS } from "./adminValidation.js";
+import { objectId, oneOf, text } from "./helpers.js";
 
 // Staff directory roles. Grants of platform_admin are denied and audited. Parents sign up themselves, with their family and the policies, and a
 // child has no account.
@@ -14,9 +15,9 @@ export const STAFF_ROLES = Object.freeze([
 
 // Everyone with an account the platform admin manages: the customers (parents) and the staff
 export const ACCOUNT_ROLES = Object.freeze(["parent", ...STAFF_ROLES]);
-export const ACCOUNT_STATES = Object.freeze(["active", "pending", "suspended"]);
+export const ACCOUNT_STATES = Object.freeze(["active", "pending", "suspended", "deactivated"]);
 
-// Why an account is suspended. A fixed list and no free text: the reason goes to the audit log, which
+// Why an account is suspended or deactivated. A fixed list and no free text: the reason goes to the audit log, which
 // is never changed or deleted and holds no personal data.
 export const SUSPEND_REASONS = Object.freeze([
   "shared_login",
@@ -67,11 +68,28 @@ export const listUsersQuery = z.union([
 // The admin's own password, asked again for each change
 const password = text("Password").min(1, "Password is required").max(72, "Password is too long");
 
+// Deactivating takes the same fields
 export const suspendSchema = z
   .object({ reason: oneOf("Reason", SUSPEND_REASONS), password })
   .strict();
 
 export const reactivateSchema = z.object({ password }).strict();
+
+// What a downloaded file is about: who the accounts are, or what was done by and to them
+export const EXPORT_CONTENTS = Object.freeze(["details", "activity"]);
+export const MAX_EXPORT_ACCOUNTS = 100;
+
+export const exportUsersSchema = z
+  .object({
+    ids: z
+      .array(objectId("Account id"), { error: "Choose the accounts to export" })
+      .min(1, "Choose at least one account")
+      .max(MAX_EXPORT_ACCOUNTS, `Export at most ${MAX_EXPORT_ACCOUNTS} accounts at a time`),
+    content: oneOf("Content", EXPORT_CONTENTS),
+    reason: oneOf("Reason", EXPORT_REASONS),
+    password,
+  })
+  .strict();
 
 export const createUserSchema = z
   .object({ name: userName, email, role: oneOf("Role", STAFF_ROLES), password })

@@ -78,6 +78,7 @@ import {
   RESET_CODE_LENGTH,
   resetPassword,
   type SignedInAccount,
+  closedAccount,
   unverifiedAccount,
 } from "@/lib/session/account";
 import {
@@ -96,7 +97,8 @@ import { getSession, signIn, useSession } from "@/lib/session/session-store";
 // has two steps and then the four-digit code emailed to the parent (G04, Figma "tibyan v2"). The
 // forgotten password (/forgot-password) follows the design's screens with the API's six-digit
 // code in place of its link (docs/contracts/forgot-password.md). A new staff member's first password
-// (/set-password, from the invitation email) has the same screens with its own words.
+// (/set-password, from the invitation email) has the same screens with its own words, and so does a
+// parent whose account an admin recovered (/recover-account).
 
 type AuthText = Dictionary["auth"];
 type Group = "login" | "signup" | "forgot" | "setup";
@@ -129,13 +131,13 @@ const VIEW_ORDER: readonly View[] = [
   "forgot-done",
 ];
 
-/** The email of an invitation's link, "#email=...". The part after "#" never reaches a server. */
+/** The email in the link of an invitation or a recovery, "#email=...". The part after "#" never reaches a server. */
 const invitedEmail = (hash: string) =>
   new URLSearchParams(hash.slice(1)).get("email")?.trim() ?? "";
 
 /** The first screen of each path. */
 function startView(group: Group, hasSavedAccounts: boolean, invited = ""): View {
-  // The invitation already has the code
+  // The email with the link already has the code
   if (group === "setup") return emailError(invited) ? "forgot-email" : "forgot-code";
   if (group === "signup") return "signup";
   if (group === "forgot") return "forgot-email";
@@ -310,12 +312,15 @@ function LoginForm({
     }
     if (!result.ok) {
       setState("idle");
+      const closed = closedAccount(result.error.code);
       setProblem(
-        result.error.kind === "unauthorized"
-          ? t.wrongCredentials
-          : result.error.kind === "rate-limited"
-            ? t.tooManyTries
-            : t.serverError,
+        closed
+          ? t.closed[closed]
+          : result.error.kind === "unauthorized"
+            ? t.wrongCredentials
+            : result.error.kind === "rate-limited"
+              ? t.tooManyTries
+              : t.serverError,
       );
       return;
     }
@@ -1450,6 +1455,7 @@ export function Component() {
   const { locale, dict } = useI18n();
   const { pathname, search, hash, state: routeState } = useLocation();
   const isSetup = pathname.endsWith("/set-password");
+  const isEmailed = isSetup || pathname.endsWith("/recover-account");
   // The first password has the forgotten password's screens, with its own words
   const t = useMemo(
     () =>
@@ -1464,10 +1470,10 @@ export function Component() {
     ? "signup"
     : pathname.endsWith("/forgot-password")
       ? "forgot"
-      : isSetup
+      : isEmailed
         ? "setup"
         : "login";
-  const invited = isSetup ? invitedEmail(hash) : "";
+  const invited = isEmailed ? invitedEmail(hash) : "";
 
   const [accounts, setAccounts] = useState<SavedAccount[]>(savedAccounts);
   const [view, setView] = useState<View>(() =>
@@ -1800,10 +1806,13 @@ export function Component() {
 
   const otherLocale = LOCALES.find((candidate) => candidate !== locale) ?? locale;
   const isSignup = group === "signup";
-  const isForgot = group === "forgot" || isSetup;
+  const isForgot = group === "forgot" || isEmailed;
   const passwordHandlers = { onPasswordFocus: coverEyes, onPasswordBlur: uncoverEyes };
 
-  const googleProblemText = googleProblem && t.google.errors[googleProblem];
+  const googleProblemText =
+    googleProblem === "suspended" || googleProblem === "deactivated"
+      ? t.closed[googleProblem]
+      : googleProblem && t.google.errors[googleProblem];
   // First on the log in and sign up screens, above the email and password (Osama, 16/12).
   const googleButton = (
     <GoogleButton
