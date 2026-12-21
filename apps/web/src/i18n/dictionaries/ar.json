@@ -783,8 +783,6 @@
     "greatJob": "عمل رائع!",
     "oneMeal": "لذيذ! +1 وجبة",
     "xp": "{n} XP",
-    "levelBar": "{level}: {xp} من {needed} نقطة خبرة",
-    "levelXp": "{xp} / {needed} نقطة خبرة",
     "levelNames": {
       "beginner": "مبتدئ",
       "intermediate": "متوسط",

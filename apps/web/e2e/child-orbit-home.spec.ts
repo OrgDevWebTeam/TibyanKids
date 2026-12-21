@@ -152,18 +152,13 @@ test.describe("Space home, ages 9–11", () => {
     await mockFamily(page, "9-11");
     await openSpaceHome(page, "en", "Start session");
     await expect(page.getByRole("button", { name: "Layla’s menu" })).toContainText("Intermediate");
-    // Figma "Progress/XP bar": the level's XP of its tasks (docs/contracts/child-level.md)
-    await expect(page.getByText("15 / 60 XP")).toBeVisible();
-    const bar = page.getByRole("progressbar", { name: "Intermediate: 15 of 60 XP" });
-    await expect(bar).toHaveAttribute("aria-valuenow", "15");
+    await expect(page.getByText("1,240 XP")).toBeVisible();
     await expect(page.getByText("5 days")).toBeVisible();
 
     await page.getByRole("link", { name: "العربية", exact: true }).click();
     await expect(page).toHaveURL(/\/ar\/today$/);
-    await expect(page.getByText("15 / 60 نقطة خبرة")).toBeVisible();
-    await expect(
-      page.getByRole("progressbar", { name: "متوسط: 15 من 60 نقطة خبرة" }),
-    ).toBeVisible();
+    await expect(page.getByText("متوسط", { exact: true })).toBeVisible();
+    await expect(page.getByText("1,240 XP")).toBeVisible();
     await expect(page.getByText("5 أيام")).toBeVisible();
   });
 
