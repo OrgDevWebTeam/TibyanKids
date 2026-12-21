@@ -40,6 +40,10 @@ jobs:
       - run: pnpm install --frozen-lockfile
       # Shared packages must be built before the API imports them.
       - run: pnpm build
+      # The runner also lists Microsoft's packages, which the browser does not need. When that server
+      # refuses (403), the whole install fails, so it is taken off the list first.
+      - name: Remove Microsoft's package source
+        run: grep -rlZ packages.microsoft.com /etc/apt/sources.list.d | sudo xargs -0r rm -f
       - run: pnpm --filter @tibyan/web exec playwright install --with-deps chromium
       - name: Start MongoDB (single-node replica set)
         run: pnpm --filter @tibyan/api db:up
