@@ -433,10 +433,13 @@ export function LanguageChoice({
 export function ThemeChoiceField({
   id,
   labels,
+  quiet = false,
 }: {
   id: string;
   /** The modes' names where a design words them differently (the content admin's "النظام"). */
   labels?: Record<ThemeChoice, string>;
+  /** The content admin's look: the other modes' icons grey, on the muted surface. */
+  quiet?: boolean;
 }) {
   const { dict } = useI18n();
   const p = dict.parentProfile;
@@ -447,7 +450,9 @@ export function ThemeChoiceField({
       <legend className="mb-6 leading-6 font-bold text-ink">{p.theme}</legend>
       {/* The segmented control: a pill on bg/raised, the chosen mode on the surface. On a
           phone it takes the whole width, the three modes sharing it. */}
-      <div className="flex items-center gap-1 rounded-full bg-raised p-1.5 sm:inline-flex sm:p-3">
+      <div
+        className={`flex items-center gap-1 rounded-full p-1.5 sm:inline-flex sm:p-3 ${quiet ? "bg-surface-muted" : "bg-raised"}`}
+      >
         {(["light", "dark", "system"] as const).map((choice) => {
           const Icon = THEME_ICONS[choice];
           return (
@@ -463,7 +468,7 @@ export function ThemeChoiceField({
                 onChange={() => setThemeChoice(choice)}
                 className="sr-only"
               />
-              <Icon className="size-4 text-primary" />
+              <Icon className={`size-4 ${quiet ? "" : "text-primary"}`} />
               {names[choice]}
             </label>
           );
@@ -489,11 +494,14 @@ export function SecurityCard<A extends PasswordAccount>({
   keep,
   Icon = KeyIcon,
   title,
+  quiet = false,
 }: {
   account?: A;
   keep: (account: A) => void;
   /** The card's title where a design words it differently (the content admin's "Security"). */
   title?: string;
+  /** The content admin's look: a grey icon, and no shadow. */
+  quiet?: boolean;
   /** The parent's design has a key; the content admin's a lock. */
   Icon?: typeof KeyIcon;
 }) {
@@ -524,13 +532,13 @@ export function SecurityCard<A extends PasswordAccount>({
   return (
     <section
       aria-labelledby={`${id}-title`}
-      className={`flex flex-col gap-3 lg:gap-4 ${CARD} ${PHONE_PADDING} ${RAISED}`}
+      className={`flex flex-col gap-3 lg:gap-4 ${CARD} ${PHONE_PADDING} ${quiet ? "" : RAISED}`}
     >
       <h2 id={`${id}-title`} className={TITLE}>
         {title ?? p.security}
       </h2>
       <div className="flex items-center gap-3 py-3">
-        <Icon className="size-5 shrink-0 text-primary" />
+        <Icon className={`size-5 shrink-0 ${quiet ? "text-ink-muted" : "text-primary"}`} />
         <div className="flex min-w-0 flex-1 flex-col lg:gap-1">
           <p className="leading-6 font-bold text-ink">{p.password}</p>
           {since ? (

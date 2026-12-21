@@ -5072,6 +5072,7 @@
       }
     },
     "area": "Child World · Admin",
+    "areaShort": "Admin",
     "role": "Role: Content Admin",
     "menuLabel": "Content menu",
     "pagesLabel": "Content pages",
