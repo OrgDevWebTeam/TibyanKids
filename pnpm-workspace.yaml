@@ -9,4 +9,4 @@ catalog:
   # Declared wherever vitest is: pnpm would otherwise pick its own Vite for it, past the override
   vite: ^7.3.7
   vitest: ^5.1.0
-  "@types/node": ^22.9.0
+  "@types/node": ^26.6.12
