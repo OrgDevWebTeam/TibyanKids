@@ -1,0 +1,69 @@
+// The placement test's items, for the content team (docs/contracts/placement-items.md). Children never
+// read these routes: they get the published bank through /children/:id/placement.
+import { Router } from "express";
+import authenticate from "../middlewares/authenticate.js";
+import authorize from "../middlewares/authorize.js";
+import validate from "../middlewares/validate.js";
+import { apiLimiter } from "../middlewares/rateLimiter.js";
+import { REVIEWER_ROLES } from "../content/reviewRules.js";
+import {
+  approvePlacementItem,
+  archivePlacementItem,
+  createPlacementItem,
+  createPlacementItemVersion,
+  getPlacementHealth,
+  getPlacementItem,
+  getPlacementItemProblems,
+  listPlacementAyat,
+  listPlacementItemHistory,
+  listPlacementItemVersions,
+  listPlacementItems,
+  listPlacementLetters,
+  previewPlacementItem,
+  publishPlacementItem,
+  rejectPlacementItem,
+  submitPlacementItem,
+  updatePlacementItem,
+  withdrawPlacementItem,
+} from "../controllers/placementItemController.js";
+import {
+  approvePlacementItemSchema,
+  createPlacementItemSchema,
+  rejectPlacementItemSchema,
+  updatePlacementItemSchema,
+} from "../validations/placementItemValidation.js";
+
+const router = Router();
+router.use(apiLimiter, authenticate);
+
+// The content team reads; content admins write; reviewers decide
+const team = authorize("content_admin", "reviewer", "platform_admin");
+const writers = authorize("content_admin", "platform_admin");
+const reviewers = authorize(...REVIEWER_ROLES);
+// A reviewer may publish what they approved: every version is approved before it is published
+const publishers = authorize("content_admin", "platform_admin", "reviewer");
+
+// Before "/:id", so these words are not read as an id
+router.get("/", team, listPlacementItems);
+router.get("/health", team, getPlacementHealth);
+router.get("/ayat", team, listPlacementAyat);
+router.get("/letters", team, listPlacementLetters);
+
+router.post("/", writers, validate(createPlacementItemSchema), createPlacementItem);
+router.get("/:id", team, getPlacementItem);
+router.get("/:id/versions", team, listPlacementItemVersions);
+router.get("/:id/history", team, listPlacementItemHistory);
+router.get("/:id/preview", team, previewPlacementItem);
+router.get("/:id/problems", team, getPlacementItemProblems);
+
+router.patch("/:id", writers, validate(updatePlacementItemSchema), updatePlacementItem);
+router.post("/:id/versions", writers, createPlacementItemVersion);
+router.patch("/:id/submit-review", writers, submitPlacementItem);
+router.patch("/:id/withdraw", writers, withdrawPlacementItem);
+router.patch("/:id/approve", reviewers, validate(approvePlacementItemSchema), approvePlacementItem);
+router.patch("/:id/reject", reviewers, validate(rejectPlacementItemSchema), rejectPlacementItem);
+router.patch("/:id/publish", publishers, publishPlacementItem);
+// Delete means archive: a version is never removed
+router.delete("/:id", writers, archivePlacementItem);
+
+export default router;
