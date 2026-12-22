@@ -62,8 +62,10 @@ export function Component() {
     };
   }, [token, query, revision]);
 
-  // The code typed in the search goes to the address once the typing stops
+  // The code typed in the search goes to the address once the typing stops. Only a change does:
+  // a navigation for nothing could take the place of the link just clicked.
   useEffect(() => {
+    if (search.trim() === (filters.q ?? "")) return;
     const timer = window.setTimeout(() => setFilter("q", search.trim()), 300);
     return () => window.clearTimeout(timer);
     // eslint-disable-next-line react-hooks/exhaustive-deps -- only when the search changes
