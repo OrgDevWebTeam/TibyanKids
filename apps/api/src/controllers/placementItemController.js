@@ -416,7 +416,7 @@ export async function createPlacementItem(req, res) {
 
   const item = await sameMoment(() =>
     inTransaction(async (session) => {
-      if (await PlacementItem.exists({ code }).session(session)) {
+      if (await PlacementItem.exists({ code: { $eq: code } }).session(session)) {
         throw new AppError(409, "Another placement item has this code: a code is never used twice");
       }
       const [created] = await PlacementItem.create(
