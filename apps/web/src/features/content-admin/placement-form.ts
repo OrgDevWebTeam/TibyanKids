@@ -297,7 +297,7 @@ export function problemText(
   problem: BankProblem,
   words: Record<string, string>,
   ageBand: (band: string) => string,
-  /** What a `too_few` lacks: "Arabic words", "hard Quran circle questions". */
+  /** What a `too_few` lacks: "Arabic words", "hard Quran questions". */
   what: (problem: BankProblem) => string,
 ): string {
   const template = words[problem.code];
