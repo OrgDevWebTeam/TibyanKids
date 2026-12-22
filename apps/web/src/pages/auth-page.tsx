@@ -1,5 +1,5 @@
 import "@/features/auth/auth.css";
-import { Button } from "@tibyan/ui";
+import { Button, buttonClasses } from "@tibyan/ui";
 import {
   type CSSProperties,
   type FocusEvent,
@@ -148,6 +148,8 @@ type Success = { kind: GreetingKind; name: string };
 
 /** How long she waves after a successful log in or sign up, before the welcome screen. */
 const WAVE_MS = 2000;
+/** When the account opens if there is no greeting to hear: time to read the welcome screen. */
+const SILENT_MS = 3500;
 
 const prefersReducedMotion = () => matchMedia("(prefers-reduced-motion: reduce)").matches;
 
@@ -203,26 +205,33 @@ type SubmitButtonProps = {
   disabled?: boolean;
 };
 
+/** "Done!" in the button's place: a state to look at, not a button to press (Osama, 23/12). */
+function DoneState({ children }: { children: string }) {
+  return (
+    <p className={`auth-submit ${buttonClasses("primary", "md", true)}`} data-state="success">
+      <CheckIcon />
+      {children}
+    </p>
+  );
+}
+
 /** The primary action with the design's three states: ready, working, and done. */
 function SubmitButton({ state, idle, loading, done, quietLoading, disabled }: SubmitButtonProps) {
+  if (state === "success") return <DoneState>{done}</DoneState>;
   return (
     <Button
       type="submit"
       fullWidth
       loading={state === "loading"}
       disabled={disabled}
-      data-state={state === "success" ? "success" : undefined}
       className="auth-submit"
     >
-      {state === "success" && <CheckIcon />}
       {state === "loading" ? (
         quietLoading ? (
           <span className="sr-only">{loading}</span>
         ) : (
           loading
         )
-      ) : state === "success" ? (
-        done
       ) : (
         idle
       )}
@@ -1448,7 +1457,7 @@ function ViewFrame({
 }
 
 /** What she says, kept by its words' name, so a language switch turns the bubble's words too. */
-type Saying = { id: number; words: "salam" | "peek" | "hooray" | "letsGo"; wave?: boolean };
+type Saying = { id: number; words: "salam" | "peek" | "hooray"; wave?: boolean };
 
 /** The sign-in page: G06 at /sign-in, G03 at /sign-up, and the forgotten password. */
 export function Component() {
@@ -1512,7 +1521,6 @@ export function Component() {
   const [googleNew, setGoogleNew] = useState<{ credential: string; profile: GoogleProfile }>();
   const [googleBusy, setGoogleBusy] = useState(false);
   const [googleProblem, setGoogleProblem] = useState<GoogleProblem>();
-  const [opening, setOpening] = useState(false);
   const [remember, setRemember] = useState(rememberChoice);
   const [muted, setMuted] = useState(mutedChoice);
   const [pose, setPose] = useState<GuidePose>("standing");
@@ -1555,6 +1563,10 @@ export function Component() {
   const formPanelRef = useRef<HTMLDivElement>(null);
   const welcomeRef = useRef<HTMLDivElement>(null);
   const lineTimer = useRef<number>(undefined);
+  const welcomeTimer = useRef<number>(undefined);
+  const openTimer = useRef<number>(undefined);
+  // False once the page is left: the account must not open over another page.
+  const here = useRef(false);
   const poseRef = useRef(pose);
   poseRef.current = pose;
   const firstView = useRef(true);
@@ -1568,10 +1580,14 @@ export function Component() {
 
   // She greets the visitor shortly after the page opens.
   useEffect(() => {
+    here.current = true;
     const timer = window.setTimeout(() => say("salam", 2600), prefersReducedMotion() ? 200 : 700);
     return () => {
+      here.current = false;
       window.clearTimeout(timer);
       window.clearTimeout(lineTimer.current);
+      window.clearTimeout(welcomeTimer.current);
+      window.clearTimeout(openTimer.current);
       stopGreeting();
     };
     // Once, on arrival.
@@ -1679,15 +1695,23 @@ export function Component() {
     return name;
   }
 
-  /** Stars from the button, her wave and greeting, then the welcome screen. */
+  /**
+   * Stars from the button, her wave and greeting, then the welcome screen. The account opens by itself
+   * as soon as the greeting ends (Osama, 23/12).
+   */
   function celebrate(kind: GreetingKind, name: string, button: HTMLElement | null) {
     burstAround(fxRef.current, button, 12);
     window.clearTimeout(lineTimer.current);
     setPose(kind === "login" ? "wave-right" : "wave-left");
     setSaying({ id: Date.now(), words: "salam" });
-    if (!muted) playGreeting(locale, kind);
+    const started = Date.now();
+    void (muted ? Promise.resolve(false) : playGreeting(locale, kind)).then((heard) => {
+      if (!here.current) return;
+      const wait = heard ? 0 : Math.max(0, started + SILENT_MS - Date.now());
+      openTimer.current = window.setTimeout(() => openAccountRef.current(), wait);
+    });
     // Then the welcome screen, as in the design: she keeps waving and says "Hooray!".
-    window.setTimeout(() => {
+    welcomeTimer.current = window.setTimeout(() => {
       setSaying({ id: Date.now(), words: "hooray", wave: true });
       setSuccess({ kind, name });
       setView("success");
@@ -1781,16 +1805,14 @@ export function Component() {
     );
   }
 
-  function openDashboard() {
-    if (opening) return;
-    setOpening(true);
-    stopGreeting();
-    setSaying({ id: Date.now(), words: "letsGo", wave: true });
+  function openAccount() {
     // As in the design: the parent dashboard (P01), which opens "Add a child" when the family has
     // none. The profile picker (G08) stays the way into child mode. A teacher opens their pages.
-    const home = homeOf(getSession());
-    window.setTimeout(() => void navigate(`/${locale}/${home}`), 550);
+    void navigate(`/${locale}/${homeOf(getSession())}`);
   }
+  // The language may be switched while she speaks, so the timer reads the latest one.
+  const openAccountRef = useRef(openAccount);
+  openAccountRef.current = openAccount;
 
   /** The new password is saved: stars from the button, she waves, then "Password changed!". */
   function handlePasswordChanged(button: HTMLElement | null) {
@@ -1936,9 +1958,7 @@ export function Component() {
           </span>
         }
       >
-        <Button fullWidth loading={opening} onClick={openDashboard}>
-          {opening ? t.loading : t.continue}
-        </Button>
+        <DoneState>{t.done}</DoneState>
       </ViewFrame>
     );
   } else if (view === "signup") {
