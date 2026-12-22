@@ -164,6 +164,10 @@ test("a request shows the subject and the parent's note", async ({ page }) => {
   await openPage(page, "Reserved sessions");
   const row = page.getByRole("listitem").filter({ hasText: /Parent’s note: .*Shy at first\./ });
   await expect(row).toContainText("Arabic");
+  // Accept and Decline are level: the same top and height, so the pointer moves straight across
+  const accept = await row.getByRole("button", { name: "Accept" }).boundingBox();
+  const decline = await row.getByRole("button", { name: "Decline" }).boundingBox();
+  expect([decline?.y, decline?.height]).toEqual([accept?.y, accept?.height]);
   await page.screenshot({ path: test.info().outputPath("request.png") });
 });
 
