@@ -10,6 +10,7 @@ import {
   type LoaderFunctionArgs,
 } from "react-router";
 import { apiRequest } from "@/lib/api/client";
+import { bankHealth } from "@/features/content-admin/placement-items-api";
 import { Skeleton } from "@tibyan/ui";
 import { useI18n } from "@/i18n/locale-data";
 import {
@@ -26,6 +27,7 @@ import {
   ListChecksIcon,
   TriangleAlertIcon,
   ChartColumnIcon,
+  TargetIcon,
 } from "@/features/dashboard/dashboard-icons";
 import {
   listNotifications,
@@ -46,19 +48,22 @@ const links = [
   ["taxonomy", MapIcon, "/taxonomy"],
   ["publish", BookOpenIcon, "/publish"],
   ["review", ListChecksIcon, "/queue"],
+  ["placement", TargetIcon, "/placement"],
   ["reported", TriangleAlertIcon, "/reports"],
   ["stats", ChartColumnIcon, "/statistics"],
   ["inbox", BellIcon, "/notifications"],
 ] as const;
 
 type Counts = { review?: number; reported?: number };
+/** The badges, with the placement items waiting for a review. */
+type Badges = Counts & { placement?: number };
 function Sidebar({
   unread,
   counts,
   compact = false,
 }: {
   unread: number;
-  counts: Counts;
+  counts: Badges;
   compact?: boolean;
 }) {
   const { dict, locale } = useI18n();
@@ -76,7 +81,11 @@ function Sidebar({
       )}
       {links.map(([key, Icon, path]) => {
         const count =
-          key === "inbox" ? unread : key === "review" || key === "reported" ? counts[key] : 0;
+          key === "inbox"
+            ? unread
+            : key === "review" || key === "reported" || key === "placement"
+              ? counts[key]
+              : 0;
         const selected =
           from === "publish" && pathname.startsWith(base + "/queue/")
             ? key === "publish"
@@ -199,7 +208,19 @@ function Console({ token, name }: { token: string; name: string | undefined }) {
       live = false;
     };
   }, [pathname, token, version, locale]);
-  const sidebar = <Sidebar counts={counts} unread={inbox.unread} />;
+  // The placement items in review, from the bank's counts (docs/contracts/placement-items.md)
+  const [placement, setPlacement] = useState<number>();
+  useEffect(() => {
+    let live = true;
+    void bankHealth(token).then((r) => {
+      if (live && r.ok) setPlacement(r.data.counts.in_review);
+    });
+    return () => {
+      live = false;
+    };
+  }, [pathname, token, version]);
+  const badges: Badges = { ...counts, placement };
+  const sidebar = <Sidebar counts={badges} unread={inbox.unread} />;
   const context: ReviewContext = { name, setCounts, token, ...inbox, version, refresh };
   return (
     <div
@@ -245,7 +266,7 @@ function Console({ token, name }: { token: string; name: string | undefined }) {
       </SidebarDrawer>
       <div className="flex flex-1">
         <aside className="hidden w-16 shrink-0 bg-surface px-2 py-4 md:block lg:hidden">
-          <Sidebar compact counts={counts} unread={inbox.unread} />
+          <Sidebar compact counts={badges} unread={inbox.unread} />
         </aside>
         <aside className="hidden w-66 shrink-0 border-e border-line bg-surface px-4 py-6 lg:block">
           <div className="sticky top-24">{sidebar}</div>

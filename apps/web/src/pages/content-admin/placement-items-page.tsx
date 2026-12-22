@@ -230,7 +230,7 @@ export function ItemList({
     <Link
       to={base}
       state={{ id: target(row) }}
-      aria-label={fill(locale, t.openCode, { code: row.code })}
+      aria-label={[action ?? t.open, row.code].join(" ")}
       className={`inline-flex min-h-10 items-center justify-center rounded-control border-2 border-control bg-surface px-4 text-sm font-bold whitespace-nowrap text-primary hover:border-control-hover ${FOCUS_RING}`}
     >
       {action ?? t.open}
