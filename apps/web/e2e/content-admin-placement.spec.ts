@@ -1,7 +1,7 @@
 import { test, expect, type Page, type Route } from "@playwright/test";
 
 // The content admin's Placement test pages (docs/contracts/placement-items.md): the list with the
-// bank's health, a new Quran circle question, and a publish the bank would not allow. The API
+// bank's health, a new Quran question, and a publish the bank would not allow. The API
 // answers are mocked with synthetic data; calls the test does not answer get a 404.
 
 const CONTENT_ADMIN = {
@@ -273,7 +273,7 @@ test("lists the placement items with the bank's health and filters them", async 
   // The seed's approval was given outside the app, by O-04
   await expect(table.getByText("Approved by O-04 (outside the app)")).toBeVisible();
   await expect(table.getByText("Approved by Sami")).toBeVisible();
-  await expect(table.getByText("Quran circle: a question about an ayah")).toBeVisible();
+  await expect(table.getByText("Quran: a question about an ayah")).toBeVisible();
 
   await page.getByLabel("Status").selectOption("approved");
   await expect(page).toHaveURL(/status=approved/);
@@ -284,15 +284,13 @@ test("lists the placement items with the bank's health and filters them", async 
   await expect(page).toHaveURL(/\/en\/admin\/placement$/);
 });
 
-test("writes a new Quran circle question, with the API's errors on its fields", async ({
-  page,
-}) => {
+test("writes a new Quran question, with the API's errors on its fields", async ({ page }) => {
   const seen: Seen[] = [];
   await signIn(page, seen);
   await page.goto("/en/admin/placement");
   await page.getByRole("button", { name: "New item" }).click();
   const dialog = page.getByRole("dialog", { name: "What do you want to add?" });
-  await dialog.getByLabel("Quran circle: a question about an ayah").check();
+  await dialog.getByLabel("Quran: a question about an ayah").check();
   await dialog.getByRole("button", { name: "New item" }).click();
   await expect(page).toHaveURL(/\/en\/admin\/placement\/new$/);
 

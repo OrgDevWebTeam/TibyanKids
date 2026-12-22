@@ -6784,7 +6784,7 @@
       "arabic_choice": "Arabic: choose the answer",
       "arabic_listen": "Arabic: listen and choose the letter",
       "arabic_read": "Arabic: read a word aloud",
-      "quran_circle": "Quran circle: a question about an ayah",
+      "quran_circle": "Quran: a question about an ayah",
       "passage": "Quran: ayat to read aloud",
       "reading_prompt": "Quran: the reading prompt"
     },
@@ -6796,7 +6796,7 @@
       "letters": "Letters",
       "words": "Words",
       "reading": "Reading",
-      "quran_circle": "Quran circle",
+      "quran_circle": "Quran questions",
       "passage": "Passage"
     },
     "difficulties": {
@@ -6861,8 +6861,8 @@
       "words": "word questions",
       "reading_hard": "hard words to read",
       "reading_spare": "spare words to read",
-      "quran_circle_easy": "easy Quran circle questions",
-      "quran_circle_hard": "hard Quran circle questions"
+      "quran_circle_easy": "easy Quran questions",
+      "quran_circle_hard": "hard Quran questions"
     },
     "editor": {
       "newTitle": "New placement item",
