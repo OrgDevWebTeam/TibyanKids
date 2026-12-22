@@ -1,32 +1,49 @@
-// The pet eats once for each task the child has done, up to three a day. Nobody presses "Done": a
-// parent confirms a home task, and a linked task is done with its content.
+// The pet's meals of a day: one for each task given to the child that day, so the content admin's
+// tasks decide how many there are. Nobody presses "Done": a parent confirms a home task, and a linked
+// task is done with its content.
 import { platformZone } from "../config/platformZone.js";
 import Child from "../Models/Child.js";
+import Content from "../Models/Content.js";
 import TaskAssignment from "../Models/TaskAssignment.js";
-import { dayOf, addDays, startOfDay } from "../summaries/days.js";
+import { dayOf, dayRange } from "../summaries/days.js";
 import AppError from "../utils/AppError.js";
 
 const scope = (child) => ({ familyId: child.familyId, childId: child._id });
-const total = 3;
-const indicator = (eaten) => ({ eaten: Math.min(eaten, total), total });
 
-/** Today's meals, by the day in the family's time zone. */
+/**
+ * The tasks given to the child, with when each was given and done; `assignedAt` narrows them. As in
+ * the child's list, an open task whose content was deactivated or removed is not asked for.
+ */
+export async function countedTasks(child, { assignedAt, session = null } = {}) {
+  const given = await TaskAssignment.find({ ...scope(child), ...(assignedAt && { assignedAt }) })
+    .select("taskId assignedAt childDoneAt completedAt")
+    .session(session)
+    .lean();
+  const open = given.filter((task) => !task.completedAt).map((task) => task.taskId);
+  if (open.length === 0) return given;
+  const shown = await Content.find({ _id: { $in: open }, hidden: { $ne: true } })
+    .select("_id")
+    .session(session)
+    .lean();
+  const ids = new Set(shown.map(({ _id }) => String(_id)));
+  return given.filter((task) => task.completedAt || ids.has(String(task.taskId)));
+}
+
+/** The meals of a day, by the day in the family's time zone: the tasks given on it, and those done. */
 export async function mealsFor(
   child,
   now = new Date(),
   { session = null, zone = platformZone() } = {},
 ) {
-  const date = dayOf(now, zone);
-  const eaten = await TaskAssignment.countDocuments({
-    ...scope(child),
-    childDoneAt: { $gte: startOfDay(date, zone), $lt: startOfDay(addDays(date, 1), zone) },
-  }).session(session);
-  return indicator(eaten);
+  const { from, to } = dayRange(dayOf(now, zone), zone);
+  const tasks = await countedTasks(child, { assignedAt: { $gte: from, $lt: to }, session });
+  return { eaten: tasks.filter((task) => task.childDoneAt).length, total: tasks.length };
 }
 
 /**
  * The child has done this task: its receipt is written on the assignment, which the caller saves in
- * the same transaction. A task that already has one is left as it is.
+ * the same transaction. A task that already has one is left as it is. A task done late is a meal of
+ * the day it was given.
  */
 export async function feedPet(child, task, { at, zone, session }) {
   if (task.childDoneAt) return;
@@ -37,7 +54,7 @@ export async function feedPet(child, task, { at, zone, session }) {
     { session },
   );
   if (!lock.matchedCount) throw new AppError(404, "Child not found");
-  const { eaten } = await mealsFor(child, at, { session, zone });
+  const { eaten } = await mealsFor(child, task.assignedAt, { session, zone });
   task.childDoneAt = at;
-  task.childDoneMeals = indicator(eaten + 1).eaten;
+  task.childDoneMeals = eaten + 1;
 }

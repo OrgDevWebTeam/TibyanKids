@@ -1,4 +1,4 @@
-import { describe, it, before, after, beforeEach } from "node:test";
+import { describe, it, before, after, afterEach, beforeEach } from "node:test";
 import assert from "node:assert/strict";
 // First: it sets the environment the app reads
 import {
@@ -14,6 +14,7 @@ import Child from "../../src/Models/Child.js";
 import Content from "../../src/Models/Content.js";
 import Family from "../../src/Models/Family.js";
 import Progress from "../../src/Models/Progress.js";
+import RewardEvent from "../../src/Models/RewardEvent.js";
 import QuranLesson from "../../src/Models/QuranLesson.js";
 import TaskAssignment from "../../src/Models/TaskAssignment.js";
 import { addDays, dayOf } from "../../src/summaries/days.js";
@@ -112,6 +113,7 @@ describe("planned tasks", () => {
       TaskAssignment.deleteMany({}),
       Progress.deleteMany({}),
       QuranLesson.deleteMany({}),
+      RewardEvent.deleteMany({}),
     ]);
     child = await Child.findById(child._id);
   });
@@ -218,7 +220,7 @@ describe("planned tasks", () => {
     assert.ok(done.childDoneAt);
     // Its only lesson is done, so the child moves up a level: the parent still reads what it was
     assert.equal(done.link.title.en, "Kindness");
-    assert.deepEqual(after.meals, { eaten: 1, total: 3 });
+    assert.deepEqual(after.meals, { eaten: 1, total: 1 });
     assert.equal((await tasks()).meals.eaten, 1);
   });
 
@@ -307,6 +309,94 @@ describe("planned tasks", () => {
       body: { domain: "faith" },
     });
     assert.equal(res.json.task, null);
+  });
+
+  // The content admin's tasks decide the pet's meals and the streak (Osama, 23/12)
+  describe("the day's meals and streak", () => {
+    const DAY = 24 * 60 * 60 * 1000;
+    const ago = (days) => new Date(Date.now() - days * DAY);
+    const rewards = async () =>
+      (await api(`/children/${child._id}/rewards`, { token: owner.token })).json.rewards;
+    /** A child who joined ten days ago, with a task planned on each of these days. */
+    const planOn = async (...days) => {
+      await Child.collection.updateOne({ _id: child._id }, { $set: { createdAt: ago(10) } });
+      child = await Child.findById(child._id);
+      return make({ taskDates: days.map((day) => addDays(today(), -day)), publishedAt: ago(9) });
+    };
+    const openedAndDone = async (days, doneAt = ago(days)) => {
+      await giveScheduledTasks(child, { zone: ZONE, now: ago(days) });
+      await TaskAssignment.updateMany(
+        { scheduleKey: addDays(today(), -days) },
+        { $set: { childDoneAt: doneAt, completedAt: doneAt } },
+      );
+    };
+
+    // Finishing the only lesson moves the child up a level
+    afterEach(() =>
+      Child.collection.updateOne(
+        { _id: child._id },
+        { $set: { createdAt: new Date() }, $unset: { level: 1 } },
+      ),
+    );
+
+    it("has as many meals as today's tasks, more than three too, and none without tasks", async () => {
+      assert.deepEqual((await tasks()).meals, { eaten: 0, total: 0 });
+      const made = [];
+      for (const n of [1, 2, 3, 4, 5])
+        made.push(await make({ title: `Task ${n}`, taskDates: [today()] }));
+      const { meals, tasks: list } = await tasks();
+      assert.deepEqual(meals, { eaten: 0, total: 5 });
+      await observe(list[0].id);
+      assert.deepEqual((await tasks()).meals, { eaten: 1, total: 5 });
+      // One deactivated while it is open is no longer asked for
+      const open = list[1].task.id;
+      await Content.updateOne({ _id: open }, { $set: { hidden: true } });
+      assert.deepEqual((await tasks()).meals, { eaten: 1, total: 4 });
+    });
+
+    it("lights today only with the last of its tasks, and keeps it lit", async () => {
+      const kind = await lesson();
+      await make({ taskDates: [today()] });
+      await make({ taskDates: [today()], link: { kind: "content", contentRoot: kind._id } });
+      const list = (await tasks()).tasks;
+      const home = list.find((task) => !task.link);
+      const first = await observe(home.id);
+      assert.equal(first.json.reward.streak, 0);
+      assert.equal((await rewards()).streak.activeToday, false);
+      // The linked one is done with its lesson, before the list is opened again
+      await finish(kind._id);
+      assert.deepEqual((await rewards()).streak, { current: 1, longest: 1, activeToday: true });
+      await make({ title: "Added later", taskDates: [today()] });
+      assert.equal((await tasks()).meals.total, 3);
+      assert.equal((await rewards()).streak.activeToday, true);
+    });
+
+    it("does not light a day with a task answered Not yet", async () => {
+      await make({ taskDates: [today()] });
+      const [task] = (await tasks()).tasks;
+      const answer = await observe(task.id, "not_observed");
+      assert.equal(answer.json.reward.streak, 0);
+      assert.deepEqual((await tasks()).meals, { eaten: 0, total: 1 });
+    });
+
+    it("passes over a day without tasks, and counts a task confirmed late for its own day", async () => {
+      await planOn(4, 2, 1);
+      await openedAndDone(4);
+      await openedAndDone(2);
+      await giveScheduledTasks(child, { zone: ZONE, now: ago(1) });
+      assert.equal((await rewards()).streak.current, 0);
+      const waiting = (await tasks()).tasks.find((task) => task.status === "pending");
+      assert.equal((await observe(waiting.id)).json.reward.streak, 3);
+      assert.deepEqual((await rewards()).streak, { current: 3, longest: 3, activeToday: false });
+      assert.equal((await tasks()).meals.total, 0);
+    });
+
+    it("breaks the streak on a planned day the app was not opened", async () => {
+      await planOn(3, 2, 1);
+      await openedAndDone(3);
+      await openedAndDone(1);
+      assert.deepEqual((await rewards()).streak, { current: 1, longest: 1, activeToday: false });
+    });
   });
 
   describe("written in Add content", () => {

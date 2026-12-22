@@ -215,3 +215,31 @@ test("a linked task's Start opens its own lesson", async ({ page }) => {
   expect(new URL((await asked).url()).searchParams.get("open")).toBe(LESSON);
   await expect(page).toHaveURL(/\/en\/faith$/);
 });
+
+test("the pet has a meal for each of today's tasks, and none on a day without tasks", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 1440, height: 1024 });
+  await mockFamily(page);
+  let answer: object = { tasks: [], meals: { eaten: 0, total: 0 } };
+  await page.route(`**/api/v1/children/${LAYLA}/tasks`, (route) =>
+    route.fulfill({ json: { status: "success", ...answer } }),
+  );
+  await openSpaceHome(page, "en", "Start session");
+  await expect(page.locator(".cw-home-pet:visible")).toBeVisible();
+  await expect(page.locator(".cw-home-meals:visible")).toHaveCount(0);
+
+  for (const [eaten, total] of [
+    [1, 5],
+    [8, 8],
+  ]) {
+    answer = { ...tasksAnswer(false), meals: { eaten, total } };
+    await page.reload();
+    const meals = page.locator(".cw-home-meals:visible");
+    await expect(meals).toContainText(`${eaten} / ${total}`);
+    await expect(meals.locator(".cw-home-meals-meter > span")).toHaveCount(total);
+    await expect(meals.locator("[data-eaten]")).toHaveCount(eaten);
+    if (process.env.SHOTS)
+      await meals.screenshot({ path: `${process.env.SHOTS}/meals-${total}.png` });
+  }
+});

@@ -205,12 +205,12 @@ describe("Child Dashboard", () => {
     assert.equal(byId.get(third.id).childDoneAt, null);
 
     const tomorrow = new Date(Date.now() + 26 * 60 * 60 * 1000);
-    assert.deepEqual(await mealsFor(child, tomorrow), { eaten: 0, total: 3 });
-    assert.deepEqual(await mealsFor(sibling), { eaten: 0, total: 3 });
+    assert.deepEqual(await mealsFor(child, tomorrow), { eaten: 0, total: 0 });
+    assert.deepEqual(await mealsFor(sibling), { eaten: 0, total: 0 });
     await forgetXp();
   });
 
-  it("caps the daily display for distinct simultaneous tasks", async () => {
+  it("has a meal for every task of the day, also when they finish together", async () => {
     const tasks = await Promise.all(
       [1, 2, 3, 4].map(async () =>
         TaskAssignment.create({ ...scope(), taskId: await insert({ type: "task" }) }),
@@ -218,7 +218,7 @@ describe("Child Dashboard", () => {
     );
     const responses = await Promise.all(tasks.map((task) => observe(task)));
     for (const reply of responses) assert.equal(reply.status, 201, JSON.stringify(reply.json));
-    assert.deepEqual((await call("/tasks")).json.meals, { eaten: 3, total: 3 });
+    assert.deepEqual((await call("/tasks")).json.meals, { eaten: 6, total: 7 });
     await forgetXp();
   });
   it("allows QR story reports scoped to age and keeps reporter identity private", async () => {

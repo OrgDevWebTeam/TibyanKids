@@ -8,7 +8,6 @@ import {
   trackPart,
 } from "../../src/learner/childLevel.js";
 import { LEVELS, levelIndex, levelName } from "../../src/content/contentLevels.js";
-import { arabicDaysDone } from "../../src/rewards/rewardRules.js";
 
 describe("the child's level (Osama, 17/12)", () => {
   it("starts at the lower placement level, by name", () => {
@@ -88,34 +87,5 @@ describe("the child's level (Osama, 17/12)", () => {
     assert.equal(levelView("intermediate", []).complete, false);
     assert.equal(levelView("advanced", full, { passed: false }).waitingForTeacher, false);
     assert.equal(levelView("advanced", []).last, true);
-  });
-});
-
-describe("the Arabic day for the streak", () => {
-  const item = (day, stage, itemCode, accepted, tries, minute) => ({
-    _id: { day, stage, itemCode },
-    accepted,
-    tries,
-    at: new Date(`${day}T10:${String(minute).padStart(2, "0")}:00Z`),
-  });
-
-  it("is done once the day's count of items is finished, right or tried three times", () => {
-    const done = arabicDaysDone([
-      item("2026-12-17", "letters", "L-A", true, 1, 1),
-      item("2026-12-17", "letters", "L-B", false, 3, 5),
-      item("2026-12-17", "letters", "L-C", true, 2, 3),
-      item("2026-12-17", "letters", "L-D", false, 1, 0),
-    ]);
-    assert.deepEqual(done, [new Date("2026-12-17T10:05:00Z")]);
-  });
-
-  it("is not done with fewer items, and a stage without a day never counts", () => {
-    assert.deepEqual(
-      arabicDaysDone([
-        item("2026-12-17", "words", "W-1", true, 1, 1),
-        item("2026-12-17", "meanings", "M-1", true, 1, 2),
-      ]),
-      [],
-    );
   });
 });
