@@ -6912,6 +6912,7 @@
       "qalqalaHint": "For the reviewers: choose each word with a qalqala.",
       "phase": "Phase",
       "missing": "Fill in the marked fields first.",
+      "required": "Fill this in.",
       "save": "Save",
       "saved": "Saved.",
       "failed": "It could not be done. Try again.",

@@ -49,13 +49,14 @@ test("opens the content workspace with its 8 pages after sign-in", async ({ page
   await expect(page.getByText("Child World · Admin", { exact: true })).toBeVisible();
 
   const nav = page.getByRole("navigation", { name: "Content pages" }).first();
-  await expect(nav.getByRole("listitem")).toHaveCount(7);
+  await expect(nav.getByRole("listitem")).toHaveCount(8);
   await expect(nav.getByRole("link", { name: "Content", exact: true })).toHaveAttribute(
     "aria-current",
     "page",
   );
   for (const name of [
     "Planets Content",
+    "Placement test",
     "Building a Story",
     "Drafts",
     "Approvals",
