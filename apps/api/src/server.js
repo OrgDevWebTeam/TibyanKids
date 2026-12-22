@@ -15,6 +15,7 @@ import { startRecordingExpiry } from "./controllers/sessionRecordingController.j
 import { startBilling } from "./billing/billingJob.js";
 import { startTomorrowNotices } from "./teaching/teacherNotices.js";
 import { failUnfinishedVideos } from "./controllers/planetVideoController.js";
+import { seedPlacementBank } from "./placement/placementBank.js";
 
 process.on("uncaughtException", (err) => {
   if (err) {
@@ -42,6 +43,9 @@ mongoose.connect(config.databaseUrl).then(async () => {
   startRecordingExpiry();
   startTomorrowNotices();
   if (app.locals.paypalClient) startBilling(app.locals.paypalClient);
+  // The placement test's bank: placement_items.json becomes release 1, once (placementBank.js). A
+  // failure here is not fatal: the first placement started tries again.
+  seedPlacementBank().catch((error) => console.error("Placement bank seed:", error.message));
   // A video being made ready when the server stopped never finishes: mark it failed
   failUnfinishedVideos().catch((error) => console.error("Unfinished videos:", error.message));
 });

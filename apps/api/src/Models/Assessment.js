@@ -69,6 +69,11 @@ const assessmentSchema = new mongoose.Schema(
 
     items: [itemSchema],
 
+    // A placement: the release of the placement bank it was drawn from, kept to the end, so the
+    // content team's changes never reach a test already open (docs/contracts/placement-items.md).
+    // A placement from before the bank moved to the database has none: it was drawn from release 1.
+    placementBank: { type: mongoose.Schema.Types.ObjectId, ref: "PlacementBank", immutable: true },
+
     // A Quran placement: a child at the first Arabic level reads the passage's first ayah only
     firstAyahOnly: { type: Boolean },
 
