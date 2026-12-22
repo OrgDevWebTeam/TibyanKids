@@ -1,7 +1,7 @@
 # Placement items contract (v1)
 
 - Owners: Ismail (the items), Mousa (the API), Osama (the screens).
-- Status: agreed with Ismail on 2026-12-22. The screens are PR 2.
+- Status: agreed with Ismail on 2026-12-22. The API and the screens are built.
 - Code: `apps/api/src/controllers/placementItemController.js`, `apps/api/src/placement/placementBank.js`,
   `apps/api/src/placement/placementItems.js`, `apps/api/src/placement/bankHealth.js`,
   `apps/api/src/Models/PlacementItem.js`, `apps/api/src/Models/PlacementBank.js`.
@@ -249,6 +249,25 @@ The events are content's, with `targetType: "PlacementItem"`: `content.created`,
 `content.submitted`, `content.approved`, `content.rejected`, `content.published`,
 `content.archived`. A refused publish or archive is written with `result: "failure"`. The notes are
 never copied to it.
+
+## The screens
+
+In English and Arabic (right to left), on phones too. The id of an item travels in the link's state,
+as on the Content editor.
+
+| Page                                | Who           | What                                                                                             |
+| ----------------------------------- | ------------- | ------------------------------------------------------------------------------------------------ |
+| `/{locale}/admin/placement`         | content admin | Every item, with the bank's health; filters by track, step, ages, status, code                   |
+| `/{locale}/admin/placement/new`     | content admin | A new item of a kind. There is no new reading prompt: it is changed by a new version             |
+| `/{locale}/admin/placement/edit`    | content admin | One version: change it, send it to review, take it back, publish, archive, or make a new version |
+| `/{locale}/review/placement`        | reviewer      | The versions in review, the approved ones, or every item, with the bank's health                 |
+| `/{locale}/review/placement/detail` | reviewer      | One version, read-only: approve, ask for changes, or publish an approved one                     |
+
+Each item page shows the item as the child sees it (the child's own parts, choices in the order
+written, nothing recorded), its history and its versions. Publish and archive show what would stop
+them before they are confirmed. Approving is off for a version the reviewer wrote or edited; the
+API refuses it too. A platform admin has no screen for the items in v1: the routes let them, the
+screens are in the content and review areas.
 
 ## Decisions
 
