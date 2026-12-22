@@ -356,7 +356,7 @@ const BOX =
  * the child reads it (`named`). On tablets and desktops it is larger than the design's 28/32px, so a
  * child sees the harakat and the dagger alif well.
  */
-function Verse({ ayah, named }: { ayah: PlacementAyah; named: boolean }) {
+export function Verse({ ayah, named }: { ayah: PlacementAyah; named: boolean }) {
   const { dict, locale } = useI18n();
   return (
     <div className="flex flex-col items-center gap-2">
@@ -380,7 +380,7 @@ function Verse({ ayah, named }: { ayah: PlacementAyah; named: boolean }) {
 }
 
 /** A word, or the letters to join: the same box, larger, in the Arabic planet's letters. */
-function Letters({ text }: { text: string }) {
+export function Letters({ text }: { text: string }) {
   return (
     <p
       dir="rtl"
@@ -439,7 +439,7 @@ type ChoicesProps = {
  * it is laid out left to right (the badge stays on the right) and the word keeps its own
  * direction. Sizes: Phone landscape, Tablet, Desktop.
  */
-function LetterTiles({ question, choice, onSelect }: ChoicesProps) {
+export function LetterTiles({ question, choice, onSelect }: ChoicesProps) {
   const { locale } = useI18n();
   // Four choices keep to one row, down to a tablet held upright (768px): the tiles follow its width.
   // Whole words are smaller than letters, and follow it too.
@@ -494,7 +494,7 @@ function LetterTiles({ question, choice, onSelect }: ChoicesProps) {
  * is for one line: the tile keeps the design's height from its min-height. Sizes: Phone
  * landscape, Tablet, Desktop.
  */
-function WordChoices({ question, choice, onSelect }: ChoicesProps) {
+export function WordChoices({ question, choice, onSelect }: ChoicesProps) {
   const { locale } = useI18n();
   return (
     <div className="flex justify-center gap-2.5 tablet:gap-4 desktop:gap-5">
