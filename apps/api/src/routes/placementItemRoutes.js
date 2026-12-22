@@ -40,7 +40,8 @@ router.use(apiLimiter, authenticate);
 const team = authorize("content_admin", "reviewer", "platform_admin");
 const writers = authorize("content_admin", "platform_admin");
 const reviewers = authorize(...REVIEWER_ROLES);
-// A reviewer may publish what they approved: every version is approved before it is published
+// Any reviewer may publish any approved version, not only one they approved themselves. Only an
+// approved version can be published (placementItemController.js)
 const publishers = authorize("content_admin", "platform_admin", "reviewer");
 
 // Before "/:id", so these words are not read as an id
