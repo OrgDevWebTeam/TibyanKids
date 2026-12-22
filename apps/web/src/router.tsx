@@ -406,6 +406,12 @@ export const routes: RouteObject[] = [
                   { path: "reports", lazy: () => import("@/pages/review/reports") },
                   { path: "queue", lazy: () => import("@/pages/review/queue") },
                   { path: "queue/detail", lazy: () => import("@/pages/review/review-detail") },
+                  { path: "placement", lazy: () => import("@/pages/review/placement-queue") },
+                  {
+                    // The item's id travels in the link's state
+                    path: "placement/detail",
+                    lazy: () => import("@/pages/review/placement-detail"),
+                  },
                   ...["taxonomy", "publish", "statistics"].map((path) => ({
                     path,
                     lazy: () => import("@/pages/review/operations"),

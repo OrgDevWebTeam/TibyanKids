@@ -6208,7 +6208,6 @@
       "approval": "Approval"
     },
     "open": "Open",
-    "openCode": "Open {code}",
     "working": "Version {version} is being worked on: {status}",
     "empty": "There are no placement items yet.",
     "noMatch": "No item matches these filters.",

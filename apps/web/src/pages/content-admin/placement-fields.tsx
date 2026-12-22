@@ -312,7 +312,7 @@ function AyahCard({ form, change, errors, ayat }: Props) {
 }
 
 /** The choices, each in both languages or one, and the one that is right. */
-function ChoicesCard({ form, change, errors }: Props) {
+function ChoicesCard({ form, change, errors, readOnly }: Props) {
   const { dict, locale } = useI18n();
   const e = dict.placementAdmin.editor;
   const id = useId();
@@ -355,7 +355,7 @@ function ChoicesCard({ form, change, errors }: Props) {
                   />
                   {e.rightAnswer}
                 </label>
-                {form.choices.length > MIN_CHOICES && (
+                {!readOnly && form.choices.length > MIN_CHOICES && (
                   <button
                     type="button"
                     onClick={() => change(withoutChoice(form, i))}
@@ -394,7 +394,7 @@ function ChoicesCard({ form, change, errors }: Props) {
           );
         })}
       </ol>
-      {form.choices.length < MAX_CHOICES && (
+      {!readOnly && form.choices.length < MAX_CHOICES && (
         <button
           type="button"
           onClick={() => change({ choices: withChoice(form.choices) })}

@@ -92,7 +92,7 @@ function Saved({ id }: { id: string }) {
 }
 
 /** The letters and the ayat the fields choose from, read when the kind needs them. */
-function useChoices(kind: EditorKind) {
+export function useChoices(kind: EditorKind) {
   const [letters, setLetters] = useState<{ recordings: boolean; letters: LetterOption[] } | null>(
     null,
   );
