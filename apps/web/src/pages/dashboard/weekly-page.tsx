@@ -1,4 +1,4 @@
-import moonUrl from "@/assets/dashboard/planet-moon.webp";
+import moonUrl from "@/assets/dashboard/moon.webp";
 import { Button, Skeleton } from "@tibyan/ui";
 import {
   type ComponentType,
@@ -378,8 +378,8 @@ function Report({
 /** A card's empty line, until the API has something for it. */
 /**
  * "Report pending" (Figma `251:15727`): 640px wide and centred, space/8 inside, space/3 between; the
- * grey planet (140px), the heading and its line, and one dot per day of the last 7 with the active
- * ones filled ("4 of 7 days gathered"), from the child's status. The dots wait for the status and
+ * moon (`298:32175`, 140px), the heading and its line, and one dot per day of the last 7 with the
+ * active ones filled ("4 of 7 days gathered"), from the child's status. The dots wait for the status and
  * stay out if it fails.
  */
 function ReportPending({ childId }: { childId: string }) {

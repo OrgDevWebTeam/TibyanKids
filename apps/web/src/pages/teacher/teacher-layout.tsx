@@ -24,7 +24,7 @@ import {
   unreadReplies,
   waitingCount,
 } from "@/features/teacher/teacher-api";
-import { DashboardPlanets, type PlanetPage } from "@/features/dashboard/dashboard-planets";
+import { TeacherPlanets, type TeacherPlanetPage } from "@/features/dashboard/teacher-planets";
 import {
   type ParentNotification,
   listNotifications,
@@ -130,20 +130,20 @@ export function Component() {
     (list) => list?.ok === true && list.data.length === 0,
   );
   // The pages whose design has planets behind the cards.
-  const planets: PlanetPage | undefined = onDashboard
-    ? "teacherHome"
+  const planets: TeacherPlanetPage | undefined = onDashboard
+    ? "home"
     : /\/teacher\/profile\/?$/.test(pathname)
-      ? "teacherProfile"
+      ? "profile"
       : /\/teacher\/sessions\/?$/.test(pathname)
         ? noBookings
-          ? "teacherNoSessions"
-          : "teacherSessions"
+          ? "noSessions"
+          : "sessions"
         : /\/teacher\/sessions\/past\/?$/.test(pathname)
-          ? "teacherPastSessions"
+          ? "pastSessions"
           : /\/teacher\/sessions\/details\/?$/.test(pathname)
-            ? "teacherSession"
+            ? "session"
             : /\/teacher\/availability\/?$/.test(pathname)
-              ? "teacherAvailability"
+              ? "availability"
               : undefined;
 
   return (
@@ -180,8 +180,8 @@ export function Component() {
       >
         {sidebar}
       </SidebarDrawer>
-      {planets && <DashboardPlanets page={planets} />}
-      {reviewsPage && <DashboardPlanets page={reviewsPage} />}
+      {planets && <TeacherPlanets page={planets} underTopBar />}
+      {reviewsPage && <TeacherPlanets page={reviewsPage} underTopBar />}
       <div className="relative z-10 flex flex-1">
         {/* TD/Sidebar: 264px, full height, border/subtle at its end. */}
         <aside className="hidden w-66 shrink-0 border-e border-line bg-surface px-4 py-6 lg:block">
@@ -211,11 +211,9 @@ export function Component() {
  * Quran reviews' planets: Review sent while its toast shows (the address keeps who it was for),
  * Empty when the list has nothing, else the Waiting list's.
  */
-function reviewsPlanets(matches: ReturnType<typeof useMatches>, state: unknown): PlanetPage {
-  if ((state as { sentFor?: string } | null)?.sentFor !== undefined) return "teacherReviewSent";
+function reviewsPlanets(matches: ReturnType<typeof useMatches>, state: unknown): TeacherPlanetPage {
+  if ((state as { sentFor?: string } | null)?.sentFor !== undefined) return "reviewSent";
   const data = matches.find((match) => /\/teacher\/reviews\/?$/.test(match.pathname))?.data as
     ReviewsData | undefined;
-  return data?.notes.ok && data.notes.data.notes.length === 0
-    ? "teacherNoReviews"
-    : "teacherReviews";
+  return data?.notes.ok && data.notes.data.notes.length === 0 ? "noReviews" : "reviews";
 }
