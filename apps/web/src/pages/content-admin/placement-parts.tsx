@@ -268,7 +268,8 @@ function ChildView({ item, language }: { item: PlacementItem; language: "en" | "
     <section
       dir={language === "ar" ? "rtl" : "ltr"}
       lang={language}
-      className="flex flex-col items-center gap-5 rounded-[28px] border border-line bg-background px-4 py-6"
+      // The child's parts keep their sizes: a narrow panel scrolls rather than squeezing them
+      className="flex flex-col items-center-safe gap-5 overflow-x-auto rounded-[28px] border border-line bg-background px-4 py-6"
     >
       <h3 className="text-center text-xl font-bold text-ink">{item.prompt[language]}</h3>
       {"audioUrl" in item && item.audioUrl && <p className="text-sm text-ink-muted">{t.sound}</p>}

@@ -372,7 +372,8 @@ function Editor({ version: first, kind }: { version: PlacementVersion | null; ki
       )}
       {readOnly && <AlertBanner tone="info">{lockedWhy}</AlertBanner>}
 
-      <div className="grid items-start gap-6 xl:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]">
+      {/* Side by side only where the preview has room for the child's tiles */}
+      <div className="grid items-start gap-6 2xl:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]">
         <PlacementFields
           form={form}
           change={change}

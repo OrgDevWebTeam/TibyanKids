@@ -143,8 +143,9 @@ function Detail({ id }: { id: string }) {
         </AlertBanner>
       )}
 
-      <div className="grid items-start gap-5 xl:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]">
-        <div className="flex min-w-0 flex-col gap-5">
+      {/* The decision, then the preview, then the item as written; side by side where wide */}
+      <div className="grid items-start gap-5 2xl:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]">
+        <div className="min-w-0 2xl:col-start-1 2xl:row-start-1">
           <Decision
             version={version}
             mine={wroteIt(version, me)}
@@ -153,6 +154,24 @@ function Detail({ id }: { id: string }) {
             onReject={(notes) => decide(() => rejectPlacementItem(token, id, notes), "rejected")}
             onPublish={() => setPublishing(true)}
           />
+        </div>
+        <div className="min-w-0 2xl:col-start-2 2xl:row-span-2 2xl:row-start-1">
+          <ItemTabs
+            token={token}
+            id={version.id}
+            version={revision}
+            open={(other) => (
+              <Link
+                to={`${base}/detail`}
+                state={{ id: other.id }}
+                className={`font-bold text-primary underline ${FOCUS_RING}`}
+              >
+                {fill(locale, t.versions.open, { version: other.version })}
+              </Link>
+            )}
+          />
+        </div>
+        <div className="min-w-0 2xl:col-start-1 2xl:row-start-2">
           <PlacementFields
             form={form}
             change={() => undefined}
@@ -163,20 +182,6 @@ function Detail({ id }: { id: string }) {
             ayat={ayat}
           />
         </div>
-        <ItemTabs
-          token={token}
-          id={version.id}
-          version={revision}
-          open={(other) => (
-            <Link
-              to={`${base}/detail`}
-              state={{ id: other.id }}
-              className={`font-bold text-primary underline ${FOCUS_RING}`}
-            >
-              {fill(locale, t.versions.open, { version: other.version })}
-            </Link>
-          )}
-        />
       </div>
 
       {publishing && (
