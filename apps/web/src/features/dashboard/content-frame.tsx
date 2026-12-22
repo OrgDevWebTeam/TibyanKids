@@ -4,6 +4,7 @@ import {
   BookOpenIcon,
   ClockIcon,
   GlobeIcon,
+  ListChecksIcon,
   PencilIcon,
   PlayIcon,
   UserIcon,
@@ -13,12 +14,13 @@ import { useI18n } from "@/i18n/locale-data";
 
 // The frame of the content admin's pages (tibyan v2, "content admin": the sidebar of every frame,
 // and "Navigation drawer open" on phones): "Content workspace" over "Child World CMS · ages 6–14",
-// then the 7 pages. The same pattern as the platform admin's sidebar. Each page leads to its own
+// then its 8 pages. The same pattern as the platform admin's sidebar. Each page leads to its own
 // page once it is built; until then its row is drawn as designed and does nothing.
 
 export const CONTENT_PAGES = [
   { key: "content", path: "content", Icon: BookOpenIcon },
   { key: "planets", path: "planets-content", Icon: GlobeIcon },
+  { key: "placement", path: "placement", Icon: ListChecksIcon },
   { key: "story", path: "building-a-story", Icon: PlayIcon },
   { key: "drafts", path: "drafts", Icon: PencilIcon },
   { key: "inReview", path: "in-review", Icon: ClockIcon },
@@ -33,6 +35,7 @@ const BUILT: ReadonlySet<PageKey> = new Set([
   "profile",
   "content",
   "planets",
+  "placement",
   "story",
   "drafts",
   "inReview",

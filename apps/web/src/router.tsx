@@ -376,6 +376,15 @@ export const routes: RouteObject[] = [
                     lazy: () => import("@/pages/content-admin/edit-planet-page"),
                   },
                   {
+                    path: "placement",
+                    lazy: () => import("@/pages/content-admin/placement-items-page"),
+                  },
+                  // The item's id, or a new item's kind, travels in the link's state
+                  ...["placement/edit", "placement/new"].map((path) => ({
+                    path,
+                    lazy: () => import("@/pages/content-admin/placement-editor-page"),
+                  })),
+                  {
                     path: "content/new",
                     lazy: () => import("@/pages/content-admin/add-content-page"),
                   },

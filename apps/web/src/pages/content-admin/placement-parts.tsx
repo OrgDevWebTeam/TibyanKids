@@ -79,6 +79,10 @@ export function useAges() {
     bands.map((band) => ageLabel(band, locale)).join(locale === "ar" ? "، " : ", ");
 }
 
+/** Text kept in its own direction inside an Arabic sentence: a Latin name, a date. */
+const isolate = (locale: Locale) => (text: string) =>
+  locale === "ar" ? `\u2068${text}\u2069` : text;
+
 /** The name before its role: "O-04" of "O-04 (religious reviewer)". */
 const shortName = (by: string) => by.replace(/\s*\(.*\)\s*$/, "") || by;
 
@@ -97,21 +101,24 @@ export function ApprovalLine({
   const { dict, locale } = useI18n();
   const t = dict.placementAdmin;
   const { approval, signOff } = version;
+  const isolated = isolate(locale);
   if (approval) {
     const date = approval.at
       ? formatDate(locale, new Date(approval.at), { dateStyle: "medium" })
       : "";
     return (
       <span className="text-sm text-ink-muted">
-        {approval.by ? fill(locale, t.approvedBy, { name: approval.by.name }) : t.approvedGone}
-        {date && " · " + date}
+        {approval.by
+          ? fill(locale, t.approvedBy, { name: isolated(approval.by.name) })
+          : t.approvedGone}
+        {date && SEPARATOR + isolated(date)}
       </span>
     );
   }
   if (!signOff) return null;
   return (
     <span className="flex flex-col text-sm text-ink-muted">
-      <span>{fill(locale, t.signedOff, { name: shortName(signOff.by) })}</span>
+      <span>{fill(locale, t.signedOff, { name: isolated(shortName(signOff.by)) })}</span>
       {details && (
         <bdi className="text-xs">
           {fill(locale, t.signOffDetails, {
