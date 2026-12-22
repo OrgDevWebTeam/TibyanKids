@@ -42,7 +42,6 @@ import {
   GlobeIcon,
   InboxIcon,
   LockIcon,
-  MoreIcon,
   PencilIcon,
   PlusIcon,
   SearchIcon,
@@ -1027,16 +1026,16 @@ function ReviewPill({ status }: { status: string }) {
   );
 }
 
-/** In review's Open: ⋯ on computers, the word on phones. */
-function OpenLink({ row, dots = false }: { row: ContentRow; dots?: boolean }): ReactNode {
+/** Approvals' Open: an arrow on computers, as it opens the item and has no menu; the word on phones. */
+function OpenLink({ row, arrow = false }: { row: ContentRow; arrow?: boolean }): ReactNode {
   const { dict, locale } = useI18n();
   const r = dict.contentAdmin.inReview;
   const target = openOf(row);
   const label = r.openLabel.replace("{title}", row.title);
-  const look = dots
+  const look = arrow
     ? `grid size-11 place-items-center rounded-full text-ink-muted hover:bg-background ${FOCUS_RING}`
     : `${LINK} leading-6`;
-  const inside = dots ? <MoreIcon className="size-5" /> : r.open;
+  const inside = arrow ? <ChevronForwardIcon className="size-5" /> : r.open;
   if (target) {
     return (
       <Link
@@ -1147,7 +1146,7 @@ function RejectionBox({
   );
 }
 
-/** What was sent as a row: title and code, type, when it was sent, its status and ⋯. */
+/** What was sent as a row: title and code, type, when it was sent, its status and the arrow that opens it. */
 function ReviewRow({ row }: { row: ContentRow }) {
   const text = useRowText(row);
   const rejected = row.status === "rejected" && row.rejection;
@@ -1169,7 +1168,7 @@ function ReviewRow({ row }: { row: ContentRow }) {
           <ReviewPill status={row.status} />
         </td>
         <td className="px-2 text-end">
-          <OpenLink row={row} dots />
+          <OpenLink row={row} arrow />
         </td>
       </tr>
       {rejected && (
