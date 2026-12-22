@@ -153,9 +153,6 @@ function NoLessonYet({ childName, girl, pet }: ChildProps) {
       <span aria-hidden="true" className="mp-side mp-side-end" />
       <div className="mp-window">
         <SpaceBackground />
-        <span aria-hidden="true" className="mp-streak mp-streak-1" />
-        <span aria-hidden="true" className="mp-streak mp-streak-2" />
-        <span aria-hidden="true" className="mp-streak mp-streak-3" />
         <h1 className="sr-only">{m.emptyTitle}</h1>
       </div>
       <p className="mp-plate">

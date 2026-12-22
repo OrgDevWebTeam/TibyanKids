@@ -179,9 +179,6 @@ export function StoryPlanet({ childId, childName, girl, pet, story }: StoryPlane
 
       <div className="mp-window">
         <SpaceBackground />
-        <span aria-hidden="true" className="mp-streak mp-streak-1" />
-        <span aria-hidden="true" className="mp-streak mp-streak-2" />
-        <span aria-hidden="true" className="mp-streak mp-streak-3" />
         {!greeting && <h1 className="sr-only">{story.title}</h1>}
         {/* There under the hello too, so Play works from the start. */}
         <div className={greeting ? "sp-player is-waiting" : "sp-player"}>

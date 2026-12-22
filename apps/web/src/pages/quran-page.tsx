@@ -602,9 +602,6 @@ function Session({
 
         <div className="mp-window">
           <SpaceBackground />
-          <span aria-hidden="true" className="mp-streak mp-streak-1" />
-          <span aria-hidden="true" className="mp-streak mp-streak-2" />
-          <span aria-hidden="true" className="mp-streak mp-streak-3" />
 
           <div className="qp-top" inert={showNotice || undefined}>
             <p className={warn ? "qp-timer is-warn" : "qp-timer"}>
