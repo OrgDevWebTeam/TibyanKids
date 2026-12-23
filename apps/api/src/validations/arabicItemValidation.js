@@ -1,0 +1,59 @@
+import { z } from "zod";
+
+// The content admin's Arabic items (Models/ArabicItem.js). Their format here; that they fit the
+// app's content (the 28 letters, the gap and its word, different codes) is checked with the whole
+// content (contentProblems, src/arabic/arabicItems.js).
+const text = z
+  .object({ ar: z.string().trim().min(1).max(200), en: z.string().trim().min(1).max(200) })
+  .strict();
+const choices = z
+  .array(text.extend({ id: z.string().regex(/^[a-z]$/) }).strict())
+  .min(2)
+  .max(6);
+const question = { choices, answer: z.string().regex(/^[a-z]$/) };
+
+export const wordContent = z
+  .object({
+    word: z.string().trim().min(1).max(30),
+    meaning: text,
+    question: z.object(question).strict().optional(),
+  })
+  .strict();
+
+export const sentenceContent = z
+  .object({
+    sentence: z.string().trim().min(1).max(80),
+    gap: z.number().int().min(0).max(7),
+    wordCode: z.string().regex(/^W-[A-Z0-9-]{1,40}$/),
+    en: z.string().trim().min(1).max(300),
+  })
+  .strict();
+
+export const letterQuestionContent = z
+  .object({
+    letterCode: z.string().regex(/^L-[A-Z0-9-]{1,40}$/),
+    prompt: text,
+    ...question,
+    audioUrl: z
+      .url({ protocol: /^https$/ })
+      .max(2048)
+      .optional(),
+  })
+  .strict();
+
+export const CONTENT_OF_KIND = {
+  word: wordContent,
+  sentence: sentenceContent,
+  letterQuestion: letterQuestionContent,
+};
+
+// POST /content/arabic-items
+export const newArabicItemSchema = z
+  .object({
+    kind: z.enum(["word", "sentence", "letterQuestion"]),
+    content: z.object({}).passthrough(),
+  })
+  .strict();
+
+// PUT /content/arabic-items/:code
+export const arabicItemSchema = z.object({ content: z.object({}).passthrough() }).strict();

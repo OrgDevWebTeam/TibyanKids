@@ -20,6 +20,13 @@ import {
   uploadReferenceAyah,
 } from "../controllers/referenceRecitationController.js";
 import referenceUpload from "../middlewares/referenceUpload.js";
+import {
+  createArabicItem,
+  deleteArabicItem,
+  listArabicItems,
+  updateArabicItem,
+} from "../controllers/arabicItemController.js";
+import { arabicItemSchema, newArabicItemSchema } from "../validations/arabicItemValidation.js";
 
 import {
   publicationQueue,
@@ -158,6 +165,11 @@ router.put("/planets/:planet/order", staff, validate(planetOrderSchema), savePla
 router.get("/arabic-plans", staff, listArabicPlans);
 router.put("/arabic-plans/:level", staff, validate(arabicPlanSchema), saveArabicPlan);
 router.delete("/arabic-plans/:level", staff, clearArabicPlan);
+// The content admin's own Arabic items (docs/contracts/arabic-items.md). Before "/:id".
+router.get("/arabic-items", staff, listArabicItems);
+router.post("/arabic-items", staff, validate(newArabicItemSchema), createArabicItem);
+router.put("/arabic-items/:code", staff, validate(arabicItemSchema), updateArabicItem);
+router.delete("/arabic-items/:code", staff, deleteArabicItem);
 router.get("/:id/problems", staffAndReviewers, getContentProblems);
 router.get("/:id/history", staffAndReviewers, listContentHistory);
 router.get("/:id/versions", staffAndReviewers, listContentVersions);

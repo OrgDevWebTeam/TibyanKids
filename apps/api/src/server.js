@@ -16,6 +16,7 @@ import { startBilling } from "./billing/billingJob.js";
 import { startTomorrowNotices } from "./teaching/teacherNotices.js";
 import { failUnfinishedVideos } from "./controllers/planetVideoController.js";
 import { startReferenceUploads } from "./quran/referenceUploads.js";
+import { startArabicContent } from "./arabic/arabicContent.js";
 
 process.on("uncaughtException", (err) => {
   if (err) {
@@ -34,6 +35,7 @@ mongoose.connect(config.databaseUrl).then(async () => {
   await startSettings();
   // The surahs the content admin uploaded, before children ask for their ayat
   await startReferenceUploads();
+  await startArabicContent();
   startRecordingCleanup();
   startDailySummaries();
   startWeeklyInsights();

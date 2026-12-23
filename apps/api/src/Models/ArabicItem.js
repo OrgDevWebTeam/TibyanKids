@@ -1,0 +1,38 @@
+import mongoose from "mongoose";
+
+// One Arabic item the content admin wrote (src/arabic/arabicContent.js), added to the app's own
+// (packages/contracts/data/arabic_items.json), which cannot be changed:
+// - word: { word, meaning: { ar, en }, question?: { choices, answer } }, its meaning question;
+// - sentence: { sentence, gap, wordCode, en }, the gap filled by one of the words;
+// - letterQuestion: { letterCode, prompt, choices, answer, audioUrl? }, asked after the letter.
+// `content` is in the content file's format and checked with it (src/arabic/arabicItems.js). A word
+// or a sentence reaches children once the content admin approved the pet's voice saying it.
+const voiceSchema = new mongoose.Schema(
+  {
+    file: { type: String, match: /^[A-Z0-9-]{3,50}\.wav$/, required: true },
+    text: { type: String, required: true },
+    approvedAt: { type: Date, required: true },
+    approvedBy: { type: mongoose.Schema.Types.ObjectId, ref: "User", required: true },
+  },
+  { _id: false },
+);
+
+const arabicItemSchema = new mongoose.Schema(
+  {
+    code: { type: String, match: /^[WSQ]-[A-Z0-9-]{1,40}$/, required: true, immutable: true },
+    kind: {
+      type: String,
+      enum: ["word", "sentence", "letterQuestion"],
+      required: true,
+      immutable: true,
+    },
+    content: { type: Object, required: true },
+    voice: { type: voiceSchema, default: null },
+    updatedBy: { type: mongoose.Schema.Types.ObjectId, ref: "User", required: true },
+  },
+  { timestamps: true, minimize: false },
+);
+
+arabicItemSchema.index({ code: 1 }, { unique: true });
+
+export default mongoose.model("ArabicItem", arabicItemSchema);
