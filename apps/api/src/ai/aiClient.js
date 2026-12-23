@@ -12,10 +12,27 @@
 //                                           save, so the session goes on and the teacher sees it
 //   { kind: "record_again", code }          the audio cannot be read: not an attempt (VAL-014)
 import { aiFallbackResult, aiResultSchema } from "@tibyan/contracts";
+import { z } from "zod";
 import { findAyah, isBundled } from "../quran/referenceAyat.js";
 
 // The AI service's codes for audio it cannot read (docs/contracts/ai-result.md, "Errors")
 export const AUDIO_ERROR_CODES = ["EMPTY_AUDIO", "DECODE_FAILED", "DECODE_TIMEOUT"];
+
+// A reciter's file is checked with both models on its whole length: longer than a child's try
+const REFERENCE_TIMEOUT_MS = 120 * 1000;
+
+const referenceCheckSchema = z.object({
+  problem: z.enum(["TOO_LONG", "WORDS_DIFFER", "NOT_UNDERSTOOD", "ALIGN_FAILED"]).nullable(),
+  durationMs: z.number().int().min(0),
+  words: z.array(
+    z.object({
+      position: z.number().int().min(1),
+      startMs: z.number().int().min(0),
+      endMs: z.number().int().min(0),
+    }),
+  ),
+  wordsDiffer: z.array(z.number().int().min(1)).default([]),
+});
 
 /**
  * baseUrl: AI_SERVICE_URL. timeoutMs: AI_TIMEOUT_MS. fetchFn replaces fetch in tests.
@@ -24,6 +41,7 @@ export function createAiClient({ baseUrl, timeoutMs, fetchFn = fetch }) {
   const recitationUrl = new URL("/v1/recitation/analyze", baseUrl).toString();
   const wordUrl = new URL("/v1/arabic/word", baseUrl).toString();
   const sentenceUrl = new URL("/v1/arabic/sentence", baseUrl).toString();
+  const referenceUrl = new URL("/v1/reference/check", baseUrl).toString();
 
   // Sends one form and turns every answer into one of the three outcomes
   async function send(url, attemptId, fields, audio) {
@@ -102,5 +120,35 @@ export function createAiClient({ baseUrl, timeoutMs, fetchFn = fetch }) {
   const checkSentence = ({ attemptId, expectedSentence, audio }) =>
     send(sentenceUrl, attemptId, { expectedSentence }, audio);
 
-  return { analyzeRecitation, checkWord, checkSentence };
+  /**
+   * A reciter's recording of one ayah, uploaded by the content admin: `{ kind: "result", check }`
+   * (docs/contracts/reference-recitations.md), or `{ kind: "failed", reason }` when the AI service
+   * is down, slow, or answers something else. Nothing is saved on a failure.
+   */
+  async function checkReference({ surah, ayah, audio }) {
+    const form = new FormData();
+    form.set("surah", String(surah));
+    form.set("ayah", String(ayah));
+    form.set("audio", new Blob([audio.buffer], { type: audio.mimeType }), "recitation.mp3");
+    try {
+      const response = await fetchFn(referenceUrl, {
+        method: "POST",
+        body: form,
+        signal: AbortSignal.timeout(REFERENCE_TIMEOUT_MS),
+      });
+      const body = await response.json();
+      const code = body?.error?.code;
+      if (response.status === 400 && AUDIO_ERROR_CODES.includes(code)) {
+        return { kind: "result", check: { problem: "UNREADABLE", durationMs: 0, words: [] } };
+      }
+      const parsed = referenceCheckSchema.safeParse(body);
+      if (!response.ok || !parsed.success) return { kind: "failed", reason: "invalid_result" };
+      return { kind: "result", check: parsed.data };
+    } catch (error) {
+      const timedOut = error.name === "TimeoutError" || error.name === "AbortError";
+      return { kind: "failed", reason: timedOut ? "timeout" : "unreachable" };
+    }
+  }
+
+  return { analyzeRecitation, checkWord, checkSentence, checkReference };
 }

@@ -59,6 +59,22 @@ The ayah's text comes from the 25 prototype ayat's file, else from the whole Qur
 (`packages/contracts/data/quran_text.json`, Tanzil). The word timings come from the prototype's
 file, else from `wordTimings`.
 
+### `POST /v1/reference/check`
+
+Checks a reciter's recording of one ayah, uploaded by the content admin. Its own answer, not the
+result above: see [reference-recitations.md](reference-recitations.md). Form fields: `audio` (an mp3
+of at most 10 MB), `surah`, `ayah` (any ayah of the Quran). In `MOCK_MODE` every word takes one
+second.
+
+```json
+{
+  "problem": null,
+  "durationMs": 3000,
+  "words": [{ "position": 1, "startMs": 0, "endMs": 900 }],
+  "wordsDiffer": []
+}
+```
+
 ### `POST /v1/arabic/word`
 
 Checks one read word of the Arabic words stage (FR-ARB-002, ADR-0010). Added in week 5. It returns

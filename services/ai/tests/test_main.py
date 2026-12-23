@@ -300,3 +300,28 @@ class FakeWordCheck:
         if self.error is not None:
             raise self.error
         return self.result
+
+
+def post_reference(surah=103, ayah=1, audio=b"\x00" * 2000):
+    """Posts one reciter's recording to the reference check."""
+    data = {"surah": str(surah), "ayah": str(ayah)}
+    files = {"audio": ("ayah.mp3", audio, "audio/mpeg")}
+    return client.post("/v1/reference/check", files=files, data=data)
+
+
+def test_the_mock_reference_check_times_every_word():
+    """The mock reference check passes and gives each word one second."""
+    response = post_reference(surah=103, ayah=2)
+    body = response.json()
+    assert response.status_code == 200
+    assert body["problem"] is None
+    assert body["words"][0] == {"position": 1, "startMs": 0, "endMs": 1000}
+    assert body["durationMs"] == 1000 * len(body["words"])
+
+
+def test_the_reference_check_refuses_an_unknown_ayah_and_a_large_file():
+    """The reference check refuses an ayah that is not in the Quran and a file over 10 MB."""
+    assert post_reference(surah=1, ayah=8).json()["error"]["code"] == "AYAH_NOT_SUPPORTED"
+    large = post_reference(audio=b"\x00" * (10 * 1024 * 1024 + 1))
+    assert large.json()["error"]["code"] == "FILE_TOO_LARGE"
+

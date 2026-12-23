@@ -185,3 +185,48 @@ describe("AI client: the Arabic sentence check", () => {
     assert.equal(form.get("expectedSentence"), "هَذَا قَلَمٌ جَمِيلٌ");
   });
 });
+
+describe("checkReference", () => {
+  const audio = { buffer: Buffer.from("ID3 reciter"), mimeType: "audio/mpeg" };
+  const check = (fetchFn) =>
+    createAiClient({ baseUrl: "http://ai.test:8000", timeoutMs: 1000, fetchFn }).checkReference({
+      surah: 103,
+      ayah: 2,
+      audio,
+    });
+  const timed = {
+    problem: null,
+    durationMs: 3000,
+    words: [{ position: 1, startMs: 0, endMs: 400 }],
+    wordsDiffer: [],
+  };
+
+  it("posts the surah, the ayah and the file to /v1/reference/check", async () => {
+    const { fetchFn, calls } = answering(200, timed);
+    const outcome = await check(fetchFn);
+    assert.deepEqual(outcome, { kind: "result", check: timed });
+    assert.equal(calls[0].url, "http://ai.test:8000/v1/reference/check");
+    const form = calls[0].options.body;
+    assert.deepEqual([...form.keys()].sort(), ["audio", "ayah", "surah"]);
+    assert.equal(form.get("ayah"), "2");
+  });
+
+  it("gives the problem of a file that did not pass", async () => {
+    const differ = { problem: "WORDS_DIFFER", durationMs: 2000, words: [], wordsDiffer: [2] };
+    assert.deepEqual(await check(answering(200, differ).fetchFn), {
+      kind: "result",
+      check: differ,
+    });
+    const unreadable = await check(answering(400, { error: { code: "DECODE_FAILED" } }).fetchFn);
+    assert.equal(unreadable.check.problem, "UNREADABLE");
+  });
+
+  it("fails when the AI is down or answers something else", async () => {
+    assert.deepEqual(await check(failing(new TypeError("fetch failed"))), {
+      kind: "failed",
+      reason: "unreachable",
+    });
+    const odd = await check(answering(200, { ...timed, problem: "MAYBE" }).fetchFn);
+    assert.deepEqual(odd, { kind: "failed", reason: "invalid_result" });
+  });
+});

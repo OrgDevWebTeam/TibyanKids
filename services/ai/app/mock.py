@@ -2,7 +2,7 @@
 from app.adapters.arabic_words import letters_of
 from app.policy import decide, make_finding
 from app.reference import add_word_segments, get_word_timings
-from app.schemas import AnalysisResult, Finding
+from app.schemas import AnalysisResult, Finding, ReferenceCheck, WordTiming
 
 MOCK_MODEL = "mock"
 MOCK_VERSION = "0.3"
@@ -74,3 +74,12 @@ def mock_finding(code, category, message_key):
         wordEndMs=0,
         messageKey=message_key,
     )
+
+
+def mock_reference(reference_ayah):
+    """A passed check whose words take one second each."""
+    words = []
+    for word in reference_ayah["words"]:
+        start_ms = (word["position"] - 1) * 1000
+        words.append(WordTiming(position=word["position"], startMs=start_ms, endMs=start_ms + 1000))
+    return ReferenceCheck(durationMs=len(words) * 1000, words=words)

@@ -8,13 +8,14 @@ from fastapi import FastAPI, File, Form, UploadFile
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
 
-from app import pipeline, word_check
+from app import pipeline, reference_check, word_check
 from app.audio import AudioError
-from app.mock import MOCK_MODEL, MOCK_VERSION, mock_recitation, mock_sentence, mock_word
+from app.mock import MOCK_MODEL, MOCK_VERSION, mock_recitation, mock_reference, mock_sentence, mock_word
 from app.reference import get_ayah, get_word_timings, has_timings, parse_word_timings
-from app.schemas import AnalysisResult, Level
+from app.schemas import AnalysisResult, Level, ReferenceCheck
 
 MAX_AUDIO_BYTES = 5 * 1024 * 1024
+MAX_REFERENCE_BYTES = 10 * 1024 * 1024
 MAX_WORD_LENGTH = 30
 ARABIC_WORD = "^[\u064b-\u065f\u0670]*[\u0621-\u064a\u0671][\u0621-\u065f\u0670\u0671]*$"
 MAX_SENTENCE_LENGTH = 80
@@ -159,3 +160,28 @@ def check_arabic_sentence(
         return error_response(400, error.code, str(error))
     except pipeline.ModelFailed as error:
         return error_response(500, "MODEL_FAILED", str(error))
+
+
+@app.post("/v1/reference/check", response_model=ReferenceCheck)
+def check_reference_recitation(
+    audio: UploadFile = File(...),
+    surah: int = Form(..., ge=1, le=114),
+    ayah: int = Form(..., ge=1),
+):
+    """Checks a reciter's recording of one ayah: its words, then when each is said in it."""
+    reference_ayah = get_ayah(surah, ayah)
+    if reference_ayah is None:
+        return error_response(400, "AYAH_NOT_SUPPORTED", f"{surah}:{ayah} is not an ayah of the Quran")
+
+    audio_bytes = audio.file.read(MAX_REFERENCE_BYTES + 1)
+    if len(audio_bytes) > MAX_REFERENCE_BYTES:
+        return error_response(400, "FILE_TOO_LARGE", "The file is too large")
+
+    if is_mock_mode():
+        return mock_reference(reference_ayah)
+
+    try:
+        return reference_check.check_reference(audio_bytes, reference_ayah)
+    except AudioError as error:
+        return error_response(400, error.code, str(error))
+

@@ -68,3 +68,23 @@ class AnalysisResult(BaseModel):
         if self.quality != "ok" and (self.decision != "uncertain" or self.findings):
             raise ValueError("a quality rejection must be uncertain with no findings")
         return self
+
+
+ReferenceProblem = Literal["TOO_LONG", "WORDS_DIFFER", "NOT_UNDERSTOOD", "ALIGN_FAILED"]
+
+
+class WordTiming(BaseModel):
+    """When one word of the ayah (from 1) is said in a reference recitation."""
+
+    position: int = Field(ge=1)
+    startMs: int = Field(ge=0)
+    endMs: int = Field(ge=0)
+
+
+class ReferenceCheck(BaseModel):
+    """An uploaded reference recitation: no problem and its word timings, or why it cannot be used."""
+
+    problem: Optional[ReferenceProblem] = None
+    durationMs: int = Field(ge=0)
+    words: List[WordTiming] = []
+    wordsDiffer: List[int] = []

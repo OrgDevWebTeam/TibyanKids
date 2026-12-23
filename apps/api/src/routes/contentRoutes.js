@@ -14,6 +14,12 @@ import {
 import { arabicPlanSchema, planetOrderSchema } from "../validations/arabicPlanValidation.js";
 import { listPlanets, savePlanetOrder } from "../controllers/planetContentController.js";
 import { quranPlanSchema } from "../validations/quranPlanValidation.js";
+import {
+  getReferenceSurah,
+  listReferenceSurahs,
+  uploadReferenceAyah,
+} from "../controllers/referenceRecitationController.js";
+import referenceUpload from "../middlewares/referenceUpload.js";
 
 import {
   publicationQueue,
@@ -139,6 +145,10 @@ router.put("/weekly-value", staff, validate(weeklyValueSchema), setAdminWeeklyVa
 router.get("/quran-plans", staff, listQuranPlans);
 router.put("/quran-plans/:level", staff, validate(quranPlanSchema), saveQuranPlan);
 router.delete("/quran-plans/:level", staff, clearQuranPlan);
+// The reciter's recitation of each surah (docs/contracts/reference-recitations.md). Before "/:id".
+router.get("/reference-surahs", staff, listReferenceSurahs);
+router.get("/reference-surahs/:surah", staff, getReferenceSurah);
+router.put("/reference-surahs/:surah/ayat/:ayah", staff, referenceUpload, uploadReferenceAyah);
 // The Arabic plan of each level (src/arabic/arabicPlan.js). Before "/:id" too.
 // Planets Content: each planet with its content, in the order children get it
 router.get("/translate", staff, translationStatus);
