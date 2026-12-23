@@ -104,6 +104,13 @@ function TextPair({
 }
 
 /** A question's choices: each in Arabic and English, one of them the answer. */
+// The choices' ids (a, b, c…) as an Arabic page shows them
+const ARABIC_IDS = ["أ", "ب", "ج", "د", "هـ", "و"];
+
+/** A choice's id as the page shows it: a, b, c… or أ، ب، ج… */
+const shownId = (id: string, locale: string) =>
+  locale === "ar" ? (ARABIC_IDS[id.charCodeAt(0) - 97] ?? id) : id;
+
 function ChoicesEditor({
   value,
   onChange,
@@ -111,7 +118,8 @@ function ChoicesEditor({
   value: Question;
   onChange: (value: Question) => void;
 }) {
-  const a = useI18n().dict.contentAdmin.add.arabicItems;
+  const { dict, locale } = useI18n();
+  const a = dict.contentAdmin.add.arabicItems;
   const name = useId();
   const setChoices = (choices: Text[], answer = value.answer) => {
     const numbered = renumbered(choices);
@@ -127,8 +135,8 @@ function ChoicesEditor({
         <div key={choice.id} className="flex flex-col gap-2 rounded-card bg-surface-muted p-3">
           <TextPair
             label={{
-              ar: a.choiceAr.replace("{letter}", choice.id),
-              en: a.choiceEn.replace("{letter}", choice.id),
+              ar: a.choiceAr.replace("{letter}", shownId(choice.id, locale)),
+              en: a.choiceEn.replace("{letter}", shownId(choice.id, locale)),
             }}
             value={choice}
             onChange={(next) =>
@@ -409,11 +417,13 @@ function TakeRow({
       <StatusBadge tone="warning">{a.notHeard}</StatusBadge>
     );
   return (
-    <li className="flex flex-wrap items-center gap-3">
+    <li className="grid grid-cols-[1fr_auto_auto] items-center gap-x-3 gap-y-1 md:grid-cols-[6rem_1fr_auto_auto]">
       <span className="leading-6 font-bold text-ink">
         {a.take.replace("{number}", String(take.seed))}
       </span>
-      {heard}
+      <span className="col-span-3 row-start-2 md:col-span-1 md:col-start-2 md:row-start-1">
+        {heard}
+      </span>
       <Button variant="secondary" onClick={() => void play()}>
         {a.play}
       </Button>

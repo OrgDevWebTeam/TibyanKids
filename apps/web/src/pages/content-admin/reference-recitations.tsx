@@ -93,6 +93,7 @@ function AyahRow({
 }) {
   const r = useI18n().dict.contentAdmin.add.recitations;
   const inputId = useId();
+  const input = useRef<HTMLInputElement>(null);
   const [busy, setBusy] = useState(false);
   const [failure, setFailure] = useState<UploadFailure | null>(null);
   const player = useWordPlayer();
@@ -158,15 +159,19 @@ function AyahRow({
       {failure && <FailureNote failure={failure} />}
       {canUpload && (
         <div className="flex flex-wrap items-center gap-3">
-          <label htmlFor={inputId} className="leading-6 font-bold text-ink">
+          {/* The browser's own file button speaks its language, not the page's: ours opens it */}
+          <Button variant="secondary" disabled={busy} onClick={() => input.current?.click()}>
             {ayah.hasFile ? r.replace : r.upload}
-          </label>
+          </Button>
           <input
+            ref={input}
             id={inputId}
             type="file"
             accept="audio/mpeg,.mp3"
             disabled={busy}
-            className="text-sm text-ink"
+            aria-hidden="true"
+            className="sr-only"
+            tabIndex={-1}
             onChange={(event) => {
               void upload(event.target.files?.[0]);
               event.target.value = "";
@@ -304,7 +309,11 @@ export function ReferenceRecitations({ onSurahReady }: { onSurahReady?: () => vo
               })),
             ]}
           />
-          {chosen && <SurahBadge row={chosen} />}
+          {chosen && (
+            <div className="self-start">
+              <SurahBadge row={chosen} />
+            </div>
+          )}
           {surah !== null && (
             <SurahAyat
               surah={surah}

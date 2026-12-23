@@ -154,6 +154,13 @@ async function openPlan(page: Page, planet: "quran" | "arabic") {
   await page.getByRole("link", { name: "Edit plan" }).click();
 }
 
+/** Chooses the mp3 with the section's upload button, as a person would. */
+async function chooseMp3(page: Page, button: ReturnType<Page["getByRole"]>) {
+  const chooser = page.waitForEvent("filechooser");
+  await button.click();
+  await (await chooser).setFiles(MP3);
+}
+
 const MP3 = { name: "103001.mp3", mimeType: "audio/mpeg", buffer: Buffer.from("ID3 synthetic") };
 
 test("the reciter's file of an ayah: refused with the reason, then kept with its words", async ({
@@ -170,16 +177,16 @@ test("the reciter's file of an ayah: refused with the reason, then kept with its
   await expect(section.getByText("0 of 1 ayat uploaded")).toBeVisible();
   await expect(section.getByText("No file yet")).toBeVisible();
 
-  await section.getByLabel("Upload the mp3").setInputFiles(MP3);
+  await chooseMp3(page, section.getByRole("button", { name: "Upload the mp3" }));
   await expect(
     section.getByText("The file's words are not this ayah's. Words that differ: 1."),
   ).toBeVisible();
 
-  await section.getByLabel("Upload the mp3").setInputFiles(MP3);
+  await chooseMp3(page, section.getByRole("button", { name: "Upload the mp3" }));
   await expect(section.getByText("Checked", { exact: true })).toBeVisible();
   await expect(section.getByText(/the surah can now be chosen in the plans/)).toBeVisible();
   await expect(section.getByRole("button", { name: "وَٱلْعَصْرِ" })).toBeVisible();
-  await expect(section.getByLabel("Upload another mp3")).toBeVisible();
+  await expect(section.getByRole("button", { name: "Upload another mp3" })).toBeVisible();
 });
 
 test("a bundled surah cannot be uploaded again", async ({ page }) => {
