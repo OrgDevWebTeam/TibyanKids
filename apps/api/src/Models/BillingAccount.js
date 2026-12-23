@@ -1,5 +1,5 @@
 import mongoose from "mongoose";
-import { CYCLES, PLAN_KEYS, TRACKS } from "../billing/plans.js";
+import { CYCLES, PLANETS, PLAN_KEY, TRACKS } from "../billing/plans.js";
 
 const id = mongoose.Schema.Types.ObjectId;
 
@@ -14,16 +14,53 @@ export const BILLING_LIMITS = Object.freeze({ text: 120, address: 200, reason: 5
 
 const cents = { type: Number, min: 0, required: true };
 
+const textSchema = new mongoose.Schema({ en: String, ar: String }, { _id: false });
+
+const count = { type: Number, min: 0, required: true };
+/** What a family picked in its custom plan, for each child (src/billing/plans.js). */
+const pickedSchema = new mongoose.Schema(
+  {
+    // The minutes a day on each planet that was picked
+    planets: {
+      type: new mongoose.Schema(
+        Object.fromEntries(PLANETS.map((planet) => [planet, { type: Number, min: 1 }])),
+        { _id: false },
+      ),
+      required: true,
+    },
+    // A month
+    oneToOne: count,
+    groupSessions: count,
+    teacherReview: { type: Boolean, required: true },
+    levelUp: { type: Boolean, required: true },
+  },
+  { _id: false, minimize: false },
+);
+
 // A plan as it was when the family bought it (src/billing/plans.js)
 export const planSchema = new mongoose.Schema(
   {
-    key: { type: String, enum: PLAN_KEYS, required: true },
+    key: { type: String, match: PLAN_KEY, required: true },
+    // What the plan was called and what it said it gives. Not on plans from before it was kept
+    name: { type: textSchema, default: undefined },
+    items: {
+      type: [
+        new mongoose.Schema(
+          { label: { type: textSchema, required: true }, count: { type: Number, default: null } },
+          { _id: false },
+        ),
+      ],
+      default: undefined,
+    },
     cycle: { type: String, enum: Object.keys(CYCLES), required: true },
     monthlyCents: cents,
     priceCents: cents,
-    children: { type: Number, min: 1, required: true },
-    tracks: { type: Number, min: 1, required: true },
+    // 0: the plan says nothing about it
+    children: { type: Number, min: 0, required: true },
+    tracks: { type: Number, min: 0, required: true },
+    // Custom plans from before `picked`
     trackList: [{ type: String, enum: TRACKS }],
+    picked: { type: pickedSchema, default: undefined },
     sessions: { type: Number, min: 0, required: true },
     // Whether `sessions` is for each child, or for the whole family
     perChild: { type: Boolean, required: true },
@@ -58,6 +95,26 @@ const subscriptionSchema = new mongoose.Schema(
     failedAttempts: { type: Number, default: 0 },
     nextAttemptAt: { type: Date, default: null },
     endedAt: { type: Date, default: null },
+    // A platform admin gave this plan (src/billing/adminChange.js): it ends at periodEnd, unpaid
+    granted: { type: Boolean, default: false },
+    // What was paid for the open time, when an admin changed the plan in it. null: the plan's price
+    paidCents: { type: Number, min: 0, default: null },
+    // The coupon that is taken off the next payment, or a trial's first (src/billing/coupons.js)
+    coupon: {
+      type: new mongoose.Schema(
+        { code: { type: String, required: true }, percent: { type: Number, required: true } },
+        { _id: false },
+      ),
+      default: null,
+    },
+    // The higher price the family was told about, and when
+    priceNotice: {
+      type: new mongoose.Schema(
+        { priceCents: cents, toldAt: { type: Date, required: true } },
+        { _id: false },
+      ),
+      default: null,
+    },
     // The periodEnd the family was already told about, so each payment is announced once
     toldAbout: { type: Date, default: null },
   },
@@ -73,12 +130,9 @@ const billingAccountSchema = new mongoose.Schema(
 
     methods: [
       new mongoose.Schema({
-        // The wallets are for the mock only, until a real one is connected
-        provider: {
-          type: String,
-          enum: ["paypal", "card", "google_pay", "apple_pay"],
-          default: "paypal",
-        },
+        // "paypal" or "card", from paypalClient.js. Not an enum: a test account from before can hold
+        // another word, and must still be able to save (shownMethod in billing/payments.js)
+        provider: { type: String, maxlength: 20, default: "paypal" },
         // Lets us charge the account, so it never leaves the server
         vaultId: { type: String, required: true, select: false },
         // Already shortened: "sa•••@example.com", "Visa •••• 1234"

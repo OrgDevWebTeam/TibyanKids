@@ -1,3 +1,4 @@
+import { isPlanLimit } from "@/components/plan-limit";
 import { useState, useId } from "react";
 import { LEVEL_NAMES, type LevelName } from "@/features/rewards/rewards-api";
 import { DashboardDialog } from "../dashboard/dashboard-dialog";
@@ -172,7 +173,7 @@ function LevelDialog({
   const id = useId();
   const [draft, setDraft] = useState(level);
   const [saving, setSaving] = useState(false);
-  const [failed, setFailed] = useState(false);
+  const [failed, setFailed] = useState<"plan" | "other" | false>(false);
   async function save() {
     if (!draft || saving) return;
     setSaving(true);
@@ -185,7 +186,7 @@ function LevelDialog({
       return;
     }
     setSaving(false);
-    setFailed(true);
+    setFailed(result && isPlanLimit(result.error) ? "plan" : "other");
   }
   return (
     <DashboardDialog open labelledBy={id} width="max-w-md" onEscape={saving ? undefined : close}>
@@ -209,7 +210,7 @@ function LevelDialog({
       />
       {failed && (
         <p role="alert" className="text-danger">
-          {t.levelFailed}
+          {failed === "plan" ? t.levelNotInPlan : t.levelFailed}
         </p>
       )}
       <div className="flex justify-end gap-2">

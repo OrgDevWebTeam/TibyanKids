@@ -2,6 +2,9 @@
 // sees the sessions of every active teacher, also before they have a child. The seat they take lets
 // that teacher see the child for the session, and nothing more (security gate 2). A family sees how
 // many seats are left, never who has the others.
+import { holdFamily, limitsOfFamily, overLimit } from "../billing/planLimits.js";
+import { dayOf } from "../summaries/days.js";
+import { familyZone } from "../utils/familyZone.js";
 import mongoose from "mongoose";
 import AppError from "../utils/AppError.js";
 import User from "../Models/User.js";
@@ -338,6 +341,19 @@ export async function listChildGroupSessions(req, res) {
   });
 }
 
+/** The seats this child has in the month of `startsAt`, where the family lives. */
+async function seatsThatMonth(childId, startsAt, timeZone, dbSession) {
+  const month = (instant) => dayOf(instant, timeZone).slice(0, 7);
+  const ids = await GroupEnrollment.distinct("sessionId", { childId, status: "active" }).session(
+    dbSession,
+  );
+  const sessions = await GroupSession.find({ _id: { $in: ids }, status: "active" })
+    .select("startsAt")
+    .session(dbSession)
+    .lean();
+  return sessions.filter((session) => month(session.startsAt) === month(startsAt)).length;
+}
+
 /** POST /children/:id/group-sessions/:sessionId/enroll: the parent takes a seat for this child. */
 export async function enrollChild(req, res) {
   const child = await myActiveChild(req);
@@ -358,9 +374,16 @@ export async function enrollChild(req, res) {
     throw new AppError(409, "This child already has a lesson at this time");
   }
 
+  const { groupSessions: most } = await limitsOfFamily(child.familyId);
   let taken;
   try {
     taken = await inTransaction(async (dbSession) => {
+      if (most !== null) {
+        await holdFamily(child.familyId, dbSession);
+        const zone = familyZone(req.family);
+        if ((await seatsThatMonth(child._id, found.startsAt, zone, dbSession)) >= most)
+          throw overLimit("The plan has no group session left that month");
+      }
       // Touching the session makes two enrolments at the same moment wait for each other, so the
       // seats counted here are right and the last one is given once
       const session = await GroupSession.findOneAndUpdate(

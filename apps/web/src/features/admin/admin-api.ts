@@ -57,6 +57,15 @@ export const AUDIT_ACTIONS = [
   "booking.cancelled",
   "audit.exported",
   "settings.updated",
+  "subscription.plan_changed",
+  "subscription.cancelled",
+  "plans.updated",
+  "coupon.created",
+  "coupon.turned_off",
+  "coupon.turned_on",
+  "coupon.deleted",
+  "payments.updated",
+  "payment.refunded",
   "access.denied",
   "account.password_reset",
   "account.google_linked",
@@ -77,6 +86,8 @@ export const AUDIT_ACTIONS = [
   "billing.cancelled",
   "billing.paused",
   "billing.resumed",
+  "billing.coupon_added",
+  "billing.coupon_removed",
   "billing.method_added",
   "billing.method_removed",
   "group_session.cancelled",
@@ -214,7 +225,7 @@ export function saveExport({ blob, fileName }: Pick<AuditExport, "blob" | "fileN
 export type Charge = {
   _id: string;
   createdAt: string;
-  plan?: { key: string };
+  plan?: { key: string; name?: { en: string; ar: string } };
   status: string;
   kind: string;
   amountCents: number;

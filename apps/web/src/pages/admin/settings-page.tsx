@@ -28,12 +28,13 @@ import { useI18n } from "@/i18n/locale-data";
 import { apiRequest } from "@/lib/api/client";
 import { getSession, useSession } from "@/lib/session/session-store";
 import { Denied } from "./denied";
+import { PaymentAccount } from "./payment-account";
 
 // The platform's settings (docs/contracts/admin-settings.md). What may be chosen, what is high risk
 // and what is only saved all come from the API.
 
 const path = "/api/v1/admin/settings";
-const SECTIONS = ["general", "safety", "security"] as const;
+const SECTIONS = ["general", "payments", "safety", "security"] as const;
 type Section = (typeof SECTIONS)[number];
 const panel = "min-w-0 rounded-card border border-line bg-surface p-5";
 const link = "font-bold text-primary underline " + FOCUS_RING;
@@ -332,6 +333,10 @@ function Settings({ token }: { token: string }) {
               </Field>
               {select("defaultLanguage")}
             </div>
+          </section>
+          <section aria-labelledby="section-payments" className={panel + " space-y-5"}>
+            {title("payments")}
+            <PaymentAccount token={token} />
           </section>
           <section aria-labelledby="section-safety" className={panel + " space-y-5"}>
             {title("safety")}

@@ -1,3 +1,4 @@
+import { holdFamily, limitsOfFamily, overLimit } from "../billing/planLimits.js";
 import { assignedLevel } from "../learner/childLevel.js";
 import { journeyWeeks } from "../summaries/journeyWeek.js";
 import Child from "../Models/Child.js";
@@ -12,9 +13,18 @@ import { discardChildRecordings } from "../utils/recordingRemoval.js";
 import { refreshLearnerProfile } from "../learner/learnerProfile.js";
 
 export async function createChild(req, res) {
-  const child = await Child.create({
-    ...req.body,
-    familyId: req.family._id,
+  const familyId = req.family._id;
+  const { children: most } = await limitsOfFamily(familyId);
+  const child = await inTransaction(async (session) => {
+    if (most !== null) {
+      await holdFamily(familyId, session);
+      const now = await Child.countDocuments({ familyId, status: { $ne: "archived" } }).session(
+        session,
+      );
+      if (now >= most) throw overLimit("The plan has no place for another child");
+    }
+    const [made] = await Child.create([{ ...req.body, familyId }], { session });
+    return made;
   });
   // In the background: saving never waits for the voice
   makeNameClips(req.app.locals.voiceClient, child._id);

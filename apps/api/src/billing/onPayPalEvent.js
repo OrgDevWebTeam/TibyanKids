@@ -6,6 +6,7 @@ import AppError from "../utils/AppError.js";
 import { withAccount } from "./billingLock.js";
 import { settle } from "./payments.js";
 import { toCents } from "./paypalClient.js";
+import { recordRefund } from "./refunds.js";
 
 const ID = /^[0-9a-f]{24}$/;
 
@@ -55,33 +56,12 @@ async function refunded(resource, { whole = false } = {}) {
     resource.seller_payable_breakdown?.total_refunded_amount?.value ?? resource.amount?.value;
   const cents = whole ? payment.amountCents : toCents(total);
   if (!Number.isFinite(cents)) return;
-  // Compute the delta against the stored total in the same write as the history entry.
-  const next = Math.min(payment.amountCents, cents);
-  if (next <= 0) return;
   const at = new Date(resource.create_time);
-  await Payment.updateOne(
-    { _id: payment._id, $or: [{ refundedCents: { $lt: next } }, { refundedCents: null }] },
-    [
-      {
-        $set: {
-          refundedCents: next,
-          ...(next === payment.amountCents ? { status: "refunded" } : {}),
-          refunds: {
-            $concatArrays: [
-              { $ifNull: ["$refunds", []] },
-              [
-                {
-                  amountCents: { $subtract: [next, { $ifNull: ["$refundedCents", 0] }] },
-                  at: Number.isNaN(at.getTime()) ? new Date() : at,
-                },
-              ],
-            ],
-          },
-        },
-      },
-    ],
-    { updatePipeline: true },
-  );
+  await recordRefund(payment, cents, {
+    at: Number.isNaN(at.getTime()) ? new Date() : at,
+    // A payment the bank took back is not a refund we made
+    tell: !whole,
+  });
 }
 
 async function methodGone(vaultId) {

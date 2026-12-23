@@ -18,12 +18,14 @@ import {
 } from "@/features/faith/faith-lesson";
 import { type Pet, chosenPet } from "@/features/pet/pet-choice";
 import "@/features/story/child-world.css";
+import { type Closed, isTimeUp } from "@/features/story/planet-time-api";
 import { RotatePrompt } from "@/features/story/rotate-prompt";
 import { SpaceBackground } from "@/features/story/space-background";
 import { useI18n } from "@/i18n/locale-data";
 import { type ApiError } from "@/lib/api/client";
 import { getSession } from "@/lib/session/session-store";
 import { PlanetLesson } from "./lesson/planet-lesson";
+import { PlanetTime, TimeUp } from "./lesson/planet-time";
 
 // The Faith planet (Figma "Child World · 6–8", section "8· Faith planet"): the questions of the
 // child's next lesson, in the same cockpit as the Arabic planet, in pink. The lessons come from the
@@ -37,13 +39,19 @@ type FaithData =
       pet: Pet;
       lesson: FaithLesson | null;
     }
-  | { error: ApiError };
+  | { error: ApiError }
+  /** Today's minutes on this planet are used up. */
+  | { timeUp: Closed; childId: string; pet: Pet };
 
 export async function loader({ params }: LoaderFunctionArgs): Promise<FaithData | Response> {
   const session = getSession();
   if (session.status !== "signed-in") return redirect(`/${params.locale}/sign-in`);
   const child = session.activeChild;
   if (!child) return redirect(`/${params.locale}/dashboard`);
+  const closed = await isTimeUp(session.token, child.id, "faith");
+  if (closed) {
+    return { timeUp: closed, childId: child.id, pet: chosenPet(child.id) ?? "cat" };
+  }
 
   const [lesson, details] = await Promise.all([
     getFaithLesson(session.token, child.id),
@@ -67,11 +75,21 @@ export function Component() {
   const { dict, locale } = useI18n();
   const t = dict.faithPlanet;
 
+  if ("timeUp" in data) {
+    return (
+      <div className="child-world" data-theme="dark">
+        <PageTitle title={t.title} />
+        <TimeUp childId={data.childId} pet={data.pet} planet="faith" closed={data.timeUp} />
+      </div>
+    );
+  }
   if (!("error" in data) && hasSomething(data.lesson)) {
     return (
       <div className="child-world" data-theme="dark">
         <PageTitle title={t.title} />
-        <FaithPlanet {...data} lesson={data.lesson} />
+        <PlanetTime childId={data.childId} pet={data.pet} planet="faith">
+          <FaithPlanet {...data} lesson={data.lesson} />
+        </PlanetTime>
         <RotatePrompt />
       </div>
     );

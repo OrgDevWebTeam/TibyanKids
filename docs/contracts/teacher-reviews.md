@@ -27,6 +27,9 @@ give it count; one who has not said which gives both:
 | `GET /children/:id/review-teacher`                          | `{ subjects: { quran: { reviewTeacherId, teachers: [{ id, name }] }, arabic: { … } } }`            |
 | `PUT /children/:id/review-teacher` `{ subject, teacherId }` | the same; 404 when not one of the child's teachers, 409 when the teacher does not give the subject |
 
+A plan can leave teacher review out ([limits](admin-plans.md#limits)): then nothing is sent to a teacher, and no recording is
+kept for one.
+
 ## Arabic reading
 
 A word or a sentence the child read 3 times with no right reading goes to the teacher

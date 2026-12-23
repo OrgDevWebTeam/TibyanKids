@@ -6,7 +6,16 @@ import { type ApiResult, apiRequest } from "@/lib/api/client";
 // the fields the screens use.
 
 // Lessons and messages (BE-15, BE-19) reach the parent and the teacher; their title says it all.
-export const BILLING_NOTICES = ["payment_failed", "renewal_soon", "subscription_ended"] as const;
+export const BILLING_NOTICES = [
+  "payment_failed",
+  "renewal_soon",
+  "subscription_ended",
+  // By a platform admin, or a new price
+  "plan_changed",
+  "plan_cancelled",
+  "payment_refunded",
+  "plan_price_changing",
+] as const;
 export type BillingNotice = (typeof BILLING_NOTICES)[number];
 
 export type NotificationType =

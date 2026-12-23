@@ -12,6 +12,7 @@ import { startSessionNotes } from "./notes/sessionNotes.js";
 import { startLessonReminders } from "./teaching/lessonReminders.js";
 import { startAssignAfterLessons } from "./teaching/assignAfterLessons.js";
 import { startRecordingExpiry } from "./controllers/sessionRecordingController.js";
+import { startPlanLessons } from "./teaching/planLessons.js";
 import { startBilling } from "./billing/billingJob.js";
 import { startTomorrowNotices } from "./teaching/teacherNotices.js";
 import { failUnfinishedVideos } from "./controllers/planetVideoController.js";
@@ -42,7 +43,8 @@ mongoose.connect(config.databaseUrl).then(async () => {
   startAssignAfterLessons();
   startRecordingExpiry();
   startTomorrowNotices();
-  if (app.locals.paypalClient) startBilling(app.locals.paypalClient);
+  startBilling(app.locals);
+  startPlanLessons();
   // The placement test's bank: placement_items.json becomes release 1, once (placementBank.js). A
   // failure here is not fatal: the first placement started tries again.
   seedPlacementBank().catch((error) => console.error("Placement bank seed:", error.message));

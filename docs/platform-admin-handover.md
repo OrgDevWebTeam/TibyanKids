@@ -12,7 +12,7 @@ Sessions use scheduled end times with cancellation precedence. Historical meetin
 
 High-risk actions require single-use confirmation bound to actor, session and proposed operation. Keep the 10-attempt, 15-minute lockout. Account Recovery works without a second proof of ownership ([contract](contracts/admin-account-recovery.md)). Platform Reports handles technical and other cases while content moderation stays with Review Admin. Platform Reports names the account that reported, the parent's for a child's report, and never the child. The review team sees the role only. The sidebar counts new cases and the dashboard includes open work.
 
-Settings enforce timezone, default language, child access reason policy and session and confirmation limits. Subscriptions are read-only. Revenue uses confirmed live payments by currency, excludes unknown payment modes and retains anonymized accounting history. Legacy undated refunds use a fallback date and cannot establish exact historical timing.
+Settings enforce timezone, default language, child access reason policy and session and confirmation limits. Subscriptions: an admin can change or cancel a parent's plan ([contract](contracts/admin-subscriptions.md)) and edit the plans and prices ([contract](contracts/admin-plans.md)). Neither takes a payment or makes a refund. The PayPal account that gets the money is in Settings ([contract](contracts/admin-payments.md)). Revenue uses confirmed live payments by currency, excludes unknown payment modes and retains anonymized accounting history. Legacy undated refunds use a fallback date and cannot establish exact historical timing.
 
 ## Delivery decisions
 

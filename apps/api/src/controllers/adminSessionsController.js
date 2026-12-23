@@ -45,11 +45,13 @@ function* weekly(b, now) {
   const first = b.startsOn && b.startsOn > booked ? b.startsOn : booked;
   const next = b.status === "active" ? lessonWindow(b, now) : null;
   const last = next?.date ?? dayOf(b.cancelledAt ?? now, b.timeZone);
-  const skipped = new Map(b.skipped.map((s) => [s.date, s.at]));
+  // A week the plan has no session for is no session at all, so it is not a cancelled one either
+  const notInPlan = new Set(b.skipped.filter((s) => s.by === "plan").map((s) => s.date));
+  const skipped = new Map(b.skipped.filter((s) => s.by !== "plan").map((s) => [s.date, s.at]));
   const start = addDays(first, (7 + b.weekday - weekdayOf(first)) % 7);
   for (let date = start; date <= last; date = addDays(date, 7)) {
     const { startsAt, closesAt: endsAt } = lessonTimes(b, date);
-    if (startsAt < since) continue;
+    if (startsAt < since || notInPlan.has(date)) continue;
     if (b.cancelledAt && startsAt >= b.cancelledAt) break;
     yield { date, startsAt, endsAt, cancelledAt: skipped.get(date), title: topicOf(b, date) };
   }

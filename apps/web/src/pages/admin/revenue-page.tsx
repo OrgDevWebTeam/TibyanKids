@@ -37,7 +37,7 @@ import { Denied } from "./denied";
 import { RevenueChart } from "./revenue-chart";
 import { RevenuePayments } from "./revenue-payments";
 
-// What the platform received (docs/contracts/admin-revenue.md), to read only. The period is in the
+// What the platform received (docs/contracts/admin-revenue.md). The period is in the
 // address. All the numbers of a page come from one answer, for the period it names.
 
 const dash = "—",
@@ -238,6 +238,7 @@ function RevenuePage({ token }: { token: string }) {
           </section>
         ))}
       </div>
+      {data && <Coupons data={data} />}
       {!failed && (
         <section className={panel + " space-y-5"}>
           <div>
@@ -255,7 +256,14 @@ function RevenuePage({ token }: { token: string }) {
           )}
         </section>
       )}
-      {data && !data.empty && <RevenuePayments key={key} token={token} range={data.range} />}
+      {data && !data.empty && (
+        <RevenuePayments
+          key={key}
+          token={token}
+          range={data.range}
+          changed={() => retry((v) => v + 1)}
+        />
+      )}
       {data && <LeftOut data={data} />}
     </>
   );
@@ -334,6 +342,38 @@ function Empty({ data, all }: { data: Revenue; all: () => void }) {
       {/* All time would be the same empty page */}
       {data.hasRevenue && <Button onClick={all}>{t.showAll}</Button>}
     </div>
+  );
+}
+
+/** What coupons took off in these dates, apart from the numbers it is not in. */
+function Coupons({ data: { coupons, currency } }: { data: Revenue }) {
+  const { t, locale } = useText();
+  if (!coupons?.payments) return null;
+  const n = (value: number) => formatNumber(locale, value);
+  return (
+    <section aria-labelledby="revenue-coupons" className={panel + " space-y-3"}>
+      <div>
+        <h2 id="revenue-coupons" className="text-lg font-bold">
+          {t.coupons.title}
+        </h2>
+        <p className="text-sm text-ink-muted">{t.coupons.help}</p>
+      </div>
+      <dl className="grid grid-cols-2 gap-4 lg:grid-cols-4 [&_dd]:text-xl [&_dd]:font-bold [&_dt]:text-sm [&_dt]:text-ink-muted">
+        {[
+          [t.coupons.payments, n(coupons.payments)],
+          [t.coupons.charged, formatAmount(locale, coupons.charged, currency)],
+          [t.coupons.off, formatAmount(locale, coupons.off, currency)],
+          [t.coupons.free, n(coupons.free)],
+        ].map(([label, value]) => (
+          <div key={label}>
+            <dt>{label}</dt>
+            <dd>
+              <bdi>{value}</bdi>
+            </dd>
+          </div>
+        ))}
+      </dl>
+    </section>
   );
 }
 

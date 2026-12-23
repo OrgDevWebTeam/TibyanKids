@@ -3,12 +3,12 @@ import { fill } from "@/features/auth/auth-rules";
 import { cardEnds, isExpired } from "@/features/subscription/card-fields";
 import { useI18n } from "@/i18n/locale-data";
 import { CardForm, type CardFormHandle } from "./card-form";
-import { CardMarks, MethodMark, WalletMark } from "./card-marks";
+import { CardMarks, MethodMark } from "./card-marks";
 import { NEW_CARD, NEW_PAYPAL } from "./new-methods";
 import { MethodName, useBilling } from "./parts";
 import { PayPalMark } from "./paypal-mark";
 
-// The ways to pay, one under the other: the saved ones, a card, the wallets, and PayPal. The chosen one opens
+// The ways to pay, one under the other: the saved ones, a card, and PayPal. The chosen one opens
 // under its own row. Shared by the checkout and by Payment methods.
 
 type Props = {
@@ -58,18 +58,6 @@ export function PayOptions({ labelledBy, picked, onPick, onlyNew, disabled, card
           <CardForm ref={card} />
         </Option>
       )}
-      {billing.wallets.map((wallet) => (
-        <Option
-          key={wallet}
-          {...option(wallet)}
-          label={t.wallets.names[wallet]}
-          marks={<WalletMark wallet={wallet} />}
-        >
-          <p className="text-sm leading-[22px] font-medium text-ink-muted rtl:leading-6">
-            {fill(t.wallets.body, { wallet: t.wallets.names[wallet] })}
-          </p>
-        </Option>
-      ))}
       <Option
         {...option(NEW_PAYPAL)}
         label={has("paypal") ? t.review.newAccount : t.paypal.title}

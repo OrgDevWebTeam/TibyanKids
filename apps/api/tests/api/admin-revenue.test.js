@@ -5,6 +5,7 @@ import assert from "node:assert/strict";
 import mongoose from "mongoose";
 import { startTestApp, stopTestApp, api, registerParent, makeStaff } from "../helpers/api.js";
 import BillingAccount from "../../src/Models/BillingAccount.js";
+import Coupon from "../../src/Models/Coupon.js";
 import Family from "../../src/Models/Family.js";
 import Payment from "../../src/Models/Payment.js";
 import PlatformSettings from "../../src/Models/PlatformSettings.js";
@@ -275,6 +276,56 @@ it("keeps the day of a refund from PayPal, once for each, and the mode of a paym
     points.map((point) => point.amount),
     [1900, -500, 0, 0, -1400, 0],
   );
+});
+
+it("counts only what was charged with a coupon, and never a payment it made free", async () => {
+  const half = { code: "HALF", percent: 50, offCents: 950 };
+  const whole = { code: "WHOLE", percent: 100, offCents: 1900 };
+  await pay(await parent(), 1900, daysAgo(3));
+  await pay(await parent(), 950, daysAgo(3), { coupon: half });
+  await pay(await parent(), 950, daysAgo(2), {
+    coupon: half,
+    status: "refunded",
+    refundedCents: 950,
+    refunds: [{ amountCents: 950, at: daysAgo(1) }],
+  });
+  const free = await parent();
+  await pay(free, 0, daysAgo(2), { coupon: whole });
+  await pay(await parent(), 950, daysAgo(2), { coupon: half, status: "failed", paidAt: null });
+  const { json } = await get();
+  // 1900 + 950 + 950 - 950
+  assert.deepEqual(
+    [json.values.revenue, json.values.payments, json.values.subscribedUsers],
+    [2850, 3, 3],
+  );
+  assert.deepEqual(json.coupons, { payments: 3, free: 1, off: 3800, charged: 950 });
+  const list = await api(`/admin/revenue/payments?from=${addDays(today(), -9)}&to=${today()}`, {
+    token: admin.token,
+  });
+  assert.equal(sumOf(list.json.items), 2850);
+  assert.deepEqual(
+    list.json.items.map(({ amount, coupon }) => [amount, coupon?.code]).sort(([a], [b]) => a - b),
+    [
+      [-950, undefined],
+      [950, "HALF"],
+      [950, "HALF"],
+      [1900, undefined],
+    ],
+  );
+
+  await Coupon.create(
+    [half, whole].map(({ code, percent }) => ({ code, percent, startsAt: daysAgo(9), used: 1 })),
+  );
+  const { coupons } = (await api("/admin/coupons", { token: admin.token })).json;
+  assert.deepEqual(Object.fromEntries(coupons.map(({ code, money }) => [code, money])), {
+    HALF: { payments: 2, free: 0, off: 1900, charged: 950 },
+    WHOLE: { payments: 1, free: 1, off: 1900, charged: 0 },
+  });
+  await Coupon.deleteMany({});
+
+  // The first money of that family counts it, not its free start
+  await pay(free, 1900, daysAgo(1), { kind: "renewal" });
+  assert.equal((await get()).json.values.subscribedUsers, 4);
 });
 
 it("never adds two currencies, and says what it left out", async () => {

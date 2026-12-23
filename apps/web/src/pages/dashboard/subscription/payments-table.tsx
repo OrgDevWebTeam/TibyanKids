@@ -8,7 +8,7 @@ import { longDay, planLabel } from "@/features/subscription/plans";
 import { type Payment, getPayments } from "@/features/subscription/subscription-api";
 import { useI18n } from "@/i18n/locale-data";
 import { ReceiptDialog } from "./receipt-dialog";
-import { TEXT_LINK, paidWithText } from "./parts";
+import { TEXT_LINK, couponText, paidWithText } from "./parts";
 
 // The payments, newest first (Figma "Parent Dashboard", section 12A, Billing history and Receipts).
 // A table from 640px; on phones each payment is a small card with the same five facts.
@@ -104,17 +104,28 @@ export function PaymentsTable({ payments, reload, empty, limit }: Props) {
                 className="flex flex-col gap-1 rounded-2xl border border-line p-4 leading-6 font-medium text-ink sm:table-row sm:rounded-none sm:border-0 sm:border-b sm:p-0 sm:last:border-b-0"
               >
                 {cell(h.date, date)}
-                {cell(h.plan, planLabel(t, payment.plan))}
+                {cell(h.plan, planLabel(locale, t, payment.plan))}
                 {cell(
                   paidWith,
                   <bdi className="min-w-0 break-words text-ink-muted max-sm:text-end">
-                    {payment.paidWith ? paidWithText(t, payment.paidWith) : t.noMethod}
+                    {payment.paidWith
+                      ? paidWithText(t, payment.paidWith)
+                      : payment.coupon
+                        ? fill(t.review.couponRow, { code: payment.coupon.code })
+                        : t.noMethod}
                   </bdi>,
                   true,
                 )}
                 {cell(
                   h.amount,
-                  <span className="font-bold">{formatMoney(locale, payment.amountCents)}</span>,
+                  <span className="flex flex-col max-sm:items-end">
+                    <span className="font-bold">{formatMoney(locale, payment.amountCents)}</span>
+                    {payment.coupon && (
+                      <span className="text-sm leading-[22px] text-success rtl:leading-6">
+                        {couponText(locale, t, payment.coupon)}
+                      </span>
+                    )}
+                  </span>,
                 )}
                 {cell(
                   h.status,

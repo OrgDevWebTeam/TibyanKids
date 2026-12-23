@@ -3,27 +3,22 @@ import { useId, useRef, useState } from "react";
 import { fill } from "@/features/auth/auth-rules";
 import { formatMoney } from "@/features/subscription/money";
 import { goToPayPal } from "@/features/subscription/paypal-visit";
-import {
-  type BillingAnswer,
-  type Wallet,
-  startMethod,
-} from "@/features/subscription/subscription-api";
+import { type BillingAnswer, startMethod } from "@/features/subscription/subscription-api";
 import { useI18n } from "@/i18n/locale-data";
 import { type CardFormHandle } from "./card-form";
-import { NEW_CARD, NEW_PAYPAL, walletOf } from "./new-methods";
+import { NEW_CARD, NEW_PAYPAL } from "./new-methods";
 import { ActionFailed, CARD_CLASS, useBilling } from "./parts";
 import { PayOptions } from "./pay-options";
-import { WalletDialog } from "./wallet-dialog";
 
 type Props = {
   onClose: () => void;
-  /** The card or wallet is saved, and whether it also paid what was due. */
+  /** The card is saved, and whether it also paid what was due. */
   onSaved: (paid: boolean) => void;
   /** The page to come back to after PayPal. */
   returnTo: string;
 };
 
-/** Adding a way to pay: a card, a wallet, or an account on PayPal's own page. */
+/** Adding a way to pay: a card, or an account on PayPal's own page. */
 export function AddMethod({ onClose, onSaved, returnTo }: Props) {
   const { dict, locale } = useI18n();
   const t = dict.subscription;
@@ -32,8 +27,6 @@ export function AddMethod({ onClose, onSaved, returnTo }: Props) {
   const id = useId();
   const card = useRef<CardFormHandle>(null);
   const [picked, setPicked] = useState(billing.cards ? NEW_CARD : NEW_PAYPAL);
-  const [wallet, setWallet] = useState<Wallet>();
-  const chosen = walletOf(picked);
   const [busy, setBusy] = useState(false);
   const [problem, setProblem] = useState<string>();
   const off = billing.payments === "off";
@@ -46,7 +39,6 @@ export function AddMethod({ onClose, onSaved, returnTo }: Props) {
   }
 
   async function save() {
-    if (chosen) return setWallet(chosen);
     setBusy(true);
     setProblem(undefined);
     if (picked === NEW_CARD) {
@@ -89,17 +81,12 @@ export function AddMethod({ onClose, onSaved, returnTo }: Props) {
       )}
       <div className="flex flex-col gap-3 sm:flex-row">
         <Button loading={busy} disabled={off} onClick={() => void save()}>
-          {chosen
-            ? fill(t.wallets.save, { wallet: t.wallets.names[chosen] })
-            : picked === NEW_CARD
-              ? t.card.save
-              : m.continue}
+          {picked === NEW_CARD ? t.card.save : m.continue}
         </Button>
         <Button variant="ghost" disabled={busy} onClick={onClose}>
           {m.cancel}
         </Button>
       </div>
-      <WalletDialog wallet={wallet} onClose={() => setWallet(undefined)} onSaved={saved} />
     </section>
   );
 }

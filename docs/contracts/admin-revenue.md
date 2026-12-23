@@ -4,8 +4,7 @@
   dates), `apps/api/src/controllers/adminRevenueController.js`,
   `apps/web/src/pages/admin/revenue-page.tsx` and `revenue-chart.tsx`.
 
-What the platform received, from its own payment records ([subscription.md](subscription.md)), to read
-only. Nothing is estimated from prices or plans.
+What the platform received, from its own payment records ([subscription.md](subscription.md)). Nothing is estimated from prices or plans.
 
 ## The numbers
 
@@ -19,6 +18,8 @@ only. Nothing is estimated from prices or plans.
 - **Real money and test payments never mix.** Where `PAYPAL_MODE` is `live` (or `off`), only payments
   made in live mode count. Where it is `mock` or `sandbox`, only test payments count, `test` is `true`
   and the page says that they are not real money. Production never runs in a test mode.
+- **Coupons:** only what was charged counts. A payment of 0, which a coupon covered, is not a payment received
+  and does not make its parent a subscribed user. `coupons` says what they took off: `{ payments, free, off, charged }`.
 - Pending and failed payments never count. A repeated message from PayPal does not count twice, because
   it changes the same payment.
 - **Trials and overdue plans** have paid nothing yet, so they are not subscribed users.
@@ -153,6 +154,37 @@ on the day it was made, so the lines of a range add up to its revenue.
 
 `type` is `start`, `renewal`, `upgrade`, `switch`, `due`, `resume` or `refund`. `customer` is null when the
 family deleted its account. No email, id, or key of PayPal is sent.
+
+A payment also has `refund`: `{ paymentId, left, refunded, waiting }` in cents. `left` is what can be given back
+here, `waiting` a refund that PayPal has not finished.
+
+### Refunds
+
+`POST /api/v1/admin/revenue/payments/:id/refund` with `{ amountCents, refundedCents }` and
+[the password](admin-reauthentication.md). Code: `apps/api/src/billing/refunds.js`. The answer has `refund`: `done` or
+`waiting`.
+
+- It works for every way to pay (card and PayPal): PayPal returns the money to where it came from.
+- All or a part, and more than once, until nothing is left. `refundedCents` is what the admin saw as refunded.
+- **Never twice.** The refund is saved with its own key before PayPal is asked. With no answer, only the same amount
+  can go on, with the same key. After three hours it is only tried again when PayPal says that nothing was refunded.
+- Only with the account in use: a payment of another mode, or from before it, is `not_refundable`.
+- The plan stays as it is. An admin ends it in Subscriptions.
+- The parent gets `payment_refunded` in the app and an email, also for a refund made on PayPal's site. A payment that
+  the bank took back (a chargeback) lowers the revenue without them.
+- **Audit:** `payment.refunded`, with what was refunded before and after.
+
+| Status | `error`           | When                                                      |
+| ------ | ----------------- | --------------------------------------------------------- |
+| 400    | `too_much`        | More than what is left                                    |
+| 409    | `stale`           | Refunded meanwhile                                        |
+| 409    | `not_refundable`  | Not paid, all refunded, or not by the account in use      |
+| 409    | `refund_waiting`  | A refund of another amount is not finished                |
+| 409    | `refund_check`    | No answer for three hours: look on PayPal's site          |
+| 409    | `refund_too_late` | PayPal says that the payment is too old                   |
+| 409    | `refund_no_funds` | Not enough money in the PayPal account                    |
+| 409    | `refund_refused`  | PayPal said no                                            |
+| 502    | `refund_unclear`  | PayPal did not answer: the same refund can be asked again |
 
 ## Before real payments
 

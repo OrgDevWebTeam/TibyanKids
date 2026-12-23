@@ -44,6 +44,9 @@ by name: `beginner`, `intermediate`, `advanced`. The content's `level` uses the 
    `apps/api/scripts/migrate-content-levels.js` names the older ones in the database (contents and
    competencies' `levels`). Run it once, after a backup.
 
+A plan can keep the child on the level ([limits](admin-plans.md#limits)): the lessons are played again, and a teacher cannot
+set a higher level (409 `plan_limit`).
+
 ## The level
 
 `GET /children/:id/planet-progress` and `GET /children/:id/rewards` give it as `level`:

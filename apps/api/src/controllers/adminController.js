@@ -1,3 +1,4 @@
+import { nameOf } from "../billing/plans.js";
 import { ACCESS_REASONS } from "../validations/progressAccessValidation.js";
 import Payment from "../Models/Payment.js";
 import { ROLES } from "../constants/index.js";
@@ -103,7 +104,20 @@ export function safeEvent(row) {
   }
   if (event.action === "report.decided" && ["fixed", "dismissed"].includes(meta?.reason))
     safe.reason = meta.reason;
-  if (event.action === "settings.updated")
+  if (
+    [
+      "settings.updated",
+      "plans.updated",
+      "coupon.created",
+      "coupon.turned_off",
+      "coupon.turned_on",
+      "coupon.deleted",
+      "payments.updated",
+      "payment.refunded",
+      "subscription.plan_changed",
+      "subscription.cancelled",
+    ].includes(event.action)
+  )
     for (const key of ["field", "oldValue", "newValue", "method"])
       if (typeof meta?.[key] === "string") safe[key] = meta[key];
   // The reason a teacher gave, for the platform admins
@@ -128,16 +142,23 @@ export async function listPaymentActivity(req, res) {
   if (from || to) filter.createdAt = { ...(from && { $gte: from }), ...(to && { $lte: to }) };
   const [items, total] = await Promise.all([
     Payment.find(filter)
-      .select("createdAt kind status plan.key amountCents currency refundedCents")
+      .select("createdAt kind status plan.key plan.name amountCents currency refundedCents")
       .sort({ createdAt: -1, _id: -1 })
       .skip((page - 1) * limit)
       .limit(limit)
       .lean(),
     Payment.countDocuments(filter),
   ]);
-  res
-    .set("Cache-Control", "no-store")
-    .json({ status: "success", items, total, page, pages: Math.ceil(total / limit) });
+  res.set("Cache-Control", "no-store").json({
+    status: "success",
+    items: items.map((item) => ({
+      ...item,
+      plan: item.plan && { ...item.plan, name: item.plan.name ?? nameOf(item.plan.key) },
+    })),
+    total,
+    page,
+    pages: Math.ceil(total / limit),
+  });
 }
 // FR-ADM-002: a platform admin inspects audit events. Read-only, newest first, paginated.
 // Audit events carry no child data, secrets or free text. The only thing added is the actor's name.

@@ -1,6 +1,7 @@
 // The Arabic track of a child (BE-07, FR-ARB-001 to FR-ARB-003): letters, words, meanings and
 // sentences. Every step is saved as an ArabicAttempt. Only a word or a sentence read aloud calls
 // the AI (POST /v1/arabic/word, POST /v1/arabic/sentence).
+import { assertPlanetOpen } from "../planets/planetTime.js";
 import mongoose from "mongoose";
 import config from "../config/env.js";
 import { settings } from "../config/platformSettings.js";
@@ -481,6 +482,7 @@ async function sentencesToday(child) {
  */
 export async function getArabicToday(req, res) {
   const child = await myActiveChild(req);
+  await assertPlanetOpen(child, "arabic");
   const level = await arabicStage(child);
   res.status(200).json({ status: "success", level, items: await arabicItemsToday(child, level) });
 }

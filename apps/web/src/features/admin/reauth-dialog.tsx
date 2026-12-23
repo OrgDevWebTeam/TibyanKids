@@ -48,6 +48,10 @@ type Props = {
   riskTitle?: string;
   /** What to say when someone else changed the same thing first. */
   conflict?: string;
+  /** What to say when the API refuses the values. */
+  invalid?: string;
+  /** What to say for the API's own error codes. */
+  problems?: Record<string, string>;
   close: () => void;
   finish: (receipt: Receipt) => void;
   success: ReactNode;
@@ -62,6 +66,8 @@ export function ReauthDialog({
   risk,
   riskTitle,
   conflict,
+  invalid,
+  problems,
   close,
   finish,
   success,
@@ -201,13 +207,18 @@ export function ReauthDialog({
               );
             return;
           }
+          const known = e.code && problems?.[e.code];
+          if (known) {
+            fail(known);
+            return;
+          }
           fail(
             e.kind === "rate-limited"
               ? locked(e)
               : e.kind === "conflict"
                 ? (conflict ?? c.conflict)
                 : e.kind === "invalid"
-                  ? c.invalid
+                  ? (invalid ?? c.invalid)
                   : e.kind === "network" || !e.status || e.status >= 500
                     ? t.unknown
                     : c.failed,

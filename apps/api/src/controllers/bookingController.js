@@ -1,4 +1,5 @@
 // A parent books a weekly lesson for their child with one of the child's teachers (BE-08).
+import { limitsOfFamily, overLimit } from "../billing/planLimits.js";
 import AppError from "../utils/AppError.js";
 import Booking from "../Models/Booking.js";
 import ConsentRecord from "../Models/ConsentRecord.js";
@@ -253,8 +254,25 @@ function firstLessonDate(slot, timeZone, picked, now = new Date()) {
   return picked;
 }
 
+// A weekly lesson is at least this many a month
+const LESSONS_A_MONTH = 4;
+
+/** The plan's one-to-one sessions a month, or 409 when the lessons booked already use them up. */
+async function sessionsLeft(child) {
+  const { oneToOne, shared } = await limitsOfFamily(child.familyId);
+  if (oneToOne === null) return null;
+  const booked = await Booking.countDocuments({
+    status: "active",
+    ...(shared ? { familyId: child.familyId } : { childId: child._id }),
+  });
+  if (booked * LESSONS_A_MONTH >= oneToOne)
+    throw overLimit("The plan has no one-to-one session left");
+  return oneToOne;
+}
+
 export async function createBooking(req, res) {
   const child = await myActiveChild(req);
+  const planSessions = await sessionsLeft(child);
   const teacherId = String(req.body.teacherId);
   const slot = {
     weekday: Number(req.body.weekday),
@@ -327,6 +345,7 @@ export async function createBooking(req, res) {
       minutes: config.lessonMinutes,
       timeZone,
       outsideHours,
+      planSessions,
       // A request until the teacher accepts it (acceptBooking), holding the time meanwhile
       approval: "pending",
       subject,

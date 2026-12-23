@@ -22,6 +22,7 @@ import GrowthState from "../Models/GrowthState.js";
 import LearnerProfile from "../Models/LearnerProfile.js";
 import Notification from "../Models/Notification.js";
 import ParentObservation from "../Models/ParentObservation.js";
+import PlanetTime from "../Models/PlanetTime.js";
 import Progress from "../Models/Progress.js";
 import QuranAttempt from "../Models/QuranAttempt.js";
 import QuranLesson from "../Models/QuranLesson.js";
@@ -63,6 +64,7 @@ export const CHILD_DATA = Object.freeze([
 
   // Plans, summaries and the parent's inbox. A notification may have no child: the family
   // deletion also removes the parent's notifications by userId.
+  { Model: PlanetTime, hide: [], onDelete: "delete" },
   { Model: DailyPlan, hide: [], onDelete: "delete" },
   { Model: DailySummary, hide: [], onDelete: "delete" },
   { Model: WeeklyInsight, hide: [], onDelete: "delete" },

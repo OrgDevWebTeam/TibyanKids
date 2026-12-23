@@ -1,3 +1,4 @@
+import { PlanLimit, isPlanLimit } from "@/components/plan-limit";
 import { AlertBanner, Button } from "@tibyan/ui";
 import { type ReactNode, useEffect, useId, useRef, useState } from "react";
 import { type Locale } from "@/i18n/config";
@@ -53,7 +54,7 @@ export function GroupSessionCard({
   const titleId = useId();
   const heading = useRef<HTMLHeadingElement>(null);
   const [picking, setPicking] = useState(false);
-  const [failed, setFailed] = useState(false);
+  const [failed, setFailed] = useState<"limit" | "other">();
   const start = zonedNow(new Date(session.startsAt), timeZone);
   const end = zonedNow(new Date(session.endsAt), timeZone);
   const teacher = session.teacherName ?? t.teacherFallback;
@@ -61,9 +62,9 @@ export function GroupSessionCard({
   const leaving = canLeave(session, now);
 
   async function book(childIds: string[]) {
-    setFailed(false);
+    setFailed(undefined);
     const result = await onBook(childIds);
-    setFailed(!result.ok);
+    if (!result.ok) setFailed(isPlanLimit(result.error) ? "limit" : "other");
     setPicking(false);
     // The picker leaves with its buttons: focus goes to the card's title.
     heading.current?.focus();
@@ -112,7 +113,7 @@ export function GroupSessionCard({
         aria-describedby={titleId}
         onClick={() => {
           if (session.childIds.length === 0) return onNeedChild();
-          setFailed(false);
+          setFailed(undefined);
           setPicking(true);
         }}
         className="w-full"
@@ -177,7 +178,11 @@ export function GroupSessionCard({
         />
       )}
       {/* Not in the design: the text is ours. */}
-      {failed && <AlertBanner tone="danger">{g.failed}</AlertBanner>}
+      {failed && (
+        <AlertBanner tone="danger">
+          {failed === "limit" ? <PlanLimit of="groupSessions" /> : g.failed}
+        </AlertBanner>
+      )}
     </li>
   );
 }

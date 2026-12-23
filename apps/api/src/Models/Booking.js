@@ -70,17 +70,22 @@ const bookingSchema = new mongoose.Schema(
     meetingHistory,
     meetingUrl: { type: String, match: MEETING_URL, default: null },
 
-    // Dates on which only that week's lesson was cancelled, and by whom
+    // Dates on which only that week's lesson does not take place, and because of whom
     skipped: [
       new mongoose.Schema(
         {
           date: { type: String, match: /^\d{4}-\d{2}-\d{2}$/, required: true },
-          by: { type: String, enum: ["parent", "teacher"], required: true },
+          // "plan": the family's plan has no session left that month (src/teaching/planLessons.js)
+          by: { type: String, enum: ["parent", "teacher", "plan"], required: true },
           at: { type: Date, required: true },
         },
         { _id: false },
       ),
     ],
+
+    // The one-to-one sessions a month the family's plan gave when this was booked: a smaller plan
+    // later does not take them away. null: no limit, also for lessons from before plans had one
+    planSessions: { type: Number, min: 0, default: null, immutable: true },
 
     // What the lesson teaches. null: the teacher has both subjects and none was chosen
     subject: { type: String, enum: [...SUBJECTS, null], default: null, immutable: true },

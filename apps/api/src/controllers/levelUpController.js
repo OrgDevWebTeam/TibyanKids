@@ -1,6 +1,8 @@
 // A child's level-up (BE-16): the assigned teacher reads whether the child finished the level's
 // plan, and confirms the move. The rules: src/quran/levelUp.js (Quran) and
 // src/arabic/arabicLevelUp.js (Arabic). Without `track`, the Quran planet's.
+import { limitsOfFamily, overLimit } from "../billing/planLimits.js";
+import { LEVELS, levelIndex } from "../content/contentLevels.js";
 import Child from "../Models/Child.js";
 import AppError from "../utils/AppError.js";
 import { recordAudit } from "../utils/audit.js";
@@ -11,12 +13,19 @@ import { getLevelUpEligibility } from "../quran/levelUp.js";
 import { getArabicLevelUpEligibility } from "../arabic/arabicLevelUp.js";
 import { refreshLearnerProfile } from "../learner/learnerProfile.js";
 
+const levelUpAllowed = async (child) => (await limitsOfFamily(child.familyId)).levelUp;
+const notInPlan = () => overLimit("The family's plan has no level increase");
+
 /** Set the shared curriculum level without changing either placement score. */
 export async function assignLevel(req, res) {
   const { level } = req.body;
   await inTransaction(async (session) => {
     const found = await findAssignedChild(req, req.params.childId);
     if (!found) throw new AppError(404, "Child not found");
+    // The first level and a lower one can always be set
+    const now = found.child.level;
+    const higher = LEVELS.includes(now) && levelIndex(level) > levelIndex(now);
+    if (higher && !(await levelUpAllowed(found.child))) throw notInPlan();
     const previous = await Child.findOneAndUpdate(
       { _id: found.child._id, familyId: found.child.familyId, status: "active" },
       { $set: { level, levelReachedAt: new Date() } },
@@ -66,9 +75,11 @@ export async function getLevelUp(req, res) {
   await requireReason(req, found.child._id);
   const eligibility = await trackOf(req.query.track).eligibility(found.child);
 
+  const inPlan = await levelUpAllowed(found.child);
   res.status(200).json({
     status: "success",
-    eligibility,
+    // `inPlan` false: the family's plan keeps the child on the level
+    eligibility: { ...eligibility, inPlan, eligible: eligibility.eligible && inPlan },
   });
 }
 
@@ -78,6 +89,8 @@ export async function confirmLevelUp(req, res) {
   if (!found) {
     throw new AppError(404, "Child not found");
   }
+
+  if (!(await levelUpAllowed(found.child))) throw notInPlan();
 
   const track = trackOf(req.body.track);
   const expectedLevel = Number(req.body.currentLevel);

@@ -74,7 +74,7 @@ Future secrets must be added to `.env.example` as names only, and listed in the 
 
 If a secret is shared by mistake (chat, screenshot, commit, log):
 
-1. Replace it: for the database password, change it in MongoDB Atlas (Database Access, edit the user's password). For `JWT_SECRET`, generate a new random value. For `PAYPAL_CLIENT_SECRET`, add a new secret to the app in PayPal's developer site and turn the old one off. For `RESEND_API_KEY`, create a new key in Resend and delete the old one.
+1. Replace it: for the database password, change it in MongoDB Atlas (Database Access, edit the user's password). For `JWT_SECRET`, generate a new random value (then enter the PayPal secret in Settings again, if it was saved there). For `PAYPAL_CLIENT_SECRET`, add a new secret to the app in PayPal's developer site and turn the old one off. For `RESEND_API_KEY`, create a new key in Resend and delete the old one.
 2. Update `apps/api/.env` on every machine that uses it.
 3. Tell the team.
 4. If it was committed to git, treat it as exposed even after the file is deleted, because it stays in the git history.

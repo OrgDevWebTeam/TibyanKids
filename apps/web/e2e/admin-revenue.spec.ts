@@ -55,11 +55,12 @@ const record = {
   receipt: "TK-2026-000012" as string | null,
   paidWith: "Visa •••• 1234",
   customer: "Huda Khalil" as string | null,
+  coupon: { code: "HALF", percent: 50, offCents: 1900 },
 };
 const records = (page: number) => ({
   items:
     page === 1
-      ? [{ ...record, id: "r1", type: "refund", amount: -700 }, record]
+      ? [{ ...record, id: "r1", type: "refund", amount: -700, coupon: null }, record]
       : [{ ...record, id: "p2", type: "renewal", customer: null, receipt: "TK-2026-000001" }],
   currency: "USD",
   timeZone: "Asia/Amman",
@@ -91,6 +92,17 @@ async function openRevenue(
   return asked;
 }
 const standard = (query: string) => ({ json: query ? week : all });
+
+test("shows what coupons took off, apart from the revenue", async ({ page }) => {
+  const coupons = { payments: 3, free: 1, off: 3800, charged: 1900 };
+  await openRevenue(page, () => ({ json: { ...all, coupons } }));
+  const box = page.getByRole("region", { name: "Coupons" });
+  await expect(box).toContainText("Payments with a coupon3");
+  await expect(box).toContainText("Charged for them$19");
+  await expect(box).toContainText("Taken off by coupons$38");
+  await expect(box).toContainText("Free with a coupon1");
+  await expect(page.getByRole("row", { name: /HALF · 50% off/ })).toContainText("$19");
+});
 
 test("shows all time, then a named period with its comparison", async ({ page }) => {
   await openRevenue(page, standard);
@@ -135,6 +147,50 @@ test("lists the payments and refunds behind the total, page by page", async ({ p
   await list.getByRole("button", { name: "2", exact: true }).click();
   await expect(list.getByRole("row", { name: /Renewal/ })).toContainText("Deleted account");
   await expect(list.getByText("11–11")).toBeVisible();
+});
+
+test("refunds a part of a payment, after the password", async ({ page }) => {
+  const paid = {
+    ...record,
+    refund: { paymentId: "a".repeat(24), left: 1900, refunded: 0, waiting: null as number | null },
+  };
+  const sent: object[] = [];
+  await openRevenue(page, standard);
+  await page.route(/\/api\/v1\/admin\/revenue\/payments\?/, (r) =>
+    r.fulfill({ json: { ...records(1), items: [paid] } }),
+  );
+  await page.route("**/api/v1/admin/reauthentication", (r) =>
+    r.fulfill({ json: { confirmationId: "one-time", remainingMs: 60000 } }),
+  );
+  await page.route(/\/revenue\/payments\/a+\/refund$/, (r) => {
+    sent.push(r.request().postDataJSON() as object);
+    if (sent.length > 1) return r.fulfill({ json: { refund: "done" } });
+    paid.refund.waiting = 750;
+    return r.fulfill({ status: 502, json: { error: "refund_unclear" } });
+  });
+  await page.getByRole("button", { name: "This month" }).click();
+  await page.getByRole("button", { name: "Refund TK-2026-000012" }).click();
+  const dialog = page.getByRole("dialog");
+  const amount = dialog.getByLabel("Amount to refund (USD)");
+  await expect(amount).toHaveValue("19.00");
+  await amount.fill("20");
+  await dialog.getByRole("button", { name: "Continue" }).click();
+  await expect(dialog.getByText(/Enter an amount above zero/)).toBeVisible();
+  await amount.fill("7.50");
+  await dialog.getByRole("button", { name: "Continue" }).click();
+  await expect(dialog.getByText("Refund $7.50")).toBeVisible();
+  await dialog.getByLabel("Your password").fill("secret");
+  await dialog.getByRole("button", { name: "Confirm and apply" }).click();
+  await expect(dialog.getByText(/won’t be paid twice/)).toBeVisible();
+  await dialog.getByRole("button", { name: "Done" }).click();
+
+  // The same refund goes on, with the same amount
+  await page.getByRole("button", { name: "Check refund TK-2026-000012" }).click();
+  await expect(dialog.getByText("Refund $7.50")).toBeVisible();
+  await dialog.getByLabel("Your password").fill("secret");
+  await dialog.getByRole("button", { name: "Confirm and apply" }).click();
+  await expect(dialog.getByText(/The refund was sent/)).toBeVisible();
+  for (const body of sent) expect(body).toMatchObject({ amountCents: 750, refundedCents: 0 });
 });
 
 test("says when the numbers are test payments", async ({ page }) => {

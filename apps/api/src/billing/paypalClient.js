@@ -11,6 +11,15 @@ const HOSTS = {
   live: "https://api-m.paypal.com",
 };
 const TIMEOUT_MS = 20_000;
+// What onPayPalEvent.js understands
+const EVENTS = [
+  "PAYMENT.CAPTURE.COMPLETED",
+  "PAYMENT.CAPTURE.DENIED",
+  "PAYMENT.CAPTURE.DECLINED",
+  "PAYMENT.CAPTURE.REFUNDED",
+  "PAYMENT.CAPTURE.REVERSED",
+  "VAULT.PAYMENT-TOKEN.DELETED",
+];
 const LOCALES = { en: "en-US", ar: "ar-EG" };
 
 /** PayPal gave no clear answer: the money may or may not have been taken. */
@@ -84,6 +93,17 @@ export function outcomeOf(order) {
   return { status: "pending", orderId };
 }
 
+/** What a refund says: done, still waiting (such as for a bank), or failed. */
+function refundOf(refund) {
+  const total = toCents(refund?.seller_payable_breakdown?.total_refunded_amount?.value);
+  return {
+    status: { COMPLETED: "done", PENDING: "waiting" }[refund?.status] ?? "failed",
+    refundId: refund?.id,
+    totalCents: Number.isFinite(total) ? total : null,
+    reason: `REFUND_${refund?.status}`,
+  };
+}
+
 export function createPayPalClient({
   mode,
   clientId,
@@ -151,6 +171,32 @@ export function createPayPalClient({
   }
 
   return {
+    /** Throws PayPalRefused when PayPal does not know our keys. */
+    async checkKeys() {
+      try {
+        await accessToken();
+      } catch (error) {
+        if (error instanceof PayPalRefused && error.status < 500 && error.status !== 429)
+          throw error;
+        throw new PayPalUnclear("PayPal could not check our keys");
+      }
+    },
+
+    /** Asks PayPal to send its messages to `url`, once, and gives back the webhook's id. */
+    async connectWebhook(url) {
+      const path = "/v1/notifications/webhooks";
+      const event_types = EVENTS.map((name) => ({ name }));
+      const { webhooks = [] } = await must("GET", path);
+      const found = webhooks.find((webhook) => webhook.url === url);
+      if (!found) return (await must("POST", path, { body: { url, event_types } })).id;
+      const sent = new Set(found.event_types?.map(({ name }) => name));
+      if (!sent.has("*") && EVENTS.some((name) => !sent.has(name)))
+        await must("PATCH", `${path}/${encodeURIComponent(found.id)}`, {
+          body: [{ op: "replace", path: "/event_types", value: event_types }],
+        });
+      return found.id;
+    },
+
     /** Starts saving a PayPal account. The parent approves it at `approveUrl`, on PayPal's own page. */
     async startSetup({ returnUrl, cancelUrl, language }) {
       const body = await must("POST", "/v3/vault/setup-tokens", {
@@ -268,6 +314,37 @@ export function createPayPalClient({
       return outcomeOf(await must("GET", `/v2/checkout/orders/${encodeURIComponent(orderId)}`));
     },
 
+    /**
+     * Gives back all or a part of a payment, to the card or account it came from. The same `key` is the
+     * same refund. @returns {{ status: "done"|"waiting"|"failed", refundId?, totalCents?, reason? }}
+     */
+    async refund({ captureId, key, amountCents, currency }) {
+      const answer = await call(
+        "POST",
+        `/v2/payments/captures/${encodeURIComponent(captureId)}/refund`,
+        {
+          requestId: key,
+          body: { amount: { currency_code: currency, value: toValue(amountCents) } },
+        },
+      );
+      if (good(answer)) return refundOf(answer.body);
+      const reason = reasonIn(answer.body);
+      if (answer.status === 409 || reason === "PREVIOUS_REQUEST_IN_PROGRESS") {
+        throw new PayPalUnclear("PayPal is still working on this refund");
+      }
+      return { status: "failed", reason };
+    },
+
+    async readRefund(refundId) {
+      return refundOf(await must("GET", `/v2/payments/refunds/${encodeURIComponent(refundId)}`));
+    },
+
+    /** Whether nothing of a payment was given back yet. */
+    async isUntouched(captureId) {
+      const path = `/v2/payments/captures/${encodeURIComponent(captureId)}`;
+      return (await must("GET", path)).status === "COMPLETED";
+    },
+
     /** Forgets a saved account. One that is already gone is fine. */
     async removeMethod(vaultId) {
       const answer = await call(
@@ -301,38 +378,37 @@ export function createPayPalClient({
   };
 }
 
-const WALLET_NAMES = { google_pay: "Google Pay", apple_pay: "Apple Pay" };
-
 // What a pretend setup was for, kept in its own id because the mock remembers nothing
-const MOCK_SETUP = /^MOCK-(card|google_pay|apple_pay)-([A-Z]+)-(\d{4})-(\d{4}-\d{2})-/;
+const MOCK_SETUP = /^MOCK-card-([A-Z]+)-(\d{4})-(\d{4}-\d{2})-/;
 const MOCK_CARD = { brand: "VISA", last_digits: "1111", expiry: "2030-12" };
 /** The pretend card that is always declined: 4000 0000 0000 0002. */
 const MOCK_DECLINED = "0002";
 
 /**
  * PayPal without PayPal, for development: every setup is approved and every payment is paid, except
- * with the card that ends in 0002. Only the mock has Google Pay and Apple Pay.
+ * with the card that ends in 0002.
  */
 export const createMockClient = () => ({
   isMock: true,
   startSetup: async ({ returnUrl }) => ({ id: `MOCK-${randomUUID()}`, approveUrl: returnUrl }),
-  startCardSetup: async ({ type = "card", testCard = {} } = {}) => {
+  startCardSetup: async ({ testCard = {} } = {}) => {
     const { brand, last_digits: digits, expiry } = { ...MOCK_CARD, ...testCard };
-    return { id: ["MOCK", type, brand, digits, expiry, randomUUID()].join("-") };
+    return { id: ["MOCK", "card", brand, digits, expiry, randomUUID()].join("-") };
   },
   finishSetup: async (setupId) => {
     const vaultId = `mock-${setupId}`;
-    const [, type, brand, digits, expiry] = MOCK_SETUP.exec(setupId) ?? [];
-    if (!type) return { vaultId, provider: "paypal", label: "pa•••@example.com" };
-    const card = showCard({ brand, last_digits: digits, expiry });
-    if (type === "card") return { vaultId, ...card };
-    return { vaultId, provider: type, label: `${WALLET_NAMES[type]} (${card.label})` };
+    const [, brand, digits, expiry] = MOCK_SETUP.exec(setupId) ?? [];
+    if (!brand) return { vaultId, provider: "paypal", label: "pa•••@example.com" };
+    return { vaultId, ...showCard({ brand, last_digits: digits, expiry }) };
   },
   charge: async ({ paymentId, vaultId }) =>
-    MOCK_SETUP.exec(vaultId?.replace(/^mock-/, ""))?.[3] === MOCK_DECLINED
+    MOCK_SETUP.exec(vaultId?.replace(/^mock-/, ""))?.[2] === MOCK_DECLINED
       ? { status: "failed", reason: "INSTRUMENT_DECLINED" }
       : { status: "paid", orderId: `MOCK-O-${paymentId}`, captureId: `MOCK-C-${paymentId}` },
   readOrder: async (orderId) => ({ status: "paid", orderId, captureId: orderId }),
+  refund: async ({ key }) => ({ status: "done", refundId: `MOCK-R-${key}`, totalCents: null }),
+  readRefund: async (refundId) => ({ status: "done", refundId, totalCents: null }),
+  isUntouched: async () => true,
   removeMethod: async () => {},
   isFromPayPal: async () => false,
 });

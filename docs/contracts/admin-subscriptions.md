@@ -4,8 +4,9 @@
   `apps/api/src/controllers/adminSubscriptionsController.js`,
   `apps/web/src/pages/admin/subscriptions-page.tsx`.
 
-Who is on which plan, to read only. It uses the plans and payments of
-[subscription.md](subscription.md) and changes none of them.
+Who is on which plan, and changing or cancelling one parent's plan. It uses the plans and payments of
+[subscription.md](subscription.md). It never takes a payment or gives one back. What the plans cost is in
+[admin-plans.md](admin-plans.md).
 
 **It lists parents only.** There are no child rows, names or counts in the API, the page or here.
 
@@ -14,13 +15,16 @@ Who is on which plan, to read only. It uses the plans and payments of
 - **Account:** one parent (`role: "parent"`), also one who is suspended or has not verified their
   email, as in Customers. Staff are not accounts. A deleted parent is gone. The platform does not mark
   test accounts, so they are counted.
-- **Account type:** the plan the account has now: `free`, `starter`, `family`, `family_plus` or
+- **Account type:** the plan the account has now: `free`, the key of a plan (`starter`, `family`, `family_plus`, or one an admin added) or
   `custom`. A plan belongs to the family and a family has one parent, so each account has one type.
 - **On a plan:** any type but free. Free and on a plan together are always all accounts. It is not
   called "paid", because a trial and an overdue plan are in it.
+- **Paying** (`paying`): on a plan, and money came in for the time that is open now. A free trial, a plan an admin
+  gave, a plan a coupon of 100% made free, an overdue plan and a payment that was given back are not paying. Test
+  payments never count beside real ones (`apps/api/src/billing/payers.js`).
 - **Payment activated:** the day the payments of the plan began (`paymentStartedAt`): the last payment
   that started a plan, or, after a free trial, the first payment. A renewal or a change of plan does
-  not move it. It is null for a free or paused account and during a free trial. The day is in the
+  not move it. A payment of 0, which a coupon covered, does not count. It is null for a free or paused account and during a free trial. The day is in the
   platform's time zone.
 
 | Subscription                    | Type     | `state`     |
@@ -31,10 +35,12 @@ Who is on which plan, to read only. It uses the plans and payments of
 | A payment failed, being retried | its plan | `past_due`  |
 | Cancelled, paid time left       | its plan | `cancelled` |
 | Cancelled, paid time over       | free     | null        |
+| Given by an admin, still open   | its plan | `granted`   |
+| Given by an admin, over         | free     | null        |
 | Paused                          | free     | `paused`    |
 
 These follow the parent's own page and the billing job: a paused plan has no payments and no lessons.
-Complimentary plans do not exist. Who has paid is another question, and Revenue answers it from the
+A plan given by an admin is on a plan and pays `$0`. Who has paid is another question, and Revenue answers it from the
 payments themselves.
 
 ## Amounts and payers
@@ -46,13 +52,14 @@ payments themselves.
   amount is not whole, and knows how many each currency has, such as three for the dinar.
 - The platform sells in **US dollars** only, so free is `$0`.
 - A missing amount is `null` and shown as unavailable.
-- **Paid by** is `method`, what the next payment is taken from: `provider` (`card`, `paypal`,
-  `google_pay`, `apple_pay`), the card's `brand`, and `label` as it was saved: `Visa •••• 1234`, or
+- **Paid by** is `method`, what the next payment is taken from: `provider` (`card` or
+  `paypal`), the card's `brand`, and `label` as it was saved: `Visa •••• 1234`, or
   `sa•••@example.com` for PayPal. The platform never has a full card number. A plan with no saved
   account has no known method: `null`.
 - `payer` is the name in the billing details, else the parent's. The page shows it only when it is not
   the parent's own name.
-- **Receipt** is the latest one: `number`, `paidAt` and `refunded`. A free account keeps the receipt of a
+- **Receipt** is the latest one: `number`, `paidAt`, `refunded`, `amount` (what was really charged, 0 with a coupon of 100%), `currency` and
+  `coupon`. `nextCoupon` is one that comes off the next payment. A free account keeps the receipt of a
   plan it had.
 
 ## Route
@@ -77,6 +84,7 @@ at most 50. Anything else is a 400.
     "types": { "free": 2, "starter": 0, "family": 1, "family_plus": 0, "custom": 0 }
   },
   "types": ["free", "starter", "family", "family_plus", "custom"],
+  "names": { "starter": { "en": "Starter", "ar": "البداية" }, "…": {} },
   "items": [
     {
       "id": "665f1c2ab7e4d20012a3b4c5",
@@ -109,6 +117,43 @@ The answer has no email of the account, phone, address or PayPal id, and nothing
 
 With 10,000 parents and 3,300 plans an answer takes about 0.15 seconds on a laptop. No new index was
 needed.
+
+## Changing a parent's plan
+
+Every route needs a Platform Admin. The two that change something also need the password
+([confirmation](admin-reauthentication.md)).
+
+| Route                          | Body                                    | What                                         |
+| ------------------------------ | --------------------------------------- | -------------------------------------------- |
+| `GET /admin/subscriptions/:id` | none                                    | the plan now, and `seen`                     |
+| `POST …/:id/preview`           | `{ plan, months, seen }`                | until when, and what is paid then. No change |
+| `POST …/:id/plan`              | `{ plan, months, seen }`                | changes the plan. Any plan, for any parent   |
+| `POST …/:id/cancel`            | `{ when: "now" or "period_end", seen }` | cancels it                                   |
+
+`:id` is the parent's account. `plan` is the choice of [subscription.md](subscription.md); a hidden plan can
+be given too. `months` (0 to 24) is free time to add after the time that is open now. `seen` is the plan as
+the admin saw it: when it changed since, the answer is 409 `stale`.
+
+**Nothing is ever charged by a change.** What happens after the open time:
+
+| The parent                                                        | After the change                                               |
+| ----------------------------------------------------------------- | -------------------------------------------------------------- |
+| Pays (active or trial, with a way to pay)                         | goes on paying, at the new plan's price, from the next payment |
+| Cancelled, `months` 0                                             | stays cancelled, on the new plan until the same day            |
+| Never paid, ended, overdue, paused, or cancelled with free months | `granted`: free until the last day, then it ends               |
+
+- A `granted` plan is never charged, also when the family has a card saved. The parent can agree to go on
+  paying after it (`POST /resume`), or buy another plan at its full price.
+- Without open time `months` is needed: 409 `time_needed`.
+- When the next payment gets higher, it is at least 7 days away: the open time is made longer if needed.
+- When the parent changes the plan later, the credit is what was really paid (`paidCents`), not what the
+  admin's plan is worth.
+- Cancelling at once ends the plan on the spot, with no refund: that is made on PayPal's site. An overdue or
+  paused plan always ends at once.
+- 409 `payment_pending` while PayPal has not said how a payment ended.
+- The parent is told in the app: `plan_changed`, `plan_cancelled` or `subscription_ended`. The first two are
+  also sent by email.
+- Audited as `subscription.plan_changed` and `subscription.cancelled`, with the plan before and after.
 
 ## Differences from the design
 

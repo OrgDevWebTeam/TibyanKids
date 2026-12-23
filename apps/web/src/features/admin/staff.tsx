@@ -32,7 +32,7 @@ type Experience = {
 };
 type Detail = Customer & {
   /** A parent's only. */
-  plan?: Pick<AccountRow, "type" | "state">;
+  plan?: Pick<AccountRow, "type" | "state"> & { name?: { en: string; ar: string } };
   joinedAt: string;
   invitedBy: string | null;
   children: number;
@@ -84,7 +84,10 @@ function useLabels() {
     pages,
     recovery: dict.admin.recovery,
     billing: dict.admin.subscriptions,
-    planNames: { ...dict.subscription.names, ...dict.admin.subscriptions.types },
+    planNames: {
+      ...dict.subscription.names,
+      ...dict.admin.subscriptions.types,
+    } as Record<string, string>,
     roles: { ...audit.roles, reviewer: t.reviewer },
   };
 }
@@ -168,7 +171,7 @@ export function StaffDetail({
           [
             billing.type,
             [
-              planNames[u.plan.type],
+              u.plan.name?.[locale] ?? planNames[u.plan.type],
               u.plan.state && u.plan.state !== "active" && billing.states[u.plan.state],
             ]
               .filter(Boolean)

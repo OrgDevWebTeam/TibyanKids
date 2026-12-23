@@ -1,41 +1,63 @@
 import { z } from "zod";
 import { BILLING_LIMITS, CANCEL_REASONS } from "../Models/BillingAccount.js";
-import { CUSTOM, CYCLES, PLAN_KEYS, TRACKS } from "../billing/plans.js";
+import { CYCLES, MINUTES_STEP, PLANETS, PLAN_KEY, PLAN_LIMITS } from "../billing/plans.js";
 import { LANGUAGES } from "../constants/index.js";
 import { countryCode, oneOf, text, whole } from "./helpers.js";
 
-// The choice only. A price is never taken from the request (src/billing/plans.js).
-const planChoice = z
+const minutes = whole("Minutes", MINUTES_STEP, PLAN_LIMITS.minutes[1]).multipleOf(MINUTES_STEP);
+const PICKS = ["children", "planets", "oneToOne", "groupSessions", "teacherReview", "levelUp"];
+
+// The choice only. A price is never taken from the request, and what is sold now is checked with it
+// (src/billing/plans.js). A custom plan has all the picks, for each child. Without any of them it is
+// the family's own one from before there were picks, to be paid again.
+export const planChoice = z
   .object({
-    key: oneOf("Plan", PLAN_KEYS),
+    key: text("Plan").regex(PLAN_KEY, "There is no such plan"),
     cycle: oneOf("Cycle", Object.keys(CYCLES)),
-    tracks: z.array(oneOf("Track", TRACKS)).min(1).max(TRACKS.length).optional(),
-    children: whole("Children", 1, CUSTOM.maxChildren).optional(),
-    sessions: whole("Live sessions", 0, CUSTOM.maxSessions).optional(),
+    children: whole("Children", ...PLAN_LIMITS.children).optional(),
+    // The planets that are picked, with the minutes a day on each
+    planets: z
+      .strictObject(Object.fromEntries(PLANETS.map((planet) => [planet, minutes.optional()])))
+      .optional(),
+    oneToOne: whole("One-to-one sessions", ...PLAN_LIMITS.oneToOne).optional(),
+    groupSessions: whole("Group sessions", ...PLAN_LIMITS.groupSessions).optional(),
+    teacherReview: z.boolean().optional(),
+    levelUp: z.boolean().optional(),
   })
   .strict()
   .superRefine((plan, ctx) => {
-    const fields = ["tracks", "children", "sessions"];
-    for (const field of fields) {
-      const given = plan[field] !== undefined;
-      if (given !== (plan.key === "custom")) {
-        ctx.addIssue({
-          code: "custom",
-          path: [field],
-          message: given ? "Only for the custom plan" : "Is required for the custom plan",
-        });
-      }
+    const given = PICKS.filter((field) => plan[field] !== undefined);
+    const custom = plan.key === "custom";
+    if (!given.length) return;
+    for (const field of custom ? PICKS.filter((pick) => !given.includes(pick)) : given) {
+      ctx.addIssue({
+        code: "custom",
+        path: [field],
+        message: custom ? "Is required for the custom plan" : "Only for the custom plan",
+      });
     }
-    if (plan.tracks && new Set(plan.tracks).size !== plan.tracks.length) {
-      ctx.addIssue({ code: "custom", path: ["tracks"], message: "Each track once" });
-    }
+    const nothing =
+      !Object.keys(plan.planets ?? {}).length && !plan.oneToOne && !plan.groupSessions;
+    if (custom && nothing)
+      ctx.addIssue({ code: "custom", path: ["planets"], message: "Pick a planet or a session" });
   });
 
-export const quoteSchema = z.object({ plan: planChoice }).strict();
+/** A coupon's code: written in capitals, whatever was typed. */
+export const couponCode = text("Coupon")
+  .trim()
+  .toUpperCase()
+  .min(PLAN_LIMITS.couponCode[0])
+  .max(PLAN_LIMITS.couponCode[1])
+  .regex(/^[A-Z0-9-]+$/, "A coupon has letters, numbers and dashes");
+
+export const quoteSchema = z.object({ plan: planChoice, coupon: couponCode.optional() }).strict();
+
+export const couponSchema = z.object({ coupon: couponCode }).strict();
 
 export const changeSchema = z
   .object({
     plan: planChoice,
+    coupon: couponCode.optional(),
     // One press of the button. The same id never pays twice.
     requestId: z.uuid("Request id must be a UUID"),
     // What the page showed, so nobody pays an amount they did not see
@@ -55,13 +77,10 @@ export const cancelSchema = z
 
 export const pauseSchema = z.object({ months: whole("Months", 1, 3) }).strict();
 
-/** Google Pay and Apple Pay: only the mock has them. */
-export const WALLETS = ["google_pay", "apple_pay"];
-
 export const addMethodSchema = z
   .object({
     language: oneOf("Language", LANGUAGES),
-    type: oneOf("Type", ["paypal", "card", ...WALLETS]).default("paypal"),
+    type: oneOf("Type", ["paypal", "card"]).default("paypal"),
     // What the pretend card shows as. Only with the mock, and never a number: there is no field for it
     testCard: z
       .object({

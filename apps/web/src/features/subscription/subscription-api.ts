@@ -6,42 +6,107 @@ import { getSession } from "@/lib/session/session-store";
 // API: the page never has one of its own. PayPal keeps the account and the card; the app only gets
 // the account's shortened email, or the card's brand and last digits.
 
-export const TRACKS = ["quran", "arabic", "faith", "stories"] as const;
-export type Track = (typeof TRACKS)[number];
-export type PlanKey = "starter" | "family" | "family_plus" | "custom";
+export const PLANETS = ["quran", "arabic", "faith", "character", "story"] as const;
+export type Planet = (typeof PLANETS)[number];
+/** What a custom plan had before a family could pick everything in it. */
+type Track = "quran" | "arabic" | "faith" | "stories";
+/** The minutes on a planet are sold in steps of this. */
+export const MINUTES_STEP = 5;
+/** "custom", or the key of a plan. A platform admin can add plans, so the names come from the API. */
+export type PlanKey = string;
+export type PlanText = { en: string; ar: string };
+export type PlanLineKind =
+  | "children"
+  | "sessions"
+  | "sessions_per_child"
+  | "one_to_one"
+  | "group_sessions"
+  | "minutes"
+  | `minutes_${Planet}`
+  | `unlimited_${"children" | "one_to_one" | "group_sessions" | "minutes"}`
+  | "review"
+  | "level_up";
+
+/** One line of what a plan includes. `kind`: the app has its own words for it. */
+export type PlanItem = {
+  label: PlanText;
+  count: number | null;
+  kind: PlanLineKind | null;
+};
 export type Cycle = "monthly" | "six_months" | "yearly";
 
-/** What the family chooses. The last three are the custom plan's. */
-export type PlanChoice = {
-  key: PlanKey;
-  cycle: Cycle;
-  tracks?: Track[];
-  children?: number;
-  sessions?: number;
+/** What a family picks in a custom plan, for each child. */
+export type Picked = {
+  /** The minutes a day on each planet that is in it. */
+  planets: Partial<Record<Planet, number>>;
+  /** A month. */
+  oneToOne: number;
+  groupSessions: number;
+  teacherReview: boolean;
+  levelUp: boolean;
 };
+
+/** What the family chooses. All but the first two are the custom plan's. */
+export type PlanChoice = { key: PlanKey; cycle: Cycle; children?: number } & Partial<Picked>;
 
 /** What a plan gives. Amounts are in cents. */
 export type PlanOffer = {
   key: PlanKey;
+  name?: PlanText;
+  /** null: a custom plan, or an old one. The numbers below say what it gives. */
+  items?: PlanItem[] | null;
   monthlyCents: number;
   children: number;
+  /** The custom plan's only. */
   tracks: number;
+  /** 0: none, or no limit when `unlimitedSessions`. */
   sessions: number;
+  unlimitedSessions?: boolean;
   /** Whether `sessions` is for each child, or for the whole family. */
   perChild: boolean;
   teacherReview: boolean;
 };
 
-export type Plan = PlanOffer & { cycle: Cycle; priceCents: number; trackList: Track[] };
+export type Plan = PlanOffer & {
+  cycle: Cycle;
+  priceCents: number;
+  trackList: Track[];
+  picked?: Picked | null;
+};
+
+/** What each thing in a custom plan costs, for one child and one month, and the most of it. */
+export type CustomRates = {
+  childCents: number;
+  /** A planet, and every 5 minutes a day on it. */
+  planets: Record<Planet, { planetCents: number; minutesCents: number }>;
+  oneToOneCents: number;
+  groupCents: number;
+  reviewCents: number;
+  levelUpCents: number;
+  maxChildren: number;
+  maxOneToOne: number;
+  maxGroup: number;
+  maxMinutes: number;
+};
 
 export type Catalog = {
-  plans: (PlanOffer & { yearlyCents: number })[];
-  custom: { trackCents: number; sessionCents: number; maxChildren: number; maxSessions: number };
+  /** What a family without a plan has. null: a platform admin does not show it. */
+  free?: { name: PlanText; tagline: PlanText; items: PlanItem[] } | null;
+  plans: (PlanOffer & {
+    yearlyCents: number;
+    tagline?: PlanText;
+    /** Percent off, already taken off the prices. The full ones are without it. */
+    discount?: number;
+    fullMonthlyCents?: number;
+    fullYearlyCents?: number;
+  })[];
+  custom: CustomRates & { name?: PlanText; hidden?: boolean };
   cycles: { key: Cycle; months: number; discount: number; customOnly: boolean }[];
 };
 
 export type Subscription = {
-  status: "trialing" | "active" | "past_due" | "cancelled" | "paused";
+  /** granted: Tibyan gave it. It is free until `periodEnd`, then it ends. */
+  status: "trialing" | "active" | "past_due" | "cancelled" | "paused" | "granted";
   plan: Plan;
   /** A smaller plan that starts at `periodEnd`. */
   pendingPlan: Plan | null;
@@ -55,14 +120,14 @@ export type Subscription = {
   resumesAt: string | null;
   nextPaymentAt: string | null;
   nextPaymentCents: number | null;
+  /** Taken off the next payment already. */
+  coupon?: { code: string; percent: number } | null;
 };
-
-export type Wallet = "google_pay" | "apple_pay";
 
 export type PaymentMethod = {
   id: string;
-  provider: "paypal" | "card" | Wallet;
-  /** "sa•••@example.com", "Visa •••• 1234" or "Google Pay (Visa •••• 1234)" */
+  provider: "paypal" | "card";
+  /** "sa•••@example.com" or "Visa •••• 1234" */
   label: string;
   /** A card's only: PayPal's name for its brand ("VISA"), and its last month ("2030-12"). */
   brand: string | null;
@@ -91,15 +156,17 @@ export type Billing = {
   payments: "off" | "test" | "live";
   /** Null: no cards. `clientId` is for PayPal's card fields; null is the API's pretend PayPal. */
   cards: { clientId: string | null } | null;
-  /** The pretend wallets of the API's pretend payments; none with the real PayPal. */
-  wallets: Wallet[];
   trialDays: number;
   subscription: Subscription | null;
+  /** A coupon can be typed for the next payment. */
+  takesCoupon?: boolean;
   /** PayPal has not said yet how a payment ended. */
   paymentPending: boolean;
   methods: PaymentMethod[];
   details: BillingDetails | null;
 };
+
+export type Coupon = { code: string; percent: number; offCents: number };
 
 export type Payment = {
   id: string;
@@ -109,9 +176,16 @@ export type Payment = {
   plan: Plan;
   amountCents: number;
   refundedCents: number;
+  /** What a coupon took off. */
+  coupon?: Coupon | null;
   receiptNumber: string | null;
   paidWith: string | null;
   billedTo: string | null;
+  /** The company that sold it. */
+  seller?: Record<
+    "name" | "registrationNumber" | "taxNumber" | "address" | "email",
+    string | null
+  > | null;
 };
 
 /** What a change would cost and when, before the parent says yes. */
@@ -124,6 +198,10 @@ export type Quote = {
   startsAt: string;
   nextPaymentAt: string;
   nextPaymentCents: number;
+  /** Off today's payment, or the one after a free trial. */
+  coupon?: Coupon | null;
+  /** The plan has a coupon that this family could use. */
+  takesCoupon?: boolean;
 };
 
 /** The answer to every change. `payment` is null when nothing is paid today. */
@@ -158,8 +236,8 @@ export async function getPayments(): Promise<ApiResult<Payment[]>> {
   return result.ok ? { ok: true, data: result.data.payments } : result;
 }
 
-export async function getQuote(plan: PlanChoice): Promise<ApiResult<Quote>> {
-  const result = await send<{ quote: Quote }>("/quote", "POST", { plan });
+export async function getQuote(plan: PlanChoice, coupon?: string): Promise<ApiResult<Quote>> {
+  const result = await send<{ quote: Quote }>("/quote", "POST", { plan, coupon });
   return result.ok ? { ok: true, data: result.data.quote } : result;
 }
 
@@ -167,9 +245,15 @@ export async function getQuote(plan: PlanChoice): Promise<ApiResult<Quote>> {
  * Buys or changes the plan. `requestId` is one press of the button: sent again after a lost answer,
  * it gives the same payment back instead of a second one.
  */
-export const changePlan = (plan: PlanChoice, requestId: string, expectedTodayCents: number) =>
-  send<BillingAnswer>("/change", "POST", { plan, requestId, expectedTodayCents });
+export const changePlan = (
+  plan: PlanChoice,
+  requestId: string,
+  expectedTodayCents: number,
+  coupon?: string,
+) => send<BillingAnswer>("/change", "POST", { plan, coupon, requestId, expectedTodayCents });
 
+export const addCoupon = (coupon: string) => send<BillingAnswer>("/coupon", "POST", { coupon });
+export const removeCoupon = () => send<BillingAnswer>("/coupon", "DELETE");
 export const keepPlan = () => send<BillingAnswer>("/pending-change", "DELETE");
 export const pausePlan = (months: number) => send<BillingAnswer>("/pause", "POST", { months });
 export const resumePlan = () => send<BillingAnswer>("/resume", "POST");
@@ -184,9 +268,6 @@ export const startMethod = (language: Locale) =>
 /** Starts saving a card: PayPal's own fields fill the setup this token names. */
 export const startCard = (testCard?: TestCard) =>
   send<{ setupToken: string }>("/methods", "POST", { language: "en", type: "card", testCard });
-/** Starts saving a pretend wallet. */
-export const startWallet = (type: Wallet) =>
-  send<{ setupToken: string }>("/methods", "POST", { language: "en", type });
 export const finishMethod = () => send<BillingAnswer>("/methods/finish", "POST");
 export const makeDefault = (id: string) => send<BillingAnswer>(`/methods/${id}/default`, "PUT");
 export const removeMethod = (id: string) => send<BillingAnswer>(`/methods/${id}`, "DELETE");

@@ -45,7 +45,7 @@ export function Component() {
             {t.overview.yourPlan}
           </h2>
           <p className="text-lg leading-7 font-bold text-ink">
-            {[planLabel(t, plan), `${price.amount} ${price.per}`].join(" · ")}
+            {[planLabel(locale, t, plan), `${price.amount} ${price.per}`].join(" · ")}
           </p>
           {nextPaymentAt && (
             <p className="text-sm leading-[22px] font-medium text-ink-muted rtl:leading-6">

@@ -15,13 +15,13 @@ import {
   longDay,
   planFromSearch,
   planLabel,
+  planName,
   planToSearch,
 } from "@/features/subscription/plans";
 import {
   type BillingAnswer,
   type PlanChoice,
   type Quote,
-  type Wallet,
   getQuote,
   makeDefault,
   startMethod,
@@ -29,6 +29,7 @@ import {
 import { usePurchase } from "@/features/subscription/use-purchase";
 import { useI18n } from "@/i18n/locale-data";
 import { type CardFormHandle } from "./card-form";
+import { CouponField } from "./coupon-field";
 import { CheckoutCard } from "./checkout-card";
 import { useFlash } from "./flash";
 import {
@@ -37,15 +38,15 @@ import {
   Heading,
   MethodName,
   TEXT_LINK,
+  couponRows,
   defaultMethod,
   paidWithText,
   useBilling,
   useSubscriptionHome,
 } from "./parts";
-import { NEW_CARD, NEW_PAYPAL, walletOf } from "./new-methods";
+import { NEW_CARD, NEW_PAYPAL } from "./new-methods";
 import { PayOptions } from "./pay-options";
 import { ReceiptDialog } from "./receipt-dialog";
-import { WalletDialog } from "./wallet-dialog";
 
 // Checkout (Figma "Parent Dashboard", section 12B): the way to pay beside the order, PayPal's own
 // page, then the payment and how it ended. For starting a plan, paying one that is due, or starting
@@ -64,7 +65,7 @@ export function Component() {
   if (done) return <Success answer={done} />;
   if (leaving) return <Navigate to={home} replace />;
   if (!choice) return <Navigate to={`${home}/plans`} replace />;
-  if (subscription && subscription.status !== "past_due" && subscription.status !== "paused") {
+  if (subscription && !["past_due", "paused", "granted"].includes(subscription.status)) {
     return <Navigate to={`${home}/plans?${planToSearch(choice)}`} replace />;
   }
   return (
@@ -102,19 +103,27 @@ function Checkout({ choice, onDone, onLeave }: CheckoutProps) {
   );
   const card = useRef<CardFormHandle>(null);
   const [savingCard, setSavingCard] = useState(false);
-  const [wallet, setWallet] = useState<Wallet>();
-  const chosenWallet = walletOf(picked);
   const [switching, setSwitching] = useState(false);
   const [failure, setFailure] = useState<string>();
   // The visit to PayPal that is starting; Cancel forgets it, so a late answer opens nothing
   const [going, setGoing] = useState(false);
   const visit = useRef(0);
   const search = planToSearch(choice);
+  // The coupon that is taken off the amount on the page. It comes back from PayPal in the address
+  const [params] = useSearchParams();
+  const [typed] = useState(params.get("coupon") ?? undefined);
+  const [coupon, setCoupon] = useState<string>();
   const off = billing.payments === "off";
   const due = billing.subscription?.status === "past_due";
   const method = billing.methods.find((item) => item.id === picked);
 
   const read = useCallback(async () => {
+    setCoupon(undefined);
+    const withTyped = typed ? await getQuote(choice, typed) : undefined;
+    if (withTyped?.ok) {
+      setCoupon(typed);
+      return setQuote(withTyped.data);
+    }
     const result = await getQuote(choice);
     setQuote(result.ok ? result.data : "failed");
     // A choice is the same while its address is
@@ -133,11 +142,12 @@ function Checkout({ choice, onDone, onLeave }: CheckoutProps) {
 
   async function approve() {
     const mine = ++visit.current;
+    const back = `${home}/review?${search}${coupon ? `&coupon=${encodeURIComponent(coupon)}` : ""}`;
     setFailure(undefined);
     setGoing(true);
     const result = await startMethod(locale);
     if (mine !== visit.current) return;
-    if (result.ok && goToPayPal(result.data.approveUrl, `${home}/review?${search}`)) return;
+    if (result.ok && goToPayPal(result.data.approveUrl, back)) return;
     setGoing(false);
     const code = result.ok ? undefined : result.error.code;
     setFailure(
@@ -194,7 +204,7 @@ function Checkout({ choice, onDone, onLeave }: CheckoutProps) {
       keep(result.data);
       if (paid) return;
     }
-    const answer = await buy(choice, now.todayCents);
+    const answer = await buy(choice, now.todayCents, coupon);
     if (!answer) return;
     // PayPal has not said yet: the subscription page follows it
     if (answer.payment?.status === "pending") onLeave();
@@ -240,7 +250,7 @@ function Checkout({ choice, onDone, onLeave }: CheckoutProps) {
 
   const amount = formatMoney(locale, quote.todayCents);
   const order = (payWith: ReactNode) => [
-    { label: t.history.plan, value: planLabel(t, quote.plan) },
+    { label: t.history.plan, value: planLabel(locale, t, quote.plan) },
     { label: t.history.amount, value: amount },
     { label: r.with, value: payWith },
   ];
@@ -310,6 +320,7 @@ function Checkout({ choice, onDone, onLeave }: CheckoutProps) {
         </AlertBanner>
       )}
       {problem === "changed" && <AlertBanner tone="info">{r.priceChanged}</AlertBanner>}
+      {problem === "coupon" && <AlertBanner tone="info">{r.couponGone}</AlertBanner>}
       {problem === "pending" && (
         <AlertBanner tone="info" title={t.overview.pendingTitle}>
           {t.overview.pendingBody}
@@ -358,7 +369,7 @@ function Checkout({ choice, onDone, onLeave }: CheckoutProps) {
           </div>
           <div className="flex flex-col gap-3">
             <p className="flex flex-wrap items-baseline justify-between gap-x-4 text-lg leading-7 font-bold text-ink">
-              <span>{t.names[quote.plan.key]}</span>
+              <span>{planName(locale, t, quote.plan)}</span>
               <span>
                 {[formatMoney(locale, quote.plan.priceCents), t.per[quote.plan.cycle]].join(" ")}
               </span>
@@ -375,10 +386,40 @@ function Checkout({ choice, onDone, onLeave }: CheckoutProps) {
               ))}
             </ul>
           </div>
+          {quote.takesCoupon && (
+            <CouponField
+              applied={quote.coupon && fill(r.coupon.applied, { code: quote.coupon.code })}
+              apply={async (code) => {
+                const result = await getQuote(choice, code);
+                if (!result.ok) return result.error;
+                clear();
+                setQuote(result.data);
+                setCoupon(code);
+              }}
+            />
+          )}
           <dl className="flex flex-col gap-3 border-t border-line pt-5 text-sm leading-[22px] text-ink rtl:leading-6">
             {[
               { label: r.period, value: r.periods[quote.plan.cycle] },
-              { label: r.nextPayment, value: longDay(locale, quote.nextPaymentAt) },
+              {
+                label: r.nextPayment,
+                value:
+                  // The next one is the whole price again, so it is said here
+                  quote.coupon && quote.kind === "start"
+                    ? [
+                        formatMoney(locale, quote.nextPaymentCents),
+                        longDay(locale, quote.nextPaymentAt),
+                      ].join(" · ")
+                    : longDay(locale, quote.nextPaymentAt),
+              },
+              ...(quote.coupon
+                ? [
+                    {
+                      label: fill(r.couponRow, { code: quote.coupon.code }),
+                      value: formatMoney(locale, -quote.coupon.offCents),
+                    },
+                  ]
+                : []),
             ].map(({ label, value }) => (
               <div key={label} className="flex flex-wrap justify-between gap-x-4">
                 <dt className="font-medium text-ink-muted">{label}</dt>
@@ -397,12 +438,11 @@ function Checkout({ choice, onDone, onLeave }: CheckoutProps) {
             aria-describedby={`${id}-renews`}
             onClick={() => {
               if (picked === NEW_PAYPAL) void approve();
-              else if (problem === "changed") {
+              else if (problem === "changed" || problem === "coupon") {
                 clear();
                 setQuote(undefined);
                 void read();
-              } else if (chosenWallet) setWallet(chosenWallet);
-              else if (picked === NEW_CARD) void payWithCard(quote);
+              } else if (picked === NEW_CARD) void payWithCard(quote);
               else void pay(quote);
             }}
           >
@@ -411,11 +451,11 @@ function Checkout({ choice, onDone, onLeave }: CheckoutProps) {
               ? t.methods.continue
               : problem
                 ? t.tryAgain
-                : chosenWallet
-                  ? fill(t.wallets.payWith, { wallet: t.wallets.names[chosenWallet] })
-                  : quote.todayCents > 0
-                    ? fill(r.pay, { amount })
-                    : r.startTrial}
+                : quote.todayCents > 0
+                  ? fill(r.pay, { amount })
+                  : quote.kind === "trial"
+                    ? r.startTrial
+                    : r.startFree}
           </Button>
           <p id={`${id}-renews`} className={NOTE}>
             <InfoIcon className="mt-0.5 size-[18px] shrink-0 text-link" />
@@ -423,15 +463,6 @@ function Checkout({ choice, onDone, onLeave }: CheckoutProps) {
           </p>
         </section>
       </div>
-      <WalletDialog
-        wallet={wallet}
-        amount={amount}
-        onClose={() => setWallet(undefined)}
-        onSaved={(answer) => {
-          setWallet(undefined);
-          void payWithSaved(quote, answer);
-        }}
-      />
     </>
   );
 }
@@ -479,17 +510,32 @@ function Success({ answer }: { answer: BillingAnswer }) {
   const [open, setOpen] = useState(false);
   const { payment, subscription } = answer;
   const plan = payment?.plan ?? subscription?.plan;
+  // A coupon for all of it: a receipt, and nothing paid
+  const covered = payment?.amountCents === 0;
   return (
     <div className="mx-auto flex w-full max-w-2xl flex-col gap-6 lg:gap-8">
       <Heading title={r.title} />
       <Steps now={3} />
       <CheckoutCard
         look="done"
-        title={payment ? r.successTitle : r.trialTitle}
-        body={plan ? fill(r.successBody, { plan: t.names[plan.key] }) : ""}
+        title={
+          payment && !covered
+            ? r.successTitle
+            : subscription?.status === "trialing"
+              ? r.trialTitle
+              : r.freeTitle
+        }
+        body={
+          covered
+            ? r.coveredBody
+            : plan
+              ? fill(r.successBody, { plan: planName(locale, t, plan) })
+              : ""
+        }
         rows={[
-          plan && { label: t.history.plan, value: planLabel(t, plan) },
-          payment && { label: t.history.amount, value: formatMoney(locale, payment.amountCents) },
+          plan && { label: t.history.plan, value: planLabel(locale, t, plan) },
+          ...(payment ? couponRows(locale, t, payment) : []),
+          payment && { label: t.receipts.total, value: formatMoney(locale, payment.amountCents) },
           subscription?.nextPaymentAt && {
             label: r.nextBilling,
             value: longDay(locale, subscription.nextPaymentAt),

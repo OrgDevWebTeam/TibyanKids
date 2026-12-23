@@ -36,6 +36,8 @@ When a host is chosen:
    and `PAYPAL_WEBHOOK_ID`, from a webhook on `<API>/api/v1/webhooks/paypal`. The business account must
    have "Save payment methods". `PAYPAL_CARDS=on` adds cards, once PayPal has approved the account for
    "Advanced Credit and Debit Card Payments".
+   These variables are optional: a platform admin can enter the account in Settings instead
+   (`docs/contracts/admin-payments.md`), and what is saved there replaces them.
 
 ## Environments
 

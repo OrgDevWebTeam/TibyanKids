@@ -3,6 +3,7 @@ import { type FormEvent, useRef, useState } from "react";
 import { flushSync } from "react-dom";
 import { Link, useNavigate, useRevalidator } from "react-router";
 import { PageTitle } from "@/components/page-title";
+import { PlanLimit, isPlanLimit } from "@/components/plan-limit";
 import { dateOfBirthRange } from "@/features/children/child-form";
 import {
   type ChildFormErrors,
@@ -45,7 +46,7 @@ export function Component() {
   const revalidator = useRevalidator();
   const [values, setValues] = useState<ChildFormValues>(EMPTY_CHILD_FORM);
   const [errors, setErrors] = useState<ChildFormErrors>({});
-  const [state, setState] = useState<"idle" | "saving" | "failed">("idle");
+  const [state, setState] = useState<"idle" | "saving" | "failed" | "limit">("idle");
   const form = useRef<HTMLFormElement>(null);
   const range = dateOfBirthRange(new Date());
   const offered = avatarsFor(values.gender || undefined);
@@ -78,7 +79,7 @@ export function Component() {
       ...toNewChild(values),
       ...(avatar ? { avatarId: avatar } : {}),
     });
-    if (!result.ok) return setState("failed");
+    if (!result.ok) return setState(isPlanLimit(result.error) ? "limit" : "failed");
 
     if (photo && canAddPhoto) photos.saveWhenActive(result.data.id, photo);
     // The new child joins the sidebar, chosen, and their profile opens to set the PIN.
@@ -117,6 +118,11 @@ export function Component() {
           {t.details}
         </h2>
         {state === "failed" && <AlertBanner tone="danger">{t.saveFailed}</AlertBanner>}
+        {state === "limit" && (
+          <AlertBanner tone="danger">
+            <PlanLimit of="children" />
+          </AlertBanner>
+        )}
 
         {consentKnown && (
           <>

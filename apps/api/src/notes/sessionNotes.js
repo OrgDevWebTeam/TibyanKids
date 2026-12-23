@@ -4,6 +4,7 @@ import { createHmac } from "node:crypto";
 import config from "../config/env.js";
 import QuranSession from "../Models/QuranSession.js";
 import TeacherNote from "../Models/TeacherNote.js";
+import { limitsOfFamily } from "../billing/planLimits.js";
 import { tellRecitationsToReview } from "../teaching/teacherNotices.js";
 import { dropUnreviewedRecordings } from "../utils/recordingRemoval.js";
 import { notesFor } from "./noteRules.js";
@@ -15,7 +16,10 @@ const sampleKey = createHmac("sha256", config.jwtSecret).update("review-sample")
 
 /** Makes the notes of one ended session. Gives back how many notes were new. */
 async function noteSession(session, percent) {
-  const notes = notesFor(session, { percent, key: sampleKey }).map((note) => ({
+  // Without teacher review in the plan there is no note, and so no recording is kept either
+  const { teacherReview } = await limitsOfFamily(session.familyId);
+  const found = teacherReview ? notesFor(session, { percent, key: sampleKey }) : [];
+  const notes = found.map((note) => ({
     ...note,
     familyId: session.familyId,
     childId: session.childId,

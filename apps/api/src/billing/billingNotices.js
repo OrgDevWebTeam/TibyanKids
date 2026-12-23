@@ -5,15 +5,9 @@ import Notification from "../Models/Notification.js";
 import User from "../Models/User.js";
 import { mailer } from "../utils/mailer.js";
 import { familyZone } from "../utils/familyZone.js";
+import { nameOf } from "./plans.js";
 
-const PLAN_NAMES = {
-  starter: { en: "Starter", ar: "البداية" },
-  family: { en: "Family", ar: "العائلة" },
-  family_plus: { en: "Family+", ar: "العائلة+" },
-  custom: { en: "Custom", ar: "المخصّصة" },
-};
-
-export const planName = (plan, language) => PLAN_NAMES[plan.key][language];
+export const planName = (plan, language) => (plan.name ?? nameOf(plan.key))[language];
 
 const TITLES = {
   payment_failed: {
@@ -28,6 +22,23 @@ const TITLES = {
     en: "Your plan has ended",
     ar: "انتهت خطتكم",
   },
+  // By a platform admin
+  plan_changed: {
+    en: "Tibyan changed your plan",
+    ar: "غيّر فريق تبيان خطتكم",
+  },
+  plan_cancelled: {
+    en: "Tibyan cancelled your plan",
+    ar: "ألغى فريق تبيان خطتكم",
+  },
+  payment_refunded: {
+    en: "We refunded your payment",
+    ar: "أعدنا إليكم مبلغًا من دفعتكم",
+  },
+  plan_price_changing: {
+    en: "The price of your plan is changing",
+    ar: "سيتغيّر سعر خطتكم",
+  },
 };
 
 const safely = (work) =>
@@ -39,11 +50,11 @@ async function parentOf(familyId) {
   return parent && { userId: parent._id, email: parent.email, timeZone: familyZone(family) };
 }
 
-/** Puts a notice in the parent's inbox, once for each `key`. */
+/** Puts a notice in the parent's inbox, once for each `key`. @returns true when it is there. */
 export const tellInApp = (account, type, key) =>
   safely(async () => {
     const parent = await parentOf(account.familyId);
-    if (!parent) return;
+    if (!parent) return false;
     try {
       await Notification.create({
         userId: parent.userId,
@@ -55,7 +66,33 @@ export const tellInApp = (account, type, key) =>
     } catch (error) {
       if (error.code !== 11000) throw error;
     }
+    return true;
   });
+
+/**
+ * Tells a parent in the app and by email that the plan or its price changes. `date` is the plan's
+ * last day, or the day of the next payment when there is an `amountCents`.
+ * @returns true when it is in the parent's inbox
+ */
+export async function tellPlan(account, type, { key, plan, date, amountCents = null }) {
+  const told = await tellInApp(account, type, key);
+  if (!told) return false;
+  await safely(async () => {
+    const parent = await parentOf(account.familyId);
+    if (!parent) return;
+    await mailer.sendPlanNoticeEmail({
+      to: parent.email,
+      noticeKey: `${type}/${account._id}/${key}`,
+      type,
+      title: TITLES[type],
+      planNames: { en: planName(plan, "en"), ar: planName(plan, "ar") },
+      date,
+      amountCents,
+      timeZone: parent.timeZone,
+    });
+  });
+  return true;
+}
 
 /** The receipt, by email, to the address the parent chose for receipts. */
 export const tellPaid = (account, payment) =>
@@ -70,9 +107,36 @@ export const tellPaid = (account, payment) =>
       planNames: { en: planName(payment.plan, "en"), ar: planName(payment.plan, "ar") },
       paidWith: payment.paidWith,
       amountCents: payment.amountCents,
+      coupon: payment.coupon
+        ? {
+            code: payment.coupon.code,
+            percent: payment.coupon.percent,
+            offCents: payment.coupon.offCents,
+          }
+        : null,
+      seller: payment.seller ?? null,
       timeZone: parent.timeZone,
     });
   });
+
+/** Money that went back: `cents` now, `totalCents` of this payment in all. */
+export async function tellRefunded(payment, cents, totalCents) {
+  if (!payment.familyId) return;
+  const key = `${payment._id}-${totalCents}`;
+  if (!(await tellInApp(payment, "payment_refunded", key))) return;
+  await safely(async () => {
+    const parent = await parentOf(payment.familyId);
+    if (!parent) return;
+    await mailer.sendRefundEmail({
+      to: payment.billedTo?.email ?? parent.email,
+      refundKey: key,
+      receiptNumber: payment.receiptNumber,
+      planNames: { en: planName(payment.plan, "en"), ar: planName(payment.plan, "ar") },
+      paidWith: payment.paidWith,
+      amountCents: cents,
+    });
+  });
+}
 
 export async function tellFailed(account, payment) {
   const key = String(payment?._id ?? `${account._id}-${account.subscription.failedAttempts}`);

@@ -7,7 +7,12 @@ import {
   staffInviteEmail,
   verificationEmail,
 } from "../mail/codeEmails.js";
-import { paymentFailedEmail, receiptEmail } from "../mail/billingEmails.js";
+import {
+  paymentFailedEmail,
+  planNoticeEmail,
+  receiptEmail,
+  refundEmail,
+} from "../mail/billingEmails.js";
 import { lessonBookedEmail, lessonStartingEmail } from "../mail/lessonEmails.js";
 import { EMAIL_CHANGE_MINUTES } from "./emailChangeCode.js";
 import { INVITE_CODE_HOURS, RESET_CODE_MINUTES } from "./resetCode.js";
@@ -134,12 +139,30 @@ export const mailer = {
     });
   },
 
+  /** Once for each refund. `refund` is what refundEmail takes. */
+  async sendRefundEmail({ to, refundKey, ...refund }) {
+    await send({
+      to,
+      email: refundEmail({ ...refund, url: subscriptionUrl }),
+      idempotencyKey: `refund/${refundKey}`,
+    });
+  },
+
   /** Once for each payment that failed. */
   async sendPaymentFailedEmail({ to, paymentId, ...notice }) {
     await send({
       to,
       email: paymentFailedEmail({ ...notice, url: subscriptionUrl }),
       idempotencyKey: `payment-failed/${paymentId}`,
+    });
+  },
+
+  /** Once for each change of a plan or its price. `notice` is what planNoticeEmail takes. */
+  async sendPlanNoticeEmail({ to, noticeKey, ...notice }) {
+    await send({
+      to,
+      email: planNoticeEmail({ ...notice, url: subscriptionUrl }),
+      idempotencyKey: `plan-notice/${noticeKey}`,
     });
   },
 
