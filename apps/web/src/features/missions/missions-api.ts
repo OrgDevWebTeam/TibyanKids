@@ -64,7 +64,7 @@ export function missionWords(
   };
 }
 
-/** The pet's meals of today: one for each mission the child does, up to `total`. */
+/** The pet's meals of today: `total` is the tasks given today, one meal for each one done. */
 export type Meals = { eaten: number; total: number };
 
 /** The week's value (#178): its name and how many of its missions were given and done. */

@@ -116,7 +116,7 @@ export async function loader({ params }: LoaderFunctionArgs): Promise<TodayData 
   // The space buddy, chosen once (section 4 · Pet).
   const pet = syncPet(session.token, child.id, summary.details?.pet);
   if (!pet) return redirect(`/${params.locale}/pet`);
-  // Back with the first activity of the day: the streak celebration, whose button opens this page.
+  // Back with all of today's tasks done: the streak celebration, whose button opens this page.
   if (shouldCelebrate(child.id, summary.rewards)) return redirect(`/${params.locale}/streak`);
   const rows = planRows(plan.data, ayat.ok ? ayat.data : []);
   // Back with the whole plan done: "Today's learning complete!", after the streak's page.
@@ -222,7 +222,7 @@ function Day({ data, reminder }: DayProps) {
               <ul className="flex flex-col gap-3 tablet:gap-4">{ofFamily.map(familyRow)}</ul>
             </section>
           )}
-          {flow.meals && data.pet && (
+          {flow.meals && flow.meals.total > 0 && data.pet && (
             // "Pet feeding note".
             <p className="flex items-center gap-2 rounded-2xl bg-[#7c5cff] px-3 py-2 text-[13px] leading-[18px] font-medium rtl:leading-5 tablet:gap-2.5 tablet:rounded-[18px] tablet:px-3.5 tablet:py-2.5 tablet:text-base tablet:leading-6 tablet:rtl:leading-7">
               <img src={PET_SHIP_ART[data.pet].quiet} alt="" className="size-8 tablet:size-10" />

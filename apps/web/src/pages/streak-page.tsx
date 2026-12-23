@@ -19,8 +19,8 @@ import "./lesson/manners-planet.css";
 import "./streak-page.css";
 
 // SCR-C06, FR-GAM-001: the streak celebration (Figma "Child World · 6–8", section "10· Streak
-// celebration"). Once a day, when the child comes back to the Space home with the first activity of
-// the day (today-page.tsx sends them here): the days in a row over the week's card, or the gold
+// celebration"). Once a day, when the child comes back to the Space home with all of the
+// day's tasks done (today-page.tsx sends them here): the days in a row over the week's card, or the gold
 // flame every seventh day. "Continue" opens the Space home. Everything shown is the API's.
 
 type StreakData = {

@@ -1,6 +1,5 @@
 // The rules of the rewards (FR-GAM-001, FR-GAM-002): XP, level and streak. Pure values and functions
 // with no database. The CRS gives no numbers, so these are the project's chosen starting rules.
-import { PER_DAY, TRIES } from "../arabic/arabicDay.js";
 import { addDays } from "../summaries/days.js";
 
 export const REWARD_RULES = Object.freeze({
@@ -14,8 +13,8 @@ export const REWARD_RULES = Object.freeze({
     faith_question: 5,
     character_question: 5,
     arabic_item: 5,
-    // The first task of a day finished (a lesson, a story, an ayah, a surah, the Arabic day or a
-    // family task): it lights the day of the streak, and gives no XP of its own (Osama, 17/12)
+    // Every task given on a day finished: it lights the day of the streak, and gives no XP of its own
+    // (Osama, 23/12; from 17/12 until then the first thing finished lit it)
     task_done: 0,
     practice: 0, // older days only: trying counted for the streak before 17/12
   }),
@@ -27,14 +26,8 @@ export const REWARD_RULES = Object.freeze({
   LATE_FAMILY_TASK_XP: 7,
 });
 
-// What lights a day of the streak: a task finished, never a try or a test. The first three are
-// older days, saved before task_done.
-export const STREAK_SOURCES = Object.freeze([
-  "task_done",
-  "quran_session",
-  "activity",
-  "family_task",
-]);
+// What lights a day of the streak: all of its tasks done (src/tasks/taskDays.js)
+export const STREAK_SOURCE = "task_done";
 
 export const REWARD_SOURCES = Object.freeze(Object.keys(REWARD_RULES.POINTS));
 
@@ -46,51 +39,36 @@ export function totalXp(days) {
 }
 
 /**
- * Days in a row with a task done. Today only counts once a task is done, and never breaks it.
- * `days` is a Set (or a Map) of YYYY-MM-DD.
+ * Lit days in a row, with no missed day between them: a day with no tasks is passed over. Today only
+ * counts once its tasks are done, and never breaks it. `days` and `missed` are Sets of YYYY-MM-DD.
  */
-export function streakFor(days, today) {
+export function streakFor(days, today, missed = new Set()) {
   let longest = 0;
   let run = 0;
-  let previous = null;
-  for (const day of [...days.keys()].sort()) {
-    run = previous && addDays(previous, 1) === day ? run + 1 : 1;
+  for (const day of [...new Set([...days.keys(), ...missed])].sort()) {
+    if (days.has(day)) run += 1;
+    else if (day < today) run = 0;
     longest = Math.max(longest, run);
-    previous = day;
   }
-  const alive = previous === today || previous === addDays(today, -1);
-  return { current: alive ? run : 0, longest, activeToday: days.has(today) };
+  return { current: run, longest, activeToday: days.has(today) };
 }
 
 /**
  * Everything the rewards screen shows. `days` is a Map: YYYY-MM-DD to the points earned that day;
- * `taskDays` a Set of the days with a task done; `level` the child's level (childLevel).
+ * `taskDays` a Set of the days lit, `missed` of those with a task not done; `level` the child's level
+ * (childLevel).
  */
-export function rewardsView(days, today, { taskDays, level }) {
+export function rewardsView(days, today, { taskDays, missed, level }) {
   const total = totalXp(days);
   const xpOn = (day) => limited(days.get(day) ?? 0);
   const dayView = (date) => ({ date, active: taskDays.has(date), xp: xpOn(date) });
   return {
     xp: { total, today: xpOn(today), dailyLimit: REWARD_RULES.DAILY_XP },
     level,
-    streak: streakFor(taskDays, today),
+    streak: streakFor(taskDays, today, missed),
     calendarWeek: Array.from({ length: 7 }, (_, index) =>
       dayView(addDays(today, index - ((new Date(today + "T00:00:00Z").getUTCDay() + 6) % 7))),
     ),
     week: [-6, -5, -4, -3, -2, -1, 0].map((offset) => dayView(addDays(today, offset))),
   };
-}
-
-/** When an Arabic day was done: as many items finished in a day as the day brings (PER_DAY). */
-export function arabicDaysDone(items) {
-  const byDay = new Map();
-  for (const { _id, accepted, tries, at } of items) {
-    if (!PER_DAY[_id.stage] || !(accepted || tries >= TRIES)) continue;
-    const key = _id.day + ":" + _id.stage;
-    byDay.set(key, [...(byDay.get(key) ?? []), at]);
-  }
-  return [...byDay].flatMap(([key, times]) => {
-    const needed = PER_DAY[key.split(":")[1]];
-    return times.length >= needed ? [times.sort((a, b) => a - b)[needed - 1]] : [];
-  });
 }

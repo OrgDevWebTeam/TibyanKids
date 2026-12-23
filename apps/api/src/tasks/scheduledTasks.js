@@ -53,7 +53,7 @@ async function linkedItem(link, child) {
  * Whether a linked task can be given: the child can open the content and has not finished it before.
  * The Quran and Arabic lessons of the day are for every child who is placed.
  */
-async function canGive(link, child) {
+export async function canGive(link, child) {
   if (link.kind === "quran") return child.quranLevel !== null && child.quranLevel !== undefined;
   if (link.kind === "arabic") return Boolean(arabicLevelFor(child.arabicLevel));
   const item = await linkedItem(link, child);
@@ -66,7 +66,7 @@ async function canGive(link, child) {
  * The tasks for the child's level: theirs, and those for every level. A task linked to a lesson or story
  * goes by that content's own level instead (linkedItem), which can change after the task was made.
  */
-const forLevel = (child) => ({
+export const forLevel = (child) => ({
   $or: [{ level: null }, { level: levelOf(child) }, { "link.kind": "content" }],
 });
 

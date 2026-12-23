@@ -67,7 +67,8 @@ describe("the reward rules (FR-GAM-001, FR-GAM-002)", () => {
 
   it("counts days in a row, and today never breaks them", () => {
     const days = on("2026-12-30", "2026-12-31", "2027-01-01"); // over the end of a year
-    const streak = (today) => streakFor(days, today);
+    const missed = new Set(["2027-01-02"]);
+    const streak = (today) => streakFor(days, today, missed);
     assert.deepEqual(streak("2027-01-01"), { current: 3, longest: 3, activeToday: true });
     assert.deepEqual(streak("2027-01-02"), { current: 3, longest: 3, activeToday: false });
     assert.deepEqual(streak("2027-01-03"), { current: 0, longest: 3, activeToday: false });
@@ -75,7 +76,7 @@ describe("the reward rules (FR-GAM-001, FR-GAM-002)", () => {
 
   it("starts again after a missed day and remembers the longest", () => {
     const days = on("2026-12-01", "2026-12-02", "2026-12-03", "2026-12-05");
-    assert.deepEqual(streakFor(days, "2026-12-05"), {
+    assert.deepEqual(streakFor(days, "2026-12-05", new Set(["2026-12-04"])), {
       current: 1,
       longest: 3,
       activeToday: true,
@@ -87,7 +88,12 @@ describe("the reward rules (FR-GAM-001, FR-GAM-002)", () => {
     });
   });
 
-  it("lights a day only with a task done, never with XP alone (Osama, 17/12)", () => {
+  it("passes over a day with no tasks (Osama, 23/12)", () => {
+    const days = on("2026-12-01", "2026-12-04");
+    assert.deepEqual(streakFor(days, "2026-12-08"), { current: 2, longest: 2, activeToday: false });
+  });
+
+  it("lights a day only with its tasks done, never with XP alone", () => {
     const days = new Map([
       ["2026-12-03", 10],
       ["2026-12-04", 0],
