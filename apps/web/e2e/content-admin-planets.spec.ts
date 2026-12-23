@@ -115,9 +115,13 @@ async function openPlanets(page: Page, answer: Answer = () => null) {
       });
     }
     if (path === "/api/v1/content/quran-plans") {
-      const plan = { surah: null, fromAyah: null, toAyah: null, ayatPerLesson: 5, updatedAt: null };
+      const plan = { days: null, updatedAt: null };
+      const days = [
+        { surah: 112, fromAyah: 1, toAyah: 1 },
+        { surah: 112, fromAyah: 2, toAyah: 2 },
+      ];
       const plans = [
-        { ...plan, level: "beginner", surah: 112, fromAyah: 1, toAyah: 2, ayatPerLesson: 1 },
+        { ...plan, level: "beginner", days },
         { ...plan, level: "intermediate" },
         { ...plan, level: "advanced" },
       ];
@@ -125,7 +129,7 @@ async function openPlanets(page: Page, answer: Answer = () => null) {
     }
     if (path === "/api/v1/content/arabic-plans") {
       const plans = [
-        { level: "intermediate", stage: "words", items: null, updatedAt: null, options: WORDS },
+        { level: "intermediate", stage: "words", days: null, updatedAt: null, options: WORDS },
       ];
       return route.fulfill({ json: { status: "success", plans } });
     }
@@ -158,11 +162,10 @@ test("each planet opens with its arrow and shows its content", async ({ page }) 
   await expect(row(page, "Al-Fatiha")).toHaveCount(0);
 
   await show(page, "Quran planet");
-  // A level with a plan shows only its ayat
-  await expect(level(page, "Quran planet", "Beginner")).toContainText(
-    "Al-Ikhlas · Ayat 1 to 2 · 1 in a lesson",
-  );
+  // A level with a plan shows only its days and their ayat
+  await expect(level(page, "Quran planet", "Beginner")).toContainText("Days: 2");
   await openLevel(page, "Quran planet", "Beginner");
+  await expect(page.getByText("Day 2: Al-Ikhlas, ayat 2 to 2")).toBeVisible();
   await expect(page.getByText("آية 2")).toBeVisible();
   await expect(page.getByText("آية 3")).toHaveCount(0);
   await openLevel(page, "Quran planet", "Intermediate");
@@ -216,7 +219,7 @@ test("dragging an item, or its menu, changes the order and saves it", async ({ p
     .poll(() => sent.at(-1))
     .toMatchObject({
       path: "/api/v1/content/arabic-plans/intermediate",
-      body: { items: ["W-3", "W-0", "W-1", "W-2"] },
+      body: { days: [["W-3", "W-0", "W-1", "W-2"]] },
     });
 });
 

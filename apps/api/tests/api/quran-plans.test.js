@@ -60,6 +60,8 @@ describe("Quran plans", () => {
     assert.ok(assigned.status < 300);
   });
 
+  // A plan of one day
+  const oneDay = (surah, fromAyah, toAyah) => ({ days: [{ surah, fromAyah, toAyah }] });
   const save = (level, body, who = contentAdmin) =>
     api(`/content/quran-plans/${level}`, { method: "PUT", token: who.token, body });
   const start = (surah) =>
@@ -85,27 +87,26 @@ describe("Quran plans", () => {
   }
 
   it("lets content staff save, read and clear a level's plan, and audits it", async () => {
-    const saved = await save("beginner", { surah: 1, fromAyah: 2, toAyah: 4, ayatPerLesson: 2 });
+    const days = [
+      { surah: 1, fromAyah: 2, toAyah: 4 },
+      { surah: 112, fromAyah: 1, toAyah: 4 },
+    ];
+    const saved = await save("beginner", { days });
     assert.equal(saved.status, 200);
     assert.deepEqual(
       { ...saved.json.plan, updatedAt: undefined },
       {
         level: "beginner",
-        surah: 1,
-        fromAyah: 2,
-        toAyah: 4,
-        ayatPerLesson: 2,
+        days,
         updatedAt: undefined,
       },
     );
-    // Without the number of ayat, a lesson has the default
-    const plain = await save("beginner", { surah: 1, fromAyah: 2, toAyah: 4 });
-    assert.equal(plain.json.plan.ayatPerLesson, 5);
+    assert.equal((await save("beginner", oneDay(1, 2, 4))).status, 200);
 
     const list = await api("/content/quran-plans", { token: admin.token });
     assert.equal(list.status, 200);
     assert.deepEqual(
-      list.json.plans.map(({ level, surah }) => [level, surah]),
+      list.json.plans.map(({ level, days }) => [level, days?.length ?? null]),
       [
         ["beginner", 1],
         ["intermediate", null],
@@ -118,33 +119,33 @@ describe("Quran plans", () => {
       token: admin.token,
     });
     assert.equal(cleared.status, 200);
-    assert.equal(cleared.json.plan.surah, null);
+    assert.equal(cleared.json.plan.days, null);
     assert.equal(await QuranPlan.countDocuments(), 0);
     assert.equal(await AuditEvent.countDocuments({ action: "quran_plan.saved" }), 2);
     assert.equal(await AuditEvent.countDocuments({ action: "quran_plan.cleared" }), 1);
   });
 
   it("refuses ayat the app does not have, an unknown level and anyone but content staff", async () => {
-    assert.equal((await save("beginner", { surah: 1, fromAyah: 5, toAyah: 9 })).status, 400);
-    assert.equal((await save("beginner", { surah: 1, fromAyah: 4, toAyah: 2 })).status, 400);
-    assert.equal((await save("beginner", { surah: 2, fromAyah: 1, toAyah: 3 })).status, 400);
-    const none = { surah: 1, fromAyah: 1, toAyah: 3, ayatPerLesson: 0 };
-    assert.equal((await save("beginner", none)).status, 400);
-    assert.equal((await save("expert", { surah: 1, fromAyah: 1, toAyah: 3 })).status, 404);
-    assert.equal(
-      (await save("beginner", { surah: 1, fromAyah: 1, toAyah: 3 }, parent)).status,
-      403,
+    assert.equal((await save("beginner", oneDay(1, 5, 9))).status, 400);
+    assert.equal((await save("beginner", oneDay(1, 4, 2))).status, 400);
+    assert.equal((await save("beginner", oneDay(2, 1, 3))).status, 400);
+    assert.equal((await save("beginner", { days: [] })).status, 400);
+    // An ayah twice
+    const twice = { days: [...oneDay(1, 1, 3).days, ...oneDay(1, 3, 4).days] };
+    const refused = await save("beginner", twice);
+    assert.deepEqual(
+      [refused.status, refused.json.message],
+      [400, "Day 2: ayah 1:3 is already in the plan"],
     );
-    assert.equal(
-      (await save("beginner", { surah: 1, fromAyah: 1, toAyah: 3 }, teacher)).status,
-      403,
-    );
+    assert.equal((await save("expert", oneDay(1, 1, 3))).status, 404);
+    assert.equal((await save("beginner", oneDay(1, 1, 3), parent)).status, 403);
+    assert.equal((await save("beginner", oneDay(1, 1, 3), teacher)).status, 403);
     assert.equal((await api("/content/quran-plans", { token: parent.token })).status, 403);
     assert.equal(await QuranPlan.countDocuments(), 0);
   });
 
-  it("opens the plan's surah and range, and ends the session after its last ayah", async () => {
-    await save("beginner", { surah: 1, fromAyah: 2, toAyah: 3 });
+  it("opens the plan's day, and ends the session after its last ayah", async () => {
+    await save("beginner", oneDay(1, 2, 3));
 
     // Asked for Al-Ikhlas, the beginner gets the plan's lesson: Al-Fatiha 2-3
     const started = await start(112);
@@ -178,30 +179,31 @@ describe("Quran plans", () => {
     assert.deepEqual([tomorrow.status, tomorrow.json.error], [409, "plan_done"]);
   });
 
-  it("splits the plan into lessons of its number of ayat, one a day", async () => {
-    await save("beginner", { surah: 1, fromAyah: 1, toAyah: 7, ayatPerLesson: 3 });
+  it("gives the plan's days in order, one a day, across surahs", async () => {
+    const days = [
+      { surah: 112, fromAyah: 1, toAyah: 2 },
+      { surah: 1, fromAyah: 1, toAyah: 4 },
+      { surah: 112, fromAyah: 3, toAyah: 4 },
+    ];
+    await save("beginner", { days });
     const lessons = [];
     for (let day = 0; day < 3; day += 1) {
       const { session } = (await start(1)).json;
-      lessons.push([session.firstAyah, session.lastAyah]);
+      lessons.push({ surah: session.surah, fromAyah: session.firstAyah, toAyah: session.lastAyah });
       for (let ayah = session.firstAyah; ayah <= session.lastAyah; ayah += 1) {
         await api(`/children/${child._id}/quran-sessions/${session.id}/attempts`, {
           method: "POST",
           token: parent.token,
-          body: { attemptId: await accepted(1, ayah) },
+          body: { attemptId: await accepted(session.surah, ayah) },
         });
       }
       await QuranLesson.updateMany({}, { $set: { day: "2000-01-01" } });
     }
-    assert.deepEqual(lessons, [
-      [1, 3],
-      [4, 6],
-      [7, 7],
-    ]);
+    assert.deepEqual(lessons, days);
   });
 
   it("another level's plan changes nothing for this child", async () => {
-    await save("advanced", { surah: 112, fromAyah: 1, toAyah: 2 });
+    await save("advanced", oneDay(112, 1, 2));
     const started = await start(112);
     // No plan for a beginner: the default lesson, five ayat from the first surah
     assert.deepEqual(
@@ -211,7 +213,7 @@ describe("Quran plans", () => {
   });
 
   it("plans the day's ayah from the plan", async () => {
-    await save("beginner", { surah: 113, fromAyah: 3, toAyah: 5 });
+    await save("beginner", oneDay(113, 3, 5));
     const today = await api(`/children/${child._id}/today`, { token: parent.token });
     assert.equal(today.status, 200);
     const ayah = today.json.plan.items.find((item) => item.kind === "ayah");
@@ -219,7 +221,7 @@ describe("Quran plans", () => {
   });
 
   it("the level-up needs every ayah of the plan, and only those", async () => {
-    await save("beginner", { surah: 108, fromAyah: 1, toAyah: 3 });
+    await save("beginner", oneDay(108, 1, 3));
     const eligibility = () =>
       api(`/teacher/children/${child._id}/level-up`, { token: teacher.token });
 

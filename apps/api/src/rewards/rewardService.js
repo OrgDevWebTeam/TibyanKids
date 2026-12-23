@@ -14,6 +14,8 @@ import RewardEvent from "../Models/RewardEvent.js";
 import { dayOf } from "../summaries/days.js";
 import { OBSERVATION_RESULT } from "../tasks/familyLoopRules.js";
 import { childLevel } from "../learner/childLevel.js";
+import { stageDays } from "../arabic/arabicPlan.js";
+import { ARABIC_STAGES_IN_ORDER } from "../arabic/arabicDay.js";
 import {
   REWARD_RULES,
   STREAK_SOURCES,
@@ -36,6 +38,20 @@ function tasksDone(instants) {
     if (!first.has(day) || at < first.get(day)) first.set(day, at);
   }
   return [...first].map(([day, at]) => ({ source: "task_done", key: day, at }));
+}
+
+/**
+ * The items of each Arabic stage's shortest planned day, the last day left out (it is often what is
+ * left over): a calendar day that finishes as many is done.
+ */
+async function shortestDays() {
+  const needed = {};
+  for (const stage of ARABIC_STAGES_IN_ORDER) {
+    const days = await stageDays(stage);
+    const full = days.length > 1 ? days.slice(0, -1) : days;
+    needed[stage] = Math.min(...full.map((codes) => codes.length));
+  }
+  return needed;
 }
 
 /** Everything the child finished since then, as { source, key, at }. */
@@ -174,7 +190,7 @@ async function finishedSince(childId, since) {
       ...activities.map((a) => a.completedAt),
       ...observations.map((o) => o.createdAt),
       ...rightAyat.map((day) => day.at),
-      ...arabicDaysDone(arabicDays),
+      ...arabicDaysDone(arabicDays, await shortestDays()),
     ]),
   ].map((fact) => ({ ...fact, key: `${fact.source}:${fact.key}` }));
 }

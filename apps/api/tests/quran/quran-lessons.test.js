@@ -1,7 +1,7 @@
 // The lesson of the day's ayat (src/quran/quranLessons.js)
 import { describe, it } from "node:test";
 import assert from "node:assert/strict";
-import { lessonSize, nextLesson } from "../../src/quran/quranLessons.js";
+import { daysOf, nextLesson, nextPlanDay } from "../../src/quran/quranLessons.js";
 import { AYAT } from "../../src/quran/referenceAyat.js";
 
 const ayat = AYAT.map(({ surah, ayah }) => ({ surah, ayah }));
@@ -34,9 +34,23 @@ describe("Quran lessons", () => {
     });
   });
 
-  it("has five ayat when the plan does not say", () => {
-    assert.equal(lessonSize(null), 5);
-    assert.equal(lessonSize({ ayatPerLesson: undefined }), 5);
-    assert.equal(lessonSize({ ayatPerLesson: 2 }), 2);
+  it("gives a plan's day after the one holding the last ayah, and starts again when it changed", () => {
+    const days = [
+      { surah: 112, fromAyah: 1, toAyah: 2 },
+      { surah: 1, fromAyah: 1, toAyah: 4 },
+    ];
+    assert.deepEqual(nextPlanDay(days, null), days[0]);
+    assert.deepEqual(nextPlanDay(days, { surah: 112, ayah: 2 }), days[1]);
+    assert.equal(nextPlanDay(days, { surah: 1, ayah: 4 }), null);
+    assert.deepEqual(nextPlanDay(days, { surah: 113, ayah: 1 }), days[0]);
+  });
+
+  it("cuts ayat into days as the old plans' lessons were", () => {
+    const fatiha = ayat.filter(({ surah }) => surah === 1);
+    assert.deepEqual(daysOf(fatiha, 3), [
+      { surah: 1, fromAyah: 1, toAyah: 3 },
+      { surah: 1, fromAyah: 4, toAyah: 6 },
+      { surah: 1, fromAyah: 7, toAyah: 7 },
+    ]);
   });
 });

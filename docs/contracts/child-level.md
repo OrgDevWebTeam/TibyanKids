@@ -14,10 +14,10 @@ by name: `beginner`, `intermediate`, `advanced`. The content's `level` uses the 
    (`quranLevel`, `arabicLevel`, 0 to 5; the tests give 0, 2 or 4), read as names: 0-1 beginner, 2-3 intermediate, 4-5
    advanced. There are no other placement questions. Before either test, the child is a beginner.
 2. **The level's tasks are what the admins set for it:**
-   - Quran: the ayat of the Content admin's plan of the level (`/content/quran-plans/:level`); without
-     a plan, the prototype's 25 ayat. The child recites them one lesson a day
-     (`docs/contracts/quran-lessons.md`).
-   - Arabic: the items of the Content admin's plan of the level (`/content/arabic-plans/:level`,
+   - Quran: the ayat of the days of the Content admin's plan of the level
+     (`/content/quran-plans/:level`); without a plan, the prototype's 25 ayat. The child recites
+     them one day a day (`docs/contracts/quran-lessons.md`).
+   - Arabic: the items of the days of the Content admin's plan of the level (`/content/arabic-plans/:level`,
      [arabic-plan.md](arabic-plan.md)); without a plan, every item of the level's stage: beginner
      letters, intermediate words, advanced sentences. The Arabic planet and the day's Arabic task use
      this stage (Mohammad, 2026-12-21), also when the Arabic test alone gave a higher level: a

@@ -1,31 +1,62 @@
 import { type ApiResult, apiRequest } from "@/lib/api/client";
 
 // The Quran plan of each checker level (apps/api/src/quran/quranPlan.js): GET, PUT and DELETE
-// /api/v1/content/quran-plans. Content admins and platform admins only. A level without a plan
-// practises every ayah of the app. Children get one lesson of the plan a day.
+// /api/v1/content/quran-plans. Content admins and platform admins only. A plan is a list of days,
+// each a range of ayat of one surah; children get one day a day. A level without a plan practises
+// every ayah of the app, 5 ayat a lesson.
 
 export const PLAN_LEVELS = ["beginner", "intermediate", "advanced"] as const;
 
 /** A checker level, as the Quran planet names it. */
 export type PlanLevel = (typeof PLAN_LEVELS)[number];
 
-/**
- * A level's plan; surah, fromAyah and toAyah are null when it has none. ayatPerLesson: the ayat of
- * one daily lesson (the API's default, 5, without a plan).
- */
+/** One day of a plan: a range of ayat of one surah. */
+export type PlanDay = { surah: number; fromAyah: number; toAyah: number };
+
+/** A level's plan; days is null when it has none. */
 export type QuranPlan = {
   level: PlanLevel;
-  surah: number | null;
-  fromAyah: number | null;
-  toAyah: number | null;
-  ayatPerLesson: number;
+  days: PlanDay[] | null;
   updatedAt: string | null;
 };
 
-export type PlanRange = { surah: number; fromAyah: number; toAyah: number; ayatPerLesson: number };
+/** The most ayat in one day, as the API allows. */
+export const MAX_DAY_AYAT = 20;
 
-/** The choices for the ayat of a lesson: the longest surah of the app has 7. */
-export const LESSON_SIZES = [1, 2, 3, 4, 5, 6, 7] as const;
+/** Ayat in a new day the editor adds. */
+const NEW_DAY_AYAT = 3;
+
+/**
+ * The day the editor adds after `days`: the next ayat of the last day's surah, or after its last
+ * ayah the next surah's first ayat (the first surah's for a plan with no day).
+ */
+export function nextDay(
+  days: readonly PlanDay[],
+  surahs: readonly { surah: number; ayat: number }[],
+): PlanDay {
+  const last = days.at(-1);
+  const at = surahs.findIndex((item) => item.surah === last?.surah);
+  const same = surahs[at];
+  if (last && same && last.toAyah < same.ayat) {
+    const toAyah = Math.min(same.ayat, last.toAyah + NEW_DAY_AYAT);
+    return { surah: last.surah, fromAyah: last.toAyah + 1, toAyah };
+  }
+  const next = surahs[at + 1] ?? surahs[0];
+  return { surah: next?.surah ?? 1, fromAyah: 1, toAyah: Math.min(next?.ayat ?? 1, NEW_DAY_AYAT) };
+}
+
+/** Each ayah of the days once, or the 1-based number of the first day with an ayah seen before. */
+export function repeatedDay(days: readonly PlanDay[]): number | null {
+  const seen = new Set<string>();
+  for (const [index, day] of days.entries()) {
+    for (let ayah = day.fromAyah; ayah <= day.toAyah; ayah += 1) {
+      const key = `${day.surah}:${ayah}`;
+      if (seen.has(key)) return index + 1;
+      seen.add(key);
+    }
+  }
+  return null;
+}
 
 const PLANS = "/api/v1/content/quran-plans";
 
@@ -36,9 +67,9 @@ export function listQuranPlans(token: string): Promise<ApiResult<{ plans: QuranP
 export function saveQuranPlan(
   token: string,
   level: PlanLevel,
-  range: PlanRange,
+  days: PlanDay[],
 ): Promise<ApiResult<{ plan: QuranPlan }>> {
-  return apiRequest(`${PLANS}/${level}`, { method: "PUT", token, body: range });
+  return apiRequest(`${PLANS}/${level}`, { method: "PUT", token, body: { days } });
 }
 
 export function clearQuranPlan(

@@ -26,9 +26,9 @@ import {
   sentenceForApp,
   spellingOf,
 } from "../arabic/arabicItems.js";
-import { stageCodes } from "../arabic/arabicPlan.js";
+import { stageCodes, stageDays } from "../arabic/arabicPlan.js";
 import { arabicItemsQuery } from "../validations/arabicValidation.js";
-import { COUNTED, PER_DAY, isFinished, itemsOfTheDay } from "../arabic/arabicDay.js";
+import { COUNTED, isFinished, itemsOfTheDay } from "../arabic/arabicDay.js";
 import { arabicStage } from "../learner/arabicStage.js";
 import { dayOf, startOfDay } from "../summaries/days.js";
 
@@ -341,15 +341,32 @@ export function playLetterAudio(req, res, next) {
   );
 }
 
+/** How many choices a question offers: the item's own and two others. */
+const CHOICES = 3;
+
 /**
- * The letters of today's question choices: today's letters, and, on a day with fewer than three
- * (the end of the plan's letters), the plan's letters just before them.
+ * The codes of today's question choices: today's, and, on a day with fewer than three, the plan's
+ * just before them (or just after, at the start of the plan).
  */
-function choicesFor(todayCodes, codes) {
+function choiceCodes(todayCodes, codes) {
   const first = codes.indexOf(todayCodes[0]);
-  const before = codes.slice(Math.max(0, first - (PER_DAY.letters - todayCodes.length)), first);
-  return [...before, ...todayCodes].map((itemCode) => findItem("letters", itemCode));
+  const missing = Math.max(0, CHOICES - todayCodes.length);
+  const before = codes.slice(Math.max(0, first - missing), first);
+  const after = codes
+    .filter((itemCode) => !todayCodes.includes(itemCode))
+    .slice(first, first + missing - before.length);
+  return [...before, ...todayCodes, ...after];
 }
+
+/**
+ * Three choices among the day's: the item's own and the next two (round the end), in the day's
+ * order, so the right one is not always first.
+ */
+const threeFrom = (choices, own) =>
+  [0, 1, 2]
+    .map((step) => (own + step) % choices.length)
+    .sort((a, b) => a - b)
+    .map((index) => choices[index]);
 
 /** When today started for families (FAMILY_TIME_ZONE). */
 const todayStarts = () => startOfDay(dayOf(new Date(), settings.timeZone), settings.timeZone);
@@ -364,9 +381,9 @@ async function lettersToday(child) {
   const done = new Set(finished.map((a) => a.itemCode));
 
   // The content admin's plan of the level, or every letter (src/arabic/arabicPlan.js)
-  const planned = await stageCodes("letters");
-  const codes = itemsOfTheDay(planned, before, PER_DAY.letters);
-  const choices = codes.length > 0 ? choicesFor(codes, planned) : [];
+  const days = await stageDays("letters");
+  const codes = itemsOfTheDay(days, before);
+  const choices = codes.length > 0 ? choiceCodes(codes, days.flat()) : [];
   const girl = child.gender === "female";
   return codes.map((itemCode) => {
     const letter = findItem("letters", itemCode);
@@ -376,7 +393,13 @@ async function lettersToday(child) {
       letter: letter.letter,
       name: letter.name,
       ...(soundUrl ? { audioUrl: soundUrl, nameAudioUrl: letterAudioUrl(letter, "name") } : {}),
-      questions: [hearQuestion(letter, choices, { soundUrl, girl })],
+      questions: [
+        hearQuestion(
+          letter,
+          threeFrom(choices, choices.indexOf(itemCode)).map((c) => findItem("letters", c)),
+          { soundUrl, girl },
+        ),
+      ],
       finished: done.has(itemCode),
     };
   });
@@ -407,7 +430,7 @@ async function wordsToday(child) {
   const all = readings(attempts);
   const before = new Set([...earlier].filter(([, word]) => isFinished(word)).map(([c]) => c));
 
-  const codes = itemsOfTheDay(await stageCodes("words"), before, PER_DAY.words);
+  const codes = itemsOfTheDay(await stageDays("words"), before);
   return codes.map((itemCode) => {
     const { code: wordCode, word, meaning } = findItem("words", itemCode);
     const read = all.get(itemCode) ?? { accepted: false, tries: 0 };
@@ -429,18 +452,6 @@ async function wordsToday(child) {
 }
 
 /**
- * The words of today's gap questions: today's sentences' words, and, on a day with fewer than three
- * sentences (the end of the plan), the words of the plan's sentences just before them.
- */
-function gapChoicesFor(todayCodes, codes) {
-  const first = codes.indexOf(todayCodes[0]);
-  const before = codes.slice(Math.max(0, first - (3 - todayCodes.length)), first);
-  return [...before, ...todayCodes].map((itemCode) =>
-    findItem("words", findItem("sentences", itemCode).wordCode),
-  );
-}
-
-/**
  * Today's sentences: each with its gap question among three of the day's words, and how many times
  * the child read it. The word that fills the gap comes only with a right answer (answerQuestion).
  */
@@ -453,16 +464,18 @@ async function sentencesToday(child) {
   const all = readings(attempts);
   const before = new Set([...earlier].filter(([, read]) => isFinished(read)).map(([c]) => c));
 
-  const planned = await stageCodes("sentences");
-  const codes = itemsOfTheDay(planned, before, PER_DAY.sentences);
-  const words = codes.length > 0 ? gapChoicesFor(codes, planned) : [];
+  const days = await stageDays("sentences");
+  const codes = itemsOfTheDay(days, before);
+  // The day's sentences, and the plan's next to them on a short day: their words are the choices
+  const pool = codes.length > 0 ? choiceCodes(codes, days.flat()) : [];
   const girl = child.gender === "female";
   return codes.map((itemCode) => {
     const sentence = findItem("sentences", itemCode);
     const read = all.get(itemCode) ?? { accepted: false, tries: 0 };
     // Three words: this sentence's and the next two of the day's (round the end)
-    const own = words.findIndex((word) => word.code === sentence.wordCode);
-    const choices = [0, 1, 2].map((step) => words[(own + step) % words.length]);
+    const choices = threeFrom(pool, pool.indexOf(itemCode)).map((c) =>
+      findItem("words", findItem("sentences", c).wordCode),
+    );
     return {
       ...sentenceForApp(sentence),
       question: gapQuestion(sentence, choices, { girl }),

@@ -81,16 +81,19 @@ export function rewardsView(days, today, { taskDays, level }) {
   };
 }
 
-/** When an Arabic day was done: as many items finished in a day as the day brings (PER_DAY). */
-export function arabicDaysDone(items) {
+/**
+ * When an Arabic day was done: as many items finished in a day as the stage's shortest planned day
+ * brings (`needed`, by stage; PER_DAY without a plan).
+ */
+export function arabicDaysDone(items, needed = PER_DAY) {
   const byDay = new Map();
   for (const { _id, accepted, tries, at } of items) {
-    if (!PER_DAY[_id.stage] || !(accepted || tries >= TRIES)) continue;
+    if (!needed[_id.stage] || !(accepted || tries >= TRIES)) continue;
     const key = _id.day + ":" + _id.stage;
     byDay.set(key, [...(byDay.get(key) ?? []), at]);
   }
   return [...byDay].flatMap(([key, times]) => {
-    const needed = PER_DAY[key.split(":")[1]];
-    return times.length >= needed ? [times.sort((a, b) => a - b)[needed - 1]] : [];
+    const count = needed[key.split(":")[1]];
+    return times.length >= count ? [times.sort((a, b) => a - b)[count - 1]] : [];
   });
 }

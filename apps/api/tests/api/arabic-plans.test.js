@@ -46,18 +46,23 @@ describe("Arabic plans", () => {
     );
   });
 
-  const save = (level, items, token = contentAdmin.token) =>
-    api(`/content/arabic-plans/${level}`, { method: "PUT", token, body: { items } });
+  // The plan's days; a plain list of items is one day
+  const save = (level, days, token = contentAdmin.token) =>
+    api(`/content/arabic-plans/${level}`, {
+      method: "PUT",
+      token,
+      body: { days: Array.isArray(days[0]) ? days : [days] },
+    });
 
   it("lists every level with no plan, and the items each can choose from", async () => {
     const { status, json } = await api("/content/arabic-plans", { token: contentAdmin.token });
     assert.equal(status, 200);
     assert.deepEqual(
-      json.plans.map(({ level, stage, items }) => ({ level, stage, items })),
+      json.plans.map(({ level, stage, days }) => ({ level, stage, days })),
       [
-        { level: "beginner", stage: "letters", items: null },
-        { level: "intermediate", stage: "words", items: null },
-        { level: "advanced", stage: "sentences", items: null },
+        { level: "beginner", stage: "letters", days: null },
+        { level: "intermediate", stage: "words", days: null },
+        { level: "advanced", stage: "sentences", days: null },
       ],
     );
     const [letters, words, sentences] = json.plans.map((plan) => plan.options);
@@ -80,22 +85,23 @@ describe("Arabic plans", () => {
     assert.equal((await save("beginner", items, parent.token)).status, 403);
   });
 
-  it("saves the items in their order, and the child's day follows them", async () => {
-    const items = codes("letters").slice(4, 10).reverse();
-    const { status, json } = await save("beginner", items);
+  it("saves the days in their order, and the child's day is the plan's first day", async () => {
+    const letters = codes("letters");
+    const days = [[letters[9], letters[4]], letters.slice(5, 9)];
+    const { status, json } = await save("beginner", days);
     assert.equal(status, 200);
-    assert.deepEqual(json.plan.items, items);
+    assert.deepEqual(json.plan.days, days);
     assert.equal(json.plan.stage, "letters");
 
     const today = await api(`/children/${child.id}/arabic/today`, { token: parent.token });
     assert.equal(today.status, 200);
-    const shown = today.json.items.map((item) => item.code);
-    assert.ok(shown.length > 0);
-    assert.deepEqual(shown, items.slice(0, shown.length));
-    // The question's letters are the plan's too
+    assert.deepEqual(
+      today.json.items.map((item) => item.code),
+      days[0],
+    );
+    // Three choices of the plan's letters, the next day's letter making up a short day
     const choices = today.json.items[0].questions[0].choices.map((choice) => choice.id);
-    assert.ok(choices.length >= 3);
-    assert.ok(choices.every((id) => items.includes(id)));
+    assert.deepEqual(choices, [letters[9], letters[4], letters[5]]);
 
     const audit = await AuditEvent.findOne({ action: "arabic_plan.saved" }).lean();
     assert.equal(audit.meta.field, "beginner");
@@ -113,6 +119,8 @@ describe("Arabic plans", () => {
 
   it("refuses another level's items, an item twice, too few and an unknown level", async () => {
     const letters = codes("letters");
+    assert.equal((await save("beginner", [[letters[0], letters[1]], [letters[0]]])).status, 400);
+    assert.equal((await save("beginner", [letters.slice(0, 3), []])).status, 400);
     const wrong = await save("beginner", [...letters.slice(0, 2), codes("words")[0]]);
     assert.equal(wrong.status, 400);
     assert.equal((await save("beginner", [letters[0], letters[1], letters[0]])).status, 400);
@@ -129,7 +137,7 @@ describe("Arabic plans", () => {
       token: contentAdmin.token,
     });
     assert.equal(status, 200);
-    assert.equal(json.plan.items, null);
+    assert.equal(json.plan.days, null);
     assert.equal(await ArabicPlan.countDocuments(), 0);
     assert.ok(await AuditEvent.exists({ action: "arabic_plan.cleared" }));
   });

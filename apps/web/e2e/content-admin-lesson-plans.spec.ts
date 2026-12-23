@@ -52,12 +52,13 @@ async function signIn(page: Page) {
     if (path === "/api/v1/quran/ayat")
       return route.fulfill({ json: { status: "success", ayat: AYAT } });
     if (path === "/api/v1/content/quran-plans") {
+      const beginner = [
+        { surah: 112, fromAyah: 1, toAyah: 3 },
+        { surah: 112, fromAyah: 4, toAyah: 4 },
+      ];
       const plans = ["beginner", "intermediate", "advanced"].map((level) => ({
         level,
-        surah: level === "beginner" ? 112 : null,
-        fromAyah: level === "beginner" ? 1 : null,
-        toAyah: level === "beginner" ? 4 : null,
-        ayatPerLesson: level === "beginner" ? 3 : 5,
+        days: level === "beginner" ? beginner : null,
         updatedAt: null,
       }));
       return route.fulfill({ json: { status: "success", plans } });
@@ -71,9 +72,9 @@ async function signIn(page: Page) {
     }
     if (path === "/api/v1/content/arabic-plans") {
       const plans = [
-        { level: "beginner", stage: "letters", items: null, updatedAt: null, options: [] },
-        { level: "intermediate", stage: "words", items: null, updatedAt: null, options: WORDS },
-        { level: "advanced", stage: "sentences", items: null, updatedAt: null, options: [] },
+        { level: "beginner", stage: "letters", days: null, updatedAt: null, options: [] },
+        { level: "intermediate", stage: "words", days: null, updatedAt: null, options: WORDS },
+        { level: "advanced", stage: "sentences", days: null, updatedAt: null, options: [] },
       ];
       return route.fulfill({ json: { status: "success", plans } });
     }
@@ -111,7 +112,7 @@ test("the type menu has no Quran or Arabic; Edit plan leads back to its planet",
   await expect(page).toHaveURL(/planets-content\?open=quran$/);
 });
 
-test("Quran shows each level's plan and saves a new one", async ({ page }) => {
+test("Quran shows each level's days and saves a new plan day by day", async ({ page }) => {
   const sent = await signIn(page);
   await openPlan(page, "quran");
 
@@ -119,55 +120,70 @@ test("Quran shows each level's plan and saves a new one", async ({ page }) => {
   // A plan saves on its own: the draft buttons are gone
   await expect(page.getByRole("button", { name: "Save draft" })).toHaveCount(0);
   const beginner = page.getByRole("region", { name: "Beginner" });
-  await expect(beginner.getByText("Al-Ikhlas, ayat 1 to 4, 3 ayat a lesson")).toBeVisible();
+  await expect(beginner.getByText("Days: 2 · Ayat: 4")).toBeVisible();
   const intermediate = page.getByRole("region", { name: "Intermediate" });
   await expect(intermediate.getByText("No plan: all the app's ayat")).toBeVisible();
 
-  await intermediate.getByRole("combobox", { name: "Ayat in a lesson" }).click();
-  await page.getByRole("option", { name: "2", exact: true }).click();
+  // A new plan starts with one day; Add a day goes on from it
+  await intermediate.getByRole("button", { name: "Edit the Intermediate plan" }).click();
+  await intermediate.getByRole("button", { name: "Add a day" }).click();
+  const day2 = intermediate.getByRole("listitem").filter({ hasText: "Day 2" });
+  await day2.getByRole("combobox", { name: "To ayah" }).click();
+  await page.getByRole("option", { name: "5", exact: true }).click();
   await intermediate.getByRole("button", { name: "Save plan" }).click();
   await expect(intermediate.getByText("The plan is saved.", { exact: false })).toBeVisible();
-  // Saving another change keeps the level's own number of ayat, not the default
-  await beginner.getByRole("button", { name: "Save plan" }).click();
-  await expect(beginner.getByText("The plan is saved.", { exact: false })).toBeVisible();
-  expect(sent).toContainEqual({
-    path: "/api/v1/content/quran-plans/beginner",
-    method: "PUT",
-    body: { surah: 112, fromAyah: 1, toAyah: 4, ayatPerLesson: 3 },
-  });
   expect(sent).toContainEqual({
     path: "/api/v1/content/quran-plans/intermediate",
     method: "PUT",
-    body: { surah: 1, fromAyah: 1, toAyah: 7, ayatPerLesson: 2 },
+    body: {
+      days: [
+        { surah: 1, fromAyah: 1, toAyah: 3 },
+        { surah: 1, fromAyah: 4, toAyah: 5 },
+      ],
+    },
   });
+
+  // An ayah in two days cannot be saved
+  await beginner.getByRole("button", { name: "Edit the Beginner plan" }).click();
+  const second = beginner.getByRole("listitem").filter({ hasText: "Day 2" });
+  await second.getByRole("combobox", { name: "From ayah" }).click();
+  await page.getByRole("option", { name: "3", exact: true }).click();
+  await expect(beginner.getByRole("alert")).toHaveText("Day 2 has an ayah of an earlier day.");
+  await expect(beginner.getByRole("button", { name: "Save plan" })).toBeDisabled();
 });
 
-test("Arabic saves a level's words in the order chosen", async ({ page }) => {
+test("Arabic saves a level's words day by day", async ({ page }) => {
   const sent = await signIn(page);
   await openPlan(page, "arabic");
 
   const intermediate = page.getByRole("region", { name: "Intermediate" });
-  await expect(intermediate.getByText("No plan: all 4 words")).toBeVisible();
+  await expect(intermediate.getByText("No plan: all 4 words, 5 a day")).toBeVisible();
   await intermediate.getByRole("button", { name: "Edit the Intermediate plan" }).click();
 
   await intermediate.getByRole("button", { name: "Remove بَاب" }).click();
   await intermediate.getByRole("button", { name: "Move قَلَم up" }).click();
-  await expect(intermediate.getByRole("button", { name: "Add بَاب" })).toBeVisible();
+  // A second day, filled with the word taken out of the first
+  await intermediate.getByRole("button", { name: "Add a day" }).click();
+  await expect(intermediate.getByRole("heading", { name: "Add to day 2" })).toBeVisible();
+  await intermediate.getByRole("button", { name: "Add بَاب" }).click();
   await intermediate.getByRole("button", { name: "Save plan" }).click();
 
   await expect(intermediate.getByText("The plan is saved.", { exact: false })).toBeVisible();
   expect(sent).toContainEqual({
     path: "/api/v1/content/arabic-plans/intermediate",
     method: "PUT",
-    body: { items: ["W-QALAM", "W-BAYT", "W-SHAMS"] },
+    body: { days: [["W-QALAM", "W-BAYT", "W-SHAMS"], ["W-BAB"]] },
   });
 });
 
-test("Arabic needs three items at least", async ({ page }) => {
+test("Arabic needs three items at least, and no empty day", async ({ page }) => {
   await signIn(page);
   await openPlan(page, "arabic");
   const intermediate = page.getByRole("region", { name: "Intermediate" });
   await intermediate.getByRole("button", { name: "Edit the Intermediate plan" }).click();
+  await intermediate.getByRole("button", { name: "Add a day" }).click();
+  await expect(intermediate.getByRole("alert")).toHaveText("Day 2 has nothing in it yet.");
+  await intermediate.getByRole("button", { name: "Remove Day 2" }).click();
   await intermediate.getByRole("button", { name: "Remove بَاب" }).click();
   await intermediate.getByRole("button", { name: "Remove شَمْس" }).click();
   await expect(intermediate.getByRole("alert")).toHaveText("Choose at least 3.");

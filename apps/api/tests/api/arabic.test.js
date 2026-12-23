@@ -311,7 +311,7 @@ describe("the Arabic track (BE-07)", () => {
       assert.equal(JSON.stringify(json).includes("01_alif"), false);
     });
 
-    it("keeps today's letters for the day, and brings the next ones the next day", async () => {
+    it("keeps today's letters for the day, and finishes the plan's day before the next", async () => {
       await placeAt(0);
       const yesterday = new Date(Date.now() - 36 * 60 * 60 * 1000);
       // Alif was matched before today: it is learnt
@@ -332,7 +332,6 @@ describe("the Arabic track (BE-07)", () => {
         [
           ["L-BA", true],
           ["L-TA", false],
-          ["L-THA", false],
         ],
       );
     });
@@ -381,7 +380,7 @@ describe("the Arabic track (BE-07)", () => {
         ],
       );
 
-      // Read before today: the finished words make room for the next ones
+      // Read before today: the day's words left come first, the next day's after them
       await ArabicAttempt.collection.updateMany(
         {},
         { $set: { createdAt: new Date(Date.now() - 36 * 60 * 60 * 1000) } },
@@ -389,7 +388,7 @@ describe("the Arabic track (BE-07)", () => {
       const tomorrow = await today();
       assert.deepEqual(
         tomorrow.json.items.map((item) => item.code),
-        ["W-QALAM", "W-BAB", "W-NAHR", "W-KITAB", "W-WALAD"],
+        ["W-QALAM", "W-BAB", "W-NAHR"],
       );
     });
 
@@ -413,10 +412,10 @@ describe("the Arabic track (BE-07)", () => {
           ["W-SHAMS", "شَمْس"],
         ],
       );
-      // Round the end of the day's words
+      // Round the end of the day's words, in the day's order
       assert.deepEqual(
         nahr.question.choices.map((choice) => choice.id),
-        ["W-NAHR", "W-BAYT", "W-QALAM"],
+        ["W-BAYT", "W-QALAM", "W-NAHR"],
       );
       // Not read yet: neither the whole sentence nor what it means (they give the gap away)
       assert.equal("sentence" in bayt || "en" in bayt, false);
@@ -449,7 +448,7 @@ describe("the Arabic track (BE-07)", () => {
       const tomorrow = await today();
       assert.deepEqual(
         tomorrow.json.items.map((item) => item.code),
-        ["S-SHAMS", "S-BAB", "S-NAHR", "S-KITAB", "S-WALAD"],
+        ["S-SHAMS", "S-BAB", "S-NAHR"],
       );
     });
 

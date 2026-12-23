@@ -1,5 +1,5 @@
-// The Quran lesson of the day (one a day, at every level): a few ayat of the content admin's plan,
-// or of every ayah of the prototype when the level has no plan. Pure rules here; the lessons are
+// The Quran lesson of the day (one a day, at every level): the next day of the content admin's plan,
+// or a few ayat of every ayah of the prototype when the level has no plan. Pure rules here; the lessons are
 // stored in Models/QuranLesson.js and read in src/quran/childLesson.js.
 //
 // A lesson never crosses into another surah, so one session recites it. The child can finish an
@@ -7,10 +7,10 @@
 // teacher asks for it again (a repeat). After the plan's last ayah there is no next lesson: the
 // teacher confirms the level-up, or asks for a lesson again.
 
-/** Ayat in a lesson when the plan does not say (the user's choice, 2026-12-20). */
+/** Ayat in a lesson when the level has no plan (the user's choice, 2026-12-20). */
 export const DEFAULT_AYAT_PER_LESSON = 5;
 
-/** The most ayat a plan's lesson can have: the longest surah of the prototype is 7 ayat. */
+/** The most ayat a day of a plan can have. */
 export const MAX_AYAT_PER_LESSON = 20;
 
 /** Why the child has no lesson now. */
@@ -39,5 +39,26 @@ function lessonFrom(ayat, start, size) {
   return { surah, fromAyah, toAyah: ayat[end].ayah };
 }
 
-/** The ayat in a lesson of this plan: its own number, or the default. */
-export const lessonSize = (plan) => plan?.ayatPerLesson ?? DEFAULT_AYAT_PER_LESSON;
+/**
+ * The day of a plan after `last` (as in nextLesson): the day after the one holding that ayah. Null
+ * after the last day. A `last` in none of the days (the plan changed) starts again from the first.
+ */
+export function nextPlanDay(days, last) {
+  const at = last
+    ? days.findIndex(
+        (day) => day.surah === last.surah && last.ayah >= day.fromAyah && last.ayah <= day.toAyah,
+      )
+    : -1;
+  const day = days[at + 1];
+  return day ? { surah: day.surah, fromAyah: day.fromAyah, toAyah: day.toAyah } : null;
+}
+
+/** A range of ayat split into days of `size` ayat, as plans were before they had days. */
+export function daysOf(ayat, size) {
+  const days = [];
+  for (let next = nextLesson(ayat, null, size); next;) {
+    days.push(next);
+    next = nextLesson(ayat, { surah: next.surah, ayah: next.toAyah }, size);
+  }
+  return days;
+}
