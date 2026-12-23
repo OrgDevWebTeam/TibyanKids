@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { Link } from "react-router";
+import { useNavigate } from "react-router";
 import { Skeleton, AlertBanner } from "@tibyan/ui";
 import { BellIcon, CheckIcon } from "@/features/dashboard/dashboard-icons";
 import { FOCUS_RING } from "@/features/dashboard/parent-frame";
@@ -9,6 +9,7 @@ import {
   markAllRead,
   markRead,
   type Inbox,
+  type ParentNotification,
 } from "@/features/notifications/notifications-api";
 import { appendPage, groupByDay } from "@/features/notifications/inbox";
 import { NotificationRow } from "../notification-row";
@@ -22,6 +23,7 @@ const action =
 
 export function Component() {
   const { dict, locale } = useI18n();
+  const navigate = useNavigate();
   const t = dict.reviewAdmin;
   const { token, unread, lastId, version, refresh } = useReview();
   const [filter, setFilter] = useState<Filter>("all");
@@ -39,7 +41,7 @@ export function Component() {
     return () => {
       current = false;
     };
-  }, [filter, version, token]);
+  }, [filter, version, token, lastId, unread]);
   async function update(id?: string) {
     if (busy || (!id && !lastId)) return;
     setBusy(true);
@@ -47,6 +49,14 @@ export function Component() {
     setBusy(false);
     setMessage(result.ok ? "updated" : "failed");
     if (result.ok) refresh();
+    return result.ok;
+  }
+  async function openNotice(item: ParentNotification) {
+    if (busy || (!item.read && !(await update(item.id)))) return;
+    const path = noticePath(item);
+    if (path !== "/notifications") {
+      void navigate("/" + locale + "/review" + path, { state: noticeState(item) });
+    }
   }
   async function more() {
     if (!inbox?.next || busy) return;
@@ -137,7 +147,6 @@ export function Component() {
                     <h2 className="py-4 text-lg font-bold">{dict.notifications.groups[group]}</h2>
                     <ul className="flex flex-col gap-2">
                       {groups[group].map((item) => {
-                        const path = noticePath(item);
                         return (
                           <li
                             key={item.id}
@@ -147,20 +156,9 @@ export function Component() {
                               <NotificationRow
                                 item={item}
                                 today={group === "today"}
-                                onOpen={() => {
-                                  if (!item.read) void update(item.id);
-                                }}
+                                onOpen={() => void openNotice(item)}
                               />
                             </div>
-                            {path.startsWith("#") && (
-                              <Link
-                                className={action + " shrink-0 text-sm"}
-                                to={"/" + locale + "/review" + path}
-                                state={noticeState(item)}
-                              >
-                                {t.details}
-                              </Link>
-                            )}
                           </li>
                         );
                       })}
