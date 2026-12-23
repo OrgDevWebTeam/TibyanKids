@@ -39,3 +39,21 @@ describe("voice client", () => {
     assert.equal(await client(down).welcome("A", "en"), null);
   });
 });
+
+describe("voice client takes", () => {
+  it("sends the text and the seed, and gives back the take", async () => {
+    const { fetchFn, calls } = answering(200, "audio/wav", "RIFF take");
+    const audio = await client(fetchFn).take("سَمَك", 3);
+    assert.equal(audio.toString(), "RIFF take");
+    assert.equal(calls[0].url, "http://voice:8100/v1/take");
+    assert.equal(calls[0].options.body.get("text"), "سَمَك");
+    assert.equal(calls[0].options.body.get("seed"), "3");
+  });
+
+  it("gives null when the service fails", async () => {
+    assert.equal(
+      await client(answering(400, "application/json", "{}").fetchFn).take("سمك", 1),
+      null,
+    );
+  });
+});

@@ -1,7 +1,7 @@
 import { AlertBanner, Button } from "@tibyan/ui";
-import { type ReactNode, useCallback, useEffect, useId, useRef, useState } from "react";
+import { type ReactNode, useCallback, useEffect, useId, useMemo, useRef, useState } from "react";
 import { type StepResult } from "@/features/arabic/arabic-api";
-import { type LessonStep } from "@/features/arabic/arabic-lesson";
+import { type LessonStep, serverLines } from "@/features/arabic/arabic-lesson";
 import { TraceLetter } from "@/features/arabic/trace-letter";
 import { mutedChoice } from "@/features/auth/saved-accounts";
 import { type VoiceVersion, lineText, usePetVoice } from "@/features/quran/pet-voice";
@@ -140,10 +140,12 @@ export function PlanetLesson({
   const greetingId = useId();
   const questionId = useId();
   const reminder = useChildLesson();
+  const served = useMemo(() => serverLines(lesson.steps), [lesson.steps]);
   const { say, speaking } = usePetVoice(
     voice?.version ?? "en",
     !voice || mutedChoice(),
     voice?.nameClip ? { "welcome-name": voice.nameClip } : {},
+    served,
   );
   /**
    * The step whose lines the pet has said: its sound may play. It names the step, so a new step is

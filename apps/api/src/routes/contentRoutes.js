@@ -14,6 +14,29 @@ import {
 import { arabicPlanSchema, planetOrderSchema } from "../validations/arabicPlanValidation.js";
 import { listPlanets, savePlanetOrder } from "../controllers/planetContentController.js";
 import { quranPlanSchema } from "../validations/quranPlanValidation.js";
+import {
+  getReferenceSurah,
+  listReferenceSurahs,
+  uploadReferenceAyah,
+} from "../controllers/referenceRecitationController.js";
+import referenceUpload from "../middlewares/referenceUpload.js";
+import {
+  createArabicItem,
+  deleteArabicItem,
+  listArabicItems,
+  updateArabicItem,
+} from "../controllers/arabicItemController.js";
+import {
+  arabicItemSchema,
+  newArabicItemSchema,
+  voiceSchema,
+} from "../validations/arabicItemValidation.js";
+import {
+  approveVoice,
+  listVoiceTakes,
+  makeVoiceTakes,
+  playVoiceTake,
+} from "../controllers/arabicVoiceController.js";
 
 import {
   publicationQueue,
@@ -139,6 +162,10 @@ router.put("/weekly-value", staff, validate(weeklyValueSchema), setAdminWeeklyVa
 router.get("/quran-plans", staff, listQuranPlans);
 router.put("/quran-plans/:level", staff, validate(quranPlanSchema), saveQuranPlan);
 router.delete("/quran-plans/:level", staff, clearQuranPlan);
+// The reciter's recitation of each surah (docs/contracts/reference-recitations.md). Before "/:id".
+router.get("/reference-surahs", staff, listReferenceSurahs);
+router.get("/reference-surahs/:surah", staff, getReferenceSurah);
+router.put("/reference-surahs/:surah/ayat/:ayah", staff, referenceUpload, uploadReferenceAyah);
 // The Arabic plan of each level (src/arabic/arabicPlan.js). Before "/:id" too.
 // Planets Content: each planet with its content, in the order children get it
 router.get("/translate", staff, translationStatus);
@@ -148,6 +175,16 @@ router.put("/planets/:planet/order", staff, validate(planetOrderSchema), savePla
 router.get("/arabic-plans", staff, listArabicPlans);
 router.put("/arabic-plans/:level", staff, validate(arabicPlanSchema), saveArabicPlan);
 router.delete("/arabic-plans/:level", staff, clearArabicPlan);
+// The content admin's own Arabic items (docs/contracts/arabic-items.md). Before "/:id".
+router.get("/arabic-items", staff, listArabicItems);
+router.post("/arabic-items", staff, validate(newArabicItemSchema), createArabicItem);
+router.put("/arabic-items/:code", staff, validate(arabicItemSchema), updateArabicItem);
+router.delete("/arabic-items/:code", staff, deleteArabicItem);
+// The pet's voice of the admin's words and sentences (docs/contracts/arabic-voice.md)
+router.get("/arabic-items/:code/voice-takes", staff, listVoiceTakes);
+router.post("/arabic-items/:code/voice-takes", staff, makeVoiceTakes);
+router.get("/arabic-items/:code/voice-takes/:seed", staff, playVoiceTake);
+router.put("/arabic-items/:code/voice", staff, validate(voiceSchema), approveVoice);
 router.get("/:id/problems", staffAndReviewers, getContentProblems);
 router.get("/:id/history", staffAndReviewers, listContentHistory);
 router.get("/:id/versions", staffAndReviewers, listContentVersions);

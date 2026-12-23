@@ -35,6 +35,8 @@ import { StorySteps, useStoryBuilder } from "./story-builder";
 import { LessonParts } from "./lesson-parts";
 import { PlanetCard, PlanetDetails } from "./planet-form";
 import { ArabicPlans, QuranPlans } from "./lesson-plans";
+import { ArabicItems } from "./arabic-items";
+import { ReferenceRecitations } from "./reference-recitations";
 import { FixBanner } from "./fix-banner";
 import { useVideo } from "./use-video";
 import { PencilIcon } from "@/features/dashboard/dashboard-icons";
@@ -49,7 +51,9 @@ import { zonedNow } from "@/features/sessions/weekly-time";
 // missing ("Fix 3 things"). Task (the mission), Faith and Manners have their forms. Story has the
 // builder of Building a Story (story-builder.tsx). Quran and Arabic are not in the type menu: Planets
 // Content's "Edit plan" opens each level's plan here (lesson-plans.tsx; no design from Ola). The plans
-// save on their own, so they have no buttons. Drafts'
+// save on their own, so they have no buttons. Under the Quran plans the content admin uploads the
+// reciter's surahs (reference-recitations.tsx); above the Arabic plans they write their own items
+// (arabic-items.tsx). Drafts'
 // Continue editing opens a saved mission, Faith or Manners lesson here, its id in the link's state.
 
 /** Card: radius/2xl on the page's lavender, 24px inside. */
@@ -143,6 +147,8 @@ function AddContent({
   const { dict, locale } = useI18n();
   const t = dict.contentAdmin.add;
   const navigate = useNavigate();
+  // Read the plans again once a surah or an Arabic item can be chosen in them
+  const [plansKey, setPlansKey] = useState(0);
   const [type, setType] = useState<ContentType | null>(
     draft?.kind === "task"
       ? "task"
@@ -413,8 +419,18 @@ function AddContent({
         )}
         {isStory && <StorySteps builder={story} today={today} />}
       </OneLanguage>
-      {type === "quran" && <QuranPlans />}
-      {type === "arabic" && <ArabicPlans />}
+      {type === "quran" && (
+        <>
+          <QuranPlans key={plansKey} />
+          <ReferenceRecitations onSurahReady={() => setPlansKey((key) => key + 1)} />
+        </>
+      )}
+      {type === "arabic" && (
+        <>
+          <ArabicItems onChanged={() => setPlansKey((key) => key + 1)} />
+          <ArabicPlans key={plansKey} />
+        </>
+      )}
       {/* On phones the design puts them under the form */}
       {!isPlan && <div className="flex flex-col-reverse gap-3 md:hidden">{actions}</div>}
     </>

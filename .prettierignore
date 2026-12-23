@@ -7,3 +7,4 @@ pnpm-lock.yaml
 .vs
 .venv
 .pytest_cache
+packages/contracts/data/quran_text.json

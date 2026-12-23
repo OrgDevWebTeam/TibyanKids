@@ -26,6 +26,10 @@ the name (an Arabic name gets no English clip), and keeps the clip encrypted in 
 
 Only the name crosses to this service: no child id or family id. Nothing is saved here.
 
+It also makes takes of the content admin's Arabic words and sentences (`POST /v1/take`, a text
+and a seed from 1 to 40): the API asks for 4 at a time, the AI marks the ones it hears the text in,
+and the content admin approves one (docs/contracts/arabic-voice.md).
+
 ## Run it
 
 Laptops (mock mode, one second of silence): `docker compose up voice`.

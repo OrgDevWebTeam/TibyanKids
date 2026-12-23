@@ -19,7 +19,9 @@
 // the last one moves on, so the child is never stuck (FR-QUR-006, VAL-006). The ayah goes to the
 // teacher with the last try that has a recording: as retry_limit when it was wrong, as
 // uncertain_ayah when it was unsure, else as unclear audio (§4.1)
-import { PROTOTYPE_AYAT } from "../validations/recitationValidation.js";
+import { appSurahs, ayatInSurah } from "./referenceAyat.js";
+
+export { ayatInSurah };
 
 export const SESSION_MINUTES = 10;
 export const SESSION_STATES = ["active", "completed", "incomplete"];
@@ -27,9 +29,6 @@ export const SESSION_STATES = ["active", "completed", "incomplete"];
 export const RETRY_LIMIT = 3;
 /** The decision of a try whose audio could not be checked. Not one of the AI's decisions. */
 export const UNCLEAR = "unclear";
-
-/** How many ayat the surah has in the prototype (0 for a surah that is not in it). */
-export const ayatInSurah = (surah) => PROTOTYPE_AYAT[surah] ?? 0;
 
 /** When a session started at this time must end (FR-QUR-007). */
 export const deadlineFrom = (startedAt) =>
@@ -50,18 +49,11 @@ export function startingAyah(previous, firstAyah = 1, lastAyah = Infinity) {
   return stopped !== null && stopped >= firstAyah && stopped <= lastAyah ? stopped : firstAyah;
 }
 
-/** The prototype's surahs in the planner's order (the reference file's). */
-export const SURAH_ORDER = Object.freeze(
-  Object.keys(PROTOTYPE_AYAT)
-    .map(Number)
-    .sort((a, b) => a - b),
-);
-
 /**
  * The surah "Continue" opens after a session: the same one when it was cut short (it resumes where
  * it stopped), the next one when it was finished (the first after the last), the first without any.
  */
-export function continuingSurah(last, order = SURAH_ORDER) {
+export function continuingSurah(last, order = appSurahs()) {
   if (!last) return order[0];
   if (last.status !== "completed") return last.surah;
   const at = order.indexOf(last.surah);

@@ -8,16 +8,18 @@ from fastapi import FastAPI, File, Form, UploadFile
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
 
-from app import pipeline, word_check
+from app import pipeline, reference_check, word_check
 from app.audio import AudioError
-from app.mock import MOCK_MODEL, MOCK_VERSION, mock_recitation, mock_sentence, mock_word
-from app.reference import get_ayah
-from app.schemas import AnalysisResult, Level
+from app.mock import MOCK_MODEL, MOCK_VERSION, mock_recitation, mock_reference, mock_sentence, mock_word
+from app.reference import get_ayah, get_word_timings, has_timings, parse_word_timings
+from app.schemas import AnalysisResult, Level, ReferenceCheck
 
 MAX_AUDIO_BYTES = 5 * 1024 * 1024
+MAX_REFERENCE_BYTES = 10 * 1024 * 1024
 MAX_WORD_LENGTH = 30
 ARABIC_WORD = "^[\u064b-\u065f\u0670]*[\u0621-\u064a\u0671][\u0621-\u065f\u0670\u0671]*$"
 MAX_SENTENCE_LENGTH = 80
+MAX_TIMINGS_LENGTH = 20000
 SENTENCE_WORD = "[\u0621-\u064a\u0671][\u0621-\u065f\u0670\u0671]*"
 ARABIC_SENTENCE = f"^{SENTENCE_WORD}( {SENTENCE_WORD}){{1,7}}$"
 
@@ -76,12 +78,23 @@ def analyze_recitation(
     surah: int = Form(..., ge=1, le=114),
     ayah: int = Form(..., ge=1),
     level: Level = Form(...),
+    wordTimings: str | None = Form(None, max_length=MAX_TIMINGS_LENGTH),
 ):
     """Checks one recorded ayah and returns one result (docs/contracts/ai-result.md)."""
     started = time.perf_counter()
 
-    if get_ayah(surah, ayah) is None:
-        return error_response(400, "AYAH_NOT_SUPPORTED", f"{surah}:{ayah} is not a prototype ayah")
+    reference_ayah = get_ayah(surah, ayah)
+    if reference_ayah is None:
+        return error_response(400, "AYAH_NOT_SUPPORTED", f"{surah}:{ayah} is not an ayah of the Quran")
+    if wordTimings is not None:
+        try:
+            timings = parse_word_timings(wordTimings, reference_ayah)
+        except ValueError as error:
+            return error_response(400, "VALIDATION_ERROR", str(error))
+    elif has_timings(surah, ayah):
+        timings = get_word_timings(surah, ayah)
+    else:
+        return error_response(400, "WORD_TIMINGS_REQUIRED", f"{surah}:{ayah} needs its wordTimings")
 
     audio_bytes = audio.file.read(MAX_AUDIO_BYTES + 1)
     if len(audio_bytes) > MAX_AUDIO_BYTES:
@@ -89,10 +102,10 @@ def analyze_recitation(
 
     if is_mock_mode():
         processing_ms = int((time.perf_counter() - started) * 1000)
-        return mock_recitation(attemptId, len(audio_bytes), surah, ayah, level, processing_ms)
+        return mock_recitation(attemptId, len(audio_bytes), surah, ayah, level, processing_ms, timings)
 
     try:
-        return pipeline.analyze_recording(audio_bytes, surah, ayah, level, attemptId)
+        return pipeline.analyze_recording(audio_bytes, surah, ayah, level, attemptId, timings)
     except AudioError as error:
         return error_response(400, error.code, str(error))
     except pipeline.ModelFailed as error:
@@ -147,3 +160,28 @@ def check_arabic_sentence(
         return error_response(400, error.code, str(error))
     except pipeline.ModelFailed as error:
         return error_response(500, "MODEL_FAILED", str(error))
+
+
+@app.post("/v1/reference/check", response_model=ReferenceCheck)
+def check_reference_recitation(
+    audio: UploadFile = File(...),
+    surah: int = Form(..., ge=1, le=114),
+    ayah: int = Form(..., ge=1),
+):
+    """Checks a reciter's recording of one ayah: its words, then when each is said in it."""
+    reference_ayah = get_ayah(surah, ayah)
+    if reference_ayah is None:
+        return error_response(400, "AYAH_NOT_SUPPORTED", f"{surah}:{ayah} is not an ayah of the Quran")
+
+    audio_bytes = audio.file.read(MAX_REFERENCE_BYTES + 1)
+    if len(audio_bytes) > MAX_REFERENCE_BYTES:
+        return error_response(400, "FILE_TOO_LARGE", "The file is too large")
+
+    if is_mock_mode():
+        return mock_reference(reference_ayah)
+
+    try:
+        return reference_check.check_reference(audio_bytes, reference_ayah)
+    except AudioError as error:
+        return error_response(400, error.code, str(error))
+

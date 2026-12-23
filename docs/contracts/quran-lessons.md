@@ -5,18 +5,18 @@
 - Code: `apps/api/src/quran/quranLessons.js` (the rules), `apps/api/src/quran/childLesson.js`,
   `apps/api/src/Models/QuranLesson.js`, `apps/api/src/controllers/quranLessonController.js`.
 
-A child gets **one Quran lesson a day**, at every level. A lesson is a few ayat of the Content
-admin's plan of the child's level (`docs/contracts/child-level.md`), in order, and never crosses
-into another surah. The child cannot repeat a finished lesson or skip one. Only the assigned
+A child gets **one Quran lesson a day**, at every level. A lesson is the next day of the Content
+admin's plan of the child's level (see "The Content admin" below), and never crosses into another
+surah. The child cannot repeat a finished lesson or skip one. Only the assigned
 teacher can give a lesson again.
 
 ## The rules
 
-1. **The size of a lesson** is the plan's `ayatPerLesson` (1 to 20). Without a plan, or for a plan
-   saved before this field, a lesson has 5 ayat.
-2. **The next lesson** starts after the last ayah of the last finished lesson, and stops at the end
-   of its surah. A lesson the teacher gave again does not move the child on. When the plan changed
-   and the last lesson is no longer in it, the child starts the plan again from its first ayah.
+1. **A lesson is a day of the plan:** the content admin sets each day's ayat (1 to 20, one surah).
+   Without a plan, a lesson is the next 5 ayat of the app's ayat, stopping at the end of a surah.
+2. **The next lesson** is the plan's day after the one holding the last ayah of the last finished
+   lesson. A lesson the teacher gave again does not move the child on. When the plan changed and
+   that ayah is in none of its days, the child starts the plan again from its first day.
 3. **Finish it the same day:** a lesson is open until its session reaches its last ayah. Leaving
    the session, or its 10 minutes running out, keeps the lesson open: the next session goes on from
    the ayah the child was on, the same day or later.
@@ -87,6 +87,32 @@ student. A fuller lesson history screen is for the teacher panel team.
 
 ## The Content admin
 
-`PUT /api/v1/content/quran-plans/:level` takes an optional `ayatPerLesson` (a whole number, 1 to
-20; 5 when left out). Every plan the API shows has `ayatPerLesson`. The plan page has an "Ayat in a
-lesson" choice from 1 to 7, the most ayat of a surah the app has.
+The Content admin plans each level day by day (2026-12-23). Every route is for `content_admin` and
+`platform_admin`; saving and clearing write the audit events `quran_plan.saved` and
+`quran_plan.cleared`.
+
+| Route                                       | Body                | Answer                    |
+| ------------------------------------------- | ------------------- | ------------------------- |
+| `GET /api/v1/content/quran-plans`           | none                | `plans`: the three levels |
+| `PUT /api/v1/content/quran-plans/:level`    | `{ "days": [...] }` | `plan`: the level's plan  |
+| `DELETE /api/v1/content/quran-plans/:level` | none                | `plan`, with `days: null` |
+
+```json
+{
+  "level": "beginner",
+  "days": [
+    { "surah": 112, "fromAyah": 1, "toAyah": 2 },
+    { "surah": 1, "fromAyah": 1, "toAyah": 4 }
+  ],
+  "updatedAt": "2026-12-23T10:00:00.000Z"
+}
+```
+
+- `:level` is `beginner`, `intermediate` or `advanced`; any other word is a 404.
+- `days`: 1 to 365 days, in order. Each day is a range of ayat of one surah the app has, 1 to 20
+  ayat. An ayah in two days is a 400 (`Day 2: ayah 1:3 is already in the plan`). `days` is null
+  where the level has no plan.
+- The number of days is the number of days the admin adds: there is no other setting.
+
+Plans saved before 2026-12-23 (one surah range and `ayatPerLesson`) are turned into the same days by
+`apps/api/scripts/migrate-plans-to-days.js`, so a child keeps their place.

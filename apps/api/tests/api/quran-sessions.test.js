@@ -75,10 +75,7 @@ describe("Quran sessions (BE-02)", () => {
           { level },
           {
             $set: {
-              surah,
-              fromAyah: 1,
-              toAyah: ayatInSurah(surah),
-              ayatPerLesson: ayatInSurah(surah),
+              days: [{ surah, fromAyah: 1, toAyah: ayatInSurah(surah) }],
               updatedBy: child.familyId,
             },
           },

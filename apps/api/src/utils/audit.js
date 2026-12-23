@@ -73,6 +73,13 @@ export const AUDIT_ACTIONS = Object.freeze([
   "arabic_plan.cleared",
   // The content admin arranged a planet's content (src/planets/planetOrder.js)
   "planet_order.saved",
+  // The content admin's reciter file of an ayah passed its check (src/quran/referenceUploads.js)
+  "reference_recitation.uploaded",
+  // The content admin's Arabic letters, words and sentences (src/arabic/arabicContent.js)
+  "arabic_item.saved",
+  "arabic_item.deleted",
+  // The content admin chose the pet's voice of an Arabic word or sentence
+  "arabic_voice.approved",
   "access.denied",
   "audit.exported",
   // One for each platform setting that was changed

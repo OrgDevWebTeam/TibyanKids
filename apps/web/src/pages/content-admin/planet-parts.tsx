@@ -1,6 +1,10 @@
 import { type ReactNode, useId, useState } from "react";
 import { type QuranPlan } from "@/features/admin/quran-plan-api";
-import { type ArabicOption, type ArabicPlan } from "@/features/content-admin/arabic-plan-api";
+import {
+  type ArabicOption,
+  type ArabicPlan,
+  daysOf,
+} from "@/features/content-admin/arabic-plan-api";
 import { type ContentRow } from "@/features/content-admin/content-list";
 import { openOf } from "@/features/content-admin/content-target";
 import { type SurahItem, type TaskItem, taskList } from "@/features/content-admin/planet-order";
@@ -260,19 +264,27 @@ export function QuranLevel({
   const { dict, locale } = useI18n();
   const t = dict.contentAdmin.planets;
   const name = dict.admin.quranPlan.levels[plan.level];
-  const number = (value: number | null) => formatNumber(locale, value ?? 0);
-  const planned = surahs.find((surah) => surah.id === String(plan.surah));
-  if (planned) {
-    const line = t.planLine
-      .replace("{from}", number(plan.fromAyah))
-      .replace("{to}", number(plan.toAyah))
-      .replace("{size}", number(plan.ayatPerLesson));
-    const inPlan = planned.ayat.filter(
-      ({ ayah }) => ayah >= (plan.fromAyah ?? 1) && ayah <= (plan.toAyah ?? Infinity),
-    );
+  const number = (value: number) => formatNumber(locale, value);
+  if (plan.days) {
     return (
-      <LevelSection name={name} summary={[surahName(planned, locale), line].join(" · ")}>
-        <Ayat ayat={inPlan} />
+      <LevelSection name={name} summary={t.daysCount.replace("{count}", number(plan.days.length))}>
+        {plan.days.map((day, index) => {
+          const surah = surahs.find((item) => item.id === String(day.surah));
+          const line = t.dayLine
+            .replace("{n}", number(index + 1))
+            .replace("{surah}", surah ? surahName(surah, locale) : number(day.surah))
+            .replace("{from}", number(day.fromAyah))
+            .replace("{to}", number(day.toAyah));
+          const inDay = (surah?.ayat ?? []).filter(
+            ({ ayah }) => ayah >= day.fromAyah && ayah <= day.toAyah,
+          );
+          return (
+            <div key={index} className="flex flex-col gap-2">
+              <h4 className="leading-6 font-bold text-ink">{line}</h4>
+              <Ayat ayat={inDay} />
+            </div>
+          );
+        })}
       </LevelSection>
     );
   }
@@ -294,9 +306,9 @@ export function QuranLevel({
 /** What a level teaches, in order: its plan's items, or every item without one. */
 export function taughtBy(plan: ArabicPlan): ArabicOption[] {
   const options = plan.options ?? [];
-  return plan.items
-    ? plan.items.flatMap((code) => options.find((option) => option.code === code) ?? [])
-    : options;
+  return daysOf(plan).flatMap((day) =>
+    day.flatMap((code) => options.find((option) => option.code === code) ?? []),
+  );
 }
 
 /** A level of the Arabic planet: its letters, words or sentences. */

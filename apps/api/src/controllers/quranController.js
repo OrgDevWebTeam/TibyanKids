@@ -1,5 +1,7 @@
-// The 25 prototype ayat for the Quran practice screen (BE-01, FR-QUR-009)
+// The app's ayat for the Quran practice screen (BE-01, FR-QUR-009): the 25 prototype ayat and the
+// surahs the content admin uploaded (src/quran/referenceAyat.js)
 import config from "../config/env.js";
+import ReferenceRecitation from "../Models/ReferenceRecitation.js";
 import AppError from "../utils/AppError.js";
 import { AYAT, findAyah } from "../quran/referenceAyat.js";
 
@@ -18,7 +20,7 @@ const summary = ({ surah, ayah, surahNameAr, surahNameEn, text, durationMs }) =>
 
 function ayahFromUrl(req) {
   const found = findAyah(req.params.surah, req.params.ayah);
-  if (!found) throw new AppError(404, "This ayah is not part of the prototype");
+  if (!found) throw new AppError(404, "This ayah is not in the app");
   return found;
 }
 
@@ -34,11 +36,26 @@ export function getAyah(req, res) {
   });
 }
 
+/**
+ * An ayah of the app, or one with an uploaded file of a surah not complete yet (the content admin
+ * listens to it before the surah joins the app); else a 404.
+ */
+async function ayahWithFile(req) {
+  const found = findAyah(req.params.surah, req.params.ayah);
+  if (found) return found;
+  const numbers = [req.params.surah, req.params.ayah];
+  const uploaded = numbers.every((n) => /^\d{1,3}$/.test(n))
+    ? await ReferenceRecitation.findOne({ surah: numbers[0], ayah: numbers[1] }).lean()
+    : null;
+  if (!uploaded) throw new AppError(404, "This ayah is not in the app");
+  return uploaded;
+}
+
 // The reference recitation of one ayah. No sign-in: an <audio> element cannot send one, and the
-// file holds no family data. Only the 25 file names from the data can be served, never a name from
-// the request.
-export function playReferenceAudio(req, res, next) {
-  const found = ayahFromUrl(req);
+// file holds no family data. Only the file names from the data and the uploads can be served,
+// never a name from the request.
+export async function playReferenceAudio(req, res, next) {
+  const found = await ayahWithFile(req);
   if (!config.referenceAudioDir) {
     throw new AppError(404, "The reference recitation is not available yet");
   }

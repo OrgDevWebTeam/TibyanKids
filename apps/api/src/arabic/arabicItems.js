@@ -2,7 +2,8 @@
 // letters (heard and seen, with any questions the content team adds; the AI never scores a letter,
 // D-017), words (read aloud, checked by the AI word check, FR-ARB-002), meanings (choose what a word
 // means) and sentences (fill the gap with a word, then read the whole sentence, checked by the AI
-// sentence check). This file checks the format when the API starts.
+// sentence check). This file checks the format when the API starts. The content admin's own items
+// (Models/ArabicItem.js) are added to the file's once ready (src/arabic/arabicContent.js).
 import { readFileSync } from "node:fs";
 import { createRequire } from "node:module";
 import path from "node:path";
@@ -175,14 +176,103 @@ const FILE = path.join(
 );
 
 // A broken file stops the API at start, rather than giving children broken lessons
-export const ARABIC = Object.freeze(arabicFileSchema.parse(JSON.parse(readFileSync(FILE, "utf8"))));
+export const BUILT_IN = Object.freeze(
+  arabicFileSchema.parse(JSON.parse(readFileSync(FILE, "utf8"))),
+);
+
+/**
+ * The file's content with the content admin's own items added (Models/ArabicItem.js): a word adds
+ * its meaning question if it has one, a letter question goes inside its letter.
+ */
+export function withAdminItems(adminItems) {
+  const kind = (name) => adminItems.filter((item) => item.kind === name);
+  const questionOf = ({ code: itemCode, content }) => ({
+    code: itemCode,
+    prompt: content.prompt,
+    ...(content.audioUrl ? { audioUrl: content.audioUrl } : {}),
+    choices: content.choices,
+    answer: content.answer,
+  });
+  const questionsOf = (letter) => [
+    ...(letter.questions ?? []),
+    ...kind("letterQuestion")
+      .filter((item) => item.content.letterCode === letter.code)
+      .map(questionOf),
+  ];
+  return {
+    ...BUILT_IN,
+    letters: BUILT_IN.letters.map((letter) => {
+      const questions = questionsOf(letter);
+      return questions.length > 0 ? { ...letter, questions } : letter;
+    }),
+    words: [
+      ...BUILT_IN.words,
+      ...kind("word").map(({ code: itemCode, content }) => ({
+        code: itemCode,
+        word: content.word,
+        meaning: content.meaning,
+      })),
+    ],
+    meanings: [
+      ...BUILT_IN.meanings,
+      ...kind("word")
+        .filter((item) => item.content.question)
+        .map(({ code: itemCode, content: { question } }) => ({
+          code: `M-${itemCode.slice(2)}`,
+          wordCode: itemCode,
+          choices: question.choices,
+          answer: question.answer,
+        })),
+    ],
+    sentences: [
+      ...BUILT_IN.sentences,
+      ...kind("sentence").map(({ code: itemCode, content }) => ({ code: itemCode, ...content })),
+    ],
+  };
+}
+
+/** What is wrong with the content once these admin items are added: ["S-X1: the gap is not W-X2"]. */
+export function contentProblems(adminItems) {
+  const parsed = arabicFileSchema.safeParse(withAdminItems(adminItems));
+  return parsed.success ? [] : parsed.error.issues.map((issue) => issue.message);
+}
+
+export let ARABIC = BUILT_IN;
 
 const byCode = (items) => new Map(items.map((item) => [item.code, item]));
-const LETTERS = byCode(ARABIC.letters);
-const LETTER_QUESTIONS = byCode(ARABIC.letters.flatMap((letter) => letter.questions ?? []));
-const WORDS = byCode(ARABIC.words);
-const MEANINGS = byCode(ARABIC.meanings);
-const SENTENCES = byCode(ARABIC.sentences);
+let LETTERS;
+let LETTER_QUESTIONS;
+let WORDS;
+let MEANINGS;
+let SENTENCES;
+let BY_LETTER;
+let MEANING_OF_WORD;
+let VOICED = new Set();
+
+/** Makes these admin items, with the file's, the content children get (src/arabic/arabicContent.js). */
+export function setAdminItems(adminItems) {
+  ARABIC =
+    adminItems.length === 0
+      ? BUILT_IN
+      : Object.freeze(arabicFileSchema.parse(withAdminItems(adminItems)));
+  LETTERS = byCode(ARABIC.letters);
+  LETTER_QUESTIONS = byCode(ARABIC.letters.flatMap((letter) => letter.questions ?? []));
+  WORDS = byCode(ARABIC.words);
+  MEANINGS = byCode(ARABIC.meanings);
+  SENTENCES = byCode(ARABIC.sentences);
+  BY_LETTER = new Map(ARABIC.letters.map((letter) => [letter.letter, letter]));
+  MEANING_OF_WORD = new Map(ARABIC.meanings.map((q) => [q.wordCode, q]));
+  VOICED = new Set(adminItems.filter((item) => item.voice).map((item) => item.code));
+}
+
+/**
+ * `{ voiceUrl }` for an admin word or sentence: its approved clip, said by the pet. Empty for the
+ * app's own, whose clips come with the web app.
+ */
+export const voiceOf = (itemCode) =>
+  VOICED.has(itemCode) ? { voiceUrl: `/api/v1/arabic/voice/${itemCode}` } : {};
+
+setAdminItems([]);
 
 /** One item of a stage, or undefined. The code comes from the URL, so it is compared as text. */
 export function findItem(stage, itemCode) {
@@ -227,13 +317,15 @@ export function itemsForApp(stage) {
       ...(questions && { questions: questions.map(withoutAnswer) }),
     }));
   }
-  if (stage === "words") return ARABIC.words;
-  if (stage === "sentences") return ARABIC.sentences.map(sentenceForApp);
+  if (stage === "words") return ARABIC.words.map((word) => ({ ...word, ...voiceOf(word.code) }));
+  if (stage === "sentences") {
+    return ARABIC.sentences.map((sentence) => ({
+      ...sentenceForApp(sentence),
+      ...voiceOf(sentence.code),
+    }));
+  }
   return ARABIC.meanings.map(meaningForApp);
 }
-
-const BY_LETTER = new Map(ARABIC.letters.map((letter) => [letter.letter, letter]));
-const MEANING_OF_WORD = new Map(ARABIC.meanings.map((q) => [q.wordCode, q]));
 
 /** A word's letters, in order, as the content file's letters (its vowel marks left out). */
 export const spellingOf = (word) =>

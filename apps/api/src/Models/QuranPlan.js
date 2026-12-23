@@ -1,19 +1,23 @@
 import mongoose from "mongoose";
-import { MAX_AYAT_PER_LESSON } from "../quran/quranLessons.js";
 import { RECITATION_LEVELS } from "../quran/quranPlan.js";
 
-// The Quran plan of a checker level, set by the content admin: one surah, or part of it, and how
-// many of its ayat make a daily lesson. Every child at that level practises these ayat, a lesson a
-// day, and finishing them opens the teacher's level-up
-// (src/quran/levelUp.js). A level without a plan practises every ayah of the prototype.
+// The Quran plan of a checker level, set by the content admin: a list of days, each a range of ayat
+// of one surah (src/quran/quranPlan.js). Every child at that level learns a day a day, and
+// finishing the last day opens the teacher's level-up (src/quran/levelUp.js). A level without a
+// plan practises every ayah of the prototype.
+const planDaySchema = new mongoose.Schema(
+  {
+    surah: { type: Number, min: 1, max: 114, required: true },
+    fromAyah: { type: Number, min: 1, required: true },
+    toAyah: { type: Number, min: 1, required: true },
+  },
+  { _id: false },
+);
+
 const quranPlanSchema = new mongoose.Schema(
   {
     level: { type: String, enum: RECITATION_LEVELS, required: true, unique: true, immutable: true },
-    surah: { type: Number, required: true },
-    fromAyah: { type: Number, min: 1, required: true },
-    toAyah: { type: Number, min: 1, required: true },
-    // The ayat of one daily lesson (src/quran/quranLessons.js); older plans have the default
-    ayatPerLesson: { type: Number, min: 1, max: MAX_AYAT_PER_LESSON },
+    days: { type: [planDaySchema], required: true },
     updatedBy: { type: mongoose.Schema.Types.ObjectId, ref: "User", required: true },
   },
   { timestamps: true },

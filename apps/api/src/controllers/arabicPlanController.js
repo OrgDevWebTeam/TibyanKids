@@ -24,23 +24,23 @@ export async function listArabicPlans(req, res) {
   });
 }
 
-/** PUT /content/arabic-plans/:level: sets the level's items, in order. */
+/** PUT /content/arabic-plans/:level: sets the level's days, in order. */
 export async function saveArabicPlan(req, res) {
   const level = levelOf(req);
-  const items = req.body.items.map(String);
-  const problem = planProblem(level, items);
+  const days = req.body.days.map((codes) => codes.map(String));
+  const problem = planProblem(level, days);
   if (problem) throw new AppError(400, problem);
 
   const plan = await ArabicPlan.findOneAndUpdate(
     { level },
-    { $set: { items, updatedBy: req.user._id } },
+    { $set: { days, updatedBy: req.user._id } },
     { upsert: true, returnDocument: "after", runValidators: true },
   ).lean();
   await recordAudit({
     actor: req.user,
     action: "arabic_plan.saved",
     target: { type: "ArabicPlan", id: plan._id },
-    meta: { field: level, reason: `${items.length} items` },
+    meta: { field: level, reason: `${days.length} days, ${days.flat().length} items` },
   });
   res.status(200).json({ status: "success", plan: showPlan(level, plan) });
 }

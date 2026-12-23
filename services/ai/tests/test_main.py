@@ -10,12 +10,13 @@ from app.mock import mock_recitation
 client = TestClient(app)
 
 
-def post(surah=1, ayah=1, audio=b"\x00" * 2000):
-    """Posts one recording to the analyze endpoint."""
+def post(surah=1, ayah=1, audio=b"\x00" * 2000, word_timings=None):
+    """Posts one recording to the analyze endpoint, with the word timings when given."""
+    data = {"attemptId": "attempt-1", "surah": str(surah), "ayah": str(ayah), "level": "beginner"}
+    if word_timings is not None:
+        data["wordTimings"] = word_timings
     return client.post(
-        "/v1/recitation/analyze",
-        files={"audio": ("rec.webm", audio, "audio/webm")},
-        data={"attemptId": "attempt-1", "surah": str(surah), "ayah": str(ayah), "level": "beginner"},
+        "/v1/recitation/analyze", files={"audio": ("rec.webm", audio, "audio/webm")}, data=data
     )
 
 
@@ -25,20 +26,37 @@ def real_mode(monkeypatch):
     monkeypatch.setenv("MOCK_MODE", "false")
 
 
-def test_an_ayah_outside_the_prototype_is_rejected_in_mock_mode():
-    """An ayah outside the prototype is rejected in mock mode."""
-    response = post(surah=2, ayah=255)
+def test_an_ayah_that_is_not_in_the_quran_is_rejected():
+    """An ayah that is not in the Quran is rejected."""
+    response = post(surah=2, ayah=287)
 
     assert response.status_code == 400
     assert response.json()["error"]["code"] == "AYAH_NOT_SUPPORTED"
 
 
-def test_an_ayah_outside_the_prototype_is_rejected_in_real_mode(real_mode):
-    """An ayah outside the prototype is rejected in real mode."""
-    response = post(surah=2, ayah=255)
+def test_an_ayah_outside_the_prototype_needs_its_word_timings(real_mode):
+    """An ayah outside the prototype needs its word timings."""
+    response = post(surah=103, ayah=1)
 
     assert response.status_code == 400
-    assert response.json()["error"]["code"] == "AYAH_NOT_SUPPORTED"
+    assert response.json()["error"]["code"] == "WORD_TIMINGS_REQUIRED"
+
+
+def test_the_mock_uses_the_word_timings_it_is_given():
+    """The mock uses the word timings it is given for an ayah outside the prototype."""
+    timings = '[{"position": 1, "startMs": 0, "endMs": 900}]'
+    response = post(surah=103, ayah=1, word_timings=timings)
+
+    assert response.status_code == 200
+    assert response.json()["decision"] == "accepted"
+
+
+def test_word_timings_that_miss_a_word_are_rejected():
+    """Word timings that miss a word are rejected."""
+    response = post(surah=103, ayah=2, word_timings='[{"position": 1, "startMs": 0, "endMs": 900}]')
+
+    assert response.status_code == 400
+    assert response.json()["error"]["code"] == "VALIDATION_ERROR"
 
 
 def test_a_file_over_5_mb_is_rejected():
@@ -282,3 +300,28 @@ class FakeWordCheck:
         if self.error is not None:
             raise self.error
         return self.result
+
+
+def post_reference(surah=103, ayah=1, audio=b"\x00" * 2000):
+    """Posts one reciter's recording to the reference check."""
+    data = {"surah": str(surah), "ayah": str(ayah)}
+    files = {"audio": ("ayah.mp3", audio, "audio/mpeg")}
+    return client.post("/v1/reference/check", files=files, data=data)
+
+
+def test_the_mock_reference_check_times_every_word():
+    """The mock reference check passes and gives each word one second."""
+    response = post_reference(surah=103, ayah=2)
+    body = response.json()
+    assert response.status_code == 200
+    assert body["problem"] is None
+    assert body["words"][0] == {"position": 1, "startMs": 0, "endMs": 1000}
+    assert body["durationMs"] == 1000 * len(body["words"])
+
+
+def test_the_reference_check_refuses_an_unknown_ayah_and_a_large_file():
+    """The reference check refuses an ayah that is not in the Quran and a file over 10 MB."""
+    assert post_reference(surah=1, ayah=8).json()["error"]["code"] == "AYAH_NOT_SUPPORTED"
+    large = post_reference(audio=b"\x00" * (10 * 1024 * 1024 + 1))
+    assert large.json()["error"]["code"] == "FILE_TOO_LARGE"
+

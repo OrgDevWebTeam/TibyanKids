@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { MIN_PLAN_ITEMS } from "../arabic/arabicPlan.js";
+import { MAX_DAY_ITEMS, MAX_PLAN_DAYS } from "../arabic/arabicPlan.js";
 
 // PUT /content/planets/:planet/order: surah numbers or content ids, each once, in order
 export const planetOrderSchema = z
@@ -12,13 +12,13 @@ export const planetOrderSchema = z
   })
   .strict();
 
-// PUT /content/arabic-plans/:level: the codes of the items, in order. That they are the level's own
-// items, each once, is checked by planProblem (src/arabic/arabicPlan.js).
+// PUT /content/arabic-plans/:level: the plan's days, in order, each the codes of its items. That
+// they are the level's own items, each once, is checked by planProblem (src/arabic/arabicPlan.js).
+const planDay = z
+  .array(z.string().regex(/^[LWS]-[A-Z0-9-]{1,40}$/))
+  .min(1)
+  .max(MAX_DAY_ITEMS);
+
 export const arabicPlanSchema = z
-  .object({
-    items: z
-      .array(z.string().regex(/^[LWS]-[A-Z0-9-]{1,40}$/))
-      .min(MIN_PLAN_ITEMS)
-      .max(100),
-  })
+  .object({ days: z.array(planDay).min(1).max(MAX_PLAN_DAYS) })
   .strict();

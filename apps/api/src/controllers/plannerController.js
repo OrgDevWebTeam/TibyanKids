@@ -9,7 +9,6 @@ import { activeChild } from "../utils/findMyChild.js";
 import { findAyah } from "../quran/referenceAyat.js";
 import { planFor } from "../planner/dailyPlans.js";
 import { arabicItemsToday } from "./arabicController.js";
-import { PER_DAY } from "../arabic/arabicDay.js";
 import { arabicStage } from "../learner/arabicStage.js";
 
 /**
@@ -60,7 +59,7 @@ async function showItems(child, { items, childId, familyId, date, timeZone }) {
         done: arabicItems.every((arabicItem) => arabicItem.finished),
         reasonRule: item.reasonRule,
         level: arabicLevel,
-        count: PER_DAY[arabicLevel],
+        count: arabicItems.length,
       };
     }
     if (item.kind === "ayah") {

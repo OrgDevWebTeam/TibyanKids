@@ -5,12 +5,17 @@ import { AYAT } from "./referenceAyat.js";
 import { afterAttempt, ayatInSurah, isTimeUp, triesLeft } from "./sessionRules.js";
 import { decisionOf } from "../learner/learnerProfile.js";
 
-// The surahs of the prototype, in the order the child learns them
-const SURAHS = [...new Map(AYAT.map((ayah) => [ayah.surah, ayah])).values()].map(
-  ({ surah, surahNameAr, surahNameEn }) => ({ surah, name: { en: surahNameEn, ar: surahNameAr } }),
-);
+/** The app's surahs, in order, with their names (read each time: uploaded surahs join AYAT). */
+const surahsOfApp = () =>
+  [...new Map(AYAT.map((ayah) => [ayah.surah, ayah])).values()].map(
+    ({ surah, surahNameAr, surahNameEn }) => ({
+      surah,
+      name: { en: surahNameEn, ar: surahNameAr },
+    }),
+  );
 
-export const surahName = (surah) => SURAHS.find((item) => item.surah === surah)?.name ?? null;
+export const surahName = (surah) =>
+  surahsOfApp().find((item) => item.surah === surah)?.name ?? null;
 
 // Rounded down, so 100 is only for a surah that is really complete
 const percentOf = (done, all) => (all > 0 ? Math.floor((done / all) * 100) : 0);
@@ -20,7 +25,7 @@ const percentOf = (done, all) => (all > 0 ? Math.floor((done / all) * 100) : 0);
  * a later mistake does not take it back. An "uncertain" one counts only when the teacher says so.
  */
 export function surahsView(attempts, waitingNotes) {
-  return SURAHS.map(({ surah, name }) => {
+  return surahsOfApp().map(({ surah, name }) => {
     const mine = attempts.filter((attempt) => attempt.surah === surah);
     const rightAt = new Map();
     for (const attempt of mine) {

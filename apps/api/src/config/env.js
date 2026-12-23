@@ -112,6 +112,9 @@ const schema = z
     // The folder with Ismail's letter recordings (asmaa_al_huruf/ and aswat_al_huruf/, kept out of
     // git). Without it the Arabic planet's letters have no sound.
     LETTER_AUDIO_DIR: z.string().min(1).optional(),
+    // The folder for the pet's voice of the content admin's Arabic words and sentences: the takes
+    // and the approved clips (W-….wav). Without it no voice can be made, and those items wait.
+    ARABIC_VOICE_DIR: z.string().min(1).optional(),
     // "Today" for families: the day of the daily summary (BE-11) and of the daily plan (BE-04)
     // is a day in this time zone, for example Asia/Amman
     FAMILY_TIME_ZONE: z
@@ -241,6 +244,7 @@ const config = Object.freeze({
   teacherRecordingAccess: env.TEACHER_RECORDING_ACCESS === "on",
   referenceAudioDir: env.REFERENCE_AUDIO_DIR ? path.resolve(env.REFERENCE_AUDIO_DIR) : null,
   letterAudioDir: env.LETTER_AUDIO_DIR ? path.resolve(env.LETTER_AUDIO_DIR) : null,
+  arabicVoiceDir: env.ARABIC_VOICE_DIR ? path.resolve(env.ARABIC_VOICE_DIR) : null,
   audioEncryptionKey: env.AUDIO_ENCRYPTION_KEY,
   audioTokenSecret: env.AUDIO_TOKEN_SECRET,
   audioLinkSeconds: env.AUDIO_LINK_SECONDS,

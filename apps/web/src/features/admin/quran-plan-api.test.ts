@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { surahsOf } from "./quran-plan-api";
+import { nextDay, repeatedDay, surahsOf } from "./quran-plan-api";
 
 describe("surahsOf", () => {
   it("lists each surah once, in order, with its number of ayat", () => {
@@ -13,5 +13,37 @@ describe("surahsOf", () => {
       { surah: 1, nameAr: "س1", nameEn: "S1", ayat: 2 },
       { surah: 112, nameAr: "س112", nameEn: "S112", ayat: 4 },
     ]);
+  });
+});
+
+describe("a plan's days", () => {
+  const surahs = [
+    { surah: 1, ayat: 7 },
+    { surah: 112, ayat: 4 },
+  ];
+
+  it("adds the next ayat of the last day's surah, then the next surah", () => {
+    expect(nextDay([], surahs)).toEqual({ surah: 1, fromAyah: 1, toAyah: 3 });
+    expect(nextDay([{ surah: 1, fromAyah: 1, toAyah: 5 }], surahs)).toEqual({
+      surah: 1,
+      fromAyah: 6,
+      toAyah: 7,
+    });
+    expect(nextDay([{ surah: 1, fromAyah: 6, toAyah: 7 }], surahs)).toEqual({
+      surah: 112,
+      fromAyah: 1,
+      toAyah: 3,
+    });
+    expect(nextDay([{ surah: 112, fromAyah: 1, toAyah: 4 }], surahs)).toEqual({
+      surah: 1,
+      fromAyah: 1,
+      toAyah: 3,
+    });
+  });
+
+  it("finds the first day with an ayah of an earlier day", () => {
+    const day = (fromAyah: number, toAyah: number) => ({ surah: 1, fromAyah, toAyah });
+    expect(repeatedDay([day(1, 3), day(4, 5)])).toBeNull();
+    expect(repeatedDay([day(1, 3), day(4, 5), day(5, 6)])).toBe(3);
   });
 });

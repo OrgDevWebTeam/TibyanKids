@@ -7,7 +7,9 @@ import { TASK_PLACES, type TaskPlace } from "@/features/content-admin/add-conten
 import { moveTask } from "@/features/content-admin/edit-mission";
 import {
   type ArabicPlan,
+  daysOf,
   listArabicPlans,
+  regrouped,
   saveArabicPlan,
 } from "@/features/content-admin/arabic-plan-api";
 import {
@@ -212,16 +214,17 @@ function PlanetList({ data, onChange, read }: PlanetListProps) {
       savePlanetOrder(token, planet, ids),
     );
   }
-  const orderArabic = (plan: ArabicPlan) => (ids: string[]) =>
+  // A new order keeps the plan's days, each with as many items as before
+  const orderArabic = (plan: ArabicPlan) => (ids: string[]) => {
+    const days = regrouped(daysOf(plan), ids);
     change(
       {
         ...data,
-        arabic: data.arabic.map((item) =>
-          item.level === plan.level ? { ...item, items: ids } : item,
-        ),
+        arabic: data.arabic.map((item) => (item.level === plan.level ? { ...item, days } : item)),
       },
-      (token) => saveArabicPlan(token, plan.level, ids),
+      (token) => saveArabicPlan(token, plan.level, days),
     );
+  };
 
   /** Asks before an item of the list `from` moves to another level, planet or both. */
   function askToMove(from: string, id: string, to: { planet: Planet; level?: Level }) {

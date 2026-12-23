@@ -47,7 +47,7 @@ import { syncPet } from "@/features/pet/pet-api";
 import { PET_SHIP_ART, type Pet } from "@/features/pet/pet-choice";
 import { listPlacements } from "@/features/placement/placement-api";
 import { tracksToPlace } from "@/features/placement/placement-needed";
-import { PROTOTYPE_SURAHS, listAyat } from "@/features/quran/quran-api";
+import { listAyat } from "@/features/quran/quran-api";
 import { openQuran } from "@/features/quran/quran-choice";
 import { shouldShowLearningDone } from "@/features/learning-day/learning-day";
 import "@/features/story/child-world.css";
@@ -300,15 +300,12 @@ function missionText(row: PlanRow, locale: Locale, t: TodayDict) {
 }
 
 /**
- * What starts a mission: the Quran session for an ayah of the prototype's surahs (FE-01), the
+ * What starts a mission: the Quran session for an ayah of the app's surahs (FE-01), the
  * Arabic planet for its day, the lesson journey for a story. Undefined when the mission has no
  * screen yet.
  */
 function missionStart(row: PlanRow, locale: Locale, go: (path: string) => void) {
-  if (row.kind === "ayah") {
-    if (!(row.surah in PROTOTYPE_SURAHS)) return undefined;
-    return quranStart(row.surah, locale, go);
-  }
+  if (row.kind === "ayah") return quranStart(row.surah, locale, go);
   if (row.kind === "arabic") return () => go(`/${locale}/arabic`);
   if (row.type !== "story") return undefined;
   const contentId = row.contentId;

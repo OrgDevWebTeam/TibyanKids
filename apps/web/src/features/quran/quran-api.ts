@@ -1,18 +1,14 @@
 import type { AiDecision, AiFinding } from "@tibyan/contracts/ai";
 import { type ApiResult, apiDownload, apiRequest, apiUrl } from "@/lib/api/client";
 
-// The Quran session (BE-01, BE-02, FE-01): the child recites a surah of the prototype ayah by
+// The Quran session (BE-01, BE-02, FE-01): the child recites a surah of the app ayah by
 // ayah, for 10 minutes at most. Each recording is uploaded and checked (an AI model that may make
 // mistakes, FE-15), then counted in the session: "accepted" or "uncertain" moves on ("uncertain"
 // goes to the teacher), "error" stays on the same ayah. 403 until the parent's consent is recorded.
 // The reference recitation (Sheikh Al-Husary, licence confirmed, docs/ai/model-register.md) plays
 // when the API serves it, that is when its REFERENCE_AUDIO_DIR is set.
 
-/** The surahs of the prototype and their number of ayat (apps/api recitationValidation.js). */
-export const PROTOTYPE_SURAHS = { 1: 7, 108: 3, 112: 4, 113: 5, 114: 6 } as const;
-export type PrototypeSurah = keyof typeof PROTOTYPE_SURAHS;
-
-/** One of the 25 ayat, with the reference text the API serves (not typed by us). */
+/** One of the app's ayat, with the reference text the API serves (not typed by us). */
 export type Ayah = {
   surah: number;
   ayah: number;

@@ -88,7 +88,7 @@ describe("the child's level (Osama, 17/12)", () => {
 
   // The content admin's Quran plan of the level: two ayat, 10 XP each
   const plan = (level) =>
-    QuranPlan.create({ level, surah: 1, fromAyah: 1, toAyah: 2, updatedBy: oid() });
+    QuranPlan.create({ level, days: [{ surah: 1, fromAyah: 1, toAyah: 2 }], updatedBy: oid() });
   const words = () => ARABIC.words.length * 5;
   // Every task of the Quran plan and the Arabic stage done at the level, as Qusai's rules read them
   const finishTracks = async (level, stage) => {

@@ -27,6 +27,22 @@ export type LessonStep =
   | { kind: "meaning"; item: MeaningItem };
 
 /**
+ * The pet's lines said from the API (the content admin's own words and sentences), by line key:
+ * "word-W-…" and "sentence-S-…", as the app's own clips are named.
+ */
+export function serverLines(steps: readonly LessonStep[]): Record<string, string> {
+  const lines: Record<string, string> = {};
+  for (const step of steps) {
+    if (step.kind === "word" && step.word.voiceUrl)
+      lines[`word-${step.word.code}`] = step.word.voiceUrl;
+    if (step.kind === "sentence" && step.sentence.voiceUrl) {
+      lines[`sentence-${step.sentence.code}`] = step.sentence.voiceUrl;
+    }
+  }
+  return lines;
+}
+
+/**
  * Where a child stopped: the lesson's letters, words or sentences (their codes, joined by commas)
  * and word meaning, the step (from 0) and the XP it gave so far.
  */

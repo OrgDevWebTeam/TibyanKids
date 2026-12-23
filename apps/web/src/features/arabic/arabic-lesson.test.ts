@@ -5,7 +5,14 @@ import {
   type ArabicWord,
   type MeaningItem,
 } from "./arabic-api";
-import { buildLesson, finishedToday, lessonItems, shuffled, stepLetter } from "./arabic-lesson";
+import {
+  buildLesson,
+  finishedToday,
+  lessonItems,
+  serverLines,
+  shuffled,
+  stepLetter,
+} from "./arabic-lesson";
 import { BRUSH, isTraced, leftAfter } from "./tracing";
 
 const words = (text: string) => ({ ar: text, en: text });
@@ -183,5 +190,23 @@ describe("tracing", () => {
     expect(isTraced(100, 8)).toBe(true);
     expect(isTraced(100, 9)).toBe(false);
     expect(isTraced(0, 0)).toBe(false);
+  });
+});
+
+describe("serverLines", () => {
+  test("gives the API's clips of the admin's words and sentences, by line key", () => {
+    const word = { code: "W-X1", voiceUrl: "/api/v1/arabic/voice/W-X1" } as ArabicWord;
+    const own = { code: "W-BAYT" } as ArabicWord;
+    const sentence = { code: "S-X2", voiceUrl: "/api/v1/arabic/voice/S-X2" } as ArabicSentence;
+    expect(
+      serverLines([
+        { kind: "word", word },
+        { kind: "word", word: own },
+        { kind: "sentence", sentence },
+      ]),
+    ).toEqual({
+      "word-W-X1": "/api/v1/arabic/voice/W-X1",
+      "sentence-S-X2": "/api/v1/arabic/voice/S-X2",
+    });
   });
 });
