@@ -136,6 +136,6 @@ export async function giveBackKept(subscription, familyId, usedCode) {
     await giveBackCoupon(kept.code, familyId, { done: true });
   } catch (error) {
     // Counting a coupon never stops a family from getting what it paid for
-    console.error(`Could not give back coupon ${kept.code}:`, error.message);
+    console.error("Could not give back coupon %s: %s", kept.code, error.message);
   }
 }

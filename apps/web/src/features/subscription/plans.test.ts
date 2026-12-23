@@ -115,7 +115,7 @@ describe("a plan as a platform admin wrote it", () => {
     kind,
   });
   const gold = plan({
-    key: "plan_0a1b2c3d",
+    key: "plan_gold",
     name: { en: "Gold", ar: "الذهبية" },
     items: [
       item("Children", 3, "children"),

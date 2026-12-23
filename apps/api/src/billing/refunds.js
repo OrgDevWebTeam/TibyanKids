@@ -116,7 +116,7 @@ export async function refundPayment(client, { id, amountCents, refundedCents }) 
         });
   } catch (error) {
     if (error instanceof AppError) throw error;
-    console.error(`Refund of payment ${id}:`, error.message);
+    console.error("Refund of payment %s: %s", payment._id, error.message);
     // PayPal did not take our keys: nothing was given back
     if (error instanceof PayPalRefused && attempt && !attempt.refundId) {
       await forget(id, attempt.key);
@@ -126,7 +126,7 @@ export async function refundPayment(client, { id, amountCents, refundedCents }) 
   }
 
   if (outcome.status === "failed") {
-    console.error(`Refund of payment ${id} failed: ${outcome.reason}`);
+    console.error("Refund of payment %s failed: %s", payment._id, outcome.reason);
     await forget(id, attempt.key);
     throw refuse(409, "PayPal refused the refund", REASONS[outcome.reason] ?? "refund_refused");
   }

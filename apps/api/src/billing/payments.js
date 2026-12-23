@@ -87,7 +87,7 @@ async function settleCoupon({ kind, coupon, familyId, status }) {
     if (status === "failed") await giveBackCoupon(coupon.code, familyId);
   } catch (error) {
     // Counting a coupon never stops a family from getting what it paid for
-    console.error(`Could not count coupon ${coupon.code}:`, error.message);
+    console.error("Could not count coupon %s: %s", coupon.code, error.message);
   }
 }
 

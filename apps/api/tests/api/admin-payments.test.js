@@ -18,7 +18,8 @@ let hooks, asked, known, refunds, refundAnswer, forbidden;
 async function fakeFetch(url, options = {}) {
   const { host, pathname } = new URL(url);
   if (host !== "api-m.sandbox.paypal.com") {
-    assert.ok(!host.endsWith("paypal.com"), "never the live PayPal");
+    // Only our own test server: never the live PayPal, or anything else outside
+    assert.match(host, /^(127\.0\.0\.1|localhost|\[::1\]):\d+$/);
     return realFetch(url, options);
   }
   asked.push(`${options.method} ${pathname}`);

@@ -41,3 +41,7 @@ e7d8d65e277a9f3786ad3661f79a83949d8997ad:apps/api/tests/api/content-admin-profil
 # in a later commit, so the squashed commit on main does not match the rule.
 ec6e91f410b78a8eae2ae07e6fa11e6697878ae4:apps/api/tests/api/content-translation.test.js:generic-api-key:122
 ec6e91f410b78a8eae2ae07e6fa11e6697878ae4:docs/contracts/content-translation.md:generic-api-key:33
+
+# The made-up id of a plan ("plan_" and 8 characters) in a test of feat/admin-billing (#274), not a
+# credential. It is renamed in a later commit, so the squashed commit on main does not match the rule.
+e810317fdb07ada9a4c8e4ff5e3fddb3c2032475:apps/web/src/features/subscription/plans.test.ts:generic-api-key:118
