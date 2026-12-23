@@ -1,3 +1,4 @@
+import { isPlanLimit } from "@/components/plan-limit";
 import { useState, useId } from "react";
 import { LEVEL_NAMES, type LevelName } from "@/features/rewards/rewards-api";
 import { DashboardDialog } from "../dashboard/dashboard-dialog";
@@ -6,7 +7,7 @@ import { Link, useLoaderData } from "react-router";
 import { LoadFailed } from "@/components/load-failed";
 import { PageTitle } from "@/components/page-title";
 import { ChevronForwardIcon, PencilIcon } from "@/features/dashboard/dashboard-icons";
-import { DashboardPlanets } from "@/features/dashboard/dashboard-planets";
+import { TeacherPlanets } from "@/features/dashboard/teacher-planets";
 import { FOCUS_RING } from "@/features/dashboard/parent-frame";
 import { SuccessToast, TEACHER_CARD, TeacherPageHeader } from "@/features/dashboard/teacher-frame";
 import { fill, isolate } from "@/features/sessions/session-format";
@@ -37,7 +38,7 @@ export function Component() {
   return (
     <>
       <PageTitle title={t.title} />
-      <DashboardPlanets page="teacherStudents" />
+      <TeacherPlanets page="students" />
       {/* Above the planets, which sit behind the cards. */}
       <div className="relative z-10 flex flex-col gap-6 lg:gap-8">
         <TeacherPageHeader title={t.title} subtitle={t.subtitle} />
@@ -172,7 +173,7 @@ function LevelDialog({
   const id = useId();
   const [draft, setDraft] = useState(level);
   const [saving, setSaving] = useState(false);
-  const [failed, setFailed] = useState(false);
+  const [failed, setFailed] = useState<"plan" | "other" | false>(false);
   async function save() {
     if (!draft || saving) return;
     setSaving(true);
@@ -185,7 +186,7 @@ function LevelDialog({
       return;
     }
     setSaving(false);
-    setFailed(true);
+    setFailed(result && isPlanLimit(result.error) ? "plan" : "other");
   }
   return (
     <DashboardDialog open labelledBy={id} width="max-w-md" onEscape={saving ? undefined : close}>
@@ -209,7 +210,7 @@ function LevelDialog({
       />
       {failed && (
         <p role="alert" className="text-danger">
-          {t.levelFailed}
+          {failed === "plan" ? t.levelNotInPlan : t.levelFailed}
         </p>
       )}
       <div className="flex justify-end gap-2">

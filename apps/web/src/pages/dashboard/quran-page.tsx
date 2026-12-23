@@ -1,6 +1,6 @@
 import { Button, Skeleton } from "@tibyan/ui";
 import { type ComponentType, type ReactNode, useCallback, useEffect, useId, useState } from "react";
-import violetUrl from "@/assets/dashboard/planet-violet.webp";
+import blueUrl from "@/assets/dashboard/planet-blue.webp";
 import { PageTitle } from "@/components/page-title";
 import { fill } from "@/features/auth/auth-rules";
 import {
@@ -120,13 +120,13 @@ function QuranProgressTab({ childId }: { childId: string }) {
   );
 }
 
-/** "Not started" frames: one card, the violet planet, the line and its hint. */
+/** "Not started" frames: one card, the flat violet planet (planet-blue), the line and its hint. */
 function NotStarted() {
   const { dict } = useI18n();
   const t = dict.quranProgress;
   return (
     <section className={`${CARD} items-center gap-3 px-8 py-12 text-center`}>
-      <img src={violetUrl} alt="" width={96} height={96} className="size-24" />
+      <img src={blueUrl} alt="" width={96} height={96} className="size-24" />
       <h3 className="text-2xl leading-8 font-bold text-ink">{t.notStarted}</h3>
       <p className="text-sm leading-5 font-medium text-ink-muted">{t.notStartedHint}</p>
     </section>

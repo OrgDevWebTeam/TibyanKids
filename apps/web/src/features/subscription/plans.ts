@@ -3,15 +3,18 @@ import { formatDate, formatNumber, plural } from "@/i18n/format";
 import { type Dictionary } from "@/i18n/locale-data";
 import { formatMoney } from "./money";
 import {
-  type Catalog,
+  MINUTES_STEP,
+  PLANETS,
+  type CustomRates,
   type Cycle,
+  type Picked,
   type Plan,
   type PlanChoice,
+  type PlanItem,
   type PlanKey,
+  type PlanText,
   type PlanOffer,
   type Subscription,
-  type Track,
-  TRACKS,
 } from "./subscription-api";
 
 type Words = Dictionary["subscription"];
@@ -21,7 +24,8 @@ function fill(template: string, values: Record<string, string>): string {
   return template.replace(/\{(\w+)\}/g, (slot, name: string) => values[name] ?? slot);
 }
 
-const KEYS: readonly PlanKey[] = ["starter", "family", "family_plus", "custom"];
+/** As the API makes them. */
+const KEY = /^(starter|family|family_plus|custom|plan_[0-9a-f]{8})$/;
 const CYCLES: readonly Cycle[] = ["monthly", "six_months", "yearly"];
 
 /** "18 December 2026", "18 ديسمبر 2026" */
@@ -32,30 +36,50 @@ export function longDay(locale: Locale, iso: string): string {
     : formatDate(locale, new Date(iso), options);
 }
 
+/** The name a platform admin gave the plan, or the app's own. */
+export const planName = (locale: Locale, t: Words, plan: { key: PlanKey; name?: PlanText }) =>
+  plan.name?.[locale] ?? (t.names as Record<string, string>)[plan.key] ?? plan.key;
+
 /** "Family, monthly" */
-export const planLabel = (t: Words, plan: { key: PlanKey; cycle: Cycle }) =>
-  fill(t.planLabels[plan.cycle], { plan: t.names[plan.key] });
+export const planLabel = (
+  locale: Locale,
+  t: Words,
+  plan: { key: PlanKey; name?: PlanText; cycle: Cycle },
+) => fill(t.planLabels[plan.cycle], { plan: planName(locale, t, plan) });
 
 /** "4 live sessions a month per child" */
 export const sessionsText = (locale: Locale, t: Words, plan: PlanOffer) =>
   plural(locale, plan.sessions, plan.perChild ? t.features.sessionsPerChild : t.features.sessions);
 
-/** "2 learning tracks", "All 4 learning tracks" */
-export const tracksText = (locale: Locale, t: Words, plan: PlanOffer) =>
-  plan.tracks >= TRACKS.length
-    ? t.features.allTracks
-    : plural(locale, plan.tracks, t.features.tracks);
+/** "Up to 5 children", or a line as the platform admin wrote it: "Printed books: 3". */
+export function itemText(locale: Locale, t: Words, { kind, label, count }: PlanItem): string {
+  if (kind === "review") return t.features.teacherReview;
+  if (count === null) return label[locale];
+  if (kind === "children") return plural(locale, count, t.features.upToChildren);
+  if (kind === "sessions") return plural(locale, count, t.features.sessions);
+  if (kind === "sessions_per_child") return plural(locale, count, t.features.sessionsPerChild);
+  if (kind === "one_to_one") return plural(locale, count, t.features.oneToOne);
+  if (kind === "group_sessions") return plural(locale, count, t.features.groupSessions);
+  if (kind === "minutes") return plural(locale, count, t.features.minutes);
+  const planet = PLANETS.find((name) => kind === `minutes_${name}`);
+  if (planet)
+    return fill(plural(locale, count, t.features.planetMinutes), {
+      planet: t.custom.planets[planet],
+    });
+  return `${label[locale]}: ${formatNumber(locale, count)}`;
+}
 
-/** The three lines of a plan's card. */
-export const planFeatures = (locale: Locale, t: Words, plan: PlanOffer): string[] => [
-  plural(locale, plan.children, t.features.upToChildren),
-  plan.teacherReview ? t.features.allTracksAndReview : tracksText(locale, t, plan),
-  sessionsText(locale, t, plan),
-];
+/** The lines of a plan's card. */
+export const planFeatures = (locale: Locale, t: Words, plan: PlanOffer): string[] =>
+  plan.items?.map((item) => itemText(locale, t, item)) ?? [
+    plural(locale, plan.children, t.features.upToChildren),
+    ...(plan.teacherReview ? [t.features.teacherReview] : []),
+    sessionsText(locale, t, plan),
+  ];
 
-/** The same lines for the plan a family has: a custom one names its tracks. */
+/** The same lines for the plan a family has: an old custom one has no lines of its own. */
 export const includedIn = (locale: Locale, t: Words, plan: Plan): string[] =>
-  plan.key === "custom"
+  plan.key === "custom" && !plan.items
     ? [
         plural(locale, plan.children, t.features.children),
         plan.trackList.map((track) => t.custom.tracks[track]).join(locale === "ar" ? "، " : ", "),
@@ -63,11 +87,11 @@ export const includedIn = (locale: Locale, t: Words, plan: Plan): string[] =>
       ]
     : planFeatures(locale, t, plan);
 
-/** The one plan the page recommends: it covers every child and track. */
+/** The one plan the page recommends: it covers every child. */
 const RECOMMENDED: PlanKey = "family";
 
 /** Never to a family that already has this plan or a bigger one. */
-export const isRecommended = (offer: PlanOffer, now?: Plan) =>
+export const isRecommended = (offer: Pick<PlanOffer, "key" | "monthlyCents">, now?: Plan) =>
   offer.key === RECOMMENDED && (!now || now.monthlyCents < offer.monthlyCents);
 
 /** A plan that can change in place. The others are paid now, so they go to the checkout. */
@@ -78,13 +102,19 @@ export const changesHere = (subscription: Subscription | null) =>
 export const isStopping = (subscription: Subscription | null) =>
   subscription?.status === "cancelled" || Boolean(subscription?.pausesAt);
 
+/** Lines whose numbers are only in the lines. */
+const ONLY_LINES = /^((unlimited_)?(group_sessions|minutes)|minutes_\w+|level_up)$/;
+
 /** What a family with `kids` children loses when it moves from one plan to a smaller one. */
 export function losses(locale: Locale, t: Words, from: Plan, to: Plan, kids: number): string[] {
   const c = t.change;
-  const plan = t.names[to.key];
+  const plan = planName(locale, t, to);
   const list: string[] = [];
-  if (to.tracks < from.tracks) list.push(plural(locale, from.tracks - to.tracks, c.loseTracks));
-  if (kids > to.children) {
+  // An old custom plan only has their number. The others have a line for each
+  if (!from.items && to.key === "custom" && from.key === "custom" && to.tracks < from.tracks)
+    list.push(plural(locale, from.tracks - to.tracks, c.loseTracks));
+  // 0: the plan says nothing about children
+  if (to.children > 0 && kids > to.children) {
     list.push(
       fill(c.loseChildren, {
         plan,
@@ -94,70 +124,192 @@ export function losses(locale: Locale, t: Words, from: Plan, to: Plan, kids: num
     );
   }
   // For the children the family has now, so "2 in all" and "4 for each" can be compared
-  const total = (item: Plan) => item.sessions * (item.perChild ? Math.max(1, kids) : 1);
-  if (total(to) < total(from)) {
+  const total = (item: Plan) =>
+    item.unlimitedSessions ? Infinity : item.sessions * (item.perChild ? Math.max(1, kids) : 1);
+  const sessions = (item: Plan) => {
+    const line = item.items?.find(({ kind }) => kind === "one_to_one");
+    return line ? itemText(locale, t, line) : sessionsText(locale, t, item);
+  };
+  const unlimited = from.items?.find(({ kind }) => kind === "unlimited_one_to_one");
+  if (total(to) < total(from) && from.unlimitedSessions) {
+    if (unlimited) list.push(itemText(locale, t, unlimited));
+  } else if (total(to) < total(from)) {
     list.push(
       fill(c.loseSessions, {
-        from: sessionsText(locale, t, from),
-        to: sessionsText(locale, t, to),
+        from: sessions(from),
+        to: sessions(to),
       }),
     );
   }
   if (from.teacherReview && !to.teacherReview) list.push(c.loseReview);
+  // The lines a platform admin wrote, of which the smaller plan has less or nothing
+  for (const item of from.items ?? []) {
+    if (item.kind && !ONLY_LINES.test(item.kind)) continue;
+    const about = item.kind?.replace("unlimited_", "").replace(/^minutes_.*/, "minutes");
+    // The same limit without an end is more, not a loss
+    if (about && to.items?.some(({ kind }) => kind === `unlimited_${about}`)) continue;
+    const left = to.items?.find(
+      ({ kind, label }) =>
+        label.en === item.label.en ||
+        // The time on one planet, and a plan with the same time on all of them
+        (kind === "minutes" && item.kind?.startsWith("minutes_")),
+    );
+    if (!left) list.push(itemText(locale, t, item));
+    else if (item.count !== null && left.count !== null && left.count < item.count)
+      list.push(
+        [itemText(locale, t, item), itemText(locale, t, left)].join(
+          locale === "ar" ? " ← " : " → ",
+        ),
+      );
+  }
   return list;
 }
 
-/** The custom plan's price in cents: each amount is a month's, except `billed`, one payment's. */
-export function customPrice(
-  rates: Catalog["custom"],
-  choice: { tracks: number; children: number; sessions: number; discount: number; months: number },
-) {
-  const tracksCost = choice.tracks * choice.children * rates.trackCents;
-  const sessionsCost = choice.sessions * rates.sessionCents;
-  const subtotal = tracksCost + sessionsCost;
-  const saved = Math.round((subtotal * choice.discount) / 100);
-  const total = subtotal - saved;
-  return { tracksCost, sessionsCost, subtotal, saved, total, billed: total * choice.months };
+const NOTHING: Picked = {
+  planets: {},
+  oneToOne: 0,
+  groupSessions: 0,
+  teacherReview: false,
+  levelUp: false,
+};
+/** The minutes a planet starts with. */
+export const FIRST_MINUTES = 30;
+
+/** Where changing a custom plan starts: what the family has, or nothing. */
+export function picksOf(plan: Plan | undefined): Picked {
+  if (!plan) return NOTHING;
+  if (plan.picked) return plan.picked;
+  // From before there were minutes: it had no limits
+  const { trackList, sessions } = plan;
+  const had = PLANETS.filter((planet) =>
+    planet === "character" || planet === "story"
+      ? trackList.includes("stories")
+      : trackList.includes(planet),
+  );
+  return {
+    planets: Object.fromEntries(had.map((planet) => [planet, FIRST_MINUTES])),
+    oneToOne: sessions,
+    groupSessions: 0,
+    teacherReview: true,
+    levelUp: true,
+  };
 }
+
+/** A plan with none of these has nothing to pay for. */
+export const hasPicked = ({ planets, oneToOne, groupSessions }: Picked) =>
+  Object.keys(planets).length > 0 || oneToOne > 0 || groupSessions > 0;
+
+/**
+ * The custom plan's price in cents, as the API works it out. `planets` to `levelUp` are for one
+ * child. Each amount is a month's, except `billed`, one payment's.
+ */
+export function customPrice(
+  rates: CustomRates,
+  picked: Picked,
+  { children, discount, months }: { children: number; discount: number; months: number },
+) {
+  const planets = PLANETS.flatMap((planet) => {
+    const minutes = picked.planets[planet];
+    if (!minutes) return [];
+    const { planetCents, minutesCents } = rates.planets[planet];
+    return [{ planet, minutes, cents: planetCents + (minutes / MINUTES_STEP) * minutesCents }];
+  });
+  const oneToOne = picked.oneToOne * rates.oneToOneCents;
+  const groupSessions = picked.groupSessions * rates.groupCents;
+  const teacherReview = picked.teacherReview ? rates.reviewCents : 0;
+  const levelUp = picked.levelUp ? rates.levelUpCents : 0;
+  const oneChild =
+    rates.childCents +
+    planets.reduce((sum, { cents }) => sum + cents, 0) +
+    oneToOne +
+    groupSessions +
+    teacherReview +
+    levelUp;
+  const subtotal = children * oneChild;
+  const saved = Math.round((subtotal * discount) / 100);
+  const total = subtotal - saved;
+  return {
+    planets,
+    oneToOne,
+    groupSessions,
+    teacherReview,
+    levelUp,
+    oneChild,
+    subtotal,
+    saved,
+    total,
+    billed: total * months,
+  };
+}
+
+/** The least a custom plan with a planet costs a month. */
+export const customFrom = (rates: CustomRates) =>
+  rates.childCents +
+  Math.min(
+    ...PLANETS.map((name) => rates.planets[name].planetCents + rates.planets[name].minutesCents),
+  );
+
+const EXTRAS = ["teacherReview", "levelUp"] as const;
 
 /** The plan in an address, such as "key=family&cycle=monthly": never a price. */
 export function planToSearch(plan: PlanChoice): string {
   const search = new URLSearchParams({ key: plan.key, cycle: plan.cycle });
-  if (plan.key === "custom") {
-    search.set("tracks", (plan.tracks ?? []).join("."));
+  if (plan.planets) {
     search.set("children", String(plan.children));
-    search.set("sessions", String(plan.sessions));
+    search.set(
+      "planets",
+      Object.entries(plan.planets)
+        .map((pair) => pair.join("-"))
+        .join("."),
+    );
+    search.set("oneToOne", String(plan.oneToOne));
+    search.set("group", String(plan.groupSessions));
+    search.set("extras", EXTRAS.filter((name) => plan[name]).join("."));
   }
   return search.toString();
 }
 
 /** The plan an address asks for; undefined when it makes no sense. The API checks it again. */
 export function planFromSearch(search: URLSearchParams): PlanChoice | undefined {
-  const key = KEYS.find((item) => item === search.get("key"));
+  const key = search.get("key") ?? "";
   const cycle = CYCLES.find((item) => item === search.get("cycle"));
-  if (!key || !cycle) return undefined;
-  if (key !== "custom") return { key, cycle };
-  const asked = (search.get("tracks") ?? "").split(".");
-  const tracks = TRACKS.filter((track: Track) => asked.includes(track));
-  const children = Number(search.get("children"));
-  const sessions = Number(search.get("sessions"));
-  if (tracks.length === 0 || !Number.isInteger(children) || !Number.isInteger(sessions)) {
-    return undefined;
-  }
-  return children > 0 && sessions >= 0 ? { key, cycle, tracks, children, sessions } : undefined;
+  if (!KEY.test(key) || !cycle) return undefined;
+  // A custom plan without its picks is an old one, paid again
+  if (key !== "custom" || !search.has("planets")) return { key, cycle };
+  const whole = (text: string | null | undefined) =>
+    text && /^\d{1,3}$/.test(text) ? Number(text) : NaN;
+  const asked = new Map(
+    (search.get("planets") ?? "").split(".").map((pair) => {
+      const [planet, minutes] = pair.split("-");
+      return [planet, whole(minutes)] as const;
+    }),
+  );
+  const planets = Object.fromEntries(
+    PLANETS.flatMap((planet) => {
+      const minutes = asked.get(planet);
+      return minutes === undefined ? [] : [[planet, minutes]];
+    }),
+  );
+  const extras = (search.get("extras") ?? "").split(".");
+  const children = whole(search.get("children"));
+  const picked: Picked = {
+    planets,
+    oneToOne: whole(search.get("oneToOne")),
+    groupSessions: whole(search.get("group")),
+    teacherReview: extras.includes("teacherReview"),
+    levelUp: extras.includes("levelUp"),
+  };
+  const numbers = [children, picked.oneToOne, picked.groupSessions, ...Object.values(planets)];
+  const steps = Object.values(planets).every(
+    (minutes) => minutes > 0 && minutes % MINUTES_STEP === 0,
+  );
+  if (!steps || numbers.some(Number.isNaN) || children < 1 || !hasPicked(picked)) return undefined;
+  return { key, cycle, children, ...picked };
 }
 
 /** The choice that asks for a plan the family already has. */
-export const choiceOf = (plan: Plan): PlanChoice =>
-  plan.key === "custom"
-    ? {
-        key: plan.key,
-        cycle: plan.cycle,
-        tracks: plan.trackList,
-        children: plan.children,
-        sessions: plan.sessions,
-      }
-    : { key: plan.key, cycle: plan.cycle };
+export const choiceOf = ({ key, cycle, children, picked }: Plan): PlanChoice =>
+  key === "custom" && picked ? { key, cycle, children, ...picked } : { key, cycle };
 
 /** "$19 / month": the amount and how often, apart, because they are drawn in two sizes. */
 export const priceParts = (locale: Locale, t: Words, plan: Plan) => ({

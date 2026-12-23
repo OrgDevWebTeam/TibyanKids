@@ -1,15 +1,19 @@
 import { Router } from "express";
 import { billingLimiter } from "../middlewares/rateLimiter.js";
+import { withPayments } from "../billing/paymentAccount.js";
+import { withPlans } from "../billing/planSettings.js";
 import validate from "../middlewares/validate.js";
 import {
   addMethodSchema,
   cancelSchema,
   changeSchema,
+  couponSchema,
   detailsSchema,
   pauseSchema,
   quoteSchema,
 } from "../validations/subscriptionValidation.js";
 import {
+  addCoupon,
   cancelPlan,
   changePlan,
   checkPayment,
@@ -21,6 +25,7 @@ import {
   keepPlan,
   makeDefault,
   pausePlan,
+  removeCoupon,
   removeMethod,
   resumePlan,
   saveDetails,
@@ -29,6 +34,8 @@ import {
 
 // Under /families/me/subscription: familyRoutes already checked the parent and their family
 const router = Router();
+// The prices as the platform admin last saved them
+router.use(withPlans, withPayments);
 
 router.get("/", getSubscription);
 router.get("/plans", getPlans);
@@ -38,6 +45,8 @@ router.post("/quote", validate(quoteSchema), getQuote);
 router.post("/change", billingLimiter, validate(changeSchema), changePlan);
 router.post("/check-payment", billingLimiter, checkPayment);
 router.delete("/pending-change", keepPlan);
+router.post("/coupon", billingLimiter, validate(couponSchema), addCoupon);
+router.delete("/coupon", removeCoupon);
 router.post("/cancel", validate(cancelSchema), cancelPlan);
 router.post("/pause", validate(pauseSchema), pausePlan);
 router.post("/resume", resumePlan);

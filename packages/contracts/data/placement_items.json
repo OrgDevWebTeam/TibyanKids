@@ -1,7 +1,13 @@
 {
-  "version": "1.0-draft",
+  "version": "1.0",
   "sample": false,
-  "note": "DRAFT for review (docs/ai/placement-test-design.md). Quran items and passages await the religious reviewer O-04. Ayah text is never copied here: the API takes it from reference_quran_text.json by surah and ayah. Phase 2 passages (Al-Buruj 1-3, At-Tariq 1-3, Al-Fajr 1-3, Al-Alaq 1-2) are added once their reference data is in (§8). Format: apps/api/src/placement/placementItems.js, schema v2.",
+  "note": "The seed of the placement bank: release 1 (docs/contracts/placement-items.md). The bank children get is in the database, and the content team edits it there. The API still checks this file at start, but children are given the database's bank. O-04, the religious reviewer, reviewed and approved every item here, Quran and Arabic, verbally, outside the app, after Ismail showed them to him: recorded in signOff, never as an in-app review. Ayah text is never copied here: the API takes it from reference_quran_text.json by surah and ayah. Phase 2 passages (Al-Buruj 1-3, At-Tariq 1-3, Al-Fajr 1-3, Al-Alaq 1-2) are added once their reference data is in (docs/ai/placement-test-design.md §8). Format: apps/api/src/placement/placementItems.js, schema v2.",
+  "signOff": {
+    "by": "O-04 (religious reviewer)",
+    "method": "verbal, outside the app",
+    "recordedBy": "Ismail",
+    "date": "2026-12-22"
+  },
   "readingPrompt": {
     "ar": "لنقرأ من المصحف آيةً آية",
     "en": "Read from the mushaf, one ayah at a time"

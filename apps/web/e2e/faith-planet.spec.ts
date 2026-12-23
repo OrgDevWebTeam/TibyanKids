@@ -39,7 +39,7 @@ type Saved = { code: string; body: { clientAttemptId: string; choice: string } }
 /** The family's API. "a" is always the right answer, and it gives 15 XP. */
 async function mockFamily(
   page: Page,
-  { lesson = true, failOnce = false, content = LESSON as object } = {},
+  { lesson = true, failOnce = false, content = LESSON as object, time = [] as object[] } = {},
 ) {
   const saved: Saved[] = [];
   let failing = failOnce;
@@ -85,6 +85,10 @@ async function mockFamily(
       return route.fulfill({
         json: { status: "success", attempt: { correct }, reward: { xp: correct ? 15 : 0 } },
       });
+    }
+    if (pathname.endsWith("/planet-time/faith") && time.length > 0) {
+      const answer = route.request().method() === "POST" ? time[0] : time.at(-1);
+      return route.fulfill({ json: { status: "success", ...answer } });
     }
     if (pathname === "/api/v1/content/wudu/media") {
       return route.fulfill({ contentType: "audio/wav", body: silence(4) });
@@ -183,6 +187,37 @@ test.describe("Faith planet", () => {
     await expect(page).toHaveURL(/\/en\/today$/);
     const home = await page.evaluate(() => localStorage.getItem("tibyan.home.v1"));
     expect(JSON.parse(home ?? "{}").planet).toEqual({ [LAYLA]: "story" });
+  });
+
+  test("is closed when the family's custom plan does not have it", async ({ page }) => {
+    await mockFamily(page, { time: [{ limitMinutes: 0, usedSeconds: 0, over: true }] });
+    await prepareDevice(page, true);
+    await openSpaceHome(page, "en");
+    await openPlanet(page, "en");
+    await expect(
+      page.getByRole("heading", { level: 1, name: "This planet isn’t in your plan" }),
+    ).toBeVisible();
+  });
+
+  test("closes after the step under way when the plan's time is up, until tomorrow", async ({
+    page,
+  }) => {
+    const over = { limitMinutes: 10, usedSeconds: 600, over: true };
+    // It is not used up yet when the planet opens
+    const time: object[] = [over, { ...over, usedSeconds: 590, over: false }];
+    const saved = await mockFamily(page, { time });
+    await prepareDevice(page, true);
+    await openSpaceHome(page, "en");
+    await openPlanet(page, "en");
+    await page.getByRole("radio", { name: "Our hands" }).click();
+    const closed = page.getByRole("heading", { level: 1, name: "Time’s up for today" });
+    await expect(closed).toBeFocused();
+    expect(saved).toHaveLength(1);
+    time.pop();
+    await page.getByRole("link", { name: "Back to space" }).click();
+    await openPlanet(page, "en");
+    await expect(closed).toBeVisible();
+    await expect(page.getByRole("radio")).toHaveCount(0);
   });
 
   test("sends a failed answer again as the same one, and resumes the lesson", async ({ page }) => {

@@ -766,7 +766,7 @@ function useCharge() {
     return [
       at.day + " " + at.time,
       t.unknown,
-      row.plan?.key || t.unknown,
+      row.plan?.name?.[locale] || row.plan?.key || t.unknown,
       t.kinds[row.kind as keyof typeof t.kinds] ?? t.unknown,
       money(row.amountCents, row.currency),
       t.states[row.status as keyof typeof t.states] ?? t.unknown,

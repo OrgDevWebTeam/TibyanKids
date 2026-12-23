@@ -2,7 +2,7 @@ import { type AiFinding } from "@tibyan/contracts/ai";
 import { Button } from "@tibyan/ui";
 import { type ReactNode, useCallback, useEffect, useReducer, useRef, useState } from "react";
 import { redirect, useLoaderData, type LoaderFunctionArgs } from "react-router";
-import violetUrl from "@/assets/dashboard/planet-violet.webp";
+import blueUrl from "@/assets/dashboard/planet-blue.webp";
 import { LoadFailed } from "@/components/load-failed";
 import { PageTitle } from "@/components/page-title";
 import {
@@ -68,6 +68,7 @@ import {
 } from "@/features/quran/pet-voice";
 import { useRecorder } from "@/features/quran/use-recorder";
 import "@/features/story/child-world.css";
+import { type Closed, isTimeUp } from "@/features/story/planet-time-api";
 import { RotatePrompt } from "@/features/story/rotate-prompt";
 import { SpaceBackground } from "@/features/story/space-background";
 import { HouseGlyph } from "@/features/story/story-icons";
@@ -78,6 +79,7 @@ import { getSession } from "@/lib/session/session-store";
 // The cockpit's styles (mp-*) come with the Manners planet.
 import { Celebration, LeaveDialog } from "./lesson/manners-planet";
 import { LessonEnd } from "./lesson/planet-task";
+import { PlanetTime, TimeUp, useStepDone } from "./lesson/planet-time";
 import { AiNotice } from "./ai-notice";
 import { ChildLessonBubble, ChildLessonStatus } from "./child-lesson-bubble";
 import { useChildLesson } from "./use-child-lesson";
@@ -117,6 +119,8 @@ type QuranData =
       nameClip: Blob | null;
     }
   | { error: ApiError }
+  /** Today's minutes on this planet are used up. */
+  | { timeUp: Closed; childId: string; pet: Pet }
   /** The API's reason there is no lesson now: today's is done, or the whole plan. */
   | { noLesson: NoLesson; childId: string; pet: Pet };
 
@@ -130,6 +134,10 @@ export async function loader({ params }: LoaderFunctionArgs): Promise<QuranData 
   if (session.status !== "signed-in") return redirect(`/${params.locale}/sign-in`);
   const child = session.activeChild;
   if (!child) return redirect(`/${params.locale}/dashboard`);
+  const closed = await isTimeUp(session.token, child.id, "quran");
+  if (closed) {
+    return { timeUp: closed, childId: child.id, pet: chosenPet(child.id) ?? "cat" };
+  }
   const today = `/${params.locale}/today`;
 
   const surah = chosenSurah();
@@ -193,7 +201,9 @@ export function Component() {
   return (
     <div className="child-world" data-theme="dark">
       <PageTitle title={dict.quran.planet} />
-      {"noLesson" in data ? (
+      {"timeUp" in data ? (
+        <TimeUp childId={data.childId} pet={data.pet} planet="quran" closed={data.timeUp} />
+      ) : "noLesson" in data ? (
         <Celebration
           childId={data.childId}
           pet={data.pet}
@@ -211,7 +221,9 @@ export function Component() {
           </main>
         </>
       ) : (
-        <Session key={data.session.id} {...data} />
+        <PlanetTime childId={data.childId} pet={data.pet} planet="quran">
+          <Session key={data.session.id} {...data} />
+        </PlanetTime>
       )}
     </div>
   );
@@ -282,6 +294,15 @@ function Session({
   /** The screen, for what runs after the pet's lines: it may have changed since they started. */
   const screenNow = useRef(state.screen);
   screenNow.current = state.screen;
+
+  // Today's time is up: the ayah under way was the last one
+  const stepDone = useStepDone();
+  const openedAyah = useRef(state.ayah);
+  useEffect(() => {
+    if (openedAyah.current === state.ayah) return;
+    openedAyah.current = state.ayah;
+    stepDone();
+  }, [state.ayah, stepDone]);
 
   const ayah = ayat.find((item) => item.ayah === state.ayah);
   const surahName = ayah ? (locale === "ar" ? ayah.surahNameAr : ayah.surahNameEn) : "";
@@ -602,9 +623,6 @@ function Session({
 
         <div className="mp-window">
           <SpaceBackground />
-          <span aria-hidden="true" className="mp-streak mp-streak-1" />
-          <span aria-hidden="true" className="mp-streak mp-streak-2" />
-          <span aria-hidden="true" className="mp-streak mp-streak-3" />
 
           <div className="qp-top" inert={showNotice || undefined}>
             <p className={warn ? "qp-timer is-warn" : "qp-timer"}>
@@ -678,7 +696,7 @@ function Session({
         </div>
 
         <p className="mp-plate qp-plate">
-          <img src={violetUrl} alt="" width={36} height={36} />
+          <img src={blueUrl} alt="" width={36} height={36} />
           <bdi>{t.plate.replace("{surah}", surahName)}</bdi>
         </p>
 

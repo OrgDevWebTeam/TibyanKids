@@ -86,6 +86,7 @@ No body. Each answers `{ booking }`, and every booking now also has:
 ```
 
 - **Show `nextLesson` instead of working out the day in the app,** or a cancelled lesson still shows.
+- `notInPlan` has the coming dates the family's plan has no session for ([limits](admin-plans.md#limits)): there is no lesson then.
 - `topics` and `cancelledDates` have today and the coming dates only. `nextLesson` is `null` for an ended lesson.
 - **The 24-hour rule:** a parent can cancel until 24 hours before the lesson starts. Ending the weekly
   lesson follows the next lesson that is still on. The teacher has no limit before the start.

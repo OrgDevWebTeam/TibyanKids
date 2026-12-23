@@ -100,6 +100,8 @@ export type Booking = {
   startsOn?: string | null;
   /** The parent asked for a time outside the teacher's weekly hours. */
   outsideHours?: boolean;
+  /** The coming dates ("YYYY-MM-DD") the family's plan has no session for: no lesson then. */
+  notInPlan?: string[];
 };
 
 /** A lesson's Google Meet room, given only from 15 minutes before it until it ends. */
@@ -160,6 +162,7 @@ function toBooking(booking: ApiBooking): Booking {
     parentNote: text(booking.parentNote),
     startsOn: booking.startsOn ?? null,
     outsideHours: booking.outsideHours === true,
+    ...(booking.notInPlan?.length ? { notInPlan: booking.notInPlan } : {}),
   };
 }
 

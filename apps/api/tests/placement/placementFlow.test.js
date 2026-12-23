@@ -10,7 +10,15 @@ import {
   readOutcome,
   shuffled,
 } from "../../src/placement/placementFlow.js";
-import { bankFor, findItem } from "../../src/placement/placementItems.js";
+import {
+  SEED,
+  bankFor as bankOfSeed,
+  findItem as findInBank,
+} from "../../src/placement/placementItems.js";
+
+// The rules read the seed's items: placement_items.json, release 1 of the bank
+const findItem = (code) => findInBank(SEED, code);
+const bankFor = (...args) => bankOfSeed(SEED, ...args);
 
 const BEGINNER = 0;
 const INTERMEDIATE = 2;

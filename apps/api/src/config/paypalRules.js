@@ -3,6 +3,14 @@
 // A message never repeats a value: the secret is a secret.
 export const PAYPAL_SETTINGS = ["PAYPAL_CLIENT_ID", "PAYPAL_CLIENT_SECRET", "PAYPAL_WEBHOOK_ID"];
 
+/** The kinds of money a server may use: real money only in production, and never pretend money there. */
+export const modesFor = (nodeEnv) =>
+  ({ production: ["off", "live"], staging: ["off", "sandbox"] })[nodeEnv] ?? [
+    "off",
+    "mock",
+    "sandbox",
+  ];
+
 export function paypalSettingProblems(env) {
   const problems = [];
   const mode = env.PAYPAL_MODE;

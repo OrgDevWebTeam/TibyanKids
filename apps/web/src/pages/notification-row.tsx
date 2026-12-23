@@ -79,6 +79,10 @@ function KindIcon({ type }: { type: ParentNotification["type"] }) {
     case "payment_failed":
     case "renewal_soon":
     case "subscription_ended":
+    case "plan_changed":
+    case "plan_cancelled":
+    case "payment_refunded":
+    case "plan_price_changing":
       return <CreditCardIcon className="size-5" />;
     case "teacher_message":
     case "parent_message":

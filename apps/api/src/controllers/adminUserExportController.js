@@ -5,6 +5,7 @@ import AppError from "../utils/AppError.js";
 import AuditEvent from "../Models/AuditEvent.js";
 import User from "../Models/User.js";
 import { planOfParent } from "../billing/accountTypes.js";
+import { nameOf } from "../billing/plans.js";
 import { recordAudit } from "../utils/audit.js";
 import { asCsv } from "../utils/csv.js";
 import { ACCOUNT_ROLES } from "../validations/adminUserValidation.js";
@@ -60,7 +61,7 @@ async function detailsOf(user) {
     Status: words(stateOf(user)),
     // A parent's own children, or the ones a teacher has. Nobody else has any
     Children: parent || user.role === "teacher" ? await childrenOf(user) : "",
-    Plan: plan && words(plan.type),
+    Plan: plan && nameOf(plan.type).en,
     "Plan status": plan && words(plan.state),
     Country: user.country,
     "Email verified (UTC)": time(user.emailVerifiedAt),

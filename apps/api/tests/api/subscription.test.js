@@ -220,15 +220,46 @@ describe("the parent's subscription", () => {
   });
 
   it("buys a custom plan", async () => {
-    const parent = await subscribed({
-      key: "custom",
-      cycle: "monthly",
-      tracks: ["quran", "arabic"],
-      children: 2,
-      sessions: 3,
-    });
-    assert.equal(paypal.charges[0].amountCents, 2 * 2 * 400 + 3 * 300);
-    assert.deepEqual((await view(parent)).plan.trackList, ["quran", "arabic"]);
+    const picked = {
+      planets: { quran: 30, character: 10 },
+      oneToOne: 3,
+      groupSessions: 0,
+      teacherReview: false,
+      levelUp: true,
+    };
+    const custom = { key: "custom", cycle: "monthly", children: 2, ...picked };
+    const parent = await subscribed(custom);
+    const price = 2 * (200 + 2 * 200 + 8 * 50 + 3 * 300 + 100);
+    assert.equal(paypal.charges[0].amountCents, price);
+    const { plan } = await view(parent);
+    assert.deepEqual(plan.picked, picked);
+    assert.deepEqual(
+      plan.items.map(({ kind, count }) => [kind, count]),
+      [
+        ["children", 2],
+        ["minutes_quran", 30],
+        ["minutes_character", 10],
+        ["one_to_one", 3],
+        ["level_up", null],
+      ],
+    );
+    // The same picks are the same plan, and one more minute step is a bigger one
+    assert.equal((await change(parent, custom)).status, 409);
+    const more = { ...custom, planets: { ...picked.planets, quran: 35 } };
+    assert.equal((await change(parent, more)).json.subscription.plan.picked.planets.quran, 35);
+    for (const wrong of [
+      { planets: { quran: 12 } },
+      { planets: { moon: 10 } },
+      { planets: { quran: 125 } },
+      { oneToOne: 13 },
+      { planets: {}, oneToOne: 0 },
+      { levelUp: undefined },
+    ])
+      assert.equal(
+        (await call(parent, "/quote", "POST", { plan: { ...custom, ...wrong } })).status,
+        400,
+        JSON.stringify(wrong),
+      );
     assert.equal((await change(parent, { ...PLAN, children: 2 })).status, 400);
   });
 
@@ -447,19 +478,23 @@ describe("paying with a card", () => {
     );
   });
 
-  it("has Google Pay and Apple Pay with pretend payments only", async () => {
-    const parent = await registerParent();
-    assert.deepEqual((await call(parent)).json.wallets, []);
-    const asked = { language: "en", type: "google_pay" };
-    assert.equal((await call(parent, "/methods", "POST", asked)).json.error, "test_only");
-
+  it("takes PayPal and cards only, and shows an old pretend wallet as its card", async () => {
     app.locals.paypalClient = paypalClientFrom({ mode: "mock" });
-    assert.deepEqual((await call(parent)).json.wallets, ["google_pay", "apple_pay"]);
-    assert.equal((await call(parent, "/methods", "POST", asked)).status, 201);
-    const { json } = await call(parent, "/methods/finish", "POST");
-    assert.equal(json.methods[0].provider, "google_pay");
+    const parent = await registerParent();
+    for (const type of ["google_pay", "apple_pay"])
+      assert.equal((await call(parent, "/methods", "POST", { language: "en", type })).status, 400);
+    await call(parent, "/methods", "POST", { language: "en" });
+    await call(parent, "/methods/finish", "POST");
+    // As the test payments saved it before
+    await BillingAccount.collection.updateOne(
+      { "methods.0": { $exists: true } },
+      { $set: { "methods.0.provider": "google_pay", "methods.0.label": "Old (Visa •••• 1111)" } },
+    );
+    const { methods } = (await call(parent)).json;
+    assert.deepEqual([methods[0].provider, methods[0].label], ["card", "Visa •••• 1111"]);
     const bought = await change(parent, PLAN);
-    assert.equal(bought.json.payment.paidWith, "Google Pay (Visa •••• 1111)");
+    assert.equal(bought.status, 200, JSON.stringify(bought.json));
+    assert.equal(bought.json.payment.paidWith, "Visa •••• 1111");
   });
 
   it("takes a pretend card by what it shows as, and declines the one ending in 0002", async () => {

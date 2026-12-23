@@ -7,71 +7,26 @@ import ArabicAttempt from "../Models/ArabicAttempt.js";
 import Assessment from "../Models/Assessment.js";
 import ParentObservation from "../Models/ParentObservation.js";
 import Progress from "../Models/Progress.js";
-import QuranAttempt from "../Models/QuranAttempt.js";
 import QuranSession from "../Models/QuranSession.js";
 import TaskAssignment from "../Models/TaskAssignment.js";
 import RewardEvent from "../Models/RewardEvent.js";
 import { dayOf } from "../summaries/days.js";
 import { OBSERVATION_RESULT } from "../tasks/familyLoopRules.js";
 import { childLevel } from "../learner/childLevel.js";
-import { stageDays } from "../arabic/arabicPlan.js";
-import { ARABIC_STAGES_IN_ORDER } from "../arabic/arabicDay.js";
-import {
-  REWARD_RULES,
-  STREAK_SOURCES,
-  arabicDaysDone,
-  rewardsView,
-  streakFor,
-  totalXp,
-} from "./rewardRules.js";
+import { refreshTasks } from "../tasks/scheduledTasks.js";
+import { taskDays } from "../tasks/taskDays.js";
+import { REWARD_RULES, STREAK_SOURCE, rewardsView, streakFor, totalXp } from "./rewardRules.js";
 
 // After an activity only the last minutes are read. GET /rewards reads everything.
 const JUST_NOW_MS = 10 * 60 * 1000;
 
 const familyDay = (instant) => dayOf(instant, settings.timeZone);
 
-/** The first task finished on each family day, as one task_done fact a day. */
-function tasksDone(instants) {
-  const first = new Map();
-  for (const at of instants) {
-    const day = familyDay(at);
-    if (!first.has(day) || at < first.get(day)) first.set(day, at);
-  }
-  return [...first].map(([day, at]) => ({ source: "task_done", key: day, at }));
-}
-
-/**
- * The items of each Arabic stage's shortest planned day, the last day left out (it is often what is
- * left over): a calendar day that finishes as many is done.
- */
-async function shortestDays() {
-  const needed = {};
-  for (const stage of ARABIC_STAGES_IN_ORDER) {
-    const days = await stageDays(stage);
-    const full = days.length > 1 ? days.slice(0, -1) : days;
-    needed[stage] = Math.min(...full.map((codes) => codes.length));
-  }
-  return needed;
-}
-
 /** Everything the child finished since then, as { source, key, at }. */
 async function finishedSince(childId, since) {
   const after = { $gte: since };
-  const dayOfField = (field) => ({
-    $dateToString: { date: field, format: "%Y-%m-%d", timezone: settings.timeZone },
-  });
 
-  const [
-    faith,
-    sessions,
-    ayat,
-    activities,
-    observations,
-    placements,
-    arabic,
-    rightAyat,
-    arabicDays,
-  ] = await Promise.all([
+  const [faith, sessions, ayat, activities, observations, placements, arabic] = await Promise.all([
     FaithAttempt.aggregate([
       { $match: { childId, correct: true, createdAt: after } },
       {
@@ -125,28 +80,6 @@ async function finishedSince(childId, since) {
         },
       },
     ]),
-    // The day's ayah task is done once an ayah is accepted (the teacher's decision wins)
-    QuranAttempt.aggregate([
-      { $match: { childId, createdAt: after } },
-      {
-        $match: {
-          $expr: { $eq: [{ $ifNull: ["$teacherDecision", "$result.decision"] }, "accepted"] },
-        },
-      },
-      { $group: { _id: dayOfField("$createdAt"), at: { $min: "$createdAt" } } },
-    ]),
-    // Each item tried in a day: right once, or tried enough, finishes it (src/arabic/arabicDay.js)
-    ArabicAttempt.aggregate([
-      { $match: { childId, createdAt: after } },
-      {
-        $group: {
-          _id: { day: dayOfField("$createdAt"), stage: "$stage", itemCode: "$itemCode" },
-          accepted: { $max: "$correct" },
-          tries: { $sum: 1 },
-          at: { $max: "$createdAt" },
-        },
-      },
-    ]),
   ]);
 
   const assignments = await TaskAssignment.find({
@@ -185,13 +118,6 @@ async function finishedSince(childId, since) {
       key: `${_id.stage}:${_id.itemCode}`,
       at,
     })),
-    ...tasksDone([
-      ...sessions.map((s) => s.endedAt),
-      ...activities.map((a) => a.completedAt),
-      ...observations.map((o) => o.createdAt),
-      ...rightAyat.map((day) => day.at),
-      ...arabicDaysDone(arabicDays, await shortestDays()),
-    ]),
   ].map((fact) => ({ ...fact, key: `${fact.source}:${fact.key}` }));
 }
 
@@ -199,15 +125,23 @@ async function finishedSince(childId, since) {
 export const ayahRewardKey = (surah, ayah) => `quran_ayah:${surah}:${ayah}`;
 
 /** Saves the rewards that are not saved yet. Gives back the ones this call saved. */
-async function saveRewards(child, since, onlyKey) {
+async function saveRewards(child, { since, done, onlyKey }) {
   // Nothing new is written about a child who is not active (no consent)
   if (child.status !== "active") return [];
 
   const facts = await finishedSince(child._id, since);
-  // task_done gives no XP, so it is saved beside the one reward asked for: it may light the streak
-  const finished = onlyKey
-    ? facts.filter((fact) => fact.key === onlyKey || fact.source === "task_done")
-    : facts;
+  // A day stays lit once it is saved, also when it gets another task later. It gives no XP, so it is
+  // saved beside the one reward asked for.
+  const daysDone = [...done].map(([day, at]) => ({
+    source: STREAK_SOURCE,
+    key: `${STREAK_SOURCE}:${day}`,
+    day,
+    at,
+  }));
+  const finished = [
+    ...(onlyKey ? facts.filter((fact) => fact.key === onlyKey) : facts),
+    ...daysDone,
+  ];
   const known = await RewardEvent.find({
     childId: child._id,
     key: { $in: finished.map((fact) => fact.key) },
@@ -215,7 +149,7 @@ async function saveRewards(child, since, onlyKey) {
   const missing = finished.filter((fact) => !known.includes(fact.key));
 
   const saved = [];
-  for (const { source, key, at, points } of missing) {
+  for (const { source, key, at, points, day } of missing) {
     try {
       saved.push(
         await RewardEvent.create({
@@ -224,7 +158,7 @@ async function saveRewards(child, since, onlyKey) {
           source,
           key,
           points: points ?? REWARD_RULES.POINTS[source],
-          day: familyDay(at),
+          day: day ?? familyDay(at),
           occurredAt: at,
         }),
       );
@@ -245,20 +179,28 @@ async function pointsByDay(childId) {
   return new Map(days.map(({ _id, points }) => [_id, points]));
 }
 
-/** The days with a task done, as a Set: the streak's days. */
-async function taskDaysOf(childId) {
-  return new Set(await RewardEvent.distinct("day", { childId, source: { $in: STREAK_SOURCES } }));
+/** The days lit, as a Set: the streak's days. */
+async function litDays(childId) {
+  return new Set(await RewardEvent.distinct("day", { childId, source: STREAK_SOURCE }));
+}
+
+/** The child's task days, once today's tasks are given and the linked ones just finished are done. */
+async function tasksNow(child) {
+  const now = new Date();
+  const zone = await refreshTasks(child, now);
+  return { today: dayOf(now, zone), ...(await taskDays(child, { zone, now })) };
 }
 
 /** The child's rewards for the screen, after looking for any that are missing. */
 export async function getRewards(child) {
-  await saveRewards(child, new Date(0));
-  const [days, taskDays, level] = await Promise.all([
+  const { today, done, missed } = await tasksNow(child);
+  await saveRewards(child, { since: new Date(0), done });
+  const [days, lit, level] = await Promise.all([
     pointsByDay(child._id),
-    taskDaysOf(child._id),
+    litDays(child._id),
     childLevel(child),
   ]);
-  return rewardsView(days, familyDay(new Date()), { taskDays, level });
+  return rewardsView(days, today, { taskDays: lit, missed, level });
 }
 
 /**
@@ -267,10 +209,12 @@ export async function getRewards(child) {
  */
 export async function rewardJustNow(child, onlyKey) {
   try {
-    const saved = await saveRewards(child, new Date(Date.now() - JUST_NOW_MS), onlyKey);
-    const [days, taskDays, level] = await Promise.all([
+    const { today, done, missed } = await tasksNow(child);
+    const since = new Date(Date.now() - JUST_NOW_MS);
+    const saved = await saveRewards(child, { since, done, onlyKey });
+    const [days, lit, level] = await Promise.all([
       pointsByDay(child._id),
-      taskDaysOf(child._id),
+      litDays(child._id),
       childLevel(child),
     ]);
     const now = totalXp(days);
@@ -287,7 +231,7 @@ export async function rewardJustNow(child, onlyKey) {
       level: level.name,
       levelUp: level.from !== undefined,
       levelXp: { xp: level.xp, xpNeeded: level.xpNeeded },
-      streak: streakFor(taskDays, familyDay(new Date())).current,
+      streak: streakFor(lit, today, missed).current,
     };
   } catch (error) {
     // Ids only in the log

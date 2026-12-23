@@ -9,6 +9,7 @@ import {
   losses,
   planFeatures,
   planLabel,
+  planName,
   planToSearch,
 } from "@/features/subscription/plans";
 import {
@@ -22,8 +23,10 @@ import {
 import { usePurchase } from "@/features/subscription/use-purchase";
 import { plural } from "@/i18n/format";
 import { useI18n } from "@/i18n/locale-data";
+import { CouponField } from "./coupon-field";
 import { DashboardDialog } from "../dashboard-dialog";
 import {
+  couponRows,
   ActionFailed,
   DIALOG_TITLE,
   DIALOG_WIDTH,
@@ -45,19 +48,21 @@ export function ChangeDialog({ choice, onClose }: Props) {
   const { dict, locale } = useI18n();
   const t = dict.subscription;
   const c = t.change;
-  const { billing, keep, kids } = useBilling();
+  const { billing, catalog, keep, kids } = useBilling();
   const home = useSubscriptionHome();
   const navigate = useNavigate();
   const id = useId();
   const purchase = usePurchase();
   const [quote, setQuote] = useState<Quote | "failed">();
   const [done, setDone] = useState<BillingAnswer>();
+  const [coupon, setCoupon] = useState<string>();
   const [keeping, setKeeping] = useState(false);
   // The plan before the change: the API's answer already has the new one
   const [before] = useState(billing.subscription?.plan);
   const key = planToSearch(choice);
 
   const read = useCallback(async () => {
+    setCoupon(undefined);
     const result = await getQuote(choice);
     setQuote(result.ok ? result.data : "failed");
     // A choice is the same while its address is
@@ -68,10 +73,16 @@ export function ChangeDialog({ choice, onClose }: Props) {
   if (!before) return null;
   const day = (iso: string) => longDay(locale, iso);
   const money = (cents: number) => formatMoney(locale, cents);
-  const oldName = t.names[before.key];
+  const oldName = planName(locale, t, before);
+
+  const askedName = planName(
+    locale,
+    t,
+    catalog.plans.find((offer) => offer.key === choice.key) ?? { key: choice.key },
+  );
 
   async function confirm(now: Quote) {
-    const answer = await purchase.buy(choice, now.todayCents);
+    const answer = await purchase.buy(choice, now.todayCents, coupon);
     if (!answer) return;
     keep(answer);
     if (answer.payment?.status === "pending") return navigate(home);
@@ -102,10 +113,10 @@ export function ChangeDialog({ choice, onClose }: Props) {
           <h2 id={id} className={DIALOG_TITLE}>
             {later
               ? fill(t.overview.movingTitle, {
-                  plan: t.names[later.key],
+                  plan: planName(locale, t, later),
                   date: day(subscription.periodEnd),
                 })
-              : fill(c.doneTitle, { plan: t.names[subscription.plan.key] })}
+              : fill(c.doneTitle, { plan: planName(locale, t, subscription.plan) })}
           </h2>
           <p className="leading-6 font-medium text-ink-muted rtl:leading-7">
             {later ? fill(t.overview.movingBody, { plan: oldName }) : c.doneBody}
@@ -113,6 +124,7 @@ export function ChangeDialog({ choice, onClose }: Props) {
         </div>
         <Rows
           rows={[
+            ...(done.payment ? couponRows(locale, t, done.payment) : []),
             done.payment && { label: c.paidToday, value: money(done.payment.amountCents) },
             {
               label: c.nextPayment,
@@ -139,7 +151,7 @@ export function ChangeDialog({ choice, onClose }: Props) {
     content = (
       <>
         <h2 id={id} className={DIALOG_TITLE}>
-          {fill(c.downTitle, { plan: t.names[choice.key] })}
+          {fill(c.downTitle, { plan: askedName })}
         </h2>
         <ActionFailed />
         <DialogButtons
@@ -157,14 +169,14 @@ export function ChangeDialog({ choice, onClose }: Props) {
     content = (
       <>
         <h2 id={id} className={DIALOG_TITLE}>
-          {fill(c.downTitle, { plan: t.names[choice.key] })}
+          {fill(c.downTitle, { plan: askedName })}
         </h2>
         <Skeleton className="h-48 w-full rounded-2xl" />
       </>
     );
   } else {
     const { plan } = quote;
-    const name = t.names[plan.key];
+    const name = planName(locale, t, plan);
     const sameKey = plan.key === before.key;
     const bigger = plan.monthlyCents > before.monthlyCents;
     const onlyCycle = sameKey && plan.monthlyCents === before.monthlyCents;
@@ -189,7 +201,7 @@ export function ChangeDialog({ choice, onClose }: Props) {
           })
         : undefined;
     const confirmText =
-      problem === "declined" || problem === "lost"
+      problem === "declined" || problem === "lost" || problem === "coupon"
         ? t.tryAgain
         : quote.todayCents > 0
           ? fill(onlyCycle ? c.switchPay : c.upgradePay, { amount: money(quote.todayCents) })
@@ -221,6 +233,7 @@ export function ChangeDialog({ choice, onClose }: Props) {
           </AlertBanner>
         )}
         {problem === "changed" && <AlertBanner tone="info">{t.review.priceChanged}</AlertBanner>}
+        {problem === "coupon" && <AlertBanner tone="info">{t.review.couponGone}</AlertBanner>}
         {problem === "pending" && (
           <AlertBanner tone="info" title={t.overview.pendingTitle}>
             {t.overview.pendingBody}
@@ -235,7 +248,7 @@ export function ChangeDialog({ choice, onClose }: Props) {
                   label: c.newPrice,
                   value: `${money(plan.priceCents)} ${t.per[plan.cycle]}`,
                 }
-              : { label: c.newPlan, value: planLabel(t, plan) },
+              : { label: c.newPlan, value: planLabel(locale, t, plan) },
             !onlyCycle &&
               plan.monthlyCents !== before.monthlyCents && {
                 label: c.priceChange,
@@ -253,6 +266,10 @@ export function ChangeDialog({ choice, onClose }: Props) {
                 quote.kind === "scheduled"
                   ? fill(c.startsLater, { date: day(quote.startsAt), plan: oldName })
                   : fill(c.today, { date: day(quote.startsAt) }),
+            },
+            quote.coupon && {
+              label: fill(t.review.couponRow, { code: quote.coupon.code }),
+              value: money(-quote.coupon.offCents),
             },
             {
               label: c.payToday,
@@ -279,6 +296,18 @@ export function ChangeDialog({ choice, onClose }: Props) {
             },
           ]}
         />
+        {quote.takesCoupon && (
+          <CouponField
+            applied={quote.coupon && fill(t.review.coupon.applied, { code: quote.coupon.code })}
+            apply={async (code) => {
+              const result = await getQuote(choice, code);
+              if (!result.ok) return result.error;
+              purchase.clear();
+              setQuote(result.data);
+              setCoupon(code);
+            }}
+          />
+        )}
         {lost.length > 0 && (
           <div className="flex flex-col gap-2">
             <h3 className="leading-6 font-bold text-ink">{fill(c.loseTitle, { plan: name })}</h3>
@@ -301,7 +330,7 @@ export function ChangeDialog({ choice, onClose }: Props) {
         <DialogButtons
           confirm={confirmText}
           onConfirm={() => {
-            if (problem === "changed") {
+            if (problem === "changed" || problem === "coupon") {
               purchase.clear();
               setQuote(undefined);
               void read();
@@ -316,7 +345,7 @@ export function ChangeDialog({ choice, onClose }: Props) {
   }
 
   function planNameFor(plan: Plan) {
-    return t.names[plan.key];
+    return planName(locale, t, plan);
   }
 
   return (

@@ -5,6 +5,7 @@ import { PageTitle } from "@/components/page-title";
 import { getChildDetails } from "@/features/children/children-api";
 import { type Pet, chosenPet } from "@/features/pet/pet-choice";
 import "@/features/story/child-world.css";
+import { type Closed, isTimeUp } from "@/features/story/planet-time-api";
 import { RotatePrompt } from "@/features/story/rotate-prompt";
 import { SpaceBackground } from "@/features/story/space-background";
 import { chosenStory } from "@/features/story/story-choice";
@@ -17,6 +18,7 @@ import { useI18n } from "@/i18n/locale-data";
 import { type ApiError } from "@/lib/api/client";
 import { getSession } from "@/lib/session/session-store";
 import { StoryPlanet } from "./lesson/story-planet";
+import { PlanetTime, TimeUp } from "./lesson/planet-time";
 
 // The Story planet (Figma "Child World · 6–8", section "11· Story planet"): the story of the
 // child's day, or the newest one, as a video in the cockpit, then its celebration. The stories come
@@ -24,13 +26,19 @@ import { StoryPlanet } from "./lesson/story-planet";
 
 type StoryData =
   | { childId: string; childName: string; girl: boolean; pet: Pet; story: VideoStory | null }
-  | { error: ApiError };
+  | { error: ApiError }
+  /** Today's minutes on this planet are used up. */
+  | { timeUp: Closed; childId: string; pet: Pet };
 
 export async function loader({ params }: LoaderFunctionArgs): Promise<StoryData | Response> {
   const session = getSession();
   if (session.status !== "signed-in") return redirect(`/${params.locale}/sign-in`);
   const child = session.activeChild;
   if (!child) return redirect(`/${params.locale}/dashboard`);
+  const closed = await isTimeUp(session.token, child.id, "story");
+  if (closed) {
+    return { timeUp: closed, childId: child.id, pet: chosenPet(child.id) ?? "cat" };
+  }
 
   const [story, details] = await Promise.all([
     findStory(session.token, child.id),
@@ -61,11 +69,21 @@ export function Component() {
   const { dict, locale } = useI18n();
   const t = dict.storyPlanet;
 
+  if ("timeUp" in data) {
+    return (
+      <div className="child-world" data-theme="dark">
+        <PageTitle title={t.title} />
+        <TimeUp childId={data.childId} pet={data.pet} planet="story" closed={data.timeUp} />
+      </div>
+    );
+  }
   if (!("error" in data) && data.story) {
     return (
       <div className="child-world" data-theme="dark">
         <PageTitle title={t.title} />
-        <StoryPlanet key={data.story.id} {...data} story={data.story} />
+        <PlanetTime childId={data.childId} pet={data.pet} planet="story">
+          <StoryPlanet key={data.story.id} {...data} story={data.story} />
+        </PlanetTime>
         <RotatePrompt />
       </div>
     );

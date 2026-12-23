@@ -7,7 +7,10 @@ import AppError from "../utils/AppError.js";
 import { withAccount } from "./billingLock.js";
 import { addDaysTo } from "./periods.js";
 import { applyPayment, confirmPayment, findPending } from "./payments.js";
-import { tellInApp } from "./billingNotices.js";
+import { tellInApp, tellPlan } from "./billingNotices.js";
+import { refreshPayments } from "./paymentAccount.js";
+import { refreshPlans } from "./planSettings.js";
+import { PRICE_NOTICE_DAYS, dueDateOf, offOf, pricesOf } from "./quote.js";
 import { moveOn } from "./renewals.js";
 
 const EVERY_MS = 5 * 60 * 1000;
@@ -16,6 +19,9 @@ const BATCH = 200;
 const SETTLE_AFTER_MS = 2 * 60 * 1000;
 // A plan paid every month is expected. A longer one, or the end of a trial, is easy to forget.
 const NOTICE_DAYS = 7;
+// A higher price is told from two weeks before it is paid. In the last week it is too late, and the
+// old price stays for one more payment (quote.js).
+const PRICE_NOTICE_FROM_DAYS = 14;
 
 /** One family's problem never stops the others. */
 async function eachFamily(familyIds, work) {
@@ -79,6 +85,7 @@ export async function tellBeforeRenewal(now = new Date()) {
     "subscription.periodEnd": { $gt: now, $lte: addDaysTo(now, NOTICE_DAYS) },
     "subscription.cancelledAt": null,
     "subscription.resumesAt": null,
+    "subscription.granted": { $ne: true },
     $or: [
       { "subscription.status": "trialing" },
       { "subscription.status": "active", "subscription.plan.cycle": { $ne: "monthly" } },
@@ -98,19 +105,66 @@ export async function tellBeforeRenewal(now = new Date()) {
   }
 }
 
+/** Tells the families whose next payment is higher than what they agreed to. */
+export async function tellPriceRises(now = new Date()) {
+  const soon = {
+    $gte: addDaysTo(now, PRICE_NOTICE_DAYS),
+    $lte: addDaysTo(now, PRICE_NOTICE_FROM_DAYS),
+  };
+  const accounts = BillingAccount.find({
+    "subscription.status": { $in: ["trialing", "active", "paused"] },
+    "subscription.cancelledAt": null,
+    "subscription.granted": { $ne: true },
+    $or: [
+      { "subscription.resumesAt": null, "subscription.periodEnd": soon },
+      { "subscription.resumesAt": soon },
+    ],
+  })
+    .lean()
+    .cursor();
+  for await (const account of accounts) {
+    try {
+      const { subscription } = account;
+      const { agreed, today } = pricesOf(subscription);
+      if (today.priceCents <= agreed.priceCents) continue;
+      if (subscription.priceNotice?.priceCents >= today.priceCents) continue;
+      const dueAt = dueDateOf(subscription);
+      const told = await tellPlan(account, "plan_price_changing", {
+        key: `${dueAt.toISOString()}/${today.priceCents}`,
+        plan: today,
+        date: dueAt,
+        amountCents: today.priceCents - offOf(today.priceCents, subscription.coupon),
+      });
+      // Not told: the old price stays, and the next run tries again
+      if (!told) continue;
+      await BillingAccount.updateOne(
+        { _id: account._id, "subscription.periodEnd": subscription.periodEnd },
+        { $set: { "subscription.priceNotice": { priceCents: today.priceCents, toldAt: now } } },
+      );
+    } catch (error) {
+      console.error("Could not tell a family about a price:", error.message);
+    }
+  }
+}
+
 export async function runBilling(client, now = new Date()) {
+  // First, and without them nothing runs: a payment is never worked out from old prices
+  await refreshPlans();
   await settlePending(client, now);
   await moveDuePlans(client, now);
   await tellBeforeRenewal(now);
+  await tellPriceRises(now);
 }
 
-export function startBilling(client) {
+export function startBilling(locals) {
   let running = false;
   const run = async () => {
     if (running) return;
     running = true;
     try {
-      await runBilling(client);
+      // Payments can be turned on, off or moved while the server runs
+      await refreshPayments(locals);
+      if (locals.paypalClient) await runBilling(locals.paypalClient);
     } catch (error) {
       console.error("The billing job failed:", error.message);
     } finally {

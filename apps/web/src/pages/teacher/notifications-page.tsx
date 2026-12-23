@@ -12,7 +12,7 @@ import {
   MessageCircleIcon,
   MicIcon,
 } from "@/features/dashboard/dashboard-icons";
-import { DashboardPlanets } from "@/features/dashboard/dashboard-planets";
+import { TeacherPlanets } from "@/features/dashboard/teacher-planets";
 import { FOCUS_RING } from "@/features/dashboard/parent-frame";
 import { TEACHER_CARD } from "@/features/dashboard/teacher-frame";
 import { appendPage, groupByDay, noticeAge } from "@/features/notifications/inbox";
@@ -116,10 +116,8 @@ export function Component() {
   return (
     <>
       <PageTitle title={t.title} />
-      <DashboardPlanets
-        page={
-          shown && shown.items.length === 0 ? "teacherNotificationsEmpty" : "teacherNotifications"
-        }
+      <TeacherPlanets
+        page={shown && shown.items.length === 0 ? "noNotifications" : "notifications"}
       />
       {/* Above the planets, which sit behind the cards. */}
       <div className="relative z-10 flex flex-col gap-6">

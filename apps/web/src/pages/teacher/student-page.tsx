@@ -4,7 +4,7 @@ import { Link, useLoaderData, useLocation, useNavigate, useRevalidator } from "r
 import { LoadFailed } from "@/components/load-failed";
 import { PageTitle } from "@/components/page-title";
 import { ArrowBackIcon, LockIcon } from "@/features/dashboard/dashboard-icons";
-import { DashboardPlanets } from "@/features/dashboard/dashboard-planets";
+import { TeacherPlanets } from "@/features/dashboard/teacher-planets";
 import { FOCUS_RING } from "@/features/dashboard/parent-frame";
 import { TEACHER_CARD } from "@/features/dashboard/teacher-frame";
 import { type Ayah, listAyat } from "@/features/quran/quran-api";
@@ -112,7 +112,7 @@ export function Component() {
   return (
     <>
       <PageTitle title={child.name} />
-      <DashboardPlanets page="teacherStudent" />
+      <TeacherPlanets page="student" />
       <div className="relative z-10 flex flex-col gap-6">
         {back}
         <header className="flex items-center gap-4">
@@ -194,7 +194,7 @@ function Blocked() {
   return (
     <>
       <PageTitle title={t.blockedTitle} />
-      <DashboardPlanets page="teacherStudent" />
+      <TeacherPlanets page="student" />
       <div className="relative z-10 flex flex-col gap-6">
         <section className={`${TEACHER_CARD} items-center px-6 py-10 text-center lg:py-16`}>
           <span

@@ -10,6 +10,7 @@ import RecoveryCase from "../Models/RecoveryCase.js";
 import SupportFlag from "../Models/SupportFlag.js";
 import { CHILD_DATA } from "../privacy/childData.js";
 import BillingAccount from "../Models/BillingAccount.js";
+import { CouponUse } from "../Models/Coupon.js";
 import Payment from "../Models/Payment.js";
 import { forgetBilling } from "../billing/forgetBilling.js";
 import { recordAudit } from "../utils/audit.js";
@@ -141,6 +142,8 @@ export async function deleteFamily(req, res) {
       { session },
     );
     await BillingAccount.deleteOne({ familyId: req.family._id }, { session });
+    // The coupon still counts it, without who it was
+    await CouponUse.deleteMany({ familyId: req.family._id }, { session });
     // The payments stay for the accounts, without who paid
     await Payment.updateMany(
       { familyId: req.family._id },

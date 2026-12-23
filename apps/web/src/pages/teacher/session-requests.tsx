@@ -92,9 +92,10 @@ export function RequestsSection({ requests }: { requests: Occurrence<TeacherBook
               </div>
               <div className="flex shrink-0 gap-2">
                 <Button onClick={() => setAccepting(request)}>{t.accept}</Button>
+                {/* As tall as Accept, its label on the same line */}
                 <button
                   type="button"
-                  className={DANGER_GHOST}
+                  className={`${DANGER_GHOST} min-h-control pb-1`}
                   onClick={() => setDeclining(request)}
                 >
                   {t.decline}

@@ -14,6 +14,10 @@ export const NOTIFICATION_TYPES = [
   "payment_failed",
   "renewal_soon",
   "subscription_ended",
+  "plan_changed",
+  "plan_cancelled",
+  "payment_refunded",
+  "plan_price_changing",
   // For the parent: the teacher wrote about a session (src/teaching/noteNotices.js)
   "session_note",
   // For the teacher (src/teaching/teacherNotices.js)

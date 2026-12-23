@@ -3,31 +3,50 @@ import { formatNumber } from "@/i18n/format";
 import { apiRequest } from "@/lib/api/client";
 
 // Parents and their plans: POST /api/v1/admin/subscriptions/search (docs/contracts/
-// admin-subscriptions.md). To read only. The search is sent in the body, never in an address.
+// admin-subscriptions.md). The search is sent in the body, never in an address.
 
-export const ACCOUNT_TYPES = ["free", "starter", "family", "family_plus", "custom"] as const;
-export type AccountType = (typeof ACCOUNT_TYPES)[number];
+/** "free", "custom", or the key of a plan: a platform admin can add and delete plans. */
+export type AccountType = string;
+export type PlanText = { en: string; ar: string };
 export type Cycle = "monthly" | "six_months" | "yearly";
-export type Provider = "card" | "paypal" | "google_pay" | "apple_pay";
+export type Provider = "card" | "paypal";
+export type UsedCoupon = { code: string; percent: number };
 export type AccountRow = {
   id: string;
   name: string | null;
   type: AccountType;
   /** null: no plan. */
-  state: "active" | "trialing" | "past_due" | "cancelled" | "paused" | null;
-  /** When the payments of this plan began. null: free, or still in the free trial. */
+  state: "active" | "trialing" | "past_due" | "cancelled" | "paused" | "granted" | null;
+  /** When the money of this plan began to come in. null: none has, such as in a free trial. */
   paymentStartedAt: string | null;
   /** What one payment takes, in the currency's smallest unit. null: not known. */
   pays: { amount: number; currency: string; cycle: Cycle | null } | null;
+  /** Whether money came in for the time that is open now. */
+  paying?: boolean;
+  /** Taken off the next payment. */
+  nextCoupon?: UsedCoupon | null;
   /** What the next payment is taken from, already shortened: "Visa •••• 1234". */
   method: { provider: Provider; brand: string | null; label: string } | null;
   payer: { type: "parent"; name: string | null } | null;
   /** The latest one. */
-  receipt: { number: string; paidAt: string; refunded: boolean } | null;
+  receipt: {
+    number: string;
+    paidAt: string;
+    refunded: boolean;
+    /** What was really charged: 0 when a coupon covered all of it. */
+    amount?: number | null;
+    currency?: string | null;
+    coupon?: UsedCoupon | null;
+  } | null;
 };
 export type Totals = { accounts: number; onPlan: number; types: Record<AccountType, number> };
+export type PlanNames = Record<AccountType, PlanText>;
 export type AccountPage = {
+  /** Its `types` are free, every plan there is, and a deleted one while somebody has it. */
   totals: Totals;
+  /** Of those on a plan, the ones money came in from. */
+  paying?: { total: number; types: Record<AccountType, number> };
+  names?: PlanNames;
   items: AccountRow[];
   total: number;
   pages: number;
@@ -35,10 +54,13 @@ export type AccountPage = {
 };
 export type AccountFilters = { type: AccountType | ""; page: number };
 
+const TYPE = /^(free|starter|family|family_plus|custom|plan_[0-9a-f]{8})$/;
+
 /** The type and page of an address. Anything else in it counts as not given. */
 export function readFilters(address: string): AccountFilters {
   const params = new URLSearchParams(address);
-  const type = ACCOUNT_TYPES.find((name) => name === params.get("type")) ?? "";
+  const asked = params.get("type") ?? "";
+  const type = TYPE.test(asked) ? asked : "";
   const page = params.get("page") ?? "";
   return { type, page: /^[1-9]\d{0,4}$/.test(page) ? Number(page) : 1 };
 }
@@ -53,9 +75,6 @@ export function writeFilters({ type, page }: AccountFilters): string {
 
 export const searchAccounts = (token: string, body: object) =>
   apiRequest<AccountPage>("/api/v1/admin/subscriptions/search", { token, method: "POST", body });
-
-/** The card inside a wallet's label: "Google Pay (Visa •••• 1234)". Any other label is as it is. */
-export const methodLabel = (label: string) => /\((.+)\)$/.exec(label)?.[1] ?? label;
 
 const digitsOf = (currency: string) =>
   new Intl.NumberFormat("en", { style: "currency", currency }).resolvedOptions()

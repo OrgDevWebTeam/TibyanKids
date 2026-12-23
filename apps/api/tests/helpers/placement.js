@@ -1,6 +1,6 @@
 // Takes a placement test as the app does: one item at a time, the API says which
 import { randomUUID } from "node:crypto";
-import { findItem } from "../../src/placement/placementItems.js";
+import { SEED, findItem as findInBank } from "../../src/placement/placementItems.js";
 import { api, apiUrl } from "./api.js";
 
 const path = (childId) => `/children/${childId}/placement`;
@@ -30,6 +30,9 @@ export async function readItem(
   });
   return { status: res.status, json: await res.json() };
 }
+
+// The tests that take a placement leave the bank as seeded: release 1 is placement_items.json
+const findItem = (code) => findInBank(SEED, code);
 
 export const rightChoice = (code) => findItem(code).answer;
 export const wrongChoice = (code) => {

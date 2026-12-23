@@ -34,6 +34,8 @@ const POINTS = Object.freeze({
 
 const inStep = (asked, step) => asked.filter(({ item }) => item.step === step);
 const pick = (list, random) => list[Math.floor(random() * list.length)] ?? null;
+// By its code: the bank a test reads may be another copy of the same items (placementBank.js)
+const wasAsked = (asked, item) => asked.some((entry) => entry.item.code === item.code);
 
 /** The items in another order: for a question's choices, so no two children see the same one. */
 export function shuffled(list, random) {
@@ -48,8 +50,7 @@ export function shuffled(list, random) {
 // --- What comes next (§3) -------------------------------------------------------------------------
 
 function nextArabic(asked, items, random) {
-  const left = (step) =>
-    items.filter((item) => item.step === step && !asked.some((entry) => entry.item === item));
+  const left = (step) => items.filter((item) => item.step === step && !wasAsked(asked, item));
 
   const letters = inStep(asked, "letters");
   if (!letters.some(({ correct }) => correct)) {
@@ -76,9 +77,7 @@ function nextQuran(asked, { items, passages }, firstAyahOnly, random) {
   const left = (difficulty) =>
     items.filter(
       (item) =>
-        item.step === "quran_circle" &&
-        item.difficulty === difficulty &&
-        !circle.some((entry) => entry.item === item),
+        item.step === "quran_circle" && item.difficulty === difficulty && !wasAsked(circle, item),
     );
   const easy = circle.filter(({ item }) => item.difficulty === "easy");
   const easyRight = easy.some(({ correct }) => correct);

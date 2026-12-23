@@ -17,6 +17,8 @@ import Child from "../../src/Models/Child.js";
 import Competency from "../../src/Models/Competency.js";
 import EvidenceEvent from "../../src/Models/EvidenceEvent.js";
 import QuranAttempt from "../../src/Models/QuranAttempt.js";
+import PlacementBank from "../../src/Models/PlacementBank.js";
+import PlacementItem from "../../src/Models/PlacementItem.js";
 import { PLACEMENT, placementFileSchema } from "../../src/placement/placementItems.js";
 
 // Many children read aloud here, all from one address
@@ -572,10 +574,33 @@ describe("the placement test (BE-05)", () => {
 
   it("answers 404 when an age band has no questions yet", async (t) => {
     const child = await activeChild({ dateOfBirth: `${year - 7}-01-01`, arabicLevel: 4 });
-    // Take away the questions of this age band for this test only
-    const bands = PLACEMENT.items.map((item) => item.ageBands);
-    t.after(() => PLACEMENT.items.forEach((item, i) => (item.ageBands = bands[i])));
-    for (const item of PLACEMENT.items) item.ageBands = item.ageBands.filter((b) => b !== "6-8");
+    // Take away the questions of this age band for this test only: a release the API would refuse
+    // to publish, so written straight to the database, then the seed's items again
+    // Imported here: it reads the settings, which must come after UPLOAD_RATE_LIMIT below
+    const { forgetBank, seedPlacementBank } = await import("../../src/placement/placementBank.js");
+    await seedPlacementBank();
+    const latest = await PlacementBank.findOne().sort({ number: -1 }).lean();
+    const versions = await PlacementItem.find({ _id: { $in: latest.items } }).lean();
+    const without = await PlacementItem.insertMany(
+      versions
+        .filter(({ type }) => type === "question")
+        // Copies, each a version of its own: a new id, and its own root
+        .map((question) => ({
+          ...question,
+          _id: undefined,
+          rootId: undefined,
+          status: "archived",
+          body: { ...question.body, ageBands: question.body.ageBands.filter((b) => b !== "6-8") },
+        })),
+    );
+    const others = versions.filter(({ type }) => type !== "question").map(({ _id }) => _id);
+    const release = (number, items) => PlacementBank.create({ number, items, reason: "publish" });
+    await release(latest.number + 1, [...without.map(({ _id }) => _id), ...others]);
+    forgetBank();
+    t.after(async () => {
+      await release(latest.number + 2, latest.items);
+      forgetBank();
+    });
 
     for (const track of ["arabic", "quran"]) {
       const res = await start(child, track);

@@ -23,8 +23,9 @@ import notificationRoutes from "./routes/notificationRoutes.js";
 import teacherRoutes from "./routes/teacherRoutes.js";
 import familyRoutes from "./routes/familyRoutes.js";
 import contentAdminRoutes from "./routes/contentAdminRoutes.js";
+import placementItemRoutes from "./routes/placementItemRoutes.js";
 import paypalWebhookRoutes from "./routes/paypalWebhookRoutes.js";
-import { paypalClientFrom } from "./billing/paypalClient.js";
+import { FROM_SERVER, usePayments } from "./billing/paymentAccount.js";
 import { createAiClient } from "./ai/aiClient.js";
 import { createVoiceClient } from "./voice/voiceClient.js";
 import { createTranslateClient } from "./translate/translateClient.js";
@@ -70,20 +71,8 @@ app.locals.verifyGoogleToken = config.googleClientId
   ? createGoogleVerifier({ clientId: config.googleClientId })
   : null;
 
-// Payments. null when they are off. Tests replace it with a fake.
-app.locals.paypalClient = paypalClientFrom({
-  mode: config.paypalMode,
-  clientId: config.paypalClientId,
-  clientSecret: config.paypalClientSecret,
-  webhookId: config.paypalWebhookId,
-});
-// Whether a parent can pay with a card, and the public id PayPal's card fields need (none in the mock)
-app.locals.cardPayments =
-  config.paypalMode === "mock"
-    ? { clientId: null }
-    : config.paypalMode !== "off" && config.paypalCards
-      ? { clientId: config.paypalClientId }
-      : null;
+// Payments: paypalClient is null when they are off. Tests replace it with a fake.
+usePayments(app.locals, FROM_SERVER);
 
 // security
 app.use(helmet());
@@ -94,6 +83,11 @@ app.use("/api/v1/webhooks/paypal", paypalWebhookRoutes);
 // The teacher's whole profile can pass 10 KB in Arabic (2 bytes a letter: about 31 KB when
 // every field is full, more with emoji); only this route gets more
 app.use("/api/v1/teacher/profile", express.json({ limit: "48kb" }));
+// Every plan with all its lines in both languages, and the confirmation that covers them
+app.use(
+  ["/api/v1/admin/plans", "/api/v1/admin/reauthentication"],
+  express.json({ limit: "100kb" }),
+);
 app.use(express.json({ limit: "10kb" }));
 
 app.get("/api/v1/health", (req, res) => {
@@ -119,6 +113,7 @@ app.use("/api/v1/notifications", notificationRoutes);
 app.use("/api/v1/teacher", teacherRoutes);
 app.use("/api/v1/families", familyRoutes);
 app.use("/api/v1/content-admin", contentAdminRoutes);
+app.use("/api/v1/placement-items", placementItemRoutes);
 
 app.use((req, res) => {
   res.status(404).json({ message: "Route not found" });

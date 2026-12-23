@@ -119,59 +119,13 @@
   overflow: hidden;
   border-radius: var(--mp-window-radius);
   outline: var(--mp-window-border) solid #7c5cff;
-  background: #140b3a;
+  /* The sky's own colour, as on the landing page and in the design (world/space/base). */
+  background: var(--tibyan-background);
   box-shadow: 0 0 calc(var(--mp-window-glow) + var(--mp-window-border)) rgb(124 92 255 / 0.45);
 }
 
 .mp-window .cw-space {
   border-radius: inherit;
-}
-
-/* Meteor streaks across the window's space (decorative). */
-.mp-streak {
-  position: absolute;
-  z-index: -1;
-  height: 2px;
-  border-radius: 2px;
-  background: linear-gradient(90deg, rgb(255 255 255 / 0), rgb(255 255 255 / 0.7));
-  transform: rotate(-24deg);
-  pointer-events: none;
-  animation: mp-streak 9s linear infinite;
-}
-
-.mp-streak-1 {
-  top: 12%;
-  left: 18%;
-  width: 18%;
-}
-
-.mp-streak-2 {
-  top: 22%;
-  left: 70%;
-  width: 14%;
-  animation-delay: -3s;
-}
-
-.mp-streak-3 {
-  top: 64%;
-  left: 40%;
-  width: 10%;
-  animation-delay: -6s;
-}
-
-@keyframes mp-streak {
-  0%,
-  70% {
-    opacity: 0;
-    translate: 0 0;
-  }
-  80% {
-    opacity: 1;
-  }
-  100% {
-    opacity: 0;
-    translate: -40% 18%;
-  }
 }
 
 .mp-side {
@@ -1236,7 +1190,7 @@
   }
 }
 
-/* Reduced motion: things appear in place; nothing rises, docks, floats or streaks. */
+/* Reduced motion: things appear in place; nothing rises, docks or floats. */
 @media (prefers-reduced-motion: reduce) {
   .mp-pet,
   .mp-pet.is-centre,
@@ -1244,7 +1198,6 @@
   .mp-greeting,
   .mp-step,
   .mp-resume,
-  .mp-streak,
   .mp-cel-origin,
   .mp-cel-glow,
   .mp-cel-title,
@@ -1252,9 +1205,5 @@
   .mp-cel-pet {
     transition: none;
     animation: none;
-  }
-
-  .mp-streak {
-    opacity: 0;
   }
 }

@@ -10,16 +10,17 @@ import {
   methodOf,
   pay,
 } from "../billing/payments.js";
+import { paymentMode } from "../billing/paymentAccount.js";
 import { PayPalRefused, PayPalUnclear } from "../billing/paypalClient.js";
-import { catalog, planFrom } from "../billing/plans.js";
-import { isLive, quoteFor } from "../billing/quote.js";
+import { couponFor, giveBackKept, holdCoupon, keepCoupon, withCoupon } from "../billing/coupons.js";
+import { catalog, planForSale } from "../billing/plans.js";
+import { holderOf, isLive, quoteFor } from "../billing/quote.js";
 import { endPlan, renew } from "../billing/renewals.js";
 import { pauseEnd, showAccount, showPayment, showQuote } from "../billing/showBilling.js";
 import { BILLING_LIMITS } from "../Models/BillingAccount.js";
 import config from "../config/env.js";
 import AppError from "../utils/AppError.js";
 import { recordAudit } from "../utils/audit.js";
-import { WALLETS } from "../validations/subscriptionValidation.js";
 
 // PayPal keeps an approval open this long
 const SETUP_MS = 3 * 60 * 60 * 1000;
@@ -33,7 +34,7 @@ const paypalOf = (req) => {
 
 const modeOf = (req) => {
   if (!req.app.locals.paypalClient) return "off";
-  return config.paypalMode === "live" ? "live" : "test";
+  return paymentMode() === "live" ? "live" : "test";
 };
 
 const trialDaysFor = (account) => (account?.trialUsedAt ? 0 : config.billingTrialDays);
@@ -56,6 +57,20 @@ async function atPayPal(work) {
   }
 }
 
+// While a payment is still to come. One that is due already is tried as it is
+const COUPON_STATES = ["active", "trialing", "paused"];
+
+/**
+ * The plan of the next payment, when a coupon can be typed for it. A cancelled plan has one once the
+ * parent resumes it; when it ends instead, the family gets the coupon back.
+ */
+function nextKeyOf(subscription) {
+  if (!isLive(subscription)) return null;
+  const { status, granted, coupon, plan, pendingPlan } = subscription;
+  const open = COUPON_STATES.includes(status) && !granted && !coupon;
+  return open ? (pendingPlan ?? plan).key : null;
+}
+
 async function answer(req, res, extra = {}) {
   const familyId = req.family._id;
   const account = await BillingAccount.findOne({ familyId });
@@ -66,8 +81,8 @@ async function answer(req, res, extra = {}) {
       pending,
       payments: modeOf(req),
       cards: modeOf(req) === "off" ? null : (req.app.locals.cardPayments ?? null),
-      wallets: req.app.locals.paypalClient?.isMock ? WALLETS : [],
       trialDays: config.billingTrialDays,
+      takesCoupon: nextKeyOf(account?.subscription) !== null,
     }),
     ...extra,
   });
@@ -88,11 +103,13 @@ export async function getPayments(req, res) {
 
 export async function getQuote(req, res) {
   const account = await BillingAccount.findOne({ familyId: req.family._id });
-  const plan = planFrom(req.body.plan);
-  const quote = quoteFor(account?.subscription, plan, {
-    now: new Date(),
-    trialDays: trialDaysFor(account),
-  });
+  const plan = planForSale(req.body.plan, account?.subscription?.plan);
+  const now = new Date();
+  const quote = await withCoupon(
+    quoteFor(account?.subscription, plan, { now, trialDays: trialDaysFor(account) }),
+    req.body.coupon,
+    { familyId: req.family._id, holder: holderOf(account?.subscription, now), now },
+  );
   res.json({ status: "success", quote: showQuote(quote) });
 }
 
@@ -104,7 +121,6 @@ export async function getQuote(req, res) {
 export async function changePlan(req, res) {
   const client = paypalOf(req);
   const { requestId, expectedTodayCents } = req.body;
-  const plan = planFrom(req.body.plan);
 
   const payment = await withAccount(req.family._id, async (account) => {
     const now = new Date();
@@ -116,7 +132,12 @@ export async function changePlan(req, res) {
     if (before) return before;
     await assertNothingPending(req.family._id);
 
-    const quote = quoteFor(account.subscription, plan, { now, trialDays: trialDaysFor(account) });
+    const plan = planForSale(req.body.plan, account.subscription?.plan);
+    const quote = await withCoupon(
+      quoteFor(account.subscription, plan, { now, trialDays: trialDaysFor(account) }),
+      req.body.coupon,
+      { familyId: req.family._id, holder: holderOf(account.subscription, now), now },
+    );
     if (quote.todayCents !== expectedTodayCents) {
       throw new AppError(409, "The amount has changed, please check it again", "price_changed");
     }
@@ -124,10 +145,19 @@ export async function changePlan(req, res) {
 
     await audit(req, "billing.plan_changed");
     if (quote.kind === "scheduled") {
+      await giveBackKept(account.subscription, req.family._id);
       account.subscription.pendingPlan = plan;
+      account.subscription.coupon = null;
       return null;
     }
-    if (quote.todayCents === 0) {
+    // A coupon for all of it is a payment of 0, with its receipt. A trial has none
+    const covered = quote.coupon && quote.kind !== "trial";
+    if (quote.todayCents === 0 && !covered) {
+      if (quote.coupon) {
+        await holdCoupon(quote.coupon.code, req.family._id);
+        await keepCoupon(quote.coupon.code, req.family._id);
+      }
+      await giveBackKept(account.subscription, req.family._id, quote.coupon?.code);
       account.subscription = quote.change;
       account.trialUsedAt ??= now;
       return null;
@@ -152,8 +182,32 @@ const changing = (action, work) => async (req, res) => {
 };
 
 /** DELETE …/pending-change: stays on the plan instead of moving to the smaller one. */
-export const keepPlan = changing("billing.plan_changed", (account) => {
+export const keepPlan = changing("billing.plan_changed", async (account, req) => {
+  await giveBackKept(account.subscription, req.family._id);
   account.subscription.pendingPlan = null;
+  account.subscription.coupon = null;
+});
+
+/** POST …/coupon: a coupon off the next payment of the plan the family has. */
+export const addCoupon = changing("billing.coupon_added", async (account, req) => {
+  const { subscription } = account;
+  const familyId = req.family._id;
+  const key = nextKeyOf(subscription);
+  if (!key) throw new AppError(409, "There is no payment for a coupon", "coupon_invalid");
+  const now = new Date();
+  const holder = holderOf(subscription, now);
+  const { code, percent } = await couponFor(req.body.coupon, key, { familyId, holder, now });
+  await holdCoupon(code, familyId);
+  await keepCoupon(code, familyId);
+  subscription.coupon = { code, percent };
+});
+
+/** DELETE …/coupon: not for the next payment after all, so the family can use it another time. */
+export const removeCoupon = changing("billing.coupon_removed", async (account, req) => {
+  if (!COUPON_STATES.includes(account.subscription.status))
+    throw new AppError(409, "This payment is due already", "not_active");
+  await giveBackKept(account.subscription, req.family._id);
+  account.subscription.coupon = null;
 });
 
 /** POST …/cancel: the plan stays open until the end of the paid time, and is not paid again. */
@@ -176,18 +230,25 @@ export const cancelPlan = changing("billing.cancelled", async (account, req) => 
 /** POST …/pause: no payments and no lessons from the end of the paid time, for 1 to 3 months. */
 export const pausePlan = changing("billing.paused", (account, req) => {
   const { subscription } = account;
-  if (subscription.status !== "active" || subscription.cancelledAt) {
+  if (subscription.status !== "active" || subscription.cancelledAt || subscription.granted) {
     throw new AppError(409, "Only an active plan can be paused", "not_active");
   }
   subscription.resumesAt = pauseEnd(subscription, req.body.months);
   subscription.pendingPlan = null;
 });
 
-/** POST …/resume: takes back a cancellation or a pause that has not started. Nothing is paid. */
+/**
+ * POST …/resume: takes back a cancellation or a pause that has not started. For a plan an admin gave,
+ * the parent agrees to pay for it from its last day on. Nothing is paid now.
+ */
 export const resumePlan = changing("billing.resumed", (account) => {
   const { subscription } = account;
   if (subscription.status === "paused") {
     throw new AppError(409, "Starting again now needs a payment", "payment_needed");
+  }
+  if (subscription.granted && !subscription.cancelledAt) {
+    if (!methodOf(account)) throw new AppError(409, "Add a payment method first", "no_method");
+    subscription.granted = false;
   }
   subscription.cancelledAt = null;
   subscription.cancelReason = null;
@@ -206,7 +267,7 @@ export async function startMethod(req, res) {
   if (type === "card" && !req.app.locals.cardPayments) {
     throw new AppError(409, "Cards are not accepted yet", "cards_off");
   }
-  if ((WALLETS.includes(type) || testCard) && !client.isMock) {
+  if (testCard && !client.isMock) {
     throw new AppError(409, "This is for test payments only", "test_only");
   }
   const back = (result) => {
@@ -222,7 +283,7 @@ export async function startMethod(req, res) {
     const started = await atPayPal(() =>
       type === "paypal"
         ? client.startSetup({ ...urls, language })
-        : client.startCardSetup(client.isMock ? { type, testCard } : urls),
+        : client.startCardSetup(client.isMock ? { testCard } : urls),
     );
     account.setup = { id: started.id, startedAt: new Date() };
     return started;
@@ -304,7 +365,8 @@ export async function removeMethod(req, res) {
     await assertNothingPending(req.family._id);
     const isDefault = method._id.equals(account.defaultMethodId);
     // A plan that renews needs a way to pay. Without one, the only account can go too.
-    const renews = isLive(account.subscription) && !account.subscription.cancelledAt;
+    const { subscription } = account;
+    const renews = isLive(subscription) && !subscription.cancelledAt && !subscription.granted;
     if (isDefault && (renews || account.methods.length > 1)) {
       throw new AppError(409, "Make another account the default first", "is_default");
     }

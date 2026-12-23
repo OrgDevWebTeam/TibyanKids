@@ -112,7 +112,17 @@ skipped (the API refuses it) and the starting level comes from that level and th
 
 ## 7. The item bank
 
-`placement_items.json` v1 holds every item, both languages, for all three age bands. Arabic
+**Where the items live (2026-12-22).** The bank is in the database, and the content team edits it
+in the content admin's "Placement test" section: they write, preview, send to review, publish and
+archive every kind of item, in both languages. `placement_items.json` 1.0 is the seed, release 1, and
+stays in the repository. Every new or edited item needs a reviewer's approval in the app before it is
+published, Arabic and Quran alike, because each item sets every new child's level; nobody approves
+an item they wrote. Each publish or archive makes a new release of the bank, but only when the whole
+bank still has what the test draws (below) for every age band. A test already open keeps the release
+it started with. The routes, the checks and the versions are in
+[`docs/contracts/placement-items.md`](../contracts/placement-items.md).
+
+`placement_items.json` 1.0 holds every item, both languages, for all three age bands. Arabic
 words and sentences follow the Arabic planet's rules: only the 28 letters, no `ال` in single
 words. The ayah and the Quran choices are both in the Uthmani script, the text of
 `reference_quran_text.json`, as on the Quran planet. The API checks at start that a right answer that is
@@ -133,7 +143,12 @@ questions and passages never share an ayah, and an ayah's text is never copied i
 takes it from `reference_quran_text.json`. Choices are shuffled for each child. Every item is drawn up
 so the answer is not written in the question.
 
-**Approval:** O-04 approves every Quran item and passage before the file loses its draft note.
+**Approval:** O-04 (the religious reviewer) reviewed and approved every item of
+`placement_items.json` 1.0, Quran and Arabic, by voice, after Ismail showed them to him. This was
+outside the app, and is recorded as such on release 1 and on each seeded item: `{ by: "O-04
+(religious reviewer)", method: "verbal, outside the app", recordedBy: "Ismail", date: "2026-12-22" }`.
+It is not an in-app review by any account. O-04 has no account yet; giving him a reviewer account is
+a follow-up. Until then, new and edited Quran items are approved in the app by the team's reviewers.
 
 ## 8. Phase 2: less-memorised passages
 
@@ -154,7 +169,8 @@ This is data work for Ismail and Qussai and needs Mohammad's approval of the wid
 `kind` (`choice`, `listen_choice`, `read_word`; the API makes a `read_ayah` item of each ayah of a
 passage), `step` (`letters`, `words`, `reading`, `quran_circle`), `difficulty` (`easy`, `hard`,
 `spare`), `letterAudio` (`{code, kind}` for the letter recordings), `expected` (the word to read), and
-`passages` with `surah` and `ayat`. The zod schema checks them at start, as today.
+`passages` with `surah` and `ayat`. The zod schemas check the seed at start, and each item when the
+content team saves it (§7).
 
 **API (`placementController.js`, new `placement/placementFlow.js`).** The test is server-led, with one
 Assessment for each part as before. `POST /placement` with a track starts that part and returns its
@@ -200,8 +216,9 @@ Target to agree with Mohammad: at least 70% at the teacher's level and under 10%
 
 ## 12. Open decisions
 
-| #   | Decision                                                          | Who              |
-| --- | ----------------------------------------------------------------- | ---------------- |
-| 1   | Phase 2 passages: wider ayat list and the reference data work     | Mohammad, Qussai |
-| 2   | Every Quran item and passage                                      | O-04             |
-| 3   | Timing: phase 1 before the pilot ends (2026-12-25), phase 2 after | Mohammad         |
+| #   | Decision                                                                                                                            | Who              |
+| --- | ----------------------------------------------------------------------------------------------------------------------------------- | ---------------- |
+| 1   | Phase 2 passages: wider ayat list and the reference data work                                                                       | Mohammad, Qussai |
+| 2   | ~~Every Quran item and passage~~ Done 2026-12-22: O-04 approved every item of 1.0, Quran and Arabic, verbally, outside the app (§7) | O-04             |
+| 4   | A reviewer account for O-04, so he approves Quran items in the app (`docs/contracts/placement-items.md`)                            | Follow-up        |
+| 3   | Timing: phase 1 before the pilot ends (2026-12-25), phase 2 after                                                                   | Mohammad         |

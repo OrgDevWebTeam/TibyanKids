@@ -8,6 +8,7 @@ import Family from "../Models/Family.js";
 import Notification from "../Models/Notification.js";
 import User from "../Models/User.js";
 import { findBookedChild } from "../teaching/assignedChild.js";
+import { syncPlanLessonsSafely } from "../teaching/planLessons.js";
 import { lessonWindow } from "../teaching/lessonRoom.js";
 import { linkIsTaken } from "../teaching/meetingLink.js";
 import { shortDayAndTime } from "../teaching/teacherNotices.js";
@@ -45,7 +46,7 @@ export async function acceptBooking(req, res) {
   }
   const note = req.body.note ? String(req.body.note) : null;
 
-  const accepted = await Booking.findOneAndUpdate(
+  const saved = await Booking.findOneAndUpdate(
     { _id: booking._id, status: "active", approval: "pending" },
     {
       $set: {
@@ -58,7 +59,10 @@ export async function acceptBooking(req, res) {
     },
     { returnDocument: "after", runValidators: true },
   ).lean();
-  if (!accepted) throw new AppError(404, "Booking request not found");
+  if (!saved) throw new AppError(404, "Booking request not found");
+  // The plan may have no session left this month: then the first lesson is next month's
+  await syncPlanLessonsSafely(saved.familyId);
+  const accepted = (await Booking.findById(saved._id).lean()) ?? saved;
 
   const family = await Family.findById(accepted.familyId).select("parentId timeZone").lean();
   const { startsAt } = lessonWindow(accepted);

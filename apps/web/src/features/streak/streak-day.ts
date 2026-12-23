@@ -51,7 +51,7 @@ function readDays(): Record<string, unknown> {
 }
 
 /**
- * Whether the child comes back to the Space home with the first activity of the day, not celebrated
+ * Whether the child comes back to the Space home with all of today's tasks done, not celebrated
  * yet on this device. Without storage it never shows: it would stand before the home every time.
  */
 export function shouldCelebrate(childId: string, rewards: Streak | undefined): boolean {

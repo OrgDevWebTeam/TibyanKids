@@ -19,6 +19,7 @@ import {
 } from "@/features/faith/faith-lesson";
 import { PET_SHIP_ART, type Pet, chosenPet } from "@/features/pet/pet-choice";
 import "@/features/story/child-world.css";
+import { type Closed, isTimeUp } from "@/features/story/planet-time-api";
 import { RotatePrompt } from "@/features/story/rotate-prompt";
 import { SpaceBackground } from "@/features/story/space-background";
 import { HouseGlyph } from "@/features/story/story-icons";
@@ -29,6 +30,7 @@ import { ChildLessonBubble, ChildLessonStatus } from "@/pages/child-lesson-bubbl
 import { useChildLesson } from "@/pages/use-child-lesson";
 import { LeaveDialog } from "./lesson/manners-planet";
 import { PlanetLesson } from "./lesson/planet-lesson";
+import { PlanetTime, TimeUp } from "./lesson/planet-time";
 import "./lesson/manners-planet.css";
 
 // The Manners planet (Figma "Child World · 6–8", section "13· Manners planet"), named the
@@ -44,13 +46,19 @@ type MannersData =
       pet: Pet;
       lesson: FaithLesson | null;
     }
-  | { error: ApiError };
+  | { error: ApiError }
+  /** Today's minutes on this planet are used up. */
+  | { timeUp: Closed; childId: string; pet: Pet };
 
 export async function loader({ params }: LoaderFunctionArgs): Promise<MannersData | Response> {
   const session = getSession();
   if (session.status !== "signed-in") return redirect(`/${params.locale}/sign-in`);
   const child = session.activeChild;
   if (!child) return redirect(`/${params.locale}/dashboard`);
+  const closed = await isTimeUp(session.token, child.id, "character");
+  if (closed) {
+    return { timeUp: closed, childId: child.id, pet: chosenPet(child.id) ?? "cat" };
+  }
 
   const [lesson, details] = await Promise.all([
     getFaithLesson(session.token, child.id, "character"),
@@ -71,6 +79,14 @@ export function Component() {
   const { dict } = useI18n();
   const m = dict.story.manners;
 
+  if ("timeUp" in data) {
+    return (
+      <div className="child-world" data-theme="dark">
+        <PageTitle title={m.planet} />
+        <TimeUp childId={data.childId} pet={data.pet} planet="character" closed={data.timeUp} />
+      </div>
+    );
+  }
   if ("error" in data) {
     return (
       <div className="child-world" data-theme="dark">
@@ -87,7 +103,9 @@ export function Component() {
     <div className="child-world" data-theme="dark">
       <PageTitle title={m.planet} />
       {hasSomething(data.lesson) ? (
-        <MannersLesson {...data} lesson={data.lesson} />
+        <PlanetTime childId={data.childId} pet={data.pet} planet="character">
+          <MannersLesson {...data} lesson={data.lesson} />
+        </PlanetTime>
       ) : (
         <NoLessonYet {...data} />
       )}
@@ -153,9 +171,6 @@ function NoLessonYet({ childName, girl, pet }: ChildProps) {
       <span aria-hidden="true" className="mp-side mp-side-end" />
       <div className="mp-window">
         <SpaceBackground />
-        <span aria-hidden="true" className="mp-streak mp-streak-1" />
-        <span aria-hidden="true" className="mp-streak mp-streak-2" />
-        <span aria-hidden="true" className="mp-streak mp-streak-3" />
         <h1 className="sr-only">{m.emptyTitle}</h1>
       </div>
       <p className="mp-plate">

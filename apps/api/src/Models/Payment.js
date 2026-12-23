@@ -21,9 +21,24 @@ const paymentSchema = new mongoose.Schema(
     // The same key is the same payment: the app's id for one press of the button, or the renewal
     requestKey: { type: String, required: true, immutable: true, maxlength: 100 },
 
-    amountCents: { type: Number, min: 1, required: true, immutable: true },
+    // 0 when a coupon covers all of it: PayPal is not asked, and the family still gets its receipt
+    amountCents: { type: Number, min: 0, required: true, immutable: true },
     currency: { type: String, required: true, immutable: true },
     plan: { type: planSchema, required: true, immutable: true },
+
+    // What a coupon took off (src/billing/coupons.js). amountCents is what is left
+    coupon: {
+      type: new mongoose.Schema(
+        {
+          code: { type: String, required: true },
+          percent: { type: Number, required: true },
+          offCents: { type: Number, min: 0, required: true },
+        },
+        { _id: false },
+      ),
+      default: undefined,
+      immutable: true,
+    },
 
     // pending: PayPal has not said yet whether the money was taken
     status: { type: String, enum: ["pending", "paid", "failed", "refunded"], default: "pending" },
@@ -44,6 +59,22 @@ const paymentSchema = new mongoose.Schema(
       default: undefined,
     },
 
+    // A refund an admin asked for that PayPal has not finished. The same `key` is the same refund
+    refundTry: {
+      type: new mongoose.Schema(
+        {
+          key: { type: String, required: true },
+          amountCents: { type: Number, min: 1, required: true },
+          // What is refunded in all once this one is done
+          totalCents: { type: Number, min: 1, required: true },
+          at: { type: Date, required: true },
+          refundId: { type: String },
+        },
+        { _id: false },
+      ),
+      default: undefined,
+    },
+
     // PAYPAL_MODE when it was made. Only "live" moved real money: Revenue never counts it with others
     mode: { type: String, enum: ["off", "mock", "sandbox", "live"], immutable: true },
 
@@ -56,6 +87,7 @@ const paymentSchema = new mongoose.Schema(
           periodStart: { type: Date, required: true },
           periodEnd: { type: Date, required: true },
           anchorDay: { type: Number, required: true },
+          paidCents: { type: Number, min: 0 },
         },
         { _id: false },
       ),
@@ -69,6 +101,8 @@ const paymentSchema = new mongoose.Schema(
     paidAt: { type: Date, default: null },
     paidWith: { type: String, default: null },
     billedTo: { type: Object, default: null },
+    // The company that sold it (Settings, Payments)
+    seller: { type: Object, default: null },
 
     methodId: { type: id, default: null },
     orderId: { type: String, select: false },

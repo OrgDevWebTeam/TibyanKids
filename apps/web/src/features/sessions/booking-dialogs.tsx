@@ -1,3 +1,4 @@
+import { PlanLimit, isPlanLimit } from "@/components/plan-limit";
 import { AlertBanner, Button, CloseIcon } from "@tibyan/ui";
 import { type ReactNode, useId, useState } from "react";
 import { type Locale } from "@/i18n/config";
@@ -46,8 +47,9 @@ export type BookFn = (childId: string, slot: NewBooking) => Promise<ApiResult<Bo
 type T = Dictionary["sessions"];
 
 /** What a failed booking tells the parent: a taken time (409) or anything else. */
-function bookingError(t: T, result: ApiResult<Booking>): string | undefined {
+function bookingError(t: T, result: ApiResult<Booking>): ReactNode {
   if (result.ok) return undefined;
+  if (isPlanLimit(result.error)) return <PlanLimit of="oneToOne" />;
   return result.error.kind === "conflict" ? t.confirm.taken : t.confirm.failed;
 }
 
@@ -152,7 +154,7 @@ function PickTime({
   const [subjectMissing, setSubjectMissing] = useState(false);
   const [note, setNote] = useState("");
   const [busy, setBusy] = useState(false);
-  const [error, setError] = useState<string>();
+  const [error, setError] = useState<ReactNode>();
   const givesBoth = anyChild.subjects.length > 1;
 
   // The teacher's free times that day, and the ones already taken (a lesson or a group session)

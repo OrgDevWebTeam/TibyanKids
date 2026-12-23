@@ -4,7 +4,15 @@ import { type Locale } from "@/i18n/config";
 import { type Dictionary } from "@/i18n/locale-data";
 import { topicOf } from "./family-sessions";
 import { type Booking } from "./sessions-api";
-import { dateTile, fill, formatTimeRange, initials, isolate } from "./session-format";
+import {
+  dateTile,
+  fill,
+  formatTimeRange,
+  initials,
+  isolate,
+  nameList,
+  shortDay,
+} from "./session-format";
 import { CircleXIcon, ClockIcon, UserIcon, VideoIcon } from "./session-icons";
 import { SubjectTag } from "./subject-tag";
 import { type CalendarDay } from "./weekly-time";
@@ -112,6 +120,10 @@ export function SessionCard({
   bookAgain,
 }: SessionCardProps) {
   const ruleId = useId();
+  const dayName = (date: string) => {
+    const [year = 0, month = 0, dayOfMonth = 0] = date.split("-").map(Number);
+    return shortDay(locale, { year, month, day: dayOfMonth });
+  };
   const title = topicOf(booking) ?? t.teacherChooses;
   // A request the teacher has not accepted yet: no Join, it waits for the teacher
   const waiting = booking.approval === "pending";
@@ -150,6 +162,11 @@ export function SessionCard({
           {booking.acceptNote && (
             <p className="text-sm leading-[22px] font-medium text-ink">
               {fill(t.teacherNote, { note: isolate(booking.acceptNote) })}
+            </p>
+          )}
+          {!bookAgain && booking.notInPlan && (
+            <p className="text-sm leading-[22px] font-medium text-ink-muted">
+              {fill(t.notInPlan, { days: nameList(locale, booking.notInPlan.map(dayName)) })}
             </p>
           )}
         </div>

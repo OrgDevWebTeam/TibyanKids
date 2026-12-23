@@ -1,7 +1,9 @@
 // The platform's revenue, from the payments themselves (docs/contracts/admin-revenue.md). It only
 // reads. Amounts are whole numbers of the currency's smallest unit, and different currencies are
 // never added together.
-import config from "../config/env.js";
+import { nameOf } from "./plans.js";
+import { paymentMode } from "./paymentAccount.js";
+import { refundableCents } from "./refunds.js";
 import Family from "../Models/Family.js";
 import Payment from "../Models/Payment.js";
 import User from "../Models/User.js";
@@ -9,13 +11,16 @@ import { dayOf, startOfDay, addDays } from "../summaries/days.js";
 import { PARENT_ACCOUNTS } from "./accountTypes.js";
 
 /** Whether payments are only tried out here. The page then counts the test payments, and says so. */
-export const isTest = () => ["mock", "sandbox"].includes(config.paypalMode);
+export const isTest = () => ["mock", "sandbox"].includes(paymentMode());
 
 /**
  * Received, also when it was given back later: the refund counts on its own day. A test payment moved
- * no money, so it is never counted together with real ones.
+ * no money, so it is never counted together with real ones. One a coupon covered brought in nothing.
  */
-export const received = () => ({
+export const received = () => ({ ...settled(), amountCents: { $gt: 0 } });
+
+/** The same, with the payments of 0 that a coupon covered. */
+const settled = () => ({
   mode: isTest() ? { $in: ["mock", "sandbox"] } : "live",
   status: { $in: ["paid", "refunded"] },
   paidAt: { $type: "date" },
@@ -101,8 +106,16 @@ export async function moneyRecords(session, { range, timeZone, currency, page, l
         familyId: 1,
         kind: 1,
         plan: "$plan.key",
+        name: "$plan.name",
         receiptNumber: 1,
         paidWith: 1,
+        coupon: 1,
+        status: 1,
+        mode: 1,
+        captureId: 1,
+        amountCents: 1,
+        refundedCents: 1,
+        refundTry: 1,
         record: {
           $concatArrays: [
             [{ at: "$paidAt", amountCents: "$amountCents", refund: false }],
@@ -147,19 +160,69 @@ export async function moneyRecords(session, { range, timeZone, currency, page, l
   );
   return {
     total: found.count[0]?.total ?? 0,
-    items: found.rows.map(({ _id, familyId, kind, plan, receiptNumber, paidWith, record }) => ({
-      id: _id + "-" + record.at.getTime() + (record.refund ? "-refund" : ""),
-      at: record.at,
-      type: record.refund ? "refund" : kind,
-      amount: record.amountCents,
-      plan,
-      receipt: receiptNumber ?? null,
-      // Already shortened when it was saved: "Visa •••• 1234"
-      paidWith: paidWith ?? null,
-      // null: the family deleted its account
-      customer: payers.get(String(familyId)) ?? null,
-    })),
+    items: found.rows.map(
+      ({ _id, familyId, kind, plan, name, receiptNumber, paidWith, coupon, record, ...money }) => ({
+        id: _id + "-" + record.at.getTime() + (record.refund ? "-refund" : ""),
+        at: record.at,
+        type: record.refund ? "refund" : kind,
+        amount: record.amountCents,
+        plan,
+        planName: name ?? nameOf(plan),
+        receipt: receiptNumber ?? null,
+        // Already shortened when it was saved: "Visa •••• 1234"
+        paidWith: paidWith ?? null,
+        // What it took off is not in the amount
+        coupon: record.refund ? null : (coupon ?? null),
+        // null: the family deleted its account
+        customer: payers.get(String(familyId)) ?? null,
+        // What an admin can give back. `waiting`: a refund PayPal has not finished
+        refund: record.refund
+          ? null
+          : {
+              paymentId: String(_id),
+              left: refundableCents(money),
+              refunded: money.refundedCents ?? 0,
+              waiting: money.refundTry?.amountCents ?? null,
+            },
+      }),
+    ),
   };
+}
+
+/**
+ * What coupons did in a range: how many payments had one, how many of those were free, and what they
+ * took off. None of it is revenue.
+ */
+export async function couponsIn(session, range, timeZone, currency) {
+  const [found] = await Payment.aggregate([
+    {
+      $match: {
+        ...settled(),
+        paidAt: instants(range, timeZone),
+        currency,
+        "coupon.code": { $exists: true },
+      },
+    },
+    { $group: { _id: null, ...COUPON_SUMS } },
+    { $project: { _id: 0 } },
+  ]).session(session);
+  return found ?? { payments: 0, free: 0, off: 0, charged: 0 };
+}
+
+const COUPON_SUMS = {
+  payments: { $sum: 1 },
+  free: { $sum: { $cond: [{ $eq: ["$amountCents", 0] }, 1, 0] } },
+  off: { $sum: "$coupon.offCents" },
+  charged: { $sum: { $subtract: ["$amountCents", { $ifNull: ["$refundedCents", 0] }] } },
+};
+
+/** The same for each coupon, by its code, for all time. `charged` is less what was given back. */
+export async function moneyByCoupon(currency) {
+  const rows = await Payment.aggregate([
+    { $match: { ...settled(), currency, "coupon.code": { $exists: true } } },
+    { $group: { _id: "$coupon.code", ...COUPON_SUMS } },
+  ]);
+  return new Map(rows.map(({ _id, ...sums }) => [_id, sums]));
 }
 
 /** Parents who verified their email in the range: "Profile activated" in Subscriptions. */

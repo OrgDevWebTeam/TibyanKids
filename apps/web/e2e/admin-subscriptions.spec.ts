@@ -53,6 +53,38 @@ async function openSubscriptions(
   return sent;
 }
 
+test("says who really paid, how much, and with which coupon", async ({ page }) => {
+  const receipt = { number: "TK-2026-000043", paidAt: "2026-12-01T09:00:00.000Z", refunded: false };
+  const half = { ...receipt, amount: 950, currency: "USD", coupon: { code: "HALF", percent: 50 } };
+  const none = { ...receipt, amount: 0, currency: "USD", coupon: { code: "ALL", percent: 100 } };
+  const nextCoupon = { code: "NEXT", percent: 25 };
+  await openSubscriptions(page, () => ({
+    json: {
+      ...full,
+      paying: { total: 1200, types: { family: 700, starter: 500 } },
+      items: [
+        row({ receipt: half, nextCoupon }),
+        row({
+          id: "c".repeat(24),
+          name: "Rana",
+          payer: null,
+          paymentStartedAt: null,
+          receipt: none,
+        }),
+      ],
+    },
+  }));
+  const main = page.locator("main");
+  await expect(main.getByText("8,718 accounts · 3,078 on a plan · 1,200 paying")).toBeVisible();
+  await expect(main.locator("dl > div").nth(2)).toHaveText("Family1,236 accounts700 paying");
+  const huda = main.getByRole("row", { name: /Huda/ });
+  await expect(huda).toContainText("Charged: $9.50HALF · 50% off");
+  await expect(huda).toContainText("Next payment: NEXT · 25% off");
+  const rana = main.getByRole("row", { name: /Rana/ });
+  await expect(rana).toContainText("Free with a coupon");
+  await expect(rana).toContainText("Charged: $0ALL · 100% off");
+});
+
 test("shows the totals, plans, amounts and payers", async ({ page }) => {
   const incomplete = row({
     id: "c".repeat(24),
@@ -65,13 +97,13 @@ test("shows the totals, plans, amounts and payers", async ({ page }) => {
     payer: null,
     receipt: null,
   });
-  const wallet = row({
+  const mastercard = row({
     id: "d".repeat(24),
     name: "Sami",
     method: {
-      provider: "google_pay",
+      provider: "card",
       brand: "MASTERCARD",
-      label: "Google Pay (Mastercard •••• 4444)",
+      label: "Mastercard •••• 4444",
     },
     payer: { type: "parent", name: "Yusuf Odeh" },
     receipt: { number: "TK-2026-000007", paidAt: "2026-10-01T09:00:00.000Z", refunded: true },
@@ -86,7 +118,7 @@ test("shows the totals, plans, amounts and payers", async ({ page }) => {
     receipt: null,
   });
   await openSubscriptions(page, () => ({
-    json: { ...full, items: [row(), free, incomplete, wallet, trial] },
+    json: { ...full, items: [row(), free, incomplete, mastercard, trial] },
   }));
   const main = page.locator("main");
   await expect(main.getByText("8,718 accounts · 3,078 on a plan")).toBeVisible();
@@ -107,7 +139,7 @@ test("shows the totals, plans, amounts and payers", async ({ page }) => {
   await expect(paid).not.toContainText("Billed to");
   await expect(main.getByRole("columnheader").nth(3)).toContainText("Payment activated");
   const sami = main.getByRole("row", { name: /Sami/ });
-  await expect(sami).toContainText("Google PayMastercard •••• 4444Billed to Yusuf Odeh");
+  await expect(sami).toContainText("CardMastercard •••• 4444Billed to Yusuf Odeh");
   await expect(sami).toContainText("1 Oct 2026 · Refunded");
   const dana = main.getByRole("row", { name: /Dana/ });
   await expect(dana).toContainText("After the free trial");
@@ -173,7 +205,7 @@ test("shows no numbers before they are known, and none after a failure", async (
   release();
   await expect(main.getByText("Couldn’t load subscriptions")).toBeVisible();
   await expect(main.locator("dl")).toHaveCount(0);
-  await expect(main.getByRole("columnheader")).toHaveCount(7);
+  await expect(main.getByRole("columnheader")).toHaveCount(8);
   await expect(main.locator("tbody tr, nav")).toHaveCount(0);
   await expect(main.getByText(/status/)).toHaveCount(0);
   answer = { json: full };

@@ -97,8 +97,22 @@ export const AUDIT_ACTIONS = Object.freeze([
   "billing.cancelled",
   "billing.paused",
   "billing.resumed",
+  "billing.coupon_added",
+  "billing.coupon_removed",
   "billing.method_added",
   "billing.method_removed",
+  // A platform admin changed or cancelled a parent's plan, or what the plans cost and give
+  "subscription.plan_changed",
+  "subscription.cancelled",
+  "plans.updated",
+  // A platform admin's coupons (src/controllers/adminCouponsController.js)
+  "coupon.created",
+  "coupon.turned_off",
+  "coupon.turned_on",
+  "coupon.deleted",
+  // A platform admin changed the PayPal account that gets the money. Never the keys themselves
+  "payments.updated",
+  "payment.refunded",
   "group_session.cancelled",
 ]);
 

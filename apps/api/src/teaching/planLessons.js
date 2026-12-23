@@ -1,0 +1,138 @@
+// A plan gives a number of one-to-one sessions a month, and a booking is a lesson every week. So the
+// first ones of each month take place, and the rest are taken out of the booking's dates as
+// skipped `by: "plan"`: everything that reads a booking (the room, the reminders, the teacher's
+// week) already leaves skipped dates out. The weekly time stays the family's.
+//
+// - A month's lessons are counted for each child, or for the family together (a custom plan).
+// - A lesson the parent or the teacher cancelled does not count, so a later one takes its place.
+// - The plan the family has now decides, but never less than when the lesson was booked
+//   (`planSessions`): a smaller plan does not take booked sessions away.
+// - A lesson that starts within a day is never changed, nor is one that is over.
+import Booking from "../Models/Booking.js";
+import { limitsOfFamily } from "../billing/planLimits.js";
+import { weekdayOf } from "../planner/planDay.js";
+import { addDays, dayOf } from "../summaries/days.js";
+import { lessonTimes } from "./lessonRoom.js";
+
+const EVERY_MS = 10 * 60 * 1000;
+const SETTLED_MS = 24 * 60 * 60 * 1000;
+// This month and the two after it. The job goes on from there long before they are over
+const MONTHS = 3;
+
+const monthOf = (date) => date.slice(0, 7);
+
+/** The first day after the last month that is worked out. */
+function endOf(day) {
+  const [year, month] = day.split("-").map(Number);
+  return new Date(Date.UTC(year, month - 1 + MONTHS, 1)).toISOString().slice(0, 10);
+}
+
+/** The dates of a booking from the start of this month on, leaving out the ones people cancelled. */
+function datesOf(booking, now) {
+  const today = dayOf(now, booking.timeZone);
+  const since = booking.acceptedAt ?? booking.createdAt;
+  const cancelled = new Set(
+    booking.skipped.filter((skip) => skip.by !== "plan").map((skip) => skip.date),
+  );
+  const byPlan = new Set(
+    booking.skipped.filter((skip) => skip.by === "plan").map((skip) => skip.date),
+  );
+  const dates = [];
+  const end = endOf(today);
+  for (let date = `${monthOf(today)}-01`; date < end; date = addDays(date, 1)) {
+    if (weekdayOf(date) !== booking.weekday || cancelled.has(date)) continue;
+    if (booking.startsOn && date < booking.startsOn) continue;
+    const { startsAt } = lessonTimes(booking, date);
+    if (startsAt < since || (booking.cancelledAt && startsAt >= booking.cancelledAt)) continue;
+    dates.push({ booking, date, startsAt, skipped: byPlan.has(date) });
+  }
+  return dates;
+}
+
+/**
+ * Which dates of these bookings change: [{ booking, date, skip }]. `limit` is the plan's number a
+ * month now; null is no limit, there and in a booking's `planSessions`.
+ */
+export function planChanges(bookings, limit, now = new Date()) {
+  const taken = new Map();
+  const changes = [];
+  const dates = bookings.flatMap((booking) => datesOf(booking, now));
+  for (const lesson of dates.sort((a, b) => a.startsAt - b.startsAt)) {
+    const { booking, date, startsAt, skipped } = lesson;
+    const month = monthOf(date);
+    const count = taken.get(month) ?? 0;
+    const booked = booking.planSessions ?? null;
+    const most = limit === null || booked === null ? Infinity : Math.max(limit, booked);
+    const settled = startsAt.getTime() <= now.getTime() + SETTLED_MS;
+    const skip = settled ? skipped : count >= most;
+    if (skip !== skipped) changes.push({ booking, date, skip });
+    if (!skip) taken.set(month, count + 1);
+  }
+  return changes;
+}
+
+/** Brings the coming lessons of a family in line with its plan. */
+export async function syncPlanLessons(familyId, now = new Date()) {
+  const bookings = await Booking.find({
+    familyId,
+    approval: { $ne: "pending" },
+    // One that ended this month used some of the month's sessions
+    $or: [
+      { status: "active" },
+      { cancelledAt: { $gte: new Date(now.getTime() - 32 * SETTLED_MS) } },
+    ],
+  }).lean();
+  if (!bookings.some((item) => item.status === "active" && (item.planSessions ?? null) !== null))
+    return;
+  const { oneToOne, shared } = await limitsOfFamily(familyId, now);
+  const groups = shared
+    ? [bookings]
+    : Map.groupBy(bookings, (booking) => String(booking.childId)).values();
+  for (const group of groups) {
+    for (const { booking, date, skip } of planChanges(group, oneToOne, now)) {
+      // Only while nobody else changed the date
+      await Booking.updateOne(
+        skip
+          ? { _id: booking._id, status: "active", "skipped.date": { $ne: date } }
+          : { _id: booking._id, status: "active" },
+        skip
+          ? { $push: { skipped: { date, by: "plan", at: now } } }
+          : { $pull: { skipped: { date, by: "plan" } } },
+      );
+    }
+  }
+}
+
+/** After a change of a booking. The change is saved whatever happens here: the job tries again. */
+export async function syncPlanLessonsSafely(familyId) {
+  try {
+    await syncPlanLessons(familyId);
+  } catch (error) {
+    console.error(`Plan lessons of family ${familyId} failed: ${error.message}`);
+  }
+}
+
+export async function syncAllPlanLessons() {
+  const families = await Booking.distinct("familyId", {
+    status: "active",
+    planSessions: { $ne: null },
+  });
+  for (const familyId of families) await syncPlanLessonsSafely(familyId);
+}
+
+export function startPlanLessons() {
+  let running = false;
+  const run = async () => {
+    if (running) return;
+    running = true;
+    try {
+      await syncAllPlanLessons();
+    } catch (error) {
+      console.error("The plan lessons job failed:", error.message);
+    } finally {
+      running = false;
+    }
+  };
+  void run();
+  setInterval(run, EVERY_MS).unref();
+}

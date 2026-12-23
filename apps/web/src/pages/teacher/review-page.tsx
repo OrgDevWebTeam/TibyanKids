@@ -12,7 +12,7 @@ import { Link, useLoaderData, useLocation } from "react-router";
 import { LoadFailed } from "@/components/load-failed";
 import { PageTitle } from "@/components/page-title";
 import { ArrowBackIcon } from "@/features/dashboard/dashboard-icons";
-import { DashboardPlanets } from "@/features/dashboard/dashboard-planets";
+import { TeacherPlanets } from "@/features/dashboard/teacher-planets";
 import { FOCUS_RING } from "@/features/dashboard/parent-frame";
 import { SuccessToast, TEACHER_CARD } from "@/features/dashboard/teacher-frame";
 import { type Ayah, listAyat } from "@/features/quran/quran-api";
@@ -233,7 +233,7 @@ export function Component() {
   return (
     <>
       <PageTitle title={title} />
-      <DashboardPlanets page="teacherRecitation" />
+      <TeacherPlanets page="recitation" />
       {/* Above the planets, which sit behind the cards. */}
       <div className="relative z-10 flex flex-col gap-6">
         {back}

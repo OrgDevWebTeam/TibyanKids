@@ -1,5 +1,6 @@
 // What happens to a plan when its time comes: it renews, ends, pauses, or starts again after a pause.
 // The billing job calls this, and a parent who changes the payment method of an unpaid plan.
+import { giveBackKept } from "./coupons.js";
 import { addDaysTo } from "./periods.js";
 import { methodOf, pay } from "./payments.js";
 import { renewalOf } from "./quote.js";
@@ -9,14 +10,20 @@ import { tellFailed, tellInApp } from "./billingNotices.js";
 export const RETRY_DAYS = 3;
 const MAX_ATTEMPTS = 3;
 
+/** What a plan becomes when it ends. */
+export const endedAt = (now) => ({
+  status: "ended",
+  endedAt: now,
+  pendingPlan: null,
+  coupon: null,
+  nextAttemptAt: null,
+  pausedFrom: null,
+  resumesAt: null,
+});
+
 export async function endPlan(account, now, { tell = true } = {}) {
-  const { subscription } = account;
-  subscription.status = "ended";
-  subscription.endedAt = now;
-  subscription.pendingPlan = null;
-  subscription.nextAttemptAt = null;
-  subscription.pausedFrom = null;
-  subscription.resumesAt = null;
+  await giveBackKept(account.subscription, account.familyId);
+  account.subscription.set(endedAt(now));
   await account.save();
   if (tell) await tellInApp(account, "subscription_ended", now.toISOString());
 }
@@ -37,7 +44,7 @@ async function onFailed(account, payment, dueAt, now) {
   await tellFailed(account, payment);
 }
 
-/** Pays for the next period. @returns the payment, or null when there is nothing to pay with. */
+/** Pays for the next period. @returns the payment, or null without one. */
 export async function renew(client, account, now) {
   const { subscription } = account;
   const dueAt = subscription.status === "paused" ? subscription.resumesAt : subscription.periodEnd;
@@ -46,7 +53,8 @@ export async function renew(client, account, now) {
   if (quote.nextPaymentAt <= now)
     quote = renewalOf({ ...subscription.toObject(), anchorDay: now.getUTCDate() }, now);
 
-  if (!methodOf(account)) {
+  // A coupon for all of it needs no way to pay
+  if (quote.todayCents > 0 && !methodOf(account)) {
     await onFailed(account, null, dueAt, now);
     return null;
   }
@@ -71,7 +79,8 @@ export async function moveOn(client, account, now) {
   } else if (status === "paused") {
     if (resumesAt <= now) await renew(client, account, now);
   } else if ((status === "active" || status === "trialing") && periodEnd <= now) {
-    if (subscription.cancelledAt) return endPlan(account, now);
+    // Cancelled, or given by an admin: nobody agreed to a payment
+    if (subscription.cancelledAt || subscription.granted) return endPlan(account, now);
     if (resumesAt && resumesAt > now) {
       subscription.status = "paused";
       subscription.pausedFrom = periodEnd;

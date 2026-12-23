@@ -1,4 +1,5 @@
 import express, { Router } from "express";
+import { withPayments } from "../billing/paymentAccount.js";
 import { onPayPalEvent } from "../billing/onPayPalEvent.js";
 import { apiLimiter } from "../middlewares/rateLimiter.js";
 
@@ -10,6 +11,7 @@ router.post(
   "/",
   apiLimiter,
   express.text({ type: "application/json", limit: "100kb" }),
+  withPayments,
   async (req, res) => {
     const client = req.app.locals.paypalClient;
     const raw = typeof req.body === "string" ? req.body : "";

@@ -1615,7 +1615,8 @@
     "honorific": {
       "ustadh": "Ustadh {name}",
       "ustadha": "Ustadha {name}"
-    }
+    },
+    "notInPlan": "No lesson on these days, your plan’s sessions for the month are used: {days}"
   },
   "agent": {
     "name": "Adeeb"
@@ -1629,7 +1630,6 @@
     "salam": "As-salamu alaykum!",
     "peek": "I'm not peeking!",
     "hooray": "Hooray!",
-    "letsGo": "Let's go!",
     "mute": "Mute voice",
     "unmute": "Turn voice on",
     "loginTitle": "Log in",
@@ -2177,7 +2177,11 @@
     "billing": {
       "payment_failed": "Open it to update your payment method.",
       "renewal_soon": "Open it to see the date and the amount.",
-      "subscription_ended": "Choose a plan to open it again."
+      "subscription_ended": "Choose a plan to open it again.",
+      "plan_changed": "Open it to see your plan now.",
+      "plan_cancelled": "Open it to see how long it stays open.",
+      "plan_price_changing": "Open it to see the new price and its date.",
+      "payment_refunded": "Open it to see your payments."
     }
   },
   "quran": {
@@ -3062,7 +3066,8 @@
         "open": "The child has a lesson to finish first.",
         "none": "The child has not finished a lesson yet.",
         "failed": "The lesson was not asked for again. Try again."
-      }
+      },
+      "levelNotInPlan": "This family’s plan doesn’t include moving up in levels."
     },
     "report": {
       "types": {
@@ -3591,7 +3596,8 @@
         "trialing": "Trial",
         "past_due": "Past due",
         "cancelled": "Cancelled",
-        "paused": "Paused"
+        "paused": "Paused",
+        "granted": "Free"
       },
       "cycle": "Billing cycle",
       "method": "Payment method",
@@ -3628,7 +3634,15 @@
       "errorBody": "Your plan hasn't changed. Check your connection and try again.",
       "actionFailed": "We couldn't save this. Nothing changed. Please try again.",
       "included": "What's included",
-      "billing": "Billing"
+      "billing": "Billing",
+      "grantedTitle": "This plan is a gift from Tibyan",
+      "grantedBody": "It is free until {date}, then it ends. You won't be charged unless you choose to continue.",
+      "keepGranted": "Continue for {price} {per} after that",
+      "addMethodFirst": "Add a payment method to continue after that",
+      "couponNext": "{percent}% off your next payment with coupon {code}",
+      "couponHelp": "Have a coupon? It comes off your next payment.",
+      "couponCancelled": "Have a coupon? Add it, then resume. It comes off your next payment.",
+      "couponWaiting": "Coupon {code} is ready: resume to get {percent}% off your next payment"
     },
     "history": {
       "title": "Billing history",
@@ -3660,7 +3674,17 @@
       "billedTo": "Billed to",
       "total": "Total paid",
       "refunded": "Refunded",
-      "download": "Download PDF"
+      "download": "Download PDF",
+      "price": "Price before the coupon",
+      "coupon": "Coupon {code} · {percent}% off",
+      "seller": {
+        "name": "Sold by",
+        "registrationNumber": "Registration number",
+        "taxNumber": "Tax number",
+        "address": "Address",
+        "email": "Email"
+      },
+      "merchant": "Tibyan Kids"
     },
     "back": "Back to subscription",
     "backToPlans": "Back to plans",
@@ -3737,14 +3761,13 @@
       "toYearly": "Switch to yearly",
       "toMonthly": "Switch to monthly",
       "customTitle": "Build your own plan",
-      "customBody": "Pay only for what you need. The price updates as you choose.",
       "customOpen": "Customise your plan",
       "resumeFirst": "Your plan is set to stop. Resume it on the subscription page before you change it.",
       "recommended": "Recommended",
       "taglines": {
         "starter": "A simple way to begin.",
         "family": "The whole journey, for all your children.",
-        "family_plus": "More live sessions, and a teacher's review."
+        "family_plus": "More one-to-one sessions, and a teacher's review."
       },
       "from": "From",
       "customEdit": "Edit your plan",
@@ -3762,7 +3785,10 @@
           "body": "Find and download your receipts on this page."
         }
       },
-      "nextPayment": "Next payment: {amount} on {date}"
+      "nextPayment": "Next payment: {amount} on {date}",
+      "freeNote": "No payment",
+      "customBody": "Pay only for what you need. The price updates as you choose.",
+      "before": "Before:"
     },
     "features": {
       "children": {
@@ -3781,37 +3807,60 @@
         "many": "Up to {count} children",
         "other": "Up to {count} children"
       },
-      "tracks": {
-        "zero": "{count} learning tracks",
-        "one": "{count} learning track",
-        "two": "{count} learning tracks",
-        "few": "{count} learning tracks",
-        "many": "{count} learning tracks",
-        "other": "{count} learning tracks"
-      },
-      "allTracks": "All 4 learning tracks",
-      "allTracksAndReview": "All tracks + teacher review",
       "sessions": {
-        "zero": "{count} live sessions a month",
-        "one": "{count} live session a month",
-        "two": "{count} live sessions a month",
-        "few": "{count} live sessions a month",
-        "many": "{count} live sessions a month",
-        "other": "{count} live sessions a month"
+        "zero": "{count} one-to-one sessions a month",
+        "one": "{count} one-to-one session a month",
+        "two": "{count} one-to-one sessions a month",
+        "few": "{count} one-to-one sessions a month",
+        "many": "{count} one-to-one sessions a month",
+        "other": "{count} one-to-one sessions a month"
       },
       "sessionsPerChild": {
-        "zero": "{count} live sessions a month per child",
-        "one": "{count} live session a month per child",
-        "two": "{count} live sessions a month per child",
-        "few": "{count} live sessions a month per child",
-        "many": "{count} live sessions a month per child",
-        "other": "{count} live sessions a month per child"
+        "zero": "{count} one-to-one sessions a month per child",
+        "one": "{count} one-to-one session a month per child",
+        "two": "{count} one-to-one sessions a month per child",
+        "few": "{count} one-to-one sessions a month per child",
+        "many": "{count} one-to-one sessions a month per child",
+        "other": "{count} one-to-one sessions a month per child"
+      },
+      "teacherReview": "Teacher review",
+      "oneToOne": {
+        "zero": "Up to {count} one-to-one sessions a month for each child",
+        "one": "{count} one-to-one session a month for each child",
+        "two": "Up to {count} one-to-one sessions a month for each child",
+        "few": "Up to {count} one-to-one sessions a month for each child",
+        "many": "Up to {count} one-to-one sessions a month for each child",
+        "other": "Up to {count} one-to-one sessions a month for each child"
+      },
+      "groupSessions": {
+        "zero": "Up to {count} group sessions a month for each child",
+        "one": "{count} group session a month for each child",
+        "two": "Up to {count} group sessions a month for each child",
+        "few": "Up to {count} group sessions a month for each child",
+        "many": "Up to {count} group sessions a month for each child",
+        "other": "Up to {count} group sessions a month for each child"
+      },
+      "minutes": {
+        "zero": "{count} minutes a day on each planet",
+        "one": "{count} minute a day on each planet",
+        "two": "{count} minutes a day on each planet",
+        "few": "{count} minutes a day on each planet",
+        "many": "{count} minutes a day on each planet",
+        "other": "{count} minutes a day on each planet"
+      },
+      "planetMinutes": {
+        "zero": "{count} minutes a day on {planet}",
+        "one": "{count} minute a day on {planet}",
+        "two": "{count} minutes a day on {planet}",
+        "few": "{count} minutes a day on {planet}",
+        "many": "{count} minutes a day on {planet}",
+        "other": "{count} minutes a day on {planet}"
       }
     },
     "custom": {
       "title": "Build your own plan",
-      "intro": "Pick the tracks, children, live sessions and duration. The price updates as you go.",
-      "tracksLabel": "Learning tracks",
+      "intro": "Pick everything for one child, then add your other children. The price updates as you go.",
+      "tracksLabel": "Planets",
       "tracks": {
         "quran": "Quran",
         "arabic": "Arabic",
@@ -3819,8 +3868,7 @@
         "stories": "Stories"
       },
       "childrenLabel": "Children",
-      "sessionsLabel": "Live sessions",
-      "sessionsHint": "Choose the total number of live sessions per month for your subscription.",
+      "sessionsHint": "For each child, every month. {price} a session.",
       "sessionsValue": "{count} / month",
       "durationLabel": "Duration",
       "months": {
@@ -3831,28 +3879,9 @@
         "many": "{count} months",
         "other": "{count} months"
       },
-      "less": "{label}: one fewer",
-      "more": "{label}: one more",
+      "less": "{label}: less",
+      "more": "{label}: more",
       "yourPrice": "Your price",
-      "trackCount": {
-        "zero": "{count} tracks",
-        "one": "{count} track",
-        "two": "{count} tracks",
-        "few": "{count} tracks",
-        "many": "{count} tracks",
-        "other": "{count} tracks"
-      },
-      "sessionCount": {
-        "zero": "{count} live sessions",
-        "one": "{count} live session",
-        "two": "{count} live sessions",
-        "few": "{count} live sessions",
-        "many": "{count} live sessions",
-        "other": "{count} live sessions"
-      },
-      "tracksRow": "{tracks} × {children} × {price}",
-      "sessionsRow": "{sessions} × {price}",
-      "subtotal": "Subtotal",
       "discountMonths": {
         "zero": "{count}-month",
         "one": "{count}-month",
@@ -3866,7 +3895,54 @@
       "billed": "Billed {amount} every {months}",
       "continue": "Continue with custom plan",
       "updatesLive": "Updates live as you change your choices.",
-      "pickTrack": "Pick at least one learning track to see your price."
+      "pickTrack": "Pick at least one planet or session to continue.",
+      "tracksHint": "Pick any of them, and how long each child can be there every day.",
+      "planets": {
+        "quran": "Quran",
+        "arabic": "Arabic",
+        "faith": "Faith",
+        "character": "Manners",
+        "story": "Story"
+      },
+      "planetPrice": "{price} + {more} for every 5 minutes a day",
+      "minutesLabel": "{planet}: minutes a day",
+      "minutes": {
+        "zero": "{count} minutes a day",
+        "one": "{count} minute a day",
+        "two": "{count} minutes a day",
+        "few": "{count} minutes a day",
+        "many": "{count} minutes a day",
+        "other": "{count} minutes a day"
+      },
+      "childrenHint": "Each child gets everything you picked above, for {price} a month each.",
+      "oneToOneLabel": "One-to-one sessions",
+      "groupLabel": "Group sessions",
+      "extrasLabel": "Extras",
+      "teacherReview": "Teacher reviews the recordings",
+      "levelUp": "Moving up in levels",
+      "monthly": "{price} a month",
+      "profileRow": "Child profile",
+      "planetRow": "{planet}, {minutes}",
+      "oneToOneCount": {
+        "zero": "{count} one-to-one sessions",
+        "one": "{count} one-to-one session",
+        "two": "{count} one-to-one sessions",
+        "few": "{count} one-to-one sessions",
+        "many": "{count} one-to-one sessions",
+        "other": "{count} one-to-one sessions"
+      },
+      "groupCount": {
+        "zero": "{count} group sessions",
+        "one": "{count} group session",
+        "two": "{count} group sessions",
+        "few": "{count} group sessions",
+        "many": "{count} group sessions",
+        "other": "{count} group sessions"
+      },
+      "oneChild": "Total for one child",
+      "allChildren": "Total for {children}",
+      "profileHint": "{price} a month for a child’s profile is always included.",
+      "childRow": "Child {number}"
     },
     "review": {
       "title": "Checkout",
@@ -3919,7 +3995,24 @@
         "plan": "Plan",
         "payment": "Payment",
         "done": "Done"
-      }
+      },
+      "couponRow": "Coupon {code}",
+      "couponGone": "This coupon can't be used any more. Press Try again to see the amount without it.",
+      "coupon": {
+        "label": "Coupon code",
+        "apply": "Apply",
+        "remove": "Remove",
+        "applied": "Coupon {code} applied",
+        "invalid": "This code doesn't work. Check it and try again.",
+        "used": "Your family already used this coupon.",
+        "failed": "We couldn't check the coupon. Try again.",
+        "usedUp": "All uses of this coupon are taken.",
+        "notYours": "This coupon is for families on another plan.",
+        "otherPlan": "This coupon gives a discount on a different plan."
+      },
+      "startFree": "Start my plan for free",
+      "freeTitle": "Your plan has started",
+      "coveredBody": "Your plan has started, and your coupon covered the whole payment."
     },
     "change": {
       "upgradeTitle": "Upgrade to {plan}?",
@@ -3972,15 +4065,15 @@
       "failed": "You're still on {plan} and nothing was charged. Try again or use another account.",
       "loseTitle": "What you'll lose with {plan}",
       "loseTracks": {
-        "zero": "{count} of your learning tracks",
-        "one": "{count} of your learning tracks",
-        "two": "{count} of your learning tracks",
-        "few": "{count} of your learning tracks",
-        "many": "{count} of your learning tracks",
-        "other": "{count} of your learning tracks"
+        "zero": "{count} of your planets",
+        "one": "{count} of your planets",
+        "two": "{count} of your planets",
+        "few": "{count} of your planets",
+        "many": "{count} of your planets",
+        "other": "{count} of your planets"
       },
       "loseChildren": "Access for some of your children. You have {have}, and {plan} covers {covers}.",
-      "loseSessions": "Live sessions change from “{from}” to “{to}”.",
+      "loseSessions": "One-to-one sessions change from “{from}” to “{to}”.",
       "loseReview": "Teacher review",
       "doneTitle": "Welcome to {plan}",
       "doneBody": "Your new plan is ready to use now.",
@@ -3993,7 +4086,6 @@
       "intro": "Here's what changes, and when.",
       "endsOn": "What ends on {date}",
       "endsNow": "What ends today",
-      "tracksFor": "{tracks} for {children}",
       "tasks": "Family tasks and weekly reports",
       "until": "You can use everything until then. Your children's progress is saved.",
       "saved": "Your children's progress is saved.",
@@ -4028,7 +4120,8 @@
       "doneTitle": "Your subscription is cancelled",
       "doneBody": "You can use everything until {date}. Thank you for learning with us.",
       "doneNow": "Your plan has ended. Thank you for learning with us.",
-      "none": "None"
+      "none": "None",
+      "smallerPrice": "{plan} is {amount} a month."
     },
     "pause": {
       "title": "Pause your plan",
@@ -4070,20 +4163,6 @@
     "tabs": {
       "overview": "Overview",
       "plans": "Plans"
-    },
-    "wallets": {
-      "names": {
-        "google_pay": "Google Pay",
-        "apple_pay": "Apple Pay"
-      },
-      "body": "You'll confirm the payment in {wallet}.",
-      "payWith": "Pay with {wallet}",
-      "save": "Save {wallet}",
-      "test": "Test",
-      "testBody": "This stands in for the real window. No money moves.",
-      "to": "Pay to",
-      "merchant": "Tibyan Kids",
-      "testCard": "Visa •••• 1111"
     }
   },
   "admin": {
@@ -4225,7 +4304,18 @@
         "quran_lesson.repeat_requested": "Quran lesson given again",
         "content.deleted": "Content deleted",
         "settings.updated": "Platform setting changed",
-        "teacher.review_chosen": "Review teacher chosen"
+        "teacher.review_chosen": "Review teacher chosen",
+        "subscription.plan_changed": "Parent’s plan changed by an admin",
+        "subscription.cancelled": "Parent’s plan cancelled by an admin",
+        "plans.updated": "Plans or prices changed",
+        "payments.updated": "Payment account changed",
+        "coupon.created": "Coupon created",
+        "coupon.turned_off": "Coupon turned off",
+        "coupon.turned_on": "Coupon turned on",
+        "coupon.deleted": "Coupon deleted",
+        "billing.coupon_added": "Coupon added to the next payment",
+        "billing.coupon_removed": "Coupon removed from the next payment",
+        "payment.refunded": "Payment refunded"
       },
       "roles": {
         "parent": "Parent",
@@ -5018,11 +5108,13 @@
       "sectionsTitle": "Sections",
       "sections": {
         "general": "General",
+        "payments": "Payments",
         "safety": "Child safety and privacy",
         "security": "Admin security"
       },
       "about": {
         "general": "Time zone, support email and language",
+        "payments": "The company account that receives the parents’ money",
         "safety": "Protects children’s data across every school and family",
         "security": "Sign-in rules for Content Admins, Review Admins and Platform Admins"
       },
@@ -5203,7 +5295,8 @@
         "trialing": "Free trial",
         "past_due": "Payment overdue",
         "cancelled": "Cancelled, still open",
-        "paused": "Plan paused"
+        "paused": "Plan paused",
+        "granted": "Given by an admin"
       },
       "search": "Name, email, ID or receipt number",
       "type": "Account type",
@@ -5233,10 +5326,42 @@
       "billedTo": "Billed to",
       "methods": {
         "card": "Card",
-        "paypal": "PayPal",
-        "google_pay": "Google Pay",
-        "apple_pay": "Apple Pay"
-      }
+        "paypal": "PayPal"
+      },
+      "manage": {
+        "open": "Manage",
+        "column": "Manage",
+        "title": "Manage plan",
+        "action": "What do you want to do?",
+        "change": "Change the plan",
+        "cancelLater": "Cancel at the end of the open time",
+        "cancelNow": "Cancel right now",
+        "plan": "Plan",
+        "cycle": "Billing cycle",
+        "months": "Free months to add",
+        "monthsHelp": "0 keeps the dates as they are. Free months start after the time that is open now.",
+        "monthsNeeded": "This parent has no open time, so choose how long the plan is free.",
+        "noCharge": "Nothing is charged now",
+        "changeTo": "Change to {plan}",
+        "thenPays": "The next payment is {amount} on {date}.",
+        "thenEnds": "The plan is free until {date}, then it ends. The parent is not charged.",
+        "cancelNowHelp": "The plan closes at once, even if paid days are left.",
+        "cancelLaterHelp": "The plan stays open until its last day and is not charged again.",
+        "noRefund": "No money is given back here. Refunds are made in PayPal.",
+        "openUntil": "until {date}",
+        "noPlan": "No plan now",
+        "saved": "The parent’s plan was updated.",
+        "conflict": "This plan changed, or a payment is still being confirmed. Close this and open it again.",
+        "loadError": "Couldn’t load this parent’s plan. Close this and try again.",
+        "previewError": "Couldn’t check this change. Look at what you entered and try again.",
+        "planetMinutes": "Minutes a day on each planet",
+        "planetMinutesHelp": "0 leaves the planet out. Use steps of 5."
+      },
+      "editPlans": "Edit plans and prices",
+      "paying": "{count} paying",
+      "freeWithCoupon": "Free with a coupon",
+      "nextCoupon": "Next payment",
+      "charged": "Charged"
     },
     "revenue": {
       "periods": {
@@ -5298,7 +5423,10 @@
           "due": "Overdue payment",
           "resume": "Plan resumed",
           "refund": "Refund"
-        }
+        },
+        "refund": "Refund",
+        "checkRefund": "Check refund",
+        "actions": "Actions"
       },
       "testTitle": "Test payments",
       "testHelp": "Payments are in test mode, so these numbers are not real money. Once payments go live, only real ones count here.",
@@ -5321,7 +5449,364 @@
       },
       "denied": "Only Platform Admins can see revenue",
       "deniedHelp": "Your role is {role}. Ask a Platform Admin if you need this information.",
-      "long": "Choose at most ten years."
+      "long": "Choose at most ten years.",
+      "coupons": {
+        "title": "Coupons",
+        "help": "Total revenue counts only what families really paid. A payment that a coupon made free is not counted.",
+        "payments": "Payments with a coupon",
+        "charged": "Charged for them",
+        "off": "Taken off by coupons",
+        "free": "Free with a coupon"
+      },
+      "refund": {
+        "title": "Refund",
+        "help": "The money goes back to the card or account the parent paid with.",
+        "amount": "Amount to refund",
+        "most": "At most",
+        "wrong": "Enter an amount above zero, up to what is left of this payment.",
+        "plan": "The parent’s plan stays as it is. To end it too, cancel it in Subscriptions.",
+        "next": "Continue",
+        "riskTitle": "This can’t be undone",
+        "risk": "The money leaves the company’s PayPal account. PayPal may keep its fees.",
+        "success": "The refund was sent to PayPal. If it’s still waiting, the list says so.",
+        "problems": {
+          "stale": "This payment has just changed. Look at the list again.",
+          "not_refundable": "This payment can’t be refunded here. It was made with other payment settings, or it’s already refunded.",
+          "too_much": "That is more than what is left of this payment.",
+          "refund_waiting": "Another refund of this payment isn’t finished yet.",
+          "refund_check": "PayPal never confirmed the last refund of this payment. Check it on PayPal’s site before trying again.",
+          "refund_too_late": "This payment is too old for PayPal to refund. Pay the parent back another way.",
+          "refund_no_funds": "There isn’t enough money in the company’s PayPal account.",
+          "refund_refused": "PayPal refused this refund. No money was given back.",
+          "refund_unclear": "PayPal hasn’t answered yet, so the refund may still go through. Use “Check refund” in a few minutes: it won’t be paid twice."
+        }
+      }
+    },
+    "plans": {
+      "title": "Plans and prices",
+      "subtitle": "Change anything right on the cards, then save it all together.",
+      "intro": "Prices: new buyers pay the new price at once, and parents who already have the plan pay it from their next payment, at least 7 days after they were told. What a plan allows changes at once for everyone who has it.",
+      "custom": "Custom plan",
+      "discounts": "Discounts for paying longer",
+      "fields": {
+        "name": "Name",
+        "tagline": "Short description",
+        "items": "Other lines on the card",
+        "monthlyCents": "Price a month ($)",
+        "hidden": "Hidden",
+        "six_months": "Paid every 6 months (%)",
+        "yearly": "Paid yearly (%)",
+        "discount": "Discount"
+      },
+      "sold": "Sold to new buyers",
+      "yes": "Yes",
+      "no": "No",
+      "between": "Enter a number from {min} to {max}",
+      "noneSold": "At least one plan must be sold.",
+      "save": "Save changes",
+      "saved": "The plans were saved.",
+      "risk": "This changes what parents pay and what their children can use.",
+      "conflict": "Someone else changed the plans. Check them again.",
+      "loadError": "Couldn’t load the plans.",
+      "leaveTitle": "Leave without saving?",
+      "leaveHelp": "Your changes to the plans will be lost.",
+      "leave": "Leave",
+      "stay": "Keep editing",
+      "languages": {
+        "en": "English",
+        "ar": "Arabic"
+      },
+      "newPlan": "New plan",
+      "line": "Line {number}",
+      "label": "Text",
+      "count": "Number (optional)",
+      "delete": "Delete",
+      "deleteNamed": "Delete: {name}",
+      "addItem": "Add a line",
+      "addPlan": "Add a plan",
+      "customHelp": "Parents build this one themselves. You set what each thing costs.",
+      "needed": "Write this too.",
+      "twice": "This is already used. Choose another.",
+      "fix": "Some fields need fixing before you can save.",
+      "none": "none",
+      "added": "New plan",
+      "deleted": "Deleted plan",
+      "deleteRisk": "Parents who already have a deleted plan keep it at its price until you change their plan.",
+      "shown": "Shown to parents",
+      "freeHelp": "What parents have without a paid plan. It always costs $0.",
+      "limits": {
+        "title": "What the plan allows",
+        "none": "no limit",
+        "fields": {
+          "children": "Children, up to",
+          "oneToOne": "One-to-one sessions a month, for each child",
+          "groupSessions": "Group sessions a month, for each child",
+          "levelUp": "Moving up in levels",
+          "teacherReview": "A teacher reviews the recordings",
+          "minutes": "Minutes a day on each planet"
+        }
+      },
+      "hiddenTag": "Hidden from parents",
+      "preview": "How parents see it",
+      "discountsHelp": "What parents save when they pay for longer.",
+      "renamed": "Text on the card: {name}",
+      "countShort": "No.",
+      "alsoIn": "Write it in {language} too.",
+      "undo": "Undo all",
+      "view": "View",
+      "editView": "Edit",
+      "writeIn": "Write the words in",
+      "unlimited": "Unlimited",
+      "less": "Less: {label}",
+      "more": "More: {label}",
+      "discountLabel": "Discount on every payment (%)",
+      "parentsPay": "Parents pay {amount} a month",
+      "undoTitle": "Undo all changes?",
+      "unsaved": "You have unsaved changes",
+      "rates": {
+        "planetCents": "The planet, a month ($)",
+        "minutesCents": "Every 5 minutes a day ($)",
+        "sessions": "Sessions",
+        "child": "For each child",
+        "most": "The most a parent can pick",
+        "childCents": "Child profile, a month ($)",
+        "reviewCents": "Teacher review, a month ($)",
+        "levelUpCents": "Moving up in levels, a month ($)",
+        "oneToOneCents": "One one-to-one session ($)",
+        "maxOneToOne": "Most one-to-one sessions a month",
+        "groupCents": "One group session ($)",
+        "maxGroup": "Most group sessions a month",
+        "maxChildren": "Most children",
+        "maxMinutes": "Most minutes a day on a planet"
+      }
+    },
+    "payments": {
+      "loadError": "Couldn’t load the payment settings.",
+      "status": {
+        "off": "Payments are off. Parents can’t buy a plan yet.",
+        "mock": "Pretend payments. No money moves and PayPal isn’t used.",
+        "sandbox": "Test payments with PayPal’s sandbox. No real money moves.",
+        "live": "Real payments are on. Parents’ money goes to the PayPal account below."
+      },
+      "where": "Fill in these four steps once. Then what parents pay goes to the company’s own PayPal account, less PayPal’s fees.",
+      "testServer": "This isn’t the live site, so real payments can’t be turned on here. Try it with PayPal’s sandbox keys, and enter the company’s real keys on the live site.",
+      "mode": "Payments",
+      "modes": {
+        "off": "Off",
+        "mock": "Pretend payments (nothing leaves the server)",
+        "sandbox": "Test payments (PayPal sandbox)",
+        "live": "Real payments"
+      },
+      "stepsTitle": "How to get the keys",
+      "steps": {
+        "live": [
+          "Open a PayPal Business account for the company and finish its verification. Add the company’s bank account there.",
+          "Open PayPal’s developer page, sign in with that account and switch to Live.",
+          "Under Apps & Credentials, create an app and turn on saving payment methods (Vault) for it. Plans can’t renew without it.",
+          "Copy the app’s Client ID and Secret into the fields below.",
+          "To take cards, turn on Advanced Credit and Debit Card Payments for the same app and finish PayPal’s approval. Then tick “Accept cards too” below."
+        ],
+        "sandbox": [
+          "Open PayPal’s developer page, sign in and switch to Sandbox.",
+          "Under Apps & Credentials, create an app and turn on saving payment methods (Vault) for it.",
+          "Copy the app’s Client ID and Secret into the fields below.",
+          "To take cards, turn on Advanced Credit and Debit Card Payments for the same app and finish PayPal’s approval. Then tick “Accept cards too” below."
+        ]
+      },
+      "open": "Open PayPal’s developer page",
+      "clientId": "Client ID",
+      "clientSecret": "Secret",
+      "secretSaved": "A secret is saved. Leave this empty to keep it.",
+      "secretHelp": "It is stored encrypted and never shown again.",
+      "newSecret": "New secret",
+      "cards": "Accept cards too",
+      "cardsHelp": "PayPal has to approve your account for advanced card payments first. Until then, leave this off: parents pay with PayPal.",
+      "moves": {
+        "zero": "{count} families saved a card or PayPal account with the current settings. They have to add it again, or their next payment will fail.",
+        "one": "{count} family saved a card or PayPal account with the current settings. It has to add it again, or its next payment will fail.",
+        "two": "{count} families saved a card or PayPal account with the current settings. They have to add it again, or their next payment will fail.",
+        "few": "{count} families saved a card or PayPal account with the current settings. They have to add it again, or their next payment will fail.",
+        "many": "{count} families saved a card or PayPal account with the current settings. They have to add it again, or their next payment will fail.",
+        "other": "{count} families saved a card or PayPal account with the current settings. They have to add it again, or their next payment will fail."
+      },
+      "save": "Save payment settings",
+      "discard": "Undo",
+      "saved": "The payment settings were saved.",
+      "yes": "Yes",
+      "no": "No",
+      "risks": {
+        "off": "Nobody can buy a plan, and plans don’t renew while payments are off.",
+        "mock": "No money moves.",
+        "sandbox": "No real money moves.",
+        "live": "From now on parents pay real money, into this PayPal account."
+      },
+      "errors": {
+        "missing": "This is needed.",
+        "shape": "This isn’t a PayPal key. Copy it again from PayPal.",
+        "refused": "PayPal doesn’t know these keys. Copy both again, and check that they come from the right side: Live or Sandbox.",
+        "unavailable": "PayPal didn’t answer. Try again in a moment.",
+        "stale": "Someone else changed these settings. Check them again.",
+        "failed": "Couldn’t check the keys. Try again.",
+        "conflict": "Not saved. Someone else changed these settings, or a parent’s payment is still being confirmed. Try again in a few minutes.",
+        "webhook": "Not saved. PayPal didn’t accept the keys, or didn’t allow its messages to be sent to this site.",
+        "email": "This isn’t an email address.",
+        "vault": "PayPal doesn’t let this account save payment methods yet, so plans couldn’t renew. In the app’s settings in PayPal, turn on saving payment methods (Vault), then try again.",
+        "cards": "PayPal hasn’t approved this account for card payments yet. Turn off “Accept cards too” for now, or finish PayPal’s approval and try again."
+      },
+      "company": {
+        "name": "Company’s legal name",
+        "registrationNumber": "Registration number",
+        "taxNumber": "Tax number (if there is one)",
+        "address": "Address",
+        "email": "Email for questions about payments"
+      },
+      "setup": {
+        "done": "Done",
+        "todo": "To do",
+        "company": "Company details",
+        "companyHelp": "Who sells the plans. Parents see this on their receipts.",
+        "bank": "Bank account (IBAN)",
+        "bankHelp": "The company’s IBAN goes into PayPal, not here. PayPal collects all payments, cards too, and only pays out to the bank account it has.",
+        "bankSteps": [
+          "Sign in to the company’s PayPal Business account.",
+          "Link a bank account and enter the company’s IBAN there. Confirm it if PayPal asks.",
+          "Move the money from the PayPal balance to that bank account."
+        ],
+        "bankOpen": "Open PayPal to add the IBAN",
+        "bankDone": "The company’s IBAN is added in PayPal",
+        "keys": "PayPal keys",
+        "keysHelp": "The Client ID and Secret connect this site to the company’s PayPal account, so the payments go there.",
+        "on": "Turn payments on",
+        "onHelp": "Choose Real payments when the steps above are done.",
+        "noBank": "The company’s bank account isn’t marked as added. Parents can pay, but the money stays in PayPal until a bank account is linked there."
+      }
+    },
+    "coupons": {
+      "title": "Coupons",
+      "subtitle": "Codes that take something off one payment. Each one is saved by itself.",
+      "new": "New coupon",
+      "create": "Create coupon",
+      "all": "All",
+      "status": "Status",
+      "empty": "No coupons yet. Make the first one.",
+      "loadError": "Couldn’t load the coupons.",
+      "states": {
+        "live": "Live",
+        "scheduled": "Scheduled",
+        "used_up": "Used up",
+        "expired": "Expired",
+        "off": "Turned off"
+      },
+      "code": "Coupon code",
+      "generate": "Generate",
+      "codeHelp": "Use {min} to {max} English letters, numbers or dashes.",
+      "percent": "Percent off",
+      "percentHelp": "Off one payment. The next ones are at the full price.",
+      "freeHelp": "That payment is free. The next ones are at the full price.",
+      "off": "{percent}% off",
+      "duration": "How long it works",
+      "unit": "Days, weeks, months or years",
+      "unitNames": {
+        "day": "Days",
+        "week": "Weeks",
+        "month": "Months",
+        "year": "Years"
+      },
+      "units": {
+        "day": {
+          "zero": "{count} days",
+          "one": "{count} day",
+          "two": "{count} days",
+          "few": "{count} days",
+          "many": "{count} days",
+          "other": "{count} days"
+        },
+        "week": {
+          "zero": "{count} weeks",
+          "one": "{count} week",
+          "two": "{count} weeks",
+          "few": "{count} weeks",
+          "many": "{count} weeks",
+          "other": "{count} weeks"
+        },
+        "month": {
+          "zero": "{count} months",
+          "one": "{count} month",
+          "two": "{count} months",
+          "few": "{count} months",
+          "many": "{count} months",
+          "other": "{count} months"
+        },
+        "year": {
+          "zero": "{count} years",
+          "one": "{count} year",
+          "two": "{count} years",
+          "few": "{count} years",
+          "many": "{count} years",
+          "other": "{count} years"
+        }
+      },
+      "noEndButton": "No end",
+      "forever": "no end",
+      "maxFamilies": "How many families can use it",
+      "onceHelp": "Each family can use it once.",
+      "anyFamilies": "any number of families",
+      "families": {
+        "zero": "{count} families",
+        "one": "{count} family",
+        "two": "{count} families",
+        "few": "{count} families",
+        "many": "{count} families",
+        "other": "{count} families"
+      },
+      "starts": "Start day (optional)",
+      "startsHelp": "Leave it empty to start now.",
+      "late": "Choose today or a later day.",
+      "worksFor": "Discount on",
+      "allPlans": "All plans",
+      "open": "Open",
+      "fromTo": "{from} to {to}",
+      "noEnd": "From {from}, no end",
+      "usedBy": "Used by",
+      "usedAny": "{used} families",
+      "usedOf": "{used} of {all} families",
+      "copy": "Copy",
+      "copied": "Copied",
+      "actions": {
+        "turn-off": "Turn off",
+        "turn-on": "Turn on",
+        "delete": "Delete"
+      },
+      "risks": {
+        "create": "Every family you chose can use it if it has the code.",
+        "free": "Families that use it pay nothing that time.",
+        "turn-off": "The code stops working at once. Families that used it keep their plan.",
+        "turn-on": "The code works again, if it has not ended.",
+        "delete": "Nobody used this coupon. It is deleted for good."
+      },
+      "done": {
+        "create": "The coupon is saved.",
+        "turn-off": "The coupon is turned off.",
+        "turn-on": "The coupon is on again.",
+        "delete": "The coupon is deleted."
+      },
+      "taken": "This code is taken. Close this and choose another.",
+      "conflict": "This coupon changed. Close this and check it again.",
+      "pickPlans": "Which plan does it give a discount on?",
+      "pickPlansHelp": "The plan they buy or move up to. If they have it already, it comes off their next payment.",
+      "plansNeeded": "Choose at least one plan.",
+      "holders": "Who can use it",
+      "pickHolders": "Who can use this coupon?",
+      "pickHoldersHelp": "By the plan a family has now. Free is a family without a paid plan.",
+      "everyone": "Everyone",
+      "holdersNeeded": "Choose who can use it.",
+      "how": "Families on {holders} get {percent}% off {plans}.",
+      "howAll": "Every family gets {percent}% off {plans}.",
+      "anyPlan": "any plan",
+      "line": "{code} · {percent}% off",
+      "charged": "Families were charged",
+      "takenOff": "Taken off",
+      "notPaidYet": "No payment yet"
     }
   },
   "contentAdmin": {
@@ -6262,5 +6747,17 @@
     "loading": "The video is getting ready",
     "failed": "We couldn’t open the video. Try again.",
     "skip": "Go to the questions"
+  },
+  "planetTime": {
+    "title": "Time’s up for today",
+    "body": "Well done! This planet opens again tomorrow.",
+    "noPlanTitle": "This planet isn’t in your plan",
+    "noPlanBody": "Ask a parent to add it. Your other planets are waiting for you."
+  },
+  "planLimit": {
+    "children": "Your plan has no place for another child.",
+    "oneToOne": "Your plan has no one-to-one session left for this child.",
+    "groupSessions": "Your plan has no group session left that month for every child you chose.",
+    "seePlans": "See the plans"
   }
 }

@@ -10,7 +10,9 @@
 // - Moving up: the lessons and stories need nobody, but a teacher confirms the Quran and the Arabic
 //   level-ups (Qusai's rule, src/quran/levelUp.js, src/arabic/arabicLevelUp.js). So once the bar is
 //   full, the child moves up by itself as soon as the teacher has moved both tracks past the level.
+//   A plan without level increase keeps the child on the level (src/billing/planLimits.js).
 //   The parent confirms family tasks (an observation), never a level.
+import { limitsOfFamily } from "../billing/planLimits.js";
 import Child from "../Models/Child.js";
 import FaithAttempt from "../Models/FaithAttempt.js";
 import QuranPlan from "../Models/QuranPlan.js";
@@ -160,7 +162,10 @@ export async function childLevel(child) {
   let name = before;
   let view = await readLevel(child, name);
   // At most one move for each level: a failed save reads the level again
-  for (let moves = 0; view.complete && !view.last && !view.waitingForTeacher; moves += 1) {
+  const mayMove = () => view.complete && !view.last && !view.waitingForTeacher;
+  // A plan can keep the child on the level: the lessons are played again
+  const { levelUp } = mayMove() ? await limitsOfFamily(child.familyId) : {};
+  for (let moves = 0; levelUp && mayMove(); moves += 1) {
     if (moves >= LEVELS.length) break;
     const next = LEVELS[levelIndex(name) + 1];
     const saved = await Child.findOneAndUpdate(

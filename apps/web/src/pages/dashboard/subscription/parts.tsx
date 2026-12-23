@@ -2,17 +2,15 @@ import { AlertBanner, Button, type ButtonVariant } from "@tibyan/ui";
 import { type ReactNode } from "react";
 import { Link, useOutletContext } from "react-router";
 import { PageTitle } from "@/components/page-title";
-import {
-  ArrowBackIcon,
-  BookOpenIcon,
-  CalendarIcon,
-  CheckIcon,
-  UsersIcon,
-} from "@/features/dashboard/dashboard-icons";
+import { ArrowBackIcon, CheckIcon } from "@/features/dashboard/dashboard-icons";
+import { fill } from "@/features/auth/auth-rules";
+import { formatMoney } from "@/features/subscription/money";
+import { formatNumber } from "@/i18n/format";
 import { FOCUS_RING } from "@/features/dashboard/parent-frame";
 import {
   type Billing,
   type Catalog,
+  type Payment,
   type PaymentMethod,
 } from "@/features/subscription/subscription-api";
 import { type Dictionary, useI18n } from "@/i18n/locale-data";
@@ -97,15 +95,11 @@ export function Rows({ rows }: { rows: Row[] }) {
   );
 }
 
-// In the order of a plan's lines: children, tracks, live sessions
-const LINE_ICONS = [UsersIcon, BookOpenIcon, CalendarIcon];
-
 /** What a plan has, a tile for each line. */
 export function Included({ lines }: { lines: string[] }) {
   return (
     <ul className="grid gap-3 sm:grid-cols-3">
-      {lines.map((line, index) => {
-        const Icon = LINE_ICONS[index] ?? CheckIcon;
+      {lines.map((line) => {
         return (
           <li
             key={line}
@@ -115,7 +109,7 @@ export function Included({ lines }: { lines: string[] }) {
               aria-hidden="true"
               className="grid size-10 shrink-0 place-items-center rounded-xl bg-secondary text-primary"
             >
-              <Icon className="size-5" />
+              <CheckIcon className="size-5" />
             </span>
             {line}
           </li>
@@ -125,7 +119,7 @@ export function Included({ lines }: { lines: string[] }) {
   );
 }
 
-/** "PayPal (sa•••@example.com)", "Visa •••• 1234" or "Google Pay (Visa •••• 1234)". */
+/** "PayPal (sa•••@example.com)" or "Visa •••• 1234". */
 export const methodText = (t: Dictionary["subscription"], method: PaymentMethod) =>
   method.provider !== "paypal"
     ? method.label
@@ -141,6 +135,26 @@ export function MethodName({ method }: { method?: PaymentMethod }) {
 /** The API's "PayPal (sa•••@example.com)", with PayPal's name as this language writes it. */
 export const paidWithText = (t: Dictionary["subscription"], text: string) =>
   text.replace(/^PayPal\b/, t.paypal.title);
+
+/** "Coupon WELCOME · 50% off" */
+export const couponText = (
+  locale: "en" | "ar",
+  t: Dictionary["subscription"],
+  coupon: { code: string; percent: number },
+) => fill(t.receipts.coupon, { code: coupon.code, percent: formatNumber(locale, coupon.percent) });
+
+/** What a coupon did to a payment: the price without it, and what it took off. */
+export const couponRows = (
+  locale: "en" | "ar",
+  t: Dictionary["subscription"],
+  { coupon, amountCents }: Pick<Payment, "coupon" | "amountCents">,
+): Row[] =>
+  coupon
+    ? [
+        { label: t.receipts.price, value: formatMoney(locale, amountCents + coupon.offCents) },
+        { label: couponText(locale, t, coupon), value: formatMoney(locale, -coupon.offCents) },
+      ]
+    : [];
 
 export function ActionFailed({ children }: { children?: ReactNode }) {
   const t = useI18n().dict.subscription;

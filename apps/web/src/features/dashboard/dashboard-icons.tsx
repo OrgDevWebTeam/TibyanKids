@@ -510,7 +510,7 @@ export const SproutIcon = ({ className }: IconProps) => (
   </Icon>
 );
 
-// Lucide "ellipsis": In review's "⋯" on each row (tibyan v2, "content admin" · In review).
+// Lucide "ellipsis": the "⋯" menu on each row of a list that can be reordered.
 export const MoreIcon = ({ className }: IconProps) => (
   <Icon className={className}>
     <circle cx="12" cy="12" r="1" />

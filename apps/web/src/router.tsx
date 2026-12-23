@@ -419,6 +419,11 @@ export const routes: RouteObject[] = [
                   { path: "reports", lazy: () => import("@/pages/admin/reports-page") },
                   { path: "revenue", lazy: () => import("@/pages/admin/revenue-page") },
                   { path: "subscriptions", lazy: () => import("@/pages/admin/subscriptions-page") },
+                  { path: "subscriptions/plans", lazy: () => import("@/pages/admin/plans-page") },
+                  {
+                    path: "subscriptions/coupons",
+                    lazy: () => import("@/pages/admin/coupons-page"),
+                  },
                   { path: "settings", lazy: () => import("@/pages/admin/settings-page") },
                   { path: "support-flags", lazy: () => import("@/pages/admin/support-flags-page") },
                   { path: "audit", lazy: () => import("@/pages/admin/audit-page") },

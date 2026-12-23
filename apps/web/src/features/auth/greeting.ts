@@ -17,25 +17,46 @@ function recording(locale: Locale, kind: GreetingKind): string | undefined {
   return RECORDINGS[`../../assets/auth/greeting-${locale}-${kind}.mp3`];
 }
 
-let playing: HTMLAudioElement | undefined;
+/** A sound that does not start, or does not end, this long after it should have is given up. */
+const STUCK_MS = 3000;
+
+let playing: { audio: HTMLAudioElement; finish: (heard: boolean) => void } | undefined;
 
 /** Stops the greeting if one is playing. */
 export function stopGreeting() {
-  playing?.pause();
-  playing = undefined;
+  playing?.audio.pause();
+  playing?.finish(false);
 }
 
 /**
- * Plays the character's greeting. If the recording is missing, or the browser blocks or cannot
- * play the sound, the speech bubble alone carries the greeting, so nothing else depends on it.
+ * Plays the character's greeting. True once it was heard to its end; false if it was stopped, the
+ * recording is missing, or the browser blocks or cannot play the sound: then the speech bubble alone
+ * carries the greeting.
  */
-export function playGreeting(locale: Locale, kind: GreetingKind) {
+export function playGreeting(locale: Locale, kind: GreetingKind): Promise<boolean> {
   stopGreeting();
   const url = recording(locale, kind);
-  if (!url) return;
-  const audio = new Audio(url);
-  playing = audio;
-  audio.play().catch(() => {
-    if (playing === audio) playing = undefined;
+  if (!url) return Promise.resolve(false);
+  return new Promise((resolve) => {
+    const audio = new Audio(url);
+    const giveUp = () => {
+      audio.pause();
+      finish(false);
+    };
+    let stuck = window.setTimeout(giveUp, STUCK_MS);
+    const finish = (heard: boolean) => {
+      window.clearTimeout(stuck);
+      if (playing?.audio === audio) playing = undefined;
+      resolve(heard);
+    };
+    playing = { audio, finish };
+    audio.addEventListener("playing", () => {
+      window.clearTimeout(stuck);
+      const left = Number.isFinite(audio.duration) ? audio.duration - audio.currentTime : 0;
+      stuck = window.setTimeout(giveUp, left * 1000 + STUCK_MS);
+    });
+    audio.addEventListener("ended", () => finish(true));
+    audio.addEventListener("error", () => finish(false));
+    audio.play().catch(() => finish(false));
   });
 }

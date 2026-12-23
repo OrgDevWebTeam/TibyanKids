@@ -1,14 +1,12 @@
 import { useEffect, useState } from "react";
-import { useLocation, useNavigate } from "react-router";
-import { AlertBanner, Button, Skeleton } from "@tibyan/ui";
+import { Link, useLocation, useNavigate } from "react-router";
+import { AlertBanner, Button, Skeleton, buttonClasses } from "@tibyan/ui";
 import { PageTitle } from "@/components/page-title";
 import { ResizableTable } from "@/components/resizable-table";
 import { pageList, pageRange } from "@/features/admin/audit-format";
 import { field } from "@/features/admin/customer-actions";
 import {
-  ACCOUNT_TYPES,
   formatAmount,
-  methodLabel,
   readFilters,
   searchAccounts,
   writeFilters,
@@ -16,7 +14,8 @@ import {
   type AccountPage,
   type AccountRow,
   type AccountType,
-  type Totals,
+  type PlanNames,
+  type UsedCoupon,
 } from "@/features/admin/subscriptions";
 import {
   ChevronBackIcon,
@@ -30,9 +29,10 @@ import { formatNumber, plural } from "@/i18n/format";
 import { useI18n } from "@/i18n/locale-data";
 import { useSession } from "@/lib/session/session-store";
 import { Denied } from "./denied";
+import { ManagePlan } from "./manage-plan";
 
-// Parents and their plans, to read only: nothing here changes a plan or a payment. The type and the
-// page are in the address. The search is not, because it can be a name or an email.
+// Parents and their plans, and a window to change or cancel each. No payment is taken or given back
+// here. The type and the page are in the address. The search is not, because it can be a name or an email.
 
 const size = 8;
 const dash = "—",
@@ -43,7 +43,7 @@ const card = "min-w-0 rounded-card border border-line bg-surface";
 const tool =
   "rounded-control px-3 py-2 font-bold text-primary disabled:opacity-50 aria-[current=page]:bg-secondary " +
   FOCUS_RING;
-const BADGES: Record<AccountType, string> = {
+const BADGES: Record<AccountType, string | undefined> = {
   free: "bg-surface-muted text-ink",
   starter: "bg-info-tint text-info",
   family: "bg-secondary text-on-secondary",
@@ -51,12 +51,11 @@ const BADGES: Record<AccountType, string> = {
   custom: "bg-success-tint text-success",
 };
 
-function useText() {
+function useText(plans: PlanNames = {}) {
   const { dict, locale } = useI18n();
   const t = dict.admin.subscriptions;
-  const names = dict.subscription.names;
-  const type = (name: AccountType) =>
-    name === "free" || name === "custom" ? t.types[name] : names[name];
+  const names: Record<string, string> = { ...dict.subscription.names, ...t.types };
+  const type = (name: AccountType) => plans[name]?.[locale] ?? names[name] ?? name;
   return { t, admin: dict.admin, per: dict.subscription.per, locale, type };
 }
 
@@ -76,17 +75,23 @@ export function Component() {
 }
 
 function Subscriptions({ token }: { token: string }) {
-  const { t, admin, locale, type: nameOf } = useText();
   const { pathname, search: address } = useLocation();
   const navigate = useNavigate();
   const { type, page } = readFilters(address);
   const [search, write] = useState("");
   const [revision, retry] = useState(0);
+  const [managing, manage] = useState<AccountRow>();
   const term = search.trim();
   const key = JSON.stringify([term, type, page, revision]);
   const [loaded, set] = useState<{ key: string; data: AccountPage | null }>();
   // The platform's totals do not depend on the filters, so they stay while a page loads
-  const [totals, keep] = useState<Totals>();
+  const [{ totals, paying, names }, keep] = useState<
+    Partial<Pick<AccountPage, "totals" | "paying" | "names">>
+  >({});
+  const { t, admin, locale, type: nameOf } = useText(names);
+  const types = totals
+    ? Object.keys(totals.types)
+    : ["free", ...(type && type !== "free" ? [type] : [])];
 
   useEffect(() => {
     let live = true;
@@ -102,7 +107,7 @@ function Subscriptions({ token }: { token: string }) {
           // Only the latest request may change the page
           if (!live) return;
           set({ key, data: result.ok ? result.data : null });
-          if (result.ok) keep(result.data.totals);
+          if (result.ok) keep(result.data);
         });
       },
       term ? 300 : 0,
@@ -141,25 +146,49 @@ function Subscriptions({ token }: { token: string }) {
       ? plural(locale, totals.accounts, t.match)
           .replace("{found}", n(data.total))
           .replace("{all}", n(totals.accounts))
-      : plural(locale, totals.accounts, t.accounts) + dot + plural(locale, totals.onPlan, t.onPlan);
+      : [
+          plural(locale, totals.accounts, t.accounts),
+          plural(locale, totals.onPlan, t.onPlan),
+          paying && t.paying.replace("{count}", n(paying.total)),
+        ]
+          .filter(Boolean)
+          .join(dot);
 
   return (
     <>
       <PageTitle title={admin.pages.subscriptions} />
-      <header>
-        <h1 className="text-[2rem] font-bold">{admin.pages.subscriptions}</h1>
-        <p className="min-h-5 text-sm text-ink-muted" aria-live="polite">
-          {subtitle}
-        </p>
+      <header className="flex flex-wrap items-center justify-between gap-3">
+        <div>
+          <h1 className="text-[2rem] font-bold">{admin.pages.subscriptions}</h1>
+          <p className="min-h-5 text-sm text-ink-muted" aria-live="polite">
+            {subtitle}
+          </p>
+        </div>
+        <div className="flex flex-wrap gap-3">
+          <Link
+            to={pathname.replace(/\/$/, "") + "/coupons"}
+            className={buttonClasses("secondary")}
+          >
+            {admin.coupons.title}
+          </Link>
+          <Link to={pathname.replace(/\/$/, "") + "/plans"} className={buttonClasses("secondary")}>
+            {t.editPlans}
+          </Link>
+        </div>
       </header>
       {!failed && !empty && (
         <dl className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-5">
-          {ACCOUNT_TYPES.map((name) => (
+          {types.map((name) => (
             <div key={name} className={card + " p-4"}>
               <dt className="font-bold">{nameOf(name)}</dt>
               <dd className="text-sm text-ink-muted">
-                {totals ? plural(locale, totals.types[name], t.accounts) : dash}
+                {totals ? plural(locale, totals.types[name] ?? 0, t.accounts) : dash}
               </dd>
+              {paying && name !== "free" && (
+                <dd className="text-sm font-bold text-success">
+                  {t.paying.replace("{count}", n(paying.types[name] ?? 0))}
+                </dd>
+              )}
             </div>
           ))}
         </dl>
@@ -192,7 +221,7 @@ function Subscriptions({ token }: { token: string }) {
             onChange={(e) => open({ type: e.target.value as AccountFilters["type"] })}
           >
             <option value="">{t.all}</option>
-            {ACCOUNT_TYPES.map((name) => (
+            {types.map((name) => (
               <option key={name} value={name}>
                 {nameOf(name)}
               </option>
@@ -235,7 +264,19 @@ function Subscriptions({ token }: { token: string }) {
           {!nobody && <Button onClick={clear}>{admin.customers.clear}</Button>}
         </section>
       ) : (
-        <Accounts data={data} page={page} turn={(next) => open({ page: next })} />
+        <Accounts data={data} page={page} turn={(next) => open({ page: next })} manage={manage} />
+      )}
+      {managing && (
+        <ManagePlan
+          key={managing.id}
+          row={managing}
+          token={token}
+          close={() => manage(undefined)}
+          finish={() => {
+            manage(undefined);
+            retry((v) => v + 1);
+          }}
+        />
       )}
     </>
   );
@@ -245,11 +286,13 @@ function Accounts({
   data,
   page,
   turn,
+  manage,
 }: {
   /** undefined while it loads, null when it failed: then only the header is left. */
   data: AccountPage | null | undefined;
   page: number;
   turn: (page: number) => void;
+  manage: (row: AccountRow) => void;
 }) {
   const { t, admin, locale } = useText();
   const n = (value: number) => formatNumber(locale, value);
@@ -263,18 +306,20 @@ function Accounts({
         <caption className="sr-only">{admin.pages.subscriptions}</caption>
         <thead className="bg-surface-muted text-xs text-ink-muted">
           <tr>
-            {[t.id, t.name, t.type, t.started, t.pays, t.paidBy, t.receipt].map((label) => (
-              <th key={label} scope="col">
-                {label}
-              </th>
-            ))}
+            {[t.id, t.name, t.type, t.started, t.pays, t.paidBy, t.receipt, t.manage.column].map(
+              (label) => (
+                <th key={label} scope="col">
+                  {label}
+                </th>
+              ),
+            )}
           </tr>
         </thead>
         <tbody>
           {data === undefined &&
             Array.from({ length: size }, (_, i) => (
               <tr key={i}>
-                {Array.from({ length: 7 }, (_, cell) => (
+                {Array.from({ length: 8 }, (_, cell) => (
                   <td key={cell}>
                     <Skeleton className="h-6 w-full motion-reduce:animate-none" />
                   </td>
@@ -282,7 +327,13 @@ function Accounts({
               </tr>
             ))}
           {data?.items.map((row) => (
-            <Account key={row.id} row={row} timeZone={data.timeZone} />
+            <Account
+              key={row.id}
+              row={row}
+              timeZone={data.timeZone}
+              names={data.names}
+              manage={manage}
+            />
           ))}
         </tbody>
       </ResizableTable>
@@ -337,9 +388,21 @@ function Accounts({
   );
 }
 
-function Account({ row, timeZone }: { row: AccountRow; timeZone: string }) {
-  const { t, admin, per, locale, type } = useText();
-  const free = row.type === "free";
+function Account({
+  row,
+  timeZone,
+  names,
+  manage,
+}: {
+  row: AccountRow;
+  timeZone: string;
+  names: PlanNames | undefined;
+  manage: (row: AccountRow) => void;
+}) {
+  const { t, admin, per, locale, type } = useText(names);
+  // A plan an admin gave has no payments either
+  const granted = row.state === "granted";
+  const free = row.type === "free" || granted;
   const day = (at: string) => (
     <time dateTime={at}>
       {new Date(at).toLocaleDateString(locale === "ar" ? "ar-u-nu-latn" : "en-GB", {
@@ -350,6 +413,8 @@ function Account({ row, timeZone }: { row: AccountRow; timeZone: string }) {
       })}
     </time>
   );
+  const couponText = ({ code, percent }: UsedCoupon) =>
+    admin.coupons.line.replace("{code}", code).replace("{percent}", formatNumber(locale, percent));
   const unavailable = <span className="text-ink-muted">{admin.customers.unavailable}</span>;
   return (
     <tr className="hover:bg-surface-muted">
@@ -374,7 +439,7 @@ function Account({ row, timeZone }: { row: AccountRow; timeZone: string }) {
         <span
           className={
             "inline-block rounded-md px-2 py-1 text-xs font-bold whitespace-nowrap " +
-            BADGES[row.type]
+            (BADGES[row.type] ?? "bg-surface-muted text-ink")
           }
         >
           {type(row.type)}
@@ -388,7 +453,13 @@ function Account({ row, timeZone }: { row: AccountRow; timeZone: string }) {
           day(row.paymentStartedAt)
         ) : (
           <span className="text-ink-muted">
-            {free ? dash : row.state === "trialing" ? t.afterTrial : t.notStarted}
+            {free
+              ? dash
+              : row.state === "trialing"
+                ? t.afterTrial
+                : row.receipt?.amount === 0
+                  ? t.freeWithCoupon
+                  : t.notStarted}
           </span>
         )}
       </td>
@@ -397,6 +468,11 @@ function Account({ row, timeZone }: { row: AccountRow; timeZone: string }) {
           <>
             <bdi>{formatAmount(locale, row.pays.amount, row.pays.currency)}</bdi>
             {row.pays.cycle && " " + per[row.pays.cycle]}
+            {row.nextCoupon && (
+              <span className="block text-xs text-success">
+                {t.nextCoupon + colon + couponText(row.nextCoupon)}
+              </span>
+            )}
           </>
         ) : (
           unavailable
@@ -406,13 +482,13 @@ function Account({ row, timeZone }: { row: AccountRow; timeZone: string }) {
         {free ? (
           <>
             <span className="block font-bold">{t.noPayment}</span>
-            <span className="text-xs text-ink-muted">{t.freeAccount}</span>
+            {!granted && <span className="text-xs text-ink-muted">{t.freeAccount}</span>}
           </>
         ) : row.method ? (
           <div className="max-w-52 [overflow-wrap:anywhere]">
             <span className="block font-bold">{t.methods[row.method.provider]}</span>
             <span className="block text-xs text-ink-muted">
-              <bdi>{methodLabel(row.method.label)}</bdi>
+              <bdi>{row.method.label}</bdi>
             </span>
             {row.payer?.name && row.payer.name !== row.name && (
               <span className="block text-xs text-ink-muted">
@@ -434,10 +510,31 @@ function Account({ row, timeZone }: { row: AccountRow; timeZone: string }) {
               {day(row.receipt.paidAt)}
               {row.receipt.refunded && dot + t.refunded}
             </span>
+            {typeof row.receipt.amount === "number" && (
+              <span className="block text-xs">
+                {t.charged + colon}
+                <bdi className="font-bold">
+                  {formatAmount(locale, row.receipt.amount, row.receipt.currency ?? "USD")}
+                </bdi>
+              </span>
+            )}
+            {row.receipt.coupon && (
+              <span className="block text-xs text-success">{couponText(row.receipt.coupon)}</span>
+            )}
           </>
         ) : (
           <span className="text-ink-muted">{t.noReceipt}</span>
         )}
+      </td>
+      <td>
+        <button
+          type="button"
+          className={tool}
+          aria-label={t.manage.open + colon + (row.name ?? row.id)}
+          onClick={() => manage(row)}
+        >
+          {t.manage.open}
+        </button>
       </td>
     </tr>
   );

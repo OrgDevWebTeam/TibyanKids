@@ -95,7 +95,7 @@ export function HomeBottom({
               </p>
             )}
           </div>
-          {flow.meals && <PetMeals meals={flow.meals} />}
+          {flow.meals && flow.meals.total > 0 && <PetMeals meals={flow.meals} />}
         </div>
       ) : (
         <span />
@@ -109,7 +109,7 @@ export function HomeBottom({
 }
 
 /**
- * "Pet meals": beside the pet, the words and "2 / 3" over one bar for each meal. All eaten
+ * "Pet meals": beside the pet, the words and "2 / 3" over one bar for each of today's tasks. All eaten
  * ("Fed"): the edge and the count turn green.
  */
 function PetMeals({ meals }: { meals: Meals }) {

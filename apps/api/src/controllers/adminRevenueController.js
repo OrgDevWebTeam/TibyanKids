@@ -1,10 +1,11 @@
 // The Platform Admin's Revenue page (docs/contracts/admin-revenue.md): the totals, and the payments
-// behind them. It never changes a payment.
+// behind them. The only thing it changes is a refund, after the password.
 import { z } from "zod";
 import Payment from "../Models/Payment.js";
 import { atOneMoment } from "../billing/accountTypes.js";
 import { CURRENCY } from "../billing/plans.js";
 import {
+  couponsIn,
   isTest,
   moneyByDay,
   moneyRecords,
@@ -23,6 +24,8 @@ import {
   lastIsOpen,
   periodDays,
 } from "../billing/revenuePeriods.js";
+import { refundPayment } from "../billing/refunds.js";
+import { recordAudit } from "../utils/audit.js";
 import { settings } from "../config/platformSettings.js";
 import { invalidInput } from "../middlewares/validate.js";
 import { dayOf } from "../summaries/days.js";
@@ -103,6 +106,7 @@ export async function getRevenue(req, res) {
       points,
       lastIsOpen: lastIsOpen(grouping, groups, today),
       empty: now.own.length === 0,
+      coupons: await couponsIn(session, range, timeZone, CURRENCY),
       otherCurrencies: otherCurrencies(now.money),
       hasRevenue: !!(await Payment.exists({ ...received(), currency: CURRENCY }).session(session)),
       // Payments from before the platform noted whether the money was real
@@ -153,5 +157,33 @@ export async function getRevenuePayments(req, res) {
     page,
     pages: Math.ceil(total / RECORDS),
     limit: RECORDS,
+  });
+}
+
+/** POST /admin/revenue/payments/:id/refund, after the password. The plan stays as it is. */
+export async function refundRevenuePayment(req, res) {
+  const { amountCents, refundedCents } = req.body;
+  const { status, payment } = await refundPayment(req.app.locals.paypalClient, {
+    id: String(req.params.id),
+    amountCents,
+    refundedCents,
+  });
+  const inAll = (cents) => `${(cents / 100).toFixed(2)} ${payment.currency}`;
+  const event = await recordAudit({
+    actor: req.user,
+    action: "payment.refunded",
+    target: { type: "Payment", id: payment._id },
+    meta: {
+      field: `refund ${payment.receiptNumber ?? ""}`.trim(),
+      oldValue: inAll(refundedCents),
+      newValue: inAll(refundedCents + amountCents) + (status === "waiting" ? " (waiting)" : ""),
+      method: "password",
+    },
+  });
+  res.set("Cache-Control", "no-store").json({
+    status: "success",
+    refund: status,
+    auditId: event?._id,
+    auditedAt: event?.createdAt,
   });
 }
