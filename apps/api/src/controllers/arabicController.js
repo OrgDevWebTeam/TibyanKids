@@ -25,6 +25,7 @@ import {
   questionLetter,
   sentenceForApp,
   spellingOf,
+  voiceOf,
 } from "../arabic/arabicItems.js";
 import { stageCodes, stageDays } from "../arabic/arabicPlan.js";
 import { arabicItemsQuery } from "../validations/arabicValidation.js";
@@ -438,6 +439,7 @@ async function wordsToday(child) {
       code: wordCode,
       word,
       meaning,
+      ...voiceOf(wordCode),
       letters: spellingOf(word).map((letter) => ({
         code: letter.code,
         letter: letter.letter,
@@ -478,6 +480,7 @@ async function sentencesToday(child) {
     );
     return {
       ...sentenceForApp(sentence),
+      ...voiceOf(itemCode),
       question: gapQuestion(sentence, choices, { girl }),
       tries: read.tries,
       finished: isFinished(read),

@@ -1,5 +1,8 @@
 import { z } from "zod";
 
+// The voice service makes takes with seeds 1 to 40 (services/voice, MAX_SEED)
+export const MAX_SEED = 40;
+
 // The content admin's Arabic items (Models/ArabicItem.js). Their format here; that they fit the
 // app's content (the 28 letters, the gap and its word, different codes) is checked with the whole
 // content (contentProblems, src/arabic/arabicItems.js).
@@ -54,6 +57,9 @@ export const newArabicItemSchema = z
     content: z.object({}).passthrough(),
   })
   .strict();
+
+// PUT /content/arabic-items/:code/voice: the take children will hear
+export const voiceSchema = z.object({ seed: z.number().int().min(1).max(MAX_SEED) }).strict();
 
 // PUT /content/arabic-items/:code
 export const arabicItemSchema = z.object({ content: z.object({}).passthrough() }).strict();

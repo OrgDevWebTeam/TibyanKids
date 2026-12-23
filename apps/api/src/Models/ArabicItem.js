@@ -17,6 +17,16 @@ const voiceSchema = new mongoose.Schema(
   { _id: false },
 );
 
+// A take of the voice, made for `takesText` (src/controllers/arabicVoiceController.js): its seed and
+// whether the AI's reading check heard the text in it (null: the check could not tell)
+const takeSchema = new mongoose.Schema(
+  {
+    seed: { type: Number, min: 1, max: 40, required: true },
+    heardRight: { type: Boolean, default: null },
+  },
+  { _id: false },
+);
+
 const arabicItemSchema = new mongoose.Schema(
   {
     code: { type: String, match: /^[WSQ]-[A-Z0-9-]{1,40}$/, required: true, immutable: true },
@@ -28,6 +38,8 @@ const arabicItemSchema = new mongoose.Schema(
     },
     content: { type: Object, required: true },
     voice: { type: voiceSchema, default: null },
+    takes: { type: [takeSchema], default: [] },
+    takesText: { type: String, default: null },
     updatedBy: { type: mongoose.Schema.Types.ObjectId, ref: "User", required: true },
   },
   { timestamps: true, minimize: false },

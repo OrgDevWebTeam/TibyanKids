@@ -247,6 +247,7 @@ let MEANINGS;
 let SENTENCES;
 let BY_LETTER;
 let MEANING_OF_WORD;
+let VOICED = new Set();
 
 /** Makes these admin items, with the file's, the content children get (src/arabic/arabicContent.js). */
 export function setAdminItems(adminItems) {
@@ -261,7 +262,15 @@ export function setAdminItems(adminItems) {
   SENTENCES = byCode(ARABIC.sentences);
   BY_LETTER = new Map(ARABIC.letters.map((letter) => [letter.letter, letter]));
   MEANING_OF_WORD = new Map(ARABIC.meanings.map((q) => [q.wordCode, q]));
+  VOICED = new Set(adminItems.filter((item) => item.voice).map((item) => item.code));
 }
+
+/**
+ * `{ voiceUrl }` for an admin word or sentence: its approved clip, said by the pet. Empty for the
+ * app's own, whose clips come with the web app.
+ */
+export const voiceOf = (itemCode) =>
+  VOICED.has(itemCode) ? { voiceUrl: `/api/v1/arabic/voice/${itemCode}` } : {};
 
 setAdminItems([]);
 
@@ -308,8 +317,13 @@ export function itemsForApp(stage) {
       ...(questions && { questions: questions.map(withoutAnswer) }),
     }));
   }
-  if (stage === "words") return ARABIC.words;
-  if (stage === "sentences") return ARABIC.sentences.map(sentenceForApp);
+  if (stage === "words") return ARABIC.words.map((word) => ({ ...word, ...voiceOf(word.code) }));
+  if (stage === "sentences") {
+    return ARABIC.sentences.map((sentence) => ({
+      ...sentenceForApp(sentence),
+      ...voiceOf(sentence.code),
+    }));
+  }
   return ARABIC.meanings.map(meaningForApp);
 }
 

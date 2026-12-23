@@ -26,7 +26,17 @@ import {
   listArabicItems,
   updateArabicItem,
 } from "../controllers/arabicItemController.js";
-import { arabicItemSchema, newArabicItemSchema } from "../validations/arabicItemValidation.js";
+import {
+  arabicItemSchema,
+  newArabicItemSchema,
+  voiceSchema,
+} from "../validations/arabicItemValidation.js";
+import {
+  approveVoice,
+  listVoiceTakes,
+  makeVoiceTakes,
+  playVoiceTake,
+} from "../controllers/arabicVoiceController.js";
 
 import {
   publicationQueue,
@@ -170,6 +180,11 @@ router.get("/arabic-items", staff, listArabicItems);
 router.post("/arabic-items", staff, validate(newArabicItemSchema), createArabicItem);
 router.put("/arabic-items/:code", staff, validate(arabicItemSchema), updateArabicItem);
 router.delete("/arabic-items/:code", staff, deleteArabicItem);
+// The pet's voice of the admin's words and sentences (docs/contracts/arabic-voice.md)
+router.get("/arabic-items/:code/voice-takes", staff, listVoiceTakes);
+router.post("/arabic-items/:code/voice-takes", staff, makeVoiceTakes);
+router.get("/arabic-items/:code/voice-takes/:seed", staff, playVoiceTake);
+router.put("/arabic-items/:code/voice", staff, validate(voiceSchema), approveVoice);
 router.get("/:id/problems", staffAndReviewers, getContentProblems);
 router.get("/:id/history", staffAndReviewers, listContentHistory);
 router.get("/:id/versions", staffAndReviewers, listContentVersions);

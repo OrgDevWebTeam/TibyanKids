@@ -50,6 +50,12 @@ app.locals.voiceClient =
     ? createVoiceClient({ baseUrl: config.voiceServiceUrl, timeoutMs: config.voiceTimeoutMs })
     : null;
 
+// The same service, for the takes of the content admin's Arabic words and sentences: these need no
+// encryption, so only its address. Tests replace it with a fake.
+app.locals.takeClient = config.voiceServiceUrl
+  ? createVoiceClient({ baseUrl: config.voiceServiceUrl, timeoutMs: config.voiceTimeoutMs })
+  : null;
+
 // The internal translation service, for what the content admins write. Off without its address: the
 // form then asks for both languages. Tests replace it with a fake.
 app.locals.translateClient = config.translateServiceUrl

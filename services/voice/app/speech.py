@@ -58,3 +58,13 @@ def say(text, language):
 def take_length(take):
     """The seconds of a (seconds, audio) take, to find the shortest."""
     return take[0]
+
+
+def say_take(text, language, seed):
+    """One take of the text with this seed, as a WAV: the same seed gives the same take again."""
+    model = loaded["model"]
+    with MODEL_LOCK:
+        torch.manual_seed(seed)
+        audio = model.generate(text, language_id=language)
+    return to_wav(audio, model.sr)
+

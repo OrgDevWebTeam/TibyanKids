@@ -7,7 +7,7 @@ from pathlib import Path
 from fastapi.testclient import TestClient
 
 from app import speech
-from app.main import MAX_NAME_LENGTH, app
+from app.main import MAX_NAME_LENGTH, MAX_SEED, MAX_TEXT_LENGTH, app
 from app.welcome import WELCOME
 
 client = TestClient(app)
@@ -53,3 +53,19 @@ def test_a_text_of_more_words_may_take_longer():
     """The longest good take grows with the words, not with Arabic vowel marks."""
     assert speech.longest_seconds("Welcome, Layla!") < speech.longest_seconds("Welcome, Layla! Let's begin.")
     assert speech.longest_seconds("أهلا يا أحمد!") == speech.longest_seconds("أَهْلًا يَا أَحْمَدُ!")
+
+
+def test_a_take_is_a_wav_clip():
+    """A take of an Arabic word comes back as a WAV file."""
+    response = client.post("/v1/take", data={"text": "سَمَك", "seed": "2"})
+    assert response.status_code == 200
+    assert response.headers["content-type"] == "audio/wav"
+
+
+def test_a_take_refuses_a_long_text_or_a_wrong_seed():
+    """A text of 1 to MAX_TEXT_LENGTH characters, and a seed from 1 to MAX_SEED."""
+    wrong = [("", "1"), ("س" * (MAX_TEXT_LENGTH + 1), "1"), ("سمك", "0"), ("سمك", str(MAX_SEED + 1))]
+    for text, seed in wrong:
+        response = client.post("/v1/take", data={"text": text, "seed": seed})
+        assert response.status_code == 400
+
