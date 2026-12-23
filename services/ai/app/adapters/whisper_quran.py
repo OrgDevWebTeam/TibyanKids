@@ -109,9 +109,19 @@ class WordError(NamedTuple):
     evidence: tuple[int, ...]
 
 
+def split_reference(reference_words: list[str]) -> tuple[list[str], list[int]]:
+    """(each plain word, the reference word from 1 it is part of): one Quran word can be two (يا أيها)."""
+    parts, owners = [], []
+    for position, word in enumerate(reference_words, start=1):
+        for part in word.split(" "):
+            parts.append(normalize(part))
+            owners.append(position)
+    return parts, owners
+
+
 def compare_words(reference_words: list[str], said_words: list[str]) -> list[WordError]:
     """Skipped, different and extra words; an extra word points to the reference word before it."""
-    expected = [normalize(w) for w in reference_words]
+    expected, owners = split_reference(reference_words)
     said = [normalize(w) for w in said_words]
 
     def around(said_position):
@@ -123,23 +133,23 @@ def compare_words(reference_words: list[str], said_words: list[str]) -> list[Wor
     for operation, ref_start, ref_end, said_start, said_end in matcher.get_opcodes():
         if operation == "delete":
             for i in range(ref_start, ref_end):
-                errors.append(WordError(i + 1, "ERR_MEM_OMISSION", around(said_start)))
+                errors.append(WordError(owners[i], "ERR_MEM_OMISSION", around(said_start)))
 
         elif operation == "insert":
             said = tuple(range(said_start, said_end))
-            errors.append(WordError(max(ref_start, 1), "ERR_MEM_INSERTION", said))
+            errors.append(WordError(owners[max(ref_start, 1) - 1], "ERR_MEM_INSERTION", said))
 
         elif operation == "replace":
             ref_count = ref_end - ref_start
             said_count = said_end - said_start
             different = min(ref_count, said_count)
             for k in range(different):
-                errors.append(WordError(ref_start + k + 1, "ERR_MEM_SUBSTITUTION", (said_start + k,)))
+                errors.append(WordError(owners[ref_start + k], "ERR_MEM_SUBSTITUTION", (said_start + k,)))
             for i in range(ref_start + different, ref_end):
-                errors.append(WordError(i + 1, "ERR_MEM_OMISSION", tuple(range(said_start, said_end))))
+                errors.append(WordError(owners[i], "ERR_MEM_OMISSION", tuple(range(said_start, said_end))))
             if said_count > ref_count:
                 extra = tuple(range(said_start + different, said_end))
-                errors.append(WordError(ref_end, "ERR_MEM_INSERTION", extra))
+                errors.append(WordError(owners[ref_end - 1], "ERR_MEM_INSERTION", extra))
     return errors
 
 

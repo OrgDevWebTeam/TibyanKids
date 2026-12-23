@@ -45,6 +45,13 @@ def test_the_same_ayah_in_plain_spelling_has_no_errors():
     assert compare_words(IKHLAS_1, IKHLAS_1_PLAIN) == []
 
 
+def test_a_quran_word_written_as_two_plain_words_matches_both():
+    """A Quran word written as two plain words matches both, and its errors name that word."""
+    assert compare_words(["a b", "c"], ["a", "b", "c"]) == []
+    assert compare_words(["a b", "c"], ["a", "c"]) == [(1, OMISSION, (0, 1))]
+    assert compare_words(["x", "a b"], ["x", "a", "z"]) == [(2, SUBSTITUTION, (2,))]
+
+
 def test_a_skipped_word_rests_on_the_said_words_around_the_gap():
     """A skipped word rests on the said words around the gap."""
     assert compare_words(["a", "b", "c"], ["a", "c"]) == [(2, OMISSION, (0, 1))]

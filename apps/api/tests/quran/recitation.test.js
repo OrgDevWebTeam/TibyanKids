@@ -22,7 +22,7 @@ const { default: Child } = await import("../../src/Models/Child.js");
 const { default: ConsentRecord } = await import("../../src/Models/ConsentRecord.js");
 const { default: QuranAttempt } = await import("../../src/Models/QuranAttempt.js");
 const { default: QuranSession } = await import("../../src/Models/QuranSession.js");
-const { PROTOTYPE_AYAT } = await import("../../src/validations/recitationValidation.js");
+const { BUNDLED_AYAT } = await import("../../src/quran/referenceAyat.js");
 
 let server;
 let baseUrl;
@@ -133,7 +133,7 @@ describe("recitation attempts", () => {
     );
     const surahs = JSON.parse(readFileSync(url, "utf-8"));
     const counts = Object.fromEntries(surahs.map((s) => [s.surah_id, s.ayahs.length]));
-    assert.deepEqual(counts, { ...PROTOTYPE_AYAT });
+    assert.deepEqual(counts, { ...BUNDLED_AYAT });
   });
 
   it("saves the AI result and returns it, with the word segment to replay", async () => {

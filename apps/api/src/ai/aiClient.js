@@ -3,7 +3,8 @@
 // (packages/contracts, aiResultSchema).
 //
 // Only the attempt id, surah, ayah, level (or the expected word or sentence) and the audio are sent: no child
-// id, family id or name crosses this boundary.
+// id, family id or name crosses this boundary. For an ayah of a surah the content admin uploaded, the
+// word timings of its recitation go too: the AI service has the bundled ayat's only.
 //
 // Every call ends in one of three outcomes, so the caller never has to handle an exception:
 //   { kind: "result", result }              the AI service answered with a valid result
@@ -11,6 +12,7 @@
 //                                           save, so the session goes on and the teacher sees it
 //   { kind: "record_again", code }          the audio cannot be read: not an attempt (VAL-014)
 import { aiFallbackResult, aiResultSchema } from "@tibyan/contracts";
+import { findAyah, isBundled } from "../quran/referenceAyat.js";
 
 // The AI service's codes for audio it cannot read (docs/contracts/ai-result.md, "Errors")
 export const AUDIO_ERROR_CODES = ["EMPTY_AUDIO", "DECODE_FAILED", "DECODE_TIMEOUT"];
@@ -74,9 +76,17 @@ export function createAiClient({ baseUrl, timeoutMs, fetchFn = fetch }) {
     return { kind: "result", result: parsed.data };
   }
 
-  /** One recited ayah (FR-QUR-003). */
-  const analyzeRecitation = ({ attemptId, surah, ayah, level, audio }) =>
-    send(recitationUrl, attemptId, { surah, ayah, level }, audio);
+  /** One recited ayah (FR-QUR-003), with its word timings when it is an uploaded one. */
+  function analyzeRecitation({ attemptId, surah, ayah, level, audio }) {
+    const fields = { surah, ayah, level };
+    const found = !isBundled(surah) && findAyah(surah, ayah);
+    if (found) {
+      fields.wordTimings = JSON.stringify(
+        found.words.map(({ position, startMs, endMs }) => ({ position, startMs, endMs })),
+      );
+    }
+    return send(recitationUrl, attemptId, fields, audio);
+  }
 
   /**
    * One read word of the Arabic words stage (FR-ARB-002). Same outcomes and the same result

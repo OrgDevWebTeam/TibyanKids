@@ -12,6 +12,7 @@ def fresh_cache(monkeypatch):
     """The reference data loaded again from the repository."""
     monkeypatch.setattr(reference, "ayat", {})
     monkeypatch.setattr(reference, "timings", {})
+    monkeypatch.setattr(reference, "quran", {})
     monkeypatch.delenv("REFERENCE_DATA_DIR", raising=False)
 
 
@@ -32,9 +33,38 @@ def test_the_setting_chooses_the_folder(tmp_path, monkeypatch):
     assert reference.get_ayah(1, 2) is None
 
 
-def test_an_ayah_outside_the_prototype_is_none():
-    """An ayah outside the prototype is none."""
-    assert reference.get_ayah(2, 255) is None
+def test_an_ayah_outside_the_prototype_comes_from_the_whole_quran():
+    """An ayah outside the prototype comes from the whole Quran's text, with its plain spelling."""
+    ayah = reference.get_ayah(2, 255)
+    assert " ".join(word["text"] for word in ayah["words"]) == ayah["text_uthmani"]
+    assert ayah["words"][0]["text"].startswith("ٱ")
+    assert ayah["words"][0]["text_imlaei"].startswith("ا")
+    assert reference.get_ayah(2, 287) is None
+
+
+def test_the_prototype_ayat_keep_their_own_text():
+    """The prototype ayat keep their own text, not the whole Quran's."""
+    reference.load_quran()
+    whole_quran = reference.quran[(1, 1)]["text_uthmani"]
+    assert "\u0640" in whole_quran
+    assert "\u0640" not in reference.get_ayah(1, 1)["text_uthmani"]
+
+
+def test_only_the_prototype_ayat_have_timings():
+    """Only the prototype ayat have timings."""
+    assert reference.has_timings(1, 1)
+    assert not reference.has_timings(2, 255)
+
+
+def test_timings_from_the_api_need_every_word():
+    """Timings from the API need one for every word, and are read by word position."""
+    ayah = {"words": [{"position": 1}, {"position": 2}]}
+    text = '[{"position": 1, "startMs": 0, "endMs": 400}, {"position": 2, "startMs": 400, "endMs": 900}]'
+    assert reference.parse_word_timings(text, ayah) == {1: (0, 400), 2: (400, 900)}
+    with pytest.raises(ValueError):
+        reference.parse_word_timings('[{"position": 1, "startMs": 0, "endMs": 400}]', ayah)
+    with pytest.raises(ValueError):
+        reference.parse_word_timings("not json", ayah)
 
 
 def test_every_word_of_every_prototype_ayah_has_a_timing():

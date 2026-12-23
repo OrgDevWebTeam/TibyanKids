@@ -46,13 +46,18 @@ A model switched off by its kill switch (`MUAALEM_ENABLED`, `WHISPER_QURAN_ENABL
 
 Checks one recorded ayah.
 
-| Form field  | Type    | Meaning                                                                                            |
-| ----------- | ------- | -------------------------------------------------------------------------------------------------- |
-| `audio`     | file    | The child's recording. Audio only, max 5 MB. Input rules in `docs/ai/audio-io-and-eval-dataset.md` |
-| `attemptId` | text    | Tibyan Kids attempt id made by the API (its MongoDB id). No child or family id is ever sent        |
-| `surah`     | integer | Surah number (1–114)                                                                               |
-| `ayah`      | integer | Ayah number (from 1)                                                                               |
-| `level`     | text    | `beginner`, `intermediate` or `advanced`. Decides what stops the child (CRS §5.4)                  |
+| Form field    | Type    | Meaning                                                                                                                                                                                               |
+| ------------- | ------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `audio`       | file    | The child's recording. Audio only, max 5 MB. Input rules in `docs/ai/audio-io-and-eval-dataset.md`                                                                                                    |
+| `attemptId`   | text    | Tibyan Kids attempt id made by the API (its MongoDB id). No child or family id is ever sent                                                                                                           |
+| `surah`       | integer | Surah number (1–114)                                                                                                                                                                                  |
+| `ayah`        | integer | Ayah number (from 1)                                                                                                                                                                                  |
+| `level`       | text    | `beginner`, `intermediate` or `advanced`. Decides what stops the child (CRS §5.4)                                                                                                                     |
+| `wordTimings` | text    | Only for an ayah outside the 25 prototype ayat (a surah the content admin uploaded): JSON list of `{ "position", "startMs", "endMs" }`, one for every word of the ayah, from its reference recitation |
+
+The ayah's text comes from the 25 prototype ayat's file, else from the whole Quran's
+(`packages/contracts/data/quran_text.json`, Tanzil). The word timings come from the prototype's
+file, else from `wordTimings`.
 
 ### `POST /v1/arabic/word`
 
@@ -111,19 +116,20 @@ names its first letter.
 Same shape as the API:
 
 ```json
-{ "error": { "code": "AYAH_NOT_SUPPORTED", "message": "2:255 is not a prototype ayah" } }
+{ "error": { "code": "AYAH_NOT_SUPPORTED", "message": "2:287 is not an ayah of the Quran" } }
 ```
 
-| Status | Code                 | When                                                                                                                                                                 |
-| ------ | -------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| 400    | `VALIDATION_ERROR`   | A form field is missing or wrong (for a word: `expectedWord` is not one Arabic word of 1–30 characters; for a sentence: `expectedSentence` is not 2 to 8 such words) |
-| 400    | `AYAH_NOT_SUPPORTED` | The surah and ayah are not one of the 25 prototype ayat. Checked first, also in `MOCK_MODE`                                                                          |
-| 400    | `FILE_TOO_LARGE`     | Audio over 5 MB                                                                                                                                                      |
-| 400    | `EMPTY_AUDIO`        | The file has no bytes. Not an attempt: the child records again                                                                                                       |
-| 400    | `DECODE_FAILED`      | ffmpeg cannot read the file (not audio). Not an attempt: the child records again                                                                                     |
-| 400    | `DECODE_TIMEOUT`     | ffmpeg took longer than 15 s. Not an attempt: the child records again                                                                                                |
-| 500    | `MODEL_FAILED`       | A model raised an unexpected error. The API saves the fallback result below and the teacher sees it                                                                  |
-| 500    | `INTERNAL_ERROR`     | Any other unexpected error in the AI service. Handled like `MODEL_FAILED`                                                                                            |
+| Status | Code                    | When                                                                                                                                                                 |
+| ------ | ----------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 400    | `VALIDATION_ERROR`      | A form field is missing or wrong (for a word: `expectedWord` is not one Arabic word of 1–30 characters; for a sentence: `expectedSentence` is not 2 to 8 such words) |
+| 400    | `AYAH_NOT_SUPPORTED`    | The surah and ayah are not an ayah of the Quran. Checked first, also in `MOCK_MODE`                                                                                  |
+| 400    | `WORD_TIMINGS_REQUIRED` | An ayah outside the 25 prototype ayat came without `wordTimings`; wrong `wordTimings` are a `VALIDATION_ERROR`                                                       |
+| 400    | `FILE_TOO_LARGE`        | Audio over 5 MB                                                                                                                                                      |
+| 400    | `EMPTY_AUDIO`           | The file has no bytes. Not an attempt: the child records again                                                                                                       |
+| 400    | `DECODE_FAILED`         | ffmpeg cannot read the file (not audio). Not an attempt: the child records again                                                                                     |
+| 400    | `DECODE_TIMEOUT`        | ffmpeg took longer than 15 s. Not an attempt: the child records again                                                                                                |
+| 500    | `MODEL_FAILED`          | A model raised an unexpected error. The API saves the fallback result below and the teacher sees it                                                                  |
+| 500    | `INTERNAL_ERROR`        | Any other unexpected error in the AI service. Handled like `MODEL_FAILED`                                                                                            |
 
 A recording the quality gate rejects (silent, too short, too noisy, too long) is **not** an error: it
 is a `200` result with that `quality`, `decision: "uncertain"` and no findings.

@@ -8,7 +8,7 @@ import time
 from app.adapters import arabic_words, muaalem, whisper_quran
 from app.audio import AudioError, check_quality, decode_audio
 from app.policy import check_muaalem, decide
-from app.reference import add_word_segments, get_ayah, get_word_timings
+from app.reference import add_word_segments, get_ayah
 from app.schemas import AnalysisResult
 
 log = logging.getLogger("tibyan.ai")
@@ -62,13 +62,16 @@ def model_versions():
     return versions
 
 
-def analyze_recording(audio_bytes, surah, ayah, level, attempt_id):
-    """One AnalysisResult for a prototype ayah; raises AudioError or ModelFailed; logs one JSON line."""
+def analyze_recording(audio_bytes, surah, ayah, level, attempt_id, word_timings):
+    """One AnalysisResult for an ayah and its word timings; raises AudioError or ModelFailed; logs a line."""
     started = time.perf_counter()
     log_entry = {"attemptId": attempt_id, "surah": surah, "ayah": ayah, "level": level}
     log_entry.update({"ms": {}, "models": {}})
     try:
-        quality, decision, findings = check_recording(audio_bytes, surah, ayah, level, log_entry)
+        reference_ayah = get_ayah(surah, ayah)
+        quality, decision, findings = check_recording(
+            audio_bytes, reference_ayah, word_timings, level, log_entry
+        )
     except AudioError as error:
         log_entry["error"] = error.code
         raise
@@ -103,9 +106,8 @@ def logged_findings(findings):
     ]
 
 
-def check_recording(audio_bytes, surah, ayah, level, log_entry):
-    """(quality, decision, findings) for one recording; fills log_entry with numbers and codes only."""
-    reference_ayah = get_ayah(surah, ayah)
+def check_recording(audio_bytes, reference_ayah, timings, level, log_entry):
+    """(quality, decision, findings) for one recording of the ayah; logs numbers and codes only."""
 
     stage_started = time.perf_counter()
     samples = decode_audio(audio_bytes)
@@ -142,7 +144,6 @@ def check_recording(audio_bytes, surah, ayah, level, log_entry):
         log_entry["ms"][whisper_quran.NAME] = int((time.perf_counter() - stage_started) * 1000)
         log_entry["models"][whisper_quran.NAME] = "ok"
 
-    timings = get_word_timings(surah, ayah)
     decision, findings = decide(add_word_segments(whisper_findings, timings), level)
     muaalem_timed = add_word_segments(muaalem_findings, timings)
     decision, findings = check_muaalem(decision, findings, muaalem_timed, level)

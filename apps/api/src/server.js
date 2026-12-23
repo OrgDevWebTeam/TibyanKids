@@ -15,6 +15,7 @@ import { startRecordingExpiry } from "./controllers/sessionRecordingController.j
 import { startBilling } from "./billing/billingJob.js";
 import { startTomorrowNotices } from "./teaching/teacherNotices.js";
 import { failUnfinishedVideos } from "./controllers/planetVideoController.js";
+import { startReferenceUploads } from "./quran/referenceUploads.js";
 
 process.on("uncaughtException", (err) => {
   if (err) {
@@ -31,6 +32,8 @@ mongoose.connect(config.databaseUrl).then(async () => {
   console.log("CONNECTED TO DB ✅");
   // Before the jobs: they follow the platform's time zone
   await startSettings();
+  // The surahs the content admin uploaded, before children ask for their ayat
+  await startReferenceUploads();
   startRecordingCleanup();
   startDailySummaries();
   startWeeklyInsights();

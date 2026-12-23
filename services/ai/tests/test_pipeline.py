@@ -5,13 +5,14 @@ from types import SimpleNamespace
 
 import pytest
 
-from app import pipeline
+from app import pipeline, reference
 from app.audio import AudioError
 from app.policy import make_finding
 
 ATTEMPT = "attempt-1"
 MUAALEM = "quran-muaalem"
 WHISPER = "whisper-quran"
+TIMINGS = reference.get_word_timings(1, 1)
 
 
 class Runaway(Exception):
@@ -51,7 +52,7 @@ def test_no_findings_is_accepted_with_both_model_versions(monkeypatch):
     """No findings is accepted with both model versions."""
     use_models(monkeypatch)
 
-    result = pipeline.analyze_recording(b"audio", 1, 1, "beginner", ATTEMPT)
+    result = pipeline.analyze_recording(b"audio", 1, 1, "beginner", ATTEMPT, TIMINGS)
 
     assert (result.decision, result.quality, result.findings) == ("accepted", "ok", [])
     assert result.model == "whisper-quran"
@@ -65,7 +66,7 @@ def test_a_wrong_word_is_an_error_with_the_segment_of_that_word(monkeypatch):
     muaalem = fake_model("quran-muaalem", [make_finding(2, "ERR_PRON_LETTER_SUB", 0.99, 0, 0)])
     use_models(monkeypatch, muaalem, whisper)
 
-    result = pipeline.analyze_recording(b"audio", 1, 1, "beginner", ATTEMPT)
+    result = pipeline.analyze_recording(b"audio", 1, 1, "beginner", ATTEMPT, TIMINGS)
 
     assert result.decision == "error"
     assert [(f.wordIndex, f.code, f.wordStartMs, f.wordEndMs) for f in result.findings] == [
@@ -78,8 +79,8 @@ def test_the_level_decides_what_stops_the_child(monkeypatch):
     whisper = fake_model("whisper-quran", [make_finding(3, "ERR_TAJ_QALQALA_OMIT", 0.99, 0, 0)])
     use_models(monkeypatch, whisper_model=whisper)
 
-    assert pipeline.analyze_recording(b"audio", 1, 1, "intermediate", ATTEMPT).decision == "accepted"
-    assert pipeline.analyze_recording(b"audio", 1, 1, "advanced", ATTEMPT).decision == "error"
+    assert pipeline.analyze_recording(b"audio", 1, 1, "intermediate", ATTEMPT, TIMINGS).decision == "accepted"
+    assert pipeline.analyze_recording(b"audio", 1, 1, "advanced", ATTEMPT, TIMINGS).decision == "error"
 
 
 def test_a_muaalem_memorization_finding_is_only_logged(monkeypatch, caplog):
@@ -87,7 +88,7 @@ def test_a_muaalem_memorization_finding_is_only_logged(monkeypatch, caplog):
     use_models(monkeypatch, fake_model("quran-muaalem", [make_finding(3, "ERR_MEM_OMISSION", 0.99, 0, 0)]))
 
     with caplog.at_level(logging.INFO, logger="tibyan.ai"):
-        result = pipeline.analyze_recording(b"audio", 1, 1, "beginner", ATTEMPT)
+        result = pipeline.analyze_recording(b"audio", 1, 1, "beginner", ATTEMPT, TIMINGS)
 
     assert (result.decision, result.findings) == ("accepted", [])
     entry = json.loads(caplog.records[0].getMessage())
@@ -99,7 +100,7 @@ def test_a_sure_muaalem_pronunciation_error_sends_the_ayah_to_the_teacher(monkey
     finding marked for the teacher (policy v2)."""
     use_models(monkeypatch, fake_model("quran-muaalem", [make_finding(2, "ERR_PRON_LETTER_SUB", 0.99, 0, 0)]))
 
-    result = pipeline.analyze_recording(b"audio", 1, 1, "intermediate", ATTEMPT)
+    result = pipeline.analyze_recording(b"audio", 1, 1, "intermediate", ATTEMPT, TIMINGS)
 
     assert result.decision == "accepted"
     assert [(f.wordIndex, f.code, f.wordStartMs, f.wordEndMs) for f in result.findings] == [
@@ -112,7 +113,7 @@ def test_a_muaalem_letter_error_is_only_logged_at_beginner(monkeypatch):
     """A letter finding does not stop a beginner nor go to the teacher: the ayah stays accepted."""
     use_models(monkeypatch, fake_model("quran-muaalem", [make_finding(2, "ERR_PRON_LETTER_SUB", 0.99, 0, 0)]))
 
-    result = pipeline.analyze_recording(b"audio", 1, 1, "beginner", ATTEMPT)
+    result = pipeline.analyze_recording(b"audio", 1, 1, "beginner", ATTEMPT, TIMINGS)
 
     assert (result.decision, result.findings) == ("accepted", [])
 
@@ -121,7 +122,7 @@ def test_a_sure_haraka_is_a_beginner_s_mistake_on_its_word(monkeypatch):
     """Policy v4: a haraka at 0.98 or more makes the ayah an error, the word timed for the app."""
     use_models(monkeypatch, fake_model("quran-muaalem", [make_finding(2, "ERR_PRON_HARAKA", 0.99, 0, 0)]))
 
-    result = pipeline.analyze_recording(b"audio", 1, 1, "beginner", ATTEMPT)
+    result = pipeline.analyze_recording(b"audio", 1, 1, "beginner", ATTEMPT, TIMINGS)
 
     assert result.decision == "error"
     assert [(f.wordIndex, f.code, f.messageKey, f.wordStartMs) for f in result.findings] == [
@@ -135,7 +136,7 @@ def test_a_gate_rejection_never_reaches_the_models(monkeypatch):
     broken = fake_model("quran-muaalem", error=AssertionError("the models must not run"))
     use_models(monkeypatch, broken, broken)
 
-    result = pipeline.analyze_recording(b"audio", 1, 1, "beginner", ATTEMPT)
+    result = pipeline.analyze_recording(b"audio", 1, 1, "beginner", ATTEMPT, TIMINGS)
 
     assert (result.decision, result.quality, result.findings) == ("uncertain", "silent", [])
 
@@ -156,7 +157,7 @@ def test_the_gate_and_the_models_run_inside_the_lock(monkeypatch):
     model = SimpleNamespace(NAME="m", model_version=lambda: "v1", find_errors=find_errors, Runaway=Runaway)
     use_models(monkeypatch, model, model)
 
-    pipeline.analyze_recording(b"audio", 1, 1, "beginner", ATTEMPT)
+    pipeline.analyze_recording(b"audio", 1, 1, "beginner", ATTEMPT, TIMINGS)
     assert not pipeline.MODELS_LOCK.locked()
 
 
@@ -170,7 +171,7 @@ def test_unreadable_audio_raises_its_audio_error(monkeypatch):
     use_models(monkeypatch)
 
     with pytest.raises(AudioError):
-        pipeline.analyze_recording(b"audio", 1, 1, "beginner", ATTEMPT)
+        pipeline.analyze_recording(b"audio", 1, 1, "beginner", ATTEMPT, TIMINGS)
 
 
 def test_a_whisper_runaway_is_uncertain_with_no_findings(monkeypatch):
@@ -178,7 +179,7 @@ def test_a_whisper_runaway_is_uncertain_with_no_findings(monkeypatch):
     muaalem = fake_model("quran-muaalem", [make_finding(1, "ERR_PRON_HARAKA", 0.9, 0, 0)])
     use_models(monkeypatch, muaalem, fake_model("whisper-quran", error=Runaway()))
 
-    result = pipeline.analyze_recording(b"audio", 1, 1, "beginner", ATTEMPT)
+    result = pipeline.analyze_recording(b"audio", 1, 1, "beginner", ATTEMPT, TIMINGS)
 
     assert (result.decision, result.quality, result.findings) == ("uncertain", "ok", [])
 
@@ -188,7 +189,7 @@ def test_a_whisper_crash_raises_model_failed(monkeypatch):
     use_models(monkeypatch, whisper_model=fake_model("whisper-quran", error=RuntimeError("CUDA error")))
 
     with pytest.raises(pipeline.ModelFailed) as raised:
-        pipeline.analyze_recording(b"audio", 1, 1, "beginner", ATTEMPT)
+        pipeline.analyze_recording(b"audio", 1, 1, "beginner", ATTEMPT, TIMINGS)
     assert raised.value.model_name == "whisper-quran"
 
 
@@ -198,7 +199,7 @@ def test_a_muaalem_crash_is_logged_and_whisper_still_decides(monkeypatch, caplog
     use_models(monkeypatch, fake_model("quran-muaalem", error=RuntimeError("CUDA error")), whisper)
 
     with caplog.at_level(logging.INFO, logger="tibyan.ai"):
-        result = pipeline.analyze_recording(b"audio", 1, 1, "beginner", ATTEMPT)
+        result = pipeline.analyze_recording(b"audio", 1, 1, "beginner", ATTEMPT, TIMINGS)
 
     assert (result.decision, result.model) == ("error", "whisper-quran")
     entry = json.loads(caplog.records[-1].getMessage())
@@ -213,7 +214,7 @@ def test_one_json_log_line_with_numbers_and_codes_only(monkeypatch, caplog):
     use_models(monkeypatch, fake_model("quran-muaalem", [unsure]), whisper)
 
     with caplog.at_level(logging.INFO, logger="tibyan.ai"):
-        pipeline.analyze_recording(b"audio", 1, 1, "beginner", ATTEMPT)
+        pipeline.analyze_recording(b"audio", 1, 1, "beginner", ATTEMPT, TIMINGS)
 
     assert len(caplog.records) == 1
     entry = json.loads(caplog.records[0].getMessage())
@@ -232,7 +233,7 @@ def test_a_failed_request_is_logged_too(monkeypatch, caplog):
     use_models(monkeypatch, whisper_model=fake_model("whisper-quran", error=RuntimeError("CUDA error")))
 
     with caplog.at_level(logging.INFO, logger="tibyan.ai"), pytest.raises(pipeline.ModelFailed):
-        pipeline.analyze_recording(b"audio", 1, 1, "beginner", ATTEMPT)
+        pipeline.analyze_recording(b"audio", 1, 1, "beginner", ATTEMPT, TIMINGS)
 
     entry = json.loads(caplog.records[0].getMessage())
     assert entry["error"] == "MODEL_FAILED"
@@ -252,7 +253,7 @@ def test_whisper_switched_off_is_uncertain_with_model_none_and_version_off(monke
     use_models(monkeypatch, whisper_model=broken, loaded=("quran-muaalem",))
 
     with caplog.at_level(logging.INFO, logger="tibyan.ai"):
-        result = pipeline.analyze_recording(b"audio", 1, 1, "beginner", ATTEMPT)
+        result = pipeline.analyze_recording(b"audio", 1, 1, "beginner", ATTEMPT, TIMINGS)
 
     assert (result.decision, result.quality, result.findings) == ("uncertain", "ok", [])
     assert (result.model, result.modelVersion) == ("none", "off")
@@ -264,7 +265,7 @@ def test_whisper_switched_off_still_rejects_a_silent_recording(monkeypatch):
     monkeypatch.setattr(pipeline, "check_quality", lambda samples: ("silent", {"speechSeconds": 0.0}, None))
     use_models(monkeypatch, loaded=())
 
-    result = pipeline.analyze_recording(b"audio", 1, 1, "beginner", ATTEMPT)
+    result = pipeline.analyze_recording(b"audio", 1, 1, "beginner", ATTEMPT, TIMINGS)
 
     assert (result.decision, result.quality) == ("uncertain", "silent")
 
@@ -275,7 +276,7 @@ def test_muaalem_switched_off_leaves_whisper_deciding_alone(monkeypatch, caplog)
     use_models(monkeypatch, broken, loaded=("whisper-quran",))
 
     with caplog.at_level(logging.INFO, logger="tibyan.ai"):
-        result = pipeline.analyze_recording(b"audio", 1, 1, "beginner", ATTEMPT)
+        result = pipeline.analyze_recording(b"audio", 1, 1, "beginner", ATTEMPT, TIMINGS)
 
     assert (result.decision, result.model) == ("accepted", "whisper-quran")
     assert result.modelVersion == "whisper-quran v1"

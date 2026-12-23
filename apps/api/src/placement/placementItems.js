@@ -8,7 +8,7 @@ import { z } from "zod";
 import { findItem as findArabicItem, isArabicWord } from "../arabic/arabicItems.js";
 import { AGE_BANDS } from "../constants/index.js";
 import { findAyah } from "../quran/referenceAyat.js";
-import { isPrototypeAyah } from "../validations/recitationValidation.js";
+import { isAppAyah } from "../validations/recitationValidation.js";
 
 // The tracks a child is placed in, in the order of the test, and the Child field that keeps the level
 export const PLACEMENT_TRACKS = Object.freeze({ arabic: "arabicLevel", quran: "quranLevel" });
@@ -116,7 +116,7 @@ const passageSchema = z
   .refine(({ ayat }) => ayat.every((ayah, i) => ayah === ayat[0] + i), {
     message: "The ayat must follow each other",
   })
-  .refine(({ surah, ayat }) => ayat.every((ayah) => isPrototypeAyah(surah, ayah)), {
+  .refine(({ surah, ayat }) => ayat.every((ayah) => isAppAyah(surah, ayah)), {
     message: "Every ayah must be one of the prototype ayat",
   });
 
