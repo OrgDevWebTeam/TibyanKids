@@ -5,6 +5,9 @@
 //
 // Something read aloud goes to the AI service with an id made of the assessment and the item. Only
 // the decision and the counts are saved: never the audio, nor what was said.
+//
+// The items come from a release of the bank (placement/placementBank.js). A test is pinned to the
+// release it started with, so the content team's changes never reach a test already open.
 import mongoose from "mongoose";
 import config from "../config/env.js";
 import Assessment from "../Models/Assessment.js";
@@ -29,6 +32,7 @@ import {
   shuffled,
 } from "../placement/placementFlow.js";
 import { PLACEMENT_TRACKS, bankFor, findItem, forChild } from "../placement/placementItems.js";
+import { bankOf, currentBank } from "../placement/placementBank.js";
 import { letterAudioUrl } from "./arabicController.js";
 
 const TRACKS = Object.keys(PLACEMENT_TRACKS);
@@ -39,9 +43,9 @@ const placementOf = (childId, track) => ({ childId, domain: track, kind: "baseli
 // --- Between the database and the rules -----------------------------------------------------------
 
 /** The saved items as the rules read them. An item is done once it has answeredAt. */
-const askedOf = (assessment) =>
+const askedOf = (bank, assessment) =>
   assessment.items.map((saved) => ({
-    item: findItem(saved.itemCode),
+    item: findItem(bank, saved.itemCode),
     done: Boolean(saved.answeredAt),
     correct: saved.correct,
     reads: saved.reads ?? 0,
@@ -52,9 +56,9 @@ const askedOf = (assessment) =>
   }));
 
 /** The next item to save on the test, with its choices shuffled for this child; null at the end. */
-function drawNext({ track, firstAyahOnly }, child, asked) {
-  const bank = bankFor(track, child.ageBand, { canListen: Boolean(config.letterAudioDir) });
-  const item = nextItem({ track, asked, firstAyahOnly }, bank, Math.random);
+function drawNext(bank, { track, firstAyahOnly }, child, asked) {
+  const drawn = bankFor(bank, track, child.ageBand, { canListen: Boolean(config.letterAudioDir) });
+  const item = nextItem({ track, asked, firstAyahOnly }, drawn, Math.random);
   if (!item) return null;
   return {
     itemCode: item.code,
@@ -70,24 +74,31 @@ function drawNext({ track, firstAyahOnly }, child, asked) {
   };
 }
 
-// What the app shows while the test is open: the one open item
-function openView(assessment) {
-  const saved = assessment.items.find(({ answeredAt }) => !answeredAt);
-  const item = findItem(saved.itemCode);
+/**
+ * An item as the child's app gets it. saved: what the test saved of it, with the order of its
+ * choices and how many times it was read. The content team's preview shows the same.
+ */
+export function childItem(item, saved = {}) {
   const audioUrl =
     item.letterAudio && letterAudioUrl({ code: item.letterAudio.code }, item.letterAudio.kind);
+  return {
+    ...forChild(item, { choiceOrder: saved.choiceOrder, audioUrl }),
+    // Something read aloud: the time for it, and whether this is the second reading
+    ...(READ_SECONDS[item.kind] && {
+      seconds: READ_SECONDS[item.kind],
+      readAgain: saved.reads > 0 && saved.reads < MAX_READS,
+    }),
+  };
+}
+
+// What the app shows while the test is open: the one open item
+function openView(bank, assessment) {
+  const saved = assessment.items.find(({ answeredAt }) => !answeredAt);
   return {
     id: assessment._id,
     track: assessment.domain,
     status: assessment.status,
-    item: {
-      ...forChild(item, { choiceOrder: saved.choiceOrder, audioUrl }),
-      // Something read aloud: the time for it, and whether this is the second reading
-      ...(READ_SECONDS[item.kind] && {
-        seconds: READ_SECONDS[item.kind],
-        readAgain: saved.reads > 0 && saved.reads < MAX_READS,
-      }),
-    },
+    item: childItem(findItem(bank, saved.itemCode), saved),
   };
 }
 
@@ -149,12 +160,13 @@ export async function startPlacement(req, res) {
 
   const isOpen = { ...placementOf(child._id, track), status: "in_progress" };
   const open = await Assessment.findOne(isOpen);
-  // An open test goes on, unless its questions changed or it is from before placement v2
+  // An open test goes on with its own release, unless it is from before placement v2
+  const openBank = open && (await bankOf(open));
   if (
-    open?.items.every(({ itemCode }) => findItem(itemCode)) &&
+    open?.items.every(({ itemCode }) => findItem(openBank, itemCode)) &&
     open.items.some(({ answeredAt }) => !answeredAt)
   ) {
-    return res.status(200).json({ status: "success", placement: openView(open) });
+    return res.status(200).json({ status: "success", placement: openView(openBank, open) });
   }
 
   // How much of the passage the child reads depends on the Arabic part
@@ -164,16 +176,22 @@ export async function startPlacement(req, res) {
   if (open) await Assessment.updateOne({ _id: open._id }, { $set: { status: "abandoned" } });
 
   const firstAyahOnly = track === "quran" && recitationLevelFor(child.arabicLevel) === "beginner";
-  // A track with no questions for this age band has no test, whatever its passages
-  const bank = bankFor(track, child.ageBand, { canListen: Boolean(config.letterAudioDir) });
-  const first = bank.items.length ? drawNext({ track, firstAyahOnly }, child, []) : null;
+  // A new test is pinned to the latest release. A track with no questions for this age band has no
+  // test, whatever its passages.
+  const bank = await currentBank();
+  const { items } = bankFor(bank, track, child.ageBand, {
+    canListen: Boolean(config.letterAudioDir),
+  });
+  const first = items.length ? drawNext(bank, { track, firstAyahOnly }, child, []) : null;
   if (!first) throw new AppError(404, "No placement test for this track and age band yet");
 
   let assessment;
+  let assessmentBank = bank;
   try {
     assessment = await Assessment.create({
       familyId: child.familyId,
       ...placementOf(child._id, track),
+      placementBank: bank.id,
       items: [first],
       ...(track === "quran" ? { firstAyahOnly } : {}),
     });
@@ -182,8 +200,9 @@ export async function startPlacement(req, res) {
     if (error.code !== 11000) throw error;
     assessment = await Assessment.findOne(isOpen);
     if (!assessment) throw error;
+    assessmentBank = await bankOf(assessment);
   }
-  res.status(201).json({ status: "success", placement: openView(assessment) });
+  res.status(201).json({ status: "success", placement: openView(assessmentBank, assessment) });
 }
 
 /** The child's open test in the URL, with the checks every answer and reading needs. */
@@ -206,10 +225,11 @@ async function openPlacement(req) {
     throw new AppError(409, "This placement is already finished");
   }
   // A test from before placement v2: the app starts it again (POST /placement)
-  if (!assessment.items.every(({ itemCode }) => findItem(itemCode))) {
+  const bank = await bankOf(assessment);
+  if (!assessment.items.every(({ itemCode }) => findItem(bank, itemCode))) {
     throw new AppError(409, "This placement has to start again");
   }
-  return { child, assessment };
+  return { child, assessment, bank };
 }
 
 /**
@@ -223,10 +243,10 @@ function placeOf(assessment, code) {
 }
 
 /** The open item again, for a request already counted. */
-async function sendCurrent(res, assessmentId) {
+async function sendCurrent(res, bank, assessmentId) {
   const now = await Assessment.findById(assessmentId);
   if (now?.status !== "in_progress") throw new AppError(409, "This placement is already finished");
-  return res.status(200).json({ status: "success", placement: openView(now) });
+  return res.status(200).json({ status: "success", placement: openView(bank, now) });
 }
 
 /**
@@ -234,15 +254,17 @@ async function sendCurrent(res, assessmentId) {
  * step that only works while the item is as it was read, so two requests sent at the same moment
  * cannot both count.
  */
-async function goOn(res, child, assessment, index, outcome) {
+async function goOn(res, { child, assessment, bank }, index, outcome) {
   const before = assessment.items[index];
   const items = assessment.items.map((item) => item.toObject());
   Object.assign(items[index], outcome);
 
   const track = assessment.domain;
   const { firstAyahOnly } = assessment;
-  const asked = askedOf({ items });
-  const next = items[index].answeredAt ? drawNext({ track, firstAyahOnly }, child, asked) : null;
+  const asked = askedOf(bank, { items });
+  const next = items[index].answeredAt
+    ? drawNext(bank, { track, firstAyahOnly }, child, asked)
+    : null;
   if (next) items.push(next);
 
   const over = Boolean(items[index].answeredAt) && !next;
@@ -273,8 +295,8 @@ async function goOn(res, child, assessment, index, outcome) {
     },
     { returnDocument: "after", runValidators: true },
   );
-  if (!saved) return sendCurrent(res, assessment._id);
-  if (!placed) return res.status(200).json({ status: "success", placement: openView(saved) });
+  if (!saved) return sendCurrent(res, bank, assessment._id);
+  if (!placed) return res.status(200).json({ status: "success", placement: openView(bank, saved) });
   return finish(res, child, saved);
 }
 
@@ -314,16 +336,17 @@ async function finish(res, child, finished) {
 
 /** The answer to the open question. It is marked here, and the child never hears how. */
 export async function answerPlacement(req, res) {
-  const { child, assessment } = await openPlacement(req);
+  const test = await openPlacement(req);
+  const { assessment, bank } = test;
   const { code, choice } = req.body;
   const { index, isOpen } = placeOf(assessment, code);
-  const item = findItem(code);
+  const item = findItem(bank, code);
   if (!item.choices?.some(({ id }) => id === choice)) {
     return invalidInput(res, [{ path: ["choice"], message: "Not one of the choices" }]);
   }
-  if (!isOpen) return sendCurrent(res, assessment._id);
+  if (!isOpen) return sendCurrent(res, bank, assessment._id);
 
-  return goOn(res, child, assessment, index, {
+  return goOn(res, test, index, {
     response: choice,
     correct: choice === item.answer,
     answeredAt: new Date(),
@@ -342,14 +365,17 @@ function check(aiClient, item, attemptId, file) {
 
 /** The open word or ayah, read aloud. */
 export async function readPlacement(req, res) {
-  const { child, assessment } = await openPlacement(req);
+  const test = await openPlacement(req);
+  const { assessment, bank } = test;
   const { index, isOpen } = placeOf(assessment, req.params.code);
-  const item = findItem(req.params.code);
+  const item = findItem(bank, req.params.code);
   if (!READ_SECONDS[item.kind]) throw new AppError(400, "This item is not read aloud");
 
   const { clientAttemptId, timedOut } = req.body;
   const saved = assessment.items[index];
-  if (!isOpen || saved.lastAttemptId === clientAttemptId) return sendCurrent(res, assessment._id);
+  if (!isOpen || saved.lastAttemptId === clientAttemptId) {
+    return sendCurrent(res, bank, assessment._id);
+  }
 
   let outcome = null;
   if (!timedOut) {
@@ -368,7 +394,7 @@ export async function readPlacement(req, res) {
 
   const entry = afterReading({ item, reads: saved.reads }, readOutcome(outcome));
   const { reads, decision, wordErrors, haraka, qalqala, done } = entry;
-  return goOn(res, child, assessment, index, {
+  return goOn(res, test, index, {
     reads,
     decision,
     wordErrors,
