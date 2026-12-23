@@ -10,7 +10,7 @@ import {
   PauseIcon,
 } from "@/features/dashboard/dashboard-icons";
 import { formatMoney } from "@/features/subscription/money";
-import { longDay, priceParts, sessionsText, tracksText } from "@/features/subscription/plans";
+import { longDay, planName, priceParts, includedIn, itemText } from "@/features/subscription/plans";
 import {
   type CancelReason,
   type Subscription,
@@ -97,19 +97,19 @@ function WhatEnds({ plan: current, onNext }: { plan: Subscription; onNext: () =>
   const { dict, locale } = useI18n();
   const t = dict.subscription;
   const c = t.cancel;
-  const { catalog, kids } = useBilling();
+  const { catalog } = useBilling();
   const home = useSubscriptionHome();
   const id = useId();
   const [pausing, setPausing] = useState(false);
   const { plan, periodEnd, status, pausesAt } = current;
   const now = endsNow(current);
-  const names = new Intl.ListFormat(locale, { type: "conjunction" }).format(
-    kids.map((kid) => `⁨${kid.name}⁩`),
-  );
-  const tracks = tracksText(locale, t, plan);
   const ends = [
-    kids.length > 0 ? fill(c.tracksFor, { tracks, children: names }) : tracks,
-    sessionsText(locale, t, plan),
+    ...(plan.items
+      ? plan.items
+          .filter(({ kind }) => kind !== "children" && kind !== "unlimited_children")
+          .map((item) => itemText(locale, t, item))
+      : // The first line is the children
+        includedIn(locale, t, plan).slice(1)),
     c.tasks,
   ];
   const smaller = catalog.plans
@@ -134,8 +134,8 @@ function WhatEnds({ plan: current, onNext }: { plan: Subscription; onNext: () =>
           key: "smaller",
           Icon: LayoutDashboardIcon,
           title: c.smallerTitle,
-          body: fill(c.smallerBody, {
-            plan: t.names[smaller.key],
+          body: fill(smaller.children > 0 ? c.smallerBody : c.smallerPrice, {
+            plan: planName(locale, t, smaller),
             amount: formatMoney(locale, smaller.monthlyCents, false),
             children: plural(locale, smaller.children, t.features.children),
           }),
@@ -417,7 +417,7 @@ function ConfirmDialog({
   const [failed, setFailed] = useState(false);
   const { plan, periodEnd } = current;
   const now = endsNow(current);
-  const name = t.names[plan.key];
+  const name = planName(locale, t, plan);
 
   async function confirm() {
     setBusy(true);

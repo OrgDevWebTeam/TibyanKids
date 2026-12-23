@@ -42,7 +42,7 @@ export async function startConfirmation(req, res) {
   const { path, values } = req.body ?? {};
   if (
     typeof path !== "string" ||
-    !/^\/(users(\/export|\/[a-f\d]{24}\/(role|suspend|deactivate|reactivate))?|audit-events\/export|recovery\/[a-f\d]{24}\/confirm|settings)$/i.test(
+    !/^\/(users(\/export|\/[a-f\d]{24}\/(role|suspend|deactivate|reactivate))?|audit-events\/export|recovery\/[a-f\d]{24}\/confirm|settings|plans|payments|revenue\/payments\/[a-f\d]{24}\/refund|coupons(\/[a-f\d]{24}\/(turn-off|turn-on|delete))?|subscriptions\/[a-f\d]{24}\/(plan|cancel))$/i.test(
       path,
     ) ||
     !values ||

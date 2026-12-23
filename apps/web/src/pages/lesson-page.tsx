@@ -11,6 +11,7 @@ import {
   LessonComplete,
   MissionCard,
 } from "@/features/story/lesson-steps";
+import { type Closed, isTimeUp } from "@/features/story/planet-time-api";
 import { PlanetBadge } from "@/features/story/planet";
 import { SpaceBackground } from "@/features/story/space-background";
 import { type StoryJourney, getStoryJourney } from "@/features/story/story-api";
@@ -22,6 +23,7 @@ import { useI18n } from "@/i18n/locale-data";
 import { type ApiResult } from "@/lib/api/client";
 import { getSession } from "@/lib/session/session-store";
 import { ChildLessonDock } from "@/pages/child-lesson-bubble";
+import { PlanetTime, TimeUp } from "@/pages/lesson/planet-time";
 
 // C-area lesson journey (KAN-39, FR-STORY-002): Figma "Child World · 6–8", section 5. A story,
 // its decision challenge, a learning activity, then the real-life mission the story gives, and
@@ -35,6 +37,8 @@ type StoryData = {
   /** The child's space buddy; the design's cat when none was chosen on this device. */
   pet: Pet;
   journey: ApiResult<StoryJourney>;
+  /** Today's minutes on the Story planet are used up. */
+  timeUp: Closed | undefined;
 };
 
 export async function loader({ params }: LoaderFunctionArgs): Promise<StoryData | Response> {
@@ -46,7 +50,8 @@ export async function loader({ params }: LoaderFunctionArgs): Promise<StoryData 
   const storyId = chosenStory();
   if (!storyId) return redirect(`/${params.locale}/today`);
 
-  const [journey, video] = await Promise.all([
+  const [timeUp, journey, video] = await Promise.all([
+    isTimeUp(session.token, child.id, "story"),
     getStoryJourney(session.token, storyId, child.id),
     getVideoStory(session.token, child.id, storyId),
   ]);
@@ -56,19 +61,30 @@ export async function loader({ params }: LoaderFunctionArgs): Promise<StoryData 
     childId: child.id,
     pet: chosenPet(child.id) ?? "cat",
     journey,
+    timeUp,
   };
 }
 
 export function Component() {
-  const { childId, pet, journey } = useLoaderData<StoryData>();
+  const { childId, pet, journey, timeUp } = useLoaderData<StoryData>();
   const { dict, locale } = useI18n();
+  if (timeUp) {
+    return (
+      <div className="child-world" data-theme="dark">
+        <PageTitle title={dict.story.lesson} />
+        <TimeUp childId={childId} pet={pet} planet="story" closed={timeUp} />
+      </div>
+    );
+  }
   return (
     <div className="child-world" data-theme="dark">
       <SpaceBackground />
       <PageTitle title={journey.ok ? journey.data.title : dict.story.lesson} />
       {journey.ok ? (
         // A new story starts a new journey.
-        <Journey key={journey.data.storyId} childId={childId} pet={pet} journey={journey.data} />
+        <PlanetTime childId={childId} pet={pet} planet="story">
+          <Journey key={journey.data.storyId} childId={childId} pet={pet} journey={journey.data} />
+        </PlanetTime>
       ) : (
         <main className="mx-auto flex min-h-dvh w-full max-w-xl flex-col justify-center gap-6 px-4 py-8">
           {/* No story for this child: not published, or for another age (the API answers 404). */}

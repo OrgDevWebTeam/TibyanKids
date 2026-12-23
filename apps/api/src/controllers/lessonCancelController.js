@@ -15,6 +15,7 @@ import { inTransaction } from "../utils/inTransaction.js";
 import { bookedChildFor } from "../teaching/assignedChild.js";
 import { lessonOn } from "../teaching/lessonDate.js";
 import { lessonTimes, lessonWindow } from "../teaching/lessonRoom.js";
+import { syncPlanLessonsSafely } from "../teaching/planLessons.js";
 import { teacherZone } from "../teaching/teacherZone.js";
 import { showBooking, showToTeacher } from "./teacherController.js";
 
@@ -116,8 +117,8 @@ export function tooLate(res, startsAt, now) {
 }
 
 /** Ends a weekly lesson and runs `after` in the same transaction. Gives back the booking or null. */
-const endWeekly = (filter, cancelReason, after) =>
-  inTransaction(async (session) => {
+const endWeekly = async (filter, cancelReason, after) => {
+  const ended = await inTransaction(async (session) => {
     const booking = await Booking.findOneAndUpdate(
       filter,
       { $set: { status: "cancelled", cancelledAt: new Date(), cancelReason } },
@@ -126,6 +127,10 @@ const endWeekly = (filter, cancelReason, after) =>
     if (booking) await after(booking, session);
     return booking;
   });
+  // The child's other weekly lesson can use the sessions of this one
+  if (ended) await syncPlanLessonsSafely(ended.familyId);
+  return ended;
+};
 
 /** The lesson of the date in the URL, when it can still be cancelled. */
 function comingLesson(req, booking, now) {
@@ -147,7 +152,9 @@ async function skipOnce(filter, skip, after) {
   });
   // Cancelled by someone else at the same moment
   if (!booking) throw new AppError(409, "This lesson is already cancelled");
-  return booking;
+  // A later lesson of the month can take its place
+  await syncPlanLessonsSafely(booking.familyId);
+  return (await Booking.findById(booking._id)) ?? booking;
 }
 
 /** PATCH /children/:id/bookings/:bookingId/cancel: the parent ends the weekly lesson. */

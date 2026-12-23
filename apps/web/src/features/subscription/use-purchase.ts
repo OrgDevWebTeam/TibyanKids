@@ -7,10 +7,12 @@ import { type BillingAnswer, type PlanChoice, changePlan } from "./subscription-
  * - declined: PayPal said no, nothing was taken
  * - lost: no answer came, so nobody knows yet; trying again is the same payment, not a second one
  * - changed: the amount is no longer what the page showed
+ * - coupon: the coupon ended, or was used, since the page showed the amount
  * - pending: another payment is still being confirmed
  * - off: payments are not open
  */
-export type PurchaseProblem = "declined" | "lost" | "changed" | "pending" | "off" | "other";
+export type PurchaseProblem =
+  "declined" | "lost" | "changed" | "coupon" | "pending" | "off" | "other";
 
 export function problemOf(error: ApiError): PurchaseProblem {
   if (error.kind === "network" || error.kind === "server") {
@@ -19,6 +21,12 @@ export function problemOf(error: ApiError): PurchaseProblem {
   switch (error.code) {
     case "price_changed":
       return "changed";
+    case "coupon_invalid":
+    case "coupon_used":
+    case "coupon_used_up":
+    case "coupon_not_yours":
+    case "coupon_other_plan":
+      return "coupon";
     case "payment_pending":
     case "billing_busy":
       return "pending";
@@ -34,11 +42,15 @@ export function usePurchase() {
   // Kept after a lost answer, so the next press asks about the same payment. New for a new try.
   const requestId = useRef<string>(undefined);
 
-  async function buy(plan: PlanChoice, todayCents: number): Promise<BillingAnswer | undefined> {
+  async function buy(
+    plan: PlanChoice,
+    todayCents: number,
+    coupon?: string,
+  ): Promise<BillingAnswer | undefined> {
     requestId.current ??= crypto.randomUUID();
     setBusy(true);
     setProblem(undefined);
-    const result = await changePlan(plan, requestId.current, todayCents);
+    const result = await changePlan(plan, requestId.current, todayCents, coupon);
     setBusy(false);
     if (!result.ok) {
       const found = problemOf(result.error);

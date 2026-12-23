@@ -4,6 +4,7 @@
 import ArabicAttempt from "../Models/ArabicAttempt.js";
 import TeacherNote from "../Models/TeacherNote.js";
 import config from "../config/env.js";
+import { limitsOfFamily } from "../billing/planLimits.js";
 import { tellReadingToReview } from "../teaching/teacherNotices.js";
 import { keepRecording } from "../utils/childRecordings.js";
 import { TRIES } from "./arabicDay.js";
@@ -19,6 +20,7 @@ export async function sendReadingToTeacher(attempt, tries, file) {
   try {
     const same = { childId, stage, itemCode: { $eq: itemCode } };
     if (await ArabicAttempt.exists({ ...same, correct: true })) return;
+    if (!(await limitsOfFamily(familyId)).teacherReview) return;
     // A recording with no note is deleted by the hourly cleanup (recordingRemoval.js)
     if (!(await keepRecording(attempt, file))) return;
     const note = await TeacherNote.create({

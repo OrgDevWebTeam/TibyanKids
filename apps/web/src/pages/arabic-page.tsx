@@ -24,12 +24,14 @@ import { PET_SHIP_ART, type Pet, chosenPet } from "@/features/pet/pet-choice";
 import { voiceVersion } from "@/features/quran/pet-voice";
 import { getNameClip } from "@/features/quran/quran-api";
 import "@/features/story/child-world.css";
+import { type Closed, isTimeUp } from "@/features/story/planet-time-api";
 import { RotatePrompt } from "@/features/story/rotate-prompt";
 import { SpaceBackground } from "@/features/story/space-background";
 import { useI18n } from "@/i18n/locale-data";
 import { type ApiError } from "@/lib/api/client";
 import { getSession } from "@/lib/session/session-store";
 import { PlanetLesson } from "./lesson/planet-lesson";
+import { PlanetTime, TimeUp } from "./lesson/planet-time";
 import "@/pages/arabic-planet.css";
 
 // FE-07: the Arabic planet (Figma "Child World · 6–8", section "7· Arabic planet"), in the cockpit of
@@ -56,13 +58,19 @@ type ArabicData =
       /** What the child learnt today, once the day is finished. */
       done?: string[];
     }
-  | { error: ApiError };
+  | { error: ApiError }
+  /** Today's minutes on this planet are used up. */
+  | { timeUp: Closed; childId: string; pet: Pet };
 
 export async function loader({ params }: LoaderFunctionArgs): Promise<ArabicData | Response> {
   const session = getSession();
   if (session.status !== "signed-in") return redirect(`/${params.locale}/sign-in`);
   const child = session.activeChild;
   if (!child) return redirect(`/${params.locale}/dashboard`);
+  const closed = await isTimeUp(session.token, child.id, "arabic");
+  if (closed) {
+    return { timeUp: closed, childId: child.id, pet: chosenPet(child.id) ?? "cat" };
+  }
 
   const [today, meanings, progress, details, nameClip] = await Promise.all([
     getArabicToday(session.token, child.id),
@@ -95,6 +103,14 @@ export function Component() {
   const { dict, locale } = useI18n();
   const t = dict.arabicPlanet;
 
+  if ("timeUp" in data) {
+    return (
+      <div className="child-world" data-theme="dark">
+        <PageTitle title={t.title} />
+        <TimeUp childId={data.childId} pet={data.pet} planet="arabic" closed={data.timeUp} />
+      </div>
+    );
+  }
   if (!("error" in data) && data.done) {
     return (
       <div className="child-world" data-theme="dark">
@@ -108,7 +124,9 @@ export function Component() {
     return (
       <div className="child-world" data-theme="dark">
         <PageTitle title={t.title} />
-        <ArabicPlanet {...data} />
+        <PlanetTime childId={data.childId} pet={data.pet} planet="arabic">
+          <ArabicPlanet {...data} />
+        </PlanetTime>
         <RotatePrompt />
       </div>
     );
@@ -137,7 +155,7 @@ export function Component() {
   );
 }
 
-type PlanetProps = Exclude<ArabicData, { error: ApiError }>;
+type PlanetProps = Extract<ArabicData, { lesson: ArabicLesson }>;
 
 /** Today's Arabic is finished: the pet says well done, lists what was learnt, and "see you tomorrow". */
 function DoneToday({

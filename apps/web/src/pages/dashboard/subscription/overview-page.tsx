@@ -7,16 +7,20 @@ import {
   choiceOf,
   includedIn,
   longDay,
+  planName,
   planToSearch,
   priceParts,
 } from "@/features/subscription/plans";
 import {
   type BillingAnswer,
   type Subscription,
+  addCoupon,
   checkPayment,
   keepPlan,
+  removeCoupon,
   resumePlan,
 } from "@/features/subscription/subscription-api";
+import { formatNumber } from "@/i18n/format";
 import { useI18n } from "@/i18n/locale-data";
 import { type ApiResult } from "@/lib/api/client";
 import {
@@ -34,6 +38,7 @@ import {
   useBilling,
   useSubscriptionHome,
 } from "./parts";
+import { CouponField } from "./coupon-field";
 import { MethodMark } from "./card-marks";
 import { useFlash } from "./flash";
 import { PlanPicker } from "./plan-picker";
@@ -49,6 +54,7 @@ const BADGES: Record<Subscription["status"], StatusTone> = {
   past_due: "danger",
   cancelled: "neutral",
   paused: "warning",
+  granted: "success",
 };
 const LAST_PAYMENTS = 5;
 
@@ -169,7 +175,7 @@ function PlanCard({ subscription, busy, run }: PlanCardProps) {
   const { dict, locale } = useI18n();
   const t = dict.subscription;
   const o = t.overview;
-  const { billing } = useBilling();
+  const { billing, keep } = useBilling();
   const home = useSubscriptionHome();
   const id = useId();
   const { status, plan, pendingPlan, periodEnd, pausesAt, pausedFrom, resumesAt } = subscription;
@@ -195,6 +201,10 @@ function PlanCard({ subscription, busy, run }: PlanCardProps) {
       { label: o.nextTry, value: subscription.nextPaymentAt && day(subscription.nextPaymentAt) },
     ],
     cancelled: [
+      { label: o.accessEnds, value: day(periodEnd) },
+      { label: o.nextPayment, value: t.noneCharged },
+    ],
+    granted: [
       { label: o.accessEnds, value: day(periodEnd) },
       { label: o.nextPayment, value: t.noneCharged },
     ],
@@ -232,6 +242,11 @@ function PlanCard({ subscription, busy, run }: PlanCardProps) {
           {fill(o.cancelledBody, { date: day(periodEnd) })}
         </AlertBanner>
       )}
+      {status === "granted" && (
+        <AlertBanner tone="success" title={o.grantedTitle}>
+          {fill(o.grantedBody, { date: day(periodEnd) })}
+        </AlertBanner>
+      )}
       {pausesAt && resumesAt && (
         <AlertBanner
           tone="success"
@@ -253,7 +268,10 @@ function PlanCard({ subscription, busy, run }: PlanCardProps) {
       {pendingPlan && (
         <AlertBanner
           tone="info"
-          title={fill(o.movingTitle, { plan: t.names[pendingPlan.key], date: day(periodEnd) })}
+          title={fill(o.movingTitle, {
+            plan: planName(locale, t, pendingPlan),
+            date: day(periodEnd),
+          })}
           action={
             <button
               type="button"
@@ -261,11 +279,11 @@ function PlanCard({ subscription, busy, run }: PlanCardProps) {
               className={TEXT_LINK}
               onClick={() => void run(keepPlan, "back")}
             >
-              {fill(o.keepInstead, { plan: t.names[plan.key] })}
+              {fill(o.keepInstead, { plan: planName(locale, t, plan) })}
             </button>
           }
         >
-          {fill(o.movingBody, { plan: t.names[plan.key] })}
+          {fill(o.movingBody, { plan: planName(locale, t, plan) })}
         </AlertBanner>
       )}
       <div className="grid items-start gap-6 xl:grid-cols-[minmax(0,1fr)_minmax(0,24rem)]">
@@ -280,7 +298,7 @@ function PlanCard({ subscription, busy, run }: PlanCardProps) {
                   id={id}
                   className="text-[1.75rem] leading-9 font-extrabold text-ink rtl:leading-11"
                 >
-                  {t.names[plan.key]}
+                  {planName(locale, t, plan)}
                 </h2>
                 <StatusBadge tone={BADGES[status]}>{o.badges[status]}</StatusBadge>
               </div>
@@ -303,6 +321,25 @@ function PlanCard({ subscription, busy, run }: PlanCardProps) {
               <Button className={wide} loading={busy} onClick={() => void run(resumePlan, "back")}>
                 {o.resume}
               </Button>
+            ) : status === "granted" ? (
+              <>
+                {method ? (
+                  <Button
+                    className={wide}
+                    loading={busy}
+                    onClick={() => void run(resumePlan, "back")}
+                  >
+                    {fill(o.keepGranted, { price: price.amount, per: price.per })}
+                  </Button>
+                ) : (
+                  <Link to={methods} className={`${buttonClasses()} ${wide}`}>
+                    {o.addMethodFirst}
+                  </Link>
+                )}
+                <Link to={`${home}/plans`} className={`${buttonClasses("secondary")} ${wide}`}>
+                  {o.change}
+                </Link>
+              </>
             ) : status === "paused" ? (
               <>
                 {/* Starting again now is paid now, so the parent sees the amount first. */}
@@ -343,6 +380,29 @@ function PlanCard({ subscription, busy, run }: PlanCardProps) {
               </p>
               <p className="text-[2rem] leading-10 font-extrabold text-ink">{amount}</p>
               <p className="leading-6 font-medium text-ink-muted rtl:leading-7">{day(next.date)}</p>
+            </div>
+          )}
+          {(subscription.coupon || billing.takesCoupon) && (
+            <div className="flex flex-col gap-2">
+              {!subscription.coupon && (
+                <p className="text-sm leading-[22px] font-medium text-ink-muted rtl:leading-6">
+                  {status === "cancelled" ? o.couponCancelled : o.couponHelp}
+                </p>
+              )}
+              <CouponField
+                applied={
+                  subscription.coupon &&
+                  fill(status === "cancelled" ? o.couponWaiting : o.couponNext, {
+                    code: subscription.coupon.code,
+                    percent: formatNumber(locale, subscription.coupon.percent),
+                  })
+                }
+                apply={async (code) => {
+                  const result = await (code ? addCoupon(code) : removeCoupon());
+                  if (!result.ok) return result.error;
+                  keep(result.data);
+                }}
+              />
             </div>
           )}
           <Rows rows={rows[status]} />

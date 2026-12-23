@@ -21,6 +21,7 @@ import { recordAudit, AUDIT_ACTIONS } from "../utils/audit.js";
 import { inTransaction } from "../utils/inTransaction.js";
 import { sendResetCode } from "./passwordResetController.js";
 import { PARENT_ACCOUNTS, planOfParent } from "../billing/accountTypes.js";
+import { nameOf } from "../billing/plans.js";
 import { STAFF_ROLES, ACCOUNT_ROLES, listUsersQuery } from "../validations/adminUserValidation.js";
 
 const FIELDS = "name email role status emailVerifiedAt createdAt lastActiveAt";
@@ -227,7 +228,7 @@ export async function getUser(req, res) {
       user: {
         ...view(user),
         ...(staff ? await staffDetails(user) : {}),
-        ...(customer ? { plan: await planOfParent(user._id) } : {}),
+        ...(customer ? { plan: await namedPlan(user._id) } : {}),
         ...(staff || customer
           ? { flags: (await summaries([user._id])).get(String(user._id)) ?? [] }
           : {}),
@@ -268,6 +269,11 @@ export function asActiveAdmin(req, work) {
     if (matchedCount === 0) throw new AppError(403, "Your account is no longer an active admin");
     return work(session);
   });
+}
+
+async function namedPlan(parentId) {
+  const plan = await planOfParent(parentId);
+  return { ...plan, name: nameOf(plan.type) };
 }
 
 /**

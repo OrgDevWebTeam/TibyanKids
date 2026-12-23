@@ -23,6 +23,7 @@ import { useChildLesson } from "@/pages/use-child-lesson";
 import { LessonVideo, PlaybackGlyph, useContentVideo } from "./lesson-video";
 import { LeaveDialog, MissionProgress, ResumeCard } from "./manners-planet";
 import { LessonEnd } from "./planet-task";
+import { useStepDone } from "./planet-time";
 import "@/pages/arabic-planet.css";
 
 /** The pet says hi for 3s, docks in the console (700ms), and the step opens 0.8s after that. */
@@ -119,6 +120,7 @@ export function PlanetLesson({
   const words = girl ? { ...t, ...t.girl } : t;
   const name = (text: string) => text.replace("{name}", childName);
 
+  const stepDone = useStepDone();
   const [index, setIndex] = useState(lesson.step);
   const [opening, setOpening] = useState<"welcome-back" | "greeting" | "steps">(() => {
     if (lesson.step > 0) return "welcome-back";
@@ -284,6 +286,8 @@ export function PlanetLesson({
   const goTo = (next: number, total: number) => {
     const underWay = next > 0 && next < lesson.steps.length;
     keep(underWay ? { step: next, xp: total } : undefined);
+    // Today's time is up: the place is kept, and the planet closes until tomorrow
+    if (underWay && stepDone()) return;
     attempt.current = null;
     setAnswer(undefined);
     setTraced(false);

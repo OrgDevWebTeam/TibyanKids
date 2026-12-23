@@ -1,40 +1,39 @@
 import { AlertBanner, Button, buttonClasses } from "@tibyan/ui";
-import { useId, useState } from "react";
+import { useId, useState, type CSSProperties } from "react";
 import { Link, useSearchParams } from "react-router";
 import { fill } from "@/features/auth/auth-rules";
 import {
-  BookOpenIcon,
-  CalendarIcon,
-  CheckIcon,
+  AwardIcon,
   CreditCardIcon,
   LockIcon,
   RotateCcwIcon,
-  SparklesIcon,
-  UsersIcon,
 } from "@/features/dashboard/dashboard-icons";
 import { formatMoney } from "@/features/subscription/money";
 import {
   changesHere,
   count,
+  customFrom,
   includedIn,
   isRecommended,
   isStopping,
+  itemText,
   planFeatures,
   planFromSearch,
+  planName,
   planToSearch,
   yearlySaving,
 } from "@/features/subscription/plans";
 import { type Catalog } from "@/features/subscription/subscription-api";
 import { useI18n } from "@/i18n/locale-data";
-import { CARD, RAISED } from "../parent-settings";
 import { ChangeDialog } from "./change-dialog";
+import { Card, CustomCard, FREE_ICON, PLAN_ICONS, columnsFor } from "./plan-card";
 import { useBilling, useSubscriptionHome } from "./parts";
 
-// The three plans side by side, monthly or yearly, and the way to a custom one. A family with a plan
-// sees what changes in a pop-up (Figma "Parent Dashboard", section 12A, "Change your plan"). One
-// without a plan, or whose plan has to be paid first, goes from a plan's button straight to the
-// checkout (Mohammad, 19/12). Without a plan this is the Subscription page itself, as Mohammad
-// asked (19/12), with one plan recommended and the custom plan under the three.
+// Free and the plans that are sold as cards, monthly or yearly, and the way to a custom one under
+// them. A family with a plan sees what changes in a pop-up (Figma "Parent Dashboard", section 12A,
+// "Change your plan"). One without a plan, or whose plan has to be paid first, goes from a plan's
+// button straight to the checkout (Mohammad, 19/12). Without a plan this is the Subscription page
+// itself, as Mohammad asked (19/12), with one plan recommended.
 
 type Offer = Catalog["plans"][number];
 
@@ -56,6 +55,8 @@ export function PlanPicker() {
   const yearly = catalog.cycles.find((item) => item.key === "yearly");
   const stopping = isStopping(subscription);
   const choosing = !stopping && !changesHere(subscription);
+  const showCustom = !catalog.custom.hidden || subscription?.plan.key === "custom";
+  const cards = catalog.plans.length + (catalog.free ? 1 : 0);
 
   return (
     <>
@@ -76,7 +77,7 @@ export function PlanPicker() {
                 className="sr-only"
               />
               {p[item]}
-              {item === "yearly" && yearly && (
+              {item === "yearly" && yearly && yearly.discount > 0 && (
                 <span className="rounded-full bg-primary px-2.5 py-0.5 text-caption text-on-primary">
                   {fill(p.save, { percent: count(locale, yearly.discount) })}
                 </span>
@@ -85,7 +86,12 @@ export function PlanPicker() {
           ))}
         </div>
       </fieldset>
-      <ul aria-label={p.list} className="grid gap-6 pt-3 xl:grid-cols-3">
+      <ul
+        aria-label={p.list}
+        style={{ "--columns": columnsFor(cards) } as CSSProperties}
+        className="grid gap-x-5 gap-y-9 pt-3 sm:grid-cols-2 xl:grid-cols-[repeat(var(--columns),minmax(0,1fr))] sm:max-xl:[&>li:last-child:nth-child(odd)]:col-span-2"
+      >
+        <FreePlan stopping={stopping} />
         {catalog.plans.map((offer) => (
           <PlanCard
             key={offer.key}
@@ -99,7 +105,7 @@ export function PlanPicker() {
           />
         ))}
       </ul>
-      <CustomPlan />
+      {showCustom && <CustomPlan />}
       {choosing && <Assurances />}
       {asked && !stopping && (
         <ChangeDialog
@@ -112,6 +118,46 @@ export function PlanPicker() {
   );
 }
 
+/** What a family has without a plan. Going back to it is cancelling. */
+function FreePlan({ stopping }: { stopping: boolean }) {
+  const { dict, locale } = useI18n();
+  const t = dict.subscription;
+  const p = t.plans;
+  const { billing, catalog } = useBilling();
+  const home = useSubscriptionHome();
+  const { free } = catalog;
+  if (!free) return null;
+  const mine = !billing.subscription;
+  // Cancelled already, or given by Tibyan until a last day
+  const endsAnyway = stopping || billing.subscription?.status === "granted";
+  const name = free.name[locale];
+  const move = fill(p.downgrade, { plan: name });
+  return (
+    <Card
+      Icon={FREE_ICON}
+      name={name}
+      tagline={free.tagline[locale]}
+      mine={mine}
+      // Without a plan, the one we recommend stands out instead
+      marked={false}
+      price={formatMoney(locale, 0, false)}
+      per={t.per.monthly}
+      note={p.freeNote}
+      lines={free.items.map((item) => itemText(locale, t, item))}
+    >
+      {mine || endsAnyway ? (
+        <Button fullWidth variant="secondary" disabled>
+          {mine ? p.yours : move}
+        </Button>
+      ) : (
+        <Link to={`${home}/cancel`} className={buttonClasses("secondary", "md", true)}>
+          {move}
+        </Link>
+      )}
+    </Card>
+  );
+}
+
 /** The plan a family builds itself: what it picks, the lowest price, and the way there. */
 function CustomPlan() {
   const { dict, locale } = useI18n();
@@ -119,70 +165,23 @@ function CustomPlan() {
   const p = t.plans;
   const { billing, catalog } = useBilling();
   const home = useSubscriptionHome();
-  const id = useId();
   const now = billing.subscription?.plan;
   const mine = now?.key === "custom" ? now : undefined;
-  const parts = [
-    // In the order of `includedIn`
-    { Icon: UsersIcon, label: t.custom.childrenLabel },
-    { Icon: BookOpenIcon, label: t.custom.tracksLabel },
-    { Icon: CalendarIcon, label: t.custom.sessionsLabel },
-  ];
 
   return (
-    <section
-      aria-labelledby={id}
-      className={`flex flex-col gap-6 lg:flex-row lg:items-center lg:justify-between lg:p-8 ${CARD} ${RAISED} ${
-        mine ? "border-2 border-primary" : ""
-      }`}
+    <CustomCard
+      title={p.customTitle}
+      tag={mine && p.current}
+      marked={Boolean(mine)}
+      lines={mine && includedIn(locale, t, mine)}
+      from={!mine}
+      price={formatMoney(locale, mine ? mine.priceCents : customFrom(catalog.custom), false)}
+      per={t.per[mine ? mine.cycle : "monthly"]}
     >
-      <div className="flex min-w-0 flex-col gap-4">
-        <div className="flex flex-col gap-1">
-          <div className="flex flex-wrap items-center gap-2">
-            <h2 id={id} className="text-xl leading-7 font-extrabold text-ink rtl:leading-8">
-              {p.customTitle}
-            </h2>
-            {mine && (
-              <span className="rounded-full bg-primary px-3 py-1 text-xs leading-5 font-bold text-on-primary">
-                {p.current}
-              </span>
-            )}
-          </div>
-          <p className="leading-6 font-medium text-ink-muted rtl:leading-7">{p.customBody}</p>
-        </div>
-        <ul className="flex flex-wrap gap-2">
-          {(mine ? includedIn(locale, t, mine) : parts.map(({ label }) => label)).map(
-            (label, index) => {
-              const Icon = parts[index]?.Icon ?? CheckIcon;
-              return (
-                <li
-                  key={label}
-                  className="inline-flex min-h-9 items-center gap-2 rounded-full bg-surface-muted px-3 text-sm leading-5 font-bold text-ink"
-                >
-                  <Icon className="size-4 shrink-0 text-primary" />
-                  {label}
-                </li>
-              );
-            },
-          )}
-        </ul>
-      </div>
-      <div className="flex shrink-0 flex-col gap-3 lg:items-end">
-        <p className="flex items-baseline gap-1.5">
-          {!mine && <span className="text-sm leading-6 font-medium text-ink-muted">{p.from}</span>}
-          {/* The lowest price: one track for one child. */}
-          <span className="text-[2rem] leading-10 font-extrabold text-ink">
-            {formatMoney(locale, mine ? mine.priceCents : catalog.custom.trackCents, false)}
-          </span>
-          <span className="text-sm leading-6 font-medium text-ink-muted">
-            {t.per[mine ? mine.cycle : "monthly"]}
-          </span>
-        </p>
-        <Link to={`${home}/custom`} className={buttonClasses("secondary")}>
-          {mine ? p.customEdit : p.customOpen}
-        </Link>
-      </div>
-    </section>
+      <Link to={`${home}/custom`} className={buttonClasses("secondary")}>
+        {mine ? p.customEdit : p.customOpen}
+      </Link>
+    </CustomCard>
   );
 }
 
@@ -229,11 +228,13 @@ function PlanCard({ offer, cycle, stopping, checkout, onAsk }: PlanCardProps) {
   const t = dict.subscription;
   const p = t.plans;
   const { subscription } = useBilling().billing;
-  const name = t.names[offer.key];
+  const name = planName(locale, t, offer);
+  const tagline = offer.tagline?.[locale] ?? (p.taglines as Record<string, string>)[offer.key];
   const now = subscription?.plan;
   const mine = now?.key === offer.key;
   const current = mine && now.cycle === cycle;
   const price = cycle === "yearly" ? offer.yearlyCents : offer.monthlyCents;
+  const full = cycle === "yearly" ? offer.fullYearlyCents : offer.fullMonthlyCents;
   const recommended = isRecommended(offer, now);
   // The family's own plan, or the one we recommend to a family without any
   const marked = mine || (!now && recommended);
@@ -251,59 +252,29 @@ function PlanCard({ offer, cycle, stopping, checkout, onAsk }: PlanCardProps) {
           });
 
   return (
-    <li
-      className={`relative flex flex-col gap-5 rounded-card bg-surface p-6 lg:p-8 ${RAISED} ${
-        marked ? "border-2 border-primary" : "border-2 border-line"
-      }`}
+    <Card
+      Icon={PLAN_ICONS[offer.key] ?? AwardIcon}
+      name={name}
+      tagline={tagline}
+      mine={mine}
+      marked={marked}
+      recommended={recommended}
+      price={formatMoney(locale, price, false)}
+      {...(full && offer.discount
+        ? { full: formatMoney(locale, full, false), discount: offer.discount }
+        : {})}
+      per={t.per[cycle]}
+      note={
+        cycle === "monthly"
+          ? p.billedMonthly
+          : yearlySaving(offer, offer.yearlyCents) > 0 &&
+            fill(p.yearlyNote, {
+              monthly: formatMoney(locale, Math.round(offer.yearlyCents / 12), false),
+              saved: formatMoney(locale, yearlySaving(offer, offer.yearlyCents), false),
+            })
+      }
+      lines={planFeatures(locale, t, offer)}
     >
-      {recommended && (
-        <p className="absolute start-6 -top-3.5 inline-flex min-h-7 items-center gap-1.5 rounded-full bg-primary px-3 text-xs leading-5 font-bold text-on-primary lg:start-8">
-          <SparklesIcon className="size-3.5 shrink-0" />
-          {p.recommended}
-        </p>
-      )}
-      <div className="flex flex-col gap-1">
-        <div className="flex min-h-7 flex-wrap items-center gap-2">
-          <h2 className="text-2xl leading-8 font-extrabold text-ink">{name}</h2>
-          {mine && (
-            <span className="rounded-full bg-primary px-3 py-1 text-xs leading-5 font-bold text-on-primary">
-              {p.current}
-            </span>
-          )}
-        </div>
-        {offer.key !== "custom" && (
-          <p className="text-sm leading-6 font-medium text-ink-muted">{p.taglines[offer.key]}</p>
-        )}
-      </div>
-      <div className="flex flex-col gap-1">
-        <p className="flex items-baseline gap-1">
-          <span className="text-[2.5rem] leading-12 font-extrabold text-ink">
-            {formatMoney(locale, price, false)}
-          </span>
-          <span className="text-sm leading-6 font-medium text-ink-muted">{t.per[cycle]}</span>
-        </p>
-        <p className="text-sm leading-6 font-medium text-ink-muted">
-          {cycle === "monthly"
-            ? p.billedMonthly
-            : fill(p.yearlyNote, {
-                monthly: formatMoney(locale, Math.round(offer.yearlyCents / 12), false),
-                saved: formatMoney(locale, yearlySaving(offer, offer.yearlyCents), false),
-              })}
-        </p>
-      </div>
-      <ul className="flex flex-1 flex-col gap-3 border-t border-line pt-5">
-        {planFeatures(locale, t, offer).map((feature) => (
-          <li
-            key={feature}
-            className="flex items-start gap-2 text-sm leading-6 font-medium text-ink"
-          >
-            <CheckIcon
-              className={`mt-1 size-4 shrink-0 ${checkout ? "text-success" : "text-primary"}`}
-            />
-            {feature}
-          </li>
-        ))}
-      </ul>
       {checkout ? (
         <Link to={checkout} className={buttonClasses(marked ? "primary" : "secondary", "md", true)}>
           {label}
@@ -320,6 +291,6 @@ function PlanCard({ offer, cycle, stopping, checkout, onAsk }: PlanCardProps) {
           {label}
         </Button>
       )}
-    </li>
+    </Card>
   );
 }

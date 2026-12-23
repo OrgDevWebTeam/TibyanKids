@@ -491,7 +491,7 @@ describe("admin audit view (FR-ADM-002)", () => {
           status: "paid",
           amountCents: 1234,
           currency: "USD",
-          plan: { key: "test" },
+          plan: { key: "test", name: { en: "test", ar: "test" } },
         },
       ]);
     }

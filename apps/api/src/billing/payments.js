@@ -1,11 +1,12 @@
 // One payment from start to end: saved first, then asked from PayPal, then applied to the plan. Each
 // step can be done again safely, because the server or the network can stop between any two of them.
 import Payment, { nextReceiptNumber } from "../Models/Payment.js";
-import config from "../config/env.js";
+import { paymentMode, sellerNow } from "./paymentAccount.js";
 import AppError from "../utils/AppError.js";
 import { tellPaid } from "./billingNotices.js";
+import { giveBackCoupon, giveBackKept, holdCoupon, keepCoupon } from "./coupons.js";
 import { PayPalUnclear } from "./paypalClient.js";
-import { CURRENCY } from "./plans.js";
+import { CURRENCY, plainName } from "./plans.js";
 
 // PayPal remembers a request's id for some hours. After this, asking again could take the money
 // twice, so a payment with no answer is closed instead. If PayPal later says it was paid after all,
@@ -13,6 +14,15 @@ import { CURRENCY } from "./plans.js";
 const REPLAY_MS = 3 * 60 * 60 * 1000;
 
 const HIDDEN = "+orderId +captureId";
+
+/**
+ * How a saved method is shown. Test accounts from before can still have a pretend wallet: that is
+ * the card inside it, "Name (Visa •••• 1111)".
+ */
+export function shownMethod({ provider, label }) {
+  if (["paypal", "card"].includes(provider)) return { provider, label };
+  return { provider: "card", label: /\((.+)\)$/.exec(label)?.[1] ?? label };
+}
 
 export const methodOf = (account, id = account.defaultMethodId) =>
   account.methods.find((method) => id && method._id.equals(id));
@@ -27,7 +37,7 @@ export async function assertNothingPending(familyId) {
   }
 }
 
-const descriptionOf = (plan) => `Tibyan Kids: ${plan.key}, ${plan.cycle}`;
+const descriptionOf = (plan) => `Tibyan Kids: ${plainName(plan.key)}, ${plan.cycle}`;
 
 async function askPayPal(client, account, payment) {
   // Already at PayPal, such as a bank transfer that takes a day: only look
@@ -57,11 +67,28 @@ export async function applyPayment(account, payment) {
   if (newer) {
     console.error(`Payment ${payment._id} was paid late and is not used: refund it`);
   } else {
+    const before = account.subscription;
     account.subscription = { ...payment.change.toObject() };
     await account.save();
+    await giveBackKept(before, payment.familyId, payment.coupon?.code);
   }
   payment.appliedAt = new Date();
   await payment.save();
+}
+
+// The payments a parent makes with a coupon. That of any other was counted when it was typed
+const TYPED_NOW = ["start", "upgrade", "switch"];
+
+/** A coupon's place is kept while the payment is open. */
+async function settleCoupon({ kind, coupon, familyId, status }) {
+  if (!TYPED_NOW.includes(kind) || !coupon) return;
+  try {
+    if (status === "paid") await keepCoupon(coupon.code, familyId);
+    if (status === "failed") await giveBackCoupon(coupon.code, familyId);
+  } catch (error) {
+    // Counting a coupon never stops a family from getting what it paid for
+    console.error(`Could not count coupon ${coupon.code}:`, error.message);
+  }
 }
 
 /** Saves what PayPal said about a payment. `account` is locked by the caller. */
@@ -75,6 +102,7 @@ export async function settle(account, payment, outcome, now = new Date()) {
     payment.failure = null;
     payment.paidAt = now;
     await payment.save();
+    await settleCoupon(payment);
     await applyPayment(account, payment);
     await tellPaid(account, payment);
     return;
@@ -82,6 +110,8 @@ export async function settle(account, payment, outcome, now = new Date()) {
   if (outcome.status === "failed" && payment.status === "pending") {
     payment.status = "failed";
     payment.failure = outcome.reason ?? null;
+    await payment.save();
+    return settleCoupon(payment);
   }
   await payment.save();
 }
@@ -89,7 +119,10 @@ export async function settle(account, payment, outcome, now = new Date()) {
 /** Asks PayPal how a payment ended, again if needed. It stays pending when there is still no answer. */
 export async function confirmPayment(client, account, payment, now = new Date()) {
   let outcome;
-  if (!payment.orderId && now - payment.createdAt > REPLAY_MS) {
+  if (payment.amountCents === 0) {
+    // A coupon covers all of it, and PayPal takes no payment of 0
+    outcome = { status: "paid" };
+  } else if (!payment.orderId && now - payment.createdAt > REPLAY_MS) {
     console.error(`Payment ${payment._id} got no answer from PayPal: check it by hand`);
     outcome = { status: "failed", reason: "NO_ANSWER" };
   } else {
@@ -114,7 +147,7 @@ export async function confirmPayment(client, account, payment, now = new Date())
 /**
  * Takes one payment and applies it. `requestKey` is one press of the button: the same key gives the
  * same payment back, and never takes the money twice.
- * @param quote from quote.js, with todayCents above 0
+ * @param quote from quote.js. todayCents is only 0 when a coupon covers all of it
  */
 export async function pay(client, account, { quote, requestKey, now = new Date() }) {
   const familyId = account.familyId;
@@ -125,21 +158,28 @@ export async function pay(client, account, { quote, requestKey, now = new Date()
   if (before) return before;
   await assertNothingPending(familyId);
 
-  const method = methodOf(account);
-  if (!method) throw new AppError(409, "Add a payment method first", "no_method");
+  const method = quote.todayCents > 0 ? methodOf(account) : null;
+  if (quote.todayCents > 0 && !method)
+    throw new AppError(409, "Add a payment method first", "no_method");
 
+  if (TYPED_NOW.includes(quote.kind) && quote.coupon) await holdCoupon(quote.coupon.code, familyId);
   const payment = await Payment.create({
     familyId,
     kind: quote.kind,
     requestKey,
     amountCents: quote.todayCents,
     currency: CURRENCY,
-    mode: config.paypalMode,
+    mode: paymentMode(),
     plan: quote.change.plan,
     change: quote.change,
-    methodId: method._id,
-    paidWith: method.provider === "paypal" ? `PayPal (${method.label})` : method.label,
+    ...(quote.coupon ? { coupon: quote.coupon } : {}),
+    methodId: method?._id ?? null,
+    paidWith:
+      method?.provider === "paypal"
+        ? `PayPal (${method.label})`
+        : ((method && shownMethod(method).label) ?? null),
     billedTo: account.details?.toObject() ?? null,
+    seller: sellerNow(),
     createdAt: now,
   });
   return confirmPayment(client, account, payment, now);

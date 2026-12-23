@@ -5,7 +5,7 @@ import { longDay, planLabel } from "@/features/subscription/plans";
 import { type Payment } from "@/features/subscription/subscription-api";
 import { useI18n } from "@/i18n/locale-data";
 import { DashboardDialog } from "../dashboard-dialog";
-import { DIALOG_TITLE, DIALOG_WIDTH, Rows, paidWithText } from "./parts";
+import { DIALOG_TITLE, DIALOG_WIDTH, Rows, couponRows, paidWithText } from "./parts";
 import "./receipt.css";
 
 type Props = { id: string; payment?: Payment; onClose: () => void };
@@ -37,7 +37,7 @@ export function ReceiptDialog({ id, payment, onClose }: Props) {
       {payment && (
         <>
           <div className="flex items-center justify-between gap-3 border-b border-line pb-4">
-            <p className="text-lg leading-7 font-extrabold text-primary">{t.wallets.merchant}</p>
+            <p className="text-lg leading-7 font-extrabold text-primary">{r.merchant}</p>
             {payment.status !== "pending" && (
               <StatusBadge tone={payment.status === "paid" ? "success" : "neutral"}>
                 {t.history.statuses[payment.status]}
@@ -51,12 +51,20 @@ export function ReceiptDialog({ id, payment, onClose }: Props) {
             rows={[
               { label: r.number, value: <bdi dir="ltr">{payment.receiptNumber}</bdi> },
               { label: t.history.date, value: longDay(locale, payment.date) },
-              { label: t.history.plan, value: planLabel(t, payment.plan) },
+              { label: t.history.plan, value: planLabel(locale, t, payment.plan) },
               payment.paidWith && {
                 label: r.paidWith,
                 value: <bdi>{paidWithText(t, payment.paidWith)}</bdi>,
               },
               payment.billedTo && { label: r.billedTo, value: <bdi>{payment.billedTo}</bdi> },
+              ...(["name", "registrationNumber", "taxNumber", "address", "email"] as const).map(
+                (field) =>
+                  payment.seller?.[field] && {
+                    label: r.seller[field],
+                    value: <bdi>{payment.seller[field]}</bdi>,
+                  },
+              ),
+              ...couponRows(locale, t, payment),
               payment.refundedCents > 0 && {
                 label: r.refunded,
                 value: formatMoney(locale, payment.refundedCents),

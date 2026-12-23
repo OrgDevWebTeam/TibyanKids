@@ -6,6 +6,7 @@ import FaithAttempt from "../Models/FaithAttempt.js";
 import { activeChild } from "../utils/findMyChild.js";
 import AppError from "../utils/AppError.js";
 import { inTransaction } from "../utils/inTransaction.js";
+import { assertPlanetOpen } from "../planets/planetTime.js";
 import { rewardJustNow } from "../rewards/rewardService.js";
 import { childLevel } from "../learner/childLevel.js";
 import {
@@ -81,6 +82,7 @@ const getLesson = (planet) =>
   async function (req, res) {
     const { pinned } = PLANETS[planet];
     const child = await activeChild(req);
+    await assertPlanetOpen(child, planet);
     const { name } = await childLevel(child);
     const { planets, finished } = await catalog(child, { only: planet, level: name });
     const lessons = [...planets[planet].values()];

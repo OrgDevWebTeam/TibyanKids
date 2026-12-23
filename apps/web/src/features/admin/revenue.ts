@@ -30,6 +30,8 @@ export type Revenue = {
   lastIsOpen: boolean;
   empty: boolean;
   hasRevenue: boolean;
+  /** What coupons took off in these dates. It is in none of the numbers. */
+  coupons?: { payments: number; free: number; off: number; charged: number };
   otherCurrencies: { currency: string; payments: number; amount: number }[];
   unknownPayments: number;
 };
@@ -67,12 +69,27 @@ export type MoneyRecord = {
   at: string;
   type: (typeof RECORD_TYPES)[number];
   amount: number;
-  plan: "starter" | "family" | "family_plus" | "custom";
+  plan: string;
+  /** What the plan was called when it was bought. */
+  planName?: { en: string; ar: string };
   receipt: string | null;
   paidWith: string | null;
+  coupon?: { code: string; percent: number; offCents: number } | null;
   /** null: the family deleted its account. */
   customer: string | null;
+  /** What can be given back of a payment, in cents. */
+  refund?: { paymentId: string; left: number; refunded: number; waiting: number | null } | null;
 };
+export type Refundable = MoneyRecord & { refund: NonNullable<MoneyRecord["refund"]> };
+export const isRefundable = (row: MoneyRecord): row is Refundable => (row.refund?.left ?? 0) > 0;
+
+/** "12.50" in cents, or null when it is not an amount up to `most`. */
+export function centsOf(text: string, most: number): number | null {
+  const typed = text.trim().replace(",", ".");
+  if (!/^\d{1,7}(\.\d{1,2})?$/.test(typed)) return null;
+  const cents = Math.round(Number(typed) * 100);
+  return cents > 0 && cents <= most ? cents : null;
+}
 export type MoneyRecords = {
   items: MoneyRecord[];
   currency: string;

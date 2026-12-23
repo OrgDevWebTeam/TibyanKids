@@ -1,0 +1,24 @@
+import { Link } from "react-router";
+import { useI18n } from "@/i18n/locale-data";
+import { type ApiError } from "@/lib/api/client";
+
+/** The API refused because the family's plan has no more of it (docs/contracts/admin-plans.md). */
+export const isPlanLimit = (error: ApiError) =>
+  error.kind === "conflict" && error.code === "plan_limit";
+
+/** What the plan has no more of, and the way to the other plans. For a parent, inside a banner. */
+export function PlanLimit({ of }: { of: "children" | "oneToOne" | "groupSessions" }) {
+  const { dict, locale } = useI18n();
+  const t = dict.planLimit;
+  return (
+    <>
+      {t[of]}{" "}
+      <Link
+        to={`/${locale}/dashboard/subscription/plans`}
+        className="font-bold underline underline-offset-4 focus-visible:outline-3 focus-visible:outline-offset-2 focus-visible:outline-focus"
+      >
+        {t.seePlans}
+      </Link>
+    </>
+  );
+}

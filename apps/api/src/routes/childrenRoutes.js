@@ -8,6 +8,7 @@ import {
   completeFaith,
 } from "../controllers/faithController.js";
 import { faithAnswerSchema, lessonDoneSchema } from "../validations/contentMaterialValidation.js";
+import { addPlanetTime, getPlanetTime } from "../controllers/planetTimeController.js";
 import { Router } from "express";
 import authenticate from "../middlewares/authenticate.js";
 import authorize from "../middlewares/authorize.js";
@@ -171,6 +172,9 @@ router.get("/:id/tasks", listChildTasks);
 router.post("/:id/tasks/after-planet", validate(planetTaskSchema), getPlanetTask);
 router.put("/:id/pet", validate(petSchema), setPet);
 router.get("/:id/planet-progress", getPlanets);
+// The minutes a day the plan gives on a planet
+router.get("/:id/planet-time/:planet", getPlanetTime);
+router.post("/:id/planet-time/:planet", addPlanetTime);
 router.get("/:id/faith/lesson", getFaithLesson);
 router.post("/:id/faith/questions/:code/answer", validate(faithAnswerSchema), answerFaith);
 router.post("/:id/faith/lesson/complete", validate(lessonDoneSchema), completeFaith);

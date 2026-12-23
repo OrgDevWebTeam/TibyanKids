@@ -56,15 +56,36 @@ import * as recoveryInput from "../validations/recoveryValidation.js";
 import * as reports from "../controllers/operationalReportController.js";
 import * as reportInput from "../validations/operationalReportValidation.js";
 import * as platform from "../controllers/platformSettingsController.js";
-import { searchSubscriptions } from "../controllers/adminSubscriptionsController.js";
-import { searchSubscriptionsSchema } from "../validations/adminSubscriptionsValidation.js";
-import { getRevenue, getRevenuePayments } from "../controllers/adminRevenueController.js";
+import { withPlans } from "../billing/planSettings.js";
+import { withPayments } from "../billing/paymentAccount.js";
+import {
+  checkPaymentAccount,
+  getPaymentAccount,
+  savePaymentAccount,
+} from "../controllers/adminPaymentsController.js";
+import { checkPaymentsSchema, savePaymentsSchema } from "../validations/adminPaymentsValidation.js";
+import { getPlanValues, savePlanValues } from "../controllers/adminPlansController.js";
+import * as coupons from "../controllers/adminCouponsController.js";
+import * as subscriptions from "../controllers/adminSubscriptionsController.js";
+import * as couponInput from "../validations/adminCouponsValidation.js";
+import * as subscriptionInput from "../validations/adminSubscriptionsValidation.js";
+import {
+  getRevenue,
+  getRevenuePayments,
+  refundRevenuePayment,
+} from "../controllers/adminRevenueController.js";
+import { refundSchema } from "../validations/adminRevenueValidation.js";
 const router = Router();
 router.use(apiLimiter);
 
 // Platform admin only (authorization matrix: AuditEvent). A refused request is audited by authorize.
 router.use(authenticate, authorize("platform_admin"));
 router.post("/reauthentication", startConfirmation);
+// They show the plans' names, which an admin can change
+router.use(
+  ["/subscriptions", "/coupons", "/revenue", "/users", "/audit-events/payments"],
+  withPlans,
+);
 
 router.use("/support-flags", (_req, res, next) => {
   res.set("Cache-Control", "no-store");
@@ -126,11 +147,89 @@ router.post(
   reports.closeOperationalReport("dismissed"),
 );
 
-// Parents and their plans. Read only: a POST keeps the search out of every address.
-router.post("/subscriptions/search", validate(searchSubscriptionsSchema), searchSubscriptions);
+// Parents and their plans. A POST keeps the search out of every address.
+router.post(
+  "/subscriptions/search",
+  // Whether test payments count
+  withPayments,
+  validate(subscriptionInput.searchSubscriptionsSchema),
+  subscriptions.searchSubscriptions,
+);
+router.get("/subscriptions/:id", subscriptions.getParentPlan);
+router.post(
+  "/subscriptions/:id/preview",
+  validate(subscriptionInput.previewPlanSchema),
+  subscriptions.previewParentPlan,
+);
+router.post(
+  "/subscriptions/:id/plan",
+  reauthLimiter,
+  validate(subscriptionInput.setPlanSchema),
+  confirmAdminPassword,
+  subscriptions.setParentPlan,
+);
+router.post(
+  "/subscriptions/:id/cancel",
+  reauthLimiter,
+  validate(subscriptionInput.cancelPlanSchema),
+  confirmAdminPassword,
+  subscriptions.cancelParentPlan,
+);
 
-router.get("/revenue", getRevenue);
-router.get("/revenue/payments", getRevenuePayments);
+// What the plans cost and give
+router.get("/plans", getPlanValues);
+router.post(
+  "/plans",
+  reauthLimiter,
+  validate(subscriptionInput.savePlansSchema),
+  confirmAdminPassword,
+  savePlanValues,
+);
+
+// Coupons for the first payment
+router.get("/coupons", withPayments, coupons.listCoupons);
+router.post(
+  "/coupons",
+  reauthLimiter,
+  validate(couponInput.createCouponSchema),
+  confirmAdminPassword,
+  coupons.createCoupon,
+);
+for (const [action, work] of [
+  ["turn-off", coupons.turnOffCoupon],
+  ["turn-on", coupons.turnOnCoupon],
+  ["delete", coupons.deleteCoupon],
+])
+  router.post(
+    `/coupons/:id/${action}`,
+    reauthLimiter,
+    validate(couponInput.couponActionSchema),
+    confirmAdminPassword,
+    work,
+  );
+
+// Whether the money is real decides what is counted
+router.get("/revenue", withPayments, getRevenue);
+router.get("/revenue/payments", withPayments, getRevenuePayments);
+router.post(
+  "/revenue/payments/:id/refund",
+  reauthLimiter,
+  validate(refundSchema),
+  confirmAdminPassword,
+  withPayments,
+  refundRevenuePayment,
+);
+
+// The PayPal business account that gets the parents' money
+router.get("/payments", getPaymentAccount);
+router.post("/payments/check", validate(checkPaymentsSchema), checkPaymentAccount);
+router.post(
+  "/payments",
+  reauthLimiter,
+  validate(savePaymentsSchema),
+  confirmAdminPassword,
+  savePaymentAccount,
+);
 
 // The platform's settings. Only a high-risk change asks for the admin's password.
 router.get("/settings", platform.getSettings);

@@ -1,7 +1,7 @@
 import { describe, it } from "node:test";
 import assert from "node:assert/strict";
 import { addMonths, daysBetween } from "../../src/billing/periods.js";
-import { catalog, planFrom } from "../../src/billing/plans.js";
+import { catalog, planForSale, planFrom, planToday } from "../../src/billing/plans.js";
 import { quoteFor, renewalOf } from "../../src/billing/quote.js";
 
 const date = (text) => new Date(`${text}T09:00:00Z`);
@@ -29,16 +29,48 @@ describe("plans", () => {
     ]);
   });
 
-  it("prices the custom plan as the design's example", () => {
+  it("prices everything in a custom plan by itself, for each child", () => {
     const custom = planFrom({
       key: "custom",
       cycle: "six_months",
-      tracks: ["quran", "arabic", "faith"],
       children: 2,
-      sessions: 6,
+      planets: { quran: 30, story: 5 },
+      oneToOne: 2,
+      groupSessions: 4,
+      teacherReview: true,
+      levelUp: false,
     });
-    assert.equal(custom.monthlyCents, 4200);
-    assert.equal(custom.priceCents, 21420);
+    // The profile, two planets, 7 times 5 minutes, the sessions and the review
+    const oneChild = 200 + 2 * 200 + 7 * 50 + 2 * 300 + 4 * 150 + 300;
+    assert.equal(custom.monthlyCents, 2 * oneChild);
+    assert.equal(custom.priceCents, 24990);
+    assert.deepEqual(
+      custom.items.map(({ label, count }) => [label.en, count]),
+      [
+        ["Children", 2],
+        ["Minutes a day on Quran", 30],
+        ["Minutes a day on Story", 5],
+        ["One-to-one sessions a month for each child", 2],
+        ["Group sessions a month for each child", 4],
+        ["Teacher review", null],
+      ],
+    );
+  });
+
+  it("keeps a custom plan from before there were picks at the price it was bought for", () => {
+    const old = {
+      key: "custom",
+      cycle: "monthly",
+      children: 2,
+      sessions: 3,
+      trackList: ["quran"],
+      monthlyCents: 1700,
+      priceCents: 1700,
+    };
+    assert.equal(planToday(old), old);
+    const again = { key: "custom", cycle: "monthly" };
+    assert.equal(planForSale(again, old), old);
+    assert.throws(() => planForSale(again, null), { statusCode: 400 });
   });
 
   it("keeps six months for the custom plan", () => {

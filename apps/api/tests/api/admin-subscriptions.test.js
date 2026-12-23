@@ -128,7 +128,18 @@ it("gives every parent one type by the rules of the plan, and the totals add up"
     [
       "custom",
       "active",
-      { plan: { key: "custom", tracks: ["quran"], children: 2, sessions: 1, cycle: "six_months" } },
+      {
+        plan: {
+          key: "custom",
+          cycle: "six_months",
+          children: 2,
+          planets: { quran: 30 },
+          oneToOne: 1,
+          groupSessions: 0,
+          teacherReview: true,
+          levelUp: true,
+        },
+      },
     ],
   ];
   for (const [type, state, options] of cases) {
@@ -181,7 +192,9 @@ it("gives the same plan in a customer's details, and only there", async () => {
   ]) {
     const userId = await parent(setup);
     const user = await detail(userId);
-    assert.deepEqual(user.plan, plan);
+    const { name, ...rest } = user.plan;
+    assert.deepEqual(rest, plan);
+    assert.ok(name.en && name.ar);
     const { type, state } = await rowOf(userId);
     assert.deepEqual({ type, state }, plan);
     assert.doesNotMatch(JSON.stringify(user), /VAULT|private\.test.*•/);
@@ -237,13 +250,62 @@ it("searches names, emails and ids in both languages, with the type", async () =
 it("shows what the plan is paid with: the kind, the card and its last digits", async () => {
   for (const method of [
     { provider: "card", brand: "VISA", label: "Visa •••• 1234" },
-    { provider: "google_pay", brand: "MASTERCARD", label: "Google Pay (Mastercard •••• 4444)" },
+    { provider: "card", brand: "MASTERCARD", label: "Mastercard •••• 4444" },
     { provider: "paypal", brand: null, label: "sa•••@example.com" },
   ])
     assert.deepEqual((await rowOf(await parent({ plan: family, method }))).method, method);
   // An ended plan is paid with nothing
   const ended = await rowOf(await parent({ plan: family, more: { status: "ended" } }));
   assert.equal(ended.method, null);
+});
+
+it("counts as paying only parents whose money came in for the time that is open", async () => {
+  const pay = (days, amountCents, more) => ({
+    receiptNumber: `TK-2026-1${String(++count).padStart(5, "0")}`,
+    paidAt: inDays(days),
+    amountCents,
+    currency: "USD",
+    ...more,
+  });
+  const coupon = { code: "WELCOME", percent: 100, offCents: 1900 };
+  const half = { code: "HALF", percent: 50, offCents: 950 };
+  const cases = {
+    whole: [true, { payments: [pay(-10, 1900)] }],
+    half: [true, { more: { paidCents: 950 }, payments: [pay(-10, 950, { coupon: half })] }],
+    cancelled: [true, { more: { cancelledAt: new Date() }, payments: [pay(-10, 1900)] }],
+    free: [false, { more: { paidCents: 0 }, payments: [pay(-10, 0, { coupon })] }],
+    // Paid for an older plan, and this one began with a coupon for all of it
+    again: [false, { more: { paidCents: 0 }, payments: [pay(-90, 1900), pay(-10, 0, { coupon })] }],
+    refunded: [false, { payments: [pay(-10, 1900, { status: "refunded", refundedCents: 1900 })] }],
+    test: [false, { payments: [pay(-10, 1900, { mode: "sandbox" })] }],
+    trial: [false, { more: { status: "trialing" } }],
+    overdue: [false, { more: { status: "past_due" }, payments: [pay(-40, 1900)] }],
+    given: [false, { more: { granted: true, paidCents: 0 } }],
+    never: [false, {}],
+  };
+  const rows = {};
+  for (const [name, [paying, options]] of Object.entries(cases)) {
+    rows[name] = await rowOf(await parent({ plan: family, ...options }));
+    assert.equal(rows[name].paying, paying, name);
+  }
+  const { json } = await search();
+  assert.deepEqual(json.paying, { total: 3, types: { family: 3 } });
+  assert.equal(json.totals.onPlan, 11);
+
+  // What was charged, with its coupon, beside the agreed price
+  assert.deepEqual(
+    [rows.half.pays.amount, rows.half.receipt.amount, rows.half.receipt.coupon],
+    [1900, 950, half],
+  );
+  assert.deepEqual([rows.free.receipt.amount, rows.free.paymentStartedAt], [0, null]);
+  assert.equal(rows.again.paymentStartedAt, null);
+  assert.ok(rows.whole.paymentStartedAt);
+
+  const next = { code: "NEXT", percent: 25 };
+  const waiting = { plan: family, more: { coupon: next } };
+  assert.deepEqual((await rowOf(await parent(waiting))).nextCoupon, next);
+  waiting.more = { coupon: next, cancelledAt: new Date() };
+  assert.equal((await rowOf(await parent(waiting))).nextCoupon, null);
 });
 
 it("shows the last receipt, and when the payments of the plan began", async () => {
@@ -339,7 +401,9 @@ it("answers with what the table shows and nothing else, and changes nothing", as
     "id",
     "method",
     "name",
+    "nextCoupon",
     "payer",
+    "paying",
     "paymentStartedAt",
     "pays",
     "receipt",

@@ -1,6 +1,7 @@
 // The Quran session of a child (BE-02): start or resume, read, and count saved attempts and unclear
 // recordings in it.
 // The rules are in src/quran/sessionRules.js; this file reads and saves.
+import { assertPlanetOpen } from "../planets/planetTime.js";
 import mongoose from "mongoose";
 import AppError from "../utils/AppError.js";
 import ConsentRecord from "../Models/ConsentRecord.js";
@@ -127,6 +128,8 @@ async function openSession(child, res) {
     throw new AppError(409, "Another session is still running");
   }
 
+  // A running session goes on to its end: only a new one needs time left
+  await assertPlanetOpen(child, "quran");
   // A lesson left before its end goes on where it stopped
   const previous = await QuranSession.findOne({ childId: child._id, lessonId: lesson._id })
     .sort({ createdAt: -1, _id: -1 })

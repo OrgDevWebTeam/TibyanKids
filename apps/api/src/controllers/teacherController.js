@@ -87,19 +87,23 @@ export function showToTeacher(booking, timeZone) {
 /** The next lesson that will happen, and the coming dates with a topic or cancelled on their own. */
 function comingLessons(booking) {
   if (booking.status !== "active" || booking.approval === "pending")
-    return { nextLesson: null, topics: [], cancelledDates: [] };
+    return { nextLesson: null, topics: [], cancelledDates: [], notInPlan: [] };
   const { date, startsAt, closesAt } = lessonWindow(booking);
   const today = dayOf(new Date(), booking.timeZone);
+  const coming = (which) =>
+    (booking.skipped ?? [])
+      .filter((skip) => skip.date >= today && which(skip))
+      .map((skip) => skip.date)
+      .sort();
   return {
     nextLesson: { date, startsAt, endsAt: closesAt, topic: topicOf(booking, date) },
     topics: (booking.topics ?? [])
       .filter((item) => item.date >= today)
       .map((item) => ({ date: item.date, topic: item.topic }))
       .sort((a, b) => a.date.localeCompare(b.date)),
-    cancelledDates: (booking.skipped ?? [])
-      .map((skip) => skip.date)
-      .filter((day) => day >= today)
-      .sort(),
+    cancelledDates: coming((skip) => skip.by !== "plan"),
+    // The weeks the family's plan has no session for (src/teaching/planLessons.js)
+    notInPlan: coming((skip) => skip.by === "plan"),
   };
 }
 

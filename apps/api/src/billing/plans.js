@@ -1,104 +1,537 @@
 // Everything the Subscription page sells, in one place: the plans, the custom plan's rates and the
-// payment cycles, with the numbers of Figma "Parent Dashboard", sections 12 and 12A. They are NOT
-// approved prices yet: the PM decides them. The web app reads them from the API and never has its own.
+// payment cycles. The numbers here are where the platform starts, from Figma "Parent Dashboard",
+// sections 12 and 12A. A platform admin can change them (planSettings.js). The web app reads them
+// from the API and never has its own.
 import AppError from "../utils/AppError.js";
 
 export const CURRENCY = "USD";
 
+/** The planets of the app. A custom plan has the ones the family picks; any other plan has all. */
+export const PLANETS = Object.freeze(["quran", "arabic", "faith", "character", "story"]);
+/** What a custom plan was made of before a family could pick planets and minutes. */
 export const TRACKS = Object.freeze(["quran", "arabic", "faith", "stories"]);
+/** The minutes on a planet are sold in steps of this. */
+export const MINUTES_STEP = 5;
 
-/** How often a plan is paid. `discount` is a percentage of the monthly price. */
+/** How often a plan is paid. The discounts are in the values below. */
 export const CYCLES = Object.freeze({
-  monthly: { months: 1, discount: 0 },
+  monthly: { months: 1 },
   // Only in the custom plan's design
-  six_months: { months: 6, discount: 15, customOnly: true },
-  yearly: { months: 12, discount: 25 },
+  six_months: { months: 6, customOnly: true },
+  yearly: { months: 12 },
 });
 
-// Cents, never fractions of a dollar
-export const PLANS = Object.freeze({
-  starter: { monthlyCents: 900, children: 1, tracks: 2, sessions: 2, perChild: false },
-  family: { monthlyCents: 1900, children: 5, tracks: 4, sessions: 4, perChild: true },
-  family_plus: {
-    monthlyCents: 2900,
-    children: 5,
-    tracks: 4,
-    sessions: 8,
-    perChild: true,
-    teacherReview: true,
-  },
-});
+export const CUSTOM_KEY = "custom";
+/** What a family without a plan has. Nobody buys it, so it is not one of `plans`. */
+export const FREE_KEY = "free";
+/** The first plans' keys, the custom plan's, and the ones made for plans an admin adds. */
+export const PLAN_KEY = /^(starter|family|family_plus|custom|plan_[0-9a-f]{8})$/;
+export const isAdded = (key) => key.startsWith("plan_");
 
-export const CUSTOM = Object.freeze({
-  // For each track and child, and for each live session, a month
-  trackCents: 400,
-  sessionCents: 300,
-  maxChildren: 5,
-  maxSessions: 40,
+/** The most an admin can set, and so the most a request can ask for. */
+export const PLAN_LIMITS = Object.freeze({
+  monthlyCents: [100, 100_000],
+  // The number of a line of a plan, such as 5 children
+  count: [0, 10_000],
+  children: [1, 20],
+  // Every price of the custom plan
+  rateCents: [0, 100_000],
+  discount: [0, 90],
+  couponPercent: [1, 100],
+  couponCode: [3, 20],
+  couponDuration: [1, 100],
+  couponFamilies: [1, 1_000_000],
+  plans: [0, 12],
+  items: [0, 12],
+  name: [1, 40],
+  label: [1, 60],
+  tagline: [0, 120],
+  // What a plan allows (planLimits.js)
+  oneToOne: [0, 100],
+  groupSessions: [0, 100],
+  minutes: [1, 600],
+  // The most a custom plan can have on a planet
+  customMinutes: [5, 600],
 });
-
-export const PLAN_KEYS = Object.freeze([...Object.keys(PLANS), "custom"]);
 
 /**
- * The plan a family asks for, with its price. Only the choice comes from the request: the price is
- * always worked out here. The result is kept with the subscription and with each payment, so a
- * later change of these prices never changes what a family already bought.
+ * What a plan allows, for each child: the one-to-one and group sessions a month, the minutes a day
+ * on each planet (the same on all of them), whether the child moves up a level, and whether a teacher reviews their readings.
+ * `children` is the family's. null: no limit.
  */
-export function planFrom({ key, cycle, tracks = [], children, sessions }) {
-  const { months, discount, customOnly } = CYCLES[cycle];
-  const custom = key === "custom";
+const NO_LIMITS = Object.freeze({
+  children: null,
+  oneToOne: null,
+  groupSessions: null,
+  minutes: null,
+  levelUp: true,
+  teacherReview: true,
+});
+/** The limits a line of a plan can take its number from. */
+export const LINE_RULES = Object.freeze(["children", "oneToOne", "groupSessions"]);
+
+/**
+ * The lines the app has its own words for, such as "Up to 5 children". A line is one of these while
+ * its label is exactly this in both languages. Any other line is shown as it was written.
+ */
+export const KINDS = Object.freeze({
+  children: { en: "Children", ar: "الأطفال" },
+  sessions: { en: "Live sessions a month", ar: "الجلسات المباشرة شهريًا" },
+  sessions_per_child: {
+    en: "Live sessions a month per child",
+    ar: "الجلسات المباشرة شهريًا لكل طفل",
+  },
+  review: { en: "Teacher review", ar: "مراجعة المعلّم" },
+  level_up: { en: "Moving up in levels", ar: "التقدّم في المستويات" },
+  // The lines of the limits (limitLines)
+  one_to_one: {
+    en: "One-to-one sessions a month for each child",
+    ar: "الجلسات الفردية شهريًا لكل طفل",
+  },
+  group_sessions: {
+    en: "Group sessions a month for each child",
+    ar: "الجلسات الجماعية شهريًا لكل طفل",
+  },
+  minutes: { en: "Minutes a day on each planet", ar: "الدقائق يوميًا في كل كوكب" },
+  // The planets of a custom plan
+  minutes_quran: { en: "Minutes a day on Quran", ar: "الدقائق يوميًا في القرآن" },
+  minutes_arabic: { en: "Minutes a day on Arabic", ar: "الدقائق يوميًا في العربية" },
+  minutes_faith: { en: "Minutes a day on Faith", ar: "الدقائق يوميًا في الإيمان" },
+  minutes_character: { en: "Minutes a day on Manners", ar: "الدقائق يوميًا في الأخلاق" },
+  minutes_story: { en: "Minutes a day on Story", ar: "الدقائق يوميًا في القصص" },
+  // The same without a limit
+  unlimited_children: { en: "Unlimited children", ar: "عدد غير محدود من الأطفال" },
+  unlimited_one_to_one: { en: "Unlimited one-to-one sessions", ar: "جلسات فردية غير محدودة" },
+  unlimited_group_sessions: { en: "Unlimited group sessions", ar: "جلسات جماعية غير محدودة" },
+  unlimited_minutes: { en: "Unlimited time on each planet", ar: "وقت غير محدود في كل كوكب" },
+});
+
+export function kindOf({ label, count }) {
+  const [kind] =
+    Object.entries(KINDS).find(([, own]) => own.en === label.en && own.ar === label.ar) ?? [];
+  // "Up to {count} children" needs its number, and a review has none
+  return kind && /^(review|level_up|unlimited_.*)$/.test(kind) === (count === null) ? kind : null;
+}
+
+const line = (kind, count = null) => ({ label: KINDS[kind], count });
+
+/**
+ * What an admin can change. Money is in cents, never fractions of a dollar. `discounts` are a
+ * percentage of the monthly price for paying longer. A plan's own `discount` is off its price for as
+ * long as the admin keeps it. A hidden plan is not sold; families that have it keep it. The custom
+ * plan has a price for each thing a family can pick in it, always for one child and one month.
+ * `deleted` has the names of the plans that were deleted, for the families that still have one.
+ */
+export const DEFAULT_PLAN_VALUES = Object.freeze({
+  free: {
+    name: { en: "Free", ar: "المجانية" },
+    tagline: {
+      en: "Look around before you choose a plan.",
+      ar: "تعرّفوا إلى تبيان قبل اختيار خطة.",
+    },
+    hidden: false,
+    items: [
+      {
+        label: { en: "Your children's progress stays saved", ar: "يبقى تقدم أطفالكم محفوظًا" },
+        count: null,
+      },
+      { label: { en: "No card needed", ar: "لا حاجة إلى بطاقة" }, count: null },
+    ],
+  },
+  plans: [
+    {
+      key: "starter",
+      name: { en: "Starter", ar: "البداية" },
+      tagline: { en: "A simple way to begin.", ar: "بداية بسيطة." },
+      monthlyCents: 900,
+      hidden: false,
+      items: [line("children", 1), line("sessions", 2)],
+    },
+    {
+      key: "family",
+      name: { en: "Family", ar: "العائلة" },
+      tagline: {
+        en: "The whole journey, for all your children.",
+        ar: "الرحلة كاملة، لجميع أطفالكم.",
+      },
+      monthlyCents: 1900,
+      hidden: false,
+      items: [line("children", 5), line("sessions_per_child", 4)],
+    },
+    {
+      key: "family_plus",
+      name: { en: "Family+", ar: "العائلة+" },
+      tagline: {
+        en: "More one-to-one sessions, and a teacher's review.",
+        ar: "جلسات فردية أكثر، ومراجعة من معلّم.",
+      },
+      monthlyCents: 2900,
+      hidden: false,
+      items: [line("children", 5), line("sessions_per_child", 8)],
+    },
+  ],
+  custom: {
+    name: { en: "Custom", ar: "المخصّصة" },
+    // The profile of the child
+    childCents: 200,
+    // A planet, and every 5 minutes a day on it
+    planets: Object.fromEntries(
+      PLANETS.map((planet) => [planet, { planetCents: 200, minutesCents: 50 }]),
+    ),
+    oneToOneCents: 300,
+    groupCents: 150,
+    reviewCents: 300,
+    levelUpCents: 100,
+    // The most a family can pick: children, sessions a month and minutes a day on a planet
+    maxChildren: 5,
+    maxOneToOne: 12,
+    maxGroup: 12,
+    maxMinutes: 120,
+    hidden: false,
+  },
+  discounts: { six_months: 15, yearly: 25 },
+  deleted: [],
+});
+
+// The lines that were about a limit before a line could say so
+const RULE_OF = { children: "children", sessions: "oneToOne", sessions_per_child: "oneToOne" };
+
+/** The lines, with the number of a limit where a line follows one. */
+export const linesWith = (items, limits) =>
+  items.map(({ label, count, rule }) => ({
+    label,
+    count: rule ? limits[rule] : count,
+    rule: rule ?? null,
+  }));
+
+const LIMIT_KINDS = {
+  children: "children",
+  oneToOne: "one_to_one",
+  groupSessions: "group_sessions",
+  minutes: "minutes",
+};
+
+/**
+ * Each limit is a line of the plan by itself, in the app's words. An item with a `rule` only gives
+ * that line another name, so one with the app's own name is not kept.
+ */
+const renamed = (items) =>
+  items.filter((item) => !item.rule || !RULE_OF[kindOf({ ...item, count: item.count ?? 0 })]);
+
+/** What is on or off in a plan, and its line while it is on. */
+const SWITCH_KINDS = { levelUp: "level_up", teacherReview: "review" };
+const switchLines = (limits) =>
+  Object.entries(SWITCH_KINDS)
+    .filter(([name]) => limits[name])
+    .map(([, kind]) => line(kind));
+/** Those lines come from the switches only, so one that was written by hand is not kept. */
+/** Lines of plans saved earlier that the app does not write any more. */
+const OLD_LINES = ["Learning tracks", "Children move up levels"];
+const isSwitchLine = (item) => Object.values(SWITCH_KINDS).includes(kindOf(item));
+
+/**
+ * The lines of the limits. 0 has no line. Without a limit the line says "unlimited"; the free plan's
+ * card only says so about the time, or it would look like more than the paid ones.
+ */
+function limitLines({ items, limits }, free) {
+  return Object.entries(LIMIT_KINDS).flatMap(([rule, kind]) => {
+    const own = items.find((item) => item.rule === rule)?.label;
+    if (limits[rule]) return [{ label: own ?? KINDS[kind], count: limits[rule] }];
+    if (limits[rule] === 0 || (free && rule !== "minutes")) return [];
+    const label = own
+      ? { en: `${own.en}: unlimited`, ar: `${own.ar}: بلا حدود` }
+      : KINDS[`unlimited_${kind}`];
+    return [{ label, count: null }];
+  });
+}
+
+/** Everything a plan's card says: its limits, then the lines an admin wrote. */
+const linesOfPlan = (plan, free = false) => [
+  ...limitLines(plan, free),
+  ...switchLines(plan.limits),
+  ...plan.items.filter((item) => !item.rule).map(({ label, count }) => ({ label, count })),
+];
+
+/** Limits saved when each planet had its own minutes: the most of them, so nobody loses time. */
+const sameTime = (limits) => {
+  if (!limits?.minutes || typeof limits.minutes !== "object") return limits;
+  const each = Object.values(limits.minutes);
+  return { ...limits, minutes: each.includes(null) ? null : Math.max(...each) };
+};
+
+/** Learning tracks are not something a plan gives any more: a line about them is not kept. */
+const ownLines = (items) =>
+  items.filter((item) => !OLD_LINES.includes(item.label.en) && !isSwitchLine(item));
+
+/** A plan saved before plans had limits allows what its lines say. */
+function withLimits(plan) {
+  const lines = ownLines(plan.items);
+  if (plan.limits) return { ...plan, items: renamed(lines), limits: sameTime(plan.limits) };
+  const items = lines.map((item) => ({ ...item, rule: RULE_OF[kindOf(item)] ?? null }));
+  const said = Object.fromEntries(
+    items.filter((item) => item.rule).map((item) => [item.rule, item.count]),
+  );
+  return { ...plan, items: renamed(items), limits: { ...NO_LIMITS, ...said } };
+}
+
+/** The rates that were saved. A rate that is newer than the last save has its first value. */
+const customOf = (saved = {}) =>
+  Object.fromEntries(
+    Object.entries(DEFAULT_PLAN_VALUES.custom).map(([name, first]) => [name, saved[name] ?? first]),
+  );
+
+/** What was saved, over the first values: a part that is newer than the last save has its own. */
+export function completeValues(saved) {
+  const all = { ...DEFAULT_PLAN_VALUES, ...saved };
+  const freeItems = ownLines(all.free.items);
+  return {
+    ...all,
+    // Nothing is limited for free until an admin says so, whatever its lines say
+    free: {
+      ...all.free,
+      items: renamed(freeItems.map((item) => ({ ...item, rule: item.rule ?? null }))),
+      limits: sameTime(all.free.limits) ?? NO_LIMITS,
+    },
+    plans: all.plans.map((plan) => {
+      const { discount = 0, ...rest } = withLimits(plan);
+      // Coupons were a part of a plan at first; now they are their own (Models/Coupon.js)
+      delete rest.coupon;
+      return { ...rest, discount };
+    }),
+    custom: customOf(all.custom),
+    deleted: all.deleted.map((plan) =>
+      plan.limits ? { ...plan, limits: sameTime(plan.limits) } : plan,
+    ),
+  };
+}
+
+let values = completeValues();
+/** Only planSettings.js calls this. */
+export const usePlanValues = (next) => void (values = next);
+export const planValues = () => values;
+
+const offerOf = (key) => values.plans.find((plan) => plan.key === key);
+const notSold = () => new AppError(409, "This plan is not sold any more", "plan_hidden");
+
+/** A plan's name now, in both languages, also after it was deleted. */
+export const nameOf = (key) =>
+  // The deleted ones are only for families that still have one
+  (
+    ({ [CUSTOM_KEY]: values.custom, [FREE_KEY]: values.free })[key] ??
+    offerOf(key) ??
+    values.deleted.find((plan) => plan.key === key) ??
+    DEFAULT_PLAN_VALUES.plans.find((plan) => plan.key === key)
+  )?.name ?? { en: key, ar: key };
+
+/** What a family picked in its custom plan. Undefined: a plan from before it could pick all of it. */
+const pickedOf = (plan) => plan.picked?.toObject?.() ?? plan.picked ?? undefined;
+
+/** What a plan somebody has allows now: the admin's limits, not the ones of the day it was bought. */
+export function limitsOfPlan(plan) {
+  if (plan.key === FREE_KEY) return values.free.limits;
+  if (plan.key === CUSTOM_KEY) {
+    const picked = pickedOf(plan);
+    if (!picked) return { ...NO_LIMITS, children: plan.children, oneToOne: plan.sessions };
+    const { planets, ...limits } = picked;
+    // A planet that was not picked is closed
+    const minutes = Object.fromEntries(PLANETS.map((planet) => [planet, planets[planet] ?? 0]));
+    return { ...limits, children: plan.children, minutes };
+  }
+  const found = offerOf(plan.key) ?? values.deleted.find(({ key }) => key === plan.key);
+  return found?.limits ?? NO_LIMITS;
+}
+
+/** For the audit log and PayPal: "family", or the English name of a plan an admin added. */
+export const plainName = (key) => (isAdded(key) ? nameOf(key).en : key);
+
+/** What a plan gives, as numbers. 0: no limit, or the plan has no such line. */
+function numbersOf({ limits }) {
+  return {
+    children: limits.children ?? 0,
+    sessions: limits.oneToOne ?? 0,
+    unlimitedSessions: limits.oneToOne === null,
+    perChild: true,
+    teacherReview: limits.teacherReview,
+  };
+}
+
+const less = (cents, percent) => cents - Math.round((cents * percent) / 100);
+
+/** A custom plan's price a month: everything that was picked, for each child. */
+function customCents(children, { planets, oneToOne, groupSessions, teacherReview, levelUp }) {
+  const rates = values.custom;
+  const onPlanets = Object.entries(planets).reduce((sum, [planet, minutes]) => {
+    const { planetCents, minutesCents } = rates.planets[planet];
+    return sum + planetCents + (minutes / MINUTES_STEP) * minutesCents;
+  }, 0);
+  const oneChild =
+    rates.childCents +
+    onPlanets +
+    oneToOne * rates.oneToOneCents +
+    groupSessions * rates.groupCents +
+    (teacherReview ? rates.reviewCents : 0) +
+    (levelUp ? rates.levelUpCents : 0);
+  return children * oneChild;
+}
+
+/** What a custom plan gives, as lines. */
+const linesOfPicked = (children, picked) => [
+  line("children", children),
+  ...PLANETS.filter((planet) => picked.planets[planet]).map((planet) =>
+    line(`minutes_${planet}`, picked.planets[planet]),
+  ),
+  ...(picked.oneToOne ? [line("one_to_one", picked.oneToOne)] : []),
+  ...(picked.groupSessions ? [line("group_sessions", picked.groupSessions)] : []),
+  ...switchLines(picked),
+];
+
+function customPlan({ children, ...picked }) {
+  return {
+    monthlyCents: customCents(children, picked),
+    children,
+    tracks: Object.keys(picked.planets).length,
+    sessions: picked.oneToOne,
+    perChild: true,
+    teacherReview: picked.teacherReview,
+    picked,
+    items: linesOfPicked(children, picked),
+  };
+}
+
+/**
+ * The plan a family asks for, with its price now. Only the choice comes from the request: the price
+ * is always worked out here. The result is kept with the subscription and with each payment, so what
+ * a family paid for is always known.
+ */
+export function planFrom({ key, cycle, ...choice }) {
+  const { months, customOnly } = CYCLES[cycle];
+  const discount = values.discounts[cycle] ?? 0;
+  const custom = key === CUSTOM_KEY;
+  const offer = custom ? null : offerOf(key);
+  if (!custom && !offer) throw notSold();
   if (customOnly && !custom) throw new AppError(400, "This plan is paid monthly or yearly");
+  if (custom && !choice.planets) throw new AppError(400, "Choose what the plan has");
 
   const base = custom
-    ? {
-        monthlyCents: tracks.length * children * CUSTOM.trackCents + sessions * CUSTOM.sessionCents,
-        children,
-        tracks: tracks.length,
-        trackList: [...tracks],
-        sessions,
-        perChild: false,
-      }
-    : PLANS[key];
-
-  const monthly = base.monthlyCents - Math.round((base.monthlyCents * discount) / 100);
+    ? customPlan(choice)
+    : {
+        monthlyCents: less(offer.monthlyCents, offer.discount),
+        tracks: 0,
+        ...numbersOf(offer),
+        items: linesOfPlan(offer),
+      };
   return {
     key,
     cycle,
-    monthlyCents: base.monthlyCents,
+    ...base,
     // What one payment takes
-    priceCents: monthly * months,
-    children: base.children,
-    tracks: base.tracks,
-    trackList: base.trackList ?? [],
-    sessions: base.sessions,
-    perChild: base.perChild,
-    teacherReview: base.teacherReview ?? false,
+    priceCents: less(base.monthlyCents, discount) * months,
+    trackList: [],
+    name: nameOf(key),
   };
 }
+
+const plain = (plan) => plan.toObject?.() ?? plan;
+
+/** The choice that gives a plan somebody has. */
+const choiceOf = ({ key, cycle, children, ...plan }) =>
+  key === CUSTOM_KEY ? { key, cycle, children, ...pickedOf(plan) } : { key, cycle };
+
+/** Bought before a custom plan was made of what it is now. Nothing can work out its price again. */
+const isOldCustom = (plan) => plan?.key === CUSTOM_KEY && !pickedOf(plan);
+
+/**
+ * A plan somebody has, at today's price and with what it gives today. A plan that was deleted, and
+ * an old custom one, stay as they were bought.
+ */
+export function planToday(plan) {
+  if (isOldCustom(plan) || (plan.key !== CUSTOM_KEY && !offerOf(plan.key))) return plain(plan);
+  return planFrom(choiceOf(plain(plan)));
+}
+
+/** What a custom plan is made of, always written the same way. */
+const madeOf = (plan) => {
+  const picked = pickedOf(plan);
+  if (!picked) return [plan.sessions, ...[...plan.trackList].sort()].join();
+  const { planets, oneToOne, groupSessions, teacherReview, levelUp } = picked;
+  const minutes = PLANETS.map((planet) => planets[planet] ?? 0);
+  return JSON.stringify([minutes, oneToOne, groupSessions, teacherReview, levelUp]);
+};
 
 export const samePlan = (a, b) =>
   a.key === b.key &&
   a.cycle === b.cycle &&
-  (a.key !== "custom" ||
-    (a.children === b.children &&
-      a.sessions === b.sessions &&
-      [...a.trackList].sort().join() === [...b.trackList].sort().join()));
+  (a.key !== CUSTOM_KEY || (a.children === b.children && madeOf(a) === madeOf(b)));
 
-/** The plans and the rates, for the page. */
+/** Throws when a family picked more than a custom plan can have now. */
+function assertPossible({ children, picked }) {
+  const { maxChildren, maxOneToOne, maxGroup, maxMinutes } = values.custom;
+  if (
+    children > maxChildren ||
+    picked.oneToOne > maxOneToOne ||
+    picked.groupSessions > maxGroup ||
+    Object.values(picked.planets).some((minutes) => minutes > maxMinutes)
+  )
+    throw new AppError(400, "This is more than a custom plan can have");
+}
+
+/**
+ * The plan a parent chooses, if it is sold. The one the family has can always be paid again
+ * (`current`), also when it was hidden or deleted, or its limits were lowered since.
+ */
+export function planForSale(choice, current) {
+  const custom = choice.key === CUSTOM_KEY;
+  const asBought = custom ? !choice.planets && isOldCustom(current) : !offerOf(choice.key);
+  if (asBought && current?.key === choice.key && current.cycle === choice.cycle)
+    return plain(current);
+  const plan = planFrom(choice);
+  if (current && samePlan(current, plan)) return plan;
+  const own = current?.key === plan.key;
+  if (!own && (custom ? values.custom : offerOf(plan.key)).hidden) throw notSold();
+  if (custom) assertPossible(plan);
+  return plan;
+}
+
+const shownItems = (plan, free) =>
+  linesOfPlan(plan, free).map((item) => ({ ...item, kind: kindOf(item) }));
+
+/** What a plan's lines and numbers say now; null for a custom or a deleted one, which stay as bought. */
+export function givesNow(key) {
+  const offer = offerOf(key);
+  return offer ? { items: shownItems(offer), ...numbersOf(offer) } : null;
+}
+
+/** The plans that are sold and the rates, for the page. `free` is null when it is not shown. */
 export const catalog = () => ({
   currency: CURRENCY,
-  plans: Object.keys(PLANS).map((key) => ({
-    key,
-    ...PLANS[key],
-    teacherReview: PLANS[key].teacherReview ?? false,
-    yearlyCents: planFrom({ key, cycle: "yearly" }).priceCents,
-  })),
-  custom: CUSTOM,
-  tracks: TRACKS,
+  free: values.free.hidden
+    ? null
+    : {
+        name: values.free.name,
+        tagline: values.free.tagline,
+        items: shownItems(values.free, true),
+      },
+  plans: values.plans
+    .filter((plan) => !plan.hidden)
+    .map((plan) => ({
+      key: plan.key,
+      name: plan.name,
+      tagline: plan.tagline,
+      // What is paid, with the plan's discount off. The full prices are for the card to cross out
+      monthlyCents: less(plan.monthlyCents, plan.discount),
+      yearlyCents: planFrom({ key: plan.key, cycle: "yearly" }).priceCents,
+      discount: plan.discount,
+      fullMonthlyCents: plan.monthlyCents,
+      fullYearlyCents: less(plan.monthlyCents, values.discounts.yearly) * CYCLES.yearly.months,
+      items: shownItems(plan),
+      ...numbersOf(plan),
+    })),
+  custom: values.custom,
+  planets: PLANETS,
   cycles: Object.entries(CYCLES).map(([key, cycle]) => ({
     key,
     months: cycle.months,
-    discount: cycle.discount,
+    discount: values.discounts[key] ?? 0,
     customOnly: cycle.customOnly ?? false,
   })),
 });

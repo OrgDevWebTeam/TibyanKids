@@ -3,6 +3,8 @@ import ar from "@/i18n/dictionaries/ar.json";
 import en from "@/i18n/dictionaries/en.json";
 import { formatDiscount, formatMoney } from "./money";
 import {
+  choiceOf,
+  customFrom,
   customPrice,
   longDay,
   losses,
@@ -12,8 +14,9 @@ import {
   planToSearch,
   includedIn,
   isRecommended,
+  picksOf,
 } from "./plans";
-import { type Plan } from "./subscription-api";
+import { type CustomRates, type Picked, type Plan, type PlanItem } from "./subscription-api";
 
 const plan = (changes: Partial<Plan>): Plan => ({
   key: "family",
@@ -32,18 +35,53 @@ const family = plan({});
 const starter = plan({ key: "starter", children: 1, tracks: 2, sessions: 2, perChild: false });
 const familyPlus = plan({ key: "family_plus", sessions: 8, teacherReview: true });
 
+const RATE = { planetCents: 200, minutesCents: 50 };
+const rates: CustomRates = {
+  childCents: 200,
+  planets: {
+    quran: { planetCents: 400, minutesCents: 100 },
+    arabic: RATE,
+    faith: RATE,
+    character: RATE,
+    story: RATE,
+  },
+  oneToOneCents: 300,
+  groupCents: 150,
+  reviewCents: 300,
+  levelUpCents: 100,
+  maxChildren: 5,
+  maxOneToOne: 12,
+  maxGroup: 12,
+  maxMinutes: 120,
+};
+const picked: Picked = {
+  planets: { quran: 30, faith: 15 },
+  oneToOne: 2,
+  groupSessions: 4,
+  teacherReview: true,
+  levelUp: false,
+};
+
 describe("customPrice", () => {
-  it("matches the design's example", () => {
-    const rates = { trackCents: 400, sessionCents: 300, maxChildren: 5, maxSessions: 40 };
-    const choice = { tracks: 3, children: 2, sessions: 6, discount: 15, months: 6 };
-    expect(customPrice(rates, choice)).toEqual({
-      tracksCost: 2400,
-      sessionsCost: 1800,
-      subtotal: 4200,
-      saved: 630,
-      total: 3570,
-      billed: 21420,
+  it("adds up every thing by itself, for each child", () => {
+    // The same sum as apps/api/tests/billing/quote.test.js
+    const price = customPrice(rates, picked, { children: 2, discount: 15, months: 6 });
+    expect(price).toEqual({
+      planets: [
+        { planet: "quran", minutes: 30, cents: 1000 },
+        { planet: "faith", minutes: 15, cents: 350 },
+      ],
+      oneToOne: 600,
+      groupSessions: 600,
+      teacherReview: 300,
+      levelUp: 0,
+      oneChild: 3050,
+      subtotal: 6100,
+      saved: 915,
+      total: 5185,
+      billed: 31110,
     });
+    expect(customFrom(rates)).toBe(450);
   });
 });
 
@@ -51,25 +89,88 @@ describe("the words of a plan", () => {
   it("says what it gives, as the design writes it", () => {
     expect(planFeatures("en", en.subscription, family)).toEqual([
       "Up to 5 children",
-      "All 4 learning tracks",
-      "4 live sessions a month per child",
+      "4 one-to-one sessions a month per child",
     ]);
     expect(planFeatures("ar", ar.subscription, starter)).toEqual([
       "طفل واحد",
-      "مساران تعليميان",
-      "جلستان مباشرتان شهريًا",
+      "جلستان فرديتان شهريًا",
     ]);
-    expect(planLabel(en.subscription, family)).toBe("Family, monthly");
+    expect(planLabel("en", en.subscription, family)).toBe("Family, monthly");
   });
 
   it("says what a smaller plan takes away, for the children the family has", () => {
-    expect(losses("en", en.subscription, family, starter, 2)).toHaveLength(3);
+    expect(losses("en", en.subscription, family, starter, 2)).toHaveLength(2);
     expect(losses("en", en.subscription, family, starter, 1)).toEqual([
-      "2 of your learning tracks",
-      "Live sessions change from “4 live sessions a month per child” to “2 live sessions a month”.",
+      "One-to-one sessions change from “4 one-to-one sessions a month per child” to “2 one-to-one sessions a month”.",
     ]);
     expect(losses("en", en.subscription, familyPlus, family, 2)).toContain("Teacher review");
     expect(losses("en", en.subscription, family, plan({ cycle: "yearly" }), 2)).toEqual([]);
+  });
+});
+
+describe("a plan as a platform admin wrote it", () => {
+  const item = (en: string, count: number | null, kind: PlanItem["kind"] = null): PlanItem => ({
+    label: { en, ar: en + "-ar" },
+    count,
+    kind,
+  });
+  const gold = plan({
+    key: "plan_0a1b2c3d",
+    name: { en: "Gold", ar: "الذهبية" },
+    items: [
+      item("Children", 3, "children"),
+      item("Teacher review", null, "review"),
+      item("Printed books", 3),
+      item("Priority support", null),
+    ],
+  });
+
+  it("uses its own words for the lines it knows, and theirs for the others", () => {
+    expect(planFeatures("en", en.subscription, gold)).toEqual([
+      "Up to 3 children",
+      "Teacher review",
+      "Printed books: 3",
+      "Priority support",
+    ]);
+    expect(planFeatures("ar", ar.subscription, gold)).toContain("Printed books-ar: 3");
+    expect(planLabel("ar", ar.subscription, gold)).toContain("الذهبية");
+  });
+
+  it("says what a plan's limits are", () => {
+    const limits = [
+      item("a", 2, "children"),
+      item("b", 2, "one_to_one"),
+      item("c", 4, "group_sessions"),
+      item("d", 90, "minutes"),
+    ];
+    expect(planFeatures("en", en.subscription, { ...gold, items: limits })).toEqual([
+      "Up to 2 children",
+      "Up to 2 one-to-one sessions a month for each child",
+      "Up to 4 group sessions a month for each child",
+      "90 minutes a day on each planet",
+    ]);
+    expect(planFeatures("ar", ar.subscription, { ...gold, items: limits })).toContain(
+      "90 دقيقة يوميًا في كل كوكب",
+    );
+  });
+
+  it("loses nothing when a limit goes away, and says when one comes", () => {
+    const some = plan({ items: [item("m", 90, "minutes")], sessions: 2 });
+    const all = plan({
+      items: [item("all time", null, "unlimited_minutes")],
+      sessions: 0,
+      unlimitedSessions: true,
+    });
+    expect(losses("en", en.subscription, some, all, 1)).toEqual([]);
+    expect(losses("en", en.subscription, all, some, 1)).toEqual(["all time"]);
+  });
+
+  it("says which of their lines a smaller plan loses", () => {
+    const silver = { ...gold, items: [item("Printed books", 1)] };
+    expect(losses("en", en.subscription, gold, silver, 1)).toEqual([
+      "Printed books: 3 → Printed books: 1",
+      "Priority support",
+    ]);
   });
 });
 
@@ -78,25 +179,32 @@ describe("a plan in an address", () => {
     const custom = {
       key: "custom",
       cycle: "six_months",
-      tracks: ["quran", "faith"],
       children: 2,
-      sessions: 6,
+      ...picked,
     } as const;
-    const search = planToSearch({ ...custom, tracks: [...custom.tracks] });
+    const search = planToSearch(custom);
     expect(planFromSearch(new URLSearchParams(search))).toEqual(custom);
     expect(planFromSearch(new URLSearchParams("key=family&cycle=yearly"))).toEqual({
       key: "family",
       cycle: "yearly",
     });
+    // An old custom plan, paid again
+    expect(planFromSearch(new URLSearchParams("key=custom&cycle=monthly"))).toEqual({
+      key: "custom",
+      cycle: "monthly",
+    });
   });
 
   it("is ignored when it makes no sense", () => {
+    expect(planFromSearch(new URLSearchParams("key=plan_0a1b2c3d&cycle=yearly"))).toBeDefined();
     for (const text of [
       "",
       "key=gold&cycle=monthly",
       "key=family&cycle=daily",
-      "key=custom&cycle=monthly",
-      "key=custom&cycle=monthly&tracks=quran&children=x&sessions=1",
+      "key=custom&cycle=monthly&children=1&planets=&oneToOne=0&group=0&extras=",
+      "key=custom&cycle=monthly&children=1&planets=quran-7&oneToOne=0&group=0&extras=",
+      "key=custom&cycle=monthly&children=x&planets=quran-30&oneToOne=0&group=0&extras=",
+      "key=custom&cycle=monthly&children=1&planets=quran-x&oneToOne=0&group=0&extras=",
     ]) {
       expect(planFromSearch(new URLSearchParams(text))).toBeUndefined();
     }
@@ -109,7 +217,7 @@ describe("amounts and days", () => {
     expect(formatMoney("en", -630)).toBe("−$6.30");
     expect(formatMoney("en", 900, false)).toBe("$9");
     expect(formatMoney("en", 21420, false)).toBe("$214.20");
-    expect(formatMoney("ar", 2400)).toBe("⁦24.00 $⁩");
+    expect(formatMoney("ar", 2400)).toBe("⁦24.00\u00a0$⁩");
     expect(formatDiscount("en", 15)).toBe("−15%");
   });
 
@@ -120,7 +228,40 @@ describe("amounts and days", () => {
 });
 
 describe("the plan a family has", () => {
-  it("names a custom plan's tracks, and leaves out live sessions when there are none", () => {
+  it("starts a change of a custom plan from what the family picked", () => {
+    const mine = plan({ key: "custom", children: 2, picked });
+    expect(picksOf(mine)).toEqual(picked);
+    expect(choiceOf(mine)).toEqual({ key: "custom", cycle: "monthly", children: 2, ...picked });
+    // One from before there were minutes
+    const old = plan({ key: "custom", trackList: ["quran", "stories"], sessions: 3 });
+    expect(picksOf(old)).toMatchObject({
+      planets: { quran: 30, character: 30, story: 30 },
+      oneToOne: 3,
+    });
+    expect(choiceOf(old)).toEqual({ key: "custom", cycle: "monthly" });
+    expect(picksOf(undefined).planets).toEqual({});
+  });
+
+  it("says what a custom plan has, planet by planet, and what a smaller one loses", () => {
+    const line = (kind: PlanItem["kind"], count: number | null): PlanItem => ({
+      label: { en: String(kind), ar: String(kind) },
+      count,
+      kind,
+    });
+    const mine = plan({
+      key: "custom",
+      items: [line("minutes_quran", 30), line("minutes_story", 15)],
+    });
+    expect(includedIn("en", en.subscription, mine)).toEqual([
+      "30 minutes a day on Quran",
+      "15 minutes a day on Story",
+    ]);
+    expect(includedIn("ar", ar.subscription, mine)[0]).toBe("30 دقيقة يوميًا في القرآن");
+    const less = plan({ key: "custom", items: [line("minutes_quran", 30)] });
+    expect(losses("en", en.subscription, mine, less, 1)).toEqual(["15 minutes a day on Story"]);
+  });
+
+  it("names an old custom plan's tracks, and leaves out sessions when there are none", () => {
     const custom = plan({
       key: "custom",
       children: 2,

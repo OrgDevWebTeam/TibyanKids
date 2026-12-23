@@ -38,6 +38,15 @@ const HIGH_RISK = [
   "audit.exported",
   "recovery.completed",
   "settings.updated",
+  "subscription.plan_changed",
+  "subscription.cancelled",
+  "plans.updated",
+  "coupon.created",
+  "coupon.turned_off",
+  "coupon.turned_on",
+  "coupon.deleted",
+  "payments.updated",
+  "payment.refunded",
 ];
 
 // The page's "Period"

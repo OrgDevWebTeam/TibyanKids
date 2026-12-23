@@ -7,10 +7,11 @@ import mongoose from "mongoose";
 import BillingAccount from "../Models/BillingAccount.js";
 import Family from "../Models/Family.js";
 import User from "../Models/User.js";
-import { PLAN_KEYS } from "./plans.js";
+import { CUSTOM_KEY, FREE_KEY, planValues } from "./plans.js";
 
-export const FREE = "free";
-export const ACCOUNT_TYPES = Object.freeze([FREE, ...PLAN_KEYS]);
+export const FREE = FREE_KEY;
+/** Free and the plans there are now. A deleted plan is only listed while somebody has it. */
+export const accountTypes = () => [FREE, ...planValues().plans.map((plan) => plan.key), CUSTOM_KEY];
 export const PARENT_ACCOUNTS = Object.freeze({ role: "parent" });
 
 /**
@@ -18,6 +19,7 @@ export const PARENT_ACCOUNTS = Object.freeze({ role: "parent" });
  * the billing job:
  * - trialing, active and past_due have their plan. past_due keeps it while the payment is retried.
  * - Cancelled keeps it until the end of the paid time.
+ * - Granted: a platform admin gave it, unpaid, until its last day.
  * - Paused has no payments and no lessons, so it is free until it starts again.
  * - Ended, or never bought, is free.
  * The job runs every few minutes, so a time that is over counts before the job has been there.
@@ -25,10 +27,11 @@ export const PARENT_ACCOUNTS = Object.freeze({ role: "parent" });
 export function accountType(subscription, now) {
   const none = { type: FREE, state: null };
   if (!subscription || subscription.status === "ended") return none;
-  const { status, cancelledAt, resumesAt, periodEnd, plan } = subscription;
+  const { status, cancelledAt, resumesAt, periodEnd, plan, granted } = subscription;
   const over = periodEnd <= now;
   if (status === "paused" || (resumesAt && over)) return { type: FREE, state: "paused" };
   if (cancelledAt) return over ? none : { type: plan.key, state: "cancelled" };
+  if (granted) return over ? none : { type: plan.key, state: "granted" };
   return { type: plan.key, state: status };
 }
 
@@ -40,7 +43,7 @@ export async function planOfParent(parentId, now = new Date()) {
     (await BillingAccount.findOne({ familyId: family._id })
       .select(
         "subscription.status subscription.cancelledAt subscription.resumesAt " +
-          "subscription.periodEnd subscription.plan",
+          "subscription.periodEnd subscription.plan subscription.granted",
       )
       .lean());
   return accountType(billing?.subscription, now);
@@ -67,7 +70,8 @@ export async function readAccounts(session, now = new Date()) {
     .select(
       "familyId methods._id methods.provider methods.label methods.brand defaultMethodId " +
         "details.name subscription.status subscription.cancelledAt " +
-        "subscription.resumesAt subscription.periodEnd subscription.plan",
+        "subscription.resumesAt subscription.periodEnd subscription.plan subscription.granted " +
+        "subscription.paidCents subscription.coupon",
     )
     .session(session)
     .lean();
@@ -87,7 +91,7 @@ export async function readAccounts(session, now = new Date()) {
   const accounts = await User.countDocuments(PARENT_ACCOUNTS).session(session);
 
   const plans = new Map();
-  const types = Object.fromEntries(ACCOUNT_TYPES.map((type) => [type, 0]));
+  const types = Object.fromEntries(accountTypes().map((type) => [type, 0]));
   // Not "paid": a trial and an overdue plan are here too
   let onPlan = 0;
   for (const { familyId, subscription, methods = [], defaultMethodId, details } of billing) {
@@ -100,11 +104,15 @@ export async function readAccounts(session, now = new Date()) {
       plan: subscription.plan,
       billedTo: details?.name || null,
       familyId,
+      trial: subscription.status === "trialing",
+      paidCents: subscription.paidCents,
+      // Kept for the next payment
+      coupon: subscription.coupon ?? null,
       // What the next payment is taken from
       method: methods.find((each) => defaultMethodId && each._id.equals(defaultMethodId)) ?? null,
     });
     if (type === FREE) continue;
-    types[type] += 1;
+    types[type] = (types[type] ?? 0) + 1;
     onPlan += 1;
   }
   types[FREE] = accounts - onPlan;

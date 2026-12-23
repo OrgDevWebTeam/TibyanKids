@@ -1,31 +1,49 @@
 import { Button, buttonClasses } from "@tibyan/ui";
-import { type ReactNode, useId, useState } from "react";
-import { Link } from "react-router";
+import { type ReactNode, useEffect, useId, useState } from "react";
+import { Link, Navigate } from "react-router";
 import { fill } from "@/features/auth/auth-rules";
 import {
   BookOpenIcon,
   CheckIcon,
   GraduationCapIcon,
   HeartIcon,
+  PlayIcon,
   SparklesIcon,
 } from "@/features/dashboard/dashboard-icons";
 import { FOCUS_RING } from "@/features/dashboard/parent-frame";
+import { keepDraft, keptDraft } from "@/features/subscription/custom-draft";
 import { formatDiscount, formatMoney } from "@/features/subscription/money";
-import { customPrice, planToSearch } from "@/features/subscription/plans";
-import { type Cycle, type Track, TRACKS } from "@/features/subscription/subscription-api";
+import {
+  FIRST_MINUTES,
+  customPrice,
+  hasPicked,
+  picksOf,
+  planToSearch,
+} from "@/features/subscription/plans";
+import {
+  type Cycle,
+  type Picked,
+  type Planet,
+  MINUTES_STEP,
+  PLANETS,
+} from "@/features/subscription/subscription-api";
 import { formatNumber, plural } from "@/i18n/format";
 import { useI18n } from "@/i18n/locale-data";
+import { useSession } from "@/lib/session/session-store";
 import { CARD_CLASS, Heading, useBilling, useSubscriptionHome } from "./parts";
 
-// Build your own plan (Figma "Parent Dashboard", section 12, Custom plan): the price follows each
+// Build your own plan (Figma "Parent Dashboard", section 12, Custom plan): every planet, the time on
+// it, the sessions and the extras are picked by themselves, for each child. The price follows each
 // choice, worked out from the API's rates. What is paid is always the API's own number.
 
-const TRACK_ICONS: Record<Track, typeof BookOpenIcon> = {
+const PLANET_ICONS: Record<Planet, typeof BookOpenIcon> = {
   quran: BookOpenIcon,
   arabic: GraduationCapIcon,
   faith: HeartIcon,
-  stories: SparklesIcon,
+  character: SparklesIcon,
+  story: PlayIcon,
 };
+const EXTRAS = ["teacherReview", "levelUp"] as const;
 
 export function Component() {
   const { dict, locale } = useI18n();
@@ -34,32 +52,51 @@ export function Component() {
   const { billing, catalog } = useBilling();
   const home = useSubscriptionHome();
   const rates = catalog.custom;
-  // The custom plan the family already has is where it starts
+  // What was picked before in this tab; without it, the custom plan the family already has is where it starts
   const mine = billing.subscription?.plan.key === "custom" ? billing.subscription.plan : undefined;
   const id = useId();
-  const [tracks, setTracks] = useState<Track[]>(mine?.trackList ?? []);
-  const [children, setChildren] = useState(mine?.children ?? 1);
-  const [sessions, setSessions] = useState(mine?.sessions ?? 0);
-  const [cycleKey, setCycleKey] = useState<Cycle>(mine?.cycle ?? "monthly");
+  const session = useSession();
+  const userId = session.status === "signed-in" ? session.account.userId : "";
+  const [kept] = useState(() => keptDraft(userId, mine));
+  const [picked, setPicked] = useState<Picked>(() => ({ ...picksOf(mine), ...kept }));
+  const [children, setChildren] = useState(kept?.children ?? mine?.children ?? 1);
+  const [cycleKey, setCycleKey] = useState<Cycle>(kept?.cycle ?? mine?.cycle ?? "monthly");
   const cycle = catalog.cycles.find((item) => item.key === cycleKey);
   const { months, discount } = cycle ?? { months: 1, discount: 0 };
-  const price = customPrice(rates, { tracks: tracks.length, children, sessions, discount, months });
-  const hasTrack = tracks.length > 0;
-  const childrenText = plural(locale, children, words.features.children);
+  const price = customPrice(rates, picked, { children, discount, months });
+  const ready = hasPicked(picked);
+  const choice = { key: "custom", cycle: cycleKey, children, ...picked };
+  useEffect(() => keepDraft(userId, mine, choice));
+  // Only whole steps are sold
+  const mostMinutes = Math.floor(rates.maxMinutes / MINUTES_STEP) * MINUTES_STEP;
+  const money = (cents: number) => formatMoney(locale, cents, false);
+  const pick = (next: Partial<Picked>) => setPicked((now) => ({ ...now, ...next }));
 
-  function toggle(track: Track) {
-    setTracks((current) =>
-      current.includes(track) ? current.filter((item) => item !== track) : [...current, track],
-    );
+  if (rates.hidden && !mine) return <Navigate to={`${home}/plans`} replace />;
+
+  function setMinutes(planet: Planet, minutes: number | undefined) {
+    const planets = { ...picked.planets };
+    if (minutes) planets[planet] = minutes;
+    else delete planets[planet];
+    pick({ planets });
   }
 
   // The plans page shows what changes for a family with a plan; the others go on to the checkout.
-  const next = `${home}/plans?${planToSearch({ key: "custom", cycle: cycleKey, tracks, children, sessions })}`;
+  const next = `${home}/plans?${planToSearch(choice)}`;
   const live = billing.subscription?.status;
   const to =
     live === "active" || live === "trialing" || live === "cancelled"
       ? next
       : next.replace("/plans?", "/review?");
+  const sessions = [
+    {
+      name: "oneToOne",
+      label: t.oneToOneLabel,
+      cents: rates.oneToOneCents,
+      most: rates.maxOneToOne,
+    },
+    { name: "groupSessions", label: t.groupLabel, cents: rates.groupCents, most: rates.maxGroup },
+  ] as const;
 
   return (
     <>
@@ -73,35 +110,86 @@ export function Component() {
           aria-label={t.title}
           className={`${CARD_CLASS} lg:p-8 [&>*+*]:border-t [&>*+*]:border-line [&>*+*]:pt-6`}
         >
-          <Group label={t.tracksLabel} columns="sm:grid-cols-2">
-            {TRACKS.map((track) => (
+          <Group
+            label={t.tracksLabel}
+            hint={`${t.tracksHint} ${fill(t.profileHint, { price: money(rates.childCents) })}`}
+            columns=""
+          >
+            {PLANETS.map((planet) => {
+              const minutes = picked.planets[planet];
+              const { planetCents, minutesCents } = rates.planets[planet];
+              return (
+                <div key={planet} className="flex flex-col gap-3">
+                  <Choice
+                    type="checkbox"
+                    Icon={PLANET_ICONS[planet]}
+                    checked={minutes !== undefined}
+                    onChange={() =>
+                      setMinutes(planet, minutes ? undefined : Math.min(FIRST_MINUTES, mostMinutes))
+                    }
+                  >
+                    <span className="grow">{t.planets[planet]}</span>
+                    <span className="text-sm font-medium text-ink-muted">
+                      {fill(t.planetPrice, {
+                        price: money(planetCents),
+                        more: money(minutesCents),
+                      })}
+                    </span>
+                  </Choice>
+                  {minutes !== undefined && (
+                    <div className="ps-4 sm:ps-17">
+                      <Stepper
+                        label={fill(t.minutesLabel, { planet: t.planets[planet] })}
+                        value={minutes}
+                        text={plural(locale, minutes, t.minutes)}
+                        min={MINUTES_STEP}
+                        max={mostMinutes}
+                        step={MINUTES_STEP}
+                        onChange={(value) => setMinutes(planet, value)}
+                      />
+                    </div>
+                  )}
+                </div>
+              );
+            })}
+          </Group>
+          {sessions.map(({ name, label, cents, most }) => (
+            <Stepper
+              key={name}
+              label={label}
+              hint={fill(t.sessionsHint, { price: money(cents) })}
+              value={picked[name]}
+              text={fill(t.sessionsValue, { count: formatNumber(locale, picked[name]) })}
+              min={0}
+              max={most}
+              onChange={(value) => pick({ [name]: value })}
+            />
+          ))}
+          <Group label={t.extrasLabel} columns="sm:grid-cols-2">
+            {EXTRAS.map((name) => (
               <Choice
-                key={track}
+                key={name}
                 type="checkbox"
-                Icon={TRACK_ICONS[track]}
-                checked={tracks.includes(track)}
-                onChange={() => toggle(track)}
+                checked={picked[name]}
+                onChange={() => pick({ [name]: !picked[name] })}
               >
-                {t.tracks[track]}
+                <span className="grow">{t[name]}</span>
+                <span className="text-sm font-medium text-ink-muted">
+                  {fill(t.monthly, {
+                    price: money(name === "levelUp" ? rates.levelUpCents : rates.reviewCents),
+                  })}
+                </span>
               </Choice>
             ))}
           </Group>
           <Stepper
             label={t.childrenLabel}
+            hint={fill(t.childrenHint, { price: money(price.oneChild) })}
             value={children}
-            text={childrenText}
+            text={plural(locale, children, words.features.children)}
             min={1}
             max={rates.maxChildren}
             onChange={setChildren}
-          />
-          <Stepper
-            label={t.sessionsLabel}
-            hint={t.sessionsHint}
-            value={sessions}
-            text={fill(t.sessionsValue, { count: formatNumber(locale, sessions) })}
-            min={0}
-            max={rates.maxSessions}
-            onChange={setSessions}
           />
           <Group label={t.durationLabel} columns="sm:grid-cols-3">
             {catalog.cycles.map((item) => (
@@ -128,22 +216,47 @@ export function Component() {
             {t.yourPrice}
           </h2>
           <dl className="flex flex-col gap-3 rounded-2xl bg-background p-4 text-sm leading-6 font-medium text-ink-muted">
-            <PriceRow amount={formatMoney(locale, price.tracksCost)}>
-              {fill(t.tracksRow, {
-                tracks: plural(locale, tracks.length, t.trackCount),
-                children: childrenText,
-                price: formatMoney(locale, rates.trackCents, false),
-              })}
+            <PriceRow amount={formatMoney(locale, rates.childCents)}>{t.profileRow}</PriceRow>
+            {price.planets.map(({ planet, minutes, cents }) => (
+              <PriceRow key={planet} amount={formatMoney(locale, cents)}>
+                {fill(t.planetRow, {
+                  planet: t.planets[planet],
+                  minutes: plural(locale, minutes, t.minutes),
+                })}
+              </PriceRow>
+            ))}
+            {picked.oneToOne > 0 && (
+              <PriceRow amount={formatMoney(locale, price.oneToOne)}>
+                {plural(locale, picked.oneToOne, t.oneToOneCount)}
+              </PriceRow>
+            )}
+            {picked.groupSessions > 0 && (
+              <PriceRow amount={formatMoney(locale, price.groupSessions)}>
+                {plural(locale, picked.groupSessions, t.groupCount)}
+              </PriceRow>
+            )}
+            {EXTRAS.filter((name) => picked[name]).map((name) => (
+              <PriceRow key={name} amount={formatMoney(locale, price[name])}>
+                {t[name]}
+              </PriceRow>
+            ))}
+            <PriceRow amount={formatMoney(locale, price.oneChild)} className="font-bold text-ink">
+              {t.oneChild}
             </PriceRow>
-            <PriceRow amount={formatMoney(locale, price.sessionsCost)}>
-              {fill(t.sessionsRow, {
-                sessions: plural(locale, sessions, t.sessionCount),
-                price: formatMoney(locale, rates.sessionCents, false),
-              })}
-            </PriceRow>
-            <PriceRow amount={formatMoney(locale, price.subtotal)} className="font-bold text-ink">
-              {t.subtotal}
-            </PriceRow>
+            {/* Every child has the same, so the price of one is there again for each. */}
+            {children > 1 &&
+              Array.from({ length: children }, (_, index) => (
+                <PriceRow key={index} amount={formatMoney(locale, price.oneChild)}>
+                  {fill(t.childRow, { number: formatNumber(locale, index + 1) })}
+                </PriceRow>
+              ))}
+            {children > 1 && (
+              <PriceRow amount={formatMoney(locale, price.subtotal)} className="font-bold text-ink">
+                {fill(t.allChildren, {
+                  children: plural(locale, children, words.features.children),
+                })}
+              </PriceRow>
+            )}
             {discount > 0 && (
               <PriceRow
                 amount={formatMoney(locale, -price.saved)}
@@ -175,7 +288,7 @@ export function Component() {
                   })}
             </p>
           </div>
-          {hasTrack ? (
+          {ready ? (
             <Link to={to} className={buttonClasses("primary", "md", true)}>
               {t.continue}
             </Link>
@@ -185,7 +298,7 @@ export function Component() {
             </Button>
           )}
           <p className="text-xs leading-5 font-medium text-ink-muted">
-            {hasTrack ? t.updatesLive : t.pickTrack}
+            {ready ? t.updatesLive : t.pickTrack}
           </p>
         </section>
       </div>
@@ -193,14 +306,15 @@ export function Component() {
   );
 }
 
-type GroupProps = { label: string; columns: string; children: ReactNode };
+type GroupProps = { label: string; hint?: string; columns: string; children: ReactNode };
 
-function Group({ label, columns, children }: GroupProps) {
+function Group({ label, hint, columns, children }: GroupProps) {
   return (
     // A fieldset draws its legend over its own border, so the line above is this box's
     <div>
       <fieldset>
         <legend className="mb-3 leading-6 font-bold text-ink">{label}</legend>
+        {hint && <p className="-mt-2 mb-3 text-sm leading-6 font-medium text-ink-muted">{hint}</p>}
         <div className={`grid gap-3 ${columns}`}>{children}</div>
       </fieldset>
     </div>
@@ -250,15 +364,17 @@ type StepperProps = {
   text: string;
   min: number;
   max: number;
+  step?: number;
   onChange: (value: number) => void;
 };
 
-function Stepper({ label, hint, value, text, min, max, onChange }: StepperProps) {
+function Stepper({ label, hint, value, text, min, max, step: by = 1, onChange }: StepperProps) {
   const t = useI18n().dict.subscription.custom;
   const id = useId();
 
-  const step = (by: number, sign: string, name: string) => {
-    const next = value + by;
+  const step = (change: number, sign: string, name: string) => {
+    // Never past the end, also when it was lowered since the family bought its plan
+    const next = change < 0 ? Math.min(max, value + change) : value + change;
     const off = next < min || next > max;
     return (
       // At the limit it stays focusable, so the keyboard does not lose its place.
@@ -294,11 +410,11 @@ function Stepper({ label, hint, value, text, min, max, onChange }: StepperProps)
         )}
       </div>
       <div className="flex items-center gap-2 rounded-full border border-line bg-background p-1.5">
-        {step(-1, "−", t.less)}
+        {step(-by, "−", t.less)}
         <span aria-live="polite" className="min-w-24 text-center leading-6 font-bold text-ink">
           {text}
         </span>
-        {step(1, "+", t.more)}
+        {step(by, "+", t.more)}
       </div>
     </div>
   );
