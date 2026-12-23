@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { type Locale } from "@/i18n/config";
+import { apiUrl } from "@/lib/api/client";
 import LINES from "./pet-lines.json";
 import { type AyahEnd, type SessionScreen } from "./session-state";
 
@@ -169,10 +170,14 @@ export function usePetVoice(
   muted: boolean,
   /** Clips of this child only, by key: the name clip. Read when a line starts, like `muted`. */
   own: Record<string, Blob> = {},
+  /** Clips the API serves, by key: the content admin's own Arabic words and sentences. */
+  served: Record<string, string> = {},
 ) {
   const playing = useRef<HTMLAudioElement | null>(null);
   const ownClips = useRef(own);
   ownClips.current = own;
+  const servedClips = useRef(served);
+  servedClips.current = served;
   /** The address made for an own clip while it plays, given back when it ends. */
   const ownUrl = useRef<string | null>(null);
   // Read when a line starts, so muting does not make a new say() (and say the screen again).
@@ -206,11 +211,14 @@ export function usePetVoice(
         }
         const blob = ownClips.current[key];
         if (blob && !quiet.current) ownUrl.current = URL.createObjectURL(blob);
+        const fromApi = servedClips.current[key];
         const clip = quiet.current
           ? undefined
           : blob
             ? ownUrl.current
-            : CLIPS[`../../assets/quran-voice/${clipName(version, key)}.mp3`];
+            : fromApi
+              ? apiUrl(fromApi)
+              : CLIPS[`../../assets/quran-voice/${clipName(version, key)}.mp3`];
         if (!clip) {
           sayFrom(index + 1);
           return;

@@ -1420,6 +1420,12 @@ function Footer({ t, theme }: { t: Text; theme: Theme }) {
             <span>{t.footer.note}</span>
           </p>
           <p>{fill(t.footer.copy, { year: String(new Date().getFullYear()) })}</p>
+          <p>
+            {t.footer.quranText}{" "}
+            <a href="https://tanzil.net" target="_blank" rel="noreferrer">
+              {t.footer.tanzil}
+            </a>
+          </p>
         </div>
       </div>
     </footer>

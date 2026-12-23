@@ -51,6 +51,8 @@ export type ArabicWord = {
   meaning: Words;
   letters: SpelledLetter[];
   meaningQuestion?: MeaningItem;
+  /** The pet saying it: the content admin's own words only (the app's clips come with the app). */
+  voiceUrl?: string;
   /** How many times the child read it. */
   tries: number;
   /** Read right, or read three times. */
@@ -72,6 +74,8 @@ export type ArabicSentence = {
   words: (string | null)[];
   gap: number;
   question: GapQuestion;
+  /** The pet saying it: the content admin's own sentences only. */
+  voiceUrl?: string;
   /** How many times the child read it. */
   tries: number;
   /** Read right, or read three times. */
