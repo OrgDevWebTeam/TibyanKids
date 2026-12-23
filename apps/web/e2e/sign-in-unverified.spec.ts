@@ -82,7 +82,9 @@ test("opens the dashboard after the account is verified, with no consent pop-up"
   await mockApi(page);
   await logIn(page);
   await typeCode(page, "1234");
-  await page.getByRole("button", { name: "Continue" }).click();
+  // "Done!" is a state, not a button: the account opens by itself.
+  await expect(page.getByText("Done!")).toBeVisible();
+  await expect(page.getByRole("button", { name: /Done!|Continue/ })).toHaveCount(0);
   await expect(page.locator("#empty-dashboard-title")).toBeVisible({ timeout: 10000 });
   await expect(page.getByRole("dialog")).toHaveCount(0);
 });

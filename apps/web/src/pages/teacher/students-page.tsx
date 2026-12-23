@@ -6,7 +6,7 @@ import { Link, useLoaderData } from "react-router";
 import { LoadFailed } from "@/components/load-failed";
 import { PageTitle } from "@/components/page-title";
 import { ChevronForwardIcon, PencilIcon } from "@/features/dashboard/dashboard-icons";
-import { DashboardPlanets } from "@/features/dashboard/dashboard-planets";
+import { TeacherPlanets } from "@/features/dashboard/teacher-planets";
 import { FOCUS_RING } from "@/features/dashboard/parent-frame";
 import { SuccessToast, TEACHER_CARD, TeacherPageHeader } from "@/features/dashboard/teacher-frame";
 import { fill, isolate } from "@/features/sessions/session-format";
@@ -37,7 +37,7 @@ export function Component() {
   return (
     <>
       <PageTitle title={t.title} />
-      <DashboardPlanets page="teacherStudents" />
+      <TeacherPlanets page="students" />
       {/* Above the planets, which sit behind the cards. */}
       <div className="relative z-10 flex flex-col gap-6 lg:gap-8">
         <TeacherPageHeader title={t.title} subtitle={t.subtitle} />

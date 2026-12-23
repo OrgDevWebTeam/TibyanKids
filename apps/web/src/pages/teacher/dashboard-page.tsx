@@ -5,10 +5,10 @@ import {
   useSearchParams,
   type ShouldRevalidateFunctionArgs,
 } from "react-router";
-import violetUrl from "@/assets/dashboard/planet-violet.webp";
-import greenUrl from "@/assets/dashboard/planet-green.webp";
-import orangeUrl from "@/assets/child/planet6.webp";
-import pinkUrl from "@/assets/dashboard/planet-pink.webp";
+import coralUrl from "@/assets/landing/planet-akhlaq.webp";
+import blueUrl from "@/assets/landing/planet-arabic.webp";
+import roseUrl from "@/assets/landing/planet-faith.webp";
+import greenUrl from "@/assets/landing/planet-future.webp";
 import yellowUrl from "@/assets/landing/planet-quran.webp";
 import { LoadFailed } from "@/components/load-failed";
 import {
@@ -104,16 +104,17 @@ export function Component() {
   const choose = (view: "today" | "week") =>
     setParams(view === "week" ? { view } : {}, { replace: true, preventScrollReset: true });
 
+  // The design's five flat planets, one picture set for the row (13 · Dashboard)
   const tiles = [
     {
-      src: pinkUrl,
+      src: roseUrl,
       value: week ? data.counts.sessionsThisWeek : data.counts.sessionsToday,
       label: week ? t.tiles.sessionsWeek : t.tiles.sessionsToday,
     },
-    { src: violetUrl, value: data.counts.recitations, label: t.tiles.recitations },
+    { src: blueUrl, value: data.counts.recitations, label: t.tiles.recitations },
     { src: yellowUrl, value: data.counts.newReplies, label: t.tiles.replies },
     // Whole hours only: 9.5 shows as 9
-    { src: orangeUrl, value: Math.floor(data.counts.openMinutes / 60), label: t.tiles.hoursOpen },
+    { src: coralUrl, value: Math.floor(data.counts.openMinutes / 60), label: t.tiles.hoursOpen },
     { src: greenUrl, value: data.counts.students, label: t.tiles.students },
   ];
 

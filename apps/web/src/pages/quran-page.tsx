@@ -2,7 +2,7 @@ import { type AiFinding } from "@tibyan/contracts/ai";
 import { Button } from "@tibyan/ui";
 import { type ReactNode, useCallback, useEffect, useReducer, useRef, useState } from "react";
 import { redirect, useLoaderData, type LoaderFunctionArgs } from "react-router";
-import violetUrl from "@/assets/dashboard/planet-violet.webp";
+import blueUrl from "@/assets/dashboard/planet-blue.webp";
 import { LoadFailed } from "@/components/load-failed";
 import { PageTitle } from "@/components/page-title";
 import {
@@ -602,9 +602,6 @@ function Session({
 
         <div className="mp-window">
           <SpaceBackground />
-          <span aria-hidden="true" className="mp-streak mp-streak-1" />
-          <span aria-hidden="true" className="mp-streak mp-streak-2" />
-          <span aria-hidden="true" className="mp-streak mp-streak-3" />
 
           <div className="qp-top" inert={showNotice || undefined}>
             <p className={warn ? "qp-timer is-warn" : "qp-timer"}>
@@ -678,7 +675,7 @@ function Session({
         </div>
 
         <p className="mp-plate qp-plate">
-          <img src={violetUrl} alt="" width={36} height={36} />
+          <img src={blueUrl} alt="" width={36} height={36} />
           <bdi>{t.plate.replace("{surah}", surahName)}</bdi>
         </p>
 

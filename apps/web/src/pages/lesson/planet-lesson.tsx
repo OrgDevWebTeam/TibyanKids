@@ -395,9 +395,6 @@ export function PlanetLesson({
 
       <div className="mp-window">
         <SpaceBackground />
-        <span aria-hidden="true" className="mp-streak mp-streak-1" />
-        <span aria-hidden="true" className="mp-streak mp-streak-2" />
-        <span aria-hidden="true" className="mp-streak mp-streak-3" />
         {video && (
           <>
             {watching && opening === "steps" && <h1 className="sr-only">{video.plate}</h1>}
