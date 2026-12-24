@@ -1,4 +1,5 @@
-import { test, expect, type Locator, type Page } from "@playwright/test";
+import { test, expect, type Page } from "@playwright/test";
+import { fitsPhones } from "./phone-fit";
 
 // The placement test comes first, before the pet and the planets, and only the first time. The API leads
 // it: each answer or reading gives the next item. Synthetic data: the API's answers are mocked, and
@@ -13,6 +14,8 @@ type Options = {
   pet?: boolean;
   /** The Arabic part was left at its second item. */
   resumed?: boolean;
+  /** The Arabic part is done: the test opens on the Quran part. */
+  arabicDone?: boolean;
   /** What the API answers to the readings of an item, in turn; then it goes on. */
   answers?: Record<string, ReadingAnswer[]>;
   /** The seconds each reading has, in place of the item's. */
@@ -104,6 +107,7 @@ async function mockFamily(
     levelConfirmed = false,
     pet = true,
     resumed = false,
+    arabicDone = false,
     answers = {},
     seconds,
     choices,
@@ -116,7 +120,7 @@ async function mockFamily(
     /** Each reading: the item, and what came with it. */
     readings: [] as { code: string; sent: "audio" | "withoutMicrophone" | "timedOut" }[],
   };
-  const done = { quran: placed, arabic: placed };
+  const done = { quran: placed, arabic: placed || arabicDone };
   /** Each part's open item. */
   const at = { arabic: resumed ? 1 : 0, quran: 0 };
   const open = (track: Track, extra: object = {}) => ({
@@ -322,26 +326,6 @@ async function fakeMicrophone(page: Page, sound: "silence" | "noise") {
       return out.stream;
     };
   }, sound);
-}
-
-/** On a phone, upright and sideways, the button is on the screen without scrolling. */
-async function fitsPhones(page: Page, button: Locator) {
-  const before = page.viewportSize()!;
-  for (const [width, height] of [
-    [390, 844],
-    [360, 640],
-    [844, 390],
-    [667, 375],
-  ] as const) {
-    await page.setViewportSize({ width, height });
-    await expect(button, `${width}x${height}`).toBeInViewport({ ratio: 1 });
-    const over = await page.evaluate(() => {
-      const { scrollWidth, clientWidth, scrollHeight, clientHeight } = document.documentElement;
-      return { x: scrollWidth - clientWidth, y: scrollHeight - clientHeight };
-    });
-    expect(over, `${width}x${height}`).toEqual({ x: 0, y: 0 });
-  }
-  await page.setViewportSize(before);
 }
 
 /** Reads what is on the screen, with Chromium's fake microphone. */
@@ -725,6 +709,22 @@ test.describe("Placement test first", () => {
     await expect(page.getByText("لم نتمكن من فحص تلك القراءة، فلنكمل.")).toBeVisible();
     expect(calls.readings.map(({ code }) => code)).toEqual(["AR-3", "AR-3", "AR-3", "AR-3"]);
   });
+
+  for (const { locale, sun, check } of [
+    { locale: "en", sun: "Sun", check: "Check answer" },
+    { locale: "ar", sun: "شمس", check: "تحقق من الإجابة" },
+  ])
+    test(`the AI notice fits a phone (${locale})`, async ({ page }) => {
+      await mockFamily(page, { arabicDone: true });
+      await enterWorld(page);
+      await expect(page).toHaveURL(/\/en\/placement$/, { timeout: 20000 });
+      // With the Arabic part done there is no Welcome screen
+      await page.goto(`/${locale}/placement`);
+      await page.getByText(sun, { exact: true }).click();
+      await page.getByRole("button", { name: check }).click();
+      const notice = page.getByRole("dialog");
+      await fitsPhones(page, notice, notice.getByRole("button"));
+    });
 
   test("a placed child goes straight to the planets", async ({ page }) => {
     const calls = await mockFamily(page, { placed: true });

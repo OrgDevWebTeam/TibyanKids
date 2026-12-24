@@ -147,8 +147,7 @@ export function MicCheck({ placementId, onPassed, onWithoutMic, sending, failed 
   const offerWithoutMic = state === "off" || missed >= CHECKS_BEFORE_WITHOUT_MIC;
 
   return (
-    // One column no wider than the screen: on an upright phone the card would run off its side
-    <div className="qp-note grid-cols-[minmax(0,1fr)]">
+    <div className="qp-note">
       <div role="dialog" aria-labelledby={titleId} className="qp-note-card">
         <h2
           id={titleId}

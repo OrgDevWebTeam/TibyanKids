@@ -1,4 +1,5 @@
 import { test, expect, type Page } from "@playwright/test";
+import { fitsPhones } from "./phone-fit";
 
 // The Quran planet with synthetic data: the API answers are mocked, and the reference recitation is
 // a silent sound made here (the real recordings are never in the repository). Checks that Listen and
@@ -338,6 +339,19 @@ test.describe("Quran planet", () => {
     await expect(second).toHaveClass(/is-lit/);
     await expect(second).not.toHaveClass(/is-lit/, { timeout: 5000 });
   });
+
+  for (const { locale, title } of [
+    { locale: "en", title: "A note before you start" },
+    { locale: "ar", title: "تنبيه قبل البدء" },
+  ])
+    test(`the AI notice fits a phone (${locale})`, async ({ page }) => {
+      await mockFamily(page);
+      await prepareDevice(page);
+      await openQuranPlanet(page);
+      await page.goto(`/${locale}/quran`);
+      const notice = page.getByRole("dialog", { name: title });
+      await fitsPhones(page, notice, notice.getByRole("button"));
+    });
 
   test("keeps Listen and Record off while the pet speaks, then plays the ayah", async ({
     page,

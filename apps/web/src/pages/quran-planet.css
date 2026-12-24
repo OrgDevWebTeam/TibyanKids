@@ -135,6 +135,8 @@
   position: absolute;
   inset: 0;
   display: grid;
+  /* No wider than the window: on an upright phone the card would run off its side. */
+  grid-template-columns: minmax(0, 1fr);
   place-items: center;
   padding: 8px 16px;
   background: rgb(5 3 19 / 0.4);
