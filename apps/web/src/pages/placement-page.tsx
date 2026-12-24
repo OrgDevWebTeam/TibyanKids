@@ -24,6 +24,7 @@ import { chosenPet } from "@/features/pet/pet-choice";
 import { noticeSeen, rememberNotice } from "@/features/quran/session-state";
 import { ChildLessonDock } from "./child-lesson-bubble";
 import { type ChildPinState } from "./child-pin-page";
+import { MicCheck, micCheckPassed } from "./placement-mic-check";
 import { ReadAloud } from "./placement-read-aloud";
 import { PlacementWelcome } from "./placement-welcome";
 import { AiNotice } from "./ai-notice";
@@ -149,11 +150,15 @@ function Quest({ childId, first }: { childId: string; first: PlacementState }) {
   const [sending, setSending] = useState(false);
   const [failed, setFailed] = useState(false);
   const [noticed, setNoticed] = useState(() => noticeSeen(childId));
+  // The parts of the test whose microphone check passed here (placement-mic-check.tsx)
+  const [heard, setHeard] = useState<string[]>([]);
   const heading = useRef<HTMLHeadingElement>(null);
   const open = state.status === "in_progress" ? state.item.code : state.status;
+  const micChecked =
+    state.status !== "in_progress" || heard.includes(state.id) || micCheckPassed(state.id);
 
   // Each new item (and the end of a part) is announced from its heading.
-  useEffect(() => heading.current?.focus(), [open, noticed]);
+  useEffect(() => heading.current?.focus(), [open, noticed, micChecked]);
 
   // Leaving child mode opens the child's PIN screen, as Log Out does.
   function exit() {
@@ -222,6 +227,19 @@ function Quest({ childId, first }: { childId: string; first: PlacementState }) {
             rememberNotice(childId);
             setNoticed(true);
           }}
+        />
+      </main>
+    );
+  }
+
+  // Before the first reading of each part: does the microphone give real sound?
+  if (reading && !micChecked) {
+    return (
+      <main className="relative min-h-dvh">
+        <MicCheck
+          placementId={id}
+          onPassed={() => setHeard((ids) => [...ids, id])}
+          onWithoutMic={() => void withoutMic()}
         />
       </main>
     );

@@ -1843,6 +1843,17 @@
       "aiUnavailable": "We can’t check readings right now. It’s not you! Let’s try once more."
     },
     "notChecked": "We couldn’t check that one, so let’s go on.",
+    "micCheck": {
+      "title": "Let’s check we can hear you",
+      "body": "Press Start, then say “Bismillah”.",
+      "start": "Start",
+      "listening": "Listening…",
+      "heard": "We can hear you!",
+      "silent": "We can’t hear anything yet. Let’s check the microphone is on and try again.",
+      "noisy": "There’s too much noise around to hear you. Let’s find a quieter spot and try again.",
+      "tryAgain": "Try again",
+      "goOn": "Let’s go on"
+    },
     "ayah": "{surah} · Ayah {ayah}",
     "breakTitle": "Well done! Now to the Quran planet.",
     "breakNext": "Let’s go",
