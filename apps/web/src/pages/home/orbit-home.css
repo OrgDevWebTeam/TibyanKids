@@ -8,9 +8,10 @@
  * the width and 21.5% of the height. The stage is a size container, so those are cqw and cqh.
  *
  * Every planet is drawn at the desktop size (the planet box P is 156px at the front of the orbit)
- * and scaled by --k (1 on desktops, 5/6 on tablets, 2/3 on phones, as the frames are) and by its
- * depth on the orbit: 1 at the front, 0.92 at the sides and 0.82 at the back, as in the frames
- * (156, 143.52 and 127.92 on desktop). The curve through those three is
+ * and scaled by --k and by its depth on the orbit. --k is 1 on desktops, 5/6 on tablets and 2/3 on
+ * phones, as the frames are, and less on a low screen, so no planet covers another as they pass
+ * (orbit-size.ts). The depth is 1 at the front, 0.92 at the sides and 0.82 at the back, as in the
+ * frames (156, 143.52 and 127.92 on desktop). The curve through those three is
  * 0.8888 + 0.0968·sin(a) + 0.0144·sin²(a), where a is the planet's angle (90° at the front).
  */
 @property --cw-drift {
@@ -23,9 +24,6 @@
   --rx: 35.545cqw;
   --ry: 21.538cqh;
   --cy: 46.154cqh;
-  --k: 0.6667;
-  /* The rocket's own scale: 7/12 on phones (smaller than the planets), --k elsewhere. */
-  --rocket-k: 0.5833;
 
   position: absolute;
   inset: 0;
@@ -38,8 +36,6 @@
     --rx: 35.156cqw;
     --ry: 21.484cqh;
     --cy: 46.224cqh;
-    --k: 0.8333;
-    --rocket-k: 0.8333;
   }
 }
 
@@ -47,8 +43,6 @@
   .cw-orbit-stage {
     --rx: 36.111cqw;
     --cy: 46.875cqh;
-    --k: 1;
-    --rocket-k: 1;
   }
 }
 

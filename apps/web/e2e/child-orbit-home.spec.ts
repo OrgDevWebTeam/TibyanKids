@@ -128,6 +128,67 @@ test.describe("Space home, ages 9–11", () => {
     await expect(page.locator(".cw-orbit-continue")).toContainText("Lesson 3 of 5");
   });
 
+  for (const [locale, start] of [
+    ["en", "Start session"],
+    ["ar", "ابدأ الجلسة"],
+  ] as const) {
+    test(`keeps the drifting planets clear of one another on every screen, ${locale}`, async ({
+      page,
+    }) => {
+      await mockFamily(page, "9-11");
+      await openSpaceHome(page, locale, start);
+      const stage = page.locator(".cw-orbit-stage");
+      await expect(stage).toBeVisible();
+      // The design's three frames, a laptop's browser, a low window and a small phone
+      for (const [width, height] of [
+        [1440, 1024],
+        [1366, 650],
+        [1280, 560],
+        [1024, 768],
+        [844, 390],
+        [667, 375],
+      ] as const) {
+        await page.setViewportSize({ width, height });
+        // One whole turn: every name tag against the other planets' tags, words and pieces
+        const touching = () =>
+          stage.evaluate((element) => {
+            const drift = element.getAnimations()[0];
+            drift.pause();
+            const planets = [...element.querySelectorAll(".cw-orbit-planet")];
+            const found = new Set<string>();
+            for (let turn = 0; turn < 72; turn += 1) {
+              drift.currentTime = (turn * 60_000) / 72;
+              for (const planet of planets) {
+                const tag = planet.querySelector(".cw-orbit-tag")!.getBoundingClientRect();
+                for (const other of planets) {
+                  if (other === planet) continue;
+                  for (const part of other.querySelectorAll(
+                    ".cw-orbit-tag, .cw-art-word, .cw-art-piece",
+                  )) {
+                    const box = part.getBoundingClientRect();
+                    // A word's line is taller than its letters
+                    const air = part.matches(".cw-art-word") ? box.height / 5 : 0;
+                    if (
+                      tag.left < box.right &&
+                      tag.right > box.left &&
+                      tag.top < box.bottom - air &&
+                      tag.bottom > box.top + air
+                    ) {
+                      found.add(`${planet.textContent} on ${other.textContent}`);
+                    }
+                  }
+                }
+              }
+            }
+            drift.play();
+            return [...found];
+          });
+        // The planets take their new size just after the window does
+        await expect.poll(touching, `${width}×${height}`).toEqual([]);
+      }
+    });
+  }
+
   test("shows the empty level before placement or teacher assignment", async ({ page }) => {
     await mockFamily(page, "9-11", {
       [`/api/v1/children/${LAYLA}`]: {
