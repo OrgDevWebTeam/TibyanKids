@@ -20,9 +20,8 @@ describe("the microphone check", () => {
   it("hears 0.3 s of speech above a quiet room", () => {
     expect(judgeLevels(frames(30, -70, 6, -30))).toBe("heard");
     // Speech in short bursts counts in all, as the AI service counts it
-    expect(judgeLevels([-70, -30, -70, -30, -70, -30, -70, -30, -70, -30, -70, -30, -70])).toBe(
-      "heard",
-    );
+    const bursts = Array.from({ length: 12 }, (_, i) => (i % 2 ? -30 : -70));
+    expect(judgeLevels([...frames(10, -70, 0, 0), ...bursts])).toBe("heard");
   });
 
   it("needs speech for 0.3 s in all", () => {
@@ -47,5 +46,21 @@ describe("the microphone check", () => {
     // Loud sound around all the time: a fan, a television
     expect(judgeLevels(frames(80, -30, 0, 0))).toBe("noisy");
     expect(judgeLevels([])).toBe("silent");
+  });
+
+  it("does not take the microphone starting up for a quiet room", () => {
+    // Nothing at all while it starts, then steady noise: noise, not speech
+    expect(heardSpeech(frames(4, -120, 76, -28))).toBe(false);
+    expect(judgeLevels(frames(4, -120, 76, -28))).toBe("noisy");
+    // ...also when the first frame with sound is only partly full
+    expect(judgeLevels([...frames(4, -120, 1, -45), ...frames(0, 0, 76, -25)])).toBe("noisy");
+    // ...and speech after the start is still heard
+    expect(judgeLevels([...frames(4, -120, 20, -70), ...frames(0, 0, 6, -30)])).toBe("heard");
+  });
+
+  it("knows the sound around before it says speech was heard", () => {
+    // Loud from the start: not judged before a second of sound
+    expect(heardSpeech(frames(0, 0, 19, -30))).toBe(false);
+    expect(heardSpeech([...frames(0, 0, 1, -70), ...frames(10, -70, 10, -30)])).toBe(true);
   });
 });
