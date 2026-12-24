@@ -36,6 +36,8 @@ export type NotificationType =
   | "lesson_accepted"
   // The teacher wrote a note about a session.
   | "session_note"
+  // Once a day: the child's family tasks still to do
+  | "task_reminder"
   // The family's plan: about no child
   | BillingNotice
   // The teacher's only: a parent booked, and the day before a lesson.

@@ -23,7 +23,7 @@ import {
 } from "./familyLoopRules.js";
 import { eligibleForChild, forAge } from "./contentLinking.js";
 import { selectTask, toTaskInput } from "./selectTask.js";
-import { UNSCHEDULED, isScheduled } from "./missionSchedule.js";
+import { UNSCHEDULED } from "./missionSchedule.js";
 import { feedPet } from "./taskMeals.js";
 import { TASKS } from "../Models/PlanetOrder.js";
 import { orderOf } from "../planets/planetOrder.js";
@@ -337,70 +337,6 @@ export async function taskAfterPlanet(child, domain, { lessonId, ...options } = 
 
   const [task] = await listTasks(child, { ...options, assignmentId: id });
   return task ?? null;
-}
-
-export async function assignWeeklyTask(child, report, recommendation) {
-  const scope = {
-    childId: child._id,
-    familyId: child.familyId,
-    taskId: recommendation.contentId,
-  };
-
-  const source = {
-    ...scope,
-    sourceWeeklyInsightId: report._id,
-  };
-
-  const existing = await TaskAssignment.findOne(source);
-
-  if (existing) {
-    return { assignment: existing, duplicate: true };
-  }
-
-  const task = await Content.findOne({
-    _id: recommendation.contentId,
-    type: "task",
-    status: "published",
-    hidden: { $ne: true },
-    ...forAge(child.ageBand),
-    reviewedBy: { $exists: true, $ne: null },
-    approvedAt: { $lte: new Date() },
-  });
-
-  if (!task || !eligibleForChild(task, child) || isScheduled(task)) {
-    throw new AppError(409, "Recommended task is no longer available");
-  }
-
-  const alreadyOpen = await TaskAssignment.findOne({
-    ...scope,
-    completedAt: null,
-    expiresAt: { $gt: new Date() },
-  });
-
-  if (alreadyOpen) {
-    return { assignment: alreadyOpen, duplicate: true };
-  }
-
-  if (!(await hasRoomForAnotherTask(child))) {
-    throw new AppError(409, "Maximum pending family tasks reached");
-  }
-
-  try {
-    const assignment = await TaskAssignment.create({
-      ...source,
-      reasonRule: recommendation.reasonRule,
-    });
-
-    return { assignment, duplicate: false };
-  } catch (error) {
-    if (error.code !== 11000) throw error;
-
-    const repeated = await TaskAssignment.findOne(source);
-
-    if (!repeated) throw error;
-
-    return { assignment: repeated, duplicate: true };
-  }
 }
 
 /**

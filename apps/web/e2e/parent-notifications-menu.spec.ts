@@ -144,7 +144,7 @@ test("the bell's dropdown shows the newest notices with their age", async ({ pag
     await expect(menu.getByText(age, { exact: true })).toBeVisible();
   }
   await expect(menu.getByRole("listitem")).toHaveCount(4);
-  await expect(menu.getByText("Layla’s lesson reminder")).toHaveCount(0);
+  await expect(menu.getByText("Layla’s lesson starts soon")).toHaveCount(0);
 
   // 420px wide, under the 72px top bar, reaching 16px past the bell.
   const box = await menu.boundingBox();
@@ -160,7 +160,7 @@ test("the bell's dropdown shows the newest notices with their age", async ({ pag
   await menu.getByRole("link", { name: "See more" }).click();
   await expect(page).toHaveURL(new RegExp(`/en/dashboard/notifications\\?child=${LAYLA}$`));
   await expect(menu).toBeHidden();
-  await expect(page.getByRole("main").getByText("Layla’s lesson reminder")).toBeVisible();
+  await expect(page.getByRole("main").getByText("Layla’s lesson starts soon")).toBeVisible();
 });
 
 test("the dropdown reads right to left in Arabic", async ({ page }) => {

@@ -1,5 +1,3 @@
-import mongoose from "mongoose";
-import { assignWeeklyTask } from "../tasks/taskService.js";
 import WeeklyInsight from "../Models/WeeklyInsight.js";
 import AppError from "../utils/AppError.js";
 import { findMyChild } from "../utils/findMyChild.js";
@@ -245,45 +243,5 @@ export async function listWeeklyInsightHistory(req, res) {
   res.status(200).json({
     status: "success",
     weeks: history,
-  });
-}
-
-export async function addWeeklyRecommendation(req, res) {
-  const child = await findMyChild(req);
-
-  if (!child || child.status !== "active") {
-    throw new AppError(404, "Child not found");
-  }
-
-  const { insightId, contentId } = req.params;
-
-  if (!mongoose.isObjectIdOrHexString(insightId) || !mongoose.isObjectIdOrHexString(contentId)) {
-    throw new AppError(400, "Invalid insight or content ID");
-  }
-
-  const report = await WeeklyInsight.findOne({
-    _id: insightId,
-    childId: child._id,
-    familyId: child.familyId,
-  }).lean();
-
-  if (!report) {
-    throw new AppError(404, "Weekly report not found");
-  }
-
-  const recommendation = report.recommendedActions.find(
-    (action) => String(action.contentId) === contentId.toLowerCase(),
-  );
-
-  if (!recommendation) {
-    throw new AppError(404, "Recommended activity not found");
-  }
-
-  const { assignment, duplicate } = await assignWeeklyTask(child, report, recommendation);
-
-  res.status(duplicate ? 200 : 201).json({
-    status: "success",
-    assignmentId: assignment._id,
-    duplicate,
   });
 }

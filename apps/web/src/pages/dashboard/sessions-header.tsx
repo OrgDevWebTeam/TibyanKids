@@ -1,6 +1,7 @@
 import { buttonClasses } from "@tibyan/ui";
 import { type ReactNode } from "react";
 import { Link } from "react-router";
+import { PlayIcon } from "@/features/dashboard/dashboard-icons";
 import { useI18n } from "@/i18n/locale-data";
 
 // Card: radius/2xl, border/subtle, 24px padding (16px on phones), 16px gap, Elevation/1.
@@ -12,7 +13,7 @@ const FOCUS_RING =
 
 /**
  * The head of the Sessions pages (Figma "Parent Dashboard", section 14): the heading (H2 title, Body
- * subtitle, 4px apart) with the main action, then the page's alerts, then the tabs, which are links.
+ * subtitle, 4px apart) with the main action (on Upcoming, also the way to the past recordings), then the page's alerts, then the tabs, which are links.
  */
 export function SessionsHeader({
   tab,
@@ -35,12 +36,20 @@ export function SessionsHeader({
           <h1 className="text-[2rem] leading-10 font-bold text-ink">{t.title}</h1>
           <p className="leading-6 font-medium text-ink-muted">{t.subtitle}</p>
         </div>
-        <Link
-          to={`${home}/book`}
-          className={`${buttonClasses("primary", "md", true)} shrink-0 lg:w-auto`}
-        >
-          {t.bookOneToOne}
-        </Link>
+        <div className="flex shrink-0 flex-col gap-3 sm:flex-row lg:flex-col xl:flex-row">
+          {tab === "upcoming" && (
+            <Link
+              to={`${home}/past`}
+              className={`${buttonClasses("secondary", "md", true)} lg:w-auto`}
+            >
+              <PlayIcon className="size-5" />
+              {t.viewRecordings}
+            </Link>
+          )}
+          <Link to={`${home}/book`} className={`${buttonClasses("primary", "md", true)} lg:w-auto`}>
+            {t.bookOneToOne}
+          </Link>
+        </div>
       </header>
 
       {children}

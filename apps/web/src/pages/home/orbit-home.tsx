@@ -80,7 +80,11 @@ type OrbitHomeProps = TodaysCount & {
   progress: PlanetProgress;
 };
 
-type Flight = { from: HomePlanet; to: HomePlanet; d: string; color: string };
+/** `start` and `end`: the rocket's size by each planet, against the one it is drawn at. */
+type Flight = { to: HomePlanet; d: string; color: string; start: number; end: number };
+
+/** The rocket's size at the front of the orbit ("CW/Brand rocket"), before --rocket-k. */
+const ROCKET = { width: 39.38, height: 76.8 };
 
 export function OrbitHome({
   childId,
@@ -122,7 +126,8 @@ export function OrbitHome({
     const end = stage.current
       ?.querySelector(`[data-planet="${planet}"] .cw-orbit-rocket-spot`)
       ?.getBoundingClientRect();
-    if (!box || !start || !end) {
+    const orbit = stage.current?.querySelector(".cw-orbit-path")?.getBoundingClientRect();
+    if (!stage.current || !box || !start || !end || !orbit) {
       land(planet);
       return;
     }
@@ -130,9 +135,18 @@ export function OrbitHome({
       x: r.left + r.width / 2 - box.left,
       y: r.top + r.height / 2 - box.top,
     });
-    const d = flightPath(centre(start), centre(end), { x: box.width / 2, y: box.height / 2 });
+    // The planets behind are smaller, and so is the rocket by them
+    const k = Number(getComputedStyle(stage.current).getPropertyValue("--rocket-k"));
+    const size = (r: DOMRect) => r.width / (ROCKET.width * k);
     setSelected(undefined);
-    setFlight({ from: home, to: planet, d, color: PLANET_COLOR[home] });
+    setFlight({
+      to: planet,
+      // A long flight stays between the front of the orbit and its back
+      d: flightPath(centre(start), centre(end), centre(orbit), orbit.height / 2),
+      color: PLANET_COLOR[home],
+      start: size(start),
+      end: size(end),
+    });
   }
 
   function land(planet: HomePlanet) {
@@ -142,13 +156,19 @@ export function OrbitHome({
     setSelected(planet);
   }
 
-  // The flight: the rocket follows the path, its nose along it.
+  // The flight: the rocket follows the path, its nose along it, and lands nose up.
   useEffect(() => {
     if (!flight) return;
     const path = stage.current?.querySelector<SVGPathElement>(".cw-orbit-flight path");
     const rocket = flyer.current;
     if (!path || !rocket) return;
-    return fly(path, rocket, () => land(flight.to));
+    return fly(
+      path,
+      rocket,
+      () => land(flight.to),
+      { angle: 0, scale: flight.start },
+      { angle: 0, scale: flight.end },
+    );
     // land only changes state.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [flight]);
@@ -167,7 +187,6 @@ export function OrbitHome({
   }, [selected]);
 
   const paused = Boolean(selected || flight);
-  const flyingSize = { width: 39.38, height: 76.8 };
 
   const bar = (
     <HomeBottom
@@ -205,6 +224,25 @@ export function OrbitHome({
         >
           <ellipse cx="50" cy="50" rx="50" ry="50" />
         </svg>
+
+        {/* Before the planets, so the rocket passes behind the one it leaves or reaches. */}
+        {flight && (
+          <>
+            <svg className="cw-orbit-flight" aria-hidden="true">
+              <path d={flight.d} stroke={flight.color} />
+            </svg>
+            <img
+              ref={flyer}
+              src={rocketUrl}
+              alt=""
+              className="cw-orbit-flying"
+              style={{
+                width: `calc(${ROCKET.width}px * var(--rocket-k))`,
+                height: `calc(${ROCKET.height}px * var(--rocket-k))`,
+              }}
+            />
+          </>
+        )}
 
         <ul aria-label={t.planetsLabel} className="contents">
           {HOME_PLANETS.map((planet) => {
@@ -272,24 +310,6 @@ export function OrbitHome({
             );
           })}
         </ul>
-
-        {flight && (
-          <>
-            <svg className="cw-orbit-flight" aria-hidden="true">
-              <path d={flight.d} stroke={flight.color} />
-            </svg>
-            <img
-              ref={flyer}
-              src={rocketUrl}
-              alt=""
-              className="cw-orbit-flying"
-              style={{
-                width: `calc(${flyingSize.width}px * var(--rocket-k))`,
-                height: `calc(${flyingSize.height}px * var(--rocket-k))`,
-              }}
-            />
-          </>
-        )}
 
         {selected && !flight && (
           <ContinueCard

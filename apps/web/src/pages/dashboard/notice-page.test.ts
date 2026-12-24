@@ -19,6 +19,7 @@ describe("noticePage", () => {
     expect(page("daily_summary")).toBe("/en/dashboard?child=c1");
     expect(page("weekly_insight")).toBe("/en/dashboard/weekly?child=c1");
     expect(page("quran_session_incomplete")).toBe("/en/dashboard/quran?child=c1");
+    expect(page("task_reminder")).toBe("/en/dashboard/tasks?child=c1");
     expect(page("lesson_starting")).toBe("/en/dashboard/sessions?child=c1");
     expect(page("lesson_cancelled")).toBe("/en/dashboard/sessions?child=c1");
     expect(page("session_note")).toBe("/en/dashboard/sessions/past?child=c1");

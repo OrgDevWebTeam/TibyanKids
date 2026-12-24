@@ -75,6 +75,6 @@ The existing `domain` remains the activity's subject.
 1. **The average is over the days with learning,** not over 7. "18 minutes" goes next to "5 of 7 days".
 2. **Nothing new is saved.** It is worked out when the report is opened, so older reports have it too.
 3. **No timer in the app.** Following how long a child looks at a screen needs a privacy decision first.
-4. **`learningDays` can differ from the active days in `dailyActivity`:** a day with only Arabic steps has
-   minutes, but is not an active day there yet.
+4. **An active day in `dailyActivity` is any day with learning:** evidence, a finished or replayed lesson, a
+   recitation, an Arabic step or a Faith answer.
 5. **Live lessons with a teacher are not counted.**

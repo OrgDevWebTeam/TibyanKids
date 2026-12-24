@@ -1,7 +1,7 @@
 import { test, expect, type Page } from "@playwright/test";
 
 // The child's reminder of a booked lesson (Figma "Child World · 6–8", section 9c, "Live session
-// reminder"): 15 minutes before it the pet says so, with Join on Google Meet, and the bell keeps
+// reminder"): 15 minutes before it the pet says so, with Join your class, and the bell keeps
 // it. Synthetic data: the API answers are mocked and Google Meet is a stub page.
 
 const LAYLA = "c00000000000000000000001";
@@ -191,7 +191,7 @@ test("the pet reminds the child 15 minutes before, and Join opens the link", asy
   expect(state.rooms).toEqual([]);
 
   const popup = page.waitForEvent("popup");
-  await bubble(page).getByRole("button", { name: "Join on Google Meet" }).click();
+  await bubble(page).getByRole("button", { name: "Join your class" }).click();
   await (await popup).waitForURL(MEET);
   expect(state.rooms).toEqual([`POST /api/v1/children/${LAYLA}/bookings/${BOOKING}/room`]);
   await expect(bubble(page)).toBeHidden();
@@ -204,7 +204,7 @@ test("closed, it stays in the bell, and comes back when the class starts", async
   await expect(bubble(page)).toBeHidden();
 
   await page.getByRole("button", { name: /^Notifications, 1 unread/ }).click();
-  await expect(page.getByRole("button", { name: "Join on Google Meet" })).toBeEnabled();
+  await expect(page.getByRole("button", { name: "Join your class" })).toBeEnabled();
   await page.keyboard.press("Escape");
 
   await page.clock.fastForward("10:30");
@@ -217,7 +217,7 @@ test("in Arabic with no link yet, Join is locked until the teacher adds it", asy
   await openSpaceHome(page, "ar", minutesBefore(12));
   await expect(bubble(page)).toContainText(/حصّتك بعد 1[12] دقيقة/);
   await expect(bubble(page)).toContainText("رابط الحصة لم يصل بعد.");
-  const join = bubble(page).getByRole("button", { name: "ادخل عبر Google Meet" });
+  const join = bubble(page).getByRole("button", { name: "ادخل إلى الحصة" });
   await expect(join).toBeDisabled();
 
   state.link = true;
@@ -245,7 +245,7 @@ test.describe("inside a planet", () => {
 
   async function closes(page: Page) {
     await expect(bubble(page)).toContainText("Ustadha Mariam");
-    await expect(bubble(page).getByRole("button", { name: "Join on Google Meet" })).toBeEnabled();
+    await expect(bubble(page).getByRole("button", { name: "Join your class" })).toBeEnabled();
     await bubble(page).getByRole("button", { name: "Close" }).click();
     await expect(bubble(page)).toBeHidden();
   }

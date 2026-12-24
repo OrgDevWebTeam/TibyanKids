@@ -1,11 +1,5 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import {
-  addRecommendedTask,
-  formatDay,
-  formatWeek,
-  getWeeklyInsight,
-  listInsightWeeks,
-} from "./weekly-insights";
+import { formatDay, formatWeek, getWeeklyInsight, listInsightWeeks } from "./weekly-insights";
 
 afterEach(() => {
   vi.unstubAllGlobals();
@@ -271,32 +265,5 @@ describe("formatWeek", () => {
     const week = { from: "2026-11-16", to: "2026-11-22" };
     expect(formatWeek("en", week)).toBe("16 Nov–22 Nov");
     expect(formatWeek("ar", week)).toBe("16 نوفمبر–22 نوفمبر");
-  });
-});
-
-describe("addRecommendedTask", () => {
-  it("posts the report's activity and reads what the API answered", async () => {
-    const fetchMock = answer({ status: "success", assignmentId: "a1", duplicate: false });
-    expect(await addRecommendedTask("t", "c 1", "w1", "k1")).toBe("added");
-    const [url, init] = fetchMock.mock.calls[0] as [string, RequestInit];
-    expect(url).toBe("/api/v1/children/c%201/insights/weekly/w1/tasks/k1");
-    expect(init.method).toBe("POST");
-
-    answer({ status: "success", assignmentId: "a1", duplicate: true });
-    expect(await addRecommendedTask("t", "c", "w1", "k1")).toBe("already-added");
-  });
-
-  it("tells a withdrawn activity from a failure", async () => {
-    vi.stubGlobal(
-      "fetch",
-      vi.fn().mockResolvedValue(new Response(JSON.stringify({ message: "Gone" }), { status: 409 })),
-    );
-    expect(await addRecommendedTask("t", "c", "w1", "k1")).toBe("gone");
-
-    vi.stubGlobal(
-      "fetch",
-      vi.fn().mockResolvedValue(new Response(JSON.stringify({ message: "No" }), { status: 500 })),
-    );
-    expect(await addRecommendedTask("t", "c", "w1", "k1")).toBe("failed");
   });
 });

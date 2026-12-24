@@ -70,9 +70,9 @@ export const forLevel = (child) => ({
   $or: [{ level: null }, { level: levelOf(child) }, { "link.kind": "content" }],
 });
 
-/** Gives the child today's planned tasks and, to a new child, the starter tasks. */
-export async function giveScheduledTasks(child, { zone, now = new Date() }) {
-  if (!child.ageBand || child.status !== "active") return;
+/** The planned and starter tasks the child should have today and was not given yet. */
+export async function tasksToGive(child, { zone, now = new Date() }) {
+  if (!child.ageBand || child.status !== "active") return [];
   const day = dayOf(now, zone);
   const found = await Content.find({
     $and: [
@@ -82,9 +82,9 @@ export async function giveScheduledTasks(child, { zone, now = new Date() }) {
       scheduledFilter(day, child.createdAt),
     ],
   })
-    .select("rootId starter link")
+    .select("rootId starter link title arabic.title")
     .lean();
-  if (found.length === 0) return;
+  if (found.length === 0) return [];
 
   const keyOf = (task) => (task.starter ? STARTER : day);
   const given = await TaskAssignment.find({
@@ -96,11 +96,20 @@ export async function giveScheduledTasks(child, { zone, now = new Date() }) {
     .lean();
   const known = new Set(given.map((item) => `${item.taskRoot}:${item.scheduleKey}`));
 
+  const due = [];
   for (const task of found) {
     const scheduleKey = keyOf(task);
     if (known.has(`${rootOf(task)}:${scheduleKey}`)) continue;
     const link = task.link?.kind ? task.link : null;
     if (link && !(await canGive(link, child))) continue;
+    due.push({ task, scheduleKey, link });
+  }
+  return due;
+}
+
+/** Gives the child today's planned tasks and, to a new child, the starter tasks. */
+export async function giveScheduledTasks(child, { zone, now = new Date() }) {
+  for (const { task, scheduleKey, link } of await tasksToGive(child, { zone, now })) {
     try {
       await TaskAssignment.create({
         familyId: child.familyId,

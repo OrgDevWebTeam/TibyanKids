@@ -101,7 +101,7 @@ function Home({ child }: { child: ChildDetails }) {
         )}
       </header>
 
-      <StatusCard childId={child.id} />
+      <StatusCard childId={child.id} childName={child.name} />
 
       <section aria-labelledby="priorities" className="flex flex-col gap-6">
         <div className="flex flex-col">

@@ -10,9 +10,10 @@ import "./child-lesson.css";
 /**
  * "Live session reminder" (Figma "Child World · 6–8", section 9c, CW/Session reminder): the pet says
  * it from its ship, in a white bubble 400 / 380 / 214px wide: the title, who teaches, the session's
- * title and Join on Google Meet. The frame shows it in the first 5 minutes of the class; here it
- * comes 15 minutes before (Osama, 15/12), so until the start the title counts the minutes. While the
- * teacher has saved no link, Join is locked and the pet says so. ✕ leaves it in the bell.
+ * title and Join your class (the design says "Join on Google Meet"; Osama, 24/12). The frame shows it
+ * in the first 5 minutes of the class; here it comes 15 minutes before (Osama, 15/12), so until the
+ * start the title counts the minutes. While the teacher has saved no link, Join is locked and the
+ * pet says so. ✕ leaves it in the bell.
  */
 export function ChildLessonBubble({
   reminder,

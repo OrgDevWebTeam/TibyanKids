@@ -36,11 +36,8 @@ const getLessonCounts = (token: string, childId: string) =>
 
 const toCount = ({ completed, total }: LessonCount): Count => ({ done: completed, items: total });
 
-/** Reads the planets' progress; a planet whose read fails has none. */
-export async function loadPlanetProgress(
-  token: string,
-  childId: string,
-): Promise<{ progress: PlanetProgress; lessons: PlanetLessons }> {
+/** Each planet's counts as the API sends them; a planet whose read fails is left out. */
+async function readPlanets(token: string, childId: string) {
   const [arabic, quran, others] = await Promise.all([
     getArabicProgress(token, childId),
     getQuranAyat(token, childId),
@@ -60,6 +57,15 @@ export async function loadPlanetProgress(
   };
   // An Arabic lesson teaches one letter.
   if (arabic.ok) lessons.arabic = arabic.data.letters;
+  return { counts, lessons };
+}
+
+/** Reads the planets' progress; a planet whose read fails has none. */
+export async function loadPlanetProgress(
+  token: string,
+  childId: string,
+): Promise<{ progress: PlanetProgress; lessons: PlanetLessons }> {
+  const { counts, lessons } = await readPlanets(token, childId);
   const progress: PlanetProgress = {};
   for (const [planet, count] of Object.entries(counts) as [HomePlanet, Count[]][]) {
     const percent = percentDone(count);
@@ -67,6 +73,27 @@ export async function loadPlanetProgress(
   }
   return { progress, lessons };
 }
+
+/** What the child finished on each planet and all there is, for the parent's pages. */
+export type PlanetSteps = Partial<Record<HomePlanet, Count>>;
+
+/** Each planet's steps together; a planet whose read fails is left out. */
+export async function loadPlanetSteps(token: string, childId: string): Promise<PlanetSteps> {
+  const { counts } = await readPlanets(token, childId);
+  return Object.fromEntries(
+    Object.entries(counts).map(([planet, list]) => [
+      planet,
+      {
+        done: list.reduce((sum, { done }) => sum + done, 0),
+        items: list.reduce((sum, { items }) => sum + items, 0),
+      },
+    ]),
+  );
+}
+
+/** The ring's percentage, but at least 1 once the child finished something: it is not "0%". */
+export const stepsPercent = (count: Count): number =>
+  percentDone([count]) ?? (count.items > 0 && count.done > 0 ? 1 : 0);
 
 /** The lesson the child is on, from 1; undefined with none, or once all are done. */
 export function currentLesson(count: Count | undefined) {

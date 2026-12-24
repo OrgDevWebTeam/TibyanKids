@@ -161,28 +161,6 @@ export async function getWeeklyInsight(
   };
 }
 
-/** What adding a recommended activity to the family tasks came to. */
-export type AddTaskResult = "added" | "already-added" | "gone" | "failed";
-
-/**
- * Adds the report's recommended activity to the child's family tasks (POST
- * /children/:id/insights/weekly/:insightId/tasks/:contentId). The API answers 200 with
- * `duplicate` when the task is already there, and 409 when the activity is no longer published.
- */
-export async function addRecommendedTask(
-  token: string,
-  childId: string,
-  insightId: string,
-  contentId: string,
-): Promise<AddTaskResult> {
-  const result = await apiRequest<{ duplicate?: boolean }>(
-    `${base(childId)}/${encodeURIComponent(insightId)}/tasks/${encodeURIComponent(contentId)}`,
-    { method: "POST", token },
-  );
-  if (result.ok) return result.data.duplicate ? "already-added" : "added";
-  return result.error.status === 409 ? "gone" : "failed";
-}
-
 /** The last `weeks` finished weeks, newest first (GET /children/:id/insights/weekly/history). */
 export async function listInsightWeeks(
   token: string,

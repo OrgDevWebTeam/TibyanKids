@@ -108,14 +108,14 @@ export function parkSpot(planet: HomePlanet, spot: Spot, size: Size): Point {
 
 /**
  * The rocket's way through the open middle: the 9–11 curve, flatter to pass between the two rows.
- * It bows up, away from the lower planets, and more between two upper ones, to pass over them;
- * between the two lower ones it bows down, away from Quran.
+ * It bends up, away from the lower planets, and more between two upper ones, to pass over them;
+ * between the two lower ones it bends down, away from Quran.
  */
 export function mapFlight(from: Point, to: Point, planets: [HomePlanet?, HomePlanet?], size: Size) {
   const frame = FRAME[size];
   const lower = planets.filter((planet) => planet && LOWER.has(planet)).length;
-  const centre = { x: frame.width / 2, y: lower === 2 ? 0 : frame.height };
-  return flightPath(from, to, centre, SPOTS[size].story.ring * (lower ? 0.3 : 0.6));
+  const side = { x: frame.width / 2, y: lower === 2 ? frame.height : 0 };
+  return flightPath(from, to, side, SPOTS[size].story.ring * (lower ? 0.3 : 0.6));
 }
 
 /** The Continue card's gap after the chosen planet's ring, and where the nav bar ends. */
