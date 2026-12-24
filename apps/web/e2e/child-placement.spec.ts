@@ -13,11 +13,19 @@ type Options = {
   pet?: boolean;
   /** The Arabic part was left at its second item. */
   resumed?: boolean;
-  /** The first reading of the ayah is not clear. */
-  unclear?: boolean;
+  /** What the API answers to the readings of an item, in turn; then it goes on. */
+  answers?: Record<string, ReadingAnswer[]>;
+  /** The seconds each reading has, in place of the item's. */
+  seconds?: number;
   /** The choices of its questions, in place of `CHOICES`. */
   choices?: typeof CHOICES;
 };
+/**
+ * An answer to a reading: read once more (heard, but not sure), not a reading and why (the item
+ * stays open), or the AI service could not check it (the next item says so).
+ */
+type ReadingAnswer =
+  "readAgain" | "notChecked" | { unclear: string; count: number; offer?: boolean };
 
 const CHOICES = [
   { id: "b", en: "Moon", ar: "قمر" },
@@ -61,6 +69,8 @@ const ITEMS = {
       word: "شَمْس",
       seconds: 30,
       readAgain: false,
+      unclear: null,
+      offerWithoutMicrophone: false,
     },
   ],
   quran: [
@@ -78,8 +88,10 @@ const ITEMS = {
       step: "passage",
       prompt: { en: "Read from the mushaf", ar: "لنقرأ من المصحف" },
       ayah: AYAH,
-      seconds: 60,
+      seconds: 55,
       readAgain: false,
+      unclear: null,
+      offerWithoutMicrophone: false,
     },
   ],
 };
@@ -92,7 +104,8 @@ async function mockFamily(
     levelConfirmed = false,
     pet = true,
     resumed = false,
-    unclear = false,
+    answers = {},
+    seconds,
     choices,
   }: Options = {},
 ) {
@@ -100,8 +113,8 @@ async function mockFamily(
     placementStarted: [] as string[],
     planned: 0,
     answers: [] as unknown[],
-    /** Each reading: the item, and whether a sound came with it. */
-    readings: [] as { code: string; audio: boolean }[],
+    /** Each reading: the item, and what came with it. */
+    readings: [] as { code: string; sent: "audio" | "withoutMicrophone" | "timedOut" }[],
   };
   const done = { quran: placed, arabic: placed };
   /** Each part's open item. */
@@ -114,6 +127,7 @@ async function mockFamily(
       item: {
         ...ITEMS[track][at[track]],
         ...(choices && { choices }),
+        ...(seconds && "seconds" in ITEMS[track][at[track]]! && { seconds }),
         ...extra,
       },
     },
@@ -222,9 +236,25 @@ async function mockFamily(
       }
       const code = path.split(`${base}/placement/${track}/readings/`)[1];
       if (code) {
-        calls.readings.push({ code, audio: (request.postData() ?? "").includes('name="audio"') });
-        const again = unclear && code === "QP-1" && calls.readings.at(-2)?.code !== "QP-1";
-        return ok(again ? open(track, { readAgain: true }) : next(track));
+        const body = request.postData() ?? "";
+        const sent = (["audio", "withoutMicrophone", "timedOut"] as const).find((field) =>
+          body.includes(`name="${field}"`),
+        )!;
+        calls.readings.push({ code, sent });
+        const answer = answers[code]?.shift();
+        if (answer === "readAgain") return ok(open(track, { readAgain: true }));
+        // The AI could not check it twice: the item is closed, and the next one says so
+        if (answer === "notChecked") {
+          const { placement } = open(track, { code: `${code}b` });
+          return ok({ placement: { ...placement, notice: "not_checked" } });
+        }
+        if (answer) {
+          const { unclear, count, offer = false } = answer;
+          return ok(
+            open(track, { unclear: { reason: unclear, count }, offerWithoutMicrophone: offer }),
+          );
+        }
+        return ok(next(track));
       }
     }
     if (path === `${base}/pet` && request.method() === "PUT") return ok(request.postDataJSON());
@@ -262,6 +292,38 @@ async function choose(page: Page, choice: string) {
   await page.getByRole("button", { name: "Check answer" }).click();
 }
 
+/** The microphone check before a part's first reading hears Chromium's fake microphone (a beep). */
+async function passMicCheck(page: Page) {
+  const check = page.getByRole("dialog", { name: "Let’s check we can hear you" });
+  await expect(check.getByRole("status")).toHaveText("Press Start, then say “Bismillah”.");
+  await check.getByRole("button", { name: "Start" }).click();
+  await expect(check.getByRole("status")).toHaveText("We can hear you!", { timeout: 6000 });
+  await check.getByRole("button", { name: "Let’s go on" }).click();
+}
+
+/** A microphone that gives only silence, or only noise around (no speech), from the page itself. */
+async function fakeMicrophone(page: Page, sound: "silence" | "noise") {
+  await page.addInitScript((sound) => {
+    navigator.mediaDevices.getUserMedia = async () => {
+      const context = new AudioContext();
+      await context.resume();
+      const out = context.createMediaStreamDestination();
+      if (sound === "noise") {
+        // Steady noise at about -25 dBFS: as loud as speech, but nothing stands out of it
+        const buffer = context.createBuffer(1, context.sampleRate, context.sampleRate);
+        const data = buffer.getChannelData(0);
+        for (let i = 0; i < data.length; i += 1) data[i] = (Math.random() * 2 - 1) * 0.1;
+        const source = context.createBufferSource();
+        source.buffer = buffer;
+        source.loop = true;
+        source.connect(out);
+        source.start();
+      }
+      return out.stream;
+    };
+  }, sound);
+}
+
 /** Reads what is on the screen, with Chromium's fake microphone. */
 async function readAloud(page: Page) {
   await page.getByRole("button", { name: "Let’s read aloud" }).click();
@@ -277,6 +339,7 @@ async function takeArabic(page: Page) {
   await atStep(page, 2);
   await expect(page.locator(".ap-audio")).toHaveCount(0);
   await choose(page, "Moon");
+  await passMicCheck(page);
   await atStep(page, 3);
   await expect(page.getByText("شَمْس")).toHaveAttribute("dir", "rtl");
   await readAloud(page);
@@ -289,6 +352,8 @@ async function takeQuran(page: Page) {
   await expect(page.getByRole("dialog")).toContainText("artificial-intelligence model");
   await expect(page.getByRole("button", { name: "Let’s read aloud" })).toHaveCount(0);
   await page.getByRole("button", { name: "I understand" }).click();
+  // The Quran part is another test: its microphone is checked again
+  await passMicCheck(page);
   await atStep(page, 2);
   await expect(page.getByText("Test surah · Ayah 1")).toBeVisible();
   await expect(page.getByText("نص تجريبي")).toHaveAttribute("dir", "rtl");
@@ -314,6 +379,8 @@ test.describe("Placement test first", () => {
   test("a new child takes both parts, then picks a pet, then sees the planets", async ({
     page,
   }) => {
+    // Two parts, each with its microphone check
+    test.slow();
     const calls = await mockFamily(page, { pet: false });
     await enterWorld(page);
     await expect(page).toHaveURL(/\/en\/placement$/, { timeout: 20000 });
@@ -346,8 +413,8 @@ test.describe("Placement test first", () => {
       { code: "QC-1", choice: "a" },
     ]);
     expect(calls.readings).toEqual([
-      { code: "AR-3", audio: true },
-      { code: "QP-1", audio: true },
+      { code: "AR-3", sent: "audio" },
+      { code: "QP-1", sent: "audio" },
     ]);
     await page.getByText("Cat", { exact: true }).click();
     await page.getByRole("main").getByRole("button").click();
@@ -368,6 +435,7 @@ test.describe("Placement test first", () => {
     await atStep(page, 2);
     await expect(page.getByText("شَ + مْ + س")).toHaveAttribute("dir", "rtl");
     await choose(page, "Moon");
+    await passMicCheck(page);
     await atStep(page, 3);
     expect(calls.answers).toEqual([{ code: "AR-2", choice: "b" }]);
   });
@@ -404,8 +472,8 @@ test.describe("Placement test first", () => {
       }
     });
 
-  test("a reading that is not clear is read once more", async ({ page }) => {
-    const calls = await mockFamily(page, { unclear: true });
+  test("an ayah heard but not clear is read once more, with no second check", async ({ page }) => {
+    const calls = await mockFamily(page, { answers: { "QP-1": ["readAgain"] } });
     await enterWorld(page);
     await page.getByRole("button", { name: "Start", exact: true }).click();
     await takeArabic(page);
@@ -413,6 +481,7 @@ test.describe("Placement test first", () => {
     await takeQuran(page);
     await readAloud(page);
     await expect(page.getByText("Let’s read it one more time.")).toBeVisible();
+    await expect(page.getByRole("dialog")).toHaveCount(0);
     await readAloud(page);
     await leaveLevel(page);
     expect(calls.readings.map(({ code }) => code)).toEqual(["AR-3", "QP-1", "QP-1"]);
@@ -426,12 +495,212 @@ test.describe("Placement test first", () => {
     await enterWorld(page);
     await page.getByRole("button", { name: "Start", exact: true }).click();
     await choose(page, "Moon");
+    const check = page.getByRole("dialog", { name: "Let’s check we can hear you" });
+    await check.getByRole("button", { name: "Start" }).click();
+    await expect(check).toContainText("The microphone is off. A parent can turn it on.");
+    await check.getByRole("button", { name: "Go on without the microphone" }).click();
+    await leaveLevel(page);
+    await expect(page).toHaveURL(/\/en\/today$/);
+    expect(calls.readings).toEqual([{ code: "AR-3", sent: "withoutMicrophone" }]);
+  });
+
+  test("going on without the microphone from the check shows it is sending, and if it failed", async ({
+    page,
+  }) => {
+    await page.addInitScript(() => {
+      navigator.mediaDevices.getUserMedia = () => Promise.reject(new Error("off"));
+    });
+    const calls = await mockFamily(page, { resumed: true, levelConfirmed: true });
+    // The first try waits until the test lets it fail; the next ones reach the mocked API
+    let release = () => {};
+    const held = new Promise<void>((resolve) => (release = resolve));
+    let tries = 0;
+    await page.route("**/placement/arabic/readings/**", async (route) => {
+      tries += 1;
+      if (tries > 1) return route.fallback();
+      await held;
+      return route.fulfill({ status: 500, json: { message: "Down" } });
+    });
+    await enterWorld(page);
+    await page.getByRole("button", { name: "Start", exact: true }).click();
+    await choose(page, "Moon");
+    const check = page.getByRole("dialog", { name: "Let’s check we can hear you" });
+    await check.getByRole("button", { name: "Start" }).click();
+    const without = check.getByRole("button", { name: "Go on without the microphone" });
+    await without.click();
+    await expect(without).toHaveAttribute("aria-busy", "true");
+    await expect(without).toBeDisabled();
+    await expect(check.getByRole("button", { name: "Try again" })).toBeDisabled();
+    // A second tap while it is sending does nothing
+    await without.click({ force: true });
+    release();
+    await expect(check.getByRole("alert")).toHaveText(
+      "That did not reach us. Let’s try once more.",
+    );
+    await expect(without).toBeEnabled();
+    expect(tries).toBe(1);
+    await without.click();
+    await leaveLevel(page);
+    expect(tries).toBe(2);
+    expect(calls.readings).toEqual([{ code: "AR-3", sent: "withoutMicrophone" }]);
+  });
+
+  test("a microphone that goes off after the check still lets the child go on", async ({
+    page,
+  }) => {
+    await page.addInitScript(() => {
+      sessionStorage.setItem("tibyan.placementMicCheck.arabic", "passed");
+      navigator.mediaDevices.getUserMedia = () => Promise.reject(new Error("off"));
+    });
+    const calls = await mockFamily(page, { resumed: true, levelConfirmed: true });
+    await enterWorld(page);
+    await page.getByRole("button", { name: "Start", exact: true }).click();
+    await choose(page, "Moon");
+    // Checked already in this tab: straight to the reading
+    await atStep(page, 3);
     await page.getByRole("button", { name: "Let’s read aloud" }).click();
     await expect(page.getByText("The microphone is off. A parent can turn it on.")).toBeVisible();
     await page.getByRole("button", { name: "Go on without the microphone" }).click();
     await leaveLevel(page);
-    await expect(page).toHaveURL(/\/en\/today$/);
-    expect(calls.readings).toEqual([{ code: "AR-3", audio: false }]);
+    expect(calls.readings).toEqual([{ code: "AR-3", sent: "withoutMicrophone" }]);
+  });
+
+  test("a check that hears nothing says so, and after three offers to go on", async ({ page }) => {
+    // Three checks of four seconds each
+    test.slow();
+    await fakeMicrophone(page, "silence");
+    const calls = await mockFamily(page, { resumed: true, levelConfirmed: true });
+    await enterWorld(page);
+    await page.getByRole("button", { name: "Start", exact: true }).click();
+    await choose(page, "Moon");
+    const check = page.getByRole("dialog", { name: "Let’s check we can hear you" });
+    const without = check.getByRole("button", { name: "Go on without the microphone" });
+    await check.getByRole("button", { name: "Start" }).click();
+    for (const time of [1, 2, 3]) {
+      await expect(check.getByRole("status")).toHaveText(
+        "We can’t hear anything yet. Let’s check the microphone is on and try again.",
+        { timeout: 6000 },
+      );
+      if (time === 3) break;
+      await expect(without).toHaveCount(0);
+      await check.getByRole("button", { name: "Try again" }).click();
+      await expect(check.getByRole("status")).toHaveText("Listening…");
+    }
+    await without.click();
+    await leaveLevel(page);
+    expect(calls.readings).toEqual([{ code: "AR-3", sent: "withoutMicrophone" }]);
+  });
+
+  test("a check that hears only noise says it is too noisy, not silent", async ({ page }) => {
+    await fakeMicrophone(page, "noise");
+    await mockFamily(page, { resumed: true, levelConfirmed: true });
+    await enterWorld(page);
+    await page.getByRole("button", { name: "Start", exact: true }).click();
+    await choose(page, "Moon");
+    const check = page.getByRole("dialog", { name: "Let’s check we can hear you" });
+    await check.getByRole("button", { name: "Start" }).click();
+    await expect(check.getByRole("status")).toHaveText(
+      "There’s too much noise around to hear you. Let’s find a quieter spot and try again.",
+      { timeout: 6000 },
+    );
+    await expect(check.getByRole("button", { name: "Try again" })).toBeVisible();
+  });
+
+  test("a reading that was not a reading says why, stays open, and after three may be left", async ({
+    page,
+  }) => {
+    const calls = await mockFamily(page, {
+      resumed: true,
+      levelConfirmed: true,
+      answers: {
+        "AR-3": [
+          { unclear: "silent", count: 1 },
+          { unclear: "too_noisy", count: 2 },
+          { unclear: "too_long", count: 3, offer: true },
+        ],
+      },
+    });
+    await enterWorld(page);
+    await page.getByRole("button", { name: "Start", exact: true }).click();
+    await choose(page, "Moon");
+    await passMicCheck(page);
+    const without = page.getByRole("button", { name: "Go on without the microphone" });
+    for (const text of [
+      "We couldn’t hear you. Let’s hold the device close and read again.",
+      "There’s a lot of noise around. Let’s find a quiet spot and read again.",
+    ]) {
+      await readAloud(page);
+      await expect(page.getByRole("status").filter({ hasText: text })).toBeVisible();
+      await atStep(page, 3);
+      await expect(without).toHaveCount(0);
+    }
+    await readAloud(page);
+    await expect(
+      page.getByText("That recording was long. Let’s read again and press Stop when we finish."),
+    ).toBeVisible();
+    await without.click();
+    await leaveLevel(page);
+    expect(calls.readings).toEqual([
+      { code: "AR-3", sent: "audio" },
+      { code: "AR-3", sent: "audio" },
+      { code: "AR-3", sent: "audio" },
+      { code: "AR-3", sent: "withoutMicrophone" },
+    ]);
+  });
+
+  test("when the time runs out, what was read is sent", async ({ page }) => {
+    // The check, the reading's time, then the level's count
+    test.slow();
+    const calls = await mockFamily(page, { resumed: true, levelConfirmed: true, seconds: 2 });
+    await enterWorld(page);
+    await page.getByRole("button", { name: "Start", exact: true }).click();
+    await choose(page, "Moon");
+    await passMicCheck(page);
+    // The child reads and forgets Stop
+    await page.getByRole("button", { name: "Let’s read aloud" }).click();
+    await leaveLevel(page);
+    expect(calls.readings).toEqual([{ code: "AR-3", sent: "audio" }]);
+  });
+
+  test("in Arabic: time ran out, the AI service is down, and a reading it could not check", async ({
+    page,
+  }) => {
+    const calls = await mockFamily(page, {
+      resumed: true,
+      levelConfirmed: true,
+      answers: {
+        "AR-3": [
+          { unclear: "timed_out", count: 1 },
+          { unclear: "ai_unavailable", count: 1 },
+          { unclear: "unreadable", count: 2 },
+          "notChecked",
+        ],
+      },
+    });
+    await enterWorld(page);
+    await expect(page).toHaveURL(/\/en\/placement$/, { timeout: 20000 });
+    await page.goto("/ar/placement");
+    await page.getByRole("button", { name: "ابدأ", exact: true }).click();
+    await page.getByText("قمر", { exact: true }).click();
+    await page.getByRole("button", { name: "تحقق من الإجابة" }).click();
+    const check = page.getByRole("dialog", { name: "لنتأكد أننا نسمعك" });
+    await expect(check.getByRole("status")).toHaveText("لنضغط «لنبدأ»، ثم نقول: «بسم الله».");
+    await check.getByRole("button", { name: "لنبدأ" }).click();
+    await expect(check.getByRole("status")).toHaveText("نسمع صوتك جيدًا!", { timeout: 6000 });
+    await check.getByRole("button", { name: "لنكمل" }).click();
+    for (const text of [
+      "انتهى الوقت. لنحاول مرة أخرى.",
+      "لا نستطيع فحص القراءة الآن، والسبب ليس منك! لنحاول مرة أخرى.",
+      "لم يصلنا التسجيل. لنحاول مرة أخرى.",
+    ]) {
+      await page.getByRole("button", { name: "لنقرأ بصوتنا" }).click();
+      await page.getByRole("button", { name: "إيقاف" }).click();
+      await expect(page.getByText(text)).toBeVisible();
+    }
+    await page.getByRole("button", { name: "لنقرأ بصوتنا" }).click();
+    await page.getByRole("button", { name: "إيقاف" }).click();
+    await expect(page.getByText("لم نتمكن من فحص تلك القراءة، فلنكمل.")).toBeVisible();
+    expect(calls.readings.map(({ code }) => code)).toEqual(["AR-3", "AR-3", "AR-3", "AR-3"]);
   });
 
   test("a placed child goes straight to the planets", async ({ page }) => {
