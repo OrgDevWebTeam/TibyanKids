@@ -58,6 +58,9 @@ import "./space-home.css";
 /** Arabic and Quran grow when chosen, as on the journey map. */
 const GROWS: ReadonlySet<HomePlanet> = new Set(["arabic", "quran"]);
 
+/** How the rocket leans before its first flight. */
+const MIDDLE_LEAN = { en: 28, ar: -28 };
+
 const SIZE_QUERIES = {
   desktop: "(min-width: 1280px) and (min-height: 501px)",
   tablet: "(min-width: 768px) and (min-height: 501px)",
@@ -174,7 +177,8 @@ export function PlanetMapHome({
 
   useEffect(() => {
     if (!flyingTo || !flightLine.current || !flyer.current) return;
-    return fly(flightLine.current, flyer.current, () => land(flyingTo));
+    const lean = home ? 0 : MIDDLE_LEAN[locale];
+    return fly(flightLine.current, flyer.current, () => land(flyingTo), { angle: lean, scale: 1 });
     // land only changes state.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [flyingTo]);
@@ -345,7 +349,7 @@ export function PlanetMapHome({
                 top: parked.y,
                 width: rocket.width,
                 height: rocket.height,
-                rotate: home ? undefined : rtl ? "-28deg" : "28deg",
+                rotate: home ? undefined : `${MIDDLE_LEAN[locale]}deg`,
               }}
             >
               <img src={rocketUrl} alt="" />
