@@ -81,7 +81,7 @@ export async function selectWeeklyRecommendation(child, { now = new Date() } = {
   return [
     {
       en: `Suggested family activity: ${selected.title}`.slice(0, 300),
-      ar: `نشاط أسري مقترح: ${selected.title}`.slice(0, 300),
+      ar: `نشاط أسري مقترح: ${selected.arabic?.title || selected.title}`.slice(0, 300),
       contentId: selected._id,
       reasonRule: choice.reasonRule,
       rulesVersion: choice.rulesVersion,

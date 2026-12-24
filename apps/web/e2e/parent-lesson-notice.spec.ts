@@ -137,7 +137,7 @@ test("a booked lesson about to start opens the bell, and Join opens its link", a
   await expect(menu).toBeVisible();
   await expect(menu.getByText("Layla’s lesson starts in 10 minutes")).toBeVisible();
   await expect(menu.getByText(/Arabic letters.* with .*Mariam.* · 5:20/)).toContainText(
-    "The Google Meet link is ready.",
+    "The session is ready to join.",
   );
 
   const popup = page.waitForEvent("popup");
@@ -171,7 +171,7 @@ test("before the teacher adds the link, the bell stays closed and Join is locked
 
   await page.getByRole("button", { name: /^الإشعارات/ }).click();
   await expect(menu.getByText("Layla: الدرس يبدأ بعد 10 دقائق")).toBeVisible();
-  await expect(menu.getByText(/لم يُضِف المعلّم رابط Google Meet بعد/)).toBeVisible();
+  await expect(menu.getByText(/لم يُضِف المعلّم رابط الجلسة بعد/)).toBeVisible();
   await expect(menu.getByRole("button", { name: "انضم إلى الجلسة" })).toBeDisabled();
 });
 

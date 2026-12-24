@@ -134,6 +134,9 @@ const ART: Record<PlanetName, Art> = {
 
 const IMAGE = 240;
 
+/** The planet's own picture, without its words and glow. */
+export const planetImage = (planet: PlanetName) => ART[planet].image.src;
+
 /**
  * How a planet is drawn on the Space home's journey map (Figma "CW/World planet"): "rest" (Not
  * started), "ring" (In progress or Completed) or "here" (Selected, the rocket is by it).

@@ -15,9 +15,11 @@ import {
   makeStaff,
 } from "../helpers/api.js";
 
+import ArabicAttempt from "../../src/Models/ArabicAttempt.js";
 import Child from "../../src/Models/Child.js";
 import Competency from "../../src/Models/Competency.js";
 import EvidenceEvent from "../../src/Models/EvidenceEvent.js";
+import FaithAttempt from "../../src/Models/FaithAttempt.js";
 import Progress from "../../src/Models/Progress.js";
 import QuranAttempt from "../../src/Models/QuranAttempt.js";
 import WeeklyInsight from "../../src/Models/WeeklyInsight.js";
@@ -56,6 +58,8 @@ describe("weekly insights and history (BE-12)", () => {
 
   beforeEach(async () => {
     for (const Model of [
+      ArabicAttempt,
+      FaithAttempt,
       WeeklyInsight,
       Notification,
       EvidenceEvent,
@@ -687,21 +691,7 @@ describe("weekly insights and history (BE-12)", () => {
     });
   });
 
-  describe("weekly summary and family task assignment", () => {
-    const addTask = (report, contentId, token = parent.token) =>
-      api(`/children/${child._id}/insights/weekly/${report._id}/tasks/${contentId}`, {
-        method: "POST",
-        token,
-      });
-
-    async function setupRecommendation() {
-      const task = await familyTask();
-      await lesson(child, at(0));
-      const report = await make();
-      assert.equal(report.recommendedActions.length, 1);
-      return { task, report };
-    }
-
+  describe("weekly summary", () => {
     it("returns a personalized bilingual narrative and title", async () => {
       await evidence(child, at(0));
       await evidence(child, at(0));
@@ -733,82 +723,56 @@ describe("weekly insights and history (BE-12)", () => {
       assert.match(res.json.insight.summary.en, /more evidence is needed/);
       assert.match(res.json.insight.summary.ar, /[\u0600-\u06FF]/);
     });
+    it("names the recommended activity in Arabic when it has an Arabic title", async () => {
+      await familyTask({ arabic: { title: "نشاط تجريبي" } });
+      await lesson(child, at(0));
+      const [action] = (await make()).recommendedActions;
 
-    it("adds the recommended activity to family tasks", async () => {
-      const { task, report } = await setupRecommendation();
-
-      const res = await addTask(report, task._id);
-
-      assert.equal(res.status, 201);
-      assert.equal(res.json.duplicate, false);
-
-      const assignment = await TaskAssignment.findById(res.json.assignmentId);
-
-      assert.ok(assignment);
-      assert.equal(String(assignment.taskId), String(task._id));
-      assert.equal(String(assignment.childId), String(child._id));
-      assert.equal(String(assignment.sourceWeeklyInsightId), String(report._id));
-
-      const tasks = await api(`/children/${child._id}/tasks`, {
-        token: parent.token,
-      });
-
-      assert.equal(tasks.status, 200);
+      assert.equal(action.en, "Suggested family activity: Practice together");
+      assert.equal(action.ar, "نشاط أسري مقترح: نشاط تجريبي");
     });
 
-    it("does not create duplicate assignments", async () => {
-      const { task, report } = await setupRecommendation();
+    it("does not let a parent add a recommended activity to the family tasks", async () => {
+      const task = await familyTask();
+      await lesson(child, at(0));
+      const report = await make();
 
-      const first = await addTask(report, task._id);
-      const second = await addTask(report, task._id);
-
-      assert.equal(first.status, 201);
-      assert.equal(second.status, 200);
-      assert.equal(second.json.duplicate, true);
-      assert.equal(first.json.assignmentId, second.json.assignmentId);
-
-      assert.equal(await TaskAssignment.countDocuments({ childId: child._id }), 1);
-    });
-
-    it("prevents another family from adding a recommendation", async () => {
-      const { task, report } = await setupRecommendation();
-
-      const res = await addTask(report, task._id, other.token);
+      const res = await api(
+        `/children/${child._id}/insights/weekly/${report._id}/tasks/${task._id}`,
+        { method: "POST", token: parent.token },
+      );
 
       assert.equal(res.status, 404);
       assert.equal(await TaskAssignment.countDocuments({}), 0);
-    });
-
-    it("rejects content that was not recommended", async () => {
-      const { report } = await setupRecommendation();
-
-      const res = await addTask(report, oid());
-
-      assert.equal(res.status, 404);
-      assert.equal(await TaskAssignment.countDocuments({}), 0);
-    });
-
-    it("rejects a recommendation that is no longer published", async () => {
-      const { task, report } = await setupRecommendation();
-
-      await Content.updateOne({ _id: task._id }, { $set: { status: "draft" } });
-
-      const res = await addTask(report, task._id);
-
-      assert.equal(res.status, 409);
-      assert.equal(await TaskAssignment.countDocuments({}), 0);
-    });
-
-    it("rejects malformed content IDs", async () => {
-      const { report } = await setupRecommendation();
-
-      const res = await addTask(report, "invalid-id");
-
-      assert.equal(res.status, 400);
     });
   });
 
   describe("weekly insight API", () => {
+    it("counts Arabic steps, Faith answers and replays as activity", async () => {
+      await ArabicAttempt.collection.insertOne({
+        ...ids(child),
+        clientAttemptId: "heard",
+        createdAt: at(1),
+      });
+      await FaithAttempt.collection.insertOne({ ...ids(child), createdAt: at(3) });
+      await Progress.collection.insertOne({
+        ...ids(child),
+        contentId: oid(),
+        status: "completed",
+        completedAt: at(-10),
+        replayedAt: at(5),
+      });
+
+      await make();
+      const res = await weekly();
+
+      assert.equal(res.status, 200);
+      assert.deepEqual(
+        res.json.insight.dailyActivity.filter((day) => day.active).map((day) => day.date),
+        [1, 3, 5].map((offset) => addDays(FROM, offset)),
+      );
+    });
+
     it("returns all seven days with their activity status", async () => {
       await lesson(child, at(0));
       await lesson(child, at(0));

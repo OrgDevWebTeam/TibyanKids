@@ -132,9 +132,12 @@ export function NotificationRow({
   const title = notice?.title ?? item.title[locale];
   // About the family's plan, so no child's name and the API's own title.
   const billing: Partial<Record<ParentNotification["type"], string>> = t.billing;
-  // Only a note's: the other areas that share this row show their notices without the line.
-  const noteLine = item.type === "session_note" ? item.details?.[locale] : undefined;
-  const description = notice?.details ?? noteLine ?? billing[item.type];
+  // Only these two: the other areas that share this row show their notices without the line.
+  const ownLine =
+    item.type === "session_note" || item.type === "task_reminder"
+      ? item.details?.[locale]
+      : undefined;
+  const description = notice?.details ?? ownLine ?? billing[item.type];
 
   return (
     <button

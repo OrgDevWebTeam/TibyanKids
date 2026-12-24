@@ -13,6 +13,7 @@ import { startLessonReminders } from "./teaching/lessonReminders.js";
 import { startAssignAfterLessons } from "./teaching/assignAfterLessons.js";
 import { startRecordingExpiry } from "./controllers/sessionRecordingController.js";
 import { startPlanLessons } from "./teaching/planLessons.js";
+import { startTaskReminders } from "./tasks/taskReminders.js";
 import { startBilling } from "./billing/billingJob.js";
 import { startTomorrowNotices } from "./teaching/teacherNotices.js";
 import { failUnfinishedVideos } from "./controllers/planetVideoController.js";
@@ -48,6 +49,7 @@ mongoose.connect(config.databaseUrl).then(async () => {
   startAssignAfterLessons();
   startRecordingExpiry();
   startTomorrowNotices();
+  startTaskReminders();
   startBilling(app.locals);
   startPlanLessons();
   // The placement test's bank: placement_items.json becomes release 1, once (placementBank.js). A

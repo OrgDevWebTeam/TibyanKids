@@ -24,6 +24,8 @@ export function noticePage(
       return childPage(locale, "", item.childId);
     case "weekly_insight":
       return childPage(locale, "weekly", item.childId);
+    case "task_reminder":
+      return childPage(locale, "tasks", item.childId);
     case "quran_session_incomplete":
       return childPage(locale, "quran", item.childId);
     case "lesson_starting":

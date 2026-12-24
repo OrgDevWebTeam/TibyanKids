@@ -5,10 +5,12 @@ import { randomUUID } from "node:crypto";
 
 import { startTestApp, stopTestApp, api, registerParent, createChild } from "../helpers/api.js";
 
+import ArabicAttempt from "../../src/Models/ArabicAttempt.js";
 import Child from "../../src/Models/Child.js";
 import Competency from "../../src/Models/Competency.js";
 import Progress from "../../src/Models/Progress.js";
 import EvidenceEvent from "../../src/Models/EvidenceEvent.js";
+import FaithAttempt from "../../src/Models/FaithAttempt.js";
 import QuranAttempt from "../../src/Models/QuranAttempt.js";
 import { DOMAINS } from "../../src/constants/index.js";
 import config from "../../src/config/env.js";
@@ -37,6 +39,8 @@ describe("parent dashboard child status", () => {
     await Progress.deleteMany({});
     await EvidenceEvent.deleteMany({});
     await QuranAttempt.deleteMany({});
+    await ArabicAttempt.deleteMany({});
+    await FaithAttempt.deleteMany({});
 
     const made = await createChild(parent.token);
 
@@ -148,6 +152,33 @@ describe("parent dashboard child status", () => {
     const res = await getStatus();
 
     assert.equal(res.json.activeDays, 2);
+  });
+
+  it("counts Arabic steps, Faith answers and replays, but not audio that was too poor", async () => {
+    const scope = { childId: child._id, familyId: child.familyId };
+    await ArabicAttempt.collection.insertOne({
+      ...scope,
+      clientAttemptId: "heard",
+      createdAt: at(-1),
+    });
+    await ArabicAttempt.collection.insertOne({
+      ...scope,
+      clientAttemptId: "poor",
+      teacherDecision: "poor_audio",
+      createdAt: at(-2),
+    });
+    await FaithAttempt.collection.insertOne({ ...scope, createdAt: at(-3) });
+    await Progress.collection.insertOne({
+      ...scope,
+      contentId: oid(),
+      status: "completed",
+      completedAt: at(-20),
+      replayedAt: at(-4),
+    });
+
+    const res = await getStatus();
+
+    assert.equal(res.json.activeDays, 3);
   });
 
   it("excludes activity older than seven days", async () => {

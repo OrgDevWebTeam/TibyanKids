@@ -25,6 +25,7 @@ import { weekNumber } from "@/i18n/weeks";
 import { type ApiResult } from "@/lib/api/client";
 import { getSession } from "@/lib/session/session-store";
 import { useSelectedChild } from "./dashboard-context";
+import { PlanetProgressList, usePlanetSteps } from "./planet-progress-list";
 
 // Child Growth (FE-10, Figma "Parent Dashboard", section 3): one card per growth domain (Character,
 // Arabic, Future Skills, Faith), from the Growth Map (GET /children/:id/growth). The names are the
@@ -37,7 +38,8 @@ import { useSelectedChild } from "./dashboard-context";
 // and goals are today's map. "From" and "To" show the span with the design's "Day one" and "Today",
 // and open its date picker ("Picking dates"): the days picked go to the API as from and to, in
 // points of the chosen period. "One report from day one to today" sits above them, as drawn
-// (Osama, 14/12). The green line under the chart is the API's narrative.
+// (Osama, 14/12). The green line under the chart is the API's narrative. The last card is the child's
+// progress on the learning planets (Osama, 24/12; not in the design).
 
 const SHADOW = "shadow-[0_1px_3px_color-mix(in_srgb,var(--tibyan-shadow)_10%,transparent)]";
 const CARD = `flex flex-col gap-4 rounded-card border border-[#eeebf7] bg-surface p-6 in-data-[theme=dark]:border-line ${SHADOW}`;
@@ -186,7 +188,26 @@ function ChildGrowth({ childId }: { childId: string }) {
           </ul>
         </>
       )}
+      <PlanetsCard childId={childId} />
     </>
+  );
+}
+
+/** The child's progress on the learning planets, as on the dashboard. */
+function PlanetsCard({ childId }: { childId: string }) {
+  const { dict } = useI18n();
+  const t = dict.dashboard.planetProgress;
+  const steps = usePlanetSteps(childId);
+  return (
+    <section aria-labelledby="planets-progress" className={CARD}>
+      <div className="flex flex-col gap-1">
+        <h3 id="planets-progress" className="text-lg leading-6 font-bold text-ink">
+          {t.title}
+        </h3>
+        <p className="text-sm leading-5 font-medium text-ink-muted">{t.hint}</p>
+      </div>
+      <PlanetProgressList steps={steps} />
+    </section>
   );
 }
 

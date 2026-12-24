@@ -22,12 +22,10 @@ import {
 import { statusBars } from "@/features/growth/child-status";
 import { type Words } from "@/features/notifications/notifications-api";
 import {
-  type AddTaskResult,
   type DayActivity,
   type InsightWeek,
   type RecommendedAction as RecommendedActionData,
   type WeeklyInsight,
-  addRecommendedTask,
   formatDay,
   getWeeklyInsight,
   listInsightWeeks,
@@ -50,8 +48,9 @@ import { DateField, DateRangePicker } from "./date-range-picker";
 //
 // The API takes whole weeks only, so "From" picks a day of the last 12 weeks (…/weekly/history) and
 // "To" follows its week. The Summary card has the week in a few words and a sentence about the child (#163),
-// Consistency the week's seven days (#169), and each recommended activity can be added to the
-// family tasks (#163). Progress has a bar per domain with its change from the week before (#175);
+// Consistency the week's seven days (#169). The recommended activities are ideas only: the design's
+// "Add to family tasks" is left out, as parents do not add family tasks (Osama, 24/12). Progress has a
+// bar per domain with its change from the week before (#175);
 // an older report without them shows the API's lines. Consistency says about how many minutes a
 // day, and each activity its minutes and domain ("5 min · Arabic"), from #173. Every card always
 // shows, empty until the API has something for it (Osama, 15/12).
@@ -180,9 +179,10 @@ function WeeklyReport({ childId, childName }: { childId: string; childName: stri
         )}
       </div>
 
+      {/* The page clips what is past its end, so a short report makes room for the open calendar. */}
       <div
         aria-busy={loading || undefined}
-        className={`flex flex-col gap-6 transition-opacity ${report && loading ? "opacity-60" : ""}`}
+        className={`flex flex-col gap-6 transition-opacity ${report && loading ? "opacity-60" : ""} ${picking ? "sm:min-h-[560px]" : ""}`}
       >
         {!report ? (
           <div className="flex flex-col gap-6">
@@ -214,7 +214,6 @@ function WeeklyReport({ childId, childName }: { childId: string; childName: stri
             key={report.data?.id ?? shown?.from ?? "empty"}
             report={report.data}
             week={shown}
-            childId={childId}
             childName={childName}
           />
         )}
@@ -239,12 +238,10 @@ function emptyDays(from: string): DayActivity[] {
 function Report({
   report,
   week,
-  childId,
   childName,
 }: {
   report: WeeklyInsight | null;
   week: Period | undefined;
-  childId: string;
   childName: string;
 }) {
   const { dict, locale } = useI18n();
@@ -359,9 +356,6 @@ function Report({
                 {report.recommendedActions.map((action) => (
                   <RecommendedAction
                     key={action.contentId}
-                    childId={childId}
-                    insightId={report.id}
-                    contentId={action.contentId}
                     text={text(action)}
                     details={actionDetails(locale, dict, action)}
                   />
@@ -556,61 +550,12 @@ function WeekDays({ days }: { days: DayActivity[] }) {
   );
 }
 
-/**
- * A recommended activity and its "Add to family tasks" (Secondary). Once added, or when it was
- * already there, the button gives way to a note; when the activity is no longer published, so
- * does it, with that note instead.
- */
-function RecommendedAction({
-  childId,
-  insightId,
-  contentId,
-  text,
-  details,
-}: {
-  childId: string;
-  insightId: string;
-  contentId: string;
-  text: string;
-  /** "5 min · Arabic", or empty when the API gives neither. */
-  details: string;
-}) {
-  const { dict } = useI18n();
-  const t = dict.weekly;
-  const [state, setState] = useState<"idle" | "busy" | AddTaskResult>("idle");
-  const done = state === "added" || state === "already-added";
-
-  async function add() {
-    const session = getSession();
-    if (session.status !== "signed-in" || state === "busy") return;
-    setState("busy");
-    setState(await addRecommendedTask(session.token, childId, insightId, contentId));
-  }
-
+/** A recommended activity: an idea to do together. The content admin plans the family tasks. */
+function RecommendedAction({ text, details }: { text: string; details: string }) {
   return (
-    <li className="flex flex-col items-start gap-6 rounded-2xl bg-background p-4">
-      <div className="flex flex-col gap-1">
-        <p className="leading-6 font-bold text-ink">{text}</p>
-        {details && <p className="text-sm leading-5 font-medium text-ink-muted">{details}</p>}
-      </div>
-      {!done && state !== "gone" && (
-        <Button variant="secondary" loading={state === "busy"} onClick={() => void add()}>
-          {t.addTask}
-        </Button>
-      )}
-      <p role="status" className="empty:hidden">
-        {done && (
-          <span className="inline-flex items-center gap-2 leading-6 font-bold text-success">
-            <CheckIcon className="size-5" />
-            {state === "added" ? t.taskAdded : t.taskAlready}
-          </span>
-        )}
-      </p>
-      {(state === "gone" || state === "failed") && (
-        <p role="alert" className="leading-6 font-medium text-danger">
-          {state === "gone" ? t.taskGone : t.taskFailed}
-        </p>
-      )}
+    <li className="flex flex-col gap-1 rounded-2xl bg-background p-4">
+      <p className="leading-6 font-bold text-ink">{text}</p>
+      {details && <p className="text-sm leading-5 font-medium text-ink-muted">{details}</p>}
     </li>
   );
 }

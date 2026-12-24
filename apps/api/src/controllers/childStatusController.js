@@ -11,6 +11,7 @@ import {
   calculateDomainPercentage,
 } from "../growth/growthRules.js";
 import { addDays, dayOf, startOfDay } from "../summaries/days.js";
+import { planetActivity } from "../summaries/planetActivity.js";
 import AppError from "../utils/AppError.js";
 import { findMyChild } from "../utils/findMyChild.js";
 
@@ -37,7 +38,7 @@ export async function getChildStatus(req, res) {
     $lte: now,
   };
 
-  const [competencies, events, activities, attempts] = await Promise.all([
+  const [competencies, events, activities, attempts, onPlanets] = await Promise.all([
     Competency.find({ active: true }).lean(),
 
     EvidenceEvent.find({
@@ -62,6 +63,8 @@ export async function getChildStatus(req, res) {
     })
       .select("createdAt")
       .lean(),
+
+    planetActivity(scope, when),
   ]);
 
   const recentEvents = events.filter((event) => event.occurredAt >= cutoff);
@@ -70,6 +73,7 @@ export async function getChildStatus(req, res) {
     ...recentEvents.map((event) => dayOf(event.occurredAt, timeZone)),
     ...activities.map((activity) => dayOf(activity.completedAt, timeZone)),
     ...attempts.map((attempt) => dayOf(attempt.createdAt, timeZone)),
+    ...onPlanets.map((at) => dayOf(at, timeZone)),
   ]);
 
   const currentEvidence = new Map();

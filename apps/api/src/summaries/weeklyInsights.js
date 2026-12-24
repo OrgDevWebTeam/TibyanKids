@@ -10,6 +10,7 @@ import User from "../Models/User.js";
 import WeeklyInsight from "../Models/WeeklyInsight.js";
 import { DOMAINS } from "../constants/index.js";
 import { addDays, dayOf } from "./days.js";
+import { planetActivity } from "./planetActivity.js";
 import { weekOf, weekRange, previousWeek } from "./weeks.js";
 import { selectWeeklyRecommendation } from "./weeklyRecommendations.js";
 import { getWeeklyPercentages } from "./weeklyPercentages.js";
@@ -32,7 +33,7 @@ export async function collectWeeklyEvidence(child, from, timeZone = settings.tim
     familyId: child.familyId,
   };
 
-  const [events, activities, attempts] = await Promise.all([
+  const [events, activities, attempts, onPlanets] = await Promise.all([
     EvidenceEvent.find({
       ...scope,
       occurredAt: when,
@@ -54,6 +55,8 @@ export async function collectWeeklyEvidence(child, from, timeZone = settings.tim
     })
       .select("surah ayah createdAt result.decision teacherDecision")
       .lean(),
+
+    planetActivity(scope, when),
   ]);
 
   const validAttempts = attempts.filter((attempt) => attempt.teacherDecision !== "poor_audio");
@@ -62,6 +65,7 @@ export async function collectWeeklyEvidence(child, from, timeZone = settings.tim
     ...events.map((event) => dayOf(event.occurredAt, timeZone)),
     ...activities.map((activity) => dayOf(activity.completedAt, timeZone)),
     ...validAttempts.map((attempt) => dayOf(attempt.createdAt, timeZone)),
+    ...onPlanets.map((at) => dayOf(at, timeZone)),
   ]);
 
   const dailyActivity = Array.from({ length: 7 }, (_, index) => {

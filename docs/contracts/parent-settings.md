@@ -103,7 +103,7 @@ new one replaces it. An account can ask for 5 codes an hour. The parent stays si
 | Switch          | Starts | Today                                                                                               |
 | --------------- | ------ | --------------------------------------------------------------------------------------------------- |
 | `weeklyReport`  | on     | **Works.** Off = no notice about a new weekly report. The report itself is still made.              |
-| `dailyReminder` | on     | Saved only: the app sends no daily task reminder yet                                                |
+| `dailyReminder` | on     | **Works.** One `task_reminder` notice per child at 07:30 family time while a task is open           |
 | `teacherNotes`  | on     | **Works.** Off = no notice about a new message or lesson note from a teacher. Both are still there. |
 | `productNews`   | off    | Saved only, with the date the parent agreed. Nothing is sent yet                                    |
 

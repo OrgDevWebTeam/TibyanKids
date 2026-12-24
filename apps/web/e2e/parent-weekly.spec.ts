@@ -376,28 +376,10 @@ const SUMMARISED = {
   ],
 };
 
-test("shows the week in a few words and its days, and adds an activity to the family tasks", async ({
+test("shows the week in a few words and its days, and its activities are ideas only", async ({
   page,
 }) => {
-  const added: string[] = [];
-  await mockParent(page, { [LAST_WEEK.from]: report(SUMMARISED) }, async (route, url) => {
-    const prefix = `/api/v1/children/${LAYLA}/insights/weekly/${FULL.id}/tasks/`;
-    if (!url.pathname.startsWith(prefix) || route.request().method() !== "POST") return false;
-    const contentId = url.pathname.slice(prefix.length);
-    added.push(contentId);
-    if (contentId.endsWith("2")) {
-      await route.fulfill({
-        status: 409,
-        json: { message: "Recommended task is no longer available" },
-      });
-    } else {
-      await route.fulfill({
-        status: 201,
-        json: { status: "success", assignmentId: "a1", duplicate: false },
-      });
-    }
-    return true;
-  });
+  await mockParent(page, { [LAST_WEEK.from]: report(SUMMARISED) });
   await openWeekly(page);
 
   await expect(page.getByText("Summary", { exact: true })).toBeVisible();
@@ -415,16 +397,9 @@ test("shows the week in a few words and its days, and adds an activity to the fa
   await expect(page.getByText("Active learning days: 5 of 7")).toHaveCount(0);
 
   const actions = page.getByRole("region", { name: "Recommended actions" }).getByRole("listitem");
-  await actions.nth(0).getByRole("button", { name: "Add to family tasks" }).click();
-  await expect(actions.nth(0).getByRole("status")).toHaveText("Added to family tasks");
-  await expect(actions.nth(0).getByRole("button")).toHaveCount(0);
-
-  await actions.nth(1).getByRole("button", { name: "Add to family tasks" }).click();
-  await expect(actions.nth(1).getByRole("alert")).toHaveText(
-    "This activity is no longer available.",
-  );
-  await expect(actions.nth(1).getByRole("button")).toHaveCount(0);
-  expect(added).toEqual(["d00000000000000000000001", "d00000000000000000000002"]);
+  await expect(actions).toHaveCount(2);
+  // A parent does not add family tasks
+  await expect(actions.getByRole("button")).toHaveCount(0);
 });
 
 test("counts the active and rest days in Arabic", async ({ page }) => {
@@ -433,7 +408,6 @@ test("counts the active and rest days in Arabic", async ({ page }) => {
   await page.getByRole("link", { name: "التقارير الأسبوعية" }).click();
 
   await expect(page.getByText("5 أيام نشطة · يوما راحة")).toBeVisible();
-  await expect(page.getByRole("button", { name: "أضيفوها للمهام العائلية" })).toHaveCount(2);
 });
 
 /** A report from #175: a percentage per domain and its change from the week before. */

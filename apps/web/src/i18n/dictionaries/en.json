@@ -888,7 +888,7 @@
     "waitingTeacher": "Your teacher is waiting for you.",
     "noLink": "The class link is not here yet.",
     "today": "Today: {topic}",
-    "join": "Join on Google Meet",
+    "join": "Join your class",
     "failed": "We couldn’t open your class. Try again in a moment."
   },
   "spaceHome": {
@@ -1256,6 +1256,23 @@
       "nextGoals": "Next goals",
       "review": "Review this week · 4 min"
     },
+    "planetProgress": {
+      "title": "Progress on the learning planets",
+      "hint": "What your child has finished so far on each planet",
+      "loading": "Getting the planets’ progress…",
+      "failed": "We could not load the planets’ progress.",
+      "notStarted": "Not started",
+      "empty": "No lessons yet",
+      "meter": "{planet} planet",
+      "started": {
+        "zero": "{name} has started learning on {count} planets.",
+        "one": "{name} has started learning on {count} planet.",
+        "two": "{name} has started learning on {count} planets.",
+        "few": "{name} has started learning on {count} planets.",
+        "many": "{name} has started learning on {count} planets.",
+        "other": "{name} has started learning on {count} planets."
+      }
+    },
     "status": {
       "label": "Status at a glance",
       "loading": "Getting this week’s status…",
@@ -1319,7 +1336,8 @@
   },
   "sessions": {
     "title": "Sessions",
-    "subtitle": "Group sessions and one-to-one lessons with Tibyan teachers. Sessions run on Google Meet — we send the link to you and your child.",
+    "subtitle": "Live group sessions and one-to-one lessons with Tibyan teachers. We notify you and your child before each session starts. For your child’s safety, sessions are recorded. You can watch the recordings in Past sessions, and they are deleted within 14 days.",
+    "viewRecordings": "View past recordings",
     "bookOneToOne": "Book a one-to-one session",
     "tabsLabel": "Session lists",
     "tabs": {
@@ -1418,7 +1436,7 @@
     },
     "joining": {
       "title": "How joining works",
-      "body": "Sessions happen on Google Meet, not inside Tibyan. 15 minutes before the start we send the link to you and your child — in a notification and by email. Join opens the link."
+      "body": "15 minutes before the start, you and your child get a notification, and we email you the link. Join opens the session in a new tab."
     },
     "cancelDialog": {
       "title": "Cancel this session?",
@@ -1555,8 +1573,8 @@
       "when": "When",
       "whenWeekly": "{day} · {time}, then every {weekday}",
       "where": "Where",
-      "whereValue": "Google Meet · link sent to you and {child}",
-      "note": "We'll send the Google Meet link to you and {child} 15 minutes before — in a notification and by email. Tap Join to open it.",
+      "whereValue": "Online · you and {child} are notified before it starts",
+      "note": "15 minutes before the start, you and {child} get a notification, and we email you the link. Tap Join to open the session.",
       "book": "Book",
       "booking": "Booking…",
       "back": "Back",
@@ -2090,12 +2108,7 @@
     },
     "days": ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"],
     "dayActive": "active",
-    "dayRest": "rest day",
-    "addTask": "Add to family tasks",
-    "taskAdded": "Added to family tasks",
-    "taskAlready": "Already in family tasks",
-    "taskGone": "This activity is no longer available.",
-    "taskFailed": "We couldn’t add it to family tasks. Try again."
+    "dayRest": "rest day"
   },
   "notifications": {
     "title": "Notifications",
@@ -2122,7 +2135,7 @@
       "daily_summary": "{name}’s day summary is ready",
       "weekly_insight": "{name}’s weekly report is ready",
       "quran_session_incomplete": "{name}’s Quran session continues next time",
-      "lesson_starting": "{name}’s lesson reminder",
+      "lesson_starting": "{name}’s lesson starts soon",
       "lesson_cancelled": "{name}’s lesson was cancelled",
       "teacher_message": "{name}’s teacher sent a message",
       "lesson_accepted": "{name}’s lesson was accepted"
@@ -2130,7 +2143,7 @@
     "details": {
       "dailySummaryOn": "What your child did on {date}.",
       "weeklyInsightOf": "The week of {from} to {to}. Open it to read the report.",
-      "lessonStarting": "Open it to see the sessions."
+      "lessonStarting": "Open Sessions to join on time."
     },
     "lesson": {
       "startsIn": {
@@ -2145,8 +2158,8 @@
       "now": "Now",
       "topicWith": "{topic} with {teacher}",
       "lessonWith": "Lesson with {teacher}",
-      "linkReady": "The Google Meet link is ready.",
-      "noLink": "The teacher has not added the Google Meet link yet."
+      "linkReady": "The session is ready to join.",
+      "noLink": "The teacher has not added the session link yet."
     },
     "unreadLabel": "unread",
     "older": "Show older",
