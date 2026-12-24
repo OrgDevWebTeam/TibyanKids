@@ -4,31 +4,48 @@ import { MicIcon, StopIcon } from "@/features/dashboard/dashboard-icons";
 import { clock } from "@/features/quran/session-state";
 import { useRecorder } from "@/features/quran/use-recorder";
 import { useI18n } from "@/i18n/locale-data";
-import { type PlacementReading } from "@/features/placement/placement-api";
+import { type PlacementReading, type UnclearReason } from "@/features/placement/placement-api";
 
 type ReadAloudProps = {
   item: PlacementReading;
   /** The last reading is being checked. */
   checking: boolean;
-  /** The reading, or null when none came: its time ran out. */
+  /** The reading, also when its time ran out; null when nothing was recorded before it did. */
   onRead: (audio: Blob | null) => void;
-  /** The microphone is off and the child goes on without it. */
+  /** The child goes on without the microphone. */
   onWithoutMic: () => void;
+};
+
+type UnclearText = "notHeard" | "unreadable" | "noisy" | "tooLong" | "timedOut" | "aiUnavailable";
+
+/** The gentle line for each reason a recording was not a reading. The AI service's is not the child's. */
+const UNCLEAR_TEXT: Record<UnclearReason, UnclearText | null> = {
+  silent: "notHeard",
+  too_short: "notHeard",
+  empty: "notHeard",
+  unreadable: "unreadable",
+  too_noisy: "noisy",
+  too_long: "tooLong",
+  timed_out: "timedOut",
+  ai_unavailable: "aiUnavailable",
+  // Only ever closes an item, so it is never shown
+  no_microphone: null,
 };
 
 /**
  * The button under a word or an ayah to read (placement test): "Let’s read aloud", then Stop, with the
- * Quran planet's recorder. The reading stops by itself at the item's time, and then counts as not heard.
- * A child whose microphone stays off can go on without it, so the test never keeps them.
+ * Quran planet's recorder. At the item's time the reading stops by itself and what was recorded is
+ * sent. A recording that was not a reading comes back with why, said gently; after three, or with
+ * the microphone off, the child can go on without it, so the test never keeps them.
  */
 export function ReadAloud({ item, checking, onRead, onWithoutMic }: ReadAloudProps) {
   const { dict } = useI18n();
   const t = dict.placement;
   const [recording, setRecording] = useState(false);
   const [micOff, setMicOff] = useState(false);
-  const recorder = useRecorder(() => {
+  const recorder = useRecorder((audio) => {
     setRecording(false);
-    onRead(null);
+    onRead(audio);
   }, item.seconds);
   const { cancel } = recorder;
 
@@ -46,22 +63,27 @@ export function ReadAloud({ item, checking, onRead, onWithoutMic }: ReadAloudPro
 
   async function stop() {
     setRecording(false);
-    const audio = await recorder.stop();
-    if (audio) onRead(audio);
+    // Stopped with nothing recorded: sent empty, so it comes back as not heard (not a time-out)
+    onRead((await recorder.stop()) ?? new Blob([], { type: "audio/webm" }));
   }
+
+  const unclear = item.unclear && UNCLEAR_TEXT[item.unclear.reason];
+  const status = checking
+    ? t.checking
+    : micOff
+      ? t.micOff
+      : recording
+        ? t.recording.replace("{time}", clock(recorder.seconds))
+        : unclear
+          ? t.unclear[unclear]
+          : item.readAgain
+            ? t.readAgain
+            : "";
 
   return (
     <div className="flex w-full flex-col items-center gap-3 tablet:gap-4">
       <p role="status" className="min-h-6 text-center font-medium text-ink-muted">
-        {checking
-          ? t.checking
-          : micOff
-            ? t.micOff
-            : recording
-              ? t.recording.replace("{time}", clock(recorder.seconds))
-              : item.readAgain
-                ? t.readAgain
-                : ""}
+        {status}
       </p>
       <Button
         fullWidth
@@ -72,7 +94,7 @@ export function ReadAloud({ item, checking, onRead, onWithoutMic }: ReadAloudPro
         {recording ? <StopIcon className="size-6" /> : <MicIcon className="size-6" />}
         {recording ? t.stop : t.record}
       </Button>
-      {micOff && !checking && (
+      {(micOff || item.offerWithoutMicrophone) && !checking && !recording && (
         <Button fullWidth variant="secondary" onClick={onWithoutMic}>
           {t.withoutMic}
         </Button>

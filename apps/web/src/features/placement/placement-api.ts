@@ -32,6 +32,21 @@ export type PlacementQuestion = ItemBase & {
   choices: (Words & { id: string })[];
 };
 
+/**
+ * Why the last recording was not a reading (docs/contracts/child-dashboard.md). It was not counted,
+ * and the same item is open again. no_microphone only ever closes an item.
+ */
+export type UnclearReason =
+  | "silent"
+  | "too_short"
+  | "empty"
+  | "unreadable"
+  | "too_noisy"
+  | "too_long"
+  | "timed_out"
+  | "ai_unavailable"
+  | "no_microphone";
+
 /** A word or an ayah to read aloud. */
 export type PlacementReading = ItemBase & {
   kind: "read_word" | "read_ayah";
@@ -39,8 +54,12 @@ export type PlacementReading = ItemBase & {
   ayah?: PlacementAyah;
   /** The time for one reading. */
   seconds: number;
-  /** The last reading was not clear: the same item once more. */
+  /** The checker was not sure of the last reading heard: the same item once more. */
   readAgain: boolean;
+  /** Why the last recording was not a reading, and how many were not (AI failures aside). */
+  unclear: { reason: UnclearReason; count: number } | null;
+  /** After three unclear recordings, the child may go on without the microphone. */
+  offerWithoutMicrophone: boolean;
 };
 
 export type PlacementItem = PlacementQuestion | PlacementReading;
@@ -57,6 +76,8 @@ export type OpenPlacement = {
   track: PlacementTrack;
   status: "in_progress";
   item: PlacementItem;
+  /** The item before could not be checked (the AI service failed twice), so the test went on. */
+  notice?: "not_checked";
 };
 
 /** A finished part: another one follows, or the test is over and gives the child's level. */
@@ -120,9 +141,10 @@ export const answerPlacement = (
 ) => send(token, `${placementPath(childId)}/${encodeURIComponent(placementId)}/answers`, answer);
 
 /**
- * Sends the open word or ayah as the child read it, and gets what comes next. No audio means no
- * reading came: its time ran out, or the microphone is off. A connection that failed is tried once
- * more under the same id, so the API counts the reading once.
+ * Sends the open word or ayah as the child read it, and gets what comes next. The audio is what was
+ * recorded, also when its time ran out; null means nothing was recorded before the time ran out.
+ * withoutMicrophone: the child goes on without it, and the item counts as not heard. A connection
+ * that failed is tried once more under the same id, so the API counts the reading once.
  */
 export async function readPlacement(
   token: string,
@@ -130,10 +152,12 @@ export async function readPlacement(
   placementId: string,
   code: string,
   audio: Blob | null,
+  { withoutMicrophone = false }: { withoutMicrophone?: boolean } = {},
 ): Promise<ApiResult<PlacementState>> {
   const form = new FormData();
   form.set("clientAttemptId", crypto.randomUUID());
-  if (audio) form.set("audio", audio, "reading");
+  if (withoutMicrophone) form.set("withoutMicrophone", "true");
+  else if (audio) form.set("audio", audio, "reading");
   else form.set("timedOut", "true");
   const path = `${placementPath(childId)}/${encodeURIComponent(placementId)}/readings/${encodeURIComponent(code)}`;
   const sent = await send(token, path, form);

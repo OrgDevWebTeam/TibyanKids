@@ -10,8 +10,10 @@ const OPEN: OpenPlacement = {
     kind: "read_ayah",
     step: "passage",
     prompt: { ar: "اقرأ", en: "Read" },
-    seconds: 60,
+    seconds: 55,
     readAgain: false,
+    unclear: null,
+    offerWithoutMicrophone: false,
   },
 };
 
@@ -66,6 +68,13 @@ describe("readPlacement", () => {
     await readPlacement("t", "c", "p1", "QP-TEST-1", null);
     expect(forms[0]!.get("timedOut")).toBe("true");
     expect(forms[0]!.has("audio")).toBe(false);
+  });
+
+  it("goes on without the microphone, with no audio and no time-out", async () => {
+    const forms = stubFetch();
+    await readPlacement("t", "c", "p1", "QP-TEST-1", null, { withoutMicrophone: true });
+    expect([...forms[0]!.keys()].sort()).toEqual(["clientAttemptId", "withoutMicrophone"]);
+    expect(forms[0]!.get("withoutMicrophone")).toBe("true");
   });
 
   it("tries a lost connection once more, under the same id", async () => {

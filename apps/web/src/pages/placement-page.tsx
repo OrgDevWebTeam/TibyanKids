@@ -201,12 +201,14 @@ function Quest({ childId, first }: { childId: string; first: PlacementState }) {
   const read = (audio: Blob | null) =>
     goOn((token) => readPlacement(token, childId, id, item.code, audio));
 
-  /** No microphone: everything left to read counts as not heard, so the test goes on. */
+  /** Without the microphone: everything left to read counts as not heard, so the test goes on. */
   const withoutMic = () =>
     goOn(async (token) => {
       let now: ApiResult<PlacementState> = { ok: true, data: state };
       while (now.ok && now.data.status === "in_progress" && isReading(now.data.item)) {
-        now = await readPlacement(token, childId, now.data.id, now.data.item.code, null);
+        now = await readPlacement(token, childId, now.data.id, now.data.item.code, null, {
+          withoutMicrophone: true,
+        });
       }
       return now;
     });
@@ -305,6 +307,11 @@ function Quest({ childId, first }: { childId: string; first: PlacementState }) {
           {failed && (
             <p role="alert" className="text-center text-danger">
               {t.sendFailed}
+            </p>
+          )}
+          {state.notice === "not_checked" && !failed && (
+            <p role="status" className="text-center font-medium text-ink-muted">
+              {t.notChecked}
             </p>
           )}
           {reading ? (
