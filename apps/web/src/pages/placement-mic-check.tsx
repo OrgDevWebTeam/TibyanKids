@@ -102,6 +102,10 @@ type MicCheckProps = {
   onPassed: () => void;
   /** The child goes on without the microphone. */
   onWithoutMic: () => void;
+  /** Going on without the microphone is being sent. */
+  sending: boolean;
+  /** Going on without the microphone did not reach the API. */
+  failed: boolean;
 };
 
 /**
@@ -110,7 +114,7 @@ type MicCheckProps = {
  * tells "no sound" apart from "too much noise". After three checks that heard nothing, or with the
  * microphone off, the child can go on without it.
  */
-export function MicCheck({ placementId, onPassed, onWithoutMic }: MicCheckProps) {
+export function MicCheck({ placementId, onPassed, onWithoutMic, sending, failed }: MicCheckProps) {
   const { dict } = useI18n();
   const t = dict.placement.micCheck;
   const titleId = useId();
@@ -150,7 +154,7 @@ export function MicCheck({ placementId, onPassed, onWithoutMic }: MicCheckProps)
         <button
           ref={first}
           type="button"
-          disabled={state === "listening"}
+          disabled={state === "listening" || sending}
           aria-busy={state === "listening" || undefined}
           onClick={() => void (state === "heard" ? passed() : listen())}
           className={buttonClasses("primary", "md", true)}
@@ -158,9 +162,14 @@ export function MicCheck({ placementId, onPassed, onWithoutMic }: MicCheckProps)
           {state === "heard" ? t.goOn : state === "idle" ? t.start : t.tryAgain}
         </button>
         {offerWithoutMic && state !== "listening" && (
-          <Button fullWidth variant="secondary" onClick={onWithoutMic}>
+          <Button fullWidth variant="secondary" loading={sending} onClick={onWithoutMic}>
             {dict.placement.withoutMic}
           </Button>
+        )}
+        {failed && (
+          <p role="alert" className="text-center text-danger">
+            {dict.placement.sendFailed}
+          </p>
         )}
       </div>
     </div>

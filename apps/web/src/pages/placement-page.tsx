@@ -240,6 +240,8 @@ function Quest({ childId, first }: { childId: string; first: PlacementState }) {
           placementId={id}
           onPassed={() => setHeard((ids) => [...ids, id])}
           onWithoutMic={() => void withoutMic()}
+          sending={sending}
+          failed={failed}
         />
       </main>
     );
