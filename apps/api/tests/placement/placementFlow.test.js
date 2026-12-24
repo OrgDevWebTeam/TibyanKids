@@ -2,6 +2,8 @@
 import { describe, it } from "node:test";
 import assert from "node:assert/strict";
 import {
+  MAX_TIMEOUTS,
+  READ_SECONDS,
   afterReading,
   arabicLevel,
   circleScore,
@@ -188,23 +190,82 @@ describe("one reading (§3, §5)", () => {
     assert.equal(haraka, false);
   });
 
-  it("audio the service cannot read, a bad quality and a time-out are all unreadable", () => {
-    for (const unreadable of [
-      { kind: "record_again", code: "EMPTY_AUDIO" },
-      outcome("uncertain", [], { quality: "too_quiet" }),
-      null,
+  it("audio the service cannot read and a bad quality say why, and nothing else", () => {
+    for (const [given, reason] of [
+      [{ kind: "record_again", code: "EMPTY_AUDIO" }, "empty"],
+      [{ kind: "record_again", code: "DECODE_FAILED" }, "unreadable"],
+      [{ kind: "record_again", code: "DECODE_TIMEOUT" }, "unreadable"],
+      [outcome("uncertain", [], { quality: "silent" }), "silent"],
+      [outcome("uncertain", [], { quality: "too_short" }), "too_short"],
+      [outcome("uncertain", [], { quality: "too_noisy" }), "too_noisy"],
+      [outcome("uncertain", [], { quality: "too_long" }), "too_long"],
     ]) {
-      assert.deepEqual(readOutcome(unreadable), { decision: "unreadable" });
+      assert.deepEqual(readOutcome(given), { unclear: reason });
     }
   });
 
-  it("unreadable audio is read again, twice in all", () => {
+  it("the AI service failing is told apart from the child's audio", () => {
+    const fallback = { kind: "fallback", failure: "unreachable", result: {} };
+    assert.deepEqual(readOutcome(fallback), { aiFailed: true });
+  });
+
+  it("an unclear recording is not a reading: the item stays open, however many there are", () => {
     for (const entry of [word, ayah]) {
-      const one = afterReading(entry, { decision: "unreadable" });
-      assert.deepEqual([one.reads, one.done], [1, false]);
-      const two = afterReading(one, { decision: "unreadable" });
-      assert.deepEqual([two.reads, two.done, two.decision], [2, true, "unreadable"]);
+      let now = entry;
+      for (const reason of ["silent", "too_noisy", "too_long", "empty", "unreadable", "silent"]) {
+        now = afterReading(now, { unclear: reason });
+        assert.deepEqual([now.reads, now.done, now.lastReason], [0, false, reason]);
+      }
+      assert.equal(now.unclear, 6);
+      assert.equal(now.decision, undefined);
     }
+  });
+
+  it("six times out with nothing recorded close the item as not heard", () => {
+    let now = ayah;
+    for (let i = 1; i < MAX_TIMEOUTS; i += 1) {
+      now = afterReading(now, { unclear: "timed_out" });
+      assert.equal(now.done, false);
+    }
+    now = afterReading(now, { unclear: "timed_out" });
+    assert.deepEqual([now.done, now.decision, now.reads, now.timeouts], [true, "unreadable", 0, 6]);
+  });
+
+  it("the AI service failing twice closes the item as uncertain, and is not an unclear recording", () => {
+    for (const entry of [word, ayah]) {
+      const one = afterReading(entry, { aiFailed: true });
+      assert.deepEqual(
+        [one.done, one.aiFailures, one.unclear, one.lastReason],
+        [false, 1, undefined, "ai_unavailable"],
+      );
+      const two = afterReading(one, { aiFailed: true });
+      assert.deepEqual(
+        [two.done, two.decision, two.reads, two.wordErrors],
+        [true, "uncertain", 0, 0],
+      );
+    }
+  });
+
+  it("going on without the microphone closes the item as not heard", () => {
+    const now = afterReading({ ...ayah, unclear: 3 }, { withoutMicrophone: true });
+    assert.deepEqual(
+      [now.done, now.decision, now.lastReason],
+      [true, "unreadable", "no_microphone"],
+    );
+  });
+
+  it("a reading heard is counted and clears the last reason", () => {
+    const unclear = afterReading(ayah, { unclear: "silent" });
+    const heard = afterReading(unclear, { decision: "uncertain", wordErrors: 0 });
+    assert.deepEqual(
+      [heard.reads, heard.done, heard.lastReason, heard.unclear],
+      [1, false, null, 1],
+    );
+  });
+
+  it("an ayah read to its full time stays under the AI service's 60 seconds", () => {
+    assert.ok(READ_SECONDS.read_ayah < 60);
+    assert.ok(READ_SECONDS.read_word < 60);
   });
 
   it("an uncertain ayah is read once more; a word is not", () => {
