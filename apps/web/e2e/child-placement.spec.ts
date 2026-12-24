@@ -1,4 +1,4 @@
-import { test, expect, type Page } from "@playwright/test";
+import { test, expect, type Locator, type Page } from "@playwright/test";
 
 // The placement test comes first, before the pet and the planets, and only the first time. The API leads
 // it: each answer or reading gives the next item. Synthetic data: the API's answers are mocked, and
@@ -324,6 +324,26 @@ async function fakeMicrophone(page: Page, sound: "silence" | "noise") {
   }, sound);
 }
 
+/** On a phone, upright and sideways, the button is on the screen without scrolling. */
+async function fitsPhones(page: Page, button: Locator) {
+  const before = page.viewportSize()!;
+  for (const [width, height] of [
+    [390, 844],
+    [360, 640],
+    [844, 390],
+    [667, 375],
+  ] as const) {
+    await page.setViewportSize({ width, height });
+    await expect(button, `${width}x${height}`).toBeInViewport({ ratio: 1 });
+    const over = await page.evaluate(() => {
+      const { scrollWidth, clientWidth, scrollHeight, clientHeight } = document.documentElement;
+      return { x: scrollWidth - clientWidth, y: scrollHeight - clientHeight };
+    });
+    expect(over, `${width}x${height}`).toEqual({ x: 0, y: 0 });
+  }
+  await page.setViewportSize(before);
+}
+
 /** Reads what is on the screen, with Chromium's fake microphone. */
 async function readAloud(page: Page) {
   await page.getByRole("button", { name: "Let’s read aloud" }).click();
@@ -585,7 +605,9 @@ test.describe("Placement test first", () => {
       await expect(without).toHaveCount(0);
       await check.getByRole("button", { name: "Try again" }).click();
       await expect(check.getByRole("status")).toHaveText("Listening…");
+      await expect(check.getByRole("button", { name: "Listening…" })).toBeDisabled();
     }
+    await fitsPhones(page, without);
     await without.click();
     await leaveLevel(page);
     expect(calls.readings).toEqual([{ code: "AR-3", sent: "withoutMicrophone" }]);
@@ -638,6 +660,7 @@ test.describe("Placement test first", () => {
     await expect(
       page.getByText("That recording was long. Let’s read again and press Stop when we finish."),
     ).toBeVisible();
+    await fitsPhones(page, without);
     await without.click();
     await leaveLevel(page);
     expect(calls.readings).toEqual([

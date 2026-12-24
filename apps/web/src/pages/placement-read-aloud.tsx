@@ -82,23 +82,29 @@ export function ReadAloud({ item, checking, onRead, onWithoutMic }: ReadAloudPro
 
   return (
     <div className="flex w-full flex-col items-center gap-3 tablet:gap-4">
-      <p role="status" className="min-h-6 text-center font-medium text-ink-muted">
+      <p
+        role="status"
+        className="min-h-7 text-center text-lg font-medium text-ink phone-landscape:leading-6 tablet:text-xl desktop:min-h-8 desktop:text-2xl"
+      >
         {status}
       </p>
-      <Button
-        fullWidth
-        variant={recording ? "fun" : "primary"}
-        loading={checking}
-        onClick={() => void (recording ? stop() : record())}
-      >
-        {recording ? <StopIcon className="size-6" /> : <MicIcon className="size-6" />}
-        {recording ? t.stop : t.record}
-      </Button>
-      {(micOff || item.offerWithoutMicrophone) && !checking && !recording && (
-        <Button fullWidth variant="secondary" onClick={onWithoutMic}>
-          {t.withoutMic}
+      {/* On a phone held sideways the two buttons share a row: stacked, the second is off the screen. */}
+      <div className="flex w-full flex-col gap-3 phone-landscape:flex-row tablet:gap-4">
+        <Button
+          fullWidth
+          variant={recording ? "fun" : "primary"}
+          loading={checking}
+          onClick={() => void (recording ? stop() : record())}
+        >
+          {recording ? <StopIcon className="size-6" /> : <MicIcon className="size-6" />}
+          {recording ? t.stop : t.record}
         </Button>
-      )}
+        {(micOff || item.offerWithoutMicrophone) && !checking && !recording && (
+          <Button fullWidth variant="secondary" onClick={onWithoutMic}>
+            {t.withoutMic}
+          </Button>
+        )}
+      </div>
     </div>
   );
 }

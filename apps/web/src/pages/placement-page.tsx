@@ -325,12 +325,18 @@ function Quest({ childId, first }: { childId: string; first: PlacementState }) {
             : item.text && <Letters text={item.text} />}
 
           {failed && (
-            <p role="alert" className="text-center text-danger">
+            <p
+              role="alert"
+              className={`text-center text-danger ${reading ? "text-lg tablet:text-xl desktop:text-2xl" : ""}`}
+            >
               {t.sendFailed}
             </p>
           )}
           {state.notice === "not_checked" && !failed && (
-            <p role="status" className="text-center font-medium text-ink-muted">
+            <p
+              role="status"
+              className="text-center text-lg font-medium text-ink tablet:text-xl desktop:text-2xl"
+            >
               {t.notChecked}
             </p>
           )}

@@ -136,10 +136,19 @@ export function MicCheck({ placementId, onPassed, onWithoutMic, sending, failed 
     noisy: t.noisy,
     off: dict.placement.micOff,
   }[state];
+  const action =
+    state === "heard"
+      ? t.goOn
+      : state === "listening"
+        ? t.listening
+        : state === "idle"
+          ? t.start
+          : t.tryAgain;
   const offerWithoutMic = state === "off" || missed >= CHECKS_BEFORE_WITHOUT_MIC;
 
   return (
-    <div className="qp-note">
+    // One column no wider than the screen: on an upright phone the card would run off its side
+    <div className="qp-note grid-cols-[minmax(0,1fr)]">
       <div role="dialog" aria-labelledby={titleId} className="qp-note-card">
         <h2
           id={titleId}
@@ -148,7 +157,8 @@ export function MicCheck({ placementId, onPassed, onWithoutMic, sending, failed 
           <MicIcon className="size-6" />
           {t.title}
         </h2>
-        <p role="status" className="qp-note-text">
+        {/* Not the AI notice's small text: this one is for the child. The card scales it (zoom). */}
+        <p role="status" className="text-center text-xl leading-8 font-medium text-ink">
           {status}
         </p>
         <button
@@ -159,7 +169,7 @@ export function MicCheck({ placementId, onPassed, onWithoutMic, sending, failed 
           onClick={() => void (state === "heard" ? passed() : listen())}
           className={buttonClasses("primary", "md", true)}
         >
-          {state === "heard" ? t.goOn : state === "idle" ? t.start : t.tryAgain}
+          {action}
         </button>
         {offerWithoutMic && state !== "listening" && (
           <Button fullWidth variant="secondary" loading={sending} onClick={onWithoutMic}>
@@ -167,7 +177,7 @@ export function MicCheck({ placementId, onPassed, onWithoutMic, sending, failed 
           </Button>
         )}
         {failed && (
-          <p role="alert" className="text-center text-danger">
+          <p role="alert" className="text-center text-xl leading-8 text-danger">
             {dict.placement.sendFailed}
           </p>
         )}
