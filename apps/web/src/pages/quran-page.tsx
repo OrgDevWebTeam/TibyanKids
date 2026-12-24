@@ -360,7 +360,9 @@ function Session({
     [childId, level, state.session.id, state.session.surah, state.ayah],
   );
 
-  const recorder = useRecorder((recording) => void send(recording));
+  const recorder = useRecorder((recording) => {
+    if (recording) void send(recording);
+  });
 
   const stopListening = useCallback(() => {
     player.current?.pause();

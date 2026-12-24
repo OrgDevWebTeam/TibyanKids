@@ -17,7 +17,14 @@ export function recordingType(
   return ["audio/webm;codecs=opus", "audio/webm", "audio/mp4", "audio/ogg"].find(isSupported) ?? "";
 }
 
-export function useRecorder(onAutoStop: (audio: Blob) => void, maxSeconds = MAX_RECORDING_SECONDS) {
+/**
+ * onAutoStop: the recording stopped on its own at `maxSeconds`, with what was recorded, or null when
+ * nothing was.
+ */
+export function useRecorder(
+  onAutoStop: (audio: Blob | null) => void,
+  maxSeconds = MAX_RECORDING_SECONDS,
+) {
   const recorder = useRef<MediaRecorder | null>(null);
   const chunks = useRef<Blob[]>([]);
   const timer = useRef<number | undefined>(undefined);
@@ -85,9 +92,10 @@ export function useRecorder(onAutoStop: (audio: Blob) => void, maxSeconds = MAX_
       const elapsed = Math.floor((Date.now() - startedAt) / 1000);
       setSeconds(elapsed);
       if (elapsed >= maxSeconds) {
-        void stop().then((audio) => {
-          if (audio) autoStop.current(audio);
-        });
+        // Once only: a later tick would find the recorder stopped, and say nothing was recorded
+        window.clearInterval(timer.current);
+        timer.current = undefined;
+        void stop().then((audio) => autoStop.current(audio));
       }
     }, 250);
     return "recording";

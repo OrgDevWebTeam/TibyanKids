@@ -86,7 +86,9 @@ export function useReadAloud({
     if (alive.current) onDone(reading.kind === "checked" ? reading.xp : 0);
   };
 
-  const recorder = useRecorder((audio) => void send(audio));
+  const recorder = useRecorder((audio) => {
+    if (audio) void send(audio);
+  });
 
   async function record() {
     speak([]);
