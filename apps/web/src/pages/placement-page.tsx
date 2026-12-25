@@ -24,6 +24,7 @@ import { chosenPet } from "@/features/pet/pet-choice";
 import { noticeSeen, rememberNotice } from "@/features/quran/session-state";
 import { ChildLessonDock } from "./child-lesson-bubble";
 import { type ChildPinState } from "./child-pin-page";
+import { MicCheck, micCheckPassed } from "./placement-mic-check";
 import { ReadAloud } from "./placement-read-aloud";
 import { PlacementWelcome } from "./placement-welcome";
 import { AiNotice } from "./ai-notice";
@@ -149,11 +150,15 @@ function Quest({ childId, first }: { childId: string; first: PlacementState }) {
   const [sending, setSending] = useState(false);
   const [failed, setFailed] = useState(false);
   const [noticed, setNoticed] = useState(() => noticeSeen(childId));
+  // The parts of the test whose microphone check passed here (placement-mic-check.tsx)
+  const [heard, setHeard] = useState<string[]>([]);
   const heading = useRef<HTMLHeadingElement>(null);
   const open = state.status === "in_progress" ? state.item.code : state.status;
+  const micChecked =
+    state.status !== "in_progress" || heard.includes(state.id) || micCheckPassed(state.id);
 
   // Each new item (and the end of a part) is announced from its heading.
-  useEffect(() => heading.current?.focus(), [open, noticed]);
+  useEffect(() => heading.current?.focus(), [open, noticed, micChecked]);
 
   // Leaving child mode opens the child's PIN screen, as Log Out does.
   function exit() {
@@ -201,12 +206,14 @@ function Quest({ childId, first }: { childId: string; first: PlacementState }) {
   const read = (audio: Blob | null) =>
     goOn((token) => readPlacement(token, childId, id, item.code, audio));
 
-  /** No microphone: everything left to read counts as not heard, so the test goes on. */
+  /** Without the microphone: everything left to read counts as not heard, so the test goes on. */
   const withoutMic = () =>
     goOn(async (token) => {
       let now: ApiResult<PlacementState> = { ok: true, data: state };
       while (now.ok && now.data.status === "in_progress" && isReading(now.data.item)) {
-        now = await readPlacement(token, childId, now.data.id, now.data.item.code, null);
+        now = await readPlacement(token, childId, now.data.id, now.data.item.code, null, {
+          withoutMicrophone: true,
+        });
       }
       return now;
     });
@@ -220,6 +227,21 @@ function Quest({ childId, first }: { childId: string; first: PlacementState }) {
             rememberNotice(childId);
             setNoticed(true);
           }}
+        />
+      </main>
+    );
+  }
+
+  // Before the first reading of each part: does the microphone give real sound?
+  if (reading && !micChecked) {
+    return (
+      <main className="relative min-h-dvh">
+        <MicCheck
+          placementId={id}
+          onPassed={() => setHeard((ids) => [...ids, id])}
+          onWithoutMic={() => void withoutMic()}
+          sending={sending}
+          failed={failed}
         />
       </main>
     );
@@ -303,8 +325,19 @@ function Quest({ childId, first }: { childId: string; first: PlacementState }) {
             : item.text && <Letters text={item.text} />}
 
           {failed && (
-            <p role="alert" className="text-center text-danger">
+            <p
+              role="alert"
+              className={`text-center text-danger ${reading ? "text-lg tablet:text-xl desktop:text-2xl" : ""}`}
+            >
               {t.sendFailed}
+            </p>
+          )}
+          {state.notice === "not_checked" && !failed && (
+            <p
+              role="status"
+              className="text-center text-lg font-medium text-ink tablet:text-xl desktop:text-2xl"
+            >
+              {t.notChecked}
             </p>
           )}
           {reading ? (

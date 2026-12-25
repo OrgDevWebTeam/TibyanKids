@@ -6,12 +6,12 @@ Use `/api/v1/children/:id` as the prefix. The family's parent or the child's own
 
 One test in two parts, an Arabic part and then a Quran part, each one Assessment. The rules are in `docs/ai/placement-test-design.md`; the API applies them and leads the test. It gives one item at a time, and the answer to each request is the next item. The app never receives a right answer, a rule, a mark, or a level before the end.
 
-| Route                                          | Body                                                                                                            |
-| ---------------------------------------------- | --------------------------------------------------------------------------------------------------------------- |
-| `GET /placement`                               |                                                                                                                 |
-| `POST /placement`                              | `{ "track": "arabic" }`, then `{ "track": "quran" }`                                                            |
-| `POST /placement/:assessmentId/answers`        | `{ "code": "<item.code>", "choice": "<choice.id>" }`                                                            |
-| `POST /placement/:assessmentId/readings/:code` | multipart: `audio` (5 MB at most) and `clientAttemptId`; or `clientAttemptId` and `timedOut=true` with no audio |
+| Route                                          | Body                                                                                                                       |
+| ---------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------- |
+| `GET /placement`                               |                                                                                                                            |
+| `POST /placement`                              | `{ "track": "arabic" }`, then `{ "track": "quran" }`                                                                       |
+| `POST /placement/:assessmentId/answers`        | `{ "code": "<item.code>", "choice": "<choice.id>" }`                                                                       |
+| `POST /placement/:assessmentId/readings/:code` | multipart: `clientAttemptId` and one of `audio` (an audio file, 5 MB at most), `timedOut=true` or `withoutMicrophone=true` |
 
 `POST /placement` starts a part (201) or gives back its open item (200), the same one with its choices in the same order. Every `POST` answers with `placement`, while the part is open:
 
@@ -34,17 +34,35 @@ One test in two parts, an Arabic part and then a Quran part, each one Assessment
 }
 ```
 
-| `kind`          | Also has                                            |
-| --------------- | --------------------------------------------------- |
-| `choice`        | `choices`, and `text` (Arabic) or `ayah` above them |
-| `listen_choice` | `choices` and `audioUrl`, the letter's recording    |
-| `read_word`     | `word`, `seconds` (30) and `readAgain`              |
-| `read_ayah`     | `ayah`, `seconds` (60) and `readAgain`              |
+| `kind`          | Also has                                                                    |
+| --------------- | --------------------------------------------------------------------------- |
+| `choice`        | `choices`, and `text` (Arabic) or `ayah` above them                         |
+| `listen_choice` | `choices` and `audioUrl`, the letter's recording                            |
+| `read_word`     | `word`, `seconds` (30), `readAgain`, `unclear` and `offerWithoutMicrophone` |
+| `read_ayah`     | `ayah`, `seconds` (55), `readAgain`, `unclear` and `offerWithoutMicrophone` |
 
 - `step` is `letters`, `words` or `reading` in the Arabic part, `quran_circle` or `passage` in the Quran part.
 - `ayah` is `{ surah, ayah, surahName: { ar, en }, text }`, from the reference text.
-- `readAgain`: the last reading was not clear, so the same item is read once more. Two readings of an item at most.
-- `timedOut`: the reading's time ran out, or no reading could be made. It counts as an unreadable one.
+- `readAgain`: the ayah was heard, but its check came back `uncertain`, so it is read once more. Two heard readings of an item at most.
+- `seconds`: when the time runs out the app sends what was recorded, as `audio`. A full-length ayah stays under the AI service's 60 s limit.
+- `timedOut=true`: the time ran out and nothing was recorded. It is not a reading (`unclear.reason` `timed_out`). After 6 on one item the item closes as not heard, so an older page that sends it in a loop still ends.
+- `withoutMicrophone=true`: the child goes on without the microphone. The item closes as not heard; the app sends it for each reading item left.
+- `unclear`: `{ "reason": "...", "count": 2 }` when the last recording was not a reading, else null. It is not counted and the same item stays open. `count` is how many unclear recordings the item has had; AI failures are not among them.
+- `offerWithoutMicrophone`: true after 3 unclear recordings of the item. The app then also offers "Go on without the microphone", so no child is kept.
+- `notice`: `"not_checked"` on the next item when the AI service could not check the last one twice. That item is closed: an ayah is left out of the count, a word counts as not accepted.
+
+| `unclear.reason` | When                                                                          | The child sees                   |
+| ---------------- | ----------------------------------------------------------------------------- | -------------------------------- |
+| `silent`         | the AI service heard no speech                                                | we couldn't hear you             |
+| `too_short`      | less than 0.3 s of speech                                                     | we couldn't hear you             |
+| `empty`          | an empty audio file (Stop before anything was recorded)                       | we couldn't hear you             |
+| `unreadable`     | the AI service could not decode the audio (`DECODE_FAILED`, `DECODE_TIMEOUT`) | it didn't come through           |
+| `too_noisy`      | speech less than 10 dB above the noise around                                 | noise around                     |
+| `too_long`       | more than 30 s of speech, or a recording over 60 s                            | too long                         |
+| `timed_out`      | `timedOut=true`                                                               | time ran out                     |
+| `ai_unavailable` | the AI service is down, too slow or gave an invalid answer (once)             | we can't check now, it's not you |
+
+Only the reason code is saved, never audio or a transcript. Two requests for the same item at the same moment count once: the one that loses gets the item as it now is.
 
 When a part ends, `placement` has no item. After the Arabic part:
 

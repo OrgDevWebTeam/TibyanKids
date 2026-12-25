@@ -5,16 +5,56 @@
 // (placementItems.js) and what came of it:
 //   { item, done, correct }                                     a question with choices
 //   { item, done, reads, decision, wordErrors, haraka, qalqala }  something read aloud
-// `decision` is "accepted", "error", "uncertain" or "unreadable".
+// `decision` is "accepted", "error", "uncertain" or "unreadable". Something read aloud also keeps
+// its unclear recordings: { unclear, timeouts, aiFailures, lastReason }, codes and counts only.
 
 /** The track levels a placement gives, as Child.arabicLevel and Child.quranLevel keep them. */
 export const PLACED = Object.freeze({ beginner: 0, intermediate: 2, advanced: 4 });
 
-/** One item is read aloud this many times at most. */
+/** One item is read aloud this many times at most, counting only the readings that were heard. */
 export const MAX_READS = 2;
 
-/** How long one reading may take; after it, the reading counts as unreadable. */
-export const READ_SECONDS = Object.freeze({ read_word: 30, read_ayah: 60 });
+/**
+ * How long one reading may take. When it runs out the app sends what it recorded; the ayah's time
+ * stays under the AI service's 60 seconds for one recording (MAX_RECORDING_SECONDS), so a full
+ * recording is still checked.
+ */
+export const READ_SECONDS = Object.freeze({ read_word: 30, read_ayah: 55 });
+
+/**
+ * Why a recording was not a reading (docs/contracts/child-dashboard.md). It is not counted, and
+ * the same item stays open. silent, too_short, too_noisy and too_long come from the AI service's
+ * quality gate; empty and unreadable from audio it could not read; timed_out is a time that ran out
+ * with nothing recorded; ai_unavailable is the AI service down, slow or wrong; no_microphone closes
+ * an item the child went on from without the microphone.
+ */
+export const UNCLEAR_REASONS = Object.freeze([
+  "silent",
+  "too_short",
+  "empty",
+  "unreadable",
+  "too_noisy",
+  "too_long",
+  "timed_out",
+  "ai_unavailable",
+  "no_microphone",
+]);
+
+/** After this many unclear recordings of one item, the child may go on without the microphone. */
+export const UNCLEAR_BEFORE_WITHOUT_MIC = 3;
+
+/** This many times out with nothing recorded close the item as not heard (an older app's loop). */
+export const MAX_TIMEOUTS = 6;
+
+/** This many failures of the AI service on one item close it, so the child never waits for it. */
+export const MAX_AI_FAILURES = 2;
+
+// The AI service's codes for audio it could not read (src/ai/aiClient.js, AUDIO_ERROR_CODES)
+const AUDIO_ERROR_REASONS = Object.freeze({
+  EMPTY_AUDIO: "empty",
+  DECODE_FAILED: "unreadable",
+  DECODE_TIMEOUT: "unreadable",
+});
 
 /** From this share of the words on, word errors mean beginner. */
 export const BEGINNER_ERRORS = 1 / 4;
@@ -117,13 +157,16 @@ export function nextItem({ track, asked, firstAyahOnly = false }, bank, random) 
 
 /**
  * What is kept of one AI outcome (src/ai/aiClient.js): the decision and the counts, never what the
- * child said. null stands for a reading whose time ran out.
+ * child said; or, for a recording that was not a reading, only why ({ unclear }), or that the AI
+ * service failed ({ aiFailed }).
  */
 export function readOutcome(outcome) {
-  if (!outcome || outcome.kind === "record_again" || outcome.result.quality !== "ok") {
-    return { decision: "unreadable" };
+  if (outcome.kind === "record_again") {
+    return { unclear: AUDIO_ERROR_REASONS[outcome.code] ?? "unreadable" };
   }
-  const { decision, findings } = outcome.result;
+  if (outcome.kind === "fallback") return { aiFailed: true };
+  const { decision, quality, findings } = outcome.result;
+  if (quality !== "ok") return { unclear: quality };
   const words = findings.filter(({ code }) => WORD_ERRORS.has(code));
   return {
     decision,
@@ -135,17 +178,60 @@ export function readOutcome(outcome) {
   };
 }
 
+const count = (value) => value ?? 0;
+
 /**
- * The entry after one more reading. Unreadable audio is read again, and so is an ayah the checker
- * was not sure of, up to MAX_READS. A word that was not accepted is not read again: another word
- * follows (nextItem).
+ * The entry after one more recording. read: readOutcome's, { unclear: "timed_out" } for a time that
+ * ran out with nothing recorded, or { withoutMicrophone: true }.
+ * - An unclear recording is not a reading: `reads` stays, and the item stays open. Six times out
+ *   with nothing recorded close it as not heard (an older app sends them in a loop for "go on
+ *   without the microphone").
+ * - The AI service failing is never the child's fault and is not an unclear recording; its second
+ *   failure on the item closes it as `uncertain`, as a failed check always counted.
+ * - Going on without the microphone closes the item as not heard.
+ * - A reading heard is counted. An ayah the checker was not sure of is read again, up to MAX_READS;
+ *   a word that was not accepted is not read again: another word follows (nextItem).
  */
 export function afterReading(entry, read) {
-  const reads = (entry.reads ?? 0) + 1;
-  const again =
-    read.decision === "unreadable" ||
-    (read.decision === "uncertain" && entry.item.kind === "read_ayah");
-  return { ...entry, ...read, reads, done: !again || reads >= MAX_READS };
+  const reads = count(entry.reads);
+  if (read.withoutMicrophone) {
+    return { ...entry, reads, decision: "unreadable", lastReason: "no_microphone", done: true };
+  }
+  if (read.unclear) {
+    const timedOut = read.unclear === "timed_out";
+    const timeouts = count(entry.timeouts) + (timedOut ? 1 : 0);
+    const closed = timedOut && timeouts >= MAX_TIMEOUTS;
+    return {
+      ...entry,
+      reads,
+      unclear: count(entry.unclear) + 1,
+      timeouts,
+      lastReason: read.unclear,
+      ...(closed ? { decision: "unreadable" } : {}),
+      done: closed,
+    };
+  }
+  if (read.aiFailed) {
+    const aiFailures = count(entry.aiFailures) + 1;
+    const closed = aiFailures >= MAX_AI_FAILURES;
+    return {
+      ...entry,
+      reads,
+      aiFailures,
+      lastReason: "ai_unavailable",
+      ...(closed ? { decision: "uncertain", wordErrors: 0, haraka: false, qalqala: false } : {}),
+      done: closed,
+    };
+  }
+  const counted = reads + 1;
+  const again = read.decision === "uncertain" && entry.item.kind === "read_ayah";
+  return {
+    ...entry,
+    ...read,
+    reads: counted,
+    lastReason: null,
+    done: !again || counted >= MAX_READS,
+  };
 }
 
 // --- The levels (§4, §5) --------------------------------------------------------------------------

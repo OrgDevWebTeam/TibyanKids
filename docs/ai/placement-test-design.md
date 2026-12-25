@@ -48,9 +48,30 @@ Arabic, then meets 2 or 3 circle questions and reads one short ayah in the Quran
 
 **Adaptive rules (every step):** a wrong easy item gives a second easy item. Two wrong easy
 items end the Arabic part; in the Quran part they leave out the hard circle item only, and the
-passage is still read. Audio the service cannot read (`record_again`) is never counted: the child
-reads again, at most twice per item. Each read has a time limit (30 s for a word, 60 s for an
-ayah); when it runs out, the read counts as unreadable.
+passage is still read.
+
+**Usable audio (every reading):** the test does not move on until it hears usable audio, and it
+never keeps a child.
+
+- **Microphone check.** Before the first reading of each part the child says "Bismillah". The check
+  needs real sound, not only the browser's permission, with the AI service's own gate: 0.3 s of
+  speech at -50 dBFS or louder and 10 dB above the sound around. It tells "no sound" apart from "too
+  much noise". A passed check is kept for that part in that tab only, since the device may change.
+  After three failed checks, or with the microphone off, the child may go on without it.
+- **Unclear recordings are not readings.** Silence, too little speech, an empty or undecodable file,
+  noise around, a recording that is too long, or a time-out with nothing recorded: the API says why
+  (`unclear.reason`), the child sees a gentle line, and the same item stays open. Nothing is counted.
+- **After three unclear recordings** of one item the child may also go on without the microphone.
+  The item closes as not heard, and so does every reading item left.
+- **Time limit:** 30 s for a word, 55 s for an ayah, so a full-length recording stays under the AI
+  service's 60 s limit. When it runs out, what was recorded is sent: a child may read well and forget
+  Stop. A time-out with nothing recorded is unclear; after six on one item it closes as not heard, so
+  an older page that loops on it ends.
+- **The AI service fails** (down, too slow, an invalid answer): "we can't check right now, it's not
+  you", and the child tries once more. AI failures never count towards the three. The second failure
+  closes the item, an ayah left out of the count and a word not accepted, and the next item says "we
+  couldn't check that one, so let's go on".
+- An ayah that was heard but came back `uncertain` is still read once more (§5).
 
 ## 4. Arabic part: rules
 
@@ -80,8 +101,8 @@ only when the reading is unknown (below). Two wrong easy items leave out the har
 
 **The passage.** One passage is drawn at random for each child from the pool (§7). A child whose
 Arabic level is beginner reads its first ayah only. Each ayah is sent to the recitation check with
-`level: "advanced"`, so every check runs. An ayah that comes back `uncertain` or unreadable is read
-once more; if it is still not clear it is left out of the count.
+`level: "advanced"`, so every check runs. An ayah that comes back `uncertain` is read once more; if
+it is still not clear it is left out of the count. An unclear recording is not a reading (§3).
 
 | What the counted ayat show                                                   | Quran level                                            |
 | ---------------------------------------------------------------------------- | ------------------------------------------------------ |
@@ -179,7 +200,9 @@ the browser never sees an answer or a rule, nor a level before the end. The draw
 their choices are saved, so a resumed test shows the same ones. The Arabic part comes first, because it
 decides how much of the passage is read. New route
 `POST /:id/placement/:assessmentId/readings/:code` takes the audio, calls `aiClient` (`checkWord` or
-`analyzeRecitation`), saves only the outcome and counts, never audio or transcript. The rules of §3 to
+`analyzeRecitation`), saves only the outcome, the counts (`reads`, `unclear`, `timeouts`,
+`aiFailures`) and the last reason code, never audio or transcript. The save is guarded on those
+counts, so two requests at the same moment count once. The rules of §3 to
 §5 are pure functions (`nextItem`, `arabicLevel`, `quranLevel`, `circleScore`) with unit tests for every
 row of the tables above. The requests and answers are in `docs/contracts/child-dashboard.md`.
 
@@ -189,8 +212,11 @@ row of the tables above. The requests and answers are in `docs/contracts/child-d
 **Web (`placement-page.tsx`, `placement-read-aloud.tsx`).** Three new item views: listen and circle
 (play button), read a word (the Quran planet's recorder), and the passage read ayah by ayah. Both
 languages from the item's `ar` and `en` fields, right to left for Arabic. The AI notice comes before the
-child's first recited ayah, as on the Quran planet (`SECURITY-GATES.md`, manual check C). A child whose
-microphone is off can go on without it: what is left to read counts as unreadable.
+child's first recited ayah, as on the Quran planet (`SECURITY-GATES.md`, manual check C). The microphone
+check (`placement-mic-check.tsx`, `features/placement/mic-level.ts`) comes before each part's first
+reading; it keeps only frame levels, and records and sends nothing. The reading view says why a
+recording was unclear (§3). A child who goes on without the microphone sends `withoutMicrophone` for
+each reading item left: what is left to read counts as not heard.
 
 **AI service.** No change and no new model. The placement uses `/v1/recitation/analyze` and
 `/v1/arabic/word` as they are; one test is 1 to 14 short reads per child, usually 3 or 4.
@@ -202,8 +228,9 @@ microphone is off can go on without it: what is left to read counts as unreadabl
 
 - No placement recording is kept: the audio goes to the AI service and is dropped. No transcript
   is returned or stored (NFR-OBS-001, SEC-011).
-- The AI service receives an attempt id built from the assessment id and item code, never a
-  child id or name (`aiClient.js`).
+- The AI service receives an attempt id built from the assessment id, the item code and the item's
+  counts, never a child id or name (`aiClient.js`).
+- Only the reason a recording was unclear is kept, as a code; the microphone check keeps nothing.
 - The child sees no mark and no word like "wrong" or "failed"; messages follow `safe_messages`
   rules 1 and 2.
 - A placement never claims mastery (`genai_and_safety_boundaries.md`).

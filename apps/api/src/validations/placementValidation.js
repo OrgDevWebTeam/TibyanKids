@@ -22,7 +22,10 @@ export const placementReadingSchema = z
       .trim()
       .min(1, "clientAttemptId is required")
       .max(64, "clientAttemptId is too long"),
-    // The reading's time ran out: no audio is sent, and it counts as unreadable
+    // The reading's time ran out with nothing recorded, so no audio is sent. With audio, the app sends
+    // the audio instead: what was recorded is checked.
     timedOut: z.literal("true", { error: "timedOut is not valid" }).optional(),
+    // The child goes on without the microphone: the item is closed as not heard, and no audio is sent
+    withoutMicrophone: z.literal("true", { error: "withoutMicrophone is not valid" }).optional(),
   })
   .strict();

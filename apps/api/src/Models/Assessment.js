@@ -1,4 +1,5 @@
 import mongoose from "mongoose";
+import { UNCLEAR_REASONS } from "../placement/placementFlow.js";
 import { DOMAINS } from "../constants/index.js";
 import { assertChildInFamily } from "../utils/assertChildInFamily.js";
 import { recordAssessmentEvidence } from "../growth/growthService.js";
@@ -23,8 +24,15 @@ const itemSchema = new mongoose.Schema(
     wordErrors: { type: Number, min: 0 },
     haraka: { type: Boolean },
     qalqala: { type: Boolean },
-    // The last reading counted, so the same upload sent twice counts once
+    // The last recording sent, so the same upload sent twice counts once
     lastAttemptId: { type: String, maxlength: 64 },
+    // Recordings that were not readings (placement/placementFlow.js): how many, how many of them
+    // were times that ran out with nothing recorded, how many times the AI service failed, and the
+    // last reason. Codes and counts only. A test from before these fields reads them as none.
+    unclear: { type: Number, min: 0 },
+    timeouts: { type: Number, min: 0 },
+    aiFailures: { type: Number, min: 0 },
+    lastReason: { type: String, enum: [...UNCLEAR_REASONS, null] },
 
     answeredAt: { type: Date, default: Date.now },
   },

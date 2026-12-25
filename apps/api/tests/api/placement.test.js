@@ -48,6 +48,8 @@ const result = (decision, findings = [], extra = {}) => ({
 });
 const ACCEPTED = result("accepted");
 const AGAIN = { kind: "record_again", code: "EMPTY_AUDIO" };
+// A recording the AI service's quality gate turned down
+const quality = (reason) => result("uncertain", [], { quality: reason });
 const FALLBACK = { ...result("uncertain"), kind: "fallback", failure: "timeout" };
 
 describe("the placement test (BE-05)", () => {
@@ -55,13 +57,17 @@ describe("the placement test (BE-05)", () => {
   let other;
   let calls;
   let outcomes; // what the fake AI says next, then ACCEPTED
+  let holds; // the n-th call to the fake AI waits for holds[n]: requests at the same moment
 
   before(async () => {
     await startTestApp();
     const { default: app } = await import("../../src/app.js");
     const reply = (kind) => async (request) => {
       calls.push({ kind, ...request });
+      // Chosen on arrival, so a call held back still gets its own outcome
       const outcome = structuredClone(outcomes.shift() ?? ACCEPTED);
+      const wait = holds[calls.length - 1];
+      if (wait) await wait;
       if (outcome.result) outcome.result.attemptId = request.attemptId;
       return outcome;
     };
@@ -75,6 +81,7 @@ describe("the placement test (BE-05)", () => {
   beforeEach(() => {
     calls = [];
     outcomes = [];
+    holds = [];
   });
 
   const consent = (childId, status) =>
@@ -236,7 +243,7 @@ describe("the placement test (BE-05)", () => {
     const { items } = await take(child, "quran");
     for (const { ayah, choices, seconds } of items) {
       assert.ok(ayah.text && ayah.surahName.ar && ayah.surahName.en);
-      assert.equal(seconds, choices ? undefined : 60);
+      assert.equal(seconds, choices ? undefined : 55);
     }
   });
 
@@ -326,10 +333,42 @@ describe("the placement test (BE-05)", () => {
     });
   });
 
+  const openItem = async (id) => (await saved(id)).items.find(({ answeredAt }) => !answeredAt);
+
+  /**
+   * Two readings of the open item sent at the same moment: both reach the AI before either is
+   * saved. The AI answers them in `order` (by arrival), each saved before the next is answered.
+   */
+  async function atTheSameMoment(child, placement, order = [0, 1]) {
+    const gates = [0, 1].map(() => {
+      let open;
+      const promise = new Promise((resolve) => {
+        open = resolve;
+      });
+      return { promise, open };
+    });
+    holds = gates.map(({ promise }) => promise);
+    const sent = [0, 1].map(() => read(child, placement.id, placement.item.code));
+    while (calls.length < 2) await new Promise((resolve) => setTimeout(resolve, 5));
+    for (const index of order) {
+      const before = JSON.stringify(await openItem(placement.id));
+      gates[index].open();
+      for (let tries = 0; tries < 200; tries += 1) {
+        if (JSON.stringify(await openItem(placement.id)) !== before) break;
+        await new Promise((resolve) => setTimeout(resolve, 10));
+      }
+    }
+    return Promise.all(sent);
+  }
+
   describe("a word read aloud", () => {
     it("accepted: the AI gets the word and an id without the child", async () => {
       const { child, placement } = await atWord();
-      assert.deepEqual([placement.item.seconds, placement.item.readAgain], [30, false]);
+      const { seconds, readAgain, unclear, offerWithoutMicrophone } = placement.item;
+      assert.deepEqual(
+        [seconds, readAgain, unclear, offerWithoutMicrophone],
+        [30, false, null, false],
+      );
       const { status, json } = await read(child, placement.id, placement.item.code);
       assert.equal(status, 200);
       assert.equal(json.placement.next, "quran");
@@ -338,31 +377,59 @@ describe("the placement test (BE-05)", () => {
       assert.deepEqual(Object.keys(call).sort(), ["attemptId", "audio", "expectedWord", "kind"]);
       assert.equal(call.kind, "word");
       assert.equal(call.expectedWord, placement.item.word);
-      assert.equal(call.attemptId, `${placement.id}-AR-R-1-1`);
+      // The assessment, the item, the reading, the unclear recordings and the AI failures before it
+      assert.equal(call.attemptId, `${placement.id}-AR-R-1-1-0-0`);
       assert.ok(!call.attemptId.includes(child.id));
       assert.equal((await Child.findById(child.id)).arabicLevel, 4);
       assert.equal(await ArabicAttempt.countDocuments({ childId: child.id }), 0);
     });
 
-    it("not accepted: a second word, and the level stays intermediate after both", async () => {
+    it("not accepted: a second word; the AI down twice on it: intermediate", async () => {
       const { child, placement } = await atWord();
-      outcomes = [result("uncertain", [finding("ERR_MEM_SUBSTITUTION")]), FALLBACK];
+      outcomes = [result("uncertain", [finding("ERR_MEM_SUBSTITUTION")]), FALLBACK, FALLBACK];
       const one = await read(child, placement.id, "AR-R-1");
       assert.equal(one.json.placement.item.code, "AR-R-2");
       assert.equal(one.json.placement.item.readAgain, false);
-      const two = await read(child, placement.id, "AR-R-2");
-      assert.equal(two.json.placement.status, "completed");
+      const two = (await read(child, placement.id, "AR-R-2")).json.placement;
+      assert.deepEqual([two.item.code, two.item.unclear.reason], ["AR-R-2", "ai_unavailable"]);
+      const three = await read(child, placement.id, "AR-R-2");
+      assert.equal(three.json.placement.status, "completed");
       assert.equal((await Child.findById(child.id)).arabicLevel, 2);
       assert.doesNotMatch(JSON.stringify(await saved(placement.id)), /SECRET/);
     });
 
-    it("unreadable twice: the spare word", async () => {
+    it("audio that is not a reading keeps the word open, and says why", async () => {
       const { child, placement } = await atWord();
-      outcomes = [AGAIN, result("uncertain", [], { quality: "too_quiet" })];
-      const one = (await read(child, placement.id, "AR-R-1")).json.placement.item;
-      assert.deepEqual([one.code, one.readAgain], ["AR-R-1", true]);
-      const two = (await read(child, placement.id, "AR-R-1")).json.placement.item;
-      assert.deepEqual([two.code, two.readAgain], ["AR-R-3", false]);
+      outcomes = [AGAIN, { kind: "record_again", code: "DECODE_FAILED" }, quality("too_short")];
+      for (const [reason, count] of [
+        ["empty", 1],
+        ["unreadable", 2],
+        ["too_short", 3],
+      ]) {
+        const { item } = (await read(child, placement.id, "AR-R-1")).json.placement;
+        assert.deepEqual(
+          [item.code, item.readAgain, item.unclear, item.offerWithoutMicrophone],
+          ["AR-R-1", false, { reason, count }, count >= 3],
+        );
+      }
+      assert.deepEqual(
+        calls.map(({ attemptId }) => attemptId),
+        [0, 1, 2].map((n) => `${placement.id}-AR-R-1-1-${n}-0`),
+      );
+      const open = await openItem(placement.id);
+      assert.deepEqual([open.reads, open.unclear, open.decision], [0, 3, undefined]);
+    });
+
+    it("without the microphone: not heard, so the spare word follows", async () => {
+      const { child, placement } = await atWord();
+      const res = await read(child, placement.id, "AR-R-1", {
+        audio: null,
+        withoutMicrophone: "true",
+      });
+      assert.equal(res.json.placement.item.code, "AR-R-3");
+      const done = (await saved(placement.id)).items.find(({ itemCode }) => itemCode === "AR-R-1");
+      assert.deepEqual([done.decision, done.lastReason], ["unreadable", "no_microphone"]);
+      assert.equal(calls.length, 0);
     });
   });
 
@@ -384,11 +451,15 @@ describe("the placement test (BE-05)", () => {
         "haraka",
         "itemCode",
         "lastAttemptId",
+        "lastReason",
         "qalqala",
         "reads",
         "wordErrors",
       ]);
-      assert.deepEqual([item.decision, item.wordErrors, item.reads], ["accepted", 0, 1]);
+      assert.deepEqual(
+        [item.decision, item.wordErrors, item.reads, item.lastReason],
+        ["accepted", 0, 1, null],
+      );
     });
 
     it("word errors lower the level, and no attempt or teacher note is made", async () => {
@@ -416,49 +487,124 @@ describe("the placement test (BE-05)", () => {
       }
     });
 
-    it("uncertain: read once more, then left out of the count", async () => {
+    it("heard but uncertain: read once more, then left out of the count", async () => {
       const { child, placement } = await atPassage();
       const { code } = placement.item;
       const unsure = result("uncertain", [finding("ERR_MEM_OMISSION", 0, 0.5)]);
       outcomes = [unsure, unsure];
       const one = (await read(child, placement.id, code)).json.placement.item;
-      assert.deepEqual([one.code, one.readAgain], [code, true]);
+      assert.deepEqual([one.code, one.readAgain, one.unclear], [code, true, null]);
       const two = (await read(child, placement.id, code)).json.placement;
       assert.notEqual(two.item.code, code);
       assert.deepEqual(
         calls.map(({ attemptId }) => attemptId),
-        [1, 2].map((n) => `${placement.id}-${code}-${n}`),
+        [1, 2].map((n) => `${placement.id}-${code}-${n}-0-0`),
       );
       const res = await readAll(child, two);
       assert.equal(res.json.placement.level, "advanced");
       assert.equal((await saved(placement.id)).provisional, false);
     });
 
-    it("nothing clear, or the AI down: a provisional level from the circles", async () => {
-      for (const [right, outcome, level] of [
-        [true, FALLBACK, 2],
-        [false, AGAIN, 0],
+    it("silence, noise, too short, too long or nothing: not counted, the ayah stays open", async () => {
+      const { child, placement } = await atPassage();
+      const { code } = placement.item;
+      outcomes = ["silent", "too_noisy", "too_short", "too_long"].map(quality);
+      const reasons = [];
+      for (const options of [{}, {}, {}, {}, { audio: "" }]) {
+        const { item, notice } = (await read(child, placement.id, code, options)).json.placement;
+        assert.deepEqual([item.code, item.readAgain, notice], [code, false, undefined]);
+        reasons.push(item.unclear.reason);
+      }
+      assert.deepEqual(reasons, ["silent", "too_noisy", "too_short", "too_long", "empty"]);
+      // An empty upload never reaches the AI service
+      assert.equal(calls.length, 4);
+      const open = await openItem(placement.id);
+      assert.deepEqual([open.reads, open.unclear, open.lastReason], [0, 5, "empty"]);
+      assert.doesNotMatch(JSON.stringify(open), /audio|transcript/i);
+    });
+
+    it("after three unclear recordings the child may go on without the microphone", async () => {
+      const { child, placement } = await atPassage();
+      const { code } = placement.item;
+      // The AI service failing is not the child's: it does not count towards the three
+      outcomes = [quality("silent"), FALLBACK, quality("too_noisy"), quality("silent")];
+      const offers = [];
+      for (let i = 0; i < 4; i += 1) {
+        const { item } = (await read(child, placement.id, code)).json.placement;
+        offers.push([item.unclear.count, item.offerWithoutMicrophone]);
+      }
+      assert.deepEqual(offers, [
+        [1, false],
+        [1, false],
+        [2, false],
+        [3, true],
+      ]);
+    });
+
+    it("a time-out with nothing recorded is not counted; the sixth closes the ayah", async () => {
+      const { child, placement } = await atPassage();
+      const { code } = placement.item;
+      const options = { audio: null, timedOut: "true" };
+      for (let i = 1; i < 6; i += 1) {
+        const { item } = (await read(child, placement.id, code, options)).json.placement;
+        assert.deepEqual(
+          [item.code, item.readAgain, item.unclear.reason],
+          [code, false, "timed_out"],
+        );
+      }
+      const sixth = (await read(child, placement.id, code, options)).json.placement;
+      assert.notEqual(sixth.item.code, code);
+      const done = (await saved(placement.id)).items.find(({ itemCode }) => itemCode === code);
+      assert.deepEqual([done.decision, done.reads, done.timeouts], ["unreadable", 0, 6]);
+      assert.equal(calls.length, 0);
+    });
+
+    it("a time-out with what was recorded is checked as a reading", async () => {
+      const { child, placement } = await atPassage();
+      const { code } = placement.item;
+      const res = await read(child, placement.id, code, { timedOut: "true" });
+      assert.notEqual(res.json.placement.item.code, code);
+      assert.equal(calls.length, 1);
+    });
+
+    it("the AI down once: tried again, not the child's fault; twice: the next ayah", async () => {
+      const { child, placement } = await atPassage();
+      const { code } = placement.item;
+      outcomes = [FALLBACK, FALLBACK];
+      const one = (await read(child, placement.id, code)).json.placement;
+      assert.deepEqual(
+        [one.item.code, one.item.unclear, one.notice],
+        [code, { reason: "ai_unavailable", count: 0 }, undefined],
+      );
+      const two = (await read(child, placement.id, code)).json.placement;
+      assert.notEqual(two.item.code, code);
+      assert.equal(two.notice, "not_checked");
+      assert.equal(two.item.unclear, null);
+      assert.deepEqual(
+        calls.map(({ attemptId }) => attemptId),
+        [0, 1].map((n) => `${placement.id}-${code}-1-0-${n}`),
+      );
+      const done = (await saved(placement.id)).items.find(({ itemCode }) => itemCode === code);
+      assert.deepEqual([done.decision, done.aiFailures, done.reads], ["uncertain", 2, 0]);
+    });
+
+    it("the AI down for the whole passage, or no microphone: a provisional level", async () => {
+      for (const [right, options, level] of [
+        [true, {}, 2],
+        [false, { audio: null, withoutMicrophone: "true" }, 0],
       ]) {
         const { child, placement } = await atPassage({ right });
-        outcomes = Array.from({ length: 8 }, () => outcome);
-        const res = await readAll(child, placement);
+        outcomes = Array.from({ length: 8 }, () => FALLBACK);
+        let res = { json: { placement } };
+        while (res.json.placement.item) {
+          res = await read(child, placement.id, res.json.placement.item.code, options);
+          assert.equal(res.status, 200, JSON.stringify(res.json));
+        }
         assert.doesNotMatch(JSON.stringify(res.json), /provisional/);
         const done = await saved(placement.id);
         assert.deepEqual([done.level, done.provisional, done.status], [level, true, "completed"]);
         assert.equal((await Child.findById(child.id)).quranLevel, level);
       }
-    });
-
-    it("a time-out needs no audio, never calls the AI, and counts as a reading", async () => {
-      const { child, placement } = await atPassage();
-      const { code } = placement.item;
-      const options = { audio: null, timedOut: "true" };
-      const one = await read(child, placement.id, code, options);
-      assert.equal(one.status, 200);
-      assert.equal(one.json.placement.item.readAgain, true);
-      const two = await read(child, placement.id, code, options);
-      assert.notEqual(two.json.placement.item.code, code);
-      assert.equal(calls.length, 0);
     });
 
     it("the same upload twice counts once", async () => {
@@ -471,14 +617,63 @@ describe("the placement test (BE-05)", () => {
       assert.equal(calls.length, 1);
     });
 
-    it("needs an audio file, a clientAttemptId and an item of the test", async () => {
+    it("two unclear recordings at the same moment count once", async () => {
+      const { child, placement } = await atPassage();
+      outcomes = [quality("silent"), quality("silent")];
+      const [one, two] = await atTheSameMoment(child, placement);
+      assert.deepEqual([one.status, two.status], [200, 200]);
+      assert.deepEqual(one.json.placement, two.json.placement);
+      const open = await openItem(placement.id);
+      assert.deepEqual([open.unclear, open.reads], [1, 0]);
+    });
+
+    it("a heard reading crossing an unclear one cannot undo it: one of the two counts", async () => {
+      const { child, placement } = await atPassage();
+      // The first to arrive is heard but uncertain; the second, silent, is answered and saved first
+      outcomes = [result("uncertain", [finding("ERR_MEM_OMISSION", 0, 0.5)]), quality("silent")];
+      const [late, early] = await atTheSameMoment(child, placement, [1, 0]);
+      const open = await openItem(placement.id);
+      assert.deepEqual([open.unclear, open.reads], [1, 0]);
+      for (const res of [late, early]) {
+        assert.deepEqual(res.json.placement.item.unclear, { reason: "silent", count: 1 });
+      }
+    });
+
+    it("two AI failures at the same moment count once, and the ayah stays open", async () => {
+      const { child, placement } = await atPassage();
+      outcomes = [FALLBACK, FALLBACK];
+      await atTheSameMoment(child, placement);
+      const open = await openItem(placement.id);
+      assert.deepEqual([open.itemCode, open.aiFailures], [placement.item.code, 1]);
+    });
+
+    it("a test opened before these rules goes on", async () => {
+      const { child, placement } = await atPassage();
+      const { code } = placement.item;
+      // As an older API saved it: a time-out counted as an unreadable reading, and no new fields
+      const at = (await saved(placement.id)).items.findIndex(({ itemCode }) => itemCode === code);
+      await Assessment.updateOne(
+        { _id: placement.id },
+        { $set: { [`items.${at}.reads`]: 1, [`items.${at}.decision`]: "unreadable" } },
+      );
+      assert.equal((await start(child, "quran")).json.placement.item.readAgain, true);
+      outcomes = [quality("silent"), ACCEPTED];
+      const unclear = (await read(child, placement.id, code)).json.placement.item;
+      assert.deepEqual([unclear.code, unclear.readAgain, unclear.unclear.count], [code, true, 1]);
+      const heard = (await read(child, placement.id, code)).json.placement;
+      assert.notEqual(heard.item.code, code);
+      const done = (await saved(placement.id)).items[at];
+      assert.deepEqual([done.reads, done.decision], [2, "accepted"]);
+    });
+
+    it("needs audio or a reason for none, a clientAttemptId and an item of the test", async () => {
       const { child, placement } = await atPassage();
       for (const options of [
         { audio: null },
-        { audio: "" },
         { type: "text/plain" },
         { clientAttemptId: "" },
         { timedOut: "yes" },
+        { audio: null, withoutMicrophone: "yes" },
       ]) {
         const res = await read(child, placement.id, placement.item.code, options);
         assert.equal(res.status, 400, JSON.stringify(options));

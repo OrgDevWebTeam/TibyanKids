@@ -455,7 +455,7 @@ describe("placement items (content team)", () => {
       const read = await call(`/${passage._id}/preview`, reviewer);
       assert.deepEqual(
         read.json.preview.map(({ code, kind, seconds }) => [code, kind, seconds]),
-        [1, 2, 3, 4].map((n) => [`QP-IKHLAS-${n}`, "read_ayah", 60]),
+        [1, 2, 3, 4].map((n) => [`QP-IKHLAS-${n}`, "read_ayah", 55]),
       );
     });
   });

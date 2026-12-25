@@ -1834,6 +1834,26 @@
     "readAgain": "Let’s read it one more time.",
     "micOff": "The microphone is off. A parent can turn it on.",
     "withoutMic": "Go on without the microphone",
+    "unclear": {
+      "notHeard": "We couldn’t hear you. Let’s hold the device close and read again.",
+      "unreadable": "The recording didn’t come through. Let’s try again.",
+      "noisy": "There’s a lot of noise around. Let’s find a quiet spot and read again.",
+      "tooLong": "That recording was long. Let’s read again and press Stop when we finish.",
+      "timedOut": "Time ran out. Let’s try again.",
+      "aiUnavailable": "We can’t check readings right now. It’s not you! Let’s try once more."
+    },
+    "notChecked": "We couldn’t check that one, so let’s go on.",
+    "micCheck": {
+      "title": "Let’s check we can hear you",
+      "body": "Press Start, then say “Bismillah”.",
+      "start": "Start",
+      "listening": "Listening…",
+      "heard": "We can hear you!",
+      "silent": "We can’t hear anything yet. Let’s check the microphone is on and try again.",
+      "noisy": "There’s too much noise around to hear you. Let’s find a quieter spot and try again.",
+      "tryAgain": "Try again",
+      "goOn": "Let’s go on"
+    },
     "ayah": "{surah} · Ayah {ayah}",
     "breakTitle": "Well done! Now to the Quran planet.",
     "breakNext": "Let’s go",

@@ -17,11 +17,18 @@ export async function readItem(
   id,
   code,
   token,
-  { clientAttemptId = randomUUID(), audio = "audio", type = "audio/webm", timedOut } = {},
+  {
+    clientAttemptId = randomUUID(),
+    audio = "audio",
+    type = "audio/webm",
+    timedOut,
+    withoutMicrophone,
+  } = {},
 ) {
   const form = new FormData();
   form.set("clientAttemptId", clientAttemptId);
   if (timedOut) form.set("timedOut", timedOut);
+  if (withoutMicrophone) form.set("withoutMicrophone", withoutMicrophone);
   if (audio !== null) form.set("audio", new Blob([Buffer.from(audio)], { type }), "r.webm");
   const res = await fetch(apiUrl(`${path(childId)}/${id}/readings/${code}`), {
     method: "POST",

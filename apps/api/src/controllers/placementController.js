@@ -23,6 +23,7 @@ import { recitationLevelFor } from "../quran/quranPlan.js";
 import {
   MAX_READS,
   READ_SECONDS,
+  UNCLEAR_BEFORE_WITHOUT_MIC,
   afterReading,
   arabicLevel,
   circleScore,
@@ -53,6 +54,10 @@ const askedOf = (bank, assessment) =>
     wordErrors: saved.wordErrors,
     haraka: saved.haraka,
     qalqala: saved.qalqala,
+    unclear: saved.unclear,
+    timeouts: saved.timeouts,
+    aiFailures: saved.aiFailures,
+    lastReason: saved.lastReason,
   }));
 
 /** The next item to save on the test, with its choices shuffled for this child; null at the end. */
@@ -83,22 +88,27 @@ export function childItem(item, saved = {}) {
     item.letterAudio && letterAudioUrl({ code: item.letterAudio.code }, item.letterAudio.kind);
   return {
     ...forChild(item, { choiceOrder: saved.choiceOrder, audioUrl }),
-    // Something read aloud: the time for it, and whether this is the second reading
+    // Something read aloud: the time for it, whether this is the second reading, why the last
+    // recording was not a reading, and whether the child may go on without the microphone
     ...(READ_SECONDS[item.kind] && {
       seconds: READ_SECONDS[item.kind],
       readAgain: saved.reads > 0 && saved.reads < MAX_READS,
+      unclear: saved.lastReason ? { reason: saved.lastReason, count: saved.unclear ?? 0 } : null,
+      offerWithoutMicrophone: (saved.unclear ?? 0) >= UNCLEAR_BEFORE_WITHOUT_MIC,
     }),
   };
 }
 
-// What the app shows while the test is open: the one open item
-function openView(bank, assessment) {
+// What the app shows while the test is open: the one open item. notice: a line about the item just
+// closed, "not_checked" when the AI service could not check it.
+function openView(bank, assessment, notice = null) {
   const saved = assessment.items.find(({ answeredAt }) => !answeredAt);
   return {
     id: assessment._id,
     track: assessment.domain,
     status: assessment.status,
     item: childItem(findItem(bank, saved.itemCode), saved),
+    ...(notice ? { notice } : {}),
   };
 }
 
@@ -249,12 +259,34 @@ async function sendCurrent(res, bank, assessmentId) {
   return res.status(200).json({ status: "success", placement: openView(bank, now) });
 }
 
+// What a request saw of an item, which the save asks to be unchanged. A field the item never had is
+// matched by null, so a test from before the field still saves.
+const UNCHANGED = ["answeredAt", "reads", "unclear", "timeouts", "aiFailures"];
+
+/**
+ * The item at `index` still has these values. Compared in $expr: a filter such as
+ * { "items.2.unclear": null } would also read "2" as a field of every item, which none has, so it
+ * would match null whatever the item holds.
+ */
+const stillAsRead = (index, before) => ({
+  $expr: {
+    $let: {
+      vars: { item: { $arrayElemAt: ["$items", index] } },
+      in: {
+        $and: UNCHANGED.map((field) => ({
+          $eq: [{ $ifNull: [`$$item.${field}`, null] }, before[field] ?? null],
+        })),
+      },
+    },
+  },
+});
+
 /**
  * Saves what came of the item at `index`, and the next item with it, or the level at the end. One
- * step that only works while the item is as it was read, so two requests sent at the same moment
- * cannot both count.
+ * step that only works while the item is as it was read, its counts included, so two requests sent
+ * at the same moment cannot both count. notice: for the next item's view (openView).
  */
-async function goOn(res, { child, assessment, bank }, index, outcome) {
+async function goOn(res, { child, assessment, bank }, index, outcome, notice = null) {
   const before = assessment.items[index];
   const items = assessment.items.map((item) => item.toObject());
   Object.assign(items[index], outcome);
@@ -279,8 +311,7 @@ async function goOn(res, { child, assessment, bank }, index, outcome) {
       _id: assessment._id,
       status: "in_progress",
       items: { $size: assessment.items.length },
-      [`items.${index}.answeredAt`]: null,
-      ...(before.reads === undefined ? {} : { [`items.${index}.reads`]: before.reads }),
+      ...stillAsRead(index, before),
     },
     {
       $set: {
@@ -296,7 +327,11 @@ async function goOn(res, { child, assessment, bank }, index, outcome) {
     { returnDocument: "after", runValidators: true },
   );
   if (!saved) return sendCurrent(res, bank, assessment._id);
-  if (!placed) return res.status(200).json({ status: "success", placement: openView(bank, saved) });
+  if (!placed) {
+    return res
+      .status(200)
+      .json({ status: "success", placement: openView(bank, saved, next && notice) });
+  }
   return finish(res, child, saved);
 }
 
@@ -363,7 +398,12 @@ function check(aiClient, item, attemptId, file) {
   return aiClient.analyzeRecitation({ attemptId, ...item.ayah, level: "advanced", audio });
 }
 
-/** The open word or ayah, read aloud. */
+/**
+ * The open word or ayah, read aloud: its recording; or, without audio, a time that ran out with
+ * nothing recorded (timedOut) or the child going on without the microphone (withoutMicrophone). A
+ * recording that is not a reading is not counted and the item stays open, with the reason for the
+ * app to show (placement/placementFlow.js).
+ */
 export async function readPlacement(req, res) {
   const test = await openPlacement(req);
   const { assessment, bank } = test;
@@ -371,36 +411,60 @@ export async function readPlacement(req, res) {
   const item = findItem(bank, req.params.code);
   if (!READ_SECONDS[item.kind]) throw new AppError(400, "This item is not read aloud");
 
-  const { clientAttemptId, timedOut } = req.body;
+  const { clientAttemptId, timedOut, withoutMicrophone } = req.body;
   const saved = assessment.items[index];
   if (!isOpen || saved.lastAttemptId === clientAttemptId) {
     return sendCurrent(res, bank, assessment._id);
   }
 
-  let outcome = null;
-  if (!timedOut) {
-    const { file } = req;
-    if (!file || file.size === 0 || !file.mimetype.startsWith("audio/")) {
+  const { file } = req;
+  let read;
+  if (withoutMicrophone) {
+    read = { withoutMicrophone: true };
+  } else if (file && file.size > 0) {
+    if (!file.mimetype.startsWith("audio/")) {
       return invalidInput(res, [{ path: ["audio"], message: "An audio file is required" }]);
     }
-    // Made of the assessment, the item and the reading's number: no child or family id
-    const attemptId = `${assessment._id}-${item.code}-${saved.reads + 1}`;
-    outcome = await check(req.app.locals.aiClient, item, attemptId, file);
+    // Made of the assessment, the item and its counts: a new id for every recording sent, and no
+    // child or family id
+    const attemptId = [
+      assessment._id,
+      item.code,
+      (saved.reads ?? 0) + 1,
+      saved.unclear ?? 0,
+      saved.aiFailures ?? 0,
+    ].join("-");
+    const outcome = await check(req.app.locals.aiClient, item, attemptId, file);
     if (outcome.kind === "fallback") {
       // Ids and the reason only: never audio or child data in logs
-      console.warn(`AI placement check failed (${outcome.failure}) for ${attemptId}: uncertain`);
+      console.warn(`AI placement check failed (${outcome.failure}) for ${attemptId}`);
     }
+    read = readOutcome(outcome);
+  } else if (file) {
+    read = { unclear: "empty" };
+  } else if (timedOut) {
+    read = { unclear: "timed_out" };
+  } else {
+    return invalidInput(res, [{ path: ["audio"], message: "An audio file is required" }]);
   }
 
-  const entry = afterReading({ item, reads: saved.reads }, readOutcome(outcome));
-  const { reads, decision, wordErrors, haraka, qalqala, done } = entry;
-  return goOn(res, test, index, {
-    reads,
-    decision,
-    wordErrors,
-    haraka,
-    qalqala,
-    lastAttemptId: clientAttemptId,
-    ...(done ? { answeredAt: new Date() } : {}),
-  });
+  const entry = afterReading(askedOf(bank, { items: [saved] })[0], read);
+  const { reads, decision, wordErrors, haraka, qalqala, unclear, timeouts, aiFailures } = entry;
+  const closedByAi = entry.done && read.aiFailed;
+  return goOn(
+    res,
+    test,
+    index,
+    {
+      reads,
+      ...(decision === undefined ? {} : { decision, wordErrors, haraka, qalqala }),
+      unclear,
+      timeouts,
+      aiFailures,
+      lastReason: entry.lastReason ?? null,
+      lastAttemptId: clientAttemptId,
+      ...(entry.done ? { answeredAt: new Date() } : {}),
+    },
+    closedByAi ? "not_checked" : null,
+  );
 }
